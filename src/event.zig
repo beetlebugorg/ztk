@@ -24,6 +24,20 @@ pub const Mods = packed struct(u16) {
     _pad: u3 = 0,
 };
 
+/// The kinds of the `menu` event.
+pub const MenuAction = enum {
+    /// The user chose the entry. The core invokes it, as `invoke` does.
+    invoke,
+    /// The highlighted entry changed. The core sends `<<MenuSelect>>`. The entry is -1 for none.
+    active,
+    /// The menu is about to open from a bar or a cascade. The core runs
+    /// `-postcommand` and calls `menuSet` when the entries changed. The
+    /// backend can show the menu before the new entries arrive.
+    opening,
+    /// The menu closed.
+    closed,
+};
+
 pub const Event = union(enum) {
     motion: struct { window: *Window, x: f32, y: f32, mods: Mods, time_ms: u32 },
     button: struct { window: *Window, button: u8, pressed: bool, x: f32, y: f32, mods: Mods, time_ms: u32 },
@@ -46,6 +60,10 @@ pub const Event = union(enum) {
     scale: struct { window: *Window, scale: f32 },
     close: struct { window: *Window },
     frame: struct { window: *Window, time_us: i64 },
+    /// An action of the user in a native menu. `window` is the window of
+    /// the menu bar or of the post. `entry` is an index into the entries of
+    /// the last `menuSet` of the menu, or -1.
+    menu: struct { window: *Window, menu: u32, entry: i32, action: MenuAction },
 
     /// The window of the event. The pointer is never dereferenced by the
     /// caller when the window may be gone.

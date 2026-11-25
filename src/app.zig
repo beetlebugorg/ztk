@@ -916,6 +916,8 @@ pub const App = struct {
             .focus => |f| focus_mod.windowFocus(app, f.focused),
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll => dispatch.handleIn(app, ev, top),
+            // The menu model of task 12 handles the native menu events.
+            .menu => {},
         }
     }
 
