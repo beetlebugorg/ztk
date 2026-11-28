@@ -46,7 +46,6 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 ### Text and fonts
 
-- `bgerror`: Tk shows a dialog for an error of an event handler. The `bgerror` of ztk writes the error and its trace to the error output. A script replaces it with `proc bgerror`.
 - The fonts come with ztk: `TkDefaultFont` is Inter and `TkFixedFont` is JetBrains Mono on Linux, the web, and headless. macOS uses SF Pro through Core Text, and Windows uses Segoe UI Variable through DirectWrite. So text widths differ from `wish`. The reason: an app has the same layout on each Linux system and in each browser.
 - A font list with a named font as its family, such as `{TkFixedFont 9 bold}`, keeps the face of that named font with the new size and style, as Tk does.
 
@@ -81,6 +80,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 ### Behavior
 
+- `bgerror`: Tk shows a dialog for an error of an event handler. The `bgerror` of ztk writes the error and its trace to the error output. A script replaces it with `proc bgerror`.
 - A press on the trough of a scale or a scrollbar moves one step. Holding the button does not repeat.
 - A `scale` runs `-command` at once after a change by the user. `wish` runs it as an idle callback.
 - The list of a `ttk::combobox` is rendered by ztk in the window of the combobox, and no `$cb.popdown` toplevel or listbox exists. A combobox with no values does not open its list. `ttk::scale set` gives an empty result, where `wish` gives the result of `-command`.
