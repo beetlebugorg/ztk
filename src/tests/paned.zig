@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
+const Watchdog = @import("../testing.zig").Watchdog;
 const host = @import("../sys/host.zig");
 const scene = @import("../scene.zig");
 const paned = @import("../widgets/paned.zig");
@@ -302,4 +303,41 @@ test "paned: pack -in a sibling container places the widget in the coordinates o
     // The widget is a child of `.`, so its place includes the place of the box.
     try t.expectEqualStrings("1", try h.eval("expr {[winfo y .in] >= [winfo y .box]}"));
     try t.expectEqualStrings("1", try h.eval("expr {[winfo rooty .in] - [winfo rooty .box] < 50}"));
+}
+
+test "ttk::panedwindow: weights at the edge of 64 bits share the space as equal weights" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::panedwindow .q -orient horizontal -width 300 -height 60
+        \\pack .q
+        \\frame .q.a -width 20 -height 40
+        \\frame .q.b -width 20 -height 40
+        \\.q add .q.a -weight 9223372036854775807
+        \\.q add .q.b -weight 9223372036854775807
+        \\update
+    );
+    // The weight has its limit, and the two panes have the same width.
+    try t.expectEqualStrings("1048576 1048576", try h.eval("list [.q pane .q.a -weight] [.q pane .q.b -weight]"));
+    try t.expectEqualStrings("1", try h.eval("expr {abs([winfo width .q.a] - [winfo width .q.b]) <= 1 && [winfo width .q.a] > 100}"));
+    // A negative weight at the edge is a pane with no share.
+    _ = try h.eval(".q pane .q.a -weight -9223372036854775808; update");
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo width .q.b] > [winfo width .q.a]}"));
+    // The classic paned window with sizes at the edge keeps its window small.
+    _ = try h.eval(
+        \\panedwindow .p -width 200 -height 60
+        \\pack .p
+        \\frame .p.a -width 20 -height 40
+        \\frame .p.b -width 20 -height 40
+        \\.p add .p.a -minsize 9223372036854775807
+        \\.p add .p.b -minsize 9223372036854775807
+        \\update
+        \\.p sash place 0 9223372036854775807 9223372036854775807
+        \\update
+    );
+    try t.expectEqualStrings("", h.err.items);
 }

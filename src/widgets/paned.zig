@@ -213,6 +213,8 @@ fn bw(w: *const Widget) i32 {
 
 /// The thickness of a sash of `ttk::panedwindow`, from the default theme of `wish`.
 const ttk_sash: i32 = 5;
+/// The most weight of a pane of a ttk::panedwindow.
+const max_weight: i64 = 1 << 20;
 
 /// The sash slot, the offset of the sash in it, and the offset of the handle.
 const SashGeo = struct { slot: i32, sash_off: i32, handle_off: i32, width: i32, handle: i32 };
@@ -1157,7 +1159,9 @@ fn ttkPaneOpts(w: *Widget, it: *ztcl.Interp, p: ?*Pane, args: []const Value) ztc
         const name = try it.str(args[i]);
         if (!(name.len > 1 and std.mem.startsWith(u8, "-weight", name))) return it.fail("unknown option \"{s}\"", .{name});
         if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
-        weight = try it.int(args[i + 1]);
+        // A weight above this limit has the limit: the sum of the weights
+        // of the panes and the share of each pane stay inside 64 bits.
+        weight = std.math.clamp(try it.int(args[i + 1]), std.math.minInt(i32), max_weight);
     }
     return weight;
 }
