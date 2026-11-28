@@ -36,7 +36,25 @@ foreach name $names {
     set before [app::toplevels]
     set app::answered {}
     set first [lindex [.t tag ranges demo-$name] 0]
+    # A demo can wait for its window (knightstour ends with
+    # `tkwait window`): the click then returns only after the window is
+    # gone. So a timer closes the new windows of a click that is still
+    # not back after 2 seconds, and they count as windows that opened.
+    set app::clicking $before
+    set timer [after 2000 {
+        if {[info exists app::clicking]} {
+            foreach w [app::newToplevels $app::clicking] {
+                # A dialog with a grab is for answerDialogs.
+                if {[grab current] ne "" || [winfo class $w] eq "Dialog"} continue
+                chan puts stdout "waits: $w"
+                lappend app::answered $w
+                destroy $w
+            }
+        }
+    }]
     app::clickText .t "$first + 2 chars"
+    after cancel $timer
+    unset app::clicking
     update
     # A modal dialog closes before the click returns: the dialogs that
     # answerDialogs closed count as windows that opened.
