@@ -45,6 +45,7 @@ ztk hello.tcl
 
 ## Documentation
 
+- [The ztk program](docs/cli.md): each flag of the command line, and `ztk bundle`
 - [Quick start](docs/quickstart.md) and [the widgets](docs/widgets/README.md)
 - [Styling and themes](docs/styling.md) and [animation](docs/animation.md)
 - [Apps in Rust, Go, or JavaScript](docs/wasm-apps.md): a program that compiles to WebAssembly makes a native ztk window. The [demos](https://github.com/beetlebugorg/ztk-wasm-demos) have a spreadsheet and a vector app in each language.

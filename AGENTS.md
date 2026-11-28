@@ -37,6 +37,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tools/oracle.sh tools/oracle-pack.tcl seed count` | Compares random `pack` layouts with `wish`. `oracle-place.tcl` does the same for `place`. |
 | `zig-out/bin/ztk [flags] script.tcl` | Runs a script. See `ztk --version` and the flags in `docs/dev/tasks/17-wayland.md`. |
 | `ZTK_HEADLESS=1 ./app` | Runs a bundled app (`ztk bundle`) or `ztk` with the headless backend. A bundled app reads no flag. |
+| `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |
 | `tests/help.sh [ztk]` | Checks `--help`, `-h`, and an unknown flag of `ztk` and of `ztk bundle`: the exit code and the first line. It opens no window. |
 | `python3 -I tools/crash-decode.py ztk.sym < report.txt` | Decodes the ztk frames of a crash report with the symbol file of a release (docs/dev/release.md). `--self-test` checks the tool. |
 | `tests/bundle-headless.sh [ztk]` | Bundles a script into one program file and runs it with `ZTK_HEADLESS=1` and no display. |

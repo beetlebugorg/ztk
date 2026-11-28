@@ -64,6 +64,7 @@ PAGES = [
     ("README.md", "overview/", "Start", "Overview"),
     ("docs/install.md", "install/", "Start", "Install"),
     ("docs/quickstart.md", "quickstart/", "Start", "Quick start"),
+    ("docs/cli.md", "cli/", "Start", "The ztk program"),
     ("docs/agents.md", "agents/", "Start", "For agents"),
     ("docs/replay.md", "replay/", "Start", "Watch it get built"),
     ("docs/apps.md", "apps/", "Start", "Runs on ztk"),
