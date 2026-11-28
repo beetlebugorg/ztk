@@ -142,6 +142,10 @@ pub const AccessNode = struct {
 pub const AccessTree = struct {
     ctx: *anyopaque,
     call: *const fn (ctx: *anyopaque, w: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AccessNode)) void,
+    /// Does the main action of the node `id` of `w`: the press of a
+    /// button, a check box, or a radio button. False when the window has
+    /// no such node or the node has no action.
+    act: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) bool = null,
 };
 
 /// The id of one tray icon. 0 is no tray.
@@ -533,6 +537,9 @@ pub const Platform = struct {
         /// of a window. A backend with the entry gives the nodes to the
         /// screen readers of the system.
         setAccessTree: ?*const fn (ptr: *anyopaque, hook: AccessTree) void = null,
+        /// The keyboard focus moved to the node `id` of a window. A backend
+        /// tells the screen readers, which follow the focus.
+        accessFocus: ?*const fn (ptr: *anyopaque, w: *Window, id: u64) void = null,
 
         /// The text engine of the system for the fonts of the app
         /// (`text/system.zig`), or null for the TrueType faces of ztk.
@@ -669,6 +676,9 @@ pub const Platform = struct {
     }
     pub fn setAccessTree(p: Platform, hook: AccessTree) void {
         if (p.vtable.setAccessTree) |f| f(p.ptr, hook);
+    }
+    pub fn accessFocus(p: Platform, w: *Window, id: u64) void {
+        if (p.vtable.accessFocus) |f| f(p.ptr, w, id);
     }
     pub fn setLiveResize(p: Platform, hook: LiveResize) void {
         if (p.vtable.setLiveResize) |f| f(p.ptr, hook);

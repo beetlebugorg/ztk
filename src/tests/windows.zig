@@ -724,11 +724,20 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
     // with the focus. `short` drops the button.
     const Fake = struct {
         short: bool = false,
+        /// The id of the last action, and the count of the actions.
+        acted: u64 = 0,
+        actions: u32 = 0,
+        fn act(ctx: *anyopaque, _: *plat_.Window, id: u64) bool {
+            const f: *@This() = @ptrCast(@alignCast(ctx));
+            f.acted = id;
+            f.actions += 1;
+            return true;
+        }
         fn tree(ctx: *anyopaque, _: *plat_.Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat_.AccessNode)) void {
             const f: *@This() = @ptrCast(@alignCast(ctx));
             out.append(gpa, .{ .id = 1, .role = "window", .name = "", .rect = .{ .w = 200, .h = 100 }, .parent = null }) catch return;
             if (!f.short) out.append(gpa, .{ .id = 0x1_0000_0002, .role = "button", .name = "OK", .rect = .{ .x = 10, .y = 20, .w = 30, .h = 40 }, .parent = 0 }) catch return;
-            out.append(gpa, .{ .id = 3, .role = "check box", .name = "Wrap", .rect = .{ .x = 50, .y = 20, .w = 60, .h = 40 }, .parent = 0, .disabled = true, .focused = true }) catch return;
+            out.append(gpa, .{ .id = 3, .role = "check box", .name = "Wrap", .rect = .{ .x = 50, .y = 20, .w = 60, .h = 40 }, .parent = 0, .disabled = true, .selected = true, .focused = true }) catch return;
         }
         fn name(s: *uia.Simple) ![]u8 {
             var v: uia.VARIANT = .{};
@@ -752,7 +761,7 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
     const o = try openHidden(&events);
     defer o.b.deinit();
     var fake: Fake = .{};
-    const tree: plat_.AccessTree = .{ .ctx = &fake, .call = Fake.tree };
+    const tree: plat_.AccessTree = .{ .ctx = &fake, .call = Fake.tree, .act = Fake.act };
     try t.expect(o.b.platform().vtable.setAccessTree != null);
     o.b.platform().setAccessTree(tree);
     try t.expectEqual(@as(i32, 50000), uia.controlType("button"));
@@ -844,6 +853,35 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
     const focused: *uia.Provider = @fieldParentPtr("fragment", focus.?);
     try t.expectEqual(check.id, focused.id);
     _ = focused.release();
+
+    // The button has the pattern Invoke and no Toggle. Invoke posts the
+    // action to the window, and the window procedure calls the core.
+    var pat: ?*anyopaque = null;
+    try t.expectEqual(@as(i32, 0), button.simple.vtbl.GetPatternProvider(&button.simple, uia.pattern.toggle, &pat));
+    try t.expect(pat == null);
+    try t.expectEqual(@as(i32, 0), button.simple.vtbl.GetPatternProvider(&button.simple, uia.pattern.invoke, &pat));
+    const invoke: *uia.Invoke = @ptrCast(@alignCast(pat.?));
+    try t.expectEqual(@as(i32, 0), invoke.vtbl.Invoke(invoke));
+    try t.expectEqual(@as(u32, 0), fake.actions);
+    try pollAll(o.b, &events);
+    try t.expectEqual(@as(u32, 1), fake.actions);
+    try t.expectEqual(button.id, fake.acted);
+    _ = invoke.vtbl.Release(invoke);
+    // The check box has Toggle with its state. It is disabled, so Toggle
+    // gives UIA_E_ELEMENTNOTENABLED and posts no action.
+    try t.expectEqual(@as(i32, 0), check.simple.vtbl.GetPatternProvider(&check.simple, uia.pattern.invoke, &pat));
+    try t.expect(pat == null);
+    try t.expectEqual(@as(i32, 0), check.simple.vtbl.GetPatternProvider(&check.simple, uia.pattern.toggle, &pat));
+    const toggle: *uia.Toggle = @ptrCast(@alignCast(pat.?));
+    var on: i32 = 0;
+    try t.expectEqual(@as(i32, 0), toggle.vtbl.get_ToggleState(toggle, &on));
+    try t.expectEqual(@as(i32, 1), on);
+    try t.expectEqual(@as(i32, @bitCast(@as(u32, 0x80040200))), toggle.vtbl.Toggle(toggle));
+    try pollAll(o.b, &events);
+    try t.expectEqual(@as(u32, 1), fake.actions);
+    _ = toggle.vtbl.Release(toggle);
+    // The notice of the focus runs with or without a client that listens.
+    o.b.platform().accessFocus(o.w, button.id);
 
     // A widget that is gone: its provider gives UIA_E_ELEMENTNOTAVAILABLE,
     // and the check box is the first child now.

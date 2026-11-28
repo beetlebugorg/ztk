@@ -238,6 +238,7 @@ pub const Win32 = struct {
         .messageBox = vMessageBox,
         .setWindowState = vSetWindowState,
         .setAccessTree = vSetAccessTree,
+        .accessFocus = vAccessFocus,
         .reducedMotion = vReducedMotion,
         .winBackdrop = vWinBackdrop,
         .setWindowDark = vSetWindowDark,
@@ -728,6 +729,13 @@ pub const Win32 = struct {
         self(ptr).access = hook;
     }
 
+    fn vAccessFocus(ptr: *anyopaque, w: *Window, id: u64) void {
+        const b = self(ptr);
+        const tree = b.access orelse return;
+        const r = b.recOf(w) orelse return;
+        winuia.focusChanged(b.gpa, r.hwnd, w, tree, id);
+    }
+
     fn vSetWindowState(ptr: *anyopaque, w: *Window, s: plat.WindowState) void {
         const r = self(ptr).recOf(w) orelse return;
         winstate.setFullscreen(r.hwnd, s.fullscreen, &r.fullscreen);
@@ -1138,6 +1146,13 @@ pub const Win32 = struct {
         // UI Automation asks for the provider of the window.
         if (msg == winuia.WM_GETOBJECT and @as(i32, @truncate(lp)) == winuia.root_object_id) {
             if (b.access) |tree| return winuia.getObject(b.gpa, rec.hwnd, rec.win, tree, wp, lp);
+        }
+        // The action of a node that a tool of UI Automation asked for.
+        if (msg == winuia.act_msg) {
+            if (b.access) |tree| if (tree.act) |act| {
+                _ = act(tree.ctx, rec.win, @bitCast(@as(isize, lp)));
+            };
+            return 0;
         }
         if (msg == winhotkey.WM_HOTKEY) {
             b.push(.{ .hotkey = .{ .window = rec.win, .id = @intCast(wp) } });
