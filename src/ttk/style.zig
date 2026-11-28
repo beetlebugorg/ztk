@@ -341,14 +341,42 @@ fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u
     }
     if (eq(u8, opt, "-font")) {
         const words = it.list(.{ .str = v }) catch return null;
-        if (words.len < 2) return null;
-        const fam = try it.str(words[0]);
-        const size = std.fmt.parseInt(i32, try it.str(words[1]), 10) catch return null;
-        const px: i32 = if (size < 0) -size else @divTrunc(size * 4 + 1, 3);
+        var fam: []const u8 = undefined;
+        var size: i32 = undefined;
         var bold = false;
-        for (words[2..]) |wd| if (eq(u8, try it.str(wd), "bold")) {
-            bold = true;
-        };
+        if (words.len < 2) {
+            // One word is a named font, such as `TkDefaultFont` or a font
+            // of `font create`: `font actual` gives its family, size, and
+            // weight. A later `font configure` shows after the next
+            // change of a style.
+            const script = try std.fmt.allocPrint(a, "font actual {s}", .{try it.str(try ztcl.value.newList(a, &.{.{ .str = v }}))});
+            const actual = it.eval(script) catch return null;
+            const pairs = it.list(actual) catch return null;
+            var have_family = false;
+            var have_size = false;
+            var k: usize = 0;
+            while (k + 1 < pairs.len) : (k += 2) {
+                const key = try it.str(pairs[k]);
+                const val = try it.str(pairs[k + 1]);
+                if (eq(u8, key, "-family")) {
+                    fam = try a.dupe(u8, val);
+                    have_family = true;
+                } else if (eq(u8, key, "-size")) {
+                    size = std.fmt.parseInt(i32, val, 10) catch return null;
+                    have_size = true;
+                } else if (eq(u8, key, "-weight")) {
+                    bold = eq(u8, val, "bold");
+                }
+            }
+            if (!have_family or !have_size) return null;
+        } else {
+            fam = try it.str(words[0]);
+            size = std.fmt.parseInt(i32, try it.str(words[1]), 10) catch return null;
+            for (words[2..]) |wd| if (eq(u8, try it.str(wd), "bold")) {
+                bold = true;
+            };
+        }
+        const px: i32 = if (size < 0) -size else @divTrunc(size * 4 + 1, 3);
         if (!validIdent(std.mem.trim(u8, fam, " ")) and std.mem.indexOfAny(u8, fam, "\";{}") != null) return null;
         return .{ .part = "", .text = try std.fmt.allocPrint(a, "font-family: \"{s}\"; font-size: {d}px; font-weight: {s};", .{ fam, px, if (bold) "700" else "400" }) };
     }

@@ -148,6 +148,10 @@ test "ttk: style configure, map, lookup, layout, and element" {
     try t.expectEqual(@as(i32, 1), b.style.padding.left);
     try t.expectEqual(@as(i32, 2), b.style.padding.top);
     try t.expectEqual(@as(i32, 4), b.style.padding.bottom);
+    // A named font in a style: the label gets the weight of the font.
+    _ = try h.eval("font create StyleBold -family [font actual TkDefaultFont -family] -size 10 -weight bold; ttk::style configure Bold.TLabel -font StyleBold; ttk::label .bl -style Bold.TLabel -text x; ttk::label .pl -text x; pack .bl .pl; update");
+    try t.expect(h.app.find(".bl").?.style.font.weight >= 700);
+    try t.expect(h.app.find(".pl").?.style.font.weight < 700);
     // The switch style of a checkbutton.
     _ = try h.eval("ttk::checkbutton .sw -style Switch.TCheckbutton; pack .sw; update");
     try t.expect(h.app.find(".sw").?.hasClass("switch"));
