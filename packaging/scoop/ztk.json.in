@@ -1,0 +1,15 @@
+{
+    "##": "The ztk manifest. packaging/scoop/bucket.sh in the ztk repository writes this file for each release.",
+    "version": "@VERSION@",
+    "description": "GUI toolkit AI can see: Tk rebuilt in Zig",
+    "homepage": "https://beetlebug.org/ztk/",
+    "license": "BSD-2-Clause",
+    "architecture": {
+        "64bit": {
+            "url": "@RELEASES@/ztk-@VERSION@-x86_64-windows.zip",
+            "hash": "@SHA_X86_64_WINDOWS@",
+            "extract_dir": "ztk-@VERSION@-x86_64-windows"
+        }
+    },
+    "bin": "ztk.exe"
+}
