@@ -1099,3 +1099,131 @@ test "ttf: a face with CBDT bitmaps and no outlines opens and gives its color im
     // The image is 2 - 8 pixels from the baseline: its lower edge is 2 below.
     try t.expectEqual(@as(f32, -6), p.y);
 }
+
+test "shape: the ligatures of a color face make an emoji sequence one glyph" {
+    const gpa = std.testing.allocator;
+    // The glyphs: 1 U+1F1F8, 2 U+1F1FA, 3 U+1F44D, 4 U+1F3FD, 5 U+200D,
+    // 6 U+1F469. The ligatures: 7 = 2 1 (a flag), 8 = 3 4 (a toned
+    // hand), 9 = 6 5 3 (a ZWJ sequence).
+    var cmap: Bytes = .{ .gpa = gpa };
+    defer cmap.list.deinit(gpa);
+    const groups = [_][2]u32{ .{ 0x200D, 5 }, .{ 0x1F1F8, 1 }, .{ 0x1F1FA, 2 }, .{ 0x1F3FD, 4 }, .{ 0x1F44D, 3 }, .{ 0x1F469, 6 } };
+    try cmap.int(u16, 0);
+    try cmap.int(u16, 1);
+    try cmap.int(u16, 3);
+    try cmap.int(u16, 10);
+    try cmap.int(u32, 12);
+    try cmap.int(u16, 12);
+    try cmap.int(u16, 0);
+    try cmap.int(u32, 16 + groups.len * 12);
+    try cmap.int(u32, 0);
+    try cmap.int(u32, groups.len);
+    for (groups) |g| {
+        try cmap.int(u32, g[0]);
+        try cmap.int(u32, g[0]);
+        try cmap.int(u32, g[1]);
+    }
+    // GSUB: a header with the lookup list at byte 10, one lookup of type
+    // 4 with one subtable. The coverage has the first glyphs 2, 3, and 6,
+    // and each one has a set of one ligature.
+    var gs: Bytes = .{ .gpa = gpa };
+    defer gs.list.deinit(gpa);
+    try gs.int(u32, 0x00010000);
+    try gs.int(u16, 0);
+    try gs.int(u16, 0);
+    try gs.int(u16, 10);
+    try gs.int(u16, 1);
+    try gs.int(u16, 4);
+    // The lookup, at byte 14: type, flag, one subtable at byte 8 of it.
+    try gs.int(u16, 4);
+    try gs.int(u16, 0);
+    try gs.int(u16, 1);
+    try gs.int(u16, 8);
+    // The subtable, at byte 22: format, coverage at 12, three sets.
+    try gs.int(u16, 1);
+    try gs.int(u16, 12);
+    try gs.int(u16, 3);
+    try gs.int(u16, 22);
+    try gs.int(u16, 32);
+    try gs.int(u16, 42);
+    // The coverage, at byte 12 of the subtable.
+    try gs.int(u16, 1);
+    try gs.int(u16, 3);
+    try gs.int(u16, 2);
+    try gs.int(u16, 3);
+    try gs.int(u16, 6);
+    // Each set: one ligature at byte 4 of it, with its glyph, the count
+    // of its parts, and the parts after the first one.
+    for ([_][]const u16{ &.{ 7, 2, 1 }, &.{ 8, 2, 4 } }) |lig| {
+        try gs.int(u16, 1);
+        try gs.int(u16, 4);
+        for (lig) |v| try gs.int(u16, v);
+    }
+    try gs.int(u16, 1);
+    try gs.int(u16, 4);
+    for ([_]u16{ 9, 3, 5, 3 }) |v| try gs.int(u16, v);
+
+    var px: [4]u8 = .{ 1, 2, 3, 255 };
+    const file = try @import("../base/png.zig").encode(gpa, .{ .width = 1, .height = 1, .pixels = &px });
+    defer gpa.free(file);
+    const tabs = try cbdtTables(gpa, file);
+    defer gpa.free(tabs.cblc);
+    defer gpa.free(tabs.cbdt);
+    var head: [54]u8 = @splat(0);
+    head[19] = 16;
+    var hhea: [36]u8 = @splat(0);
+    hhea[35] = 1;
+    const maxp = [_]u8{ 0, 1, 0, 0, 0, 10 };
+    const hmtx = [_]u8{ 0, 16, 0, 0 };
+    const data = try fontFile(gpa, &.{
+        .{ .tag = "head", .data = &head },
+        .{ .tag = "hhea", .data = &hhea },
+        .{ .tag = "maxp", .data = &maxp },
+        .{ .tag = "hmtx", .data = &hmtx },
+        .{ .tag = "cmap", .data = cmap.list.items },
+        .{ .tag = "GSUB", .data = gs.list.items },
+        .{ .tag = "CBLC", .data = tabs.cblc },
+        .{ .tag = "CBDT", .data = tabs.cbdt },
+    });
+    defer gpa.free(data);
+    const face = try ttf.Face.init(data);
+    try t.expectEqual(@as(u8, 1), face.lig_count);
+    try t.expectEqual(ttf.Face.Ligature{ .glyph = 7, .len = 2 }, face.ligature(&.{ 2, 1, 3 }).?);
+    try t.expectEqual(ttf.Face.Ligature{ .glyph = 9, .len = 3 }, face.ligature(&.{ 6, 5, 3 }).?);
+    try t.expect(face.ligature(&.{ 1, 2 }) == null);
+    try t.expect(face.ligature(&.{ 6, 5 }) == null);
+
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    try fonts.addFallback(data, 0);
+    const font = try fonts.get(.{ .size = 16 }, 1);
+    const Case = struct { text: []const u8, ids: []const u16 };
+    const cases = [_]Case{
+        // A flag, and a hand with a tone: one glyph each.
+        .{ .text = "\u{1F1FA}\u{1F1F8}", .ids = &.{7} },
+        .{ .text = "\u{1F44D}\u{1F3FD}", .ids = &.{8} },
+        // The variation selector is no part of the ligature.
+        .{ .text = "\u{1F469}\u{FE0F}\u{200D}\u{1F44D}", .ids = &.{9} },
+        // Then a tone on the last part: the ZWJ ligature has no tone, so
+        // the tone shows no glyph.
+        .{ .text = "\u{1F469}\u{200D}\u{1F44D}\u{1F3FD}", .ids = &.{9} },
+        // A sequence with no ligature: its parts, with no glyph for ZWJ.
+        .{ .text = "\u{1F44D}\u{200D}\u{1F469}", .ids = &.{ 3, 6 } },
+        // A flag pair that the face lacks: the two letters.
+        .{ .text = "\u{1F1F8}\u{1F1FA}", .ids = &.{ 1, 2 } },
+    };
+    for (cases) |c| {
+        errdefer std.debug.print("case: {s}\n", .{c.text});
+        var run = try shape_mod.shape(gpa, font, c.text);
+        defer run.deinit(gpa);
+        try t.expectEqual(c.ids.len, run.glyphs.len);
+        for (c.ids, run.glyphs, 0..) |id, g, k| {
+            try t.expectEqual(id, g.id);
+            try t.expectEqual(@as(u8, 1), g.face);
+            try t.expectEqual(@as(u32, 0), g.cluster);
+            // Each glyph has the advance of one em: 16 pixels.
+            try t.expectApproxEqAbs(@as(f32, @floatFromInt(k * 16)), g.x, 0.01);
+        }
+        try t.expectApproxEqAbs(@as(f32, @floatFromInt(c.ids.len * 16)), run.end_x, 0.01);
+    }
+}
