@@ -2,33 +2,46 @@
 
 A ztk window does not need an app in Tcl. ztk has `ztcl::wasm`, the WebAssembly engine of ztcl, so a program in a language that compiles to WebAssembly can make the widgets and get the events. The window is a native ztk window: the same widgets, the same renderer, and the same platform code as for a Tcl script.
 
-The repository [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos) has the proof: a hello app, a small spreadsheet, and a small vector drawing app, each written in Rust, in Go, and in JavaScript. One Tcl host script of 96 lines runs each of them. No app has Tcl code of its own.
+The repository [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos) has the proof: a hello app, a small spreadsheet, and a small vector drawing app, each written in Rust, in Go, and in JavaScript. One host script runs each of them. No app has Tcl code, and no app sends Tcl text.
 
 ## How it works
 
-A module sends Tk commands as text, and it gets each event as a call:
+The Tk API is a WebAssembly interface: an import module with the name `tk`. A module calls typed functions, and no Tcl text crosses the boundary. One file, `tk.wit`, defines the 91 functions, and a script makes the import layer of each language from it.
 
-| Direction | Function | What it does |
-|---|---|---|
-| The module calls the host | `env.tk_eval(ptr, len)` | Runs the text in the memory of the module as a Tcl script, such as `button .b -text Go`. |
-| The module calls the host | `env.tk_result(ptr, cap)` | Copies the result of the last command, or the arguments of an event, into the memory of the module. |
-| The host calls the module | `app_init()` | Builds the widgets, one time. |
-| The host calls the module | `app_event(id, len)` | Runs the callback with the number `id`. A `-command` option or a `bind` script names it with `wasm_event ID`. |
+| Part | In the interface |
+|---|---|
+| A widget, a canvas item, a variable, a font, a timer | A handle, one `i32` that the host gives. The module has no path name. |
+| A widget class | One function for each class, with the parent: `tk.button(parent)`, `tk.entry(parent)`, `tk.canvas(parent)`. |
+| An option | A typed call with the option as an enum: `tk.set_str`, `tk.set_int`, `tk.set_f64`, `tk.set_bool`, `tk.set_color`. A number goes as a number, and a color as `0xRRGGBBAA`. |
+| A callback | `tk.on_command(widget, id)`, `tk.bind(widget, event, id)`, and `tk.after(ms, id)`. The host calls the export `app_event(id)`, and the module reads the event with `tk.event_x()`, `tk.event_y()`, and `tk.event_key()`. |
+| The geometry | `tk.pack`, `tk.grid`, and `tk.place`, with numbers and enums. |
+| The canvas | `tk.canvas_rect(canvas, x1, y1, x2, y2)` gives an item handle, and `tk.item_move`, `tk.item_coords_set`, and `tk.item_set_color` change it. |
+| Each other Tk command | `tk.call(words)` with a list of words. A word needs no quoting. |
 
-A small library for each language hides the pointers. This is the hello app in Rust:
+A library for each language puts these imports in the form of the language. This is the hello app in Rust, in Go, and in JavaScript:
 
 ```rust
-#[no_mangle]
-pub extern "C" fn app_init() {
-    tk::eval("label .msg -text {Type a name.}");
-    tk::eval("entry .name -width 24");
-    let greet = tk::on(|_| {
-        let name = tk::eval(".name get");
-        tk::eval(&format!(".msg configure -text {}", tk::quote(&format!("Hello, {name}!"))));
-    });
-    tk::eval(&format!("button .greet -text Greet -command {{{greet}}}"));
-    tk::eval("pack .msg .name .greet -padx 16 -pady 8");
-}
+let root = tk::root().title("Hello from Rust");
+let msg = Label::new(root).text("Type a name.");
+let name = Entry::new(root).width(24);
+let greet = Button::new(root).text("Greet").on_click(move || {
+    msg.text(&format!("Hello, {}, from Rust!", name.get()));
+});
+```
+
+```go
+msg := tk.NewLabel(root, tk.Opts{Text: "Type a name."})
+name := tk.NewEntry(root, tk.Opts{Width: 24})
+greet := tk.NewButton(root, tk.Opts{Text: "Greet", Command: func() {
+	msg.SetText("Hello, " + name.Get() + ", from Go!")
+}})
+```
+
+```js
+const msg = new tk.Label(root, { text: "Type a name." });
+const name = new tk.Entry(root, { width: 24 });
+const greet = new tk.Button(root, { text: "Greet",
+    command: () => msg.configure({ text: `Hello, ${name.value}, from JavaScript!` }) });
 ```
 
 Run a module with the host script of the demos:
@@ -37,15 +50,17 @@ Run a module with the host script of the demos:
 ztk host/run.tcl dist/rust-sheet.wasm
 ```
 
+In the demos, a Tcl script of the host has the `tk` functions and the table of the handles. A version of the functions inside ztk, with no host script, is the next step.
+
 ## The languages
 
-| Language | Toolchain | Size of the spreadsheet module |
-|---|---|---|
-| Rust | `rustc` with the target `wasm32-unknown-unknown` | 76 KB |
-| Go | TinyGo with the target `wasm-unknown` | 79 KB |
-| JavaScript | QuickJS, built for `wasm32-wasi` with `zig cc`. The engine and the script are one module. | 895 KB |
+| Language | Toolchain | Size of the spreadsheet module | Start |
+|---|---|---|---|
+| Rust | `rustc` with the target `wasm32-unknown-unknown` | 70 KB | 16 ms |
+| Go | TinyGo with the target `wasm-unknown` | 75 KB | 15 ms |
+| JavaScript | QuickJS, built for `wasm32-wasi` with `zig cc`. The engine and the script are one module. | 926 KB | 66 ms |
 
-The sizes and the start times come from the demo repository, measured on x86-64 Linux. A headless run of the Rust spreadsheet needs 229 ms from the start of ztk to the first frame, and the same run with no module needs 71 ms.
+The sizes and the times come from the demo repository, measured with the released ztk 1.0.0-beta.3 on x86-64 Linux. The time is one headless run from the start of ztk to the first frame, and the same run with no module needs 4 ms.
 
 ## What a module can reach
 
@@ -53,6 +68,7 @@ A module has its linear memory and the imports that the host script gives it. Wi
 
 ## Limits
 
-- The checks of the demos (144, with clicks, drags, and typed text through `ztk::inject`) ran headless on x86-64 Linux, with ztk 1.0.0-beta.3. No check ran on macOS or on Windows.
-- Each call of `tk_eval` passes a text, and Tk makes a command from it. An app that sends a command for each small change pays that cost. The demos send the commands of one redraw as one script.
+- The checks of the demos (182, with clicks, drags, and typed text through `ztk::inject`) ran headless on x86-64 Linux, with the released ztk 1.0.0-beta.3. No check ran on macOS or on Windows.
+- The interface has the widgets and the functions that the demo apps use, and a set of common ones. It does not have images, menus, the ttk widgets, text tags, or dialogs yet. `tk.call` reaches them.
+- A typed call for each option is more calls than one script: the spreadsheet makes 406 calls at its start. Its start time is 16 ms.
 - The interface is the interface of the demos. ztk has no fixed API for it yet, so it can change.
