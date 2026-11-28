@@ -292,6 +292,7 @@ pub const App = struct {
         app.style_root = root_dir;
         app.loop = loop.Loop.init(app, app.platform.clock());
         app.platform.setLiveResize(.{ .ctx = app, .call = liveResize });
+        app.platform.setAccessTree(.{ .ctx = app, .call = accessTree });
         return app;
     }
 
@@ -302,6 +303,14 @@ pub const App = struct {
         app.handleEvent(.{ .resize = .{ .window = w, .size = size } });
         const top = app.topOfWindow(w) orelse return;
         _ = app.frame(top) catch |e| app.frameError(e);
+    }
+
+    /// The function of `setAccessTree`: the accessible nodes of the
+    /// window `w`, for the screen readers of the system.
+    fn accessTree(ctx: *anyopaque, w: *platform_mod.Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(platform_mod.AccessNode)) void {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const top = app.topOfWindow(w) orelse return;
+        @import("a11y.zig").collect(gpa, top, out) catch out.clearRetainingCapacity();
     }
 
     /// Adds the commands, the root widget, the render thread, and the theme.

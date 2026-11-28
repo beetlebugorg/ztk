@@ -52,6 +52,7 @@ const windialog = @import("windialog.zig");
 const winbox = @import("winbox.zig");
 const winstate = @import("winstate.zig");
 const winjump = @import("winjump.zig");
+const winuia = @import("winuia.zig");
 const winassoc = @import("winassoc.zig");
 const windrag = @import("windrag.zig");
 const wintaskbar = @import("wintaskbar.zig");
@@ -121,6 +122,9 @@ pub const Win32 = struct {
     opts: Options,
     inst: ?w32.HINSTANCE,
     queue: std.ArrayListUnmanaged(Event) = .empty,
+    /// The function of the core that lists the accessible nodes of a
+    /// window, for UI Automation.
+    access: ?plat.AccessTree = null,
     windows: std.ArrayListUnmanaged(*WinRec) = .empty,
     timer: w32.HANDLE,
     timer_armed: bool = false,
@@ -236,6 +240,7 @@ pub const Win32 = struct {
         .messageBox = vMessageBox,
         .setWindowState = vSetWindowState,
         .windowZoomed = vWindowZoomed,
+        .setAccessTree = vSetAccessTree,
         .reducedMotion = vReducedMotion,
         .winBackdrop = vWinBackdrop,
         .setWindowDark = vSetWindowDark,
@@ -351,6 +356,7 @@ pub const Win32 = struct {
             b.menus.dropBar(bar);
         }
         _ = w32.DestroyWindow(rec.hwnd);
+        if (b.access != null) winuia.disconnect(rec.hwnd);
         rec.thumbs.deinit();
         rec.icons.deinit();
         b.gpa.destroy(rec);
@@ -719,6 +725,10 @@ pub const Win32 = struct {
         const b = self(ptr);
         const owner: ?w32.HWND = if (opts.parent) |p| (if (b.recOf(p)) |r| r.hwnd else null) else null;
         return winbox.messageBox(b.gpa, opts, owner);
+    }
+
+    fn vSetAccessTree(ptr: *anyopaque, hook: plat.AccessTree) void {
+        self(ptr).access = hook;
     }
 
     fn vSetWindowState(ptr: *anyopaque, w: *Window, s: plat.WindowState) void {
@@ -1133,6 +1143,10 @@ pub const Win32 = struct {
         if (msg == 0x0111 and (wp >> 16) & 0xffff == wintaskbar.THBN_CLICKED) {
             b.push(.{ .thumb = .{ .window = rec.win, .index = @intCast(wp & 0xffff) } });
             return 0;
+        }
+        // UI Automation asks for the provider of the window.
+        if (msg == winuia.WM_GETOBJECT and @as(i32, @truncate(lp)) == winuia.root_object_id) {
+            if (b.access) |tree| return winuia.getObject(b.gpa, rec.hwnd, rec.win, tree, wp, lp);
         }
         if (msg == winhotkey.WM_HOTKEY) {
             b.push(.{ .hotkey = .{ .window = rec.win, .id = @intCast(wp) } });

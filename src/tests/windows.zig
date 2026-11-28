@@ -754,6 +754,152 @@ test "windows: the zoomed state maximizes a window that shows, and a hidden wind
     try t.expectEqual(false, p.windowZoomed(w).?);
 }
 
+test "windows: the UI Automation provider gives the nodes of a window, their types, names, and places" {
+    if (!enabled()) return;
+    const uia = @import("../platform/winuia.zig");
+    const plat_ = @import("../platform/platform.zig");
+    const Ole = struct {
+        extern "oleaut32" fn SysFreeString(s: ?[*:0]u16) callconv(.winapi) void;
+        extern "oleaut32" fn SafeArrayDestroy(a: *anyopaque) callconv(.winapi) i32;
+        extern "oleaut32" fn SafeArrayGetUBound(a: *anyopaque, dim: u32, out: *i32) callconv(.winapi) i32;
+    };
+    // The tree of the test: a window, a button, and a disabled check box
+    // with the focus. `short` drops the button.
+    const Fake = struct {
+        short: bool = false,
+        fn tree(ctx: *anyopaque, _: *plat_.Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat_.AccessNode)) void {
+            const f: *@This() = @ptrCast(@alignCast(ctx));
+            out.append(gpa, .{ .id = 1, .role = "window", .name = "", .rect = .{ .w = 200, .h = 100 }, .parent = null }) catch return;
+            if (!f.short) out.append(gpa, .{ .id = 0x1_0000_0002, .role = "button", .name = "OK", .rect = .{ .x = 10, .y = 20, .w = 30, .h = 40 }, .parent = 0 }) catch return;
+            out.append(gpa, .{ .id = 3, .role = "check box", .name = "Wrap", .rect = .{ .x = 50, .y = 20, .w = 60, .h = 40 }, .parent = 0, .disabled = true, .focused = true }) catch return;
+        }
+        fn name(s: *uia.Simple) ![]u8 {
+            var v: uia.VARIANT = .{};
+            try t.expectEqual(@as(i32, 0), s.vtbl.GetPropertyValue(s, uia.prop.name, &v));
+            try t.expectEqual(@as(u16, 8), v.vt);
+            defer Ole.SysFreeString(v.val.bstr);
+            return std.unicode.utf16LeToUtf8Alloc(t.allocator, std.mem.sliceTo(v.val.bstr.?, 0));
+        }
+        fn int(s: *uia.Simple, id: i32) !i32 {
+            var v: uia.VARIANT = .{};
+            try t.expectEqual(@as(i32, 0), s.vtbl.GetPropertyValue(s, id, &v));
+            return switch (v.vt) {
+                3 => v.val.int,
+                11 => v.val.boolean,
+                else => error.TestUnexpectedResult,
+            };
+        }
+    };
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    var fake: Fake = .{};
+    const tree: plat_.AccessTree = .{ .ctx = &fake, .call = Fake.tree };
+    try t.expect(o.b.platform().vtable.setAccessTree != null);
+    o.b.platform().setAccessTree(tree);
+    try t.expectEqual(@as(i32, 50000), uia.controlType("button"));
+    try t.expectEqual(@as(i32, 50025), uia.controlType("no such role"));
+
+    const root = uia.Provider.create(t.allocator, o.hwnd, o.w, tree, 1, true).?;
+    defer _ = root.release();
+    try t.expectEqual(@as(i32, 50032), try Fake.int(&root.simple, uia.prop.control_type));
+    // The window has the root interface, and the host provider of its handle.
+    var unknown: ?*anyopaque = null;
+    const iid_root = @import("../sys/com.zig").GUID.parse("620ce2a5-ab8f-40a9-86cb-de3c75599b58");
+    try t.expectEqual(@as(i32, 0), root.simple.vtbl.QueryInterface(&root.simple, &iid_root, &unknown));
+    _ = root.root.vtbl.Release(&root.root);
+    var host_provider: ?*anyopaque = null;
+    try t.expectEqual(@as(i32, 0), root.simple.vtbl.get_HostRawElementProvider(&root.simple, &host_provider));
+    try t.expect(host_provider != null);
+    @import("../sys/com.zig").release(host_provider.?);
+    var ids: ?*anyopaque = null;
+    try t.expectEqual(@as(i32, 0), root.fragment.vtbl.GetRuntimeId(&root.fragment, &ids));
+    try t.expect(ids == null);
+
+    // The first child is the button.
+    var first: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), root.fragment.vtbl.Navigate(&root.fragment, uia.nav.first_child, &first));
+    const button: *uia.Provider = @fieldParentPtr("fragment", first.?);
+    defer _ = button.release();
+    const button_name = try Fake.name(&button.simple);
+    defer t.allocator.free(button_name);
+    try t.expectEqualStrings("OK", button_name);
+    try t.expectEqual(@as(i32, 50000), try Fake.int(&button.simple, uia.prop.control_type));
+    try t.expectEqual(@as(i32, -1), try Fake.int(&button.simple, uia.prop.is_enabled));
+    try t.expectEqual(@as(i32, 0), try Fake.int(&button.simple, uia.prop.has_keyboard_focus));
+    try t.expect(root.simple.vtbl.QueryInterface(&button.simple, &iid_root, &unknown) < 0);
+    // The runtime id has 3 numbers.
+    try t.expectEqual(@as(i32, 0), button.fragment.vtbl.GetRuntimeId(&button.fragment, &ids));
+    var upper: i32 = 0;
+    _ = Ole.SafeArrayGetUBound(ids.?, 1, &upper);
+    try t.expectEqual(@as(i32, 2), upper);
+    _ = Ole.SafeArrayDestroy(ids.?);
+    // The rectangle: the client origin of the window on the screen, and
+    // the logical pixels times the scale.
+    var rect: uia.UiaRect = .{};
+    try t.expectEqual(@as(i32, 0), button.fragment.vtbl.get_BoundingRectangle(&button.fragment, &rect));
+    const scale: f64 = @as(f64, @floatFromInt(w32.GetDpiForWindow(o.hwnd))) / 96.0;
+    var origin: w32.POINT = .{ .x = 0, .y = 0 };
+    _ = w32.ClientToScreen(o.hwnd, &origin);
+    try t.expectEqual(@as(f64, @floatFromInt(origin.x)) + 10 * scale, rect.left);
+    try t.expectEqual(@as(f64, @floatFromInt(origin.y)) + 20 * scale, rect.top);
+    try t.expectEqual(30 * scale, rect.width);
+    try t.expectEqual(40 * scale, rect.height);
+
+    // The next sibling is the check box: disabled, with the focus. It has
+    // no next sibling, its previous sibling is the button, and its parent
+    // is the window.
+    var next: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), button.fragment.vtbl.Navigate(&button.fragment, uia.nav.next_sibling, &next));
+    const check: *uia.Provider = @fieldParentPtr("fragment", next.?);
+    defer _ = check.release();
+    try t.expectEqual(@as(i32, 50002), try Fake.int(&check.simple, uia.prop.control_type));
+    try t.expectEqual(@as(i32, 0), try Fake.int(&check.simple, uia.prop.is_enabled));
+    try t.expectEqual(@as(i32, -1), try Fake.int(&check.simple, uia.prop.has_keyboard_focus));
+    var none: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), check.fragment.vtbl.Navigate(&check.fragment, uia.nav.next_sibling, &none));
+    try t.expect(none == null);
+    var back: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), check.fragment.vtbl.Navigate(&check.fragment, uia.nav.previous_sibling, &back));
+    const again: *uia.Provider = @fieldParentPtr("fragment", back.?);
+    try t.expectEqual(button.id, again.id);
+    _ = again.release();
+    var up: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), check.fragment.vtbl.Navigate(&check.fragment, uia.nav.parent, &up));
+    const parent: *uia.Provider = @fieldParentPtr("fragment", up.?);
+    try t.expect(parent.is_root);
+    _ = parent.release();
+    var last: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), root.fragment.vtbl.Navigate(&root.fragment, uia.nav.last_child, &last));
+    const tail: *uia.Provider = @fieldParentPtr("fragment", last.?);
+    try t.expectEqual(check.id, tail.id);
+    _ = tail.release();
+
+    // The node at the middle of the button, and the node with the focus.
+    var hit: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), root.root.vtbl.ElementProviderFromPoint(&root.root, rect.left + rect.width / 2, rect.top + rect.height / 2, &hit));
+    const at: *uia.Provider = @fieldParentPtr("fragment", hit.?);
+    try t.expectEqual(button.id, at.id);
+    _ = at.release();
+    var focus: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), root.root.vtbl.GetFocus(&root.root, &focus));
+    const focused: *uia.Provider = @fieldParentPtr("fragment", focus.?);
+    try t.expectEqual(check.id, focused.id);
+    _ = focused.release();
+
+    // A widget that is gone: its provider gives UIA_E_ELEMENTNOTAVAILABLE,
+    // and the check box is the first child now.
+    fake.short = true;
+    var v: uia.VARIANT = .{};
+    try t.expectEqual(@as(i32, @bitCast(@as(u32, 0x80040201))), button.simple.vtbl.GetPropertyValue(&button.simple, uia.prop.name, &v));
+    var first2: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), root.fragment.vtbl.Navigate(&root.fragment, uia.nav.first_child, &first2));
+    const now: *uia.Provider = @fieldParentPtr("fragment", first2.?);
+    try t.expectEqual(check.id, now.id);
+    _ = now.release();
+}
+
 test "windows: a jump list of tasks builds, and the test drops it with no commit" {
     if (!enabled()) return;
     const jump = @import("../platform/winjump.zig");
