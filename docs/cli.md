@@ -25,7 +25,7 @@ usage: ztk [flags] script.tcl [arguments]
   --output NAME            with --direct: auto, vulkan, or framebuffer (vulkan is not available yet)
   --dark                   the dark color scheme
   --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
-  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file and channels are on)
+  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
   --root DIR               the folder of the file commands (default: the folder of the script)
   --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
   --version
