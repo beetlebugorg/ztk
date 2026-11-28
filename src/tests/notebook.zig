@@ -186,3 +186,25 @@ test "notebook: a page can be a sibling of the notebook, as in wish" {
     try t.expectEqualStrings(".x .y", try h.eval("list {*}[.f.n tabs] {*}[.f.p panes]"));
     try t.expectEqualStrings("can't add .f.z.q as slave of .f.n", try h.evalError(".f.n add .f.z.q"));
 }
+
+test "notebook: end is a place for insert and index, and no tab for the other subcommands" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // `select end` read the tab after the last one and ended the program
+    // (ztk#405). A notebook with no tab had the same read.
+    _ = try h.eval("ttk::notebook .empty; ttk::notebook .nb; frame .f; frame .g; .nb add .f -text one");
+    try expectCases(&h, &.{
+        .{ ".nb select end", "Invalid slave specification end" },
+        .{ ".empty select end", "Invalid slave specification end" },
+        .{ ".nb tab end", "Invalid slave specification end" },
+        .{ ".nb forget end", "Invalid slave specification end" },
+        .{ ".nb hide end", "Invalid slave specification end" },
+    });
+    try expectEvals(&h, &.{
+        .{ ".nb index end", "1" },
+        .{ ".empty index end", "0" },
+        .{ ".nb insert end .g -text two; .nb tabs", ".f .g" },
+        .{ ".nb select 1; .nb select", ".g" },
+    });
+}
