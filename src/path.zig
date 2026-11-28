@@ -80,11 +80,28 @@ pub fn inside(s: *const Shape, x: f32, y: f32) bool {
     return false;
 }
 
-const Cross = struct { x: f32, dir: i8 };
+/// A crossing of a sample line. `idx` is the place of its edge in the
+/// shape: two crossings at the same x keep the order of their edges.
+const Cross = struct { x: f32, dir: i8, idx: u32 };
 
 fn crossLess(_: void, a: Cross, b: Cross) bool {
-    return a.x < b.x;
+    return a.x < b.x or (a.x == b.x and a.idx < b.idx);
 }
+
+/// An edge of a contour that a sample line can cross, with the sign of
+/// its contour and its place in the shape.
+const Edge = struct {
+    a: Pt,
+    b: Pt,
+    y_min: f32,
+    y_max: f32,
+    sign: i8,
+    idx: u32,
+
+    fn first(_: void, x: Edge, y: Edge) bool {
+        return x.y_min < y.y_min;
+    }
+};
 
 /// Counts the sample points of each pixel in the span from `x0` to `x1`.
 /// A row of pixels has 4 sample points in each pixel, at the quarters.
@@ -142,6 +159,31 @@ pub fn fill(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
         }
         sg.* = if (area < 0) -1 else 1;
     }
+    // The edges in the order of their first row. A sample line reads
+    // only the edges that it can cross (the active ones): each edge
+    // comes in at its first line and goes out after its last. With a
+    // test of each edge for each line, a line of 20,000 points paid
+    // 1,600 lines times 40,000 edges for each frame.
+    const edges = try gpa.alloc(Edge, s.pts.items.len);
+    defer gpa.free(edges);
+    var edge_count: usize = 0;
+    start = 0;
+    for (s.ends.items, signs) |end, sg| {
+        const c = s.pts.items[start..end];
+        for (c, 0..) |a, i| {
+            const b = c[(i + 1) % c.len];
+            // A level edge, and an edge with a coordinate that is no
+            // number, cross no line.
+            if (!(a.y < b.y or b.y < a.y)) continue;
+            edges[edge_count] = .{ .a = a, .b = b, .y_min = @min(a.y, b.y), .y_max = @max(a.y, b.y), .sign = sg, .idx = @intCast(start + i) };
+            edge_count += 1;
+        }
+        start = end;
+    }
+    std.mem.sort(Edge, edges[0..edge_count], {}, Edge.first);
+    var next_edge: usize = 0;
+    var active: std.ArrayListUnmanaged(Edge) = .empty;
+    defer active.deinit(gpa);
     var crosses: std.ArrayListUnmanaged(Cross) = .empty;
     defer crosses.deinit(gpa);
     const base: f32 = @floatFromInt(ix0);
@@ -152,18 +194,24 @@ pub fn fill(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
         while (sub < 4) : (sub += 1) {
             const sy = @as(f32, @floatFromInt(y)) + (@as(f32, @floatFromInt(sub)) + 0.5) / 4;
             crosses.clearRetainingCapacity();
-            start = 0;
-            for (s.ends.items, signs) |end, sg| {
-                const c = s.pts.items[start..end];
-                start = end;
-                for (c, 0..) |a, i| {
-                    const b = c[(i + 1) % c.len];
-                    const up = a.y <= sy and b.y > sy;
-                    const down = b.y <= sy and a.y > sy;
-                    if (!up and !down) continue;
-                    const x = a.x + (sy - a.y) * (b.x - a.x) / (b.y - a.y);
-                    try crosses.append(gpa, .{ .x = x, .dir = if (up) sg else -sg });
+            while (next_edge < edge_count and edges[next_edge].y_min <= sy) : (next_edge += 1) {
+                try active.append(gpa, edges[next_edge]);
+            }
+            var k: usize = 0;
+            while (k < active.items.len) {
+                const e = active.items[k];
+                // The line is at or past the end of the edge: no later
+                // line crosses it.
+                if (!(e.y_max > sy)) {
+                    _ = active.swapRemove(k);
+                    continue;
                 }
+                k += 1;
+                const a = e.a;
+                const b = e.b;
+                const up = a.y <= sy and b.y > sy;
+                const x = a.x + (sy - a.y) * (b.x - a.x) / (b.y - a.y);
+                try crosses.append(gpa, .{ .x = x, .dir = if (up) e.sign else -e.sign, .idx = e.idx });
             }
             std.mem.sort(Cross, crosses.items, {}, crossLess);
             var wn: i32 = 0;
@@ -195,7 +243,7 @@ pub fn fill(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
                         .border_color = .{ 0, 0, 0, 0 },
                         .uv = .{ 0, 0, 0, 0 },
                         .params = .{ 0, 0, 0, opacity },
-                        .kind = @intFromEnum(scene.Kind.box),
+                        .kind = @backingInt(scene.Kind.box),
                     });
                 }
                 run_start = x;
@@ -229,4 +277,131 @@ test "path: two contours that overlap with opposite turns are a union" {
     try testing.expect(inside(&s, 4.5, 4.5));
     try testing.expect(inside(&s, 1.5, 4.5));
     try testing.expect(!inside(&s, 9.5, 4.5));
+}
+
+/// The fill with a test of each edge for each sample line, as `fill` was
+/// before the table of active edges. The tests compare the two.
+fn fillAllEdges(gpa: std.mem.Allocator, s: *const Shape, clip: [4]f32, cov_out: *std.ArrayListUnmanaged(u8)) !void {
+    var x0: f32 = std.math.inf(f32);
+    var y0: f32 = std.math.inf(f32);
+    var x1: f32 = -std.math.inf(f32);
+    var y1: f32 = -std.math.inf(f32);
+    for (s.pts.items) |p| {
+        x0 = @min(x0, p.x);
+        y0 = @min(y0, p.y);
+        x1 = @max(x1, p.x);
+        y1 = @max(y1, p.y);
+    }
+    const ix0: i32 = @intFromFloat(@max(@floor(x0), clip[0]));
+    const iy0: i32 = @intFromFloat(@max(@floor(y0), clip[1]));
+    const ix1: i32 = @intFromFloat(@min(@ceil(x1), clip[0] + clip[2]));
+    const iy1: i32 = @intFromFloat(@min(@ceil(y1), clip[1] + clip[3]));
+    const width: usize = @intCast(ix1 - ix0);
+    const cov = try gpa.alloc(u8, width);
+    defer gpa.free(cov);
+    const Old = struct { x: f32, dir: i8 };
+    var crosses: std.ArrayListUnmanaged(Old) = .empty;
+    defer crosses.deinit(gpa);
+    var y = iy0;
+    while (y < iy1) : (y += 1) {
+        @memset(cov, 0);
+        var sub: u8 = 0;
+        while (sub < 4) : (sub += 1) {
+            const sy = @as(f32, @floatFromInt(y)) + (@as(f32, @floatFromInt(sub)) + 0.5) / 4;
+            crosses.clearRetainingCapacity();
+            var start: u32 = 0;
+            for (s.ends.items) |end| {
+                const c = s.pts.items[start..end];
+                start = end;
+                var area: f32 = 0;
+                for (c, 0..) |a, i| {
+                    const b = c[(i + 1) % c.len];
+                    area += a.x * b.y - b.x * a.y;
+                }
+                const sg: i8 = if (area < 0) -1 else 1;
+                for (c, 0..) |a, i| {
+                    const b = c[(i + 1) % c.len];
+                    const up = a.y <= sy and b.y > sy;
+                    const down = b.y <= sy and a.y > sy;
+                    if (!up and !down) continue;
+                    try crosses.append(gpa, .{ .x = a.x + (sy - a.y) * (b.x - a.x) / (b.y - a.y), .dir = if (up) sg else -sg });
+                }
+            }
+            std.mem.sort(Old, crosses.items, {}, struct {
+                fn less(_: void, a: Old, b: Old) bool {
+                    return a.x < b.x;
+                }
+            }.less);
+            var wn: i32 = 0;
+            var span_x: f32 = 0;
+            for (crosses.items) |c| {
+                const prev = wn;
+                wn += c.dir;
+                if (prev == 0 and wn != 0) span_x = c.x;
+                if (prev != 0 and wn == 0) addSpan(cov, @floatFromInt(ix0), span_x, c.x);
+            }
+        }
+        try cov_out.appendSlice(gpa, cov);
+    }
+}
+
+test "path: the fill with the table of active edges gives the coverage of the fill with each edge" {
+    const gpa = testing.allocator;
+    var prng = std.Random.DefaultPrng.init(408);
+    const r = prng.random();
+    const clip = [4]f32{ 0, 0, 64, 48 };
+    var round: usize = 0;
+    while (round < 200) : (round += 1) {
+        var s: Shape = .{};
+        defer s.deinit(gpa);
+        // 1 to 4 contours of 3 to 40 points. A part of the points is on
+        // a grid of quarters, so some edges are level, some meet a
+        // sample line at their end, and some crossings have the same x.
+        // A part is outside the clip.
+        var contours = 1 + r.uintLessThan(usize, 4);
+        while (contours > 0) : (contours -= 1) {
+            var pts: [40]Pt = undefined;
+            const n = 3 + r.uintLessThan(usize, 38);
+            for (pts[0..n]) |*p| {
+                if (r.boolean()) {
+                    p.* = .{ .x = @as(f32, @floatFromInt(r.intRangeAtMost(i32, -40, 400))) / 4 - 8, .y = @as(f32, @floatFromInt(r.intRangeAtMost(i32, -40, 300))) / 8 - 6 };
+                } else {
+                    p.* = .{ .x = r.float(f32) * 80 - 8, .y = r.float(f32) * 60 - 6 };
+                }
+            }
+            try s.contour(gpa, pts[0..n]);
+        }
+        var want: std.ArrayListUnmanaged(u8) = .empty;
+        defer want.deinit(gpa);
+        try fillAllEdges(gpa, &s, clip, &want);
+        // The coverage of `fill`, from its quads.
+        var q: std.ArrayListUnmanaged(scene.Quad) = .empty;
+        defer q.deinit(gpa);
+        try fill(gpa, &q, &s, clip, .{ 1, 1, 1, 1 }, 1);
+        var x0: f32 = std.math.inf(f32);
+        var y0: f32 = std.math.inf(f32);
+        var x1: f32 = -std.math.inf(f32);
+        for (s.pts.items) |p| {
+            x0 = @min(x0, p.x);
+            y0 = @min(y0, p.y);
+            x1 = @max(x1, p.x);
+        }
+        const ix0: usize = @intFromFloat(@max(@floor(x0), clip[0]));
+        const iy0: usize = @intFromFloat(@max(@floor(y0), clip[1]));
+        const width = @as(usize, @intFromFloat(@min(@ceil(x1), clip[0] + clip[2]))) - ix0;
+        const got = try gpa.alloc(u8, want.items.len);
+        defer gpa.free(got);
+        @memset(got, 0);
+        for (q.items) |quad| {
+            const qx: usize = @intFromFloat(quad.rect[0]);
+            const qy: usize = @intFromFloat(quad.rect[1]);
+            const qw: usize = @intFromFloat(quad.rect[2]);
+            const level: u8 = @intFromFloat(@round(quad.fill[3] * 16));
+            for (0..qw) |i| got[(qy - iy0) * width + (qx - ix0) + i] = level;
+        }
+        testing.expectEqualSlices(u8, want.items, got) catch |e| {
+            std.debug.print("round {d}\n", .{round});
+            return e;
+        };
+    }
 }
