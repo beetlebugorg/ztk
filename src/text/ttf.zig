@@ -286,6 +286,10 @@ pub const Face = struct {
     mark_count: u8 = 0,
     /// The table of color bitmaps of Apple (`sbix`), or empty.
     sbix: []const u8 = &.{},
+    /// The color bitmaps of Google: the locations (`CBLC`) and the data
+    /// (`CBDT`), or empty.
+    cblc: []const u8 = &.{},
+    cbdt: []const u8 = &.{},
     family_buf: [64]u8 = undefined,
     family_len: u8 = 0,
 
@@ -330,8 +334,14 @@ pub const Face = struct {
         const maxp = (try table(data, dir, "maxp")) orelse return error.BadFont;
         const hmtx = (try table(data, dir, "hmtx")) orelse return error.BadFont;
         const cmap = (try table(data, dir, "cmap")) orelse return error.BadFont;
-        const loca = (try table(data, dir, "loca")) orelse return error.BadFont;
-        const glyf = (try table(data, dir, "glyf")) orelse {
+        // A face with color bitmaps only (`CBDT` and `CBLC`) has no
+        // outlines: each glyph then has an empty outline.
+        const cblc = try table(data, dir, "CBLC");
+        const cbdt = try table(data, dir, "CBDT");
+        const bitmaps = cblc != null and cbdt != null;
+        const loca: []const u8 = (try table(data, dir, "loca")) orelse if (bitmaps) &.{} else return error.BadFont;
+        const glyf: []const u8 = (try table(data, dir, "glyf")) orelse blk: {
+            if (bitmaps) break :blk &.{};
             if ((try table(data, dir, "CFF ")) != null) return error.Unsupported;
             return error.BadFont;
         };
@@ -354,7 +364,11 @@ pub const Face = struct {
         if (f.units_per_em < 16 or f.units_per_em > 16384) return error.BadFont;
         if (f.num_hmetrics == 0 or @as(usize, f.num_hmetrics) * 4 > hmtx.len) return error.BadFont;
         const loca_entries = @as(usize, f.glyph_count) + 1;
-        if (loca_entries * (if (f.loca_long) @as(usize, 4) else 2) > loca.len) return error.BadFont;
+        if (glyf.len > 0 and loca_entries * (if (f.loca_long) @as(usize, 4) else 2) > loca.len) return error.BadFont;
+        if (bitmaps) {
+            f.cblc = cblc.?;
+            f.cbdt = cbdt.?;
+        }
         try f.chooseCmap(cmap);
         if (try table(data, dir, "GPOS")) |g| {
             f.gpos = g;
@@ -442,14 +456,102 @@ pub const Face = struct {
 
     /// True when the face has color images in place of outlines.
     pub fn hasColor(f: *const Face) bool {
-        return f.sbix.len > 0;
+        return f.sbix.len > 0 or f.cblc.len > 0;
     }
 
     /// The color image of `glyph` from the smallest strike with `want`
     /// pixels in one em or more, or from the largest strike. Null when
     /// the glyph has no image.
     pub fn colorImage(f: *const Face, glyph: u16, want: u16) ?ColorImage {
-        return f.sbixImage(glyph, want) catch null;
+        if (f.sbix.len > 0) return f.sbixImage(glyph, want) catch null;
+        return f.cbdtImage(glyph, want) catch null;
+    }
+
+    /// `CBLC` has a version (4 bytes), the count of strikes, and one
+    /// record of 48 bytes for each strike: the offset of its array of
+    /// index subtables, the count of them at byte 8, the first and the
+    /// last glyph at bytes 40 and 42, and the pixels in one em at byte 45.
+    /// An entry of the array has a first and a last glyph and the offset
+    /// of its subtable from the array. A subtable has an index format, an
+    /// image format, and the offset of its images in `CBDT`:
+    ///
+    /// - index format 1: one 32-bit offset for each glyph, and one end.
+    /// - index format 2: one image size, and the metrics of each glyph.
+    /// - index format 3: as format 1 with 16-bit offsets.
+    ///
+    /// The image formats: 17 has small metrics (5 bytes: height, width,
+    /// x bearing, y bearing, advance), a length, and a PNG file. 18 has
+    /// big metrics (8 bytes, the same first four). 19 has a length and a
+    /// PNG file, with the metrics of index format 2. The y bearing is the
+    /// top of the image above the baseline.
+    fn cbdtImage(f: *const Face, glyph: u16, want: u16) Err!?ColorImage {
+        const c = f.cblc;
+        if (c.len == 0) return null;
+        const count = @min(try be32(c, 4), 64);
+        // The strike: the smallest one that is large enough and has the
+        // glyph, or the largest one that has it.
+        var best: ?usize = null;
+        var ppem: u16 = 0;
+        var i: usize = 0;
+        while (i < count) : (i += 1) {
+            const rec = 8 + i * 48;
+            if (glyph < try be16(c, rec + 40) or glyph > try be16(c, rec + 42)) continue;
+            const p: u16 = try u8at(c, rec + 45);
+            const better = if (best == null) true else if (ppem < want) p > ppem else p >= want and p < ppem;
+            if (better and p > 0) {
+                best = rec;
+                ppem = p;
+            }
+        }
+        const rec = best orelse return null;
+        const array: usize = try be32(c, rec);
+        const subs = @min(try be32(c, rec + 8), 4096);
+        var k: usize = 0;
+        while (k < subs) : (k += 1) {
+            const e = array + k * 8;
+            const first = try be16(c, e);
+            if (glyph < first or glyph > try be16(c, e + 2)) continue;
+            const sub: usize = array + try be32(c, e + 4);
+            const index_format = try be16(c, sub);
+            const image_format = try be16(c, sub + 2);
+            const images: usize = try be32(c, sub + 4);
+            const n: usize = glyph - first;
+            var at: usize = undefined;
+            var big: ?usize = null;
+            switch (index_format) {
+                1 => {
+                    const a: usize = try be32(c, sub + 8 + n * 4);
+                    if (a == try be32(c, sub + 12 + n * 4)) return null;
+                    at = images + a;
+                },
+                2 => {
+                    at = images + n * @as(usize, try be32(c, sub + 8));
+                    big = sub + 12;
+                },
+                3 => {
+                    const a: usize = try be16(c, sub + 8 + n * 2);
+                    if (a == try be16(c, sub + 10 + n * 2)) return null;
+                    at = images + a;
+                },
+                else => return null,
+            }
+            const d = f.cbdt;
+            // The place of the metrics (height, width, x bearing, y
+            // bearing) and of the length of the file.
+            const metrics: struct { table: []const u8, at: usize }, const len_at: usize = switch (image_format) {
+                17 => .{ .{ .table = d, .at = at }, at + 5 },
+                18 => .{ .{ .table = d, .at = at }, at + 8 },
+                19 => .{ .{ .table = c, .at = big orelse return null }, at },
+                else => return null,
+            };
+            const height: i16 = try u8at(metrics.table, metrics.at);
+            const x: i8 = @bitCast(try u8at(metrics.table, metrics.at + 2));
+            const y: i8 = @bitCast(try u8at(metrics.table, metrics.at + 3));
+            const len: usize = try be32(d, len_at);
+            if (len_at + 4 + len > d.len) return error.BadFont;
+            return .{ .png = d[len_at + 4 ..][0..len], .ppem = ppem, .x = x, .y = @as(i16, y) - height };
+        }
+        return null;
     }
 
     /// `sbix`: a version and flags (4 bytes), the count of strikes, and
@@ -788,6 +890,7 @@ pub const Face = struct {
 
     pub fn glyphData(f: *const Face, glyph: u16) Err![]const u8 {
         if (glyph >= f.glyph_count) return error.BadFont;
+        if (f.glyf.len == 0) return &.{};
         const a: usize, const b: usize = if (f.loca_long)
             .{ try be32(f.loca, @as(usize, glyph) * 4), try be32(f.loca, @as(usize, glyph) * 4 + 4) }
         else

@@ -58,20 +58,38 @@ const usage =
 /// left out with no message.
 fn loadEmojiFont(io: Io, app: *ztk.App, from_env: ?[]const u8) void {
     if (app.fonts.system != null) return;
-    const path = from_env orelse switch (@import("builtin").os.tag) {
-        .macos => "/System/Library/Fonts/Apple Color Emoji.ttc",
+    // The file of Noto Color Emoji in the packages of Debian and Ubuntu,
+    // Arch, and Fedora.
+    const linux_files = [_][]const u8{
+        "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+        "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+        "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf",
+        "/usr/share/fonts/google-noto-emoji/NotoColorEmoji.ttf",
+    };
+    const files: []const []const u8 = if (from_env) |p| &.{p} else switch (@import("builtin").os.tag) {
+        .macos => &.{"/System/Library/Fonts/Apple Color Emoji.ttc"},
+        .linux => &linux_files,
         else => return,
     };
-    if (path.len == 0 or !std.fs.path.isAbsolute(path)) return;
-    const file = Io.Dir.openFileAbsolute(io, path, .{}) catch return;
-    const st = file.stat(io) catch return file.close(io);
-    const len = std.math.cast(usize, st.size) orelse return file.close(io);
-    if (len == 0) return file.close(io);
-    var map = file.createMemoryMap(io, .{ .len = len, .protection = .{ .read = true, .write = false }, .populate = false }) catch return file.close(io);
-    app.fonts.addFallback(map.memory, 0) catch {
-        map.destroy(io);
-        file.close(io);
-    };
+    for (files) |path| {
+        if (mapEmojiFont(io, app, path)) return;
+    }
+}
+
+/// Maps one font file as a fallback face. False when the file is not
+/// there or the font parser does not read it.
+fn mapEmojiFont(io: Io, app: *ztk.App, path: []const u8) bool {
+    if (path.len == 0 or !std.fs.path.isAbsolute(path)) return false;
+    const file = Io.Dir.openFileAbsolute(io, path, .{}) catch return false;
+    const len = if (file.stat(io)) |st| std.math.cast(usize, st.size) orelse 0 else |_| 0;
+    if (len > 0) {
+        if (file.createMemoryMap(io, .{ .len = len, .protection = .{ .read = true, .write = false }, .populate = false })) |m| {
+            var map = m;
+            if (app.fonts.addFallback(map.memory, 0)) |_| return true else |_| map.destroy(io);
+        } else |_| {}
+    }
+    file.close(io);
+    return false;
 }
 
 fn write(ctx: ?*anyopaque, bytes: []const u8) void {
