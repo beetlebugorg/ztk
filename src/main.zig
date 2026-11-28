@@ -478,12 +478,16 @@ pub fn main(init: std.process.Init) !void {
         } else app.run() catch |e| {
             const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
             err.print("{s}\n", .{msg}) catch {};
+            var hint_buf: [128]u8 = undefined;
+            if (ztk.capabilityHint(&hint_buf, msg)) |h| err.print("{s}", .{h}) catch {};
             status = 1;
         };
     } else |e| {
         out.flush() catch {};
         const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
         err.print("{s}\n", .{msg}) catch {};
+        var hint_buf: [128]u8 = undefined;
+        if (ztk.capabilityHint(&hint_buf, msg)) |h| err.print("{s}", .{h}) catch {};
         status = 1;
     }
     app.render.flush();
