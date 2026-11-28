@@ -92,6 +92,12 @@ fn decodeImage(gpa: std.mem.Allocator, r: *Reader, global: []const u8, transpare
     // The limit of the PNG decoder: 32,768 pixels on each side.
     if (w == 0 or h == 0 or w > 1 << 15 or h > 1 << 15) return error.BadGif;
     const count = @as(usize, w) * h;
+    // A code of the LZW data has 3 bits or more and gives 4,096 pixels at
+    // most. A large image whose data cannot have that many pixels is no
+    // image: a file of 35 bytes with a size of 32,768 by 32,768 asked for
+    // 5 GiB. A small image with short data keeps the pixels that it has.
+    const most = ((r.b.len - r.pos) *| 8 / 3) *| 4096;
+    if (count > most and count > 1 << 22) return error.BadGif;
     const index = try gpa.alloc(u8, count);
     defer gpa.free(index);
     @memset(index, 0);
