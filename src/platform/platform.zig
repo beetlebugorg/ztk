@@ -137,6 +137,14 @@ pub const AccessNode = struct {
     focused: bool = false,
 };
 
+/// The text value of an accessible node. The text of a password field
+/// (an entry with `-show`) is empty, so a screen reader does not read it.
+pub const AccessValue = struct {
+    text: []u8,
+    read_only: bool = false,
+    password: bool = false,
+};
+
 /// The function of `setAccessTree`: adds the nodes of `w` to `out`, the
 /// window first. The list is in memory of `gpa`.
 pub const AccessTree = struct {
@@ -146,6 +154,13 @@ pub const AccessTree = struct {
     /// button, a check box, or a radio button. False when the window has
     /// no such node or the node has no action.
     act: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) bool = null,
+    /// The text value of the node `id` of `w`, in memory of `gpa`: the
+    /// text of an entry, a combobox, or a spinbox. Null when the window
+    /// has no such node or the node has no value.
+    value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, gpa: std.mem.Allocator) ?AccessValue = null,
+    /// Sets the text value of the node. False for a node with no value
+    /// and for a node that does not take a change.
+    set_value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, text: []const u8) bool = null,
 };
 
 /// The id of one tray icon. 0 is no tray.

@@ -32,8 +32,13 @@
 //! tool. `focusChanged` raises the focus event of UI Automation for a
 //! node while a client listens: Narrator follows the focus with it.
 //!
-//! Not here yet: the patterns `Value`, `RangeValue`, and `Text`, the
-//! events of a changed name or state, and the items of a list.
+//! An entry, a combobox, and a spinbox have the pattern `Value`: the
+//! text of the widget from the `value` function of the core, and a new
+//! text through `set_value`. A password field (an entry with `-show`)
+//! has the property `IsPassword` and an empty value.
+//!
+//! Not here yet: the patterns `RangeValue` and `Text`, the events of a
+//! changed name or state, and the items of a list.
 //!
 //! The interfaces, the ids, and the structures follow
 //! `UIAutomationCore.h` and `UIAutomationClient.h` of the Windows SDK
@@ -53,6 +58,7 @@ const E_NOINTERFACE: HRESULT = @bitCast(@as(u32, 0x80004002));
 const E_OUTOFMEMORY: HRESULT = @bitCast(@as(u32, 0x8007000E));
 const UIA_E_ELEMENTNOTAVAILABLE: HRESULT = @bitCast(@as(u32, 0x80040201));
 const UIA_E_ELEMENTNOTENABLED: HRESULT = @bitCast(@as(u32, 0x80040200));
+const E_INVALIDARG: HRESULT = @bitCast(@as(u32, 0x80070057));
 
 const IID_IUnknown = GUID.parse("00000000-0000-0000-c000-000000000046");
 const IID_Simple = GUID.parse("d6dd68d1-86fd-4332-8666-9abedea2d24c");
@@ -60,10 +66,12 @@ const IID_Fragment = GUID.parse("f7063da8-8359-439c-9297-bbc5299a7d87");
 const IID_FragmentRoot = GUID.parse("620ce2a5-ab8f-40a9-86cb-de3c75599b58");
 const IID_Invoke = GUID.parse("54fcb24b-e18e-47a2-b4d3-eccbe77599a2");
 const IID_Toggle = GUID.parse("56d00bd0-c4f4-433c-a836-1a52a57e0892");
+const IID_Value = GUID.parse("c7935180-6fb3-4201-b174-7df73adbf64a");
 
 pub const pattern = struct {
     pub const invoke: i32 = 10000;
     pub const toggle: i32 = 10015;
+    pub const value: i32 = 10002;
 };
 const focus_changed_event: i32 = 20005;
 
@@ -90,6 +98,9 @@ pub const prop = struct {
     pub const automation_id: i32 = 30011;
     pub const is_control_element: i32 = 30016;
     pub const is_content_element: i32 = 30017;
+    pub const is_password: i32 = 30019;
+    pub const value: i32 = 30045;
+    pub const value_is_read_only: i32 = 30046;
 };
 
 const VT_EMPTY: u16 = 0;
@@ -191,6 +202,15 @@ const ToggleVtbl = extern struct {
 };
 const invoke_vtbl: InvokeVtbl = .{};
 const toggle_vtbl: ToggleVtbl = .{};
+const ValueVtbl = extern struct {
+    QueryInterface: *const fn (*ValueIface, *const GUID, *?*anyopaque) callconv(.winapi) HRESULT = valueQI,
+    AddRef: *const fn (*ValueIface) callconv(.winapi) u32 = valueAddRef,
+    Release: *const fn (*ValueIface) callconv(.winapi) u32 = valueRelease,
+    SetValue: *const fn (*ValueIface, ?[*:0]const u16) callconv(.winapi) HRESULT = valueSet,
+    get_Value: *const fn (*ValueIface, *?[*:0]u16) callconv(.winapi) HRESULT = valueGet,
+    get_IsReadOnly: *const fn (*ValueIface, *i32) callconv(.winapi) HRESULT = valueReadOnly,
+};
+const value_vtbl: ValueVtbl = .{};
 const simple_vtbl: SimpleVtbl = .{};
 const fragment_vtbl: FragmentVtbl = .{};
 const root_vtbl: RootVtbl = .{};
@@ -202,6 +222,7 @@ pub const Fragment = extern struct { vtbl: *const FragmentVtbl = &fragment_vtbl 
 pub const Root = extern struct { vtbl: *const RootVtbl = &root_vtbl };
 pub const Invoke = extern struct { vtbl: *const InvokeVtbl = &invoke_vtbl };
 pub const Toggle = extern struct { vtbl: *const ToggleVtbl = &toggle_vtbl };
+pub const ValueIface = extern struct { vtbl: *const ValueVtbl = &value_vtbl };
 
 pub const Provider = struct {
     simple: Simple = .{},
@@ -209,6 +230,7 @@ pub const Provider = struct {
     root: Root = .{},
     invoke: Invoke = .{},
     toggle: Toggle = .{},
+    value: ValueIface = .{},
     refs: u32 = 1,
     gpa: std.mem.Allocator,
     hwnd: w32.HWND,
@@ -248,6 +270,8 @@ pub const Provider = struct {
             out.* = &p.invoke;
         } else if (std.meta.eql(iid.*, IID_Toggle)) {
             out.* = &p.toggle;
+        } else if (std.meta.eql(iid.*, IID_Value)) {
+            out.* = &p.value;
         } else {
             out.* = null;
             return E_NOINTERFACE;
@@ -337,7 +361,7 @@ fn providerOptions(_: *Simple, out: *i32) callconv(.winapi) HRESULT {
 fn patternProvider(s: *Simple, id: i32, out: *?*anyopaque) callconv(.winapi) HRESULT {
     const p = ofSimple(s);
     out.* = null;
-    if (id != pattern.invoke and id != pattern.toggle) return S_OK;
+    if (id != pattern.invoke and id != pattern.toggle and id != pattern.value) return S_OK;
     var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
     defer snap.deinit(p);
     const role = snap.node().role;
@@ -346,6 +370,8 @@ fn patternProvider(s: *Simple, id: i32, out: *?*anyopaque) callconv(.winapi) HRE
         out.* = &p.invoke;
     } else if (id == pattern.toggle and eql(u8, role, "check box")) {
         out.* = &p.toggle;
+    } else if (id == pattern.value and hasValue(role) and p.tree.value != null) {
+        out.* = &p.value;
     } else return S_OK;
     _ = p.addRef();
     return S_OK;
@@ -441,6 +467,16 @@ fn propertyValue(s: *Simple, id: i32, out: *VARIANT) callconv(.winapi) HRESULT {
             out.* = boolean(focusable(n.role) and !n.disabled);
         },
         prop.is_control_element, prop.is_content_element => out.* = boolean(true),
+        prop.value, prop.value_is_read_only, prop.is_password => if (hasValue(n.role)) {
+            if (valueOf(p)) |val| {
+                defer p.gpa.free(val.text);
+                out.* = switch (id) {
+                    prop.value => .{ .vt = VT_BSTR, .val = .{ .bstr = bstr(p.gpa, val.text) orelse return E_OUTOFMEMORY } },
+                    prop.value_is_read_only => boolean(val.read_only),
+                    else => boolean(val.password),
+                };
+            }
+        },
         else => {},
     }
     return S_OK;
@@ -451,6 +487,64 @@ fn hostProvider(s: *Simple, out: *?*anyopaque) callconv(.winapi) HRESULT {
     out.* = null;
     if (!p.is_root) return S_OK;
     return UiaHostProviderFromHwnd(p.hwnd, out);
+}
+
+// ---- IValueProvider ----
+
+fn ofValue(v: *ValueIface) *Provider {
+    return @fieldParentPtr("value", v);
+}
+fn valueQI(v: *ValueIface, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    return ofValue(v).query(iid, out);
+}
+fn valueAddRef(v: *ValueIface) callconv(.winapi) u32 {
+    return ofValue(v).addRef();
+}
+fn valueRelease(v: *ValueIface) callconv(.winapi) u32 {
+    return ofValue(v).release();
+}
+
+/// True for a role whose widget has a text value.
+fn hasValue(role: []const u8) bool {
+    for ([_][]const u8{ "text field", "combo box", "spin button" }) |r| {
+        if (std.mem.eql(u8, r, role)) return true;
+    }
+    return false;
+}
+
+/// The value of the node from the core, in memory of `p.gpa`, or null
+/// for a node that is gone or has no value.
+fn valueOf(p: *Provider) ?plat.AccessValue {
+    const f = p.tree.value orelse return null;
+    return f(p.tree.ctx, p.win, p.id, p.gpa);
+}
+
+fn valueSet(v: *ValueIface, text: ?[*:0]const u16) callconv(.winapi) HRESULT {
+    const p = ofValue(v);
+    const f = p.tree.set_value orelse return UIA_E_ELEMENTNOTENABLED;
+    const wide = std.mem.sliceTo(text orelse return E_INVALIDARG, 0);
+    const utf8 = std.unicode.utf16LeToUtf8Alloc(p.gpa, wide) catch return E_INVALIDARG;
+    defer p.gpa.free(utf8);
+    return if (f(p.tree.ctx, p.win, p.id, utf8)) S_OK else UIA_E_ELEMENTNOTENABLED;
+}
+
+/// The text of the value. A password field gives an empty text.
+fn valueGet(v: *ValueIface, out: *?[*:0]u16) callconv(.winapi) HRESULT {
+    const p = ofValue(v);
+    out.* = null;
+    const val = valueOf(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer p.gpa.free(val.text);
+    out.* = bstr(p.gpa, val.text) orelse return E_OUTOFMEMORY;
+    return S_OK;
+}
+
+fn valueReadOnly(v: *ValueIface, out: *i32) callconv(.winapi) HRESULT {
+    const p = ofValue(v);
+    out.* = 1;
+    const val = valueOf(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer p.gpa.free(val.text);
+    out.* = @intFromBool(val.read_only);
+    return S_OK;
 }
 
 // ---- IRawElementProviderFragment ----
