@@ -8,12 +8,14 @@
 //! characters, so `line.char` indexes need no search of the text.
 //!
 //! An insert splits one line at the position and puts the new lines into
-//! the array with one move of the line records. A delete joins the first
-//! and the last line of the range and frees the lines between them. So
-//! an edit costs the length of the changed lines plus one move of the
-//! records of the lines after it, and a key in a buffer of 10,000 lines
-//! moves only the records. A line of ASCII text maps a character to a
-//! byte with no scan.
+//! the array. A delete joins the first and the last line of the range
+//! and frees the lines between them. The array is a gap buffer (`Lines`):
+//! the free records are one run at the place of the last edit, so an
+//! edit moves the records between that place and its own place, and
+//! edits near each other move few records. With one array of records
+//! and no gap, each insert at the first line moved the records of each
+//! later line. A line of ASCII text maps a character to a byte with no
+//! scan.
 //!
 //! A mark is a position with a gravity. An insert at a mark moves the
 //! mark to the end of the new text when its gravity is right. A delete
@@ -52,6 +54,68 @@ pub const Line = struct {
 
     fn ascii(l: *const Line) bool {
         return l.bytes.items.len == l.chars;
+    }
+};
+
+/// The line records as a gap buffer: `buf` has the records before the
+/// gap, the gap of `gap_len` free records at `gap`, and the records
+/// after it. Line `i` is `buf[i]` before the gap and `buf[i + gap_len]`
+/// after it. A pointer from `at` is valid until the next insert or
+/// remove.
+pub const Lines = struct {
+    buf: []Line = &.{},
+    gap: usize = 0,
+    gap_len: usize = 0,
+
+    pub fn len(l: *const Lines) usize {
+        return l.buf.len - l.gap_len;
+    }
+
+    pub fn at(l: *const Lines, i: usize) *Line {
+        return &l.buf[if (i < l.gap) i else i + l.gap_len];
+    }
+
+    pub fn deinit(l: *Lines, gpa: std.mem.Allocator) void {
+        gpa.free(l.buf);
+        l.* = .{};
+    }
+
+    /// Moves the gap to line `to`: the records between the old and the
+    /// new place go to the other side.
+    fn moveGap(l: *Lines, to: usize) void {
+        if (to < l.gap) {
+            std.mem.copyBackwards(Line, l.buf[to + l.gap_len .. l.gap + l.gap_len], l.buf[to..l.gap]);
+        } else if (to > l.gap) {
+            std.mem.copyForwards(Line, l.buf[l.gap..to], l.buf[l.gap + l.gap_len .. to + l.gap_len]);
+        }
+        l.gap = to;
+    }
+
+    /// Puts `new` before line `i`. With no room in the gap, the buffer
+    /// grows to more than two times its size, with the gap at `i`.
+    pub fn insertSlice(l: *Lines, gpa: std.mem.Allocator, i: usize, new: []const Line) !void {
+        if (new.len > l.gap_len) {
+            const count = l.len();
+            const size = @max(16, (count + new.len) * 2);
+            const buf = try gpa.alloc(Line, size);
+            const after = count - i;
+            for (0..i) |k| buf[k] = l.at(k).*;
+            for (0..after) |k| buf[size - after + k] = l.at(i + k).*;
+            gpa.free(l.buf);
+            l.buf = buf;
+            l.gap = i;
+            l.gap_len = size - count;
+        } else l.moveGap(i);
+        @memcpy(l.buf[l.gap..][0..new.len], new);
+        l.gap += new.len;
+        l.gap_len -= new.len;
+    }
+
+    /// Takes `count` lines from line `i` out. The caller freed their
+    /// text.
+    pub fn remove(l: *Lines, i: usize, count: usize) void {
+        l.moveGap(i);
+        l.gap_len += count;
     }
 };
 
@@ -95,7 +159,7 @@ pub fn decodeAt(s: []const u8, i: usize) u21 {
 
 pub const Buffer = struct {
     gpa: std.mem.Allocator,
-    lines: std.ArrayListUnmanaged(Line) = .empty,
+    lines: Lines = .{},
     /// The marks in the order of their names: `insert` and `current`
     /// first, then the order of creation.
     marks: std.StringArrayHashMapUnmanaged(Mark) = .empty,
@@ -104,14 +168,14 @@ pub const Buffer = struct {
 
     pub fn init(gpa: std.mem.Allocator) !Buffer {
         var b: Buffer = .{ .gpa = gpa };
-        try b.lines.append(gpa, .{});
+        try b.lines.insertSlice(gpa, 0, &.{.{}});
         try b.setMark("insert", .{}, null);
         try b.setMark("current", .{}, null);
         return b;
     }
 
     pub fn deinit(b: *Buffer) void {
-        for (b.lines.items) |*l| l.bytes.deinit(b.gpa);
+        for (0..b.lines.len()) |i| b.lines.at(i).bytes.deinit(b.gpa);
         b.lines.deinit(b.gpa);
         for (b.marks.keys()) |k| b.gpa.free(k);
         b.marks.deinit(b.gpa);
@@ -120,7 +184,7 @@ pub const Buffer = struct {
 
     /// The count of lines with text, without the empty line of `end`.
     pub fn lineCount(b: *const Buffer) u32 {
-        return @intCast(b.lines.items.len);
+        return @intCast(b.lines.len());
     }
 
     /// The position after the last newline.
@@ -131,25 +195,25 @@ pub const Buffer = struct {
     /// The position of the last newline (`end - 1 chars`).
     pub fn last(b: *const Buffer) Pos {
         const n = b.lineCount() - 1;
-        return .{ .line = n, .ch = b.lines.items[n].chars };
+        return .{ .line = n, .ch = b.lines.at(n).chars };
     }
 
     /// The count of characters in a line, without its newline. The line
     /// of `end` has none.
     pub fn lineChars(b: *const Buffer, line: u32) u32 {
         if (line >= b.lineCount()) return 0;
-        return b.lines.items[line].chars;
+        return b.lines.at(line).chars;
     }
 
     pub fn lineText(b: *const Buffer, line: u32) []const u8 {
         if (line >= b.lineCount()) return "";
-        return b.lines.items[line].bytes.items;
+        return b.lines.at(line).bytes.items;
     }
 
     /// The byte offset of a position in its line.
     pub fn byteAt(b: *const Buffer, p: Pos) usize {
         if (p.line >= b.lineCount()) return 0;
-        const l = &b.lines.items[p.line];
+        const l = b.lines.at(p.line);
         if (l.ascii()) return @min(p.ch, l.chars);
         return byteOf(l.bytes.items, p.ch);
     }
@@ -158,14 +222,14 @@ pub const Buffer = struct {
     /// most at the newline of its line.
     pub fn clamp(b: *const Buffer, p: Pos) Pos {
         if (p.line >= b.lineCount()) return b.end();
-        return .{ .line = p.line, .ch = @min(p.ch, b.lines.items[p.line].chars) };
+        return .{ .line = p.line, .ch = @min(p.ch, b.lines.at(p.line).chars) };
     }
 
     /// The character at a position: a newline at the end of a line, and 0
     /// at `end`.
     pub fn charAt(b: *const Buffer, p: Pos) u21 {
         if (p.line >= b.lineCount()) return 0;
-        const l = &b.lines.items[p.line];
+        const l = b.lines.at(p.line);
         if (p.ch >= l.chars) return '\n';
         const s = l.bytes.items;
         const i = if (l.ascii()) p.ch else byteOf(s, p.ch);
@@ -178,7 +242,7 @@ pub const Buffer = struct {
         var left = n;
         while (left > 0) {
             if (pos.line >= b.lineCount()) return b.end();
-            const room: u64 = b.lines.items[pos.line].chars - pos.ch;
+            const room: u64 = b.lines.at(pos.line).chars - pos.ch;
             if (left <= room) {
                 pos.ch += @intCast(left);
                 return pos;
@@ -202,7 +266,7 @@ pub const Buffer = struct {
             if (pos.line == 0) return .{};
             left -= pos.ch + 1;
             const up = pos.line - 1;
-            pos = .{ .line = up, .ch = b.lines.items[up].chars };
+            pos = .{ .line = up, .ch = b.lines.at(up).chars };
         }
         return pos;
     }
@@ -212,7 +276,7 @@ pub const Buffer = struct {
     pub fn nextCluster(b: *const Buffer, p: Pos) Pos {
         const pos = b.clamp(p);
         if (pos.line >= b.lineCount()) return b.end();
-        const l = &b.lines.items[pos.line];
+        const l = b.lines.at(pos.line);
         if (pos.ch >= l.chars or l.ascii()) return b.forward(pos, 1);
         const s = l.bytes.items;
         const e = tseg.graphemeEnd(s, byteOf(s, pos.ch));
@@ -223,7 +287,7 @@ pub const Buffer = struct {
     pub fn prevCluster(b: *const Buffer, p: Pos) Pos {
         const pos = b.clamp(p);
         if (pos.line >= b.lineCount() or pos.ch == 0) return b.backward(pos, 1);
-        const l = &b.lines.items[pos.line];
+        const l = b.lines.at(pos.line);
         if (l.ascii()) return b.backward(pos, 1);
         const s = l.bytes.items;
         const start = tseg.graphemeBefore(s, byteOf(s, pos.ch));
@@ -233,8 +297,8 @@ pub const Buffer = struct {
     /// The word segment of UAX #29 at `p`, in its line, as [a, z).
     pub fn wordSegment(b: *const Buffer, p: Pos) [2]Pos {
         const pos = b.clamp(p);
-        if (pos.line >= b.lineCount() or pos.ch >= b.lines.items[pos.line].chars) return .{ pos, b.forward(pos, 1) };
-        const s = b.lines.items[pos.line].bytes.items;
+        if (pos.line >= b.lineCount() or pos.ch >= b.lines.at(pos.line).chars) return .{ pos, b.forward(pos, 1) };
+        const s = b.lines.at(pos.line).bytes.items;
         const r = tseg.wordAt(s, byteOf(s, pos.ch));
         return .{ .{ .line = pos.line, .ch = countChars(s[0..r[0]]) }, .{ .line = pos.line, .ch = countChars(s[0..r[1]]) } };
     }
@@ -244,7 +308,7 @@ pub const Buffer = struct {
         if (a.line == z.line) return z.ch - a.ch;
         var n: u64 = b.lineChars(a.line) - a.ch + 1;
         var l = a.line + 1;
-        while (l < z.line) : (l += 1) n += b.lines.items[l].chars + 1;
+        while (l < z.line) : (l += 1) n += b.lines.at(l).chars + 1;
         return n + z.ch;
     }
 
@@ -253,7 +317,7 @@ pub const Buffer = struct {
         var p = a;
         while (p.lt(z)) {
             if (p.line >= b.lineCount()) return;
-            const s = b.lines.items[p.line].bytes.items;
+            const s = b.lines.at(p.line).bytes.items;
             const from = b.byteAt(p);
             if (p.line == z.line) {
                 try out.appendSlice(gpa, s[from..b.byteAt(z)]);
@@ -272,7 +336,7 @@ pub const Buffer = struct {
         const p = b.clamp(at);
         std.debug.assert(p.line < b.lineCount());
         const nl = std.mem.count(u8, text, "\n");
-        const first = &b.lines.items[p.line];
+        const first = b.lines.at(p.line);
         const split = b.byteAt(p);
         var end_pos: Pos = undefined;
         if (nl == 0) {
@@ -300,7 +364,7 @@ pub const Buffer = struct {
             try lastl.bytes.appendSlice(gpa, tail);
             lastl.chars += countChars(tail);
             try b.lines.insertSlice(gpa, p.line + 1, fresh);
-            const f = &b.lines.items[p.line];
+            const f = b.lines.at(p.line);
             f.bytes.shrinkRetainingCapacity(split);
             try f.bytes.appendSlice(gpa, head);
             f.chars = p.ch + countChars(head);
@@ -328,20 +392,20 @@ pub const Buffer = struct {
         const fb = b.byteAt(a);
         const zb = b.byteAt(z);
         if (a.line == z.line) {
-            const l = &b.lines.items[a.line];
+            const l = b.lines.at(a.line);
             l.bytes.replaceRangeAssumeCapacity(fb, zb - fb, "");
             l.chars -= z.ch - a.ch;
         } else {
-            const zl = &b.lines.items[z.line];
+            const zl = b.lines.at(z.line);
             const tail = zl.bytes.items[zb..];
-            const f = &b.lines.items[a.line];
+            const f = b.lines.at(a.line);
             f.bytes.shrinkRetainingCapacity(fb);
             // A join needs room in the first line. An allocation failure
             // keeps the head and drops the tail, and the lines still match.
             f.bytes.appendSlice(gpa, tail) catch {};
             f.chars = a.ch + countChars(f.bytes.items[fb..]);
-            for (b.lines.items[a.line + 1 .. z.line + 1]) |*l| l.bytes.deinit(gpa);
-            b.lines.replaceRangeAssumeCapacity(a.line + 1, z.line - a.line, &.{});
+            for (a.line + 1..z.line + 1) |i| b.lines.at(i).bytes.deinit(gpa);
+            b.lines.remove(a.line + 1, z.line - a.line);
         }
         for (b.marks.values()) |*m| m.pos = shiftDelete(m.pos, a, z);
         b.tags.onDelete(a, z);
@@ -464,4 +528,66 @@ test "textw buffer: insert, delete, and the marks" {
     try t.expectEqual(@as(u64, 9), b.charsBetween(.{}, b.end()));
     try t.expectEqualStrings("l", b.nextMark(.{}, null).?);
     try t.expectEqualStrings("r", b.nextMark(.{}, b.getMark("l").?).?);
+}
+
+test "buffer: the lines as a gap buffer keep their order" {
+    const gpa = std.testing.allocator;
+    var lines: Lines = .{};
+    defer lines.deinit(gpa);
+    // The same inserts and removes on a plain list of numbers. `chars`
+    // of a line is its number.
+    var want: std.ArrayListUnmanaged(u32) = .empty;
+    defer want.deinit(gpa);
+    var prng = std.Random.DefaultPrng.init(409);
+    const r = prng.random();
+    var next: u32 = 0;
+    var step: usize = 0;
+    while (step < 3000) : (step += 1) {
+        if (want.items.len == 0 or r.uintLessThan(u8, 3) != 0) {
+            const at = r.uintAtMost(usize, want.items.len);
+            const n = 1 + r.uintLessThan(usize, 5);
+            var new: [5]Line = undefined;
+            for (new[0..n]) |*l| {
+                l.* = .{ .chars = next };
+                try want.insert(gpa, at + (l - &new[0]), next);
+                next += 1;
+            }
+            try lines.insertSlice(gpa, at, new[0..n]);
+        } else {
+            const at = r.uintLessThan(usize, want.items.len);
+            const n = 1 + r.uintLessThan(usize, @min(7, want.items.len - at));
+            want.replaceRangeAssumeCapacity(at, n, &.{});
+            lines.remove(at, n);
+        }
+        try std.testing.expectEqual(want.items.len, lines.len());
+        for (want.items, 0..) |w, i| try std.testing.expectEqual(w, lines.at(i).chars);
+    }
+}
+
+test "buffer: inserts at the first line and deletes of the first line" {
+    var b = try Buffer.init(std.testing.allocator);
+    defer b.deinit();
+    var text: [16]u8 = undefined;
+    var i: u32 = 0;
+    while (i < 500) : (i += 1) {
+        _ = try b.insert(.{}, try std.fmt.bufPrint(&text, "line {d}\n", .{i}));
+    }
+    // 500 lines and the empty line of `end`.
+    try std.testing.expectEqual(@as(u32, 501), b.lineCount());
+    try std.testing.expectEqualStrings("line 499", b.lineText(0));
+    try std.testing.expectEqualStrings("line 0", b.lineText(499));
+    try std.testing.expectEqualStrings("", b.lineText(500));
+    // An insert in the middle and at the end, then deletes of the first
+    // line.
+    _ = try b.insert(.{ .line = 250, .ch = 0 }, "middle\n");
+    _ = try b.insert(.{ .line = b.lineCount() - 1, .ch = 0 }, "last");
+    try std.testing.expectEqualStrings("middle", b.lineText(250));
+    try std.testing.expectEqualStrings("line 249", b.lineText(251));
+    try std.testing.expectEqualStrings("last", b.lineText(501));
+    i = 0;
+    while (i < 400) : (i += 1) b.delete(.{}, .{ .line = 1, .ch = 0 });
+    try std.testing.expectEqual(@as(u32, 102), b.lineCount());
+    try std.testing.expectEqualStrings("line 100", b.lineText(0));
+    try std.testing.expectEqualStrings("line 0", b.lineText(100));
+    try std.testing.expectEqualStrings("last", b.lineText(101));
 }
