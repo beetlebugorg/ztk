@@ -101,6 +101,11 @@ if (params.get("size")) {
   st.style.cssText = `width:${w}px;height:${h}px;border:0;border-radius:0;`;
   document.querySelector("main").style.gridTemplateColumns = "1fr";
   document.querySelector("textarea.code").style.display = "none";
+  // The window of the script starts at the top of the page, so each
+  // point of it is in the window of the browser.
+  document.querySelector(".top").style.display = "none";
+  document.querySelector(".bar").style.display = "none";
+  document.querySelector("main").style.padding = "0";
 }
 const log = (t) => { logEl.textContent += t + "\n"; };
 let ztk = null;
