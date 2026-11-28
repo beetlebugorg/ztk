@@ -31,7 +31,7 @@ namespace eval ztk::wasm {
 proc ztk::wasm::str {ptr len} {
     variable inst
     if {$len == 0} { return "" }
-    return [encoding convertfrom utf-8 [ztcl::wasm memory $inst read $ptr $len]]
+    return [ztk::wasm::utf8 decode [ztcl::wasm memory $inst read $ptr $len]]
 }
 
 # The list of words at ptr: for each word, its byte length as a 32-bit
@@ -45,7 +45,7 @@ proc ztk::wasm::words {ptr len} {
     while {$at + 4 <= $len} {
         binary scan $buf @${at}iu n
         incr at 4
-        lappend words [encoding convertfrom utf-8 [string range $buf $at [expr {$at + $n - 1}]]]
+        lappend words [ztk::wasm::utf8 decode [string range $buf $at [expr {$at + $n - 1}]]]
         incr at $n
     }
     return $words
@@ -64,7 +64,7 @@ proc ztk::wasm::f64s {ptr count} {
 proc ztk::wasm::put_str {text ptr cap} {
     variable inst; variable kept
     set kept $text
-    set bytes [encoding convertto utf-8 $text]
+    set bytes [ztk::wasm::utf8 encode $text]
     set n [string length $bytes]
     if {$n > $cap} { set bytes [string range $bytes 0 [expr {$cap - 1}]] }
     if {$bytes ne ""} { ztcl::wasm memory $inst write $ptr $bytes }
@@ -149,13 +149,18 @@ proc ztk::wasm::item {canvas id} {
 }
 
 proc ztk::wasm::start {file} {
-    variable inst; variable imports
     # The bytes come through a channel, so the file can be in the mount
     # of a bundled app or below a root folder, as each file of a script.
     set ch [open $file r]
     fconfigure $ch -translation binary
     set bytes [read $ch]
     close $ch
+    return [boot $bytes]
+}
+
+# Runs the module of these bytes: gives it the imports and calls app_init.
+proc ztk::wasm::boot {bytes} {
+    variable inst; variable imports
     set m [ztcl::wasm new $bytes]
     set opts [list -imports [list tk $imports]]
     # A module from a WASI toolchain gets the WASI imports. They have no

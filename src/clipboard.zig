@@ -53,6 +53,8 @@ pub const Store = struct {
 /// Gives the text of the type `STRING` to the clipboard of the system, after
 /// a change of the store.
 pub fn publish(app: *App) void {
+    // A sandboxed app has its own clipboard: the text stays in the store.
+    if (app.sandboxed) return;
     app.platform.clipboardSet("STRING", app.clipboard.get("STRING") orelse "");
 }
 
@@ -66,7 +68,7 @@ pub fn setText(app: *App, text: []const u8) !void {
 /// The data of a type, in memory of `a`: the text of the clipboard of the
 /// system when another program put it there last, and else the store.
 pub fn read(app: *App, a: std.mem.Allocator, typ: []const u8) !?[]const u8 {
-    if (eq(typ, "STRING") or eq(typ, "UTF8_STRING")) {
+    if (!app.sandboxed and (eq(typ, "STRING") or eq(typ, "UTF8_STRING"))) {
         if (app.platform.clipboardGet(app.gpa, "STRING")) |sys| {
             defer app.gpa.free(sys);
             return try a.dupe(u8, sys);

@@ -25,6 +25,7 @@ const ztk = @import("ztk");
 const usage =
     \\usage: ztk [flags] script.tcl [arguments]
     \\       ztk [flags] app.wasm                                a WebAssembly app with the interface tk
+    \\       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
@@ -215,6 +216,8 @@ pub fn main(init: std.process.Init) !void {
     // clock, as a script of `wish` has them.
     var allow_bits: u32 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels) | @backingInt(ztcl.interp.Capability.clock);
     var root_dir: ?[]const u8 = null;
+    // True after --allow or --root: an app from a URL takes neither.
+    var grant_given = false;
     var hotkeys = false;
     var direct_on = false;
     var direct_opts: ztk.direct.Options = .{};
@@ -265,6 +268,7 @@ pub fn main(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--allow") or std.mem.eql(u8, a, "--root")) {
             if (i + 1 >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             i += 1;
+            grant_given = true;
             if (a[2] == 'r') {
                 root_dir = args[i];
             } else {
@@ -377,6 +381,25 @@ pub fn main(init: std.process.Init) !void {
         err.flush() catch {};
         std.process.exit(2);
     };
+    // An app from a URL is the code of a stranger. It gets no capability
+    // and no folder, and the module runs in the sandbox of wasmapp.zig.
+    const from_url = own_app == null and in_bundle == null and ztk.wasmapp.isUrl(path);
+    if (from_url) {
+        if (grant_given) fail(err, "ztk: an app from a URL runs with no capability: --allow and --root do not apply\n", .{});
+        const url = try ztk.wasmapp.rawUrl(arena, path);
+        ztk.wasmapp.remote = ztk.wasmapp.fetch(io, arena, url) catch |e| switch (e) {
+            error.NotHttps => fail(err, "ztk: {s}: only an https URL can be an app\n", .{path}),
+            error.Status => fail(err, "ztk: {s}: the server gave no file\n", .{url}),
+            error.TooLarge => fail(err, "ztk: {s}: the file has more than {d} MB\n", .{ url, ztk.wasmapp.max_remote >> 20 }),
+            error.NotWasm => fail(err, "ztk: {s}: the file is no WebAssembly module\n", .{url}),
+            error.Network => fail(err, "ztk: {s}: the download failed\n", .{url}),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        allow_bits = 0;
+        root_dir = null;
+        try err.print("ztk: {s} runs in a sandbox: no files, no network, no processes, and its own clipboard\n", .{url});
+        err.flush() catch {};
+    }
     // A fatal signal from here on is an error in ztk or ztcl: the
     // handler tells the user so before the program ends.
     // A Debug build keeps the handler of Zig, which prints the source
@@ -385,6 +408,8 @@ pub fn main(init: std.process.Init) !void {
     // The script of an app comes from its mount through `source`.
     const text = if (own_app != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
+    else if (from_url)
+        ztk.wasmapp.launch_remote
     else if (ztk.wasmapp.isModule(path))
         // A WebAssembly app: the module is the app, with the interface tk.
         ztk.wasmapp.launch_script
