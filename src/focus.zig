@@ -54,6 +54,8 @@ pub fn set(app: *App, w: ?*Widget) void {
             n.state.focus = true;
             markStyle(n);
             send(app, .focus_in, n);
+            // The screen readers of the system follow the focus.
+            if (n.alive()) if (app.winOf(n.toplevel())) |win| app.platform.accessFocus(win, @import("a11y.zig").idOf(n.path));
         }
     }
 }

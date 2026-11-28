@@ -292,7 +292,7 @@ pub const App = struct {
         app.style_root = root_dir;
         app.loop = loop.Loop.init(app, app.platform.clock());
         app.platform.setLiveResize(.{ .ctx = app, .call = liveResize });
-        app.platform.setAccessTree(.{ .ctx = app, .call = accessTree });
+        app.platform.setAccessTree(.{ .ctx = app, .call = accessTree, .act = accessAct });
         return app;
     }
 
@@ -311,6 +311,22 @@ pub const App = struct {
         const app: *App = @ptrCast(@alignCast(ctx));
         const top = app.topOfWindow(w) orelse return;
         @import("a11y.zig").collect(gpa, top, out) catch out.clearRetainingCapacity();
+    }
+
+    /// The function `act` of `setAccessTree`: runs `PATH invoke` for the
+    /// button, the check box, or the radio button with the id `id` in the
+    /// window `w`, as a click does. An error of the script is a
+    /// background error.
+    fn accessAct(ctx: *anyopaque, w: *platform_mod.Window, id: u64) bool {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const top = app.topOfWindow(w) orelse return false;
+        const target = @import("a11y.zig").find(top, id) orelse return false;
+        const role = target.class.role;
+        const eql = std.mem.eql;
+        if (!eql(u8, role, "button") and !eql(u8, role, "check box") and !eql(u8, role, "radio button")) return false;
+        if (target.state.disabled) return false;
+        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| app.backgroundError(e);
+        return true;
     }
 
     /// Adds the commands, the root widget, the render thread, and the theme.
