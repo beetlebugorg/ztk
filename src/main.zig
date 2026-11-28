@@ -392,8 +392,12 @@ pub fn main(init: std.process.Init) !void {
         Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(64 << 20)) catch |e| {
             fail(err, "ztk: {s}: {s}\n", .{ path, @errorName(e) });
         };
-    // `info script` gives the file, as in wish.
-    if (own_app == null) it.script_name = path;
+    // `info script` gives the file, as in wish. The app of a macOS app
+    // folder has that folder as its root, so its script has the path
+    // inside the root: a file next to the script is at
+    // `[file dirname [info script]]`, as with each other way to run.
+    const script_name = if (in_bundle) |b| path[b.root.len..] else path;
+    if (own_app == null) it.script_name = script_name;
     // With --mcp, stdout has only the answers, so the output of the script goes to stderr.
     it.output = .{ .ctx = if (mcp) err else out, .write = write };
     // The capabilities of the program: the file commands by default, as a
@@ -526,7 +530,7 @@ pub fn main(init: std.process.Init) !void {
     try it.setVar("argc", .{ .int = @intCast(rest.len) });
     try it.setVar("argv0", .{ .str = if (own_app != null) args[0] else path });
     // `info script` gives the path of the main script, as in wish.
-    if (own_app == null) it.script_name = path;
+    if (own_app == null) it.script_name = script_name;
 
     // `tk windowingsystem` gives the name of --windowingsystem, for a Tk
     // app that tests for x11, win32, or aqua.
