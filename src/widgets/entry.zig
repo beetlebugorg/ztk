@@ -174,6 +174,9 @@ pub const Data = struct {
     /// The last valid `-from` and `-to`.
     from: f64 = 0,
     to: f64 = 0,
+    /// True while a spinbox puts the last valid `-from` and `-to` back
+    /// after a bad range: the configure hook of that write does no check.
+    range_restore: bool = false,
 };
 
 const trace_command = "ztk::priv::entry_var";

@@ -213,3 +213,22 @@ test "spinbox: the hover transition of a button" {
     h.head.advance(500);
     try t.expect(std.meta.eql(entry.partStyleAs(w, "buttonup", &d.up, false, false).background, rest));
 }
+
+test "spinbox: a range with -to below -from gives the error and keeps the old values" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // `configure -to -1` with the default -from 0 put the old values back
+    // with a call of the configure hook for each write, and the hook
+    // checked the range again with no end (ztk#406).
+    _ = try h.eval("spinbox .sp");
+    try t.expectEqualStrings("-to value must be greater than -from value", try h.evalError(".sp configure -to -1"));
+    try t.expectEqualStrings("0.0 0.0", try h.eval("list [.sp cget -from] [.sp cget -to]"));
+    _ = try h.eval(".sp configure -from 2 -to 9");
+    try t.expectEqualStrings("-to value must be greater than -from value", try h.evalError(".sp configure -to 1"));
+    try t.expectEqualStrings("-to value must be greater than -from value", try h.evalError(".sp configure -from 10"));
+    try t.expectEqualStrings("-to value must be greater than -from value", try h.evalError(".sp configure -from 5 -to 1"));
+    try t.expectEqualStrings("2.0 9.0", try h.eval("list [.sp cget -from] [.sp cget -to]"));
+    // A good range after the errors.
+    try t.expectEqualStrings("-5.0 -1.0", try h.eval(".sp configure -from -5 -to -1; list [.sp cget -from] [.sp cget -to]"));
+}
