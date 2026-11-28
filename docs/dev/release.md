@@ -33,17 +33,17 @@ A Zig release build keeps debug sections, and these sections have the paths of t
 
 `HOMEBREW_TAP_TOKEN` is a token with write access to `beetlebugorg/homebrew-tap`. Without the secret, the workflow prints a warning, the release stays, and the tap keeps its version.
 
-`SCOOP_BUCKET_TOKEN` is a token with write access to `beetlebugorg/scoop-bucket`. The job "Scoop bucket" writes `bucket/ztk.json` there with `packaging/scoop/bucket.sh`. Without the secret, the workflow prints a warning, the release stays, and the bucket keeps its version. The repository `beetlebugorg/scoop-bucket` does not exist yet: a person makes it and adds the secret. Then `scoop bucket add beetlebug https://github.com/beetlebugorg/scoop-bucket` and `scoop install ztk` install the Windows program. `docs/install.md` gets these lines when the bucket has its first manifest.
+`SCOOP_BUCKET_TOKEN` is a token with write access to `beetlebugorg/scoop-bucket`. The job "Scoop bucket" writes `bucket/ztk.json` there with `packaging/scoop/bucket.sh`. Without the secret, the workflow prints a warning, the release stays, and the bucket keeps its version. The repository `beetlebugorg/scoop-bucket` does not exist yet: a person makes it and adds the secret. Then `scoop bucket add beetlebugorg https://github.com/beetlebugorg/scoop-bucket` and `scoop install ztk` install the Windows program. `docs/install.md` gets these lines when the bucket has its first manifest.
 
 ## winget
 
-The job "winget manifests" writes the three manifests of the release with `packaging/winget/manifests.sh` and keeps them as the artifact `winget-manifests` of the run. The package identifier is `Beetlebug.ztk`, and the installer is the `.zip` of the release with `ztk.exe` as a portable program. No job sends the manifests: a pull request to `microsoft/winget-pkgs` comes from a fork of a GitHub account. A person does these steps for a release:
+The job "winget manifests" writes the three manifests of the release with `packaging/winget/manifests.sh` and keeps them as the artifact `winget-manifests` of the run. The package identifier is `beetlebugorg.ztk`, and the installer is the `.zip` of the release with `ztk.exe` as a portable program. No job sends the manifests: a pull request to `microsoft/winget-pkgs` comes from a fork of a GitHub account. A person does these steps for a release:
 
 1. Download the artifact `winget-manifests` of the release run.
-2. Run `winget validate --manifest manifests\b\Beetlebug\ztk\VERSION` on Windows.
-3. Copy the folder `manifests/b/Beetlebug/ztk/VERSION` into a fork of `microsoft/winget-pkgs` and open a pull request.
+2. Run `winget validate --manifest manifests\b\beetlebugorg\ztk\VERSION` on Windows.
+3. Copy the folder `manifests/b/beetlebugorg/ztk/VERSION` into a fork of `microsoft/winget-pkgs` and open a pull request.
 
-After the first pull request merges, `winget install Beetlebug.ztk` installs the program.
+After the first pull request merges, `winget install beetlebugorg.ztk` installs the program.
 
 ## Repository settings
 
