@@ -68,6 +68,7 @@ PAGES = [
     ("docs/replay.md", "replay/", "Start", "Watch it get built"),
     ("docs/apps.md", "apps/", "Start", "Runs on ztk"),
     ("docs/python-tkinter.md", "python-tkinter/", "Start", "Python tkinter"),
+    ("docs/wasm-apps.md", "wasm-apps/", "Start", "Rust, Go, or JavaScript"),
     ("docs/widgets/README.md", "widgets/", "Widgets", "All widgets"),
     ("docs/toys.md", "toys/", "Widgets", "Toys"),
     ("docs/build/lamplighter.md", "toys/lamplighter/", "Widgets", "Lamplighter: the design"),

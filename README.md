@@ -47,6 +47,7 @@ ztk hello.tcl
 
 - [Quick start](docs/quickstart.md) and [the widgets](docs/widgets/README.md)
 - [Styling and themes](docs/styling.md) and [animation](docs/animation.md)
+- [Apps in Rust, Go, or JavaScript](docs/wasm-apps.md): a program that compiles to WebAssembly makes a native ztk window. The [demos](https://github.com/beetlebugorg/ztk-wasm-demos) have a spreadsheet and a vector app in each language.
 - [On the web](docs/web.md), [On Linux](docs/linux.md), [On macOS](docs/macos.md), [On Windows](docs/windows.md), and [embed in Zig](docs/embedding.md)
 - [The ztk:: commands](docs/commands/README.md) and [debugging](docs/debugging.md)
 - [Performance](docs/performance.md) and [differences from Tk](docs/differences.md)
