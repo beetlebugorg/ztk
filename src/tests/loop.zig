@@ -219,3 +219,22 @@ test "loop: native timers and idle calls" {
     try t.expectEqual(@as(?i64, null), l.nextTimeoutUs());
     try t.expect(!l.cancel(id));
 }
+
+test "loop: bgerror exists, writes the text of a direct call, and an event error still goes to the error output" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("bgerror", try h.eval("info commands bgerror"));
+    try t.expectEqualStrings("wrong # args: should be \"bgerror message\"", try h.evalError("bgerror"));
+    // A script calls it with its own text, as with Tk.
+    _ = try h.eval("bgerror {no high score file}");
+    try t.expectEqualStrings("no high score file\n", h.err.items);
+    h.err.clearRetainingCapacity();
+    // An error of a timer goes through it with the trace.
+    _ = try h.eval("after 0 {error boom}; update");
+    try t.expect(std.mem.startsWith(u8, h.err.items, "boom"));
+    h.err.clearRetainingCapacity();
+    // With no bgerror command, the trace still goes to the error output.
+    _ = try h.eval("rename bgerror {}; after 0 {error gone}; update");
+    try t.expect(std.mem.startsWith(u8, h.err.items, "gone"));
+}

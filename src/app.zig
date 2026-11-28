@@ -1264,14 +1264,31 @@ pub const App = struct {
         if (e != error.TclError) return;
         it.finishError() catch return;
         const msg = it.result;
-        if (it.findCommand("bgerror") != null) {
+        // The default `bgerror` of ztk writes the trace, as the lines
+        // below do, so only a command of the script gets a call.
+        if (it.findCommand("bgerror")) |c| if (!(c.impl == .native and c.impl.native == &cmdBgerror)) {
             if (it.callWords(&.{ .{ .str = "bgerror" }, msg })) |_| return else |_| {}
             it.finishError() catch return;
-        }
+        };
         const info = it.getVarPlain("::errorInfo") catch it.result;
         const text = it.str(info) catch return;
         app.writeError(text);
         app.writeError("\n");
+    }
+
+    /// `bgerror message`: the default command of Tk for an error in an
+    /// event handler. Tk shows a dialog. ztk writes the trace of the
+    /// error to the error output when `errorInfo` is the trace of this
+    /// message, and the message alone when a script calls the command
+    /// with its own text. A script replaces it with `proc bgerror`.
+    pub fn cmdBgerror(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+        if (argv.len != 2) return it.wrongArgs("bgerror message");
+        const app = App.of(it);
+        const msg = try it.str(argv[1]);
+        const info = it.str(it.getVarPlain("::errorInfo") catch ztcl.Value.empty) catch "";
+        app.writeError(if (std.mem.startsWith(u8, info, msg)) info else msg);
+        app.writeError("\n");
+        return ztcl.Value.empty;
     }
 
     fn writeError(app: *App, text: []const u8) void {
