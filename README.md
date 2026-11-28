@@ -49,9 +49,13 @@ ztk hello.tcl
 
 ztk is experimental, and it is not yet a drop-in Tk. [Differences from Tk](docs/differences.md) lists what is missing, such as `send` and the selections and clipboard of the system. The code and the docs were written largely with AI coding agents, under human direction. Review the code before you depend on it. The [plan](docs/dev/plan.md#11-stages) has the roadmap, and the [issues](https://github.com/beetlebugorg/ztk/issues) take bug reports and requests.
 
+## Contributing
+
+A contribution starts in a [Discussion](https://github.com/beetlebugorg/ztk/discussions): a bug with the smallest script that shows it, or an idea with the use that you have for it. A maintainer makes an issue from the Discussion, and an AI agent of the project does the work of the issue. Do not open an issue or a pull request yourself. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
+
 ## Contact
 
-Write to [opensource@beetlebug.org](mailto:opensource@beetlebug.org) about ztk. Open an [issue](https://github.com/beetlebugorg/ztk/issues) for a bug or a request, and report a security problem as [SECURITY.md](SECURITY.md) says.
+Write to [opensource@beetlebug.org](mailto:opensource@beetlebug.org) about ztk. Start a [Discussion](https://github.com/beetlebugorg/ztk/discussions) for a bug or a request, and report a security problem as [SECURITY.md](SECURITY.md) says.
 
 ## License
 
