@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
+const Watchdog = @import("../testing.zig").Watchdog;
 const t = std.testing;
 
 fn expectEvals(h: *Harness, cases: []const [2][]const u8) !void {
@@ -586,4 +587,36 @@ test "textw: a tag of colors keeps the heights of the lines, so <Enter> sets cur
         // A tag of a wider margin changes the height of its line.
         .{ "set n [.t count -displaylines 56.0 57.0]; .t tag configure wide -lmargin1 150 -lmargin2 150; .t tag add wide 56.0 56.end; update; expr {[.t count -displaylines 56.0 57.0] > $n}", "1" },
     });
+}
+
+test "text: an index with a count at the edge of 64 bits ends at the start or the end" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -width 20 -height 4; pack .t; .t insert end \"one\ntwo words here\nthree\"; update");
+    const big = "9223372036854775807";
+    const cases = [_][2][]const u8{
+        .{ "2.3 + " ++ big ++ " lines", "4.0" },
+        .{ "2.3 - " ++ big ++ " lines", "1.3" },
+        .{ "2.3 + " ++ big ++ " chars", "4.0" },
+        .{ "2.3 - " ++ big ++ " chars", "1.0" },
+        .{ "2.3 + " ++ big ++ " indices", "4.0" },
+        .{ "2.3 - " ++ big ++ " indices", "1.0" },
+        .{ "2.3 + " ++ big ++ " display lines", "3.5" },
+        .{ "2.3 - " ++ big ++ " display lines", "1.0" },
+        .{ "2.3 + " ++ big ++ " display chars", "4.0" },
+        .{ "2.3 + " ++ big ++ " graphemes", "4.0" },
+        .{ "2.3 - " ++ big ++ " graphemes", "1.0" },
+        .{ "end + " ++ big ++ " lines", "4.0" },
+        .{ "2.3 +-" ++ big ++ " lines", "1.3" },
+    };
+    for (cases) |c| {
+        errdefer std.debug.print("index: {s}\n", .{c[0]});
+        const got = try h.eval(try std.fmt.allocPrint(h.it.alloc(), ".t index {{{s}}}", .{c[0]}));
+        try t.expectEqualStrings(c[1], got);
+    }
+    try t.expectEqualStrings("", h.err.items);
 }
