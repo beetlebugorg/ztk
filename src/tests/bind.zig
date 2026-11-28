@@ -394,3 +394,21 @@ test "bind: a sequence of events matches the history, as in wish" {
     try t.expectEqualStrings("only one event specification allowed", try h.evalError("event generate .f <1><2>"));
     try t.expectEqualStrings("only one event specification allowed", try h.evalError("event generate .f ab"));
 }
+
+test "bind: a binding script with no % field still runs after collections of the interpreter" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set log {}; bind . <<Go>> {lappend ::log go}; bind . <Configure> {lappend ::log cfg}");
+    _ = try h.eval("event generate . <<Go>>");
+    // Each allocation now starts a collection. The compiled script of
+    // the binding must stay: only the binding table of ztk names it.
+    h.it.setGcStress(1);
+    _ = try h.eval("set junk {}; for {set i 0} {$i < 200} {incr i} {lappend junk [string repeat x $i]}; unset junk");
+    _ = try h.eval("event generate . <<Go>>; event generate . <<Go>>");
+    try t.expectEqualStrings("go go go", try h.eval("set log"));
+    // The same for a binding that the window system starts: a resize.
+    _ = try h.eval("set log {}; wm geometry . 300x200; update; wm geometry . 320x240; update");
+    try t.expect(std.mem.indexOf(u8, try h.eval("set log"), "cfg") != null);
+    try t.expectEqualStrings("", h.err.items);
+}

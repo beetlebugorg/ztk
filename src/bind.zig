@@ -20,8 +20,9 @@
 //! event also fits its first pattern.
 //! `substitute` fills the `%` fields. `deliver` runs the scripts of the
 //! tags of a widget in order, and a script can stop the later tags with
-//! `break`. A script with no `%` field compiles once and compiles again
-//! when `App.script_gen` changes.
+//! `break`. A script with no `%` field gets its compiled script from the
+//! text cache of the interpreter at each run, so it compiles once while
+//! the cache has it.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -555,8 +556,6 @@ const Entry = struct {
     /// Owned.
     script: []u8,
     has_percent: bool,
-    compiled: ?*ztcl.interp.Script = null,
-    gen: u32 = 0,
 };
 
 pub const Table = struct {
@@ -608,7 +607,6 @@ pub const Table = struct {
             gpa.free(e.script);
             e.script = text;
             e.has_percent = std.mem.indexOfScalar(u8, text, '%') != null;
-            e.compiled = null;
             return;
         }
         if (body.len == 0) return;
@@ -791,15 +789,14 @@ fn runEntry(app: *App, e: *Entry, ev: *const WidgetEvent) Code {
             code = handle(app, err);
         };
     } else {
-        if (e.compiled == null or e.gen != app.script_gen) {
-            // The compiled script reads its text for the whole run. A script
-            // can change the binding, so the text must not be the text of `e`.
-            const text = it.alloc().dupe(u8, e.script) catch return .err;
-            e.compiled = it.compile(text) catch |err| return handle(app, err);
-            e.gen = app.script_gen;
-        }
-        // `e` can go away while the script runs, so keep the compiled script.
-        const compiled = e.compiled.?;
+        // The compiled script comes from the text cache of the
+        // interpreter, which keeps it across a collection and gives the
+        // same script for the same text. ztk keeps no pointer to it: a
+        // pointer in a binding entry is no root of the collector, so the
+        // script of an entry was freed at the next collection and the
+        // next event read freed memory. The cache has its own copy of
+        // the text, so a script can change the binding while it runs.
+        const compiled = it.scriptOfText(e.script) catch |err| return handle(app, err);
         _ = it.evalScript(compiled) catch |err| {
             code = handle(app, err);
         };
