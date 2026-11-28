@@ -1,0 +1,15 @@
+# The ztk manifest. packaging/winget/manifests.sh in the ztk repository writes this file for each release.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: Beetlebug.ztk
+PackageVersion: @VERSION@
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: ztk-@VERSION@-x86_64-windows\ztk.exe
+  PortableCommandAlias: ztk
+Installers:
+- Architecture: x64
+  InstallerUrl: @RELEASES@/ztk-@VERSION@-x86_64-windows.zip
+  InstallerSha256: @SHA_X86_64_WINDOWS@
+ManifestType: installer
+ManifestVersion: 1.6.0
