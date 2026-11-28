@@ -23,7 +23,12 @@ pub const Query = union(enum) {
     expr: []const Op,
 };
 
-pub const Error = error{ MissingTag, Unbalanced, BadOperator, MissingQuote, OutOfMemory };
+pub const Error = error{ MissingTag, Unbalanced, BadOperator, MissingQuote, TooDeep, OutOfMemory };
+
+/// The most levels of `!` and of parentheses in one expression. The
+/// parser calls itself for each level, so a text with no limit used the
+/// native stack until the program ended.
+pub const max_depth = 256;
 
 pub fn message(e: Error) []const u8 {
     return switch (e) {
@@ -31,6 +36,7 @@ pub fn message(e: Error) []const u8 {
         error.Unbalanced => "unbalanced parentheses in tag search expression",
         error.BadOperator => "invalid boolean operator in tag search expression",
         error.MissingQuote => "missing endquote in tag search expression",
+        error.TooDeep => "too many nested levels in tag search expression",
         error.OutOfMemory => "out of memory",
     };
 }
@@ -64,6 +70,8 @@ const Parser = struct {
     i: usize = 0,
     out: std.ArrayListUnmanaged(Op) = .empty,
     depth: u32 = 0,
+    /// The levels of `!` and `(` that are open now.
+    nest: u32 = 0,
 
     fn skip(p: *Parser) void {
         while (p.i < p.s.len and std.ascii.isWhitespace(p.s[p.i])) p.i += 1;
@@ -115,13 +123,18 @@ const Parser = struct {
         const c = p.s[p.i];
         if (c == '!') {
             p.i += 1;
+            p.nest += 1;
+            if (p.nest > max_depth) return error.TooDeep;
             try p.unary();
+            p.nest -= 1;
             try p.out.append(p.a, .not);
             return;
         }
         if (c == '(') {
             p.i += 1;
             p.depth += 1;
+            p.nest += 1;
+            if (p.nest > max_depth) return error.TooDeep;
             try p.orExpr();
             p.skip();
             // `wish` accepts the end of the text as the close of an open parenthesis.
@@ -130,6 +143,7 @@ const Parser = struct {
                 p.i += 1;
             }
             p.depth -= 1;
+            p.nest -= 1;
             return;
         }
         if (c == '"') {
@@ -206,4 +220,38 @@ test "canvas tags: expressions" {
     try testing.expectError(error.BadOperator, parse(a, "a & b"));
     try testing.expectError(error.Unbalanced, parse(a, "a)"));
     try testing.expectEqual(Query{ .id = 12 }, try parse(a, "12"));
+}
+
+test "canvas tags: an expression has at most max_depth levels" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const item: []const []const u8 = &.{"foo"};
+    // The limit of levels: parentheses, then `!`, then both in turn.
+    for ([_][]const u8{ "(", "!", "(!" }) |unit| {
+        var ok: std.ArrayListUnmanaged(u8) = .empty;
+        for (0..max_depth / unit.len) |_| try ok.appendSlice(a, unit);
+        try ok.appendSlice(a, "foo");
+        const q = try parse(a, ok.items);
+        // An even count of `!` keeps the tag, and 256 is even.
+        try testing.expectEqual(true, eval(q.expr, item, hasIn));
+        var deep: std.ArrayListUnmanaged(u8) = .empty;
+        for (0..max_depth / unit.len + 1) |_| try deep.appendSlice(a, unit);
+        try deep.appendSlice(a, "foo");
+        try testing.expectError(error.TooDeep, parse(a, deep.items));
+    }
+    // A text of 100,000 open parentheses, and of 100,000 `!`: an error
+    // and no use of the native stack for each one.
+    for ([_]u8{ '(', '!' }) |ch| {
+        const long = try a.alloc(u8, 100_000);
+        @memset(long, ch);
+        try testing.expectError(error.TooDeep, parse(a, long));
+    }
+    // A long expression with no nesting has no limit.
+    var flat: std.ArrayListUnmanaged(u8) = .empty;
+    for (0..5000) |_| try flat.appendSlice(a, "bar||");
+    try flat.appendSlice(a, "foo");
+    const q = try parse(a, flat.items);
+    try testing.expectEqual(true, eval(q.expr, item, hasIn));
+    try testing.expectEqualStrings("too many nested levels in tag search expression", message(error.TooDeep));
 }
