@@ -5,6 +5,9 @@
 //! headless backend with `--headless`.
 //! After the script it runs the event loop until `.` is deleted, or
 //! until the number of frames of `--exit-after-frames` is drawn.
+//! `ztk [flags] code claude ...` runs the script of
+//! `library/code_claude.tcl` in place of a file: Claude Code in the
+//! harness of ztcl, with the capabilities of `claude_caps`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -29,6 +32,7 @@ const usage =
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
     \\       ztk --android [--device SERIAL] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\       ztk --ios [--device NAME] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
+    \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --cpu                    use the CPU renderer on Wayland
@@ -54,6 +58,19 @@ const usage =
     \\  --help, -h               print this text
     \\
 ;
+
+/// The capabilities of `ztk code claude`, as in `ztcl code claude`
+/// (src/cli/codecmd.zig of ztcl): the files of the host, `exec`, the
+/// thread of the harness, and the event loop of its window.
+const claude_caps = [_][]const u8{ "exec", "clock", "socket", "env", "thread", "event", "vm" };
+
+/// The network policy of `ztk code claude`: the loopback addresses and
+/// the hosts of Claude Code, for the NAT of a guest of `-isolation vm`.
+/// A program on a host PTY reaches the network as the user.
+const claude_net = "allow=127.0.0.0/8,::1,api.anthropic.com:443,*.anthropic.com:443,claude.ai:443,*.claude.ai:443,claude.com:443,*.claude.com:443";
+
+/// The script of the window of `ztk code claude`.
+const claude_script = @embedFile("library/code_claude.tcl");
 
 /// Gives the built-in text path a fallback face with color emoji: the
 /// file of `ZTK_EMOJI_FONT`, or the emoji font of the system. An empty
@@ -250,6 +267,7 @@ fn mainHost(init: std.process.Init) !void {
         }
     }
     if (comptime builtin.os.tag == .windows) attachConsole();
+    host_io = io;
 
     var err_buf: [1024]u8 = undefined;
     // Streaming writers: a positional write to a pipe fails on Windows.
@@ -285,6 +303,7 @@ fn mainHost(init: std.process.Init) !void {
     var scale: f32 = 1;
     var script: ?[]const u8 = null;
     var rest: []const [:0]const u8 = &.{};
+    var claude = false;
     // A program with an app in its slot (`ztk bundle` with a target) runs
     // the app, reads no flag, and gives each word to the script.
     const own_app = ztk.appbin.own(io, arena) catch |e| fail(err, "ztk: cannot read the app in this program: {s}\n", .{@errorName(e)});
@@ -420,6 +439,15 @@ fn mainHost(init: std.process.Init) !void {
             } else {
                 max_frames = std.fmt.parseInt(u64, v, 10) catch fail(err, "ztk: bad frame count \"{s}\"\n", .{v});
             }
+        } else if (std.mem.eql(u8, a, "code") and script == null) {
+            // `ztk code claude ...`: the words after `claude` go to
+            // `ztcl::code::claude::start`.
+            if (i + 1 >= args.len or !std.mem.eql(u8, args[i + 1], "claude")) fail(err, "ztk: usage: ztk [flags] code claude [options] [-- claude-arg ...]\n", .{});
+            claude = true;
+            for (claude_caps) |n| allow_bits |= ztcl.interp.Capability.parse(n).?;
+            script = "code_claude.tcl";
+            rest = args[i + 2 ..];
+            break;
         } else if (a.len > 1 and a[0] == '-' and script == null) {
             // A usage error has the exit code 2.
             err.print("ztk: unknown flag {s}\n{s}", .{ a, usage }) catch {};
@@ -496,7 +524,9 @@ fn mainHost(init: std.process.Init) !void {
     // lines of the stack.
     if (@import("builtin").mode != .debug) ztk.crash.install(ztk.version, path);
     // The script of an app comes from its mount through `source`.
-    const text = if (own_app != null)
+    const text = if (claude)
+        claude_script
+    else if (own_app != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
     else if (from_url)
         ztk.wasmapp.launch_remote
@@ -512,12 +542,11 @@ fn mainHost(init: std.process.Init) !void {
     // inside the root: a file next to the script is at
     // `[file dirname [info script]]`, as with each other way to run.
     const script_name = if (in_bundle) |b| path[b.root.len..] else path;
-    if (own_app == null) it.script_name = script_name;
+    if (own_app == null and !claude) it.script_name = script_name;
     // With --mcp, stdout has only the answers, so the output of the script goes to stderr.
     it.output = .{ .ctx = if (mcp) err else out, .write = write };
     // The capabilities of the program: the file commands by default, as a
     // desktop program needs them, and more from --allow.
-    host_io = io;
     it.clock_host = .{ .now = hostNow, .zone = hostZone };
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl has no file layer for iOS yet (ztcl#541), so there the
@@ -534,6 +563,13 @@ fn mainHost(init: std.process.Init) !void {
             const name = try std.fmt.allocPrint(arena, "env({s})", .{e.key_ptr.*});
             it.setVar(name, .{ .str = e.value_ptr.* }) catch {};
         }
+    }
+    if (claude) try setupClaude(&it, arena, init.environ_map);
+    // With `thread`, `thread::create -isolation process` starts this
+    // program as the child (`--iso-fd`).
+    const thread_on = allow_bits & @backingInt(ztcl.interp.Capability.thread) != 0;
+    if (comptime ztcl.isothread.supported) {
+        if (thread_on) it.iso_runner = std.process.executablePathAlloc(io, arena) catch null;
     }
     const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
     // The file commands use the real paths of the host, as in wish, and
@@ -567,6 +603,9 @@ fn mainHost(init: std.process.Init) !void {
         platform = direct_be.?.platform();
     } else if (headless) {
         head = try ztk.headless.Headless.init(init.gpa);
+        // A thread works in real time, as the program of the harness of
+        // `ztk code claude` does, so the timers follow the real clock.
+        if (thread_on) head.?.real_clock = true;
         platform = head.?.platform();
     } else if (ztk.uikit_enabled) {
         const ui = ztk.uikit.UIKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
@@ -651,9 +690,9 @@ fn mainHost(init: std.process.Init) !void {
     const argv_value = try ztcl.value.wrapList(arena, list);
     try it.setVar("argv", argv_value);
     try it.setVar("argc", .{ .int = @intCast(rest.len) });
-    try it.setVar("argv0", .{ .str = if (own_app != null) args[0] else path });
+    try it.setVar("argv0", .{ .str = if (own_app != null) args[0] else if (claude) "ztk code claude" else path });
     // `info script` gives the path of the main script, as in wish.
-    if (own_app == null) it.script_name = script_name;
+    if (own_app == null and !claude) it.script_name = script_name;
 
     // `tk windowingsystem` gives the name of --windowingsystem, for a Tk
     // app that tests for x11, win32, or aqua.
@@ -712,6 +751,21 @@ fn mainHost(init: std.process.Init) !void {
     out.flush() catch {};
     err.flush() catch {};
     if (status != 0) exitNow(status);
+}
+
+/// The hosts of `ztk code claude`, as in `ztcl code claude`: the policy
+/// of `socket` and the environment of each program of `exec`.
+/// `::ztcl_code_exe` stays
+/// unset: the MCP server of the harness is `ztcl debug --mcp`, and the
+/// harness looks for `ztcl` on PATH.
+fn setupClaude(it: *ztcl.Interp, arena: std.mem.Allocator, env: *std.process.Environ.Map) !void {
+    it.net = (try ztcl.sock.parsePolicy(arena, claude_net)).?;
+    if (@hasField(@TypeOf(it.exec_host), "env")) {
+        var list: std.ArrayList([:0]const u8) = .empty;
+        var iter = env.iterator();
+        while (iter.next()) |e| try list.append(arena, try std.fmt.allocPrintSentinel(arena, "{s}={s}", .{ e.key_ptr.*, e.value_ptr.* }, 0));
+        it.exec_host.env = list.items;
+    }
 }
 
 /// A program of the GUI subsystem (`ztk bundle` for Windows) starts with

@@ -175,6 +175,7 @@ PAGES = [
     ("docs/animation.md", "animation/", "Guide", "Animation"),
     ("docs/debugging.md", "debugging/", "Guide", "Debugging"),
     ("docs/debug-a-form.md", "debugging/form/", "Guide", "Debug a form"),
+    ("docs/code-claude.md", "code-claude/", "Guide", "Claude Code in a window"),
     ("docs/web.md", "web/", "Guide", "On the web"),
     ("docs/embedding.md", "embedding/", "Guide", "Embed in Zig"),
     ("SECURITY.md", "security/", "Guide", "Security model"),

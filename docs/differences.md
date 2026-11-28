@@ -105,6 +105,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 ztk adds these commands and options. [The ztk:: commands](commands/README.md) lists the reference page of each.
 
 - `ztk::terminal`, a terminal widget on libghostty-vt, with `-shell` for the shell of ztcl ([Terminal](widgets/terminal.md)).
+- `ztk code claude`, a window that runs Claude Code in the harness of ztcl and shows its tool calls, tasks, and tokens ([Claude Code in a window](code-claude.md)).
 - `ztk::style`, `ztk::class`, and `ztk::animate`: CSS styles, style classes, and animation ([Styling and themes](styling.md), [Animation](animation.md)).
 - `ztk::tooltip`, `ztk::limit`, and `ztk::clock` ([ztk::limit](commands/limit.md)).
 - `ztk::snapshot`, `ztk::tree`, and `ztk::inject` for tests and agents ([For agents](agents.md)), and `ztk::debug` with the Inspect panel and its Probe tab on the site ([Debugging](debugging.md)).
