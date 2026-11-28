@@ -474,7 +474,11 @@ pub fn arcPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Pt), c: [4
     const rx = (c[2] - c[0]) / 2;
     const ry = (c[3] - c[1]) / 2;
     const r = @max(@abs(rx * sx), @abs(ry * sy));
-    const n: usize = std.math.clamp(@as(usize, @intFromFloat(@ceil(r * @abs(extent) / 90.0 * 0.6))) + 4, 4, 720);
+    // The count of steps, limited as a float before the cast: a radius
+    // after a huge scale gave a value with no integer, and a value that is
+    // no number gives the most steps.
+    const want = @ceil(r * @abs(extent) / 90.0 * 0.6) + 4;
+    const n: usize = if (std.math.isNan(want)) 720 else @intFromFloat(std.math.clamp(want, 4, 720));
     for (0..n + 1) |i| {
         const t = (start + extent * @as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(n))) * std.math.pi / 180.0;
         try out.append(gpa, .{ .x = @floatCast((cx + rx * @cos(t)) * sx + ox), .y = @floatCast((cy - ry * @sin(t)) * sy + oy) });
@@ -700,4 +704,28 @@ test "canvas items: bbox follows the rules of wish" {
     var p: Attr = .{};
     try testing.expectEqual(Box{ -1, -1, 11, 11 }, bbox(.polygon, &p, &.{ 0, 0, 10, 0, 5, 10 }, 1, .{ 0, 0, 0, 0 }).?);
     try testing.expectEqual(Box{ 48, -2, 102, 52 }, bbox(.arc, &a, &.{ 0, 0, 100, 100 }, 1, .{ 0, 0, 0, 0 }).?);
+}
+
+test "canvas arc: the steps have a limit for a huge and for a non-finite radius" {
+    const t = std.testing;
+    var out: std.ArrayListUnmanaged(Pt) = .empty;
+    defer out.deinit(t.allocator);
+    const inf = std.math.inf(f64);
+    const cases = [_]struct { c: [4]f64, extent: f64, sx: f64, n: usize }{
+        // A small arc has the fewest steps, and a large one the most.
+        .{ .c = .{ 0, 0, 1, 1 }, .extent = 90, .sx = 1, .n = 5 },
+        .{ .c = .{ 0, 0, 1e6, 1e6 }, .extent = 360, .sx = 1, .n = 720 },
+        // A scale that gives a radius past the range of an integer.
+        .{ .c = .{ 0, 0, 10, 10 }, .extent = 360, .sx = 1e300, .n = 720 },
+        .{ .c = .{ -1e308, -1e308, 1e308, 1e308 }, .extent = 360, .sx = 1e308, .n = 720 },
+        // An infinite extent, and a radius that is no number.
+        .{ .c = .{ 0, 0, 10, 10 }, .extent = inf, .sx = 1, .n = 720 },
+        .{ .c = .{ 0, 0, inf, inf }, .extent = 90, .sx = 0, .n = 720 },
+        .{ .c = .{ -inf, 0, inf, 10 }, .extent = 90, .sx = 1, .n = 720 },
+    };
+    for (cases) |c| {
+        out.clearRetainingCapacity();
+        try arcPoints(t.allocator, &out, c.c, 0, c.extent, c.sx, c.sx, 0, 0);
+        try t.expectEqual(c.n + 1, out.items.len);
+    }
 }

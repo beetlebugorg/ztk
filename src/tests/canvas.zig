@@ -559,3 +559,15 @@ test "canvas: a tag expression with too many levels is an error" {
     try t.expectEqualStrings("too many nested levels in tag search expression", try h.evalError(".c itemconfigure [string repeat ! 100000]foo -fill red"));
     try t.expectEqualStrings("1", try h.eval(".c find withtag [string repeat ( 200]foo[string repeat ) 200]"));
 }
+
+test "canvas: an arc after a huge scale draws with a limited count of points" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 100 -height 100; pack .c; .c create arc 10 10 60 60 -start 0 -extent 270 -fill red -tags a; update");
+    _ = try h.eval(".c scale a 0 0 1e300 1e300; update");
+    _ = try h.eval(".c scale a 0 0 1e300 1e300; update");
+    _ = try h.eval(".c itemconfigure a -extent 1e308; update");
+    try t.expectEqualStrings("arc", try h.eval(".c type a"));
+    try t.expectEqualStrings("", h.err.items);
+}
