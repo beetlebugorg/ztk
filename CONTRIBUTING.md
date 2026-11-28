@@ -1,10 +1,22 @@
 # Contributing
 
-ztk is experimental. Open an issue before a large change.
+A contribution to ztk starts in GitHub Discussions.
+
+1. Start a [Discussion](https://github.com/beetlebugorg/ztk/discussions). For a bug, give the smallest script that shows it, the result of ztk, and the result that you expect. For an idea, give the use that you have for it.
+2. A maintainer reads the Discussion and asks questions there. When the work is clear, the maintainer makes an issue from it.
+3. An AI agent of the project does the work of the issue: the code, the tests, and the pull request. A maintainer reviews the pull request and merges it.
+
+Do not open an issue or a pull request yourself. A Discussion is the start of each change, so that the maintainer and you agree on the work before the agent starts it.
+
+Report a security problem in private, as [SECURITY.md](SECURITY.md) says. Do not use a Discussion for it.
+
+## Rules for the work
+
+These rules are for the agents and the maintainers.
 
 1. Read [WRITING.md](WRITING.md), [AGENTS.md](AGENTS.md), and [the plan](docs/dev/plan.md).
-2. When the repository has a `build.zig`, run `zig build test` with Zig 0.17.0. The tests must pass.
+2. Run `zig build test` with Zig 0.17.0. The tests must pass.
 3. Run `sh tools/check-repo.sh` and `python3 tools/build-docs.py site`.
-4. Open a PR. PRs merge by rebase.
+4. Open a PR that names its issue. PRs merge by rebase.
 
-Contributions are licensed under BSD-2-Clause. Do not submit code copied from Tk or from a project with a GPL, LGPL, or AGPL license. Credit each source in [the references](docs/references/README.md).
+Text and scripts that you post in a Discussion can go into the project under BSD-2-Clause. Do not post code copied from Tk or from a project with a GPL, LGPL, or AGPL license. Credit each source in [the references](docs/references/README.md).
