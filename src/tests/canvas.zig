@@ -549,3 +549,13 @@ test "canvas: raise and lower give the order of wish for tags, ids, and a refere
         .{ "step lower t1||u2 t0", "0 {} {5 8 4 7 1 6 2 10 3 9 11 12}" },
     });
 }
+
+test "canvas: a tag expression with too many levels is an error" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; .c create rectangle 0 0 10 10 -tags foo");
+    try t.expectEqualStrings("too many nested levels in tag search expression", try h.evalError(".c find withtag [string repeat ( 100000]"));
+    try t.expectEqualStrings("too many nested levels in tag search expression", try h.evalError(".c itemconfigure [string repeat ! 100000]foo -fill red"));
+    try t.expectEqualStrings("1", try h.eval(".c find withtag [string repeat ( 200]foo[string repeat ) 200]"));
+}
