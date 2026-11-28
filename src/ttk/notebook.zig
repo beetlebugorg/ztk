@@ -473,7 +473,12 @@ fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, insert: bool) ztcl.Error!usize
     const d = data(w);
     const t = try it.str(v);
     const n = d.tabs.items.len;
-    if (std.mem.eql(u8, t, "end")) return n;
+    // `end` is the place after the last tab: a place for `insert` and
+    // `index`, and no tab for the other subcommands, which read the tab.
+    if (std.mem.eql(u8, t, "end")) {
+        if (insert) return n;
+        return it.fail("Invalid slave specification {s}", .{t});
+    }
     if (std.mem.eql(u8, t, "current")) return d.current orelse it.fail("No tabs", .{});
     if (t.len > 0 and t[0] == '@') {
         var parts = std.mem.splitScalar(u8, t[1..], ',');
