@@ -76,6 +76,10 @@ test "a11y: the nodes of a window have the roles, the names, the parents, and th
     defer other.deinit(t.allocator);
     try a11y.collect(t.allocator, h.app.find(".t").?, &other);
     try t.expectEqual(@as(u32, 0), other.items[find(other.items, "Other").?].parent.?);
+    // The widget of an id, for the action of a node.
+    try t.expectEqualStrings(".f.ok", a11y.find(h.app.root.?, list[ok].id).?.path);
+    try t.expect(a11y.find(h.app.root.?, a11y.idOf(".gone")) == null);
+    try t.expect(a11y.find(h.app.root.?, a11y.idOf(".t.b")) == null);
     // The focus is a state of one node.
     _ = try h.eval("focus -force .e; update");
     nodes.clearRetainingCapacity();

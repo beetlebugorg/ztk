@@ -24,9 +24,16 @@
 //! - `IRawElementProviderFragmentRoot`, for the window only: the node at
 //!   a point, and the node with the focus.
 //!
-//! This first part is read only: no pattern (`Invoke`, `Toggle`,
-//! `Value`), no event when the focus or a name changes, and no text
-//! ranges. A tool finds each widget, its type, its name, and its place.
+//! A button and a radio button have the pattern `Invoke`, and a check
+//! box has `Toggle` with its state. Both do the main action of the node:
+//! the provider posts `act_msg` with the id to the window, and the window
+//! procedure calls the `act` function of the core after the call of the
+//! tool returned, so a script that opens a dialog does not block the
+//! tool. `focusChanged` raises the focus event of UI Automation for a
+//! node while a client listens: Narrator follows the focus with it.
+//!
+//! Not here yet: the patterns `Value`, `RangeValue`, and `Text`, the
+//! events of a changed name or state, and the items of a list.
 //!
 //! The interfaces, the ids, and the structures follow
 //! `UIAutomationCore.h` and `UIAutomationClient.h` of the Windows SDK
@@ -45,11 +52,27 @@ const S_OK: HRESULT = 0;
 const E_NOINTERFACE: HRESULT = @bitCast(@as(u32, 0x80004002));
 const E_OUTOFMEMORY: HRESULT = @bitCast(@as(u32, 0x8007000E));
 const UIA_E_ELEMENTNOTAVAILABLE: HRESULT = @bitCast(@as(u32, 0x80040201));
+const UIA_E_ELEMENTNOTENABLED: HRESULT = @bitCast(@as(u32, 0x80040200));
 
 const IID_IUnknown = GUID.parse("00000000-0000-0000-c000-000000000046");
 const IID_Simple = GUID.parse("d6dd68d1-86fd-4332-8666-9abedea2d24c");
 const IID_Fragment = GUID.parse("f7063da8-8359-439c-9297-bbc5299a7d87");
 const IID_FragmentRoot = GUID.parse("620ce2a5-ab8f-40a9-86cb-de3c75599b58");
+const IID_Invoke = GUID.parse("54fcb24b-e18e-47a2-b4d3-eccbe77599a2");
+const IID_Toggle = GUID.parse("56d00bd0-c4f4-433c-a836-1a52a57e0892");
+
+pub const pattern = struct {
+    pub const invoke: i32 = 10000;
+    pub const toggle: i32 = 10015;
+};
+const focus_changed_event: i32 = 20005;
+
+/// The message that a provider posts to its window for the action of a
+/// node. The lParam is the id of the node.
+pub const act_msg: u32 = w32.WM_APP + 2;
+
+extern "uiautomationcore" fn UiaRaiseAutomationEvent(provider: *anyopaque, event: i32) callconv(.winapi) HRESULT;
+extern "uiautomationcore" fn UiaClientsAreListening() callconv(.winapi) i32;
 
 /// The lParam of `WM_GETOBJECT` that asks for the UI Automation provider.
 pub const root_object_id: w32.LPARAM = -25;
@@ -153,6 +176,21 @@ const RootVtbl = extern struct {
     ElementProviderFromPoint: *const fn (*Root, f64, f64, *?*Fragment) callconv(.winapi) HRESULT = fromPoint,
     GetFocus: *const fn (*Root, *?*Fragment) callconv(.winapi) HRESULT = getFocus,
 };
+const InvokeVtbl = extern struct {
+    QueryInterface: *const fn (*Invoke, *const GUID, *?*anyopaque) callconv(.winapi) HRESULT = invokeQI,
+    AddRef: *const fn (*Invoke) callconv(.winapi) u32 = invokeAddRef,
+    Release: *const fn (*Invoke) callconv(.winapi) u32 = invokeRelease,
+    Invoke: *const fn (*Invoke) callconv(.winapi) HRESULT = invokeInvoke,
+};
+const ToggleVtbl = extern struct {
+    QueryInterface: *const fn (*Toggle, *const GUID, *?*anyopaque) callconv(.winapi) HRESULT = toggleQI,
+    AddRef: *const fn (*Toggle) callconv(.winapi) u32 = toggleAddRef,
+    Release: *const fn (*Toggle) callconv(.winapi) u32 = toggleRelease,
+    Toggle: *const fn (*Toggle) callconv(.winapi) HRESULT = toggleToggle,
+    get_ToggleState: *const fn (*Toggle, *i32) callconv(.winapi) HRESULT = toggleState,
+};
+const invoke_vtbl: InvokeVtbl = .{};
+const toggle_vtbl: ToggleVtbl = .{};
 const simple_vtbl: SimpleVtbl = .{};
 const fragment_vtbl: FragmentVtbl = .{};
 const root_vtbl: RootVtbl = .{};
@@ -162,11 +200,15 @@ const root_vtbl: RootVtbl = .{};
 pub const Simple = extern struct { vtbl: *const SimpleVtbl = &simple_vtbl };
 pub const Fragment = extern struct { vtbl: *const FragmentVtbl = &fragment_vtbl };
 pub const Root = extern struct { vtbl: *const RootVtbl = &root_vtbl };
+pub const Invoke = extern struct { vtbl: *const InvokeVtbl = &invoke_vtbl };
+pub const Toggle = extern struct { vtbl: *const ToggleVtbl = &toggle_vtbl };
 
 pub const Provider = struct {
     simple: Simple = .{},
     fragment: Fragment = .{},
     root: Root = .{},
+    invoke: Invoke = .{},
+    toggle: Toggle = .{},
     refs: u32 = 1,
     gpa: std.mem.Allocator,
     hwnd: w32.HWND,
@@ -202,6 +244,10 @@ pub const Provider = struct {
             out.* = &p.fragment;
         } else if (p.is_root and std.meta.eql(iid.*, IID_FragmentRoot)) {
             out.* = &p.root;
+        } else if (std.meta.eql(iid.*, IID_Invoke)) {
+            out.* = &p.invoke;
+        } else if (std.meta.eql(iid.*, IID_Toggle)) {
+            out.* = &p.toggle;
         } else {
             out.* = null;
             return E_NOINTERFACE;
@@ -288,8 +334,75 @@ fn providerOptions(_: *Simple, out: *i32) callconv(.winapi) HRESULT {
     return S_OK;
 }
 
-fn patternProvider(_: *Simple, _: i32, out: *?*anyopaque) callconv(.winapi) HRESULT {
+fn patternProvider(s: *Simple, id: i32, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    const p = ofSimple(s);
     out.* = null;
+    if (id != pattern.invoke and id != pattern.toggle) return S_OK;
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    const role = snap.node().role;
+    const eql = std.mem.eql;
+    if (id == pattern.invoke and (eql(u8, role, "button") or eql(u8, role, "radio button"))) {
+        out.* = &p.invoke;
+    } else if (id == pattern.toggle and eql(u8, role, "check box")) {
+        out.* = &p.toggle;
+    } else return S_OK;
+    _ = p.addRef();
+    return S_OK;
+}
+
+// ---- IInvokeProvider and IToggleProvider ----
+
+fn ofInvoke(i: *Invoke) *Provider {
+    return @fieldParentPtr("invoke", i);
+}
+fn ofToggle(t: *Toggle) *Provider {
+    return @fieldParentPtr("toggle", t);
+}
+fn invokeQI(i: *Invoke, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    return ofInvoke(i).query(iid, out);
+}
+fn invokeAddRef(i: *Invoke) callconv(.winapi) u32 {
+    return ofInvoke(i).addRef();
+}
+fn invokeRelease(i: *Invoke) callconv(.winapi) u32 {
+    return ofInvoke(i).release();
+}
+fn toggleQI(t: *Toggle, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    return ofToggle(t).query(iid, out);
+}
+fn toggleAddRef(t: *Toggle) callconv(.winapi) u32 {
+    return ofToggle(t).addRef();
+}
+fn toggleRelease(t: *Toggle) callconv(.winapi) u32 {
+    return ofToggle(t).release();
+}
+
+/// Posts the action of the node to its window. A node that is gone or
+/// disabled gives an error.
+fn postAction(p: *Provider) HRESULT {
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    if (snap.node().disabled) return UIA_E_ELEMENTNOTENABLED;
+    _ = w32.PostMessageW(p.hwnd, act_msg, 0, @bitCast(p.id));
+    return S_OK;
+}
+
+fn invokeInvoke(i: *Invoke) callconv(.winapi) HRESULT {
+    return postAction(ofInvoke(i));
+}
+
+fn toggleToggle(t: *Toggle) callconv(.winapi) HRESULT {
+    return postAction(ofToggle(t));
+}
+
+/// ToggleState_Off is 0, and ToggleState_On is 1.
+fn toggleState(t: *Toggle, out: *i32) callconv(.winapi) HRESULT {
+    const p = ofToggle(t);
+    out.* = 0;
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    out.* = @intFromBool(snap.node().selected);
     return S_OK;
 }
 
@@ -498,4 +611,13 @@ pub fn getObject(gpa: std.mem.Allocator, hwnd: w32.HWND, win: *plat.Window, tree
 /// of the window go.
 pub fn disconnect(hwnd: w32.HWND) void {
     _ = UiaReturnRawElementProvider(hwnd, 0, 0, null);
+}
+
+/// The focus moved to the node `id` of the window: raises the focus
+/// event of UI Automation, while a client listens.
+pub fn focusChanged(gpa: std.mem.Allocator, hwnd: w32.HWND, win: *plat.Window, tree: plat.AccessTree, id: u64) void {
+    if (UiaClientsAreListening() == 0) return;
+    const p = Provider.create(gpa, hwnd, win, tree, id, false) orelse return;
+    defer _ = p.release();
+    _ = UiaRaiseAutomationEvent(&p.simple, focus_changed_event);
 }

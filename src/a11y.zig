@@ -71,3 +71,13 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: 
     }
     for (w.children.items) |c| try walk(gpa, c, x, y, me, out);
 }
+
+/// The mapped widget with the id `id` in the window of `root`, or null.
+pub fn find(root: *Widget, id: u64) ?*Widget {
+    if (idOf(root.path) == id) return root;
+    for (root.children.items) |c| {
+        if (!c.mapped or c.class.is_toplevel) continue;
+        if (find(c, id)) |w| return w;
+    }
+    return null;
+}
