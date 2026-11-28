@@ -157,6 +157,61 @@ fn toneModifier(cp: u21) bool {
     return cp >= 0x1F3FB and cp <= 0x1F3FF;
 }
 
+/// The most code points of a cluster that `colorCluster` reads.
+const max_cluster = 32;
+
+/// True for a code point of an emoji sequence that has no glyph of its
+/// own when no ligature took it: ZWJ, a skin tone, and a tag character.
+fn sequencePart(cp: u21) bool {
+    return cp == 0x200D or toneModifier(cp) or (cp >= 0xE0020 and cp <= 0xE007F);
+}
+
+/// Places the cluster `text` with the color face of `first`: the glyphs
+/// of its code points with no variation selector, then the ligatures of
+/// the face (`ttf.Face.ligature`) from the left, so a flag, a toned
+/// emoji, a keycap, and a ZWJ sequence become one glyph. A part that no
+/// ligature took shows as its own glyph, except the parts of
+/// `sequencePart`. False, with no glyph added, when the cluster is too
+/// long or the face lacks a code point that needs a glyph.
+fn colorCluster(first: Picked, text: []const u8, at: u32, pen: *f32, gpa: std.mem.Allocator, out: ?*std.ArrayListUnmanaged(Glyph)) !bool {
+    const font = first.font;
+    var ids: [max_cluster]u16 = undefined;
+    // The code point of a glyph, or 0 for a ligature.
+    var cps: [max_cluster]u21 = undefined;
+    var n: usize = 0;
+    var j: usize = 0;
+    while (j < text.len) {
+        const d = decode(text, j);
+        j += d.len;
+        if (!d.valid) return false;
+        if (invisible(d.cp) and d.cp != 0x200D) continue;
+        if (n == max_cluster) return false;
+        ids[n] = if (n == 0) first.gid else font.glyph(d.cp);
+        if (ids[n] == 0 and !sequencePart(d.cp)) return false;
+        cps[n] = d.cp;
+        n += 1;
+    }
+    var pos: usize = 0;
+    while (pos < n) {
+        const r = font.face.ligature(ids[pos..n]) orelse {
+            pos += 1;
+            continue;
+        };
+        ids[pos] = r.glyph;
+        cps[pos] = 0;
+        std.mem.copyForwards(u16, ids[pos + 1 .. n - (r.len - 1)], ids[pos + r.len .. n]);
+        std.mem.copyForwards(u21, cps[pos + 1 .. n - (r.len - 1)], cps[pos + r.len .. n]);
+        n -= r.len - 1;
+    }
+    const us = font.unitScale();
+    for (ids[0..n], cps[0..n], 0..) |id, cp, k| {
+        if (k > 0 and cp != 0 and sequencePart(cp)) continue;
+        if (out) |o| try o.append(gpa, .{ .id = id, .x = pen.*, .y = 0, .cluster = at, .face = first.face });
+        pen.* += @as(f32, @floatFromInt(font.advance(id))) * us;
+    }
+    return true;
+}
+
 /// Places the glyphs of `text` with the built-in faces, by clusters, and
 /// gives the end of the pen. With no list, it only measures. A code
 /// point that the face of the font lacks comes from a fallback face
@@ -174,6 +229,21 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
         // The last mark of the cluster and its place, for a mark on a mark.
         var last_mark: ?struct { gid: u16, face: u8, x: f32, y: f32 } = null;
         const emoji = font.fallback != null and wantsEmoji(text[i..end]);
+        // A cluster of more than one code point whose base has a color
+        // image: the ligatures of the face make it one glyph.
+        if (font.fallback != null) {
+            const d0 = decode(text, i);
+            if (d0.valid and i + d0.len < end) {
+                const first = if (emoji) pickColor(font, d0.cp) orelse pick(font, base, d0.cp) else pick(font, base, d0.cp);
+                if (first.font.system == null and first.font.face.hasColor()) {
+                    if (try colorCluster(first, text[i..end], at, &pen, gpa, out)) {
+                        prev = first;
+                        i = end;
+                        continue;
+                    }
+                }
+            }
+        }
         var j = i;
         while (j < end) {
             const d = decode(text, j);

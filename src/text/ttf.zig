@@ -284,6 +284,11 @@ pub const Face = struct {
     kern_count: u8 = 0,
     marks: [max_marks]MarkSub = undefined,
     mark_count: u8 = 0,
+    /// The `GSUB` table and its ligature subtables (lookup type 4), by
+    /// their offsets, for the emoji sequences of a color face.
+    gsub: []const u8 = &.{},
+    ligs: [max_ligs]u32 = undefined,
+    lig_count: u8 = 0,
     /// The table of color bitmaps of Apple (`sbix`), or empty.
     sbix: []const u8 = &.{},
     /// The color bitmaps of Google: the locations (`CBLC`) and the data
@@ -382,6 +387,13 @@ pub const Face = struct {
             };
         }
         if (try table(data, dir, "sbix")) |x| f.sbix = x;
+        if (try table(data, dir, "GSUB")) |x| {
+            f.gsub = x;
+            f.findLigatures() catch {
+                // A bad GSUB table means no ligatures.
+                f.lig_count = 0;
+            };
+        }
         if (try table(data, dir, "name")) |n| f.readFamily(n) catch {
             f.family_len = 0;
         };
@@ -444,6 +456,83 @@ pub const Face = struct {
     pub fn advance(f: *const Face, glyph: u16) u16 {
         const i: usize = if (glyph < f.num_hmetrics) glyph else f.num_hmetrics - 1;
         return be16(f.hmtx, i * 4) catch 0;
+    }
+
+    // ---- GSUB ligatures ----
+
+    /// The most ligature subtables that a face keeps.
+    const max_ligs = 16;
+
+    /// Collects the ligature subtables (lookup type 4, format 1) of each
+    /// lookup, also inside extension lookups (type 7). The shaper applies
+    /// them only to a cluster of a color face, where each one is an emoji
+    /// sequence, so the walk reads no feature list.
+    fn findLigatures(f: *Face) Err!void {
+        const g = f.gsub;
+        const lookup_list: usize = try be16(g, 8);
+        const count = try be16(g, lookup_list);
+        var steps: u32 = 0;
+        var li: usize = 0;
+        while (li < count) : (li += 1) {
+            try countStep(&steps);
+            const lo: usize = lookup_list + try be16(g, lookup_list + 2 + li * 2);
+            const ltype = try be16(g, lo);
+            const nsub = try be16(g, lo + 4);
+            var k: usize = 0;
+            while (k < nsub) : (k += 1) {
+                try countStep(&steps);
+                var sub: usize = lo + try be16(g, lo + 6 + k * 2);
+                var t = ltype;
+                if (t == 7) {
+                    t = try be16(g, sub + 2);
+                    sub += try be32(g, sub + 4);
+                }
+                if (t != 4 or try be16(g, sub) != 1) continue;
+                if (f.lig_count == max_ligs) return;
+                f.ligs[f.lig_count] = std.math.cast(u32, sub) orelse return error.BadFont;
+                f.lig_count += 1;
+            }
+        }
+    }
+
+    pub const Ligature = struct { glyph: u16, len: usize };
+
+    /// The ligature of one subtable for the start of `seq`: a coverage
+    /// of the first glyph, then for that glyph a set of ligatures, each
+    /// with its glyph, the count of its parts, and the parts after the
+    /// first one. The longest match of the set wins.
+    fn ligatureIn(g: []const u8, sub: usize, seq: []const u16) Err!?Ligature {
+        const ci = (try coverageIndex(g, sub + try be16(g, sub + 2), seq[0])) orelse return null;
+        if (ci >= try be16(g, sub + 4)) return error.BadFont;
+        const set: usize = sub + try be16(g, sub + 6 + ci * 2);
+        const count = try be16(g, set);
+        var best: ?Ligature = null;
+        var steps: u32 = 0;
+        var k: usize = 0;
+        while (k < count) : (k += 1) {
+            try countStep(&steps);
+            const lig: usize = set + try be16(g, set + 2 + k * 2);
+            const parts: usize = try be16(g, lig + 2);
+            if (parts < 2 or parts > seq.len) continue;
+            if (best) |b| if (b.len >= parts) continue;
+            var j: usize = 1;
+            while (j < parts) : (j += 1) {
+                if (try be16(g, lig + 4 + (j - 1) * 2) != seq[j]) break;
+            } else best = .{ .glyph = try be16(g, lig), .len = parts };
+        }
+        return best;
+    }
+
+    /// The ligature glyph for the first glyphs of `seq` and the count of
+    /// glyphs that it replaces, from the first subtable with a match, or
+    /// null.
+    pub fn ligature(f: *const Face, seq: []const u16) ?Ligature {
+        if (seq.len < 2) return null;
+        for (f.ligs[0..f.lig_count]) |sub| {
+            const r = ligatureIn(f.gsub, sub, seq) catch continue;
+            if (r) |x| return x;
+        }
+        return null;
     }
 
     // ---- color bitmaps ----
