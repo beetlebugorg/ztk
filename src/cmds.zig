@@ -37,6 +37,7 @@ pub fn register(app: *App) !void {
     try it.register("ztk::class", style.cmdClass);
     try it.register("ztk::animate", @import("animate.zig").cmdAnimate);
     try it.register("grab", @import("grab.zig").cmdGrab);
+    try it.register("bgerror", App.cmdBgerror);
     try it.register("ztk::tooltip", @import("grab.zig").cmdTooltip);
     try it.register("ztk::clock", @import("animate.zig").cmdClock);
     try it.register("ztk::tray", @import("tray.zig").cmdTray);
