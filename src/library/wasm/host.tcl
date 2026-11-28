@@ -150,7 +150,13 @@ proc ztk::wasm::item {canvas id} {
 
 proc ztk::wasm::start {file} {
     variable inst; variable imports
-    set m [ztcl::wasm load $file]
+    # The bytes come through a channel, so the file can be in the mount
+    # of a bundled app or below a root folder, as each file of a script.
+    set ch [open $file r]
+    fconfigure $ch -translation binary
+    set bytes [read $ch]
+    close $ch
+    set m [ztcl::wasm new $bytes]
     set opts [list -imports [list tk $imports]]
     # A module from a WASI toolchain gets the WASI imports. They have no
     # folder, no clock, and no arguments.
