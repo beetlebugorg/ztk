@@ -468,8 +468,12 @@ fn cmdCheck(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("checkbutton", widget.classCommand(&check_class));
+    // Tk also has the classic widget as `tk::checkbutton`.
+    try it.register("tk::checkbutton", widget.classCommand(&check_class));
     try app.classes.put(app.gpa, "checkbutton", &check_class);
     try it.register("radiobutton", widget.classCommand(&radio_class));
+    // Tk also has the classic widget as `tk::radiobutton`.
+    try it.register("tk::radiobutton", widget.classCommand(&radio_class));
     try app.classes.put(app.gpa, "radiobutton", &radio_class);
     try it.register("ztk::priv::checkvar", cmdCheckvar);
     try it.register("ztk::priv::check", cmdCheck);

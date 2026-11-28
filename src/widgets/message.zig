@@ -109,5 +109,7 @@ fn paintMessage(w: *Widget, b: *scene.Builder) anyerror!void {
 
 pub fn register(app: *App) !void {
     try app.it.register("message", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::message`.
+    try app.it.register("tk::message", widget.classCommand(&class));
     try app.classes.put(app.gpa, "message", &class);
 }

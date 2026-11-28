@@ -194,6 +194,8 @@ pub fn register(app: *App) !void {
         try it.register(c.command, widget.classCommand(c));
         try app.classes.put(app.gpa, c.command, c);
     }
+    // Tk also has the classic widget as `tk::menubutton`.
+    try it.register("tk::menubutton", widget.classCommand(&class));
     try it.register("ztk::priv::menubutton", cmdMenubutton);
     _ = try it.eval(
         \\foreach ztk_tag {Menubutton TMenubutton} {

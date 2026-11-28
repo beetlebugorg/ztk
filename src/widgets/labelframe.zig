@@ -124,5 +124,7 @@ fn paintFrame(w: *Widget, b: *scene.Builder) anyerror!void {
 
 pub fn register(app: *App) !void {
     try app.it.register("labelframe", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::labelframe`.
+    try app.it.register("tk::labelframe", widget.classCommand(&class));
     try app.classes.put(app.gpa, "labelframe", &class);
 }

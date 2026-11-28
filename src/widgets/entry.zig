@@ -1464,6 +1464,8 @@ pub fn bindClass(app: *App, tag: []const u8) !void {
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("entry", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::entry`.
+    try it.register("tk::entry", widget.classCommand(&class));
     try app.classes.put(app.gpa, "entry", &class);
     try it.register("ztk::priv::entry", cmdEntry);
     try it.register("ztk::priv::entry_var", cmdVar);

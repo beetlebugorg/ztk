@@ -1306,6 +1306,8 @@ fn cmdPaned(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("panedwindow", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::panedwindow`.
+    try it.register("tk::panedwindow", widget.classCommand(&class));
     try app.classes.put(app.gpa, "panedwindow", &class);
     try it.register("ttk::panedwindow", widget.classCommand(&ttk_class));
     try app.classes.put(app.gpa, "ttk::panedwindow", &ttk_class);

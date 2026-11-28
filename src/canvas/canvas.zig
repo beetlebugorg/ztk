@@ -2737,6 +2737,8 @@ pub fn animateItems(w: *Widget, it: *ztcl.Interp, target: Value, args: []const V
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("canvas", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::canvas`.
+    try it.register("tk::canvas", widget.classCommand(&class));
     try app.classes.put(app.gpa, "canvas", &class);
     try it.register("image", image_mod.cmdImage);
     _ = try it.eval(

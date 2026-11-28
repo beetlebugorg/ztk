@@ -597,6 +597,8 @@ fn isScale(w: *const Widget) bool {
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("scale", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::scale`.
+    try it.register("tk::scale", widget.classCommand(&class));
     try app.classes.put(app.gpa, "scale", &class);
     try it.register("ztk::priv::scale", cmdScale);
     try it.register("ztk::priv::scalevar", cmdScalevar);
