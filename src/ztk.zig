@@ -37,6 +37,7 @@ test "the error of a build with no display backend names the system" {
     try t.expectEqualStrings("ztk: this build has no display backend for freebsd. Use --headless.\n", noBackendText(.freebsd));
 }
 
+pub const crash = @import("sys/crash.zig");
 pub const bundle = @import("bundle.zig");
 pub const elfload = @import("sys/elf/loader.zig");
 pub const appbin = @import("appbin.zig");
@@ -159,6 +160,7 @@ test {
     _ = direct;
     _ = vkdisplay;
     _ = @import("sys/host.zig");
+    _ = @import("sys/crash.zig");
     if (appkit_enabled) _ = objc;
     _ = metal;
     if (appkit_enabled) _ = @import("tests/metal.zig");
