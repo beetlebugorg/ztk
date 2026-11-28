@@ -208,8 +208,14 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
         d.to = to;
         return;
     }
+    // A write of this hook that puts an old value back: no check. With
+    // only one of the two options back, the range can still be bad, and
+    // the check then called this hook with no end.
+    if (d.range_restore) return;
     if (range and from > to) {
         const a = it.alloc();
+        d.range_restore = true;
+        defer d.range_restore = false;
         for ([_][]const u8{ "-from", "-to" }, [_]f64{ old_from, old_to }) |name, v| {
             for (w.class.specs, 0..) |s, i| if (std.mem.eql(u8, s.name, name)) {
                 try options.setOne(w, it, i, try options.formatDouble(a, v), widget.Dirty.none);
