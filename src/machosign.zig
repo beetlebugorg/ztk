@@ -70,19 +70,27 @@ const Layout = struct {
     linkedit: usize,
     text_off: u64,
     text_size: u64,
+    /// The offset of `LC_CODE_SIGNATURE`, or 0 for a program with none.
     sig: usize,
+    /// The count and the end of the load commands.
+    ncmds: u32,
+    end: usize,
+    /// The first byte of the file after the header that a segment or a
+    /// section has: the load commands can grow up to it.
+    first_data: u64,
 };
 
-/// The load commands that the signature changes. The program must have
-/// an `LC_CODE_SIGNATURE`: the linker of Zig and of Apple adds one for
-/// arm64, and for x86_64 with `-headerpad` space.
+/// The load commands that the signature changes. The linker of Zig and
+/// of Apple adds an `LC_CODE_SIGNATURE` for arm64. A program for x86_64
+/// can have none: `sign` then adds the command in the space after the
+/// load commands (`-headerpad`).
 fn layout(bin: []const u8) Error!Layout {
     if (bin.len >= 4 and std.mem.readInt(u32, bin[0..4], .big) == 0xcafebabe) return error.FatMachO;
     if (bin.len < 32 or rd32(bin, 0) != 0xfeedfacf) return error.BadMachO;
     const ncmds = rd32(bin, 16);
     const end = 32 + @as(usize, rd32(bin, 20));
     if (end > bin.len) return error.BadMachO;
-    var l: Layout = .{ .linkedit = 0, .text_off = 0, .text_size = 0, .sig = 0 };
+    var l: Layout = .{ .linkedit = 0, .text_off = 0, .text_size = 0, .sig = 0, .ncmds = ncmds, .end = end, .first_data = bin.len };
     var o: usize = 32;
     for (0..ncmds) |_| {
         if (o + 8 > end) return error.BadMachO;
@@ -97,11 +105,21 @@ fn layout(bin: []const u8) Error!Layout {
                 l.text_off = rd64(bin, o + 40);
                 l.text_size = rd64(bin, o + 48);
             }
+            // The file offset of the segment and of each of its
+            // sections (80 bytes each, the offset at 48).
+            const seg_off = rd64(bin, o + 40);
+            if (seg_off != 0 and rd64(bin, o + 48) != 0) l.first_data = @min(l.first_data, seg_off);
+            const nsects = rd32(bin, o + 64);
+            if (@as(u64, nsects) * 80 > cs - 72) return error.BadMachO;
+            for (0..nsects) |k| {
+                const sec_off = rd32(bin, o + 72 + k * 80 + 48);
+                if (sec_off != 0) l.first_data = @min(l.first_data, sec_off);
+            }
         }
         if (cmd == lc_code_signature) l.sig = o;
         o += cs;
     }
-    if (l.linkedit == 0 or l.sig == 0) return error.BadMachO;
+    if (l.linkedit == 0) return error.BadMachO;
     return l;
 }
 
@@ -198,7 +216,19 @@ fn blob(a: Allocator, magic: u32, data: []const u8) ![]u8 {
 pub fn sign(a: Allocator, bin: []const u8, in: Input) Error![]u8 {
     const l = try layout(bin);
     const le_off = rd64(bin, l.linkedit + 40);
-    const cut: u64 = rd32(bin, l.sig + 8);
+    // The place of the signature command, and the end of the bytes that
+    // the signature covers. A program with no command gets one after
+    // its load commands, and the signature after the end of __LINKEDIT.
+    // The 16 bytes of the command must be free: zero, and before the
+    // first byte of a section.
+    var sig_cmd = l.sig;
+    var cut: u64 = undefined;
+    if (sig_cmd == 0) {
+        sig_cmd = l.end;
+        if (l.end + 16 > l.first_data or l.end + 16 > bin.len) return error.BadMachO;
+        for (bin[l.end..][0..16]) |x| if (x != 0) return error.BadMachO;
+        cut = le_off +| rd64(bin, l.linkedit + 48);
+    } else cut = rd32(bin, sig_cmd + 8);
     if (cut < le_off or cut > bin.len) return error.BadMachO;
     const s_off = std.mem.alignForward(u64, cut, 16);
 
@@ -227,8 +257,14 @@ pub fn sign(a: Allocator, bin: []const u8, in: Input) Error![]u8 {
     const le_size = total - le_off;
     wr64(out, l.linkedit + 48, le_size);
     wr64(out, l.linkedit + 32, std.mem.alignForward(u64, le_size, 0x4000));
-    wr32(out, l.sig + 8, @intCast(s_off));
-    wr32(out, l.sig + 12, @intCast(sig_len));
+    if (l.sig == 0) {
+        wr32(out, 16, l.ncmds + 1);
+        wr32(out, 20, @intCast(l.end - 32 + 16));
+        wr32(out, sig_cmd, lc_code_signature);
+        wr32(out, sig_cmd + 4, 16);
+    }
+    wr32(out, sig_cmd + 8, @intCast(s_off));
+    wr32(out, sig_cmd + 12, @intCast(sig_len));
 
     const sig = out[@intCast(s_off)..];
     be32(sig, 0, magic_superblob);
@@ -542,4 +578,68 @@ test "machosign: CodeResources lists the resources with both hashes" {
     try t.expect(std.mem.indexOf(u8, text, "<key>Resources/app/demo.tcl</key>\n\t\t<data>\n\t\tqZk+NkcGgWq6PiVxeFDCbJzQ2J0=") != null);
     try t.expect(std.mem.indexOf(u8, text, "<key>hash2</key>") != null);
     try t.expect(std.mem.indexOf(u8, text, "<key>rules2</key>") != null);
+}
+
+/// A small Mach-O with no signature command: __TEXT with one section at
+/// `sect_off`, and __LINKEDIT of 0x100 bytes at 0x2000.
+fn testUnsigned(sect_off: u32) [0x2100]u8 {
+    var bin: [0x2100]u8 = @splat(0);
+    wr32(&bin, 0, 0xfeedfacf);
+    wr32(&bin, 16, 2);
+    const text = 32;
+    wr32(&bin, text, lc_segment_64);
+    wr32(&bin, text + 4, 72 + 80);
+    @memcpy(bin[text + 8 ..][0..6], "__TEXT");
+    wr64(&bin, text + 48, 0x2000);
+    wr32(&bin, text + 64, 1);
+    wr32(&bin, text + 72 + 48, sect_off);
+    const le = text + 72 + 80;
+    wr32(&bin, le, lc_segment_64);
+    wr32(&bin, le + 4, 72);
+    @memcpy(bin[le + 8 ..][0..10], "__LINKEDIT");
+    wr64(&bin, le + 40, 0x2000);
+    wr64(&bin, le + 48, 0x100);
+    wr32(&bin, 20, 72 + 80 + 72);
+    return bin;
+}
+
+test "machosign: a program with no signature command gets one in the header pad" {
+    const a = t.allocator;
+    const in: Input = .{ .ident = "org.ztk.demo", .info_plist = "PLIST", .code_resources = "RES", .entitlements = &.{} };
+    // The section starts at 0x1000, so the pad has room.
+    const bin = testUnsigned(0x1000);
+    const out = try sign(a, &bin, in);
+    defer a.free(out);
+    const sc = 32 + 72 + 80 + 72;
+    try t.expectEqual(@as(u32, 3), rd32(out, 16));
+    try t.expectEqual(@as(u32, 72 + 80 + 72 + 16), rd32(out, 20));
+    try t.expectEqual(@as(u32, lc_code_signature), rd32(out, sc));
+    try t.expectEqual(@as(u32, 16), rd32(out, sc + 4));
+    // The signature starts at the end of the old __LINKEDIT, and
+    // __LINKEDIT ends with the file.
+    try t.expectEqual(@as(u32, 0x2100), rd32(out, sc + 8));
+    try t.expectEqual(@as(usize, out.len - 0x2100), rd32(out, sc + 12));
+    try t.expectEqual(@as(u64, out.len - 0x2000), rd64(out, 32 + 72 + 80 + 48));
+    const sig = out[0x2100..];
+    try t.expectEqual(@as(u32, magic_superblob), std.mem.readInt(u32, sig[0..4], .big));
+    // The first page hash covers the header with the new command.
+    const cd = sig[std.mem.readInt(u32, sig[16..20], .big)..];
+    const hash_off = std.mem.readInt(u32, cd[16..20], .big);
+    var h: [32]u8 = undefined;
+    Sha256.hash(out[0..0x1000], &h, .{});
+    try t.expectEqualSlices(u8, &h, cd[hash_off..][0..32]);
+    // A signed copy has the command, and a second signature keeps the
+    // count of the commands.
+    const again = try sign(a, out, in);
+    defer a.free(again);
+    try t.expectEqual(@as(u32, 3), rd32(again, 16));
+    try t.expectEqual(@as(usize, out.len), again.len);
+
+    // A section right after the load commands leaves no room.
+    const full = testUnsigned(32 + 72 + 80 + 72 + 8);
+    try t.expectError(error.BadMachO, sign(a, &full, in));
+    // Bytes that are not zero after the load commands are no pad.
+    var used = testUnsigned(0x1000);
+    used[32 + 72 + 80 + 72 + 3] = 1;
+    try t.expectError(error.BadMachO, sign(a, &used, in));
 }
