@@ -45,6 +45,7 @@ const usage =
     \\  --root DIR               the folder of the file commands (default: the folder of the script)
     \\  --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
     \\  --version
+    \\  --help, -h               print this text
     \\
 ;
 
@@ -225,6 +226,13 @@ pub fn main(init: std.process.Init) !void {
     const own_app = ztk.appbin.own(io, arena) catch |e| fail(err, "ztk: cannot read the app in this program: {s}\n", .{@errorName(e)});
     if (own_app != null) rest = args[1..];
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "bundle")) {
+        // `ztk bundle --help` and `-h`: the options of bundle, with the
+        // exit code 0.
+        for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
+            try out.writeAll(ztk.bundle.usage);
+            try out.flush();
+            std.process.exit(0);
+        };
         const code = ztk.bundle.run(io, arena, init.environ_map, args[2..], err) catch |e| fail(err, "ztk bundle: {s}\n", .{@errorName(e)});
         err.flush() catch {};
         std.process.exit(code);
@@ -287,6 +295,9 @@ pub fn main(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--version")) {
             try out.print("ztk {s}\n", .{ztk.version});
             return;
+        } else if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
+            try out.writeAll(usage);
+            return;
         } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--tty")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
@@ -327,7 +338,10 @@ pub fn main(init: std.process.Init) !void {
                 max_frames = std.fmt.parseInt(u64, v, 10) catch fail(err, "ztk: bad frame count \"{s}\"\n", .{v});
             }
         } else if (a.len > 1 and a[0] == '-' and script == null) {
-            fail(err, "ztk: unknown flag {s}\n{s}", .{ a, usage });
+            // A usage error has the exit code 2.
+            err.print("ztk: unknown flag {s}\n{s}", .{ a, usage }) catch {};
+            err.flush() catch {};
+            std.process.exit(2);
         } else {
             script = a;
             rest = args[i + 1 ..];
