@@ -1,0 +1,227 @@
+// The Tk interface of the demos: the wasm import module `tk`.
+//
+// This file is the one definition of the interface. tools/gen.py reads it
+// and writes the glue of the host, the import layer of each language, and
+// docs/abi.md. The file has the form of a WIT interface. The module is a
+// core WebAssembly module, and the component model tools are not in use.
+// Each function is one core import `tk.NAME`, with `-` as `_` in the name.
+//
+// The core form of each type:
+//
+//   s32, bool, an enum, a handle   one i32 (an enum is the index of its case)
+//   color                          one i32: 0xRRGGBBAA. Alpha 0 is "no color".
+//   f64                            one f64
+//   string (parameter)             two i32: a pointer and a byte length, UTF-8
+//   list<f64> (parameter)          two i32: a pointer and a count of f64 values
+//   list<string> (parameter)       two i32: a pointer and a byte length. For
+//                                  each word: its byte length as a 32-bit
+//                                  little-endian number, then its UTF-8 bytes.
+//   string (result)                two more i32 parameters, a pointer and a
+//                                  capacity in bytes. The i32 result is the
+//                                  full byte length. The host writes at most
+//                                  the capacity, and keeps the full text for
+//                                  `result`.
+//   list<f64> (result)             two more i32 parameters, a pointer and a
+//                                  capacity as a count. The i32 result is the
+//                                  full count. The host writes at most the
+//                                  capacity.
+//
+// The module exports `memory`, `app_init()`, and `app_event(callback: i32)`.
+// A callback is a number that the module chooses. The host calls
+// `app_event` with that number for a command, a binding, or a timer. The
+// module reads the fields of the event with the `event-*` functions.
+// The host does not enter the module two times: an event that fires while
+// the module runs waits until the module returns.
+//
+// A handle is a number that the host gives. The module has no path name of
+// a widget. `destroy` frees the handle of a widget and of each widget in it.
+//
+// An error of Tk in a function writes a line to the standard error of the
+// host. The function then gives 0 or an empty value.
+//
+// Not covered yet: images, menus, the ttk widgets, the tags of a text
+// widget, the tags of canvas items, canvas items other than the four
+// below, the selection and the clipboard, dialogs, `wm` other than the
+// title and the size, `winfo`, event fields other than the seven below,
+// virtual events, the removal of a binding, and a getter for a color.
+// `call` reaches these with a list of words.
+
+package ztk:tk@0.1.0;
+
+interface tk {
+    type widget = s32;
+    type item = s32;
+    type variable = s32;
+    type font = s32;
+    type timer = s32;
+    type color = u32;
+
+    // An option of a widget or of a canvas item. The Tk name is `-` and
+    // the name of the case.
+    enum opt {
+        text, width, height, background, foreground, fill, outline,
+        anchor, state, justify, relief, orient, borderwidth,
+        highlightthickness, padx, pady, from, to, resolution, value, show,
+        wraplength, dash, textvariable, variable, length, takefocus,
+    }
+
+    // The values of the option `anchor`, for set-int.
+    enum anchor { center, n, ne, e, se, s, sw, w, nw }
+    // The values of the option `state`, for set-int.
+    enum state { normal, disabled, hidden, readonly, active }
+    // The values of the option `justify`, for set-int.
+    enum justify { left, center, right }
+    // The values of the option `relief`, for set-int.
+    enum relief { flat, raised, sunken, groove, ridge, solid }
+    // The values of the option `orient`, for set-int.
+    enum orient { horizontal, vertical }
+
+    enum side { top, bottom, left, right }
+    enum fill { none, x, y, both }
+
+    // An event of `bind`. The three button events are for button 1.
+    enum event-kind {
+        button-press, button-release, button-motion, motion, double-click,
+        enter, leave, wheel, focus-in, focus-out, key-press,
+    }
+
+    // The bits of the argument `sticky` of grid.
+    flags sticky { n, e, s, w }
+
+    // ---- Widgets ----
+
+    // The main window.
+    root: func() -> widget;
+    frame: func(parent: widget) -> widget;
+    label: func(parent: widget) -> widget;
+    button: func(parent: widget) -> widget;
+    entry: func(parent: widget) -> widget;
+    checkbutton: func(parent: widget) -> widget;
+    radiobutton: func(parent: widget) -> widget;
+    scale: func(parent: widget) -> widget;
+    listbox: func(parent: widget) -> widget;
+    text: func(parent: widget) -> widget;
+    canvas: func(parent: widget) -> widget;
+    toplevel: func(parent: widget) -> widget;
+    scrollbar: func(parent: widget) -> widget;
+    // Destroys a widget and frees its handle and the handles of the widgets in it.
+    destroy: func(w: widget);
+    // Gives a widget a name for check scripts and tools.
+    set-id: func(w: widget, id: string);
+
+    // ---- Options ----
+
+    set-str: func(w: widget, o: opt, value: string);
+    // Sets a number, or the case of the enum of the option.
+    set-int: func(w: widget, o: opt, value: s32);
+    set-f64: func(w: widget, o: opt, value: f64);
+    set-bool: func(w: widget, o: opt, value: bool);
+    set-color: func(w: widget, o: opt, value: color);
+    // Sets the option `textvariable` or `variable`.
+    set-var: func(w: widget, o: opt, v: variable);
+    set-font: func(w: widget, f: font);
+    get-str: func(w: widget, o: opt) -> string;
+    get-int: func(w: widget, o: opt) -> s32;
+    get-f64: func(w: widget, o: opt) -> f64;
+    get-bool: func(w: widget, o: opt) -> bool;
+
+    // ---- Callbacks and events ----
+
+    // Sets the command of a button, a checkbutton, a radiobutton, or a scale.
+    on-command: func(w: widget, callback: s32);
+    bind: func(w: widget, e: event-kind, callback: s32);
+    // Binds a key by its keysym, such as Return. With `stop`, no later binding of the key runs.
+    bind-key: func(w: widget, key: string, callback: s32, stop: bool);
+    // Binds a Tk event pattern, such as <Control-z>, for an event that event-kind does not have.
+    bind-sequence: func(w: widget, sequence: string, callback: s32, stop: bool);
+    // Calls the callback one time after a count of milliseconds.
+    after: func(ms: s32, callback: s32) -> timer;
+    after-cancel: func(t: timer);
+    // The fields of the event of the callback that runs.
+    event-x: func() -> s32;
+    event-y: func() -> s32;
+    event-root-x: func() -> s32;
+    event-root-y: func() -> s32;
+    event-button: func() -> s32;
+    event-delta: func() -> s32;
+    // The keysym of a key event.
+    event-key: func() -> string;
+
+    // ---- Geometry and windows ----
+
+    pack: func(w: widget, s: side, f: fill, expand: bool, padx: s32, pady: s32);
+    grid: func(w: widget, row: s32, column: s32, rowspan: s32, columnspan: s32, sticky: s32, padx: s32, pady: s32);
+    grid-columnconfigure: func(parent: widget, index: s32, weight: s32);
+    grid-rowconfigure: func(parent: widget, index: s32, weight: s32);
+    // Places a widget at a point of its parent. A width or a height of 0 keeps the natural size.
+    place: func(w: widget, x: s32, y: s32, width: s32, height: s32);
+    focus: func(w: widget);
+    // Handles the pending events and draws.
+    update: func();
+    window-title: func(w: widget, title: string);
+    window-geometry: func(w: widget, width: s32, height: s32);
+
+    // ---- Widget operations. An index of -1 is the end. ----
+
+    entry-get: func(w: widget) -> string;
+    entry-set: func(w: widget, value: string);
+    entry-insert: func(w: widget, index: s32, value: string);
+    entry-delete: func(w: widget, first: s32, last: s32);
+    entry-select: func(w: widget, first: s32, last: s32);
+    entry-cursor: func(w: widget, index: s32);
+    listbox-insert: func(w: widget, index: s32, value: string);
+    listbox-delete: func(w: widget, first: s32, last: s32);
+    // The first selected index, or -1.
+    listbox-selection: func(w: widget) -> s32;
+    listbox-size: func(w: widget) -> s32;
+    // Adds text at the end.
+    text-insert: func(w: widget, value: string);
+    text-get: func(w: widget) -> string;
+    // Deletes all the text.
+    text-delete: func(w: widget);
+    scale-get: func(w: widget) -> f64;
+    scale-set: func(w: widget, value: f64);
+    // Connects a scrollbar and the view of a widget.
+    scrollbar-attach: func(bar: widget, target: widget, vertical: bool);
+
+    // ---- Variables and fonts ----
+
+    variable-new: func() -> variable;
+    variable-set: func(v: variable, value: string);
+    variable-get: func(v: variable) -> string;
+    variable-free: func(v: variable);
+    font-new: func(family: string, size: s32, bold: bool) -> font;
+    font-free: func(f: font);
+
+    // ---- Canvas. An item handle is valid for its canvas. ----
+
+    canvas-rect: func(c: widget, x1: f64, y1: f64, x2: f64, y2: f64) -> item;
+    canvas-oval: func(c: widget, x1: f64, y1: f64, x2: f64, y2: f64) -> item;
+    canvas-line: func(c: widget, points: list<f64>) -> item;
+    canvas-text: func(c: widget, x: f64, y: f64, value: string) -> item;
+    // The top item that is nearest to a point, or 0.
+    canvas-find-closest: func(c: widget, x: f64, y: f64) -> item;
+    // Gives an item a name for check scripts and tools.
+    item-set-id: func(c: widget, i: item, id: string);
+    item-coords-set: func(c: widget, i: item, points: list<f64>);
+    item-coords-get: func(c: widget, i: item) -> list<f64>;
+    item-move: func(c: widget, i: item, dx: f64, dy: f64);
+    item-set-str: func(c: widget, i: item, o: opt, value: string);
+    item-set-int: func(c: widget, i: item, o: opt, value: s32);
+    item-set-f64: func(c: widget, i: item, o: opt, value: f64);
+    item-set-color: func(c: widget, i: item, o: opt, value: color);
+    item-get-str: func(c: widget, i: item, o: opt) -> string;
+    item-delete: func(c: widget, i: item);
+    item-raise: func(c: widget, i: item);
+    item-lower: func(c: widget, i: item);
+    item-bind: func(c: widget, i: item, e: event-kind, callback: s32);
+
+    // ---- The rest ----
+
+    // Runs a Tk command from a list of words. No word goes through the Tcl parser.
+    call: func(words: list<string>) -> string;
+    // The full text of the last string result.
+    result: func() -> string;
+    // Writes a line to the standard error of the host.
+    log: func(message: string);
+}

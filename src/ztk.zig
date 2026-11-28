@@ -38,6 +38,7 @@ test "the error of a build with no display backend names the system" {
 }
 
 pub const crash = @import("sys/crash.zig");
+pub const wasmapp = @import("wasmapp.zig");
 pub const bundle = @import("bundle.zig");
 pub const elfload = @import("sys/elf/loader.zig");
 pub const appbin = @import("appbin.zig");
@@ -130,6 +131,8 @@ test {
     _ = @import("tests/dnd.zig");
     _ = @import("tests/aqua_look.zig");
     _ = @import("tests/density.zig");
+    _ = @import("tests/wasmapp.zig");
+    _ = @import("wasmapp.zig");
     _ = @import("tests/iconphoto.zig");
     _ = @import("tests/filedialog.zig");
     _ = @import("tests/taskbar.zig");

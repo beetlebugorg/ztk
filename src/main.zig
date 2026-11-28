@@ -24,6 +24,7 @@ const ztk = @import("ztk");
 
 const usage =
     \\usage: ztk [flags] script.tcl [arguments]
+    \\       ztk [flags] app.wasm                                a WebAssembly app with the interface tk
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
@@ -384,6 +385,9 @@ pub fn main(init: std.process.Init) !void {
     // The script of an app comes from its mount through `source`.
     const text = if (own_app != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
+    else if (ztk.wasmapp.isModule(path))
+        // A WebAssembly app: the module is the app, with the interface tk.
+        ztk.wasmapp.launch_script
     else
         Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(64 << 20)) catch |e| {
             fail(err, "ztk: {s}: {s}\n", .{ path, @errorName(e) });

@@ -44,13 +44,24 @@ const greet = new tk.Button(root, { text: "Greet",
     command: () => msg.configure({ text: `Hello, ${name.value}, from JavaScript!` }) });
 ```
 
-Run a module with the host script of the demos:
+Run a module with the `ztk` program:
 
 ```sh
-ztk host/run.tcl dist/rust-sheet.wasm
+ztk rust-sheet.wasm
 ```
 
-In the demos, a Tcl script of the host has the `tk` functions and the table of the handles. A version of the functions inside ztk, with no host script, is the next step.
+ztk has the host side of the interface: the `tk` functions and the table of the handles. A file with the extension `.wasm` on the command line is an app. ztk loads the module, gives it the imports of `tk`, and calls its export `app_init`.
+
+A Tcl script can do the same with `ztk::wasm::run FILE`, for a window with a part in Tcl or for a test. `ztk::wasm::widget ID` gives the path of the widget that the module named with `set-id`, and `ztk::wasm::item CANVAS ID` gives a canvas item, so a script can read the widgets of the app and send events to them with `ztk::inject`:
+
+```tcl
+ztk::wasm::run hello.wasm
+[ztk::wasm::widget name] insert end Tk
+[ztk::wasm::widget greet] invoke
+puts [[ztk::wasm::widget msg] cget -text]
+```
+
+The interface file is `src/library/wasm/tk.wit` of the ztk repository, and [the ABI](https://github.com/beetlebugorg/ztk/blob/main/docs/wasm/abi.md) has the core signature of each import and the exports of a module.
 
 ## The languages
 
@@ -64,7 +75,7 @@ The sizes and the times come from the demo repository, measured with the release
 
 ## What a module can reach
 
-A module has its linear memory and the imports that the host script gives it. With the host script of the demos, that is the Tk commands of the interpreter of the window. The module gets no file, socket, or process of its own. The compute limit and the memory limit of the interpreter count the work of the module.
+A module has its linear memory and the imports of `tk`, which are the Tk commands of the interpreter of the window. The module gets no file, socket, or process of its own. The compute limit and the memory limit of the interpreter count the work of the module.
 
 ## Limits
 
