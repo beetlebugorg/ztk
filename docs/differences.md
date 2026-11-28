@@ -81,6 +81,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 ### Behavior
 
+- A canvas tag expression has at most 256 levels of `!` and of parentheses. More give the error `too many nested levels in tag search expression`. Tk has no limit.
 - `bgerror`: Tk shows a dialog for an error of an event handler. The `bgerror` of ztk writes the error and its trace to the error output. A script replaces it with `proc bgerror`.
 - A press on the trough of a scale or a scrollbar moves one step. Holding the button does not repeat.
 - A `scale` runs `-command` at once after a change by the user. `wish` runs it as an idle callback.
