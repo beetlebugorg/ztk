@@ -1,5 +1,12 @@
 # ztk
 
+> [!IMPORTANT]
+> **This project is 100% AI-driven, on purpose.** AI agents write the code, the tests, and the docs. A person sets the direction.
+>
+> It is an experiment in how far a project can go when you let go of how software "should" be developed and move as fast as the agents permit. An optimization that was too much work before is a 15-minute change now, so we try each one.
+>
+> The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. It is for agents.
+
 Tk, rebuilt in Zig. ztk runs Tk scripts on the [ztcl](https://github.com/beetlebugorg/ztcl) interpreter, with a GPU renderer, a modern look from CSS, smooth animation, and a WebAssembly build for the browser.
 
 **Docs and live demos:** https://beetlebug.org/ztk/
@@ -47,7 +54,7 @@ ztk hello.tcl
 
 ## Status
 
-ztk is experimental, and it is not yet a drop-in Tk. [Differences from Tk](docs/differences.md) lists what is missing, such as `send` and the selections and clipboard of the system. The code and the docs were written largely with AI coding agents, under human direction. Review the code before you depend on it. The [plan](docs/dev/plan.md#11-stages) has the roadmap, and the [issues](https://github.com/beetlebugorg/ztk/issues) take bug reports and requests.
+ztk is experimental, and it is not yet a drop-in Tk. [Differences from Tk](docs/differences.md) lists what is missing, such as `send` and the selections and clipboard of the system. AI coding agents wrote the code and the docs, under human direction. Review the code before you depend on it. The [plan](docs/dev/plan.md#11-stages) has the roadmap, and the [issues](https://github.com/beetlebugorg/ztk/issues) take bug reports and requests.
 
 ## Contributing
 
