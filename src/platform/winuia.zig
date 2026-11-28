@@ -1,0 +1,501 @@
+//! The UI Automation provider of the Win32 backend (ztk#320): the tree
+//! that Narrator, NVDA, and other tools of Windows read.
+//!
+//! ztk draws its own widgets in one window, so the system sees one empty
+//! pane. On `WM_GETOBJECT` with `UiaRootObjectId`, the window procedure
+//! gives UI Automation a provider for the window. The core gives the
+//! backend a function (`AccessTree`) that lists the accessible nodes of a
+//! window: the window first, then each widget with a role.
+//!
+//! A `Provider` is one COM object for one node. It has the window handle,
+//! the tree function, and the id of its node, and no copy of the tree:
+//! each method lists the nodes again and finds its node by the id, so a
+//! provider that a client keeps is right after the widgets change. A
+//! node that is gone gives `UIA_E_ELEMENTNOTAVAILABLE`. The object has
+//! three interfaces, each with its own table:
+//!
+//! - `IRawElementProviderSimple`: the control type, the name, the
+//!   automation id (the hash of the widget path as text), and the states
+//!   enabled and focused. The provider of the window names the host
+//!   provider of the handle, which has the title and the frame.
+//! - `IRawElementProviderFragment`: the parent, the siblings, and the
+//!   children; the runtime id (`UiaAppendRuntimeId` and the two halves of
+//!   the id); and the rectangle in pixels of the screen.
+//! - `IRawElementProviderFragmentRoot`, for the window only: the node at
+//!   a point, and the node with the focus.
+//!
+//! This first part is read only: no pattern (`Invoke`, `Toggle`,
+//! `Value`), no event when the focus or a name changes, and no text
+//! ranges. A tool finds each widget, its type, its name, and its place.
+//!
+//! The interfaces, the ids, and the structures follow
+//! `UIAutomationCore.h` and `UIAutomationClient.h` of the Windows SDK
+//! 10.0.26100.0.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const w32 = @import("win32.zig");
+const plat = @import("platform.zig");
+const com = @import("../sys/com.zig");
+
+const GUID = com.GUID;
+const HRESULT = com.HRESULT;
+
+const S_OK: HRESULT = 0;
+const E_NOINTERFACE: HRESULT = @bitCast(@as(u32, 0x80004002));
+const E_OUTOFMEMORY: HRESULT = @bitCast(@as(u32, 0x8007000E));
+const UIA_E_ELEMENTNOTAVAILABLE: HRESULT = @bitCast(@as(u32, 0x80040201));
+
+const IID_IUnknown = GUID.parse("00000000-0000-0000-c000-000000000046");
+const IID_Simple = GUID.parse("d6dd68d1-86fd-4332-8666-9abedea2d24c");
+const IID_Fragment = GUID.parse("f7063da8-8359-439c-9297-bbc5299a7d87");
+const IID_FragmentRoot = GUID.parse("620ce2a5-ab8f-40a9-86cb-de3c75599b58");
+
+/// The lParam of `WM_GETOBJECT` that asks for the UI Automation provider.
+pub const root_object_id: w32.LPARAM = -25;
+pub const WM_GETOBJECT: u32 = 0x003D;
+
+const provider_options_server_side: i32 = 0x2;
+const append_runtime_id: i32 = 3;
+
+pub const prop = struct {
+    pub const control_type: i32 = 30003;
+    pub const name: i32 = 30005;
+    pub const has_keyboard_focus: i32 = 30008;
+    pub const is_keyboard_focusable: i32 = 30009;
+    pub const is_enabled: i32 = 30010;
+    pub const automation_id: i32 = 30011;
+    pub const is_control_element: i32 = 30016;
+    pub const is_content_element: i32 = 30017;
+};
+
+const VT_EMPTY: u16 = 0;
+const VT_I4: u16 = 3;
+const VT_BSTR: u16 = 8;
+const VT_BOOL: u16 = 11;
+
+/// A VARIANT: 24 bytes on a 64-bit system.
+pub const VARIANT = extern struct {
+    vt: u16 = VT_EMPTY,
+    reserved: [3]u16 = @splat(0),
+    val: extern union { int: i32, boolean: i16, bstr: ?[*:0]u16, two: [2]usize } = .{ .two = .{ 0, 0 } },
+};
+
+pub const UiaRect = extern struct { left: f64 = 0, top: f64 = 0, width: f64 = 0, height: f64 = 0 };
+
+extern "uiautomationcore" fn UiaReturnRawElementProvider(hwnd: ?w32.HWND, wp: w32.WPARAM, lp: w32.LPARAM, provider: ?*anyopaque) callconv(.winapi) w32.LRESULT;
+extern "uiautomationcore" fn UiaHostProviderFromHwnd(hwnd: w32.HWND, out: *?*anyopaque) callconv(.winapi) HRESULT;
+extern "oleaut32" fn SysAllocStringLen(text: ?[*]const u16, len: u32) callconv(.winapi) ?[*:0]u16;
+extern "oleaut32" fn SafeArrayCreateVector(vt: u16, low: i32, count: u32) callconv(.winapi) ?*anyopaque;
+extern "oleaut32" fn SafeArrayPutElement(array: *anyopaque, index: *const i32, value: *const anyopaque) callconv(.winapi) HRESULT;
+
+/// The control type of UI Automation for a role of a widget class.
+pub fn controlType(role: []const u8) i32 {
+    const map = [_]struct { role: []const u8, id: i32 }{
+        .{ .role = "button", .id = 50000 },
+        .{ .role = "check box", .id = 50002 },
+        .{ .role = "combo box", .id = 50003 },
+        .{ .role = "text field", .id = 50004 },
+        .{ .role = "listbox", .id = 50008 },
+        .{ .role = "menu", .id = 50009 },
+        .{ .role = "progress bar", .id = 50012 },
+        .{ .role = "radio button", .id = 50013 },
+        .{ .role = "scroll bar", .id = 50014 },
+        .{ .role = "slider", .id = 50015 },
+        .{ .role = "spin button", .id = 50016 },
+        .{ .role = "tablist", .id = 50018 },
+        .{ .role = "label", .id = 50020 },
+        .{ .role = "tree", .id = 50023 },
+        .{ .role = "group", .id = 50026 },
+        .{ .role = "text area", .id = 50030 },
+        .{ .role = "terminal", .id = 50030 },
+        .{ .role = "window", .id = 50032 },
+        .{ .role = "canvas", .id = 50033 },
+        .{ .role = "separator", .id = 50038 },
+    };
+    for (map) |m| if (std.mem.eql(u8, m.role, role)) return m.id;
+    // Custom.
+    return 50025;
+}
+
+/// True for a role that takes the keyboard focus.
+fn focusable(role: []const u8) bool {
+    for ([_][]const u8{ "label", "group", "separator", "window", "progress bar" }) |r| {
+        if (std.mem.eql(u8, r, role)) return false;
+    }
+    return true;
+}
+
+const SimpleVtbl = extern struct {
+    QueryInterface: *const fn (*Simple, *const GUID, *?*anyopaque) callconv(.winapi) HRESULT = simpleQI,
+    AddRef: *const fn (*Simple) callconv(.winapi) u32 = simpleAddRef,
+    Release: *const fn (*Simple) callconv(.winapi) u32 = simpleRelease,
+    get_ProviderOptions: *const fn (*Simple, *i32) callconv(.winapi) HRESULT = providerOptions,
+    GetPatternProvider: *const fn (*Simple, i32, *?*anyopaque) callconv(.winapi) HRESULT = patternProvider,
+    GetPropertyValue: *const fn (*Simple, i32, *VARIANT) callconv(.winapi) HRESULT = propertyValue,
+    get_HostRawElementProvider: *const fn (*Simple, *?*anyopaque) callconv(.winapi) HRESULT = hostProvider,
+};
+const FragmentVtbl = extern struct {
+    QueryInterface: *const fn (*Fragment, *const GUID, *?*anyopaque) callconv(.winapi) HRESULT = fragmentQI,
+    AddRef: *const fn (*Fragment) callconv(.winapi) u32 = fragmentAddRef,
+    Release: *const fn (*Fragment) callconv(.winapi) u32 = fragmentRelease,
+    Navigate: *const fn (*Fragment, i32, *?*Fragment) callconv(.winapi) HRESULT = navigate,
+    GetRuntimeId: *const fn (*Fragment, *?*anyopaque) callconv(.winapi) HRESULT = runtimeId,
+    get_BoundingRectangle: *const fn (*Fragment, *UiaRect) callconv(.winapi) HRESULT = boundingRectangle,
+    GetEmbeddedFragmentRoots: *const fn (*Fragment, *?*anyopaque) callconv(.winapi) HRESULT = embeddedRoots,
+    SetFocus: *const fn (*Fragment) callconv(.winapi) HRESULT = setFocus,
+    get_FragmentRoot: *const fn (*Fragment, *?*Root) callconv(.winapi) HRESULT = fragmentRoot,
+};
+const RootVtbl = extern struct {
+    QueryInterface: *const fn (*Root, *const GUID, *?*anyopaque) callconv(.winapi) HRESULT = rootQI,
+    AddRef: *const fn (*Root) callconv(.winapi) u32 = rootAddRef,
+    Release: *const fn (*Root) callconv(.winapi) u32 = rootRelease,
+    ElementProviderFromPoint: *const fn (*Root, f64, f64, *?*Fragment) callconv(.winapi) HRESULT = fromPoint,
+    GetFocus: *const fn (*Root, *?*Fragment) callconv(.winapi) HRESULT = getFocus,
+};
+const simple_vtbl: SimpleVtbl = .{};
+const fragment_vtbl: FragmentVtbl = .{};
+const root_vtbl: RootVtbl = .{};
+
+/// The three interface pointers of a provider. A client has the address
+/// of one of them.
+pub const Simple = extern struct { vtbl: *const SimpleVtbl = &simple_vtbl };
+pub const Fragment = extern struct { vtbl: *const FragmentVtbl = &fragment_vtbl };
+pub const Root = extern struct { vtbl: *const RootVtbl = &root_vtbl };
+
+pub const Provider = struct {
+    simple: Simple = .{},
+    fragment: Fragment = .{},
+    root: Root = .{},
+    refs: u32 = 1,
+    gpa: std.mem.Allocator,
+    hwnd: w32.HWND,
+    win: *plat.Window,
+    tree: plat.AccessTree,
+    /// The id of the node, and true for the node of the window.
+    id: u64,
+    is_root: bool,
+
+    /// A provider with one reference, or null with no memory.
+    pub fn create(gpa: std.mem.Allocator, hwnd: w32.HWND, win: *plat.Window, tree: plat.AccessTree, id: u64, is_root: bool) ?*Provider {
+        const p = gpa.create(Provider) catch return null;
+        p.* = .{ .gpa = gpa, .hwnd = hwnd, .win = win, .tree = tree, .id = id, .is_root = is_root };
+        return p;
+    }
+
+    fn addRef(p: *Provider) u32 {
+        p.refs += 1;
+        return p.refs;
+    }
+
+    pub fn release(p: *Provider) u32 {
+        p.refs -= 1;
+        const left = p.refs;
+        if (left == 0) p.gpa.destroy(p);
+        return left;
+    }
+
+    fn query(p: *Provider, iid: *const GUID, out: *?*anyopaque) HRESULT {
+        if (std.meta.eql(iid.*, IID_IUnknown) or std.meta.eql(iid.*, IID_Simple)) {
+            out.* = &p.simple;
+        } else if (std.meta.eql(iid.*, IID_Fragment)) {
+            out.* = &p.fragment;
+        } else if (p.is_root and std.meta.eql(iid.*, IID_FragmentRoot)) {
+            out.* = &p.root;
+        } else {
+            out.* = null;
+            return E_NOINTERFACE;
+        }
+        _ = p.addRef();
+        return S_OK;
+    }
+
+    /// A new provider of the same window for another node.
+    fn sibling(p: *Provider, node: plat.AccessNode) ?*Provider {
+        return create(p.gpa, p.hwnd, p.win, p.tree, node.id, node.parent == null);
+    }
+};
+
+/// The nodes of the window of a provider, and the index of its node.
+const Snapshot = struct {
+    nodes: std.ArrayListUnmanaged(plat.AccessNode) = .empty,
+    at: usize = 0,
+
+    fn take(p: *Provider) ?Snapshot {
+        var s: Snapshot = .{};
+        p.tree.call(p.tree.ctx, p.win, p.gpa, &s.nodes);
+        for (s.nodes.items, 0..) |n, i| {
+            if (n.id == p.id and (n.parent == null) == p.is_root) {
+                s.at = i;
+                return s;
+            }
+        }
+        s.nodes.deinit(p.gpa);
+        return null;
+    }
+
+    fn deinit(s: *Snapshot, p: *Provider) void {
+        s.nodes.deinit(p.gpa);
+    }
+
+    fn node(s: *const Snapshot) plat.AccessNode {
+        return s.nodes.items[s.at];
+    }
+};
+
+fn ofSimple(s: *Simple) *Provider {
+    return @fieldParentPtr("simple", s);
+}
+fn ofFragment(f: *Fragment) *Provider {
+    return @fieldParentPtr("fragment", f);
+}
+fn ofRoot(r: *Root) *Provider {
+    return @fieldParentPtr("root", r);
+}
+
+fn simpleQI(s: *Simple, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    return ofSimple(s).query(iid, out);
+}
+fn simpleAddRef(s: *Simple) callconv(.winapi) u32 {
+    return ofSimple(s).addRef();
+}
+fn simpleRelease(s: *Simple) callconv(.winapi) u32 {
+    return ofSimple(s).release();
+}
+fn fragmentQI(f: *Fragment, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    return ofFragment(f).query(iid, out);
+}
+fn fragmentAddRef(f: *Fragment) callconv(.winapi) u32 {
+    return ofFragment(f).addRef();
+}
+fn fragmentRelease(f: *Fragment) callconv(.winapi) u32 {
+    return ofFragment(f).release();
+}
+fn rootQI(r: *Root, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    return ofRoot(r).query(iid, out);
+}
+fn rootAddRef(r: *Root) callconv(.winapi) u32 {
+    return ofRoot(r).addRef();
+}
+fn rootRelease(r: *Root) callconv(.winapi) u32 {
+    return ofRoot(r).release();
+}
+
+// ---- IRawElementProviderSimple ----
+
+fn providerOptions(_: *Simple, out: *i32) callconv(.winapi) HRESULT {
+    out.* = provider_options_server_side;
+    return S_OK;
+}
+
+fn patternProvider(_: *Simple, _: i32, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    out.* = null;
+    return S_OK;
+}
+
+fn bstr(gpa: std.mem.Allocator, text: []const u8) ?[*:0]u16 {
+    const wide = std.unicode.utf8ToUtf16LeAlloc(gpa, text) catch return SysAllocStringLen(null, 0);
+    defer gpa.free(wide);
+    return SysAllocStringLen(wide.ptr, @intCast(wide.len));
+}
+
+fn boolean(v: bool) VARIANT {
+    return .{ .vt = VT_BOOL, .val = .{ .boolean = if (v) -1 else 0 } };
+}
+
+fn propertyValue(s: *Simple, id: i32, out: *VARIANT) callconv(.winapi) HRESULT {
+    const p = ofSimple(s);
+    out.* = .{};
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    const n = snap.node();
+    switch (id) {
+        prop.control_type => out.* = .{ .vt = VT_I4, .val = .{ .int = controlType(n.role) } },
+        // The host provider of the window has its title.
+        prop.name => if (!p.is_root) {
+            out.* = .{ .vt = VT_BSTR, .val = .{ .bstr = bstr(p.gpa, n.name) orelse return E_OUTOFMEMORY } };
+        },
+        prop.automation_id => if (!p.is_root) {
+            var buf: [20]u8 = undefined;
+            const text = std.fmt.bufPrint(&buf, "{x}", .{n.id}) catch unreachable;
+            out.* = .{ .vt = VT_BSTR, .val = .{ .bstr = bstr(p.gpa, text) orelse return E_OUTOFMEMORY } };
+        },
+        prop.is_enabled => out.* = boolean(!n.disabled),
+        prop.has_keyboard_focus => if (!p.is_root) {
+            out.* = boolean(n.focused);
+        },
+        prop.is_keyboard_focusable => if (!p.is_root) {
+            out.* = boolean(focusable(n.role) and !n.disabled);
+        },
+        prop.is_control_element, prop.is_content_element => out.* = boolean(true),
+        else => {},
+    }
+    return S_OK;
+}
+
+fn hostProvider(s: *Simple, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    const p = ofSimple(s);
+    out.* = null;
+    if (!p.is_root) return S_OK;
+    return UiaHostProviderFromHwnd(p.hwnd, out);
+}
+
+// ---- IRawElementProviderFragment ----
+
+pub const nav = struct {
+    pub const parent: i32 = 0;
+    pub const next_sibling: i32 = 1;
+    pub const previous_sibling: i32 = 2;
+    pub const first_child: i32 = 3;
+    pub const last_child: i32 = 4;
+};
+
+fn navigate(f: *Fragment, direction: i32, out: *?*Fragment) callconv(.winapi) HRESULT {
+    const p = ofFragment(f);
+    out.* = null;
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    const nodes = snap.nodes.items;
+    const me: u32 = @intCast(snap.at);
+    var found: ?usize = null;
+    switch (direction) {
+        // The parent of the window comes from the host provider.
+        nav.parent => found = if (nodes[me].parent) |i| i else null,
+        nav.first_child => for (nodes, 0..) |n, i| {
+            if (n.parent == me) {
+                found = i;
+                break;
+            }
+        },
+        nav.last_child => for (nodes, 0..) |n, i| {
+            if (n.parent == me) found = i;
+        },
+        nav.next_sibling => if (nodes[me].parent) |up| {
+            for (nodes[me + 1 ..], me + 1..) |n, i| {
+                if (n.parent == up) {
+                    found = i;
+                    break;
+                }
+            }
+        },
+        nav.previous_sibling => if (nodes[me].parent) |up| {
+            for (nodes[0..me], 0..) |n, i| {
+                if (n.parent == up) found = i;
+            }
+        },
+        else => {},
+    }
+    const i = found orelse return S_OK;
+    const other = p.sibling(nodes[i]) orelse return E_OUTOFMEMORY;
+    out.* = &other.fragment;
+    return S_OK;
+}
+
+fn runtimeId(f: *Fragment, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    const p = ofFragment(f);
+    out.* = null;
+    // The host provider gives the runtime id of the window.
+    if (p.is_root) return S_OK;
+    const array = SafeArrayCreateVector(VT_I4, 0, 3) orelse return E_OUTOFMEMORY;
+    const parts = [3]i32{ append_runtime_id, @bitCast(@as(u32, @truncate(p.id))), @bitCast(@as(u32, @truncate(p.id >> 32))) };
+    for (parts, 0..) |v, i| {
+        const index: i32 = @intCast(i);
+        _ = SafeArrayPutElement(array, &index, &v);
+    }
+    out.* = array;
+    return S_OK;
+}
+
+fn boundingRectangle(f: *Fragment, out: *UiaRect) callconv(.winapi) HRESULT {
+    const p = ofFragment(f);
+    out.* = .{};
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    const r = snap.node().rect;
+    // Logical pixels of the window to pixels of the screen.
+    const scale: f64 = @as(f64, @floatFromInt(w32.GetDpiForWindow(p.hwnd))) / 96.0;
+    var origin: w32.POINT = .{ .x = 0, .y = 0 };
+    _ = w32.ClientToScreen(p.hwnd, &origin);
+    out.* = .{
+        .left = @as(f64, @floatFromInt(origin.x)) + @as(f64, @floatFromInt(r.x)) * scale,
+        .top = @as(f64, @floatFromInt(origin.y)) + @as(f64, @floatFromInt(r.y)) * scale,
+        .width = @as(f64, @floatFromInt(r.w)) * scale,
+        .height = @as(f64, @floatFromInt(r.h)) * scale,
+    };
+    return S_OK;
+}
+
+fn embeddedRoots(_: *Fragment, out: *?*anyopaque) callconv(.winapi) HRESULT {
+    out.* = null;
+    return S_OK;
+}
+
+fn setFocus(_: *Fragment) callconv(.winapi) HRESULT {
+    return S_OK;
+}
+
+fn fragmentRoot(f: *Fragment, out: *?*Root) callconv(.winapi) HRESULT {
+    const p = ofFragment(f);
+    out.* = null;
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    const top = p.sibling(snap.nodes.items[0]) orelse return E_OUTOFMEMORY;
+    out.* = &top.root;
+    return S_OK;
+}
+
+// ---- IRawElementProviderFragmentRoot ----
+
+fn fromPoint(r: *Root, x: f64, y: f64, out: *?*Fragment) callconv(.winapi) HRESULT {
+    const p = ofRoot(r);
+    out.* = null;
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    const scale: f64 = @as(f64, @floatFromInt(w32.GetDpiForWindow(p.hwnd))) / 96.0;
+    var origin: w32.POINT = .{ .x = 0, .y = 0 };
+    _ = w32.ClientToScreen(p.hwnd, &origin);
+    const lx = (x - @as(f64, @floatFromInt(origin.x))) / scale;
+    const ly = (y - @as(f64, @floatFromInt(origin.y))) / scale;
+    // A later node is a child or is drawn after: the last hit is the
+    // deepest one.
+    var hit: usize = 0;
+    for (snap.nodes.items, 0..) |n, i| {
+        const rc = n.rect;
+        if (lx >= @as(f64, @floatFromInt(rc.x)) and ly >= @as(f64, @floatFromInt(rc.y)) and lx < @as(f64, @floatFromInt(rc.x + rc.w)) and ly < @as(f64, @floatFromInt(rc.y + rc.h))) hit = i;
+    }
+    const other = p.sibling(snap.nodes.items[hit]) orelse return E_OUTOFMEMORY;
+    out.* = &other.fragment;
+    return S_OK;
+}
+
+fn getFocus(r: *Root, out: *?*Fragment) callconv(.winapi) HRESULT {
+    const p = ofRoot(r);
+    out.* = null;
+    var snap = Snapshot.take(p) orelse return UIA_E_ELEMENTNOTAVAILABLE;
+    defer snap.deinit(p);
+    for (snap.nodes.items[1..]) |n| {
+        if (!n.focused) continue;
+        const other = p.sibling(n) orelse return E_OUTOFMEMORY;
+        out.* = &other.fragment;
+        break;
+    }
+    return S_OK;
+}
+
+/// The answer of `WM_GETOBJECT` with `root_object_id`: the provider of
+/// the window goes to UI Automation, which keeps its own reference.
+pub fn getObject(gpa: std.mem.Allocator, hwnd: w32.HWND, win: *plat.Window, tree: plat.AccessTree, wp: w32.WPARAM, lp: w32.LPARAM) w32.LRESULT {
+    var nodes: std.ArrayListUnmanaged(plat.AccessNode) = .empty;
+    defer nodes.deinit(gpa);
+    tree.call(tree.ctx, win, gpa, &nodes);
+    if (nodes.items.len == 0) return 0;
+    const p = Provider.create(gpa, hwnd, win, tree, nodes.items[0].id, true) orelse return 0;
+    defer _ = p.release();
+    return UiaReturnRawElementProvider(hwnd, wp, lp, &p.simple);
+}
+
+/// Tells UI Automation that the window is gone, so it lets each provider
+/// of the window go.
+pub fn disconnect(hwnd: w32.HWND) void {
+    _ = UiaReturnRawElementProvider(hwnd, 0, 0, null);
+}

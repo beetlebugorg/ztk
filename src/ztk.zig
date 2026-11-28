@@ -98,6 +98,8 @@ test {
     _ = @import("tests/hotkey.zig");
     _ = @import("hotkey.zig");
     _ = @import("tests/dialogs.zig");
+    _ = @import("a11y.zig");
+    _ = @import("tests/a11y.zig");
     _ = @import("textinput.zig");
     _ = @import("peres.zig");
     _ = @import("tests/peres.zig");
@@ -144,6 +146,7 @@ test {
         _ = @import("platform/winbox.zig");
         _ = @import("platform/winstate.zig");
         _ = @import("platform/winjump.zig");
+        _ = @import("platform/winuia.zig");
         _ = @import("platform/winassoc.zig");
         _ = @import("platform/windrag.zig");
         _ = @import("platform/tsf.zig");
