@@ -138,6 +138,10 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then ulimit -v 6000000; fi
           zig build install test
+      # The page of the ztk program comes from its help texts.
+      - name: Check the page of the ztk program
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: sh tools/cli-doc.sh zig-out/bin/ztk | diff - docs/cli.md
       - name: Load the Vulkan driver in a static build
         # The static (musl) program opens the Vulkan loader and lavapipe
         # with the ELF loader of src/sys/elf. A failure to load prints its
