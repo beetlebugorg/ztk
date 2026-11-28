@@ -1198,6 +1198,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             if (r.len == 0) return it.fail("tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
             ref = if (up) r[r.len - 1] else r[0];
         }
+        // One item by its ID moves with no pass over the other items.
+        const one = try search(w, it, args[0]);
+        if (one.q == .id) {
+            const item = dataOf(w).ids.get(one.q.id) orelse return Value.empty;
+            restackOne(w, item, ref, up);
+            changed(w);
+            return Value.empty;
+        }
         if (try markMoving(w, it, args[0]) == 0) return Value.empty;
         try restack(w, ref, up);
         changed(w);
@@ -1364,6 +1372,30 @@ fn restack(w: *Widget, ref: ?*ItemT, up: bool) !void {
         }
     }
     @memcpy(all, out);
+}
+
+/// `restack` for one item: the same place, with a search of the item and
+/// of `ref` by their addresses and a move of only the items between the
+/// old and the new place. `restack` reads each item two times and writes
+/// a new list, and a raise of each of 24,000 items by its ID paid that
+/// for each one.
+fn restackOne(w: *Widget, item: *ItemT, ref: ?*ItemT, up: bool) void {
+    const all = dataOf(w).list.items;
+    const i = std.mem.indexOfScalar(*ItemT, all, item) orelse return;
+    // The place in the list with no `item`, as `at` of `restack`.
+    var at: usize = if (up) all.len - 1 else 0;
+    if (ref) |r| {
+        // A reference item that also moves stays where it is.
+        if (r == item) return;
+        const ri = std.mem.indexOfScalar(*ItemT, all, r) orelse return;
+        at = ri - @intFromBool(i < ri) + @intFromBool(up);
+    }
+    if (at > i) {
+        std.mem.copyForwards(*ItemT, all[i..at], all[i + 1 .. at + 1]);
+    } else if (at < i) {
+        std.mem.copyBackwards(*ItemT, all[at + 1 .. i + 1], all[at..i]);
+    }
+    all[at] = item;
 }
 
 /// Sets the `moving` flag of each item that matches. Gives the count.

@@ -571,3 +571,46 @@ test "canvas: an arc after a huge scale draws with a limited count of points" {
     try t.expectEqualStrings("arc", try h.eval(".c type a"));
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "canvas: raise and lower of one item by its ID give the order of the tag form" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Two canvases with 7 items each. One gets each move by the ID of
+    // the item, the other by a tag of the item, which is the general
+    // path. Each pair of item and reference item, above and below, and
+    // the moves with no reference item.
+    const script =
+        \\canvas .a; canvas .b
+        \\for {set i 1} {$i <= 7} {incr i} {
+        \\    .a create rectangle 0 0 $i $i
+        \\    .b create rectangle 0 0 $i $i -tags t$i
+        \\}
+        \\set bad {}
+        \\set n 0
+        \\foreach cmd {raise lower} {
+        \\    for {set i 1} {$i <= 7} {incr i} {
+        \\        .a $cmd $i; .b $cmd t$i; incr n
+        \\        if {[.a find all] ne [.b find all]} {lappend bad "$cmd $i: [.a find all] / [.b find all]"}
+        \\        for {set r 1} {$r <= 7} {incr r} {
+        \\            .a $cmd $i $r; .b $cmd t$i t$r; incr n
+        \\            if {[.a find all] ne [.b find all]} {lappend bad "$cmd $i $r: [.a find all] / [.b find all]"}
+        \\        }
+        \\    }
+        \\}
+        \\list $n $bad [.a find all]
+    ;
+    try t.expectEqualStrings("112 {} {1 2 3 4 5 7 6}", try h.eval(script));
+    // Four moves with the order after each one, and an ID of no item.
+    try t.expectEqualStrings("{2 3 4 5 6 7 1} {7 2 3 4 5 6 1} {7 2 4 3 5 6 1} {7 4 2 3 5 6 1}", try h.eval(
+        \\canvas .c
+        \\for {set i 1} {$i <= 7} {incr i} {.c create rectangle 0 0 $i $i}
+        \\set r {}
+        \\.c raise 1; lappend r [.c find all]
+        \\.c lower 7; lappend r [.c find all]
+        \\.c raise 3 4; lappend r [.c find all]
+        \\.c lower 4 2; lappend r [.c find all]
+        \\.c raise 99; .c lower 99
+        \\set r
+    ));
+}
