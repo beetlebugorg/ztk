@@ -61,6 +61,8 @@ pub const EventType = enum(u8) {
     activate = 36,
     deactivate = 37,
     mouse_wheel = 38,
+    /// `<TouchpadScroll>` of Tk 9.0: the number of Tk.
+    touchpad_scroll = 39,
 };
 
 pub const Pattern = struct {
@@ -328,6 +330,10 @@ const type_names = [_]TypeName{
     .{ .name = "Property", .t = .property },
     .{ .name = "Colormap", .t = .colormap },
     .{ .name = "Activate", .t = .activate },
+    // The scroll of a touchpad in pixels, of Tk 9.0. ztk gives each
+    // scroll as MouseWheel, so this event never comes. A script of Tk 9
+    // binds both (gitk does), and the bind must not fail.
+    .{ .name = "TouchpadScroll", .t = .touchpad_scroll },
     .{ .name = "Deactivate", .t = .deactivate },
 };
 
@@ -536,6 +542,7 @@ fn writePattern(w: *std.Io.Writer, p: Pattern) !void {
         .property => "Property",
         .colormap => "Colormap",
         .activate => "Activate",
+        .touchpad_scroll => "TouchpadScroll",
         .deactivate => "Deactivate",
     };
     try w.writeAll(type_text);

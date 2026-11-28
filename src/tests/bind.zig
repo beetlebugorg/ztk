@@ -412,3 +412,19 @@ test "bind: a binding script with no % field still runs after collections of the
     try t.expect(std.mem.indexOf(u8, try h.eval("set log"), "cfg") != null);
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "bind: the event TouchpadScroll of Tk 9.0 is a known event type" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // gitk of git 2.56 binds it at its start, and the bind failed with
+    // `bad event type or keysym "TouchpadScroll"`. ztk gives a scroll as
+    // MouseWheel, so the script of the binding does not run.
+    try t.expectEqualStrings("", try h.eval("bind . <TouchpadScroll> {lappend ::log touch %D}"));
+    try t.expectEqualStrings("lappend ::log touch %D", try h.eval("bind . <TouchpadScroll>"));
+    try t.expectEqualStrings("<TouchpadScroll>", try h.eval("bind ."));
+    try t.expectEqualStrings("", try h.eval("bind . <Shift-TouchpadScroll> {set x 1}; bind all <TouchpadScroll> {set y 1}"));
+    try t.expectEqualStrings("<TouchpadScroll> <Shift-TouchpadScroll>", try h.eval("lsort -decreasing [bind .]"));
+    // A name that is no event type still has the error.
+    try t.expectEqualStrings("bad event type or keysym \"TouchpadScrol\"", try h.evalError("bind . <TouchpadScrol> {}"));
+}
