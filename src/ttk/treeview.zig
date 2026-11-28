@@ -880,11 +880,17 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "delete") or eq(u8, name, "detach")) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} item\"", .{ w.path, name });
         const list = try findList(w, it, argv[2]);
-        for (list) |item| {
+        // The ids of the list, in memory of this command. A delete frees
+        // its item and each item below it, and the list can name such an
+        // item again: the same id twice, or an item under one that went
+        // before. So each turn finds its item by the id, and reads no
+        // item of the list.
+        const ids = try it.alloc().alloc([]const u8, list.len);
+        for (list, ids) |item, *id| id.* = try it.alloc().dupe(u8, item.id);
+        for (ids) |id| {
+            const item = d.items.get(id) orelse continue;
             if (item == d.root) continue;
             if (name[1] == 'e' and name[2] == 'l') {
-                // An item in the list can be under an item that went before.
-                if (d.items.get(item.id) != item) continue;
                 unlink(item);
                 removeItem(w, item);
             } else {

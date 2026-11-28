@@ -191,3 +191,29 @@ test "treeview: a result of a subcommand stays after a delete of its item" {
         "for {set i 0} {$i < 20} {incr i} { .t insert {} end -id b$i -text [string repeat Z 9] }");
     try t.expectEqualStrings("hello.rom hello.rom a", try h.eval("list $x $y $k"));
 }
+
+test "treeview: delete with an item named twice, and with an item under one of the list" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::treeview .t
+        \\pack .t
+        \\foreach id {r p q} {.t insert {} end -id $id -text $id}
+        \\foreach id {c1 c2} {.t insert p end -id $id -text $id}
+        \\.t insert c1 end -id g -text g
+        \\update
+    );
+    // The same id three times: one delete.
+    _ = try h.eval(".t delete {r r r}");
+    try t.expectEqualStrings("0 {p q}", try h.eval("list [.t exists r] [.t children {}]"));
+    // A parent, then its child and its grandchild, and the child again.
+    _ = try h.eval(".t delete {c1 p c1 g c2 p}");
+    try t.expectEqualStrings("0 0 0 0 q", try h.eval("list [.t exists p] [.t exists c1] [.t exists c2] [.t exists g] [.t children {}]"));
+    // Detach with an id twice keeps the item, and a later delete removes it.
+    _ = try h.eval(".t detach {q q}; update");
+    try t.expectEqualStrings("1 {}", try h.eval("list [.t exists q] [.t children {}]"));
+    _ = try h.eval(".t delete {q q}; update");
+    try t.expectEqualStrings("0", try h.eval(".t exists q"));
+    try t.expectEqualStrings("", h.err.items);
+}
