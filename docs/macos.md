@@ -33,7 +33,7 @@ The app has a copy of the ztk program, the scripts and the files in `Contents/Re
 | `--id ID` | The bundle identifier, such as `org.example.notes`. The default is `org.ztk.` and the name. |
 | `--version V` | The version. The default is 1.0. |
 | `--icon FILE.png` | The icon: a square 8-bit RGBA PNG, 1,024 pixels or less. |
-| `--allow CAPS` | The capabilities of the app, as for `ztk --allow`. The default is `file,channels`. |
+| `--allow CAPS` | The capabilities of the app, as for `ztk --allow`. The default is `file,channels,clock`. |
 | `--menu-bar-only` | No Dock icon and no menu bar (`LSUIElement`), for an app that lives in a tray icon. |
 | `--target T` | `aarch64-macos` or `x86_64-macos`: the macOS ztk program to copy is `lib/ztk/runtime/T/ztk` next to the folder of `ztk`, or `--runner`. |
 | `--runner FILE` | The macOS ztk program to copy. The default is the program that runs the command. |

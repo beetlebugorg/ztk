@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks --help, -h, and an unknown flag of the ztk program and of
-# `ztk bundle`: the exit code and the first line. No check opens a window
+# `ztk bundle` (the exit code and the first line), and the capabilities
+# that a script has with no flag. No check opens a window
 # or needs a display, so the script runs on each system.
 # Use: tests/help.sh [ztk]      (after: zig build)
 set -u
@@ -31,4 +32,10 @@ case "$out" in *"usage: ztk [flags] script.tcl"*) echo "ok: an unknown flag prin
 out="$("$ztk" bundle --nosuchflag 2>&1 >/dev/null)"; code=$?
 check "bundle unknown flag status" "$code" "2"
 check "bundle unknown flag first line" "$(printf '%s\n' "$out" | head -1)" "ztk bundle: unknown flag --nosuchflag"
+# The capabilities with no flag: a script has the clock, and it has no
+# socket command.
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+printf 'puts [expr {[clock seconds] > 1700000000}]\nputs [llength [info commands socket]]\nexit\n' > "$work/caps.tcl"
+check "the clock is on with no flag, and socket is off" "$("$ztk" --headless "$work/caps.tcl" 2>/dev/null | tr '\n' ' ')" "1 0 "
 exit $fail

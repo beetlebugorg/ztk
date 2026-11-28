@@ -41,7 +41,7 @@ const usage =
     \\  --output NAME            with --direct: auto, vulkan, or framebuffer (vulkan is not available yet)
     \\  --dark                   the dark color scheme
     \\  --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
-    \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file and channels are on)
+    \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
     \\  --root DIR               the folder of the file commands (default: the folder of the script)
     \\  --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
     \\  --version
@@ -210,7 +210,9 @@ pub fn main(init: std.process.Init) !void {
     // The file commands and the file channels (open, read, puts to a file)
     // are on by default (decision of the user,
     // 2026-11-26). --allow turns on more.
-    var allow_bits: u32 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
+    // The capabilities with no flag: the files and the channels, and the
+    // clock, as a script of `wish` has them.
+    var allow_bits: u32 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels) | @backingInt(ztcl.interp.Capability.clock);
     var root_dir: ?[]const u8 = null;
     var hotkeys = false;
     var direct_on = false;

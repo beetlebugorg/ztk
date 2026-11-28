@@ -346,7 +346,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var id: ?[]const u8 = null;
     var version: []const u8 = "1.0";
     var icon: ?[]const u8 = null;
-    var allow: []const u8 = "file,channels";
+    var allow: []const u8 = "file,channels,clock";
     var tcl: TclVersion = TclVersion.host_default;
     var menu_bar_only = false;
     var runner: ?[]const u8 = null;
