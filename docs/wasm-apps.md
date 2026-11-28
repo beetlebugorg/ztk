@@ -2,7 +2,201 @@
 
 A ztk window does not need an app in Tcl. ztk has `ztcl::wasm`, the WebAssembly engine of ztcl, so a program in a language that compiles to WebAssembly can make the widgets and get the events. The window is a native ztk window: the same widgets, the same renderer, and the same platform code as for a Tcl script.
 
-The repository [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos) has the proof: a hello app, a small spreadsheet, and a small vector drawing app, each written in Rust, in Go, and in JavaScript. One host script runs each of them. No app has Tcl code, and no app sends Tcl text.
+Each language has a binding: a library that puts the Tk API in the form of the language. Select a language, and each example of this page shows it.
+
+| Language | Binding | Toolchain |
+|---|---|---|
+| Rust | [ztk-rust](https://github.com/beetlebugorg/ztk-rust) | `cargo` with the target `wasm32-unknown-unknown` |
+| Go | [ztk-go](https://github.com/beetlebugorg/ztk-go) | TinyGo with the target `wasm-unknown` |
+| JavaScript | [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos), folder `js` | QuickJS, built for `wasm32-wasi` with `zig cc`. The engine and the script are one module. |
+
+## The same app in each language
+
+The hello app has a label, an entry, and a button. The button writes a greeting with the text of the entry into the label.
+
+<!-- tabs -->
+
+<!-- tab: Rust -->
+
+```rust
+pub use tk::app_event;
+use tk::{Button, Entry, Label, Pack};
+
+#[no_mangle]
+pub extern "C" fn app_init() {
+    let root = tk::root().title("Hello from Rust");
+    let msg = Label::new(root).text("Type a name.").id("msg");
+    let name = Entry::new(root).width(24).id("name");
+    let greet = Button::new(root).text("Greet").id("greet").on_click(move || {
+        msg.text(&format!("Hello, {}, from Rust!", name.get()));
+    });
+    let pad = Pack { padx: 16, pady: 8, ..Pack::default() };
+    msg.pack(pad);
+    name.pack(pad);
+    greet.pack(pad);
+}
+```
+
+<!-- tab: Go -->
+
+```go
+package main
+
+import "github.com/beetlebugorg/ztk-go/tk"
+
+//go:wasmexport app_init
+func appInit() {
+	root := tk.Root()
+	root.SetTitle("Hello from Go")
+	msg := tk.NewLabel(root, tk.Opts{ID: "msg", Text: "Type a name."})
+	name := tk.NewEntry(root, tk.Opts{ID: "name", Width: 24})
+	greet := tk.NewButton(root, tk.Opts{ID: "greet", Text: "Greet", Command: func() {
+		msg.SetText("Hello, " + name.Get() + ", from Go!")
+	}})
+	pad := tk.Pack{PadX: 16, PadY: 8}
+	msg.Pack(pad)
+	name.Pack(pad)
+	greet.Pack(pad)
+}
+
+func main() {}
+```
+
+<!-- tab: JavaScript -->
+
+```js
+const root = tk.root.setTitle("Hello from JavaScript");
+const msg = new tk.Label(root, { id: "msg", text: "Type a name." });
+const name = new tk.Entry(root, { id: "name", width: 24 });
+const greet = new tk.Button(root, {
+    id: "greet",
+    text: "Greet",
+    command: () => msg.configure({ text: `Hello, ${name.value}, from JavaScript!` }),
+});
+for (const w of [msg, name, greet]) w.pack({ padx: 16, pady: 8 });
+```
+
+<!-- end tabs -->
+
+The bindings have the same examples: this hello app, a spreadsheet with formulas, a vector drawing app, and a test of text with the special characters of Tcl. The Rust binding also has a gallery of each widget class.
+
+## Set up a project
+
+<!-- tabs -->
+
+<!-- tab: Rust -->
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo new --lib hello
+```
+
+`Cargo.toml`:
+
+```toml
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tk = { package = "ztk", git = "https://github.com/beetlebugorg/ztk-rust" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+strip = true
+```
+
+The app exports `app_init`, which builds the widgets. The line `pub use tk::app_event;` exports the function of the crate that runs the closures.
+
+<!-- tab: Go -->
+
+Install [TinyGo](https://tinygo.org) 0.44 or later, and `wasm-opt` of Binaryen on the `PATH` or in `WASMOPT`.
+
+```sh
+go mod init example.com/hello
+go get github.com/beetlebugorg/ztk-go
+```
+
+The app exports `app_init` with `//go:wasmexport app_init`. The package exports the function that runs the callbacks, and `main` stays empty.
+
+<!-- tab: JavaScript -->
+
+The module is the QuickJS engine with the script in it. `js/build.sh` of [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos) builds the engine with `zig cc -target wasm32-wasi` and puts one script into the module. The script is the app: the top level of the script builds the widgets.
+
+<!-- end tabs -->
+
+## Build and run
+
+<!-- tabs -->
+
+<!-- tab: Rust -->
+
+```sh
+cargo build --release --target wasm32-unknown-unknown
+ztk target/wasm32-unknown-unknown/release/hello.wasm
+```
+
+The hello module has 21,037 bytes.
+
+<!-- tab: Go -->
+
+```sh
+tinygo build -target=wasm-unknown -gc=conservative -opt=z -no-debug -o hello.wasm .
+ztk hello.wasm
+```
+
+The hello module has 7,869 bytes. `-gc=conservative` is the collector that frees memory: the default of the target does not free.
+
+<!-- tab: JavaScript -->
+
+```sh
+js/build.sh
+ztk dist/js-hello.wasm
+```
+
+The spreadsheet module has 926 KB, by the numbers of the demo repository: the module has the engine.
+
+<!-- end tabs -->
+
+A file with the extension `.wasm` on the command line of `ztk` is an app. ztk loads the module, gives it the imports of `tk`, and calls its export `app_init`.
+
+## Test an app
+
+A Tcl script can run a module with `ztk::wasm::run FILE`, for a test or for a window with a part in Tcl. `ztk::wasm::widget ID` gives the path of the widget that the app named with its `id` option, and `ztk::wasm::item CANVAS ID` gives a canvas item. The script reads the widgets and sends events to them with `ztk::inject`:
+
+```tcl
+ztk::wasm::run hello.wasm
+update
+[ztk::wasm::widget name] insert end Tk
+[ztk::wasm::widget greet] invoke
+puts [[ztk::wasm::widget msg] cget -text]
+exit
+```
+
+```sh
+ztk --headless check.tcl
+```
+
+The run needs no display. The binding repositories test each example this way: `tests/lib.tcl` has helpers for clicks, drags, and typed text.
+
+## From a module to one program file
+
+`ztk bundle` makes one app from a main script and its files ([An app in one file](install.md#an-app-in-one-file)). The main script of a module app is one line, which loads the module next to it:
+
+```tcl
+# main.tcl
+ztk::wasm::run [file join [file dirname [info script]] hello.wasm]
+```
+
+```sh
+ztk bundle -o hello main.tcl hello.wasm
+ztk bundle -o hello.exe --target x86_64-windows main.tcl hello.wasm
+ztk bundle -o Hello.app --name Hello --icon icon.png main.tcl hello.wasm
+```
+
+The first line makes one program file for this computer, the second one for Windows, and the third a macOS app folder. The program file has the ztk runtime and the module, and the user needs no ztk and no toolchain. On arm64 macOS the hello app in Go is one file of 32,624,070 bytes.
 
 ## How it works
 
@@ -18,60 +212,7 @@ The Tk API is a WebAssembly interface: an import module with the name `tk`. A mo
 | The canvas | `tk.canvas_rect(canvas, x1, y1, x2, y2)` gives an item handle, and `tk.item_move`, `tk.item_coords_set`, and `tk.item_set_color` change it. |
 | Each other Tk command | `tk.call(words)` with a list of words. A word needs no quoting. |
 
-A library for each language puts these imports in the form of the language. This is the hello app in Rust, in Go, and in JavaScript:
-
-```rust
-let root = tk::root().title("Hello from Rust");
-let msg = Label::new(root).text("Type a name.");
-let name = Entry::new(root).width(24);
-let greet = Button::new(root).text("Greet").on_click(move || {
-    msg.text(&format!("Hello, {}, from Rust!", name.get()));
-});
-```
-
-```go
-msg := tk.NewLabel(root, tk.Opts{Text: "Type a name."})
-name := tk.NewEntry(root, tk.Opts{Width: 24})
-greet := tk.NewButton(root, tk.Opts{Text: "Greet", Command: func() {
-	msg.SetText("Hello, " + name.Get() + ", from Go!")
-}})
-```
-
-```js
-const msg = new tk.Label(root, { text: "Type a name." });
-const name = new tk.Entry(root, { width: 24 });
-const greet = new tk.Button(root, { text: "Greet",
-    command: () => msg.configure({ text: `Hello, ${name.value}, from JavaScript!` }) });
-```
-
-Run a module with the `ztk` program:
-
-```sh
-ztk rust-sheet.wasm
-```
-
-ztk has the host side of the interface: the `tk` functions and the table of the handles. A file with the extension `.wasm` on the command line is an app. ztk loads the module, gives it the imports of `tk`, and calls its export `app_init`.
-
-A Tcl script can do the same with `ztk::wasm::run FILE`, for a window with a part in Tcl or for a test. `ztk::wasm::widget ID` gives the path of the widget that the module named with `set-id`, and `ztk::wasm::item CANVAS ID` gives a canvas item, so a script can read the widgets of the app and send events to them with `ztk::inject`:
-
-```tcl
-ztk::wasm::run hello.wasm
-[ztk::wasm::widget name] insert end Tk
-[ztk::wasm::widget greet] invoke
-puts [[ztk::wasm::widget msg] cget -text]
-```
-
-The interface file is `src/library/wasm/tk.wit` of the ztk repository, and [the ABI](https://github.com/beetlebugorg/ztk/blob/main/docs/wasm/abi.md) has the core signature of each import and the exports of a module.
-
-## The languages
-
-| Language | Toolchain | Size of the spreadsheet module | Start |
-|---|---|---|---|
-| Rust | `rustc` with the target `wasm32-unknown-unknown` | 70 KB | 16 ms |
-| Go | TinyGo with the target `wasm-unknown` | 75 KB | 15 ms |
-| JavaScript | QuickJS, built for `wasm32-wasi` with `zig cc`. The engine and the script are one module. | 926 KB | 66 ms |
-
-The sizes and the times come from the demo repository, measured with the released ztk 1.0.0-beta.3 on x86-64 Linux. The time is one headless run from the start of ztk to the first frame, and the same run with no module needs 4 ms.
+The interface file is `src/library/wasm/tk.wit` of the ztk repository, and [the ABI](https://github.com/beetlebugorg/ztk/blob/main/docs/wasm/abi.md) has the core signature of each import and the exports of a module. `tools/wasm-tk-gen.py` writes the import layer of each language from that file, so a binding for one more language is that generated layer and a small library over it.
 
 ## What a module can reach
 
@@ -79,7 +220,8 @@ A module has its linear memory and the imports of `tk`, which are the Tk command
 
 ## Limits
 
-- The checks of the demos (182, with clicks, drags, and typed text through `ztk::inject`) ran headless on x86-64 Linux, with the released ztk 1.0.0-beta.3. No check ran on macOS or on Windows.
-- The interface has the widgets and the functions that the demo apps use, and a set of common ones. It does not have images, menus, the ttk widgets, text tags, or dialogs yet. `tk.call` reaches them.
-- A typed call for each option is more calls than one script: the spreadsheet makes 406 calls at its start. Its start time is 16 ms.
-- The interface is the interface of the demos. ztk has no fixed API for it yet, so it can change.
+- The checks of the bindings ran headless on arm64 macOS: 78 checks of the 5 Rust examples and 52 checks of the 4 Go examples, with clicks, drags, and typed text through `ztk::inject`. The JavaScript modules ran on x86-64 Linux with the host script of the demo repository and ztk 1.0.0-beta.3. No check ran on Windows.
+- The bundle commands ran on arm64 macOS for this computer: the program file and the app folder. The bundle for another target was not run with a module.
+- The interface has the widgets and the functions that the example apps use, and a set of common ones. It does not have images, menus, the ttk widgets, text tags, or dialogs yet. `tk.call` reaches them.
+- A typed call for each option is more calls than one script: the spreadsheet makes 406 calls at its start.
+- ztk has no fixed API for the interface yet, so it can change.

@@ -22,6 +22,11 @@ A marker can have `title: TEXT;` before `shot:`, for the overview grid.
 The line `<!-- widget-grid -->` in docs/widgets/README.md becomes a grid
 with a card for each widget snippet of the widget pages.
 
+The lines `<!-- tabs -->`, `<!-- tab: NAME -->`, and `<!-- end tabs -->`
+make a tab group, for example one tab for each language. The reader
+selects a tab, and assets/tabs.js selects the tab of the same name in
+each other group and keeps the choice for the next page.
+
 A widget in the Tcl format of the reference (docs/reference/NAME.tcl,
 tools/refdoc.tcl, the same file as in ztcl) gets static HTML pages: one
 at reference/NAME/ with its option table, and one for each widget
@@ -166,6 +171,7 @@ class Build:
             return self.live_figure(t.meta, t.content, env["root"]) if t.meta.get("live") else plain(tokens, idx, options, env)
         self.md.renderer.rules["fence"] = fence
         self.anchors = {}
+        self.tab_groups = 0
         self.links = []
 
     def widgets(self):
@@ -277,7 +283,30 @@ class Build:
         body = self.md.renderer.render(tokens, self.md.options, {"root": rel(page, "")})
         body = body.replace("<table>", '<div class="table"><table>').replace("</table>", "</table></div>")
         body = self.more(src, body)
+        body = self.tabs(src, body)
         return title or src, self.alerts(body)
+
+    def tabs(self, src, body):
+        """`<!-- tabs -->`, a `<!-- tab: NAME -->` line before the content
+        of each tab, and `<!-- end tabs -->` make a tab group. A radio
+        input selects a tab, so the group works with no script.
+        assets/tabs.js selects the same name in each group of the site."""
+        def group(m):
+            self.tab_groups += 1
+            parts = re.split(r"<p>&lt;!-- tab: (.+?) --&gt;</p>", m.group(1))
+            if parts[0].strip() or len(parts) < 3:
+                raise SystemExit(f"{src}: <!-- tabs --> needs a <!-- tab: NAME --> line first")
+            out = ['<div class="tabs">']
+            for n in range(1, len(parts), 2):
+                name, key = parts[n], f"tabs{self.tab_groups}-{n // 2}"
+                checked = " checked" if n == 1 else ""
+                out.append(f'<input type="radio" name="tabs{self.tab_groups}" id="{key}" data-tab="{name}"{checked}>'
+                           f'<label for="{key}">{name}</label><div class="tab">{parts[n + 1]}</div>')
+            return "\n".join(out) + "</div>"
+        body, count = re.subn(r"<p>&lt;!-- tabs --&gt;</p>(.*?)<p>&lt;!-- end tabs --&gt;</p>", group, body, flags=re.S)
+        if "&lt;!-- tab" in body or "&lt;!-- end tabs" in body:
+            raise SystemExit(f"{src}: a <!-- tabs -->, <!-- tab: -->, or <!-- end tabs --> line has no pair")
+        return body
 
     @staticmethod
     def more(src, body):
@@ -505,6 +534,8 @@ class Build:
         script = f'\n<script type="module" src="{root}assets/live.js"></script>' if 'class="live-demo' in body else ""
         if 'class="showcase' in body:
             script += f'\n<script type="module" src="{root}assets/showcase.js"></script>'
+        if 'class="tabs"' in body:
+            script += f'\n<script type="module" src="{root}assets/tabs.js"></script>'
         if 'data-name="toy-' in body:
             script += f'\n<script type="module" src="{root}assets/toys.js"></script>'
 
@@ -711,7 +742,7 @@ class Build:
             (folder / "index.html").write_text(self.document(page, title, body, ref_meta.get(page)), encoding="utf-8")
         (out / "index.html").write_text(landing, encoding="utf-8")
         (out / "assets").mkdir()
-        for name in ("site.css", "reference.css", "favicon.svg", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js"):
+        for name in ("site.css", "reference.css", "favicon.svg", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js"):
             shutil.copy(SITE_DIR / name, out / "assets" / name)
         # The screenshots of the examples (tools/shots.sh).
         shutil.copytree(SITE_DIR / "shots", out / "assets" / "shots")
