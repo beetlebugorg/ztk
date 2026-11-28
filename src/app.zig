@@ -1181,7 +1181,17 @@ pub const App = struct {
 
     /// True when a wait can end: a timer, an idle entry, or a live backend exists.
     pub fn canWait(app: *App) bool {
-        return app.platform.live or app.loop.nextTimeoutUs() != null or ztcl.event.hasWatches(app.it);
+        return app.platform.live or app.loop.nextTimeoutUs() != null or ztclSource(app.it);
+    }
+
+    /// True when the loop of ztcl has work that can come at any time:
+    /// channels with a handler of `fileevent`, or the message queue of
+    /// the thread (the capabilities `thread` and `event`), which has the
+    /// results of `thread::send -async`.
+    fn ztclSource(it: *ztcl.Interp) bool {
+        if (ztcl.event.hasWatches(it)) return true;
+        if (comptime !ztcl.thread.supported) return false;
+        return ztcl.thread.canWake(it);
     }
 
     pub fn handleEvent(app: *App, ev: event.Event) void {
