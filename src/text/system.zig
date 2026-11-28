@@ -26,7 +26,9 @@ pub const FaceMetrics = struct {
 
 /// A glyph of a shaped line: its id, its place in device pixels from the
 /// line origin, and the byte index of its cluster in the text.
-pub const Glyph = struct { id: u16, x: f32, y: f32, cluster: u32 };
+/// `face` is 0 for the face of the font of the run, and k for the
+/// fallback face k of that font (`Font.fallback`, k links along).
+pub const Glyph = struct { id: u16, x: f32, y: f32, cluster: u32, face: u8 = 0 };
 
 pub const System = struct {
     ctx: *anyopaque,

@@ -48,6 +48,32 @@ const usage =
     \\
 ;
 
+/// Gives the built-in text path a fallback face with color emoji: the
+/// file of `ZTK_EMOJI_FONT`, or the emoji font of the system. An empty
+/// `ZTK_EMOJI_FONT` turns it off. A text engine of the system (Core Text,
+/// DirectWrite) has its own emoji, so the program then loads no file.
+/// The file is mapped, and the map stays until the program ends: the
+/// emoji font of macOS has 190 MB, and a run reads only the pages of the
+/// glyphs that it draws. A file that the font parser does not read is
+/// left out with no message.
+fn loadEmojiFont(io: Io, app: *ztk.App, from_env: ?[]const u8) void {
+    if (app.fonts.system != null) return;
+    const path = from_env orelse switch (@import("builtin").os.tag) {
+        .macos => "/System/Library/Fonts/Apple Color Emoji.ttc",
+        else => return,
+    };
+    if (path.len == 0 or !std.fs.path.isAbsolute(path)) return;
+    const file = Io.Dir.openFileAbsolute(io, path, .{}) catch return;
+    const st = file.stat(io) catch return file.close(io);
+    const len = std.math.cast(usize, st.size) orelse return file.close(io);
+    if (len == 0) return file.close(io);
+    var map = file.createMemoryMap(io, .{ .len = len, .protection = .{ .read = true, .write = false }, .populate = false }) catch return file.close(io);
+    app.fonts.addFallback(map.memory, 0) catch {
+        map.destroy(io);
+        file.close(io);
+    };
+}
+
 fn write(ctx: ?*anyopaque, bytes: []const u8) void {
     const w: *Io.Writer = @ptrCast(@alignCast(ctx.?));
     w.writeAll(bytes) catch {};
@@ -434,6 +460,7 @@ pub fn main(init: std.process.Init) !void {
     // The folder of the script is the root of `ztk::style load`.
     const style_root = std.fs.path.dirname(path) orelse ".";
     const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
+    loadEmojiFont(io, app, init.environ_map.get("ZTK_EMOJI_FONT"));
     const want_stats = init.environ_map.get("ZTK_FRAME_STATS") != null;
     app.stats.slow_out = err;
     defer app.deinit();

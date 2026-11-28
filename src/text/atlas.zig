@@ -66,6 +66,12 @@ pub const Atlas = struct {
         return a.images.put(a.gpa, key, width, height, rgba);
     }
 
+    /// The place of the image `key` in the image page, or null when the
+    /// page does not have it.
+    pub fn imageAt(a: *const Atlas, key: u64) ?[4]f32 {
+        return a.images.map.get(key);
+    }
+
     /// 1024 by 1024 texels of RGBA, 4 bytes each, or empty with no image.
     pub fn imagePage(a: *const Atlas) []const u8 {
         return a.images.pixels;

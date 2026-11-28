@@ -14,6 +14,10 @@
 //! the left of the origin), and a mark with an advance is centered on
 //! the base. ZWJ and the variation selectors get no glyph. The layout has
 //! no ligatures and no right-to-left text.
+//!
+//! A code point that the face of the font lacks comes from the first
+//! fallback face that has it (`Fonts.addFallback`), and its glyph has
+//! the number of that face.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -99,26 +103,92 @@ fn invisible(cp: u21) bool {
     return cp == 0x200D or (cp >= 0xFE00 and cp <= 0xFE0F) or (cp >= 0xE0100 and cp <= 0xE01EF);
 }
 
+/// A glyph and the font that has it: the font of the run (`face` 0) or
+/// its fallback font number `face`.
+const Picked = struct { font: *Font, gid: u16, face: u8 };
+
+/// The glyph of `cp`: from `first` when that font has it, else from
+/// `font`, else from the first fallback font of `font` that has it.
+/// With none, the glyph 0 of `font`.
+fn pick(font: *Font, first: Picked, cp: u21) Picked {
+    if (first.font != font) {
+        const g = first.font.glyph(cp);
+        if (g != 0) return .{ .font = first.font, .gid = g, .face = first.face };
+    }
+    const g = font.glyph(cp);
+    if (g != 0 or font.system != null) return .{ .font = font, .gid = g, .face = 0 };
+    var f = font.fallback;
+    var k: u8 = 1;
+    while (f) |x| : (k += 1) {
+        const fg = x.glyph(cp);
+        if (fg != 0) return .{ .font = x, .gid = fg, .face = k };
+        f = x.fallback;
+    }
+    return .{ .font = font, .gid = 0, .face = 0 };
+}
+
+/// The glyph of `cp` from the first fallback font of `font` with color
+/// images that has it, or null: for a base with the emoji variation
+/// selector (U+FE0F) after it, which asks for the color form where the
+/// face of the font has a text form.
+fn pickColor(font: *Font, cp: u21) ?Picked {
+    if (font.system != null) return null;
+    var f = font.fallback;
+    var k: u8 = 1;
+    while (f) |x| : (k += 1) {
+        if (x.face.hasColor()) {
+            const g = x.glyph(cp);
+            if (g != 0) return .{ .font = x, .gid = g, .face = k };
+        }
+        f = x.fallback;
+    }
+    return null;
+}
+
+/// True when the cluster `text` has the emoji variation selector.
+fn wantsEmoji(text: []const u8) bool {
+    return std.mem.indexOf(u8, text, "\u{FE0F}") != null;
+}
+
+/// True for an emoji modifier (a skin tone). After a base with a color
+/// image it gets no glyph: the face has the toned image only as a
+/// ligature, which this layout does not read.
+fn toneModifier(cp: u21) bool {
+    return cp >= 0x1F3FB and cp <= 0x1F3FF;
+}
+
 /// Places the glyphs of `text` with the built-in faces, by clusters, and
-/// gives the end of the pen. With no list, it only measures.
+/// gives the end of the pen. With no list, it only measures. A code
+/// point that the face of the font lacks comes from a fallback face
+/// (`pick`), with the advance of that face.
 fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.ArrayListUnmanaged(Glyph)) !f32 {
-    const us = font.unitScale();
     var pen: f32 = 0;
-    var prev: ?u16 = null;
+    var prev: ?Picked = null;
     var i: usize = 0;
     while (i < text.len) {
         const end = seg.graphemeEnd(text, i);
         const at = std.math.cast(u32, i) orelse std.math.maxInt(u32);
         var base_x = pen;
         var base_adv: f32 = 0;
-        var base_gid: u16 = 0;
+        var base: Picked = .{ .font = font, .gid = 0, .face = 0 };
         // The last mark of the cluster and its place, for a mark on a mark.
-        var last_mark: ?struct { gid: u16, x: f32, y: f32 } = null;
+        var last_mark: ?struct { gid: u16, face: u8, x: f32, y: f32 } = null;
+        const emoji = font.fallback != null and wantsEmoji(text[i..end]);
         var j = i;
         while (j < end) {
             const d = decode(text, j);
-            const gid: u16 = if (d.valid) font.glyph(d.cp) else 0;
-            const adv = @as(f32, @floatFromInt(font.advance(gid))) * us;
+            if (j > i and d.valid and toneModifier(d.cp) and base.font.face.hasColor()) {
+                j += d.len;
+                continue;
+            }
+            const got: Picked = if (!d.valid)
+                .{ .font = font, .gid = 0, .face = 0 }
+            else if (emoji and j == i)
+                pickColor(font, d.cp) orelse pick(font, base, d.cp)
+            else
+                pick(font, base, d.cp);
+            const us = got.font.unitScale();
+            const adv = @as(f32, @floatFromInt(got.font.advance(got.gid))) * us;
             if (j > i and d.valid and seg.props(d.cp).width == 0) {
                 if (!invisible(d.cp)) {
                     var x = if (adv == 0) pen else base_x + (base_adv - adv) / 2;
@@ -126,28 +196,34 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
                     // The anchors of the face place the mark: on the last
                     // mark of the cluster, or on the base. The y of a
                     // glyph goes down, and the y of the font goes up.
-                    if (font.system == null) {
-                        const on_mark = if (last_mark) |m| if (font.face.markOffset(m.gid, gid, true)) |off| .{ m, off } else null else null;
+                    // The anchors apply inside one face.
+                    if (got.font.system == null) {
+                        const on_mark = if (last_mark) |m| if (m.face == got.face) if (got.font.face.markOffset(m.gid, got.gid, true)) |off| .{ m, off } else null else null else null;
                         if (on_mark) |r| {
                             x = r[0].x + @as(f32, @floatFromInt(r[1][0])) * us;
                             y = r[0].y - @as(f32, @floatFromInt(r[1][1])) * us;
-                        } else if (font.face.markOffset(base_gid, gid, false)) |off| {
-                            x = base_x + @as(f32, @floatFromInt(off[0])) * us;
-                            y = -@as(f32, @floatFromInt(off[1])) * us;
+                        } else if (got.face == base.face) {
+                            if (got.font.face.markOffset(base.gid, got.gid, false)) |off| {
+                                x = base_x + @as(f32, @floatFromInt(off[0])) * us;
+                                y = -@as(f32, @floatFromInt(off[1])) * us;
+                            }
                         }
                     }
-                    last_mark = .{ .gid = gid, .x = x, .y = y };
-                    if (out) |o| try o.append(gpa, .{ .id = gid, .x = x, .y = y, .cluster = at });
+                    last_mark = .{ .gid = got.gid, .face = got.face, .x = x, .y = y };
+                    if (out) |o| try o.append(gpa, .{ .id = got.gid, .x = x, .y = y, .cluster = at, .face = got.face });
                 }
             } else {
-                if (prev) |p| pen += @as(f32, @floatFromInt(font.kern(p, gid))) * us;
+                // The kerning applies inside one face.
+                if (prev) |p| if (p.face == got.face) {
+                    pen += @as(f32, @floatFromInt(got.font.kern(p.gid, got.gid))) * us;
+                };
                 base_x = pen;
                 base_adv = adv;
-                base_gid = gid;
+                base = got;
                 last_mark = null;
-                if (out) |o| try o.append(gpa, .{ .id = gid, .x = pen, .y = 0, .cluster = at });
+                if (out) |o| try o.append(gpa, .{ .id = got.gid, .x = pen, .y = 0, .cluster = at, .face = got.face });
                 pen += adv;
-                prev = gid;
+                prev = got;
             }
             j += d.len;
         }

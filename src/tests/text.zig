@@ -799,3 +799,121 @@ test "shape: the GPOS anchors of the face place a combining mark on its base" {
     // Each glyph of the cluster has the offset of the cluster start.
     for (two.glyphs) |g| try std.testing.expectEqual(@as(u32, 0), g.cluster);
 }
+
+/// An `sbix` table with one strike of `ppem` and three glyphs: glyph 0
+/// has no image, glyph 1 has `file` at the origin (2, -3), and glyph 2
+/// names glyph 1.
+fn sbixTable(gpa: std.mem.Allocator, ppem: u16, file: []const u8) ![]u8 {
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    errdefer out.deinit(gpa);
+    const w = struct {
+        fn be(o: *std.ArrayListUnmanaged(u8), a: std.mem.Allocator, comptime T: type, v: T) !void {
+            var b: [@sizeOf(T)]u8 = undefined;
+            std.mem.writeInt(T, &b, v, .big);
+            try o.appendSlice(a, &b);
+        }
+    }.be;
+    try w(&out, gpa, u16, 1);
+    try w(&out, gpa, u16, 1);
+    try w(&out, gpa, u32, 1);
+    try w(&out, gpa, u32, 12);
+    // The strike: ppem, ppi, and four offsets from the strike.
+    try w(&out, gpa, u16, ppem);
+    try w(&out, gpa, u16, 72);
+    const first: u32 = 4 + 4 * 4;
+    const len1: u32 = @intCast(8 + file.len);
+    try w(&out, gpa, u32, first);
+    try w(&out, gpa, u32, first);
+    try w(&out, gpa, u32, first + len1);
+    try w(&out, gpa, u32, first + len1 + 10);
+    try w(&out, gpa, i16, 2);
+    try w(&out, gpa, i16, -3);
+    try out.appendSlice(gpa, "png ");
+    try out.appendSlice(gpa, file);
+    try w(&out, gpa, i16, 0);
+    try w(&out, gpa, i16, 0);
+    try out.appendSlice(gpa, "dupe");
+    try w(&out, gpa, u16, 1);
+    return out.toOwnedSlice(gpa);
+}
+
+test "ttf: sbix gives the image of a glyph, follows dupe, and color.place scales it to the font" {
+    const gpa = std.testing.allocator;
+    const png = @import("../base/png.zig");
+    const color = @import("../text/color.zig");
+    // An image of 8 by 4 pixels: the left half red, the right half blue.
+    var px: [8 * 4 * 4]u8 = undefined;
+    for (0..32) |i| {
+        const red = i % 8 < 4;
+        px[i * 4 ..][0..4].* = if (red) .{ 255, 0, 0, 255 } else .{ 0, 0, 255, 255 };
+    }
+    const file = try png.encode(gpa, .{ .width = 8, .height = 4, .pixels = &px });
+    defer gpa.free(file);
+    const table = try sbixTable(gpa, 8, file);
+    defer gpa.free(table);
+    var face: ttf.Face = undefined;
+    face.sbix = table;
+    face.glyph_count = 3;
+    face.units_per_em = 1000;
+    try t.expect(face.hasColor());
+    try t.expect(face.colorImage(0, 8) == null);
+    try t.expect(face.colorImage(3, 8) == null);
+    const one = face.colorImage(1, 8).?;
+    try t.expectEqual(@as(u16, 8), one.ppem);
+    try t.expectEqual(@as(i16, 2), one.x);
+    try t.expectEqual(@as(i16, -3), one.y);
+    try t.expectEqualSlices(u8, file, one.png);
+    try t.expectEqualSlices(u8, file, face.colorImage(2, 99).?.png);
+    // A font of 4 pixels in one em: half the strike. The image has 4 by
+    // 2 pixels, 1 pixel right of the origin, and its lower edge is 1.5
+    // pixels below the baseline.
+    var font: font_mod.Font = .{ .face = &face, .size = 4, .scale = 1 };
+    const p = color.place(&font, 1).?;
+    try t.expectEqual(@as(u32, 4), p.image_w);
+    try t.expectEqual(@as(u32, 2), p.image_h);
+    try t.expectEqual(@as(f32, 1), p.x);
+    try t.expectEqual(@as(f32, -0.5), p.y);
+    try t.expectEqual(@as(f32, 4), p.w);
+    const img = try color.render(gpa, p);
+    defer gpa.free(img.pixels);
+    try t.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, img.pixels[0..4]);
+    try t.expectEqualSlices(u8, &.{ 0, 0, 255, 255 }, img.pixels[12..16]);
+    // A font of 16 pixels keeps the pixels of the strike, at twice the size.
+    font.size = 16;
+    const big = color.place(&font, 1).?;
+    try t.expectEqual(@as(u32, 8), big.image_w);
+    try t.expectEqual(@as(f32, 16), big.w);
+    try t.expect(big.key != p.key);
+    try t.expect(color.place(&font, 0) == null);
+}
+
+test "shape: a code point that the face lacks comes from a fallback face" {
+    const gpa = std.testing.allocator;
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    // A font from the cache before the fallback face is there.
+    const early = try fonts.get(.{ .size = 20 }, 1);
+    // U+2500, a box drawing line: JetBrains Mono has it, and Inter does not.
+    const line = "a\u{2500}b";
+    var before = try shape_mod.shape(gpa, early, line);
+    defer before.deinit(gpa);
+    try t.expectEqual(@as(u16, 0), before.glyphs[1].id);
+    try t.expectEqual(@as(u8, 0), before.glyphs[1].face);
+    try fonts.addFallback(@embedFile("mono_regular"), 0);
+    const mono = try fonts.get(.{ .family = "monospace", .size = 20 }, 1);
+    for ([_]*font_mod.Font{ early, try fonts.get(.{ .size = 31 }, 2) }) |font| {
+        var run = try shape_mod.shape(gpa, font, line);
+        defer run.deinit(gpa);
+        try t.expectEqual(@as(usize, 3), run.glyphs.len);
+        try t.expectEqual(@as(u8, 0), run.glyphs[0].face);
+        try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+        try t.expectEqual(mono.glyph(0x2500), run.glyphs[1].id);
+        try t.expectEqual(@as(u8, 0), run.glyphs[2].face);
+        // The advance of the fallback glyph is the advance of its face.
+        const fb = font.fallback.?;
+        const adv = @as(f32, @floatFromInt(fb.advance(run.glyphs[1].id))) * fb.unitScale();
+        try t.expectApproxEqAbs(adv, run.glyphs[2].x - run.glyphs[1].x, 0.01);
+    }
+    // The width of the line counts the fallback glyph.
+    try t.expect(shape_mod.measure(&fonts, early, line) > shape_mod.measure(&fonts, early, "ab"));
+}

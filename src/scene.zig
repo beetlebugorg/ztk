@@ -261,6 +261,29 @@ pub const Builder = struct {
         try b.scene.quads.append(b.gpa, q);
     }
 
+    /// Adds the image quad of a color glyph (`text/color.zig`) at whole
+    /// device pixels. A glyph with no image, or with an image that the
+    /// image page cannot hold, is left out of the frame.
+    fn colorGlyph(b: *Builder, atlas: *atlas_mod.Atlas, font: *const @import("text/font.zig").Font, g: shape_mod.Glyph, ox: f32, baseline: f32, alpha: u8) !void {
+        const color_mod = @import("text/color.zig");
+        const p = color_mod.place(font, g.id) orelse return;
+        const uv = atlas.imageAt(p.key) orelse blk: {
+            const img = color_mod.render(b.gpa, p) catch |e| switch (e) {
+                error.OutOfMemory => return e,
+                else => return,
+            };
+            defer b.gpa.free(img.pixels);
+            break :blk (try atlas.image(p.key, img.width, img.height, img.pixels)) orelse return;
+        };
+        const rect = [4]f32{ @round(ox + g.x + p.x), @round(baseline + g.y + p.y), @round(p.w), @round(p.h) };
+        const vis = intersect(rect, b.clip);
+        if (vis[2] <= 0 or vis[3] <= 0) return;
+        var q = b.base(.image, rect);
+        q.uv = uv;
+        q.params[3] = @as(f32, @floatFromInt(alpha)) / 255;
+        try b.scene.quads.append(b.gpa, q);
+    }
+
     pub fn shadow(b: *Builder, r: geom.Rect, radii: [4]f32, s: Shadow) !void {
         if (b.failed) return error.NestingTooDeep;
         if (s.color.a == 0) return;
@@ -288,11 +311,20 @@ pub const Builder = struct {
         const ox = @as(f32, @floatFromInt(x + b.off.x)) * b.scale;
         const baseline = @round(@as(f32, @floatFromInt(y + b.off.y)) * b.scale);
         for (run.glyphs) |g| {
+            // The font of the glyph: the font of the run, or its fallback
+            // font number `face`.
+            var font = run.font;
+            var k = g.face;
+            while (k > 0) : (k -= 1) font = font.fallback orelse break;
+            if (font.system == null and font.face.hasColor()) {
+                try b.colorGlyph(atlas, font, g, ox, baseline, color.a);
+                continue;
+            }
             const q4 = num.pxFloor((ox + g.x) * 4);
             const whole: i32 = @divFloor(q4, 4);
             const sub: u2 = @intCast(@mod(q4, 4));
             // A glyph that does not fit in the atlas is left out of the frame.
-            const ag = atlas.get(run.font, g.id, sub) catch |e| switch (e) {
+            const ag = atlas.get(font, g.id, sub) catch |e| switch (e) {
                 error.GlyphTooLarge, error.AtlasFull => continue,
                 else => return e,
             };

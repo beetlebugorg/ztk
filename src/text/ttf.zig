@@ -284,14 +284,17 @@ pub const Face = struct {
     kern_count: u8 = 0,
     marks: [max_marks]MarkSub = undefined,
     mark_count: u8 = 0,
+    /// The table of color bitmaps of Apple (`sbix`), or empty.
+    sbix: []const u8 = &.{},
     family_buf: [64]u8 = undefined,
     family_len: u8 = 0,
 
-    fn table(data: []const u8, tag: *const [4]u8) Err!?[]const u8 {
-        const n = try be16(data, 4);
+    /// The table `tag` of the font whose table directory is at `dir`.
+    fn table(data: []const u8, dir: usize, tag: *const [4]u8) Err!?[]const u8 {
+        const n = try be16(data, dir + 4);
         var i: usize = 0;
         while (i < n) : (i += 1) {
-            const rec = 12 + i * 16;
+            const rec = dir + 12 + i * 16;
             if (rec + 16 > data.len) return error.BadFont;
             if (std.mem.eql(u8, data[rec..][0..4], tag)) {
                 const off = try be32(data, rec + 8);
@@ -305,19 +308,31 @@ pub const Face = struct {
 
     /// Reads the tables. `data` must stay valid as long as the Face.
     pub fn init(data: []const u8) error{ BadFont, Unsupported }!Face {
+        return initIndex(data, 0);
+    }
+
+    /// Reads the tables of the font `index` of a font collection (`ttcf`),
+    /// or of a single font with the index 0.
+    pub fn initIndex(data: []const u8, index: u32) error{ BadFont, Unsupported }!Face {
         if (data.len < 12) return error.BadFont;
-        const version = try be32(data, 0);
-        if (version == 0x4f54544f or version == 0x74746366) return error.Unsupported; // OTTO, ttcf
+        var version = try be32(data, 0);
+        var dir: usize = 0;
+        if (version == 0x74746366) { // ttcf
+            if (index >= try be32(data, 8)) return error.BadFont;
+            dir = try be32(data, 12 + @as(usize, index) * 4);
+            version = try be32(data, dir);
+        } else if (index != 0) return error.BadFont;
+        if (version == 0x4f54544f) return error.Unsupported; // OTTO
         if (version != 0x00010000 and version != 0x74727565) return error.BadFont;
-        if ((try table(data, "fvar")) != null) return error.Unsupported;
-        const head = (try table(data, "head")) orelse return error.BadFont;
-        const hhea = (try table(data, "hhea")) orelse return error.BadFont;
-        const maxp = (try table(data, "maxp")) orelse return error.BadFont;
-        const hmtx = (try table(data, "hmtx")) orelse return error.BadFont;
-        const cmap = (try table(data, "cmap")) orelse return error.BadFont;
-        const loca = (try table(data, "loca")) orelse return error.BadFont;
-        const glyf = (try table(data, "glyf")) orelse {
-            if ((try table(data, "CFF ")) != null) return error.Unsupported;
+        if ((try table(data, dir, "fvar")) != null) return error.Unsupported;
+        const head = (try table(data, dir, "head")) orelse return error.BadFont;
+        const hhea = (try table(data, dir, "hhea")) orelse return error.BadFont;
+        const maxp = (try table(data, dir, "maxp")) orelse return error.BadFont;
+        const hmtx = (try table(data, dir, "hmtx")) orelse return error.BadFont;
+        const cmap = (try table(data, dir, "cmap")) orelse return error.BadFont;
+        const loca = (try table(data, dir, "loca")) orelse return error.BadFont;
+        const glyf = (try table(data, dir, "glyf")) orelse {
+            if ((try table(data, dir, "CFF ")) != null) return error.Unsupported;
             return error.BadFont;
         };
         var f: Face = .{
@@ -341,7 +356,7 @@ pub const Face = struct {
         const loca_entries = @as(usize, f.glyph_count) + 1;
         if (loca_entries * (if (f.loca_long) @as(usize, 4) else 2) > loca.len) return error.BadFont;
         try f.chooseCmap(cmap);
-        if (try table(data, "GPOS")) |g| {
+        if (try table(data, dir, "GPOS")) |g| {
             f.gpos = g;
             f.findKern() catch {
                 // A bad GPOS table means no kerning, not a bad font.
@@ -352,7 +367,8 @@ pub const Face = struct {
                 f.mark_count = 0;
             };
         }
-        if (try table(data, "name")) |n| f.readFamily(n) catch {
+        if (try table(data, dir, "sbix")) |x| f.sbix = x;
+        if (try table(data, dir, "name")) |n| f.readFamily(n) catch {
             f.family_len = 0;
         };
         return f;
@@ -414,6 +430,69 @@ pub const Face = struct {
     pub fn advance(f: *const Face, glyph: u16) u16 {
         const i: usize = if (glyph < f.num_hmetrics) glyph else f.num_hmetrics - 1;
         return be16(f.hmtx, i * 4) catch 0;
+    }
+
+    // ---- color bitmaps ----
+
+    /// The color image of a glyph: a PNG file of one strike. `x` and `y`
+    /// are the place of the lower left corner of the image from the glyph
+    /// origin, in pixels of the strike with y up. `ppem` is the pixels in
+    /// one em of the strike.
+    pub const ColorImage = struct { png: []const u8, ppem: u16, x: i16, y: i16 };
+
+    /// True when the face has color images in place of outlines.
+    pub fn hasColor(f: *const Face) bool {
+        return f.sbix.len > 0;
+    }
+
+    /// The color image of `glyph` from the smallest strike with `want`
+    /// pixels in one em or more, or from the largest strike. Null when
+    /// the glyph has no image.
+    pub fn colorImage(f: *const Face, glyph: u16, want: u16) ?ColorImage {
+        return f.sbixImage(glyph, want) catch null;
+    }
+
+    /// `sbix`: a version and flags (4 bytes), the count of strikes, and
+    /// the offset of each strike. A strike has its ppem and ppi (2 bytes
+    /// each), then the offset of the data of each glyph and one end
+    /// offset. The data of a glyph is the x and y of the origin (2 bytes
+    /// each), a type tag, and the file. The type `dupe` names another
+    /// glyph, with one level.
+    fn sbixImage(f: *const Face, glyph: u16, want: u16) Err!?ColorImage {
+        const s = f.sbix;
+        if (s.len == 0) return null;
+        const count = @min(try be32(s, 4), 64);
+        var strike: usize = 0;
+        var ppem: u16 = 0;
+        var i: usize = 0;
+        while (i < count) : (i += 1) {
+            const off: usize = try be32(s, 8 + i * 4);
+            const p = try be16(s, off);
+            const better = if (ppem == 0) true else if (ppem < want) p > ppem else p >= want and p < ppem;
+            if (better) {
+                strike = off;
+                ppem = p;
+            }
+        }
+        if (ppem == 0) return null;
+        var g: usize = glyph;
+        var level: u8 = 0;
+        while (level < 2) : (level += 1) {
+            if (g >= f.glyph_count) return null;
+            const a: usize = try be32(s, strike + 4 + g * 4);
+            const b: usize = try be32(s, strike + 8 + g * 4);
+            if (b < a or strike + b > s.len) return error.BadFont;
+            if (b - a <= 8) return null;
+            const rec = s[strike + a .. strike + b];
+            const tag = rec[4..8];
+            if (std.mem.eql(u8, tag, "dupe")) {
+                g = try be16(rec, 8);
+                continue;
+            }
+            if (!std.mem.eql(u8, tag, "png ")) return null;
+            return .{ .png = rec[8..], .ppem = ppem, .x = try be16s(rec, 0), .y = try be16s(rec, 2) };
+        }
+        return null;
     }
 
     // ---- GPOS mark attachment ----
