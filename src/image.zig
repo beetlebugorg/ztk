@@ -49,13 +49,15 @@ pub const Photo = struct {
         return (p.height + p.density - 1) / p.density;
     }
 
-    fn deinit(p: *Photo, gpa: std.mem.Allocator) void {
+    /// `pix` is the allocator of the pixels: `pixelGpa`, or `gpa` at the
+    /// end of the App, where the memory count is gone.
+    fn deinit(p: *Photo, gpa: std.mem.Allocator, pix: std.mem.Allocator) void {
         if (p.bitmap) |b| {
             for (&b.opts) |o| gpa.free(o);
             gpa.destroy(b);
         }
         gpa.free(p.name);
-        gpa.free(p.pixels);
+        pix.free(p.pixels);
         gpa.free(p.file);
         gpa.free(p.data);
     }
@@ -139,7 +141,7 @@ fn renderBitmap(app: *App, it: *ztcl.Interp, p: *Photo) ztcl.Error!void {
     }
     const fg = if (b.opts[3].len > 0) (geom.Color.parseTk(b.opts[3]) orelse return it.fail("unknown color name \"{s}\"", .{b.opts[3]})) else geom.Color{ .r = 0, .g = 0, .b = 0 };
     const bg: ?geom.Color = if (b.opts[0].len > 0) (geom.Color.parseTk(b.opts[0]) orelse return it.fail("unknown color name \"{s}\"", .{b.opts[0]})) else null;
-    const px = try app.gpa.alloc(u8, @as(usize, xbm.w) * xbm.h * 4);
+    const px = try pixelGpa(app).alloc(u8, @as(usize, xbm.w) * xbm.h * 4);
     for (0..xbm.h) |row| for (0..xbm.w) |col| {
         const o = (row * xbm.w + col) * 4;
         const on = xbmBit(xbm, col, row);
@@ -152,7 +154,7 @@ fn renderBitmap(app: *App, it: *ztcl.Interp, p: *Photo) ztcl.Error!void {
             px[o + 3] = 255;
         } else @memset(px[o .. o + 4], 0);
     };
-    app.gpa.free(p.pixels);
+    pixelGpa(app).free(p.pixels);
     p.pixels = px;
     p.width = xbm.w;
     p.height = xbm.h;
@@ -213,6 +215,73 @@ fn cmdBitmap(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     return it.fail("bad option \"{s}\": must be cget or configure", .{sub});
 }
 
+/// The allocator of the pixels of the photos and of the image decoders:
+/// the allocator of the App, with each byte in the memory count of the
+/// root interpreter too. The pixels of a photo are the largest memory
+/// that a script can ask for, and the allocator of the App is outside
+/// that count, so `ztk::limit -memory` and the memory limit of ztcl did
+/// not see an image of gigabytes (ztk#404). A request that the count
+/// refuses gives no memory, and the script ends with the memory error.
+pub const PixelAlloc = struct {
+    child: std.mem.Allocator,
+    counter: *ztcl.interp.Counting,
+
+    const Alignment = std.mem.Alignment;
+    const vtable: std.mem.Allocator.VTable = .{ .alloc = alloc, .resize = resize, .remap = remap, .free = free };
+
+    fn charge(self: *PixelAlloc, len: usize, add: bool) bool {
+        return ztcl.interp.Counting.chargeSpan(self.counter, len, add);
+    }
+
+    fn alloc(ctx: *anyopaque, len: usize, alignment: Alignment, ra: usize) ?[*]u8 {
+        const self: *PixelAlloc = @ptrCast(@alignCast(ctx));
+        if (!self.charge(len, true)) return null;
+        return self.child.rawAlloc(len, alignment, ra) orelse {
+            _ = self.charge(len, false);
+            return null;
+        };
+    }
+
+    fn resize(ctx: *anyopaque, memory: []u8, alignment: Alignment, new_len: usize, ra: usize) bool {
+        const self: *PixelAlloc = @ptrCast(@alignCast(ctx));
+        if (new_len > memory.len and !self.charge(new_len - memory.len, true)) return false;
+        if (!self.child.rawResize(memory, alignment, new_len, ra)) {
+            if (new_len > memory.len) _ = self.charge(new_len - memory.len, false);
+            return false;
+        }
+        if (new_len < memory.len) _ = self.charge(memory.len - new_len, false);
+        return true;
+    }
+
+    fn remap(ctx: *anyopaque, memory: []u8, alignment: Alignment, new_len: usize, ra: usize) ?[*]u8 {
+        const self: *PixelAlloc = @ptrCast(@alignCast(ctx));
+        if (new_len > memory.len and !self.charge(new_len - memory.len, true)) return null;
+        const out = self.child.rawRemap(memory, alignment, new_len, ra) orelse {
+            if (new_len > memory.len) _ = self.charge(new_len - memory.len, false);
+            return null;
+        };
+        if (new_len < memory.len) _ = self.charge(memory.len - new_len, false);
+        return out;
+    }
+
+    fn free(ctx: *anyopaque, memory: []u8, alignment: Alignment, ra: usize) void {
+        const self: *PixelAlloc = @ptrCast(@alignCast(ctx));
+        self.child.rawFree(memory, alignment, ra);
+        _ = self.charge(memory.len, false);
+    }
+};
+
+/// The allocator of the pixels of the photos of `app` (`PixelAlloc`).
+pub fn pixelGpa(app: *App) std.mem.Allocator {
+    const reg = &app.images;
+    if (reg.pix == null) {
+        var root = app.it;
+        while (root.parent) |p| root = p;
+        reg.pix = .{ .child = app.gpa, .counter = &root.counter };
+    }
+    return .{ .ptr = &reg.pix.?, .vtable = &PixelAlloc.vtable };
+}
+
 pub const Registry = struct {
     list: std.ArrayListUnmanaged(*Photo) = .empty,
     next: u32 = 1,
@@ -220,10 +289,12 @@ pub const Registry = struct {
     generation: u32 = 0,
     /// The serial of the last photo made.
     serials: u32 = 0,
+    /// The state of `pixelGpa`, made at its first use.
+    pix: ?PixelAlloc = null,
 
     pub fn deinit(r: *Registry, gpa: std.mem.Allocator) void {
         for (r.list.items) |p| {
-            p.deinit(gpa);
+            p.deinit(gpa, gpa);
             gpa.destroy(p);
         }
         r.list.deinit(gpa);
@@ -263,8 +334,11 @@ const photo_opts = "-data, -density, -file, -format, -gamma, -height, -palette, 
 
 fn loadPng(app: *App, it: *ztcl.Interp, p: *Photo, bytes: []const u8) ztcl.Error!void {
     const gif = @import("base/gif.zig");
-    const img = (if (gif.isGif(bytes)) gif.decodeGif(app.gpa, bytes) else if (gif.isPpm(bytes)) gif.decodePpm(app.gpa, bytes) else png.decode(app.gpa, bytes)) catch return it.fail("couldn't recognize image data", .{});
-    app.gpa.free(p.pixels);
+    const img = (if (gif.isGif(bytes)) gif.decodeGif(pixelGpa(app), bytes) else if (gif.isPpm(bytes)) gif.decodePpm(pixelGpa(app), bytes) else png.decode(pixelGpa(app), bytes)) catch |e| {
+        if (e == error.OutOfMemory) return error.OutOfMemory;
+        return it.fail("couldn't recognize image data", .{});
+    };
+    pixelGpa(app).free(p.pixels);
     p.pixels = img.pixels;
     p.width = img.width;
     p.height = img.height;
@@ -314,8 +388,8 @@ fn colorRows(it: *ztcl.Interp, rows: []const Value) bool {
 fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!?@import("render/renderer.zig").Image {
     const gif = @import("base/gif.zig");
     const bytes = (try base64Lenient(it.alloc(), text)) orelse try binaryBytes(it, .{ .str = text });
-    const r = if (gif.isGif(bytes)) gif.decodeGif(app.gpa, bytes) else if (gif.isPpm(bytes)) gif.decodePpm(app.gpa, bytes) else png.decode(app.gpa, bytes);
-    return r catch null;
+    const r = if (gif.isGif(bytes)) gif.decodeGif(pixelGpa(app), bytes) else if (gif.isPpm(bytes)) gif.decodePpm(pixelGpa(app), bytes) else png.decode(pixelGpa(app), bytes);
+    return r catch |e| if (e == error.OutOfMemory) error.OutOfMemory else null;
 }
 
 /// The bytes of a binary string of Tcl: each character below 256 is one
@@ -379,7 +453,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     }
     const w = if (p.set_w > 0) p.set_w else p.width;
     const h = if (p.set_h > 0) p.set_h else p.height;
-    try p.resize(gpa, w, h);
+    try p.resize(pixelGpa(app), w, h);
     changed(app, p);
 }
 
@@ -422,9 +496,11 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, argv[2] };
         const bytes = try binaryBytes(it, try it.eval(try it.str(try ztcl.value.newList(a, &words))));
         const gif = @import("base/gif.zig");
-        const img = (if (gif.isGif(bytes)) gif.decodeGif(app.gpa, bytes) else if (gif.isPpm(bytes)) gif.decodePpm(app.gpa, bytes) else png.decode(app.gpa, bytes)) catch
+        const img = (if (gif.isGif(bytes)) gif.decodeGif(pixelGpa(app), bytes) else if (gif.isPpm(bytes)) gif.decodePpm(pixelGpa(app), bytes) else png.decode(pixelGpa(app), bytes)) catch |e| {
+            if (e == error.OutOfMemory) return error.OutOfMemory;
             return it.fail("couldn't recognize data in image file \"{s}\"", .{try it.str(argv[2])});
-        defer app.gpa.free(img.pixels);
+        };
+        defer pixelGpa(app).free(img.pixels);
         try growTo(app, p, to[0] + img.width, to[1] + img.height);
         for (0..img.height) |yy| for (0..img.width) |xx| {
             const o = (yy * img.width + xx) * 4;
@@ -486,7 +562,7 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         const is_colors = format == null and as_list != null and colorRows(it, as_list.?);
         if (!is_colors) {
             const img = (try decodeData(app, it, try it.str(argv[2]))) orelse return it.fail("couldn't recognize image data", .{});
-            defer app.gpa.free(img.pixels);
+            defer pixelGpa(app).free(img.pixels);
             try growTo(app, p, to[0] + img.width, to[1] + img.height);
             for (0..img.height) |yy| for (0..img.width) |xx| {
                 const o = (yy * img.width + xx) * 4;
@@ -596,20 +672,20 @@ pub fn blank(app: *App, p: *Photo) void {
 pub fn setSize(app: *App, p: *Photo, w: u32, h: u32) !void {
     p.set_w = w;
     p.set_h = h;
-    try p.resize(app.gpa, if (w > 0) w else p.width, if (h > 0) h else p.height);
+    try p.resize(pixelGpa(app), if (w > 0) w else p.width, if (h > 0) h else p.height);
     changed(app, p);
 }
 
 /// Grows `p` to at least `w` by `h` pixels (`Tk_PhotoExpand`).
 pub fn expand(app: *App, p: *Photo, w: u32, h: u32) !void {
-    try p.resize(app.gpa, @max(w, p.width), @max(h, p.height));
+    try p.resize(pixelGpa(app), @max(w, p.width), @max(h, p.height));
     changed(app, p);
 }
 
 fn growTo(app: *App, p: *Photo, x2: i64, y2: i64) !void {
     const w: u32 = if (p.set_w > 0) p.width else @intCast(std.math.clamp(@max(x2, p.width), 0, 8192));
     const h: u32 = if (p.set_h > 0) p.height else @intCast(std.math.clamp(@max(y2, p.height), 0, 8192));
-    try p.resize(app.gpa, w, h);
+    try p.resize(pixelGpa(app), w, h);
 }
 
 fn setPx(p: *Photo, x: i64, y: i64, c: geom.Color) void {
@@ -653,7 +729,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             const i = reg.index(name).?;
             _ = it.commands.remove(key(old.name));
             it.epoch += 1;
-            old.deinit(gpa);
+            old.deinit(gpa, pixelGpa(app));
             gpa.destroy(old);
             _ = reg.list.orderedRemove(i);
         }
@@ -663,7 +739,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (is_bitmap) p.bitmap = try gpa.create(Bitmap);
         if (is_bitmap) p.bitmap.?.* = .{};
         (if (is_bitmap) configureBitmap(app, it, p, rest) else configurePhoto(app, it, p, rest)) catch |e| {
-            p.deinit(gpa);
+            p.deinit(gpa, pixelGpa(app));
             gpa.destroy(p);
             return e;
         };
@@ -679,7 +755,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             _ = it.commands.remove(key(p.name));
             it.epoch += 1;
             _ = reg.list.orderedRemove(i);
-            p.deinit(app.gpa);
+            p.deinit(app.gpa, pixelGpa(app));
             app.gpa.destroy(p);
             reg.generation +%= 1;
         }
