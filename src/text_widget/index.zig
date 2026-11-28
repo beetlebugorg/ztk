@@ -192,7 +192,9 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
             } else if (prefixOf(unit, "lines", 1) and disp and c.display != null) {
                 p = c.display.?(c.ptr, .lines, p, count);
             } else if (prefixOf(unit, "lines", 1)) {
-                const target = std.math.clamp(@as(i64, p.line) + count, 0, buf.lineCount());
+                // The sum saturates: a count at the edge of 64 bits passed
+                // the range before the clamp.
+                const target = std.math.clamp(@as(i64, p.line) +| count, 0, buf.lineCount());
                 if (target >= buf.lineCount()) {
                     p = buf.end();
                 } else {
