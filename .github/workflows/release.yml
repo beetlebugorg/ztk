@@ -52,6 +52,11 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y glslc
           fi
+          # llvm-nm and llvm-strip, for the symbol files of the release.
+          if ! command -v llvm-strip >/dev/null 2>&1 && ! ls /usr/bin/llvm-strip-* >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y llvm
+          fi
       - name: Test
         run: |
           ulimit -v 6000000
