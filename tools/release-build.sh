@@ -3,6 +3,19 @@
 # Builds the release archives of ztk into a folder.
 # Use: tools/release-build.sh <version> <dist folder>
 # The version is the tag with no v (0.1.0-alpha).
+#
+# Each program is built with its symbols. The script writes the symbols
+# of each target to a file of their own (NAME.symbols.tar.gz), then
+# strips the program of the archive, so the download of a user has no
+# symbols and a crash report still decodes: tools/crash-decode.py reads
+# the symbol file of the release. The strip keeps each byte of the code,
+# so the addresses of a report fit the symbol file. A build with
+# -Dstrip=true has other code, and its addresses fit no symbol file.
+#
+# The script needs llvm-nm and llvm-strip (LLVM_NM and LLVM_STRIP name
+# them, or the PATH has them, also with a version suffix such as
+# llvm-strip-18). The program of Windows has its symbols in ztk.pdb,
+# which the build writes next to it, and is not stripped.
 set -eu
 version=${1:?usage: release-build.sh <version> <dist>}
 dist=${2:?usage: release-build.sh <version> <dist>}
@@ -33,9 +46,25 @@ flags() {
         *) backends=headless ;;
     esac
     case "$options" in *-Dbackends*) printf ' -Dbackends=%s' "$backends" ;; esac
-    # Debug sections have the paths of the build machine.
-    case "$options" in *-Dstrip*) printf ' -Dstrip=true' ;; esac
+    # With symbols: the script strips the program after it saved them.
+    case "$options" in *-Dstrip*) printf ' -Dstrip=false' ;; esac
 }
+
+# Finds an LLVM tool: the variable, the name, or the name with a version.
+tool() {
+    if [ -n "$2" ]; then echo "$2"; return; fi
+    if command -v "$1" >/dev/null 2>&1; then command -v "$1"; return; fi
+    for f in /usr/bin/"$1"-* /usr/lib/llvm-*/bin/"$1" /opt/homebrew/opt/llvm*/bin/"$1" /usr/local/opt/llvm*/bin/"$1"; do
+        if [ -x "$f" ]; then last=$f; fi
+    done
+    if [ -n "${last:-}" ]; then echo "$last"; return; fi
+    echo "error: $1 is not on this machine. Install LLVM, or name the tool in a variable." >&2
+    exit 1
+}
+last=
+nm=$(tool llvm-nm "${LLVM_NM:-}")
+last=
+strip=$(tool llvm-strip "${LLVM_STRIP:-}")
 
 ztcl_dir=$(ls -d zig-pkg/ztcl-* 2>/dev/null | head -n 1)
 if [ -z "$ztcl_dir" ] || [ ! -f "$ztcl_dir/LICENSE" ]; then
@@ -60,15 +89,40 @@ for t in x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos x86_64-
     if [ -d assets/fonts ]; then
         find assets/fonts -name 'LICENSE*' -exec cp {} "$pkg/licenses/" \;
     fi
+    # The symbols of the target: a text file with one line for each
+    # symbol (the address, the type, the name, by address), or the .pdb
+    # of Windows.
+    sym="$work/sym/$name.symbols"
+    mkdir -p "$sym"
     case "$t" in
         *windows*)
             cp "$work/out/$t/bin/ztk.exe" "$pkg/"
+            if [ -f "$work/out/$t/bin/ztk.pdb" ]; then
+                cp "$work/out/$t/bin/ztk.pdb" "$sym/"
+            fi
             abs=$(cd "$dist" && pwd)
             (cd "$work/pkg" && zip -qr "$abs/$name.zip" "$name")
             ;;
         *)
             cp "$work/out/$t/bin/ztk" "$pkg/"
+            {
+                echo "# ztk $version $t"
+                "$nm" -n --defined-only "$pkg/ztk"
+            } > "$sym/ztk.sym"
+            before=$(cksum < "$pkg/ztk")
+            "$strip" --strip-all "$pkg/ztk"
+            if [ "$before" = "$(cksum < "$pkg/ztk")" ]; then
+                echo "error: llvm-strip did not change the program of $t" >&2
+                exit 1
+            fi
+            if [ "$(grep -c ' [tT] ' "$sym/ztk.sym")" -lt 1000 ]; then
+                echo "error: the program of $t has no symbols to save" >&2
+                exit 1
+            fi
             tar -C "$work/pkg" -czf "$dist/$name.tar.gz" "$name"
             ;;
     esac
+    if [ -n "$(ls "$sym")" ]; then
+        tar -C "$work/sym" -czf "$dist/$name.symbols.tar.gz" "$name.symbols"
+    fi
 done

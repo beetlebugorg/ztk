@@ -21,6 +21,18 @@ The workflow runs `tools/release-build.sh`. The script builds `ztk` for Linux (x
 
 Each archive has the program, `LICENSE`, `README.md`, and the license files of ztcl and of the bundled font.
 
+## Symbol files
+
+The script builds each program with its symbols, saves them, and strips the program of the archive with `llvm-strip`. The strip changes no byte of the code, so an address of a crash report fits the symbols. Each target of Linux and macOS has a second archive, `ztk-VERSION-TARGET.symbols.tar.gz` (about 140 KB), with `ztk.sym`: one line for each symbol with its address, its type, and its name. The archive of Windows has `ztk.pdb`.
+
+To decode a crash report of macOS, or the text that `ztk` writes for a fatal signal, get the symbol archive of the version and the target of the program and run:
+
+```sh
+python3 -I tools/crash-decode.py ztk.sym < report.txt
+```
+
+Each ztk frame prints as a function and an offset. The file has no source lines. A crash report of macOS has no version of `ztk`: its UUID is the UUID of the program of one release (`dwarfdump --uuid ztk`).
+
 ## Backends in a release
 
 The Linux archives are static musl programs. The Wayland backend links no library, so they have it. When the build has the `-Dbackends` option, the script selects `wayland,direct,headless` on Linux, `appkit,headless` on macOS (linked through the stubs of `src/sys/macos-stubs`), and `headless` on Windows. Review this choice before the first release that has a window backend.
