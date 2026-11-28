@@ -278,7 +278,9 @@ fn measure(w: *Widget) geom.Size {
     w.app.ensureStyle(w);
     const ins = paint.insets(&w.style);
     const it = itemStyle(w);
-    var cw: i64 = int(w, "-width");
+    // The count of characters has a limit before the multiply: a `-width`
+    // at the edge of 64 bits passed the range in the product.
+    var cw: i64 = std.math.clamp(int(w, "-width"), 0, 1 << 20);
     cw = if (cw > 0) cw * paint.zeroWidth(w.app, w.style.font) + it.padding.left + it.padding.right else fullWidth(w);
     var rows = int(w, "-height");
     if (rows <= 0) rows = @max(count(w), 1);

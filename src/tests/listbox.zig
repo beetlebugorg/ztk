@@ -277,3 +277,18 @@ test "listbox: the selection background moves between rows, and -emptytext" {
     _ = try h.eval(".l delete 0 end; update");
     try t.expectEqualStrings("0", try h.eval(".l size"));
 }
+
+test "listbox: -width and -height at the edge of 64 bits give a limited size" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("listbox .l -width 9223372036854775807 -height 9223372036854775807; .l insert end a b c");
+    // The requested size has the limits of the widget, and no frame is drawn
+    // for a window of that size here.
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {[winfo reqwidth .l] > 1000000 && [winfo reqwidth .l] <= 16777216}] [expr {[winfo reqheight .l] > 100000 && [winfo reqheight .l] <= 16777216}]"));
+    _ = try h.eval(".l configure -width -9223372036854775808 -height -9223372036854775808");
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqwidth .l] < 400 && [winfo reqheight .l] < 400}"));
+    _ = try h.eval(".l configure -width 20 -height 3; pack .l; update");
+    try t.expectEqualStrings("a b c", try h.eval(".l get 0 end"));
+    try t.expectEqualStrings("", h.err.items);
+}
