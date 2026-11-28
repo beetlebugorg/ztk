@@ -38,6 +38,10 @@ pub const Font = struct {
     size: f32,
     /// Device pixels for each logical pixel.
     scale: f32,
+    /// The font of the next fallback face at the same size and scale,
+    /// for a code point that this face lacks. A font of the system has
+    /// none: the system picks its own fallback faces.
+    fallback: ?*Font = null,
     /// A cache of the glyphs of the ASCII characters. 0xffff is "not read yet".
     ascii: [128]u16 = @splat(0xffff),
     /// A direct-mapped cache of kerning pairs.
@@ -91,6 +95,9 @@ const FontKey = struct { face: u8, size: u32, scale: u32, sys: u32 = 0 };
 pub const Fonts = struct {
     gpa: std.mem.Allocator,
     faces: std.ArrayListUnmanaged(*ttf.Face) = .empty,
+    /// The fallback faces, in the order of the search. The shaper asks
+    /// them for a code point that the face of a font lacks.
+    fallbacks: std.ArrayListUnmanaged(*ttf.Face) = .empty,
     /// The text engine of the system, when the platform gives one.
     system: ?System = null,
     cache: std.AutoHashMapUnmanaged(FontKey, *Font) = .empty,
@@ -118,6 +125,8 @@ pub const Fonts = struct {
         f.cache.deinit(f.gpa);
         for (f.faces.items) |face| f.gpa.destroy(face);
         f.faces.deinit(f.gpa);
+        for (f.fallbacks.items) |face| f.gpa.destroy(face);
+        f.fallbacks.deinit(f.gpa);
         f.clearWidths();
         f.widths.deinit(f.gpa);
     }
@@ -134,6 +143,49 @@ pub const Fonts = struct {
         errdefer f.gpa.destroy(face);
         face.* = try ttf.Face.init(data);
         try f.faces.append(f.gpa, face);
+    }
+
+    /// Adds a fallback face from memory: the font `index` of a font
+    /// collection, or the index 0 of a single font. The bytes must stay
+    /// valid. Each font that the cache has gets the new face at the end
+    /// of its fallback fonts.
+    pub fn addFallback(f: *Fonts, data: []const u8, index: u32) !void {
+        if (f.fallbacks.items.len >= max_fallbacks) return error.TooManyFonts;
+        const face = try f.gpa.create(ttf.Face);
+        errdefer f.gpa.destroy(face);
+        face.* = try ttf.Face.initIndex(data, index);
+        try f.fallbacks.append(f.gpa, face);
+        errdefer _ = f.fallbacks.pop();
+        // The widths of a text with a code point of the new face change.
+        f.clearWidths();
+        var it = f.cache.iterator();
+        var list: std.ArrayListUnmanaged(*Font) = .empty;
+        defer list.deinit(f.gpa);
+        while (it.next()) |e| if (e.key_ptr.face < fallback_base and e.value_ptr.*.system == null) try list.append(f.gpa, e.value_ptr.*);
+        for (list.items) |font| try f.link(font);
+    }
+
+    /// The most fallback faces.
+    pub const max_fallbacks = 16;
+    /// The first face number of a fallback face in a `FontKey`.
+    const fallback_base = 128;
+
+    /// Gives `font` its fallback fonts: one font for each fallback face
+    /// at the size and the scale of `font`, each with the next one.
+    fn link(f: *Fonts, font: *Font) !void {
+        var prev = font;
+        for (f.fallbacks.items, 0..) |face, k| {
+            const key: FontKey = .{ .face = @intCast(fallback_base + k), .size = @bitCast(font.size), .scale = @bitCast(font.scale) };
+            const fb = f.cache.get(key) orelse blk: {
+                const x = try f.gpa.create(Font);
+                errdefer f.gpa.destroy(x);
+                x.* = .{ .face = face, .size = font.size, .scale = font.scale };
+                try f.cache.put(f.gpa, key, x);
+                break :blk x;
+            };
+            prev.fallback = fb;
+            prev = fb;
+        }
     }
 
     /// The font for a description at a scale. The result is cached and
@@ -155,6 +207,7 @@ pub const Fonts = struct {
         errdefer f.gpa.destroy(font);
         font.* = .{ .face = f.faces.items[idx], .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0 };
         try f.cache.put(f.gpa, key, font);
+        if (sys_face == null) try f.link(font);
         return font;
     }
 

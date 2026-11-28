@@ -48,6 +48,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 - The fonts come with ztk: `TkDefaultFont` is Inter and `TkFixedFont` is JetBrains Mono on Linux, the web, and headless. macOS uses SF Pro through Core Text, and Windows uses Segoe UI Variable through DirectWrite. So text widths differ from `wish`. The reason: an app has the same layout on each Linux system and in each browser.
 - A font list with a named font as its family, such as `{TkFixedFont 9 bold}`, keeps the face of that named font with the new size and style, as Tk does.
+- Color emoji in the built-in text path (Linux, the web, and headless): the `ztk` program reads the font file of `ZTK_EMOJI_FONT` as a fallback face, and on macOS with `--headless` the emoji font of the system. An empty `ZTK_EMOJI_FONT` turns it off. ztk reads the color bitmaps of the `sbix` table. A font with `CBDT` or `COLR` tables, such as Noto Color Emoji, shows no emoji yet, and neither do flags, skin tones, and the other sequences that a font draws as ligatures ([#300](https://github.com/beetlebugorg/ztk/issues/300)).
 
 ### Windows
 
