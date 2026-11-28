@@ -119,6 +119,31 @@ pub const LiveResize = struct {
     call: *const fn (ctx: *anyopaque, w: *Window, size: geom.Size) void,
 };
 
+/// One accessible node of a window, for the screen readers of the system
+/// (`a11y.zig`): the window itself, or a widget with a role. The strings
+/// are valid only during the call of `AccessTree`.
+pub const AccessNode = struct {
+    /// A number that stays the same while the widget lives.
+    id: u64,
+    /// The role of the widget class, such as `button` or `check box`.
+    role: []const u8,
+    name: []const u8,
+    /// The rectangle in logical pixels of the window.
+    rect: geom.Rect,
+    /// The index of the parent in the list, or null for the window.
+    parent: ?u32,
+    disabled: bool = false,
+    selected: bool = false,
+    focused: bool = false,
+};
+
+/// The function of `setAccessTree`: adds the nodes of `w` to `out`, the
+/// window first. The list is in memory of `gpa`.
+pub const AccessTree = struct {
+    ctx: *anyopaque,
+    call: *const fn (ctx: *anyopaque, w: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AccessNode)) void,
+};
+
 /// The id of one tray icon. 0 is no tray.
 pub const TrayId = u32;
 
@@ -509,6 +534,10 @@ pub const Platform = struct {
         /// AppKit) calls it for each new size, so the content follows the
         /// edge; the queued resize event comes after the drag as well.
         setLiveResize: ?*const fn (ptr: *anyopaque, hook: LiveResize) void = null,
+        /// Gives the backend the function that lists the accessible nodes
+        /// of a window. A backend with the entry gives the nodes to the
+        /// screen readers of the system.
+        setAccessTree: ?*const fn (ptr: *anyopaque, hook: AccessTree) void = null,
 
         /// The text engine of the system for the fonts of the app
         /// (`text/system.zig`), or null for the TrueType faces of ztk.
@@ -642,6 +671,9 @@ pub const Platform = struct {
     }
     pub fn dropTypes(p: Platform, w: *Window, types: DropTypes) void {
         if (p.vtable.dropTypes) |f| f(p.ptr, w, types);
+    }
+    pub fn setAccessTree(p: Platform, hook: AccessTree) void {
+        if (p.vtable.setAccessTree) |f| f(p.ptr, hook);
     }
     pub fn setLiveResize(p: Platform, hook: LiveResize) void {
         if (p.vtable.setLiveResize) |f| f(p.ptr, hook);
