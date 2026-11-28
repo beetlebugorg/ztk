@@ -1175,6 +1175,8 @@ fn cmdListboxvar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("listbox", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::listbox`.
+    try it.register("tk::listbox", widget.classCommand(&class));
     try app.classes.put(app.gpa, "listbox", &class);
     try it.register("ztk::priv::listbox", cmdListbox);
     try it.register("ztk::priv::listboxvar", cmdListboxvar);

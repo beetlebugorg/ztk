@@ -158,6 +158,8 @@ fn cmdButton(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("button", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::button`.
+    try it.register("tk::button", widget.classCommand(&class));
     try app.classes.put(app.gpa, "button", &class);
     try it.register("ztk::priv::button", cmdButton);
     _ = try it.eval(

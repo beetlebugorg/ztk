@@ -136,5 +136,7 @@ fn deinitRoot(w: *widget.Widget) void {
 /// Registers the command `toplevel`.
 pub fn register(app: *app_mod.App) !void {
     try app.it.register("toplevel", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::toplevel`.
+    try app.it.register("tk::toplevel", widget.classCommand(&class));
     try app.classes.put(app.gpa, "toplevel", &class);
 }

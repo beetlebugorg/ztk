@@ -68,6 +68,16 @@ test "ttk: the options and the subcommands of each widget" {
     });
 }
 
+test "tk:: has each classic widget command, as in Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "set n 0; foreach w {button canvas checkbutton entry frame label labelframe listbox menubutton message panedwindow radiobutton scale scrollbar spinbox text toplevel} {incr n [llength [info commands ::tk::$w]]}; set n", "17" },
+        .{ "tk::text .tt -width 10 -height 2; tk::canvas .tc; tk::listbox .tl; tk::button .tb -text x; list [winfo class .tt] [winfo class .tc] [winfo class .tl] [winfo class .tb]", "Text Canvas Listbox Button" },
+    });
+}
+
 test "ttk: state and instate" {
     var h: Harness = undefined;
     try h.init();

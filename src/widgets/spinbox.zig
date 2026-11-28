@@ -447,6 +447,8 @@ pub fn pointer(w: *Widget, press: bool, drag: bool, release: bool, x: i32, y: i3
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("spinbox", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::spinbox`.
+    try it.register("tk::spinbox", widget.classCommand(&class));
     try app.classes.put(app.gpa, "spinbox", &class);
     try entry.bindClass(app, "Spinbox");
     _ = try it.eval(

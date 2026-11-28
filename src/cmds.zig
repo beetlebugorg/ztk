@@ -31,6 +31,8 @@ pub fn register(app: *App) !void {
     it.user = app;
     try @import("filedialog.zig").register(app);
     try it.register("frame", widget.classCommand(&frame.class));
+    // Tk also has the classic widget as `tk::frame`.
+    try it.register("tk::frame", widget.classCommand(&frame.class));
     try app.classes.put(app.gpa, "frame", &frame.class);
     try loop.register(app);
     try it.register("ztk::style", style.cmdStyle);
@@ -67,6 +69,8 @@ pub fn register(app: *App) !void {
     try it.register("pack", @import("pack.zig").command);
     try it.register("place", @import("place.zig").command);
     try it.register("label", widget.classCommand(&label.class));
+    // Tk also has the classic widget as `tk::label`.
+    try it.register("tk::label", widget.classCommand(&label.class));
     try app.classes.put(app.gpa, "label", &label.class);
     try it.register("ztk::priv::textvar", label.cmdTextvar);
     try it.register("wm", wm.cmdWm);

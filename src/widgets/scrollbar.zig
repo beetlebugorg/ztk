@@ -543,6 +543,8 @@ fn jumps(w: *const Widget) bool {
 pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("scrollbar", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::scrollbar`.
+    try it.register("tk::scrollbar", widget.classCommand(&class));
     try app.classes.put(app.gpa, "scrollbar", &class);
     try it.register("ztk::priv::scrollbar", cmdScrollbar);
     _ = try it.eval(

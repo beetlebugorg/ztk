@@ -862,6 +862,8 @@ fn cmdPeer(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
 
 pub fn register(app: *App) !void {
     try app.it.register("text", widget.classCommand(&class));
+    // Tk also has the classic widget as `tk::text`.
+    try app.it.register("tk::text", widget.classCommand(&class));
     try app.classes.put(app.gpa, "text", &class);
     try textbind.register(app);
 }
