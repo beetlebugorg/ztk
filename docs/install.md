@@ -106,3 +106,6 @@ ztk bundle --strip --trust-scan -o notes notes.tcl lib/
 
 On x86-64 Linux, the full ztk program is 11,224,360 bytes. With `--strip --trust-scan`, the counter example (`examples/counter.tcl`) is 7,337,022 bytes, and 11,225,390 bytes with the full program. The gallery (`examples/gallery.tcl`) is 7,902,337 bytes, and 11,237,105 bytes with the full program: it keeps `text`, `canvas`, `treeview`, and `notebook`. A test of the counter (the window, one `update`, a click, and `exit`, with `ZTK_HEADLESS=1`) starts in 16.6 ms stripped and in 19.5 ms with the full program, as the mean of 50 runs.
 
+## When ztk stops on an internal error
+
+A fault inside ztk or ztcl, such as a read of bad memory, is a bug in ztk or ztcl, and the script is not its cause. The `ztk` program then writes a text to the error output before it ends: the signal and its address, the version and the target, the script, and the return addresses of the stack. With a window on macOS, an alert shows the first lines too. The crash report of the system follows as usual. Send the text with a report at <https://github.com/beetlebugorg/ztk/issues/new>.

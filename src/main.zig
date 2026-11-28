@@ -342,6 +342,11 @@ pub fn main(init: std.process.Init) !void {
         err.flush() catch {};
         std.process.exit(2);
     };
+    // A fatal signal from here on is an error in ztk or ztcl: the
+    // handler tells the user so before the program ends.
+    // A Debug build keeps the handler of Zig, which prints the source
+    // lines of the stack.
+    if (@import("builtin").mode != .debug) ztk.crash.install(ztk.version, path);
     // The script of an app comes from its mount through `source`.
     const text = if (own_app != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
@@ -403,6 +408,8 @@ pub fn main(init: std.process.Init) !void {
         platform = head.?.platform();
     } else if (ztk.appkit_enabled) {
         mac = ztk.appkit.AppKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use AppKit: {s}\n", .{@errorName(e)});
+        // With a window, the crash message also shows as an alert.
+        ztk.crash.dialog = true;
         platform = mac.?.platform();
     } else if (ztk.wayland_enabled and init.environ_map.get("WAYLAND_DISPLAY") == null and init.environ_map.get("DISPLAY") != null) {
         // No Wayland compositor: the X server of DISPLAY.
