@@ -206,7 +206,9 @@ pub fn handle(app: *App, ev: event.Event) void {
 /// Turns one backend event of the window of a toplevel into widget events and delivers them.
 pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
     const d = &app.dispatch;
-    defer if (ev == .motion or ev == .leave) syncCursor(app, root);
+    // A binding can destroy the toplevel of the event. Its window is then
+    // gone, so each step after a binding reads `root` only while it is alive.
+    defer if ((ev == .motion or ev == .leave) and root.alive()) syncCursor(app, root);
     switch (ev) {
         .motion => |m| {
             dropStaleGrab(app, m.mods);
@@ -272,6 +274,13 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                         target.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
                     }
                     bind.deliver(app, &e);
+                }
+                // The binding destroyed the toplevel: no hit test in it.
+                if (!root.alive()) {
+                    if (d.grab) |g| if (!g.alive()) {
+                        d.grab = null;
+                    };
+                    return;
                 }
                 // The event mods have the buttons that were down before the event.
                 var rest = b.mods;
