@@ -3,7 +3,9 @@
 //! (simple and composite glyphs), and the pair adjustment lookups of the
 //! `kern` feature in GPOS (formats 1 and 2, also inside extension
 //! lookups), and the mark-to-base and mark-to-mark lookups of GPOS
-//! (format 1, at most 16 subtables). All numbers in the file are big-endian. Each read checks
+//! (format 1, at most 16 subtables), the ligature lookups of GSUB, and
+//! the color bitmaps of sbix and of CBDT with CBLC. A face with CBDT and
+//! CBLC needs no glyf table. All numbers in the file are big-endian. Each read checks
 //! its offset against the length of the data, so a bad or cut font
 //! gives `error.BadFont` and never a read outside the data. The limits
 //! are 16 384 points for one glyph, 64 kerning subtables, and 8 levels
