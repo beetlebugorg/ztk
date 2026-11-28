@@ -195,6 +195,9 @@ pub const App = struct {
     scroll_link: ?@import("scroll.zig").Link = null,
     /// The contents of the clipboard (`clipboard append`).
     clipboard: @import("clipboard.zig").Store = .{},
+    /// True for an app from a URL (wasmapp.zig): the clipboard of the
+    /// system is not read and not written.
+    sandboxed: bool = false,
     named_fonts: @import("fontcmd.zig").Store = .{},
     option_db: @import("optiondb.zig").Store = .{},
     /// The sequences of the virtual events of `event add`.

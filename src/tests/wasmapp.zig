@@ -27,3 +27,48 @@ test "wasm app: the hello module makes its widgets and answers a click" {
     try t.expectEqualStrings("Hello, Tk, from Go!", try h.eval("[ztk::wasm::widget msg] cget -text"));
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "wasm app: a module of a URL runs with no capability and without the host commands" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const wasmapp = @import("../wasmapp.zig");
+    // The runner gives the bytes of the download. The interpreter of the
+    // test has no capability, as the runner gives none for a URL.
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(t.io, "tests/wasm/hello.wasm", t.allocator, .limited(1 << 20));
+    defer t.allocator.free(bytes);
+    wasmapp.remote = bytes;
+    defer wasmapp.remote = null;
+    try t.expectEqual(@as(u32, 0), h.it.capabilities);
+    _ = try h.eval("ztk::wasm::run -remote; update");
+    // The app works: the click reads the entry and writes the label.
+    _ = try h.eval("[ztk::wasm::widget name] insert end Tk; [ztk::wasm::widget greet] invoke; update");
+    try t.expectEqualStrings("Hello, Tk, from Go!", try h.eval("[ztk::wasm::widget msg] cget -text"));
+    // No command that reaches outside the window is left, for the import
+    // `call` and for a script of a widget.
+    try t.expectEqualStrings("", try h.eval(
+        \\set left {}
+        \\foreach c {send interp package zipfs source open file exec socket glob cd pwd encoding clock
+        \\    tk_getOpenFile tk_getSaveFile tk_chooseDirectory
+        \\    ztk::hotkey ztk::tray ztk::recent ztk::taskbar ztk::dnd ztk::toast ztk::terminal
+        \\    ztk::inject ztk::snapshot ztk::debug} {
+        \\    if {[llength [info commands $c]]} { lappend left $c }
+        \\}
+        \\set left
+    ));
+    try t.expectEqualStrings("", try h.eval("concat [info commands ::ztk::mac::*] [info commands ::ztk::win::*]"));
+    try t.expectEqualStrings("invalid command name \"interp\"", try h.evalError("ztk::wasm::tk::call {interp create}"));
+    // The clipboard is the store of the app, and the memory has a limit.
+    try t.expect(h.app.sandboxed);
+    _ = try h.eval("clipboard clear; clipboard append secret");
+    try t.expectEqualStrings("secret", try h.eval("clipboard get"));
+    try t.expect(h.it.mem_limit <= wasmapp.remote_mem_limit);
+    try t.expectEqualStrings("", h.err.items);
+}
+
+test "wasm app: run -remote with no module of a URL is an error" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("ztk::wasm::run -remote: the program has no module of a URL", try h.evalError("ztk::wasm::run -remote"));
+}

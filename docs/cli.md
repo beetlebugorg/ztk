@@ -9,6 +9,7 @@ This page has each form of the command line of `ztk`: the flags of a run, and `z
 ```text
 usage: ztk [flags] script.tcl [arguments]
        ztk [flags] app.wasm                                a WebAssembly app with the interface tk
+       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
   --headless               use the headless backend and the CPU renderer
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout

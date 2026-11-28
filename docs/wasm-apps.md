@@ -162,6 +162,27 @@ The spreadsheet module has 926 KB, by the numbers of the demo repository: the mo
 
 A file with the extension `.wasm` on the command line of `ztk` is an app. ztk loads the module, gives it the imports of `tk`, and calls its export `app_init`.
 
+## Run an app from a URL
+
+```sh
+ztk https://github.com/beetlebugorg/ztk-wasm-demos/blob/main/dist/rust-vector.wasm
+```
+
+`ztk` downloads the module and runs it. A module from the network is the code of a stranger, so it runs in a sandbox:
+
+| Rule | What it does |
+|---|---|
+| Only `https` | An `http` URL is an error. The address of a file page of GitHub (`.../blob/...`) becomes the address of the file itself. |
+| Only a module | The file has at most 64 MB and starts with the magic number of WebAssembly. A script in Tcl from a URL does not run. |
+| No capability | The app has no file, no channel, no socket, no process, no clock, and no environment. `--allow` and `--root` with a URL are an error. |
+| No host command | The commands that reach outside the window are gone before the module starts: `send`, `interp`, `package`, the file dialogs, `ztk::hotkey`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::dnd`, `ztk::toast`, `ztk::terminal`, and the commands of `ztk::mac` and `ztk::win`. |
+| Its own clipboard | Copy and paste work inside the app. The app does not read and does not write the clipboard of the system. |
+| A memory limit | 1 GB for the interpreter and the module. |
+
+`ztk` prints one line with the address and the word sandbox before the window opens. The module is not kept: each run downloads it again.
+
+The sandbox does not limit what the app draws in its own windows. An app from a URL can show a window that looks like one of another program, so read the address before you type a password into it. A module can keep the processor busy: close the window of an app that does not answer.
+
 ## Test an app
 
 A Tcl script can run a module with `ztk::wasm::run FILE`, for a test or for a window with a part in Tcl. `ztk::wasm::widget ID` gives the path of the widget that the app named with its `id` option, and `ztk::wasm::item CANVAS ID` gives a canvas item. The script reads the widgets and sends events to them with `ztk::inject`:
