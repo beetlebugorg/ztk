@@ -1,5 +1,6 @@
 //! Color glyphs: the image of a glyph of a face with color bitmaps
-//! (`ttf.Face.colorImage`, the `sbix` table), at the size of a font.
+//! (`ttf.Face.colorImage`: the `sbix` table, or `CBDT` and `CBLC`), at
+//! the size of a font.
 //!
 //! A color face has a PNG file for each glyph in a few strikes, each
 //! with its pixels in one em. `place` reads the size of the PNG of the

@@ -917,3 +917,185 @@ test "shape: a code point that the face lacks comes from a fallback face" {
     // The width of the line counts the fallback glyph.
     try t.expect(shape_mod.measure(&fonts, early, line) > shape_mod.measure(&fonts, early, "ab"));
 }
+
+/// Appends big-endian numbers and bytes to a list, for the font tables
+/// that the tests make.
+const Bytes = struct {
+    list: std.ArrayListUnmanaged(u8) = .empty,
+    gpa: std.mem.Allocator,
+
+    fn int(b: *Bytes, comptime T: type, v: T) !void {
+        var buf: [@sizeOf(T)]u8 = undefined;
+        std.mem.writeInt(T, &buf, v, .big);
+        try b.list.appendSlice(b.gpa, &buf);
+    }
+    fn raw(b: *Bytes, v: []const u8) !void {
+        try b.list.appendSlice(b.gpa, v);
+    }
+    fn zeros(b: *Bytes, n: usize) !void {
+        try b.list.appendNTimes(b.gpa, 0, n);
+    }
+};
+
+/// `CBLC` and `CBDT` tables with one strike of 8 pixels in one em and
+/// the glyphs 1 to 3. Glyph 1 has `file` with small metrics (index format
+/// 1, image format 17), glyph 2 has no image, and glyph 3 has `file`
+/// with the big metrics of its subtable (index format 2, image format 19).
+fn cbdtTables(gpa: std.mem.Allocator, file: []const u8) !struct { cblc: []u8, cbdt: []u8 } {
+    const len1: u32 = @intCast(5 + 4 + file.len);
+    var c: Bytes = .{ .gpa = gpa };
+    errdefer c.list.deinit(gpa);
+    try c.int(u16, 3);
+    try c.int(u16, 0);
+    try c.int(u32, 1);
+    // The strike record: the array at byte 56, two subtables.
+    try c.int(u32, 56);
+    try c.int(u32, 0);
+    try c.int(u32, 2);
+    try c.int(u32, 0);
+    try c.zeros(24);
+    try c.int(u16, 1);
+    try c.int(u16, 3);
+    try c.raw(&.{ 8, 8, 32, 1 });
+    // The array: glyphs 1 to 2 at byte 16 of it, glyph 3 at byte 36.
+    try c.int(u16, 1);
+    try c.int(u16, 2);
+    try c.int(u32, 16);
+    try c.int(u16, 3);
+    try c.int(u16, 3);
+    try c.int(u32, 36);
+    // Index format 1, image format 17, images at byte 4 of CBDT.
+    try c.int(u16, 1);
+    try c.int(u16, 17);
+    try c.int(u32, 4);
+    try c.int(u32, 0);
+    try c.int(u32, len1);
+    try c.int(u32, len1);
+    // Index format 2, image format 19: one size, and big metrics with
+    // the height 4, the width 8, and the bearings -2 and 5.
+    try c.int(u16, 2);
+    try c.int(u16, 19);
+    try c.int(u32, 4 + len1);
+    try c.int(u32, @intCast(4 + file.len));
+    try c.raw(&.{ 4, 8, 0xFE, 5, 8, 0, 0, 0 });
+    var d: Bytes = .{ .gpa = gpa };
+    errdefer d.list.deinit(gpa);
+    try d.int(u32, 0x00030000);
+    // Glyph 1: the height 4, the width 8, the bearings 1 and 3.
+    try d.raw(&.{ 4, 8, 1, 3, 8 });
+    try d.int(u32, @intCast(file.len));
+    try d.raw(file);
+    try d.int(u32, @intCast(file.len));
+    try d.raw(file);
+    return .{ .cblc = try c.list.toOwnedSlice(gpa), .cbdt = try d.list.toOwnedSlice(gpa) };
+}
+
+/// A font file with the tables `tables`, in the order given.
+fn fontFile(gpa: std.mem.Allocator, tables: []const struct { tag: *const [4]u8, data: []const u8 }) ![]u8 {
+    var b: Bytes = .{ .gpa = gpa };
+    errdefer b.list.deinit(gpa);
+    try b.int(u32, 0x00010000);
+    try b.int(u16, @intCast(tables.len));
+    try b.zeros(6);
+    var at: u32 = @intCast(12 + tables.len * 16);
+    for (tables) |tb| {
+        try b.raw(tb.tag);
+        try b.int(u32, 0);
+        try b.int(u32, at);
+        try b.int(u32, @intCast(tb.data.len));
+        at += @intCast(tb.data.len);
+    }
+    for (tables) |tb| try b.raw(tb.data);
+    return b.list.toOwnedSlice(gpa);
+}
+
+test "ttf: a face with CBDT bitmaps and no outlines opens and gives its color images" {
+    const gpa = std.testing.allocator;
+    const png = @import("../base/png.zig");
+    const color = @import("../text/color.zig");
+    var px: [8 * 4 * 4]u8 = undefined;
+    for (0..32) |i| px[i * 4 ..][0..4].* = .{ 0, 200, 0, 255 };
+    const file = try png.encode(gpa, .{ .width = 8, .height = 4, .pixels = &px });
+    defer gpa.free(file);
+    const tabs = try cbdtTables(gpa, file);
+    defer gpa.free(tabs.cblc);
+    defer gpa.free(tabs.cbdt);
+    // head: 16 units in one em at byte 18. hhea: one metric at byte 34.
+    // maxp: 4 glyphs. hmtx: the advance 16. cmap: format 12, U+1F600 to
+    // U+1F602 are the glyphs 1 to 3.
+    var head: [54]u8 = @splat(0);
+    head[19] = 16;
+    var hhea: [36]u8 = @splat(0);
+    hhea[35] = 1;
+    const maxp = [_]u8{ 0, 1, 0, 0, 0, 4 };
+    const hmtx = [_]u8{ 0, 16, 0, 0 };
+    var cmap: Bytes = .{ .gpa = gpa };
+    defer cmap.list.deinit(gpa);
+    try cmap.int(u16, 0);
+    try cmap.int(u16, 1);
+    try cmap.int(u16, 3);
+    try cmap.int(u16, 10);
+    try cmap.int(u32, 12);
+    try cmap.int(u16, 12);
+    try cmap.int(u16, 0);
+    try cmap.int(u32, 28);
+    try cmap.int(u32, 0);
+    try cmap.int(u32, 1);
+    try cmap.int(u32, 0x1F600);
+    try cmap.int(u32, 0x1F602);
+    try cmap.int(u32, 1);
+    const data = try fontFile(gpa, &.{
+        .{ .tag = "head", .data = &head },
+        .{ .tag = "hhea", .data = &hhea },
+        .{ .tag = "maxp", .data = &maxp },
+        .{ .tag = "hmtx", .data = &hmtx },
+        .{ .tag = "cmap", .data = cmap.list.items },
+        .{ .tag = "CBLC", .data = tabs.cblc },
+        .{ .tag = "CBDT", .data = tabs.cbdt },
+    });
+    defer gpa.free(data);
+    // With no CBLC table, a font with no outlines is a bad font.
+    const plain = try fontFile(gpa, &.{ .{ .tag = "head", .data = &head }, .{ .tag = "hhea", .data = &hhea }, .{ .tag = "maxp", .data = &maxp }, .{ .tag = "hmtx", .data = &hmtx }, .{ .tag = "cmap", .data = cmap.list.items } });
+    defer gpa.free(plain);
+    try t.expectError(error.BadFont, ttf.Face.init(plain));
+
+    const face = try ttf.Face.init(data);
+    try t.expect(face.hasColor());
+    try t.expectEqual(@as(u16, 1), face.glyphIndex(0x1F600));
+    try t.expectEqual(@as(u16, 3), face.glyphIndex(0x1F602));
+    // A glyph has an empty outline.
+    const o = try face.outline(gpa, 1);
+    defer o.deinit(gpa);
+    try t.expectEqual(@as(usize, 0), o.points.len);
+    // Glyph 1: small metrics. The lower edge is 3 - 4 pixels from the baseline.
+    const one = face.colorImage(1, 8).?;
+    try t.expectEqual(@as(u16, 8), one.ppem);
+    try t.expectEqual(@as(i16, 1), one.x);
+    try t.expectEqual(@as(i16, -1), one.y);
+    try t.expectEqualSlices(u8, file, one.png);
+    // Glyph 2 has no image, and glyph 3 has the metrics of its subtable.
+    try t.expect(face.colorImage(2, 8) == null);
+    const three = face.colorImage(3, 40).?;
+    try t.expectEqual(@as(i16, -2), three.x);
+    try t.expectEqual(@as(i16, 1), three.y);
+    try t.expectEqualSlices(u8, file, three.png);
+    try t.expect(face.colorImage(0, 8) == null);
+    // As a fallback face, its glyph comes into a line of Inter with the
+    // advance of one em, and the image has the size of the font.
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    try fonts.addFallback(data, 0);
+    const font = try fonts.get(.{ .size = 16 }, 1);
+    var run = try shape_mod.shape(gpa, font, "a\u{1F600}b");
+    defer run.deinit(gpa);
+    try t.expectEqual(@as(usize, 3), run.glyphs.len);
+    try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+    try t.expectEqual(@as(u16, 1), run.glyphs[1].id);
+    try t.expectApproxEqAbs(@as(f32, 16), run.glyphs[2].x - run.glyphs[1].x, 0.01);
+    const p = color.place(font.fallback.?, 1).?;
+    try t.expectEqual(@as(f32, 16), p.w);
+    try t.expectEqual(@as(f32, 8), p.h);
+    try t.expectEqual(@as(f32, 2), p.x);
+    // The image is 2 - 8 pixels from the baseline: its lower edge is 2 below.
+    try t.expectEqual(@as(f32, -6), p.y);
+}
