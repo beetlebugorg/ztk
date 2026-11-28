@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.0.0-beta.3 (2026-11-28)
+
+ztk on ztcl v1.0.0-beta.3, which has a fix of a fault that deletes files.
+
+- ztk uses ztcl v1.0.0-beta.3. **It fixes a loss of files:** `file delete -force DIR` in host mode went into a folder behind a symbolic link in DIR and deleted the files of the target. See the changelog of ztcl.
+- Adds the default `bgerror` command of Tk: an error of a background script shows in a dialog.
+- Adds color emoji in the built-in text path, from a fallback face.
+- `wm state zoomed` and `wm attributes -zoomed` maximize a window on Windows.
+- `ztk bundle` signs a Windows program with a signer in Zig (Authenticode), with no tool of Windows.
+- A command of a capability that is off gives a hint that names the capability.
+- The error of a build with no display backend names the system.
+
 ## v1.0.0-beta.2 (2026-11-28)
 
 The second beta of ztk 1.0. It builds on ztcl v1.0.0-beta.2, and it is the first 1.0 beta with release archives and a Homebrew formula: the release of v1.0.0-beta.1 stopped in its test step.
