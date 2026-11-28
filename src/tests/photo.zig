@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing_h = @import("../testing.zig");
 const Harness = testing_h.Harness;
+const Watchdog = testing_h.Watchdog;
 const scene_mod = @import("../scene.zig");
 const cpu = @import("../render/cpu.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
@@ -87,4 +88,31 @@ test "photo: a new photo with the name of an old one replaces it" {
     try t.expectEqualStrings("5", try h.eval("image width shot"));
     try t.expectEqualStrings("4", try h.eval("shot cget -height"));
     try t.expectEqualStrings("shot", try h.eval("image names"));
+}
+
+test "photo: a rectangle far past the photo fills only the photo, in a short time" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // A photo with a set size does not grow. The fill ends at its edge.
+    _ = try h.eval("image create photo p -width 4 -height 3; p put red -to 0 0 9223372036854775807 9223372036854775807");
+    try t.expectEqualStrings("4 3 {255 0 0} {255 0 0}", try h.eval("list [image width p] [image height p] [p get 0 0] [p get 3 2]"));
+    // A start at the largest integer: no pixel, and no error.
+    _ = try h.eval("p put blue -to 9223372036854775807 9223372036854775807");
+    _ = try h.eval("p put blue -to 9223372036854775806 1 9223372036854775807 2");
+    _ = try h.eval("p put {{green green} {green green}} -to 9223372036854775807 9223372036854775807");
+    try t.expectEqualStrings("{255 0 0} {255 0 0}", try h.eval("list [p get 0 0] [p get 3 2]"));
+    // A negative start fills from the edge of the photo.
+    _ = try h.eval("p put blue -to -9223372036854775807 -5 2 1");
+    try t.expectEqualStrings("{0 0 255} {0 0 255} {255 0 0} {255 0 0}", try h.eval("list [p get 0 0] [p get 1 0] [p get 2 0] [p get 0 1]"));
+    // The block form of the C API with a region of the largest size.
+    const image = @import("../image.zig");
+    const ph = h.app.images.find("p").?;
+    const px = [_]u8{ 9, 8, 7, 255 };
+    try image.putBlock(h.app, ph, .{ .pixels = &px, .width = 1, .height = 1, .pitch = 4, .pixel_size = 4, .offset = .{ 0, 1, 2, 3 } }, -5, -5, std.math.maxInt(i32), std.math.maxInt(i32), false);
+    try t.expectEqualStrings("{9 8 7} {9 8 7}", try h.eval("list [p get 0 0] [p get 3 2]"));
+    try t.expectEqualStrings("", h.err.items);
 }

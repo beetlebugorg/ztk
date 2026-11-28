@@ -501,11 +501,11 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             return it.fail("couldn't recognize data in image file \"{s}\"", .{try it.str(argv[2])});
         };
         defer pixelGpa(app).free(img.pixels);
-        try growTo(app, p, to[0] + img.width, to[1] + img.height);
+        try growTo(app, p, to[0] +| img.width, to[1] +| img.height);
         for (0..img.height) |yy| for (0..img.width) |xx| {
             const o = (yy * img.width + xx) * 4;
             const px = img.pixels[o..][0..4];
-            setPx(p, to[0] + @as(i64, @intCast(xx)), to[1] + @as(i64, @intCast(yy)), .{ .r = px[0], .g = px[1], .b = px[2], .a = px[3] });
+            setPx(p, to[0] +| @as(i64, @intCast(xx)), to[1] +| @as(i64, @intCast(yy)), .{ .r = px[0], .g = px[1], .b = px[2], .a = px[3] });
         };
         changed(app, p);
         return Value.empty;
@@ -563,12 +563,12 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         if (!is_colors) {
             const img = (try decodeData(app, it, try it.str(argv[2]))) orelse return it.fail("couldn't recognize image data", .{});
             defer pixelGpa(app).free(img.pixels);
-            try growTo(app, p, to[0] + img.width, to[1] + img.height);
+            try growTo(app, p, to[0] +| img.width, to[1] +| img.height);
             for (0..img.height) |yy| for (0..img.width) |xx| {
                 const o = (yy * img.width + xx) * 4;
                 const px = img.pixels[o..][0..4];
                 if (px[3] == 0) continue;
-                setPx(p, to[0] + @as(i64, @intCast(xx)), to[1] + @as(i64, @intCast(yy)), .{ .r = px[0], .g = px[1], .b = px[2], .a = px[3] });
+                setPx(p, to[0] +| @as(i64, @intCast(xx)), to[1] +| @as(i64, @intCast(yy)), .{ .r = px[0], .g = px[1], .b = px[2], .a = px[3] });
             };
             changed(app, p);
             return Value.empty;
@@ -579,22 +579,27 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         if (single) {
             const t = try it.str((try it.list(rows[0]))[0]);
             const c = geom.Color.parseTk(t) orelse return it.fail("can't parse color \"{s}\"", .{t});
-            const x2 = if (to[2] < 0) to[0] + 1 else to[2];
-            const y2 = if (to[3] < 0) to[1] + 1 else to[3];
+            const x2 = if (to[2] < 0) to[0] +| 1 else to[2];
+            const y2 = if (to[3] < 0) to[1] +| 1 else to[3];
             try growTo(app, p, x2, y2);
+            // The fill ends at the edge of the photo. With the raw end of
+            // the rectangle, a far corner kept the loop busy for a time
+            // with no limit, outside the compute limit.
+            const xe = @min(x2, @as(i64, p.width));
+            const ye = @min(y2, @as(i64, p.height));
             var y = @max(to[1], 0);
-            while (y < y2) : (y += 1) {
+            while (y < ye) : (y += 1) {
                 var x = @max(to[0], 0);
-                while (x < x2) : (x += 1) setPx(p, x, y, c);
+                while (x < xe) : (x += 1) setPx(p, x, y, c);
             }
         } else {
             for (rows, 0..) |row, ry| {
                 const cols = try it.list(row);
-                try growTo(app, p, to[0] + @as(i64, @intCast(cols.len)), to[1] + @as(i64, @intCast(ry)) + 1);
+                try growTo(app, p, to[0] +| @as(i64, @intCast(cols.len)), to[1] +| @as(i64, @intCast(ry)) +| 1);
                 for (cols, 0..) |cv, rx| {
                     const t = try it.str(cv);
                     const c = geom.Color.parseTk(t) orelse return it.fail("can't parse color \"{s}\"", .{t});
-                    setPx(p, to[0] + @as(i64, @intCast(rx)), to[1] + @as(i64, @intCast(ry)), c);
+                    setPx(p, to[0] +| @as(i64, @intCast(rx)), to[1] +| @as(i64, @intCast(ry)), c);
                 }
             }
         }
@@ -629,11 +634,17 @@ pub fn putBlock(app: *App, p: *Photo, b: Block, x: i32, y: i32, w: i32, h: i32, 
     // block of RGB pixels gives it, and so is one outside the pixel.
     const has_alpha = b.offset[3] >= 0 and b.offset[3] < b.pixel_size and
         b.offset[3] != b.offset[0] and b.offset[3] != b.offset[1] and b.offset[3] != b.offset[2];
-    var yy: i32 = 0;
-    while (yy < h) : (yy += 1) {
+    // Only the part of the region inside the photo: a region far larger
+    // than the photo kept the loop busy for each pixel outside it.
+    const x_from: i64 = @max(0, -@as(i64, x));
+    const x_to: i64 = @min(@as(i64, w), @as(i64, p.width) - x);
+    const y_from: i64 = @max(0, -@as(i64, y));
+    const y_to: i64 = @min(@as(i64, h), @as(i64, p.height) - y);
+    var yy = y_from;
+    while (yy < y_to) : (yy += 1) {
         const row: usize = @intCast(@mod(yy, b.height) * b.pitch);
-        var xx: i32 = 0;
-        while (xx < w) : (xx += 1) {
+        var xx = x_from;
+        while (xx < x_to) : (xx += 1) {
             const o = row + @as(usize, @intCast(@mod(xx, b.width) * b.pixel_size));
             const r = b.pixels[o + @as(usize, @intCast(b.offset[0]))];
             const g = b.pixels[o + @as(usize, @intCast(b.offset[1]))];
