@@ -449,3 +449,52 @@ test "life: one call site with a variable command word reaches each widget" {
     _ = try h.eval("destroy .a; frame .a -width 33");
     try t.expectEqualStrings("33", try h.eval("w .a"));
 }
+
+test "lifetime: a release binding that destroys its toplevel ends the event" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\toplevel .t
+        \\frame .t.f -width 120 -height 80
+        \\pack .t.f
+        \\update
+        \\set log {}
+        \\bind .t.f <ButtonRelease-1> {lappend log release; destroy .t}
+        \\ztk::inject .t motion 30 30
+        \\ztk::inject .t press 1 30 30
+        \\ztk::inject .t release 1 30 30
+        \\update
+    );
+    try t.expectEqualStrings("release 0", try h.eval("list $log [winfo exists .t]"));
+    // The same for a widget of the main window that destroys a child
+    // toplevel from its release, and for a press and a motion binding.
+    _ = try h.eval(
+        \\toplevel .u
+        \\frame .u.f -width 120 -height 80
+        \\pack .u.f
+        \\update
+        \\bind .u.f <ButtonPress-1> {lappend log press; destroy .u}
+        \\ztk::inject .u motion 20 20
+        \\ztk::inject .u press 1 20 20
+        \\update
+        \\toplevel .v
+        \\frame .v.f -width 120 -height 80
+        \\pack .v.f
+        \\update
+        \\bind .v.f <Motion> {lappend log motion; destroy .v}
+        \\ztk::inject .v motion 20 20
+        \\update
+        \\toplevel .w
+        \\frame .w.f -width 120 -height 80
+        \\pack .w.f
+        \\update
+        \\bind .w.f <MouseWheel> {lappend log wheel; destroy .w}
+        \\ztk::inject .w motion 20 20
+        \\ztk::inject .w wheel 20 20 -120
+        \\update
+    );
+    try t.expectEqualStrings("release press motion wheel", try h.eval("set log"));
+    try t.expectEqualStrings("0 0 0", try h.eval("list [winfo exists .u] [winfo exists .v] [winfo exists .w]"));
+    try t.expectEqualStrings("", h.err.items);
+}
