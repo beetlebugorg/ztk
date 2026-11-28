@@ -770,10 +770,23 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
         /// The id of the last action, and the count of the actions.
         acted: u64 = 0,
         actions: u32 = 0,
+        /// The text of the test node 4, a text field.
+        text: []const u8 = "hello",
         fn act(ctx: *anyopaque, _: *plat_.Window, id: u64) bool {
             const f: *@This() = @ptrCast(@alignCast(ctx));
             f.acted = id;
             f.actions += 1;
+            return true;
+        }
+        fn value(ctx: *anyopaque, _: *plat_.Window, id: u64, gpa: std.mem.Allocator) ?plat_.AccessValue {
+            const f: *@This() = @ptrCast(@alignCast(ctx));
+            if (id != 4) return null;
+            return .{ .text = gpa.dupe(u8, f.text) catch return null };
+        }
+        fn setValue(ctx: *anyopaque, _: *plat_.Window, id: u64, text: []const u8) bool {
+            const f: *@This() = @ptrCast(@alignCast(ctx));
+            if (id != 4) return false;
+            f.text = if (std.mem.eql(u8, text, "new text")) "new text" else "other";
             return true;
         }
         fn tree(ctx: *anyopaque, _: *plat_.Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat_.AccessNode)) void {
@@ -781,6 +794,7 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
             out.append(gpa, .{ .id = 1, .role = "window", .name = "", .rect = .{ .w = 200, .h = 100 }, .parent = null }) catch return;
             if (!f.short) out.append(gpa, .{ .id = 0x1_0000_0002, .role = "button", .name = "OK", .rect = .{ .x = 10, .y = 20, .w = 30, .h = 40 }, .parent = 0 }) catch return;
             out.append(gpa, .{ .id = 3, .role = "check box", .name = "Wrap", .rect = .{ .x = 50, .y = 20, .w = 60, .h = 40 }, .parent = 0, .disabled = true, .selected = true, .focused = true }) catch return;
+            out.append(gpa, .{ .id = 4, .role = "text field", .name = "", .rect = .{ .x = 10, .y = 70, .w = 100, .h = 20 }, .parent = 0 }) catch return;
         }
         fn name(s: *uia.Simple) ![]u8 {
             var v: uia.VARIANT = .{};
@@ -804,7 +818,7 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
     const o = try openHidden(&events);
     defer o.b.deinit();
     var fake: Fake = .{};
-    const tree: plat_.AccessTree = .{ .ctx = &fake, .call = Fake.tree, .act = Fake.act };
+    const tree: plat_.AccessTree = .{ .ctx = &fake, .call = Fake.tree, .act = Fake.act, .value = Fake.value, .set_value = Fake.setValue };
     try t.expect(o.b.platform().vtable.setAccessTree != null);
     o.b.platform().setAccessTree(tree);
     try t.expectEqual(@as(i32, 50000), uia.controlType("button"));
@@ -866,8 +880,12 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
     try t.expectEqual(@as(i32, 50002), try Fake.int(&check.simple, uia.prop.control_type));
     try t.expectEqual(@as(i32, 0), try Fake.int(&check.simple, uia.prop.is_enabled));
     try t.expectEqual(@as(i32, -1), try Fake.int(&check.simple, uia.prop.has_keyboard_focus));
+    var after: ?*uia.Fragment = null;
+    try t.expectEqual(@as(i32, 0), check.fragment.vtbl.Navigate(&check.fragment, uia.nav.next_sibling, &after));
+    const field: *uia.Provider = @fieldParentPtr("fragment", after.?);
+    defer _ = field.release();
     var none: ?*uia.Fragment = null;
-    try t.expectEqual(@as(i32, 0), check.fragment.vtbl.Navigate(&check.fragment, uia.nav.next_sibling, &none));
+    try t.expectEqual(@as(i32, 0), field.fragment.vtbl.Navigate(&field.fragment, uia.nav.next_sibling, &none));
     try t.expect(none == null);
     var back: ?*uia.Fragment = null;
     try t.expectEqual(@as(i32, 0), check.fragment.vtbl.Navigate(&check.fragment, uia.nav.previous_sibling, &back));
@@ -882,7 +900,7 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
     var last: ?*uia.Fragment = null;
     try t.expectEqual(@as(i32, 0), root.fragment.vtbl.Navigate(&root.fragment, uia.nav.last_child, &last));
     const tail: *uia.Provider = @fieldParentPtr("fragment", last.?);
-    try t.expectEqual(check.id, tail.id);
+    try t.expectEqual(field.id, tail.id);
     _ = tail.release();
 
     // The node at the middle of the button, and the node with the focus.
@@ -923,6 +941,29 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
     try pollAll(o.b, &events);
     try t.expectEqual(@as(u32, 1), fake.actions);
     _ = toggle.vtbl.Release(toggle);
+    // The text field has the pattern Value: its text, and a new text.
+    try t.expectEqual(@as(i32, 50004), try Fake.int(&field.simple, uia.prop.control_type));
+    try t.expectEqual(@as(i32, 0), button.simple.vtbl.GetPatternProvider(&button.simple, uia.pattern.value, &pat));
+    try t.expect(pat == null);
+    try t.expectEqual(@as(i32, 0), field.simple.vtbl.GetPatternProvider(&field.simple, uia.pattern.value, &pat));
+    const value: *uia.ValueIface = @ptrCast(@alignCast(pat.?));
+    var text: ?[*:0]u16 = null;
+    try t.expectEqual(@as(i32, 0), value.vtbl.get_Value(value, &text));
+    try t.expectEqualSlices(u16, std.unicode.utf8ToUtf16LeStringLiteral("hello"), std.mem.sliceTo(text.?, 0));
+    Ole.SysFreeString(text);
+    var read_only: i32 = 1;
+    try t.expectEqual(@as(i32, 0), value.vtbl.get_IsReadOnly(value, &read_only));
+    try t.expectEqual(@as(i32, 0), read_only);
+    try t.expectEqual(@as(i32, 0), value.vtbl.SetValue(value, std.unicode.utf8ToUtf16LeStringLiteral("new text")));
+    try t.expectEqualStrings("new text", fake.text);
+    _ = value.vtbl.Release(value);
+    // The properties of the value: not a password, and the text.
+    try t.expectEqual(@as(i32, 0), try Fake.int(&field.simple, uia.prop.is_password));
+    var vv: uia.VARIANT = .{};
+    try t.expectEqual(@as(i32, 0), field.simple.vtbl.GetPropertyValue(&field.simple, uia.prop.value, &vv));
+    try t.expectEqualSlices(u16, std.unicode.utf8ToUtf16LeStringLiteral("new text"), std.mem.sliceTo(vv.val.bstr.?, 0));
+    Ole.SysFreeString(vv.val.bstr);
+
     // The notice of the focus runs with or without a client that listens.
     o.b.platform().accessFocus(o.w, button.id);
 

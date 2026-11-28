@@ -292,7 +292,7 @@ pub const App = struct {
         app.style_root = root_dir;
         app.loop = loop.Loop.init(app, app.platform.clock());
         app.platform.setLiveResize(.{ .ctx = app, .call = liveResize });
-        app.platform.setAccessTree(.{ .ctx = app, .call = accessTree, .act = accessAct });
+        app.platform.setAccessTree(.{ .ctx = app, .call = accessTree, .act = accessAct, .value = accessValue, .set_value = accessSetValue });
         return app;
     }
 
@@ -317,7 +317,7 @@ pub const App = struct {
     /// button, the check box, or the radio button with the id `id` in the
     /// window `w`, as a click does. An error of the script is a
     /// background error.
-    fn accessAct(ctx: *anyopaque, w: *platform_mod.Window, id: u64) bool {
+    pub fn accessAct(ctx: *anyopaque, w: *platform_mod.Window, id: u64) bool {
         const app: *App = @ptrCast(@alignCast(ctx));
         const top = app.topOfWindow(w) orelse return false;
         const target = @import("a11y.zig").find(top, id) orelse return false;
@@ -326,6 +326,55 @@ pub const App = struct {
         if (!eql(u8, role, "button") and !eql(u8, role, "check box") and !eql(u8, role, "radio button")) return false;
         if (target.state.disabled) return false;
         _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| app.backgroundError(e);
+        return true;
+    }
+
+    /// The widget with a text value for the id `id` in the window `w`:
+    /// an entry, a combobox, or a spinbox.
+    fn accessValueWidget(app: *App, w: *platform_mod.Window, id: u64) ?*Widget {
+        const top = app.topOfWindow(w) orelse return null;
+        const target = @import("a11y.zig").find(top, id) orelse return null;
+        for ([_][]const u8{ "text field", "combo box", "spin button" }) |r| {
+            if (std.mem.eql(u8, r, target.class.role)) return target;
+        }
+        return null;
+    }
+
+    /// True for an entry with `-show`: a password field.
+    fn accessPassword(target: *Widget) bool {
+        for (target.class.specs, target.opts) |sp, slot| {
+            if (std.mem.eql(u8, sp.name, "-show")) return slot.set and slot.text.len > 0;
+        }
+        return false;
+    }
+
+    /// The function `value` of `setAccessTree`: the result of `PATH get`.
+    pub fn accessValue(ctx: *anyopaque, w: *platform_mod.Window, id: u64, gpa: std.mem.Allocator) ?platform_mod.AccessValue {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const target = app.accessValueWidget(w, id) orelse return null;
+        const read_only = target.state.disabled or target.state.readonly;
+        if (accessPassword(target)) return .{ .text = gpa.alloc(u8, 0) catch return null, .read_only = read_only, .password = true };
+        const got = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "get" } }) catch return null;
+        const text = app.it.str(got) catch return null;
+        return .{ .text = gpa.dupe(u8, text) catch return null, .read_only = read_only };
+    }
+
+    /// The function `set_value` of `setAccessTree`: replaces the text
+    /// with `PATH delete 0 end` and `PATH insert 0 TEXT`.
+    pub fn accessSetValue(ctx: *anyopaque, w: *platform_mod.Window, id: u64, text: []const u8) bool {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const target = app.accessValueWidget(w, id) orelse return false;
+        if (target.state.disabled or target.state.readonly) return false;
+        // The path stays valid if a script of the widget deletes it.
+        const path = app.it.alloc().dupe(u8, target.path) catch return false;
+        _ = app.it.evalWords(&.{ .{ .str = path }, .{ .str = "delete" }, .{ .str = "0" }, .{ .str = "end" } }) catch |e| {
+            app.backgroundError(e);
+            return false;
+        };
+        _ = app.it.evalWords(&.{ .{ .str = path }, .{ .str = "insert" }, .{ .str = "0" }, .{ .str = text } }) catch |e| {
+            app.backgroundError(e);
+            return false;
+        };
         return true;
     }
 

@@ -93,3 +93,59 @@ test "a11y: the nodes of a window have the roles, the names, the parents, and th
     }
     try t.expectEqual(@as(usize, 1), focused);
 }
+
+test "a11y: the action and the text value of a node run the commands of the widget" {
+    const App = @import("../app.zig").App;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set pressed 0
+        \\button .b -text OK -command {incr ::pressed}
+        \\button .off -text Off -state disabled -command {incr ::pressed 100}
+        \\checkbutton .c -text Wrap -variable ::wrap
+        \\label .l -text Name
+        \\entry .e
+        \\.e insert 0 hello
+        \\entry .p -show *
+        \\.p insert 0 secret
+        \\ttk::entry .r
+        \\.r insert 0 fixed
+        \\.r state readonly
+        \\pack .b .off .c .l .e .p .r
+        \\update
+    );
+    const win = h.app.window.?;
+    // The action of a button and of a check box is `invoke`. A disabled
+    // button, a label, and an id of no widget have no action.
+    try t.expect(App.accessAct(h.app, win, a11y.idOf(".b")));
+    try t.expect(App.accessAct(h.app, win, a11y.idOf(".c")));
+    try t.expect(!App.accessAct(h.app, win, a11y.idOf(".off")));
+    try t.expect(!App.accessAct(h.app, win, a11y.idOf(".l")));
+    try t.expect(!App.accessAct(h.app, win, a11y.idOf(".none")));
+    try t.expectEqualStrings("1 1", try h.eval("list $::pressed $::wrap"));
+    // The value of an entry is its text.
+    const v = App.accessValue(h.app, win, a11y.idOf(".e"), t.allocator).?;
+    defer t.allocator.free(v.text);
+    try t.expectEqualStrings("hello", v.text);
+    try t.expect(!v.read_only and !v.password);
+    // A password field gives no text, and takes a new one.
+    const p = App.accessValue(h.app, win, a11y.idOf(".p"), t.allocator).?;
+    defer t.allocator.free(p.text);
+    try t.expectEqualStrings("", p.text);
+    try t.expect(p.password);
+    try t.expect(App.accessSetValue(h.app, win, a11y.idOf(".p"), "new"));
+    try t.expect(App.accessSetValue(h.app, win, a11y.idOf(".e"), "a b {c"));
+    try t.expectEqualStrings("a b {c", try h.eval(".e get"));
+    try t.expectEqualStrings("new", try h.eval(".p get"));
+    // A read-only entry gives its text and takes no change.
+    const r = App.accessValue(h.app, win, a11y.idOf(".r"), t.allocator).?;
+    defer t.allocator.free(r.text);
+    try t.expectEqualStrings("fixed", r.text);
+    try t.expect(r.read_only);
+    try t.expect(!App.accessSetValue(h.app, win, a11y.idOf(".r"), "x"));
+    try t.expectEqualStrings("fixed", try h.eval(".r get"));
+    // A button has no value.
+    try t.expect(App.accessValue(h.app, win, a11y.idOf(".b"), t.allocator) == null);
+    try t.expect(!App.accessSetValue(h.app, win, a11y.idOf(".b"), "x"));
+}
