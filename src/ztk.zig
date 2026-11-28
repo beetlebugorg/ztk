@@ -28,6 +28,31 @@ pub const appkit = if (appkit_enabled) @import("platform/appkit.zig") else struc
 pub const bundle = @import("bundle.zig");
 pub const elfload = @import("sys/elf/loader.zig");
 pub const appbin = @import("appbin.zig");
+
+/// The hint of the `ztk` program for the error `msg` of a script that
+/// calls a command of a ztcl capability that is off, or null. The
+/// program turns on only `file` and `channels` with no flag.
+pub fn capabilityHint(buf: []u8, msg: []const u8) ?[]const u8 {
+    const std = @import("std");
+    const lead = "invalid command name \"";
+    if (!std.mem.startsWith(u8, msg, lead) or !std.mem.endsWith(u8, msg, "\"")) return null;
+    const name = msg[lead.len .. msg.len - 1];
+    const names = [_][]const u8{ "clock", "exec", "socket", "interp", "sqlite3" };
+    const caps = [_][]const u8{ "clock", "exec", "socket", "interp", "sqlite" };
+    for (names, caps) |n, c| {
+        if (std.mem.eql(u8, n, name)) return std.fmt.bufPrint(buf, "hint: the command \"{s}\" needs a capability: run ztk with --allow {s}\n", .{ n, c }) catch null;
+    }
+    return null;
+}
+
+test "capabilityHint names the flag for a command of a capability that is off" {
+    const t = @import("std").testing;
+    var buf: [128]u8 = undefined;
+    try t.expectEqualStrings("hint: the command \"clock\" needs a capability: run ztk with --allow clock\n", capabilityHint(&buf, "invalid command name \"clock\"").?);
+    try t.expectEqualStrings("hint: the command \"sqlite3\" needs a capability: run ztk with --allow sqlite\n", capabilityHint(&buf, "invalid command name \"sqlite3\"").?);
+    try t.expect(capabilityHint(&buf, "invalid command name \"clocks\"") == null);
+    try t.expect(capabilityHint(&buf, "can't read \"clock\": no such variable") == null);
+}
 pub const wayland = if (@import("build_options").wayland) @import("platform/wayland.zig") else struct {};
 /// The X11 client, with the Wayland backend: for a desktop with no Wayland compositor.
 pub const x11 = if (@import("build_options").wayland) @import("platform/x11.zig") else struct {};
