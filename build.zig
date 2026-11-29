@@ -248,6 +248,9 @@ fn addProgram(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bui
     // Space after the load commands, for the code signature that
     // `ztk bundle --target` adds to a Mach-O file.
     if (target.result.os.tag == .macos) exe.headerpad_size = 0x1000;
+    // The controls of version 6, the DPI, and UTF-8 for the ztk program
+    // on Windows, as an app of `ztk bundle` gets them.
+    if (target.result.os.tag == .windows) exe.win32_manifest = b.path("packaging/windows/ztk.manifest");
     // An iOS device: the libc of the SDK folder of `arm64Sdk`.
     if (target.result.os.tag == .ios and target.result.abi != .simulator and m.libc) {
         if (std.zig.system.darwin.getSdk(b.allocator, b.graph.io, &target.result)) |sdk|
