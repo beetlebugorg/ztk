@@ -14,6 +14,8 @@
 //! are off until a test sets `native_menus`. Then each menu call adds one
 //! line of text to `menu_log`. `menuAction` calls the menu handler of the
 //! core or queues a `menu` event, and `appCommand` queues an `app_command`.
+//! With `fake_native`, the backend has the fake native views of
+//! `headless_native.zig`, as a phone has native views.
 //!
 //! The clock of a test moves only in `wait`, by the full timeout, so a
 //! timer is due at once. With `real_clock`, the clock is the monotonic
@@ -161,6 +163,11 @@ pub const Headless = struct {
     menu_log: std.ArrayListUnmanaged(u8) = .empty,
     /// The handler of the core for `opening` and `select`, from `setMenuHandler`.
     menu_handler: ?plat.MenuHandler = null,
+    /// The namespace of the fake native views, `ios` or `android`. A test
+    /// sets it before `platform`. Null: no native views, as on a desktop.
+    fake_native: ?[]const u8 = null,
+    /// The fake native views, after `platform` with `fake_native`.
+    native: ?*@import("headless_native.zig").Fake = null,
 
     pub fn init(gpa: std.mem.Allocator) !*Headless {
         const h = try gpa.create(Headless);
@@ -169,7 +176,34 @@ pub const Headless = struct {
     }
 
     pub fn platform(h: *Headless) Platform {
-        return .{ .ptr = h, .vtable = if (h.soft_keyboard) &vtable_soft else &vtable, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .touch = h.touch_screen };
+        if (h.fake_native) |ns| if (h.native == null) {
+            const f = h.gpa.create(@import("headless_native.zig").Fake) catch @panic("out of memory for the fake native views");
+            f.* = .{ .gpa = h.gpa, .ns = ns };
+            h.native = f;
+        };
+        const vt = if (h.fake_native != null) &vtable_native else if (h.soft_keyboard) &vtable_soft else &vtable;
+        return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .touch = h.touch_screen, .fake_native = h.fake_native orelse "" };
+    }
+
+    /// The table of a phone backend with the fake native views and a soft keyboard.
+    const vtable_native: Platform.VTable = blk: {
+        var v = vtable_soft;
+        v.native = vNative;
+        v.nativeQuery = vNativeQuery;
+        break :blk v;
+    };
+
+    fn vNative(ptr: *anyopaque, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+        const h = self(ptr);
+        const f = h.native.?;
+        const ok = f.request(gpa, args, out);
+        for (f.events.items) |e| h.push(e);
+        f.events.clearRetainingCapacity();
+        return ok;
+    }
+
+    fn vNativeQuery(ptr: *anyopaque, q: plat.NativeQuery) void {
+        self(ptr).native.?.query = q;
     }
 
     /// The table of a phone backend: `textContext` for a soft keyboard.
@@ -210,6 +244,10 @@ pub const Headless = struct {
         h.ime_texts_old.deinit(h.gpa);
         h.menu_log.deinit(h.gpa);
         h.actions.deinit(h.gpa);
+        if (h.native) |f| {
+            f.deinit();
+            h.gpa.destroy(f);
+        }
         h.gpa.destroy(h);
     }
 

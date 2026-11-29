@@ -7,3 +7,13 @@ tinygo build -target=wasm-unknown -gc=conservative -opt=z -no-debug -o hello.was
 ```
 
 `src/tests/wasmapp.zig` runs it with `ztk::wasm::run`.
+
+`native.wasm` is the app of `examples/wasm/native-rust`: a list screen of three plants in a navigation stack, a detail screen with a switch and a button, and an alert. It uses the interface `native`. It was built with Rust 1.95 and the target `wasm32-unknown-unknown`:
+
+```sh
+cd examples/wasm/native-rust
+cargo build --release --target wasm32-unknown-unknown
+cp target/wasm32-unknown-unknown/release/plants.wasm ../../../tests/wasm/native.wasm
+```
+
+`src/tests/wasmapp.zig` runs it on the fake native views of the headless backend, for iOS, for Android, and with no native views.

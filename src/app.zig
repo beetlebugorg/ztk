@@ -217,6 +217,9 @@ pub const App = struct {
     /// Runs an event of a native view: set by `native/command.zig` when
     /// the backend has native views, so the core imports no command file.
     on_native: ?*const fn (app: *App, handle: u32, kind: event.NativeEvent) void = null,
+    /// The namespace of the native views, `ios` or `android`: set by
+    /// `native/command.zig`. Empty with no native views.
+    native_ns: []const u8 = "",
     /// The progress and the badge of `ztk::taskbar`.
     taskbar: @import("platform/platform.zig").Taskbar = .{},
     /// The shortcuts of `ztk::hotkey`.

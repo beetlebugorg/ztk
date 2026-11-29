@@ -1,0 +1,174 @@
+// The native screens of a phone: the wasm import module `native`.
+//
+// This file has the form of tk.wit, and tools/wasm-tk-gen.py reads it in
+// the same way: each function is one core import `native.NAME`, with `-`
+// as `_` in the name, and the core form of each type is that of tk.wit.
+// The host maps each function to the classes of ztk::ios and
+// ztk::android (src/native/ios/, docs/commands/ios/), so a module gets
+// the views of a Tcl script and no more. docs/dev/wasm-native-ui.md is
+// the design.
+//
+// `platform` gives the system of the phone. On a desktop and in the
+// browser it gives `none`, and each function of a view fails with the
+// error "no native screens on this platform": a module then builds its
+// window with `tk`. `has` tells if the platform has a kind of view.
+// Android has no Tk screen and no photo picker.
+//
+// A handle is a number that the host gives, as in tk. 0 is no view. A
+// function that fails gives 0, false, or an empty value, writes a line
+// to the standard error of the host, and keeps the message for
+// `last-error`. Each other call clears the message.
+//
+// A callback is a number that the module chooses, as in tk. The host
+// calls the export `app_event` with the number. `event-kind` gives the
+// kind of the event, and `event-count`, `event-int`, and `event-str` give
+// its words. A list screen asks its source callback the questions from
+// `sections` to `move`. The module answers with `answer-int`,
+// `answer-str`, `answer-action`, and `cell-set` before `app_event`
+// returns. A question that comes while the module runs gets the default
+// answer, and the host reloads the list after the module returns.
+//
+// The words of each event kind:
+//
+//   action, changed, closed   none
+//   alert                     the index of the button, its label
+//   picked                    the paths of the files, in the folder of
+//                             the app (a path of the file commands)
+//   accessory                 the label of the button over the keyboard
+//   sections                  none. Answer: the count (default 1).
+//   rows                      the section. Answer: the count (default 0).
+//   title                     the section. Answer: the text (default empty).
+//   cell                      the section, the row. Answer: cell-set.
+//   select                    the section, the row
+//   actions                   the section, the row. Answer: answer-action
+//                             for each swipe action.
+//   swiped                    the section, the row, the label of the action
+//   search                    the text of the search field
+//   movable                   the section, the row. Answer: 1 or 0 (default 0).
+//   move                      the section and the row of the start, then
+//                             of the end
+
+package ztk:tk@0.1.0;
+
+interface native {
+    type view = s32;
+
+    // The system of the phone.
+    enum platform { none, ios, android }
+    // The kinds of view. `add` makes the kinds from label to stack in a screen or a stack.
+    enum kind {
+        screen, list, navigation, tabs, tk-screen, alert, photos,
+        label, button, switch, text-field, text-view, date-picker, stack,
+    }
+    // An option of a view. The Tcl name is `-` and the name of the case in
+    // camel case: accessibility-label is -accessibilityLabel.
+    enum opt {
+        text, title, hidden, accessibility-label, accessibility-hint, font,
+        color, lines, align, style, enabled, on, date, mode, placeholder,
+        secure, editable, axis, spacing, alignment, large-titles, search,
+        editing, selected, accessory,
+    }
+    // The kind of the event of the callback that runs.
+    enum event-kind {
+        action, changed, closed, alert, picked, accessory,
+        sections, rows, title, cell, select, actions, swiped, search,
+        movable, move,
+    }
+    // A field of the cell of a list row, in the answer to a question `cell`.
+    enum cell-field { text, detail, indent, accessory, symbol }
+    enum list-style { inset-grouped, grouped, plain }
+    enum button-role { default, cancel, destructive }
+
+    // ---- The platform ----
+
+    platform: func() -> platform;
+    // True when the platform has the kind of view.
+    has: func(k: kind) -> bool;
+    // The message of the last call that failed, or empty.
+    last-error: func() -> string;
+    // The full text of the last string result.
+    result: func() -> string;
+
+    // ---- Screens ----
+
+    // A screen with a column of views.
+    screen: func(title: string) -> view;
+    // A screen of rows in sections. The host asks the callback `source` for the rows.
+    list-screen: func(title: string, style: list-style, source: s32) -> view;
+    // The Tk window of the app as a screen. iOS only.
+    tk-screen: func(title: string) -> view;
+    // A navigation stack with its first screen.
+    navigation: func(root: view) -> view;
+    tabs: func() -> view;
+    // Adds a screen or a navigation stack as a tab. The symbol is a name of SF Symbols on iOS.
+    tab-add: func(tabs: view, child: view, title: string, symbol: string);
+    // Shows a screen, a navigation stack, or a tab screen over the Tk window.
+    show: func(v: view);
+    // Shows the Tk window again.
+    show-tk: func();
+    push: func(nav: view, screen: view);
+    pop: func(nav: view);
+    // Makes a view of a kind from label to stack at the end of a screen or a stack.
+    add: func(container: view, k: kind) -> view;
+    // Frees a view and the views in it.
+    destroy: func(v: view);
+    // Gives a view a name for check scripts and tools.
+    set-id: func(v: view, id: string);
+
+    // ---- Options ----
+
+    // Sets an option. The accessory labels of a text field are one label on each line.
+    set-str: func(v: view, o: opt, value: string);
+    set-int: func(v: view, o: opt, value: s32);
+    set-bool: func(v: view, o: opt, value: bool);
+    // Gives an option. The text of a text field and the state of a switch are the live values.
+    get-str: func(v: view, o: opt) -> string;
+    get-int: func(v: view, o: opt) -> s32;
+    get-bool: func(v: view, o: opt) -> bool;
+
+    // ---- Callbacks ----
+
+    // The event `action` of a button, a switch, a date picker, Return in a text field, or a tab.
+    on-command: func(v: view, callback: s32);
+    // The event `changed` at each change of the text of a text field or a text view.
+    on-change: func(v: view, callback: s32);
+    // The event `closed` when the screen leaves its navigation stack. The host then frees the screen.
+    on-close: func(v: view, callback: s32);
+    // The event `accessory` at a tap on a button over the keyboard.
+    on-accessory: func(v: view, callback: s32);
+    // The kind of the event of the callback that runs.
+    event-kind: func() -> event-kind;
+    // The count of the words of the event.
+    event-count: func() -> s32;
+    // A word of the event as a number, or 0.
+    event-int: func(index: s32) -> s32;
+    event-str: func(index: s32) -> string;
+
+    // ---- Lists ----
+
+    // Asks the source callback again for each row.
+    reload: func(l: view);
+    // Sets a field of the cell of a question `cell`.
+    cell-set: func(l: view, f: cell-field, value: string);
+    // The answer of a question sections, rows, or movable.
+    answer-int: func(value: s32);
+    // The answer of a question title.
+    answer-str: func(value: string);
+    // Adds a swipe action to the answer of a question actions.
+    answer-action: func(label: string, destructive: bool);
+
+    // ---- Text input ----
+
+    focus: func(v: view);
+    blur: func(v: view);
+
+    // ---- Alerts and photos ----
+
+    // Makes an alert, or an action sheet with `sheet`. alert-show shows it.
+    alert: func(title: string, message: string, sheet: bool) -> view;
+    alert-button: func(a: view, label: string, role: button-role);
+    // Shows the alert. A tap on a button gives the event `alert`, and the host frees the alert.
+    alert-show: func(a: view, callback: s32);
+    // Shows the photo picker of iOS. The filter is images, videos, or any, and the format is png or original. The event `picked` gives the files, and the host frees the picker.
+    photos: func(limit: s32, filter: string, format: string, callback: s32) -> view;
+}
