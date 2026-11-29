@@ -43,3 +43,16 @@ test "ime: a commit inserts its text and a preedit keeps the composition" {
     try t.expectEqual(@as(usize, 0), h.app.text_input.preedit.items.len);
     try t.expect(h.app.text_input.preedit_widget == null);
 }
+
+test "ime: a click on an entry turns the input method on in one pass of the event loop" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("button .b -text B; entry .e; pack .b .e; focus -force .b; update");
+    try t.expect(!h.head.ime_on);
+    const e = h.app.find(".e").?;
+    h.head.click(h.win, @floatFromInt(e.geom.x + 5), @floatFromInt(e.geom.y + 5));
+    _ = try h.app.doOneEvent(false);
+    try t.expectEqualStrings(".e", try h.eval("focus"));
+    try t.expect(h.head.ime_on);
+}
