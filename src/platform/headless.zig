@@ -92,6 +92,8 @@ pub const Headless = struct {
     touch_screen: bool = false,
     /// The last orientation of `setOrientation`.
     orientation: plat.Orientation = .any,
+    /// The factor of the last `setZoom`.
+    zoom: f32 = 1,
     /// The last call of `textContext`, and the count of the calls.
     ctx_before: std.ArrayListUnmanaged(u8) = .empty,
     ctx_after: std.ArrayListUnmanaged(u8) = .empty,
@@ -222,6 +224,7 @@ pub const Headless = struct {
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
         .setOrientation = vSetOrientation,
+        .setZoom = vSetZoom,
         .appearance = vAppearance,
         .reducedMotion = vReducedMotion,
         .fileDialog = vFileDialog,
@@ -587,6 +590,19 @@ pub const Headless = struct {
     pub fn setAppearance(h: *Headless, w: *Window, a: plat.Appearance) void {
         h.system = a;
         h.push(.{ .appearance = .{ .window = w } });
+    }
+
+    /// As a phone does: the window keeps its pixels, so its logical size
+    /// divides by the factor.
+    fn vSetZoom(ptr: *anyopaque, w: *Window, f: f32) void {
+        const h = self(ptr);
+        const k = h.zoom / f;
+        h.zoom = f;
+        w.scale = f;
+        const size: geom.Size = .{ .w = @intFromFloat(@round(@as(f32, @floatFromInt(w.size.w)) * k)), .h = @intFromFloat(@round(@as(f32, @floatFromInt(w.size.h)) * k)) };
+        w.size = size;
+        h.push(.{ .resize = .{ .window = w, .size = size } });
+        h.push(.{ .scale = .{ .window = w, .scale = f } });
     }
 
     fn vSetOrientation(ptr: *anyopaque, _: *Window, o: plat.Orientation) void {

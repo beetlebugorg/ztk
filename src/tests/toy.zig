@@ -45,22 +45,32 @@ test "toy: on a touch screen, a finger on the d-pad and a tap on A work at the s
     _ = try h.eval("update");
     try t.expectEqualStrings("1 landscape", try h.eval("list [tk touchscreen] [wm attributes . -orientation]"));
     try t.expect(h.head.orientation == .landscape);
-    // The centers of the left arrow, the up arrow, and A, in the window.
-    const pad = try std.fmt.parseInt(i32, try h.eval("winfo x .ztk_toy_pad"), 10);
-    const pad_y = try std.fmt.parseInt(i32, try h.eval("winfo y .ztk_toy_pad"), 10);
-    const ab = try std.fmt.parseInt(i32, try h.eval("winfo x .ztk_toy_ab"), 10);
-    const ab_y = try std.fmt.parseInt(i32, try h.eval("winfo y .ztk_toy_ab"), 10);
-    const f = struct {
-        fn of(v: i32) f32 {
-            return @floatFromInt(v);
+    // The game of 300x200 fills the window of 800x400: a zoom of 2, and
+    // the game in the middle of the 400x200 logical pixels.
+    try t.expect(h.head.zoom == 2);
+    try t.expectEqualStrings("2.0 400 200 50 0", try h.eval("list [wm attributes . -zoom] [winfo width .] [winfo height .] [. cget -padx] [. cget -pady]"));
+    // The touch buttons keep their size on the screen: half the logical size.
+    try t.expectEqualStrings("75 80", try h.eval("list [winfo width .ztk_toy_pad] [winfo width .ztk_toy_ab]"));
+    // The left arrow, the up arrow, and A, at fractions of their canvas.
+    const at = struct {
+        fn of(hh: *Harness, w: []const u8, fx: f32, fy: f32) ![2]f32 {
+            var buf: [160]u8 = undefined;
+            const s = try hh.eval(try std.fmt.bufPrint(&buf, "list [winfo x {s}] [winfo y {s}] [winfo width {s}] [winfo height {s}]", .{ w, w, w, w }));
+            var it = std.mem.tokenizeScalar(u8, s, ' ');
+            var v: [4]f32 = undefined;
+            for (&v) |*x| x.* = @floatFromInt(try std.fmt.parseInt(i32, it.next().?, 10));
+            return .{ v[0] + v[2] * fx, v[1] + v[3] * fy };
         }
     }.of;
-    h.head.touch(h.win, 1, .began, f(pad + 30), f(pad_y + 75));
-    h.head.touch(h.win, 2, .began, f(ab + 120), f(ab_y + 40));
-    h.head.touch(h.win, 2, .ended, f(ab + 120), f(ab_y + 40));
+    const left = try at(&h, ".ztk_toy_pad", 0.2, 0.5);
+    const up = try at(&h, ".ztk_toy_pad", 0.5, 0.2);
+    const a = try at(&h, ".ztk_toy_ab", 0.75, 0.36);
+    h.head.touch(h.win, 1, .began, left[0], left[1]);
+    h.head.touch(h.win, 2, .began, a[0], a[1]);
+    h.head.touch(h.win, 2, .ended, a[0], a[1]);
     // The first finger slides to the up arrow, then ends.
-    h.head.touch(h.win, 1, .moved, f(pad + 75), f(pad_y + 30));
-    h.head.touch(h.win, 1, .ended, f(pad + 75), f(pad_y + 30));
+    h.head.touch(h.win, 1, .moved, up[0], up[1]);
+    h.head.touch(h.win, 1, .ended, up[0], up[1]);
     try h.update();
     try t.expectEqualStrings("{left press} {a press} {a release} {left release} {up press} {up release}", try h.eval("set ::log"));
 }
