@@ -1,5 +1,5 @@
 # A tab screen with the native views of iOS: a tab with a navigation
-# stack of notes, and a tab of settings. docs/commands/ios.md shows it.
+# stack of notes, and a tab of settings. docs/commands/ios/tabscreen.md shows it.
 # Run it in the iOS Simulator:
 #
 #   ztk --ios examples/ios-tabs.tcl

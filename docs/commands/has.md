@@ -1,0 +1,58 @@
+# `ztk::has`
+
+Gives 1 when the program has a platform feature on this backend, and 0 when it does not.
+
+## Synopsis
+
+```tcl
+ztk::has FEATURE
+```
+
+## Arguments
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `drag-out` | feature | | [`ztk::dnd drag`](dnd.md) starts a drag of the system, so a drag can go to other apps. |
+| `tray` | feature | | [`ztk::tray create`](tray.md) can show an icon. |
+| `taskbar` | feature | | [`ztk::taskbar`](taskbar.md) reaches the taskbar button or the Dock icon of the app. |
+| `recent` | feature | | [`ztk::recent`](recent.md) reaches the recent documents of the system. |
+| `native-menus` | feature | | Menus show as menus of the system. |
+| `mac` | feature | | The `ztk::mac::` commands work: [`dockmenu`](mac/dockmenu.md) and [`tabbing`](mac/tabbing.md). |
+| `win` | feature | | The `ztk::win::` commands work: [`backdrop`](win/backdrop.md), [`fileassoc`](win/fileassoc.md), [`jumplist`](win/jumplist.md), and [`thumbbar`](win/thumbbar.md). |
+
+## Return value
+
+1 or 0.
+
+## Errors
+
+| Error | When |
+|---|---|
+| `bad feature "NAME": must be drag-out, mac, native-menus, recent, taskbar, tray, or win` | An unknown feature. |
+| `wrong # args: should be "ztk::has feature"` | No feature, or more than one. |
+
+## Platforms
+
+| Platform | Works |
+|---|---|
+| Windows | Yes: 1 for `drag-out`, `tray`, `taskbar`, `recent`, `native-menus`, `win` |
+| macOS | Yes: 1 for `drag-out`, `tray`, `taskbar`, `native-menus`, `mac` |
+| Linux, Wayland | Yes: 1 for `drag-out` and `tray`. With no session bus, `ztk::tray create` fails. |
+| Linux, X11 | Yes: 0 for each feature |
+| Web | Yes: 0 for each feature |
+| iOS, Android | Yes: 0 for each feature |
+| Headless | Yes: 1 for `tray`, `taskbar`, `recent` |
+
+## Example
+
+```tcl
+foreach f {drag-out tray taskbar recent native-menus mac win} {
+    puts "$f: [ztk::has $f]"
+}
+```
+
+## See also
+
+- [Windows features](../platforms/windows/features.md)
+- [macOS features](../platforms/macos/features.md)
+- [Linux features](../platforms/linux/features.md)

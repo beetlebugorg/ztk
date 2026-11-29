@@ -1,18 +1,84 @@
 # The ztk:: commands
 
-ztk has the commands of Tk, and the commands below in the namespace `ztk::`. Each one has its reference here or in the guide of its area.
+ztk has the commands of Tk, and the commands below. Each one has a page of reference: the synopsis, the arguments, the result, the errors, and the platforms where it works.
 
-| Command | What it does | Reference |
-|---|---|---|
-| `ztk::animate` | Animates the options of a widget, with easing. | [Animation](../animation.md#ztkanimate) |
-| `ztk::style`, `ztk::class` | Loads a stylesheet, and sets the style classes of a widget. | [Styling and themes](../styling.md) |
-| `ztk::tooltip` | Shows a text when the pointer rests on a widget. | [Frames, labels, and buttons](../widgets/basic.md) |
-| `ztk::terminal` | A terminal widget on libghostty-vt. | [Terminal](../widgets/terminal.md) |
-| `ztk::debug` | Gives the source of an option, the geometry chain, traces, and visual diffs. | [Debugging](../debugging.md) |
-| `ztk::tree`, `ztk::snapshot`, `ztk::inject` | Read the widget tree, render the window to an image, and send input, for tests and agents. | [For agents](../agents.md) |
-| `ztk::limit`, `ztk::clock` | Run one script with lower limits, and read or set the animation clock. | [ztk::limit](limit.md) |
-| `ztk::dnd`, `tkdnd::drop_target` | Drags to other apps and drops from them. | [ztk::dnd](dnd.md) |
-| `ztk::tray`, `ztk::has` | A tray icon, and a test for each platform feature. | [ztk::tray](tray.md) |
-| `ztk::taskbar`, `ztk::recent`, `ztk::hotkey` | The taskbar or Dock button, the recent documents, and global shortcuts. | [ztk::taskbar](taskbar.md) |
-| `ztk::win::backdrop`, `ztk::win::fileassoc`, `ztk::win::jumplist`, `ztk::win::thumbbar` | APIs of Windows. | [ztk::win](win.md) |
-| `ztk::mac::dockmenu`, `ztk::mac::tabbing` | The menu of the Dock icon, and the window tabs of macOS. | [macOS features](../platforms/macos/features.md) |
+## Each platform
+
+These commands exist on each backend. The table Platforms of each page gives the parts that work.
+
+- [`ztk::has`](has.md): gives 1 when the program has a platform feature on this backend, and 0 when it does not.
+- [`ztk::limit`](limit.md): runs one script with a lower compute limit, a lower memory limit, or both.
+- [`ztk::clock`](clock.md): reads the clock of the animations, and sets it in the headless backend.
+- [`ztk::animate`](animate.md): moves options of a widget or of canvas items from their current values to new values, with easing.
+- [`ztk::style`](style.md): adds and removes the stylesheets of the app, and reads or sets the theme and the color scheme.
+- [`ztk::class`](class.md): reads and changes the style classes of a widget, for the selectors of a stylesheet.
+- [`ztk::tooltip`](tooltip.md): sets, reads, or removes the text that shows below a widget when the pointer rests on it.
+- [`ztk::toast`](toast.md): shows a short message at the bottom of the main window for a time.
+- [`ztk::terminal`](terminal.md): makes a terminal widget: a screen of cells on libghostty-vt that shows text from a script, the shell of ztcl, or a program on a pseudo terminal.
+- [`ztk::dnd`](dnd.md): drags files or text from a widget to a drop target, and reads the bytes of a dropped file.
+- [`tkdnd::drop_target`](tkdnd/drop_target.md): makes a widget a target for drops of files and text, with the names of the `tkdnd` package of Tk.
+- [`ztk::debug`](debug.md): gives the source of an option, the geometry chain of a widget, a trace of events and changes, and visual diffs of a window.
+- [`ztk::tree`](tree.md): gives the widgets under a widget, with the class, the place, the size, and the map state of each.
+- [`ztk::snapshot`](snapshot.md): renders a widget to a PNG image with the CPU renderer and gives the image as base64 text.
+- [`ztk::inject`](inject.md): sends one input event to the window of a toplevel, through the same path as an event of the backend.
+- [`ztk::wasm::run`](wasm/run.md): runs a WebAssembly module that uses the interface `tk` as a ztk app.
+- [`ztk::wasm::widget`](wasm/widget.md): gives the path of the widget that a WebAssembly app named with its `id` option.
+- [`ztk::wasm::item`](wasm/item.md): gives the id of the canvas item that a WebAssembly app named with `item-set-id`.
+
+## Desktop
+
+These commands reach the shell of a desktop. `ztk::has` tells where each one works.
+
+- [`ztk::tray`](tray.md): shows an icon in the tray of the system, with a tooltip, a menu, and a command.
+- [`ztk::taskbar`](taskbar.md): shows a progress bar, a badge, or a request for attention on the taskbar button or the Dock icon of the app.
+- [`ztk::recent`](recent.md): adds a file to the recent documents of the system, or empties the list of the app.
+- [`ztk::hotkey`](hotkey.md): registers a global shortcut: a key sequence that runs a script also when another app has the focus.
+
+## Windows
+
+These commands work on Windows. On another backend they give the error code `ZTK WIN UNAVAILABLE`, and `ztk::has win` gives 0.
+
+- [`ztk::win::backdrop`](win/backdrop.md): sets the system backdrop of a toplevel on Windows 11: the material that the system renders behind the window.
+- [`ztk::win::fileassoc`](win/fileassoc.md): makes this program a handler of a file extension for the user, or takes the handler back.
+- [`ztk::win::jumplist`](win/jumplist.md): sets the tasks of the jump list of the app: the items under "Tasks" in the menu of its taskbar button.
+- [`ztk::win::thumbbar`](win/thumbbar.md): sets the buttons under the thumbnail of the taskbar button of a toplevel.
+
+## macOS
+
+These commands work on macOS. On another backend they give the error code `ZTK MAC UNAVAILABLE`, and `ztk::has mac` gives 0.
+
+- [`ztk::mac::dockmenu`](mac/dockmenu.md): adds the entries of a menu to the menu of the Dock icon of the app.
+- [`ztk::mac::tabbing`](mac/tabbing.md): sets how macOS joins a toplevel with other windows as tabs of one window.
+
+## iOS
+
+These classes make the native views of UIKit. The namespace exists only in an app on iOS.
+
+- [`ztk::ios`](ios/README.md): makes the views of UIKit from a script: screens, lists, a navigation stack, tabs, alerts, and controls.
+- [`ztk::ios::app`](ios/app.md): shows a screen, a navigation stack, or a tab screen as the whole window of the app, in place of the Tk window.
+- [`ztk::ios::alert`](ios/alert.md): shows an alert or an action sheet (`UIAlertController`) over the top screen of the window, and gives its object at once.
+- [`ztk::ios::NavigationStack`](ios/navigationstack.md): makes a navigation stack (`UINavigationController`): one screen at a time, with the title of the top screen in a bar and a back button.
+- [`ztk::ios::TabScreen`](ios/tabscreen.md): makes a tab screen (`UITabBarController`) that shows one of its tabs at a time.
+- [`ztk::ios::Screen`](ios/screen.md): makes a screen (`UIViewController`): one page of the app with a column of views along the margins of the safe area.
+- [`ztk::ios::ListScreen`](ios/listscreen.md): makes a screen of rows in sections (`UITableView`), with the rows from the methods of a subclass.
+- [`ztk::ios::Label`](ios/label.md): makes a text (`UILabel`) that wraps at the width of its column.
+- [`ztk::ios::Button`](ios/button.md): makes a button (`UIButton` with a configuration of iOS 15) that runs a script at a tap.
+- [`ztk::ios::Switch`](ios/switch.md): makes an on and off switch (`UISwitch`).
+- [`ztk::ios::TextField`](ios/textfield.md): makes a field of one line of text (`UITextField`) with a rounded border.
+- [`ztk::ios::Stack`](ios/stack.md): makes a row or a column of views (`UIStackView`).
+
+## Android
+
+These classes make the native views of Android, with the names and options of the classes of `ztk::ios`. The namespace exists only in an app on Android.
+
+- [`ztk::android`](android/README.md): makes the views of the Android framework from a script: screens, lists, a navigation stack, alerts, and controls.
+- [`ztk::android::app`](android/app.md): shows a screen or a navigation stack over the whole Tk window of the app, in a window of its own.
+- [`ztk::android::alert`](android/alert.md): shows an alert or a list of choices (`AlertDialog`) over the window, and gives its object at once.
+- [`ztk::android::NavigationStack`](android/navigationstack.md): makes a navigation stack: a `Toolbar` with the title of the top screen and a back arrow, and the top screen under it.
+- [`ztk::android::Screen`](android/screen.md): makes a screen: a `ScrollView` with a column of views (`LinearLayout`), with margins of 16 dp and 16 dp between views.
+- [`ztk::android::ListScreen`](android/listscreen.md): makes a screen of rows in sections (`ListView`), with the rows from the methods of a subclass.
+- [`ztk::android::Label`](android/label.md): makes a text (`TextView`) that wraps at the width of its column.
+- [`ztk::android::Button`](android/button.md): makes a button (`Button`) that runs a script at a tap, with its text as written and no capitals of the theme.
+- [`ztk::android::Switch`](android/switch.md): makes an on and off switch (`Switch`).
+- [`ztk::android::TextField`](android/textfield.md): makes a field of one line of text (`EditText`) with the line of the theme under it.
+- [`ztk::android::Stack`](android/stack.md): makes a row or a column of views (`LinearLayout`).

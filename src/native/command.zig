@@ -7,7 +7,7 @@
 //! `platform/android/views/`). A request names a view by its handle, a
 //! positive integer. The TclOO classes of `native/ios/` wrap the handles,
 //! keep the `-command` scripts, and free a view at `destroy`;
-//! docs/commands/ios.md and docs/commands/android.md are their reference.
+//! docs/commands/ios/ and docs/commands/android/ are their reference.
 //!
 //! The two platforms have the same classes, options, and requests, so
 //! Android loads the scripts of `native/ios/` with the namespace

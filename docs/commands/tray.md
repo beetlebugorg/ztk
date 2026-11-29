@@ -1,57 +1,76 @@
-# ztk::tray and ztk::has
+# `ztk::tray`
 
-`ztk::tray` shows an icon in the tray of the system, with a tooltip, a menu, and a command. `ztk::has` tells a script if the program has a platform feature.
+Shows an icon in the tray of the system, with a tooltip, a menu, and a command.
 
 ## Synopsis
 
 ```tcl
-ztk::tray create ?-option value ...?
-ztk::tray configure name ?-option value ...?
-ztk::tray destroy name
+ztk::tray create ?OPTION VALUE ...?
+ztk::tray configure NAME ?OPTION VALUE ...?
+ztk::tray destroy NAME
 ztk::tray names
-ztk::has feature
 ```
 
-## Tray icons
+## Arguments
 
-`create` makes a tray icon and gives its name, such as `tray1`. `configure` changes the options of the icon. `destroy` removes it. `names` gives the names of the icons.
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `create` | subcommand | | Makes a tray icon with the options and gives its name. |
+| `configure NAME` | subcommand | | Sets the options of the icon `NAME`. The pixels of `-image` go to the system again. |
+| `destroy NAME` | subcommand | | Removes the icon. |
+| `names` | subcommand | | Gives the names of the icons, oldest first. |
+| `-image` | photo image | none | The picture of the icon. A later change of the photo shows at the next `configure`. |
+| `-tooltip` | text | empty | The text that the system shows when the pointer stays on the icon. |
+| `-menu` | menu widget | none | The menu that the system shows as a native menu. |
+| `-command` | script | empty | Runs at the global level at an action of the user. `%a` is the action: `click`, `double`, or `menu`. `%%` is `%`. |
+| `-template` | boolean | 0 | macOS: 1 shows the image as a template image, in the colors of the menu bar. |
 
-| Option | Value |
-|---|---|
-| `-image photo` | A photo image for the icon. A later change of the photo shows at the next `configure`. |
-| `-tooltip text` | The text that the system shows when the pointer stays on the icon. |
-| `-menu menu` | A menu widget. The system shows it as a native menu. |
-| `-command script` | Runs at an action of the user. `%a` in the script is the action: `click`, `double`, or `menu`. |
-| `-template bool` | macOS: 1 shows the image as a template image, in the colors of the menu bar. |
+## Return value
 
-```tcl
-image create photo dot -width 16 -height 16
-dot put #2c7be5 -to 2 2 14 14
-menu .traymenu -tearoff 0
-.traymenu add command -label Quit -command exit
-set t [ztk::tray create -image dot -tooltip "Backup" -menu .traymenu \
-    -command {if {"%a" eq "double"} {wm deiconify .}}]
-```
-
-The tray is on Windows (the notification area), macOS (the menu bar), and Linux on Wayland (a StatusNotifierItem on the session bus, for a panel that hosts these items). On Linux the item has no D-Bus menu yet: `-menu` has no effect there, so post the menu from `-command` when `%a` is `menu`.
-
-## Platform features
-
-`ztk::has feature` gives 1 when the program has the feature on this platform, and 0 when it does not.
-
-| Feature | 1 when |
-|---|---|
-| `drag-out` | [`ztk::dnd drag`](dnd.md) starts a drag of the system, so a drag can go to other apps. |
-| `tray` | `ztk::tray create` can show an icon. |
-| `taskbar` | [`ztk::taskbar`](taskbar.md) reaches the taskbar or Dock button of the app. |
-| `recent` | [`ztk::recent`](taskbar.md#ztkrecent) reaches the recent documents of the system. |
-| `native-menus` | Menus show as menus of the system. |
-| `mac` | The [`ztk::mac::` commands](../platforms/macos/features.md) work. |
-| `win` | The [`ztk::win::` commands](win.md) work. |
+`create` gives the name of the icon: `tray1`, `tray2`, and so on. `names` gives a list of names. The other subcommands give an empty string.
 
 ## Errors
 
-- `this platform has no tray`, or `the system has no tray`: `create` on a backend or a desktop with no tray. Test `ztk::has tray` first.
-- `tray "NAME" doesn't exist`.
-- `image "NAME" doesn't exist`, `"W" is not a menu`, `bad option "-X"`.
-- `bad feature "NAME"`: `ztk::has` with a name that is not in the table.
+| Error | When |
+|---|---|
+| `this platform has no tray` | `create` on a backend with no tray. Test `ztk::has tray` first. |
+| `the system has no tray` | `create` on a desktop with no tray host, such as a Wayland session with no session bus. |
+| `tray "NAME" doesn't exist` | `configure` or `destroy` of an unknown name. |
+| `image "NAME" doesn't exist` | `-image` names no photo. |
+| `bad window path name "W"`, `"W" is not a menu` | `-menu` names no menu widget. |
+| `bad option "-X": must be -command, -image, -menu, -template, or -tooltip` | An unknown option. |
+| `value for "-X" missing` | An option with no value. |
+| `bad option "X": must be configure, create, destroy, or names` | An unknown subcommand. |
+
+## Platforms
+
+| Platform | Works |
+|---|---|
+| Windows | Yes: the notification area. |
+| macOS | Yes: the menu bar. |
+| Linux, Wayland | Yes: a StatusNotifierItem on the session bus. `-menu` has no effect: post a menu from `-command` when `%a` is `menu`. |
+| Linux, X11 | No |
+| Web | No |
+| iOS, Android | No |
+| Headless | Yes: the backend keeps the icon, with no window of the system. |
+
+## Example
+
+```tcl
+if {[ztk::has tray]} {
+    image create photo dot -width 16 -height 16
+    dot put #2c7be5 -to 2 2 14 14
+    menu .traymenu -tearoff 0
+    .traymenu add command -label Quit -command exit
+    set t [ztk::tray create -image dot -tooltip Backup -menu .traymenu \
+        -command {if {"%a" eq "double"} {wm deiconify .}}]
+    ztk::tray configure $t -tooltip "Backup: done"
+}
+```
+
+## See also
+
+- [`ztk::has`](has.md)
+- [Windows features: an icon in the notification area](../platforms/windows/features.md#an-icon-in-the-notification-area)
+- [macOS features: an icon in the menu bar](../platforms/macos/features.md#an-icon-in-the-menu-bar)
+- [Linux features: an icon in the tray](../platforms/linux/features.md#an-icon-in-the-tray)

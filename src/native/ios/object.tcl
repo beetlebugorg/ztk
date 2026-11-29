@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # src/native/command.zig loads the files of this folder in the order of
-# its list when the backend has native views, and docs/commands/ios.md is
+# its list when the backend has native views, and docs/commands/ios/ is
 # the reference. Each object wraps one handle of the low-level command
 # ztk::ios::_view. An object keeps the value of each option that it set,
 # and cget reads the live value from UIKit for the options that the user

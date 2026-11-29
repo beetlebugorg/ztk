@@ -1,42 +1,61 @@
-# ztk::limit and ztk::clock
+# `ztk::limit`
 
-`ztk::limit` runs one script with a lower compute limit and memory limit. `ztk::clock` reads the clock of the animations, and sets it in the headless backend for tests.
+Runs one script with a lower compute limit, a lower memory limit, or both.
 
 ## Synopsis
 
 ```tcl
-ztk::limit ?-compute UNITS? ?-memory BYTES? script
-ztk::clock get
-ztk::clock set MS
+ztk::limit ?-compute UNITS? ?-memory BYTES? SCRIPT
 ```
 
-## ztk::limit
+## Arguments
 
-The command runs `script` in the frame of the caller with the lower limits. `-compute UNITS` allows the script at most `UNITS` compute units. `-memory BYTES` allows the script at most `BYTES` more than the memory in use when it starts. The compute units that the script uses count against the limit of the caller too. The old memory limit comes back at the end. A script inside cannot catch the end of its limit, and the caller of `ztk::limit` can.
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `-compute` | count | the limit of the caller | The most compute units that `SCRIPT` can use. The units that the script uses also count against the limit of the caller. |
+| `-memory` | count of bytes | the limit of the caller | The most bytes that `SCRIPT` can allocate above the memory in use when it starts. The old memory limit comes back at the end. |
+| `SCRIPT` | script | | Runs in the frame of the caller. A child interpreter that it calls gets the same limits. |
 
-A child interpreter gets the limits of its caller, so `ztk::limit` also bounds a script in a child:
+A limit above the limit of the caller has no effect: the command keeps the lower one. A script inside cannot catch the end of its limit, and the caller of `ztk::limit` can. [The compute limit](https://beetlebug.org/ztcl/limits/#the-compute-limit) of ztcl defines a compute unit.
+
+## Return value
+
+The result of `SCRIPT`.
+
+## Errors
+
+| Error | When |
+|---|---|
+| `compute limit reached` | `SCRIPT` used all of its compute units. |
+| `the script used too much memory` | `SCRIPT` allocated more than `-memory` allows. |
+| `expected a count of 0 or more but got "N"` | A negative limit. |
+| `bad option "-X": must be -compute or -memory` | An unknown option. |
+| `wrong # args: should be "ztk::limit ?-compute units? ?-memory bytes? script"` | No script, or an option with no value. |
+
+## Platforms
+
+| Platform | Works |
+|---|---|
+| Windows | Yes |
+| macOS | Yes |
+| Linux, Wayland | Yes |
+| Linux, X11 | Yes |
+| Web | Yes |
+| iOS, Android | Yes |
+| Headless | Yes |
+
+## Example
 
 ```tcl
 interp create -safe c
+set text {while 1 {}}
 if {[catch {ztk::limit -compute 1000 {interp eval c $text}} err]} {
     puts "stopped: $err"
 }
 ```
 
-A limit above the limit of the caller has no effect: the command keeps the lower one. [The compute limit](https://beetlebug.org/ztcl/limits/#the-compute-limit) of ztcl defines a compute unit.
+## See also
 
-## ztk::clock
-
-`get` gives the time of the animation clock in milliseconds. `set MS` sets it. Only the headless backend can set the clock. A test sets the time to move each [animation](../animation.md) to a known point.
-
-```tcl
-ztk::animate .l -background #2563eb -duration 400
-ztk::clock set [expr {[ztk::clock get] + 200}]   ;# halfway, in a headless run
-```
-
-## Errors
-
-- `wrong # args: should be "ztk::limit ?-compute units? ?-memory bytes? script"`.
-- `compute limit reached` and the memory error of ztcl, from the script inside, to the caller.
-- `ztk::clock set needs the headless backend`.
-- `bad option "-X": must be -compute or -memory`, `expected a count of 0 or more but got "N"`.
+- [`ztk::clock`](clock.md)
+- [Security model](../../SECURITY.md)
+- [The limits of ztcl](https://beetlebug.org/ztcl/limits/)

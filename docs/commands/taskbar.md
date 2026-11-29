@@ -1,71 +1,73 @@
-# ztk::taskbar, ztk::recent, and ztk::hotkey
+# `ztk::taskbar`
 
-These commands reach the shell of the desktop: the taskbar or Dock button of the app, the recent documents of the system, and global shortcuts.
+Shows a progress bar, a badge, or a request for attention on the taskbar button or the Dock icon of the app.
 
 ## Synopsis
 
 ```tcl
-ztk::taskbar progress ?none|indeterminate|VALUE ?-state normal|paused|error??
+ztk::taskbar progress ?none|indeterminate|VALUE ?-state STATE??
 ztk::taskbar badge ?COUNT?
 ztk::taskbar attention ?-critical?
-ztk::recent add PATH
-ztk::recent clear
-ztk::hotkey add SEQUENCE SCRIPT
-ztk::hotkey remove NAME
-ztk::hotkey names
 ```
 
-## ztk::taskbar
+## Arguments
 
-The command changes the taskbar button (Windows) or the Dock icon (macOS) of the window `.`.
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `progress` | subcommand | | With no argument, gives the current value. `VALUE` from 0 to 1 shows a progress bar, `indeterminate` shows a progress with no value, and `none` removes the bar. |
+| `-state` | `normal`, `paused`, `error` | `normal` | The colors of the system for a running, a paused, or a failed job. It needs a `VALUE`. |
+| `badge` | subcommand | | With no argument, gives the current count. `COUNT` shows the count on the button, and 0 removes the badge. |
+| `attention` | subcommand | | Asks the user to look at the app. Windows flashes the button 3 times. macOS makes an informational request on the Dock icon, and makes no request while the app is active. |
+| `-critical` | flag | off | Windows flashes the button until the app comes to the front. macOS makes a critical request. |
 
-- `progress VALUE` shows a progress bar. `VALUE` is a number from 0 to 1. `-state paused` and `-state error` show the bar in the colors of the system for a paused or a failed job. `indeterminate` shows a progress with no value, and `none` removes the bar. With no argument, `progress` gives the current value.
-- `badge COUNT` shows the count on the button. 0 removes the badge. With no argument, `badge` gives the current count.
-- `attention` asks the user to look at the app: the button flashes 3 times on Windows, and macOS makes an informational request on the Dock icon. With `-critical`, the button flashes until the app comes to the front, and macOS makes a critical request. macOS makes no request while the app is active.
+The command acts on the window of `.`. The app keeps the state and sends all of it to the system at each change.
+
+## Return value
+
+`progress` with no argument gives `none`, `indeterminate`, or the value. `badge` with no argument gives the count. Each other form gives an empty string.
+
+## Errors
+
+| Error | When |
+|---|---|
+| `expected a number from 0 to 1, none, or indeterminate but got "X"` | A bad progress value. |
+| `-state needs a value from 0 to 1` | `-state` after `none` or `indeterminate`. |
+| `bad state "X": must be error, normal, or paused` | An unknown state. |
+| `bad option "X": must be -state` | Another option after the value of `progress`. |
+| `expected a count of 0 or more but got "N"` | A negative count. |
+| `wrong # args: should be "ztk::taskbar attention ?-critical?"` | `attention` with another argument. |
+| `bad option "X": must be attention, badge, or progress` | An unknown subcommand. |
+
+## Platforms
+
+| Platform | Works |
+|---|---|
+| Windows | Yes: the taskbar button. |
+| macOS | Yes: the Dock icon. The Dock has no colors for `-state paused` and `-state error`, so the bar shows only its value. |
+| Linux, Wayland | No: the command keeps the state and gives no error. |
+| Linux, X11 | No: the command keeps the state and gives no error. |
+| Web | No: the command keeps the state and gives no error. |
+| iOS, Android | No: the command keeps the state and gives no error. |
+| Headless | Yes: the backend keeps the state, with no window of the system. |
+
+`ztk::has taskbar` gives 1 where the command shows the state.
+
+## Example
 
 ```tcl
 for {set i 0} {$i <= 10} {incr i} {
     ztk::taskbar progress [expr {$i / 10.0}]
-    after 200; update
+    update
 }
+ztk::taskbar progress 0.4 -state paused
 ztk::taskbar progress none
 ztk::taskbar badge 3
+puts [ztk::taskbar badge]
 ```
 
-## ztk::recent
+## See also
 
-`add` puts a file in the recent documents of the system and in the jump list of the app. `clear` empties the list of the app. The system keeps the list, so the command keeps no state.
-
-`add` needs the file commands in host mode, with the real paths of the host. A path in the jail of `--root` is an error, because the system needs a real path.
-
-## ztk::hotkey
-
-`add` registers a global shortcut and gives its name, such as `hotkey1`. The script runs at the global level when the keys go down, also when another app has the focus. `remove` removes a shortcut, and `names` gives the names.
-
-A sequence is the modifiers and one key symbol, joined with `-`, with or without the angle brackets of `bind`: `<Control-Alt-k>` or `Control-Alt-k`. The modifiers are `Control`, `Alt`, `Shift`, and `Super` (also `Command` and `Win`). An upper case letter adds Shift.
-
-A global shortcut reads keys of the whole desktop, so it needs a grant: `Options.hotkeys` of the embedder, or `ztk --allow hotkey`.
-
-```tcl
-ztk::hotkey add <Control-Alt-k> {wm deiconify .; raise .}
-```
-
-## Platforms
-
-| Command | Windows | macOS | Linux | Web |
-|---|---|---|---|---|
-| `ztk::taskbar` | Yes | Yes (the Dock icon) | No | No |
-| `ztk::recent` | Yes | No | No | No |
-| `ztk::hotkey` | Yes (`RegisterHotKey`) | No | No | No |
-
-`ztk::has taskbar` and `ztk::has recent` give 1 where the command works ([ztk::has](tray.md#platform-features)).
-
-## Errors
-
-- `expected a number from 0 to 1, none, or indeterminate but got "X"`, `bad state "X"`, `-state needs a value from 0 to 1`.
-- `this platform has no list of recent documents`.
-- `ztk::recent add needs the file commands with the real paths of the host`.
-- `global shortcuts need a grant of the embedder (ztk --allow hotkey)`.
-- `this platform has no global shortcuts`.
-- `bad shortcut "X"`, `shortcut "NAME" doesn't exist`.
-- `the system refused the shortcut "X": another app may have it`.
+- [`ztk::has`](has.md)
+- [`ztk::recent`](recent.md)
+- [Windows features: the taskbar button](../platforms/windows/features.md#the-taskbar-button)
+- [macOS features: the Dock icon](../platforms/macos/features.md#the-dock-icon)

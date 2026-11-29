@@ -149,7 +149,7 @@ if {[ztk::has win]} {
 }
 ```
 
-The keys name the path of the program, so call `add` again after the program moves. `ztk::win::fileassoc remove .note` removes the handler. [ztk::win](../../commands/win.md) has each option.
+The keys name the path of the program, so call `add` again after the program moves. `ztk::win::fileassoc remove .note` removes the handler. [ztk::win::fileassoc](../../commands/win/fileassoc.md) has each option.
 
 ## Global shortcuts
 
