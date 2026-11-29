@@ -26,10 +26,14 @@ The start code of Zig 0.17 makes a `std.Io.Threaded` for `main(init)`, and `Thre
 |---|---|
 | A window that fills the scene, drawn with Metal | done |
 | The frame clock (`CADisplayLink`) | done |
-| The first finger as button 1 (`touch.zig`) | done, not tested by a script: `simctl` has no command for a tap |
+| Each finger as a `touch` event, and the first finger as button 1 in the core | done. `tests/ios-sim.sh` taps a button three times through `ZTK_TEST_TAPS`, because `simctl` has no command for a touch. |
+| The scene states as `lifecycle` events | done |
+| The safe area as `insets` events (`tk insets`) | done |
+| The font scale of Dynamic Type | done |
 | The light or dark appearance at the start | done |
 | No draws in the background | done |
-| Safe areas, the soft keyboard, text input, the lifecycle events, the font scale | next, with the shared layer of ztk#305 |
+| The soft keyboard and text input (`UITextInput`, `textContext`) | next |
+| `wm attributes -orientation` and `tk touchscreen` for `ztk::toy` | next |
 | The text system of the platform | not yet: `coretext.zig` uses `NSFont` of AppKit. The bundled fonts draw the text. |
 | The files of a script | not yet: ztcl has no file layer for iOS, so the default grant of the program on iOS has no files |
 | `ztk bundle --target aarch64-ios-simulator` and `aarch64-ios`, the .ipa | next |
