@@ -1,0 +1,18 @@
+# Android APK
+
+`ztk bundle -o Name.apk` writes and signs an Android app on each host with `src/bundle/zipw.zig`, `src/bundle/axml.zig`, `src/bundle/apksign.zig`, and `src/bundle/apk.zig`. This page lists the sources of the formats.
+
+| Source | License | Use |
+|---|---|---|
+| PKWARE, "APPNOTE.TXT: .ZIP File Format Specification" | Documentation | The local file header, the central directory, and the end record |
+| RFC 1951, "DEFLATE Compressed Data Format Specification" | IETF Trust | The compressed entries, through `std.compress.flate` |
+| Android Open Source Project, "APK Signature Scheme v2" (source.android.com) | CC BY 2.5 (documentation) | The APK Signing Block, the signer, the chunked digest, and the IDs of the algorithms |
+| Android Open Source Project, the documentation of `zipalign` | CC BY 2.5 (documentation) | The extra field 0xD935 of the alignment of an entry, and the 16 KiB alignment of a stored native library |
+| Android Open Source Project, the headers `ResourceTypes.h` of the framework, read for the layout | Apache 2.0 | The chunk headers, the string pool, the resource map, and the element and attribute chunks of binary XML, and the types of a typed value |
+| Android developers, `R.attr` (developer.android.com) | CC BY 2.5 (documentation) | The resource IDs of the attributes of the manifest |
+| Android developers, "App manifest overview" and "NativeActivity" | CC BY 2.5 (documentation) | The elements of the manifest of a native activity and the meta-data `android.app.lib_name` |
+| RFC 5280, "Internet X.509 Public Key Infrastructure Certificate" | IETF Trust | The self-signed certificate of the debug key and its SubjectPublicKeyInfo |
+| RFC 5915, "Elliptic Curve Private Key Structure" | IETF Trust | The file of the debug key |
+| The Zig standard library, `std.crypto` and `std.compress.flate` | MIT | SHA-256, ECDSA on P-256, and DEFLATE |
+
+No code of Android, of aapt2, of apksigner, or of zipalign went into ztk. `tests/android-apk.sh` installs an APK of `ztk bundle` with `adb install`, which checks the v2 signature, and runs it in the emulator.

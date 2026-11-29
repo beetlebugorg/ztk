@@ -1,0 +1,166 @@
+//! An Android app for `ztk bundle -o Name.apk` (ztk#438). The APK is a
+//! zip with these entries, in this order:
+//!
+//!   AndroidManifest.xml        binary XML (`axml.zig`)
+//!   lib/ABI/libNAME.so         the native library, stored, 16 KiB aligned
+//!   assets/ztk.conf            the main script and the capabilities
+//!   assets/app/...             the scripts and the files of the app
+//!
+//! and a v2 signature (`apksign.zig`). The activity is the
+//! `android.app.NativeActivity` of the system, so the app has no Java
+//! code (`hasCode="false"`). Its meta-data `android.app.lib_name` names
+//! the library, which exports `ANativeActivity_onCreate`. The library is
+//! stored, so the system maps it from the APK with no copy
+//! (`extractNativeLibs="false"`). The scripts are in `assets/`, which the
+//! app reads through the asset manager of the activity.
+//!
+//! The activity keeps itself on a change of the orientation, the size,
+//! the keyboard, the density, and the night mode (`configChanges`), so
+//! ztk gets each change as an event and the window stays.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const axml = @import("axml.zig");
+const zipw = @import("zipw.zig");
+const apksign = @import("apksign.zig");
+
+pub const min_sdk = 29;
+pub const target_sdk = 35;
+
+/// The values of `android:configChanges`: orientation, keyboardHidden,
+/// keyboard, screenSize, smallestScreenSize, screenLayout, uiMode, and
+/// density.
+const config_changes: u32 = 0x80 | 0x20 | 0x10 | 0x400 | 0x800 | 0x100 | 0x200 | 0x1000;
+/// `@android:style/Theme.NoTitleBar`.
+const theme_no_title: u32 = 0x01030006;
+
+pub const Options = struct {
+    /// The label of the app on the launcher.
+    label: []const u8,
+    /// The package name, such as org.ztk.demo.
+    id: []const u8,
+    version_name: []const u8 = "1.0",
+    version_code: u32 = 1,
+    /// The ABI folder of the library: arm64-v8a or x86_64.
+    abi: []const u8,
+    /// NAME of lib/ABI/libNAME.so.
+    lib_name: []const u8 = "ztk",
+    /// The bytes of the native library.
+    lib: []const u8,
+    /// The permissions of the manifest, such as android.permission.INTERNET.
+    permissions: []const []const u8 = &.{},
+    debuggable: bool = false,
+    /// The other entries, such as assets/app/main.tcl.
+    files: []const zipw.Entry = &.{},
+};
+
+/// The ABI folder of a Zig target name, or null for a target that is
+/// not Android.
+pub fn abiOf(target: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, target, "aarch64-linux-android")) return "arm64-v8a";
+    if (std.mem.eql(u8, target, "x86_64-linux-android")) return "x86_64";
+    return null;
+}
+
+/// The binary manifest of the app.
+pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
+    var arena_state = std.heap.ArenaAllocator.init(a);
+    defer arena_state.deinit();
+    const ar = arena_state.allocator();
+    var children: std.ArrayList(axml.Node) = .empty;
+    try children.append(ar, .{ .name = "uses-sdk", .attrs = &.{
+        .{ .name = "minSdkVersion", .value = .{ .int = min_sdk } },
+        .{ .name = "targetSdkVersion", .value = .{ .int = target_sdk } },
+    } });
+    for (o.permissions) |p| {
+        const attrs = try ar.dupe(axml.Attr, &.{.{ .name = "name", .value = .{ .str = p } }});
+        try children.append(ar, .{ .name = "uses-permission", .attrs = attrs });
+    }
+    var app_attrs: std.ArrayList(axml.Attr) = .empty;
+    try app_attrs.appendSlice(ar, &.{
+        .{ .name = "label", .value = .{ .str = o.label } },
+        .{ .name = "hasCode", .value = .{ .boolean = false } },
+        .{ .name = "extractNativeLibs", .value = .{ .boolean = false } },
+        .{ .name = "theme", .value = .{ .ref = theme_no_title } },
+    });
+    if (o.debuggable) try app_attrs.append(ar, .{ .name = "debuggable", .value = .{ .boolean = true } });
+    const activity: axml.Node = .{ .name = "activity", .attrs = &.{
+        .{ .name = "name", .value = .{ .str = "android.app.NativeActivity" } },
+        .{ .name = "label", .value = .{ .str = o.label } },
+        .{ .name = "exported", .value = .{ .boolean = true } },
+        .{ .name = "configChanges", .value = .{ .hex = config_changes } },
+    }, .children = &.{
+        .{ .name = "meta-data", .attrs = &.{
+            .{ .name = "name", .value = .{ .str = "android.app.lib_name" } },
+            .{ .name = "value", .value = .{ .str = o.lib_name } },
+        } },
+        .{ .name = "intent-filter", .children = &.{
+            .{ .name = "action", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.action.MAIN" } }} },
+            .{ .name = "category", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.category.LAUNCHER" } }} },
+        } },
+    } };
+    try children.append(ar, .{ .name = "application", .attrs = app_attrs.items, .children = &.{activity} });
+    return axml.encode(a, .{ .name = "manifest", .attrs = &.{
+        .{ .android = false, .name = "package", .value = .{ .str = o.id } },
+        .{ .name = "versionCode", .value = .{ .int = o.version_code } },
+        .{ .name = "versionName", .value = .{ .str = o.version_name } },
+    }, .children = children.items });
+}
+
+/// The zip of the app, with no signature.
+pub fn zip(a: Allocator, o: Options) !zipw.Zip {
+    var arena_state = std.heap.ArenaAllocator.init(a);
+    defer arena_state.deinit();
+    const ar = arena_state.allocator();
+    var entries: std.ArrayList(zipw.Entry) = .empty;
+    try entries.append(ar, .{ .name = "AndroidManifest.xml", .data = try manifest(ar, o) });
+    try entries.append(ar, .{
+        .name = try std.fmt.allocPrint(ar, "lib/{s}/lib{s}.so", .{ o.abi, o.lib_name }),
+        .data = o.lib,
+        .method = .store,
+        .alignment = 16384,
+    });
+    try entries.appendSlice(ar, o.files);
+    return zipw.write(a, entries.items);
+}
+
+/// The signed APK of the app.
+pub fn build(a: Allocator, o: Options, cert_pem: []const u8, key_pem: []const u8) ![]u8 {
+    const z = try zip(a, o);
+    defer a.free(z.bytes);
+    return apksign.sign(a, z, cert_pem, key_pem);
+}
+
+test "apk app: the manifest names the native activity, its library, and the launcher" {
+    const a = std.testing.allocator;
+    const bin = try manifest(a, .{ .label = "Demo", .id = "org.ztk.demo", .abi = "x86_64", .lib = "", .permissions = &.{"android.permission.INTERNET"} });
+    defer a.free(bin);
+    const text = try axml.dump(a, bin);
+    defer a.free(text);
+    try std.testing.expectEqualStrings(
+        \\<manifest android:versionCode(0x0101021b)=1 android:versionName(0x0101021c)="1.0" package="org.ztk.demo">
+        \\  <uses-sdk android:minSdkVersion(0x0101020c)=29 android:targetSdkVersion(0x01010270)=35>
+        \\  <uses-permission android:name(0x01010003)="android.permission.INTERNET">
+        \\  <application android:theme(0x01010000)=@0x01030006 android:label(0x01010001)="Demo" android:hasCode(0x0101000c)=false android:extractNativeLibs(0x010104ea)=false>
+        \\    <activity android:label(0x01010001)="Demo" android:name(0x01010003)="android.app.NativeActivity" android:exported(0x01010010)=true android:configChanges(0x0101001f)=0x1fb0>
+        \\      <meta-data android:name(0x01010003)="android.app.lib_name" android:value(0x01010024)="ztk">
+        \\      <intent-filter>
+        \\        <action android:name(0x01010003)="android.intent.action.MAIN">
+        \\        <category android:name(0x01010003)="android.intent.category.LAUNCHER">
+        \\
+    , text);
+}
+
+test "apk app: the library is at lib/ABI with an alignment of 16 KiB, and the APK verifies" {
+    const a = std.testing.allocator;
+    const pem = try apksign.debugPemForTest(a);
+    defer a.free(pem);
+    const apk = try build(a, .{ .label = "Demo", .id = "org.ztk.demo", .abi = "arm64-v8a", .lib = "LIBRARY BYTES", .files = &.{
+        .{ .name = "assets/ztk.conf", .data = "main=main.tcl\n" },
+    } }, pem, pem);
+    defer a.free(apk);
+    _ = try apksign.verify(apk);
+    try std.testing.expect(std.mem.indexOf(u8, apk, "lib/arm64-v8a/libztk.so") != null);
+    try std.testing.expectEqual(@as(usize, 0), std.mem.indexOf(u8, apk, "LIBRARY BYTES").? % 16384);
+}

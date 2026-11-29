@@ -147,6 +147,10 @@ test {
     _ = @import("peres.zig");
     _ = @import("tests/peres.zig");
     _ = @import("pesign.zig");
+    _ = @import("bundle/zipw.zig");
+    _ = @import("bundle/axml.zig");
+    _ = @import("bundle/apksign.zig");
+    _ = @import("bundle/apk.zig");
     _ = @import("tests/pesign.zig");
     _ = @import("tests/tree.zig");
     _ = @import("tests/options.zig");

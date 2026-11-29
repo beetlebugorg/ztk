@@ -144,14 +144,14 @@ fn checksum(b: []const u8, field: usize) u32 {
 // ---- DER ----
 
 /// One element of DER: its tag, its value, and the whole element.
-const Tlv = struct { tag: u8, value: []const u8, all: []const u8 };
+pub const Tlv = struct { tag: u8, value: []const u8, all: []const u8 };
 
 /// Reads the elements of a DER value in order.
-const Reader = struct {
+pub const Reader = struct {
     b: []const u8,
     pos: usize = 0,
 
-    fn next(r: *Reader) error{BadDer}!Tlv {
+    pub fn next(r: *Reader) error{BadDer}!Tlv {
         const start = r.pos;
         if (r.b.len - r.pos < 2) return error.BadDer;
         const tag = r.b[r.pos];
@@ -170,7 +170,7 @@ const Reader = struct {
     }
 
     /// The next element, which has the tag `tag`.
-    fn expect(r: *Reader, tag: u8) error{BadDer}!Tlv {
+    pub fn expect(r: *Reader, tag: u8) error{BadDer}!Tlv {
         const e = try r.next();
         if (e.tag != tag) return error.BadDer;
         return e;
@@ -179,7 +179,7 @@ const Reader = struct {
 
 /// A DER element with the tag and the parts of its value, in memory of
 /// `a`.
-fn tlv(a: Allocator, tag: u8, parts: []const []const u8) Allocator.Error![]u8 {
+pub fn tlv(a: Allocator, tag: u8, parts: []const []const u8) Allocator.Error![]u8 {
     var len: usize = 0;
     for (parts) |p| len += p.len;
     var head: [6]u8 = undefined;
@@ -322,7 +322,7 @@ fn pkcs1(der: []const u8) !Key {
 
 /// The public key of `key` as the certificate has it: the point of an
 /// EC key as `04 X Y`, or the modulus of an RSA key.
-fn publicOf(a: Allocator, key: Key) Error![]const u8 {
+pub fn publicOf(a: Allocator, key: Key) Error![]const u8 {
     switch (key) {
         .p256 => |k| {
             const kp = P256.KeyPair.fromSecretKey(P256.SecretKey.fromBytes(k) catch return error.BadKey) catch return error.BadKey;
