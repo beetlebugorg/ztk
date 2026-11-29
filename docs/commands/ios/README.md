@@ -25,13 +25,14 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::ios::Button`](button.md) | class | | A button (`UIButton`). |
 | [`ztk::ios::Switch`](switch.md) | class | | An on and off switch (`UISwitch`). |
 | [`ztk::ios::TextField`](textfield.md) | class | | A field of one line of text (`UITextField`). |
+| [`ztk::ios::TextView`](textview.md) | class | | A text of many lines (`UITextView`). |
 | [`ztk::ios::Stack`](stack.md) | class | | A row or a column of views (`UIStackView`). |
 | `configure ?OPTION VALUE ...?` | method | | Sets options. With one option, gives `{OPTION DEFAULT VALUE}`. With no argument, gives that list for each option. Each object but an alert has it. |
 | `cget OPTION` | method | | Gives the value of an option. For the text of a label, a text field, or a button, the title of a screen, and the state of a switch, it reads the value from UIKit. |
 | `destroy` | method | | Frees the object and its view. |
-| `-hidden` | boolean | 0 | Label, button, switch, text field, stack: 1 hides the view. |
-| `-accessibilityLabel` | text | empty | Label, button, switch, text field, stack: the name that VoiceOver reads. |
-| `-accessibilityHint` | text | empty | Label, button, switch, text field, stack: what the view does, read by VoiceOver after the label. |
+| `-hidden` | boolean | 0 | Label, button, switch, text field, text view, stack: 1 hides the view. |
+| `-accessibilityLabel` | text | empty | Label, button, switch, text field, text view, stack: the name that VoiceOver reads. |
+| `-accessibilityHint` | text | empty | Label, button, switch, text field, text view, stack: what the view does, read by VoiceOver after the label. |
 
 Each object is a TclOO object. A `-command` script runs at the global level with the object appended. An error in a script or in a method of a data source goes to `bgerror`.
 

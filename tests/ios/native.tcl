@@ -88,6 +88,32 @@ update
 check field-command {set ::done} Grace
 check field-placeholder {$field cget -placeholder} Ada
 
+# A text view with a row of buttons over the keyboard.
+set note [$s add textview -text "First line" -accessory {Indent Outdent Done} \
+    -accessorycommand {apply {{view label} {set ::accessoryLabel $label}}}]
+check textview-text {$note cget -text} "First line"
+$note configure -text "Two\nlines"
+check textview-text2 {$note cget -text} "Two\nlines"
+check textview-accessory {$note cget -accessory} {Indent Outdent Done}
+$note tapAccessory 2
+check textview-tap {set ::accessoryLabel} Done
+$note focus
+$note blur
+$field configure -accessory {Next Done} -accessorycommand {apply {{view label} {set ::fieldLabel $label}}}
+$field tapAccessory 0
+check textfield-tap {set ::fieldLabel} Next
+$field configure -accessory {}
+# The example of text input in docs/commands/ios.md.
+set docView [$s add textview -text "A note" -accessory {Indent Done} \
+    -accessorycommand {apply {{view label} {if {$label eq "Done"} {$view blur}; set ::docLabel $label}}}]
+$docView focus
+$docView tapAccessory 1
+check doc-textview {set ::docLabel} Done
+$docView destroy
+checkError focus-label {ztk::ios::_view focus [[ztk::ios::Label new] _handle]} {"*" is not a text field or a text view}
+checkError textview-font {$note configure -font huge} {bad font "huge": *}
+checkError textview-option {$note configure -placeholder x} {unknown option "-placeholder": must be *}
+
 # configure with no value, and the errors.
 check configure-one {$save configure -style} {-style filled filled}
 checkError bad-option {$save configure -colour red} {unknown option "-colour": must be *}
@@ -112,7 +138,7 @@ $boom invoke
 update
 check bgerror {set ::bg} boom
 $boom destroy
-check views-after-destroy {llength [$s views]} 4
+check views-after-destroy {llength [$s views]} 5
 
 # The examples of docs/commands/ios/screen.md and others.
 oo::class create Counter {

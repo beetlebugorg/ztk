@@ -19,13 +19,18 @@ $screen add textfield ?OPTION VALUE ...?
 | `-enabled` | boolean | 1 | 0 dims the field, and it ignores taps. |
 | `-command` | script | empty | Runs at the global level at Return, with the field appended. |
 | `-changecommand` | script | empty | Runs at the global level at each change of the text by the user, with the field appended. |
+| `-accessory` | list | empty | The labels of a row of buttons over the soft keyboard, such as `{Next Done}`. The last button is at the right edge. An empty list shows no row. |
+| `-accessorycommand` | script | empty | Runs at the global level at a tap on a button of the row, with the field and the label appended. |
 | `invoke` | method | | Runs the action of Return. |
+| `focus` | method | | Gives the keyboard focus to the field, and the keyboard opens. |
+| `blur` | method | | Takes the keyboard focus from the field, and the keyboard closes. |
+| `tapAccessory INDEX` | method | | Runs `-accessorycommand` for the button `INDEX` of the row, as a tap does. |
 | `-hidden`, `-accessibilityLabel`, `-accessibilityHint` | option | | As for each view ([`ztk::ios`](README.md)). |
 | `configure`, `cget`, `destroy` | method | | As for each object ([`ztk::ios`](README.md)). |
 
 ## Return value
 
-`new` gives the object. `invoke` gives an empty string.
+`new` gives the object. `invoke`, `focus`, `blur`, and `tapAccessory` give an empty string.
 
 ## Errors
 
@@ -58,6 +63,7 @@ ztk::ios::app root $screen
 
 ## See also
 
+- [`ztk::ios::TextView`](textview.md)
 - [`ztk::ios::Screen`](screen.md)
 - [`ztk::ios::Stack`](stack.md)
 - [iOS features: native views of UIKit](../../platforms/ios/features.md#native-views-of-uikit)

@@ -22,6 +22,8 @@
 //!   swipeactions HANDLE SECTION ROW  gives the number of swipe actions
 //!   swipe HANDLE SECTION ROW INDEX   asks the script about a swipe action
 //!   tab HANDLE CHILD TITLE SYMBOL  puts a screen or a stack in the next tab
+//!   set HANDLE accessory LABELS    the row of buttons over the keyboard
+//!   focus HANDLE / blur HANDLE     gives or takes the keyboard focus
 //!   button HANDLE LABEL STYLE  adds a button to an alert
 //!   present HANDLE         shows an alert
 //!   press HANDLE INDEX     closes an alert as a tap on a button does
@@ -35,6 +37,7 @@
 //!   nav.zig      the screens that leave a navigation stack
 //!   alert.zig    alerts and action sheets
 //!   tabs.zig     the tab screen
+//!   textinput.zig  the text view, the row over the keyboard, the focus
 //!   props.zig    the properties of each kind
 //!   target.zig   the actions of the controls, as `native` events
 //!   values.zig   booleans, text styles, and colors of the system
@@ -59,6 +62,7 @@ const list = @import("list.zig");
 const nav = @import("nav.zig");
 const alert = @import("alert.zig");
 const tabs = @import("tabs.zig");
+const textinput = @import("textinput.zig");
 const msg = @import("msg.zig");
 const NativeQuery = @import("../../platform.zig").NativeQuery;
 
@@ -85,6 +89,7 @@ pub const Views = struct {
     lists: std.ArrayListUnmanaged(*list.List) = .empty,
     navs: std.ArrayListUnmanaged(*nav.Nav) = .empty,
     alerts: std.ArrayListUnmanaged(*alert.Alert) = .empty,
+    accessories: std.ArrayListUnmanaged(*textinput.Accessory) = .empty,
     /// Answers the questions of the lists (`Platform.nativeQuery`).
     query: ?NativeQuery = null,
 
@@ -108,6 +113,8 @@ pub const Views = struct {
             v.gpa.destroy(a);
         }
         v.alerts.deinit(v.gpa);
+        for (v.accessories.items) |x| v.gpa.destroy(x);
+        v.accessories.deinit(v.gpa);
     }
 
     /// Asks the script a question of the view `handle`. The answer goes
@@ -156,6 +163,16 @@ pub const Views = struct {
         const e = v.lookup(handle) orelse return noView(gpa, out, handle);
         if (eql(op, "set")) {
             if (args.len != 4) return error.Usage;
+            if (eql(args[2], "accessory") and (e.kind == .textfield or e.kind == .textview)) {
+                try v.accessories.ensureUnusedCapacity(v.gpa, 1);
+                const x = try v.gpa.create(textinput.Accessory);
+                x.* = .{ .views = v, .handle = @intCast(index(handle).? + 1) };
+                v.accessories.appendAssumeCapacity(x);
+                const i = index(handle).?;
+                if (v.entries.items[i].?.accessory) |old| objc.release(old);
+                v.entries.items[i].?.accessory = textinput.setAccessory(e.obj, args[3], x);
+                return true;
+            }
             return props.set(gpa, e, args[2], args[3], out);
         }
         if (eql(op, "get")) {
@@ -238,6 +255,12 @@ pub const Views = struct {
             const i = std.fmt.parseInt(usize, args[2], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[2]});
             return alert.press(gpa, a, e.obj, i, out);
         }
+        if (eql(op, "focus") or eql(op, "blur")) {
+            if (args.len != 2) return error.Usage;
+            if (e.kind != .textfield and e.kind != .textview) return fail(gpa, out, "\"{s}\" is not a text field or a text view", .{handle});
+            textinput.focus(e.obj, eql(op, "focus"));
+            return true;
+        }
         if (eql(op, "tab")) {
             if (args.len != 5) return error.Usage;
             if (e.kind != .tabs) return fail(gpa, out, "\"{s}\" is not a tab screen", .{handle});
@@ -257,7 +280,7 @@ pub const Views = struct {
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, button, cell, destroy, get, new, pop, present, press, push, reload, root, select, send, set, swipe, swipeactions, or tab", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, blur, button, cell, destroy, focus, get, new, pop, present, press, push, reload, root, select, send, set, swipe, swipeactions, or tab", .{op});
     }
 
     /// `new KIND ?ROOT?`: makes a view and gives its handle.
@@ -265,7 +288,7 @@ pub const Views = struct {
         if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(gpa, args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, or textfield", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, textfield, or textview", .{args[1]});
         var root: ?Id = null;
         var table_style: isize = 2;
         if (kind == .navigation) {
@@ -293,6 +316,8 @@ pub const Views = struct {
             e.target = list.attach(made.table, l);
         } else if (kind == .tabs) {
             e = .{ .obj = tabs.make(), .kind = .tabs };
+        } else if (kind == .textview) {
+            e = .{ .obj = textinput.makeTextView(), .kind = .textview };
         } else e = kinds.make(kind, root);
         if (kind == .navigation) {
             const n = try v.gpa.create(nav.Nav);
@@ -300,6 +325,12 @@ pub const Views = struct {
             v.navs.appendAssumeCapacity(n);
             e.data = n;
             e.target = nav.attach(e.obj, n);
+        }
+        if (kind == .textview) {
+            const t = try v.gpa.create(target.Target);
+            t.* = .{ .sink = v.sink, .handle = handle };
+            v.targets.appendAssumeCapacity(t);
+            e.target = textinput.attachDelegate(e.obj, t);
         }
         if (kind == .tabs) {
             const t = try v.gpa.create(target.Target);
@@ -352,13 +383,14 @@ fn index(handle: []const u8) ?usize {
 }
 
 fn free(e: Entry) void {
+    if (e.accessory) |x| objc.release(x);
     if (e.target) |t| switch (e.kind) {
         .list => {
             send(e.stack.?, "setDataSource:", .{@as(?Id, null)});
             send(e.stack.?, "setDelegate:", .{@as(?Id, null)});
             objc.release(t);
         },
-        .navigation, .tabs => {
+        .navigation, .tabs, .textview => {
             send(e.obj, "setDelegate:", .{@as(?Id, null)});
             objc.release(t);
         },

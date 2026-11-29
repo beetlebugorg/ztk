@@ -30,6 +30,8 @@ pub const Kind = enum {
     button,
     @"switch",
     textfield,
+    /// A text view of many lines (`textinput.zig`).
+    textview,
     stack,
     /// An alert or an action sheet (`alert.zig`).
     alert,
@@ -59,6 +61,9 @@ pub const Entry = struct {
     target: ?Id = null,
     /// The Zig state of a list or a navigation stack.
     data: ?*anyopaque = null,
+    /// The target of the row of buttons over the keyboard of a text field
+    /// or a text view (`textinput.zig`).
+    accessory: ?Id = null,
 };
 
 /// Makes the object of a kind. `root` is the root screen of a
@@ -97,7 +102,7 @@ pub fn make(kind: Kind, root: ?Id) Entry {
             pin(content, frame, "widthAnchor", 0);
             e.stack = stack;
         },
-        .list, .alert, .tabs => unreachable,
+        .list, .alert, .tabs, .textview => unreachable,
         .navigation => {
             const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UINavigationController").?, "alloc", .{});
             e.obj = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alloc, "initWithRootViewController:", .{root.?});

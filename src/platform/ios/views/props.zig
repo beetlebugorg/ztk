@@ -110,6 +110,19 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
             objc.call(fn (Id, Sel, bool, bool) callconv(.c) void, o, "setOn:animated:", .{ b, false });
             return true;
         },
+        .textview => {
+            if (eql(prop, "text")) return setText(o, value);
+            if (eql(prop, "font")) {
+                const style = values.textStyle(value) orelse return fail(gpa, out, "bad font \"{s}\": must be body, callout, caption, caption2, footnote, headline, largeTitle, subheadline, title, title2, or title3", .{value});
+                values.setFont(o, style);
+                return true;
+            }
+            if (eql(prop, "editable")) {
+                const b = values.parseBool(value) orelse return badBool(gpa, out, value);
+                send(o, "setEditable:", .{b});
+                return true;
+            }
+        },
         .textfield => {
             if (eql(prop, "text")) return setText(o, value);
             if (eql(prop, "placeholder")) {
@@ -152,7 +165,7 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
     const o = e.obj;
     const str: ?Id = switch (e.kind) {
         .screen, .list => if (eql(prop, "title")) objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "title", .{}) else null,
-        .label, .textfield => if (eql(prop, "text")) objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "text", .{}) else if (e.kind == .textfield and eql(prop, "placeholder")) objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "placeholder", .{}) else null,
+        .label, .textfield, .textview => if (eql(prop, "text")) objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "text", .{}) else if (e.kind == .textfield and eql(prop, "placeholder")) objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "placeholder", .{}) else null,
         .button => if (eql(prop, "text")) objc.call(fn (Id, Sel) callconv(.c) ?Id, buttonConfig(o), "title", .{}) else null,
         else => null,
     };
@@ -160,7 +173,7 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
         out.appendSlice(gpa, objc.utf8(s)) catch return false;
         return true;
     }
-    const known_text = ((e.kind == .screen or e.kind == .list) and eql(prop, "title")) or ((e.kind == .label or e.kind == .textfield or e.kind == .button) and eql(prop, "text")) or (e.kind == .textfield and eql(prop, "placeholder"));
+    const known_text = ((e.kind == .screen or e.kind == .list) and eql(prop, "title")) or ((e.kind == .label or e.kind == .textfield or e.kind == .textview or e.kind == .button) and eql(prop, "text")) or (e.kind == .textfield and eql(prop, "placeholder"));
     if (known_text) return true;
     const b: ?bool = if (e.kind == .@"switch" and eql(prop, "on"))
         objc.call(fn (Id, Sel) callconv(.c) bool, o, "isOn", .{})
