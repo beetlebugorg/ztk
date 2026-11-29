@@ -692,6 +692,18 @@ fn mainHost(init: std.process.Init) !void {
     const style_root = std.fs.path.dirname(path) orelse ".";
     const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
     loadEmojiFont(io, app, init.environ_map.get("ZTK_EMOJI_FONT"));
+    // On Linux with a window, a family name of a script selects an
+    // installed font. The headless backend keeps the built-in faces, so
+    // its output is the same on each machine.
+    const linux = @import("builtin").os.tag == .linux;
+    var sys_fonts: ?*ztk.linux_fonts.SystemFonts = null;
+    if (linux and head == null and app.fonts.system == null) {
+        sys_fonts = ztk.linux_fonts.SystemFonts.init(init.gpa, io, init.environ_map.get("HOME"), init.environ_map.get("XDG_DATA_HOME")) catch null;
+        if (sys_fonts) |s| app.fonts.finder = s.finder();
+    }
+    defer if (linux) {
+        if (sys_fonts) |s| s.deinit();
+    };
     const want_stats = init.environ_map.get("ZTK_FRAME_STATS") != null;
     app.stats.slow_out = err;
     defer app.deinit();

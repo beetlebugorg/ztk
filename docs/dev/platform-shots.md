@@ -122,6 +122,7 @@ The pages of `docs/platforms/windows/` name these pictures. Take each one on Win
 
 | File | Page and section | What to capture |
 |---|---|---|
+| `linux-fonts-light.png` | widgets.md, Text and fonts | The window of the four labels, with the fonts Noto Sans and Liberation installed. Take it with `ztk` and `ztk --dark` in a Wayland session, and crop it to the labels. A headless run uses only the fonts of ztk. |
 | `linux-tray-light.png` | features.md, An icon in the tray | The panel of KDE Plasma with the icon of the script of the section. This picture needs a real desktop. |
 
 ## The other pictures of Android

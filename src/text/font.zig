@@ -3,9 +3,13 @@
 //! scale. The package has three faces: Inter Regular and Bold, and
 //! JetBrains Mono Regular. A family name of a monospace font (see
 //! `isMono`) selects JetBrains Mono, and each other name selects Inter,
-//! where a weight of 600 or more selects Bold. With a text engine of the system (`system.zig`, DirectWrite on
-//! Windows), `get` opens a face of the system for the description, and
-//! the methods of `Font` ask the system for its glyphs and metrics.
+//! where a weight of 600 or more selects Bold. With a finder of the
+//! installed fonts (`fontdir.zig`, the program gives one on Linux), each
+//! other family name first asks the finder for the nearest face of that
+//! family, and the face goes into `faces`. With a text engine of the
+//! system (`system.zig`, DirectWrite on Windows), `get` opens a face of
+//! the system for the description, and the methods of `Font` ask the
+//! system for its glyphs and metrics.
 //! `parseTk` reads the font values of Tk.
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -14,6 +18,8 @@ const num = @import("../base/num.zig");
 const ttf = @import("ttf.zig");
 const system_mod = @import("system.zig");
 pub const System = system_mod.System;
+const fontdir = @import("fontdir.zig");
+pub const Finder = fontdir.Finder;
 
 pub const FontDesc = struct {
     family: []const u8 = "system-ui",
@@ -101,6 +107,10 @@ pub const Fonts = struct {
     /// The text engine of the system, when the platform gives one.
     system: ?System = null,
     cache: std.AutoHashMapUnmanaged(FontKey, *Font) = .empty,
+    /// The installed fonts, when the program gives them.
+    finder: ?Finder = null,
+    /// The number in `faces` of each face of the finder, by its id.
+    found: std.AutoHashMapUnmanaged(u32, u8) = .empty,
     /// The cache of `measure`.
     widths: std.StringHashMapUnmanaged(i32) = .empty,
 
@@ -123,6 +133,7 @@ pub const Fonts = struct {
         var it = f.cache.valueIterator();
         while (it.next()) |v| f.gpa.destroy(v.*);
         f.cache.deinit(f.gpa);
+        f.found.deinit(f.gpa);
         for (f.faces.items) |face| f.gpa.destroy(face);
         f.faces.deinit(f.gpa);
         for (f.fallbacks.items) |face| f.gpa.destroy(face);
@@ -195,6 +206,9 @@ pub const Fonts = struct {
         var idx: usize = if (want_bold and f.faces.items.len > 1) 1 else 0;
         if (isMono(desc.family) and f.faces.items.len > mono_face) idx = mono_face;
         if (idx >= f.faces.items.len) idx = 0;
+        if (f.system == null) if (f.installed(desc)) |hit| {
+            idx = f.faceOf(hit) catch idx;
+        };
         if (f.faces.items.len == 0) return error.NoFont;
         // The size can come from a script, and the scale from a backend.
         const size = num.clampF(desc.size, 0, num.max_font_size);
@@ -209,6 +223,54 @@ pub const Fonts = struct {
         try f.cache.put(f.gpa, key, font);
         if (sys_face == null) try f.link(font);
         return font;
+    }
+
+    /// The family names of the built-in faces. These names keep the
+    /// built-in faces with a finder too.
+    pub fn isBuiltin(family: []const u8) bool {
+        const names = [_][]const u8{ "system-ui", "sans-serif", "monospace", "ui-monospace", "fixed", "inter", "jetbrains mono" };
+        for (names) |n| if (std.ascii.eqlIgnoreCase(family, n)) return true;
+        return false;
+    }
+
+    /// The face of the finder for a description, or null.
+    fn installed(f: *Fonts, desc: FontDesc) ?fontdir.Found {
+        const fd = f.finder orelse return null;
+        if (isBuiltin(desc.family)) return null;
+        return fd.find(desc.family, desc.weight, desc.italic);
+    }
+
+    /// The number in `faces` of a face of the finder. The face is read
+    /// at its first use.
+    fn faceOf(f: *Fonts, hit: fontdir.Found) !usize {
+        if (f.found.get(hit.id)) |k| return k;
+        if (f.faces.items.len >= fallback_base) return error.TooManyFonts;
+        const face = try f.gpa.create(ttf.Face);
+        errdefer f.gpa.destroy(face);
+        face.* = try ttf.Face.initIndex(hit.data, hit.index);
+        try f.found.ensureUnusedCapacity(f.gpa, 1);
+        try f.faces.append(f.gpa, face);
+        const k: u8 = @intCast(f.faces.items.len - 1);
+        f.found.putAssumeCapacity(hit.id, k);
+        return k;
+    }
+
+    /// The family of the face that `get` uses for a description, for
+    /// `font actual`: the name of an installed family as the font has
+    /// it, Inter or JetBrains Mono for the generic names, or else the
+    /// name of the description.
+    pub fn actualFamily(f: *Fonts, desc: FontDesc) []const u8 {
+        if (std.mem.eql(u8, desc.family, "monospace")) return "JetBrains Mono";
+        if (std.mem.eql(u8, desc.family, "system-ui")) return "Inter";
+        if (f.system == null) if (f.installed(desc)) |hit| return hit.family;
+        return desc.family;
+    }
+
+    /// The family names of the installed fonts, sorted, or none.
+    pub fn installedFamilies(f: *Fonts) []const []const u8 {
+        if (f.system != null) return &.{};
+        const fd = f.finder orelse return &.{};
+        return fd.families();
     }
 
     /// True for a family name of a monospace font: `monospace` (the

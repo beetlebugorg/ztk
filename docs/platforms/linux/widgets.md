@@ -43,15 +43,32 @@ ztk::style theme classic
 
 ## Text and fonts
 
-ztk draws the text with its own two fonts: Inter, and JetBrains Mono for `TkFixedFont`. A font family name in a script selects one of the two: a monospace name, such as `monospace`, `Courier`, `Menlo`, or `DejaVu Sans Mono`, selects JetBrains Mono, and each other name selects Inter. A weight of bold selects Inter Bold.
+A font family name in a script selects the installed font of the system with that name. ztk finds the TrueType fonts in `~/.local/share/fonts` (or `$XDG_DATA_HOME/fonts`), `~/.fonts`, `/usr/local/share/fonts`, and `/usr/share/fonts`. The weight and the slant select the nearest face of the family.
 
-<!-- widget: linux-fonts; shot: update -->
+| Font | On Linux |
+|---|---|
+| The default font, `TkDefaultFont` | Inter, the font of ztk. |
+| `monospace`, `TkFixedFont` | JetBrains Mono, the monospace font of ztk. |
+| Each other family | The installed font with that name. |
+| A family that the system does not have | JetBrains Mono for a monospace name such as `Courier`, and Inter for each other name. |
+
 ```tcl
-ttk::label .a -text "Inter, the default font"
-ttk::label .b -text "JetBrains Mono" -font {Courier 12}
-ttk::label .c -text "Inter Bold" -font {Helvetica 12 bold}
-pack .a .b .c -anchor w -padx 16 -pady 4
+ttk::label .a -text "Noto Sans, 14" -font {{Noto Sans} 14}
+ttk::label .b -text "Liberation Serif, italic" -font {{Liberation Serif} 14 italic}
+ttk::label .c -text "Liberation Mono, bold" -font {{Liberation Mono} 14 bold}
+ttk::label .d -text "Inter, the default font"
+pack .a .b .c .d -anchor w -padx 16 -pady 4
 ```
+
+<!-- figure: linux-fonts | Four labels on Linux in Noto Sans, Liberation Serif italic, Liberation Mono bold, and Inter | Three installed fonts of Linux and the default font in labels. -->
+
+`font families` gives the installed families, and `font actual` gives the family of the font that ztk draws:
+
+```tcl
+puts [font actual {{noto sans} 12} -family]
+```
+
+ztk reads a font with TrueType outlines and no variations. A font with CFF outlines (as in many `.otf` files) or a variable font is left out, and its family selects Inter. `ztk --headless` uses only the fonts of ztk, so a headless run gives the same pictures on each machine.
 
 An emoji shows in color when the system has the font Noto Color Emoji. `ZTK_EMOJI_FONT=/path/to/font.ttf` names another color emoji font.
 
