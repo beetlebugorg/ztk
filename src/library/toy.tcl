@@ -1,0 +1,185 @@
+# The native host of the games of the Toys page (docs/toys.md). A game
+# reads its input only through `toy_input NAME STATE`: NAME is left,
+# right, up, down, a, b, or start, and STATE is press or release. The
+# page of the site calls it from the keys, a gamepad, and its touch
+# buttons (docs/site/toys.js). In an app, `App.runScript` loads this file
+# after the main script when `toy_input` exists, and ::ztk::toy::start:
+#
+# - binds the keys of the site: the arrows or W, A, S, and D move, Space
+#   or Z is A, X is B, and Enter is Start;
+# - on a touch screen (`tk touchscreen`), keeps the screen in landscape
+#   and places a d-pad, A, B, and Start over the window, inside
+#   `tk insets`. Each finger gives its own events (<<TouchBegan>>,
+#   <<TouchMoved>>, <<TouchEnded>>), so a finger on the d-pad and a tap
+#   on A work at the same time. A finger that slides over the d-pad
+#   moves its press to the arrow under it;
+# - gives the game its saved state with `toy_restore` and stores
+#   toy(save) at each change, in the file toy.save of the folder of the
+#   app, when the app has the file commands.
+#
+# A press goes to the game when the first holder of a button presses it
+# and a release when the last one lets it go, so a key and a finger on
+# the same button give one press. toy(sfx) and toy(music) have no sound
+# yet.
+# SPDX-License-Identifier: BSD-2-Clause
+
+namespace eval ::ztk::toy {
+    variable keymap {
+        Left left Right right Up up Down down
+        a left d right w up s down A left D right W up S down
+        space a z a Z a x b X b Return start KP_Enter start
+    }
+    # The holders of each button: the count of the keys and fingers on it.
+    variable held
+    array set held {}
+    # The keys that are down, so that a repeat of a key gives no press.
+    variable keys
+    array set keys {}
+    # The button of each finger.
+    variable finger
+    array set finger {}
+    variable ink {pad #2a3140 key #3b4456 lit #5d6b85 mark #e8ecf4}
+}
+
+proc ::ztk::toy::press {name on} {
+    variable held
+    set n [expr {[info exists held($name)] ? $held($name) : 0}]
+    if {$on} {
+        incr n
+        set held($name) $n
+        if {$n == 1} {::toy_input $name press}
+    } elseif {$n > 0} {
+        incr n -1
+        set held($name) $n
+        if {$n == 0} {::toy_input $name release}
+    }
+}
+
+proc ::ztk::toy::key {sym on} {
+    variable keymap
+    variable keys
+    if {![dict exists $keymap $sym]} return
+    if {$on && [info exists keys($sym)]} return
+    if {$on} {set keys($sym) 1} else {
+        if {![info exists keys($sym)]} return
+        unset keys($sym)
+    }
+    press [dict get $keymap $sym] $on
+}
+
+# The arrow of the d-pad at a point of its canvas, or "".
+proc ::ztk::toy::arrow {c x y} {
+    set r [expr {[winfo width $c] / 2.0}]
+    set dx [expr {$x - $r}]
+    set dy [expr {$y - $r}]
+    if {hypot($dx, $dy) < $r * 0.2 || hypot($dx, $dy) > $r * 1.2} {return ""}
+    if {abs($dx) > abs($dy)} {
+        return [expr {$dx < 0 ? "left" : "right"}]
+    }
+    return [expr {$dy < 0 ? "up" : "down"}]
+}
+
+proc ::ztk::toy::finger {id name} {
+    variable finger
+    set old [expr {[info exists finger($id)] ? $finger($id) : ""}]
+    if {$old eq $name} return
+    if {$old ne ""} {press $old 0}
+    if {$name eq ""} {unset -nocomplain finger($id)} else {
+        set finger($id) $name
+        press $name 1
+    }
+    lights
+}
+
+# The buttons that a finger holds are lit.
+proc ::ztk::toy::lights {} {
+    variable finger
+    variable ink
+    set on {}
+    foreach id [array names finger] {lappend on $finger($id)}
+    foreach {c names} {.ztk_toy_pad {left right up down} .ztk_toy_ab {a b} .ztk_toy_start {start}} {
+        if {![winfo exists $c]} continue
+        foreach n $names {
+            $c itemconfigure $n -fill [expr {$n in $on ? [dict get $ink lit] : [dict get $ink key]}]
+        }
+    }
+}
+
+proc ::ztk::toy::pad {} {
+    variable ink
+    set c .ztk_toy_pad
+    canvas $c -width 150 -height 150 -highlightthickness 0 -background [dict get $ink pad]
+    $c create oval 4 4 146 146 -fill [dict get $ink pad] -outline [dict get $ink key] -width 2
+    foreach {n x0 y0 x1 y1} {up 55 8 95 58 down 55 92 95 142 left 8 55 58 95 right 92 55 142 95} {
+        $c create rectangle $x0 $y0 $x1 $y1 -fill [dict get $ink key] -outline "" -tags $n
+    }
+    foreach {pts} {{75 18 65 36 85 36} {75 132 65 114 85 114} {18 75 36 65 36 85} {132 75 114 65 114 85}} {
+        $c create polygon {*}$pts -fill [dict get $ink mark]
+    }
+    bind $c <<TouchBegan>> {::ztk::toy::finger %d [::ztk::toy::arrow %W %x %y]}
+    bind $c <<TouchMoved>> {::ztk::toy::finger %d [::ztk::toy::arrow %W %x %y]}
+    bind $c <<TouchEnded>> {::ztk::toy::finger %d ""}
+    return $c
+}
+
+proc ::ztk::toy::buttons {} {
+    variable ink
+    set c .ztk_toy_ab
+    canvas $c -width 160 -height 110 -highlightthickness 0 -background [dict get $ink pad]
+    $c create oval 86 6 154 74 -fill [dict get $ink key] -outline "" -tags a
+    $c create oval 8 36 76 104 -fill [dict get $ink key] -outline "" -tags b
+    $c create text 120 40 -text A -fill [dict get $ink mark] -font {-size 18 -weight bold}
+    $c create text 42 70 -text B -fill [dict get $ink mark] -font {-size 18 -weight bold}
+    bind $c <<TouchBegan>> {::ztk::toy::finger %d [expr {%x > 80 ? "a" : "b"}]}
+    bind $c <<TouchEnded>> {::ztk::toy::finger %d ""}
+    set s .ztk_toy_start
+    canvas $s -width 72 -height 32 -highlightthickness 0 -background [dict get $ink pad]
+    $s create rectangle 2 2 70 30 -fill [dict get $ink key] -outline "" -tags start
+    $s create text 36 16 -text Start -fill [dict get $ink mark] -font {-size 11}
+    bind $s <<TouchBegan>> {::ztk::toy::finger %d start}
+    bind $s <<TouchEnded>> {::ztk::toy::finger %d ""}
+    return [list $c $s]
+}
+
+# Places the touch buttons inside the insets of the window.
+proc ::ztk::toy::place {} {
+    set i [tk insets .]
+    set l [expr {[dict get $i left] + 12}]
+    set r [expr {[dict get $i right] + 12}]
+    set t [expr {[dict get $i top] + 8}]
+    set b [expr {max([dict get $i bottom], [dict get $i keyboard]) + 12}]
+    ::place .ztk_toy_pad -x $l -rely 1.0 -y -$b -anchor sw
+    ::place .ztk_toy_ab -relx 1.0 -x -$r -rely 1.0 -y -$b -anchor se
+    ::place .ztk_toy_start -relx 1.0 -x -$r -y $t -anchor ne
+    raise .ztk_toy_pad
+    raise .ztk_toy_ab
+    raise .ztk_toy_start
+}
+
+proc ::ztk::toy::save {args} {
+    if {[info commands ::open] eq "" || ![info exists ::toy(save)]} return
+    catch {
+        set f [open toy.save w]
+        puts -nonewline $f $::toy(save)
+        close $f
+    }
+}
+
+proc ::ztk::toy::start {} {
+    bind all <KeyPress> {+::ztk::toy::key %K 1}
+    bind all <KeyRelease> {+::ztk::toy::key %K 0}
+    # The saved state of the last run.
+    if {[info commands ::open] ne "" && [info commands ::toy_restore] ne "" && ![catch {open toy.save} f]} {
+        set data [read $f]
+        close $f
+        if {$data ne ""} {::toy_restore $data}
+    }
+    trace add variable ::toy(save) write ::ztk::toy::save
+    if {![tk touchscreen]} return
+    wm attributes . -orientation landscape
+    pad
+    buttons
+    place
+    lights
+    bind . <<Insets>> {+::ztk::toy::place}
+}

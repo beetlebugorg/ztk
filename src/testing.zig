@@ -80,6 +80,13 @@ pub const Harness = struct {
         _ = try h.eval(text);
     }
 
+    /// Like `init`, with a headless backend that has a touch screen.
+    pub fn initTouch(h: *Harness) !void {
+        try h.init();
+        h.head.touch_screen = true;
+        h.app.platform = h.head.platform();
+    }
+
     /// Like `init`, with a headless backend that has `textContext`, as a
     /// phone backend with a soft keyboard.
     pub fn initSoftKeyboard(h: *Harness) !void {

@@ -1182,6 +1182,7 @@ pub const App = struct {
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => dispatch.handleIn(app, ev, top),
             .touch => |t| {
+                dispatch.touchFinger(app, t, top);
                 var out: [3]event.Event = undefined;
                 for (app.fingers.feed(t, &out)) |p| dispatch.handleIn(app, p, top);
             },
@@ -1315,6 +1316,14 @@ pub const App = struct {
     /// the stack, so the loop can compact. A compact makes the compiled
     /// form invalid, so the parser starts again after the wait.
     pub fn runScript(app: *App, text: []const u8) ztcl.Error!void {
+        try app.runMain(text);
+        // A game of the Toys page reads its input with `toy_input`. The
+        // host of `library/toy.tcl` gives it the keys, and the touch
+        // buttons on a touch screen, as the site does (docs/toys.md).
+        if (app.it.findCommand("toy_input") != null) _ = try app.it.eval(@embedFile("library/toy.tcl") ++ "\n::ztk::toy::start\n");
+    }
+
+    fn runMain(app: *App, text: []const u8) ztcl.Error!void {
         const it = app.it;
         var pos: usize = 0;
         var line: u32 = 1;

@@ -311,8 +311,8 @@ fn applyState(app: *App, w: *Widget, st: *State) void {
 fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error!Value {
     const it = app.it;
     const a = it.alloc();
-    const keys = [_][]const u8{ "-alpha", "-topmost", "-zoomed", "-fullscreen", "-type" };
-    const defaults = [_][]const u8{ "1.0", "0", "0", "0", "" };
+    const keys = [_][]const u8{ "-alpha", "-topmost", "-zoomed", "-fullscreen", "-type", "-orientation" };
+    const defaults = [_][]const u8{ "1.0", "0", "0", "0", "", "any" };
     const index = struct {
         fn of(k: []const u8) ?usize {
             for (keys, 0..) |n, i| if (eq(n, k)) return i;
@@ -335,7 +335,7 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
     }
     if (args.len == 1) {
         const k = try it.str(args[0]);
-        const i = index.of(k) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, or -type", .{k});
+        const i = index.of(k) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, or -orientation", .{k});
         const v = st.prop(keys[i]);
         return .{ .str = try a.dupe(u8, if (v.len > 0 or i == 4) v else defaults[i]) };
     }
@@ -344,11 +344,18 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
     var state_changed = false;
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);
-        const i = index.of(name) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, or -type", .{name});
+        const i = index.of(name) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, or -orientation", .{name});
         // -topmost, -zoomed, and -fullscreen are booleans of Tcl.
         if (i == 1 or i == 3 or (i == 2 and app.platform.vtable.windowZoomed != null)) {
             _ = options.parseBool(try it.str(args[k + 1])) orelse return it.fail("expected boolean value but got \"{s}\"", .{try it.str(args[k + 1])});
             state_changed = true;
+        }
+        // -orientation (a ztk addition): the orientation of the screen
+        // that a phone keeps for the window.
+        if (i == 5) {
+            const v = try it.str(args[k + 1]);
+            const o = std.meta.stringToEnum(plat.Orientation, v) orelse return it.fail("bad orientation \"{s}\": must be any, landscape, or portrait", .{v});
+            if (app.winOf(w)) |win| app.platform.setOrientation(win, o);
         }
         st.setProp(app.gpa, keys[i], try it.str(args[k + 1])) catch return it.memError();
     }
@@ -385,7 +392,7 @@ fn eq(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
 
-const tk_names = "appname, busy, caret, fontchooser, inactive, insets, scaling, useinputmethods, or windowingsystem";
+const tk_names = "appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem";
 
 /// `tk scaling ?number?` and `tk windowingsystem`.
 pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -406,6 +413,11 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         return Value.empty;
+    }
+    if (eq(sub, "touchscreen")) {
+        // `tk touchscreen`: 1 when the backend has a touch screen.
+        if (argv.len != 2) return it.wrongArgs("tk touchscreen");
+        return .{ .int = @intFromBool(app.platform.touch) };
     }
     if (eq(sub, "insets")) {
         // `tk insets ?window?`: the parts of a toplevel under the bars of
