@@ -50,6 +50,7 @@ fn fullConfig(t: std.Target) Config {
     return switch (t.os.tag) {
         .linux => .{ .backends = "wayland,direct,headless", .vulkan = true },
         .macos => .{ .backends = "appkit,headless", .vulkan = false },
+        .ios => .{ .backends = "uikit,headless", .vulkan = false },
         else => .{ .backends = "headless", .vulkan = false },
     };
 }
@@ -79,6 +80,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     // The AppKit backend links the frameworks through the text stubs in
     // `src/sys/macos-stubs`, so a build on each host has it.
     const appkit_on = is_macos and std.mem.indexOf(u8, cfg.backends, "appkit") != null;
+    // The UIKit backend links the frameworks of the iOS SDK of Xcode.
+    const uikit_on = target.result.os.tag == .ios and std.mem.indexOf(u8, cfg.backends, "uikit") != null;
     const vulkan_on = cfg.vulkan;
     const opts = b.addOptions();
     opts.addOptionPathUntracked("repo_root", b.path("."));
@@ -86,6 +89,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     opts.addOption([]const u8, "drop", cfg.drop);
     opts.addOption(bool, "wayland", wayland_on);
     opts.addOption(bool, "appkit", appkit_on);
+    opts.addOption(bool, "uikit", uikit_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
 
     const mod_opts: std.Build.Module.CreateOptions = .{
@@ -118,11 +122,20 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         ztk.linkFramework("CoreText", .{});
         ztk.linkFramework("AppKit", .{});
     }
+    if (uikit_on) {
+        const sdk = std.zig.system.darwin.getSdk(b.allocator, b.graph.io, &target.result) orelse
+            @panic("the UIKit backend needs the iOS SDK of Xcode: set DEVELOPER_DIR to the Developer folder of Xcode");
+        ztk.addSystemFrameworkPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "System/Library/Frameworks" }) });
+        ztk.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/lib" }) });
+        ztk.link_libc = true;
+        ztk.linkSystemLibrary("objc", .{});
+        for ([_][]const u8{ "Foundation", "CoreFoundation", "UIKit", "Metal", "QuartzCore", "CoreGraphics" }) |f| ztk.linkFramework(f, .{});
+    }
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
     ztk.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
 
-    const libc_on = vulkan_on or appkit_on;
+    const libc_on = vulkan_on or appkit_on or uikit_on;
     // The self-hosted backend covers x86-64 Linux. Each other target uses LLVM.
     const use_llvm = libc_on or !is_linux or target.result.cpu.arch != .x86_64;
     return .{
@@ -223,7 +236,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const filter = b.option([]const u8, "test-filter", "Run only the tests whose name has this text");
     const full = fullConfig(target.result);
-    const backends = b.option([]const u8, "backends", "The backends to build, separated by commas: wayland, direct, appkit, headless (default: wayland, direct, and headless on Linux, appkit and headless on macOS, headless elsewhere)") orelse full.backends;
+    const backends = b.option([]const u8, "backends", "The backends to build, separated by commas: wayland, direct, appkit, uikit, headless (default: wayland, direct, and headless on Linux, appkit and headless on macOS, uikit and headless on iOS, headless elsewhere)") orelse full.backends;
     const vulkan_on = b.option(bool, "vulkan", "Build the Vulkan renderer (default: true on Linux)") orelse full.vulkan;
     const strip = b.option(bool, "strip", "Remove the debug sections from the program");
     // `-Ddrop=a,b` leaves out features: the widget classes of
