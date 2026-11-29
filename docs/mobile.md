@@ -1,10 +1,128 @@
 # On phones
 
-ztk has backends for Android and iOS (issues #305 and #306). This page has the parts that a script sees on both: touch, the life of the app, the insets of the screen, the soft keyboard, and the size of text. The two backends give the same events, so one script runs on both. [On Android](android.md) and [On iOS](ios.md) go from a script to an app on each phone.
+A Tk script runs as an app on an Android or iOS phone or tablet. The app fills the screen, and the widgets of Tk and ttk work by touch. The same script runs on a desktop with `ztk main.tcl`, so you can write and try it there first.
+
+This page has the parts that are the same on Android and on iOS: touch, the soft keyboard, the screen, the life of the app, and the saved data. [On Android](android.md) and [On iOS](ios.md) show how to build and run the app on each platform.
 
 ## Touch
 
-The first finger on the screen is the pointer. It gives a `<Motion>` to its point and a press of button 1, then `<B1-Motion>` for each move, then a release of button 1 and a `<Leave>`. A button, a scrollbar, and each binding of button 1 work with no change. Each finger, the first one too, also gives its own events ([Each finger](#each-finger)). A gesture of the system, such as a swipe from the edge or a call, cancels a touch: the press ends with a release and a `<Leave>`, so a grab ends.
+The first finger on the screen is the pointer. A finger down is a press of button 1, a move is `<B1-Motion>`, and a finger up is a release of button 1. So a binding for the mouse works for a finger with no change:
+
+- A tap is a click. A tap on a button, a check button, a radio button, or a tab of a notebook invokes it.
+- A tap on a row of a listbox or a treeview selects the row.
+- A tap on a menubutton or a combobox opens its menu or its list. A tap on an entry of the menu or the list picks it.
+- An option menu of `tk_optionMenu` opens over its button, with the current value under the finger. Slide the finger to an entry and lift it.
+- A drag in an entry or a text widget selects text, as a drag of the mouse does.
+- A drag of the thumb of a scrollbar scrolls the view. The modern theme shows the thumb while the view scrolls and while the pointer is over the scrollbar, so the thumb shows when a finger touches the scrollbar.
+- A drag on a canvas gives `<B1-Motion>` to the bindings of the canvas and of its items.
+
+A gesture of the system, such as a swipe from the edge of the screen or a call, cancels a touch. The press then ends with a release and a `<Leave>`, so a grab and the press of a button end.
+
+### A long press
+
+A finger has no button 3. Make a long press with a timer:
+
+```tcl
+canvas .c -width 300 -height 200 -background white
+pack .c
+bind .c <ButtonPress-1>   {set ::hold [after 500 {long_press %x %y}]}
+bind .c <B1-Motion>       {after cancel $::hold}
+bind .c <ButtonRelease-1> {after cancel $::hold}
+proc long_press {x y} {
+    .c create oval [expr {$x-20}] [expr {$y-20}] \
+        [expr {$x+20}] [expr {$y+20}] -fill orange
+}
+```
+
+### Each finger
+
+Each finger, the first one too, also gives virtual events to the widget where it went down:
+
+| Event | When |
+|---|---|
+| `<<TouchBegan>>` | The finger goes down. |
+| `<<TouchMoved>>` | The finger moves. |
+| `<<TouchEnded>>` | The finger goes up, or the system cancels the touch. |
+
+`%x` and `%y` are the point of the finger in that widget, and `%d` is the number of the finger. The widget keeps the events of a finger when the finger moves out of it. Use these events for two or more fingers at a time, for example for two buttons of a game. This canvas draws a dot under each finger:
+
+```tcl
+canvas .pad -width 300 -height 200 -background white
+pack .pad
+bind .pad <<TouchBegan>> {
+    .pad create oval [expr {%x-15}] [expr {%y-15}] \
+        [expr {%x+15}] [expr {%y+15}] -fill blue -tags f%d
+}
+bind .pad <<TouchMoved>> {.pad moveto f%d [expr {%x-15}] [expr {%y-15}]}
+bind .pad <<TouchEnded>> {.pad delete f%d}
+```
+
+## The soft keyboard
+
+The soft keyboard opens when an entry, a spinbox, a combobox, or a text widget gets the focus. A tap on one of these widgets gives it the focus. The keyboard closes when the focus goes to a widget of another kind, so `focus .` closes it:
+
+```tcl
+ttk::entry .e
+pack .e -padx 20 -pady 20
+bind .e <Return> {focus .}
+```
+
+The keys of the keyboard go to the widget as key events, so the bindings of `<Return>`, `<BackSpace>`, and `<KeyPress>` work. The text that each keyboard types is on [On Android](android.md#the-soft-keyboard) and [On iOS](ios.md#the-soft-keyboard).
+
+## The screen
+
+The window `.` fills the screen. Sizes are in logical pixels: a point on iOS, and a density-independent pixel (dp) on Android. `winfo width .` and `winfo height .` give the size of the screen in logical pixels. `<Configure>` comes to `.` at each change of the size, such as a turn of the phone.
+
+| Command | What it does |
+|---|---|
+| `tk touchscreen` | Gives 1 on a phone or a tablet, and 0 on a desktop. |
+| `wm attributes . -orientation landscape` | Keeps the screen in landscape. The values are `any` (the default), `landscape`, and `portrait`. |
+| `wm attributes . -zoom 1.5` | Makes the content of the window larger. The window keeps its pixels, and its size in logical pixels divides by the factor. The factor is from 0.25 to 8. |
+| `tk insets ?window?` | Gives the parts of a toplevel under the bars of the system and the soft keyboard. |
+
+A desktop keeps the values of `-orientation` and `-zoom` with no effect, so one script runs on both:
+
+```tcl
+if {[tk touchscreen]} {
+    wm attributes . -orientation landscape
+    wm attributes . -zoom 1.5
+}
+```
+
+### Insets
+
+A phone draws the app under its status bar, the bar of the home gesture, a notch or a cutout, and the soft keyboard. `tk insets` gives a dict with `top`, `left`, `bottom`, `right`, and `keyboard`, in logical pixels. `keyboard` is the height of the part of the window under the soft keyboard. `<<Insets>>` comes to the toplevel at each change. On a desktop each value is 0.
+
+This form keeps its widgets inside the insets and above the keyboard:
+
+```tcl
+ttk::frame .main -padding 12
+ttk::label .main.l -text "Name"
+ttk::entry .main.e
+ttk::button .main.ok -text "Save" -command {focus .}
+pack .main.l .main.e .main.ok -fill x -pady 6
+pack .main -fill both -expand 1
+bind .main.e <Return> {focus .}
+bind . <<Insets>> {
+    set i [tk insets .]
+    set bottom [expr {max([dict get $i bottom], [dict get $i keyboard])}]
+    pack configure .main -padx [list [dict get $i left] [dict get $i right]] \
+        -pady [list [dict get $i top] $bottom]
+}
+```
+
+### The size of text
+
+The size of text in the settings of the system (the font size of Android, Dynamic Type of iOS) scales these fonts:
+
+- The named fonts, such as `TkDefaultFont`, and a font of `font create` with a size.
+- The text of the styles, and the sizes in px and pt of a style sheet ([Styling](styling.md)).
+
+A size in a `-font` value, such as `-font {Helvetica 12}`, stays as it is. Use the named fonts for text that must follow the setting. A change of the setting while the app runs goes to the app at once.
+
+### Dark mode
+
+The colors of the themes follow the light or dark mode of the system, also when it changes while the app runs. `ztk::style scheme` gives `light` or `dark`. A rule of a style sheet in `@media (prefers-color-scheme: dark)` gives the colors of the dark scheme ([Styling](styling.md)).
 
 ## The life of the app
 
@@ -12,57 +130,40 @@ The system can stop an app that is not in front. ztk sends these virtual events 
 
 | Event | When |
 |---|---|
-| `<<AppBackground>>` | The app goes to the background. Save the state of the app here: the system can end the app after it with no other event. |
+| `<<AppBackground>>` | The app goes to the background. In the background the app draws no frame. |
 | `<<AppForeground>>` | The app comes back to the front. ztk draws each window again. |
 | `<<LowMemory>>` | The system is short of memory. Drop the data that the app can make again. |
-| `<<AppTerminate>>` | The app ends. |
+| `<<AppTerminate>>` | iOS ends the app while it runs. Android does not send this event. |
+
+The system can end the process of an app in the background with no event. The next launch then runs the script from the start. So save the state of the app at `<<AppBackground>>`, and read it at the start.
+
+### Where to save
+
+`tk appdata` gives a writable folder of the app, and the file commands reach it. On a desktop it gives an empty string. The app copies its files from `ztk bundle` into this folder at each start. So save data in a file with a name of its own, and not in a file of the app.
 
 ```tcl
-bind . <<AppBackground>> {save_state}
-```
-
-On Android, Back sends the app to the background as Home does, and the script goes on. The system can end the process of an app in the background with no event: the next launch runs the script from the start, so a script saves its state in `tk appdata` at `<<AppBackground>>`.
-
-## Insets
-
-A phone draws the app under its status bar, the bar of the home gesture, a notch, and the soft keyboard. `tk insets ?window?` gives the size of each part of a toplevel in logical pixels, and `<<Insets>>` comes to the toplevel at each change:
-
-```tcl
-bind . <<Insets>> {
-    set i [tk insets .]
-    pack configure .main -padx [dict get $i left] \
-        -pady [list [dict get $i top] [expr {max([dict get $i bottom], [dict get $i keyboard])}]]
+set ::count 0
+proc statefile {} {
+    set dir [tk appdata]
+    if {$dir eq ""} {return count.txt}
+    return [file join $dir count.txt]
 }
+if {[file exists [statefile]]} {
+    set f [open [statefile]]
+    set ::count [read -nonewline $f]
+    close $f
+}
+proc save_state {} {
+    set f [open [statefile] w]
+    puts $f $::count
+    close $f
+}
+ttk::button .b -textvariable ::count -command {incr ::count}
+pack .b -padx 40 -pady 40
+bind . <<AppBackground>> save_state
 ```
 
-`tk insets` gives a dict with `top`, `left`, `bottom`, `right`, and `keyboard`, the height of the part of the window under the soft keyboard. On a desktop each value is 0.
-
-## The soft keyboard
-
-The soft keyboard opens at a focus in the entry, the spinbox, the combobox, or the text widget, and types into it.
-
-- On iOS, the keyboard types its text into the widget, its Delete key is BackSpace, and Return is the key Return. The marked text of an input method (Chinese, Japanese, Korean), a swipe, and the corrections of the keyboard do not work yet ([On iOS](ios.md#not-yet)).
-- On Android, the keyboard sends key events: letters, digits, BackSpace, and Enter. A composition (Chinese, Japanese, Korean), a swipe, and a correction do not work yet ([On Android](android.md#not-yet)).
-
-## The size of text
-
-The size of text that the user chose in the settings of the system (the font scale of Android, Dynamic Type of iOS) scales the text of the styles, the sizes in px and pt of a style sheet too, and the named fonts, such as `TkDefaultFont` and a font of `font create` with a size. A size in a `-font` value, such as `-font {Helvetica 12}`, stays as it is. A change of the size of text while the app runs comes to the app at once.
-
-## Each finger
-
-Each finger on the screen gives virtual events to the widget where it began: `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>` (also for a cancel), with `%x` and `%y` in that widget and `%d` the number of the finger. The first finger gives them beside its pointer events, so two fingers can hold two buttons:
-
-```tcl
-bind .pad <<TouchBegan>> {press %d %x %y}
-bind .pad <<TouchEnded>> {release %d}
-```
-
-## The screen
-
-- `tk touchscreen` gives 1 on a phone, else 0.
-- `wm attributes . -orientation landscape` keeps the screen in landscape; `portrait` and `any` (the default) are the other values. A desktop keeps the value, with no effect.
-- `wm attributes . -zoom 1.5` makes the content of the window larger: the window keeps its pixels, and its size in logical pixels divides by the factor (0.25 to 8). A desktop keeps the value, with no effect.
-- `tk appdata` gives a writable folder for the data of the app, which the file commands reach, or an empty string on a desktop.
+These commands need the `file` and `channels` capabilities. An app of `ztk bundle` has them by default.
 
 ## An example: the games of the Toys page
 
@@ -70,15 +171,18 @@ The games of the [Toys](toys.md) page run on a phone with no change, through a h
 
 ```sh
 ztk bundle -o Lamplighter.apk --target aarch64-linux-android \
-    docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
+    docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl \
+    docs/toys/native/toyhost.tcl
+ztk --ios docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl \
+    docs/toys/native/toyhost.tcl
 ```
 
-The same files make the app for iOS, and `ztk --ios` runs it in the iOS Simulator:
+On a touch screen, the host sets the orientation of the game with `-orientation`, and makes the game fill the screen with `-zoom` inside `tk insets`. Each game reads taps, swipes, and drags on its own canvas with the pointer bindings of Tk ([Touch](toys.md#touch)). For a game that does not read touch, the host puts a d-pad, A, B, and Start in the margins beside the game. Each finger holds its own button through `<<TouchBegan>>` and `<<TouchEnded>>`. The game keeps its saved state in `toy.save` in `tk appdata`.
 
-```sh
-ztk --ios docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
-ztk bundle -o Lamplighter.app --target aarch64-ios-simulator \
-    docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
-```
+## Limits
 
-The host gives the game the keys of the site. With `tk touchscreen`, it sets the orientation that the game gives with `-orientation`, and makes the game fill the screen with `-zoom` inside `tk insets`. Each game reads taps, swipes, and drags on its own canvas with the pointer bindings of Tk ([Touch](toys.md#touch)), so the host shows no buttons. For a game that does not read touch, the host places a d-pad, A, B, and Start in the margins beside the game, where each finger holds its own button through `<<TouchBegan>>` and `<<TouchEnded>>`. The game keeps its saved state in `toy.save` of `tk appdata`.
+- A drag in a listbox, a text widget, a canvas, or a treeview does not scroll its view. The drag selects or moves, as with a mouse. Drag the thumb of a scrollbar to scroll.
+- ztk gives no long press, no pinch, and no button 2 or button 3 from a finger. So a binding of `<Button-3>`, such as a popup menu of `tk_popup`, gets no event from a finger. Use a long press, as in [A long press](#a-long-press).
+- The composition of an input method (Chinese, Japanese, and Korean), a word from a swipe on the keyboard, and the corrections of the keyboard do not go to the widget.
+- No virtual event comes at a change of the dark mode. The widgets of the themes change their colors with no script.
+- Native APIs of the phone, such as the location and the sensors, are not available yet.

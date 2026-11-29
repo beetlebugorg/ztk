@@ -241,8 +241,6 @@ A module has its linear memory and the imports of `tk`, which are the Tk command
 
 ## Limits
 
-- The checks of the bindings ran headless on arm64 macOS: 78 checks of the 5 Rust examples and 52 checks of the 4 Go examples, with clicks, drags, and typed text through `ztk::inject`. The JavaScript modules ran on x86-64 Linux with the host script of the demo repository and ztk 1.0.0-beta.3. No check ran on Windows.
-- The bundle commands ran on arm64 macOS for this computer: the program file and the app folder. The bundle for another target was not run with a module.
 - The interface has the widgets and the functions that the example apps use, and a set of common ones. It does not have images, menus, the ttk widgets, text tags, or dialogs yet. `tk.call` reaches them.
 - A typed call for each option is more calls than one script: the spreadsheet makes 406 calls at its start.
 - ztk has no fixed API for the interface yet, so it can change.

@@ -24,7 +24,7 @@ cat <<'T'
 
 ## ztk bundle
 
-`ztk bundle` makes an app for Linux, macOS, Windows, or Android from a script and its files. An Android app has the ztk runtime of `zig build android` ([On Android](android.md)).
+`ztk bundle` makes an app for Linux, macOS, Windows, Android, or iOS from a script and its files. An Android app has the ztk runtime of `zig build android` ([On Android](android.md)), and an iOS app has the ztk program of `zig build runtimes` ([On iOS](ios.md)).
 
 ```text
 T

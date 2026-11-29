@@ -15,6 +15,8 @@ These files are the plan, the task lists, the reviews, and the reports of ztk. T
 | [tk-size.md](tk-size.md) | The measured size of Tk. |
 | [release.md](release.md), [npm.md](npm.md) | The release process and the npm package. |
 | [windows.md](windows.md) | The plan of the Windows backend and the platform interface that it shares with macOS. |
+| [android.md](android.md), [ios.md](ios.md) | The state, the tests, the measures, and the check list for a device of the Android and iOS backends. |
+| [wasm-apps.md](wasm-apps.md) | The runs behind the page of WebAssembly apps. |
 | [widget-pages.md](widget-pages.md) | The shape of a widget page: the fixed size of its screenshot and its live snippet. |
 | [menus.md](menus.md) | The design of the menus: the native menus of macOS and Windows, and the drawn menus of Linux and the web. |
 | [platform-features.md](platform-features.md) | The plan of the platform features in ztk and in ztcl: the rules of the namespaces and of `ztk::has`, the features by priority, and the platform interface for them. |
