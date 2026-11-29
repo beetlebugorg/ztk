@@ -145,6 +145,24 @@ These states are for Wayland. On X11 the window keeps its size.
 
 Wayland has no request to keep a window above the others, so `wm attributes . -topmost 1` keeps the value and does not change the window.
 
+## Screen readers
+
+Orca and the other assistive tools of Linux read the Tk widgets of a window through AT-SPI, the accessibility interface of the desktop on the session bus:
+
+| Widget | Orca reads | The action of AT-SPI |
+|---|---|---|
+| A label | Its text | No action |
+| A button | Its text, and "push button" | Presses the button |
+| A check button, a radio button | Its text, and its state | Changes the state |
+| An entry, a spinbox, a combobox | Its text; the text of an entry with `-show` stays silent | No action |
+| A widget with `-state disabled` | It, and "grayed" | No action |
+
+The window connects to the accessibility bus when a screen reader runs, or when it starts. Orca follows the keyboard focus of Tk, and reads the widgets in the order of the widget tree. A button with an image and no text has no name, so give it a `-text`. To show the widgets to a tool that does not ask for accessibility, such as Accerciser, start the program with `ZTK_ACCESSIBILITY=1`:
+
+```sh
+ZTK_ACCESSIBILITY=1 ztk app.tcl
+```
+
 ## A device with no desktop
 
 The direct backend draws on the framebuffer of the kernel, with no Wayland or X server, for a device such as a panel with a touch screen. It reads the keyboard, the mouse, and the touch panel from `/dev/input`. A touch is button 1.

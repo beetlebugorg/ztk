@@ -22,6 +22,11 @@
 //! (fractional scale) or `wl_surface.set_buffer_scale`. Key repeat runs inside the backend: `wait` and
 //! `poll` use the time of the next repeat.
 //!
+//! A screen reader reads the accessible nodes of the core through the
+//! AT-SPI bridge of `atspi.zig`, which starts when `org.a11y.Status` of
+//! the session bus asks for accessibility, and reads its bus in the same
+//! poll as the socket.
+//!
 //! The pointer has its own event queue and an input thread that reads
 //! it, so the pointer positions reach the render thread while the UI
 //! thread is busy (a drag that the render thread moves). The input
@@ -61,6 +66,7 @@ const dbus = @import("dbus.zig");
 const portal = @import("portal.zig");
 const sni = @import("sni.zig");
 const launcher = @import("launcher.zig");
+const atspi = @import("atspi.zig");
 const xkb = @import("wl/xkb.zig");
 const host = @import("../sys/host.zig");
 const Event = event.Event;
@@ -181,6 +187,9 @@ pub const Options = struct {
     /// The app id of the toplevel. A compositor finds the `.desktop` file
     /// of this name. A bundled app has the name of its program file.
     app_id: []const u8 = "ztk",
+    /// ZTK_ACCESSIBILITY=1: the AT-SPI bridge starts with no request of
+    /// a screen reader.
+    accessibility: bool = false,
 };
 
 /// The renderer of the main window. `auto` uses Vulkan when the device and
@@ -232,6 +241,14 @@ pub const Wayland = struct {
     /// waits for the focus of the window.
     taskbar: plat.Taskbar = .{},
     urgent: bool = false,
+    /// The AT-SPI bridge for screen readers, while one asks for it, and
+    /// the hook of the core that gives the nodes.
+    a11y: ?*atspi.Bridge = null,
+    access_hook: ?plat.AccessTree = null,
+    a11y_watch: bool = false,
+    /// The title of the main window, for the screen readers.
+    title: [255]u8 = undefined,
+    title_len: usize = 0,
     /// True while a surface of the app has the keyboard.
     has_keyboard: bool = false,
     /// The tray icons (StatusNotifierItem), after the first `trayCreate`.
@@ -365,6 +382,8 @@ pub const Wayland = struct {
         for (w.bufs) |b| if (b) |buf| freeBuf(w, buf);
         w.dropIcon();
         w.icon_bufs.deinit(w.gpa);
+        if (w.a11y) |b| b.deinit();
+        w.a11y = null;
         if (vk_on) if (w.gpu) |v| {
             for (w.gbufs) |b| if (b) |gb| w.freeGpuBuf(v, gb);
             v.deinit();
@@ -436,6 +455,8 @@ pub const Wayland = struct {
         .menuDrop = vMenuDrop,
         .taskbarSet = vTaskbarSet,
         .attention = vAttention,
+        .setAccessTree = vSetAccessTree,
+        .accessFocus = vAccessFocus,
     };
 
     /// With a file chooser portal: `tk_getOpenFile` and the others use it.
@@ -503,15 +524,17 @@ pub const Wayland = struct {
             .{ .fd = w.conn.fd, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = w.wake_ui[0], .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (w.a11y) |b| b.conn.fd else -1, .events = linux.POLL.IN, .revents = 0 },
         };
         // The session bus, when the backend reads its SettingChanged signals.
-        if ((w.motion_read or w.look_read or w.tray != null) and !w.bus_wait) if (w.bus) |b| {
+        if ((w.motion_read or w.look_read or w.a11y_watch or w.tray != null) and !w.bus_wait) if (w.bus) |b| {
             pfd[2].fd = b.fd;
         };
-        const r = linux.poll(&pfd, 3, ms);
+        const r = linux.poll(&pfd, 4, ms);
         if (@as(isize, @bitCast(r)) <= 0) return false;
         drainFd(w.wake_ui[0]);
         if (pfd[2].fd >= 0 and pfd[2].revents != 0) w.onBus();
+        if (pfd[3].fd >= 0 and pfd[3].revents != 0) if (w.a11y) |b| b.onReadable();
         if (pfd[0].revents & (linux.POLL.IN | linux.POLL.HUP | linux.POLL.ERR) == 0) return false;
         const got = try w.conn.read();
         if (got & 2 != 0) w.wakeInput();
@@ -862,6 +885,10 @@ pub const Wayland = struct {
         while (end > 0 and end < title.len and title[end] & 0xc0 == 0x80) end -= 1;
         const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
         w.req(top, 2, .{wire.Str{ .s = title[0..end] }});
+        if (top == w.toplevel) {
+            @memcpy(w.title[0..end], title[0..end]);
+            w.title_len = end;
+        }
         w.flush();
     }
 
@@ -1239,6 +1266,7 @@ pub const Wayland = struct {
                 const win = w.topOfSurface(a.uint()) orelse return;
                 w.key_win = if (win == w.window) null else win;
                 w.push(.{ .focus = .{ .window = win, .focused = true } });
+                if (win == w.window) if (w.a11y) |b| b.activate(win, true);
             },
             2 => {
                 w.repeat_key = null;
@@ -1249,6 +1277,7 @@ pub const Wayland = struct {
                 _ = a.uint();
                 const win = w.topOfSurface(a.uint()) orelse return;
                 w.push(.{ .focus = .{ .window = win, .focused = false } });
+                if (win == w.window) if (w.a11y) |b| b.activate(win, false);
             },
             3 => {
                 const serial = a.uint();
@@ -1883,6 +1912,18 @@ pub const Wayland = struct {
             }
         }
         if (w.tray) |*t| w.onTray(bus, t);
+        // A screen reader that starts turns the bridge on.
+        var j: usize = 0;
+        while (j < bus.pending.items.len) {
+            const m = bus.pending.items[j];
+            if (!std.mem.eql(u8, m.member, "PropertiesChanged") or !std.mem.eql(u8, m.path, "/org/a11y/bus")) {
+                j += 1;
+                continue;
+            }
+            _ = bus.pending.orderedRemove(j);
+            defer m.deinit(w.gpa);
+            if (atspi.statusOn(m.body)) w.startA11y();
+        }
         var k: usize = 0;
         while (k < bus.pending.items.len) {
             const m = bus.pending.items[k];
@@ -1931,6 +1972,57 @@ pub const Wayland = struct {
     fn sendLauncher(w: *Wayland) void {
         const bus = w.sessionBus() orelse return;
         launcher.send(w.gpa, bus, w.opts.app_id, w.taskbar, w.urgent) catch {};
+    }
+
+    // ---- Screen readers ----
+
+    /// The hook of the core for the accessible nodes. The bridge starts
+    /// when a screen reader asks for accessibility, at once or later.
+    fn vSetAccessTree(ptr: *anyopaque, hook: plat.AccessTree) void {
+        const w = self(ptr);
+        w.access_hook = hook;
+        w.startA11y();
+    }
+
+    fn vAccessFocus(ptr: *anyopaque, win: *Window, id: u64) void {
+        const w = self(ptr);
+        if (w.a11y) |b| b.focus(win, id);
+    }
+
+    /// Starts the AT-SPI bridge when `org.a11y.Status` asks for it, or with
+    /// `Options.accessibility`. Without the request it watches the status.
+    fn startA11y(w: *Wayland) void {
+        if (w.a11y != null) return;
+        const hook = w.access_hook orelse return;
+        const bus = w.sessionBus() orelse return;
+        if (!w.opts.accessibility and !atspi.enabled(w.gpa, bus)) {
+            if (!w.a11y_watch) {
+                w.a11y_watch = true;
+                bus.addMatch(atspi.status_rule) catch {};
+            }
+            return;
+        }
+        const addr = atspi.busAddress(w.gpa, bus) orelse return;
+        defer w.gpa.free(addr);
+        w.a11y = atspi.Bridge.start(w.gpa, addr, hook, .{ .ctx = w, .list = a11yWindows, .title = a11yTitle, .active = a11yActive }) catch |e| {
+            std.debug.print("ztk: the accessibility bus failed: {s}\n", .{@errorName(e)});
+            return;
+        };
+    }
+
+    fn a11yTitle(ctx: *anyopaque, _: *Window) []const u8 {
+        const w: *Wayland = @ptrCast(@alignCast(ctx));
+        return w.title[0..w.title_len];
+    }
+
+    fn a11yActive(ctx: *anyopaque) ?*Window {
+        const w: *Wayland = @ptrCast(@alignCast(ctx));
+        return if (w.has_keyboard) w.window else null;
+    }
+
+    fn a11yWindows(ctx: *anyopaque, out: *std.ArrayListUnmanaged(*Window), gpa: std.mem.Allocator) void {
+        const w: *Wayland = @ptrCast(@alignCast(ctx));
+        if (w.window) |win| out.append(gpa, win) catch {};
     }
 
     // ---- Tray icons ----
