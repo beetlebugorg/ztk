@@ -20,7 +20,7 @@ These parts of Tk and ztk do not work on Linux, or work in a smaller form. Each 
 
 ## X11
 
-The X11 client has no menus outside the window, no clipboard, no input method, no drags, no tray, and no file dialog of the desktop. It draws at the scale 1 and does not read `Xft.dpi`. Use a Wayland session for these parts.
+The X11 client has no menus outside the window, no clipboard, no input method, no drags, no tray, and no file dialog of the desktop. It reads `Xft.dpi` at the start, and a change of `Xft.dpi` applies at the next start of the app. Use a Wayland session for these parts.
 
 ## The direct backend
 
