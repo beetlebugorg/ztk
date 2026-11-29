@@ -50,14 +50,16 @@ ztk: org.ztk.main ended
 - Each widget of Tk and ttk, drawn with Vulkan or by the CPU renderer of ztk into the window of the activity, at the density of the screen ([The renderer](#the-renderer)).
 - Touch: the first finger is the pointer, so a tap is a click and a drag is a drag ([On phones](mobile.md)).
 - A hardware keyboard, such as the keyboard of the emulator.
-- The life of the app: `<<AppBackground>>` and `<<AppForeground>>` at Home and at the return, with a full draw after the return.
+- The soft keyboard: a focus in an entry or a text widget opens it, and its keys type into the widget as key events. The keyboard shows for the view of the window, and that view is no text editor of Android, so the input method sends keys: Latin letters, digits, Backspace, and Enter work, and a composition does not ([Not yet](#not-yet)).
+- The life of the app: `<<AppBackground>>` and `<<AppForeground>>` at Home and at the return, with a full draw after the return. Back leaves the app as Home does: the activity goes, and the process and the script stay, so the next launch shows the app as it was. After a kill of the process (by the system, or `adb shell am kill`), the next launch runs the script from the start: a script keeps its state in `tk appdata`.
+- A turn of the screen, a new font scale, and the dark mode come to the running app with no new activity: the window gets the new size, the named fonts follow the font scale of the system, and the colors follow the dark mode.
 - `tk insets` and `<<Insets>>` with the status bar, the bar of the home gesture, and the cutout of the screen, from the `WindowInsets` of Android.
 - Each finger as its own events, `wm attributes -orientation` and `-zoom` (through `Activity.setRequestedOrientation` of Java and the density of the window), `tk touchscreen`, and `tk appdata` (the root folder of the app).
 - The games of the [Toys](toys.md) page with no change: `ztk bundle -o Lamplighter.apk --target aarch64-linux-android docs/toys/lamplighter.tcl` gives the game in landscape, filling the screen, with a d-pad, A, B, and Start ([On phones](mobile.md#an-example-the-games-of-the-toys-page)).
 
 ## Not yet
 
-- The soft keyboard: the native activity of Android has no text editor, so the keyboard of the screen does not open. A small text input class in the APK comes next (issue #305).
+- The composition of an input method: the keys of Chinese, Japanese, and Korean, a word from a swipe, and the corrections of the keyboard need a text editor of Android, a small Java class in the APK (issue #305).
 - A run on an arm64 device: the arm64 runtime builds, and the tests ran in the x86-64 emulator. So Vulkan has run only on the software Vulkan of the emulator, and the times of [The renderer](#the-renderer) are not the times of a phone.
 
 ## The renderer
@@ -92,4 +94,4 @@ zig build android -Dtarget=x86_64-linux-android
 tests/android-app.sh zig-out/bin/ztk x86_64-linux-android
 ```
 
-`tests/android-apk.sh` checks the APK writer alone with a native activity in C. `tests/android-touch.sh` checks the place of taps and drags on a canvas under the zoom and a turn, and `tests/android-games.sh` plays the games of the Toys page through `tests/android-device.sh`, which also prints the renderer of the app.
+`tests/android-apk.sh` checks the APK writer alone with a native activity in C. `tests/android-life.sh` checks Home, Back, a turn, the soft keyboard, the font scale, the dark mode, a kill and a launch, and that no ANR came; it changes settings of the system, so it runs only on an emulator. `tests/android-touch.sh` checks the place of taps and drags on a canvas under the zoom and a turn, and `tests/android-games.sh` plays the games of the Toys page through `tests/android-device.sh`, which also prints the renderer of the app.

@@ -80,6 +80,7 @@ pub const ALOOPER_POLL_TIMEOUT = -3;
 pub const ALOOPER_POLL_ERROR = -4;
 pub const ALOOPER_EVENT_INPUT = 1;
 pub extern fn ALooper_prepare(opts: c_int) *ALooper;
+pub extern fn ALooper_forThread() ?*ALooper;
 pub extern fn ALooper_pollOnce(timeout_ms: c_int, out_fd: ?*c_int, out_events: ?*c_int, out_data: ?*?*anyopaque) c_int;
 pub extern fn ALooper_addFd(l: *ALooper, fd: c_int, ident: c_int, events: c_int, callback: ?*const anyopaque, data: ?*anyopaque) c_int;
 pub extern fn ALooper_wake(l: *ALooper) void;
@@ -151,12 +152,15 @@ pub const jni = struct {
     pub const GetObjectClass = 31;
     pub const GetMethodID = 33;
     pub const CallObjectMethodA = 36;
+    pub const CallBooleanMethodA = 39;
     pub const CallIntMethodA = 51;
     pub const CallVoidMethodA = 63;
     pub const GetFieldID = 94;
     pub const GetIntField = 100;
+    pub const GetFloatField = 102;
     pub const GetStaticMethodID = 113;
     pub const CallStaticIntMethodA = 131;
+    pub const NewStringUTF = 167;
     pub const ExceptionCheck = 228;
     // JavaVM
     pub const AttachCurrentThread = 4;

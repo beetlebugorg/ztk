@@ -57,7 +57,7 @@ const Window = plat.Window;
 const Event = event.Event;
 
 /// The commands of the main thread to the ztk thread.
-const Cmd = enum(u8) { start, resume_, pause, stop, destroy, focus_on, focus_off, window_created, window_destroyed, window_resized, redraw, input_created, input_destroyed, content_rect, config, low_memory };
+const Cmd = enum(u8) { start, resume_, pause, stop, destroy, adopt, focus_on, focus_off, window_created, window_destroyed, window_resized, redraw, input_created, input_destroyed, content_rect, config, low_memory };
 
 const ident_cmd = 1;
 const ident_input = 2;
@@ -66,7 +66,15 @@ const frame_us = 16_000;
 pub const Android = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
-    activity: *a.ANativeActivity,
+    /// The activity of now, owned by the ztk thread: null from its
+    /// `onDestroy` to the `onCreate` of the next one (`adopt`).
+    activity: ?*a.ANativeActivity,
+    /// The Java VM of the process, for the thread of ztk.
+    vm: ?*anyopaque,
+    /// The activity of `adopt`, from the main thread, under `mutex`.
+    next_activity: ?*a.ANativeActivity = null,
+    /// The last orientation of `wm attributes`, for each new activity.
+    orientation: plat.Orientation = .any,
     looper: ?*a.ALooper = null,
     /// The pipe of the commands: the main thread writes [1], ztk reads [0].
     pipe: [2]c_int,
@@ -108,6 +116,8 @@ pub const Android = struct {
     stat_sum: i64 = 0,
     stat_max: i64 = 0,
     dark: bool = false,
+    /// The font scale of the system (Configuration.fontScale), for the core.
+    font_scale: f32 = 1,
     /// The root folder of the app, writable (`tk appdata`).
     app_data: []const u8 = "",
     /// The JNI environment of the ztk thread, for `WindowInsets`.
@@ -116,14 +126,25 @@ pub const Android = struct {
     last_insets: [5]i32 = .{ -1, -1, -1, -1, -1 },
     /// The polls send the insets until this time, after a change of the keyboard.
     insets_until_us: i64 = 0,
+    /// The pipe of the requests of the soft keyboard to the main thread.
+    ui_pipe: [2]c_int = .{ -1, -1 },
+    /// The soft keyboard that the core wants: shown or hidden. Under `mutex`.
+    keyboard_on: bool = false,
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, activity: *a.ANativeActivity) !*Android {
         const s = try gpa.create(Android);
         errdefer gpa.destroy(s);
         var fds: [2]c_int = undefined;
         if (std.c.pipe(&fds) != 0) return error.NoPipe;
-        s.* = .{ .gpa = gpa, .io = io, .activity = activity, .pipe = fds, .atlas = Atlas.init(gpa) };
+        s.* = .{ .gpa = gpa, .io = io, .activity = activity, .vm = activity.vm, .pipe = fds, .atlas = Atlas.init(gpa) };
         s.readConfig();
+        // The soft keyboard needs the views of the activity, which only the
+        // main thread may touch: the ztk thread asks through `ui_pipe`.
+        var ui: [2]c_int = undefined;
+        if (std.c.pipe(&ui) == 0) if (a.ALooper_forThread()) |main| {
+            s.ui_pipe = ui;
+            _ = a.ALooper_addFd(main, ui[0], 0, a.ALOOPER_EVENT_INPUT, @ptrCast(&uiCallback), s);
+        };
         return s;
     }
 
@@ -133,17 +154,26 @@ pub const Android = struct {
         s.looper = a.ALooper_prepare(a.ALOOPER_PREPARE_ALLOW_NON_CALLBACKS);
         _ = a.ALooper_addFd(s.looper.?, s.pipe[0], ident_cmd, a.ALOOPER_EVENT_INPUT, null, null);
         // The thread of ztk calls Java for the insets.
-        if (s.activity.vm) |p| {
+        if (s.vm) |p| {
             const vm: *a.JavaVM = @ptrCast(@alignCast(p));
             const f: *const fn (*a.JavaVM, *?*a.JNIEnv, ?*anyopaque) callconv(.c) i32 = @ptrCast(vm.*[a.jni.AttachCurrentThread].?);
             var env: ?*a.JNIEnv = null;
             if (f(vm, &env, null) == 0) s.env = env;
+            // The font scale needs Java.
+            s.readConfig();
         }
+    }
+
+    /// The ztk thread runs.
+    pub fn alive(s: *Android) bool {
+        s.mutex.lockUncancelable(s.io);
+        defer s.mutex.unlock(s.io);
+        return s.running;
     }
 
     /// The ztk thread ended: the callbacks no longer wait for it.
     pub fn detach(s: *Android) void {
-        if (s.env != null) if (s.activity.vm) |p| {
+        if (s.env != null) if (s.vm) |p| {
             const vm: *a.JavaVM = @ptrCast(@alignCast(p));
             const f: *const fn (*a.JavaVM) callconv(.c) i32 = @ptrCast(vm.*[a.jni.DetachCurrentThread].?);
             _ = f(vm);
@@ -163,14 +193,49 @@ pub const Android = struct {
         return @ptrCast(@alignCast(ptr));
     }
 
+    /// Reads the density, the night mode, and (with Java) the font scale.
+    /// A new night mode or font scale goes to the core as `appearance`.
     fn readConfig(s: *Android) void {
         const c = a.AConfiguration_new();
         defer a.AConfiguration_delete(c);
-        a.AConfiguration_fromAssetManager(c, s.activity.assetManager);
+        a.AConfiguration_fromAssetManager(c, (s.activity orelse return).assetManager);
         const d = a.AConfiguration_getDensity(c);
         s.base_scale = if (d > 0 and d < 0xfffe) @as(f32, @floatFromInt(d)) / 160 else 1;
         s.scale = s.base_scale * s.zoom;
-        s.dark = a.AConfiguration_getUiModeNight(c) == a.ACONFIGURATION_UI_MODE_NIGHT_YES;
+        // The night mode of the asset manager stays as it was at the start
+        // of the process, so Java gives it when the thread has Java.
+        const java = s.readJavaConfig();
+        const dark = if (java) |j| j.dark else a.AConfiguration_getUiModeNight(c) == a.ACONFIGURATION_UI_MODE_NIGHT_YES;
+        const fs = if (java) |j| j.font_scale else s.font_scale;
+        const changed = dark != s.dark or fs != s.font_scale;
+        s.dark = dark;
+        s.font_scale = fs;
+        if (changed) std.log.info("config: dark {}, font scale {d:.2}, density {d}", .{ dark, fs, d });
+        if (changed) if (s.window) |w| s.push(.{ .appearance = .{ .window = w } });
+    }
+
+    /// `fontScale` and the night bits of `uiMode` of
+    /// `getResources().getConfiguration()` of the activity, on the ztk thread.
+    fn readJavaConfig(s: *Android) ?struct { font_scale: f32, dark: bool } {
+        const env = s.env orelse return null;
+        const act = s.activity orelse return null;
+        const res = s.jcallObject(act.clazz, "getResources", "()Landroid/content/res/Resources;", &.{.{ .i = 0 }});
+        defer s.jdelete(res);
+        const conf = s.jcallObject(res, "getConfiguration", "()Landroid/content/res/Configuration;", &.{.{ .i = 0 }});
+        defer s.jdelete(conf);
+        if (conf == null) return null;
+        const cls = s.jfn(*const fn (*a.JNIEnv, a.jobject) callconv(.c) a.jobject, a.jni.GetObjectClass)(env, conf);
+        defer s.jdelete(cls);
+        const fid = s.jfn(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jfieldID, a.jni.GetFieldID)(env, cls, "fontScale", "F");
+        if (s.jfailed() or fid == null) return null;
+        const v = s.jfn(*const fn (*a.JNIEnv, a.jobject, a.jfieldID) callconv(.c) f32, a.jni.GetFloatField)(env, conf, fid);
+        if (s.jfailed() or !(v > 0)) return null;
+        const uid = s.jfn(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jfieldID, a.jni.GetFieldID)(env, cls, "uiMode", "I");
+        if (s.jfailed() or uid == null) return null;
+        const ui = s.jfn(*const fn (*a.JNIEnv, a.jobject, a.jfieldID) callconv(.c) i32, a.jni.GetIntField)(env, conf, uid);
+        if (s.jfailed()) return null;
+        // UI_MODE_NIGHT_MASK (0x30) and UI_MODE_NIGHT_YES (0x20).
+        return .{ .font_scale = v, .dark = ui & 0x30 == 0x20 };
     }
 
     // ---- The main thread ----
@@ -193,6 +258,15 @@ pub const Android = struct {
         s.pending_window = w;
         s.mutex.unlock(s.io);
         s.send(if (w != null) .window_created else .window_destroyed, true);
+    }
+
+    /// A new activity of the same process: the ztk thread gets it, and the
+    /// script goes on.
+    pub fn adopt(s: *Android, act: *a.ANativeActivity) void {
+        s.mutex.lockUncancelable(s.io);
+        s.next_activity = act;
+        s.mutex.unlock(s.io);
+        s.send(.adopt, true);
     }
 
     pub fn setInput(s: *Android, q: ?*a.AInputQueue) void {
@@ -290,9 +364,10 @@ pub const Android = struct {
     /// and the display cutout (left, top, right, bottom), and the bottom
     /// of the soft keyboard. Android 11 (API 30) or later.
     fn windowInsets(s: *Android) ?[5]i32 {
-        if (s.env == null or s.activity.sdkVersion < 30) return null;
+        const act = s.activity orelse return null;
+        if (s.env == null or act.sdkVersion < 30) return null;
         const env = s.env.?;
-        const win = s.jcallObject(s.activity.clazz, "getWindow", "()Landroid/view/Window;", &.{.{ .i = 0 }});
+        const win = s.jcallObject(act.clazz, "getWindow", "()Landroid/view/Window;", &.{.{ .i = 0 }});
         defer s.jdelete(win);
         const decor = s.jcallObject(win, "getDecorView", "()Landroid/view/View;", &.{.{ .i = 0 }});
         defer s.jdelete(decor);
@@ -357,7 +432,24 @@ pub const Android = struct {
                 s.ack();
             },
             .stop => s.push(.{ .lifecycle = .{ .state = .background } }),
-            .destroy => s.push(.{ .lifecycle = .{ .state = .terminate } }),
+            // The activity goes (Back, a change that Android does not give
+            // to the app): the process and the script stay, as after Home,
+            // and the next activity of the process comes with `adopt`.
+            .destroy => {
+                s.mutex.lockUncancelable(s.io);
+                s.activity = null;
+                s.mutex.unlock(s.io);
+                s.ack();
+            },
+            .adopt => {
+                s.mutex.lockUncancelable(s.io);
+                s.activity = s.next_activity;
+                s.next_activity = null;
+                s.mutex.unlock(s.io);
+                s.readConfig();
+                s.applyOrientation();
+                s.ack();
+            },
             .focus_on, .focus_off => if (s.window) |w| s.push(.{ .focus = .{ .window = w, .focused = cmd == .focus_on } }),
             .window_created => {
                 s.mutex.lockUncancelable(s.io);
@@ -402,7 +494,7 @@ pub const Android = struct {
                 s.mutex.unlock(s.io);
                 // Android 11 and later: the insets of WindowInsets. The content
                 // rectangle is the whole window of an app that is edge to edge.
-                if (s.env != null and s.activity.sdkVersion >= 30) return s.sendInsets();
+                if (s.env != null and s.activity != null and s.activity.?.sdkVersion >= 30) return s.sendInsets();
                 const n = s.native orelse return;
                 const win = s.window orelse return;
                 const w = a.ANativeWindow_getWidth(n);
@@ -769,13 +861,20 @@ pub const Android = struct {
     /// sensorLandscape (6), or sensorPortrait (7).
     fn vSetOrientation(ptr: *anyopaque, _: *Window, o: plat.Orientation) void {
         const s = self(ptr);
+        s.orientation = o;
+        s.applyOrientation();
+    }
+
+    /// Gives the activity of now the orientation of `wm attributes`; a
+    /// new activity (`adopt`) gets it again.
+    fn applyOrientation(s: *Android) void {
         const env = s.env orelse return;
-        const value: i32 = switch (o) {
+        const value: i32 = switch (s.orientation) {
             .any => -1,
             .landscape => 6,
             .portrait => 7,
         };
-        const act = s.activity.clazz;
+        const act = (s.activity orelse return).clazz;
         const cls = s.jfn(*const fn (*a.JNIEnv, a.jobject) callconv(.c) a.jobject, a.jni.GetObjectClass)(env, act);
         defer s.jdelete(cls);
         const mid = s.jfn(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetMethodID)(env, cls, "setRequestedOrientation", "(I)V");
@@ -785,17 +884,109 @@ pub const Android = struct {
         _ = s.jfailed();
     }
 
+    /// The main thread: a request of the soft keyboard came on `ui_pipe`.
+    fn uiCallback(fd: c_int, _: c_int, data: ?*anyopaque) callconv(.c) c_int {
+        const s: *Android = @ptrCast(@alignCast(data orelse return 0));
+        var b: [16]u8 = undefined;
+        _ = std.c.read(fd, &b, b.len);
+        s.mutex.lockUncancelable(s.io);
+        const on = s.keyboard_on;
+        const act = s.activity;
+        s.mutex.unlock(s.io);
+        if (act) |x| showKeyboard(x, on);
+        return 1;
+    }
+
+    /// Shows or hides the soft keyboard for the view of the window, on the
+    /// main thread. `ANativeActivity_showSoftInput` has no effect on Android
+    /// 13 and later, because no view of the activity has the focus. So the
+    /// decor view of the window gets the focus in touch mode, and
+    /// `InputMethodManager.showSoftInput` shows the keyboard for it. The
+    /// view is no text editor, so the keyboard sends key events.
+    fn showKeyboard(act: *a.ANativeActivity, on: bool) void {
+        const j: MainJni = .{ .env = @ptrCast(@alignCast(act.env orelse return)) };
+        const win = j.object(act.clazz, "getWindow", "()Landroid/view/Window;", &.{});
+        defer j.delete(win);
+        const decor = j.object(win, "getDecorView", "()Landroid/view/View;", &.{});
+        defer j.delete(decor);
+        const name = j.fun(*const fn (*a.JNIEnv, [*:0]const u8) callconv(.c) a.jobject, a.jni.NewStringUTF)(j.env, "input_method");
+        defer j.delete(name);
+        const imm = j.object(act.clazz, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &.{.{ .l = name }});
+        defer j.delete(imm);
+        if (decor == null or imm == null) return;
+        if (on) {
+            j.call(decor, "setFocusableInTouchMode", "(Z)V", &.{.{ .i = 1 }});
+            _ = j.boolean(decor, "requestFocus", "()Z", &.{});
+            _ = j.boolean(imm, "showSoftInput", "(Landroid/view/View;I)Z", &.{ .{ .l = decor }, .{ .i = 0 } });
+        } else {
+            const token = j.object(decor, "getWindowToken", "()Landroid/os/IBinder;", &.{});
+            defer j.delete(token);
+            _ = j.boolean(imm, "hideSoftInputFromWindow", "(Landroid/os/IBinder;I)Z", &.{ .{ .l = token }, .{ .i = 0 } });
+        }
+    }
+
+    /// Calls of Java with the JNIEnv of the main thread. A Java exception
+    /// is cleared and gives null or false.
+    const MainJni = struct {
+        env: *a.JNIEnv,
+
+        fn fun(j: MainJni, comptime T: type, comptime index: usize) T {
+            return @ptrCast(j.env.*[index].?);
+        }
+        fn failed(j: MainJni) bool {
+            if (j.fun(*const fn (*a.JNIEnv) callconv(.c) u8, a.jni.ExceptionCheck)(j.env) == 0) return false;
+            j.fun(*const fn (*a.JNIEnv) callconv(.c) void, a.jni.ExceptionClear)(j.env);
+            return true;
+        }
+        fn delete(j: MainJni, o: a.jobject) void {
+            if (o != null) j.fun(*const fn (*a.JNIEnv, a.jobject) callconv(.c) void, a.jni.DeleteLocalRef)(j.env, o);
+        }
+        fn method(j: MainJni, obj: a.jobject, name: [*:0]const u8, sig: [*:0]const u8) a.jmethodID {
+            if (obj == null) return null;
+            const cls = j.fun(*const fn (*a.JNIEnv, a.jobject) callconv(.c) a.jobject, a.jni.GetObjectClass)(j.env, obj);
+            defer j.delete(cls);
+            const mid = j.fun(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetMethodID)(j.env, cls, name, sig);
+            if (j.failed()) return null;
+            return mid;
+        }
+        fn object(j: MainJni, obj: a.jobject, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) a.jobject {
+            const mid = j.method(obj, name, sig) orelse return null;
+            const r = j.fun(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) a.jobject, a.jni.CallObjectMethodA)(j.env, obj, mid, args.ptr);
+            if (j.failed()) return null;
+            return r;
+        }
+        fn boolean(j: MainJni, obj: a.jobject, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) bool {
+            const mid = j.method(obj, name, sig) orelse return false;
+            const r = j.fun(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) u8, a.jni.CallBooleanMethodA)(j.env, obj, mid, args.ptr);
+            return !j.failed() and r != 0;
+        }
+        fn call(j: MainJni, obj: a.jobject, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) void {
+            const mid = j.method(obj, name, sig) orelse return;
+            j.fun(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) void, a.jni.CallVoidMethodA)(j.env, obj, mid, args.ptr);
+            _ = j.failed();
+        }
+    };
+
     fn vTextInput(ptr: *anyopaque, _: *Window, on: bool, _: geom.Rect) void {
         const s = self(ptr);
         // The view of a native activity is no text editor, so the show is
         // forced (ANATIVEACTIVITY_SHOW_SOFT_INPUT_FORCED).
-        if (on) a.ANativeActivity_showSoftInput(s.activity, 2) else a.ANativeActivity_hideSoftInput(s.activity, 0);
+        if (s.ui_pipe[1] < 0) {
+            const act = s.activity orelse return;
+            if (on) a.ANativeActivity_showSoftInput(act, 2) else a.ANativeActivity_hideSoftInput(act, 0);
+        } else {
+            s.mutex.lockUncancelable(s.io);
+            s.keyboard_on = on;
+            s.mutex.unlock(s.io);
+            const b = [1]u8{1};
+            _ = std.c.write(s.ui_pipe[1], &b, 1);
+        }
         // The window keeps its size when the keyboard opens: the insets
         // go to the core from the next polls.
         s.insets_until_us = s.nowUs() + 1_000_000;
     }
 
     fn vAppearance(ptr: *anyopaque) plat.Appearance {
-        return .{ .dark = self(ptr).dark };
+        return .{ .dark = self(ptr).dark, .font_scale = self(ptr).font_scale };
     }
 };

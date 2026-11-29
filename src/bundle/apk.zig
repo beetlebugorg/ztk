@@ -29,9 +29,10 @@ pub const min_sdk = 29;
 pub const target_sdk = 35;
 
 /// The values of `android:configChanges`: orientation, keyboardHidden,
-/// keyboard, screenSize, smallestScreenSize, screenLayout, uiMode, and
-/// density.
-const config_changes: u32 = 0x80 | 0x20 | 0x10 | 0x400 | 0x800 | 0x100 | 0x200 | 0x1000;
+/// keyboard, screenSize, smallestScreenSize, screenLayout, uiMode,
+/// density, and fontScale: the activity gets the change, and Android does
+/// not make a new one.
+const config_changes: u32 = 0x80 | 0x20 | 0x10 | 0x400 | 0x800 | 0x100 | 0x200 | 0x1000 | 0x40000000;
 /// `@android:style/Theme.NoTitleBar`.
 const theme_no_title: u32 = 0x01030006;
 
@@ -143,7 +144,7 @@ test "apk app: the manifest names the native activity, its library, and the laun
         \\  <uses-sdk android:minSdkVersion(0x0101020c)=29 android:targetSdkVersion(0x01010270)=35>
         \\  <uses-permission android:name(0x01010003)="android.permission.INTERNET">
         \\  <application android:theme(0x01010000)=@0x01030006 android:label(0x01010001)="Demo" android:hasCode(0x0101000c)=false android:extractNativeLibs(0x010104ea)=false>
-        \\    <activity android:label(0x01010001)="Demo" android:name(0x01010003)="android.app.NativeActivity" android:exported(0x01010010)=true android:configChanges(0x0101001f)=0x1fb0>
+        \\    <activity android:label(0x01010001)="Demo" android:name(0x01010003)="android.app.NativeActivity" android:exported(0x01010010)=true android:configChanges(0x0101001f)=0x40001fb0>
         \\      <meta-data android:name(0x01010003)="android.app.lib_name" android:value(0x01010024)="ztk">
         \\      <intent-filter>
         \\        <action android:name(0x01010003)="android.intent.action.MAIN">
