@@ -1,12 +1,18 @@
 //! The commands of the native views of a phone (docs/dev/native-mobile-ui.md).
 //!
-//! Two layers make the API. The low-level command `ztk::ios::_view`
-//! passes each request as a list of words to `Platform.native`, and the
-//! backend checks each word against its fixed tables of kinds and
-//! properties (`platform/ios/views/`). A request names a view by its
-//! handle, a positive integer. The TclOO classes of `native/ios/` wrap
-//! the handles, keep the `-command` scripts, and free a view at
-//! `destroy`; docs/commands/ios.md is their reference.
+//! Two layers make the API. The low-level command `ztk::ios::_view`, or
+//! `ztk::android::_view` on Android, passes each request as a list of
+//! words to `Platform.native`, and the backend checks each word against
+//! its fixed tables of kinds and properties (`platform/ios/views/`,
+//! `platform/android/views/`). A request names a view by its handle, a
+//! positive integer. The TclOO classes of `native/ios/` wrap the handles,
+//! keep the `-command` scripts, and free a view at `destroy`;
+//! docs/commands/ios.md and docs/commands/android.md are their reference.
+//!
+//! The two platforms have the same classes, options, and requests, so
+//! Android loads the scripts of `native/ios/` with the namespace
+//! `ztk::android` in place of `ztk::ios`. A script for both has one UI
+//! file for each platform, and each file uses the names of the other.
 //!
 //! A question of a view, such as the number of rows of a list, needs its
 //! answer at once: `answer` runs `::ztk::ios::_query HANDLE WORD ...` and
@@ -15,13 +21,13 @@
 //!
 //! An event of a view comes from the backend as a `native` event with
 //! the handle and the kind. The core calls `App.on_native`, which this
-//! file sets, and `handleEvent` runs `::ztk::ios::_event` in the global
-//! frame, as a binding of Tk runs. The classes find the object of the
-//! handle and run its `-command`.
+//! file sets, and `handleEvent` runs `::ztk::ios::_event` (or
+//! `::ztk::android::_event`) in the global frame, as a binding of Tk
+//! runs. The classes find the object of the handle and run its `-command`.
 //!
 //! The namespace exists only with a backend that has native views, so a
-//! script on a desktop finds no `ztk::ios` command and checks
-//! `namespace exists ztk::ios`.
+//! script on a desktop finds no `ztk::ios` or `ztk::android` command and
+//! checks `namespace exists ztk::ios`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -31,7 +37,12 @@ const Value = ztcl.Value;
 const App = @import("../app.zig").App;
 const event = @import("../base/event.zig");
 
-/// The scripts of the classes of iOS, in the order of their load: each
+/// The namespace of the native views of this target, or empty for a
+/// target with none.
+const os_name: []const u8 = if (builtin.target.os.tag == .ios) "ios" else if (builtin.target.abi.isAndroid()) "android" else "";
+const view_cmd = "ztk::" ++ os_name ++ "::_view";
+
+/// The scripts of the classes, in the order of their load: each
 /// file uses the classes of the files before it.
 const ios_library = [_][]const u8{
     @embedFile("ios/object.tcl"),
@@ -48,14 +59,15 @@ const ios_library = [_][]const u8{
 /// backend has native views.
 pub fn register(app: *App) !void {
     if (app.platform.vtable.native == null) return;
-    // Android gets its namespace and its classes with its backend.
-    if (comptime builtin.target.os.tag != .ios) return;
+    if (comptime os_name.len == 0) return;
     const it = app.it;
-    try it.register("ztk::ios::_view", cmdView);
+    try it.register(view_cmd, cmdView);
     app.on_native = handleEvent;
     if (app.platform.vtable.nativeQuery) |f| f(app.platform.ptr, .{ .f = answer, .ctx = app });
     for (ios_library) |script| {
-        _ = it.eval(script) catch @panic("a script of src/native/ios/ failed");
+        const text = try forOs(app.gpa, script);
+        defer app.gpa.free(text);
+        _ = it.eval(text) catch @panic("a script of src/native/ios/ failed");
     }
 }
 
@@ -63,10 +75,10 @@ pub fn register(app: *App) !void {
 /// result is the text of the backend, or its error.
 fn cmdView(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
-    if (argv.len < 2) return it.wrongArgs("ztk::ios::_view request ?arg ...?");
+    if (argv.len < 2) return it.wrongArgs(view_cmd ++ " request ?arg ...?");
     const f = app.platform.vtable.native.?;
     var words: [8][]const u8 = undefined;
-    if (argv.len - 1 > words.len) return it.fail("too many words in a request of ztk::ios::_view", .{});
+    if (argv.len - 1 > words.len) return it.fail("too many words in a request of " ++ view_cmd, .{});
     for (argv[1..], 0..) |v, i| words[i] = try it.str(v);
     var out: std.ArrayListUnmanaged(u8) = .empty;
     defer out.deinit(app.gpa);
@@ -83,7 +95,7 @@ fn answer(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []
     var words: [10]Value = undefined;
     if (args.len + 2 > words.len) return false;
     var num: [16]u8 = undefined;
-    words[0] = .{ .str = "::ztk::ios::_query" };
+    words[0] = .{ .str = "::ztk::" ++ os_name ++ "::_query" };
     words[1] = .{ .str = std.fmt.bufPrint(&num, "{d}", .{handle}) catch return false };
     for (args, 0..) |a, i| words[i + 2] = .{ .str = a };
     const saved_frame = it.frame;
@@ -109,6 +121,26 @@ fn answer(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []
 /// Runs `::ztk::ios::_event HANDLE KIND` for an event of a native view.
 fn handleEvent(app: *App, handle: u32, kind: event.NativeEvent) void {
     var buf: [64]u8 = undefined;
-    const script = std.fmt.bufPrint(&buf, "::ztk::ios::_event {d} {s}", .{ handle, @tagName(kind) }) catch return;
+    const script = std.fmt.bufPrint(&buf, "::ztk::" ++ os_name ++ "::_event {d} {s}", .{ handle, @tagName(kind) }) catch return;
     app.callback(script);
+}
+
+/// A script of `native/ios/` for this target: the names of `ztk::ios` and
+/// the error codes `ZTK IOS` become those of the target.
+fn forOs(gpa: std.mem.Allocator, script: []const u8) ![]u8 {
+    if (comptime std.mem.eql(u8, os_name, "ios")) return gpa.dupe(u8, script);
+    return rename(gpa, script);
+}
+
+fn rename(gpa: std.mem.Allocator, script: []const u8) ![]u8 {
+    const a = try std.mem.replaceOwned(u8, gpa, script, "ztk::ios", "ztk::android");
+    defer gpa.free(a);
+    return std.mem.replaceOwned(u8, gpa, a, "ZTK IOS", "ZTK ANDROID");
+}
+
+test "native: the scripts of iOS name the namespace and the errors of Android" {
+    const a = std.testing.allocator;
+    const r = try rename(a, "proc ztk::ios::app {} {error {ZTK IOS NONAV}}");
+    defer a.free(r);
+    try std.testing.expectEqualStrings("proc ztk::android::app {} {error {ZTK ANDROID NONAV}}", r);
 }
