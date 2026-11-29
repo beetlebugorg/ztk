@@ -28,6 +28,7 @@ const usage =
     \\       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
     \\       ztk --android [--device SERIAL] main.tcl [files]   run as an app on an Android emulator or device, with its log here
+    \\       ztk --ios [--device NAME] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --cpu                    use the CPU renderer on Wayland
@@ -48,6 +49,7 @@ const usage =
     \\  --root DIR               the folder of the file commands (default: the paths of the host)
     \\  --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
     \\  --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
+    \\  --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
     \\  --version
     \\  --help, -h               print this text
     \\
@@ -312,10 +314,12 @@ fn mainHost(init: std.process.Init) !void {
     // The Tcl release of the script: --tcl, else ZTCL_TCL, else 9.1, as
     // in the ztcl runner. A bundled app gives its own (`appbin.mount`).
     var tcl_release: ?ztcl.interp.TclVersion = null;
-    // `--android`: the script runs as an app on an Android device
-    // (src/bundle/android_run.zig), with the words of --allow and --tcl.
+    // `--android` and `--ios`: the script runs as an app on an Android
+    // device (src/bundle/android_run.zig) or in the iOS Simulator
+    // (src/bundle/iosrun.zig), with the words of --device, --allow, and --tcl.
     var android = false;
-    var android_device: ?[]const u8 = null;
+    var ios_sim = false;
+    var device: ?[]const u8 = null;
     var allow_text: ?[]const u8 = null;
     var tcl_text: ?[]const u8 = null;
     var i: usize = 1;
@@ -328,9 +332,11 @@ fn mainHost(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--device")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
-            android_device = args[i];
+            device = args[i];
         } else if (std.mem.eql(u8, a, "--mcp")) {
             mcp = true;
+        } else if (std.mem.eql(u8, a, "--ios")) {
+            ios_sim = true;
         } else if (std.mem.eql(u8, a, "--cpu")) {
             force_cpu = true;
         } else if (std.mem.eql(u8, a, "--allow") or std.mem.eql(u8, a, "--root")) {
@@ -425,9 +431,15 @@ fn mainHost(init: std.process.Init) !void {
             break;
         }
     }
+    if (ios_sim) {
+        const main_script = script orelse fail(err, "ztk: --ios needs a script\n", .{});
+        const code = ztk.iosrun.run(io, arena, init.environ_map, .{ .script = main_script, .files = rest, .device = device, .allow = allow_text, .tcl = tcl_text }, err) catch |e| fail(err, "ztk --ios: {s}\n", .{@errorName(e)});
+        err.flush() catch {};
+        std.process.exit(code);
+    }
     if (android) {
         const main_script = script orelse fail(err, "ztk: --android needs a script\n", .{});
-        const code = ztk.android_run.run(io, arena, init.environ_map, .{ .script = main_script, .files = rest, .device = android_device, .allow = allow_text, .tcl = tcl_text }, err) catch |e| fail(err, "ztk --android: {s}\n", .{@errorName(e)});
+        const code = ztk.android_run.run(io, arena, init.environ_map, .{ .script = main_script, .files = rest, .device = device, .allow = allow_text, .tcl = tcl_text }, err) catch |e| fail(err, "ztk --android: {s}\n", .{@errorName(e)});
         err.flush() catch {};
         std.process.exit(code);
     }

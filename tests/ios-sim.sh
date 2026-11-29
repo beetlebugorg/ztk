@@ -106,4 +106,11 @@ kill "$cpid" 2>/dev/null || true
 for want in "ztk-ios: press 200 100" "ztk-ios: finger 0 200 100" "ztk-ios: release 200 100"; do
     grep -q "$want" "$clog" || { echo "ios-sim.sh: no line \"$want\"" >&2; exit 1; }
 done
+
+# ztk --ios: the script runs in the same simulator, and its output comes
+# to the terminal.
+rlog=zig-out/ios-sim/run.txt
+ZTK_IOS_NO_OPEN=1 zig-out/bin/ztk --ios --device "$udid" tests/ios/run.tcl tests/ios/main.tcl >"$rlog" 2>&1
+grep -q "ztk-ios: run 1" "$rlog" || { echo "ios-sim.sh: ztk --ios gave no line of the script; the output:" >&2; cat "$rlog" >&2; exit 1; }
+grep "ztk-ios:" "$rlog"
 echo "simulator: $name ($udid), screenshot: $shot"

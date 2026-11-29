@@ -44,6 +44,22 @@ The iOS 27 SDK gives the stubs (`.tbd`) of libSystem, libobjc, and the framework
 | `ztk bundle -o Name.ipa` | yes | no: it fails, because the .ipa needs `codesign` |
 | The Simulator, and an install on a device | yes, with Xcode | no |
 
+## Run a script in the Simulator
+
+On a Mac with Xcode, `ztk --ios [--device NAME] main.tcl [files]` runs the script as an iOS app in the iOS Simulator, in the shape of `ztk --android` ([On Android](../android.md)):
+
+```sh
+zig build runtimes -Druntime-targets=aarch64-ios-simulator   # once, with DEVELOPER_DIR set
+zig-out/bin/ztk --ios app.tcl
+```
+
+- The app has the script as its main script and the files after it, as `ztk bundle` has them. `--allow` and `--tcl` go to the app as for `ztk bundle`.
+- The app has the id `org.ztk.run.NAME`, for the name of the script, and it goes to `$TMPDIR/ztk-ios/NAME.app`.
+- The simulator is the one of `--device` (a name or a UDID), else the one of `ZTK_IOS_SIMULATOR`, else a booted iPhone, else the first iPhone of the newest iOS runtime, which `ztk` boots. `ztk` opens the Simulator app; `ZTK_IOS_NO_OPEN=1` leaves it closed.
+- The output of the script comes to the terminal until the app ends. The exit code is 0 when the app ends, and 1 for an error of `ztk` or of `simctl`: `simctl` does not give the exit code of the app.
+- When `DEVELOPER_DIR` is not set and `xcode-select` gives the command line tools, the `simctl` commands get the developer folder of `/Applications/Xcode.app`.
+- A device is not yet a target of `--ios`.
+
 ## How it starts
 
 The start code of Zig 0.17 makes a `std.Io.Threaded` for `main(init)`, and `Threaded` does not compile for iOS. On iOS, the parameter of `main` is `std.process.Init.Minimal`, and `uikit.run` starts `UIApplicationMain`. When the first scene connects, the scene delegate runs the body of the program from the run loop, with the `Io` of `ztcl.procio` (libc). The body ends the process with its exit code.
