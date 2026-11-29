@@ -4,9 +4,11 @@
 # the site with the web build, opens the landing page, and makes each
 # card go live. Each card must run its script, and its first frame must
 # equal its poster (the screenshot in docs/site/shots, scale 2): at most 2
-# levels in each channel, in all but 0.5 % of the pixels. The demo card
-# gets a click on Count and typed text, and the gallery card gets a click
-# on a checkbutton.
+# levels in each channel, in all but 0.5 % of the pixels. The poster of
+# the card desk-spreadsheet (the row "On the desktop") is the shot
+# spreadsheet. The demo card gets a click on Count and typed text, the
+# gallery card gets a click on a checkbutton, and the spreadsheet of the
+# row gets the value 500 in B2 and the formula =B2*2 in B8.
 # The size check then opens the playground with each example and the
 # landing page at the window sizes 1440x900, 1280x800, and 390x844 and
 # at devicePixelRatio 1, 2, and 3, in light and dark. Each canvas must
@@ -59,7 +61,7 @@ for item in live:
     if state != "1":
         print(f"FAIL ({scheme}): the card {name} did not go live ({state})"); fail = 1; continue
     web = Image.open(io.BytesIO(base64.b64decode(r["png"][name].split(",", 1)[1]))).convert("RGB")
-    ref = Image.open(f"{shots}/{name}-{scheme}.png").convert("RGB")
+    ref = Image.open(f"{shots}/{name.removeprefix('desk-')}-{scheme}.png").convert("RGB")
     if web.size != ref.size:
         print(f"FAIL ({scheme}): {name}: the size {web.size} is not the poster size {ref.size}"); fail = 1; continue
     a, b = web.load(), ref.load()
@@ -74,7 +76,7 @@ for item in live:
     fail |= not ok
     print(("ok" if ok else "FAIL") + f" ({scheme}): {name} is live and equals its poster: {share*100:.3f} % of the pixels differ by more than 2 levels, worst {worst}")
 c = r.get("checks", {})
-for key, want in (("count", "1"), ("name", None), ("notify", "1")):
+for key, want in (("count", "1"), ("name", None), ("notify", "1"), ("sheet", "500 =B2*2 1000")):
     got = c.get(key)
     ok = got is not None and (want is None and got.endswith("Ada") or got == want)
     fail |= not ok

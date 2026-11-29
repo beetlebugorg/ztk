@@ -56,21 +56,35 @@ document.addEventListener("DOMContentLoaded", () => {
     <p class="eyebrow">What it is</p>
     <h2>One Tk script, on every screen.</h2>
     <p class="lede">The same script runs as a native app on Linux, macOS, Windows, the web, iOS, and Android.</p>
-    <figure class="hero-shot">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/shots/hero-dark.png">
-        <img src="assets/shots/hero-light.png" width="830" height="440" alt="One script, three screens: the game Lamplighter on its title screen, in a desktop window, on an iPhone in the iOS Simulator, and on an Android phone, both phones in landscape.">
-      </picture>
-      <figcaption>One script, three screens: the game Lamplighter, <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/toys/native/lamplighter.tcl"><code>docs/toys/native/lamplighter.tcl</code></a>, on a desktop, iOS, and Android.</figcaption>
+    <figure class="hero-shot hero-live" data-calm="poster">
+      <div class="hl-stage">
+        <div class="ld-win hl-win">
+          <div class="ld-wbar"><span class="ld-wtitle">Lamplighter</span><span class="ld-wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></span></div>
+          <!-- live: toy-lamplighter -->
+        </div>
+        <div class="hl-phones">
+          <div class="hl-phone"><img src="assets/shots/ios-toy-lamplighter.png" width="1174" height="540" alt="Lamplighter on an iPhone in the iOS Simulator, in landscape, on its title screen." loading="lazy"></div>
+          <div class="hl-phone"><img src="assets/shots/android-toy-lamplighter.png" width="1200" height="540" alt="Lamplighter on an Android phone in the emulator, in landscape, on its title screen." loading="lazy"></div>
+        </div>
+      </div>
+      <figcaption>One script, three screens: the game Lamplighter, <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/toys/native/lamplighter.tcl"><code>docs/toys/native/lamplighter.tcl</code></a>. The window runs live in this page. The phones are screenshots of iOS and Android.</figcaption>
     </figure>
     <h3 class="feat-group">On the desktop</h3>
     <div class="desk-row">
-      <figure class="sheet">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/shots/desk-spreadsheet-dark.png">
-          <img src="assets/shots/desk-spreadsheet-light.png" width="776" height="548" alt="The Spreadsheet example in a window: a formula bar, Undo, Copy, and Paste buttons, number formats, and a grid of costs by quarter with totals and percent shares." loading="lazy">
-        </picture>
-        <figcaption>A spreadsheet with 10,000 rows and formulas: <a href="https://github.com/beetlebugorg/ztk/blob/main/examples/spreadsheet.tcl"><code>examples/spreadsheet.tcl</code></a>.</figcaption>
+      <figure class="sheet desk-live" data-example="spreadsheet" data-key="desk-spreadsheet" data-calm="poster">
+        <div class="desk-stage">
+          <div class="ld-win desk-win">
+            <div class="ld-wbar"><span class="ld-wtitle">Spreadsheet</span><span class="ld-wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></span></div>
+            <div class="frame">
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/shots/spreadsheet-dark.png">
+                <img src="assets/shots/spreadsheet-light.png" width="720" height="470" alt="The Spreadsheet example: a formula bar, Undo, Copy, and Paste buttons, number formats, and a grid of costs by quarter with totals and percent shares." loading="lazy">
+              </picture>
+              <button type="button" class="desk-run" hidden>Run it live</button>
+            </div>
+          </div>
+        </div>
+        <figcaption>A spreadsheet with 10,000 rows and formulas: <a href="https://github.com/beetlebugorg/ztk/blob/main/examples/spreadsheet.tcl"><code>examples/spreadsheet.tcl</code></a>. It runs live in this page: click a cell and type a value or a formula such as <code>=sum(B2:B7)</code>.</figcaption>
       </figure>
       <figure class="pair">
         <picture>
@@ -426,7 +440,12 @@ document.addEventListener("DOMContentLoaded", () => {
 // (WebAssembly, with WebGPU or WebGL 2) when it scrolls into view, or at the first tap
 // on a touch screen. The screenshot is the poster until the first frame.
 // The page compiles the module one time; each card has its own instance.
-const cards = [...document.querySelectorAll(".shot[data-example]")];
+// The spreadsheet of the row "On the desktop" (.desk-live) is a card in a
+// window frame. Its key is data-key, and its canvas follows the width of
+// the frame. With reduced motion, it starts only at its button Run.
+const cards = [...document.querySelectorAll(".shot[data-example], .desk-live[data-example]")];
+const key = (card) => card.dataset.key || card.dataset.example;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const params = new URLSearchParams(location.search);
 const base = new URL("play/", location.href);
 let lib = null;
@@ -435,7 +454,7 @@ const load = () => lib ??= (globalThis.ztkDocsModule ??= import(new URL("ztk.js"
 const text = async (u) => { const r = await fetch(u); return r.ok ? r.text() : null; };
 const handles = {};
 async function live(card) {
-  if (card.dataset.live) return handles[card.dataset.example];
+  if (card.dataset.live) return handles[key(card)];
   card.dataset.live = "loading";
   const name = card.dataset.example;
   const frame = card.querySelector(".frame");
@@ -454,9 +473,13 @@ async function live(card) {
     box.className = "frame live";
     const holder = document.createElement("div");
     holder.className = "live-canvas";
-    holder.style.width = shown.width + "px";
-    holder.style.height = shown.height + "px";
     const canvas = document.createElement("canvas");
+    // The canvas of a card in a window frame follows the width of the
+    // frame (site.css), so only the card of a grid has a fixed holder.
+    if (!card.classList.contains("desk-live")) {
+      holder.style.width = shown.width + "px";
+      holder.style.height = shown.height + "px";
+    }
     canvas.style.width = shown.width + "px";
     canvas.style.height = shown.height + "px";
     canvas.setAttribute("aria-label", `The example ${name}, running live`);
@@ -490,7 +513,7 @@ async function live(card) {
     edit.textContent = "Open in the playground";
     det.append(sum, edit, pre);
     cap.appendChild(det);
-    handles[name] = h;
+    handles[key(card)] = h;
     return h;
   } catch (e) {
     card.dataset.live = "failed";
@@ -501,12 +524,12 @@ const coarse = matchMedia("(pointer: coarse)").matches;
 if (params.has("livetest")) {
   // The test of tests/site.sh: each card goes live, then gets a click, typed text, or a toggle.
   window.ztkLive = Promise.all(cards.map(live)).then(async () => {
-    const out = { live: cards.map((c) => c.dataset.example + ":" + c.dataset.live), png: {}, checks: {} };
+    const out = { live: cards.map((c) => key(c) + ":" + c.dataset.live), png: {}, checks: {} };
     out.geom = {};
     for (const [name, h] of Object.entries(handles)) {
       out.png[name] = h.snapshot();
       const r = h.canvas.getBoundingClientRect();
-      const poster = document.querySelector(`.shot[data-example="${name}"]`).dataset.poster.split("x").map(Number);
+      const poster = cards.find((c) => key(c) === name).dataset.poster.split("x").map(Number);
       out.geom[name] = { css: [r.width, r.height], store: [h.canvas.width, h.canvas.height], dpr: devicePixelRatio, poster };
     }
     const at = (h, path) => h.eval(`list [expr {[winfo rootx ${path}] + 6}] [expr {[winfo rooty ${path}] + 6}]`).result.split(" ").map(Number);
@@ -529,6 +552,32 @@ if (params.has("livetest")) {
       h.frame(performance.now());
       out.checks.name = h.eval(".name get").result;
     }
+    if (handles["desk-spreadsheet"]) {
+      // The spreadsheet of the row "On the desktop": a click on B2, a
+      // typed value, and a typed formula in the empty cell B8 that uses it.
+      const h = handles["desk-spreadsheet"];
+      const input = h.canvas.parentElement.parentElement.querySelector("textarea");
+      const cell = (r, c) => {
+        const [x, y] = h.eval(`list [expr {[winfo rootx .c] + round($ss::X(${c}) - [.c canvasx 0]) + 8}] [expr {[winfo rooty .c] + $ss::HH + ${r} * $ss::RH - round([.c canvasy 0]) + 6}]`).result.split(" ").map(Number);
+        const r0 = h.canvas.getBoundingClientRect();
+        const k = r0.width / (h.canvas.width / (Number(params.get("livescale")) || devicePixelRatio));
+        const o = { clientX: r0.left + x * k, clientY: r0.top + y * k, button: 0, pointerId: 1, bubbles: true };
+        for (const t of ["pointermove", "pointerdown", "pointerup"]) h.canvas.dispatchEvent(new PointerEvent(t, o));
+        h.frame(performance.now());
+      };
+      const type = (text) => {
+        input.value = text;
+        input.dispatchEvent(new InputEvent("input", { data: text }));
+        h.frame(performance.now());
+        for (const t of ["keydown", "keyup"]) input.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", bubbles: true }));
+        h.frame(performance.now());
+      };
+      cell(1, 1);
+      type("500");
+      cell(7, 1);
+      type("=B2*2");
+      out.checks.sheet = h.eval("list $ss::raw(B2) $ss::raw(B8) $ss::val(B8)").result;
+    }
     if (handles.gallery) {
       const h = handles.gallery;
       click(h, ".cols.left.checks.body.notify");
@@ -540,13 +589,23 @@ if (params.has("livetest")) {
     document.body.appendChild(pre);
   });
 } else if (typeof WebAssembly === "object" && "IntersectionObserver" in window) {
+  // A card of data-calm="poster" shows its button Run on a touch screen
+  // and with reduced motion, and then starts only at that button.
+  const wait = (c) => coarse || (calm && c.dataset.calm === "poster");
+  for (const c of cards) {
+    const run = c.querySelector(".desk-run");
+    if (run && wait(c)) {
+      run.hidden = false;
+      run.addEventListener("click", (e) => { e.preventDefault(); run.hidden = true; live(c); });
+    }
+  }
   if (coarse) {
     for (const c of cards) c.querySelector(".frame").addEventListener("click", (e) => { if (!c.dataset.live) { e.preventDefault(); live(c); } });
   } else {
     const io = new IntersectionObserver((es) => {
       for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); live(e.target); }
     }, { rootMargin: "200px" });
-    for (const c of cards) io.observe(c);
+    for (const c of cards) if (!wait(c)) io.observe(c);
   }
 }
 </script>

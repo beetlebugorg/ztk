@@ -1044,6 +1044,10 @@ class Demo {
 
 const demos = [...document.querySelectorAll("figure.live-demo")].map((f) => new Demo(f));
 const touch = matchMedia("(pointer: coarse)").matches;
+// With reduced motion, a snippet inside an element of data-calm="poster"
+// keeps its poster until a click, as on a touch screen.
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const waits = (d) => touch || (calm && Boolean(d.fig.closest('[data-calm="poster"]')));
 if (params.has("snippettest")) {
   // The test of tests/site.sh: each demo goes live, then the first demo
   // gets an edit and a run with the state of its old window.
@@ -1108,7 +1112,7 @@ if (params.has("snippettest")) {
       d.visible = e.isIntersecting;
       if (!d.visible) continue;
       if (d.h) d.tick();
-      else if (!touch && !d.fig.dataset.live) d.run();
+      else if (!waits(d) && !d.fig.dataset.live) d.run();
     }
   }, { rootMargin: "200px" });
   for (const d of demos) {
