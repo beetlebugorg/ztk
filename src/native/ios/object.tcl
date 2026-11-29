@@ -69,7 +69,10 @@ oo::class create ztk::ios::Object {
         }
         foreach {opt value} $args {
             set opt [my _option $opt]
-            if {$opt ni {-command -changecommand}} {
+            if {$opt eq "-accessory"} {
+                # The backend reads one label on each line.
+                ztk::ios::_view set $H accessory [join $value \n]
+            } elseif {$opt ni {-command -changecommand -accessorycommand}} {
                 ztk::ios::_view set $H [string range $opt 1 end] $value
             }
             dict set Opts $opt $value
@@ -100,6 +103,15 @@ oo::class create ztk::ios::Object {
             uplevel #0 [list {*}[dict get $Opts $opt] [self]]
         }
     }
+    # A question of the view: a tap on a button of the row over the
+    # keyboard runs -accessorycommand with the object and the label.
+    method _query {what args} {
+        if {$what eq "accessory" && [dict exists $Opts -accessorycommand] && [dict get $Opts -accessorycommand] ne ""} {
+            set label [lindex [dict get $Opts -accessory] [lindex $args 0]]
+            uplevel #0 [list {*}[dict get $Opts -accessorycommand] [self] $label]
+        }
+        return ""
+    }
     # Sends the action of a control, as a tap does (for tests).
     method invoke {} {
         ztk::ios::_view send $H
@@ -107,5 +119,5 @@ oo::class create ztk::ios::Object {
     }
     # The methods with a leading underscore are for the other classes of
     # ztk::ios, and stay out of the reference. export follows the methods.
-    export _handle _event
+    export _handle _event _query
 }

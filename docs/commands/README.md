@@ -65,6 +65,7 @@ These classes make the native views of UIKit. The namespace exists only in an ap
 - [`ztk::ios::Button`](ios/button.md): makes a button (`UIButton` with a configuration of iOS 15) that runs a script at a tap.
 - [`ztk::ios::Switch`](ios/switch.md): makes an on and off switch (`UISwitch`).
 - [`ztk::ios::TextField`](ios/textfield.md): makes a field of one line of text (`UITextField`) with a rounded border.
+- [`ztk::ios::TextView`](ios/textview.md): makes a text of many lines that the user edits (`UITextView`), which grows with its text.
 - [`ztk::ios::Stack`](ios/stack.md): makes a row or a column of views (`UIStackView`).
 
 ## Android

@@ -46,6 +46,7 @@ $OBJECT METHOD ?ARG ...?
 | `value for "-X" missing` | `configure` has an option with no value. |
 | `expected boolean value but got "X"` | A boolean option has another value. |
 | `bad kind "tabs": must be alert, button, label, list, navigation, screen, stack, switch, or textfield` | `ztk::android::TabScreen`: the class exists, and the backend of Android has no tab screen. |
+| `bad kind "textview": must be ...` | `ztk::android::TextView`: the class exists, and the backend of Android has no text view. The options `-accessory` and `-accessorycommand` and the methods `focus` and `blur` of a text field give an error there too. |
 | `invalid command name "ztk::android::..."` | The program is not an app on Android. |
 
 ## Platforms
