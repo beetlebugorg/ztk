@@ -24,6 +24,8 @@
 //!   tab HANDLE CHILD TITLE SYMBOL  puts a screen or a stack in the next tab
 //!   set HANDLE accessory LABELS    the row of buttons over the keyboard
 //!   focus HANDLE / blur HANDLE     gives or takes the keyboard focus
+//!   search HANDLE TEXT             types TEXT in the search field of a list
+//!   move HANDLE FS FR TS TR        asks the script about a move of a row
 //!   button HANDLE LABEL STYLE  adds a button to an alert
 //!   present HANDLE         shows an alert
 //!   press HANDLE INDEX     closes an alert as a tap on a button does
@@ -38,6 +40,7 @@
 //!   alert.zig    alerts and action sheets
 //!   tabs.zig     the tab screen
 //!   textinput.zig  the text view, the row over the keyboard, the focus
+//!   search.zig   the search field of a list
 //!   props.zig    the properties of each kind
 //!   target.zig   the actions of the controls, as `native` events
 //!   values.zig   booleans, text styles, and colors of the system
@@ -63,6 +66,7 @@ const nav = @import("nav.zig");
 const alert = @import("alert.zig");
 const tabs = @import("tabs.zig");
 const textinput = @import("textinput.zig");
+const search = @import("search.zig");
 const msg = @import("msg.zig");
 const NativeQuery = @import("../../platform.zig").NativeQuery;
 
@@ -255,6 +259,20 @@ pub const Views = struct {
             const i = std.fmt.parseInt(usize, args[2], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[2]});
             return alert.press(gpa, a, e.obj, i, out);
         }
+        if (eql(op, "search") or eql(op, "move")) {
+            if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            const l: *list.List = @ptrCast(@alignCast(e.data.?));
+            if (eql(op, "search")) {
+                if (args.len != 3) return error.Usage;
+                search.enter(l, args[2]);
+                return true;
+            }
+            if (args.len != 6) return error.Usage;
+            var n: [4]isize = undefined;
+            for (args[2..6], &n) |w, *x| x.* = std.fmt.parseInt(isize, w, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{w});
+            list.moved(l, .{ n[0], n[1] }, .{ n[2], n[3] });
+            return true;
+        }
         if (eql(op, "focus") or eql(op, "blur")) {
             if (args.len != 2) return error.Usage;
             if (e.kind != .textfield and e.kind != .textview) return fail(gpa, out, "\"{s}\" is not a text field or a text view", .{handle});
@@ -280,7 +298,7 @@ pub const Views = struct {
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, blur, button, cell, destroy, focus, get, new, pop, present, press, push, reload, root, select, send, set, swipe, swipeactions, or tab", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, blur, button, cell, destroy, focus, get, move, new, pop, present, press, push, reload, root, search, select, send, set, swipe, swipeactions, or tab", .{op});
     }
 
     /// `new KIND ?ROOT?`: makes a view and gives its handle.

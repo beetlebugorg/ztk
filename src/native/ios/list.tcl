@@ -3,8 +3,10 @@
 #
 # A list screen is a table of rows in sections, as the lists of Settings
 # and Mail. Its data source is a set of methods that a subclass
-# overrides: sections, rows, title, cell, select, and for the swipe
-# actions of a row, actions and swiped. UIKit asks only for
+# overrides: sections, rows, title, cell, select, for the swipe actions
+# of a row actions and swiped, for a search field (-search 1) search, and
+# for the reorder of rows in the editing mode (-editing 1) movable and
+# move. UIKit asks only for
 # the rows on the screen, and src/native/command.zig runs each question
 # at once through ztk::ios::_query. The method cell gets one cell object,
 # the same for each row: it changes the row that UIKit asks for, and it
@@ -33,7 +35,7 @@ oo::class create ztk::ios::ListScreen {
         } else {
             set rest $args
         }
-        next list {-title {} -style insetGrouped} {-title} {*}$rest
+        next list {-title {} -style insetGrouped -search 0 -editing 0} {-title -editing} {*}$rest
         set Cell [ztk::ios::Cell new [self]]
     }
     destructor {
@@ -69,6 +71,27 @@ oo::class create ztk::ios::ListScreen {
     method actions {section row} { return {} }
     # Runs at a tap on a swipe action, with its label.
     method swiped {section row label} {}
+    # Runs at each change of the text of the search field (-search 1).
+    # The method filters the rows and calls reload.
+    method search {text} {}
+    # 1 when the user can drag the row in the editing mode (-editing 1).
+    method movable {section row} { return 0 }
+    # Runs when the user drops a row at another place. The method moves
+    # the row in its data; UIKit has moved it on the screen.
+    method move {fromSection fromRow toSection toRow} {}
+    # The text of the search field.
+    method searchText {} { ztk::ios::_view get [my _handle] searchText }
+    # invokeSearch TEXT: types TEXT in the search field and runs search (for
+    # tests).
+    method invokeSearch {text} {
+        ztk::ios::_view search [my _handle] $text
+        return
+    }
+    # invokeMove FS FR TS TR: runs move as a drop does (for tests).
+    method invokeMove {fromSection fromRow toSection toRow} {
+        ztk::ios::_view move [my _handle] $fromSection $fromRow $toSection $toRow
+        return
+    }
     # Runs when the screen leaves its navigation stack, before destroy.
     method closed {} {}
 
@@ -109,6 +132,9 @@ oo::class create ztk::ios::ListScreen {
             title { return [my title {*}$args] }
             cell { my cell {*}$args $Cell; return "" }
             select { my select {*}$args; return "" }
+            search { my search {*}$args; return "" }
+            movable { return [expr {[my movable {*}$args] ? 1 : 0}] }
+            move { my move {*}$args; return "" }
         }
         return ""
     }

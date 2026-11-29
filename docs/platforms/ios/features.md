@@ -14,6 +14,41 @@ if {[namespace exists ztk::ios]} {
 
 [ztk::ios](../../commands/ios/README.md) has each class, with pictures.
 
+### A list with search and reorder
+
+A [list screen](../../commands/ios/listscreen.md) with `-search 1` has a search field, and with `-editing 1` a handle on each row to drag it. The script filters its rows in the method `search`, and moves a row in its data in the method `move`:
+
+| Light | Dark |
+|---|---|
+| ![A list screen Names with six names, a handle at the end of each row, and the search field at the bottom of the screen](../../site/shots/ios-native-names-light.png) | ![The same list in the dark mode of iOS](../../site/shots/ios-native-names-dark.png) |
+
+```tcl
+oo::class create Names {
+    superclass ztk::ios::ListScreen
+    variable all shown
+    constructor {} {
+        set all {Ada Alan Grace Linus}
+        set shown $all
+        next -title Names -search 1 -editing 1
+    }
+    method rows {section} { llength $shown }
+    method cell {section row cell} { $cell configure -text [lindex $shown $row] }
+    method search {text} {
+        set shown [lsearch -all -inline -nocase -glob $all *$text*]
+        my reload
+    }
+    method movable {section row} { expr {[llength $shown] == [llength $all]} }
+    method move {fromSection fromRow toSection toRow} {
+        set name [lindex $all $fromRow]
+        set all [linsert [lreplace $all $fromRow $fromRow] $toRow $name]
+        set shown $all
+    }
+}
+ztk::ios::app root [ztk::ios::NavigationStack new [Names new]]
+```
+
+The pictures show [`examples/ios-names.tcl`](../../../examples/ios-names.tcl). On iOS 27 the system puts the search field at the bottom of the screen.
+
 ## The renderer
 
 Metal draws each frame into a `CAMetalLayer`. When Metal does not start, or a draw fails, the CPU renderer of ztk draws the frame. The output of the app gives the renderer, and the cause of the CPU path:

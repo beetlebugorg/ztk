@@ -12,6 +12,15 @@
 //!   tableView:didSelectRowAtIndexPath:  select SECTION ROW
 //!   tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:
 //!                                       actions SECTION ROW
+//!   tableView:canMoveRowAtIndexPath:    movable SECTION ROW
+//!   tableView:moveRowAtIndexPath:toIndexPath:
+//!                                       move FROMSECTION FROMROW TOSECTION TOROW
+//!
+//! In the editing mode of the table (the property `editing`), each row
+//! that the script calls movable has a handle to drag it, and a drop asks
+//! the script `move`, which changes its data: UIKit moves the row on the
+//! screen. The rows show no delete control in that mode; a swipe action
+//! deletes a row.
 //!
 //! The answer of `actions` has one line for each swipe action, the style
 //! and the label with a tab between them (`list.tcl` makes it). Each
@@ -55,10 +64,15 @@ pub const List = struct {
     config: ?Id = null,
     /// The blocks of the swipe actions.
     blocks: std.ArrayListUnmanaged(*SwipeBlock) = .empty,
+    /// The search controller and its results updater (`search.zig`).
+    search: ?Id = null,
+    updater: ?Id = null,
 
     pub fn deinit(l: *List) void {
         for (l.blocks.items) |b| l.views.gpa.destroy(b);
         l.blocks.deinit(l.views.gpa);
+        if (l.search) |s| objc.release(s);
+        if (l.updater) |u| objc.release(u);
     }
 };
 
@@ -152,6 +166,10 @@ fn sourceClass() Class {
     b.method("tableView:cellForRowAtIndexPath:", @ptrCast(&onCell), "@@:@@");
     b.method("tableView:didSelectRowAtIndexPath:", @ptrCast(&onSelect), "v@:@@");
     b.method("tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:", @ptrCast(&onSwipe), "@@:@@");
+    b.method("tableView:canMoveRowAtIndexPath:", @ptrCast(&onCanMove), "B@:@@");
+    b.method("tableView:moveRowAtIndexPath:toIndexPath:", @ptrCast(&onMove), "v@:@@@");
+    b.method("tableView:editingStyleForRowAtIndexPath:", @ptrCast(&onEditingStyle), "q@:@@");
+    b.method("tableView:shouldIndentWhileEditingRowAtIndexPath:", @ptrCast(&onNo), "B@:@@");
     return b.finish();
 }
 
@@ -288,4 +306,45 @@ fn onSwipeAction(blk: *anyopaque, _: ?Id, _: ?Id, completion: *anyopaque) callco
     const b: *SwipeBlock = @ptrCast(@alignCast(blk));
     swiped(b.data.list, b.data.section, b.data.row, b.data.index);
     block.call(void, completion, .{true});
+}
+
+/// Asks the script about a move of a row, as a drop does.
+pub fn moved(data: *List, from: [2]isize, to: [2]isize) void {
+    var b: [4][24]u8 = undefined;
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    defer out.deinit(data.views.gpa);
+    _ = data.views.ask(data.handle, &.{
+        "move",
+        std.fmt.bufPrint(&b[0], "{d}", .{from[0]}) catch "0",
+        std.fmt.bufPrint(&b[1], "{d}", .{from[1]}) catch "0",
+        std.fmt.bufPrint(&b[2], "{d}", .{to[0]}) catch "0",
+        std.fmt.bufPrint(&b[3], "{d}", .{to[1]}) catch "0",
+    }, &out);
+}
+
+fn pathOf(path: Id) [2]isize {
+    return .{
+        objc.call(fn (Id, Sel) callconv(.c) isize, path, "section", .{}),
+        objc.call(fn (Id, Sel) callconv(.c) isize, path, "row", .{}),
+    };
+}
+
+fn onCanMove(source: Id, _: Sel, _: Id, path: Id) callconv(.c) bool {
+    var buf: [48]u8 = undefined;
+    const w = indexWords(path, &buf);
+    return askInt(listOf(source), &.{ "movable", w[0], w[1] }, 0) != 0;
+}
+
+fn onMove(source: Id, _: Sel, _: Id, from: Id, to: Id) callconv(.c) void {
+    moved(listOf(source), pathOf(from), pathOf(to));
+}
+
+/// No delete control in the editing mode: UITableViewCellEditingStyleNone.
+/// Out of it, the style delete keeps the swipe actions.
+fn onEditingStyle(_: Id, _: Sel, table: Id, _: Id) callconv(.c) isize {
+    return if (objc.call(fn (Id, Sel) callconv(.c) bool, table, "isEditing", .{})) 0 else 1;
+}
+
+fn onNo(_: Id, _: Sel, _: Id, _: Id) callconv(.c) bool {
+    return false;
 }

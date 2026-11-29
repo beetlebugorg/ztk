@@ -11,6 +11,8 @@ const objc = @import("../../../sys/objc.zig");
 const values = @import("values.zig");
 const msg = @import("msg.zig");
 const Entry = @import("kinds.zig").Entry;
+const list = @import("list.zig");
+const search = @import("search.zig");
 
 const Id = objc.Id;
 const Class = objc.Class;
@@ -52,7 +54,25 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
             send(o, "setSelectedIndex:", .{n});
             return true;
         },
-        .screen, .list => if (eql(prop, "title")) {
+        .list => {
+            if (eql(prop, "search")) {
+                const b = values.parseBool(value) orelse return badBool(gpa, out, value);
+                search.set(o, @ptrCast(@alignCast(e.data.?)), b);
+                return true;
+            }
+            if (eql(prop, "editing")) {
+                const b = values.parseBool(value) orelse return badBool(gpa, out, value);
+                objc.call(fn (Id, Sel, bool, bool) callconv(.c) void, e.stack.?, "setEditing:animated:", .{ b, true });
+                return true;
+            }
+            if (eql(prop, "title")) {
+                const s = objc.nsString(value);
+                defer objc.release(s);
+                send(o, "setTitle:", .{s});
+                return true;
+            }
+        },
+        .screen => if (eql(prop, "title")) {
             const s = objc.nsString(value);
             defer objc.release(s);
             send(o, "setTitle:", .{s});
@@ -183,6 +203,15 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
         objc.call(fn (Id, Sel) callconv(.c) bool, o, "isEnabled", .{})
     else
         null;
+    if (e.kind == .list and eql(prop, "searchText")) {
+        out.appendSlice(gpa, search.text(@ptrCast(@alignCast(e.data.?)))) catch return false;
+        return true;
+    }
+    if (e.kind == .list and eql(prop, "editing")) {
+        const on = objc.call(fn (Id, Sel) callconv(.c) bool, e.stack.?, "isEditing", .{});
+        out.appendSlice(gpa, if (on) "1" else "0") catch return false;
+        return true;
+    }
     if (e.kind == .tabs and eql(prop, "selected")) {
         out.print(gpa, "{d}", .{objc.call(fn (Id, Sel) callconv(.c) usize, o, "selectedIndex", .{})}) catch return false;
         return true;
