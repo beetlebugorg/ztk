@@ -541,7 +541,7 @@ fn isMachO(bytes: []const u8) bool {
 
 /// The default bundle identifier: org.ztk. and the letters and digits of
 /// the name in lower case.
-fn defaultId(a: std.mem.Allocator, name: []const u8) ![]u8 {
+pub fn defaultId(a: std.mem.Allocator, name: []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     try out.appendSlice(a, "org.ztk.");
     for (name) |c| if (std.ascii.isAlphanumeric(c)) try out.append(a, std.ascii.toLower(c));
