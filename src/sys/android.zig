@@ -152,6 +152,7 @@ pub const jni = struct {
     pub const GetMethodID = 33;
     pub const CallObjectMethodA = 36;
     pub const CallIntMethodA = 51;
+    pub const CallVoidMethodA = 63;
     pub const GetFieldID = 94;
     pub const GetIntField = 100;
     pub const GetStaticMethodID = 113;

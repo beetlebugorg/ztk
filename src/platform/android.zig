@@ -74,6 +74,9 @@ pub const Android = struct {
     window: ?*Window = null,
     /// Pixels for each logical pixel: density / 160.
     scale: f32 = 1,
+    /// The density / 160, and the factor of `wm attributes -zoom`: `scale` is their product.
+    base_scale: f32 = 1,
+    zoom: f32 = 1,
     paused: bool = false,
     queue: std.ArrayListUnmanaged(Event) = .empty,
     frame_wanted: bool = false,
@@ -81,6 +84,8 @@ pub const Android = struct {
     atlas: Atlas,
     image: ?Image = null,
     dark: bool = false,
+    /// The root folder of the app, writable (`tk appdata`).
+    app_data: []const u8 = "",
     /// The JNI environment of the ztk thread, for `WindowInsets`.
     env: ?*a.JNIEnv = null,
     /// The last insets that went to the core, in pixels.
@@ -127,7 +132,7 @@ pub const Android = struct {
     }
 
     pub fn platform(s: *Android) Platform {
-        return .{ .ptr = s, .vtable = &vtable, .live = true };
+        return .{ .ptr = s, .vtable = &vtable, .live = true, .touch = true, .app_data = s.app_data };
     }
 
     fn self(ptr: *anyopaque) *Android {
@@ -139,7 +144,8 @@ pub const Android = struct {
         defer a.AConfiguration_delete(c);
         a.AConfiguration_fromAssetManager(c, s.activity.assetManager);
         const d = a.AConfiguration_getDensity(c);
-        s.scale = if (d > 0 and d < 0xfffe) @as(f32, @floatFromInt(d)) / 160 else 1;
+        s.base_scale = if (d > 0 and d < 0xfffe) @as(f32, @floatFromInt(d)) / 160 else 1;
+        s.scale = s.base_scale * s.zoom;
         s.dark = a.AConfiguration_getUiModeNight(c) == a.ACONFIGURATION_UI_MODE_NIGHT_YES;
     }
 
@@ -481,6 +487,8 @@ pub const Android = struct {
         .nowUs = vNowUs,
         .target = vTarget,
         .textInput = vTextInput,
+        .setOrientation = vSetOrientation,
+        .setZoom = vSetZoom,
         .appearance = vAppearance,
     };
 
@@ -625,6 +633,47 @@ pub const Android = struct {
         for (0..rows) |y| {
             @memcpy(bits[y * @as(usize, @intCast(buf.stride)) * 4 ..][0 .. cols * 4], src[y * sc.width * 4 ..][0 .. cols * 4]);
         }
+    }
+
+    /// `wm attributes -zoom`: the window keeps its pixels, and its scale
+    /// is the density times the factor, so its logical size divides by
+    /// the factor. The insets go to the core again in the new units.
+    fn vSetZoom(ptr: *anyopaque, w: *Window, f: f32) void {
+        const s = self(ptr);
+        if (s.window != w) return;
+        // With no surface yet, the zoom waits for `resized`.
+        if (s.native == null) {
+            s.zoom = f;
+            s.scale = s.base_scale * f;
+            w.scale = s.scale;
+            return;
+        }
+        s.zoom = f;
+        s.scale = s.base_scale * f;
+        s.resized();
+        s.push(.{ .scale = .{ .window = w, .scale = s.scale } });
+        s.last_insets = .{ -1, -1, -1, -1, -1 };
+        s.sendInsets();
+    }
+
+    /// `Activity.setRequestedOrientation` through JNI: unspecified (-1),
+    /// sensorLandscape (6), or sensorPortrait (7).
+    fn vSetOrientation(ptr: *anyopaque, _: *Window, o: plat.Orientation) void {
+        const s = self(ptr);
+        const env = s.env orelse return;
+        const value: i32 = switch (o) {
+            .any => -1,
+            .landscape => 6,
+            .portrait => 7,
+        };
+        const act = s.activity.clazz;
+        const cls = s.jfn(*const fn (*a.JNIEnv, a.jobject) callconv(.c) a.jobject, a.jni.GetObjectClass)(env, act);
+        defer s.jdelete(cls);
+        const mid = s.jfn(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetMethodID)(env, cls, "setRequestedOrientation", "(I)V");
+        if (s.jfailed() or mid == null) return;
+        const args = [1]a.jvalue{.{ .i = value }};
+        s.jfn(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) void, a.jni.CallVoidMethodA)(env, act, mid, &args);
+        _ = s.jfailed();
     }
 
     fn vTextInput(ptr: *anyopaque, _: *Window, on: bool, _: geom.Rect) void {
