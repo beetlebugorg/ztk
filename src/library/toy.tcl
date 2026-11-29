@@ -7,8 +7,10 @@
 #
 # - binds the keys of the site: the arrows or W, A, S, and D move, Space
 #   or Z is A, X is B, and Enter is Start;
-# - on a touch screen (`tk touchscreen`), keeps the screen in landscape
-#   and places a d-pad, A, B, and Start over the window, inside
+# - on a touch screen (`tk touchscreen`), keeps the screen in landscape,
+#   makes the game fill the screen (`fit`: the largest `wm attributes
+#   -zoom` at which the game fits inside the insets, with the game in the
+#   middle), and places a d-pad, A, B, and Start over the window, inside
 #   `tk insets`. Each finger gives its own events (<<TouchBegan>>,
 #   <<TouchMoved>>, <<TouchEnded>>), so a finger on the d-pad and a tap
 #   on A work at the same time. A finger that slides over the d-pad
@@ -105,10 +107,14 @@ proc ::ztk::toy::lights {} {
     }
 }
 
-proc ::ztk::toy::pad {} {
+
+# The touch buttons, at the factor k of their size: 1 / the zoom of the
+# window, so that they keep their size on the screen.
+proc ::ztk::toy::pad {k} {
     variable ink
     set c .ztk_toy_pad
-    canvas $c -width 150 -height 150 -highlightthickness 0 -background [dict get $ink pad]
+    destroy $c
+    canvas $c -width [expr {round(150 * $k)}] -height [expr {round(150 * $k)}] -highlightthickness 0 -background [dict get $ink pad]
     $c create oval 4 4 146 146 -fill [dict get $ink pad] -outline [dict get $ink key] -width 2
     foreach {n x0 y0 x1 y1} {up 55 8 95 58 down 55 92 95 142 left 8 55 58 95 right 92 55 142 95} {
         $c create rectangle $x0 $y0 $x1 $y1 -fill [dict get $ink key] -outline "" -tags $n
@@ -116,44 +122,89 @@ proc ::ztk::toy::pad {} {
     foreach {pts} {{75 18 65 36 85 36} {75 132 65 114 85 114} {18 75 36 65 36 85} {132 75 114 65 114 85}} {
         $c create polygon {*}$pts -fill [dict get $ink mark]
     }
+    $c scale all 0 0 $k $k
     bind $c <<TouchBegan>> {::ztk::toy::finger %d [::ztk::toy::arrow %W %x %y]}
     bind $c <<TouchMoved>> {::ztk::toy::finger %d [::ztk::toy::arrow %W %x %y]}
     bind $c <<TouchEnded>> {::ztk::toy::finger %d ""}
-    return $c
 }
 
-proc ::ztk::toy::buttons {} {
+proc ::ztk::toy::buttons {k} {
     variable ink
     set c .ztk_toy_ab
-    canvas $c -width 160 -height 110 -highlightthickness 0 -background [dict get $ink pad]
+    destroy $c
+    canvas $c -width [expr {round(160 * $k)}] -height [expr {round(110 * $k)}] -highlightthickness 0 -background [dict get $ink pad]
     $c create oval 86 6 154 74 -fill [dict get $ink key] -outline "" -tags a
     $c create oval 8 36 76 104 -fill [dict get $ink key] -outline "" -tags b
-    $c create text 120 40 -text A -fill [dict get $ink mark] -font {-size 18 -weight bold}
-    $c create text 42 70 -text B -fill [dict get $ink mark] -font {-size 18 -weight bold}
-    bind $c <<TouchBegan>> {::ztk::toy::finger %d [expr {%x > 80 ? "a" : "b"}]}
+    set big [list -size [expr {max(6, round(18 * $k))}] -weight bold]
+    $c create text 120 40 -text A -fill [dict get $ink mark] -font $big
+    $c create text 42 70 -text B -fill [dict get $ink mark] -font $big
+    $c scale all 0 0 $k $k
+    # A is the right half of the canvas, B the left half.
+    bind $c <<TouchBegan>> {::ztk::toy::finger %d [expr {%x > [winfo width %W] / 2 ? "a" : "b"}]}
     bind $c <<TouchEnded>> {::ztk::toy::finger %d ""}
     set s .ztk_toy_start
-    canvas $s -width 72 -height 32 -highlightthickness 0 -background [dict get $ink pad]
+    destroy $s
+    canvas $s -width [expr {round(72 * $k)}] -height [expr {round(32 * $k)}] -highlightthickness 0 -background [dict get $ink pad]
     $s create rectangle 2 2 70 30 -fill [dict get $ink key] -outline "" -tags start
-    $s create text 36 16 -text Start -fill [dict get $ink mark] -font {-size 11}
+    $s create text 36 16 -text Start -fill [dict get $ink mark] -font [list -size [expr {max(5, round(11 * $k))}]]
+    $s scale all 0 0 $k $k
     bind $s <<TouchBegan>> {::ztk::toy::finger %d start}
     bind $s <<TouchEnded>> {::ztk::toy::finger %d ""}
-    return [list $c $s]
 }
 
 # Places the touch buttons inside the insets of the window.
-proc ::ztk::toy::place {} {
+proc ::ztk::toy::place {k} {
     set i [tk insets .]
-    set l [expr {[dict get $i left] + 12}]
-    set r [expr {[dict get $i right] + 12}]
-    set t [expr {[dict get $i top] + 8}]
-    set b [expr {max([dict get $i bottom], [dict get $i keyboard]) + 12}]
+    set l [expr {[dict get $i left] + round(12 * $k)}]
+    set r [expr {[dict get $i right] + round(12 * $k)}]
+    set t [expr {[dict get $i top] + round(8 * $k)}]
+    set b [expr {max([dict get $i bottom], [dict get $i keyboard]) + round(12 * $k)}]
     ::place .ztk_toy_pad -x $l -rely 1.0 -y -$b -anchor sw
     ::place .ztk_toy_ab -relx 1.0 -x -$r -rely 1.0 -y -$b -anchor se
     ::place .ztk_toy_start -relx 1.0 -x -$r -y $t -anchor ne
     raise .ztk_toy_pad
     raise .ztk_toy_ab
     raise .ztk_toy_start
+}
+
+# Makes the game fill the screen: the largest zoom of the window at which
+# the game, at its requested size, fits inside the insets, with the game
+# in the middle (the padding of `.`). The touch buttons keep their size.
+proc ::ztk::toy::fit {} {
+    variable zoom
+    variable fitting 0
+    set z $zoom
+    set i [tk insets .]
+    # The window, the insets, and the game at a zoom of 1.
+    set w [expr {[winfo width .] * $z}]
+    set h [expr {[winfo height .] * $z}]
+    set sx [expr {max([dict get $i left], [dict get $i right]) * $z}]
+    set sy [expr {max([dict get $i top], [dict get $i bottom], [dict get $i keyboard]) * $z}]
+    set rw [expr {[winfo reqwidth .] - 2 * [. cget -padx]}]
+    set rh [expr {[winfo reqheight .] - 2 * [. cget -pady]}]
+    if {$rw <= 1 || $rh <= 1 || $w <= 1 || $h <= 1} return
+    set nz [expr {min(($w - 2 * $sx) / double($rw), ($h - 2 * $sy) / double($rh))}]
+    set nz [expr {round(max(0.5, min(4.0, $nz)) * 100) / 100.0}]
+    if {abs($nz - $zoom) >= 0.01} {
+        set zoom $nz
+        wm attributes . -zoom $zoom
+    }
+    set lw [expr {$w / $zoom}]
+    set lh [expr {$h / $zoom}]
+    . configure -padx [expr {max(int(($lw - $rw) / 2), int(ceil($sx / $zoom)))}] \
+        -pady [expr {max(int(($lh - $rh) / 2), int(ceil($sy / $zoom)))}]
+    set k [expr {1.0 / $zoom}]
+    pad $k
+    buttons $k
+    place $k
+    lights
+}
+
+proc ::ztk::toy::later {} {
+    variable fitting
+    if {$fitting} return
+    set fitting 1
+    after idle ::ztk::toy::fit
 }
 
 proc ::ztk::toy::save {args} {
@@ -165,7 +216,10 @@ proc ::ztk::toy::save {args} {
     }
 }
 
+
 proc ::ztk::toy::start {} {
+    variable zoom 1.0
+    variable fitting 0
     bind all <KeyPress> {+::ztk::toy::key %K 1}
     bind all <KeyRelease> {+::ztk::toy::key %K 0}
     # The saved state of the last run.
@@ -177,9 +231,8 @@ proc ::ztk::toy::start {} {
     trace add variable ::toy(save) write ::ztk::toy::save
     if {![tk touchscreen]} return
     wm attributes . -orientation landscape
-    pad
-    buttons
-    place
-    lights
-    bind . <<Insets>> {+::ztk::toy::place}
+    update idletasks
+    fit
+    bind . <<Insets>> {+::ztk::toy::later}
+    bind . <Configure> {+if {"%W" eq "."} ::ztk::toy::later}
 }

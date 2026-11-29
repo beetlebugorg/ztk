@@ -474,6 +474,9 @@ pub const Platform = struct {
         /// The orientation of the screen that a phone keeps for the window
         /// (`wm attributes -orientation`).
         setOrientation: ?*const fn (ptr: *anyopaque, w: *Window, o: Orientation) void = null,
+        /// Multiplies the density of the window by `factor` (`wm attributes
+        /// -zoom`): the backend gives the new scale and the new logical size.
+        setZoom: ?*const fn (ptr: *anyopaque, w: *Window, factor: f32) void = null,
         /// The text of the focused text widget around the insert cursor,
         /// up to 256 characters on each side, in UTF-8, after each change of the
         /// focus, the text, or the cursor. A soft keyboard reads it for its
@@ -786,6 +789,9 @@ pub const Platform = struct {
 
     pub fn setOrientation(p: Platform, w: *Window, o: Orientation) void {
         if (p.vtable.setOrientation) |f| f(p.ptr, w, o);
+    }
+    pub fn setZoom(p: Platform, w: *Window, factor: f32) void {
+        if (p.vtable.setZoom) |f| f(p.ptr, w, factor);
     }
 
     pub fn textInput(p: Platform, w: *Window, on: bool, rect: geom.Rect) void {
