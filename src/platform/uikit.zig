@@ -38,6 +38,14 @@
 //! with `requestGeometryUpdateWithPreferences:errorHandler:`. The folder
 //! of `tk appdata` is `Library/Application Support/app` of the container
 //! of the app, where `bundle.start` copies the files of the app.
+//!
+//! The renderer is Metal. When the Metal renderer does not start, or a
+//! draw with it fails, the CPU renderer draws the scene into an image,
+//! and the image becomes the contents of a plain `CALayer` above the
+//! Metal layer, in a transaction of Core Animation. `ZTK_RENDERER`
+//! (`auto`, `cpu`, or `metal`) forces a renderer, and the log gets the
+//! renderer and the cause of the CPU path. With `ZTK_STATS` at 1, the log
+//! gets the time of the draw for each 120 frames.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -47,6 +55,8 @@ const event = @import("../base/event.zig");
 const plat = @import("platform.zig");
 const loop = @import("../loop.zig");
 const metal = @import("../render/metal.zig");
+const cpu = @import("../render/cpu.zig");
+const Image = @import("../render/renderer.zig").Image;
 const Event = event.Event;
 const Window = plat.Window;
 const Platform = plat.Platform;
@@ -74,6 +84,20 @@ extern "c" const NSRunLoopCommonModes: Id;
 extern "c" fn CGColorSpaceCreateWithName(name: *const anyopaque) ?*anyopaque;
 extern "c" fn CGColorSpaceRelease(space: *anyopaque) void;
 extern "c" const kCGColorSpaceSRGB: *const anyopaque;
+extern "c" fn CFDataCreate(alloc: ?*anyopaque, bytes: [*]const u8, len: isize) ?*anyopaque;
+extern "c" fn CFRelease(obj: *anyopaque) void;
+extern "c" fn CGDataProviderCreateWithCFData(data: *anyopaque) ?*anyopaque;
+extern "c" fn CGDataProviderRelease(provider: *anyopaque) void;
+extern "c" fn CGImageCreate(w: usize, h: usize, bits_per_component: usize, bits_per_pixel: usize, row_bytes: usize, space: *anyopaque, info: u32, provider: *anyopaque, decode: ?[*]const f64, interpolate: bool, intent: i32) ?*anyopaque;
+extern "c" fn CGImageRelease(image: *anyopaque) void;
+
+/// `kCGImageAlphaNoneSkipLast`: RGBX, the order of the CPU renderer.
+const image_rgbx: u32 = 5;
+
+/// The renderer that `ZTK_RENDERER` asks for.
+const Pref = enum { auto, cpu, metal };
+var pref: Pref = .auto;
+var stats_on = false;
 
 /// `kCFRunLoopRunHandledSource` of `CFRunLoopRunInMode`.
 const run_handled_source: i32 = 4;
@@ -103,9 +127,18 @@ pub const Win = struct {
     controller: Id,
     view: Id,
     layer: Id,
+    /// The layer of the CPU path, hidden until the CPU renderer draws.
+    cpu_layer: Id,
     link: Id,
     frame_wanted: bool = false,
-    renderer: *metal.Metal,
+    /// The Metal renderer, or null when the CPU renderer draws.
+    renderer: ?*metal.Metal,
+    /// The image of the CPU renderer.
+    image: ?Image = null,
+    /// The time of the draw (`ZTK_STATS`): frames, sum, and most, in µs.
+    stat_n: u32 = 0,
+    stat_sum: i64 = 0,
+    stat_max: i64 = 0,
     atlas: Atlas,
     /// The `UITouch` of each finger on the view. Its index is the id of
     /// the finger in the `touch` events.
@@ -135,6 +168,8 @@ pub const UIKit = struct {
         const a = try gpa.create(UIKit);
         a.* = .{ .gpa = gpa, .view_class = viewClass() };
         if (std.c.getenv("HOME")) |home| a.app_data = std.fmt.allocPrint(gpa, "{s}/Library/Application Support/app", .{std.mem.span(home)}) catch "";
+        if (std.c.getenv("ZTK_RENDERER")) |v| pref = std.meta.stringToEnum(Pref, std.mem.span(v)) orelse .auto;
+        if (std.c.getenv("ZTK_STATS")) |v| stats_on = std.mem.eql(u8, std.mem.span(v), "1");
         backend = a;
         return a;
     }
@@ -240,8 +275,8 @@ pub const UIKit = struct {
         const a = self(ptr);
         const pool = objc.Pool.push();
         defer pool.pop();
-        const renderer = try metal.Metal.init(a.gpa, .{});
-        errdefer renderer.deinit();
+        const renderer = startMetal(a.gpa);
+        errdefer if (renderer) |m| m.deinit();
         const w = try a.gpa.create(Win);
         errdefer a.gpa.destroy(w);
 
@@ -255,7 +290,7 @@ pub const UIKit = struct {
         send(controller, "setView:", .{view});
 
         const layer = objc.new(objc.class("CAMetalLayer").?);
-        send(layer, "setDevice:", .{renderer.device});
+        if (renderer) |m| send(layer, "setDevice:", .{m.device});
         send(layer, "setPixelFormat:", .{@as(usize, metal.pixel_bgra8)});
         send(layer, "setFramebufferOnly:", .{true});
         send(layer, "setOpaque:", .{true});
@@ -265,6 +300,10 @@ pub const UIKit = struct {
         }
         const view_layer = objc.call(fn (Id, Sel) callconv(.c) Id, view, "layer", .{});
         send(view_layer, "addSublayer:", .{layer});
+        const cpu_layer = objc.new(objc.class("CALayer").?);
+        send(cpu_layer, "setOpaque:", .{true});
+        send(cpu_layer, "setHidden:", .{true});
+        send(view_layer, "addSublayer:", .{cpu_layer});
 
         const screen = objc.call(fn (Id, Sel) callconv(.c) Id, scene.?, "screen", .{});
         const scale: f32 = @floatCast(objc.call(fn (Id, Sel) callconv(.c) f64, screen, "scale", .{}));
@@ -282,6 +321,7 @@ pub const UIKit = struct {
             .controller = controller,
             .view = view,
             .layer = layer,
+            .cpu_layer = cpu_layer,
             .link = link,
             .renderer = renderer,
             .atlas = Atlas.init(a.gpa),
@@ -316,7 +356,9 @@ pub const UIKit = struct {
         objc.release(w.controller);
         objc.release(w.view);
         objc.release(w.layer);
-        w.renderer.deinit();
+        objc.release(w.cpu_layer);
+        if (w.renderer) |m| m.deinit();
+        if (w.image) |im| a.gpa.free(im.pixels);
         w.atlas.deinit();
         a.gpa.destroy(w);
         for (a.wins.items, 0..) |x, k| if (x == w) {
@@ -397,18 +439,110 @@ pub const UIKit = struct {
         return .{ .ctx = winOf(win), .draw = drawFrame };
     }
 
-    /// Draws one frame on the render thread of the window. Metal and the
-    /// drawables of a `CAMetalLayer` work from any thread.
+    /// The Metal renderer, or null for the CPU path: `ZTK_RENDERER` is
+    /// `cpu`, or Metal does not start.
+    fn startMetal(gpa: std.mem.Allocator) ?*metal.Metal {
+        if (pref == .cpu) {
+            say("renderer cpu: ZTK_RENDERER is cpu", .{});
+            return null;
+        }
+        const m = metal.Metal.init(gpa, .{}) catch |e| {
+            cpuPath("Metal: {s}", .{@errorName(e)});
+            return null;
+        };
+        say("renderer metal", .{});
+        return m;
+    }
+
+    fn cpuPath(comptime fmt: []const u8, args: anytype) void {
+        if (pref == .metal) {
+            say("error: renderer cpu: ZTK_RENDERER is metal, and " ++ fmt, args);
+        } else {
+            say("renderer cpu: " ++ fmt, args);
+        }
+    }
+
+    /// Draws one frame on the render thread of the window. Metal, the
+    /// drawables of a `CAMetalLayer`, and a transaction of Core Animation
+    /// work from any thread.
     fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
         const w: *Win = @ptrCast(@alignCast(ctx));
         for (frame.patches.items) |p| try w.atlas.applyPatch(p);
         if (in_background) return;
-        try w.renderer.drawLayer(w.layer, &frame.scene, &w.atlas);
+        const sc = &frame.scene;
+        if (sc.width == 0 or sc.height == 0) return;
+        const t0 = nowUs();
+        defer countFrame(w, t0);
+        if (w.renderer) |m| {
+            if (m.drawLayer(w.layer, sc, &w.atlas)) |_| return else |e| {
+                cpuPath("Metal failed: {s}", .{@errorName(e)});
+                m.deinit();
+                w.renderer = null;
+            }
+        }
+        try drawCpu(w, frame);
+    }
+
+    /// Draws the scene with the CPU renderer, and puts the image in the
+    /// layer of the CPU path.
+    fn drawCpu(w: *Win, frame: *const Frame) !void {
+        const sc = &frame.scene;
+        const gpa = w.owner.gpa;
+        const need = @as(usize, sc.width) * sc.height * 4;
+        if (w.image == null or w.image.?.pixels.len != need or w.image.?.width != sc.width) {
+            if (w.image) |im| gpa.free(im.pixels);
+            w.image = null;
+            w.image = .{ .width = sc.width, .height = sc.height, .pixels = try gpa.alloc(u8, need) };
+        }
+        const im = &w.image.?;
+        cpu.render(sc, &w.atlas, im);
+        const pool = objc.Pool.push();
+        defer pool.pop();
+        // The image copies the pixels: the next frame draws into the same buffer.
+        const data = CFDataCreate(null, im.pixels.ptr, @intCast(need)) orelse return error.OutOfMemory;
+        defer CFRelease(data);
+        const provider = CGDataProviderCreateWithCFData(data) orelse return error.OutOfMemory;
+        defer CGDataProviderRelease(provider);
+        const space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) orelse return error.OutOfMemory;
+        defer CGColorSpaceRelease(space);
+        const img = CGImageCreate(im.width, im.height, 8, 32, @as(usize, im.width) * 4, space, image_rgbx, provider, null, false, 0) orelse return error.OutOfMemory;
+        defer CGImageRelease(img);
+        const tx = objc.class("CATransaction").?;
+        objc.call(fn (Class, Sel) callconv(.c) void, tx, "begin", .{});
+        objc.call(fn (Class, Sel, bool) callconv(.c) void, tx, "setDisableActions:", .{true});
+        objc.call(fn (Id, Sel, *anyopaque) callconv(.c) void, w.cpu_layer, "setContents:", .{img});
+        send(w.cpu_layer, "setHidden:", .{false});
+        objc.call(fn (Class, Sel) callconv(.c) void, tx, "commit", .{});
+    }
+
+    /// Writes one line of the log to stderr with `write`. The `Io` of
+    /// iOS has no lock of stderr for `std.log`.
+    fn say(comptime fmt: []const u8, args: anytype) void {
+        var buf: [256]u8 = undefined;
+        const line = std.fmt.bufPrint(&buf, "ztk: " ++ fmt ++ "\n", args) catch return;
+        _ = std.c.write(2, line.ptr, line.len);
+    }
+
+    fn countFrame(w: *Win, t0: i64) void {
+        if (!stats_on) return;
+        const dt = nowUs() - t0;
+        w.stat_n += 1;
+        w.stat_sum += dt;
+        w.stat_max = @max(w.stat_max, dt);
+        if (w.stat_n < 120) return;
+        const mean = @as(f64, @floatFromInt(w.stat_sum)) / @as(f64, @floatFromInt(w.stat_n)) / 1000.0;
+        const most = @as(f64, @floatFromInt(w.stat_max)) / 1000.0;
+        const r = if (w.renderer != null) "metal" else "cpu";
+        say("frames: {s}, {d} frames, draw {d:.2} ms mean, {d:.2} ms most", .{ r, w.stat_n, mean, most });
+        w.stat_n = 0;
+        w.stat_sum = 0;
+        w.stat_max = 0;
     }
 
     fn placeLayer(w: *Win, bounds: CGRect) void {
         const s: f64 = w.window.scale;
         objc.call(fn (Id, Sel, CGRect) callconv(.c) void, w.layer, "setFrame:", .{bounds});
+        objc.call(fn (Id, Sel, CGRect) callconv(.c) void, w.cpu_layer, "setFrame:", .{bounds});
         send(w.layer, "setContentsScale:", .{s});
         objc.call(fn (Id, Sel, CGSize) callconv(.c) void, w.layer, "setDrawableSize:", .{CGSize{ .w = bounds.size.w * s, .h = bounds.size.h * s }});
     }
