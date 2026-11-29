@@ -53,6 +53,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tests/wayland-toplevels.sh [ztk]` | Opens two toplevels on a private headless sway and checks their titles, the keys of each window after a focus change, the close button, and `destroy`. |
 | `tests/wayland-states.sh [ztk]` | Maximizes a window with `wm state . zoomed` on a private headless weston, puts it back with `wm state . normal`, and checks the state and the width. |
 | `tests/wayland-icon.sh [ztk]` | Runs `wm iconphoto` on the small Wayland server of `tests/wayland/icon-server.py`, which has `xdg-toplevel-icon-v1`, and compares the icon buffers with the photos. |
+| `tests/x11-windows.sh [ztk]` | Opens two toplevels on a private Xvfb and checks their titles, the keys of each window after a focus change, a `WM_DELETE_WINDOW` message, and `destroy`. It needs `xdotool` and `python3`. |
 | `tests/x11-icon.sh [ztk]` | Runs `wm iconphoto` on a private Xvfb and compares `_NET_WM_ICON` with the photos. It needs `xprop`. |
 | `ZTK_WAYLAND_DEBUG=1 zig-out/bin/ztk script.tcl` | Prints each Wayland event to stderr: the interface number, the object, and the opcode. |
 | `python3 -I tools/gen-keysyms.py /usr/include/X11/keysymdef.h > src/platform/wl/keysyms.zig` | Makes the key symbol table of the Wayland backend again. |

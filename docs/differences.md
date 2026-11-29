@@ -15,7 +15,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 | Platform | Window and renderer | What the system gives a script | Reference |
 |---|---|---|---|
 | Linux, Wayland | The Wayland client of ztk, Vulkan into dma-bufs or the CPU renderer | The clipboard, drops and drags, tray icons, file dialogs through the portal, full screen, window icons, less motion | [Linux](platforms/linux/README.md) |
-| Linux, X11 | The X11 client of ztk with the CPU renderer, for a desktop with no Wayland compositor | One window, the keys, the pointer, and window icons. No clipboard, no popups, and no input method yet | [Linux features](platforms/linux/features.md#wayland-and-x11) |
+| Linux, X11 | The X11 client of ztk with the CPU renderer, for a desktop with no Wayland compositor | One window for each toplevel, the keys, the pointer, and window icons. No clipboard, no popups, and no input method yet | [Linux features](platforms/linux/features.md#wayland-and-x11) |
 | macOS 13 and later | AppKit and Metal, with live resize | Native menus and dialogs, Core Text with SF Pro, drops and drags, tray, the Dock menu and badge, window tabs, full screen | [macOS](platforms/macos/README.md) |
 | Windows 10 and 11 | Win32 and Direct3D 12 | Native menus and dialogs, DirectWrite with Segoe UI Variable, the Fluent look, drops and drags, tray, taskbar, jump list, global shortcuts | [Windows](platforms/windows/README.md) |
 | Android 10 and later | A native activity, with Vulkan or the CPU renderer | Touch and each finger, the life of the app, insets, orientation and zoom, `tk appdata`. No soft keyboard yet | [Android](platforms/android/README.md) |

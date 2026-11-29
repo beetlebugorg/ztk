@@ -269,6 +269,7 @@ test {
         _ = @import("platform/atspi.zig");
         _ = @import("platform/shortcuts.zig");
         _ = @import("platform/linux/fonts.zig");
+        if (@import("build_options").wayland) _ = @import("platform/x11.zig");
     }
     _ = @import("text/fontdir.zig");
     _ = @import("tests/entry.zig");

@@ -6,7 +6,7 @@ ztk runs a Tk script in a window of a Linux desktop, on Wayland and on X11, on x
 
 ## What a script gets on Linux
 
-ztk has its own client of the Wayland protocol and its own client of X11. In a Wayland session each toplevel is a Wayland window, Vulkan draws it when the GPU and the compositor share buffers, and the CPU renderer draws it in the other cases. Under X11, ztk opens one window and draws it with the CPU renderer.
+ztk has its own client of the Wayland protocol and its own client of X11. In a Wayland session each toplevel is a Wayland window, Vulkan draws it when the GPU and the compositor share buffers, and the CPU renderer draws it in the other cases. Under X11, each toplevel is an X window, and the CPU renderer draws it.
 
 ztk draws the widgets, the menus, and the text itself, with the modern theme and its own fonts, Inter and JetBrains Mono. So a window looks the same on GNOME, KDE, sway, and each other desktop.
 
