@@ -4,10 +4,10 @@ ztk runs a Tcl and Tk script as an app on an iPhone or an iPad, with iOS 18 or l
 
 The parts that are the same on each phone are on [On phones](mobile.md): touch, the soft keyboard, the insets, the size of text, the dark mode, the life of the app, and `tk appdata`.
 
-The pictures on this page show [`examples/phone-gallery.tcl`](../examples/phone-gallery.tcl), a script of about 100 lines with the common widgets of ztk, in the iOS Simulator on an iPhone 18 Pro. Copy it as a start for an app. These commands run it:
+The pictures on this page show [`examples/platform-gallery.tcl`](../examples/platform-gallery.tcl), a script with the common widgets of ztk, in the iOS Simulator on an iPhone 18 Pro. Copy it as a start for an app. These commands run it:
 
 ```sh
-zig-out/bin/ztk --ios examples/phone-gallery.tcl
+zig-out/bin/ztk --ios examples/platform-gallery.tcl
 xcrun simctl ui booted appearance dark
 ```
 
@@ -161,7 +161,7 @@ In landscape the Dynamic Island is at a side of the screen. `tk insets` gives it
 On an iPad the window is 1032 points wide in portrait, and the gallery uses two columns there too. The command selects the simulator with `--device`:
 
 ```sh
-zig-out/bin/ztk --ios --device "iPad Pro 13-inch (M5)" examples/phone-gallery.tcl
+zig-out/bin/ztk --ios --device "iPad Pro 13-inch (M5)" examples/platform-gallery.tcl
 ```
 
 | Light | Dark |

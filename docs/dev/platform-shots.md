@@ -1,0 +1,82 @@
+# The pictures of the platform pages
+
+The platform pages of the docs site show `examples/platform-gallery.tcl` on each platform. This file has the states of the script, the commands that open each state, and the file name of each picture. Put each file in `docs/site/shots/`. The names follow the pattern `OS-gallery-STATE-SCHEME.png`, where OS is `linux`, `macos`, `windows`, `ios`, or `android`, and SCHEME is `light` or `dark`.
+
+## The states of examples/platform-gallery.tcl
+
+Words of the form `KEY=VALUE` choose the state:
+
+| Word | State |
+|---|---|
+| `tab=general` | The tab General of the notebook. This is the default. |
+| `tab=tree` | The tab Tree: a treeview with a scrollbar. |
+| `tab=canvas` | The tab Canvas: a bar chart on a canvas. |
+| `menu=1` | The menu of the menubutton "Fruit" is open. |
+| `focus=entry` | The keyboard focus is in the entry. On a phone the soft keyboard opens. |
+| `size=WxH` | The size of the window on a desktop. The default is 760x460. A window under 600 wide and taller than wide has one column. |
+
+The words come from the arguments of the script, from `ZTK_GALLERY` with `ztk --allow env`, and from the file `gallery.state` next to the script or in the folder of `tk appdata`. A phone app reads no argument, so bundle the file `gallery.state` with the script. `tests/gallery.sh` checks each state and each source of the words.
+
+## Linux
+
+`tools/shots.sh` writes the Linux pictures, and `tests/shots.sh` checks them. They are renders of the headless backend with the CPU renderer. They have no window frame and no desktop, so they show the widgets as the Wayland and X11 windows draw them, with no title bar of the compositor. The scale is 2, except for `-1x`.
+
+| File | Words |
+|---|---|
+| `linux-gallery-light.png` | none |
+| `linux-gallery-1x-light.png` | none, at `--scale 1` |
+| `linux-gallery-tree-light.png` | `tab=tree` |
+| `linux-gallery-canvas-light.png` | `tab=canvas` |
+| `linux-gallery-menu-light.png` | `menu=1` |
+| `linux-gallery-focus-light.png` | `focus=entry` |
+| `linux-gallery-narrow-light.png` | `size=390x844` |
+
+The command is `ztk --headless --scale 2 --exit-after-frames 10 --screenshot FILE examples/platform-gallery.tcl WORDS`. Each file has a `-dark` twin from the same command with `--dark`.
+
+## macOS and Windows
+
+Take each picture of a real window with its frame, at the scale of the display (2 on a Retina display). Crop the picture to the window and its shadow. Take each picture twice: with the light appearance of the system as `-light.png`, and with the dark appearance as `-dark.png`. Leave the accent color of the system at its default.
+
+| File (OS is `macos` or `windows`) | Command | What to capture |
+|---|---|---|
+| `OS-gallery-light.png` | `ztk examples/platform-gallery.tcl` | The window. |
+| `OS-gallery-tree-light.png` | `ztk examples/platform-gallery.tcl tab=tree` | The window. |
+| `OS-gallery-canvas-light.png` | `ztk examples/platform-gallery.tcl tab=canvas` | The window. |
+| `OS-gallery-menu-light.png` | `ztk examples/platform-gallery.tcl menu=1` | The window with the open menu. |
+| `OS-gallery-focus-light.png` | `ztk examples/platform-gallery.tcl focus=entry` | The window with the focus ring of the entry. |
+| `OS-gallery-narrow-light.png` | `ztk examples/platform-gallery.tcl size=390x844` | The window. |
+| `OS-gallery-menubar-light.png` | `ztk examples/platform-gallery.tcl`, then click File | On macOS the menu bar at the top of the screen with the File menu open, and the top of the window. On Windows the window with its File menu open. |
+
+## iOS and Android
+
+Take each picture from the screen of a simulator, an emulator, or a device, with no frame of the device. Use the light and the dark mode of the system for `-light.png` and `-dark.png`. The phone is an iPhone of about 390 by 844 points, or an Android phone of about 412 by 915 dp.
+
+Make the app of a state with the file `gallery.state`:
+
+```sh
+printf 'tab=tree\n' > examples/gallery.state
+ztk --ios examples/platform-gallery.tcl examples/gallery.state       # the Simulator
+ztk --android examples/platform-gallery.tcl examples/gallery.state   # a phone or the emulator
+rm examples/gallery.state                                            # the default state
+```
+
+| File (OS is `ios` or `android`) | `gallery.state` | Screen |
+|---|---|---|
+| `OS-gallery-light.png` | none | The phone in portrait. |
+| `OS-gallery-tree-light.png` | `tab=tree` | The phone in portrait. |
+| `OS-gallery-canvas-light.png` | `tab=canvas` | The phone in portrait. |
+| `OS-gallery-menu.png` | `menu=1` | The phone in portrait, with the open menu, in light mode only. |
+| `OS-gallery-keyboard.png` | `focus=entry` | The phone in portrait, with the soft keyboard open, in light mode only. |
+| `OS-gallery-landscape-light.png` | none, and `wm attributes . -orientation landscape` at the end of a copy of the script | The phone in landscape. |
+| `ios-gallery-ipad-light.png` | none | An iPad in portrait. |
+| `android-gallery-tablet-light.png` | none | An Android tablet in portrait. |
+
+The games of the Toys page: make the app as `docs/mobile.md` shows, for example `ztk --ios docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl`, and take the title screen of the game.
+
+| File (OS is `ios` or `android`) | Game |
+|---|---|
+| `OS-toy-lamplighter.png` | Lamplighter |
+| `OS-toy-skatepond.png` | Skate Pond |
+| `OS-toy-tinmoon.png` | Tin Moon |
+
+The iOS pictures of `docs/ios.md` before the tabs Tree and Canvas were added show the tabs General and About only. Take them again with this script.

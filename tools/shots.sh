@@ -36,6 +36,33 @@ for name in demo signin calculator settings dashboard gallery spreadsheet vector
     done
 done
 
+# The pictures of the Linux pages: examples/platform-gallery.tcl in each
+# state at scale 2, as linux-gallery-STATE-light.png and -dark.png, and
+# the default state at scale 1 as linux-gallery-1x. These are renders of
+# the headless backend, with no window frame. The pictures of the other
+# platforms come from a real window on each platform
+# (docs/dev/platform-shots.md), and this script does not write them.
+for spec in ":2:" "-1x:1:" "-tree:2:tab=tree" "-canvas:2:tab=canvas" "-menu:2:menu=1" \
+    "-focus:2:focus=entry" "-narrow:2:size=390x844"; do
+    state="${spec%%:*}"
+    rest="${spec#*:}"
+    scale="${rest%%:*}"
+    words="${rest#*:}"
+    for scheme in light dark; do
+        flag=""
+        [ "$scheme" = dark ] && flag="--dark"
+        file="$out/linux-gallery$state-$scheme.png"
+        if ! ZTK_NO_ANIMATION=1 timeout 60 "$ztk" --headless $flag --scale "$scale" \
+            --exit-after-frames 10 --screenshot "$file" "$root/examples/platform-gallery.tcl" $words >/dev/null 2>"$log" \
+            || grep -qv '^frames: ' "$log"; then
+            echo "error: examples/platform-gallery.tcl $words failed:" >&2
+            cat "$log" >&2
+            exit 1
+        fi
+        echo "wrote $file ($(wc -c <"$file") bytes)"
+    done
+done
+
 # The shot of the live snippet of the landing page: docs/site/hero.tcl in
 # a window of 360 by 240 logical pixels, as widget-hero-light.png and
 # widget-hero-dark.png.
