@@ -17,7 +17,7 @@ ztk::android::Screen new ?-title TEXT?
 | Name | Type | Default | Meaning |
 |---|---|---|---|
 | `-title` | text | empty | The title in the toolbar of the navigation stack. |
-| `add KIND ?OPTION VALUE ...?` | method | | Makes a control of `KIND` with the options, puts it at the end of the column, and gives the object. `KIND` is `label`, `button`, `switch`, `textfield`, or `stack`. |
+| `add KIND ?OPTION VALUE ...?` | method | | Makes a control of `KIND` with the options, puts it at the end of the column, and gives the object. `KIND` is `label`, `button`, `switch`, `datepicker`, `textfield`, `textview`, or `stack`. |
 | `views` | method | | Gives the controls of `add`, in their order. |
 | `push SCREEN` | method | | Shows `SCREEN` on the navigation stack of this screen. |
 | `pop` | method | | Goes back to the screen under the top one. |
@@ -32,7 +32,7 @@ ztk::android::Screen new ?-title TEXT?
 
 | Error | When |
 |---|---|
-| `bad kind "KIND": must be button, label, stack, switch, or textfield` | `add` has another kind. |
+| `bad kind "KIND": must be button, datepicker, label, stack, switch, textfield, or textview` | `add` has another kind. |
 | `the screen is not on a navigation stack` | `push` or `pop` on a screen of no stack. |
 
 ## Platforms

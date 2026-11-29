@@ -72,6 +72,9 @@ pub const Kind = enum {
     label,
     button,
     @"switch",
+    /// A date picker: a field that opens a dialog, or the pickers of the
+    /// framework in the page (`DatePicker`, `TimePicker`).
+    datepicker,
     textfield,
     /// A text of many lines that grows with its text.
     textview,
@@ -90,7 +93,7 @@ pub const Kind = enum {
         return k == .screen or k == .list;
     }
     pub fn isControl(k: Kind) bool {
-        return k == .button or k == .@"switch" or k == .textfield;
+        return k == .button or k == .@"switch" or k == .textfield or k == .datepicker;
     }
 };
 
@@ -120,6 +123,13 @@ const Entry = struct {
     color_len: u8 = 0,
     button_style: [8]u8 = undefined,
     button_style_len: u8 = 0,
+    /// The date of a date picker in seconds since 1970, its mode (time 0,
+    /// date 1, date and time 2), and its style (compact 0, inline 1,
+    /// wheels 2, automatic 3). `column` and `host` hold its `DatePicker`
+    /// and its `TimePicker` when it shows them.
+    date: i64 = 0,
+    date_mode: u8 = 1,
+    date_style: u8 = 0,
     /// The search field of a list (a `SearchView`), and the editing mode.
     search: Obj = null,
     editing: bool = false,
@@ -413,7 +423,7 @@ pub const Views = struct {
         if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, textfield, or textview", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, datepicker, label, list, navigation, screen, stack, switch, tabs, textfield, or textview", .{args[1]});
         var root: ?u32 = null;
         if (kind == .navigation) {
             if (args.len != 3) return fail(gpa, out, "a navigation stack needs its root screen", .{});
@@ -514,6 +524,12 @@ pub const Views = struct {
                 j.call(e.obj, "setImeOptions", "(I)V", &.{.{ .i = 6 }});
                 v.setFont(j, e.obj, "body");
             },
+            .datepicker => {
+                const col = j.new("android/widget/LinearLayout", ctx_sig, &c) orelse return null;
+                e.obj = j.keep(col);
+                j.call(e.obj, "setOrientation", "(I)V", &.{.{ .i = 1 }});
+                e.date = nowSeconds(j);
+            },
             .textview => {
                 const t = j.new("android/widget/EditText", ctx_sig, &c) orelse return null;
                 e.obj = j.keep(t);
@@ -587,6 +603,7 @@ pub const Views = struct {
             switch (kind) {
                 .button => j.call(e.obj, "setOnClickListener", "(Landroid/view/View$OnClickListener;)V", &l),
                 .@"switch" => j.call(e.obj, "setOnCheckedChangeListener", "(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V", &l),
+                .datepicker => v.buildPicker(j, &e),
                 .textfield => {
                     j.call(e.obj, "addTextChangedListener", "(Landroid/text/TextWatcher;)V", &l);
                     j.call(e.obj, "setOnEditorActionListener", "(Landroid/widget/TextView$OnEditorActionListener;)V", &l);
@@ -1115,6 +1132,158 @@ pub const Views = struct {
         v.accessory_owner = h;
     }
 
+    // ---- The date picker ----
+
+    /// Makes the views of a date picker for its mode and its style: a
+    /// compact one is a button with the date that opens the pickers in a
+    /// dialog; an inline one shows the calendar and the clock of the
+    /// framework; wheels show their spinners. The automatic style of iOS
+    /// is compact on a phone.
+    fn buildPicker(v: *Views, j: J, e: *Entry) void {
+        j.call(e.obj, "removeAllViews", "()V", &.{});
+        j.dropGlobal(e.column);
+        e.column = null;
+        j.dropGlobal(e.host);
+        e.host = null;
+        if (e.date_style == 0 or e.date_style == 3) {
+            const b = j.new("android/widget/Button", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+            if (b == null) return;
+            defer j.drop(b);
+            j.call(b, "setAllCaps", "(Z)V", &.{.{ .i = 0 }});
+            v.setButtonStyle(j, b, "gray");
+            j.call(b, "setOnClickListener", "(Landroid/view/View$OnClickListener;)V", &.{.{ .l = e.listener }});
+            addWith(j, e.obj, b, -2, -2);
+            v.dateText(j, e);
+            return;
+        }
+        v.addPickers(j, e, e.obj, e.date_style == 2);
+    }
+
+    /// Puts the `DatePicker` and the `TimePicker` of the mode of `e` in
+    /// `into`, with the date of `e`.
+    fn addPickers(v: *Views, j: J, e: *Entry, into: Obj, wheels: bool) void {
+        const sig4 = "(Landroid/content/Context;Landroid/util/AttributeSet;II)V";
+        if (e.date_mode != 0) {
+            // Widget.DatePicker has the spinners; the theme gives the calendar.
+            const d = if (wheels)
+                j.new("android/widget/DatePicker", sig4, &.{ .{ .l = v.activity }, .{ .l = null }, .{ .i = 0 }, .{ .i = j.staticInt("android/R$style", "Widget_DatePicker") orelse 0 } })
+            else
+                j.new("android/widget/DatePicker", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+            if (d != null) {
+                addWith(j, into, d, -2, -2);
+                // keep frees the local reference.
+                e.column = j.keep(d);
+            }
+        }
+        if (e.date_mode != 1) {
+            const t = if (wheels)
+                j.new("android/widget/TimePicker", sig4, &.{ .{ .l = v.activity }, .{ .l = null }, .{ .i = 0 }, .{ .i = j.staticInt("android/R$style", "Widget_TimePicker") orelse 0 } })
+            else
+                j.new("android/widget/TimePicker", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+            if (t != null) {
+                addWith(j, into, t, -2, -2);
+                // keep frees the local reference.
+                e.host = j.keep(t);
+            }
+        }
+        v.showDate(j, e);
+        if (e.column != null) j.call(e.column, "setOnDateChangedListener", "(Landroid/widget/DatePicker$OnDateChangedListener;)V", &.{.{ .l = e.listener }});
+        if (e.host != null) j.call(e.host, "setOnTimeChangedListener", "(Landroid/widget/TimePicker$OnTimeChangedListener;)V", &.{.{ .l = e.listener }});
+    }
+
+    /// Shows the date of `e` in its pickers and its button, with their
+    /// listeners quiet: a change by the script runs no `-command`.
+    fn showDate(v: *Views, j: J, e: *Entry) void {
+        const cal = calendar(j, e.date);
+        defer j.drop(cal);
+        if (cal == null) return;
+        const quiet = v.typing;
+        v.typing = true;
+        defer v.typing = quiet;
+        if (e.column != null) j.call(e.column, "updateDate", "(III)V", &.{ .{ .i = calGet(j, cal, 1) }, .{ .i = calGet(j, cal, 2) }, .{ .i = calGet(j, cal, 5) } });
+        if (e.host != null) {
+            j.call(e.host, "setHour", "(I)V", &.{.{ .i = calGet(j, cal, 11) }});
+            j.call(e.host, "setMinute", "(I)V", &.{.{ .i = calGet(j, cal, 12) }});
+        }
+        if (e.date_style == 0 or e.date_style == 3) v.dateText(j, e);
+    }
+
+    /// The text of the button of a compact date picker: the date in the
+    /// medium form of the locale, the time in the form of the settings
+    /// (12 or 24 hours), or both.
+    fn dateText(v: *Views, j: J, e: *Entry) void {
+        const b = j.object(e.obj, "getChildAt", "(I)Landroid/view/View;", &.{.{ .i = 0 }});
+        defer j.drop(b);
+        if (b == null) return;
+        const date = j.new("java/util/Date", "(J)V", &.{.{ .j = e.date * 1000 }});
+        defer j.drop(date);
+        var text: Out = .empty;
+        defer text.deinit(v.gpa);
+        const fsig = "(Ljava/util/Date;)Ljava/lang/String;";
+        if (e.date_mode != 0) {
+            // java.text.DateFormat.MEDIUM 2.
+            const f = j.staticObject("java/text/DateFormat", "getDateInstance", "(I)Ljava/text/DateFormat;", &.{.{ .i = 2 }});
+            defer j.drop(f);
+            const s = j.object(f, "format", fsig, &.{.{ .l = date }});
+            defer j.drop(s);
+            j.utf8(v.gpa, s, &text) catch return;
+        }
+        if (e.date_mode != 1) {
+            const f = j.staticObject("android/text/format/DateFormat", "getTimeFormat", "(Landroid/content/Context;)Ljava/text/DateFormat;", &.{.{ .l = v.activity }});
+            defer j.drop(f);
+            const s = j.object(f, "format", fsig, &.{.{ .l = date }});
+            defer j.drop(s);
+            if (text.items.len > 0) text.appendSlice(v.gpa, "  ") catch return;
+            j.utf8(v.gpa, s, &text) catch return;
+        }
+        _ = setText(j, v.gpa, b, text.items);
+    }
+
+    /// A tap on the button of a compact date picker: the pickers in a
+    /// dialog. A change there sets the date at once, as on iOS.
+    fn openPickers(v: *Views, j: J, e: *Entry) void {
+        const col = j.new("android/widget/LinearLayout", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+        if (col == null) return;
+        defer j.drop(col);
+        j.call(col, "setOrientation", "(I)V", &.{.{ .i = 1 }});
+        // Gravity.CENTER_HORIZONTAL 1.
+        j.call(col, "setGravity", "(I)V", &.{.{ .i = 1 }});
+        j.dropGlobal(e.column);
+        e.column = null;
+        j.dropGlobal(e.host);
+        e.host = null;
+        v.addPickers(j, e, col, false);
+        const scroll = j.new("android/widget/ScrollView", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+        defer j.drop(scroll);
+        addWith(j, scroll, col, -1, -2);
+        const b = j.new("android/app/AlertDialog$Builder", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+        defer j.drop(b);
+        _ = j.object(b, "setView", "(Landroid/view/View;)Landroid/app/AlertDialog$Builder;", &.{.{ .l = scroll }});
+        const ok = j.staticInt("android/R$string", "ok") orelse 0;
+        _ = j.object(b, "setPositiveButton", "(ILandroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;", &.{ .{ .i = ok }, .{ .l = null } });
+        _ = j.object(b, "show", "()Landroid/app/AlertDialog;", &.{});
+    }
+
+    /// A change of a picker by the user: the date takes the fields of the
+    /// pickers, and the script gets the event `action`.
+    fn pickerChanged(v: *Views, j: J, e: *Entry, handle: u32) void {
+        const cal = calendar(j, e.date);
+        defer j.drop(cal);
+        if (cal == null) return;
+        if (e.column != null) {
+            calSet(j, cal, 1, j.int(e.column, "getYear", "()I", &.{}));
+            calSet(j, cal, 2, j.int(e.column, "getMonth", "()I", &.{}));
+            calSet(j, cal, 5, j.int(e.column, "getDayOfMonth", "()I", &.{}));
+        }
+        if (e.host != null) {
+            calSet(j, cal, 11, j.int(e.host, "getHour", "()I", &.{}));
+            calSet(j, cal, 12, j.int(e.host, "getMinute", "()I", &.{}));
+        }
+        e.date = @divFloor(j.long(cal, "getTimeInMillis", "()J", &.{}), 1000);
+        if (e.date_style == 0 or e.date_style == 3) v.dateText(j, e);
+        v.sink.f(v.sink.ctx, handle, .action);
+    }
+
     // ---- The tab screen ----
 
     /// Puts the item of the last tab in the tab bar: its icon over its
@@ -1351,6 +1520,32 @@ pub const Views = struct {
             e.editing = parseBool(value) orelse return badBool(gpa, out, value);
             return true;
         }
+        if (e.kind == .datepicker) {
+            if (eql(prop, "date")) {
+                const secs = std.fmt.parseFloat(f64, value) catch return fail(gpa, out, "expected a number of seconds but got \"{s}\"", .{value});
+                if (!std.math.isFinite(secs) or @abs(secs) > 1e13) return fail(gpa, out, "expected a number of seconds but got \"{s}\"", .{value});
+                e.date = @intFromFloat(@floor(secs));
+                v.showDate(j, e);
+                return true;
+            }
+            if (eql(prop, "mode")) {
+                e.date_mode = if (eql(value, "time")) 0 else if (eql(value, "date")) 1 else if (eql(value, "dateAndTime")) 2 else return fail(gpa, out, "bad mode \"{s}\": must be date, dateAndTime, or time", .{value});
+                v.buildPicker(j, e);
+                return true;
+            }
+            if (eql(prop, "style")) {
+                e.date_style = if (eql(value, "compact")) 0 else if (eql(value, "inline")) 1 else if (eql(value, "wheels")) 2 else if (eql(value, "automatic")) 3 else return fail(gpa, out, "bad style \"{s}\": must be automatic, compact, inline, or wheels", .{value});
+                v.buildPicker(j, e);
+                return true;
+            }
+            if (eql(prop, "enabled")) {
+                const b = parseBool(value) orelse return badBool(gpa, out, value);
+                const n = j.int(e.obj, "getChildCount", "()I", &.{});
+                var i: i32 = 0;
+                while (i < n) : (i += 1) j.call(j.object(e.obj, "getChildAt", "(I)Landroid/view/View;", &.{.{ .i = i }}), "setEnabled", "(Z)V", &.{.{ .i = @intFromBool(b) }});
+                return true;
+            }
+        }
         if (e.kind.isControl() and eql(prop, "enabled")) {
             const b = parseBool(value) orelse return badBool(gpa, out, value);
             j.call(o, "setEnabled", "(Z)V", &.{.{ .i = @intFromBool(b) }});
@@ -1429,6 +1624,7 @@ pub const Views = struct {
                     return true;
                 }
             },
+            .datepicker => {},
             .@"switch" => if (eql(prop, "on")) {
                 const b = parseBool(value) orelse return badBool(gpa, out, value);
                 // A change from the script gives no action, as on iOS.
@@ -1487,6 +1683,10 @@ pub const Views = struct {
         }
         if (e.kind == .tabs and eql(prop, "selected")) {
             out.print(gpa, "{d}", .{e.selected}) catch return false;
+            return true;
+        }
+        if (e.kind == .datepicker and eql(prop, "date")) {
+            out.print(gpa, "{d}", .{e.date}) catch return false;
             return true;
         }
         if (e.kind == .list and eql(prop, "searchText")) {
@@ -1654,6 +1854,29 @@ fn relayout(j: J, view: Obj) void {
     }
 }
 
+/// A `java.util.Calendar` in the time zone of the device at `secs`
+/// seconds since 1970.
+fn calendar(j: J, secs: i64) Obj {
+    const cal = j.staticObject("java/util/Calendar", "getInstance", "()Ljava/util/Calendar;", &.{});
+    if (cal != null) j.call(cal, "setTimeInMillis", "(J)V", &.{.{ .j = secs *| 1000 }});
+    return cal;
+}
+
+fn calGet(j: J, cal: Obj, field: i32) i32 {
+    return j.int(cal, "get", "(I)I", &.{.{ .i = field }});
+}
+
+fn calSet(j: J, cal: Obj, field: i32, value: i32) void {
+    j.call(cal, "set", "(II)V", &.{ .{ .i = field }, .{ .i = value } });
+}
+
+/// The time now, in seconds since 1970.
+fn nowSeconds(j: J) i64 {
+    const cal = j.staticObject("java/util/Calendar", "getInstance", "()Ljava/util/Calendar;", &.{});
+    defer j.drop(cal);
+    return @divFloor(j.long(cal, "getTimeInMillis", "()J", &.{}), 1000);
+}
+
 /// Adds `child` to `group` with a width and a height (-1 match, -2 wrap).
 fn addWith(j: J, group: Obj, child: Obj, w: i32, h: i32) void {
     j.call(group, "addView", "(Landroid/view/View;II)V", &.{ .{ .l = child }, .{ .i = w }, .{ .i = h } });
@@ -1780,6 +2003,16 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
             _ = v.ask(handle, &.{ "accessory", fmtInt(&b, i) }, &reply);
             return false;
         }
+    }
+    // A date picker: a tap on its button opens the pickers, and a change
+    // of a picker sets the date.
+    if (e.kind == .datepicker) {
+        switch (w) {
+            .click => v.openPickers(j, e),
+            .date_changed, .time_changed => if (!v.typing) v.pickerChanged(j, e, handle),
+            else => {},
+        }
+        return false;
     }
     // A tap, a long tap, and a menu of a list; a button of an alert.
     if (e.list) |l| switch (w) {

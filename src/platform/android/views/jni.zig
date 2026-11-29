@@ -104,6 +104,12 @@ pub const J = struct {
         return !j.failed() and r != 0;
     }
 
+    pub fn long(j: J, obj: Obj, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) i64 {
+        const m = j.method(obj, name, sig) orelse return 0;
+        const r = j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) i64, a.jni.CallLongMethodA)(j.env, obj, m, args.ptr);
+        return if (j.failed()) 0 else r;
+    }
+
     pub fn int(j: J, obj: Obj, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) i32 {
         const m = j.method(obj, name, sig) orelse return 0;
         const r = j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) i32, a.jni.CallIntMethodA)(j.env, obj, m, args.ptr);
