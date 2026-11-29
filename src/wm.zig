@@ -311,8 +311,8 @@ fn applyState(app: *App, w: *Widget, st: *State) void {
 fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error!Value {
     const it = app.it;
     const a = it.alloc();
-    const keys = [_][]const u8{ "-alpha", "-topmost", "-zoomed", "-fullscreen", "-type", "-orientation" };
-    const defaults = [_][]const u8{ "1.0", "0", "0", "0", "", "any" };
+    const keys = [_][]const u8{ "-alpha", "-topmost", "-zoomed", "-fullscreen", "-type", "-orientation", "-zoom" };
+    const defaults = [_][]const u8{ "1.0", "0", "0", "0", "", "any", "1.0" };
     const index = struct {
         fn of(k: []const u8) ?usize {
             for (keys, 0..) |n, i| if (eq(n, k)) return i;
@@ -335,7 +335,7 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
     }
     if (args.len == 1) {
         const k = try it.str(args[0]);
-        const i = index.of(k) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, or -orientation", .{k});
+        const i = index.of(k) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, -orientation, or -zoom", .{k});
         const v = st.prop(keys[i]);
         return .{ .str = try a.dupe(u8, if (v.len > 0 or i == 4) v else defaults[i]) };
     }
@@ -344,7 +344,7 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
     var state_changed = false;
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);
-        const i = index.of(name) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, or -orientation", .{name});
+        const i = index.of(name) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, -orientation, or -zoom", .{name});
         // -topmost, -zoomed, and -fullscreen are booleans of Tcl.
         if (i == 1 or i == 3 or (i == 2 and app.platform.vtable.windowZoomed != null)) {
             _ = options.parseBool(try it.str(args[k + 1])) orelse return it.fail("expected boolean value but got \"{s}\"", .{try it.str(args[k + 1])});
@@ -356,6 +356,14 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
             const v = try it.str(args[k + 1]);
             const o = std.meta.stringToEnum(plat.Orientation, v) orelse return it.fail("bad orientation \"{s}\": must be any, landscape, or portrait", .{v});
             if (app.winOf(w)) |win| app.platform.setOrientation(win, o);
+        }
+        // -zoom (a ztk addition): a factor of the density of the window,
+        // from 0.25 to 8, that makes the content of the window larger.
+        if (i == 6) {
+            const v = try it.str(args[k + 1]);
+            const f = std.fmt.parseFloat(f32, v) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
+            if (!(f >= 0.25 and f <= 8)) return it.fail("bad zoom \"{s}\": must be from 0.25 to 8", .{v});
+            if (app.winOf(w)) |win| app.platform.setZoom(win, f);
         }
         st.setProp(app.gpa, keys[i], try it.str(args[k + 1])) catch return it.memError();
     }
