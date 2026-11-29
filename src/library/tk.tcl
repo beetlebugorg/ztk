@@ -187,14 +187,14 @@ namespace eval ::ztk::priv {
 rename ::tk ::ztk::priv::tk_core
 
 proc ::tk {args} {
-    set names {appname busy caret fontchooser inactive insets scaling useinputmethods windowingsystem}
+    set names {appname busy caret fontchooser inactive insets scaling touchscreen useinputmethods windowingsystem}
     set sub [lindex $args 0]
     set full [lsearch -inline -all -glob $names $sub*]
     if {$sub in $names} {set full [list $sub]}
     if {$full eq "windowingsystem" && [llength $args] == 1 && [info exists ::ztk::priv::windowingsystem]} {
         return $::ztk::priv::windowingsystem
     }
-    if {[llength $full] != 1 || [lindex $full 0] in {insets scaling windowingsystem}} {
+    if {[llength $full] != 1 || [lindex $full 0] in {insets scaling touchscreen windowingsystem}} {
         return [uplevel 1 [list ::ztk::priv::tk_core {*}$args]]
     }
     set rest [lrange $args 1 end]

@@ -88,6 +88,10 @@ pub const Headless = struct {
     /// True: the table has `textContext`, as a phone backend with a soft
     /// keyboard. A test sets it before `platform`.
     soft_keyboard: bool = false,
+    /// True: the backend has a touch screen (`tk touchscreen`). A test sets it before `platform`.
+    touch_screen: bool = false,
+    /// The last orientation of `setOrientation`.
+    orientation: plat.Orientation = .any,
     /// The last call of `textContext`, and the count of the calls.
     ctx_before: std.ArrayListUnmanaged(u8) = .empty,
     ctx_after: std.ArrayListUnmanaged(u8) = .empty,
@@ -157,7 +161,7 @@ pub const Headless = struct {
     }
 
     pub fn platform(h: *Headless) Platform {
-        return .{ .ptr = h, .vtable = if (h.soft_keyboard) &vtable_soft else &vtable, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups };
+        return .{ .ptr = h, .vtable = if (h.soft_keyboard) &vtable_soft else &vtable, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .touch = h.touch_screen };
     }
 
     /// The table of a phone backend: `textContext` for a soft keyboard.
@@ -217,6 +221,7 @@ pub const Headless = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
+        .setOrientation = vSetOrientation,
         .appearance = vAppearance,
         .reducedMotion = vReducedMotion,
         .fileDialog = vFileDialog,
@@ -582,6 +587,10 @@ pub const Headless = struct {
     pub fn setAppearance(h: *Headless, w: *Window, a: plat.Appearance) void {
         h.system = a;
         h.push(.{ .appearance = .{ .window = w } });
+    }
+
+    fn vSetOrientation(ptr: *anyopaque, _: *Window, o: plat.Orientation) void {
+        self(ptr).orientation = o;
     }
 
     fn vTextInput(ptr: *anyopaque, _: *Window, on: bool, rect: geom.Rect) void {

@@ -41,13 +41,57 @@ pub const State = struct {
     cursor_win: ?*const anyopaque = null,
     /// The last position of the pointer, in the coordinates of its toplevel.
     pointer: struct { x: i32 = 0, y: i32 = 0 } = .{},
+    /// The fingers on a touch screen and the widget where each began, for
+    /// `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>`.
+    fingers: [10]Finger = @splat(.{}),
+
+    pub const Finger = struct { id: u32 = 0, widget: ?*Widget = null };
 
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
         if (s.hover == w) s.hover = null;
         if (s.grab == w) s.grab = null;
+        for (&s.fingers) |*f| if (f.widget == w) {
+            f.widget = null;
+        };
     }
 };
+
+/// Sends the virtual event of one finger to the widget where the finger
+/// began: `<<TouchBegan>>`, `<<TouchMoved>>`, or `<<TouchEnded>>` (also
+/// for a cancel), with `%x` and `%y` in that widget and `%d` the ID of the
+/// finger. Each finger gives them, the first one too, beside its pointer
+/// events. At most 10 fingers at a time.
+pub fn touchFinger(app: *App, t: @FieldType(event.Event, "touch"), top: *Widget) void {
+    const s = &app.dispatch;
+    const px: i32 = @intFromFloat(@floor(std.math.clamp(t.x, -1e6, 1e6)));
+    const py: i32 = @intFromFloat(@floor(std.math.clamp(t.y, -1e6, 1e6)));
+    var slot: ?*State.Finger = null;
+    for (&s.fingers) |*f| if (f.widget != null and f.id == t.id) {
+        slot = f;
+    };
+    if (t.phase == .began) {
+        if (slot == null) for (&s.fingers) |*f| if (f.widget == null) {
+            slot = f;
+            break;
+        };
+        const f = slot orelse return;
+        f.* = .{ .id = t.id, .widget = widgetAt(top, px, py) };
+    }
+    const f = slot orelse return;
+    const w = f.widget orelse return;
+    const name: []const u8 = switch (t.phase) {
+        .began => "TouchBegan",
+        .moved => "TouchMoved",
+        .ended, .cancelled => "TouchEnded",
+    };
+    if (t.phase == .ended or t.phase == .cancelled) f.widget = null;
+    var buf: [16]u8 = undefined;
+    const data = std.fmt.bufPrint(&buf, "{d}", .{t.id}) catch return;
+    const o = rootOrigin(w);
+    const ev: WidgetEvent = .{ .type = .virtual, .widget = w, .virtual = name, .data = data, .x = px - o.x, .y = py - o.y, .serial = nextSerial(app) };
+    bind.deliver(app, &ev);
+}
 
 /// The widget at a point of a toplevel: the top mapped widget that has it.
 pub fn widgetAt(top: *Widget, x: i32, y: i32) *Widget {
