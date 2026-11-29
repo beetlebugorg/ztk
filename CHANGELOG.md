@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.0.0-beta.4 (2026-11-29)
+
+The phone release: one Tk script runs on Android and iOS, with touch, native screens, and one command from a script to an app. ztk uses ztcl v1.0.0-beta.4 with its fixes on main.
+
+- **Android:** a new backend draws with Vulkan, with the CPU renderer as the fallback. `ztk bundle -o Name.apk` writes a signed APK with the runtime, an icon (`--icon`), and no Android SDK. `ztk app.tcl --android` runs a script on a device or an emulator. The app targets Android 16. The tests ran in an emulator. No real device ran them yet.
+- **iOS:** a new UIKit backend draws with Metal, with the CPU renderer as the fallback. `ztk bundle` writes an app for the Simulator or a signed app and an `.ipa` for a device, with an icon, a privacy manifest, and the keys of `--ios-plist`. `ztk app.tcl --ios` runs a script in the Simulator. An app follows rotation, dark mode, and Dynamic Type, takes text from the soft keyboard, and writes its output to the unified log. The tests ran in the Simulator. No real device ran them yet.
+- **Touch:** events for each finger, a scroll with a finger and a glide after the lift, a long press as button 3, pinch events, and events for the lifecycle, the insets, and the soft keyboard. Adds `tk touchscreen`, `tk appdata`, and `wm attributes -orientation` and `-zoom`.
+- **Native screens, a first version:** `ztk::ios` and `ztk::android` make screens and controls of the platform from Tcl: a navigation stack, list screens with swipe actions, tab screens, alerts, labels, buttons, switches, and text fields. `ztk::ios` also has a text view, a row over the keyboard, and search and reorder in a list. Each class has a reference page.
+- **Drag and drop:** inside an app on each platform, and drops of files and text on the web build.
+- **WebAssembly apps:** ztk runs an app in Rust, Go, or JavaScript through the interface `tk`, from a file, a folder, or an https URL, in a sandbox.
+- **On the web:** `tk_messageBox`, `tk_dialog`, and `tk_chooseColor` show in the window and wait, in a browser with JSPI. A menu popup no longer stays empty. The games play by touch on the game itself and fill the screen of a phone.
+- **Windows:** UI Automation gives a screen reader the widgets, with button presses, the focus, and the text of an entry. Menus have the dark look in the dark scheme.
+- **macOS:** `ztk bundle` signs a program on a machine with no signature command. A focus outline shows on all four sides.
+- **Text and fonts:** color emoji from CBDT and CBLC tables, and one glyph for an emoji sequence. The text widget keeps its lines in a gap buffer.
+- **Tk compatibility:** the `tk::` names of the 17 classic widgets, the event type `TouchpadScroll`, `wm geometry` in grid units, a kept size when propagation goes off, and a named font in a ttk style.
+- **Limits:** new bounds for canvas arcs and tag expressions, listbox and pane sizes, text indexes, and photo fills. The pixels of a photo count in the memory limit.
+- **The `ztk` program:** `--help` for each subcommand, one page for the program (`docs/cli.md`), `ztk code claude`, and the clock with no flag. Each release has a symbol file, a Scoop manifest, and winget manifests.
+- **Docs:** a section for each platform with pictures, a reference page for each `ztk::` command, a Use cases section, three games that teach Tk, and each example in a window.
+
+Not in this release: a layout manager with CSS rules, `ztk init` and `ztk run`, the file picker of a browser, and tests on a real phone.
+
 ## v1.0.0-beta.3 (2026-11-28)
 
 ztk on ztcl v1.0.0-beta.3, which has a fix of a fault that deletes files.
