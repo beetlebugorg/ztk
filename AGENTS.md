@@ -4,6 +4,7 @@ ztk is an experimental Tk replacement in Zig, on the ztcl interpreter. The repos
 
 Read these pages before you work:
 
+0. [PROCESS.md](PROCESS.md), the work model: one coordinator, one worker for each platform, and the loop of test and merge.
 1. [WRITING.md](WRITING.md), before you write code comments, commits, or PRs.
 2. [docs/dev/plan.md](docs/dev/plan.md), the design and the decisions.
 3. [docs/dev/tasks/README.md](docs/dev/tasks/README.md), the rules for a task, and then the file of your task.
