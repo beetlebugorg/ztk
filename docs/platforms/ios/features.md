@@ -76,7 +76,18 @@ set answer [tk_messageBox -type yesno -icon question -default no \
 set color [tk_chooseColor -initialcolor #3b82f6 -title "Pen color"]
 ```
 
-The file dialogs and `tk fontchooser` are still the dialogs that ztk draws.
+`tk_getOpenFile` shows the document picker of iOS, with the files of the Files app and the types of `-filetypes`. The app gets a copy of each picked file in a new folder of `ztk-files` of `tk appdata`, with the name of the file, so the file commands read it:
+
+```tcl
+set f [tk_getOpenFile -filetypes {{Text .txt} {Markdown .md}}]
+if {$f ne ""} {
+    set ch [open $f]
+    set text [read $ch]
+    close $ch
+}
+```
+
+The copies stay until the script deletes them. `tk_getSaveFile` and `tk_chooseDirectory` are the dialogs that ztk draws: a save of iOS needs the file before it asks for a place, and a folder of the Files app is out of the root folder of the file commands. `tk fontchooser` is also the dialog that ztk draws.
 
 ## The clipboard and links
 

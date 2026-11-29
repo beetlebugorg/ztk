@@ -490,12 +490,8 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         // path from the root.
         if (argv.len != 2) return it.wrongArgs("tk appdata");
         const dir = app.platform.app_data;
-        if (dir.len > 0 and !it.fs.host and it.fs.path.len > 0 and std.mem.startsWith(u8, dir, it.fs.path)) {
-            const rest = dir[it.fs.path.len..];
-            if (rest.len == 0) return .{ .str = "/" };
-            if (rest[0] == '/') return .{ .str = rest };
-        }
-        return .{ .str = dir };
+        if (dir.len == 0) return Value.empty;
+        return .{ .str = try @import("scriptpaths.zig").toScript(it, dir) };
     }
     if (eq(sub, "touchscreen")) {
         // `tk touchscreen`: 1 when the backend has a touch screen.

@@ -204,6 +204,9 @@ pub const DropTypes = packed struct(u8) {
 
 /// The options of a native file dialog. The strings are UTF-8 and are
 /// valid only during the call.
+/// The kinds of the native file dialogs of a backend.
+pub const FileDialogKinds = struct { open: bool = true, save: bool = true, folder: bool = true };
+
 pub const FileDialog = struct {
     kind: Kind,
     /// The window that owns the dialog, or null.
@@ -490,6 +493,9 @@ pub const Platform = struct {
     /// True when `createWindow` makes a popup surface for `WindowOptions.popup`.
     /// Else the core draws a popup inside its parent window.
     popups: bool = false,
+    /// The kinds of `fileDialog` of the backend. The core draws the
+    /// others (`filedialog.zig`).
+    file_dialogs: FileDialogKinds = .{},
 
     pub const VTable = struct {
         deinit: *const fn (ptr: *anyopaque) void,

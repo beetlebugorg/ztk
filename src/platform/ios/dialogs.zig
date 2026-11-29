@@ -20,9 +20,21 @@
 //!   the close button and for a swipe down. The picker has no Cancel, so
 //!   each close gives the color of the picker.
 //!
+//! - `tk_getOpenFile` is a `UIDocumentPickerViewController` with the
+//!   types of `-filetypes` (`UTType` of each extension) and the copies of
+//!   iOS (`asCopy`), so the app reaches each file with no security scope.
+//!   Its delegate, of the class `ZtkDocDelegate`, hears the pick or the
+//!   cancel. Each file goes into a new folder of `ztk-files` of the app
+//!   data with its own name, so two files with one name stay apart. A
+//!   save needs a path before the script writes the file, and a folder
+//!   of the Files app is out of the root of the file commands, so
+//!   `tk_getSaveFile` and `tk_chooseDirectory` stay the dialogs that ztk
+//!   draws (`Platform.file_dialogs`).
+//!
 //! `ZTK_TEST_MODAL` of the environment closes each dialog after a second
 //! with an answer, for the tests and the pictures: a button name such as
-//! `yes` for a message box, a color `#RRGGBB` for the color picker.
+//! `yes` for a message box, a color `#RRGGBB` for the color picker, and
+//! names of files of the app data, separated by commas, for an open.
 //! `ZTK_TEST_MODAL_WAIT` sets the seconds, such as 4 for a picture.
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -42,8 +54,9 @@ extern "c" fn CFRunLoopRunInMode(mode: *const anyopaque, seconds: f64, return_af
 extern "c" const kCFRunLoopDefaultMode: *const anyopaque;
 extern "c" fn CFAbsoluteTimeGetCurrent() f64;
 
-/// The state of one dialog while it shows.
-const Wait = struct { done: bool = false, button: ?Button = null };
+/// The state of one dialog while it shows: the button of a message box,
+/// and the URLs of a pick (+1).
+const Wait = struct { done: bool = false, button: ?Button = null, urls: ?Id = null };
 
 /// The data of the block of one button.
 const Data = extern struct { button: u8 };
@@ -106,7 +119,7 @@ pub fn messageBox(window: Id, opts: *const plat.MessageBox) ?Button {
         defer objc.release(name);
         // UIAlertActionStyle: default 0, cancel 1.
         const style: isize = if (b == .cancel) 1 else 0;
-        const action = objc.call(fn (Class, Sel, Id, isize, *anyopaque) callconv(.c) Id, objc.class("UIAlertAction").?, "actionWithTitle:style:handler:", .{ name, style, button_blocks[@intFromEnum(b)].id() });
+        const action = objc.call(fn (Class, Sel, Id, isize, *anyopaque) callconv(.c) Id, objc.class("UIAlertAction").?, "actionWithTitle:style:handler:", .{ name, style, button_blocks[@backingInt(b)].id() });
         objc.call(fn (Id, Sel, Id) callconv(.c) void, controller, "addAction:", .{action});
         if (b == opts.default) objc.call(fn (Id, Sel, Id) callconv(.c) void, controller, "setPreferredAction:", .{action});
     }
@@ -126,7 +139,7 @@ pub fn messageBox(window: Id, opts: *const plat.MessageBox) ?Button {
 fn onButton(blk: *anyopaque, _: ?Id) callconv(.c) void {
     const b: *ButtonBlock = @ptrCast(@alignCast(blk));
     const w = current orelse return;
-    w.button = @enumFromInt(b.data.button);
+    w.button = @fromBackingInt(@intCast(b.data.button));
     w.done = true;
 }
 
@@ -219,4 +232,140 @@ fn run(wait: *Wait, test_mode: bool, controller: Id) void {
         // closes.
         if (waited > 1.0 and objc.call(fn (Id, Sel) callconv(.c) ?Id, controller, "presentingViewController", .{}) == null) return;
     }
+}
+
+/// Runs the document picker of an open to its end. Gives the paths of the
+/// host of the copies in `root`, or null for a cancel.
+pub fn openFiles(gpa: std.mem.Allocator, window: Id, root: []const u8, opts: *const plat.FileDialog) ?plat.FileDialogResult {
+    const pool = objc.Pool.push();
+    defer pool.pop();
+    const cls = objc.class("UIDocumentPickerViewController") orelse return null;
+    const types = contentTypes(opts.filters);
+    const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, cls, "alloc", .{});
+    const picker = objc.call(fn (Id, Sel, Id, bool) callconv(.c) Id, alloc, "initForOpeningContentTypes:asCopy:", .{ types, true });
+    defer objc.release(picker);
+    objc.call(fn (Id, Sel, bool) callconv(.c) void, picker, "setAllowsMultipleSelection:", .{opts.multiple});
+    var wait: Wait = .{};
+    const delegate = objc.new(docDelegateClass());
+    defer objc.release(delegate);
+    objc.setData(delegate, &wait);
+    objc.call(fn (Id, Sel, Id) callconv(.c) void, picker, "setDelegate:", .{delegate});
+    defer objc.call(fn (Id, Sel, ?Id) callconv(.c) void, picker, "setDelegate:", .{null});
+    alert.present(window, picker);
+    const test_answer = testAnswer();
+    run(&wait, test_answer != null, picker);
+    defer if (wait.urls) |u| objc.release(u);
+    const urls = if (test_answer) |names| blk: {
+        if (!wait.done) alert.dismiss(picker, false);
+        break :blk testURLs(root, names) orelse return null;
+    } else wait.urls orelse return null;
+    const dir = newFolder(root) orelse return null;
+    var out: std.ArrayListUnmanaged([]u8) = .empty;
+    errdefer {
+        for (out.items) |p| gpa.free(p);
+        out.deinit(gpa);
+    }
+    const fm = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSFileManager").?, "defaultManager", .{});
+    const n = objc.call(fn (Id, Sel) callconv(.c) usize, urls, "count", .{});
+    var i: usize = 0;
+    while (i < n) : (i += 1) {
+        const url = objc.call(fn (Id, Sel, usize) callconv(.c) Id, urls, "objectAtIndex:", .{i});
+        const name = objc.call(fn (Id, Sel) callconv(.c) Id, url, "lastPathComponent", .{});
+        const dest = objc.call(fn (Id, Sel, Id, bool) callconv(.c) Id, dir, "URLByAppendingPathComponent:isDirectory:", .{ name, false });
+        if (!objc.call(fn (Id, Sel, Id, Id, ?*anyopaque) callconv(.c) bool, fm, "copyItemAtURL:toURL:error:", .{ url, dest, null })) continue;
+        const path = objc.utf8(objc.call(fn (Id, Sel) callconv(.c) Id, dest, "path", .{}));
+        const copy = gpa.dupe(u8, path) catch return null;
+        out.append(gpa, copy) catch {
+            gpa.free(copy);
+            return null;
+        };
+    }
+    if (out.items.len == 0) {
+        out.deinit(gpa);
+        return null;
+    }
+    return .{ .paths = out.toOwnedSlice(gpa) catch return null };
+}
+
+/// The types of the picker: the `UTType` of each extension of the
+/// filters, or each item for `*` and for no filter.
+fn contentTypes(filters: []const plat.FileDialog.Filter) Id {
+    const list = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableArray").?, "array", .{});
+    const ut = objc.class("UTType").?;
+    var any = filters.len == 0;
+    for (filters) |f| for (f.patterns) |pat| {
+        if (std.mem.eql(u8, pat, "*") or std.mem.eql(u8, pat, "*.*")) {
+            any = true;
+            continue;
+        }
+        const ext = if (std.mem.startsWith(u8, pat, "*.")) pat[2..] else pat;
+        const e = objc.nsString(ext);
+        defer objc.release(e);
+        if (objc.call(fn (Class, Sel, Id) callconv(.c) ?Id, ut, "typeWithFilenameExtension:", .{e})) |t|
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, list, "addObject:", .{t});
+    };
+    if (any or objc.call(fn (Id, Sel) callconv(.c) usize, list, "count", .{}) == 0) {
+        const item = objc.nsString("public.item");
+        defer objc.release(item);
+        if (objc.call(fn (Class, Sel, Id) callconv(.c) ?Id, ut, "typeWithIdentifier:", .{item})) |t|
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, list, "addObject:", .{t});
+    }
+    return list;
+}
+
+/// A new folder of `ztk-files` in `root`, or of the temporary folder with
+/// no root.
+fn newFolder(root: []const u8) ?Id {
+    const fm = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSFileManager").?, "defaultManager", .{});
+    const base = if (root.len > 0) blk: {
+        const r = objc.nsString(root);
+        defer objc.release(r);
+        break :blk objc.call(fn (Class, Sel, Id, bool) callconv(.c) Id, objc.class("NSURL").?, "fileURLWithPath:isDirectory:", .{ r, true });
+    } else objc.call(fn (Id, Sel) callconv(.c) Id, fm, "temporaryDirectory", .{});
+    const files = objc.nsString("ztk-files");
+    defer objc.release(files);
+    const uuid = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSUUID").?, "UUID", .{});
+    const one = objc.call(fn (Id, Sel) callconv(.c) Id, uuid, "UUIDString", .{});
+    const parent = objc.call(fn (Id, Sel, Id, bool) callconv(.c) Id, base, "URLByAppendingPathComponent:isDirectory:", .{ files, true });
+    const dir = objc.call(fn (Id, Sel, Id, bool) callconv(.c) Id, parent, "URLByAppendingPathComponent:isDirectory:", .{ one, true });
+    if (!objc.call(fn (Id, Sel, Id, bool, ?Id, ?*anyopaque) callconv(.c) bool, fm, "createDirectoryAtURL:withIntermediateDirectories:attributes:error:", .{ dir, true, null, null })) return null;
+    return dir;
+}
+
+/// The URLs of the files of `ZTK_TEST_MODAL`: names in `root` separated
+/// by commas. Null when one is not there.
+fn testURLs(root: []const u8, names: []const u8) ?Id {
+    const list = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableArray").?, "array", .{});
+    const fm = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSFileManager").?, "defaultManager", .{});
+    var names_it = std.mem.splitScalar(u8, names, ',');
+    var buf: [1024]u8 = undefined;
+    while (names_it.next()) |name| {
+        const path = std.fmt.bufPrint(&buf, "{s}/{s}", .{ root, name }) catch return null;
+        const s = objc.nsString(path);
+        defer objc.release(s);
+        if (!objc.call(fn (Id, Sel, Id) callconv(.c) bool, fm, "fileExistsAtPath:", .{s})) return null;
+        const url = objc.call(fn (Class, Sel, Id) callconv(.c) Id, objc.class("NSURL").?, "fileURLWithPath:", .{s});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, list, "addObject:", .{url});
+    }
+    return list;
+}
+
+fn docDelegateClass() Class {
+    if (objc.class("ZtkDocDelegate")) |c| return c;
+    const b = objc.ClassBuilder.begin("NSObject", "ZtkDocDelegate").?;
+    _ = b.protocol("UIDocumentPickerDelegate");
+    b.method("documentPicker:didPickDocumentsAtURLs:", @ptrCast(&onPicked), "v@:@@");
+    b.method("documentPickerWasCancelled:", @ptrCast(&onCancelled), "v@:@");
+    return b.finish();
+}
+
+fn onPicked(delegate: Id, _: Sel, _: Id, urls: Id) callconv(.c) void {
+    const w: *Wait = @ptrCast(@alignCast(objc.getData(delegate) orelse return));
+    w.urls = objc.call(fn (Id, Sel) callconv(.c) Id, urls, "retain", .{});
+    w.done = true;
+}
+
+fn onCancelled(delegate: Id, _: Sel, _: Id) callconv(.c) void {
+    const w: *Wait = @ptrCast(@alignCast(objc.getData(delegate) orelse return));
+    w.done = true;
 }

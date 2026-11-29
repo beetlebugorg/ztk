@@ -1,14 +1,17 @@
-//! The paths of files between a script and a native view.
+//! The paths of files between a script and the host, for the commands
+//! that give the system a file or get one from it: the native views of a
+//! phone (`native/command.zig`), the file dialogs (`filedialog.zig`), and
+//! `tk appdata` (`wm.zig`).
 //!
-//! A native view reads and writes files with the paths of the host, and a
+//! The system reads and writes files with the paths of the host, and a
 //! script uses the paths of the file commands of ztcl: in host mode the
 //! same paths, and in the jail of a root folder a path from the root, so
 //! `/a.png` is the file `a.png` of the root. `toHost` gives the path of
 //! the host of a path of the script, through `fsroot.need`, so a path
 //! with `..` cannot leave the root, and a file that is not there is an
 //! error with the path of the script. `toScript` gives the path of the
-//! script of a path of the host, or the path itself when it is outside
-//! the root.
+//! script of a path of the host: `/` for the root itself, or the path
+//! itself when it is outside the root.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -30,7 +33,8 @@ pub fn toHost(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
 pub fn toScript(it: *ztcl.Interp, host: []const u8) std.mem.Allocator.Error![]const u8 {
     if (it.fs.host) return host;
     const root = it.fs.path;
-    if (host.len > root.len and std.mem.startsWith(u8, host, root) and host[root.len] == '/')
-        return host[root.len..];
+    if (root.len == 0 or !std.mem.startsWith(u8, host, root)) return host;
+    if (host.len == root.len) return "/";
+    if (host[root.len] == '/') return host[root.len..];
     return host;
 }
