@@ -1,6 +1,6 @@
 # A list screen with the native views of Android: two sections of fruit, a
 # detail screen for each row, and a long tap on a row that deletes it after
-# an alert. docs/commands/android.md shows it. Run it on a phone or in the emulator:
+# an alert. docs/commands/android/listscreen.md shows it. Run it on a phone or in the emulator:
 #
 #   ztk --android examples/android-list.tcl
 

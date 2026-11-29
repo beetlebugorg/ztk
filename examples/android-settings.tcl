@@ -1,6 +1,6 @@
 # A settings screen with the native views of Android: a navigation stack, a
 # form with a text field, a switch, and a button, and a detail screen.
-# docs/commands/android.md shows it. Run it on a phone or in the emulator:
+# docs/commands/android/ shows it. Run it on a phone or in the emulator:
 #
 #   ztk --android examples/android-settings.tcl
 

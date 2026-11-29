@@ -22,7 +22,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 | The web | WebGPU, WebGL 2, or a 2D canvas, in WebAssembly | One window (`.`) on a canvas, and drops of files and text from the desktop. A second `toplevel` has no canvas | [On the web](web.md) |
 | No display | The headless backend with the CPU renderer | Screenshots and input for tests and agents | [For agents](agents.md) |
 
-`ztk::has` tells a script which platform features this program has ([ztk::has](commands/tray.md#platform-features)).
+`ztk::has` tells a script which platform features this program has ([ztk::has](commands/has.md)).
 
 ## Missing today
 

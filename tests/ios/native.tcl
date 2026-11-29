@@ -114,7 +114,7 @@ check bgerror {set ::bg} boom
 $boom destroy
 check views-after-destroy {llength [$s views]} 4
 
-# The examples of docs/commands/ios.md.
+# The examples of docs/commands/ios/screen.md and others.
 oo::class create Counter {
     superclass ztk::ios::Screen
     variable count label
@@ -190,7 +190,7 @@ checkError alert-button-style {ztk::ios::alert -buttons {{Go loud}}} {bad button
 check alert-objects-freed {llength [info class instances ztk::ios::Alert]} 0
 set closedLog {}
 
-# The example of ListScreen in docs/commands/ios.md, with select.
+# The example of docs/commands/ios/listscreen.md, with select.
 oo::class create DocFruit {
     superclass ztk::ios::ListScreen
     variable names
@@ -250,7 +250,7 @@ after 1500 {
                 $::alert invoke 1
                 check alert-picked {set ::alertPicked} Delete
                 check alert-destroyed {info object isa object $::alert} 0
-                # The example of ztk::ios::alert in docs/commands/ios.md.
+                # The example of docs/commands/ios/alert.md.
                 set doc [ztk::ios::alert -title "Delete Plums?" -message "Plums leave the list." \
                     -buttons {{Cancel cancel} {Delete destructive}} \
                     -command {apply {{label} {if {$label eq "Delete"} {set ::docAlert deleted}}}}]
@@ -274,7 +274,7 @@ after 1500 {
                 check tabs-invoke {list [$tabs cget -selected] $::tabPicked} {1 1}
                 checkError tabs-range {$tabs configure -selected 5} {no tab 5: the tab screen has 2 tabs}
                 $tabs configure -selected 0
-                # The example of TabScreen in docs/commands/ios.md.
+                # The example of docs/commands/ios/tabscreen.md.
                 set docTabs [ztk::ios::TabScreen new]
                 $docTabs add [ztk::ios::NavigationStack new [ztk::ios::Screen new -title Notes]] -title Notes -symbol note.text
                 $docTabs add [ztk::ios::NavigationStack new [ztk::ios::Screen new -title Settings]] -title Settings -symbol gear

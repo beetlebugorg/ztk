@@ -1,6 +1,6 @@
 # A settings screen with the native views of iOS: a navigation stack, a
 # form with a text field, a switch, and a button, and a detail screen.
-# docs/commands/ios.md shows it. Run it in the iOS Simulator:
+# docs/commands/ios/ shows it. Run it in the iOS Simulator:
 #
 #   ztk --ios examples/ios-settings.tcl
 

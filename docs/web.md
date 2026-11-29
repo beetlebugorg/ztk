@@ -47,7 +47,7 @@ The app has `eval(script)`, `addFile(name, text)`, `resize(width, height)`, `set
 
 ## Drag and drop
 
-A drag of `ztk::dnd drag` goes to the drop targets of the app, by mouse and by touch. When a widget is a drop target, the canvas accepts files and text from the desktop and from other pages. A dropped file is in memory at a path such as `//zipfs:/drop/1/notes.txt`, and `ztk::dnd read` gives its bytes. A drag out of the page is not available. [ztk::dnd](commands/dnd.md#in-a-browser) has the details and the limits.
+A drag of `ztk::dnd drag` goes to the drop targets of the app, by mouse and by touch. When a widget is a drop target, the canvas accepts files and text from the desktop and from other pages. A dropped file is in memory at a path such as `//zipfs:/drop/1/notes.txt`, and `ztk::dnd read` gives its bytes. A drag out of the page is not available. [Drag and drop](drag-and-drop.md#in-a-browser) has the details and the limits.
 
 ## HiDPI and the color scheme
 

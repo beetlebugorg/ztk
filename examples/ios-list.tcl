@@ -1,6 +1,6 @@
 # A list screen with the native views of iOS: two sections of fruit, a
 # detail screen for each row, and a swipe action that deletes a row after
-# an alert. docs/commands/ios.md shows it. Run it in the iOS Simulator:
+# an alert. docs/commands/ios/ shows it. Run it in the iOS Simulator:
 #
 #   ztk --ios examples/ios-list.tcl
 

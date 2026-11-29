@@ -12,7 +12,7 @@ if {[namespace exists ztk::android]} {
 }
 ```
 
-[ztk::android](../../commands/android.md) has each class, with pictures.
+[ztk::android](../../commands/android/README.md) has each class, with pictures.
 
 ## The renderer
 

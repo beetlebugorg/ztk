@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks drag and drop of the web build in a headless Chromium, with
-// the example examples/dnd.tcl of the playground (docs/commands/dnd.md):
+// the example examples/dnd.tcl of the playground (docs/drag-and-drop.md):
 //
 // 1. An in-app drag by mouse (Input.dispatchMouseEvent) moves a task
 //    from the list "To do" to the list "Done".

@@ -12,7 +12,7 @@ if {[namespace exists ztk::ios]} {
 }
 ```
 
-[ztk::ios](../../commands/ios.md) has each class, with pictures.
+[ztk::ios](../../commands/ios/README.md) has each class, with pictures.
 
 ## The renderer
 

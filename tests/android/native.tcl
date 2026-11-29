@@ -116,7 +116,7 @@ check bgerror {set ::bg} boom
 $boom destroy
 check views-after-destroy {llength [$s views]} 4
 
-# The examples of docs/commands/android.md.
+# The examples of docs/commands/android/screen.md and others.
 oo::class create Counter {
     superclass ztk::android::Screen
     variable count label
@@ -192,7 +192,7 @@ checkError alert-button-style {ztk::android::alert -buttons {{Go loud}}} {bad bu
 check alert-objects-freed {llength [info class instances ztk::android::Alert]} 0
 set closedLog {}
 
-# The example of ListScreen in docs/commands/android.md, with select.
+# The example of docs/commands/android/listscreen.md, with select.
 oo::class create DocFruit {
     superclass ztk::android::ListScreen
     variable names
@@ -252,7 +252,7 @@ after 1500 {
                 $::alert invoke 1
                 check alert-picked {set ::alertPicked} Delete
                 check alert-destroyed {info object isa object $::alert} 0
-                # The example of ztk::android::alert in docs/commands/android.md.
+                # The example of docs/commands/android/alert.md.
                 set doc [ztk::android::alert -title "Delete Plums?" -message "Plums leave the list." \
                     -buttons {{Cancel cancel} {Delete destructive}} \
                     -command {apply {{label} {if {$label eq "Delete"} {set ::docAlert deleted}}}}]

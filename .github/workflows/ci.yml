@@ -47,7 +47,7 @@ jobs:
           fi
           files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
           printf '%s\n' "$files"
-          docs_re='^(docs/|README\.md|CHANGELOG\.md|WRITING\.md|AGENTS\.md|tools/build-docs\.py|tools/shots\.sh|licenses/)'
+          docs_re='^(docs/|README\.md|CHANGELOG\.md|WRITING\.md|AGENTS\.md|tools/build-docs\.py|tools/check-commands\.py|tools/shots\.sh|licenses/)'
           if printf '%s\n' "$files" | grep -qvE "$docs_re"; then code=true; else code=false; fi
           if printf '%s\n' "$files" | grep -qE "$docs_re"; then docs=true; else docs=false; fi
           echo "For QA: code=$code docs=$docs"
@@ -105,6 +105,8 @@ jobs:
           version: ${{ env.ZIG_VERSION }}
       - run: zig build -Dbackends=headless -Dvulkan=false
       - run: python tools/build-docs.py site
+      # Each registered command has a page of docs/commands/, and its example runs.
+      - run: python tools/check-commands.py zig-out/bin/ztk
 
   test:
     needs: changes

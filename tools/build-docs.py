@@ -179,20 +179,54 @@ PAGES = [
     ("docs/web.md", "web/", "Guide", "On the web"),
     ("docs/embedding.md", "embedding/", "Guide", "Embed in Zig"),
     ("SECURITY.md", "security/", "Guide", "Security model"),
-    ("docs/commands/README.md", "commands/", "Commands", "All ztk:: commands"),
-    ("docs/commands/dnd.md", "commands/dnd/", "Commands", "ztk::dnd"),
-    ("docs/commands/tray.md", "commands/tray/", "Commands", "ztk::tray and ztk::has"),
-    ("docs/commands/taskbar.md", "commands/taskbar/", "Commands", "ztk::taskbar, recent, hotkey"),
-    ("docs/commands/ios.md", "commands/ios/", "Commands", "ztk::ios"),
-    ("docs/commands/android.md", "commands/android/", "Commands", "ztk::android"),
-    ("docs/commands/win.md", "commands/win/", "Commands", "ztk::win"),
-    ("docs/commands/limit.md", "commands/limit/", "Commands", "ztk::limit and ztk::clock"),
+    ("docs/drag-and-drop.md", "drag-and-drop/", "Guide", "Drag and drop"),
+    ("docs/commands/README.md", "commands/", "Commands", "All commands"),
     ("docs/performance.md", "performance/", "Project", "Performance"),
     ("docs/differences.md", "differences/", "Project", "Differences from Tk"),
     ("docs/faq.md", "faq/", "Project", "FAQ"),
     ("CHANGELOG.md", "changelog/", "Project", "Changelog"),
     ("CONTRIBUTING.md", "contributing/", "Project", "Contributing"),
 ]
+# The command reference: one page for each command of ztk, in the
+# sections of the sidebar. tools/check-commands.py checks that each
+# registered command has a page and that each page has the same headings.
+COMMANDS = [
+    ("Each platform", ["ztk::has", "ztk::limit", "ztk::clock", "ztk::animate", "ztk::style", "ztk::class",
+                       "ztk::tooltip", "ztk::toast", "ztk::terminal", "ztk::dnd", "tkdnd::drop_target",
+                       "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::inject", "ztk::wasm::run",
+                       "ztk::wasm::widget", "ztk::wasm::item"]),
+    ("Desktop", ["ztk::tray", "ztk::taskbar", "ztk::recent", "ztk::hotkey"]),
+    ("Windows", ["ztk::win::backdrop", "ztk::win::fileassoc", "ztk::win::jumplist", "ztk::win::thumbbar"]),
+    ("macOS", ["ztk::mac::dockmenu", "ztk::mac::tabbing"]),
+    ("iOS", ["ztk::ios", "ztk::ios::app", "ztk::ios::alert", "ztk::ios::NavigationStack", "ztk::ios::TabScreen",
+             "ztk::ios::Screen",
+             "ztk::ios::ListScreen", "ztk::ios::Label", "ztk::ios::Button", "ztk::ios::Switch",
+             "ztk::ios::TextField", "ztk::ios::Stack"]),
+    ("Android", ["ztk::android", "ztk::android::app", "ztk::android::alert", "ztk::android::NavigationStack",
+                 "ztk::android::Screen", "ztk::android::ListScreen",
+                 "ztk::android::Label", "ztk::android::Button", "ztk::android::Switch", "ztk::android::TextField",
+                 "ztk::android::Stack"]),
+]
+
+
+def command_source(name):
+    """The page of a command: ztk::NAME at docs/commands/NAME.md, and
+    NS::NAME at docs/commands/NS/NAME.md, in lower case. A namespace with
+    pages of its own, such as ztk::ios, has its page in README.md."""
+    parts = name.split("::")
+    parts = [p.lower() for p in (parts[1:] if parts[0] == "ztk" else parts)]
+    if (ROOT / "docs/commands" / parts[-1]).is_dir():
+        parts.append("README")
+    return "docs/commands/" + "/".join(parts) + ".md"
+
+
+def command_page(name):
+    src = command_source(name)[len("docs/"):-len(".md")]
+    return (src[: -len("README")] if src.endswith("/README") else src + "/")
+
+
+at = next(i for i, p in enumerate(PAGES) if p[0] == "docs/commands/README.md") + 1
+PAGES[at:at] = [(command_source(n), command_page(n), f"Commands/{section}", n) for section, names in COMMANDS for n in names]
 PAGES.append(("docs/references/README.md", "references/", "References", "All references"))
 for ref in sorted((ROOT / "docs/references").glob("*.md")):
     if ref.name != "README.md":
@@ -214,6 +248,7 @@ REDIRECTS = {
     "ios/": "platforms/ios/",
     "android/": "platforms/android/",
     "mobile/": "platforms/phones/",
+    "commands/win/": "commands/#windows",
 }
 for folder in ("tasks", "stage2-tasks"):
     for task in sorted((ROOT / "docs/dev" / folder).glob("[0-9]*.md")):
