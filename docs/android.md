@@ -31,13 +31,14 @@ The app has the debug key of this computer, made at the first use. A release for
 - A hardware keyboard, such as the keyboard of the emulator.
 - The life of the app: `<<AppBackground>>` and `<<AppForeground>>` at Home and at the return, with a full draw after the return.
 - `tk insets` and `<<Insets>>` with the status bar, the bar of the home gesture, and the cutout of the screen, from the `WindowInsets` of Android.
+- Each finger as its own events, `wm attributes -orientation` and `-zoom` (through `Activity.setRequestedOrientation` of Java and the density of the window), `tk touchscreen`, and `tk appdata` (the root folder of the app).
+- The games of the [Toys](toys.md) page with no change: `ztk bundle -o Lamplighter.apk --target aarch64-linux-android docs/toys/lamplighter.tcl` gives the game in landscape, filling the screen, with a d-pad, A, B, and Start ([On phones](mobile.md#the-games-of-the-toys-page)).
 
 ## Not yet
 
 - The soft keyboard: the native activity of Android has no text editor, so the keyboard of the screen does not open. A small text input class in the APK comes next (issue #305).
 - The GPU: the runtime draws with the CPU renderer. Vulkan comes later.
 - A run on an arm64 device: the arm64 runtime builds, and the tests ran in the x86-64 emulator.
-- The games of the Toys page need the touch buttons of the page, which the runtime does not draw yet.
 
 ## Test in the emulator
 

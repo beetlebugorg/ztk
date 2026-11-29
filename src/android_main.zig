@@ -220,6 +220,8 @@ fn run(s: *Android) !void {
 
     // The window of the activity, so the main script sees the size of the screen.
     s.waitWindow();
+    // `tk appdata`: the root folder, a writable copy of the files of the APK.
+    s.app_data = root;
     const app = try ztk.App.init(gpa, &it, .{ .platform = s.platform(), .dark = s.dark, .style_root = root, .io = io, .on_exit = onExit, .render_mode = .inline_draw, .animations = true });
     defer app.deinit();
     try it.setVar("argv", .{ .str = "" });
