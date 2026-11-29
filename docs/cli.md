@@ -36,7 +36,7 @@ usage: ztk [flags] script.tcl [arguments]
 
 ## ztk bundle
 
-`ztk bundle` makes an app for Linux, macOS, Windows, or Android from a script and its files. An Android app needs a native library (`--runner`) until ztk has an Android runtime (ztk#305).
+`ztk bundle` makes an app for Linux, macOS, Windows, or Android from a script and its files. An Android app has the ztk runtime of `zig build android` ([On Android](android.md)).
 
 ```text
 usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
@@ -69,8 +69,9 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     password, with a P-256, P-384, or RSA key
 
   -o Name.apk        an Android app, with --target aarch64-linux-android or
-                    x86_64-linux-android and --runner, the native library of
-                    the app; signed with --sign-cert and --sign-key, or with the
+                    x86_64-linux-android: the ztk runtime libztk.so of
+                    lib/ztk/runtime/TARGET/ (or --runner) and the scripts;
+                    signed with --sign-cert and --sign-key, or with the
                     debug key of this computer (made at the first use)
   --version-code N   the version code of an Android app (default: 1)
 ```
