@@ -208,6 +208,20 @@ The windows of one `-group` join one tab bar.
 
 <!-- figure: macos-tabs | Two ztk windows in one window of macOS with a tab bar | Two windows of the group `documents` as tabs. -->
 
+## VoiceOver
+
+VoiceOver and the other assistive tools of macOS read the Tk widgets of a window through the accessibility API of AppKit:
+
+| Widget | VoiceOver reads | VoiceOver press (Control-Option-Space) |
+|---|---|---|
+| A label | Its text | No action |
+| A button | Its text, and "button" | Presses the button |
+| A check button, a radio button | Its text, and its state | Changes the state |
+| An entry, a spinbox, a combobox | Its text; the text of an entry with `-show` stays silent | No action |
+| A widget with `-state disabled` | It, and "dimmed" | No action |
+
+VoiceOver goes through the widgets in the order of the widget tree, follows the keyboard focus of Tk, and reads the window again after a change of the widgets. A button with an image and no text has no name, so give it a `-text`.
+
 ## The full screen and floating windows
 
 `wm attributes` puts a window in the full screen of macOS, a space of its own. It can also keep a window above the windows of other apps:

@@ -21,7 +21,7 @@ These parts of Tk and ztk do not work on macOS, or work in a smaller form. Each 
 
 ## Accessibility
 
-VoiceOver and the other assistive tools of macOS do not see the widgets of a window. The window is one view to them.
+VoiceOver reads the widgets of a window ([VoiceOver](features.md#voiceover)). It cannot edit the text of an entry or move a scale, and the elements are one flat list in each window, with no groups.
 
 ## Headless pictures
 
