@@ -236,6 +236,12 @@ pub const J = struct {
     }
 
     /// A `CharSequence[]` of the texts, such as the items of a dialog.
+    /// Puts `obj` at `index` of the array `arr`.
+    pub fn setElement(j: J, arr: Obj, index: i32, obj: Obj) void {
+        j.fun(*const fn (*a.JNIEnv, Obj, i32, Obj) callconv(.c) void, a.jni.SetObjectArrayElement)(j.env, arr, index, obj);
+        _ = j.failed();
+    }
+
     pub fn stringArray(j: J, gpa: std.mem.Allocator, texts: []const []const u8) Obj {
         const cls = j.class("java/lang/CharSequence");
         defer j.drop(cls);
