@@ -163,6 +163,35 @@ The window connects to the accessibility bus when a screen reader runs, or when 
 ZTK_ACCESSIBILITY=1 ztk app.tcl
 ```
 
+## Global shortcuts
+
+`ztk::hotkey` runs a script when a key goes down in any app. On Wayland, ztk asks the desktop for the shortcut through the portal `org.freedesktop.portal.GlobalShortcuts`. It needs the grant `--allow hotkey`:
+
+```tcl
+ztk::hotkey add <Control-Alt-k> {wm deiconify .; raise .}
+```
+
+```sh
+ztk --allow hotkey app.tcl
+```
+
+The portal gives shortcuts only to an app with a desktop file. The name of the file is the app id with `.desktop`: `ztk.desktop` for the `ztk` program, or the name of the program of a bundled app. Put the file in an applications folder, such as `~/.local/share/applications`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Notes
+Exec=/usr/local/bin/notes
+```
+
+The desktop gets each shortcut with the name of `add` (`hotkey1`, `hotkey2`, and so on) as its id, the keys as the proposed trigger, and the app id with the keys as its description. The desktop decides the keys:
+
+- On a desktop such as KDE Plasma, the portal can show a dialog for the new shortcuts, where the user sets the keys. The portal documentation gives this behavior. It was not checked on KDE Plasma.
+- Hyprland ignores the proposed keys. The user binds the keys to the dispatcher `global` with the app id and the id, such as `ztk:hotkey1`, in the config of Hyprland. `hyprctl globalshortcuts` lists the ids. Hyprland keeps the ids in that list after the app ends.
+- With no portal of global shortcuts, no session bus, or no desktop file, `add` gives an error, and ztk prints the cause to stderr.
+
+`ztk::hotkey` gives an error on X11.
+
 ## A device with no desktop
 
 The direct backend draws on the framebuffer of the kernel, with no Wayland or X server, for a device such as a panel with a touch screen. It reads the keyboard, the mouse, and the touch panel from `/dev/input`. A touch is button 1.

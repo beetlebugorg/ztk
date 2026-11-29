@@ -32,7 +32,7 @@ A shortcut needs a grant: `Options.hotkeys` of the embedder, or `ztk --allow hot
 | `global shortcuts need a grant of the embedder (ztk --allow hotkey)` | `add` with no grant. |
 | `this platform has no global shortcuts` | `add` on a backend with no global shortcuts. |
 | `bad shortcut "X"` | An unknown modifier or key symbol. |
-| `the system refused the shortcut "X": another app may have it` | The system did not register the keys. |
+| `the system refused the shortcut "X": another app may have it` | The system did not register the keys. On Wayland, also a desktop with no portal of global shortcuts, or an app with no desktop file. |
 | `shortcut "NAME" doesn't exist` | `remove` of an unknown name. |
 | `bad option "X": must be add, names, or remove` | An unknown subcommand. |
 
@@ -42,7 +42,7 @@ A shortcut needs a grant: `Options.hotkeys` of the embedder, or `ztk --allow hot
 |---|---|
 | Windows | Yes: `RegisterHotKey`. |
 | macOS | No |
-| Linux, Wayland | No |
+| Linux, Wayland | Yes: the portal `org.freedesktop.portal.GlobalShortcuts`. The desktop decides the keys. |
 | Linux, X11 | No |
 | Web | No |
 | iOS, Android | No |
@@ -61,4 +61,5 @@ if {![catch {ztk::hotkey add <Control-Alt-k> {wm deiconify .; raise .}} name]} {
 ## See also
 
 - [Windows features: global shortcuts](../platforms/windows/features.md#global-shortcuts)
+- [Linux features: global shortcuts](../platforms/linux/features.md#global-shortcuts)
 - [The ztk program: `--allow`](../cli.md)
