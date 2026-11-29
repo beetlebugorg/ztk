@@ -16,8 +16,8 @@
 #   on A work at the same time. A finger that slides over the d-pad
 #   moves its press to the arrow under it;
 # - gives the game its saved state with `toy_restore` and stores
-#   toy(save) at each change, in the file toy.save of the folder of the
-#   app, when the app has the file commands.
+#   toy(save) at each change, in the file toy.save of `tk appdata` (the
+#   current folder on a desktop), when the app has the file commands.
 #
 # A press goes to the game when the first holder of a button presses it
 # and a release when the last one lets it go, so a key and a finger on
@@ -153,7 +153,7 @@ proc ::ztk::toy::buttons {k} {
 }
 
 # Places the touch buttons in the margins beside the game, inside the
-# insets. `place` counts from inside the padding of `.`, which is the
+# insets. `place` counts from inside the padding of `.`: the
 # margin, so the buttons move back by the padding.
 proc ::ztk::toy::place {k} {
     set i [tk insets .]
@@ -213,14 +213,22 @@ proc ::ztk::toy::later {} {
     if {$fitting} return
     set fitting 1
     # Not `after idle`: a game has a timer due at each frame, and idle
-    # scripts run only when nothing else is due.
+    # scripts run only when no other work is due.
     after 0 ::ztk::toy::fit
+}
+
+# The file of the save: toy.save in `tk appdata`, or in the current
+# folder when the backend gives no folder.
+proc ::ztk::toy::savefile {} {
+    set dir [tk appdata]
+    if {$dir eq ""} {return toy.save}
+    return "$dir/toy.save"
 }
 
 proc ::ztk::toy::save {args} {
     if {[info commands ::open] eq "" || ![info exists ::toy(save)]} return
     catch {
-        set f [open toy.save w]
+        set f [open [savefile] w]
         puts -nonewline $f $::toy(save)
         close $f
     }
@@ -233,7 +241,7 @@ proc ::ztk::toy::start {} {
     bind all <KeyPress> {+::ztk::toy::key %K 1}
     bind all <KeyRelease> {+::ztk::toy::key %K 0}
     # The saved state of the last run.
-    if {[info commands ::open] ne "" && [info commands ::toy_restore] ne "" && ![catch {open toy.save} f]} {
+    if {[info commands ::open] ne "" && [info commands ::toy_restore] ne "" && ![catch {open [::ztk::toy::savefile]} f]} {
         set data [read $f]
         close $f
         if {$data ne ""} {::toy_restore $data}

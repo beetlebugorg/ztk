@@ -428,6 +428,9 @@ pub const Platform = struct {
     live: bool = false,
     /// True for a backend with a touch screen (Android, iOS): `tk touchscreen`.
     touch: bool = false,
+    /// The folder for the data of the app (`tk appdata`): a writable folder
+    /// that the file commands reach. Empty: the current folder.
+    app_data: []const u8 = "",
     /// True when the target can draw on a thread other than the UI thread.
     thread_safe_draw: bool = false,
     /// True when the backend shows native menus: the menu functions of

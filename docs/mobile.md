@@ -42,3 +42,23 @@ The soft keyboard types into the entry, the spinbox, the combobox, or the text w
 ## The size of text
 
 The size of text that the user chose in the settings of the system (the font scale of Android, Dynamic Type of iOS) scales the default size of the styles and the named fonts, such as `TkDefaultFont` and a font of `font create` with a size. A size in a `-font` value, such as `-font {Helvetica 12}`, stays as it is.
+
+## Each finger
+
+Each finger on the screen gives virtual events to the widget where it began: `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>` (also for a cancel), with `%x` and `%y` in that widget and `%d` the number of the finger. The first finger gives them beside its pointer events, so two fingers can hold two buttons:
+
+```tcl
+bind .pad <<TouchBegan>> {press %d %x %y}
+bind .pad <<TouchEnded>> {release %d}
+```
+
+## The screen
+
+- `tk touchscreen` gives 1 on a phone, else 0.
+- `wm attributes . -orientation landscape` keeps the screen in landscape; `portrait` and `any` (the default) are the other values. A desktop keeps the value, with no effect.
+- `wm attributes . -zoom 1.5` makes the content of the window larger: the window keeps its pixels, and its size in logical pixels divides by the factor (0.25 to 8). A desktop keeps the value, with no effect.
+- `tk appdata` gives a writable folder for the data of the app, which the file commands reach, or an empty string on a desktop.
+
+## The games of the Toys page
+
+A script with the proc `toy_input`, as each game of the [Toys](toys.md) page has, gets the host of the games of ztk after its main script. The host gives `toy_input` the keys of the site (the arrows or W, A, S, and D; Space or Z for A; X for B; Enter for Start). On a phone it turns the screen to landscape, makes the game fill the screen with `-zoom`, and places a d-pad, A, B, and Start in the margins beside the game, where each finger holds its own button. The game keeps its saved state in `toy.save` of `tk appdata`. So each game runs on a phone with no change: `ztk bundle -o Lamplighter.apk --target aarch64-linux-android docs/toys/lamplighter.tcl`.
