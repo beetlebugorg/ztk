@@ -41,7 +41,20 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 | `module`, `wasm` | A compiled module, or the URL of `ztk.wasm`. |
 | `log` | Gets the text of `puts` and the error messages. |
 
-The app has `eval(script)`, `addFile(name, text)`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+
+## Dialogs and waits
+
+A page cannot block in a `vwait` or a `tkwait`, so ztk suspends the module in a wait with the JavaScript Promise Integration (JSPI) of WebAssembly. The frame loop of `mount` and `start` calls `frameAsync`, and `mount` runs the script with `evalAsync`. In a wait, ztk draws a frame at each animation frame of the page and gets the input as at other times, and `waiting` is true. When the wait ends, the script goes on, and the promise of `evalAsync` resolves when the script ends. So `tk_messageBox` gives the name of its button, as on a desktop, in a binding and at the top of the script.
+
+The page shows only the window of ".", so each dialog of ztk is a frame of the class `Dialog` in the middle of the window, over a scrim, with the grab. Return invokes the button with the focus, Escape cancels, and Tab and Shift-Tab move the focus among the buttons of the dialog. A pointer and a touch work as on the other widgets. `eval` and `frame` cannot suspend: a wait in them, or in a browser with no JSPI (`WebAssembly.Suspending`), ends with the error `can't wait for variable ... would wait forever`, and the dialog goes away.
+
+| Command | In a browser |
+|---|---|
+| `tk_messageBox` | A dialog in the window. It gives the name of the button. |
+| `tk_dialog` | A dialog in the window. It gives the number of the button. |
+| `tk_chooseColor` | A dialog in the window with the swatches, the sliders, and the hex field. |
+| `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | The error `the file dialogs need the file capability`. The build has no file access, and ztk does not use the file picker of the browser. |
 
 `start(canvas, options)` is the API under `mount`. The playground and the landing page use it.
 

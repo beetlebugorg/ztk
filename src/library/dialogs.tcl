@@ -6,7 +6,9 @@
 #
 # Each dialog is a toplevel of the class Dialog with a grab. The script
 # waits in vwait until a button sets the answer, then deletes the dialog
-# and gives the answer.
+# and gives the answer. A backend with one window (the web build) sets
+# ::ztk::priv::dialogs_in_window. There a dialog is a frame of the class
+# Dialog in the middle of its parent window, over a scrim, with the grab.
 # SPDX-License-Identifier: BSD-2-Clause
 
 namespace eval ::ztk::dialog {
@@ -36,34 +38,149 @@ proc ::ztk::dialog::Options {defaults argv} {
     return $opts
 }
 
-# Makes the toplevel of a dialog over its parent.
+# 1 when the dialogs are frames in the window of their parent.
+proc ::ztk::dialog::InWindow {} {
+    return [expr {[info exists ::ztk::priv::dialogs_in_window] && $::ztk::priv::dialogs_in_window}]
+}
+
+# Makes the toplevel of a dialog over its parent. In the window, it makes
+# a scrim over the parent window of $w and the frame $w in its middle,
+# with the title in the frame.
 proc ::ztk::dialog::Toplevel {w parent title} {
     catch {destroy $w}
-    toplevel $w -class Dialog
-    wm title $w $title
-    catch {wm transient $w [winfo toplevel $parent]}
-    wm protocol $w WM_DELETE_WINDOW [list $w.__cancel invoke]
+    if {[InWindow]} {
+        set scrim ${w}__scrim
+        catch {destroy $scrim}
+        frame $scrim
+        ::ztk::class $scrim add dialog-scrim
+        place $scrim -x 0 -y 0 -relwidth 1 -relheight 1
+        frame $w -class Dialog
+        ::ztk::class $w add dialog-card
+        place $w -relx 0.5 -rely 0.5 -anchor center
+        raise $scrim
+        raise $w
+        bind $w <Destroy> [list ::ztk::dialog::DropScrim %W $w $scrim]
+        if {$title ne ""} {
+            label $w.__title -text $title -anchor w
+            ::ztk::class $w.__title add dialog-title
+            pack $w.__title -side top -fill x -padx 18 -pady {14 0}
+        }
+    } else {
+        toplevel $w -class Dialog
+        wm title $w $title
+        catch {wm transient $w [winfo toplevel $parent]}
+        wm protocol $w WM_DELETE_WINDOW [list $w.__cancel invoke]
+    }
     button $w.__cancel -command [list set ::ztk::dialog::answer ""]
     return $w
 }
 
+# Deletes the scrim of a dialog in the window with the dialog.
+proc ::ztk::dialog::DropScrim {path w scrim} {
+    if {$path eq $w} { catch {destroy $scrim} }
+}
+
+# The dialogs in the window that wait, the last one on top.
+namespace eval ::ztk::dialog { variable traps {} }
+
+# Gives the keys of each widget of a dialog in the window to the
+# bindings of the dialog: its tag goes before the tag of the toplevel.
+# Tab and Shift-Tab move the focus among the widgets of the dialog only.
+proc ::ztk::dialog::Trap {w} {
+    variable traps
+    lappend traps $w
+    set todo [list $w]
+    while {[llength $todo]} {
+        set todo [lassign $todo c]
+        if {$c ne $w} {
+            set tags [bindtags $c]
+            if {$w ni $tags} {
+                set k [lsearch -exact $tags [winfo toplevel $c]]
+                if {$k < 0} { set k end }
+                bindtags $c [linsert $tags $k $w]
+            }
+        }
+        lappend todo {*}[winfo children $c]
+    }
+    bind $w <Key-Tab> {::ztk::dialog::Cycle %W next; break}
+    bind $w <Shift-Key-Tab> {::ztk::dialog::Cycle %W prev; break}
+    bind $w <Key-ISO_Left_Tab> {::ztk::dialog::Cycle %W prev; break}
+}
+
+# Moves the focus from $from to the next or the previous widget of the
+# dialog on top that accepts the focus.
+proc ::ztk::dialog::Cycle {from dir} {
+    variable traps
+    set d [lindex $traps end]
+    if {$d eq "" || ![winfo exists $d]} { return }
+    set x $from
+    for {set i 0} {$i < 10000} {incr i} {
+        set x [expr {$dir eq "next" ? [tk_focusNext $x] : [tk_focusPrev $x]}]
+        if {$x eq "" || $x eq $from} { return }
+        if {$x eq $d || [string first $d. $x] == 0} {
+            focus $x
+            return
+        }
+    }
+}
+
 # Shows a dialog: the grab, the focus, and the wait for the answer.
-# Gives the answer, and deletes the dialog.
+# Gives the answer, and deletes the dialog. An error of the wait also
+# releases the grab and deletes the dialog, and then goes to the caller.
 proc ::ztk::dialog::Wait {w focus} {
     variable answer
+    variable traps
     set answer "\0"
     set old [focus]
+    set inside [InWindow]
+    set min ""
+    if {$inside} {
+        Trap $w
+        # The window grows to the size of the dialog with a margin, with
+        # its minimum size, until the dialog goes away. A dialog that is
+        # still taller than the window shows its bottom edge with the buttons.
+        update idletasks
+        set top [winfo toplevel $w]
+        set needw [expr {[winfo reqwidth $w] + 32}]
+        set needh [expr {[winfo reqheight $w] + 32}]
+        if {$needw > [winfo width $top] || $needh > [winfo height $top]} {
+            set min [list $top [wm minsize $top]]
+            lassign [wm minsize $top] mw mh
+            wm minsize $top [expr {max($needw, $mw)}] [expr {max($needh, $mh)}]
+            update idletasks
+        }
+        # A dialog that is still wider than the window wraps its text in less width.
+        set over [expr {[winfo reqwidth $w] + 16 - [winfo width $top]}]
+        if {$over > 0} {
+            set todo [list $w]
+            while {[llength $todo]} {
+                set todo [lassign $todo c]
+                lappend todo {*}[winfo children $c]
+                if {[catch {$c cget -wraplength} wl] || $wl <= 0} { continue }
+                $c configure -wraplength [expr {max(120, $wl - $over)}]
+            }
+            update idletasks
+        }
+        if {[winfo reqheight $w] > [winfo height [winfo parent $w]]} {
+            place configure $w -rely 1 -anchor s
+        }
+    }
     catch {grab $w}
     if {$focus ne "" && [winfo exists $focus]} { focus $focus }
-    while {$answer eq "\0"} {
-        vwait ::ztk::dialog::answer
-        if {![winfo exists $w]} { break }
-    }
+    set code [catch {
+        while {$answer eq "\0"} {
+            vwait ::ztk::dialog::answer
+            if {![winfo exists $w]} { break }
+        }
+    } msg opts]
     if {$answer eq "\0"} { set answer "" }
     set result $answer
+    if {$inside} { set traps [lrange $traps 0 end-1] }
     catch {grab release $w}
     catch {destroy $w}
+    if {$min ne ""} { catch {wm minsize [lindex $min 0] {*}[lindex $min 1]} }
     if {$old ne "" && [winfo exists $old]} { catch {focus $old} }
+    if {$code} { return -options $opts $msg }
     return $result
 }
 

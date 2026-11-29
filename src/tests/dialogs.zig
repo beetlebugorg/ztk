@@ -69,6 +69,58 @@ test "dialogs: tk_messageBox, tk_dialog, and the messages of wish" {
     });
 }
 
+test "dialogs: a dialog in the window of its parent, with its keys and the focus" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "set ::ztk::priv::dialogs_in_window 1; button .b; pack .b; update; focus .b; update; set m .__tk__messagebox; list", "" },
+        // A frame of the class Dialog over a scrim in ".", with the grab and the focus on the default button.
+        .{ "after 10 {set c [list [winfo class $m] [winfo toplevel $m] [winfo manager $m] [winfo manager ${m}__scrim] [grab current] [focus] [$m.__title cget -text]]; event generate [focus] <Key-Tab>; set f2 [focus]; event generate [focus] <Key-Return>}; tk_messageBox -type yesnocancel -default no -title Hello -message hi", "cancel" },
+        .{ "list $c $f2", "{Dialog . place place .__tk__messagebox .__tk__messagebox.bot.no Hello} .__tk__messagebox.bot.cancel" },
+        // After the answer, the dialog, its scrim, and the grab are gone, and the focus is back.
+        .{ "list [winfo exists $m] [winfo exists ${m}__scrim] [grab current] [focus]", "0 0 {} .b" },
+        .{ "after 10 {event generate [focus] <Key-Escape>}; tk_messageBox -type yesno -message hi", "no" },
+        .{ "after 10 {event generate [focus] <Key-Return>}; tk_messageBox -type abortretryignore -default ignore -message hi", "ignore" },
+        // Shift-Tab from the first button goes to the last button of the dialog.
+        .{ "after 10 {event generate [focus] <Shift-Key-Tab>; event generate [focus] <Key-Return>}; tk_dialog .d Title Text {} 0 A B C", "2" },
+        .{ "after 10 {event generate .__tk__color.top.sw.c10 <Button-1>; event generate [focus] <Key-Return>}; tk_chooseColor", "#3b82f6" },
+    });
+}
+
+test "dialogs: a wait that ends with an error releases the grab and deletes the dialog" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // No timer and no display: the wait cannot end.
+    try expectEvals(&h, &.{
+        .{ "list [catch {tk_messageBox -message hi} e] $e", "1 {can't wait for variable \"::ztk::dialog::answer\": would wait forever}" },
+        .{ "list [grab current] [winfo exists .__tk__messagebox]", "{} 0" },
+    });
+}
+
+var steps: u32 = 0;
+
+/// A wait step of a host (`App.wait_step`): the events that wait, and a press of Return at the third step.
+fn hostStep(app: *@import("../app.zig").App) ztcl.Error!bool {
+    steps += 1;
+    _ = try app.doOneEvent(false);
+    if (steps == 3) _ = try app.it.eval("event generate [focus] <Key-Return>");
+    return true;
+}
+
+test "dialogs: a wait step of the host runs the wait of a dialog" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    steps = 0;
+    h.app.wait_step = hostStep;
+    try expectEvals(&h, &.{
+        .{ "set ::ztk::priv::dialogs_in_window 1; tk_messageBox -type okcancel -message hi", "ok" },
+    });
+    try t.expectEqual(@as(u32, 3), steps);
+}
+
 test "dialogs: tk_chooseColor with a swatch, the hex entry, and a cancel" {
     var h: Harness = undefined;
     try h.init();

@@ -14,6 +14,7 @@
 # time through tests/browser.mjs, with SwiftShader for Vulkan (WebGPU)
 # and for ANGLE (WebGL 2). A WebGPU canvas that stays blank makes the
 # page go on with WebGL 2, and that image must equal the CPU renderer.
+# Last, tests/web-dialogs.mjs checks the dialogs in the window.
 # Use: tests/web.sh      (after: zig build wasm && zig build)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -263,7 +264,7 @@ const fs = require("fs");
 const [wasmPath, tclPath, cssPath] = process.argv.slice(2);
 let ex;
 const dec = new TextDecoder(), enc = new TextEncoder();
-const imports = { env: { ztk_now_ms: () => performance.now(), ztk_print: () => {} } };
+const imports = { env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_print: () => {} } };
 WebAssembly.instantiate(fs.readFileSync(wasmPath), imports).then(({ instance }) => {
   ex = instance.exports;
   const put = (s) => { const b = enc.encode(s); const p = ex.ztk_alloc(Math.max(b.length, 1)); new Uint8Array(ex.memory.buffer, p, b.length).set(b); return [p, b.length]; };
@@ -303,4 +304,10 @@ ok = r.get("check") == "1" and p.get("alpha", [255, 0])[0] == 0 and p.get("alpha
 print(("ok" if ok else "FAIL") + ": a menu opens in a popup canvas with a clear edge, and a click there invokes its entry (%r, %r)" % (r.get("check"), p))
 sys.exit(0 if ok else 1)
 PY
+# The dialogs of ztk in the window of the page: each type of
+# tk_messageBox, tk_dialog, and tk_chooseColor in a binding and at the
+# top of the script, with keys, a click, and a tap (tests/web-dialogs.mjs).
+timeout 260 node "$root/tests/web-dialogs.mjs" "$browser" "$work/profile-dialogs" "http://127.0.0.1:$port"
+rc=$?
+[ "$rc" -eq 0 ] || [ "$rc" -eq 77 ] || fail=1
 exit "$fail"
