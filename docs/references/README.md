@@ -13,6 +13,7 @@ ztk credits each source of an idea, a table, a method, or a library here. Each p
 | [Wayland](wayland.md) | The protocol documents that the Wayland client follows, and the key symbol table |
 | [Authenticode](authenticode.md) | The formats of the signature of a Windows program |
 | [macOS signature](macos-signature.md) | The formats of the ad hoc signature of an app |
+| [Android APK](android-apk.md) | The formats of an Android app and of its signature |
 | [ELF loader](elf-loader.md) | The specifications that the loader of shared libraries follows |
 | [Printdeck](printdeck.md) | What ztk learned from the UI framework of Printdeck |
 | [Not used](not-used.md) | Sources that ztk does not use, and why |
