@@ -67,7 +67,7 @@ The app asks for no permission of iOS, so it has no camera, microphone, or locat
 
 ## The games of the Toys page
 
-The three games of the [Toys](../../toys.md) page run on a phone through a host script ([An example: the games](../phones.md#an-example-the-games-of-the-toys-page)):
+The three games of the [Games](../../toys.md) page run on a phone through a host script ([An example: the games](../phones.md#an-example-the-games-of-the-toys-page)):
 
 ```sh
 ztk --ios docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl \

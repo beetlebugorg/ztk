@@ -56,7 +56,7 @@ The app asks for one permission only: with `--allow socket`, the manifest has `a
 
 ## The games of the Toys page
 
-The three games of the [Toys](../../toys.md) page run on a phone through a host script ([An example: the games](../phones.md#an-example-the-games-of-the-toys-page)):
+The three games of the [Games](../../toys.md) page run on a phone through a host script ([An example: the games](../phones.md#an-example-the-games-of-the-toys-page)):
 
 ```sh
 ztk bundle -o Lamplighter.apk --target aarch64-linux-android \
