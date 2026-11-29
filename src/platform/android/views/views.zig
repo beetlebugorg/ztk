@@ -73,6 +73,8 @@ pub const Kind = enum {
     button,
     @"switch",
     textfield,
+    /// A text of many lines that grows with its text.
+    textview,
     stack,
     /// An alert or an action sheet (`list.zig`).
     alert,
@@ -109,6 +111,12 @@ const Entry = struct {
     screens: std.ArrayListUnmanaged(u32) = .empty,
     /// The index of the selected tab of a tab screen.
     selected: usize = 0,
+    /// The row of buttons over the keyboard of a text field or a text
+    /// view (a `LinearLayout`), or null.
+    accessory: Obj = null,
+    /// The search field of a list (a `SearchView`), and the editing mode.
+    search: Obj = null,
+    editing: bool = false,
     /// The listener of a control or of a navigation stack.
     listener: Obj = null,
     /// The title of a screen, owned.
@@ -161,6 +169,16 @@ pub const Views = struct {
     back_cb: Obj = null,
     /// The questions to the script, from `Platform.nativeQuery`.
     asker: ?Asker = null,
+    /// The content of the window of the views: the root over the place
+    /// of the row of buttons over the keyboard, and the text view or the
+    /// text field whose row shows there.
+    frame: Obj = null,
+    slot: Obj = null,
+    accessory_place: Obj = null,
+    accessory_owner: u32 = 0,
+    /// True while a request types in a search field: its listener asks
+    /// nothing.
+    typing: bool = false,
     /// True while the adapter asks: the asker waits a short time for the
     /// thread of ztk, and sets `missed` when it gives up.
     limit: bool = false,
@@ -334,6 +352,33 @@ pub const Views = struct {
             _ = v.ask(h32, &.{ "button", std.fmt.bufPrint(&num, "{d}", .{i}) catch unreachable }, &reply);
             return true;
         }
+        if (eql(op, "search") or eql(op, "move")) {
+            if (e.list == null) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            var reply: Out = .empty;
+            defer reply.deinit(gpa);
+            if (eql(op, "search")) {
+                if (args.len != 3) return error.Usage;
+                // The text goes in the field with its listener quiet, and
+                // the script gets one question.
+                const t = j.string(gpa, args[2]);
+                defer j.drop(t);
+                v.typing = true;
+                j.call(e.search, "setQuery", "(Ljava/lang/CharSequence;Z)V", &.{ .{ .l = t }, .{ .i = 0 } });
+                v.typing = false;
+                _ = v.ask(h32, &.{ "search", args[2] }, &reply);
+                return true;
+            }
+            if (args.len != 6) return error.Usage;
+            for (args[2..6]) |a| _ = std.fmt.parseInt(i32, a, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{a});
+            _ = v.ask(h32, &.{ "move", args[2], args[3], args[4], args[5] }, &reply);
+            return true;
+        }
+        if (eql(op, "focus") or eql(op, "blur")) {
+            if (args.len != 2) return error.Usage;
+            if (e.kind != .textfield and e.kind != .textview) return fail(gpa, out, "\"{s}\" is not a text field or a text view", .{handle});
+            v.focus(j, e.obj, eql(op, "focus"));
+            return true;
+        }
         if (eql(op, "tab")) {
             if (args.len != 5) return error.Usage;
             if (e.kind != .tabs) return fail(gpa, out, "\"{s}\" is not a tab screen", .{handle});
@@ -350,7 +395,7 @@ pub const Views = struct {
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, button, cell, destroy, get, new, pop, present, press, push, reload, root, select, send, set, swipe, swipeactions, or tab", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, blur, button, cell, destroy, focus, get, move, new, pop, present, press, push, reload, root, search, select, send, set, swipe, swipeactions, or tab", .{op});
     }
 
     /// `new KIND ?ROOT?`, `new list STYLE`, `new alert STYLE TITLE
@@ -360,7 +405,7 @@ pub const Views = struct {
         if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, or textfield", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, textfield, or textview", .{args[1]});
         var root: ?u32 = null;
         if (kind == .navigation) {
             if (args.len != 3) return fail(gpa, out, "a navigation stack needs its root screen", .{});
@@ -461,6 +506,22 @@ pub const Views = struct {
                 j.call(e.obj, "setImeOptions", "(I)V", &.{.{ .i = 6 }});
                 v.setFont(j, e.obj, "body");
             },
+            .textview => {
+                const t = j.new("android/widget/EditText", ctx_sig, &c) orelse return null;
+                e.obj = j.keep(t);
+                // InputType.TYPE_CLASS_TEXT 1, TYPE_TEXT_FLAG_MULTI_LINE
+                // 0x20000, TYPE_TEXT_FLAG_CAP_SENTENCES 0x4000: Return
+                // starts a new line.
+                j.call(e.obj, "setInputType", "(I)V", &.{.{ .i = 0x24001 }});
+                j.call(e.obj, "setSingleLine", "(Z)V", &.{.{ .i = 0 }});
+                // Gravity.TOP | START: the text starts at the top.
+                j.call(e.obj, "setGravity", "(I)V", &.{.{ .i = 48 | 0x800003 }});
+                v.setFont(j, e.obj, "body");
+                e.listener = j.keep(listenerFor(j, handle));
+                const l: [1]jvalue = .{.{ .l = e.listener }};
+                j.call(e.obj, "addTextChangedListener", "(Landroid/text/TextWatcher;)V", &l);
+                j.call(e.obj, "setOnFocusChangeListener", "(Landroid/view/View$OnFocusChangeListener;)V", &l);
+            },
             .stack => {
                 const l = j.new("android/widget/LinearLayout", ctx_sig, &c) orelse return null;
                 e.obj = j.keep(l);
@@ -468,15 +529,28 @@ pub const Views = struct {
             },
             .list => {
                 if (adapter_cls == null) return null;
-                const lv = j.new("android/widget/ListView", ctx_sig, &c) orelse return null;
+                // A column: the search field (gone with -search 0) over
+                // the ListView.
+                const col = j.new("android/widget/LinearLayout", ctx_sig, &c);
+                const sv = j.new("android/widget/SearchView", ctx_sig, &c);
+                const lv = j.new("android/widget/ListView", ctx_sig, &c);
+                if (col == null or sv == null or lv == null) return null;
                 const st = v.gpa.create(lists.List) catch return null;
                 st.* = .{ .handle = handle, .adapter = j.keep(j.newOf(adapter_cls, "(J)V", &.{.{ .j = handle }})) };
-                e.obj = j.keep(lv);
+                j.call(col, "setOrientation", "(I)V", &.{.{ .i = 1 }});
+                j.call(sv, "setIconifiedByDefault", "(Z)V", &.{.{ .i = 0 }});
+                j.call(sv, "setVisibility", "(I)V", &.{.{ .i = 8 }});
+                addWith(j, col, sv, -1, -2);
+                addWeighted(j, col, lv);
+                e.obj = j.keep(col);
+                e.column = j.keep(lv);
+                e.search = j.keep(sv);
                 e.list = st;
                 e.listener = j.keep(listenerFor(j, handle));
-                j.call(e.obj, "setAdapter", "(Landroid/widget/ListAdapter;)V", &.{.{ .l = st.adapter }});
-                j.call(e.obj, "setOnItemClickListener", "(Landroid/widget/AdapterView$OnItemClickListener;)V", &.{.{ .l = e.listener }});
-                j.call(e.obj, "setOnItemLongClickListener", "(Landroid/widget/AdapterView$OnItemLongClickListener;)V", &.{.{ .l = e.listener }});
+                j.call(e.search, "setOnQueryTextListener", "(Landroid/widget/SearchView$OnQueryTextListener;)V", &.{.{ .l = e.listener }});
+                j.call(e.column, "setAdapter", "(Landroid/widget/ListAdapter;)V", &.{.{ .l = st.adapter }});
+                j.call(e.column, "setOnItemClickListener", "(Landroid/widget/AdapterView$OnItemClickListener;)V", &.{.{ .l = e.listener }});
+                j.call(e.column, "setOnItemLongClickListener", "(Landroid/widget/AdapterView$OnItemLongClickListener;)V", &.{.{ .l = e.listener }});
             },
             .tabs => {
                 const col = j.new("android/widget/LinearLayout", ctx_sig, &c);
@@ -508,6 +582,7 @@ pub const Views = struct {
                 .textfield => {
                     j.call(e.obj, "addTextChangedListener", "(Landroid/text/TextWatcher;)V", &l);
                     j.call(e.obj, "setOnEditorActionListener", "(Landroid/widget/TextView$OnEditorActionListener;)V", &l);
+                    j.call(e.obj, "setOnFocusChangeListener", "(Landroid/view/View$OnFocusChangeListener;)V", &l);
                 },
                 else => {},
             }
@@ -522,7 +597,8 @@ pub const Views = struct {
             j.call(parent, "removeView", "(Landroid/view/View;)V", &.{.{ .l = e.obj }});
             j.drop(parent);
         }
-        for ([_]Obj{ e.obj, e.column, e.toolbar, e.host, e.listener }) |o| j.dropGlobal(o);
+        if (v.accessory_owner != 0 and v.entryOf(v.accessory_owner) == e) v.showAccessory(j, null, 0);
+        for ([_]Obj{ e.obj, e.column, e.toolbar, e.host, e.listener, e.accessory, e.search }) |o| j.dropGlobal(o);
         e.screens.deinit(v.gpa);
         v.gpa.free(e.title);
         if (e.list) |l| {
@@ -875,6 +951,76 @@ pub const Views = struct {
         _ = j.boolean(v.activity, "moveTaskToBack", "(Z)Z", &.{.{ .i = 1 }});
     }
 
+    // ---- Text input ----
+
+    /// Gives the keyboard focus to `o` and opens the keyboard, or takes the
+    /// focus and closes the keyboard.
+    fn focus(v: *Views, j: J, o: Obj, on: bool) void {
+        const name = j.string(v.gpa, "input_method");
+        defer j.drop(name);
+        const imm = j.object(v.activity, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &.{.{ .l = name }});
+        defer j.drop(imm);
+        if (on) {
+            _ = j.boolean(o, "requestFocus", "()Z", &.{});
+            if (imm != null) _ = j.boolean(imm, "showSoftInput", "(Landroid/view/View;I)Z", &.{ .{ .l = o }, .{ .i = 0 } });
+            return;
+        }
+        const token = j.object(o, "getWindowToken", "()Landroid/os/IBinder;", &.{});
+        defer j.drop(token);
+        j.call(o, "clearFocus", "()V", &.{});
+        if (imm != null and token != null) _ = j.boolean(imm, "hideSoftInputFromWindow", "(Landroid/os/IBinder;I)Z", &.{ .{ .l = token }, .{ .i = 0 } });
+    }
+
+    /// `set H accessory LABELS`: the row of buttons over the keyboard of a
+    /// text field or a text view, one button for each line of `labels`.
+    /// The row shows under the views while the view has the focus.
+    fn setAccessory(v: *Views, j: J, e: *Entry, labels: []const u8) void {
+        const h: u32 = @intCast(v.handleOf(e));
+        const shown = v.accessory_owner == h;
+        if (shown) v.showAccessory(j, null, 0);
+        j.dropGlobal(e.accessory);
+        e.accessory = null;
+        if (labels.len == 0) return;
+        const ctx_sig = "(Landroid/content/Context;)V";
+        const row = j.new("android/widget/LinearLayout", ctx_sig, &.{.{ .l = v.activity }});
+        if (row == null) return;
+        // Gravity.END | CENTER_VERTICAL.
+        j.call(row, "setGravity", "(I)V", &.{.{ .i = 0x800005 | 16 }});
+        const bg = v.color(j, "systemBackground") orelse -1;
+        j.call(row, "setBackgroundColor", "(I)V", &.{.{ .i = bg }});
+        j.call(row, "setPadding", "(IIII)V", &.{ .{ .i = v.dp(8) }, .{ .i = 0 }, .{ .i = v.dp(8) }, .{ .i = 0 } });
+        var it = std.mem.splitScalar(u8, labels, '\n');
+        while (it.next()) |label| {
+            // The borderless button of the theme: a text in the accent.
+            const b = j.new("android/widget/Button", "(Landroid/content/Context;Landroid/util/AttributeSet;I)V", &.{ .{ .l = v.activity }, .{ .l = null }, .{ .i = attr(j, "borderlessButtonStyle") orelse 0 } });
+            if (b == null) continue;
+            defer j.drop(b);
+            j.call(b, "setAllCaps", "(Z)V", &.{.{ .i = 0 }});
+            _ = setText(j, v.gpa, b, label);
+            _ = v.setColor(j, b, "tint");
+            j.call(b, "setOnClickListener", "(Landroid/view/View$OnClickListener;)V", &.{.{ .l = e.listener }});
+            addWith(j, row, b, -2, -2);
+        }
+        e.accessory = j.keep(row);
+        if (shown or j.boolean(e.obj, "hasFocus", "()Z", &.{})) v.showAccessory(j, e, h);
+    }
+
+    /// Shows the row of buttons of `e` under the views, or no row for null.
+    fn showAccessory(v: *Views, j: J, e: ?*Entry, h: u32) void {
+        if (v.accessory_place == null) return;
+        j.call(v.accessory_place, "removeAllViews", "()V", &.{});
+        v.accessory_owner = 0;
+        const x = e orelse return;
+        if (x.accessory == null) return;
+        const parent = j.object(x.accessory, "getParent", "()Landroid/view/ViewParent;", &.{});
+        if (parent != null) {
+            j.call(parent, "removeView", "(Landroid/view/View;)V", &.{.{ .l = x.accessory }});
+            j.drop(parent);
+        }
+        addWith(j, v.accessory_place, x.accessory, -1, v.dp(44));
+        v.accessory_owner = h;
+    }
+
     // ---- The tab screen ----
 
     /// Puts the item of the last tab in the tab bar: its icon over its
@@ -984,14 +1130,33 @@ pub const Views = struct {
             // Back as a key, before the back callback of Android 13 takes it.
             j.call(v.dialog, "setOnKeyListener", "(Landroid/content/DialogInterface$OnKeyListener;)V", &.{.{ .l = listenerFor(j, 0) }});
         }
+        if (v.frame == null) {
+            // The content: the root, and under it the place of the row of
+            // buttons over the keyboard (adjustResize keeps it over the
+            // keyboard).
+            const ctx_sig = "(Landroid/content/Context;)V";
+            const frame = j.new("android/widget/LinearLayout", ctx_sig, &.{.{ .l = v.activity }});
+            const slot = j.new("android/widget/FrameLayout", ctx_sig, &.{.{ .l = v.activity }});
+            const place = j.new("android/widget/FrameLayout", ctx_sig, &.{.{ .l = v.activity }});
+            if (frame == null or slot == null or place == null) return fail(v.gpa, out, "Android could not make the window of the views", .{});
+            j.call(frame, "setOrientation", "(I)V", &.{.{ .i = 1 }});
+            addWeighted(j, frame, slot);
+            addWith(j, frame, place, -1, -2);
+            // The content keeps clear of the status bar and the bar of the gesture.
+            j.call(frame, "setFitsSystemWindows", "(Z)V", &.{.{ .i = 1 }});
+            v.frame = j.keep(frame);
+            v.slot = j.keep(slot);
+            v.accessory_place = j.keep(place);
+            j.call(v.dialog, "setContentView", "(Landroid/view/View;)V", &.{.{ .l = v.frame }});
+        }
+        j.call(v.slot, "removeAllViews", "()V", &.{});
         const parent = j.object(e.obj, "getParent", "()Landroid/view/ViewParent;", &.{});
         if (parent != null) {
             j.call(parent, "removeView", "(Landroid/view/View;)V", &.{.{ .l = e.obj }});
             j.drop(parent);
         }
-        // The content keeps clear of the status bar and the bar of the gesture.
-        j.call(e.obj, "setFitsSystemWindows", "(Z)V", &.{.{ .i = 1 }});
-        j.call(v.dialog, "setContentView", "(Landroid/view/View;)V", &.{.{ .l = e.obj }});
+        addWith(j, v.slot, e.obj, -1, -1);
+        relayout(j, e.obj);
         if (j.failed()) return fail(v.gpa, out, "Android could not show the view", .{});
         if (!j.boolean(v.dialog, "isShowing", "()Z", &.{})) j.call(v.dialog, "show", "()V", &.{});
         // After show: the dialog registers its own back callback when it
@@ -1076,6 +1241,21 @@ pub const Views = struct {
             // keeps its value with no effect.
             if (eql(prop, "accessibilityHint")) return true;
         }
+        if ((e.kind == .textfield or e.kind == .textview) and eql(prop, "accessory")) {
+            v.setAccessory(j, e, value);
+            return true;
+        }
+        if (e.kind == .list and eql(prop, "search")) {
+            const b = parseBool(value) orelse return badBool(gpa, out, value);
+            j.call(e.search, "setVisibility", "(I)V", &.{.{ .i = if (b) 0 else 8 }});
+            return true;
+        }
+        // A ListView has no reorder of rows: the mode keeps its value, and
+        // the request move asks the script as a drop does on iOS.
+        if (e.kind == .list and eql(prop, "editing")) {
+            e.editing = parseBool(value) orelse return badBool(gpa, out, value);
+            return true;
+        }
         if (e.kind.isControl() and eql(prop, "enabled")) {
             const b = parseBool(value) orelse return badBool(gpa, out, value);
             j.call(o, "setEnabled", "(Z)V", &.{.{ .i = @intFromBool(b) }});
@@ -1091,6 +1271,20 @@ pub const Views = struct {
                     if (nav.screens.getLastOrNull()) |top| if (v.entryOf(top) == e) v.showTop(j, nav);
                 };
                 return true;
+            },
+            .textview => {
+                if (eql(prop, "text")) return setText(j, gpa, o, value);
+                if (eql(prop, "font")) {
+                    if (style(value) == null) return fail(gpa, out, "bad font \"{s}\": must be body, callout, caption, caption2, footnote, headline, largeTitle, subheadline, title, title2, or title3", .{value});
+                    v.setFont(j, o, value);
+                    return true;
+                }
+                if (eql(prop, "editable")) {
+                    const b = parseBool(value) orelse return badBool(gpa, out, value);
+                    if (b) j.call(o, "setFocusableInTouchMode", "(Z)V", &.{.{ .i = 1 }}) else j.call(o, "setFocusable", "(Z)V", &.{.{ .i = 0 }});
+                    j.call(o, "setCursorVisible", "(Z)V", &.{.{ .i = @intFromBool(b) }});
+                    return true;
+                }
             },
             .tabs => if (eql(prop, "selected")) {
                 const n = std.fmt.parseInt(usize, value, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{value});
@@ -1194,8 +1388,18 @@ pub const Views = struct {
             out.print(gpa, "{d}", .{e.selected}) catch return false;
             return true;
         }
+        if (e.kind == .list and eql(prop, "searchText")) {
+            const q = j.object(e.search, "getQuery", "()Ljava/lang/CharSequence;", &.{});
+            defer j.drop(q);
+            j.utf8(gpa, q, out) catch return false;
+            return true;
+        }
+        if (e.kind == .list and eql(prop, "editing")) {
+            out.appendSlice(gpa, if (e.editing) "1" else "0") catch return false;
+            return true;
+        }
         const text_getter: ?[*:0]const u8 = switch (e.kind) {
-            .label, .textfield, .button => if (eql(prop, "text")) "getText" else if (e.kind == .textfield and eql(prop, "placeholder")) "getHint" else null,
+            .label, .textfield, .textview, .button => if (eql(prop, "text")) "getText" else if (e.kind == .textfield and eql(prop, "placeholder")) "getHint" else null,
             else => null,
         };
         if (text_getter) |name| {
@@ -1441,6 +1645,40 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
     if (w == .back) {
         v.back(j, e);
         return true;
+    }
+    // The search field of a list: each change asks the script search.
+    if (e.list != null and (w == .query_change or w == .query_submit)) {
+        if (w == .query_submit) {
+            j.call(e.search, "clearFocus", "()V", &.{});
+            return true;
+        }
+        if (v.typing) return true;
+        var text: Out = .empty;
+        defer text.deinit(v.gpa);
+        j.utf8(v.gpa, obj, &text) catch return true;
+        var reply: Out = .empty;
+        defer reply.deinit(v.gpa);
+        _ = v.ask(handle, &.{ "search", text.items }, &reply);
+        return true;
+    }
+    // A text field or a text view: the focus shows its row of buttons over
+    // the keyboard, and a tap on one of them asks the script accessory.
+    if (e.kind == .textfield or e.kind == .textview) {
+        if (w == .focus_change) {
+            if (n != 0) {
+                v.showAccessory(j, e, handle);
+            } else if (v.accessory_owner == handle) v.showAccessory(j, null, 0);
+            return false;
+        }
+        if (w == .click and e.accessory != null) {
+            const i = j.int(e.accessory, "indexOfChild", "(Landroid/view/View;)I", &.{.{ .l = obj }});
+            if (i < 0) return false;
+            var b: [16]u8 = undefined;
+            var reply: Out = .empty;
+            defer reply.deinit(v.gpa);
+            _ = v.ask(handle, &.{ "accessory", fmtInt(&b, i) }, &reply);
+            return false;
+        }
     }
     // A tap, a long tap, and a menu of a list; a button of an alert.
     if (e.list) |l| switch (w) {

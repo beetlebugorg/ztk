@@ -14,6 +14,35 @@ if {[namespace exists ztk::android]} {
 
 [ztk::android](../../commands/android/README.md) has each class, with pictures.
 
+### A list with search
+
+A [list screen](../../commands/android/listscreen.md) with `-search 1` has a search field over its rows. The script filters its rows in the method `search`. The script of iOS with `-editing 1` runs with no change, and a list of Android has no drag of its rows:
+
+| Light | Dark |
+|---|---|
+| ![A list screen Names with the search field and the text al, the row Alan under it, and the soft keyboard](../../site/shots/android-native-names-light.png) | ![The same list in the dark mode of Android](../../site/shots/android-native-names-dark.png) |
+
+```tcl
+oo::class create Names {
+    superclass ztk::android::ListScreen
+    variable all shown
+    constructor {} {
+        set all {Ada Alan Grace Linus}
+        set shown $all
+        next -title Names -search 1
+    }
+    method rows {section} { llength $shown }
+    method cell {section row cell} { $cell configure -text [lindex $shown $row] }
+    method search {text} {
+        set shown [lsearch -all -inline -nocase -glob $all *$text*]
+        my reload
+    }
+}
+ztk::android::app root [ztk::android::NavigationStack new [Names new]]
+```
+
+The pictures show [`examples/android-names.tcl`](../../../examples/android-names.tcl).
+
 ## The renderer
 
 At the first frame the app opens the Vulkan of the system and draws each frame with it. When Vulkan does not open, or a draw fails, the CPU renderer of ztk draws the frame. The log gives the renderer, and the cause of the CPU path:

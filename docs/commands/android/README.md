@@ -27,13 +27,14 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::android::Button`](button.md) | class | | A button (`Button`). |
 | [`ztk::android::Switch`](switch.md) | class | | An on and off switch (`Switch`). |
 | [`ztk::android::TextField`](textfield.md) | class | | A field of one line of text (`EditText`). |
+| [`ztk::android::TextView`](textview.md) | class | | A text of many lines (`EditText`). |
 | [`ztk::android::Stack`](stack.md) | class | | A row or a column of views (`LinearLayout`). |
 | `configure ?OPTION VALUE ...?` | method | | Sets options. With one option, gives `{OPTION DEFAULT VALUE}`. With no argument, gives that list for each option. |
 | `cget OPTION` | method | | Gives the value of an option. For the text of a text field and the state of a switch, it gives the value on the screen. |
 | `destroy` | method | | Frees the object and its view. A screen frees the controls of its `add` calls, and a navigation stack frees its screens. |
-| `-hidden` | boolean | 0 | Label, button, switch, text field, stack: 1 hides the view, and its column or row closes the gap. |
-| `-accessibilityLabel` | text | empty | Label, button, switch, text field, stack: the name that TalkBack reads: the content description of the view. |
-| `-accessibilityHint` | text | empty | Label, button, switch, text field, stack: Android has no hint for a view: the option keeps its value and has no effect. |
+| `-hidden` | boolean | 0 | Label, button, switch, text field, text view, stack: 1 hides the view, and its column or row closes the gap. |
+| `-accessibilityLabel` | text | empty | Label, button, switch, text field, text view, stack: the name that TalkBack reads: the content description of the view. |
+| `-accessibilityHint` | text | empty | Label, button, switch, text field, text view, stack: Android has no hint for a view: the option keeps its value and has no effect. |
 
 ## Return value
 
@@ -46,8 +47,6 @@ $OBJECT METHOD ?ARG ...?
 | `unknown option "-X": must be ...` | The class has no such option. The message lists the options. |
 | `value for "-X" missing` | `configure` has an option with no value. |
 | `expected boolean value but got "X"` | A boolean option has another value. |
-| `bad kind "tabs": must be alert, button, label, list, navigation, screen, stack, switch, or textfield` | `ztk::android::TabScreen`: the class exists, and the backend of Android has no tab screen. |
-| `bad kind "textview": must be ...` | `ztk::android::TextView`: the class exists, and the backend of Android has no text view. The options `-accessory` and `-accessorycommand` and the methods `focus` and `blur` of a text field give an error there too. |
 | `bad kind "tkscreen": must be ...` | `ztk::android::TkScreen`: the class exists, and the backend of Android has no Tk screen. |
 | `bad kind "datepicker": must be ...` | `ztk::android::DatePicker`: the class exists, and the backend of Android has no date picker. |
 | `invalid command name "ztk::android::..."` | The program is not an app on Android. |

@@ -55,7 +55,7 @@ The text view has no scrolling of its own: the column of its screen scrolls.
 | Linux, X11 | No |
 | Web | No |
 | iOS | Yes |
-| Android | No: the class exists, and the backend of Android gives `bad kind "textview"`. |
+| Android | Yes, as [`ztk::android::TextView`](../android/textview.md). |
 | Headless | No: the namespace does not exist. |
 
 ## Example
