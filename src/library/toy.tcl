@@ -204,7 +204,9 @@ proc ::ztk::toy::later {} {
     variable fitting
     if {$fitting} return
     set fitting 1
-    after idle ::ztk::toy::fit
+    # Not `after idle`: a game has a timer due at each frame, and idle
+    # scripts run only when nothing else is due.
+    after 0 ::ztk::toy::fit
 }
 
 proc ::ztk::toy::save {args} {
