@@ -22,8 +22,8 @@ for file in "$root"/docs/site/shots/*.png; do
     # The screenshots of the famous apps come from tests/famous-apps.sh.
     # The pictures of the other platforms come from a real window on
     # each platform (docs/dev/platform-shots.md). tools/hero.py makes the
-    # first picture of the README from the other pictures.
-    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*) continue ;; esac
+    # first pictures of the README (hero-*, desk-*) from the other pictures.
+    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*|desk-*) continue ;; esac
     if cmp -s "$file" "$work/shots/$name"; then
         echo "ok: $name"
     else

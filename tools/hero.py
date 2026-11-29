@@ -19,8 +19,15 @@ render, the phone frames, and the shadows. Each pixel inside a window or
 a screen comes from a screenshot or a render of ztk. The game draws its
 own colors, so only the background and the frames follow the scheme.
 
+It also makes the pictures of the row "On the desktop" under it, from
+the headless renders of tools/shots.sh in the same drawn window frame:
+desk-spreadsheet-SCHEME.png with the spreadsheet, and
+desk-vector-dashboard-SCHEME.png with the vector tool and the status
+board side by side.
+
 Use: python3 -I tools/hero.py   (needs Pillow, and zig build first)
-It writes docs/site/shots/hero-light.png and hero-dark.png at scale 2.
+It writes docs/site/shots/hero-*.png and desk-*.png in light and dark at
+scale 2.
 """
 import subprocess
 import tempfile
@@ -103,12 +110,58 @@ def shadow(canvas, box, radius, color):
     canvas.alpha_composite(layer.filter(ImageFilter.GaussianBlur(26)))
 
 
-def background(c):
-    grad = Image.new("RGB", (1, H))
-    for y in range(H):
-        t = y / (H - 1)
+def background(c, w=W, h=H):
+    grad = Image.new("RGB", (1, h))
+    for y in range(h):
+        t = y / (h - 1)
         grad.putpixel((0, y), tuple(round(a + (b - a) * t) for a, b in zip(c["bg_top"], c["bg_bottom"])))
-    return grad.resize((W, H)).convert("RGBA")
+    return grad.resize((w, h)).convert("RGBA")
+
+
+# The pictures of the row "On the desktop": each is a list of
+# (shot name, window title), side by side at one height.
+DESK = {
+    "desk-spreadsheet": [("spreadsheet", "Spreadsheet")],
+    "desk-vector-dashboard": [("vector", "Vector"), ("dashboard", "Print farm")],
+}
+DESK_H = 680              # the height of the shots in a picture of two windows
+
+
+def window(img, title, c, w):
+    """Gives the shot at the width w in the drawn window frame, with its title."""
+    h = round(img.height * w / img.width) + TITLE_H
+    win = Image.new("RGBA", (w, h), c["title_bg"] + (255,))
+    win.paste(img.convert("RGB").resize((w, h - TITLE_H), Image.LANCZOS), (0, TITLE_H))
+    d = ImageDraw.Draw(win)
+    d.line((0, TITLE_H - 1, w, TITLE_H - 1), fill=c["line"], width=2)
+    font = ImageFont.truetype(str(FONT), 22)
+    d.text((w // 2, TITLE_H // 2), title, font=font, fill=c["title_fg"], anchor="mm")
+    win.putalpha(rounded_mask(win.size, 14))
+    ImageDraw.Draw(win).rounded_rectangle((0, 0, w - 1, h - 1), 14, outline=c["line"], width=2)
+    return win
+
+
+def make_desk(name, scheme):
+    c = SCHEMES[scheme]
+    shots = [(shot(n, scheme), t) for n, t in DESK[name]]
+    if len(shots) == 1:
+        # One window at the size of its shot.
+        wins = [window(shots[0][0], shots[0][1], c, shots[0][0].width)]
+    else:
+        wins = [window(img, t, c, round(img.width * DESK_H / img.height)) for img, t in shots]
+    w = sum(x.width for x in wins) + SPACE * (len(wins) - 1) + 2 * MARGIN
+    h = max(x.height for x in wins) + 2 * MARGIN
+    canvas = background(c, w, h)
+    x = MARGIN
+    for win in wins:
+        y = (h - win.height) // 2
+        shadow(canvas, (x, y, x + win.width, y + win.height), 14, c["shadow"])
+        canvas.alpha_composite(win, (x, y))
+        x += win.width + SPACE
+    canvas.putalpha(rounded_mask(canvas.size, 28))
+    out = SHOTS / f"{name}-{scheme}.png"
+    canvas.save(out, optimize=True)
+    print(f"wrote {out.relative_to(ROOT)} {w}x{h} ({out.stat().st_size // 1024} KB)")
 
 
 def make(scheme, headless):
@@ -173,3 +226,6 @@ if __name__ == "__main__":
     frame = None if real else render()
     for s in SCHEMES:
         make(s, frame)
+    for name in DESK:
+        for s in SCHEMES:
+            make_desk(name, s)
