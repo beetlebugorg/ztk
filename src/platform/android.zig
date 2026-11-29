@@ -1045,10 +1045,32 @@ pub const Android = struct {
 
     /// The ztk thread: answers the question that waits, if any.
     fn runQuery(s: *Android) void {
+        // The question and the late list in one look, so a question that
+        // the main thread takes back at that moment leaves its list here.
+        // The reload of a late list is a request of this thread, so it
+        // waits while a request of this thread waits for the main thread
+        // (this function runs in that wait too); the byte of the question
+        // stays in the pipe for the event loop.
         s.mutex.lockUncancelable(s.io);
-        const late = s.late_list;
-        s.late_list = 0;
+        var late: u32 = 0;
+        if (s.view_req == null) {
+            late = s.late_list;
+            s.late_list = 0;
+        }
+        var req = s.query_req;
+        if (req) |r| {
+            if (r.taken) req = null else r.taken = true;
+        }
         s.mutex.unlock(s.io);
+        if (req) |r| {
+            const q = s.query_fn.?;
+            r.ok = q.f(q.ctx, s.gpa, r.handle, r.args, &r.out);
+            s.mutex.lockUncancelable(s.io);
+            r.done = true;
+            if (s.query_req == r) s.query_req = null;
+            s.cond.broadcast(s.io);
+            s.mutex.unlock(s.io);
+        }
         if (late != 0) {
             // The list asked when this thread was busy: it asks again now.
             var b: [16]u8 = undefined;
@@ -1056,24 +1078,6 @@ pub const Android = struct {
             defer out.deinit(s.gpa);
             _ = vNative(s, s.gpa, &.{ "reload", std.fmt.bufPrint(&b, "{d}", .{late}) catch unreachable }, &out);
         }
-        s.mutex.lockUncancelable(s.io);
-        const req = s.query_req;
-        if (req) |r| {
-            if (r.taken) {
-                s.mutex.unlock(s.io);
-                return;
-            }
-            r.taken = true;
-        }
-        s.mutex.unlock(s.io);
-        const r = req orelse return;
-        const q = s.query_fn.?;
-        r.ok = q.f(q.ctx, s.gpa, r.handle, r.args, &r.out);
-        s.mutex.lockUncancelable(s.io);
-        r.done = true;
-        if (s.query_req == r) s.query_req = null;
-        s.cond.broadcast(s.io);
-        s.mutex.unlock(s.io);
     }
 
     /// An event of a native view, from the main thread to the ztk thread.
