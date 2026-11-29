@@ -34,7 +34,7 @@ const zipw = @import("zipw.zig");
 const apksign = @import("apksign.zig");
 
 pub const min_sdk = 29;
-pub const target_sdk = 35;
+pub const target_sdk = 36;
 
 /// The values of `android:configChanges`: orientation, keyboardHidden,
 /// keyboard, screenSize, smallestScreenSize, screenLayout, uiMode,
@@ -169,7 +169,7 @@ test "apk app: the manifest names the native activity, its library, and the laun
     defer a.free(text);
     try std.testing.expectEqualStrings(
         \\<manifest android:versionCode(0x0101021b)=1 android:versionName(0x0101021c)="1.0" package="org.ztk.demo">
-        \\  <uses-sdk android:minSdkVersion(0x0101020c)=29 android:targetSdkVersion(0x01010270)=35>
+        \\  <uses-sdk android:minSdkVersion(0x0101020c)=29 android:targetSdkVersion(0x01010270)=36>
         \\  <uses-permission android:name(0x01010003)="android.permission.INTERNET">
         \\  <application android:theme(0x01010000)=@0x01030006 android:label(0x01010001)="Demo" android:hasCode(0x0101000c)=false android:extractNativeLibs(0x010104ea)=false>
         \\    <activity android:label(0x01010001)="Demo" android:name(0x01010003)="android.app.NativeActivity" android:exported(0x01010010)=true android:configChanges(0x0101001f)=0x40001fb0>
