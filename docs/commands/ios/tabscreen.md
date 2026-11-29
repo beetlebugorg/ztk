@@ -52,7 +52,7 @@ An iPhone shows the tab bar at the bottom. An iPad shows a bar at the top or a s
 | Linux, X11 | No |
 | Web | No |
 | iOS | Yes |
-| Android | No: `ztk::android::TabScreen` gives `bad kind "tabs"`. |
+| Android | Yes, as [`ztk::android::TabScreen`](../android/tabscreen.md). |
 | Headless | No: the namespace does not exist. |
 
 ## Example
