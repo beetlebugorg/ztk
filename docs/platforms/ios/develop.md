@@ -37,7 +37,14 @@ The app has the id `org.ztk.run.NAME` and stays in the simulator. `xcrun simctl 
 
 ## See the output
 
-`puts` and the errors of the script go to the output of the app. `ztk --ios`, `simctl launch --console-pty`, and `devicectl device process launch --console` show it in the terminal. To give the app an environment variable, add the prefix `SIMCTL_CHILD_` for `simctl` or `DEVICECTL_CHILD_` for `devicectl`, as in `DEVICECTL_CHILD_ZTK_STATS=1`.
+`puts` and the errors of the script go to the output of the app. `ztk --ios`, `simctl launch --console-pty`, and `devicectl device process launch --console` show it in the terminal.
+
+Each line also goes to the unified log of the system, so an app that you start from its icon has its output there too: in the Console app of the Mac, with the device or the simulator selected and the name of the app in the search field, or in a terminal:
+
+```sh
+# The Simulator:
+xcrun simctl spawn booted log stream --predicate 'process == "Hello"'
+``` To give the app an environment variable, add the prefix `SIMCTL_CHILD_` for `simctl` or `DEVICECTL_CHILD_` for `devicectl`, as in `DEVICECTL_CHILD_ZTK_STATS=1`.
 
 ## Make the app
 
