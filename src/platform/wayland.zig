@@ -30,6 +30,11 @@
 //! through a pipe, because the events that one thread reads can belong to
 //! the queue of the other.
 //!
+//! The first window is the main window. Each later window that is not a
+//! popup is another `xdg_toplevel` (`Pop` with `top`), which the CPU
+//! renderer draws as it draws a popup, at the scale of the main window.
+//! The keys go to the toplevel of the last `wl_keyboard.enter`.
+//!
 //! A window with `WindowOptions.popup` is an `xdg_popup` (`Pop`). An
 //! `xdg_positioner` places the box of the popup: the window geometry of
 //! the popup leaves out the margin of the shadow. The compositor flips
@@ -107,6 +112,7 @@ const I = struct {
     const dmabuf_params: u16 = 32;
     const icon_mgr: u16 = 33;
     const icon: u16 = 34;
+    const subtop: u16 = 35;
 };
 
 const shm_argb8888: u32 = 0;
@@ -133,13 +139,18 @@ const Buf = struct {
     owner: *Wayland,
 };
 
-/// One popup surface.
+/// One popup surface, or one toplevel other than the main window. A
+/// toplevel (`top`) has an `xdg_toplevel` in `popup`, no margin, and its
+/// own decoration object and pointer shape.
 const Pop = struct {
     owner: *Wayland,
     win: *Window,
     surface: u32,
     xdg_surface: u32,
     popup: u32,
+    top: bool = false,
+    deco: u32 = 0,
+    cursor: plat.Cursor = .default,
     viewport: u32 = 0,
     /// The margin of the surface around the window geometry, and the margin of the parent.
     margin: geom.Insets,
@@ -278,6 +289,8 @@ pub const Wayland = struct {
     pops: std.ArrayListUnmanaged(*Pop) = .empty,
     /// The window of the surface under the pointer, under `lock`.
     ptr_win: ?*Window = null,
+    /// The toplevel window with the keyboard focus. Null: the main window.
+    key_win: ?*Window = null,
     /// The serial of the last press of a key or a button, for the grab of a popup.
     press_serial: u32 = 0,
     /// The image that `draw` last made, for the tests.
@@ -621,6 +634,18 @@ pub const Wayland = struct {
                 1 => if (w.window) |win| w.push(.{ .close = .{ .window = win } }),
                 else => {},
             },
+            I.subtop => if (w.popById(e.id, .popup)) |p| switch (e.op) {
+                0 => {
+                    const width = a.int();
+                    const height = a.int();
+                    if (width > 0 and height > 0 and (p.win.size.w != width or p.win.size.h != height)) {
+                        p.win.size = .{ .w = width, .h = height };
+                        w.push(.{ .resize = .{ .window = p.win, .size = p.win.size } });
+                    }
+                },
+                1 => w.push(.{ .close = .{ .window = p.win } }),
+                else => {},
+            },
             I.popup => if (w.popById(e.id, .popup)) |p| switch (e.op) {
                 0 => {
                     const x = a.int();
@@ -736,12 +761,17 @@ pub const Wayland = struct {
             win.scale = @as(f32, @floatFromInt(s120)) / 120.0;
             w.push(.{ .scale = .{ .window = win, .scale = win.scale } });
         }
+        // The other toplevels draw at the scale of the main window.
+        for (w.pops.items) |p| if (p.top) {
+            p.win.scale = @as(f32, @floatFromInt(s120)) / 120.0;
+            w.push(.{ .scale = .{ .window = p.win, .scale = p.win.scale } });
+        };
     }
 
     fn vCreateWindow(ptr: *anyopaque, opts: plat.WindowOptions) anyerror!*Window {
         const w = self(ptr);
         if (opts.popup) |p| return w.createPopup(opts.size, p);
-        if (w.window != null) return error.OnlyOneWindow;
+        if (w.window != null) return w.createTop(opts);
         const win = try w.gpa.create(Window);
         win.* = .{ .size = opts.size };
         w.window = win;
@@ -787,13 +817,14 @@ pub const Wayland = struct {
         self(ptr).deinit();
     }
 
-    fn vSetTitle(ptr: *anyopaque, _: *Window, title: []const u8) void {
+    fn vSetTitle(ptr: *anyopaque, win: *Window, title: []const u8) void {
         const w = self(ptr);
         // A string of the protocol has no zero byte, and the title has a limit of 255 bytes.
         var end: usize = @min(title.len, 255);
         if (std.mem.indexOfScalar(u8, title[0..end], 0)) |z| end = z;
         while (end > 0 and end < title.len and title[end] & 0xc0 == 0x80) end -= 1;
-        w.req(w.toplevel, 2, .{wire.Str{ .s = title[0..end] }});
+        const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
+        w.req(top, 2, .{wire.Str{ .s = title[0..end] }});
         w.flush();
     }
 
@@ -863,9 +894,10 @@ pub const Wayland = struct {
         w.push(.{ .resize = .{ .window = win, .size = size } });
     }
 
-    fn vSetMinSize(ptr: *anyopaque, _: *Window, size: geom.Size) void {
+    fn vSetMinSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
         const w = self(ptr);
-        w.req(w.toplevel, 8, .{ size.w, size.h });
+        const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
+        w.req(top, 8, .{ size.w, size.h });
     }
 
     fn vNowUs(_: *anyopaque) i64 {
@@ -1016,7 +1048,11 @@ pub const Wayland = struct {
                 w.px = a.fixed();
                 w.py = a.fixed();
                 w.pointer_serial = serial;
-                w.applyCursor(if (surf == w.surface) w.cursor else .default);
+                var shape: plat.Cursor = if (surf == w.surface) w.cursor else .default;
+                for (w.pops.items) |p| if (p.surface == surf and p.top) {
+                    shape = p.cursor;
+                };
+                w.applyCursor(shape);
                 w.motion();
             },
             1 => {
@@ -1118,8 +1154,13 @@ pub const Wayland = struct {
 
     fn vSetCursor(ptr: *anyopaque, win: *Window, shape: plat.Cursor) void {
         const w = self(ptr);
-        if (win != w.window or w.cursor == shape) return;
-        w.cursor = shape;
+        if (popOf(win)) |p| {
+            if (!p.top or p.cursor == shape) return;
+            p.cursor = shape;
+        } else {
+            if (win != w.window or w.cursor == shape) return;
+            w.cursor = shape;
+        }
         if (w.pointerWindow() == win) w.applyCursor(shape);
     }
 
@@ -1149,14 +1190,21 @@ pub const Wayland = struct {
                 w.keymap = km;
             },
             1 => {
-                // The grab of a popup moves the keyboard to the popup, and the keys stay on the main window.
-                if (w.pops.items.len > 0) return;
-                if (w.window) |win| w.push(.{ .focus = .{ .window = win, .focused = true } });
+                _ = a.uint();
+                // The grab of a popup moves the keyboard to the popup, and
+                // the keys stay on the toplevel that had them.
+                const win = w.topOfSurface(a.uint()) orelse return;
+                w.key_win = if (win == w.window) null else win;
+                w.push(.{ .focus = .{ .window = win, .focused = true } });
             },
             2 => {
                 w.repeat_key = null;
-                if (w.pops.items.len > 0) return;
-                if (w.window) |win| w.push(.{ .focus = .{ .window = win, .focused = false } });
+                // The grab of a posted menu takes the keyboard: the
+                // toplevel keeps the focus.
+                if (w.menuPosted()) return;
+                _ = a.uint();
+                const win = w.topOfSurface(a.uint()) orelse return;
+                w.push(.{ .focus = .{ .window = win, .focused = false } });
             },
             3 => {
                 const serial = a.uint();
@@ -1204,7 +1252,7 @@ pub const Wayland = struct {
 
     fn pushKey(w: *Wayland, key: u32, pressed: bool, repeat: bool) void {
         const km = if (w.keymap) |*k| k else return;
-        const win = w.window orelse return;
+        const win = w.key_win orelse w.window orelse return;
         const code = key + 8;
         const sym = km.symbol(code, w.mod_mask, w.group);
         const mods = w.currentMods();
@@ -1541,7 +1589,7 @@ pub const Wayland = struct {
 
     fn vTextInput(ptr: *anyopaque, win: *Window, on: bool, rect: geom.Rect) void {
         const w = self(ptr);
-        if (w.text_input == 0 or win != w.window) return;
+        if (w.text_input == 0 or win != (w.key_win orelse w.window)) return;
         if (on) {
             w.req(w.text_input, 1, .{});
             w.req(w.text_input, 6, .{ rect.x, rect.y, @max(rect.w, 1), @max(rect.h, 1) });
@@ -1566,7 +1614,7 @@ pub const Wayland = struct {
                 w.ime_has_commit = true;
             },
             5 => {
-                const win = w.window orelse return;
+                const win = w.key_win orelse w.window orelse return;
                 // The texts of the events stay in `ime_out` until the next `done`.
                 if (w.ime_has_commit) {
                     w.ime_out[1].clearRetainingCapacity();
@@ -2159,9 +2207,70 @@ pub const Wayland = struct {
         return win;
     }
 
+    /// True when a popup surface exists.
+    fn menuPosted(w: *Wayland) bool {
+        w.lock.lock();
+        defer w.lock.unlock();
+        for (w.pops.items) |p| if (!p.top) return true;
+        return false;
+    }
+
+    /// The window of a toplevel surface: the main window or another
+    /// toplevel. A popup surface gives null.
+    fn topOfSurface(w: *Wayland, surf: u32) ?*Window {
+        if (surf == w.surface) return w.window;
+        w.lock.lock();
+        defer w.lock.unlock();
+        for (w.pops.items) |p| if (p.surface == surf) return if (p.top) p.win else null;
+        return null;
+    }
+
+    /// A toplevel other than the main window: its own `xdg_toplevel` with
+    /// the app id of the main window, drawn by the CPU renderer as a popup
+    /// is. It waits for the first configure, as `createPopup` does.
+    fn createTop(w: *Wayland, opts: plat.WindowOptions) !*Window {
+        const win = try w.gpa.create(Window);
+        errdefer w.gpa.destroy(win);
+        win.* = .{ .size = opts.size, .scale = @as(f32, @floatFromInt(w.scale120)) / 120.0 };
+        const p = try w.gpa.create(Pop);
+        errdefer w.gpa.destroy(p);
+        const surface = try w.new(I.surface, .main, 0);
+        w.req(w.compositor, 0, .{surface});
+        const xs = try w.new(I.xdg_surface, .main, 0);
+        w.req(w.wm_base, 2, .{ xs, surface });
+        const xt = try w.new(I.subtop, .main, 0);
+        w.req(xs, 1, .{xt});
+        w.req(xt, 3, .{wire.Str{ .s = w.opts.app_id }});
+        p.* = .{ .owner = w, .win = win, .surface = surface, .xdg_surface = xs, .popup = xt, .top = true, .margin = .{}, .parent_margin = .{}, .atlas = Atlas.init(w.gpa) };
+        win.impl = p;
+        w.req(xt, 2, .{wire.Str{ .s = if (opts.title.len > 0) opts.title else "ztk" }});
+        if (w.decoration_mgr != 0) {
+            p.deco = try w.new(I.deco, .main, 0);
+            w.req(w.decoration_mgr, 1, .{ p.deco, xt });
+            // Mode 2 is server_side.
+            w.req(p.deco, 1, .{@as(u32, 2)});
+        }
+        if (w.viewporter != 0) {
+            p.viewport = try w.new(I.viewport, .main, 0);
+            w.req(w.viewporter, 1, .{ p.viewport, surface });
+        }
+        w.lock.lock();
+        w.pops.append(w.gpa, p) catch {
+            w.lock.unlock();
+            w.freePopup(p);
+            return error.OutOfMemory;
+        };
+        w.lock.unlock();
+        w.req(surface, 6, .{});
+        var spins: u32 = 0;
+        while (!p.configured and spins < 50) : (spins += 1) try w.roundtrip();
+        return win;
+    }
+
     fn freePopup(w: *Wayland, p: *Pop) void {
         if (p.frame_cb != 0) w.conn.destroyed(p.frame_cb);
         w.destroy(p.viewport, 0);
+        w.destroy(p.deco, 0);
         w.destroy(p.popup, 0);
         w.destroy(p.xdg_surface, 0);
         w.destroy(p.surface, 0);
@@ -2180,6 +2289,7 @@ pub const Wayland = struct {
             break;
         };
         if (w.ptr_win == p.win) w.ptr_win = null;
+        if (w.key_win == p.win) w.key_win = null;
         // The queued events of the popup go away with it.
         var i: usize = 0;
         while (i < w.events.items.len) {

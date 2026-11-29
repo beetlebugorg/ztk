@@ -428,3 +428,27 @@ test "bind: the event TouchpadScroll of Tk 9.0 is a known event type" {
     // A name that is no event type still has the error.
     try t.expectEqualStrings("bad event type or keysym \"TouchpadScrol\"", try h.evalError("bind . <TouchpadScrol> {}"));
 }
+
+test "bind-focus: the keyboard moves between toplevels and each keeps its focus" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; toplevel .t; entry .t.e; pack .t.e; focus .e; update");
+    const app = h.app;
+    const main = app.window.?;
+    const second = app.winOf(app.lookup(".t").?).?;
+    app.handleEvent(.{ .focus = .{ .window = main, .focused = false } });
+    app.handleEvent(.{ .focus = .{ .window = second, .focused = true } });
+    // The first focus of a toplevel goes to the toplevel, as in Tk.
+    try t.expectEqualStrings(".t", try h.eval("focus"));
+    _ = try h.eval("focus .t.e");
+    app.handleEvent(.{ .focus = .{ .window = second, .focused = false } });
+    try t.expectEqualStrings("", try h.eval("focus"));
+    app.handleEvent(.{ .focus = .{ .window = main, .focused = true } });
+    try t.expectEqualStrings(".e", try h.eval("focus"));
+    // A gain that comes before the loss of the other window.
+    app.handleEvent(.{ .focus = .{ .window = second, .focused = true } });
+    try t.expectEqualStrings(".t.e", try h.eval("focus"));
+    app.handleEvent(.{ .focus = .{ .window = main, .focused = false } });
+    try t.expectEqualStrings(".t.e", try h.eval("focus"));
+}

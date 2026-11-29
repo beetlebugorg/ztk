@@ -2,7 +2,10 @@
 //! pointer, so a key event does not search the tree. `set` sends
 //! FocusOut and FocusIn and changes the `focus` state bits. The window
 //! that loses the keyboard keeps `current`, clears the `focus` bit, and
-//! gets the `background` bit on the toplevel. Traversal follows the
+//! gets the `background` bit on the toplevel. When the keyboard moves to
+//! the window of another toplevel, the focus goes to the last widget with
+//! the focus in that toplevel (`State.focus_last` of `wm.zig`), or to the
+//! toplevel, as in Tk. Traversal follows the
 //! depth-first order of the tree and stops at the widgets that accept
 //! the focus. `Tab` and `Shift-Tab` call `::ztk::priv::focus_move`
 //! through bindings on the tag `all`.
@@ -60,9 +63,35 @@ pub fn set(app: *App, w: ?*Widget) void {
     }
 }
 
-/// The window gains or loses the keyboard.
-pub fn windowFocus(app: *App, focused: bool) void {
+/// The window of a toplevel gains or loses the keyboard.
+pub fn windowFocus(app: *App, top: *Widget, focused: bool) void {
     const f = &app.focus;
+    if (focused) if (f.current) |c| if (c.alive() and c.toplevel() != top) {
+        // The keyboard moved to another toplevel: its last focus widget
+        // gets the focus. The old widget had its FocusOut at the loss of
+        // its window, unless the gain came first.
+        const old_top = c.toplevel();
+        app.wmOf(old_top).focus_last = c;
+        const last = app.wmOf(top).focus_last;
+        const target = if (last) |l| (if (l.alive() and l.toplevel() == top) l else top) else top;
+        if (f.window_focused) {
+            c.state.focus = false;
+            markStyle(c);
+            send(app, .focus_out, c);
+        }
+        f.current = target;
+        f.window_focused = true;
+        old_top.state.background = true;
+        markStyle(old_top);
+        top.state.background = false;
+        markStyle(top);
+        target.state.focus = true;
+        markStyle(target);
+        send(app, .focus_in, target);
+        return;
+    };
+    // The loss of a window after the gain of another one changes nothing.
+    if (!focused) if (f.current) |c| if (c.alive() and c.toplevel() != top) return;
     if (f.window_focused == focused) return;
     f.window_focused = focused;
     const root = app.root orelse return;
@@ -151,6 +180,12 @@ pub fn prev(app: *App, w: *Widget) *Widget {
 /// Clears the focus of a widget that is deleted. No event runs.
 pub fn forget(app: *App, w: *Widget) void {
     if (app.focus.current == w) app.focus.current = null;
+    if (app.root) |r| if (app.wmOf(r).focus_last == w) {
+        app.wmOf(r).focus_last = null;
+    };
+    for (app.tops.items) |t| if (app.wmOf(t).focus_last == w) {
+        app.wmOf(t).focus_last = null;
+    };
 }
 
 const focus_opts = "-displayof, -force, or -lastfor";

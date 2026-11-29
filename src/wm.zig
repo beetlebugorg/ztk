@@ -33,6 +33,9 @@ pub const State = struct {
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
     iconic: bool = false,
+    /// The last widget with the focus in this toplevel, while the keyboard
+    /// is in the window of another toplevel (focus.zig).
+    focus_last: ?*@import("widget.zig").Widget = null,
     /// The insets of the last `insets` event of the window (`tk insets`).
     insets: geom.Insets = .{},
     keyboard: i32 = 0,
