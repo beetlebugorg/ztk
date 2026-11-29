@@ -93,11 +93,11 @@ The pages of `docs/platforms/macos/` name these pictures. Run the script of the 
 | `macos-viewmenu-light.png` | menus.md, Check and radio items | The open View menu of the section, with the submenu Sort By open. |
 | `macos-context-light.png` | menus.md, Context menus | The context menu over the text widget. |
 | `macos-drop-light.png` | features.md, Drags with Finder | The window after a drop of three files from Finder. |
-| `macos-dock-light.png` | features.md, The Dock icon | The Dock icon after `ztk::taskbar badge 3` and `ztk::taskbar progress 0.4`, with the icons next to it. |
-| `macos-dockmenu-light.png` | features.md, The menu of the Dock icon | The open menu of the Dock icon, with New Window and Pause Sync. |
-| `macos-tray-light.png` | features.md, An icon in the menu bar | The right part of the menu bar with the icon and its open menu. |
-| `macos-dialog-sheet-light.png` | features.md, The dialogs of macOS | The window with the open panel as a sheet, after a click on "Open...". |
-| `macos-dialog-alert-light.png` | features.md, The dialogs of macOS | The window with the alert as a sheet, after a click on "Delete...". |
+| `macos-dock-badge-light.png` | features.md, The Dock icon | The Dock icon after `ztk::taskbar badge 3` and `ztk::taskbar progress 0.4`, with the icons next to it. |
+| `macos-dock-menu-light.png` | features.md, The menu of the Dock icon | The open menu of the Dock icon, with New Window and Pause Sync. |
+| `macos-tray-menu-light.png` | features.md, An icon in the menu bar | The right part of the menu bar with the icon and its open menu. |
+| `macos-opendialog-light.png` | features.md, The dialogs of macOS | The window with the open panel as a sheet, after a click on "Open...". |
+| `macos-alert-light.png` | features.md, The dialogs of macOS | The window with the alert as a sheet, after a click on "Delete...". |
 | `macos-tabs-light.png` | features.md, Window tabs | The window with two tabs, from the script of the section with `-mode preferred`. |
 
 ## The other pictures of Windows
@@ -114,7 +114,8 @@ The pages of `docs/platforms/windows/` name these pictures. Take each one on Win
 | `windows-jumplist-light.png` | features.md, The jump list | The jump list of the script of the section. Run it from a bundled program, so the tasks start that program. |
 | `windows-thumbbar-light.png` | features.md, Buttons under the thumbnail | The thumbnail of the window with its button. |
 | `windows-tray-light.png` | features.md, An icon in the notification area | The notification area with the icon and its open menu. |
-| `windows-dialog-open-light.png` | features.md, The dialogs of Windows | The open dialog over the window. |
+| `windows-filedialog-light.png` | features.md, The dialogs of Windows | The open dialog over the window. |
+| `windows-messagebox-light.png` | features.md, The dialogs of Windows | A message box of `tk_messageBox`. |
 | `windows-backdrop-light.png` | features.md, The backdrop of a window | The window with Mica in its title bar. |
 
 ## The other pictures of Linux
