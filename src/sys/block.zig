@@ -49,14 +49,20 @@ pub fn Block(comptime Data: type, comptime Invoke: type) type {
         /// live as long as the block: a constant of the caller.
         pub fn create(gpa: std.mem.Allocator, invoke: *const Invoke, descriptor: *const Descriptor, data: Data) !*Self {
             const b = try gpa.create(Self);
-            b.* = .{
+            b.* = make(invoke, descriptor, data);
+            return b;
+        }
+
+        /// A global block as a value, for memory that lives as long as
+        /// the program, such as a global variable.
+        pub fn make(invoke: *const Invoke, descriptor: *const Descriptor, data: Data) Self {
+            return .{
                 .isa = @ptrCast(&_NSConcreteGlobalBlock),
                 .flags = block_is_global | block_has_signature,
                 .invoke = invoke,
                 .descriptor = descriptor,
                 .data = data,
             };
-            return b;
         }
 
         /// The block as an object pointer, for an argument of a method.

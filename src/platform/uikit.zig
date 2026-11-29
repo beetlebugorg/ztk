@@ -75,6 +75,7 @@ const Atlas = @import("../text/atlas.zig").Atlas;
 const ios_views = @import("ios/views/views.zig");
 const ios_log = @import("ios/log.zig");
 const access = @import("ios/access.zig");
+const dialogs = @import("ios/dialogs.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -293,6 +294,8 @@ pub const UIKit = struct {
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
+        .messageBox = vMessageBox,
+        .colorDialog = vColorDialog,
         .appearance = vAppearance,
         .setZoom = vSetZoom,
         .setOrientation = vSetOrientation,
@@ -302,6 +305,23 @@ pub const UIKit = struct {
         .accessFocus = vAccessFocus,
         .nativeQuery = vNativeQuery,
     };
+
+    /// The window of a dialog: the window of its parent, or the first one.
+    fn dialogWindow(a: *UIKit, parent: ?*Window) ?Id {
+        if (parent) |p| return winOf(p).ui_window;
+        if (a.wins.items.len == 0) return null;
+        return a.wins.items[0].ui_window;
+    }
+
+    fn vMessageBox(ptr: *anyopaque, opts: *const plat.MessageBox) ?plat.MessageBox.Button {
+        const a = self(ptr);
+        return dialogs.messageBox(dialogWindow(a, opts.parent) orelse return null, opts);
+    }
+
+    fn vColorDialog(ptr: *anyopaque, _: std.mem.Allocator, opts: *const plat.ColorDialog) ?geom.Color {
+        const a = self(ptr);
+        return dialogs.colorDialog(dialogWindow(a, opts.parent) orelse return null, opts);
+    }
 
     fn vNativeQuery(ptr: *anyopaque, q: plat.NativeQuery) void {
         self(ptr).views.query = q;

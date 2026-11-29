@@ -59,6 +59,25 @@ ztk::ios::app root [ztk::ios::NavigationStack new [Names new]]
 
 The pictures show [`examples/ios-names.tcl`](../../../examples/ios-names.tcl). On iOS 27 the system puts the search field at the bottom of the screen.
 
+## The dialogs of Tk
+
+`tk_messageBox` shows an alert of iOS, and `tk_chooseColor` shows the color picker of iOS. The script waits for the answer, as on a desktop, so a Tk script needs no change. `-message` is the title of the alert and `-detail` its text, and the button of `-default` is in bold. The color picker has no Cancel: its close button and a swipe down give the color that it shows.
+
+| | Light | Dark |
+|---|---|---|
+| `tk_messageBox` | ![An alert of iOS over a Tk window Shopping list: Delete the list?, The list leaves this phone., and the buttons Yes and No, with No in bold](../../site/shots/ios-dialog-delete-light.png) | ![The same alert in the dark mode of iOS](../../site/shots/ios-dialog-delete-dark.png) |
+| `tk_chooseColor` | ![The color picker of iOS with the title Pen color, a grid of colors, and the blue of the pen](../../site/shots/ios-dialog-color-light.png) | ![The same color picker in the dark mode of iOS](../../site/shots/ios-dialog-color-dark.png) |
+
+The pictures show [`examples/ios-dialogs.tcl`](../../../examples/ios-dialogs.tcl):
+
+```tcl
+set answer [tk_messageBox -type yesno -icon question -default no \
+    -message "Delete the list?" -detail "The list leaves this phone."]
+set color [tk_chooseColor -initialcolor #3b82f6 -title "Pen color"]
+```
+
+The file dialogs and `tk fontchooser` are still the dialogs that ztk draws.
+
 ## VoiceOver
 
 VoiceOver reads the Tk widgets of an app, and a double tap does the action of a widget:
