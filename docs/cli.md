@@ -42,7 +42,9 @@ usage: ztk [flags] script.tcl [arguments]
 usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
        ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
   -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or
-                    aarch64-macos); without .app: one program file with the app in it
+                    aarch64-macos), or an iOS app folder (--target aarch64-ios,
+                    aarch64-ios-simulator, or x86_64-ios-simulator); without .app:
+                    one program file with the app in it
   --target T        the target of one program file: x86_64-linux, aarch64-linux,
                     x86_64-macos, aarch64-macos, x86_64-windows, aarch64-windows
                     (default: this computer)
