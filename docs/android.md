@@ -32,7 +32,7 @@ The app has the debug key of this computer, made at the first use. A release for
 - The life of the app: `<<AppBackground>>` and `<<AppForeground>>` at Home and at the return, with a full draw after the return.
 - `tk insets` and `<<Insets>>` with the status bar, the bar of the home gesture, and the cutout of the screen, from the `WindowInsets` of Android.
 - Each finger as its own events, `wm attributes -orientation` and `-zoom` (through `Activity.setRequestedOrientation` of Java and the density of the window), `tk touchscreen`, and `tk appdata` (the root folder of the app).
-- The games of the [Toys](toys.md) page with no change: `ztk bundle -o Lamplighter.apk --target aarch64-linux-android docs/toys/lamplighter.tcl` gives the game in landscape, filling the screen, with a d-pad, A, B, and Start ([On phones](mobile.md#the-games-of-the-toys-page)).
+- The games of the [Toys](toys.md) page with no change: `ztk bundle -o Lamplighter.apk --target aarch64-linux-android docs/toys/lamplighter.tcl` gives the game in landscape, filling the screen, with a d-pad, A, B, and Start ([On phones](mobile.md#an-example-the-games-of-the-toys-page)).
 
 ## Not yet
 
