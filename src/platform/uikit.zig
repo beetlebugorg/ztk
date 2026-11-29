@@ -75,6 +75,7 @@ const Atlas = @import("../text/atlas.zig").Atlas;
 const ios_views = @import("ios/views/views.zig");
 const ios_log = @import("ios/log.zig");
 const access = @import("ios/access.zig");
+const clipboard = @import("ios/clipboard.zig");
 const dialogs = @import("ios/dialogs.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
@@ -294,6 +295,8 @@ pub const UIKit = struct {
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
+        .clipboardSet = vClipboardSet,
+        .clipboardGet = vClipboardGet,
         .messageBox = vMessageBox,
         .colorDialog = vColorDialog,
         .appearance = vAppearance,
@@ -321,6 +324,14 @@ pub const UIKit = struct {
     fn vColorDialog(ptr: *anyopaque, _: std.mem.Allocator, opts: *const plat.ColorDialog) ?geom.Color {
         const a = self(ptr);
         return dialogs.colorDialog(dialogWindow(a, opts.parent) orelse return null, opts);
+    }
+
+    fn vClipboardSet(_: *anyopaque, typ: []const u8, data: []const u8) void {
+        clipboard.set(typ, data);
+    }
+
+    fn vClipboardGet(_: *anyopaque, gpa: std.mem.Allocator, typ: []const u8) ?[]u8 {
+        return clipboard.get(gpa, typ);
     }
 
     fn vNativeQuery(ptr: *anyopaque, q: plat.NativeQuery) void {
