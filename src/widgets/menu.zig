@@ -559,9 +559,9 @@ fn nativeId(w: *Widget) !plat.MenuId {
 /// The native menu of a menu widget for a use other than a bar or a
 /// cascade, such as the menu of a tray: the entries go to the backend,
 /// and the id comes back. Null for a widget of another class or a
-/// backend with no native menus.
+/// backend with no `Platform.sendsMenus`.
 pub fn nativeMenuOf(w: *Widget) ?plat.MenuId {
-    if (w.class != &class or !w.app.platform.hasNativeMenus()) return null;
+    if (w.class != &class or !w.app.platform.sendsMenus()) return null;
     syncNative(w, 0) catch return null;
     return data(w).native_id;
 }
@@ -583,7 +583,7 @@ pub fn syncNative(w: *Widget, depth: u8) ztcl.Error!void {
 
 fn syncAs(w: *Widget, depth: u8, title: []const u8, role: plat.Menu.Role) ztcl.Error!void {
     const app = w.app;
-    if (!app.platform.hasNativeMenus() or depth > 16) return;
+    if (!app.platform.sendsMenus() or depth > 16) return;
     const id = nativeId(w) catch return error.OutOfMemory;
     const d = data(w);
     const a = app.it.alloc();
@@ -636,6 +636,10 @@ pub fn handleEvent(app: *App, id: plat.MenuId, entry: i32, action: event.MenuAct
     switch (action) {
         .invoke => {
             _ = invoke(w, i) catch |err| app.backgroundError(err);
+            // Without native menus, this is the menu of a tray. Its host
+            // shows the entries of the last `menuSet`, so send the new
+            // indicators of the check and radio entries.
+            if (w.alive() and !app.platform.hasNativeMenus()) syncNative(w, 0) catch {};
         },
         .select => {
             activate(w, i);

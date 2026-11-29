@@ -367,7 +367,7 @@ pub const Wayland = struct {
     }
 
     pub fn platform(w: *Wayland) Platform {
-        return .{ .ptr = w, .vtable = if (w.portalFiles()) &vtable_portal else &vtable, .live = true, .popups = true };
+        return .{ .ptr = w, .vtable = if (w.portalFiles()) &vtable_portal else &vtable, .live = true, .popups = true, .tray_menus = true };
     }
 
     const vtable: Platform.VTable = .{
@@ -394,6 +394,9 @@ pub const Wayland = struct {
         .trayCreate = vTrayCreate,
         .traySet = vTraySet,
         .trayDrop = vTrayDrop,
+        .menuSet = vMenuSet,
+        .menuEntrySet = vMenuEntrySet,
+        .menuDrop = vMenuDrop,
     };
 
     /// With a file chooser portal: `tk_getOpenFile` and the others use it.
@@ -1809,10 +1812,31 @@ pub const Wayland = struct {
         return w.tray.?.create(bus, linux.getpid(), icon, tooltip);
     }
 
-    fn vTraySet(ptr: *anyopaque, id: plat.TrayId, icon: plat.TrayIcon, _: bool, tooltip: []const u8, _: plat.MenuId) void {
+    fn vTraySet(ptr: *anyopaque, id: plat.TrayId, icon: plat.TrayIcon, _: bool, tooltip: []const u8, menu: plat.MenuId) void {
         const w = self(ptr);
         const bus = w.bus orelse return;
-        if (w.tray) |*t| t.set(bus, id, icon, tooltip);
+        if (w.tray) |*t| t.set(bus, id, icon, tooltip, menu);
+    }
+
+    // The native menus of the trays only (`tray_menus`): the core draws
+    // the other menus. `dbusmenu.zig` serves them to the host of the panel.
+
+    fn vMenuSet(ptr: *anyopaque, m: *const plat.Menu) void {
+        const w = self(ptr);
+        const bus = w.bus orelse return;
+        if (w.tray) |*t| t.menuSet(bus, m);
+    }
+
+    fn vMenuEntrySet(ptr: *anyopaque, id: plat.MenuId, index: u32, e: *const plat.MenuEntry) void {
+        const w = self(ptr);
+        const bus = w.bus orelse return;
+        if (w.tray) |*t| t.menuEntrySet(bus, id, index, e);
+    }
+
+    fn vMenuDrop(ptr: *anyopaque, id: plat.MenuId) void {
+        const w = self(ptr);
+        const bus = w.bus orelse return;
+        if (w.tray) |*t| t.menuDrop(bus, id);
     }
 
     fn vTrayDrop(ptr: *anyopaque, id: plat.TrayId) void {
@@ -1837,10 +1861,13 @@ pub const Wayland = struct {
         }
         const win = w.window orelse {
             t.actions.clearRetainingCapacity();
+            t.menus.actions.clearRetainingCapacity();
             return;
         };
         for (t.actions.items) |a| w.push(.{ .tray = .{ .window = win, .id = a.id, .action = a.action } });
         t.actions.clearRetainingCapacity();
+        for (t.menus.actions.items) |a| w.push(.{ .menu = .{ .window = win, .menu = a.menu, .entry = a.entry, .action = a.action } });
+        t.menus.actions.clearRetainingCapacity();
     }
 
     fn vReducedMotion(ptr: *anyopaque) bool {

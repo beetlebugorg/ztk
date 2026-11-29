@@ -8,8 +8,11 @@
 //! give the actions `click`, `double`, and `menu`.
 //!
 //! The icon goes as `IconPixmap`: ARGB, 32 bits, in network byte order.
-//! An item has no D-Bus menu (`com.canonical.dbusmenu`) yet: `Menu` is
-//! `/NO_DBUSMENU`, and a script posts its own menu for `menu`.
+//! An item with a menu has `Menu` at `/MenuBar`, where `dbusmenu.zig`
+//! serves the entries as `com.canonical.dbusmenu`. All items share the
+//! object, and the bus name of the destination of a call gives the item.
+//! An item with no menu has `Menu` at `/NO_DBUSMENU`, and a script can
+//! post its own menu for `menu`.
 //!
 //! The source of the protocol is the StatusNotifierItem specification of
 //! freedesktop.org. docs/references/dbus.md has the list.
@@ -17,6 +20,7 @@
 
 const std = @import("std");
 const dbus = @import("dbus.zig");
+const dbusmenu = @import("dbusmenu.zig");
 const plat = @import("platform.zig");
 const TrayAction = @import("../base/event.zig").TrayAction;
 
@@ -34,6 +38,8 @@ pub const Item = struct {
     width: u32 = 0,
     height: u32 = 0,
     tooltip: []u8 = &.{},
+    /// The native menu of the tray, or 0.
+    menu: plat.MenuId = 0,
 };
 
 pub const Action = struct { id: plat.TrayId, action: TrayAction };
@@ -46,11 +52,14 @@ pub const Tray = struct {
     app_id: []const u8 = "ztk",
     /// The actions of the host calls, for the backend to give as events.
     actions: std.ArrayListUnmanaged(Action) = .empty,
+    /// The entries of the menus of the trays, and the actions of the menu host.
+    menus: dbusmenu.Menus = .{},
 
     pub fn deinit(t: *Tray) void {
         for (t.items.items) |*i| freeItem(t.gpa, i);
         t.items.deinit(t.gpa);
         t.actions.deinit(t.gpa);
+        t.menus.deinit(t.gpa);
     }
 
     fn freeItem(gpa: std.mem.Allocator, i: *Item) void {
@@ -82,10 +91,15 @@ pub const Tray = struct {
         return id;
     }
 
-    /// Changes the icon and the tooltip, and tells the host.
-    pub fn set(t: *Tray, c: *dbus.Conn, id: plat.TrayId, icon: plat.TrayIcon, tooltip: []const u8) void {
+    /// Changes the icon, the tooltip, and the menu, and tells the host.
+    pub fn set(t: *Tray, c: *dbus.Conn, id: plat.TrayId, icon: plat.TrayIcon, tooltip: []const u8, menu: plat.MenuId) void {
         const item = t.find(id) orelse return;
         setData(t.gpa, item, icon, tooltip) catch return;
+        if (item.menu != menu) {
+            item.menu = menu;
+            t.menus.revision +%= 1;
+            t.menus.layoutUpdated(c);
+        }
         for ([_][]const u8{ "NewIcon", "NewToolTip", "NewTitle" }) |m|
             _ = c.send(.{ .type = .signal, .path = item_path, .interface = item_iface, .member = m, .no_reply = true }) catch {};
     }
@@ -97,6 +111,19 @@ pub const Tray = struct {
             _ = t.items.orderedRemove(k);
             return;
         };
+    }
+
+    /// Keeps the entries of a menu, and tells the host after a change.
+    pub fn menuSet(t: *Tray, c: *dbus.Conn, m: *const plat.Menu) void {
+        if (t.menus.set(t.gpa, m)) t.menus.layoutUpdated(c);
+    }
+
+    pub fn menuEntrySet(t: *Tray, c: *dbus.Conn, id: plat.MenuId, index: u32, e: *const plat.MenuEntry) void {
+        if (t.menus.setEntry(t.gpa, id, index, e)) t.menus.layoutUpdated(c);
+    }
+
+    pub fn menuDrop(t: *Tray, c: *dbus.Conn, id: plat.MenuId) void {
+        if (t.menus.drop(t.gpa, id)) t.menus.layoutUpdated(c);
     }
 
     /// Registers each icon again, for a new watcher.
@@ -119,6 +146,10 @@ pub const Tray = struct {
     /// The handler of `dbus.Conn.objects`.
     pub fn handle(ctx: *anyopaque, c: *dbus.Conn, msg: *const dbus.Message) bool {
         const t: *Tray = @ptrCast(@alignCast(ctx));
+        if (std.mem.eql(u8, msg.path, dbusmenu.path)) {
+            const item = t.itemOf(msg) orelse return false;
+            return t.menus.handle(t.gpa, c, msg, item.menu);
+        }
         if (!std.mem.eql(u8, msg.path, item_path)) return false;
         const item = t.itemOf(msg) orelse return false;
         var w: dbus.Writer = .{ .gpa = t.gpa };
@@ -220,7 +251,7 @@ pub const Tray = struct {
             w.boolean(false);
         } else if (std.mem.eql(u8, p, "Menu")) {
             w.variant("o");
-            w.string("/NO_DBUSMENU");
+            w.string(if (item.menu != 0) dbusmenu.path else "/NO_DBUSMENU");
         }
     }
 };

@@ -48,7 +48,7 @@ ztk::tray names
 |---|---|
 | Windows | Yes: the notification area. |
 | macOS | Yes: the menu bar. |
-| Linux, Wayland | Yes: a StatusNotifierItem on the session bus. `-menu` has no effect: post a menu from `-command` when `%a` is `menu`. |
+| Linux, Wayland | Yes: a StatusNotifierItem on the session bus. The panel shows `-menu` as a native menu (`com.canonical.dbusmenu`). |
 | Linux, X11 | No |
 | Web | No |
 | iOS, Android | No |

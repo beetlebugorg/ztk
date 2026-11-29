@@ -445,6 +445,10 @@ pub const Platform = struct {
     /// True when the backend shows native menus: the menu functions of
     /// the table. Else the core draws each menu as Tk does on X11.
     native_menus: bool = false,
+    /// True when the backend shows the menu of a tray natively and the
+    /// core draws the other menus. The core then sends only the menus of
+    /// the trays, and their cascades, with `menuSet`.
+    tray_menus: bool = false,
     /// True when `createWindow` makes a popup surface for `WindowOptions.popup`.
     /// Else the core draws a popup inside its parent window.
     popups: bool = false,
@@ -672,6 +676,11 @@ pub const Platform = struct {
 
     pub fn hasNativeMenus(p: Platform) bool {
         return p.native_menus and p.vtable.menuSet != null and p.vtable.postMenu != null;
+    }
+    /// True when the core sends the entries of a menu to the backend: a
+    /// backend with native menus, or with native menus for trays only.
+    pub fn sendsMenus(p: Platform) bool {
+        return p.hasNativeMenus() or (p.tray_menus and p.vtable.menuSet != null);
     }
     pub fn menuSet(p: Platform, menu: *const Menu) void {
         if (p.vtable.menuSet) |f| f(p.ptr, menu);
