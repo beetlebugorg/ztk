@@ -4,7 +4,6 @@ These parts of Tk and ztk do not work on Android, or work in a smaller form.
 
 ## The app
 
-- `--icon` has no Android form. The APK has the default icon of Android.
 - `ztk bundle` writes an APK. Google Play accepts only an Android App Bundle (AAB) for a new app, and `ztk bundle` does not write one.
 - Android sends no `<<AppTerminate>>`.
 - Native APIs of Android, such as the location and the sensors, are not available.

@@ -56,7 +56,8 @@ pub const usage =
     \\  --version V        the version (default: 1.0)
     \\  --icon FILE.png    the icon, square, 1024 pixels or less (a Windows program: a
     \\                    .ico, or a .png of 256 pixels or less; an iOS app: 1024
-    \\                    pixels, put on white, compiled with actool of Xcode)
+    \\                    pixels, put on white, compiled with actool of Xcode; an
+    \\                    Android app: a legacy icon and an adaptive one)
     \\  --allow CAPS       the capabilities of the app, as for ztk --allow
     \\  --tcl 8.6|9.1      the Tcl and Tk release of the app (default: 9.1)
     \\  --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
@@ -702,6 +703,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             .sign_cert = sign_cert,
             .sign_key = sign_key,
             .sign = sign,
+            .icon = icon,
         });
     }
     const ios_sign: IosSign = .{
@@ -1129,6 +1131,8 @@ const AndroidOptions = struct {
     sign_cert: ?[]const u8,
     sign_key: ?[]const u8,
     sign: bool,
+    /// The PNG of `--icon`.
+    icon: ?[]const u8 = null,
 };
 
 /// True when `b` is an ELF shared library for the ABI folder `abi`.
@@ -1222,10 +1226,25 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
 
     // The Java classes of the listeners of the native views (`dexztk.zig`).
     const dex_bytes = @import("bundle/dexztk.zig").bytes(a) catch return error.OutOfMemory;
+    const app_id = o.id orelse try defaultId(a, app_name);
+    // The icon of `--icon`: a legacy icon and an adaptive one (`apkicon.zig`).
+    var icon: ?apk.Icon = null;
+    if (o.icon) |path| {
+        const bytes = Io.Dir.cwd().readFileAlloc(io, path, a, .limited(64 << 20)) catch |e| {
+            try err.print("ztk bundle: {s}: {s}\n", .{ path, @errorName(e) });
+            return 1;
+        };
+        const src = png.decode(a, bytes) catch |e| {
+            try err.print("ztk bundle: {s}: {s}: the icon is an 8-bit RGBA PNG\n", .{ path, @errorName(e) });
+            return 1;
+        };
+        icon = try @import("bundle/apkicon.zig").make(a, app_id, src);
+    }
     const opts: apk.Options = .{
         .dex = dex_bytes,
+        .icon = icon,
         .label = app_name,
-        .id = o.id orelse try defaultId(a, app_name),
+        .id = app_id,
         .version_name = o.version,
         .version_code = o.version_code,
         .abi = abi,

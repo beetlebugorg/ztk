@@ -58,7 +58,8 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
   --version V        the version (default: 1.0)
   --icon FILE.png    the icon, square, 1024 pixels or less (a Windows program: a
                     .ico, or a .png of 256 pixels or less; an iOS app: 1024
-                    pixels, put on white, compiled with actool of Xcode)
+                    pixels, put on white, compiled with actool of Xcode; an
+                    Android app: a legacy icon and an adaptive one)
   --allow CAPS       the capabilities of the app, as for ztk --allow
   --tcl 8.6|9.1      the Tcl and Tk release of the app (default: 9.1)
   --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray

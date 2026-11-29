@@ -28,7 +28,7 @@ Each statement below must be true, and a test or a shipped sample app proves it:
 | The icons of the system bars over the app | Merged (ztk#480): they follow the background of the window |
 | The Java classes of the listeners (`classes.dex`), and the theme of the device | ztk#492, in review |
 | Native views (`ztk::android`, design items 4 and 6) | Not started: the call path to the main thread comes after ztk#491 |
-| App icon | Missing: `--icon` has no Android form, and the APK has no resource table |
+| App icon | `ztk bundle --icon`: the legacy icon of each density and an adaptive icon, with a resource table of ztk (`bundle/arsc.zig`). No monochrome layer for the themed icons of Android 13 yet |
 | Android App Bundle (`.aab`) | Missing. Play accepts only a bundle for a new app |
 | Permissions | Only `INTERNET`, from `--allow socket`. No runtime request |
 | Accessibility of Tk widgets | Missing: TalkBack reads no Tk widget |
