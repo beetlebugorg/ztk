@@ -18,11 +18,16 @@
 //! that adds an event during a wait stops that run of the loop. `poll`
 //! runs the loop with no wait for up to 256 sources.
 //!
-//! The first finger of a view goes through `touch.zig`: a `motion` to the
-//! point and a press of button 1, a `motion` for each move, then a
-//! release and a `leave`. Other fingers give no events yet. In the
-//! background the window draws no frame, because the system stops an app
-//! that sends work to the GPU there.
+//! Each finger of a view gives `touch` events with a small id that stays
+//! the same from `began` to `ended` or `cancelled`. The core makes the
+//! pointer events of the first finger. The scene states give `lifecycle`
+//! events: `foreground` at `sceneDidBecomeActive`, `background` at
+//! `sceneDidEnterBackground`, `low_memory` at a memory warning, and
+//! `terminate` at `applicationWillTerminate`. In the background the
+//! window draws no frame, because the system stops an app that sends
+//! work to the GPU there. The `safeAreaInsets` of the view give `insets`
+//! events, and `appearance` gives the dark mode and the font scale of
+//! Dynamic Type (`UIFontMetrics`).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -32,7 +37,6 @@ const event = @import("../base/event.zig");
 const plat = @import("platform.zig");
 const loop = @import("../loop.zig");
 const metal = @import("../render/metal.zig");
-const touch = @import("touch.zig");
 const Event = event.Event;
 const Window = plat.Window;
 const Platform = plat.Platform;
@@ -46,6 +50,10 @@ const Class = objc.Class;
 const CGPoint = extern struct { x: f64, y: f64 };
 const CGSize = extern struct { w: f64, h: f64 };
 const CGRect = extern struct { origin: CGPoint, size: CGSize };
+const UIEdgeInsets = extern struct { top: f64, left: f64, bottom: f64, right: f64 };
+
+/// The fingers of a view that give events at one time.
+const max_fingers = 10;
 
 extern "c" fn UIApplicationMain(argc: c_int, argv: ?[*]?[*:0]u8, principal: ?Id, delegate: ?Id) c_int;
 extern "c" fn CFRunLoopGetMain() *anyopaque;
@@ -89,9 +97,11 @@ pub const Win = struct {
     frame_wanted: bool = false,
     renderer: *metal.Metal,
     atlas: Atlas,
-    /// The first finger on the view, and its state as pointer events.
-    finger: ?Id = null,
-    touch: touch.Touch,
+    /// The `UITouch` of each finger on the view. Its index is the id of
+    /// the finger in the `touch` events.
+    fingers: [max_fingers]?Id = @splat(null),
+    /// The last safe area, for an `insets` event at each change.
+    safe: geom.Insets = .{},
 };
 
 pub const UIKit = struct {
@@ -205,7 +215,6 @@ pub const UIKit = struct {
             .link = link,
             .renderer = renderer,
             .atlas = Atlas.init(a.gpa),
-            .touch = .init(.{}, size),
         };
         w.window.impl = w;
         objc.setData(view, w);
@@ -213,6 +222,7 @@ pub const UIKit = struct {
         send(ui_window, "setRootViewController:", .{controller});
         send(ui_window, "makeKeyAndVisible", .{});
         a.wins.append(a.gpa, w) catch {};
+        if (a.wins.items.len == 1) startTestTaps(w);
         a.push(.{ .resize = .{ .window = &w.window, .size = size } });
         a.push(.{ .frame = .{ .window = &w.window, .time_us = nowUs() } });
         return &w.window;
@@ -266,7 +276,11 @@ pub const UIKit = struct {
         const traits = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UITraitCollection").?, "currentTraitCollection", .{});
         // UIUserInterfaceStyleDark is 2.
         const style = objc.call(fn (Id, Sel) callconv(.c) isize, traits, "userInterfaceStyle", .{});
-        return .{ .dark = style == 2 };
+        // The scale of Dynamic Type: the size of 17 points, the body size
+        // of iOS, at the text size that the user chose, over 17.
+        const metrics = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIFontMetrics").?, "defaultMetrics", .{});
+        const scaled = objc.call(fn (Id, Sel, f64) callconv(.c) f64, metrics, "scaledValueForValue:", .{17});
+        return .{ .dark = style == 2, .font_scale = @floatCast(scaled / 17) };
     }
 
     // ---- The frame clock ----
@@ -330,38 +344,83 @@ pub const UIKit = struct {
 
     // ---- Touch ----
 
-    fn touchEvent(w: *Win, touches: Id, kind: enum { began, moved, ended }) void {
+    /// Gives a `touch` event for each `UITouch` of the set. A new finger
+    /// gets the first free id. A finger past `max_fingers` gives no events.
+    fn touchEvent(w: *Win, touches: Id, phase: event.TouchPhase) void {
         const list = objc.call(fn (Id, Sel) callconv(.c) Id, touches, "allObjects", .{});
         const n = objc.call(fn (Id, Sel) callconv(.c) usize, list, "count", .{});
         var i: usize = 0;
         while (i < n) : (i += 1) {
             const t = objc.call(fn (Id, Sel, usize) callconv(.c) Id, list, "objectAtIndex:", .{i});
-            switch (kind) {
-                .began => if (w.finger == null) {
-                    w.finger = t;
-                } else continue,
-                else => if (w.finger != t) continue,
-            }
+            const slot = fingerSlot(w, t, phase == .began) orelse continue;
             const p = objc.call(fn (Id, Sel, Id) callconv(.c) CGPoint, t, "locationInView:", .{w.view});
             const stamp = objc.call(fn (Id, Sel) callconv(.c) f64, t, "timestamp", .{});
-            const width: f64 = @floatFromInt(@max(w.window.size.w, 1));
-            const height: f64 = @floatFromInt(@max(w.window.size.h, 1));
-            const raw: touch.Raw = .{
-                .kind = switch (kind) {
-                    .began => .down,
-                    .moved => .move,
-                    .ended => .up,
-                },
-                .x = @floatCast(p.x / width),
-                .y = @floatCast(p.y / height),
-                .time_ms = @intFromFloat(@max(stamp, 0) * 1000),
-            };
-            const a = w.owner;
-            const before = a.events.items.len;
-            w.touch.feed(raw, &a.events, a.gpa, &w.window) catch {};
-            if (a.events.items.len > before and a.waiting) CFRunLoopStop(CFRunLoopGetMain());
-            if (kind == .ended) w.finger = null;
+            const max_force = objc.call(fn (Id, Sel) callconv(.c) f64, t, "maximumPossibleForce", .{});
+            const pressure: f32 = if (max_force > 0) @floatCast(objc.call(fn (Id, Sel) callconv(.c) f64, t, "force", .{}) / max_force) else 1;
+            pushTouch(w, slot, phase, @floatCast(p.x), @floatCast(p.y), pressure, @truncate(@as(u64, @intFromFloat(@max(stamp, 0) * 1000))));
+            if (phase == .ended or phase == .cancelled) w.fingers[slot] = null;
         }
+    }
+
+    fn pushTouch(w: *Win, slot: usize, phase: event.TouchPhase, x: f32, y: f32, pressure: f32, time_ms: u32) void {
+        w.owner.push(.{ .touch = .{ .window = &w.window, .id = @intCast(slot), .phase = phase, .x = x, .y = y, .pressure = pressure, .time_ms = time_ms } });
+    }
+
+    // ---- The taps of a test ----
+
+    /// `ZTK_TEST_TAPS` of the environment, such as `200,300 200,300`: a
+    /// test of the app (tests/ios-sim.sh) taps these points of the first
+    /// window, one every 400 ms, from one second after the start. Each tap
+    /// is a `touch` with `began` and, 100 ms later, `ended`, through the
+    /// path of a finger of UIKit. `simctl` has no command for a touch.
+    var test_taps: ?[]const u8 = null;
+    var test_down = false;
+
+    fn startTestTaps(w: *Win) void {
+        const v = std.c.getenv("ZTK_TEST_TAPS") orelse return;
+        test_taps = std.mem.span(v);
+        objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, w.view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTap"), null, 1.0 });
+    }
+
+    fn onTestTap(view: Id, _: Sel) callconv(.c) void {
+        const w = dataOf(view) orelse return;
+        const rest = test_taps orelse return;
+        var it = std.mem.tokenizeScalar(u8, rest, ' ');
+        const point = it.next() orelse return;
+        const comma = std.mem.indexOfScalar(u8, point, ',') orelse return;
+        const x = std.fmt.parseFloat(f32, point[0..comma]) catch return;
+        const y = std.fmt.parseFloat(f32, point[comma + 1 ..]) catch return;
+        const now: u32 = @truncate(@as(u64, @intCast(@divTrunc(nowUs(), 1000))));
+        if (!test_down) {
+            pushTouch(w, 0, .began, x, y, 1, now);
+            test_down = true;
+            objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTap"), null, 0.1 });
+            return;
+        }
+        pushTouch(w, 0, .ended, x, y, 1, now);
+        test_down = false;
+        test_taps = rest[@min(rest.len, it.index)..];
+        objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTap"), null, 0.3 });
+    }
+
+    /// The id of the finger `t`: its slot, or a free slot for a new finger.
+    fn fingerSlot(w: *Win, t: Id, new: bool) ?usize {
+        for (w.fingers, 0..) |f, k| if (f == t) return k;
+        if (!new) return null;
+        for (&w.fingers, 0..) |*f, k| if (f.* == null) {
+            f.* = t;
+            return k;
+        };
+        return null;
+    }
+
+    /// Gives an `insets` event when the safe area of the view changed.
+    fn safeEvent(w: *Win) void {
+        const e = objc.call(fn (Id, Sel) callconv(.c) UIEdgeInsets, w.view, "safeAreaInsets", .{});
+        const safe: geom.Insets = .{ .top = @intFromFloat(@ceil(e.top)), .right = @intFromFloat(@ceil(e.right)), .bottom = @intFromFloat(@ceil(e.bottom)), .left = @intFromFloat(@ceil(e.left)) };
+        if (std.meta.eql(safe, w.safe)) return;
+        w.safe = safe;
+        w.owner.push(.{ .insets = .{ .window = &w.window, .safe = safe, .keyboard = 0 } });
     }
 
     // ---- The classes of the run time ----
@@ -382,7 +441,9 @@ pub const UIKit = struct {
         b.method("touchesBegan:withEvent:", @ptrCast(&onBegan), "v@:@@");
         b.method("touchesMoved:withEvent:", @ptrCast(&onMoved), "v@:@@");
         b.method("touchesEnded:withEvent:", @ptrCast(&onEnded), "v@:@@");
-        b.method("touchesCancelled:withEvent:", @ptrCast(&onEnded), "v@:@@");
+        b.method("touchesCancelled:withEvent:", @ptrCast(&onCancelled), "v@:@@");
+        b.method("safeAreaInsetsDidChange", @ptrCast(&onSafeArea), "v@:");
+        b.method("ztkTestTap", @ptrCast(&onTestTap), "v@:");
         return b.finish();
     }
 
@@ -395,9 +456,8 @@ pub const UIKit = struct {
         const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, view, "bounds", .{});
         placeLayer(w, bounds);
         const size = sizeOf(bounds);
-        if (size.w == w.window.size.w and size.h == w.window.size.h) return;
-        w.touch.size = size;
-        w.owner.push(.{ .resize = .{ .window = &w.window, .size = size } });
+        if (size.w != w.window.size.w or size.h != w.window.size.h) w.owner.push(.{ .resize = .{ .window = &w.window, .size = size } });
+        safeEvent(w);
     }
 
     fn onBegan(view: Id, _: Sel, touches: Id, _: ?Id) callconv(.c) void {
@@ -410,6 +470,14 @@ pub const UIKit = struct {
 
     fn onEnded(view: Id, _: Sel, touches: Id, _: ?Id) callconv(.c) void {
         if (dataOf(view)) |w| touchEvent(w, touches, .ended);
+    }
+
+    fn onCancelled(view: Id, _: Sel, touches: Id, _: ?Id) callconv(.c) void {
+        if (dataOf(view)) |w| touchEvent(w, touches, .cancelled);
+    }
+
+    fn onSafeArea(view: Id, _: Sel) callconv(.c) void {
+        if (dataOf(view)) |w| safeEvent(w);
     }
 };
 
@@ -427,6 +495,8 @@ fn appDelegateClass() Class {
     _ = b.protocol("UIApplicationDelegate");
     b.method("application:didFinishLaunchingWithOptions:", @ptrCast(&onLaunched), "c@:@@");
     b.method("application:configurationForConnectingSceneSession:options:", @ptrCast(&onSceneConfig), "@@:@@@");
+    b.method("applicationDidReceiveMemoryWarning:", @ptrCast(&onMemoryWarning), "v@:@");
+    b.method("applicationWillTerminate:", @ptrCast(&onTerminate), "v@:@");
     return b.finish();
 }
 
@@ -452,6 +522,7 @@ fn sceneDelegateClass() Class {
     _ = b.protocol("UIWindowSceneDelegate");
     b.method("scene:willConnectToSession:options:", @ptrCast(&onConnect), "v@:@@@");
     b.method("sceneDidEnterBackground:", @ptrCast(&onBackground), "v@:@");
+    b.method("sceneDidBecomeActive:", @ptrCast(&onActive), "v@:@");
     b.method("sceneWillEnterForeground:", @ptrCast(&onForeground), "v@:@");
     b.method("ztkStart", @ptrCast(&onStart), "v@:");
     return b.finish();
@@ -472,6 +543,24 @@ fn onStart(_: Id, _: Sel) callconv(.c) void {
 
 fn onBackground(_: Id, _: Sel, _: Id) callconv(.c) void {
     in_background = true;
+    lifecycle(.background);
+}
+
+fn onActive(_: Id, _: Sel, _: Id) callconv(.c) void {
+    lifecycle(.foreground);
+}
+
+fn onMemoryWarning(_: Id, _: Sel, _: Id) callconv(.c) void {
+    lifecycle(.low_memory);
+}
+
+fn onTerminate(_: Id, _: Sel, _: Id) callconv(.c) void {
+    lifecycle(.terminate);
+}
+
+fn lifecycle(state: event.Lifecycle) void {
+    const a = backend orelse return;
+    a.push(.{ .lifecycle = .{ .state = state } });
 }
 
 fn onForeground(_: Id, _: Sel, _: Id) callconv(.c) void {

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the ztk program for the iOS Simulator, puts it in an app with
-# tests/ios/main.tcl, installs the app in a simulator, starts it, and
-# saves a screenshot. It needs Xcode.
+# tests/ios/main.tcl, installs the app in a simulator, starts it, taps
+# its button three times through ZTK_TEST_TAPS, and saves a screenshot.
+# It needs Xcode.
 # Usage: tests/ios-sim.sh [screenshot.png] [simulator name]
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
@@ -45,7 +46,7 @@ xcrun simctl list devices booted | grep -q "$udid" || xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" >/dev/null
 xcrun simctl install "$udid" "$app"
 log=zig-out/ios-sim/console.txt
-xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.test >"$log" 2>&1 &
+SIMCTL_CHILD_ZTK_TEST_TAPS="200,330 200,330 200,330" xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.test >"$log" 2>&1 &
 pid=$!
 n=0
 until grep -q "ztk-ios: ready" "$log" 2>/dev/null; do
@@ -58,7 +59,20 @@ until grep -q "ztk-ios: ready" "$log" 2>/dev/null; do
     fi
     sleep 1
 done
-sleep 2
+# Three taps on the button of the app (ZTK_TEST_TAPS of the UIKit
+# backend) raise the count to 3.
+n=0
+until grep -q "ztk-ios: count 3" "$log" 2>/dev/null; do
+    n=$((n + 1))
+    if [ "$n" -gt 20 ]; then
+        echo "ios-sim.sh: the taps did not reach the button; the output:" >&2
+        cat "$log" >&2
+        kill "$pid" 2>/dev/null || true
+        exit 1
+    fi
+    sleep 1
+done
+sleep 1
 xcrun simctl io "$udid" screenshot "$shot" >/dev/null
 grep "ztk-ios:" "$log"
 xcrun simctl terminate "$udid" org.ztk.test || true
