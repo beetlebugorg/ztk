@@ -487,6 +487,9 @@ async function live(card) {
     box.appendChild(holder);
     box.style.visibility = "hidden";
     box.style.position = "absolute";
+    // The hidden box has the width of the poster, so the canvas of a
+    // window frame (width 100%) starts at the shown size.
+    box.style.width = shown.width + "px";
     frame.after(box);
     card.dataset.poster = `${img.naturalWidth}x${img.naturalHeight}`;
     const opts = { module, width: img.naturalWidth / 2, height: img.naturalHeight / 2 };
@@ -499,6 +502,7 @@ async function live(card) {
     h.frame(performance.now());
     box.style.visibility = "";
     box.style.position = "";
+    box.style.width = "";
     frame.replaceWith(box);
     card.dataset.live = "1";
     const cap = card.querySelector("figcaption");
