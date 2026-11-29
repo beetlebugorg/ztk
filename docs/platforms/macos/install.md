@@ -39,7 +39,7 @@ zig build -Doptimize=ReleaseFast
 ## Check the install
 
 ```sh
-ztk --version
+ztk version
 ztk examples/platform-gallery.tcl
 ```
 
