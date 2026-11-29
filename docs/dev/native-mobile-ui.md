@@ -169,7 +169,7 @@ A script shares its logic and differs only in a small UI file for each platform.
 | The look | the theme of the system | The system | `Theme.DeviceDefault.DayNight` in the manifest: the look of the device, light and dark |
 | A screen | `Screen` | `UIViewController` | A `FrameLayout` that ztk manages as a screen |
 | A navigation stack | `NavigationStack` with `push`, `pop`, `popToRoot` | `UINavigationController` | A stack of screens in ztk, with `android.widget.Toolbar` (the action bar of the theme hidden) and the back gesture: `OnBackInvokedCallback` (`org.ztk.Back`) on Android 13 and later, the Back key before |
-| Tabs | `TabScreen` with `-tabs` | `UITabBarController` | A bottom bar that ztk draws with `LinearLayout` and `ImageButton` (the Material bottom bar is a library) |
+| Tabs | `TabScreen` with `-tabs` | `UITabBarController` | A bottom bar that ztk draws with a `LinearLayout` of `TextView`s, each with its icon over its title (the Material bottom bar is a library). The common SF Symbols map to icons of the framework |
 | A list | `ListScreen` and `List` | `UITableView` with a data source | `ListView` with an adapter (RecyclerView is a library) |
 | A row | the `cell` method | `UITableViewCell` | A row view of the adapter |
 | Swipe actions on a row | the `actions` method | `UISwipeActionsConfiguration` | A row gesture in ztk (ItemTouchHelper is a library) |

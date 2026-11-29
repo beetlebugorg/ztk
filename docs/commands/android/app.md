@@ -1,6 +1,6 @@
 # `ztk::android::app`
 
-Shows a screen or a navigation stack over the whole Tk window of the app, in a window of its own.
+Shows a screen, a navigation stack, or a tab screen over the whole Tk window of the app, in a window of its own.
 
 ## Synopsis
 
@@ -12,7 +12,7 @@ ztk::android::app root ?OBJECT?
 
 | Name | Type | Default | Meaning |
 |---|---|---|---|
-| `root OBJECT` | subcommand | | Shows the screen or the navigation stack. Back goes back one screen of a navigation stack. At the root screen, or for a screen with no stack, Back sends the app to the background. |
+| `root OBJECT` | subcommand | | Shows the screen, the navigation stack, or the tab screen. Back goes back one screen of a navigation stack, the one of the selected tab of a tab screen. At the root screen, or for a screen with no stack, Back sends the app to the background. |
 | `root` | subcommand | | Closes the window of the views and shows the Tk window again. The Tk widgets keep their state. |
 
 ## Return value

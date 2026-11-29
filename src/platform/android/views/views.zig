@@ -59,6 +59,7 @@ const jni = @import("jni.zig");
 const event = @import("../../../base/event.zig");
 const What = @import("../../../bundle/dexztk.zig").What;
 const lists = @import("list.zig");
+const tabs = @import("tabs.zig");
 
 const J = jni.J;
 const Obj = jni.Obj;
@@ -75,9 +76,12 @@ pub const Kind = enum {
     stack,
     /// An alert or an action sheet (`list.zig`).
     alert,
+    /// A tab screen: the host of the selected tab over the tab bar
+    /// (`tabs.zig`).
+    tabs,
 
     pub fn isController(k: Kind) bool {
-        return k == .screen or k == .list or k == .navigation;
+        return k == .screen or k == .list or k == .navigation or k == .tabs;
     }
     /// A screen of a navigation stack: a screen or a list.
     pub fn isScreen(k: Kind) bool {
@@ -96,11 +100,15 @@ const Entry = struct {
     kind: Kind,
     /// The column of a screen.
     column: Obj = null,
-    /// The toolbar and the place of the screens of a navigation stack.
+    /// The toolbar and the place of the screens of a navigation stack; the
+    /// tab bar and the place of the selected tab of a tab screen.
     toolbar: Obj = null,
     host: Obj = null,
-    /// The screens of a navigation stack, the root first.
+    /// The screens of a navigation stack, the root first; the screens and
+    /// the stacks of the tabs of a tab screen, in their order.
     screens: std.ArrayListUnmanaged(u32) = .empty,
+    /// The index of the selected tab of a tab screen.
+    selected: usize = 0,
     /// The listener of a control or of a navigation stack.
     listener: Obj = null,
     /// The title of a screen, owned.
@@ -211,7 +219,7 @@ pub const Views = struct {
             if (args.len == 1) return v.tkRoot(j);
             if (args.len != 2) return error.Usage;
             const e = v.lookup(args[1]) orelse return noView(gpa, out, args[1]);
-            if (!e.kind.isController()) return fail(gpa, out, "\"{s}\" is not a screen or a navigation stack", .{args[1]});
+            if (!e.kind.isController()) return fail(gpa, out, "\"{s}\" is not a screen, a navigation stack, or a tab screen", .{args[1]});
             return v.showRoot(j, e, out);
         }
         if (args.len < 2) return error.Usage;
@@ -326,13 +334,23 @@ pub const Views = struct {
             _ = v.ask(h32, &.{ "button", std.fmt.bufPrint(&num, "{d}", .{i}) catch unreachable }, &reply);
             return true;
         }
+        if (eql(op, "tab")) {
+            if (args.len != 5) return error.Usage;
+            if (e.kind != .tabs) return fail(gpa, out, "\"{s}\" is not a tab screen", .{handle});
+            const c = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
+            if (c.kind != .screen and c.kind != .list and c.kind != .navigation)
+                return fail(gpa, out, "\"{s}\" is not a screen or a navigation stack", .{args[2]});
+            try e.screens.append(gpa, @intCast(index(args[2]).? + 1));
+            v.addTabItem(j, e, args[3], args[4]);
+            return true;
+        }
         if (eql(op, "destroy")) {
             if (args.len != 2) return error.Usage;
             v.free(j, e);
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, button, cell, destroy, get, new, pop, present, press, push, reload, root, select, send, set, swipe, or swipeactions", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, button, cell, destroy, get, new, pop, present, press, push, reload, root, select, send, set, swipe, swipeactions, or tab", .{op});
     }
 
     /// `new KIND ?ROOT?`, `new list STYLE`, `new alert STYLE TITLE
@@ -342,7 +360,7 @@ pub const Views = struct {
         if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, or textfield", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, or textfield", .{args[1]});
         var root: ?u32 = null;
         if (kind == .navigation) {
             if (args.len != 3) return fail(gpa, out, "a navigation stack needs its root screen", .{});
@@ -459,6 +477,25 @@ pub const Views = struct {
                 j.call(e.obj, "setAdapter", "(Landroid/widget/ListAdapter;)V", &.{.{ .l = st.adapter }});
                 j.call(e.obj, "setOnItemClickListener", "(Landroid/widget/AdapterView$OnItemClickListener;)V", &.{.{ .l = e.listener }});
                 j.call(e.obj, "setOnItemLongClickListener", "(Landroid/widget/AdapterView$OnItemLongClickListener;)V", &.{.{ .l = e.listener }});
+            },
+            .tabs => {
+                const col = j.new("android/widget/LinearLayout", ctx_sig, &c);
+                const host = j.new("android/widget/FrameLayout", ctx_sig, &c);
+                const line = j.new("android/view/View", ctx_sig, &c);
+                const bar = j.new("android/widget/LinearLayout", ctx_sig, &c);
+                if (col == null or host == null or line == null or bar == null) return null;
+                j.call(col, "setOrientation", "(I)V", &.{.{ .i = 1 }});
+                addWeighted(j, col, host);
+                // A line of the secondary color over the bar.
+                const sec: u32 = @bitCast(v.color(j, "secondaryLabel") orelse @as(i32, -8355712));
+                j.call(line, "setBackgroundColor", "(I)V", &.{.{ .i = @bitCast((sec & 0xffffff) | 0x33000000) }});
+                addWith(j, col, line, -1, @max(1, v.dp(0.5)));
+                j.call(bar, "setPadding", "(IIII)V", &.{ .{ .i = 0 }, .{ .i = v.dp(6) }, .{ .i = 0 }, .{ .i = v.dp(6) } });
+                addWith(j, col, bar, -1, -2);
+                e.listener = j.keep(listenerFor(j, handle));
+                e.obj = j.keep(col);
+                e.host = j.keep(host);
+                e.toolbar = j.keep(bar);
             },
             .alert => return null,
         }
@@ -806,6 +843,7 @@ pub const Views = struct {
             j.drop(parent);
         }
         addWith(j, nav.host, s.obj, -1, -1);
+        relayout(j, s.obj);
         const title = j.string(v.gpa, s.title);
         defer j.drop(title);
         j.call(nav.toolbar, "setTitle", "(Ljava/lang/CharSequence;)V", &.{.{ .l = title }});
@@ -824,12 +862,98 @@ pub const Views = struct {
         v.sink.f(v.sink.ctx, gone, .closed);
     }
 
-    /// Back of the root: a navigation stack pops while it can; at its root
-    /// screen, and for a screen, the app goes to the background, as Back
+    /// Back of the root: a navigation stack pops while it can, and a tab
+    /// screen gives Back to its selected tab; at the root screen of a
+    /// stack, and for a screen, the app goes to the background, as Back
     /// does for a Tk app.
-    fn back(v: *Views, j: J, e: *Entry) void {
+    fn back(v: *Views, j: J, root: *Entry) void {
+        var e = root;
+        if (e.kind == .tabs and e.selected < e.screens.items.len) {
+            if (v.entryOf(e.screens.items[e.selected])) |t| e = t;
+        }
         if (e.kind == .navigation and e.screens.items.len > 1) return v.pop(j, e);
         _ = j.boolean(v.activity, "moveTaskToBack", "(Z)Z", &.{.{ .i = 1 }});
+    }
+
+    // ---- The tab screen ----
+
+    /// Puts the item of the last tab in the tab bar: its icon over its
+    /// title. The first tab shows at once.
+    fn addTabItem(v: *Views, j: J, e: *Entry, title: []const u8, symbol: []const u8) void {
+        const item = j.new("android/widget/TextView", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+        if (item == null) return;
+        defer j.drop(item);
+        // Gravity.CENTER 17.
+        j.call(item, "setGravity", "(I)V", &.{.{ .i = 17 }});
+        _ = setText(j, v.gpa, item, title);
+        v.setFont(j, item, "caption2");
+        j.call(item, "setMinimumHeight", "(I)V", &.{.{ .i = v.dp(48) }});
+        if (tabs.drawableName(symbol)) |name| v.setTabIcon(j, item, name);
+        j.call(item, "setOnClickListener", "(Landroid/view/View$OnClickListener;)V", &.{.{ .l = e.listener }});
+        const desc = j.string(v.gpa, title);
+        defer j.drop(desc);
+        j.call(item, "setContentDescription", "(Ljava/lang/CharSequence;)V", &.{.{ .l = desc }});
+        const lp = j.new("android/widget/LinearLayout$LayoutParams", "(IIF)V", &.{ .{ .i = 0 }, .{ .i = -2 }, .{ .i = @bitCast(@as(f32, 1)) } });
+        defer j.drop(lp);
+        j.call(e.toolbar, "addView", "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V", &.{ .{ .l = item }, .{ .l = lp } });
+        if (e.screens.items.len == 1) v.showTab(j, e, 0) else v.paintTabs(j, e);
+    }
+
+    /// The icon `name` of the framework over the title of a tab, at 24 dp.
+    fn setTabIcon(v: *Views, j: J, item: Obj, name: []const u8) void {
+        const res = j.object(v.activity, "getResources", "()Landroid/content/res/Resources;", &.{});
+        defer j.drop(res);
+        const n = j.string(v.gpa, name);
+        defer j.drop(n);
+        const kind = j.string(v.gpa, "drawable");
+        defer j.drop(kind);
+        const pkg = j.string(v.gpa, "android");
+        defer j.drop(pkg);
+        const id = j.int(res, "getIdentifier", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I", &.{ .{ .l = n }, .{ .l = kind }, .{ .l = pkg } });
+        if (id == 0) return;
+        const d = j.object(v.activity, "getDrawable", "(I)Landroid/graphics/drawable/Drawable;", &.{.{ .i = id }});
+        defer j.drop(d);
+        if (d == null) return;
+        const size = v.dp(24);
+        j.call(d, "setBounds", "(IIII)V", &.{ .{ .i = 0 }, .{ .i = 0 }, .{ .i = size }, .{ .i = size } });
+        const sig = "(Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;)V";
+        j.call(item, "setCompoundDrawables", sig, &.{ .{ .l = null }, .{ .l = d }, .{ .l = null }, .{ .l = null } });
+        j.call(item, "setCompoundDrawablePadding", "(I)V", &.{.{ .i = v.dp(2) }});
+    }
+
+    /// Shows the tab `n` in the host of the tab screen, with no event.
+    fn showTab(v: *Views, j: J, e: *Entry, n: usize) void {
+        e.selected = n;
+        j.call(e.host, "removeAllViews", "()V", &.{});
+        if (n < e.screens.items.len) if (v.entryOf(e.screens.items[n])) |c| {
+            const parent = j.object(c.obj, "getParent", "()Landroid/view/ViewParent;", &.{});
+            if (parent != null) {
+                j.call(parent, "removeView", "(Landroid/view/View;)V", &.{.{ .l = c.obj }});
+                j.drop(parent);
+            }
+            addWith(j, e.host, c.obj, -1, -1);
+            relayout(j, c.obj);
+        };
+        v.paintTabs(j, e);
+    }
+
+    /// Gives the selected tab the accent of the theme, and the others the
+    /// secondary color, for the title and the icon.
+    fn paintTabs(v: *Views, j: J, e: *Entry) void {
+        const on = v.color(j, "tint") orelse @as(i32, @bitCast(@as(u32, 0xff1a73e8)));
+        const off = v.color(j, "secondaryLabel") orelse @as(i32, @bitCast(@as(u32, 0xff808080)));
+        const n = j.int(e.toolbar, "getChildCount", "()I", &.{});
+        var i: i32 = 0;
+        while (i < n) : (i += 1) {
+            const item = j.object(e.toolbar, "getChildAt", "(I)Landroid/view/View;", &.{.{ .i = i }});
+            defer j.drop(item);
+            const col = if (i == e.selected) on else off;
+            j.call(item, "setTextColor", "(I)V", &.{.{ .i = col }});
+            const list = j.staticObject("android/content/res/ColorStateList", "valueOf", "(I)Landroid/content/res/ColorStateList;", &.{.{ .i = col }});
+            defer j.drop(list);
+            j.call(item, "setCompoundDrawableTintList", "(Landroid/content/res/ColorStateList;)V", &.{.{ .l = list }});
+            j.call(item, "setSelected", "(Z)V", &.{.{ .i = @intFromBool(i == e.selected) }});
+        }
     }
 
     // ---- The root ----
@@ -968,6 +1092,12 @@ pub const Views = struct {
                 };
                 return true;
             },
+            .tabs => if (eql(prop, "selected")) {
+                const n = std.fmt.parseInt(usize, value, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{value});
+                if (n >= e.screens.items.len) return fail(gpa, out, "no tab {d}: the tab screen has {d} tabs", .{ n, e.screens.items.len });
+                v.showTab(j, e, n);
+                return true;
+            },
             // Android has no large title: the option keeps its value.
             .navigation => if (eql(prop, "largeTitles")) {
                 _ = parseBool(value) orelse return badBool(gpa, out, value);
@@ -1058,6 +1188,10 @@ pub const Views = struct {
         const o = e.obj;
         if (e.kind.isScreen() and eql(prop, "title")) {
             out.appendSlice(gpa, e.title) catch return false;
+            return true;
+        }
+        if (e.kind == .tabs and eql(prop, "selected")) {
+            out.print(gpa, "{d}", .{e.selected}) catch return false;
             return true;
         }
         const text_getter: ?[*:0]const u8 = switch (e.kind) {
@@ -1197,6 +1331,24 @@ fn listenerFor(j: J, handle: u32) Obj {
     return j.newOf(listener_cls, "(J)V", &.{.{ .j = handle }});
 }
 
+/// Asks a layout of `view` and of each view in it. A view that comes back
+/// with its old size gets no layout from its parent, and a `ListView`
+/// that comes back takes no tap until its next layout (it marks its data
+/// as changed when it is attached again).
+fn relayout(j: J, view: Obj) void {
+    j.call(view, "requestLayout", "()V", &.{});
+    if (!j.isInstance(view, "android/view/ViewGroup")) return;
+    // A list lays out its rows itself.
+    if (j.isInstance(view, "android/widget/AdapterView")) return;
+    const n = j.int(view, "getChildCount", "()I", &.{});
+    var i: i32 = 0;
+    while (i < n) : (i += 1) {
+        const child = j.object(view, "getChildAt", "(I)Landroid/view/View;", &.{.{ .i = i }});
+        defer j.drop(child);
+        relayout(j, child);
+    }
+}
+
 /// Adds `child` to `group` with a width and a height (-1 match, -2 wrap).
 fn addWith(j: J, group: Obj, child: Obj, w: i32, h: i32) void {
     j.call(group, "addView", "(Landroid/view/View;II)V", &.{ .{ .l = child }, .{ .i = w }, .{ .i = h } });
@@ -1305,6 +1457,15 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
     };
     if (e.alert) |al| {
         if (w == .dialog_click) v.alertClick(al, n);
+        return false;
+    }
+    // A tap on a tab shows it, and gives the event changed.
+    if (e.kind == .tabs) {
+        if (w != .click) return false;
+        const i = j.int(e.toolbar, "indexOfChild", "(Landroid/view/View;)I", &.{.{ .l = obj }});
+        if (i < 0) return false;
+        v.showTab(j, e, @intCast(i));
+        v.sink.f(v.sink.ctx, handle, .changed);
         return false;
     }
     // The arrow of the toolbar of a navigation stack.

@@ -1,6 +1,6 @@
 # `ztk::android`
 
-Makes the views of the Android framework from a script: screens, lists, a navigation stack, alerts, and controls.
+Makes the views of the Android framework from a script: screens, lists, a navigation stack, tabs, alerts, and controls.
 
 The classes, options, and methods are those of `ztk::ios` in the namespace `ztk::android`. Each object is a TclOO object. A `-command` script runs at the global level with the object appended, and an error in it goes to `bgerror`.
 
@@ -17,11 +17,12 @@ $OBJECT METHOD ?ARG ...?
 
 | Name | Type | Default | Meaning |
 |---|---|---|---|
-| [`ztk::android::app`](app.md) | command | | Shows a screen or a navigation stack over the Tk window. |
+| [`ztk::android::app`](app.md) | command | | Shows a screen, a navigation stack, or a tab screen over the Tk window. |
 | [`ztk::android::alert`](alert.md) | command | | Shows an alert or a list of choices (`AlertDialog`), and gives its object. |
 | [`ztk::android::NavigationStack`](navigationstack.md) | class | | A stack of screens with a `Toolbar` and a back arrow. |
 | [`ztk::android::Screen`](screen.md) | class | | A page with a column of views (`ScrollView` and `LinearLayout`). |
 | [`ztk::android::ListScreen`](listscreen.md) | class | | A page of rows in sections (`ListView`). |
+| [`ztk::android::TabScreen`](tabscreen.md) | class | | Tabs with a tab bar at the bottom. |
 | [`ztk::android::Label`](label.md) | class | | A text (`TextView`). |
 | [`ztk::android::Button`](button.md) | class | | A button (`Button`). |
 | [`ztk::android::Switch`](switch.md) | class | | An on and off switch (`Switch`). |

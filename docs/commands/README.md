@@ -75,11 +75,12 @@ These classes make the native views of UIKit. The namespace exists only in an ap
 These classes make the native views of Android, with the names and options of the classes of `ztk::ios`. The namespace exists only in an app on Android.
 
 - [`ztk::android`](android/README.md): makes the views of the Android framework from a script: screens, lists, a navigation stack, alerts, and controls.
-- [`ztk::android::app`](android/app.md): shows a screen or a navigation stack over the whole Tk window of the app, in a window of its own.
+- [`ztk::android::app`](android/app.md): shows a screen, a navigation stack, or a tab screen over the whole Tk window of the app, in a window of its own.
 - [`ztk::android::alert`](android/alert.md): shows an alert or a list of choices (`AlertDialog`) over the window, and gives its object at once.
 - [`ztk::android::NavigationStack`](android/navigationstack.md): makes a navigation stack: a `Toolbar` with the title of the top screen and a back arrow, and the top screen under it.
 - [`ztk::android::Screen`](android/screen.md): makes a screen: a `ScrollView` with a column of views (`LinearLayout`), with margins of 16 dp and 16 dp between views.
 - [`ztk::android::ListScreen`](android/listscreen.md): makes a screen of rows in sections (`ListView`), with the rows from the methods of a subclass.
+- [`ztk::android::TabScreen`](android/tabscreen.md): makes a tab screen that shows one of its tabs at a time, with a tab bar at the bottom.
 - [`ztk::android::Label`](android/label.md): makes a text (`TextView`) that wraps at the width of its column.
 - [`ztk::android::Button`](android/button.md): makes a button (`Button`) that runs a script at a tap, with its text as written and no capitals of the theme.
 - [`ztk::android::Switch`](android/switch.md): makes an on and off switch (`Switch`).
