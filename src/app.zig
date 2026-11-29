@@ -1251,7 +1251,7 @@ pub const App = struct {
                 if (app.topOf(top)) |d| d.frame_requested = false else app.frame_requested = false;
                 _ = app.frame(top) catch |e| app.frameError(e);
             },
-            .focus => |f| focus_mod.windowFocus(app, f.focused),
+            .focus => |f| focus_mod.windowFocus(app, top, f.focused),
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {
                 // An in-app drag sees the event first (dnd.zig).
