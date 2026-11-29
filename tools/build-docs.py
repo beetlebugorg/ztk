@@ -36,6 +36,12 @@ to docs/reference/NAME.tcl goes to the page of the widget. The build
 writes sitemap.xml with each page, and then checks each page of the
 output: a title, a meta description, one h1, a canonical link to its
 own URL, and a line in the sitemap.
+
+Each link to a URL of the site (SITE) must reach a page, an anchor, or a
+file of the output. A README.md outside docs/ links to a page of the site
+by its URL, and a link there to the Markdown file of a page is an error.
+The rows "On" of the table of capabilities of SECURITY.md must be the
+capabilities that src/main.zig turns on with no flag.
 """
 
 import html
@@ -105,6 +111,7 @@ PAGES = [
     ("docs/android.md", "android/", "Guide", "On Android"),
     ("docs/macos.md", "macos/", "Guide", "On macOS"),
     ("docs/embedding.md", "embedding/", "Guide", "Embed in Zig"),
+    ("SECURITY.md", "security/", "Guide", "Security model"),
     ("docs/commands/README.md", "commands/", "Commands", "All ztk:: commands"),
     ("docs/commands/dnd.md", "commands/dnd/", "Commands", "ztk::dnd"),
     ("docs/commands/tray.md", "commands/tray/", "Commands", "ztk::tray and ztk::has"),
@@ -116,7 +123,6 @@ PAGES = [
     ("docs/faq.md", "faq/", "Project", "FAQ"),
     ("CHANGELOG.md", "changelog/", "Project", "Changelog"),
     ("CONTRIBUTING.md", "contributing/", "Project", "Contributing"),
-    ("SECURITY.md", "security/", "Project", "Security"),
 ]
 PAGES.append(("docs/references/README.md", "references/", "References", "All references"))
 for ref in sorted((ROOT / "docs/references").glob("*.md")):
@@ -175,6 +181,8 @@ class Build:
         self.anchors = {}
         self.tab_groups = 0
         self.links = []
+        # The links to a URL of the site: (source, path, anchor).
+        self.site_links = []
 
     def widgets(self):
         """The widget snippets of the widget pages, for the overview grid:
@@ -356,6 +364,14 @@ class Build:
         return out
 
     def link(self, src, page, href):
+        if href.startswith(SITE):
+            # A link to a URL of the site, as a README has it: a relative
+            # link on the site. check_site_links checks its target.
+            path, _, frag = href[len(SITE):].partition("#")
+            self.site_links.append((src, path, frag))
+            if path in PAGE_OF.values():
+                return rel(page, path) + (f"#{frag}" if frag else "")
+            return href
         if re.match(r"^[a-z][a-z0-9+.-]*:", href) or href.startswith("//"):
             return href
         if href.startswith("#"):
@@ -646,6 +662,74 @@ class Build:
             self.links.append((page, other, frag))
         return rel(page, other) + (f"#{frag}" if frag else "")
 
+    def check_readmes(self):
+        """Checks the links of each README.md outside docs/ that GitHub
+        shows. A link to the Markdown file of a page of the site is an
+        error: the link must be the URL of the page. A link to a URL of
+        the site goes to check_site_links."""
+        names = subprocess.run(["git", "ls-files", "--", "README.md", "*/README.md"], cwd=ROOT,
+                               capture_output=True, text=True, check=True).stdout.split()
+        bad = []
+        for src in names:
+            if src.startswith("docs/"):
+                continue
+            for token in self.md.parse((ROOT / src).read_text(encoding="utf-8")):
+                for child in token.children or []:
+                    if child.type != "link_open":
+                        continue
+                    href = child.attrGet("href")
+                    if href.startswith(SITE):
+                        self.site_links.append((src, *href[len(SITE):].partition("#")[::2]))
+                        continue
+                    if re.match(r"^[a-z][a-z0-9+.-]*:", href) or href.startswith(("#", "//")):
+                        continue
+                    path, _, frag = href.partition("#")
+                    target = posixpath.normpath(posixpath.join(posixpath.dirname(src), path))
+                    if target in PAGE_OF:
+                        bad.append(f"{src}: {href} is a page of the site: link to {SITE}{PAGE_OF[target]}{'#' + frag if frag else ''}")
+        if bad:
+            raise SystemExit("README links to Markdown pages:\n" + "\n".join(bad))
+
+    def check_site_links(self, out):
+        """Checks each link to a URL of the site against the output folder:
+        a page with its anchor, or a file."""
+        bad = []
+        for src, path, frag in self.site_links:
+            path = path.partition("?")[0]
+            if path.startswith("play/") and self.live is None:
+                # The web build of --live. A build with no --live has no play/ folder.
+                continue
+            target = out / path
+            if path == "" or path.endswith("/"):
+                target = target / "index.html"
+            if not target.is_file():
+                bad.append(f"{src}: link to a missing page: {SITE}{path}")
+            elif 'http-equiv="refresh"' in (text := target.read_text(encoding="utf-8", errors="replace")):
+                bad.append(f"{src}: link to a redirect: {SITE}{path}")
+            elif frag and f'id="{frag}"' not in text:
+                bad.append(f"{src}: link to a missing anchor: {SITE}{path}#{frag}")
+        if bad:
+            raise SystemExit("links to the site:\n" + "\n".join(bad))
+
+    @staticmethod
+    def check_capabilities():
+        """Checks that the rows "On" of the table of capabilities in
+        SECURITY.md are the capabilities that the ztk program turns on
+        with no flag (allow_bits in src/main.zig)."""
+        main = (ROOT / "src" / "main.zig").read_text(encoding="utf-8")
+        line = re.search(r"^ *var allow_bits: u32 = (.*);$", main, re.M)
+        if line is None:
+            raise SystemExit("src/main.zig: no line `var allow_bits: u32 = ...;`")
+        names = set(re.findall(r"Capability\.(\w+)", line.group(1)))
+        text = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+        table = re.search(r"^\| Capability \| What it adds \| Default in `ztk` \|\n((?:\|.*\n)+)", text, re.M)
+        if table is None:
+            raise SystemExit("SECURITY.md: no table with the header | Capability | What it adds | Default in `ztk` |")
+        rows = set(re.findall(r"^\| `(\w+)` \|.*\| On \|$", table.group(1), re.M))
+        if rows != names:
+            raise SystemExit(f"SECURITY.md: the capabilities that are on differ from allow_bits of src/main.zig: "
+                             f"missing {sorted(names - rows)}, extra {sorted(rows - names)}")
+
     @staticmethod
     def sitemap(out, pages):
         """sitemap.xml: the URL of each page."""
@@ -704,6 +788,8 @@ class Build:
             os.unlink(path)
 
     def run(self, out):
+        self.check_capabilities()
+        self.check_readmes()
         rendered = [(page, *self.render(src, page)) for src, page, _, _ in PAGES]
         # The pages of the Tcl entries of the reference (tools/refdoc.tcl),
         # with each refdoc: link resolved.
@@ -770,6 +856,7 @@ class Build:
         (out / ".nojekyll").write_text("", encoding="utf-8")
         self.sitemap(out, [""] + [p for p, _, _ in rendered])
         checked = self.check_pages(out)
+        self.check_site_links(out)
         print(f"wrote {len(rendered) + 1} pages to {out}, and checked {checked} pages and sitemap.xml")
 
 
