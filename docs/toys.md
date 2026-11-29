@@ -15,6 +15,15 @@ Three games made with ztk. Each one runs in the page as WebAssembly, and a widge
 - The sound and the music are off until you turn them on under the frame. "Shake off" turns off the screen shake and the flashes.
 - Each game keeps your open levels and your best scores in this browser only.
 
+## Play outside the page
+
+Each game runs as an app on a desktop, Android, or iOS, with no change: `docs/toys/native/NAME.tcl` sources the game and then `docs/toys/native/toyhost.tcl`, a host of the keys and of touch buttons that uses only public commands of ztk ([On phones](mobile.md#an-example-the-games-of-the-toys-page)).
+
+```sh
+ztk docs/toys/native/lamplighter.tcl
+ztk bundle -o Lamplighter.apk --target aarch64-linux-android docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
+```
+
 ## How the games are made
 
 Each game is one Tcl script for ztk, from 400 to 600 lines. The design notes give the goals, the controls, the levels, and the checks of each game:

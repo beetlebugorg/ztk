@@ -1,23 +1,37 @@
-# The native host of the games of the Toys page (docs/toys.md). A game
-# reads its input only through `toy_input NAME STATE`: NAME is left,
-# right, up, down, a, b, or start, and STATE is press or release. The
-# page of the site calls it from the keys, a gamepad, and its touch
-# buttons (docs/site/toys.js). In an app, `App.runScript` loads this file
-# after the main script when `toy_input` exists, and ::ztk::toy::start:
+# The native host of the games of the Toys page (docs/toys.md), for the
+# ztk program on a desktop, Android, and iOS. The site has its own host
+# in docs/site/toys.js. A game reads its input only through
+# `toy_input NAME STATE`: NAME is left, right, up, down, a, b, or start,
+# and STATE is press or release.
+#
+# An app of one game sources the game and then this file, so the game
+# script stays as it is. docs/toys/native/NAME.tcl is the main script of
+# the app of each game:
+#
+#     set here [file dirname [info script]]
+#     source [file join $here .. lamplighter.tcl]
+#     source [file join $here toyhost.tcl]
+#
+# This file uses only public commands of Tk and of ztk. When `toy_input`
+# exists, ::toyhost::start:
 #
 # - binds the keys of the site: the arrows or W, A, S, and D move, Space
 #   or Z is A, X is B, and Enter is Start;
-# - on a touch screen (`tk touchscreen`), keeps the screen in landscape,
-#   makes the game fill the screen (`fit`: the largest `wm attributes
-#   -zoom` at which the game fits inside the insets, with the game in the
-#   middle), and places a d-pad, A, B, and Start over the window, inside
-#   `tk insets`. Each finger gives its own events (<<TouchBegan>>,
-#   <<TouchMoved>>, <<TouchEnded>>), so a finger on the d-pad and a tap
-#   on A work at the same time. A finger that slides over the d-pad
-#   moves its press to the arrow under it;
+# - on a touch screen (`tk touchscreen`, or ::toyhost::touch set to 1
+#   before the source), keeps the screen in landscape
+#   (`wm attributes . -orientation`), makes the game fill the screen
+#   (`fit`: the largest `wm attributes . -zoom` at which the game fits
+#   inside `tk insets`, with the game in the middle), and places a d-pad,
+#   A, B, and Start in the margins beside the game. Each finger gives its
+#   own events (<<TouchBegan>>, <<TouchMoved>>, <<TouchEnded>>), so a
+#   finger on the d-pad and a tap on A work at the same time. A finger
+#   that slides over the d-pad moves its press to the arrow under it;
 # - gives the game its saved state with `toy_restore` and stores
 #   toy(save) at each change, in the file toy.save of `tk appdata` (the
 #   current folder on a desktop), when the app has the file commands.
+#
+# A Tk with none of the commands of ztk for a phone (wish) gets the keys
+# only.
 #
 # A press goes to the game when the first holder of a button presses it
 # and a release when the last one lets it go, so a key and a finger on
@@ -25,7 +39,7 @@
 # yet.
 # SPDX-License-Identifier: BSD-2-Clause
 
-namespace eval ::ztk::toy {
+namespace eval ::toyhost {
     variable keymap {
         Left left Right right Up up Down down
         a left d right w up s down A left D right W up S down
@@ -43,7 +57,7 @@ namespace eval ::ztk::toy {
     variable ink {pad #2a3140 key #3b4456 lit #5d6b85 mark #e8ecf4}
 }
 
-proc ::ztk::toy::press {name on} {
+proc ::toyhost::press {name on} {
     variable held
     set n [expr {[info exists held($name)] ? $held($name) : 0}]
     if {$on} {
@@ -57,7 +71,7 @@ proc ::ztk::toy::press {name on} {
     }
 }
 
-proc ::ztk::toy::key {sym on} {
+proc ::toyhost::key {sym on} {
     variable keymap
     variable keys
     if {![dict exists $keymap $sym]} return
@@ -70,7 +84,7 @@ proc ::ztk::toy::key {sym on} {
 }
 
 # The arrow of the d-pad at a point of its canvas, or "".
-proc ::ztk::toy::arrow {c x y} {
+proc ::toyhost::arrow {c x y} {
     set r [expr {[winfo width $c] / 2.0}]
     set dx [expr {$x - $r}]
     set dy [expr {$y - $r}]
@@ -81,7 +95,7 @@ proc ::ztk::toy::arrow {c x y} {
     return [expr {$dy < 0 ? "up" : "down"}]
 }
 
-proc ::ztk::toy::finger {id name} {
+proc ::toyhost::finger {id name} {
     variable finger
     set old [expr {[info exists finger($id)] ? $finger($id) : ""}]
     if {$old eq $name} return
@@ -94,12 +108,12 @@ proc ::ztk::toy::finger {id name} {
 }
 
 # The buttons that a finger holds are lit.
-proc ::ztk::toy::lights {} {
+proc ::toyhost::lights {} {
     variable finger
     variable ink
     set on {}
     foreach id [array names finger] {lappend on $finger($id)}
-    foreach {c names} {.ztk_toy_pad {left right up down} .ztk_toy_ab {a b} .ztk_toy_start {start}} {
+    foreach {c names} {.toyhost_pad {left right up down} .toyhost_ab {a b} .toyhost_start {start}} {
         if {![winfo exists $c]} continue
         foreach n $names {
             $c itemconfigure $n -fill [expr {$n in $on ? [dict get $ink lit] : [dict get $ink key]}]
@@ -110,9 +124,9 @@ proc ::ztk::toy::lights {} {
 
 # The touch buttons, at the factor k of their size: 1 / the zoom of the
 # window, so that they keep their size on the screen.
-proc ::ztk::toy::pad {k} {
+proc ::toyhost::pad {k} {
     variable ink
-    set c .ztk_toy_pad
+    set c .toyhost_pad
     destroy $c
     canvas $c -width [expr {round(150 * $k)}] -height [expr {round(150 * $k)}] -highlightthickness 0 -background [dict get $ink pad]
     $c create oval 4 4 146 146 -fill [dict get $ink pad] -outline [dict get $ink key] -width 2
@@ -123,14 +137,14 @@ proc ::ztk::toy::pad {k} {
         $c create polygon {*}$pts -fill [dict get $ink mark]
     }
     $c scale all 0 0 $k $k
-    bind $c <<TouchBegan>> {::ztk::toy::finger %d [::ztk::toy::arrow %W %x %y]}
-    bind $c <<TouchMoved>> {::ztk::toy::finger %d [::ztk::toy::arrow %W %x %y]}
-    bind $c <<TouchEnded>> {::ztk::toy::finger %d ""}
+    bind $c <<TouchBegan>> {::toyhost::finger %d [::toyhost::arrow %W %x %y]}
+    bind $c <<TouchMoved>> {::toyhost::finger %d [::toyhost::arrow %W %x %y]}
+    bind $c <<TouchEnded>> {::toyhost::finger %d ""}
 }
 
-proc ::ztk::toy::buttons {k} {
+proc ::toyhost::buttons {k} {
     variable ink
-    set c .ztk_toy_ab
+    set c .toyhost_ab
     destroy $c
     canvas $c -width [expr {round(160 * $k)}] -height [expr {round(110 * $k)}] -highlightthickness 0 -background [dict get $ink pad]
     $c create oval 86 6 154 74 -fill [dict get $ink key] -outline "" -tags a
@@ -140,22 +154,22 @@ proc ::ztk::toy::buttons {k} {
     $c create text 42 70 -text B -fill [dict get $ink mark] -font $big
     $c scale all 0 0 $k $k
     # A is the right half of the canvas, B the left half.
-    bind $c <<TouchBegan>> {::ztk::toy::finger %d [expr {%x > [winfo width %W] / 2 ? "a" : "b"}]}
-    bind $c <<TouchEnded>> {::ztk::toy::finger %d ""}
-    set s .ztk_toy_start
+    bind $c <<TouchBegan>> {::toyhost::finger %d [expr {%x > [winfo width %W] / 2 ? "a" : "b"}]}
+    bind $c <<TouchEnded>> {::toyhost::finger %d ""}
+    set s .toyhost_start
     destroy $s
     canvas $s -width [expr {round(72 * $k)}] -height [expr {round(32 * $k)}] -highlightthickness 0 -background [dict get $ink pad]
     $s create rectangle 2 2 70 30 -fill [dict get $ink key] -outline "" -tags start
     $s create text 36 16 -text Start -fill [dict get $ink mark] -font [list -size [expr {max(5, round(11 * $k))}]]
     $s scale all 0 0 $k $k
-    bind $s <<TouchBegan>> {::ztk::toy::finger %d start}
-    bind $s <<TouchEnded>> {::ztk::toy::finger %d ""}
+    bind $s <<TouchBegan>> {::toyhost::finger %d start}
+    bind $s <<TouchEnded>> {::toyhost::finger %d ""}
 }
 
 # Places the touch buttons in the margins beside the game, inside the
 # insets. `place` counts from inside the padding of `.`: the
 # margin, so the buttons move back by the padding.
-proc ::ztk::toy::place {k} {
+proc ::toyhost::place {k} {
     set i [tk insets .]
     set px [. cget -padx]
     set py [. cget -pady]
@@ -163,18 +177,18 @@ proc ::ztk::toy::place {k} {
     set r [expr {[dict get $i right] + round(8 * $k) - $px}]
     set t [expr {[dict get $i top] + round(8 * $k) - $py}]
     set b [expr {max([dict get $i bottom], [dict get $i keyboard]) + round(12 * $k) - $py}]
-    ::place .ztk_toy_pad -x $l -rely 1.0 -y [expr {-$b}] -anchor sw
-    ::place .ztk_toy_ab -relx 1.0 -x [expr {-$r}] -rely 1.0 -y [expr {-$b}] -anchor se
-    ::place .ztk_toy_start -relx 1.0 -x [expr {-$r}] -y $t -anchor ne
-    raise .ztk_toy_pad
-    raise .ztk_toy_ab
-    raise .ztk_toy_start
+    ::place .toyhost_pad -x $l -rely 1.0 -y [expr {-$b}] -anchor sw
+    ::place .toyhost_ab -relx 1.0 -x [expr {-$r}] -rely 1.0 -y [expr {-$b}] -anchor se
+    ::place .toyhost_start -relx 1.0 -x [expr {-$r}] -y $t -anchor ne
+    raise .toyhost_pad
+    raise .toyhost_ab
+    raise .toyhost_start
 }
 
 # Makes the game fill the screen: the largest zoom of the window at which
 # the game, at its requested size, fits inside the insets, with the game
 # in the middle (the padding of `.`). The touch buttons go in the margin.
-proc ::ztk::toy::fit {} {
+proc ::toyhost::fit {} {
     variable zoom
     variable fitting 0
     set z $zoom
@@ -189,43 +203,52 @@ proc ::ztk::toy::fit {} {
     if {$rw <= 1 || $rh <= 1 || $w <= 1 || $h <= 1} return
     set nz [expr {min(($w - 2 * $sx) / double($rw), ($h - 2 * $sy) / double($rh))}]
     set nz [expr {round(max(0.5, min(4.0, $nz)) * 100) / 100.0}]
-    if {abs($nz - $zoom) >= 0.01} {
+    # A change below 0.02 is a rounding of the size: no new zoom, so a
+    # resize cannot start a loop of fits.
+    if {abs($nz - $zoom) >= 0.02} {
         set zoom $nz
         wm attributes . -zoom $zoom
     }
     set lw [expr {$w / $zoom}]
     set lh [expr {$h / $zoom}]
-    . configure -padx [expr {max(int(($lw - $rw) / 2), int(ceil($sx / $zoom)))}] \
-        -pady [expr {max(int(($lh - $rh) / 2), int(ceil($sy / $zoom)))}]
+    set px [expr {max(int(($lw - $rw) / 2), int(ceil($sx / $zoom)))}]
+    set py [expr {max(int(($lh - $rh) / 2), int(ceil($sy / $zoom)))}]
+    if {abs($px - [. cget -padx]) > 1 || abs($py - [. cget -pady]) > 1} {
+        . configure -padx $px -pady $py
+    }
     # The buttons keep their size on the screen (1 / the zoom), or shrink
     # to fit the margin beside the game, down to 60 percent of it. With
     # no room, they go over the game.
     set margin [expr {[. cget -padx] - ceil($sx / $zoom) - 8}]
     set k [expr {max(min(1.0, $margin / 160.0), 0.6) / $zoom}]
-    pad $k
-    buttons $k
+    variable built
+    if {![info exists built] || abs($built - $k) > 0.01 || ![winfo exists .toyhost_pad]} {
+        set built $k
+        pad $k
+        buttons $k
+        lights
+    }
     place $k
-    lights
 }
 
-proc ::ztk::toy::later {} {
+proc ::toyhost::later {} {
     variable fitting
     if {$fitting} return
     set fitting 1
     # Not `after idle`: a game has a timer due at each frame, and idle
     # scripts run only when no other work is due.
-    after 0 ::ztk::toy::fit
+    after 0 ::toyhost::fit
 }
 
 # The file of the save: toy.save in `tk appdata`, or in the current
 # folder when the backend gives no folder.
-proc ::ztk::toy::savefile {} {
-    set dir [tk appdata]
+proc ::toyhost::savefile {} {
+    if {[catch {tk appdata} dir]} {set dir ""}
     if {$dir eq ""} {return toy.save}
     return "$dir/toy.save"
 }
 
-proc ::ztk::toy::save {args} {
+proc ::toyhost::save {args} {
     if {[info commands ::open] eq "" || ![info exists ::toy(save)]} return
     catch {
         set f [open [savefile] w]
@@ -234,23 +257,27 @@ proc ::ztk::toy::save {args} {
     }
 }
 
-
-proc ::ztk::toy::start {} {
+proc ::toyhost::start {} {
     variable zoom 1.0
     variable fitting 0
-    bind all <KeyPress> {+::ztk::toy::key %K 1}
-    bind all <KeyRelease> {+::ztk::toy::key %K 0}
+    bind all <KeyPress> {+::toyhost::key %K 1}
+    bind all <KeyRelease> {+::toyhost::key %K 0}
     # The saved state of the last run.
-    if {[info commands ::open] ne "" && [info commands ::toy_restore] ne "" && ![catch {open [::ztk::toy::savefile]} f]} {
+    if {[info commands ::open] ne "" && [info commands ::toy_restore] ne "" && ![catch {open [::toyhost::savefile]} f]} {
         set data [read $f]
         close $f
         if {$data ne ""} {::toy_restore $data}
     }
-    trace add variable ::toy(save) write ::ztk::toy::save
-    if {![tk touchscreen]} return
+    trace add variable ::toy(save) write ::toyhost::save
+    variable touch
+    if {![info exists touch] && [catch {tk touchscreen} touch]} {set touch 0}
+    if {!$touch} return
     wm attributes . -orientation landscape
     update idletasks
     fit
-    bind . <<Insets>> {+::ztk::toy::later}
-    bind . <Configure> {+if {"%W" eq "."} ::ztk::toy::later}
+    bind . <<Insets>> {+::toyhost::later}
+    bind . <Configure> {+if {"%W" eq "."} ::toyhost::later}
 }
+
+# The game is sourced first, so its toy_input exists here.
+if {[info commands ::toy_input] ne ""} ::toyhost::start
