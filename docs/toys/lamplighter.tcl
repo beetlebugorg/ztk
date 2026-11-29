@@ -10,9 +10,23 @@
 # Touch a lamp to light it: each lamp pushes the night back. Light all
 # the lamps of a level to open its gate. A click on a tab that you saw
 # takes you back to its start.
+#
+# Touch. The game reads a tap on its canvas itself (toy(direct) tells the
+# host that it needs no touch buttons). When the host sets toy(touch) to
+# 1, a level starts in the auto mode: the hero walks by itself, turns
+# back at the closed gate and at the left edge, and waits at a wall. A
+# tap anywhere on the street jumps, always the full height. The title
+# has an extra entry after the levels, the endless run: one street with
+# no end, built ahead of the view by a seeded generator (see "The endless
+# run" below). A tap on the left third of a title, a pause, or an end
+# screen goes left or back to the title, a tap on the right third goes
+# right, and a tap in the middle is A. The mark "II" at the top right
+# pauses a level on a touch screen.
 
 set W 472; set H 232
-array set toy {sfx {} music title save {} calm 0}
+array set toy {sfx {} music title save {} calm 0 direct 1 orient landscape}
+if {![info exists toy(touch)]} { set toy(touch) 0 }
+set toy(help) "Tap to jump. The hero walks by itself."
 proc sfx {name} { lappend ::toy(sfx) $name }
 
 # The palette: dusk and night, mixed by the dark of the level.
@@ -77,7 +91,9 @@ for {set i 0} {$i < 3} {incr i} {
 }
 
 # The state of the run.
-array set g {state title level 0 scene 0 dark 0 frames 0 shake 0 freeze 0 pick 0 clear 0 msgT 0 unlocked 1}
+array set g {state title level 0 scene 0 dark 0 frames 0 shake 0 freeze 0 pick 0 clear 0 msgT 0 unlocked 1 auto 0 cam 0 paused 0 picked 0}
+# The best score of the endless run and the seed of the next run.
+array set run {best 0 next 1}
 array set best {}
 array set h {x 30 y 150 vx 0 vy 0 ground 1 coyote 0 buffer 0 face 1 sx 1 sy 1 step 0 spawnS 0 spawnX 30 spawnY 150 ride -1 crumble -1}
 array set hold {left 0 right 0 jump 0}
@@ -88,30 +104,49 @@ proc toy_restore {data} {
     if {[catch {dict get $data unlocked} u]} return
     set g(unlocked) [expr {max(1, min(5, $u))}]
     if {![catch {dict get $data best} b]} { array set best $b }
+    if {![catch {dict get $data run} r] && [string is integer -strict $r]} { set ::run(best) $r }
+    if {![catch {dict get $data seed} r] && [string is integer -strict $r]} { set ::run(next) $r }
     title
 }
-proc save {} { set ::toy(save) [list unlocked $::g(unlocked) best [array get ::best]] }
+proc save {} { set ::toy(save) [list unlocked $::g(unlocked) best [array get ::best] run $::run(best) seed $::run(next)] }
+
+# The entries of the title: the open levels, then the endless run.
+proc picks {} { set out {}; for {set i 0} {$i < $::g(unlocked)} {incr i} { lappend out $i }; lappend out run }
+proc pickAt {d} {
+    global g
+    set p [picks]
+    set i [expr {[lsearch -exact $p $g(pick)] + $d}]
+    if {$i < 0 || $i >= [llength $p]} return
+    set g(pick) [lindex $p $i]; sfx move; title
+}
 
 proc toy_input {key state} {
-    global g hold h
+    global g hold h run
     set on [expr {$state eq "press"}]
+    if {$g(paused)} { if {$on} { unpause }; return }
     switch $g(state) {
         title {
             if {!$on} return
             switch $key {
-                left { if {$g(pick) > 0} { incr g(pick) -1; sfx move; title } }
-                right { if {$g(pick) < $g(unlocked) - 1} { incr g(pick); sfx move; title } }
-                a - start - up { sfx start; start $g(pick) }
+                left { pickAt -1 }
+                right { pickAt 1 }
+                a - start - up { sfx start; if {$g(pick) eq "run"} { runStart } else { start $g(pick) } }
             }
         }
         play {
             switch $key {
-                left - right { set hold($key) $on }
+                left - right { set hold($key) $on; if {$on} { set g(auto) 0 } }
                 a - up - b {
                     set hold(jump) $on
-                    if {$on} { set h(buffer) 7 } elseif {$h(vy) < -2} { set h(vy) [expr {$h(vy) * 0.45}] }
+                    if {$on} { set h(buffer) 7 } elseif {$h(vy) < -2 && !$g(auto)} { set h(vy) [expr {$h(vy) * 0.45}] }
                 }
             }
+        }
+        run {
+            if {$on && $key in {a up b}} { set run(press) 1 }
+        }
+        runover {
+            if {$on && $key in {a start up}} { sfx start; runStart } elseif {$on && $key eq "b"} { title }
         }
         clear - night - done {
             if {$on && $key in {a start up}} {
@@ -130,22 +165,7 @@ proc street {i} {
     set c .nb.s$i
     $c delete all
     lassign [lindex $levels $g(level) 1 $i] name blocks ledges lamps springs boats crumbles water
-    # The sky in four bands, and stars that come out with the night.
-    for {set k 0} {$k < 20} {incr k} { $c create rectangle 0 [expr {$k * 9}] $W [expr {$k == 19 ? $H : ($k + 1) * 9}] -width 0 -tags "sky sky$k" }
-    for {set k 0} {$k < 26} {incr k} {
-        set x [expr {($k * 131 + $i * 57 + $g(level) * 23) % $W}]; set y [expr {($k * 37 + $i * 11) % 40}]
-        $c create rectangle $x $y [expr {$x + 2}] [expr {$y + 2}] -width 0 -fill $dusk(sky0) -tags "star"
-    }
-    # Two lines of hills, then the roofs of the town.
-    set pts {}; for {set x 0} {$x <= $W + 40} {incr x 40} { lappend pts $x [expr {150 + 18 * sin(($x + $i * 90 + $g(level) * 40) / 70.0)}] }
-    $c create polygon 0 $H {*}$pts $W $H -width 0 -tags hill
-    set pts {}; for {set x 0} {$x <= $W + 30} {incr x 30} { lappend pts $x [expr {170 + 10 * sin(($x * 1.7 + $i * 40) / 50.0)}] }
-    $c create polygon 0 $H {*}$pts $W $H -width 0 -tags hill2
-    for {set x 10} {$x < $W} {incr x 70} {
-        set w [expr {30 + ($x * 7 + $i) % 20}]; set top [expr {150 + ($x * 3 + $g(level) * 5) % 20}]
-        $c create polygon $x 190 $x $top [expr {$x + $w / 2}] [expr {$top - 14}] [expr {$x + $w}] $top [expr {$x + $w}] 190 -width 0 -tags hill2
-        $c create rectangle [expr {$x + 8}] [expr {$top + 8}] [expr {$x + 13}] [expr {$top + 14}] -width 0 -fill #e8b86a -tags "window"
-    }
+    backdrop $c $i
     foreach wt $water { lassign $wt x0 x1; $c create rectangle $x0 206 $x1 $H -width 0 -fill $ink(water) -tags water
         for {set x [expr {$x0 + 6}]} {$x < $x1 - 6} {incr x 18} { $c create line $x 210 [expr {$x + 8}] 210 -fill #6a86c8 -width 2 -tags ripple } }
     foreach b $blocks { lassign $b x0 y x1
@@ -180,6 +200,33 @@ proc street {i} {
         $c create rectangle 466 120 470 196 -width 0 -fill #1a1426 -tags gatepost
         for {set x 446} {$x < 466} {incr x 5} { $c create rectangle $x 124 [expr {$x + 2}] 196 -width 0 -fill #8f86b0 -tags bars }
     }
+    overlay $c
+    paint $i
+}
+
+# The sky, the stars, the hills, and the roofs of a street.
+proc backdrop {c i} {
+    global g W H dusk
+    # The sky in four bands, and stars that come out with the night.
+    for {set k 0} {$k < 20} {incr k} { $c create rectangle 0 [expr {$k * 9}] $W [expr {$k == 19 ? $H : ($k + 1) * 9}] -width 0 -tags "sky sky$k" }
+    for {set k 0} {$k < 26} {incr k} {
+        set x [expr {($k * 131 + $i * 57 + $g(level) * 23) % $W}]; set y [expr {($k * 37 + $i * 11) % 40}]
+        $c create rectangle $x $y [expr {$x + 2}] [expr {$y + 2}] -width 0 -fill $dusk(sky0) -tags "star"
+    }
+    # Two lines of hills, then the roofs of the town.
+    set pts {}; for {set x 0} {$x <= $W + 40} {incr x 40} { lappend pts $x [expr {150 + 18 * sin(($x + $i * 90 + $g(level) * 40) / 70.0)}] }
+    $c create polygon 0 $H {*}$pts $W $H -width 0 -tags hill
+    set pts {}; for {set x 0} {$x <= $W + 30} {incr x 30} { lappend pts $x [expr {170 + 10 * sin(($x * 1.7 + $i * 40) / 50.0)}] }
+    $c create polygon 0 $H {*}$pts $W $H -width 0 -tags hill2
+    for {set x 10} {$x < $W} {incr x 70} {
+        set w [expr {30 + ($x * 7 + $i) % 20}]; set top [expr {150 + ($x * 3 + $g(level) * 5) % 20}]
+        $c create polygon $x 190 $x $top [expr {$x + $w / 2}] [expr {$top - 14}] [expr {$x + $w}] $top [expr {$x + $w}] 190 -width 0 -tags "hill2 roof"
+        $c create rectangle [expr {$x + 8}] [expr {$top + 8}] [expr {$x + 13}] [expr {$top + 14}] -width 0 -fill #e8b86a -tags "window roof"
+    }
+}
+# The hero, the particles, the HUD, and the message of a street.
+proc overlay {c} {
+    global W ink g toy
     # The hero: a cloak, a face, a hat, and the flame on a pole.
     $c create rectangle 0 0 1 1 -width 0 -fill $ink(cloak) -tags "hero hcloak"
     $c create rectangle 0 0 1 1 -width 0 -fill $ink(face) -tags "hero hface"
@@ -193,7 +240,13 @@ proc street {i} {
     $c create rectangle 361 10 463 14 -width 0 -fill $ink(gold) -tags hudfill
     $c create text [expr {$W / 2}] 92 -fill $ink(text) -font {TkFixedFont 20 bold} -tags "msg"
     $c create text [expr {$W / 2}] 122 -fill $ink(dim) -font {TkFixedFont 10 bold} -tags "msg2"
-    paint $i
+    # On a touch screen the bar of the night moves left for the mark of
+    # the pause.
+    if {$toy(touch) || $g(state) eq "run"} {
+        $c move hudbar -28 0; $c move hudfill -28 0
+        $c create rectangle 448 6 452 20 -width 0 -fill $ink(dim) -tags pausemark
+        $c create rectangle 457 6 461 20 -width 0 -fill $ink(dim) -tags pausemark
+    }
 }
 
 # The colors of a street for the dark of the level, from 0 to 1.
@@ -225,7 +278,7 @@ proc data {what} { return $::cur($what) }
 
 proc start {n} {
     global g h levels toy lit crumb
-    array set g [list state play level $n scene 0 dark 0 frames 0 shake 0 freeze 0 clear 0 msgT 120]
+    array set g [list state play level $n scene 0 dark 0 frames 0 shake 0 freeze 0 clear 0 msgT 120 auto $toy(touch) cam 0 paused 0]
     array unset lit; array unset crumb
     set toy(music) play
     set scenes [lvl]
@@ -292,7 +345,7 @@ proc hurt {} {
     set g(dark) [expr {min(1.0, $g(dark) + 0.05)}]
     burst $h(x) $h(y) 12 #ff9a3c 1
     if {$h(spawnS) != $g(scene)} { enter $h(spawnS) $h(spawnX) }
-    set h(x) $h(spawnX); set h(y) $h(spawnY); set h(vx) 0; set h(vy) 0
+    set h(x) $h(spawnX); set h(y) $h(spawnY); set h(vx) 0; set h(vy) 0; set h(face) 1
 }
 
 # The solid tops under the feet: blocks, ledges, boats, and boards.
@@ -319,22 +372,27 @@ proc floors {} {
 proc tick {} {
     global g
     after 16 tick
+    if {$g(paused)} return
     if {$g(state) eq "title"} { titleTick; return }
     if {$g(freeze) > 0} { incr g(freeze) -1; return }
     if {$g(state) eq "play"} { step }
+    if {$g(state) eq "run"} { runStep }
     draw
 }
 
 proc step {} {
     global g h hold lit crumb toy levels
     incr g(frames)
+    # The auto mode: the hero walks the way it faces, and a jump is
+    # always full.
+    if {$g(auto)} { set hold(left) [expr {$h(face) < 0}]; set hold(right) [expr {$h(face) > 0}]; if {$h(ground) && $h(buffer) == 0} { set hold(jump) 0 } }
     set c .nb.s$g(scene)
     # The night comes in about 100 seconds; each lamp holds it back.
     set g(dark) [expr {min(1.0, $g(dark) + 1.0 / 6000)}]
     if {$g(frames) % 20 == 0} { paint $g(scene) }
     if {$g(dark) >= 1.0} {
         set g(state) night; set toy(music) ""; sfx lose
-        say "Night fell" "Press A to try again"; return
+        say "Night fell" [expr {$toy(touch) ? "Tap to try again" : "Press A to try again"}]; return
     }
     # Run: speed up on a press, slow down on a release, less in the air.
     set dir [expr {$hold(right) - $hold(left)}]
@@ -355,7 +413,7 @@ proc step {} {
         set h(sx) 0.7; set h(sy) 1.35; sfx jump
         burst $h(x) [expr {$h(y) + 7}] 4 #c8b8e0
     }
-    set h(vy) [expr {min(6.0, $h(vy) + ($h(vy) < 0 && $hold(jump) ? 0.30 : 0.42))}]
+    set h(vy) [expr {min(6.0, $h(vy) + ($h(vy) < 0 && ($hold(jump) || $g(auto)) ? 0.30 : 0.42))}]
     # Ride a boat: move with it.
     if {$h(ride) >= 0} {
         foreach f [floors] { lassign $f x0 y x1 kind n; if {$kind eq "boat" && $n == $h(ride)} { set h(x) [expr {$h(x) + ($x0 - $h(rideX))}]; set h(rideX) $x0 } }
@@ -438,9 +496,11 @@ proc step {} {
             set h(x) [expr {$::W - 4}]
         }
     }
-    if {$g(scene) == $last && ![allLit] && $h(x) > 436} { set h(x) 436; set h(vx) 0 }
+    # In the auto mode the closed gate and the left edge turn the hero, so
+    # it walks back to a lamp that it missed.
+    if {$g(scene) == $last && ![allLit] && $h(x) > 436} { set h(x) 436; set h(vx) 0; if {$g(auto)} { set h(face) -1 } }
     if {$h(x) < 5} {
-        if {$g(scene) > 0} { enter [expr {$g(scene) - 1}] [expr {$::W - 10}] } else { set h(x) 5 }
+        if {$g(scene) > 0} { enter [expr {$g(scene) - 1}] [expr {$::W - 10}] } else { set h(x) 5; if {$g(auto)} { set h(face) 1 } }
     }
     if {$h(y) > $::H + 10} { hurt }
     # Steps on the ground.
@@ -464,12 +524,12 @@ proc finish {} {
     save
     set g(state) clear; set toy(music) ""; sfx win
     set g(shake) 0
-    say "[lindex $::levels $n 0] is lit" "[format %.1f $secs] s[expr {$new ? "  new best" : "  best $best($n) s"}]   A: next"
+    say "[lindex $::levels $n 0] is lit" "[format %.1f $secs] s[expr {$new ? "  new best" : "  best $best($n) s"}]   [expr {$toy(touch) ? "Tap: next" : "A: next"}]"
 }
 
 proc ending {} {
     set c .nb.s$::g(scene)
-    say "The town is lit" "Thank you for the light. A: title"
+    say "The town is lit" "Thank you for the light. [expr {$::toy(touch) ? "Tap" : "A"}]: title"
     set ::toy(music) title
 }
 
@@ -485,7 +545,9 @@ proc draw {} {
         set ox [expr {int((rand() - 0.5) * $g(shake))}]; set oy [expr {int((rand() - 0.5) * $g(shake))}]
     }
     if {$g(shake) > 0} { incr g(shake) -1 }
-    set x [expr {$h(x) + $ox}]; set y [expr {$h(y) + 7 + $oy}]
+    # The camera: 0 in a level, the left edge of the view in the endless run.
+    set cam $g(cam)
+    set x [expr {$h(x) - $cam + $ox}]; set y [expr {$h(y) + 7 + $oy}]
     set w [expr {6.5 * $h(sx)}]; set hh [expr {19 * $h(sy)}]
     set bob [expr {$h(ground) && abs($h(vx)) > 0.5 ? sin($g(frames) * 0.5) : 0}]
     $c coords hcloak [expr {$x - $w}] [expr {$y - $hh * 0.72}] [expr {$x + $w}] $y
@@ -496,7 +558,7 @@ proc draw {} {
     set fl [expr {2.4 + sin($g(frames) * 0.4) * 0.8}]
     $c coords hflame [expr {$px - $fl - 1}] [expr {$py - $fl - 3}] [expr {$px + $fl + 1}] [expr {$py + $fl}]
     $c coords hcore [expr {$px - 1.2}] [expr {$py - 2}] [expr {$px + 1.2}] [expr {$py + 1}]
-    if {$g(frames) % 5 == 0 && $g(state) eq "play"} { lappend parts [list $px [expr {$py - 2}] [expr {(rand() - 0.5) * 0.4}] -0.6 30 #ffb35c] }
+    if {$g(frames) % 5 == 0 && $g(state) in {play run}} { lappend parts [list [expr {$px + $cam}] [expr {$py - 2}] [expr {(rand() - 0.5) * 0.4}] -0.6 30 #ffb35c] }
     # The particles: embers, dust, and sparks.
     set keep {}
     set k 0
@@ -505,7 +567,7 @@ proc draw {} {
         if {[incr life -1] <= 0 || $k >= 20} continue
         set px [expr {$px + $vx}]; set py [expr {$py + $vy}]; set vy [expr {$vy + 0.05}]
         set s [expr {$life > 12 ? 2 : 1}]
-        $c coords p$k $px $py [expr {$px + $s}] [expr {$py + $s}]
+        $c coords p$k [expr {$px - $cam}] $py [expr {$px - $cam + $s}] [expr {$py + $s}]
         if {$::pcolor($k) ne $color} { $c itemconfigure p$k -fill $color; set ::pcolor($k) $color }
         lappend keep [list $px $py $vx $vy $life $color]
         incr k
@@ -520,13 +582,18 @@ proc draw {} {
         $c coords bt$n [expr {$x0 + $off}] $y [expr {$x1 + $off}] $y [expr {$x1 + $off - 6}] [expr {$y + 8}] [expr {$x0 + $off + 6}] [expr {$y + 8}]
         incr n
     }
-    if {[allLit]} { foreach id [$c find withtag bars] { lassign [$c coords $id] a b cc d; if {$b > 60} { $c coords $id $a [expr {$b - 2}] $cc [expr {$d - 2}] } } }
+    if {$g(state) ni {run runover} && [allLit]} { foreach id [$c find withtag bars] { lassign [$c coords $id] a b cc d; if {$b > 60} { $c coords $id $a [expr {$b - 2}] $cc [expr {$d - 2}] } } }
     if {$g(state) eq "title"} return
-    $c itemconfigure hud -text "[lindex $::levels $g(level) 0]   [format %02d:%02d [expr {$g(frames) / 3600}] [expr {($g(frames) / 60) % 60}]]"
+    if {$g(state) in {run runover}} {
+        $c itemconfigure hud -text "Lamps $::run(lit)   [expr {int($h(x) / 10)}] m"
+    } else {
+        $c itemconfigure hud -text "[lindex $::levels $g(level) 0]   [format %02d:%02d [expr {$g(frames) / 3600}] [expr {($g(frames) / 60) % 60}]]"
+    }
     set left [expr {1 - $g(dark)}]
-    $c coords hudfill 361 10 [expr {361 + 102 * $left}] 14
+    set bx [expr {[lindex [$c coords hudbar] 0] + 1}]
+    $c coords hudfill $bx 10 [expr {$bx + 102 * $left}] 14
     $c itemconfigure hudfill -fill [expr {$left < 0.25 && $g(frames) % 30 < 15 && !$::toy(calm) ? "#ff6a5c" : "#ffd27a"}]
-    if {$g(msgT) > 0 && $g(state) eq "play" && [incr g(msgT) -1] == 0} { say "" "" }
+    if {$g(msgT) > 0 && $g(state) in {play run} && [incr g(msgT) -1] == 0} { say "" "" }
 }
 
 # The title screen: the first street of the picked level, with its name.
@@ -535,20 +602,31 @@ proc title {} {
     set g(state) title
     set toy(music) title
     foreach t [.nb tabs] { .nb forget $t }
-    set g(level) $g(pick); set g(scene) 0; set g(dark) 0.15
+    # On a touch screen the first entry is the endless run.
+    if {$toy(touch) && !$g(picked)} { set g(pick) run }
+    if {$g(pick) ni [picks]} { set g(pick) 0 }
+    set g(level) [expr {$g(pick) eq "run" ? 0 : $g(pick)}]; set g(scene) 0; set g(dark) 0.15; set g(cam) 0
+    unpause
     loadStreet
     .nb add .nb.s0 -text "Lamplighter"
     street 0
     set c .nb.s0
     $c itemconfigure hero -state normal
     $c itemconfigure hud -text ""
-    $c itemconfigure hudbar -state hidden; $c itemconfigure hudfill -state hidden
+    $c itemconfigure hudbar -state hidden; $c itemconfigure hudfill -state hidden; $c itemconfigure pausemark -state hidden
     $c create text 236 70 -text "LAMPLIGHTER" -fill $ink(gold) -font {TkFixedFont 30 bold} -tags title
     set n $g(pick)
-    set b [expr {[info exists best($n)] ? "best $best($n) s" : "not lit yet"}]
-    $c create text 236 104 -text "◀  [expr {$n + 1}]. [lindex $levels $n 0]  ▶" -fill $ink(text) -font {TkFixedFont 12 bold} -tags title
+    if {$n eq "run"} {
+        set name "Endless street"
+        set b [expr {$::run(best) ? "best $::run(best)" : "no run yet"}]
+    } else {
+        set name "[expr {$n + 1}]. [lindex $levels $n 0]"
+        set b [expr {[info exists best($n)] ? "best $best($n) s" : "not lit yet"}]
+    }
+    $c create text 236 104 -text "◀  $name  ▶" -fill $ink(text) -font {TkFixedFont 12 bold} -tags title
     $c create text 236 124 -text $b -fill $ink(dim) -font {TkFixedFont 10} -tags title
-    $c create text 236 222 -text "A or Enter: start      Left and Right: level" -fill $ink(dim) -font {TkFixedFont 9 bold} -tags "title blink"
+    set help [expr {$toy(touch) ? "Tap here: start      Tap a side: level" : "A or Enter: start      Left and Right: level"}]
+    $c create text 236 222 -text $help -fill $ink(dim) -font {TkFixedFont 9 bold} -tags "title blink"
     for {set k 1} {$k < 5} {incr k} {
         set fill [expr {$k < $g(unlocked) ? $ink(gold) : "#4c4466"}]
         $c create oval [expr {206 + $k * 12}] 136 [expr {212 + $k * 12}] 142 -width 0 -fill $fill -tags title
@@ -561,6 +639,43 @@ proc title {} {
     $c raise glow0 window
     $c lower glow0 post
 }
+# A tap on a canvas of the game. The pointer press of a mouse comes here
+# too: it plays the menus, and it jumps in the auto mode and in the run.
+proc tap {x y} {
+    global g W run
+    set third [expr {$x < $W / 3.0 ? "left" : $x > $W * 2 / 3.0 ? "right" : "middle"}]
+    if {$g(paused)} { if {$third eq "left"} { title } else { unpause }; return }
+    if {$g(state) in {play run} && $x > $W - 60 && $y < 40 && ($::toy(touch) || $g(state) eq "run")} { pause; return }
+    switch $g(state) {
+        title {
+            set g(picked) 1
+            switch $third { left { pickAt -1 } right { pickAt 1 } middle { toy_input a press } }
+        }
+        play { if {$g(auto)} { toy_input a press } }
+        run { set run(press) 1 }
+        clear - night - done - runover {
+            if {$third eq "left"} { title } else { toy_input a press }
+        }
+    }
+}
+proc pause {} {
+    global g W
+    set g(paused) 1
+    set c .nb.s$g(scene)
+    $c create rectangle 0 0 $W $::H -width 0 -fill #0c0b1a -tags pausebox
+    $c create text [expr {$W / 2}] 100 -text "Paused" -fill $::ink(text) -font {TkFixedFont 20 bold} -tags pausebox
+    $c create text [expr {$W / 2}] 132 -text "Tap: play on      Tap the left side: title" -fill $::ink(dim) -font {TkFixedFont 10 bold} -tags pausebox
+}
+proc unpause {} {
+    global g
+    set g(paused) 0
+    foreach i {0 1 2} { .nb.s$i delete pausebox }
+}
+for {set i 0} {$i < 3} {incr i} {
+    bind .nb.s$i <ButtonPress-1> {tap %x %y}
+    bind .nb.s$i <ButtonRelease-1> {if {$g(state) eq "play" && $g(auto)} {toy_input a release}}
+}
+
 proc titleTick {} {
     global g h
     incr g(frames)
@@ -571,5 +686,373 @@ proc titleTick {} {
     draw
 }
 
+# The endless run. One street with no end: a generator adds a piece of
+# street ahead of the view, and a piece that scrolls off the left goes,
+# with its canvas items. The pieces are the parts of the levels: flat
+# ground, a lamp at walking height, a high lamp that a jump reaches, a
+# gap of water, a step up, a step down, and a board over the water that
+# breaks. The hero walks by itself at the speed of its piece, and a tap
+# (or A) jumps, always the full height.
+#
+# The generator is seeded (run(seed)), so a seed gives the same street on
+# each platform. Before it adds a piece, it proves that the piece can be
+# passed: `trial` runs the physics of the run (`physics`, the code of the
+# game itself) over the piece for each frame of a tap, and the piece
+# needs a span of at least MINTAP frames where a tap passes it, or no tap
+# at all. A piece that fails gets easier and is tried again. The middle
+# of the span goes in run(taps), the taps of the bot of the tests.
+#
+# The night comes faster with the distance, the speed goes up from 1.7 to
+# 2.6 pixels a frame, and the pieces get harder, so a run ends: the night
+# falls, or the hero falls into the water. The score is 10 for each lamp
+# and 1 for each 10 pixels.
+set MINTAP 8
+proc rnd {} {
+    global run
+    set run(rs) [expr {($run(rs) * 1103515245 + 12345) % 2147483648}]
+    expr {$run(rs) / 2147483648.0}
+}
+proc speedAt {x} { expr {min(2.6, 1.7 + $x / 12000.0)} }
+
+# One frame of the physics of the run on the array hv, over the floors
+# segs ({x0 top x1 kind id}: kind solid goes to the bottom, crumble is a
+# board). cv is the array of the boards that broke. press is 1 for a tap
+# in this frame. Gives the events of the frame.
+proc physics {hv segs cv v press} {
+    upvar 1 $hv h $cv cr
+    set ev {}
+    if {$press} { set h(buffer) 7 }
+    if {$h(buffer) > 0} { incr h(buffer) -1 }
+    if {$h(ground)} { set h(coyote) 6 } elseif {$h(coyote) > 0} { incr h(coyote) -1 }
+    if {$h(buffer) > 0 && $h(coyote) > 0} {
+        set h(vy) -6.3; set h(buffer) 0; set h(coyote) 0; set h(ground) 0
+        lappend ev jump
+    }
+    set h(vy) [expr {min(6.0, $h(vy) + ($h(vy) < 0 ? 0.30 : 0.42))}]
+    set nx [expr {$h(x) + $v}]
+    set h(wall) 0
+    foreach s $segs {
+        lassign $s x0 top x1 kind
+        if {$kind eq "solid" && $h(y) + 7 > $top + 2 && $nx + 5 > $x0 && $h(x) + 5 <= $x0 + 1} { set nx [expr {$x0 - 5}]; set h(wall) 1 }
+    }
+    set h(x) $nx
+    set oy $h(y)
+    set h(y) [expr {$h(y) + $h(vy)}]
+    set was $h(ground)
+    set h(ground) 0
+    if {$h(vy) >= 0} {
+        foreach s $segs {
+            lassign $s x0 top x1 kind id
+            if {$kind eq "crumble" && [info exists cr($id)] && $cr($id) >= 40} continue
+            if {$oy + 7 <= $top + 1 && $h(y) + 7 >= $top && $h(x) + 4 > $x0 && $h(x) - 4 < $x1} {
+                set h(y) [expr {$top - 7}]
+                if {!$was && $h(vy) > 2.5} { lappend ev land }
+                set h(vy) 0; set h(ground) 1
+                if {$kind eq "crumble" && ![info exists cr($id)]} { set cr($id) 0 }
+                break
+            }
+        }
+    }
+    # A board breaks 40 frames after a step and comes back after 3 s.
+    foreach id [array names cr] {
+        set t [incr cr($id)]
+        if {$t == 40} { lappend ev [list break $id] }
+        if {$t > 220} { unset cr($id); lappend ev [list mend $id] }
+    }
+    return $ev
+}
+
+# Runs the hero over a piece, from the state st (an array get) and the
+# boards cst, with a tap in the first frame when press is 1. Gives 1
+# when the hero stands at or past x1 in time, with the lamp {x y}
+# passed in reach when a lamp is given.
+proc trial {segs x1 v st cst press lamp} {
+    array set s $st
+    array set cr $cst
+    set lit [expr {$lamp eq ""}]
+    set stuck 0
+    set limit [expr {int(($x1 - $s(x)) / $v) + 60}]
+    for {set t 0} {$t < $limit} {incr t} {
+        physics s $segs cr $v [expr {$press && $t == 0}]
+        if {!$lit} { lassign $lamp lx ly; if {abs($s(x) - $lx) < 11 && abs($s(y) - 4 - $ly) < 22} { set lit 1 } }
+        # Feet under the lowest floor, or a stop of 12 frames at a wall:
+        # no pass.
+        set stuck [expr {$s(wall) ? $stuck + 1 : 0}]
+        if {$s(y) + 7 > 200 || $stuck > 12} { return 0 }
+        if {$s(x) >= $x1 && $s(ground)} { return $lit }
+    }
+    return 0
+}
+
+# The longest span of tap frames that pass a piece from x0 to the place
+# x1 past its hazard, on the top top, for a tap while the hero is between
+# from and to: {x count}, with x the place of the hero at the middle frame
+# of the span. The walk with no tap gives the state of each frame, and a
+# trial goes on from it with a tap: first at each 4th frame, which finds
+# each span of 8 frames or more, then at each frame out from a hit to the
+# ends of its span.
+proc tapSpan {segs x0 x1 top v from to {lamp {}}} {
+    array set s [list x $x0 y [expr {$top - 7}] vy 0 ground 1 coyote 0 buffer 0 wall 0]
+    array set cr {}
+    set states {}
+    set limit [expr {int(($to - $x0) / $v) + 30}]
+    while {$s(x) < $to && $s(y) < $::H && [incr limit -1] > 0} {
+        if {$s(x) >= $from} { lappend states [list [array get s] [array get cr]] }
+        physics s $segs cr $v 0
+    }
+    set n [llength $states]
+    set best {0 0}
+    set done -1
+    for {set i 0} {$i < $n} {incr i 4} {
+        if {$i <= $done} continue
+        if {![trial $segs $x1 $v {*}[lindex $states $i] 1 $lamp]} continue
+        set lo $i; set hi $i
+        while {$lo > 0 && [trial $segs $x1 $v {*}[lindex $states [expr {$lo - 1}]] 1 $lamp]} { incr lo -1 }
+        while {$hi < $n - 1 && [trial $segs $x1 $v {*}[lindex $states [expr {$hi + 1}]] 1 $lamp]} { incr hi }
+        set done $hi
+        if {$hi - $lo + 1 > [lindex $best 1]} {
+            array set m [lindex $states [expr {($lo + $hi) / 2}] 0]
+            set best [list $m(x) [expr {$hi - $lo + 1}]]
+        }
+    }
+    return $best
+}
+
+# Makes the next piece at run(genX) and adds it to the street.
+proc genPiece {} {
+    global run MINTAP H
+    set x $run(genX); set top $run(top); set v [speedAt $x]; set n $run(count)
+    set d [expr {min(1.0, $x / 15000.0)}]
+    # The kind of piece: the first two teach a walk to a lamp and a gap.
+    if {$n == 0} { set kind lamp } elseif {$n == 1} { set kind gap } else {
+        set r [rnd]
+        set kind [expr {$r < 0.16 ? "flat" : $r < 0.36 ? "high" : $r < 0.64 ? "gap" : $r < 0.76 ? "up" : $r < 0.86 ? "down" : "board"}]
+        if {$kind eq "down" && $top >= 196} { set kind up }
+        if {$kind eq "up" && $top <= 140} { set kind down }
+        if {$kind eq "board" && $x < 2000} { set kind gap }
+    }
+    set p [expr {$n == 1 ? 0.0 : [rnd] * (0.35 + 0.65 * $d)}]
+    for {set try 0} {1} {incr try} {
+        set lead [expr {50 + int([rnd] * 40)}]
+        set lamp {}; set water {}; set new $top; set need 1
+        switch $kind {
+            flat - lamp {
+                set len [expr {150 + int([rnd] * 80)}]
+                # The first piece gives 4 s to read the line of the start.
+                if {$n == 0} { set len 320 }
+                set segs [list [list $x $top [expr {$x + $len}] solid]]
+                if {$kind eq "lamp" || [rnd] < 0.5} { set lamp [list [expr {$x + $len / 2}] [expr {$top - 30}]] }
+                set need 0
+            }
+            high {
+                set len 200
+                set segs [list [list $x $top [expr {$x + $len}] solid]]
+                set lamp [list [expr {$x + 120}] [expr {$top - 64 - int($p * 14)}]]
+            }
+            gap {
+                set w [expr {24 + int($p * 50)}]
+                if {$x > 4000 && [rnd] < 0.4} { set new [expr {max(140, min(196, $top + (int([rnd] * 3) - 1) * 16))}] }
+                set a [expr {$x + $lead}]; set b [expr {$a + $w}]; set len [expr {$lead + $w + 90}]
+                set segs [list [list $x $top $a solid] [list $b $new [expr {$x + $len}] solid]]
+                set water [list $a $b]
+            }
+            up {
+                set new [expr {max(132, $top - 18 - int($p * 22))}]
+                set a [expr {$x + $lead}]; set len [expr {$lead + 110}]
+                set segs [list [list $x $top $a solid] [list $a $new [expr {$x + $len}] solid]]
+                if {[rnd] < 0.5} { set lamp [list [expr {$a + 60}] [expr {$new - 30}]] }
+            }
+            down {
+                set new [expr {min(196, $top + 16 + int($p * 24))}]
+                set a [expr {$x + $lead}]; set len [expr {$lead + 110}]
+                set segs [list [list $x $top $a solid] [list $a $new [expr {$x + $len}] solid]]
+                set need 0
+            }
+            board {
+                # The board must be crossed in less than 40 frames.
+                set w [expr {min(int(36 * $v) - 10, 50 + int($p * 40))}]
+                set a [expr {$x + $lead}]; set b [expr {$a + $w}]; set len [expr {$lead + $w + 90}]
+                set id [incr run(crid)]
+                set segs [list [list $x $top $a solid] [list $a $top $b crumble $id] [list $b $top [expr {$x + $len}] solid]]
+                set water [list $a $b]
+                set need 0
+            }
+        }
+        set x1 [expr {$x + $len}]
+        set tap {}
+        set walk [trial $segs [expr {$x1 - 8}] $v [list x $x y [expr {$top - 7}] vy 0 ground 1 coyote 0 buffer 0 wall 0] {} 0 {}]
+        # The place of the hazard: the tap comes before it, and the
+        # hero must stand past its end. A jump goes at most 110 pixels.
+        set at [expr {$kind eq "high" ? [lindex $lamp 0] : $x + $lead}]
+        set past [expr {$kind eq "high" ? $at + 12 : $water ne "" ? [lindex $water 1] + 6 : $at + 6}]
+        set ok $walk
+        if {!$walk || $kind eq "high"} {
+            lassign [tapSpan $segs $x $past $top $v [expr {$at - 110}] [expr {$at + 10}] [expr {$kind eq "high" ? $lamp : ""}]] f0 cnt
+            set ok [expr {$cnt >= $MINTAP}]
+            if {$ok} { set tap $f0 }
+            if {$kind eq "high" && !$walk} { set ok 0 }
+        }
+        if {$ok} break
+        # Too hard at this speed: make it easier, and at the end flat.
+        set p [expr {$p * 0.5}]
+        if {$try > 4} { set kind flat }
+    }
+    incr run(count)
+    set run(genX) $x1; set run(top) $new
+    lappend run(pieces) [list $x $x1 $v $n]
+    lappend run(segs) {*}$segs
+    if {$tap ne ""} { lappend run(taps) $tap }
+    if {$lamp ne ""} { lappend run(lamps) [list {*}$lamp $n] }
+    drawPiece $n $segs $water $lamp
+}
+
+# The canvas items of a piece, tagged w (they move with the camera) and
+# pc$n (they go with the piece).
+proc drawPiece {n segs water lamp} {
+    global run H ink
+    set c .nb.s0
+    set o $run(shift)
+    set t [list w pc$n]
+    set x0 [expr {[lindex $segs 0 0] - $o}]; set x1 [expr {[lindex $segs end 2] - $o}]
+    # The roofs of the town behind the street.
+    for {set x $x0} {$x < $x1 - 30} {set x [expr {$x + 70}]} {
+        set w [expr {30 + int([rnd] * 20)}]; set top [expr {146 + int([rnd] * 22)}]
+        $c create polygon $x 196 $x $top [expr {$x + $w / 2}] [expr {$top - 14}] [expr {$x + $w}] $top [expr {$x + $w}] 196 -width 0 -tags [concat $t hill2]
+        $c create rectangle [expr {$x + 8}] [expr {$top + 8}] [expr {$x + 13}] [expr {$top + 14}] -width 0 -fill #e8b86a -tags [concat $t window]
+    }
+    if {$water ne ""} {
+        lassign $water a b
+        set a [expr {$a - $o}]; set b [expr {$b - $o}]
+        $c create rectangle $a 206 $b $H -width 0 -fill $ink(water) -tags [concat $t water]
+        for {set x [expr {$a + 6}]} {$x < $b - 6} {set x [expr {$x + 18}]} { $c create line $x 210 [expr {$x + 8}] 210 -fill #6a86c8 -width 2 -tags [concat $t ripple] }
+    }
+    if {$lamp ne ""} {
+        lassign $lamp lx ly
+        set lx [expr {$lx - $o}]
+        foreach r {40 33 27 21 15 10} k {6 5 4 3 2 1} { $c create oval [expr {$lx - $r}] [expr {$ly - $r}] [expr {$lx + $r}] [expr {$ly + $r}] -width 0 -state hidden -tags [concat $t glow glow$n g$k] }
+    }
+    foreach s $segs {
+        lassign $s a top b kind id
+        set a [expr {$a - $o}]; set b [expr {$b - $o}]
+        if {$kind eq "solid"} {
+            $c create rectangle $a $top $b $H -width 0 -tags [concat $t ground]
+            $c create rectangle $a $top $b [expr {$top + 3}] -width 0 -tags [concat $t edge]
+            for {set x [expr {$a + 7}]} {$x < $b - 4} {set x [expr {$x + 23}]} { $c create line $x $top [expr {$x - 2}] [expr {$top - 4}] $x $top [expr {$x + 3}] [expr {$top - 5}] -fill #7d6aa0 -tags [concat $t tuft] }
+        } else {
+            $c create rectangle $a $top $b [expr {$top + 5}] -width 0 -fill #8a6a4a -tags [concat $t cr$id]
+            for {set x [expr {$a + 10}]} {$x < $b} {set x [expr {$x + 12}]} { $c create line $x $top $x [expr {$top + 5}] -fill #5a4430 -tags [concat $t cr$id] }
+        }
+    }
+    if {$lamp ne ""} {
+        lassign $lamp lx ly
+        set lx [expr {$lx - $o}]
+        $c create rectangle [expr {$lx - 1}] [expr {$ly + 6}] [expr {$lx + 1}] [expr {$ly + 30}] -width 0 -fill #1a1426 -tags [concat $t post]
+        $c create polygon [expr {$lx - 6}] [expr {$ly - 4}] [expr {$lx + 6}] [expr {$ly - 4}] [expr {$lx + 4}] [expr {$ly + 6}] [expr {$lx - 4}] [expr {$ly + 6}] -fill $ink(lampoff) -outline #1a1426 -tags [concat $t lamp$n]
+        $c create polygon [expr {$lx - 8}] [expr {$ly - 4}] $lx [expr {$ly - 10}] [expr {$lx + 8}] [expr {$ly - 4}] -fill #1a1426 -width 0 -tags [concat $t post]
+    }
+    $c lower pc$n hero
+    paint 0
+}
+
+proc runStart {} {
+    global g h run toy W
+    array set g {state run scene 0 dark 0 frames 0 shake 0 freeze 0 msgT 150 cam 0 paused 0 auto 1}
+    set toy(music) play
+    if {[info exists toy(seed)] && [string is integer -strict $toy(seed)]} { set run(seed) $toy(seed) } else {
+        set run(seed) $run(next)
+        set run(next) [expr {$run(next) % 99999 + 1}]
+        save
+    }
+    array set run [list rs $run(seed) genX 0 top 196 count 0 segs {} lamps {} pieces {} taps {} shift 0 lit 0 press 0 crid 0]
+    array unset ::crumbR
+    foreach k {name blocks ledges lamps springs boats crumbles water} { set ::cur($k) {} }
+    foreach t [.nb tabs] { .nb forget $t }
+    .nb add .nb.s0 -text "Endless street"
+    set c .nb.s0
+    $c delete all
+    backdrop $c 0
+    # The roofs of the run come with each piece.
+    $c delete roof
+    overlay $c
+    $c itemconfigure hero -state normal
+    paint 0
+    array set h {x 30 y 189 vx 2 vy 0 ground 1 coyote 0 buffer 0 face 1 sx 1 sy 1 ride -1 wall 0}
+    while {$run(genX) < $W + 200} genPiece
+    say "Endless street" "Tap to jump. Light the lamps. Seed $run(seed)"
+}
+
+proc runStep {} {
+    global g h run toy W H
+    incr g(frames)
+    set c .nb.s0
+    set v [speedAt 0]
+    foreach p $run(pieces) { lassign $p a b pv; if {$h(x) >= $a && $h(x) < $b} { set v $pv; break } }
+    set press $run(press); set run(press) 0
+    set ev [physics h $run(segs) ::crumbR $v $press]
+    set h(vx) $v
+    foreach e $ev {
+        switch [lindex $e 0] {
+            jump { set h(sx) 0.7; set h(sy) 1.35; sfx jump; burst $h(x) [expr {$h(y) + 7}] 4 #c8b8e0 }
+            land { set h(sx) 1.35; set h(sy) 0.7; sfx land; burst $h(x) [expr {$h(y) + 7}] 4 #c8b8e0 }
+            break { sfx crash; $c itemconfigure cr[lindex $e 1] -state hidden }
+            mend { $c itemconfigure cr[lindex $e 1] -state normal }
+        }
+    }
+    # The lamps in reach light.
+    set keep {}
+    foreach l $run(lamps) {
+        lassign $l lx ly n
+        if {abs($h(x) - $lx) < 11 && abs($h(y) - 4 - $ly) < 22} {
+            incr run(lit)
+            $c itemconfigure lamp$n -fill #ffd27a
+            $c itemconfigure glow$n -state normal
+            set g(dark) [expr {max(0.0, $g(dark) - 0.18)}]
+            burst $lx $ly 16 #ffd27a 0.5
+            set g(freeze) 3; set g(shake) 3; sfx light
+            paint 0
+        } else { lappend keep $l }
+    }
+    set run(lamps) $keep
+    # The night comes faster with the distance.
+    set g(dark) [expr {min(1.0, $g(dark) + (1 + $h(x) / 8000.0) / 2400.0)}]
+    if {$g(frames) % 20 == 0} { paint 0 }
+    if {$g(dark) >= 1.0} { runOver night; return }
+    if {$h(y) > $H + 10} { runOver water; return }
+    if {$h(ground) && [incr h(step)] % 14 == 0} { sfx step }
+    # The camera keeps the hero at 140 pixels from the left.
+    set g(cam) [expr {$h(x) - 140}]
+    $c move w [expr {$run(shift) - $g(cam)}] 0
+    set run(shift) $g(cam)
+    # New pieces ahead, and the pieces behind the view go.
+    while {$run(genX) < $g(cam) + $W + 200} genPiece
+    while {[llength $run(pieces)] && [lindex $run(pieces) 0 1] < $g(cam) - 40} {
+        set n [lindex $run(pieces) 0 3]
+        $c delete pc$n
+        set run(pieces) [lrange $run(pieces) 1 end]
+    }
+    set first [lindex $run(pieces) 0 0]
+    set run(segs) [lmap s $run(segs) { if {[lindex $s 2] < $first} continue; set s }]
+    set run(lamps) [lmap l $run(lamps) { if {[lindex $l 0] < $first} continue; set l }]
+    set run(taps) [lmap t $run(taps) { if {$t < $h(x) - 20} continue; set t }]
+}
+
+proc runScore {} { expr {$::run(lit) * 10 + int($::h(x) / 10)} }
+proc runOver {why} {
+    global g run toy
+    set g(state) runover; set toy(music) ""; sfx lose
+    set score [runScore]
+    set new [expr {$score > $run(best)}]
+    if {$new} { set run(best) $score }
+    save
+    set g(shake) [expr {$why eq "water" ? 8 : 0}]
+    say [expr {$why eq "night" ? "Night fell" : "The flame went out"}] \
+        "Score $score[expr {$new ? "  new best" : "  best $run(best)"}]   seed $run(seed)   [expr {$toy(touch) ? "Tap: again" : "A: again"}]"
+    set g(msgT) 0
+    .nb.s0 itemconfigure pausemark -state hidden
+}
+
+# A host can set toy(touch) after the game starts: the title shows the
+# entry of a touch screen then.
+trace add variable toy(touch) write {apply {{args} { if {$::g(state) eq "title" && !$::g(picked)} title }}}
 title
 tick

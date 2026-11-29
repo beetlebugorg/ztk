@@ -21,6 +21,16 @@
 //               localStorage and gives it back with `toy_restore`.
 //   toy(calm)   1 when the reader turns off the screen shake. This file
 //               sets it.
+//   toy(direct) 1 when the game reads touch on its own canvas: taps,
+//               swipes, and drags with pointer bindings. Then this file
+//               shows no touch buttons, and the game gets the whole
+//               frame on a touch screen. The game sets it in its first
+//               `array set toy`, where this file also finds it in the
+//               source before the game runs.
+//   toy(touch)  1 on a touch screen (pointer: coarse). This file sets it
+//               before `toy_restore`.
+//   toy(help)   the line of the cover for a game of toy(direct) on a
+//               touch screen.
 // The game has the proc `toy_input NAME STATE`: NAME is left, right,
 // up, down, a, b, or start, and STATE is press or release. The keys,
 // the buttons of a gamepad, and the touch buttons all come here, so the
@@ -47,6 +57,10 @@ const PAD = { 0: "a", 1: "b", 9: "start", 12: "up", 13: "down", 14: "left", 15: 
 // A touch screen: the cover says tap, and the touch buttons show.
 const coarse = matchMedia("(pointer: coarse)").matches;
 const quote = (s) => "{" + String(s).replace(/[{}\\]/g, "") + "}";
+// A game that reads touch on its own canvas sets toy(direct) to 1 in its
+// first `array set toy {...}`.
+const directSource = (src) => /array set toy \{[^}]*\bdirect 1\b/.test(src ?? "");
+const PAD_KEYS = "The pad under the game moves. A and B act. Pause stops the game.";
 
 class Game {
   constructor(fig) {
@@ -80,7 +94,7 @@ class Game {
     // The cover: the first click or Enter gives the game the keys.
     const cover = (this.cover = document.createElement("div"));
     cover.className = "toy-cover";
-    const keys = coarse ? "The pad under the game moves. A and B act. Pause stops the game."
+    const keys = coarse ? PAD_KEYS
       : "Arrows or WASD move. Space or Z is A, X is B, Enter starts. Escape pauses.";
     cover.innerHTML = `<button type="button" class="toy-go"><span aria-hidden="true">▶</span> <span class="toy-go-t">${this.playText()}</span></button>
 <p class="toy-keys">${keys}</p>`;
@@ -147,6 +161,7 @@ class Game {
       Promise.resolve(this.demo?.run(true)).then(() => this.grab());
     });
     this.paint();
+    this.setDirect(directSource(this.fig.querySelector(".ld-code code")?.textContent));
     // The keys reach the game only while its input has the focus. The
     // listener is on the frame in the capture phase, so it runs before
     // the input of the window and keeps the keys from the page.
@@ -164,6 +179,13 @@ class Game {
   }
 
   paused() { return Boolean(this.demo?.paused); }
+
+  // A game of toy(direct): no touch buttons, and on a touch screen the
+  // cover gives the line of toy(help).
+  setDirect(on, help) {
+    this.fig.classList.toggle("toy-direct", on);
+    if (coarse) this.cover.querySelector(".toy-keys").textContent = on ? `${help || "Tap and drag on the game."} Pause stops the game.` : PAD_KEYS;
+  }
 
   // Full screen. The Fullscreen API shows the figure of the game on the
   // whole screen. Where the API is absent (Safari on an iPhone), the class
@@ -269,7 +291,9 @@ class Game {
     this.handle = this.h;
     this.lastSave = null;
     const saved = store.get("save:" + this.name);
-    this.eval(`set ::toy(calm) ${prefs.calm ? 1 : 0}; if {[info commands toy_restore] ne ""} {toy_restore ${quote(saved ?? "")}}`);
+    this.eval(`set ::toy(touch) ${coarse ? 1 : 0}; set ::toy(calm) ${prefs.calm ? 1 : 0}; if {[info commands toy_restore] ne ""} {toy_restore ${quote(saved ?? "")}}`);
+    const r = this.eval(`list [expr {[info exists ::toy(direct)] && $::toy(direct) eq "1"}] [expr {[info exists ::toy(help)] ? $::toy(help) : ""}]`);
+    if (r?.ok) { const [d, help] = words(r.result); this.setDirect(d === "1", help); }
   }
 
   // One read of the game in each frame while the frame is on the screen.
@@ -371,6 +395,7 @@ class Picker {
     const sum = this.fig.querySelector(".ld-more summary");
     if (sum) sum.textContent = `The code: ${game.textContent.split("\n").length - 1} lines of Tcl`;
     const toy = this.fig.toyGame;
+    toy?.setDirect(directSource(game.textContent));
     if (same && !live) return;
     if (toy) { toy.release(false); toy.name = name.slice(4); toy.handle = null; }
     const d = this.fig.ztkDemo;

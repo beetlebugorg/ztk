@@ -68,4 +68,4 @@ ztk bundle -o Lamplighter.apk --target aarch64-linux-android \
     docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
 ```
 
-The host gives the game the keys of the site. With `tk touchscreen`, it turns the screen to landscape with `-orientation`, makes the game fill the screen with `-zoom` inside `tk insets`, and places a d-pad, A, B, and Start in the margins beside the game, where each finger holds its own button through `<<TouchBegan>>` and `<<TouchEnded>>`. The game keeps its saved state in `toy.save` of `tk appdata`.
+The host gives the game the keys of the site. With `tk touchscreen`, it sets the orientation that the game gives with `-orientation`, and makes the game fill the screen with `-zoom` inside `tk insets`. Each game reads taps, swipes, and drags on its own canvas with the pointer bindings of Tk ([Touch](toys.md#touch)), so the host shows no buttons. For a game that does not read touch, the host places a d-pad, A, B, and Start in the margins beside the game, where each finger holds its own button through `<<TouchBegan>>` and `<<TouchEnded>>`. The game keeps its saved state in `toy.save` of `tk appdata`.

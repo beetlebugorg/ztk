@@ -26,6 +26,13 @@
 #   own events (<<TouchBegan>>, <<TouchMoved>>, <<TouchEnded>>), so a
 #   finger on the d-pad and a tap on A work at the same time. A finger
 #   that slides over the d-pad moves its press to the arrow under it;
+# - on a touch screen, when the game sets toy(direct) to 1 (it reads
+#   taps and drags on its own canvas), sets toy(touch) to 1 for the game,
+#   keeps the orientation that the game gives in toy(orient) (landscape,
+#   portrait, or any; landscape when unset), and makes the game fill the
+#   whole screen inside the insets with no touch buttons. The game may
+#   change its layout in a tall window: each <Configure> of `.` fits it
+#   again;
 # - gives the game its saved state with `toy_restore` and stores
 #   toy(save) at each change, in the file toy.save of `tk appdata` (the
 #   current folder on a desktop), when the app has the file commands.
@@ -54,6 +61,8 @@ namespace eval ::toyhost {
     # The button of each finger.
     variable finger
     array set finger {}
+    # 1 for a game that reads touch on its own canvas (toy(direct)).
+    variable direct 0
     variable ink {pad #2a3140 key #3b4456 lit #5d6b85 mark #e8ecf4}
 }
 
@@ -204,8 +213,10 @@ proc ::toyhost::fit {} {
     set rh [expr {[winfo reqheight .] - 2 * [. cget -pady]}]
     if {$rw <= 1 || $rh <= 1 || $w <= 1 || $h <= 1} return
     # The width of the buttons on each side, at a zoom of 1: the d-pad and
-    # A and B are 160 pixels and a gap of 8 on each side.
-    set bw 176
+    # A and B are 160 pixels and a gap of 8 on each side. A game of
+    # toy(direct) has no buttons.
+    variable direct
+    set bw [expr {$direct ? 0 : 176}]
     set nz [expr {min(($w - 2 * ($sx + $bw)) / double($rw), ($h - 2 * $sy) / double($rh))}]
     set nz [expr {round(max(0.5, min(4.0, $nz)) * 100) / 100.0}]
     # A change below 0.02 is a rounding of the size: no new zoom, so a
@@ -220,6 +231,10 @@ proc ::toyhost::fit {} {
     set py [expr {max(int(($lh - $rh) / 2), int(ceil($sy / $zoom)))}]
     if {abs($px - [. cget -padx]) > 1 || abs($py - [. cget -pady]) > 1} {
         . configure -padx $px -pady $py
+    }
+    if {$direct} {
+        after 0 {update idletasks; ::toyhost::report}
+        return
     }
     # The buttons keep their size on the screen (1 / the zoom), or shrink
     # to the margin beside the game when the zoom is at its floor of 0.5.
@@ -240,7 +255,12 @@ proc ::toyhost::fit {} {
 # the box (x y width height) of each touch button, in logical pixels.
 proc ::toyhost::report {} {
     variable zoom
+    variable direct
     set out "toyhost: zoom $zoom"
+    if {$direct} {
+        puts "$out direct [winfo width .] [winfo height .] [. cget -padx] [. cget -pady]"
+        return
+    }
     foreach w {.toyhost_pad .toyhost_ab .toyhost_start} {
         if {![winfo exists $w]} return
         append out " [winfo x $w] [winfo y $w] [winfo width $w] [winfo height $w]"
@@ -287,9 +307,16 @@ proc ::toyhost::start {} {
     }
     trace add variable ::toy(save) write ::toyhost::save
     variable touch
+    variable direct
     if {![info exists touch] && [catch {tk touchscreen} touch]} {set touch 0}
+    set direct [expr {[info exists ::toy(direct)] && $::toy(direct) eq "1"}]
     if {!$touch} return
-    wm attributes . -orientation landscape
+    set orient landscape
+    if {$direct} {
+        set ::toy(touch) 1
+        if {[info exists ::toy(orient)] && $::toy(orient) in {landscape portrait any}} { set orient $::toy(orient) }
+    }
+    wm attributes . -orientation $orient
     update idletasks
     fit
     bind . <<Insets>> {+::toyhost::later}

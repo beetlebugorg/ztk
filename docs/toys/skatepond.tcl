@@ -11,8 +11,19 @@
 # you. A pick breaks the rock in front of you. B takes back a move.
 # Each level has three stars: the flag, the flag within par, and each
 # snowflake on the way.
+#
+# Touch. The game reads its canvas itself (toy(direct) tells the host
+# that it needs no touch buttons): a swipe pushes, a tap on a square
+# skates there by the shortest chain of pushes that a search over the
+# slides finds, and a tap on the skater, or on the water or the rock in
+# front of it, uses the item of the bag. A tap that misses a square where
+# the skater can stop goes to the nearest such square within one square.
+# Undo and Restart are labels of the side panel. In a tall window the
+# side panel goes under the pond.
 
-array set toy {sfx {} music title save {} calm 0}
+array set toy {sfx {} music title save {} calm 0 direct 1 orient any}
+if {![info exists toy(touch)]} { set toy(touch) 0 }
+set toy(help) "Swipe to push. Tap a square to skate there."
 proc sfx {name} { lappend ::toy(sfx) $name }
 set T 28; set COLS 12; set ROWS 9
 
@@ -112,20 +123,42 @@ label .side.name -background $ink(bg) -foreground $ink(text) -font {TkFixedFont 
 label .side.moves -background $ink(bg) -foreground $ink(dim) -font {TkFixedFont 9 bold} -anchor w
 label .side.stars -background $ink(bg) -foreground $ink(gold) -font {TkFixedFont 10 bold} -anchor w
 label .side.bagT -text "BAG" -background $ink(bg) -foreground $ink(dim) -font {TkFixedFont 9 bold} -anchor w
-listbox .side.bag -height 5 -width 12 -activestyle none -font {TkFixedFont 10 bold} -exportselection 0 \
+listbox .side.bag -height 4 -width 12 -activestyle none -font {TkFixedFont 10 bold} -exportselection 0 \
     -selectbackground $ink(gold) -selectforeground $ink(bg) -highlightthickness 0
 label .side.hint -background $ink(bg) -foreground $ink(dim) -font {TkFixedFont 8} -anchor nw -justify left
-pack .c -side left -padx {6 4} -pady 9
-pack .side -side left -fill both -expand 1 -pady 9 -padx {0 6}
+# Undo and Restart: labels that a tap or a click works.
+frame .side.act -background $ink(bg)
+foreach {w text cmd} {undo "Undo" {toy_input b press} again "Restart" {toy_input start press}} {
+    label .side.act.$w -text $text -background #1d3150 -foreground $ink(text) -font {TkFixedFont 9 bold} -padx 4 -pady 6
+    bind .side.act.$w <ButtonPress-1> $cmd
+    pack .side.act.$w -side left -fill x -expand 1 -padx 1
+}
 pack .side.name .side.moves .side.stars .side.bagT -fill x
 pack .side.bag -fill x -pady {2 6}
+pack .side.act -side bottom -fill x
 pack .side.hint -fill both -expand 1
+# The layout: the side panel right of the pond, or under it in a tall
+# window (a phone held upright).
+proc layout {} {
+    set tall [expr {[winfo height .] > [winfo width .] * 1.15}]
+    if {[info exists ::tall] && $::tall == $tall} return
+    set ::tall $tall
+    if {$tall} {
+        pack .c -side top -padx 6 -pady {9 4}
+        pack .side -side top -fill both -expand 1 -pady {0 9} -padx 6
+    } else {
+        pack .c -side left -padx {6 4} -pady 9
+        pack .side -side left -fill both -expand 1 -pady 9 -padx {0 6}
+    }
+}
+layout
+bind . <Configure> {+if {"%W" eq "."} layout}
 bind .side.bag <<ListboxSelect>> hint
 
 array set g {state title level 0 pick 0 unlocked 1 frames 0 moves 0 shake 0 dead 0 card 0}
 set cardseq 0
 array set stars {}
-array set sk {x 1 y 1 dx 0 dy 1 px 0 py 0 fx 0 fy 0 t 1 n 1 sx 1 sy 1 queue {}}
+array set sk {x 1 y 1 dx 0 dy 1 px 0 py 0 fx 0 fy 0 t 1 n 1 sx 1 sy 1 queue {} route {}}
 set undo {}
 set parts {}
 
@@ -156,10 +189,11 @@ proc toy_input {key state} {
             switch $key {
                 up - down - left - right {
                     # A press during a slide waits for its end (the buffer).
+                    set sk(route) {}; aim {}
                     if {$sk(t) < 1} { set sk(queue) $key } else { push $key }
                 }
                 a { use }
-                b { back }
+                b { set sk(route) {}; aim {}; back }
                 start { start $g(level) }
             }
         }
@@ -260,7 +294,7 @@ proc start {n} {
         lappend grid $r
         incr y
     }
-    array set sk {dx 0 dy 1 t 1 n 1 sx 1 sy 1 queue {}}
+    array set sk {dx 0 dy 1 t 1 n 1 sx 1 sy 1 queue {} route {}}
     set sk(fx) $sk(x); set sk(fy) $sk(y)
     set undo {}; set flakes 0; set bag {}
     .side.bag delete 0 end
@@ -309,7 +343,10 @@ proc side {} {
 proc hint {} {
     set i [.side.bag curselection]
     if {$i eq ""} {
-        .side.hint configure -text "Arrows: push\nB: undo\nEnter: restart"
+        .side.hint configure -text [expr {$::toy(touch) ? "Swipe: push\nTap: skate there" : "Arrows: push\nB: undo\nEnter: restart"}]
+    } elseif {$::toy(touch)} {
+        set item [.side.bag get $i]
+        .side.hint configure -text [expr {$item eq "Plank" ? "Tap the water\nin front: plank" : "Tap the rock\nin front: break"}]
     } else {
         set item [.side.bag get $i]
         .side.hint configure -text [expr {$item eq "Plank" ? "A: lay the plank\non the water\nin front of you." : "A: break the rock\nin front of you."}]
@@ -434,6 +471,9 @@ proc tick {} {
         if {$sk(t) >= 1} { arrive }
     } elseif {$sk(queue) ne "" && $g(state) eq "play"} {
         set k $sk(queue); set sk(queue) {}; push $k
+    } elseif {[llength $sk(route)] && $g(state) eq "play"} {
+        set k [lindex $sk(route) 0]; set sk(route) [lrange $sk(route) 1 end]; push $k
+        if {![llength $sk(route)]} { after 300 {aim {}} }
     }
     if {$g(state) eq "dead" && [incr g(dead)] > 50} { back }
     draw
@@ -461,7 +501,7 @@ proc arrive {} {
             save
             set g(state) clear; set toy(music) ""; sfx win
             burst [expr {$sk(x) * $T + 14}] [expr {$sk(y) * $T + 10}] 16 #ffc93c
-            say "" "$g(moves) moves, par $par\nA: next    B: again"
+            say "" "$g(moves) moves, par $par\n[expr {$::toy(touch) ? "Tap: next   Left side: again" : "A: next    B: again"}]"
             .c itemconfigure msgbox -state normal
             stars 168 114 $got msgstar
         }
@@ -518,13 +558,13 @@ proc title {} {
     set s [expr {[info exists stars($n)] ? $stars($n) : 0}]
     .c create text 168 110 -text "◀  [expr {$n + 1}]. [lindex $levels $n 0]  ▶" -fill $ink(text) -font {TkFixedFont 11 bold} -tags title
     stars 168 136 $s title
-    .c create text 168 166 -text "A: skate      Left, Right: level" -fill $ink(dim) -font {TkFixedFont 9 bold} -tags "title blink"
+    .c create text 168 166 -text [expr {$toy(touch) ? "Tap here: skate   Tap a side: level" : "A: skate      Left, Right: level"}] -fill $ink(dim) -font {TkFixedFont 9 bold} -tags "title blink"
     .c raise sk
     .side.name configure -text "Skate Pond"
     .side.moves configure -text "[expr {$g(unlocked)}] of [llength $levels] ponds open"
     set total 0; foreach k [array names stars] { incr total $stars($k) }
     .side.stars configure -text "STARS $total/[expr {3 * [llength $levels]}]"
-    .side.hint configure -text "Ice stops only\nat snowbanks,\nrocks, and snow."
+    .side.hint configure -text "Ice stops at\nsnow and rocks."
     array set ::sk {t 1 dx 1 dy 0 sx 1 sy 1 queue {}}
 }
 proc titleTick {} {
@@ -536,6 +576,143 @@ proc titleTick {} {
     set sk(dx) [expr {-sin($a) > 0 ? 1 : -1}]
     if {$g(frames) % 40 == 0} { .c itemconfigure blink -state [expr {$g(frames) % 80 ? "hidden" : "normal"}] }
 }
+
+# Touch and the pointer. A press, a move of 16 pixels or more, and a
+# release: a swipe pushes in its way at once, and a press and a release
+# with no such move is a tap.
+array set ptr {x 0 y 0 swiped 0 down 0}
+proc ptrPress {x y} {
+    global ptr
+    array set ptr [list x $x y $y swiped 0 down 1]
+}
+proc ptrMove {x y} {
+    global ptr g
+    if {!$ptr(down) || $ptr(swiped) || $g(state) ne "play"} return
+    set dx [expr {$x - $ptr(x)}]; set dy [expr {$y - $ptr(y)}]
+    if {hypot($dx, $dy) < 16} return
+    set ptr(swiped) 1
+    toy_input [expr {abs($dx) > abs($dy) ? ($dx > 0 ? "right" : "left") : ($dy > 0 ? "down" : "up")}] press
+}
+proc ptrRelease {x y} {
+    global ptr
+    if {!$ptr(down)} return
+    set ptr(down) 0
+    if {!$ptr(swiped) && hypot($x - $ptr(x), $y - $ptr(y)) < 16} { tap $x $y }
+}
+bind .c <ButtonPress-1> {ptrPress %x %y}
+bind .c <B1-Motion> {ptrMove %x %y}
+bind .c <ButtonRelease-1> {ptrRelease %x %y}
+
+# Where a slide from x y in the way dir ends: {x y end}, with end stop,
+# snow, water, or flag, as `push` finds it.
+proc slide {x y dir} {
+    lassign [dict get {up {0 -1} down {0 1} left {-1 0} right {1 0}} $dir] dx dy
+    set end stop
+    while 1 {
+        set nx [expr {$x + $dx}]; set ny [expr {$y + $dy}]
+        set c [tile $nx $ny]
+        if {$c in {# R}} break
+        set x $nx; set y $ny
+        if {$c eq "o"} { set end water; break }
+        if {$c eq "="} { set end snow; break }
+        if {$c eq "F"} { set end flag; break }
+    }
+    list $x $y $end
+}
+
+# The squares where the skater can stop, each with its pushes from the
+# square of the skater: a search by breadth over the slides of the pond
+# as it is, so each way has the fewest pushes. A slide into the water is
+# no way, and a way ends at the flag.
+proc reach {} {
+    global sk
+    set from "$sk(x),$sk(y)"
+    set way($from) {}
+    set todo [list $from]
+    while {[llength $todo]} {
+        set next {}
+        foreach p $todo {
+            lassign [split $p ,] x y
+            if {[tile $x $y] eq "F"} continue
+            foreach dir {up down left right} {
+                lassign [slide $x $y $dir] nx ny end
+                set q "$nx,$ny"
+                if {$end eq "water" || [info exists way($q)]} continue
+                set way($q) [concat $way($p) $dir]
+                lappend next $q
+            }
+        }
+        set todo $next
+    }
+    array get way
+}
+
+# A tap on the pond. On the title and after the flag, the left third
+# is Left (or B), the right third Right, and the middle A.
+proc tap {x y} {
+    global g sk T COLS bag
+    set W [expr {$COLS * $T}]
+    set third [expr {$x < $W / 3.0 ? "left" : $x > $W * 2 / 3.0 ? "right" : "middle"}]
+    switch $g(state) {
+        title { toy_input [dict get {left left right right middle a} $third] press; return }
+        clear { toy_input [expr {$third eq "left" ? "b" : "a"}] press; return }
+        play {}
+        default return
+    }
+    set tx [expr {int($x / $T)}]; set ty [expr {int($y / $T)}]
+    # The skater, or the water or the rock in front of it: select the
+    # item that fits and use it, as A does.
+    set fx [expr {$sk(x) + $sk(dx)}]; set fy [expr {$sk(y) + $sk(dy)}]
+    if {$sk(t) >= 1 && ![llength $sk(route)] && (($tx == $sk(x) && $ty == $sk(y)) || ($tx == $fx && $ty == $fy && [tile $fx $fy] in {o R}))} {
+        set i [lsearch -exact $bag [expr {[tile $fx $fy] eq "R" ? "K" : "P"}]]
+        if {$i >= 0} { .side.bag selection clear 0 end; .side.bag selection set $i; hint }
+        aim [list $fx $fy] use
+        toy_input a press
+        return
+    }
+    array set way [reach]
+    set here "$sk(x),$sk(y)"
+    set target ""
+    if {[info exists way($tx,$ty)] && "$tx,$ty" ne $here} {
+        set target "$tx,$ty"
+    } else {
+        # The nearest square in reach, within one square of the tap.
+        set best [expr {$T * 1.0}]
+        foreach q [array names way] {
+            if {$q eq $here} continue
+            lassign [split $q ,] qx qy
+            set d [expr {hypot(($qx + 0.5) * $T - $x, ($qy + 0.5) * $T - $y)}]
+            if {$d < $best} { set best $d; set target $q }
+        }
+    }
+    if {$target eq ""} { aim [list $tx $ty] none; sfx bump; return }
+    set sk(route) $way($target); set sk(queue) {}
+    aim [split $target ,] go
+    if {$g(card)} { cardOff $g(card) }
+}
+
+# The mark of a tap: a gold ring on the square where the skater goes
+# (go), a blue ring on the square of an item (use), or a red cross where
+# no way goes (none).
+proc aim {sq {kind go}} {
+    global T
+    .c delete aim
+    if {$sq eq ""} return
+    lassign $sq x y
+    set x0 [expr {$x * $T + 2}]; set y0 [expr {$y * $T + 2}]; set x1 [expr {$x0 + $T - 4}]; set y1 [expr {$y0 + $T - 4}]
+    if {$kind eq "none"} {
+        .c create line $x0 $y0 $x1 $y1 -fill #e5484d -width 3 -tags aim
+        .c create line $x0 $y1 $x1 $y0 -fill #e5484d -width 3 -tags aim
+        after 400 {.c delete aim}
+    } else {
+        .c create rectangle $x0 $y0 $x1 $y1 -outline [expr {$kind eq "go" ? "#ffc93c" : "#2f7fd0"}] -width 3 -tags aim
+        if {$kind eq "use"} { after 400 {.c delete aim} }
+    }
+    .c lower aim sk
+}
+
+# A host can set toy(touch) after the game starts: the texts change.
+trace add variable toy(touch) write {apply {{args} { if {$::g(state) eq "title"} title else hint }}}
 
 title
 tick

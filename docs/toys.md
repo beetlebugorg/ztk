@@ -10,14 +10,63 @@ Three games made with ztk. Each one runs in the page as WebAssembly, and a widge
 - The arrow keys or W, A, S, and D move. Space or Z is A, and X is B. Enter starts.
 - Escape or P pauses the game and gives the keys back to the page. The page scrolls as usual while the game has no keys.
 - A gamepad works while the game has the keys.
-- On a touch screen, tap the frame to play. A pad and the buttons A and B show under the frame, or on the frame when you hold the phone sideways. A tap on the game is a click, and a drag on it does not scroll the page.
+- On a touch screen, tap the frame to play. Each game reads taps, swipes, and drags on the game itself, so no pad or button covers the screen. The tables under [Touch](#touch) give the gestures of each game. A drag on the game does not scroll or zoom the page.
 - "Full screen" under the frame shows the game on the whole screen, at the largest size that fits. A turn of the phone keeps the game where it is. Safari on an iPhone has no full screen for a part of a page, so there the game fills the browser window, and the bars of the browser stay.
 - The sound and the music are off until you turn them on under the frame. "Shake off" turns off the screen shake and the flashes.
 - Each game keeps your open levels and your best scores in this browser only.
 
+## Touch
+
+Each game reads touch on its own canvas with Tk bindings of the pointer: `<ButtonPress-1>`, `<B1-Motion>`, and `<ButtonRelease-1>`. The same script gives the same gestures on the page, on Android, and on iOS. A click of a mouse is a tap too. A tap on the left third of a title screen goes to the level before, a tap on the right third goes to the next level, and a tap in the middle starts. The keys and a gamepad play each game as before.
+
+### Lamplighter
+
+On a touch screen the hero walks by itself, and a tap does the one action that matters: a jump. A lamp lights when the hero touches it, as with the keys, so a jump at the right place lights a high lamp. The game has two modes:
+
+- The endless run is the first entry of the title on a touch screen, and the last entry with the keys. It is one street with no end, made ahead of the view from the pieces of the levels: lamps at walking height, high lamps, gaps of water, steps up and down, and boards that break. The speed, the width of the gaps, and the speed of the night go up with the distance. The run ends when the night falls or when the hero falls into the water. The score is 10 for each lamp and 1 for each 10 pixels, and the game keeps the best score.
+- The five levels: Left and Right on the title, or a tap on a side, pick a level. On a touch screen the hero walks by itself in a level too. It turns back at the closed gate and at the left edge, so it can go back to a lamp that it missed, and it waits at a wall for a jump. A press of Left or Right gives the walk back to the keys.
+
+| Gesture | Effect |
+|---|---|
+| Tap on the street | Jump, always to the full height. |
+| Tap on the mark II at the top right | Pause. |
+| Tap while paused | Play on. A tap on the left third goes to the title. |
+| Tap after the end of a run or a level | Run again, or the next level. A tap on the left third goes to the title. |
+
+The generator of the run has a seed: a seed gives the same street on each platform. It shows the seed at the end of a run, and `set ::toy(seed) N` before a run picks one. Before the generator adds a piece of street, it runs the physics of the game over the piece for each frame of a tap, and keeps the piece only when a span of at least 8 frames (133 ms) of taps passes it, or when no tap is needed. A piece that fails becomes easier and is tried again. A piece that scrolls off the left goes with its canvas items, so the count of items stays the same over a long run. The game plays in landscape.
+
+### Skate Pond
+
+| Gesture | Effect |
+|---|---|
+| Swipe on the pond | Push the skater that way, as an arrow key does. |
+| Tap a square | Skate there by the fewest pushes. A search over the slides of the pond finds the pushes, so a tap does only what the arrow keys can do, and never ends in the water. A gold ring marks the square. |
+| Tap near a square | The squares are smaller than a finger on a phone, so a tap goes to the nearest square where the skater can stop, within one square of the tap. A red cross marks a tap with no way. |
+| Tap the skater, or the water or the rock in front of it | Use the plank or the pick, as A does. |
+| Tap an item of the bag | Select it. |
+| Tap Undo or Restart under the bag | Take back a move, or start the level again. |
+
+The game plays in landscape and in portrait. In a window that is taller than wide, the side panel goes under the pond.
+
+### Tin Moon
+
+| Gesture | Effect |
+|---|---|
+| Drag up or down on the sky | Move the burner: 110 pixels of drag go from no heat to full heat. The heat stays when the finger lifts, and a bar beside the finger shows it. |
+| Drag the scale | Move the burner, as before. |
+| Tap on the mark II at the top right | Pause. A tap plays on. |
+| Tap after a landing | The next level. A tap on the left third flies the level again. |
+| Tap after a crash | Fly the level again. |
+
+The game plays in landscape.
+
+### The contract of a host
+
+A game that reads touch on its own canvas sets `toy(direct)` to 1 in its first `array set toy`. The page and the native host then show no touch buttons, and the game gets the whole screen. The host sets `toy(touch)` to 1 on a touch screen, and the game reads it for the texts of its screens and for the walk of Lamplighter. `toy(orient)` gives the orientations of the game (`landscape`, `portrait`, or `any`) to the native host, and `toy(help)` gives the line of the cover of the page. A game with no `toy(direct)` gets the touch buttons as before.
+
 ## Play outside the page
 
-Each game runs as an app on a desktop, Android, or iOS, with no change: `docs/toys/native/NAME.tcl` sources the game and then `docs/toys/native/toyhost.tcl`, a host of the keys and of touch buttons that uses only public commands of ztk ([On phones](mobile.md#an-example-the-games-of-the-toys-page)).
+Each game runs as an app on a desktop, Android, or iOS, with no change: `docs/toys/native/NAME.tcl` sources the game and then `docs/toys/native/toyhost.tcl`, a host of the keys, of the screen, and of the saved state that uses only public commands of ztk ([On phones](mobile.md#an-example-the-games-of-the-toys-page)).
 
 ```sh
 ztk docs/toys/native/lamplighter.tcl
@@ -26,7 +75,7 @@ ztk bundle -o Lamplighter.apk --target aarch64-linux-android docs/toys/native/la
 
 ## How the games are made
 
-Each game is one Tcl script for ztk, from 400 to 600 lines. The design notes give the goals, the controls, the levels, and the checks of each game:
+Each game is one Tcl script for ztk, from 480 to 1,040 lines. The design notes give the goals, the controls, the levels, and the checks of each game:
 
 - [Lamplighter](build/lamplighter.md)
 - [Skate Pond](build/skatepond.md)

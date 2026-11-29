@@ -10,8 +10,18 @@
 # Climb or sink into the wind that you need, and land softly on the
 # lit pad. The ttk::progressbar is the fuel. Moon motes on the way are
 # extra points. Up and Down move the scale, or drag it.
+#
+# Touch. The game reads its canvas itself (toy(direct) tells the host
+# that it needs no touch buttons). A drag up or down anywhere on the sky
+# moves the burner: 110 pixels of drag go from no heat to full heat, and
+# the heat stays when the finger lifts. A bar beside the finger shows the
+# heat. A tap on the mark "II" at the top right pauses. On the title and
+# the end screens, a tap on the left third is Left (or B), on the right
+# third Right, and in the middle A.
 
-array set toy {sfx {} music title save {} calm 0}
+array set toy {sfx {} music title save {} calm 0 direct 1 orient landscape}
+if {![info exists toy(touch)]} { set toy(touch) 0 }
+set toy(help) "Drag up on the sky for more heat, down for less."
 proc sfx {name} { lappend ::toy(sfx) $name }
 set VW 420; set VH 236
 
@@ -57,7 +67,7 @@ label .side.score -background $ink(sky0) -foreground $ink(text) -font {TkFixedFo
 pack .side.score -pady 4
 set heat 0.45; set fuel 100
 
-array set g {state title level 0 pick 0 unlocked 1 frames 0 shake 0 cam 0 hold 0 motes 0 layer -1 t 0}
+array set g {state title level 0 pick 0 unlocked 1 frames 0 shake 0 cam 0 hold 0 motes 0 layer -1 t 0 paused 0}
 array set best {}
 array set b {x 80 y 180 vx 0 vy 0 temp 0.45 sway 0 swayV 0 landed 1}
 set parts {}
@@ -74,6 +84,7 @@ proc save {} { set ::toy(save) [list unlocked $::g(unlocked) best [array get ::b
 proc toy_input {key state} {
     global g
     set on [expr {$state eq "press"}]
+    if {$g(paused)} { if {$on} { unpause }; return }
     switch $g(state) {
         title {
             if {!$on} return
@@ -180,7 +191,7 @@ proc world {} {
     .c create oval 0 0 1 1 -width 0 -fill #ffcf5c -state hidden -tags "bal bflame"
     for {set k 0} {$k < 18} {incr k} { .c create rectangle -9 -9 -8 -8 -width 0 -fill #ffcf5c -tags "part p$k" }
     set g(motes) 0
-    set g(skyX) 0
+    set g(skyX) 0; set g(msgX) 0
 }
 proc mixc {a b t} {
     scan $a #%2x%2x%2x r1 g1 b1; scan $b #%2x%2x%2x r2 g2 b2
@@ -198,7 +209,8 @@ proc start {n} {
     set streaks {}
     for {set k 0} {$k < 26} {incr k} { lappend streaks [list [expr {rand() * $::VW}] [expr {10 + rand() * 190}]] }
     .side.score configure -text "[expr {$n + 1}]/5"
-    say [level name] "Up: more heat. Land on the green pad."
+    say [level name] [expr {$toy(touch) ? "Drag up: more heat. Land on the green pad." : "Up: more heat. Land on the green pad."}]
+    pauseMark
 }
 
 proc say {a b2} {
@@ -224,6 +236,7 @@ proc burst {x y n color {vy 0}} {
 proc tick {} {
     global g
     after 16 tick
+    if {$g(paused)} return
     incr g(frames)
     if {$g(state) eq "title"} { titleTick; draw; return }
     if {$g(state) eq "play"} { step }
@@ -291,7 +304,7 @@ proc crash {} {
     set g(state) crashed; set toy(music) ""
     sfx crash; set g(shake) 12
     burst $b(x) [expr {$b(y) - 20}] 18 #f2a541
-    say "Too fast" "Touch down slowly.  A: try again"
+    say "Too fast" "Touch down slowly.  [expr {$toy(touch) ? "Tap: try again" : "A: try again"}]"
 }
 proc landed {} {
     global g b fuel best toy
@@ -303,7 +316,7 @@ proc landed {} {
     save
     set g(state) landed; set toy(music) ""; sfx win
     burst $b(x) [expr {$b(y) - 30}] 16 #6fd3a8
-    say "Delivered: $score" "[expr {$new ? "New best" : "Best $best($n)"}].  A: next   B: again"
+    say "Delivered: $score" "[expr {$new ? "New best" : "Best $best($n)"}].  [expr {$toy(touch) ? "Tap: next   Left side: again" : "A: next   B: again"}]"
 }
 
 proc draw {} {
@@ -321,6 +334,7 @@ proc draw {} {
     .c move far [expr {$d * 0.5}] 0
     set g(skyX) $cx
     .c move msg [expr {$cx - [expr {[info exists g(msgX)] ? $g(msgX) : $cx}]}] 0
+    .c move pausemark [expr {$cx - [expr {[info exists g(msgX)] ? $g(msgX) : $cx}]}] 0
     set g(msgX) $cx
     # The streaks of wind.
     set out {}; set k 0
@@ -379,7 +393,7 @@ proc title {} {
     .c create text 210 70 -text "TIN MOON" -fill $ink(text) -font {TkFixedFont 26 bold} -tags title
     .c create text 210 104 -text "◀  [expr {$lv + 1}]. [lindex $::levels $lv 0]  ▶" -fill $ink(text) -font {TkFixedFont 11 bold} -tags title
     .c create text 210 124 -text [expr {[info exists best($lv)] ? "best $best($lv)" : "not flown yet"}] -fill $ink(dim) -font {TkFixedFont 9} -tags title
-    .c create text 210 222 -text "A: fly     Left, Right: level" -fill $ink(dim) -font {TkFixedFont 9 bold} -tags "title blink"
+    .c create text 210 222 -text [expr {$toy(touch) ? "Tap here: fly     Tap a side: level" : "A: fly     Left, Right: level"}] -fill $ink(dim) -font {TkFixedFont 9 bold} -tags "title blink"
     .side.score configure -text "[expr {$g(unlocked)}]/5"
 }
 proc titleTick {} {
@@ -390,6 +404,77 @@ proc titleTick {} {
     set ::heat [expr {0.5 + 0.3 * sin($g(frames) * 0.03)}]
     if {$g(frames) % 40 == 0} { .c itemconfigure blink -state [expr {$g(frames) % 80 ? "hidden" : "normal"}] }
 }
+
+# Touch and the pointer: a drag moves the burner, and a press and a
+# release with no drag is a tap.
+array set ptr {x 0 y 0 heat 0 dragged 0 down 0}
+proc ptrPress {x y} {
+    global ptr heat
+    array set ptr [list x $x y $y heat $heat dragged 0 down 1]
+}
+proc ptrMove {x y} {
+    global ptr g heat
+    if {!$ptr(down) || $g(state) ne "play" || $g(paused)} return
+    if {!$ptr(dragged) && abs($y - $ptr(y)) < 8} return
+    set ptr(dragged) 1
+    set heat [expr {max(0.0, min(1.0, $ptr(heat) + ($ptr(y) - $y) / 110.0))}]
+    gauge $x
+}
+proc ptrRelease {x y} {
+    global ptr
+    if {!$ptr(down)} return
+    set ptr(down) 0
+    .c delete gauge
+    if {!$ptr(dragged) && hypot($x - $ptr(x), $y - $ptr(y)) < 12} { tap $x $y }
+}
+bind .c <ButtonPress-1> {ptrPress %x %y}
+bind .c <B1-Motion> {ptrMove %x %y}
+bind .c <ButtonRelease-1> {ptrRelease %x %y}
+
+# The bar of the heat beside the finger, at x in the view.
+proc gauge {x} {
+    global heat
+    .c delete gauge
+    set cx [expr {[.c canvasx 0] + min(max($x - 34, 12), $::VW - 12)}]
+    .c create rectangle [expr {$cx - 5}] 40 [expr {$cx + 5}] 200 -outline #f1ead8 -width 1 -fill #0d1726 -tags gauge
+    .c create rectangle [expr {$cx - 4}] [expr {200 - 159 * $heat}] [expr {$cx + 4}] 199 -width 0 -fill #f2a541 -tags gauge
+}
+
+# The mark of the pause at the top right of the view.
+proc pauseMark {} {
+    .c delete pausemark
+    if {!$::toy(touch)} return
+    set x [expr {$::g(skyX) + $::VW - 22}]
+    .c create rectangle $x 8 [expr {$x + 4}] 22 -width 0 -fill #8fa3bf -tags pausemark
+    .c create rectangle [expr {$x + 8}] 8 [expr {$x + 12}] 22 -width 0 -fill #8fa3bf -tags pausemark
+}
+
+proc tap {x y} {
+    global g VW
+    set third [expr {$x < $VW / 3.0 ? "left" : $x > $VW * 2 / 3.0 ? "right" : "middle"}]
+    if {$g(paused)} { unpause; return }
+    switch $g(state) {
+        title { toy_input [dict get {left left right right middle a} $third] press }
+        play { if {$x > $VW - 60 && $y < 40} { pause } }
+        landed { toy_input [expr {$third eq "left" ? "b" : "a"}] press }
+        crashed { toy_input a press }
+    }
+}
+proc pause {} {
+    global g VW
+    set g(paused) 1
+    set x [expr {[.c canvasx 0] + $VW / 2}]
+    .c create rectangle [expr {$x - 150}] 74 [expr {$x + 150}] 136 -width 1 -outline #2f4770 -fill #0d1726 -tags pausebox
+    .c create text $x 98 -text "Paused" -fill #f1ead8 -font {TkFixedFont 15 bold} -tags pausebox
+    .c create text $x 122 -text "Tap to fly on" -fill #8fa3bf -font {TkFixedFont 9 bold} -tags pausebox
+}
+proc unpause {} {
+    set ::g(paused) 0
+    .c delete pausebox
+}
+
+# A host can set toy(touch) after the game starts: the texts change.
+trace add variable toy(touch) write {apply {{args} { if {$::g(state) eq "title"} title }}}
 
 title
 tick
