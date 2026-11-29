@@ -151,16 +151,20 @@ check((await value("scrollY")) > y2, "after Escape the arrow keys scroll the pag
 // The other games of the picker.
 for (const name of ["skatepond", "tinmoon"]) {
   await value(`document.querySelector('.toy-pick button[data-game="toy-${name}"]').click()`);
-  for (let i = 0; i < 100 && (await value(`${fig}.dataset.name`)) !== `toy-${name}`; i++) await wait(100);
-  for (let i = 0; i < 100 && !(await value(`${fig}.classList.contains("toy-active")`)); i++) await wait(100);
-  await wait(1500);
-  check(await state() === "title", `${name} starts on its title screen`);
-  await press("Enter");
-  await wait(800);
-  check(await state() === "play", `Enter starts ${name}`);
   // The waits read the game, so a slow host only makes the run longer.
   const until = async (expr, ms = 15000) => { for (let t = 0; t < ms && !(await value(expr)); t += 100) await wait(100); };
   const tcl = (script) => `${fig}.ztkDemo.h.eval(${JSON.stringify(script)}).result`;
+  // The new game is in the frame when the window runs its script (a proc
+  // of its generator exists), the page reads that window (toyGame.handle),
+  // and the game has the keys. A key before that goes to the old window
+  // or to no game.
+  const own = name === "skatepond" ? "gen::pond" : "gen::sky";
+  await until(`${fig}.classList.contains("toy-active") && ${fig}.toyGame.handle === ${fig}.ztkDemo.h && ${tcl(`info commands ${own}`)} === "${own}"`, 60000);
+  await until(`${tcl("set g(state)")} === "title"`, 5000);
+  check(await state() === "title", `${name} starts on its title screen`);
+  await press("Enter");
+  await until(`${tcl("set g(state)")} === "play"`, 5000);
+  check(await state() === "play", `Enter starts ${name}`);
   if (name === "skatepond") {
     await press("ArrowDown");
     await until(`${tcl("expr {$sk(t) >= 1}")} === "1"`);
