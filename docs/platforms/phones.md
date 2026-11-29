@@ -198,7 +198,7 @@ The system can end the process of an app in the background with no event. The ne
 
 ### Where to save
 
-`tk appdata` gives a writable folder of the app, and the file commands reach it. On a desktop it gives an empty string. The app copies its files from `ztk bundle` into this folder at each start. So save data in a file with a name of its own, and not in a file of the app.
+`tk appdata` gives a writable folder of the app, as the file commands name it. In an app of `ztk bundle`, that folder is the root folder of the file commands, so `tk appdata` gives `/`. On a desktop it gives an empty string. The app copies its files from `ztk bundle` into this folder at each start. So save data in a file with a name of its own, and not in a file of the app.
 
 ```tcl
 set ::count 0
