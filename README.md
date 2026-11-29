@@ -33,6 +33,7 @@ Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on th
 #### Write it once
 
 - **[One script, every screen.](https://beetlebug.org/ztk/platforms/phones/)** The same Tk script runs on Linux, macOS, Windows, the web, iOS, and Android.
+- **[Native controls on phones.](https://beetlebug.org/ztk/platforms/ios/)** On iOS and Android, a script builds its screens from the views of the system: navigation stacks, lists, tabs, pickers, and alerts. The Tk widgets work there too.
 - **[A modern look.](https://beetlebug.org/ztk/styling/)** A CSS stylesheet styles each widget, in light and dark.
 - **[Fast.](https://beetlebug.org/ztk/performance/)** In `zig build bench`, a frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile.
 - **[Other languages.](https://beetlebug.org/ztk/wasm-apps/)** An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.
