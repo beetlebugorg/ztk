@@ -121,6 +121,8 @@ pub const Widget = struct {
     container_data: ?*anyopaque = null,
     /// The data of `pack` for this widget (`*pack.Entry`), and of `place` (`*place.Entry`).
     pack_data: ?*anyopaque = null,
+    /// The data of `flex` for this widget (`*flex.Entry`).
+    flex_data: ?*anyopaque = null,
     place_data: ?*anyopaque = null,
     /// The widgets that `place` puts in this widget, oldest first.
     placed: std.ArrayListUnmanaged(*Widget) = .empty,

@@ -33,7 +33,7 @@ ztk::class .go add big
 
 ## Properties
 
-`color`, `background` (a color or a `linear-gradient`), `border`, `border-radius`, `border-style` (with `raised`, `sunken`, `groove`, and `ridge`), `padding`, `font-family`, `font-size`, `opacity`, `box-shadow`, `outline`, `min-width`, `min-height`, `caret-color`, `cursor`, `text-align`, `transition`, and `animation`. The geometry managers do the layout, so `display`, `margin`, `flex`, and `grid` are not in the subset.
+`color`, `background` (a color or a `linear-gradient`), `border`, `border-radius`, `border-style` (with `raised`, `sunken`, `groove`, and `ridge`), `padding`, `font-family`, `font-size`, `opacity`, `box-shadow`, `outline`, `min-width`, `min-height`, `caret-color`, `cursor`, `text-align`, `transition`, and `animation`. `display: flex` and the flex properties lay out the children of a container ([Flex layout](flex.md)). `grid` is not in the subset.
 
 The modern theme sets the variables `--bg`, `--fg`, `--muted`, `--accent`, `--accent-fg`, `--accent-hover`, `--border`, `--field-bg`, `--radius`, and `--shadow`. Set them on `:root` to change the colors of each widget at once.
 

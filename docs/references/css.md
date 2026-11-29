@@ -20,6 +20,8 @@ Each specification is a W3C document. https://www.w3.org/Style/CSS/
 | CSS Animations Level 1 | `@keyframes`, `animation`, the count, the direction, and the fill mode |
 | CSS Easing Functions Level 1 | `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier()`, and `steps()` with its jump positions |
 | The damped harmonic oscillator of classical mechanics | The closed form of the motion of `spring()`, a ztk timing function that CSS does not have |
+| CSS Flexible Box Layout Module Level 1 | The `flex` geometry manager and the flex properties: the order, the lines, the flexible lengths of section 9.7 with the freeze loop, the cross sizes, and the alignment. `src/flex_solve.zig` is new code from the text of the specification |
+| CSS Box Alignment Module Level 3 | `gap`, `row-gap`, `column-gap`, and the keywords `start` and `end` |
 | Media Queries Level 5 | `prefers-color-scheme` |
 | WCAG 2 | The contrast ratio of the scene checks |
 

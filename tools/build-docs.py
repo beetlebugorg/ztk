@@ -184,6 +184,7 @@ PAGES = [
     ("docs/games/tinmoon/bot.md", "toys/tinmoon/bot/", "Learn with games", "4. A bot proves each sky"),
     ("docs/games/tinmoon/yours.md", "toys/tinmoon/yours/", "Learn with games", "5. Make it yours"),
     ("docs/styling.md", "styling/", "Guide", "Styling and themes"),
+    ("docs/flex.md", "flex/", "Guide", "Flex layout"),
     ("docs/animation.md", "animation/", "Guide", "Animation"),
     ("docs/debugging.md", "debugging/", "Guide", "Debugging"),
     ("docs/debug-a-form.md", "debugging/form/", "Guide", "Debug a form"),
@@ -203,7 +204,7 @@ PAGES = [
 # sections of the sidebar. tools/check-commands.py checks that each
 # registered command has a page and that each page has the same headings.
 COMMANDS = [
-    ("Each platform", ["ztk::has", "ztk::limit", "ztk::clock", "ztk::animate", "ztk::style", "ztk::class",
+    ("Each platform", ["ztk::has", "ztk::limit", "ztk::clock", "ztk::animate", "ztk::style", "ztk::class", "flex",
                        "ztk::tooltip", "ztk::toast", "ztk::terminal", "ztk::dnd", "tkdnd::drop_target",
                        "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::inject", "ztk::wasm::run",
                        "ztk::wasm::widget", "ztk::wasm::item", "ztk::wasm::view"]),

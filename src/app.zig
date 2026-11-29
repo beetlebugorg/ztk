@@ -669,6 +669,10 @@ pub const App = struct {
             // A widget that has no style yet does not animate.
             if (w.styled) anim.start(app, w, &old, &new, now) catch {};
             w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+            // The flex properties of an item change the layout of its container.
+            if (w.parent) |p| if (!std.meta.eql(old.flex, new.flex)) {
+                p.dirty.layout = true;
+            };
             for (w.children.items) |c| c.dirty.style = true;
             anim.keyframes(app, w, now);
         }

@@ -18,6 +18,7 @@ const paint = @import("paint.zig");
 const grid = @import("grid.zig");
 const pack = @import("pack.zig");
 const place = @import("place.zig");
+const flex = @import("flex.zig");
 const Widget = widget.Widget;
 
 pub const Manager = struct {
@@ -125,6 +126,9 @@ fn measureNode(w: *Widget) void {
     // As in Tk, a container with content, with propagation off, and with
     // no size of its own makes no request. It keeps the requested size
     // that it had when the propagation went off.
+    // A container with `display: flex` in its style manages its children
+    // with no manager before its measure.
+    flex.sync(w);
     if (size.w > 0 or size.h > 0 or !hasContent(w) or propagates(w)) setReq(w, size);
     if (w.container_manager) |m| m.measure(w);
     if (w.req.w != old.w or w.req.h != old.h) {
@@ -202,6 +206,7 @@ pub fn destroyed(w: *Widget) void {
     if (w.manager) |m| m.forget(w);
     grid.dropCell(w);
     pack.dropData(w);
+    flex.dropData(w);
     place.dropData(w);
     if (w.container_manager) |m| m.release(w);
     place.releaseContainer(w);

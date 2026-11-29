@@ -16,7 +16,7 @@ ztk="$root/zig-out/bin/ztk"
 mkdir -p "$out"
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
-for name in demo signin calculator settings dashboard gallery spreadsheet vector themes themes-classic counter; do
+for name in demo signin calculator settings dashboard gallery spreadsheet vector themes themes-classic counter flex-demo; do
     for scheme in light dark; do
         flag=""
         [ "$scheme" = dark ] && flag="--dark"
@@ -64,6 +64,22 @@ for spec in ":2:" "-1x:1:" "-tree:2:tab=tree" "-canvas:2:tab=canvas" "-menu:2:me
     done
 done
 
+# examples/flex-demo.tcl in a narrow window, where each line has one
+# card, as flex-demo-narrow-light.png and flex-demo-narrow-dark.png.
+for scheme in light dark; do
+    flag=""
+    [ "$scheme" = dark ] && flag="--dark"
+    file="$out/flex-demo-narrow-$scheme.png"
+    if ! (cd "$root/examples" && ZTK_NO_ANIMATION=1 timeout 60 "$ztk" --headless $flag --scale 2 \
+        --exit-after-frames 1 --screenshot "$file" flex-demo.tcl narrow >/dev/null 2>"$log") \
+        || grep -v -e '^frames: ' -e '^ztk: slow frame ' "$log" | grep -q .; then
+        echo "error: examples/flex-demo.tcl narrow failed:" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+    echo "wrote $file ($(wc -c <"$file") bytes)"
+done
+
 # The shot of the live snippet of the landing page: docs/site/hero.tcl in
 # a window of 360 by 240 logical pixels, as widget-hero-light.png and
 # widget-hero-dark.png.
@@ -85,7 +101,7 @@ done
 
 # The shots of the widget pages (docs/dev/widget-pages.md). A line
 # `<!-- widget: NAME; shot: SCRIPT -->` in a page of docs/widgets, in
-# docs/toys.md, or in a game tutorial of docs/games marks the next `tcl` block. The shot runs that block in a
+# docs/toys.md, in docs/flex.md, or in a game tutorial of docs/games marks the next `tcl` block. The shot runs that block in a
 # window of 360 by 240 logical pixels, runs SCRIPT, and writes widget-NAME-light.png and
 # widget-NAME-dark.png.
 snippet="$(mktemp)"
@@ -166,7 +182,7 @@ tinmoon-landed|tinmoon|480x270|start 9; flyPlan [lindex [skyOf 9] 5] 3000; frame
 tinmoon-picker|tinmoon|480x270|toy_restore {unlocked 5 best {0 1210 1 980 2 760}}; picker 5
 tinmoon-phone|tinmoon|phone 844x390|start 3; set heat 0.7; frames 200
 EOF
-for page in "$root"/docs/widgets/*.md "$root"/docs/toys.md "$root"/docs/platforms/linux/*.md "$root"/docs/games/*/*.md; do
+for page in "$root"/docs/widgets/*.md "$root"/docs/toys.md "$root"/docs/flex.md "$root"/docs/platforms/linux/*.md "$root"/docs/games/*/*.md; do
     grep -o '<!-- widget: [a-z0-9-]*' "$page" | sed 's/<!-- widget: //' | while read -r name; do
         {
             echo 'wm geometry . 360x240'

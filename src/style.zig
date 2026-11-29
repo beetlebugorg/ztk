@@ -26,6 +26,7 @@ const scene = @import("scene.zig");
 const widget_mod = @import("widget.zig");
 const Widget = widget_mod.Widget;
 const Token = @import("css/token.zig").Token;
+const flex_solve = @import("flex_solve.zig");
 
 pub const Origin = enum(u8) { base, theme, platform, option_db, ttk, app, widget };
 
@@ -108,6 +109,30 @@ pub const AnimationSpec = struct {
     fill: Fill = .none,
 };
 
+/// The properties of the flex layout (docs/flex.md). None of them
+/// inherits. A length of -1 is `auto` or `none`.
+pub const Flex = struct {
+    /// `display: flex`.
+    display: bool = false,
+    direction: flex_solve.Direction = .row,
+    wrap: flex_solve.Wrap = .nowrap,
+    justify: flex_solve.Justify = .start,
+    align_items: flex_solve.Align = .stretch,
+    align_content: flex_solve.Content = .stretch,
+    row_gap: i32 = 0,
+    column_gap: i32 = 0,
+    grow: f32 = 0,
+    shrink: f32 = 1,
+    basis: i32 = -1,
+    align_self: flex_solve.Align = .auto,
+    order: i32 = 0,
+    margin: geom.Insets = .{},
+    width: i32 = -1,
+    height: i32 = -1,
+    max_width: i32 = -1,
+    max_height: i32 = -1,
+};
+
 pub const Style = struct {
     color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     background: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
@@ -136,6 +161,7 @@ pub const Style = struct {
     caret_color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     text_align: options.Justify = .left,
     cursor: []const u8 = "default",
+    flex: Flex = .{},
 
     pub fn eql(a: *const Style, b: *const Style) bool {
         return std.meta.eql(a.*, b.*);
@@ -179,6 +205,65 @@ fn matchLess(_: void, a: Match, b: Match) bool {
     return a.decl_index < b.decl_index;
 }
 
+/// The value of an enum of `flex_solve` for a CSS keyword. `flex-start`
+/// and `start`, `flex-end` and `end`, and the dashes and the underscores
+/// of the names are the same. `normal` is `stretch` or `start`.
+pub fn flexWord(comptime E: type, word: []const u8) ?E {
+    var buf: [24]u8 = undefined;
+    if (word.len > buf.len) return null;
+    const low = std.ascii.lowerString(&buf, word);
+    for (low) |*ch| if (ch.* == '-') {
+        ch.* = '_';
+    };
+    var n: []const u8 = low;
+    if (std.mem.startsWith(u8, n, "flex_") and !std.mem.eql(u8, n, "flex_")) n = n[5..];
+    if (std.mem.startsWith(u8, n, "self_")) n = n[5..];
+    if (std.mem.eql(u8, n, "normal")) n = if (@hasField(E, "stretch")) "stretch" else "start";
+    inline for (@typeInfo(E).@"enum".field_names, 0..) |fd, i| if (std.mem.eql(u8, n, fd)) return @enumFromInt(i);
+    return null;
+}
+
+fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
+    switch (prop) {
+        .display => f.display = src.display,
+        .flex_direction => f.direction = src.direction,
+        .flex_wrap => f.wrap = src.wrap,
+        .flex_flow => {
+            f.direction = src.direction;
+            f.wrap = src.wrap;
+        },
+        .justify_content => f.justify = src.justify,
+        .align_items => f.align_items = src.align_items,
+        .align_content => f.align_content = src.align_content,
+        .align_self => f.align_self = src.align_self,
+        .gap => {
+            f.row_gap = src.row_gap;
+            f.column_gap = src.column_gap;
+        },
+        .row_gap => f.row_gap = src.row_gap,
+        .column_gap => f.column_gap = src.column_gap,
+        .flex => {
+            f.grow = src.grow;
+            f.shrink = src.shrink;
+            f.basis = src.basis;
+        },
+        .flex_grow => f.grow = src.grow,
+        .flex_shrink => f.shrink = src.shrink,
+        .flex_basis => f.basis = src.basis,
+        .order => f.order = src.order,
+        .margin => f.margin = src.margin,
+        .margin_top => f.margin.top = src.margin.top,
+        .margin_right => f.margin.right = src.margin.right,
+        .margin_bottom => f.margin.bottom = src.margin.bottom,
+        .margin_left => f.margin.left = src.margin.left,
+        .width => f.width = src.width,
+        .height => f.height = src.height,
+        .max_width => f.max_width = src.max_width,
+        .max_height => f.max_height = src.max_height,
+        else => {},
+    }
+}
+
 /// Puts each number of a style in its range.
 fn sanitize(st: *Style) void {
     const m: f32 = @floatFromInt(num.max_px);
@@ -198,6 +283,14 @@ fn sanitize(st: *Style) void {
     }
     st.min_width = num.px(st.min_width);
     st.min_height = num.px(st.min_height);
+    const f = &st.flex;
+    f.grow = num.clampF(f.grow, 0, 1e6);
+    f.shrink = num.clampF(f.shrink, 0, 1e6);
+    f.row_gap = num.px(f.row_gap);
+    f.column_gap = num.px(f.column_gap);
+    f.order = std.math.clamp(f.order, -1_000_000, 1_000_000);
+    inline for (.{ &f.basis, &f.width, &f.height, &f.max_width, &f.max_height }) |v| v.* = if (v.* < 0) -1 else num.px(v.*);
+    f.margin = .{ .top = std.math.clamp(f.margin.top, -num.max_px, num.max_px), .right = std.math.clamp(f.margin.right, -num.max_px, num.max_px), .bottom = std.math.clamp(f.margin.bottom, -num.max_px, num.max_px), .left = std.math.clamp(f.margin.left, -num.max_px, num.max_px) };
     st.padding = .{ .top = num.px(st.padding.top), .right = num.px(st.padding.right), .bottom = num.px(st.padding.bottom), .left = num.px(st.padding.left) };
 }
 
@@ -830,6 +923,7 @@ const Ctx = struct {
                 .caret_color => st.caret_color = src.caret_color,
                 .cursor => st.cursor = src.cursor,
                 .text_align => st.text_align = src.text_align,
+                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
             return;
@@ -939,8 +1033,190 @@ const Ctx = struct {
                     if (std.ascii.eqlIgnoreCase(n, "left")) st.text_align = .left else if (std.ascii.eqlIgnoreCase(n, "center")) st.text_align = .center else if (std.ascii.eqlIgnoreCase(n, "right")) st.text_align = .right;
                 }
             },
+            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height => c.applyFlex(&st.flex, d.prop, v, em),
             .custom => {},
         }
+    }
+
+    fn ident(v: []const Token) ?[]const u8 {
+        const t = trim(v);
+        if (t.len == 1 and t[0] == .ident) return t[0].ident;
+        return null;
+    }
+
+    fn number(v: []const Token) ?f32 {
+        const t = trim(v);
+        if (t.len == 1 and t[0] == .number) return t[0].number;
+        return null;
+    }
+
+    /// A length in logical pixels, or null. A percentage is no length here.
+    fn flexLength(c: Ctx, tok: Token, em: f32) ?i32 {
+        const l = css_value.parseLength(tok) orelse return null;
+        if (l.unit == .percent) return null;
+        return num.pxRound(c.lengthPx(l, em));
+    }
+
+    /// A length, or -1 for the keyword `kw`.
+    fn lengthOr(c: Ctx, v: []const Token, em: f32, kw: []const []const u8) ?i32 {
+        const t = trim(v);
+        if (t.len != 1) return null;
+        if (t[0] == .ident) {
+            for (kw) |k| if (std.ascii.eqlIgnoreCase(t[0].ident, k)) return -1;
+            return null;
+        }
+        const n = c.flexLength(t[0], em) orelse return null;
+        return @max(n, 0);
+    }
+
+    fn applyFlex(c: Ctx, f: *Flex, prop: css_parse.Prop, v: []const Token, em: f32) void {
+        switch (prop) {
+            .display => if (ident(v)) |n| {
+                f.display = std.ascii.eqlIgnoreCase(n, "flex");
+            },
+            .flex_direction => if (ident(v)) |n| if (flexWord(flex_solve.Direction, n)) |x| {
+                f.direction = x;
+            },
+            .flex_wrap => if (ident(v)) |n| if (flexWord(flex_solve.Wrap, n)) |x| {
+                f.wrap = x;
+            },
+            .flex_flow => {
+                var dir = f.direction;
+                var wrap = f.wrap;
+                for (trim(v)) |tk| switch (tk) {
+                    .whitespace => {},
+                    .ident => |n| if (flexWord(flex_solve.Direction, n)) |x| {
+                        dir = x;
+                    } else if (flexWord(flex_solve.Wrap, n)) |x| {
+                        wrap = x;
+                    } else return,
+                    else => return,
+                };
+                f.direction = dir;
+                f.wrap = wrap;
+            },
+            .justify_content => if (ident(v)) |n| if (flexWord(flex_solve.Justify, n)) |x| {
+                f.justify = x;
+            },
+            .align_items => if (ident(v)) |n| if (flexWord(flex_solve.Align, n)) |x| {
+                if (x != .auto) f.align_items = x;
+            },
+            .align_self => if (ident(v)) |n| if (flexWord(flex_solve.Align, n)) |x| {
+                f.align_self = x;
+            },
+            .align_content => if (ident(v)) |n| if (flexWord(flex_solve.Content, n)) |x| {
+                f.align_content = x;
+            },
+            .gap => {
+                var out: [2]i32 = undefined;
+                var k: usize = 0;
+                for (trim(v)) |tk| {
+                    if (tk == .whitespace) continue;
+                    if (k == 2) return;
+                    out[k] = @max(c.flexLength(tk, em) orelse return, 0);
+                    k += 1;
+                }
+                if (k == 0) return;
+                f.row_gap = out[0];
+                f.column_gap = if (k == 2) out[1] else out[0];
+            },
+            .row_gap => if (c.lengthOr(v, em, &.{"normal"})) |n| {
+                f.row_gap = @max(n, 0);
+            },
+            .column_gap => if (c.lengthOr(v, em, &.{"normal"})) |n| {
+                f.column_gap = @max(n, 0);
+            },
+            .flex => c.applyFlexShorthand(f, v, em),
+            .flex_grow => if (number(v)) |n| {
+                if (n >= 0) f.grow = n;
+            },
+            .flex_shrink => if (number(v)) |n| {
+                if (n >= 0) f.shrink = n;
+            },
+            .flex_basis => if (c.lengthOr(v, em, &.{ "auto", "content" })) |n| {
+                f.basis = n;
+            },
+            .order => if (number(v)) |n| {
+                if (n == @trunc(n)) f.order = @intFromFloat(num.clampF(n, -1_000_000, 1_000_000));
+            },
+            .margin => {
+                const sides = css_value.parseSides(v) orelse return;
+                var m: [4]i32 = undefined;
+                for (sides, &m) |l, *o| {
+                    if (l.unit == .percent) return;
+                    o.* = num.pxRound(c.lengthPx(l, em));
+                }
+                f.margin = .{ .top = m[0], .right = m[1], .bottom = m[2], .left = m[3] };
+            },
+            .margin_top, .margin_right, .margin_bottom, .margin_left => {
+                const t = trim(v);
+                if (t.len != 1) return;
+                const n = c.flexLength(t[0], em) orelse return;
+                switch (prop) {
+                    .margin_top => f.margin.top = n,
+                    .margin_right => f.margin.right = n,
+                    .margin_bottom => f.margin.bottom = n,
+                    else => f.margin.left = n,
+                }
+            },
+            .width => if (c.lengthOr(v, em, &.{"auto"})) |n| {
+                f.width = n;
+            },
+            .height => if (c.lengthOr(v, em, &.{"auto"})) |n| {
+                f.height = n;
+            },
+            .max_width => if (c.lengthOr(v, em, &.{"none"})) |n| {
+                f.max_width = n;
+            },
+            .max_height => if (c.lengthOr(v, em, &.{"none"})) |n| {
+                f.max_height = n;
+            },
+            else => {},
+        }
+    }
+
+    /// `flex: none | auto | <grow> <shrink>? || <basis>`. One number
+    /// alone sets the basis to 0.
+    fn applyFlexShorthand(c: Ctx, f: *Flex, v: []const Token, em: f32) void {
+        if (ident(v)) |n| {
+            if (std.ascii.eqlIgnoreCase(n, "none")) {
+                f.grow = 0;
+                f.shrink = 0;
+            } else if (std.ascii.eqlIgnoreCase(n, "auto") or std.ascii.eqlIgnoreCase(n, "content")) {
+                f.grow = 1;
+                f.shrink = 1;
+            } else return;
+            f.basis = -1;
+            return;
+        }
+        var nums: [2]f32 = .{ 0, 1 };
+        var n_nums: usize = 0;
+        var basis: ?i32 = null;
+        for (trim(v)) |tk| switch (tk) {
+            .whitespace => {},
+            .number => |n| {
+                // A 0 after two factors is the basis.
+                if (n < 0) return;
+                if (n_nums == 2) {
+                    if (n == 0 and basis == null) basis = 0 else return;
+                } else {
+                    nums[n_nums] = n;
+                    n_nums += 1;
+                }
+            },
+            .ident => |n| {
+                if (basis != null or !(std.ascii.eqlIgnoreCase(n, "auto") or std.ascii.eqlIgnoreCase(n, "content"))) return;
+                basis = -1;
+            },
+            else => {
+                if (basis != null) return;
+                basis = @max(c.flexLength(tk, em) orelse return, 0);
+            },
+        };
+        if (n_nums == 0 and basis == null) return;
+        f.grow = if (n_nums > 0) nums[0] else 1;
+        f.shrink = if (n_nums > 1) nums[1] else 1;
+        f.basis = basis orelse 0;
     }
 
     fn single(c: Ctx, v: []const Token) ?css_value.Length {
