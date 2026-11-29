@@ -103,7 +103,7 @@ $field configure -accessory {Next Done} -accessorycommand {apply {{view label} {
 $field tapAccessory 0
 check textfield-tap {set ::fieldLabel} Next
 $field configure -accessory {}
-# The example of text input in docs/commands/ios.md.
+# The example of docs/commands/ios/textview.md.
 set docView [$s add textview -text "A note" -accessory {Indent Done} \
     -accessorycommand {apply {{view label} {if {$label eq "Done"} {$view blur}; set ::docLabel $label}}}]
 $docView focus
@@ -215,6 +215,75 @@ checkError alert-nobutton {ztk::ios::alert -buttons {}} {an alert needs a button
 checkError alert-button-style {ztk::ios::alert -buttons {{Go loud}}} {bad button style "loud": *}
 check alert-objects-freed {llength [info class instances ztk::ios::Alert]} 0
 set closedLog {}
+
+# Search and reorder: a list of five names.
+oo::class create Names {
+    superclass ztk::ios::ListScreen
+    variable all shown
+    constructor {} {
+        set all {Ada Alan Grace Linus Barbara}
+        set shown $all
+        next -title Names -search 1
+    }
+    method rows {section} { llength $shown }
+    method cell {section row cell} { $cell configure -text [lindex $shown $row] }
+    method search {text} {
+        set shown [lsearch -all -inline -nocase -glob $all *$text*]
+        my reload
+    }
+    method movable {section row} { return 1 }
+    method move {fs fr ts tr} {
+        set item [lindex $all $fr]
+        set all [linsert [lreplace $all $fr $fr] $tr $item]
+        set shown $all
+    }
+    method shown {} { return $shown }
+}
+set names [Names new]
+check search-on {$names cget -search} 1
+$names invokeSearch al
+check search-filter {$names shown} {Alan}
+check search-text {$names searchText} al
+$names invokeSearch ""
+check search-clear {llength [$names shown]} 5
+$names configure -editing 1
+check editing-on {$names cget -editing} 1
+check movable {ztk::ios::_query [$names _handle] movable 0 2} 1
+$names invokeMove 0 2 0 0
+check move {$names shown} {Grace Ada Alan Linus Barbara}
+$names configure -editing 0 -search 0
+check editing-off {$names cget -editing} 0
+$names destroy
+# The search and the reorder of docs/platforms/ios/features.md.
+oo::class create DocNames {
+    superclass ztk::ios::ListScreen
+    variable all shown
+    constructor {} {
+        set all {Ada Alan Grace Linus}
+        set shown $all
+        next -title Names -search 1 -editing 1
+    }
+    method rows {section} { llength $shown }
+    method cell {section row cell} { $cell configure -text [lindex $shown $row] }
+    method search {text} {
+        set shown [lsearch -all -inline -nocase -glob $all *$text*]
+        my reload
+    }
+    method movable {section row} { expr {[llength $shown] == [llength $all]} }
+    method move {fromSection fromRow toSection toRow} {
+        set name [lindex $all $fromRow]
+        set all [linsert [lreplace $all $fromRow $fromRow] $toRow $name]
+        set shown $all
+    }
+    method shown {} { return $shown }
+}
+set docNames [DocNames new]
+$docNames invokeMove 0 3 0 1
+check doc-names-move {$docNames shown} {Ada Linus Alan Grace}
+$docNames invokeSearch gr
+check doc-names-search {$docNames shown} {Grace}
+check doc-names-movable {ztk::ios::_query [$docNames _handle] movable 0 0} 0
+$docNames destroy
 
 # The example of docs/commands/ios/listscreen.md, with select.
 oo::class create DocFruit {
