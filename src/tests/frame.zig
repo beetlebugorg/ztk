@@ -105,7 +105,7 @@ test "wm: title, geometry, protocol, and state" {
     try t.expectEqualStrings("1 1", try h.eval("wm minsize ."));
     try t.expectEqualStrings("1 1", try h.eval("wm resizable ."));
     try t.expectEqualStrings("ztk", try h.eval("tk windowingsystem"));
-    try t.expectEqualStrings("unknown or ambiguous subcommand \"bogus\": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem", try h.evalError("tk bogus"));
+    try t.expectEqualStrings("unknown or ambiguous subcommand \"bogus\": must be appname, busy, caret, fontchooser, inactive, insets, scaling, useinputmethods, or windowingsystem", try h.evalError("tk bogus"));
 }
 
 test "wm: a close event runs the protocol script, or deletes ." {

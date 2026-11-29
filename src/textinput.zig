@@ -6,7 +6,10 @@
 //! widget: the caret position is known only to the paint code of the
 //! entry. `preedit` keeps the composition text of the last `preedit`
 //! event and the widget that had the focus then, for a widget that draws
-//! it. A `commit` event becomes key events in `dispatch.zig`.
+//! it. A `commit` event becomes key events in `dispatch.zig`. For a
+//! backend with `textContext` (a soft keyboard), `sync` also gives the
+//! text around the insert cursor, from the `get` and `index insert` of
+//! the widget, when it changed.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -23,6 +26,8 @@ pub const State = struct {
     preedit: std.ArrayListUnmanaged(u8) = .empty,
     preedit_caret: u32 = 0,
     preedit_widget: ?*Widget = null,
+    /// The hash of the last text of `textContext`, with its widget.
+    context_hash: u64 = 0,
 
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
         s.preedit.deinit(gpa);
@@ -64,12 +69,70 @@ pub fn sync(app: *App) void {
         return;
     }
     const target = win orelse return;
+    syncContext(app, f.?, target);
     const rect = boxInWindow(f.?);
     if (s.on and s.win == @as(*const anyopaque, target) and std.meta.eql(s.rect, rect)) return;
     // The input method of the window that had it before goes off first.
     if (s.on) if (s.win) |old| if (old != @as(*const anyopaque, target)) app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
-    s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget };
+    s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget, .context_hash = s.context_hash };
     app.platform.textInput(target, true, rect);
+}
+
+/// The text of a script of the widget command, in `buf`, or null on an
+/// error. The script runs at the global level, as a callback does, and
+/// leaves the result of the interp as it was.
+fn evalText(app: *App, script: []const u8, buf: []u8) ?[]const u8 {
+    const it = app.it;
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    const saved_result = it.result;
+    it.frame = &it.global;
+    it.ns = "";
+    app.enter();
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+        it.result = saved_result;
+        app.leave();
+    }
+    const v = it.eval(script) catch return null;
+    const text = it.str(v) catch return null;
+    const n = @min(text.len, buf.len);
+    @memcpy(buf[0..n], text[0..n]);
+    return buf[0..n];
+}
+
+/// Gives a backend with `textContext` the text around the insert cursor
+/// of the focused text widget, up to 256 characters on each side, when
+/// it changed.
+fn syncContext(app: *App, w: *Widget, target: *@import("platform/platform.zig").Window) void {
+    if (!app.platform.hasTextContext()) return;
+    const s = &app.text_input;
+    const a = app.gpa;
+    const p = w.path;
+    const is_text = std.mem.eql(u8, w.class.role, "text area");
+    const before_script = (if (is_text)
+        std.fmt.allocPrint(a, "{{{s}}} get {{insert - 256 chars}} insert", .{p})
+    else
+        std.fmt.allocPrint(a, "string range [{{{s}}} get] [expr {{max(0, [{{{s}}} index insert] - 256)}}] [expr {{[{{{s}}} index insert] - 1}}]", .{ p, p, p })) catch return;
+    defer a.free(before_script);
+    const after_script = (if (is_text)
+        std.fmt.allocPrint(a, "{{{s}}} get insert {{insert + 256 chars}}", .{p})
+    else
+        std.fmt.allocPrint(a, "string range [{{{s}}} get] [{{{s}}} index insert] [expr {{[{{{s}}} index insert] + 255}}]", .{ p, p, p })) catch return;
+    defer a.free(after_script);
+    var bb: [1024]u8 = undefined;
+    var ab: [1024]u8 = undefined;
+    const before = evalText(app, before_script, &bb) orelse return;
+    const after = evalText(app, after_script, &ab) orelse return;
+    var h = std.hash.Wyhash.init(@intFromPtr(w));
+    h.update(before);
+    h.update(&.{0});
+    h.update(after);
+    const sum = h.final();
+    if (s.context_hash == sum) return;
+    s.context_hash = sum;
+    app.platform.textContext(target, before, after);
 }
 
 /// Keeps the composition text of a `preedit` event for the widget with the focus.

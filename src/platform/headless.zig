@@ -85,6 +85,13 @@ pub const Headless = struct {
     ime_on: bool = false,
     ime_rect: geom.Rect = .{},
     ime_calls: u32 = 0,
+    /// True: the table has `textContext`, as a phone backend with a soft
+    /// keyboard. A test sets it before `platform`.
+    soft_keyboard: bool = false,
+    /// The last call of `textContext`, and the count of the calls.
+    ctx_before: std.ArrayListUnmanaged(u8) = .empty,
+    ctx_after: std.ArrayListUnmanaged(u8) = .empty,
+    ctx_calls: u32 = 0,
     /// The appearance of the system that a test sets. Null: light, with no accent.
     system: ?plat.Appearance = null,
     /// The trays: the last call of `traySet` for each, and the count of the ids.
@@ -150,7 +157,23 @@ pub const Headless = struct {
     }
 
     pub fn platform(h: *Headless) Platform {
-        return .{ .ptr = h, .vtable = &vtable, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups };
+        return .{ .ptr = h, .vtable = if (h.soft_keyboard) &vtable_soft else &vtable, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups };
+    }
+
+    /// The table of a phone backend: `textContext` for a soft keyboard.
+    const vtable_soft: Platform.VTable = blk: {
+        var v = vtable;
+        v.textContext = vTextContext;
+        break :blk v;
+    };
+
+    fn vTextContext(ptr: *anyopaque, _: *Window, before: []const u8, after: []const u8) void {
+        const h = self(ptr);
+        h.ctx_before.clearRetainingCapacity();
+        h.ctx_before.appendSlice(h.gpa, before) catch {};
+        h.ctx_after.clearRetainingCapacity();
+        h.ctx_after.appendSlice(h.gpa, after) catch {};
+        h.ctx_calls += 1;
     }
 
     pub fn deinit(h: *Headless) void {
@@ -160,6 +183,8 @@ pub const Headless = struct {
         }
         h.windows.deinit(h.gpa);
         h.queue.deinit(h.gpa);
+        h.ctx_before.deinit(h.gpa);
+        h.ctx_after.deinit(h.gpa);
         h.clip_set.deinit(h.gpa);
         for (h.trays.items) |*r| r.tooltip.deinit(h.gpa);
         h.trays.deinit(h.gpa);
@@ -887,5 +912,26 @@ pub const Headless = struct {
 
     pub fn close(h: *Headless, w: *Window) void {
         h.push(.{ .close = .{ .window = w } });
+    }
+
+    /// Queues the `touch` event of a finger, as a phone backend gives it.
+    pub fn touch(h: *Headless, w: *Window, id: u32, phase: event.TouchPhase, x: f32, y: f32) void {
+        h.push(.{ .touch = .{ .window = w, .id = id, .phase = phase, .x = x, .y = y, .time_ms = h.timeMs() } });
+    }
+
+    pub fn lifecycle(h: *Headless, state: event.Lifecycle) void {
+        h.push(.{ .lifecycle = .{ .state = state } });
+    }
+
+    pub fn insets(h: *Headless, w: *Window, safe: geom.Insets, keyboard: i32) void {
+        h.push(.{ .insets = .{ .window = w, .safe = safe, .keyboard = keyboard } });
+    }
+
+    pub fn deleteSurrounding(h: *Headless, w: *Window, before: u32, after: u32) void {
+        h.push(.{ .delete_surrounding = .{ .window = w, .before = before, .after = after } });
+    }
+
+    pub fn cursorMove(h: *Headless, w: *Window, offset: i32) void {
+        h.push(.{ .cursor_move = .{ .window = w, .offset = offset } });
     }
 };

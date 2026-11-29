@@ -101,6 +101,7 @@ PAGES = [
     ("docs/web.md", "web/", "Guide", "On the web"),
     ("docs/linux.md", "linux/", "Guide", "On Linux"),
     ("docs/windows.md", "windows/", "Guide", "On Windows"),
+    ("docs/mobile.md", "mobile/", "Guide", "On phones"),
     ("docs/macos.md", "macos/", "Guide", "On macOS"),
     ("docs/embedding.md", "embedding/", "Guide", "Embed in Zig"),
     ("docs/commands/README.md", "commands/", "Commands", "All ztk:: commands"),

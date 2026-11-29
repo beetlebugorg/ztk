@@ -30,6 +30,9 @@ pub const State = struct {
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
     iconic: bool = false,
+    /// The insets of the last `insets` event of the window (`tk insets`).
+    insets: geom.Insets = .{},
+    keyboard: i32 = 0,
     /// The values of the subcommands that the window manager of ztk
     /// stores and gives back but does not use: iconname, group,
     /// transient, attributes, and the others. The keys are static, and
@@ -382,7 +385,7 @@ fn eq(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
 
-const tk_names = "appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem";
+const tk_names = "appname, busy, caret, fontchooser, inactive, insets, scaling, useinputmethods, or windowingsystem";
 
 /// `tk scaling ?number?` and `tk windowingsystem`.
 pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -403,6 +406,17 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         return Value.empty;
+    }
+    if (eq(sub, "insets")) {
+        // `tk insets ?window?`: the parts of a toplevel under the bars of
+        // the system and the soft keyboard, from its last `insets` event.
+        if (argv.len > 3) return it.wrongArgs("tk insets ?window?");
+        const path = if (argv.len == 3) try it.str(argv[2]) else ".";
+        const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+        if (!w.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{path});
+        const st = app.wmOf(w);
+        const text = try std.fmt.allocPrint(it.alloc(), "top {d} left {d} bottom {d} right {d} keyboard {d}", .{ st.insets.top, st.insets.left, st.insets.bottom, st.insets.right, st.keyboard });
+        return .{ .str = text };
     }
     return it.fail("unknown or ambiguous subcommand \"{s}\": must be " ++ tk_names, .{sub});
 }

@@ -345,6 +345,10 @@ pub const Appearance = struct {
     dark: bool,
     /// The accent color, when the system has one.
     accent: ?geom.Color = null,
+    /// The size of text that the user chose, as a factor: the font scale
+    /// of Android, Dynamic Type of iOS. The core scales the named fonts
+    /// and the root font size of the styles with it.
+    font_scale: f32 = 1,
 };
 
 /// The pointer shapes, with the names of the CSS `cursor` property.
@@ -462,6 +466,12 @@ pub const Platform = struct {
         /// focus, or off. `rect` is the place of the text in logical pixels
         /// of the window, for the candidate window of the input method.
         textInput: ?*const fn (ptr: *anyopaque, w: *Window, on: bool, rect: geom.Rect) void = null,
+        /// The text of the focused text widget around the insert cursor,
+        /// up to 256 characters on each side, in UTF-8, after each change of the
+        /// focus, the text, or the cursor. A soft keyboard reads it for its
+        /// corrections and for `delete_surrounding` and `cursor_move`. The
+        /// strings live until the call returns.
+        textContext: ?*const fn (ptr: *anyopaque, w: *Window, before: []const u8, after: []const u8) void = null,
         /// The dark mode and the accent color of the system. A backend
         /// gives an `appearance` event when they change.
         appearance: ?*const fn (ptr: *anyopaque) Appearance = null,
@@ -768,6 +778,13 @@ pub const Platform = struct {
 
     pub fn textInput(p: Platform, w: *Window, on: bool, rect: geom.Rect) void {
         if (p.vtable.textInput) |f| f(p.ptr, w, on, rect);
+    }
+
+    pub fn hasTextContext(p: Platform) bool {
+        return p.vtable.textContext != null;
+    }
+    pub fn textContext(p: Platform, w: *Window, before: []const u8, after: []const u8) void {
+        if (p.vtable.textContext) |f| f(p.ptr, w, before, after);
     }
 
     pub fn clipboardSet(p: Platform, typ: []const u8, data: []const u8) void {

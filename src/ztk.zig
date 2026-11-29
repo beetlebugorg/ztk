@@ -126,6 +126,7 @@ test {
     _ = @import("tests/cursor.zig");
     _ = @import("tests/sysclip.zig");
     _ = @import("tests/ime.zig");
+    _ = @import("tests/mobile.zig");
     _ = @import("tests/appearance.zig");
     _ = @import("tests/tray.zig");
     _ = @import("tests/dnd.zig");
