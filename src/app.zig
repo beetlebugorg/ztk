@@ -208,6 +208,9 @@ pub const App = struct {
     font_scale: f64 = 1,
     /// The icons of `ztk::tray`.
     trays: @import("tray.zig").State = .{},
+    /// Runs an event of a native view: set by `native/command.zig` when
+    /// the backend has native views, so the core imports no command file.
+    on_native: ?*const fn (app: *App, handle: u32, kind: event.NativeEvent) void = null,
     /// The progress and the badge of `ztk::taskbar`.
     taskbar: @import("platform/platform.zig").Taskbar = .{},
     /// The shortcuts of `ztk::hotkey`.
@@ -1184,6 +1187,7 @@ pub const App = struct {
     pub fn handleEvent(app: *App, ev: event.Event) void {
         if (ev == .app_command) return app.appCommand(ev.app_command.command);
         if (ev == .lifecycle) return app.lifecycle(ev.lifecycle.state);
+        if (ev == .native) return if (app.on_native) |f| f(app, ev.native.handle, ev.native.kind);
         // A window that is gone has no events. Compare the pointer only.
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
         const top = app.topOfWindow(ev.window() orelse return) orelse return;
@@ -1223,7 +1227,7 @@ pub const App = struct {
             .thumb => |th| @import("winapi.zig").handleThumb(app, th.window, th.index),
             .drop => |dr| @import("dnd.zig").handleEvent(app, dr, top),
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
-            .app_command => {},
+            .app_command, .native => {},
         }
     }
 

@@ -116,6 +116,7 @@ pub fn register(app: *App) !void {
     app.root.?.mapped = true;
     app.root.?.geom = .{ .w = win.size.w, .h = win.size.h };
     try @import("dialogs.zig").register(app);
+    try @import("native/command.zig").register(app);
     _ = try it.eval(@embedFile("library/tk.tcl"));
 }
 

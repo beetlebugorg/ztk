@@ -89,6 +89,7 @@ src/tray.zig cmds
 src/taskbar.zig cmds
 src/recent.zig cmds
 src/macapi.zig cmds
+src/native/ cmds
 src/winapi.zig cmds
 
 # debug: `ztk::debug`, `ztk::inject`, `ztk::snapshot`, and the checks.

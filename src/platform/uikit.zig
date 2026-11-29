@@ -72,6 +72,7 @@ const Platform = plat.Platform;
 const Frame = @import("../scene.zig").Frame;
 const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
+const ios_views = @import("ios/views/views.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -178,6 +179,8 @@ pub const UIKit = struct {
     /// out with the last `poll`, and the next `poll` frees them.
     texts: std.ArrayListUnmanaged([]u8) = .empty,
     handed: usize = 0,
+    /// The native views of `ztk::ios` (`ios/views/`).
+    views: ios_views.Views = undefined,
 
     /// Gives the backend of the scene of `run`. It fails before the first
     /// scene connects, or off the main thread.
@@ -186,6 +189,7 @@ pub const UIKit = struct {
         if (scene == null) return error.NoScene;
         const a = try gpa.create(UIKit);
         a.* = .{ .gpa = gpa, .view_class = viewClass() };
+        a.views = .{ .gpa = gpa, .sink = .{ .f = sinkEvent, .ctx = a } };
         if (std.c.getenv("HOME")) |home| a.app_data = std.fmt.allocPrint(gpa, "{s}/Library/Application Support/app", .{std.mem.span(home)}) catch "";
         if (std.c.getenv("ZTK_RENDERER")) |v| pref = std.meta.stringToEnum(Pref, std.mem.span(v)) orelse .auto;
         if (std.c.getenv("ZTK_STATS")) |v| stats_on = std.mem.eql(u8, std.mem.span(v), "1");
@@ -195,6 +199,7 @@ pub const UIKit = struct {
 
     pub fn deinit(a: *UIKit) void {
         backend = null;
+        a.views.deinit();
         if (a.app_data.len > 0) a.gpa.free(a.app_data);
         for (a.texts.items) |t| a.gpa.free(t);
         a.texts.deinit(a.gpa);
@@ -274,7 +279,22 @@ pub const UIKit = struct {
         .setZoom = vSetZoom,
         .setOrientation = vSetOrientation,
         .textInput = vTextInput,
+        .native = vNative,
     };
+
+    fn sinkEvent(ctx: *anyopaque, e: Event) void {
+        self(ctx).push(e);
+    }
+
+    fn vNative(ptr: *anyopaque, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+        const a = self(ptr);
+        if (a.wins.items.len == 0) {
+            out.appendSlice(gpa, "no window") catch {};
+            return false;
+        }
+        const w = a.wins.items[0];
+        return a.views.request(gpa, w.ui_window, w.controller, args, out);
+    }
 
     fn self(ptr: *anyopaque) *UIKit {
         return @ptrCast(@alignCast(ptr));

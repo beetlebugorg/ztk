@@ -597,6 +597,12 @@ pub const Platform = struct {
         /// The tabs of a window: the tabbing mode, and the group of the
         /// windows that join one tab bar. An empty group is the default.
         macTabbing: ?*const fn (ptr: *anyopaque, w: *Window, mode: Tabbing, group: []const u8) void = null,
+        /// The native views of a phone (`ztk::ios`, docs/dev/native-mobile-ui.md).
+        /// `args` is one request of the low-level command, such as
+        /// `{new Label}` or `{set 3 text Hello}`. The backend writes the
+        /// result or the error message to `out` with `gpa`, and gives
+        /// false for an error. Only a backend with native views has it.
+        native: ?*const fn (ptr: *anyopaque, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool = null,
         /// The direct API of Windows (ztk#66): the system backdrop of a
         /// window. False when the system has none (before Windows 11 22H2).
         winBackdrop: ?*const fn (ptr: *anyopaque, w: *Window, kind: Backdrop) bool = null,

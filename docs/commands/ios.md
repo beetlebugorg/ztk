@@ -1,0 +1,245 @@
+# ztk::ios: native views of iOS
+
+The classes of `ztk::ios` make the views of UIKit from a script: a navigation stack with a navigation bar and a back button, screens, labels, buttons, switches, text fields, and stacks. Each view is the real view of iOS. It follows the dark mode, the size of text of Dynamic Type, and the safe areas with no script, and VoiceOver reads it.
+
+The namespace exists only in an app on iOS. On a desktop and in the headless build, `namespace exists ztk::ios` gives 0. Each example on this page runs in the iOS Simulator with `ztk --ios FILE` ([On iOS](../ios.md)).
+
+| Light | Dark |
+|---|---|
+| ![A Settings screen of iOS: the large title Settings, the label Name over a text field, the row Daily reminders with a switch, the blue button Save, and the gray button About](../site/shots/ios-native-settings-light.png) | ![The same screen in the dark mode of iOS](../site/shots/ios-native-settings-dark.png) |
+
+The pictures show [`examples/ios-settings.tcl`](../../examples/ios-settings.tcl), with `ztk --ios examples/ios-settings.tcl`.
+
+## The model
+
+- A **screen** (`ztk::ios::Screen`) is one page of the app. It has a column of views along the margins of the safe area. A script makes a screen with `new`, or writes a subclass with the views and the methods of its page.
+- A **navigation stack** (`ztk::ios::NavigationStack`) shows one screen at a time, with the title of the screen in a bar at the top and a back button. `push` shows a screen, and the back button or `pop` goes back.
+- A **control** (`ztk::ios::Label`, `Button`, `Switch`, `TextField`, and `Stack`) is an object with options, as a Tk widget: `configure`, `cget`, and `-command`. `add` on a screen or a stack makes a control and puts it in.
+- `ztk::ios::app root` shows a screen or a navigation stack in place of the Tk window of the app.
+
+Each object is a TclOO object. `destroy` frees its view. A screen frees the controls of its `add` calls, and a navigation stack frees its screens.
+
+A `-command` script runs in the global namespace, as a binding of Tk runs, with the object of the control appended. An error in it goes to `bgerror`, and the app goes on.
+
+```tcl
+set screen [ztk::ios::Screen new -title Hello]
+$screen add label -text "A screen of iOS."
+$screen add button -text "Tap me" -command {puts tapped}
+ztk::ios::app root [ztk::ios::NavigationStack new $screen]
+```
+
+## ztk::ios::app
+
+```tcl
+ztk::ios::app root ?OBJECT?
+```
+
+`root OBJECT` shows a screen or a navigation stack as the whole window of the app, in place of the Tk window. `root` with no object shows the Tk window again. The Tk widgets keep their state while a native root shows.
+
+| Error | When |
+|---|---|
+| `"OBJECT" is not a screen or a navigation stack` | The object is a control, or no TclOO object. |
+| `unknown or ambiguous subcommand "SUB": must be root` | The subcommand is not `root`. |
+
+## ztk::ios::NavigationStack
+
+```tcl
+ztk::ios::NavigationStack new ROOT ?-largeTitles BOOLEAN?
+```
+
+Makes a navigation stack (`UINavigationController`) with the screen `ROOT` at the bottom. The bar at the top shows the title of the top screen, large while the screen is at its top, and a back button on each screen above the root.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-largeTitles` | boolean | 1 | 1 shows the title of a screen in large type under the bar, as Settings and Mail do. 0 shows it small, in the bar. |
+
+| Method | Result | What it does |
+|---|---|---|
+| `push SCREEN` | empty | Shows `SCREEN` on top, with the slide of the system. |
+| `pop` | empty | Goes back to the screen under the top one. The screen stays until a script destroys it. |
+| `screens` | list | The screens of the stack and of each `push`, the root first. |
+| `configure`, `cget` | | As for each object, below. |
+
+`destroy` frees the stack and each screen of `screens`.
+
+| Error | When |
+|---|---|
+| `"OBJECT" is not a screen` | `ROOT` or the argument of `push` is no screen. |
+
+## ztk::ios::Screen
+
+```tcl
+ztk::ios::Screen new ?-title TEXT?
+```
+
+Makes a screen (`UIViewController`) with a column of views. The column starts at the top margin of the safe area and fills the width between the margins. Each view has the height that it needs, with 16 points between views.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-title` | text | empty | The title in the navigation bar, and the text of the back button of the screen above it. |
+
+| Method | Result | What it does |
+|---|---|---|
+| `add KIND ?OPTION VALUE ...?` | object | Makes a control of `KIND` with the options, puts it at the end of the column, and gives the object. `KIND` is `label`, `button`, `switch`, `textfield`, or `stack`. |
+| `views` | list | The controls of `add`, in their order. |
+| `push SCREEN` | empty | Shows `SCREEN` on the navigation stack of this screen. |
+| `pop` | empty | Goes back to the screen under this one. |
+| `navigationStack` | object | The navigation stack of the screen, or an empty string. |
+
+A subclass makes its views in its constructor and has a method for each action:
+
+```tcl
+oo::class create Counter {
+    superclass ztk::ios::Screen
+    variable count label
+    constructor {} {
+        next -title Counter
+        set count 0
+        set label [my add label -text "0 taps" -font largeTitle]
+        my add button -text "Add one" -command [list [self] tap]
+    }
+    method tap {button} {
+        incr count
+        $label configure -text "$count taps"
+    }
+}
+ztk::ios::app root [ztk::ios::NavigationStack new [Counter new]]
+```
+
+| Error | When |
+|---|---|
+| `bad kind "KIND": must be button, label, stack, switch, or textfield` | `add` has another kind. |
+| `the screen is not on a navigation stack` | `push` or `pop` on a screen of no stack. |
+
+## The options and methods of each object
+
+Each object of `ztk::ios` has these methods:
+
+| Method | Result | What it does |
+|---|---|---|
+| `configure ?OPTION VALUE ...?` | empty | Sets the options. |
+| `configure OPTION` | list | Gives `{OPTION DEFAULT VALUE}`. |
+| `configure` | list | Gives that list for each option. |
+| `cget OPTION` | value | Gives the value of the option. For the text of a text field and the state of a switch, it gives the value on the screen, after the changes of the user. |
+| `destroy` | empty | Frees the object and its view. |
+
+Each control (each object but a screen and a navigation stack) has these options:
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-hidden` | boolean | 0 | 1 hides the view, and a stack closes the gap. |
+| `-accessibilityLabel` | text | empty | The name that VoiceOver reads. Set it for a control with no text. |
+| `-accessibilityHint` | text | empty | What the control does, when the label does not say it. VoiceOver reads it after a pause. |
+
+| Error | When |
+|---|---|
+| `unknown option "-OPTION": must be ...` | The class has no such option. The message lists the options. |
+| `value for "-OPTION" missing` | `configure` has an option with no value. |
+| `expected boolean value but got "VALUE"` | A boolean option has another value. |
+
+## ztk::ios::Label
+
+```tcl
+ztk::ios::Label new ?OPTION VALUE ...?
+$screen add label ?OPTION VALUE ...?
+```
+
+A text (`UILabel`). The text wraps at the width of its column.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-text` | text | empty | The text. |
+| `-font` | text style | `body` | The text style of Dynamic Type: `largeTitle`, `title`, `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`, `footnote`, `caption`, or `caption2`. The size follows the setting of the system. |
+| `-color` | color | `label` | A color of the system, such as `label`, `secondaryLabel`, `systemBlue`, or `systemRed`, or `#RRGGBB`. A color of the system changes with the dark mode. |
+| `-lines` | integer | 0 | The most lines of the text. 0 is no limit. |
+| `-align` | `natural`, `left`, `center`, `right` | `natural` | The alignment of the text. `natural` follows the direction of the language. |
+
+| Error | When |
+|---|---|
+| `bad font "NAME": must be ...` | The text style is unknown. |
+| `bad color "NAME": must be a color of the system, such as label or systemBlue, or #RRGGBB` | `UIColor` has no color of that name. |
+
+## ztk::ios::Button
+
+```tcl
+ztk::ios::Button new ?OPTION VALUE ...?
+$screen add button ?OPTION VALUE ...?
+```
+
+A button (`UIButton` with a configuration of iOS 15).
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-text` | text | empty | The title. |
+| `-style` | `filled`, `tinted`, `gray`, `plain`, `bordered` | `filled` | The look of the button: `filled` for the main action of a screen, `tinted` and `gray` for other actions, `plain` for a link. |
+| `-enabled` | boolean | 1 | 0 dims the button, and it ignores taps. |
+| `-command` | script | empty | Runs at a tap, with the button appended. |
+
+`invoke` runs the action as a tap does.
+
+## ztk::ios::Switch
+
+```tcl
+ztk::ios::Switch new ?OPTION VALUE ...?
+$stack add switch ?OPTION VALUE ...?
+```
+
+An on and off switch (`UISwitch`). Put it in a horizontal stack with a label.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-on` | boolean | 0 | The state. `cget -on` gives the state after the taps of the user. |
+| `-enabled` | boolean | 1 | 0 dims the switch, and it ignores taps. |
+| `-command` | script | empty | Runs after the user changes the state, with the switch appended. |
+
+`invoke` changes the state and runs `-command`, as a tap does.
+
+## ztk::ios::TextField
+
+```tcl
+ztk::ios::TextField new ?OPTION VALUE ...?
+$screen add textfield ?OPTION VALUE ...?
+```
+
+A field of one line of text (`UITextField`) with a rounded border. A tap opens the soft keyboard, and Return closes it.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-text` | text | empty | The text. `cget -text` gives the text that the user typed. |
+| `-placeholder` | text | empty | The gray text of an empty field. |
+| `-secure` | boolean | 0 | 1 hides the text, for a password. |
+| `-enabled` | boolean | 1 | 0 dims the field, and it ignores taps. |
+| `-command` | script | empty | Runs at Return, with the field appended. |
+| `-changecommand` | script | empty | Runs at each change of the text by the user, with the field appended. |
+
+`invoke` runs the action of Return.
+
+## ztk::ios::Stack
+
+```tcl
+ztk::ios::Stack new ?OPTION VALUE ...?
+$screen add stack ?OPTION VALUE ...?
+```
+
+A row or a column of views (`UIStackView`). It has the methods `add` and `views` of a screen, and it frees the controls of its `add` calls.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-axis` | `vertical`, `horizontal` | `vertical` | A column or a row. |
+| `-spacing` | number | 8 | The points between views. |
+| `-alignment` | `fill`, `leading`, `center`, `trailing` | `fill` | The place of each view across the axis. |
+
+```tcl
+set row [$screen add stack -axis horizontal -spacing 12]
+$row add label -text "Wi-Fi"
+$row add switch -on 1 -command {apply {{sw} {puts [$sw cget -on]}}}
+```
+
+## Limits
+
+These parts come in later steps of [the design](https://github.com/beetlebugorg/ztk/blob/main/docs/dev/native-mobile-ui.md):
+
+- Lists with many rows, swipe actions, tabs, alerts, sheets, and a Tk canvas inside a screen.
+- An event when the back button pops a screen. A popped screen stays until a script destroys it.
+- A column longer than the screen does not scroll.
+- Android: the same classes in `ztk::android`.

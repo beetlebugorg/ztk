@@ -44,6 +44,15 @@ pub const MenuAction = enum {
 pub const DropPhase = enum(u8) { enter, over, leave, drop };
 
 /// The kinds of the `tray` event.
+/// The kind of an event of a native view.
+pub const NativeEvent = enum {
+    /// The action of a control: a tap on a button, a change of a switch,
+    /// Return in a text field.
+    action,
+    /// A change of the text of a text field.
+    changed,
+};
+
 pub const TrayAction = enum {
     /// A click of the primary button. On macOS only for a tray with no menu.
     click,
@@ -122,6 +131,9 @@ pub const Event = union(enum) {
     drop: struct { window: *Window, phase: DropPhase, x: f32 = 0, y: f32 = 0, files: []const u8 = "", text: []const u8 = "" },
     /// A command of the application menu. It can come with no window open.
     app_command: struct { window: ?*Window = null, command: AppCommand },
+    /// An event of a native view of `Platform.native` (`ztk::ios`): the
+    /// handle of the view and the kind of the event. It has no window.
+    native: struct { window: ?*Window = null, handle: u32, kind: NativeEvent },
     /// A finger on a touch screen (Android and iOS). `x` and `y` are
     /// logical pixels of the window, as in `motion`. `id` stays the same
     /// from `began` to `ended` or `cancelled`. The backend gives only these

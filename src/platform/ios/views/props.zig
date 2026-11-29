@@ -1,0 +1,187 @@
+//! The properties of the native views of `ztk::ios`: `set` and `get` of
+//! the low-level command. Each kind has a fixed list of properties, and
+//! each property has one setter of UIKit. The properties of each view:
+//! `hidden`, `accessibilityLabel`, and `accessibilityHint`; of each
+//! control: `enabled`. A button keeps its title in its configuration, so
+//! a change of the title or the style makes a new configuration.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const objc = @import("../../../sys/objc.zig");
+const values = @import("values.zig");
+const msg = @import("msg.zig");
+const Entry = @import("kinds.zig").Entry;
+
+const Id = objc.Id;
+const Class = objc.Class;
+const Sel = objc.Sel;
+const send = msg.send;
+const eql = msg.eql;
+const fail = msg.fail;
+
+/// Sets the property `prop` of a view. Gives false with the message in
+/// `out` for an unknown property or a bad value.
+pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+    const o = e.obj;
+    // The properties of each view.
+    if (!e.kind.isController()) {
+        if (eql(prop, "hidden")) {
+            const b = values.parseBool(value) orelse return badBool(gpa, out, value);
+            send(o, "setHidden:", .{b});
+            return true;
+        }
+        if (eql(prop, "accessibilityLabel") or eql(prop, "accessibilityHint")) {
+            const s = objc.nsString(value);
+            defer objc.release(s);
+            if (eql(prop, "accessibilityLabel")) send(o, "setAccessibilityLabel:", .{s}) else send(o, "setAccessibilityHint:", .{s});
+            return true;
+        }
+    }
+    if (e.kind.isControl() and eql(prop, "enabled")) {
+        const b = values.parseBool(value) orelse return badBool(gpa, out, value);
+        send(o, "setEnabled:", .{b});
+        return true;
+    }
+    switch (e.kind) {
+        .screen => if (eql(prop, "title")) {
+            const s = objc.nsString(value);
+            defer objc.release(s);
+            send(o, "setTitle:", .{s});
+            return true;
+        },
+        .navigation => if (eql(prop, "largeTitles")) {
+            const b = values.parseBool(value) orelse return badBool(gpa, out, value);
+            send(objc.call(fn (Id, Sel) callconv(.c) Id, o, "navigationBar", .{}), "setPrefersLargeTitles:", .{b});
+            return true;
+        },
+        .label => {
+            if (eql(prop, "text")) return setText(o, value);
+            if (eql(prop, "font")) {
+                const style = values.textStyle(value) orelse return fail(gpa, out, "bad font \"{s}\": must be body, callout, caption, caption2, footnote, headline, largeTitle, subheadline, title, title2, or title3", .{value});
+                values.setFont(o, style);
+                return true;
+            }
+            if (eql(prop, "color")) {
+                const c = values.color(value) orelse return fail(gpa, out, "bad color \"{s}\": must be a color of the system, such as label or systemBlue, or #RRGGBB", .{value});
+                send(o, "setTextColor:", .{c});
+                return true;
+            }
+            if (eql(prop, "lines")) {
+                const n = std.fmt.parseInt(isize, value, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{value});
+                send(o, "setNumberOfLines:", .{n});
+                return true;
+            }
+            if (eql(prop, "align")) {
+                // NSTextAlignment: left 0, center 1, right 2, natural 4.
+                const a: isize = if (eql(value, "natural")) 4 else if (eql(value, "left")) 0 else if (eql(value, "center")) 1 else if (eql(value, "right")) 2 else return fail(gpa, out, "bad align \"{s}\": must be center, left, natural, or right", .{value});
+                send(o, "setTextAlignment:", .{a});
+                return true;
+            }
+        },
+        .button => {
+            if (eql(prop, "text")) {
+                const config = buttonConfig(o);
+                const s = objc.nsString(value);
+                defer objc.release(s);
+                send(config, "setTitle:", .{s});
+                send(o, "setConfiguration:", .{config});
+                return true;
+            }
+            if (eql(prop, "style")) {
+                const sel: [*:0]const u8 = if (eql(value, "filled")) "filledButtonConfiguration" else if (eql(value, "tinted")) "tintedButtonConfiguration" else if (eql(value, "gray")) "grayButtonConfiguration" else if (eql(value, "plain")) "plainButtonConfiguration" else if (eql(value, "bordered")) "borderedButtonConfiguration" else return fail(gpa, out, "bad style \"{s}\": must be bordered, filled, gray, plain, or tinted", .{value});
+                const title = objc.call(fn (Id, Sel) callconv(.c) ?Id, buttonConfig(o), "title", .{});
+                const config = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIButtonConfiguration").?, sel, .{});
+                if (title) |t| send(config, "setTitle:", .{t});
+                send(o, "setConfiguration:", .{config});
+                return true;
+            }
+        },
+        .@"switch" => if (eql(prop, "on")) {
+            const b = values.parseBool(value) orelse return badBool(gpa, out, value);
+            objc.call(fn (Id, Sel, bool, bool) callconv(.c) void, o, "setOn:animated:", .{ b, false });
+            return true;
+        },
+        .textfield => {
+            if (eql(prop, "text")) return setText(o, value);
+            if (eql(prop, "placeholder")) {
+                const s = objc.nsString(value);
+                defer objc.release(s);
+                send(o, "setPlaceholder:", .{s});
+                return true;
+            }
+            if (eql(prop, "secure")) {
+                const b = values.parseBool(value) orelse return badBool(gpa, out, value);
+                send(o, "setSecureTextEntry:", .{b});
+                return true;
+            }
+        },
+        .stack => {
+            if (eql(prop, "axis")) {
+                const vertical = if (eql(value, "vertical")) true else if (eql(value, "horizontal")) false else return fail(gpa, out, "bad axis \"{s}\": must be horizontal or vertical", .{value});
+                send(o, "setAxis:", .{@as(isize, if (vertical) 1 else 0)});
+                return true;
+            }
+            if (eql(prop, "spacing")) {
+                const n = std.fmt.parseFloat(f64, value) catch return fail(gpa, out, "expected number but got \"{s}\"", .{value});
+                send(o, "setSpacing:", .{n});
+                return true;
+            }
+            if (eql(prop, "alignment")) {
+                // UIStackViewAlignment: fill 0, leading 1, center 3, trailing 4.
+                const a: isize = if (eql(value, "fill")) 0 else if (eql(value, "leading")) 1 else if (eql(value, "center")) 3 else if (eql(value, "trailing")) 4 else return fail(gpa, out, "bad alignment \"{s}\": must be center, fill, leading, or trailing", .{value});
+                send(o, "setAlignment:", .{a});
+                return true;
+            }
+        },
+    }
+    return fail(gpa, out, "unknown property \"{s}\" of a {s}", .{ prop, @tagName(e.kind) });
+}
+
+/// Gives the property `prop` of a view in `out`. Only the properties
+/// that the user can change, and the titles, can be read.
+pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+    const o = e.obj;
+    const str: ?Id = switch (e.kind) {
+        .screen => if (eql(prop, "title")) objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "title", .{}) else null,
+        .label, .textfield => if (eql(prop, "text")) objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "text", .{}) else if (e.kind == .textfield and eql(prop, "placeholder")) objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "placeholder", .{}) else null,
+        .button => if (eql(prop, "text")) objc.call(fn (Id, Sel) callconv(.c) ?Id, buttonConfig(o), "title", .{}) else null,
+        else => null,
+    };
+    if (str) |s| {
+        out.appendSlice(gpa, objc.utf8(s)) catch return false;
+        return true;
+    }
+    const known_text = (e.kind == .screen and eql(prop, "title")) or ((e.kind == .label or e.kind == .textfield or e.kind == .button) and eql(prop, "text")) or (e.kind == .textfield and eql(prop, "placeholder"));
+    if (known_text) return true;
+    const b: ?bool = if (e.kind == .@"switch" and eql(prop, "on"))
+        objc.call(fn (Id, Sel) callconv(.c) bool, o, "isOn", .{})
+    else if (e.kind != .screen and e.kind != .navigation and eql(prop, "hidden"))
+        objc.call(fn (Id, Sel) callconv(.c) bool, o, "isHidden", .{})
+    else if (e.kind.isControl() and eql(prop, "enabled"))
+        objc.call(fn (Id, Sel) callconv(.c) bool, o, "isEnabled", .{})
+    else
+        null;
+    if (b) |x| {
+        out.appendSlice(gpa, if (x) "1" else "0") catch return false;
+        return true;
+    }
+    return fail(gpa, out, "property \"{s}\" of a {s} cannot be read", .{ prop, @tagName(e.kind) });
+}
+
+fn badBool(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8), value: []const u8) bool {
+    return fail(gpa, out, "expected boolean value but got \"{s}\"", .{value});
+}
+
+fn setText(o: Id, value: []const u8) bool {
+    const s = objc.nsString(value);
+    defer objc.release(s);
+    send(o, "setText:", .{s});
+    return true;
+}
+
+/// A copy of the configuration of a button, for a change.
+fn buttonConfig(button: Id) Id {
+    const c = objc.call(fn (Id, Sel) callconv(.c) Id, button, "configuration", .{});
+    const copy = objc.call(fn (Id, Sel) callconv(.c) Id, c, "copy", .{});
+    return objc.call(fn (Id, Sel) callconv(.c) Id, copy, "autorelease", .{});
+}
