@@ -27,6 +27,7 @@ const usage =
     \\       ztk [flags] app.wasm                                a WebAssembly app with the interface tk
     \\       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
+    \\       ztk --android [--device SERIAL] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --cpu                    use the CPU renderer on Wayland
@@ -46,6 +47,7 @@ const usage =
     \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
     \\  --root DIR               the folder of the file commands (default: the paths of the host)
     \\  --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
+    \\  --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
     \\  --version
     \\  --help, -h               print this text
     \\
@@ -291,11 +293,23 @@ fn mainHost(init: std.process.Init) !void {
     // The Tcl release of the script: --tcl, else ZTCL_TCL, else 9.1, as
     // in the ztcl runner. A bundled app gives its own (`appbin.mount`).
     var tcl_release: ?ztcl.interp.TclVersion = null;
+    // `--android`: the script runs as an app on an Android device
+    // (src/bundle/android_run.zig), with the words of --allow and --tcl.
+    var android = false;
+    var android_device: ?[]const u8 = null;
+    var allow_text: ?[]const u8 = null;
+    var tcl_text: ?[]const u8 = null;
     var i: usize = 1;
     while (in_bundle == null and own_app == null and i < args.len) : (i += 1) {
         const a: []const u8 = args[i];
         if (std.mem.eql(u8, a, "--headless")) {
             headless = true;
+        } else if (std.mem.eql(u8, a, "--android")) {
+            android = true;
+        } else if (std.mem.eql(u8, a, "--device")) {
+            i += 1;
+            if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            android_device = args[i];
         } else if (std.mem.eql(u8, a, "--mcp")) {
             mcp = true;
         } else if (std.mem.eql(u8, a, "--cpu")) {
@@ -304,6 +318,7 @@ fn mainHost(init: std.process.Init) !void {
             if (i + 1 >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             i += 1;
             grant_given = true;
+            if (a[2] == 'a') allow_text = args[i];
             if (a[2] == 'r') {
                 root_dir = args[i];
             } else {
@@ -334,6 +349,7 @@ fn mainHost(init: std.process.Init) !void {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             tcl_release = ztcl.interp.TclVersion.parse(args[i]) orelse fail(err, "ztk: --tcl needs 8.6 or 9.1\n", .{});
+            tcl_text = args[i];
         } else if (std.mem.eql(u8, a, "--version")) {
             try out.print("ztk {s}\n", .{ztk.version});
             return;
@@ -389,6 +405,12 @@ fn mainHost(init: std.process.Init) !void {
             rest = args[i + 1 ..];
             break;
         }
+    }
+    if (android) {
+        const main_script = script orelse fail(err, "ztk: --android needs a script\n", .{});
+        const code = ztk.android_run.run(io, arena, init.environ_map, .{ .script = main_script, .files = rest, .device = android_device, .allow = allow_text, .tcl = tcl_text }, err) catch |e| fail(err, "ztk --android: {s}\n", .{@errorName(e)});
+        err.flush() catch {};
+        std.process.exit(code);
     }
     var it: ztcl.Interp = undefined;
     try it.init(init.gpa);

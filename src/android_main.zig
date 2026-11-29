@@ -178,9 +178,12 @@ fn hostSleep(_: ?*anyopaque, micros: i64) void {
     std.Io.sleep(threaded.io(), .fromNanoseconds(micros * 1000), .awake) catch {};
 }
 
+/// `exit` of the script. The exit of libc runs the destructors of the
+/// libraries of the system while their threads (hwui) still run, and one
+/// of them aborts on a destroyed mutex, so the process ends with `_exit`.
 fn onExit(code: u8) noreturn {
     if (backend) |s| a.ANativeActivity_finish(s.activity);
-    std.process.exit(code);
+    std.c._exit(code);
 }
 
 fn appThread(s: *Android) void {

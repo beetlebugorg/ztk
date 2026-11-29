@@ -24,6 +24,27 @@ adb install Hello.apk
 
 The app has the debug key of this computer, made at the first use. A release for Google Play needs your key: `--sign-cert` and `--sign-key` ([Command line](cli.md)).
 
+## Run a script on a device
+
+`ztk --android` does the steps of a test run in one command: it bundles the script for the device, installs the app, starts it, and prints the log of the app in the terminal until the app ends.
+
+```sh
+zig-out/bin/ztk --android main.tcl images/
+```
+
+```
+ztk: org.ztk.main runs on Android 16 (x86_64); its log follows. Ctrl-C stops the log, and the app goes on.
+renderer vulkan: llvmpipe (LLVM 21.1.8, 256 bits)
+hello
+ztk: org.ztk.main ended
+```
+
+- The device: the one device of `adb devices`, or `--device SERIAL`, or `ANDROID_SERIAL`. An emulator and a phone with USB debugging both work. With no device, or a device that waits for the prompt of USB debugging, the command says so and ends with the status 1.
+- adb: `ADB`, else `platform-tools/adb` of `ANDROID_HOME` or `ANDROID_SDK_ROOT`, else `adb` of the PATH.
+- The target comes from the ABI of the device (`arm64-v8a` or `x86_64`), and its runtime must be next to the program: `zig build android -Dtarget=...` first.
+- The words after the script are files of the app, as for `ztk bundle`. `--allow` adds capabilities to file, channels, and clock, and `--tcl` gives the Tcl release.
+- The log has `puts`, the errors of ztk, and a fatal signal of the app. The APK goes to the temporary folder, and the app stays on the device: `adb uninstall org.ztk.main` removes it.
+
 ## What works
 
 - Each widget of Tk and ttk, drawn with Vulkan or by the CPU renderer of ztk into the window of the activity, at the density of the screen ([The renderer](#the-renderer)).

@@ -45,6 +45,7 @@ test "the error of a build with no display backend names the system" {
 pub const crash = @import("sys/crash.zig");
 pub const wasmapp = @import("wasmapp.zig");
 pub const bundle = @import("bundle.zig");
+pub const android_run = @import("bundle/android_run.zig");
 pub const elfload = @import("sys/elf/loader.zig");
 pub const appbin = @import("appbin.zig");
 
@@ -157,6 +158,7 @@ test {
     _ = @import("bundle/axml.zig");
     _ = @import("bundle/apksign.zig");
     _ = @import("bundle/apk.zig");
+    _ = @import("bundle/android_run.zig");
     _ = @import("platform/android_keys.zig");
     _ = @import("tests/pesign.zig");
     _ = @import("tests/tree.zig");

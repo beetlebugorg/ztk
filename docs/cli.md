@@ -11,6 +11,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk [flags] app.wasm                                a WebAssembly app with the interface tk
        ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
+       ztk --android [--device SERIAL] main.tcl [files]   run as an app on an Android emulator or device, with its log here
   --headless               use the headless backend and the CPU renderer
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
   --cpu                    use the CPU renderer on Wayland
@@ -30,6 +31,7 @@ usage: ztk [flags] script.tcl [arguments]
   --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
   --root DIR               the folder of the file commands (default: the paths of the host)
   --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
+  --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
   --version
   --help, -h               print this text
 ```
