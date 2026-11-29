@@ -28,6 +28,16 @@
 //! work to the GPU there. The `safeAreaInsets` of the view give `insets`
 //! events, and `appearance` gives the dark mode and the font scale of
 //! Dynamic Type (`UIFontMetrics`).
+//!
+//! `setZoom` multiplies the density: the scale of the window is the scale
+//! of the screen times the zoom, and the logical size, the points of the
+//! fingers, and the insets are the points of UIKit over the zoom. The
+//! drawable of the layer keeps the pixels of the screen. `setOrientation`
+//! sets the mask of `supportedInterfaceOrientations` of the view
+//! controller, a class of the backend, and asks the scene to turn to it
+//! with `requestGeometryUpdateWithPreferences:errorHandler:`. The folder
+//! of `tk appdata` is `Library/Application Support/app` of the container
+//! of the app, where `bundle.start` copies the files of the app.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -102,6 +112,9 @@ pub const Win = struct {
     fingers: [max_fingers]?Id = @splat(null),
     /// The last safe area, for an `insets` event at each change.
     safe: geom.Insets = .{},
+    /// The factor of `wm attributes -zoom`, and the scale of the screen.
+    zoom: f32 = 1,
+    screen_scale: f32 = 1,
 };
 
 pub const UIKit = struct {
@@ -111,6 +124,8 @@ pub const UIKit = struct {
     /// True while `wait` runs the run loop.
     waiting: bool = false,
     wins: std.ArrayListUnmanaged(*Win) = .empty,
+    /// The folder of `tk appdata`.
+    app_data: []const u8 = "",
 
     /// Gives the backend of the scene of `run`. It fails before the first
     /// scene connects, or off the main thread.
@@ -119,19 +134,72 @@ pub const UIKit = struct {
         if (scene == null) return error.NoScene;
         const a = try gpa.create(UIKit);
         a.* = .{ .gpa = gpa, .view_class = viewClass() };
+        if (std.c.getenv("HOME")) |home| a.app_data = std.fmt.allocPrint(gpa, "{s}/Library/Application Support/app", .{std.mem.span(home)}) catch "";
         backend = a;
         return a;
     }
 
     pub fn deinit(a: *UIKit) void {
         backend = null;
+        if (a.app_data.len > 0) a.gpa.free(a.app_data);
         a.wins.deinit(a.gpa);
         a.events.deinit(a.gpa);
         a.gpa.destroy(a);
     }
 
     pub fn platform(a: *UIKit) Platform {
-        return .{ .ptr = a, .vtable = &vtable, .live = true, .thread_safe_draw = true };
+        return .{ .ptr = a, .vtable = &vtable, .live = true, .thread_safe_draw = true, .touch = true, .app_data = a.app_data };
+    }
+
+    // ---- Zoom and orientation ----
+
+    fn zoomedSize(w: *Win, bounds: CGRect) geom.Size {
+        const z: f64 = w.zoom;
+        return sizeOf(.{ .origin = bounds.origin, .size = .{ .w = bounds.size.w / z, .h = bounds.size.h / z } });
+    }
+
+    fn vSetZoom(ptr: *anyopaque, win: *Window, factor: f32) void {
+        const a = self(ptr);
+        const w = winOf(win);
+        w.zoom = factor;
+        w.window.scale = w.screen_scale * factor;
+        const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, w.view, "bounds", .{});
+        const size = zoomedSize(w, bounds);
+        win.size = size;
+        a.push(.{ .resize = .{ .window = win, .size = size } });
+        a.push(.{ .scale = .{ .window = win, .scale = win.scale } });
+        w.safe = .{ .top = -1 };
+        safeEvent(w);
+    }
+
+    /// The mask of `supportedInterfaceOrientations` for the orientation:
+    /// UIInterfaceOrientationMaskPortrait (2), MaskLandscape (24), or
+    /// MaskAll (30).
+    var orientation_mask: usize = 30;
+
+    fn vSetOrientation(_: *anyopaque, win: *Window, o: plat.Orientation) void {
+        const w = winOf(win);
+        orientation_mask = switch (o) {
+            .any => 30,
+            .landscape => 24,
+            .portrait => 2,
+        };
+        send(w.controller, "setNeedsUpdateOfSupportedInterfaceOrientations", .{});
+        const prefs_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIWindowSceneGeometryPreferencesIOS").?, "alloc", .{});
+        const prefs = objc.call(fn (Id, Sel, usize) callconv(.c) Id, prefs_alloc, "initWithInterfaceOrientations:", .{orientation_mask});
+        defer objc.release(prefs);
+        objc.call(fn (Id, Sel, Id, ?*anyopaque) callconv(.c) void, scene.?, "requestGeometryUpdateWithPreferences:errorHandler:", .{ prefs, null });
+    }
+
+    fn controllerClass() Class {
+        if (objc.class("ZtkViewController")) |c| return c;
+        const b = objc.ClassBuilder.begin("UIViewController", "ZtkViewController").?;
+        b.method("supportedInterfaceOrientations", @ptrCast(&onOrientations), "Q@:");
+        return b.finish();
+    }
+
+    fn onOrientations(_: Id, _: Sel) callconv(.c) usize {
+        return orientation_mask;
     }
 
     const vtable: Platform.VTable = .{
@@ -147,6 +215,8 @@ pub const UIKit = struct {
         .nowUs = vNowUs,
         .target = vTarget,
         .appearance = vAppearance,
+        .setZoom = vSetZoom,
+        .setOrientation = vSetOrientation,
     };
 
     fn self(ptr: *anyopaque) *UIKit {
@@ -178,7 +248,7 @@ pub const UIKit = struct {
         const ui_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIWindow").?, "alloc", .{});
         const ui_window = objc.call(fn (Id, Sel, Id) callconv(.c) Id, ui_alloc, "initWithWindowScene:", .{scene.?});
         const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, ui_window, "bounds", .{});
-        const controller = objc.new(objc.class("UIViewController").?);
+        const controller = objc.new(controllerClass());
         const view_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, a.view_class, "alloc", .{});
         const view = objc.call(fn (Id, Sel, CGRect) callconv(.c) Id, view_alloc, "initWithFrame:", .{bounds});
         send(view, "setMultipleTouchEnabled:", .{true});
@@ -215,6 +285,7 @@ pub const UIKit = struct {
             .link = link,
             .renderer = renderer,
             .atlas = Atlas.init(a.gpa),
+            .screen_scale = scale,
         };
         w.window.impl = w;
         objc.setData(view, w);
@@ -357,7 +428,7 @@ pub const UIKit = struct {
             const stamp = objc.call(fn (Id, Sel) callconv(.c) f64, t, "timestamp", .{});
             const max_force = objc.call(fn (Id, Sel) callconv(.c) f64, t, "maximumPossibleForce", .{});
             const pressure: f32 = if (max_force > 0) @floatCast(objc.call(fn (Id, Sel) callconv(.c) f64, t, "force", .{}) / max_force) else 1;
-            pushTouch(w, slot, phase, @floatCast(p.x), @floatCast(p.y), pressure, @truncate(@as(u64, @intFromFloat(@max(stamp, 0) * 1000))));
+            pushTouch(w, slot, phase, @as(f32, @floatCast(p.x)) / w.zoom, @as(f32, @floatCast(p.y)) / w.zoom, pressure, @truncate(@as(u64, @intFromFloat(@max(stamp, 0) * 1000))));
             if (phase == .ended or phase == .cancelled) w.fingers[slot] = null;
         }
     }
@@ -369,8 +440,8 @@ pub const UIKit = struct {
     // ---- The taps of a test ----
 
     /// `ZTK_TEST_TAPS` of the environment, such as `200,300 200,300`: a
-    /// test of the app (tests/ios-sim.sh) taps these points of the first
-    /// window, one every 400 ms, from one second after the start. Each tap
+    /// test of the app (tests/ios-sim.sh) taps these points (UIKit points
+    /// of the view) of the first window, one every 400 ms, from one second after the start. Each tap
     /// is a `touch` with `began` and, 100 ms later, `ended`, through the
     /// path of a finger of UIKit. `simctl` has no command for a touch.
     var test_taps: ?[]const u8 = null;
@@ -388,8 +459,9 @@ pub const UIKit = struct {
         var it = std.mem.tokenizeScalar(u8, rest, ' ');
         const point = it.next() orelse return;
         const comma = std.mem.indexOfScalar(u8, point, ',') orelse return;
-        const x = std.fmt.parseFloat(f32, point[0..comma]) catch return;
-        const y = std.fmt.parseFloat(f32, point[comma + 1 ..]) catch return;
+        // The points of UIKit, as a finger gives them, over the zoom.
+        const x = (std.fmt.parseFloat(f32, point[0..comma]) catch return) / w.zoom;
+        const y = (std.fmt.parseFloat(f32, point[comma + 1 ..]) catch return) / w.zoom;
         const now: u32 = @truncate(@as(u64, @intCast(@divTrunc(nowUs(), 1000))));
         if (!test_down) {
             pushTouch(w, 0, .began, x, y, 1, now);
@@ -417,7 +489,8 @@ pub const UIKit = struct {
     /// Gives an `insets` event when the safe area of the view changed.
     fn safeEvent(w: *Win) void {
         const e = objc.call(fn (Id, Sel) callconv(.c) UIEdgeInsets, w.view, "safeAreaInsets", .{});
-        const safe: geom.Insets = .{ .top = @intFromFloat(@ceil(e.top)), .right = @intFromFloat(@ceil(e.right)), .bottom = @intFromFloat(@ceil(e.bottom)), .left = @intFromFloat(@ceil(e.left)) };
+        const z: f64 = w.zoom;
+        const safe: geom.Insets = .{ .top = @intFromFloat(@ceil(e.top / z)), .right = @intFromFloat(@ceil(e.right / z)), .bottom = @intFromFloat(@ceil(e.bottom / z)), .left = @intFromFloat(@ceil(e.left / z)) };
         if (std.meta.eql(safe, w.safe)) return;
         w.safe = safe;
         w.owner.push(.{ .insets = .{ .window = &w.window, .safe = safe, .keyboard = 0 } });
@@ -455,7 +528,7 @@ pub const UIKit = struct {
         const w = dataOf(view) orelse return;
         const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, view, "bounds", .{});
         placeLayer(w, bounds);
-        const size = sizeOf(bounds);
+        const size = zoomedSize(w, bounds);
         if (size.w != w.window.size.w or size.h != w.window.size.h) w.owner.push(.{ .resize = .{ .window = &w.window, .size = size } });
         safeEvent(w);
     }

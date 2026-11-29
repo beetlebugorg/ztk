@@ -36,7 +36,8 @@ The start code of Zig 0.17 makes a `std.Io.Threaded` for `main(init)`, and `Thre
 | The light or dark appearance at the start | done |
 | No draws in the background | done |
 | The soft keyboard and text input (`UITextInput`, `textContext`) | next |
-| `wm attributes -orientation` and `tk touchscreen` for `ztk::toy` | next |
+| `wm attributes -orientation` and `-zoom`, `tk touchscreen`, and `tk appdata` | done. `tests/ios-sim.sh` taps a canvas in landscape at a zoom of 2 and checks the point of the finger, the press, and the release. |
+| The files of an app in a writable folder: `ztk bundle` lists them in `ztk.files`, and the program copies them to `Library/Application Support/app`, the folder of `tk appdata`, at each start | done |
 | The text system of the platform | not yet: `coretext.zig` uses `NSFont` of AppKit. The bundled fonts draw the text. |
 | The files of a script, in the root folder `app/` (ztcl#938) | done |
 | `ztk bundle --target aarch64-ios-simulator` | done |
