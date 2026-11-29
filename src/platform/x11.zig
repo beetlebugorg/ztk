@@ -1,8 +1,13 @@
 //! The X11 backend: a client of the X Window System protocol (version 11)
 //! over the Unix socket of the server, with no C library, for a desktop
-//! with no Wayland compositor. It has one window. The CPU renderer draws
-//! each frame, and `PutImage` sends the rows to the window in parts that
-//! fit the largest request of the server.
+//! with no Wayland compositor. Each toplevel has its own X window
+//! (`XWin`), with its own atlas and its own last frame. The CPU renderer
+//! draws each frame, and `PutImage` sends the rows to the window in parts
+//! that fit the largest request of the server. An event goes to the
+//! window of its window field. The server sends the keys to the window
+//! with the input focus, and FocusIn and FocusOut tell the core which
+//! toplevel has the keyboard. A popup has no X window: the core draws the
+//! menus inside the toplevel.
 //!
 //! The connection reads `MIT-MAGIC-COOKIE-1` from the authority file
 //! (`XAUTHORITY`, or `.Xauthority` in the home folder). The keys come
@@ -41,11 +46,13 @@ pub const Options = struct {
 
 const Op = struct {
     const create_window = 1;
+    const destroy_window = 4;
     const map_window = 8;
     const configure_window = 12;
     const intern_atom = 16;
     const change_property = 18;
     const create_gc = 55;
+    const free_gc = 60;
     const put_image = 72;
     const get_keyboard_mapping = 101;
 };
@@ -54,6 +61,34 @@ const Op = struct {
 /// exposure, structure, and focus.
 const event_mask: u32 = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x8000 | 0x20000 | 0x200000;
 const frame_us: i64 = 16_000;
+
+/// The X window of one toplevel.
+const XWin = struct {
+    owner: *X11,
+    win: *Window,
+    xid: u32,
+    gc: u32,
+    frame_wanted: bool = false,
+    atlas: Atlas,
+    /// The last frame in the form of the server (bytes B, G, R, X), for an expose.
+    shown: []u8 = &.{},
+    shown_w: u32 = 0,
+    shown_h: u32 = 0,
+};
+
+/// The window field of an event of the wire, or null for an event with none.
+fn eventWindow(e: *const [32]u8) ?u32 {
+    const at: usize = switch (e[0] & 0x7f) {
+        // KeyPress to LeaveNotify: the field `event`.
+        2...8 => 12,
+        // FocusIn, FocusOut, Expose, ClientMessage.
+        9, 10, 12, 33 => 4,
+        // ConfigureNotify: the field `window`.
+        22 => 8,
+        else => return null,
+    };
+    return std.mem.readInt(u32, e[at..][0..4], .little);
+}
 
 const SpinLock = struct {
     held: std.atomic.Value(bool) = .init(false),
@@ -91,17 +126,12 @@ pub const X11 = struct {
     net_wm_name: u32 = 0,
     net_wm_icon: u32 = 0,
     utf8_string: u32 = 0,
-    xwin: u32 = 0,
-    gc: u32 = 0,
-    window: ?*Window = null,
+    /// The windows. The first one is the main window.
+    wins: std.ArrayListUnmanaged(*XWin) = .empty,
     events: std.ArrayListUnmanaged(Event) = .empty,
-    frame_wanted: bool = false,
     last_frame_us: i64 = 0,
-    atlas: Atlas,
-    /// The last frame in the form of the server (bytes B, G, R, X), for an expose.
-    shown: []u8 = &.{},
-    shown_w: u32 = 0,
-    shown_h: u32 = 0,
+    /// True after the connection ended.
+    closed: bool = false,
     held: [256]bool = @splat(false),
     px: f32 = 0,
     py: f32 = 0,
@@ -111,8 +141,7 @@ pub const X11 = struct {
         errdefer _ = linux.close(fd);
         const x = try gpa.create(X11);
         errdefer gpa.destroy(x);
-        x.* = .{ .gpa = gpa, .fd = fd, .opts = opts, .atlas = Atlas.init(gpa) };
-        errdefer x.atlas.deinit();
+        x.* = .{ .gpa = gpa, .fd = fd, .opts = opts };
         try x.setup();
         try x.readKeymap();
         x.wm_protocols = try x.atom("WM_PROTOCOLS");
@@ -129,8 +158,8 @@ pub const X11 = struct {
         x.queued.deinit(x.gpa);
         x.events.deinit(x.gpa);
         x.gpa.free(x.keysyms);
-        x.gpa.free(x.shown);
-        x.atlas.deinit();
+        for (x.wins.items) |xw| x.freeWin(xw);
+        x.wins.deinit(x.gpa);
         x.gpa.destroy(x);
     }
 
@@ -385,57 +414,90 @@ pub const X11 = struct {
 
     // ---- The window ----
 
+    fn xwinOf(win: *Window) *XWin {
+        return @ptrCast(@alignCast(win.impl.?));
+    }
+
+    /// The window of an X window id.
+    fn winById(x: *X11, id: u32) ?*XWin {
+        for (x.wins.items) |xw| if (xw.xid == id) return xw;
+        return null;
+    }
+
     fn vCreateWindow(ptr: *anyopaque, opts: plat.WindowOptions) anyerror!*Window {
         const x = self(ptr);
-        if (opts.popup != null or x.window != null) return error.OnlyOneWindow;
+        if (opts.popup != null) return error.NoPopups;
         const win = try x.gpa.create(Window);
         errdefer x.gpa.destroy(win);
         win.* = .{ .size = opts.size };
-        x.xwin = x.newId();
+        const xw = try x.gpa.create(XWin);
+        errdefer x.gpa.destroy(xw);
+        xw.* = .{ .owner = x, .win = win, .xid = x.newId(), .gc = x.newId(), .atlas = Atlas.init(x.gpa) };
+        errdefer xw.atlas.deinit();
+        win.impl = xw;
         // Value mask: the background pixel (0x2) and the event mask (0x800).
         _ = try x.send(Op.create_window, x.root_depth, &.{
-            x.xwin,                                        x.root,
+            xw.xid,                                        x.root,
             0,                                             @as(u32, @intCast(@max(opts.size.w, 1))) | (@as(u32, @intCast(@max(opts.size.h, 1))) << 16),
             // Border 0, class InputOutput (1).
             1 << 16,                                       x.root_visual,
             0x2 | 0x800,                                   0xffffff,
             event_mask,
         }, "");
-        x.gc = x.newId();
-        _ = try x.send(Op.create_gc, 0, &.{ x.gc, x.xwin, 0 }, "");
+        _ = try x.send(Op.create_gc, 0, &.{ xw.gc, xw.xid, 0 }, "");
         // WM_PROTOCOLS (type ATOM = 4, format 32) with WM_DELETE_WINDOW.
-        try x.property(x.wm_protocols, 4, 32, std.mem.asBytes(&x.wm_delete));
-        // WM_CLASS (39), type STRING (31): the instance and the class.
+        try x.property(xw.xid, x.wm_protocols, 4, 32, std.mem.asBytes(&x.wm_delete));
+        // WM_CLASS (67), type STRING (31): the instance and the class.
         var class: [128]u8 = undefined;
         const c = std.fmt.bufPrint(&class, "{s}\x00{s}\x00", .{ x.opts.app_id, x.opts.app_id }) catch "ztk\x00ztk\x00";
-        try x.property(67, 31, 8, c);
+        try x.property(xw.xid, 67, 31, 8, c);
+        try x.wins.append(x.gpa, xw);
         vSetTitle(ptr, win, if (opts.title.len > 0) opts.title else "ztk");
-        _ = try x.send(Op.map_window, 0, &.{x.xwin}, "");
-        x.window = win;
+        _ = x.send(Op.map_window, 0, &.{xw.xid}, "") catch {};
         return win;
     }
 
     /// ChangeProperty with the mode Replace.
-    fn property(x: *X11, prop: u32, typ: u32, format: u8, data: []const u8) !void {
+    fn property(x: *X11, xid: u32, prop: u32, typ: u32, format: u8, data: []const u8) !void {
         const units: u32 = @intCast(data.len / (format / 8));
-        _ = try x.send(Op.change_property, 0, &.{ x.xwin, prop, typ, format, units }, data);
+        _ = try x.send(Op.change_property, 0, &.{ xid, prop, typ, format, units }, data);
     }
 
+    /// Destroys the X window and its graphics context, and drops the
+    /// queued events of the window.
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const x = self(ptr);
-        if (x.window == win) x.window = null;
-        x.gpa.destroy(win);
+        const xw = xwinOf(win);
+        for (x.wins.items, 0..) |o, i| if (o == xw) {
+            _ = x.wins.orderedRemove(i);
+            break;
+        };
+        var i: usize = 0;
+        while (i < x.events.items.len) {
+            if (x.events.items[i].window() == win) _ = x.events.orderedRemove(i) else i += 1;
+        }
+        _ = x.send(Op.free_gc, 0, &.{xw.gc}, "") catch {};
+        _ = x.send(Op.destroy_window, 0, &.{xw.xid}, "") catch {};
+        x.freeWin(xw);
+    }
+
+    fn freeWin(x: *X11, xw: *XWin) void {
+        xw.atlas.deinit();
+        x.gpa.free(xw.shown);
+        x.gpa.destroy(xw.win);
+        x.gpa.destroy(xw);
     }
 
     fn vDeinit(ptr: *anyopaque) void {
         self(ptr).deinit();
     }
 
-    fn vSetTitle(ptr: *anyopaque, _: *Window, title: []const u8) void {
+    fn vSetTitle(ptr: *anyopaque, win: *Window, title: []const u8) void {
         const x = self(ptr);
-        x.property(x.net_wm_name, x.utf8_string, 8, title) catch {};
+        const id = xwinOf(win).xid;
+        x.property(id, x.net_wm_name, x.utf8_string, 8, title) catch {};
         // WM_NAME (39) of type STRING (31), for an old window manager.
-        x.property(39, 31, 8, title) catch {};
+        x.property(id, 39, 31, 8, title) catch {};
     }
 
     /// `_NET_WM_ICON` of EWMH, type CARDINAL (6), format 32: for each
@@ -443,9 +505,10 @@ pub const X11 = struct {
     /// alpha in the top byte and then red, green, and blue. A request has
     /// at most `max_request` words, so the data goes in parts: the first
     /// part replaces the property and each next part appends to it.
-    fn vSetIcon(ptr: *anyopaque, _: *Window, icons: []const plat.TrayIcon, _: bool) void {
+    fn vSetIcon(ptr: *anyopaque, win: *Window, icons: []const plat.TrayIcon, _: bool) void {
         const x = self(ptr);
-        if (icons.len == 0 or x.xwin == 0) return;
+        if (icons.len == 0) return;
+        const id = xwinOf(win).xid;
         var n: usize = 0;
         for (icons) |ic| n += 2 + @as(usize, ic.width) * ic.height;
         const data = x.gpa.alloc(u32, n) catch return;
@@ -469,7 +532,7 @@ pub const X11 = struct {
         while (at < n) : (mode = 2) {
             const end = @min(n, at + part);
             const units: u32 = @intCast(end - at);
-            _ = x.send(Op.change_property, mode, &.{ x.xwin, x.net_wm_icon, 6, 32, units }, std.mem.sliceAsBytes(data[at..end])) catch return;
+            _ = x.send(Op.change_property, mode, &.{ id, x.net_wm_icon, 6, 32, units }, std.mem.sliceAsBytes(data[at..end])) catch return;
             at = end;
         }
     }
@@ -479,18 +542,18 @@ pub const X11 = struct {
         if (win.size.w == size.w and win.size.h == size.h) return;
         win.size = size;
         // ConfigureWindow with the width (0x4) and the height (0x8).
-        _ = x.send(Op.configure_window, 0, &.{ x.xwin, 0x4 | 0x8, @intCast(@max(size.w, 1)), @intCast(@max(size.h, 1)) }, "") catch {};
+        _ = x.send(Op.configure_window, 0, &.{ xwinOf(win).xid, 0x4 | 0x8, @intCast(@max(size.w, 1)), @intCast(@max(size.h, 1)) }, "") catch {};
         x.events.append(x.gpa, .{ .resize = .{ .window = win, .size = size } }) catch {};
     }
 
-    fn vSetMinSize(ptr: *anyopaque, _: *Window, size: geom.Size) void {
+    fn vSetMinSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
         const x = self(ptr);
         // WM_NORMAL_HINTS (40) of type WM_SIZE_HINTS (41): 18 words, the flag PMinSize (16).
         var hints: [18]u32 = @splat(0);
         hints[0] = 16;
         hints[5] = @intCast(@max(size.w, 0));
         hints[6] = @intCast(@max(size.h, 0));
-        x.property(40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
+        x.property(xwinOf(win).xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
     }
 
     fn vNowUs(_: *anyopaque) i64 {
@@ -509,12 +572,15 @@ pub const X11 = struct {
 
     // ---- Frames, the wait, and the poll ----
 
-    fn vRequestFrame(ptr: *anyopaque, _: *Window) void {
-        self(ptr).frame_wanted = true;
+    fn vRequestFrame(_: *anyopaque, win: *Window) void {
+        xwinOf(win).frame_wanted = true;
     }
 
+    /// The time to the next frame of the windows, or null when no window wants one.
     fn frameLeftUs(x: *X11) ?i64 {
-        if (!x.frame_wanted) return null;
+        for (x.wins.items) |xw| {
+            if (xw.frame_wanted) break;
+        } else return null;
         return @max(x.last_frame_us + frame_us - nowUs(), 0);
     }
 
@@ -527,9 +593,11 @@ pub const X11 = struct {
         _ = x.fill(32, ms) catch x.lost();
     }
 
+    /// The connection ended: each window gets a close request once.
     fn lost(x: *X11) void {
-        if (x.window) |win| x.events.append(x.gpa, .{ .close = .{ .window = win } }) catch {};
-        x.window = null;
+        if (x.closed) return;
+        x.closed = true;
+        for (x.wins.items) |xw| x.push(.{ .close = .{ .window = xw.win } });
     }
 
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
@@ -546,10 +614,12 @@ pub const X11 = struct {
             x.consume(32);
             x.handle(&e);
         }
-        if (x.frameLeftUs()) |l| if (l == 0) if (x.window) |win| {
-            x.frame_wanted = false;
+        if (x.frameLeftUs()) |l| if (l == 0) {
             x.last_frame_us = nowUs();
-            try x.events.append(x.gpa, .{ .frame = .{ .window = win, .time_us = x.last_frame_us } });
+            for (x.wins.items) |xw| if (xw.frame_wanted) {
+                xw.frame_wanted = false;
+                try x.events.append(x.gpa, .{ .frame = .{ .window = xw.win, .time_us = x.last_frame_us } });
+            };
         };
         try out.appendSlice(gpa, x.events.items);
         x.events.clearRetainingCapacity();
@@ -570,7 +640,8 @@ pub const X11 = struct {
     }
 
     fn handle(x: *X11, e: *const [32]u8) void {
-        const win = x.window orelse return;
+        const xw = x.winById(eventWindow(e) orelse return) orelse return;
+        const win = xw.win;
         const code = e[0] & 0x7f;
         const rd16 = struct {
             fn f(b: *const [32]u8, at: usize) u16 {
@@ -631,7 +702,7 @@ pub const X11 = struct {
             // FocusIn, FocusOut.
             9, 10 => x.push(.{ .focus = .{ .window = win, .focused = code == 9 } }),
             // Expose: the last frame again, once for the last of a series.
-            12 => if (rd16(e, 16) == 0) x.putFrame(),
+            12 => if (rd16(e, 16) == 0) x.putFrame(xw),
             // ConfigureNotify.
             22 => {
                 const size: geom.Size = .{ .w = rd16(e, 20), .h = rd16(e, 22) };
@@ -664,20 +735,22 @@ pub const X11 = struct {
 
     // ---- The draw ----
 
-    fn vTarget(ptr: *anyopaque, _: *Window) Target {
-        return .{ .ctx = self(ptr), .draw = drawFrame };
+    fn vTarget(ptr: *anyopaque, win: *Window) Target {
+        _ = ptr;
+        return .{ .ctx = xwinOf(win), .draw = drawFrame };
     }
 
     fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
-        const x: *X11 = @ptrCast(@alignCast(ctx));
-        if (x.window == null) return;
-        for (frame.patches.items) |p| try x.atlas.applyPatch(p);
+        const xw: *XWin = @ptrCast(@alignCast(ctx));
+        const x = xw.owner;
+        if (x.closed) return;
+        for (frame.patches.items) |p| try xw.atlas.applyPatch(p);
         const scene = &frame.scene;
         const need = @as(usize, scene.width) * scene.height * 4;
         const img = try x.gpa.alloc(u8, need);
         defer x.gpa.free(img);
         var cur: Image = .{ .width = scene.width, .height = scene.height, .pixels = img };
-        cpu.render(scene, &x.atlas, &cur);
+        cpu.render(scene, &xw.atlas, &cur);
         const out = try x.gpa.alloc(u8, need);
         // RGBA to the bytes B, G, R, X of a little-endian TrueColor visual.
         var i: usize = 0;
@@ -688,21 +761,21 @@ pub const X11 = struct {
             out[i + 3] = 255;
         }
         x.lock.lock();
-        x.gpa.free(x.shown);
-        x.shown = out;
-        x.shown_w = scene.width;
-        x.shown_h = scene.height;
+        x.gpa.free(xw.shown);
+        xw.shown = out;
+        xw.shown_w = scene.width;
+        xw.shown_h = scene.height;
         x.lock.unlock();
-        x.putFrame();
+        x.putFrame(xw);
     }
 
     /// Sends the last frame with PutImage (format ZPixmap, 2), in rows
     /// that fit the largest request.
-    fn putFrame(x: *X11) void {
+    fn putFrame(x: *X11, xw: *XWin) void {
         x.lock.lock();
-        const w = x.shown_w;
-        const h = x.shown_h;
-        const data = x.shown;
+        const w = xw.shown_w;
+        const h = xw.shown_h;
+        const data = xw.shown;
         x.lock.unlock();
         if (w == 0 or h == 0) return;
         const row = @as(usize, w) * 4;
@@ -711,8 +784,8 @@ pub const X11 = struct {
         while (y < h) {
             const n = @min(rows_per, h - y);
             _ = x.send(Op.put_image, 2, &.{
-                x.xwin,
-                x.gc,
+                xw.xid,
+                xw.gc,
                 w | (@as(u32, @intCast(n)) << 16),
                 @as(u32, @intCast(y)) << 16,
                 @as(u32, x.root_depth) << 8,
@@ -721,3 +794,24 @@ pub const X11 = struct {
         }
     }
 };
+
+test "x11: the window field of each kind of event" {
+    var e: [32]u8 = @splat(0);
+    std.mem.writeInt(u32, e[4..8], 0x111, .little);
+    std.mem.writeInt(u32, e[8..12], 0x222, .little);
+    std.mem.writeInt(u32, e[12..16], 0x333, .little);
+    // KeyPress, with the bit of a SendEvent.
+    e[0] = 2 | 0x80;
+    try std.testing.expectEqual(@as(?u32, 0x333), eventWindow(&e));
+    e[0] = 8;
+    try std.testing.expectEqual(@as(?u32, 0x333), eventWindow(&e));
+    e[0] = 9;
+    try std.testing.expectEqual(@as(?u32, 0x111), eventWindow(&e));
+    e[0] = 33;
+    try std.testing.expectEqual(@as(?u32, 0x111), eventWindow(&e));
+    e[0] = 22;
+    try std.testing.expectEqual(@as(?u32, 0x222), eventWindow(&e));
+    // MappingNotify has no window.
+    e[0] = 34;
+    try std.testing.expectEqual(@as(?u32, null), eventWindow(&e));
+}

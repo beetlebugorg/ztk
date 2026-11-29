@@ -16,7 +16,7 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 
 | | Wayland | X11 |
 |---|---|---|
-| Windows | One window for each toplevel | One window |
+| Windows | One window for each toplevel | One window for each toplevel |
 | Renderer | Vulkan, or the CPU renderer | The CPU renderer |
 | Scale | The scale of the output, also fractional | 1 |
 | Menus | Popup surfaces that can go past the window | Inside the window |

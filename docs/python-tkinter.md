@@ -106,7 +106,6 @@ The time from `import tkinter` to the first `update` of a `Tk()`, and the time t
 ## Known gaps
 
 - Linux only. `zig build libztk -Dtarget=aarch64-linux-gnu` builds for arm64 Linux, and no test ran that build on an arm64 machine. libztcl has no Windows build. macOS needs the AppKit backend in `Tk_Init`.
-- The X11 backend has one window, so a program with a second toplevel needs Wayland or the headless backend.
 - The Tk stubs table (`Tk_InitStubs`) is missing, so a Tk extension built with stubs does not load.
 - `exit` from a script during a busy loop of `update` in Python does not end the process.
 - `Tcl_GetCommandInfo` comes with ztcl#502; SaVi needs it.
