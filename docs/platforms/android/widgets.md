@@ -50,6 +50,8 @@ The font size of Android scales the named fonts, such as `TkDefaultFont` ([The s
 
 ## Back
 
-The Back key and the back gesture go to the system. They send the app to the background as Home does, and the script goes on. The next launch shows the app as it was. `exit` ends the app.
+The Back key and the back gesture go to the system. They send the app to the background as Home does, and the script goes on.
+
+The next launch shows the app as it was. `exit` ends the app.
 
 The next page, [Menus](menus.md), shows the menus on Android.

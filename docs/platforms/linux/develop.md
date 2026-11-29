@@ -8,9 +8,15 @@ This page is the loop of a developer on Linux: run a script, choose the renderer
 ztk app.tcl
 ```
 
-The script opens its windows, and the program runs until the last window closes or the script calls `exit`. `puts` and the errors of the script go to the terminal. An error in a binding or a `-command` script prints its message there, and the window stays open. An error in the main script ends the program with the status 1.
+The program runs until the last window closes or the script calls `exit`. After you change the script, close the window and run the command again.
 
-After you change the script, close the window and run the command again. [Quick start](../../quickstart.md) has a first script with a style sheet, and [The ztk program](../../cli.md) has each flag.
+| Output | Where it goes |
+|---|---|
+| `puts` | The terminal. |
+| An error in a binding or a `-command` | The terminal. The window stays open. |
+| An error in the main script | The terminal. The program ends with the status 1. |
+
+[Quick start](../../quickstart.md) has a first script with a style sheet, and [The ztk program](../../cli.md) has each flag.
 
 ## The display and the renderer
 
@@ -88,7 +94,9 @@ install -D -m 644 notes.png ~/.local/share/icons/hicolor/256x256/apps/notes.png
 
 The program gives its file name as the app id of its Wayland window, so the desktop finds the entry and its icon. A program with another name needs an entry of that name.
 
-The program reads no flag: each word of its command line goes to `$argv`. `--allow` of `ztk bundle` sets its capabilities, and the default is `file,channels`. `ZTK_HEADLESS=1 ./notes` runs it with no window. `ztk bundle --strip` makes a smaller program with only the parts that the scripts use ([A smaller app](../../install.md#a-smaller-app)).
+The program reads no flag: each word of its command line goes to `$argv`. `--allow` of `ztk bundle` sets its capabilities, and the default is `file,channels`.
+
+`ZTK_HEADLESS=1 ./notes` runs it with no window. `ztk bundle --strip` makes a smaller program with only the parts that the scripts use ([A smaller app](../../install.md#a-smaller-app)).
 
 A program for another platform comes from the same command with `--target`, such as `--target x86_64-windows` or `--target aarch64-macos`. [Install](../../install.md#an-app-in-one-file) has the rules of the files of an app.
 
