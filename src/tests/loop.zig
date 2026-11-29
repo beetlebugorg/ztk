@@ -1,5 +1,7 @@
-//! Tests of the event loop adapter. All tests use a manual clock, so no
-//! test sleeps. Each expected message is the text of `wish` 8.6.16.
+//! Tests of the event loop adapter. The tests use a manual clock, so no
+//! test sleeps, except the test of a message of another thread, which
+//! runs on the clock of the system. Each expected message is the text of
+//! `wish` 8.6.16.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -237,4 +239,23 @@ test "loop: bgerror exists, writes the text of a direct call, and an event error
     // With no bgerror command, the trace still goes to the error output.
     _ = try h.eval("rename bgerror {}; after 0 {error gone}; update");
     try t.expect(std.mem.startsWith(u8, h.err.items, "gone"));
+}
+
+test "loop: the result of thread::send -async comes back to the main thread" {
+    if (comptime !ztcl.thread.supported) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.thread));
+    _ = try h.eval("set t [thread::create {thread::wait}]; thread::send -async $t {expr {6*7}} r");
+    // The other thread runs on the clock of the system, so this test waits
+    // up to 5 seconds for its message, with one pass of the loop each ms.
+    var n: u32 = 0;
+    while (n < 5000) : (n += 1) {
+        _ = try h.app.doOneEvent(false);
+        if (std.mem.eql(u8, try h.eval("info exists r"), "1")) break;
+        @import("../sys/host.zig").sleepUs(1000);
+    }
+    try t.expectEqualStrings("42", try h.eval("set r"));
+    _ = try h.eval("thread::release $t");
 }
