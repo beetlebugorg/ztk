@@ -398,6 +398,10 @@ figure.chart { margin: 0; }
 .prose .pfig { margin: 16px 0 28px; }
 .prose .pfig img { max-width: 100%; height: auto; margin: 0; }
 .prose .pfig.tall img { max-height: 560px; width: auto; }
+/* A row of pictures, such as the screens of a phone side by side. */
+.prose .pfig-row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin: 16px 0 28px; }
+.prose .pfig-row .pfig { margin: 0; flex: 0 1 auto; max-width: 260px; }
+.prose .pfig-row .pfig.tall img { max-height: 520px; }
 .prose .pfig figcaption { margin-top: 8px; font-size: 14px; color: var(--text-2); line-height: 1.5; }
 .prose td img { max-height: 480px; width: auto; margin: 4px 0; }
 .prose .hero-pic img { max-width: 100%; border: 0; border-radius: 14px; margin: 28px 0 32px; }

@@ -34,7 +34,9 @@ platform page: docs/site/shots/NAME-light.png with NAME-dark.png for the
 dark scheme, or NAME.png in both schemes. The build shows the picture at
 half its size in pixels, with the caption under it. With no such file,
 the line shows nothing, so a page can name a picture before the picture
-exists (docs/dev/platform-shots.md).
+exists (docs/dev/platform-shots.md). Two or more such lines in one
+paragraph, with no blank line between them, are a row of pictures side
+by side, such as the screens of a phone.
 
 A sidebar group of the form `PART/NAME`, such as `Platforms/macOS`, is a
 section of PART: the sidebar shows PART once, and each section under it
@@ -413,7 +415,16 @@ class Build:
                              f'</section><script type="module" src="{root}assets/stage.js"></script>'
                              f'<script type="module" src="{root}assets/showcase.js"></script>\n')
                 continue
-            m = re.match(r"^<!-- figure: ([a-z0-9-]+) \| (.+?) \| (.+) -->$", t.content.strip()) if t.type == "inline" else None
+            fig_re = r"^<!-- figure: ([a-z0-9-]+) \| (.+?) \| (.+) -->$"
+            lines = t.content.strip().split("\n") if t.type == "inline" else []
+            row = [re.match(fig_re, l.strip()) for l in lines] if len(lines) > 1 else []
+            if row and all(row):
+                tokens[i - 1].type = tokens[i + 1].type = "html_block"
+                tokens[i - 1].content, tokens[i + 1].content = "", ""
+                t.type, t.children = "html_block", None
+                t.content = '<div class="pfig-row">' + "".join(self.figure(page, *r.groups()) for r in row) + "</div>\n"
+                continue
+            m = re.match(fig_re, t.content.strip()) if t.type == "inline" else None
             if m:
                 tokens[i - 1].type = tokens[i + 1].type = "html_block"
                 tokens[i - 1].content, tokens[i + 1].content = "", ""
