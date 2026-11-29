@@ -1,6 +1,6 @@
 # Widgets on Android
 
-The widgets of Tk and ttk work by touch on Android with no change to a script. This page shows the soft keyboard, the screen, and the Back gesture. [Touch and the screen](../phones.md) has the touch events, the insets, and the size of text, which Android and iOS share.
+The widgets of Tk and ttk work by touch on Android with no change to a script. This page shows the soft keyboard, the screen, and the Back gesture. [Touch and the screen](../phones.md) has the touch events, the insets, and the size of text, which Android and iOS share. For the native views of Android, such as lists, tabs, and text fields, see [Native screens and controls](README.md#native-screens-and-controls).
 
 ## Touch
 
