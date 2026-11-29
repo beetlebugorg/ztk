@@ -205,6 +205,7 @@ test {
         _ = @import("platform/windows.zig");
         _ = @import("tests/windows.zig");
         _ = @import("platform/windialog.zig");
+        _ = @import("platform/windark.zig");
         _ = @import("platform/winbox.zig");
         _ = @import("platform/winstate.zig");
         _ = @import("platform/winjump.zig");
