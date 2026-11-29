@@ -27,7 +27,7 @@ Each statement below must be true, and a test or a shipped sample app proves it:
 | App icon | Missing: `--icon` has no iOS form |
 | Permissions and usage texts in `Info.plist`, entitlements, privacy manifest | Missing |
 | Distribution signature for TestFlight and the App Store | Missing |
-| Accessibility of Tk widgets on a phone | Missing: no backend reads `src/a11y.zig` on iOS |
+| Accessibility of Tk widgets on a phone | VoiceOver reads the nodes of `src/a11y.zig` and activates buttons and check buttons (`platform/ios/access.zig`). Missing: the edit of a text and the adjustment of a scale with VoiceOver |
 | Input methods (marked text), autocorrect, dictation, the edit menu | Missing |
 | Text of the system (San Francisco, the fonts of other scripts) | Missing: `coretext.zig` uses `NSFont` of AppKit, and the bundled fonts draw the text |
 | Scroll by drag in a Tk view | In work (the Windows session) |

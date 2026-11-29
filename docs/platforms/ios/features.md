@@ -49,6 +49,20 @@ ztk::ios::app root [ztk::ios::NavigationStack new [Names new]]
 
 The pictures show [`examples/ios-names.tcl`](../../../examples/ios-names.tcl). On iOS 27 the system puts the search field at the bottom of the screen.
 
+## VoiceOver
+
+VoiceOver reads the Tk widgets of an app, and a double tap does the action of a widget:
+
+| Widget | VoiceOver reads | A double tap |
+|---|---|---|
+| A label | Its text | No action |
+| A button | Its text, and "button" | Presses the button |
+| A check button, a radio button | Its text, and its state | Changes the state |
+| An entry, a spinbox, a combobox | Its text; the text of an entry with `-show` stays silent | No action |
+| A widget with `-state disabled` | It, and "dimmed" | No action |
+
+VoiceOver goes through the widgets in the order of the widget tree, follows the keyboard focus of Tk, and reads the screen again after a change of the widgets. A button with an image and no text has no name for VoiceOver, so give it a `-text`. A [native view](../../commands/ios/README.md) has the full support of UIKit.
+
 ## The renderer
 
 Metal draws each frame into a `CAMetalLayer`. When Metal does not start, or a draw fails, the CPU renderer of ztk draws the frame. The output of the app gives the renderer, and the cause of the CPU path:

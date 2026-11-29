@@ -243,6 +243,10 @@ jobs:
         run: |
           export DEVELOPER_DIR=$(xcode-select -p)
           tests/ios-robust.sh
+      - name: VoiceOver elements of the Tk widgets
+        run: |
+          export DEVELOPER_DIR=$(xcode-select -p)
+          tests/ios-a11y.sh
       - name: Native views of ztk::ios
         run: |
           export DEVELOPER_DIR=$(xcode-select -p)

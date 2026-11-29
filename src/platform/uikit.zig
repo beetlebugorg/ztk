@@ -74,6 +74,7 @@ const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const ios_views = @import("ios/views/views.zig");
 const ios_log = @import("ios/log.zig");
+const access = @import("ios/access.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -180,6 +181,8 @@ pub const UIKit = struct {
     /// out with the last `poll`, and the next `poll` frees them.
     texts: std.ArrayListUnmanaged([]u8) = .empty,
     handed: usize = 0,
+    /// The accessible nodes of the core, for VoiceOver (`ios/access.zig`).
+    access_tree: ?plat.AccessTree = null,
     /// The native views of `ztk::ios` (`ios/views/`).
     views: ios_views.Views = undefined,
 
@@ -197,6 +200,7 @@ pub const UIKit = struct {
         if (std.c.getenv("ZTK_RENDERER")) |v| pref = std.meta.stringToEnum(Pref, std.mem.span(v)) orelse .auto;
         if (std.c.getenv("ZTK_STATS")) |v| stats_on = std.mem.eql(u8, std.mem.span(v), "1");
         backend = a;
+        access.resolve = accessCtx;
         return a;
     }
 
@@ -283,11 +287,37 @@ pub const UIKit = struct {
         .setOrientation = vSetOrientation,
         .textInput = vTextInput,
         .native = vNative,
+        .setAccessTree = vSetAccessTree,
+        .accessFocus = vAccessFocus,
         .nativeQuery = vNativeQuery,
     };
 
     fn vNativeQuery(ptr: *anyopaque, q: plat.NativeQuery) void {
         self(ptr).views.query = q;
+    }
+
+    fn vSetAccessTree(ptr: *anyopaque, hook: plat.AccessTree) void {
+        self(ptr).access_tree = hook;
+    }
+
+    fn vAccessFocus(_: *anyopaque, win: *Window, id: u64) void {
+        access.focus(winOf(win).view, id);
+    }
+
+    /// The window, the hook, and the zoom of a Tk view, for its elements.
+    fn accessCtx(view: Id) ?access.Ctx {
+        const a = backend orelse return null;
+        const hook = a.access_tree orelse return null;
+        const w = dataOf(view) orelse return null;
+        return .{ .win = &w.window, .hook = hook, .zoom = w.zoom, .gpa = a.gpa };
+    }
+
+    fn onAccessElements(view: Id, _: Sel) callconv(.c) ?Id {
+        return access.elements(view);
+    }
+
+    fn onTestA11y(view: Id, _: Sel) callconv(.c) void {
+        access.testDump(view);
     }
 
     fn sinkEvent(ctx: *anyopaque, e: Event) void {
@@ -387,7 +417,10 @@ pub const UIKit = struct {
         for ([_]Id{ UIKeyboardWillChangeFrameNotification, UIKeyboardWillHideNotification }) |name| {
             objc.call(fn (Id, Sel, Id, Sel, Id, ?Id) callconv(.c) void, center, "addObserver:selector:name:object:", .{ view, objc.sel("ztkKeyboard:"), name, null });
         }
-        if (a.wins.items.len == 1) startTestTaps(w);
+        if (a.wins.items.len == 1) {
+            startTestTaps(w);
+            startTestA11y(w);
+        }
         a.push(.{ .resize = .{ .window = &w.window, .size = size } });
         a.push(.{ .frame = .{ .window = &w.window, .time_us = nowUs() } });
         return &w.window;
@@ -646,6 +679,14 @@ pub const UIKit = struct {
     var test_taps: ?[]const u8 = null;
     var test_down = false;
 
+    /// `ZTK_TEST_A11Y` of the environment: 2.5 s after the start, the
+    /// elements of VoiceOver of the first window go to the standard error
+    /// (`access.testDump`).
+    fn startTestA11y(w: *Win) void {
+        if (std.c.getenv("ZTK_TEST_A11Y") == null) return;
+        objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, w.view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestA11y"), null, 2.5 });
+    }
+
     fn startTestTaps(w: *Win) void {
         const v = std.c.getenv("ZTK_TEST_TAPS") orelse return;
         test_taps = std.mem.span(v);
@@ -748,6 +789,8 @@ pub const UIKit = struct {
         b.method("safeAreaInsetsDidChange", @ptrCast(&onSafeArea), "v@:");
         b.method("traitCollectionDidChange:", @ptrCast(&onTraits), "v@:@");
         b.method("ztkTestTap", @ptrCast(&onTestTap), "v@:");
+        b.method("accessibilityElements", @ptrCast(&onAccessElements), "@@:");
+        b.method("ztkTestA11y", @ptrCast(&onTestA11y), "v@:");
         b.method("ztkTestText", @ptrCast(&onTestText), "v@:");
         b.method("ztkKeyboard:", @ptrCast(&onKeyboard), "v@:@");
         b.method("canBecomeFirstResponder", @ptrCast(&onYes), "B@:");
@@ -760,6 +803,7 @@ pub const UIKit = struct {
 
     fn onTick(view: Id, _: Sel, _: Id) callconv(.c) void {
         if (dataOf(view)) |w| tick(w);
+        access.afterFrame(view);
     }
 
     fn onLayout(view: Id, _: Sel) callconv(.c) void {
