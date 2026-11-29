@@ -113,7 +113,7 @@ for game in "$root"/docs/toys/*.tcl; do
         echo "wrote $file ($(wc -c <"$file") bytes)"
     done
 done
-for page in "$root"/docs/widgets/*.md "$root"/docs/toys.md; do
+for page in "$root"/docs/widgets/*.md "$root"/docs/toys.md "$root"/docs/platforms/linux/*.md; do
     grep -o '<!-- widget: [a-z0-9-]*' "$page" | sed 's/<!-- widget: //' | while read -r name; do
         {
             echo 'wm geometry . 360x240'

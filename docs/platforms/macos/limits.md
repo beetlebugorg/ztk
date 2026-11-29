@@ -27,4 +27,4 @@ VoiceOver and the other assistive tools of macOS do not see the widgets of a win
 
 `ztk --headless` on a Mac draws with the look and the fonts of Linux, because the headless program has no AppKit theme and no Core Text. Take a picture of a real window to see the look of macOS.
 
-[On iOS](../../ios.md) has the apps of the iPhone and the iPad, which also need a Mac.
+The [iOS](../ios/README.md) section has the apps of the iPhone and the iPad, which also need a Mac.

@@ -20,7 +20,7 @@ npm install @beetlebug/ztk
 
 ## Build from source
 
-Use the build from source to get a window on the Linux desktop. Install [Zig 0.17.0](https://ziglang.org/download/). On Linux the default build also needs `glslc`. The Wayland backend links no library, so the static Linux programs of a release open a window too.
+Use the build from source to get the newest code or to build the runtimes of the phones. Install [Zig 0.17.0](https://ziglang.org/download/). On Linux the default build also needs `glslc`. The Wayland backend links no library, so the static Linux programs of a release open a window too.
 
 ```sh
 git clone https://github.com/beetlebugorg/ztk
@@ -31,11 +31,11 @@ zig-out/bin/ztk examples/gallery.tcl  # opens a window in a Wayland session
 
 `zig build test` runs the tests. `zig build wasm` makes the web build in `zig-out/web`.
 
-On Windows, the build has the native Win32 backend with Direct3D 12: [On Windows](windows.md) has the steps and the limits. On macOS, the build has the native AppKit backend with Metal: [macOS](platforms/macos/README.md) has the steps and how to make an app.
+On Windows, the build has the native Win32 backend with Direct3D 12: [Windows](platforms/windows/README.md) has the steps and the limits. On macOS, the build has the native AppKit backend with Metal: [macOS](platforms/macos/README.md) has the steps and how to make an app.
 
 ## Release binaries
 
-Each [release](https://github.com/beetlebugorg/ztk/releases) has `ztk` for Linux (x86-64 and arm64), macOS (x86-64 and arm64), and Windows (x86-64). These programs have the headless backend, on Linux also the direct backend, and on Windows also the Win32 backend. With `--headless`, they draw a script to a PNG file:
+Each [release](https://github.com/beetlebugorg/ztk/releases) has `ztk` for Linux (x86-64 and arm64), macOS (x86-64 and arm64), and Windows (x86-64). Each program has the GUI backend of its platform (Wayland, X11, and the direct backend on Linux, AppKit on macOS, and Win32 on Windows) and the headless backend. With `--headless`, they draw a script to a PNG file:
 
 ```sh
 ztk --headless --scale 2 --exit-after-frames 1 --screenshot gallery.png examples/gallery.tcl

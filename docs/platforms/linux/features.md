@@ -1,0 +1,138 @@
+# Linux features
+
+This page shows the parts of a Linux desktop that a ztk script reaches: the two display protocols, the tray, the file dialogs of the desktop, drags with other apps, the icon of a window, and the display of a device with no desktop. Each part has a script that you can run with `ztk`.
+
+Some commands exist on each platform but work only on some. Test the platform first with `ztk::has`:
+
+| Test | 1 on Linux when |
+|---|---|
+| `ztk::has tray` | `ztk::tray` can show an icon: a Wayland session with a session bus. |
+| `ztk::has taskbar` | Never: Linux has no `ztk::taskbar`. |
+| `ztk::has native-menus` | Never: ztk draws the menus. |
+
+## Wayland and X11
+
+ztk has its own client of each protocol, with no C library. Wayland is the full backend. The X11 client is for a desktop with no Wayland compositor.
+
+| | Wayland | X11 |
+|---|---|---|
+| Windows | One window for each toplevel | One window |
+| Renderer | Vulkan, or the CPU renderer | The CPU renderer |
+| Scale | The scale of the output, also fractional | 1 |
+| Menus | Popup surfaces that can go past the window | Inside the window |
+| Clipboard | Yes | No |
+| Input methods | Yes (`text-input-v3`) | No |
+| Drags with other apps | Yes | No |
+| Tray, portal dialogs | Yes, with a session bus | No |
+| `wm iconphoto` | Yes (`xdg-toplevel-icon-v1`) | Yes (`_NET_WM_ICON`) |
+
+ztk uses Wayland when `WAYLAND_DISPLAY` is set, and X11 when only `DISPLAY` is set. To use X11 in a Wayland session, for example through XWayland, unset the variable:
+
+```sh
+env -u WAYLAND_DISPLAY ztk app.tcl
+```
+
+## An icon in the tray
+
+`ztk::tray` puts an icon in the tray of the panel, as a StatusNotifierItem on the session bus. A panel that hosts these items, such as the panel of KDE Plasma, shows it.
+
+```tcl
+image create photo dot -width 16 -height 16
+dot put #2c7be5 -to 2 2 14 14
+menu .traymenu -tearoff 0
+.traymenu add command -label "Show" -command {wm deiconify .; raise .}
+.traymenu add command -label "Quit" -command exit
+if {[ztk::has tray]} {
+    ztk::tray create -image dot -tooltip "Backup" -command {
+        switch -- %a {
+            click {wm deiconify .; raise .}
+            menu {wm deiconify .; tk_popup .traymenu [winfo rootx .] [winfo rooty .]}
+        }
+    }
+}
+```
+
+`%a` is the action: `click` for the first button, `double` for the action of the second button of most panels (the middle button), and `menu` for the right button. The item has no menu of D-Bus, so `-menu` has no effect on Linux, and the script posts its own menu for `menu`, as above.
+
+<!-- figure: linux-tray | The panel of a Linux desktop with the blue icon of a ztk app | A tray icon of ztk in the panel of KDE Plasma. -->
+
+## The file dialogs of the desktop
+
+`tk_getOpenFile`, `tk_getSaveFile`, and `tk_chooseDirectory` show the file dialog of the desktop through the portal `org.freedesktop.portal.FileChooser`, when the session bus has the portal `org.freedesktop.portal.Desktop`. On a desktop with no portal, ztk draws its own file dialog.
+
+```tcl
+ttk::button .open -text "Open..." -command {
+    set file [tk_getOpenFile -title "Open a note" \
+        -filetypes {{"Text files" {.txt .md}} {"All files" *}}]
+    if {$file ne ""} {puts "open $file"}
+}
+pack .open -padx 20 -pady 20
+```
+
+The filters of `-filetypes` become the filters of the dialog. `tk_messageBox`, `tk_chooseColor`, and `tk fontchooser` show the dialogs that ztk draws, on each desktop.
+
+## Drags with other apps
+
+On Wayland a widget gets files and text from the file manager and other apps with `tkdnd::drop_target`, and `<<Drop>>` gets the list of the paths in `%D`:
+
+```tcl
+ttk::label .drop -text "Drop files here" -padding 40 -relief groove
+pack .drop -padx 20 -pady 20 -fill both -expand 1
+tkdnd::drop_target register .drop {DND_Files DND_Text}
+bind .drop <<Drop>> {.drop configure -text "[llength %D] items"}
+```
+
+`ztk::dnd drag` drags files or text out of a window. Call it from a binding of `<B1-Motion>`. It gives `copy`, `move`, or `none`:
+
+```tcl
+set path [file normalize notes.txt]
+ttk::label .file -text "notes.txt" -padding 20
+pack .file -padx 20 -pady 20
+bind .file <B1-Motion> {
+    puts [ztk::dnd drag .file -files [list $path]]
+}
+```
+
+[ztk::dnd](../../commands/dnd.md) has each option and event.
+
+## The icon of a window
+
+`wm iconphoto` sets the icon of the window. Give photos of several sizes, and the desktop picks the best one:
+
+```tcl
+image create photo icon16 -width 16 -height 16
+image create photo icon64 -width 64 -height 64
+icon16 put #e0803a -to 0 0 16 16
+icon64 put #e0803a -to 0 0 64 64
+wm iconphoto . -default icon16 icon64
+```
+
+On Wayland the photos go to the compositor with `xdg-toplevel-icon-v1`. A compositor without that protocol shows the icon of the desktop entry of the app ([Make an app](develop.md#make-an-app)). On X11 the photos go in the property `_NET_WM_ICON`.
+
+## The full screen
+
+| Command | The window |
+|---|---|
+| `wm attributes . -fullscreen 1` | Goes to the full screen of the compositor. |
+| `wm attributes . -fullscreen 0` | Comes back from the full screen. |
+
+Wayland has no request to keep a window above the others, so `wm attributes . -topmost 1` keeps the value and does not change the window.
+
+## A device with no desktop
+
+The direct backend draws on the framebuffer of the kernel, with no Wayland or X server, for a device such as a panel with a touch screen. It reads the keyboard, the mouse, and the touch panel from `/dev/input`. A touch is button 1.
+
+```sh
+ztk --direct --direct-unsafe-test-device --fb /dev/fb0 --rotate 90 app.tcl
+```
+
+| Flag | What it does |
+|---|---|
+| `--fb DEVICE` | The framebuffer. The default is `/dev/fb0`. |
+| `--rotate 0\|90\|180\|270` | The rotation of the panel. |
+| `--touch-debounce MS` | Joins two touches that come within MS milliseconds. |
+| `--tty DEVICE` | The virtual terminal, such as `/dev/tty1`. |
+
+The direct backend does not take full control of the virtual terminal yet, so it needs the flag `--direct-unsafe-test-device`. Use it only on a device that can lose its text console.
+
+The next page, [Limits](limits.md), lists what does not work on Linux.

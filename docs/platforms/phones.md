@@ -1,8 +1,8 @@
-# On phones
+# Touch and the screen
 
 A Tk script runs as an app on an Android or iOS phone or tablet. The app fills the screen, and the widgets of Tk and ttk work by touch. The same script runs on a desktop with `ztk main.tcl`, so you can write and try it there first.
 
-This page has the parts that are the same on Android and on iOS: touch, the soft keyboard, the screen, the life of the app, and the saved data. [On Android](android.md) and [On iOS](ios.md) show how to build and run the app on each platform.
+This page has the parts that are the same on Android and on iOS: touch, the soft keyboard, the screen, the life of the app, and the saved data. The [Android](android/README.md) and [iOS](ios/README.md) sections show how to build and run the app on each platform.
 
 ## Touch
 
@@ -116,7 +116,7 @@ pack .e -padx 20 -pady 20
 bind .e <Return> {focus .}
 ```
 
-The keys of the keyboard go to the widget as key events, so the bindings of `<Return>`, `<BackSpace>`, and `<KeyPress>` work. The text that each keyboard types is on [On Android](android.md#the-soft-keyboard) and [On iOS](ios.md#the-soft-keyboard).
+The keys of the keyboard go to the widget as key events, so the bindings of `<Return>`, `<BackSpace>`, and `<KeyPress>` work. The text that each keyboard types is on [On Android](android/widgets.md#the-soft-keyboard) and [On iOS](ios/widgets.md#the-soft-keyboard).
 
 ## The screen
 
@@ -165,13 +165,13 @@ bind . <<Insets>> {
 The size of text in the settings of the system (the font size of Android, Dynamic Type of iOS) scales these fonts:
 
 - The named fonts, such as `TkDefaultFont`, and a font of `font create` with a size.
-- The text of the styles, and the sizes in px and pt of a style sheet ([Styling](styling.md)).
+- The text of the styles, and the sizes in px and pt of a style sheet ([Styling](../styling.md)).
 
 A size in a `-font` value, such as `-font {Helvetica 12}`, stays as it is. Use the named fonts for text that must follow the setting. A change of the setting while the app runs goes to the app at once.
 
 ### Dark mode
 
-The colors of the themes follow the light or dark mode of the system, also when it changes while the app runs. `ztk::style scheme` gives `light` or `dark`. A rule of a style sheet in `@media (prefers-color-scheme: dark)` gives the colors of the dark scheme ([Styling](styling.md)).
+The colors of the themes follow the light or dark mode of the system, also when it changes while the app runs. `ztk::style scheme` gives `light` or `dark`. A rule of a style sheet in `@media (prefers-color-scheme: dark)` gives the colors of the dark scheme ([Styling](../styling.md)).
 
 At a change of the mode, `.` gets `<<SchemeChanged>>`, after the themes have their new colors. A script that draws with colors of its own, such as the items of a canvas, draws them again there:
 
@@ -226,7 +226,7 @@ These commands need the `file` and `channels` capabilities. An app of `ztk bundl
 
 ## An example: the games of the Toys page
 
-The games of the [Toys](toys.md) page run on a phone with no change, through a host written only with the commands of this page: `docs/toys/native/toyhost.tcl`. An app of a game is the game script and the host, with a main script of two lines that sources both (`docs/toys/native/NAME.tcl`):
+The games of the [Toys](../toys.md) page run on a phone with no change, through a host written only with the commands of this page: `docs/toys/native/toyhost.tcl`. An app of a game is the game script and the host, with a main script of two lines that sources both (`docs/toys/native/NAME.tcl`):
 
 ```sh
 ztk bundle -o Lamplighter.apk --target aarch64-linux-android \
@@ -236,21 +236,9 @@ ztk --ios docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl \
     docs/toys/native/toyhost.tcl
 ```
 
-| Lamplighter | Skate Pond | Tin Moon |
-|---|---|---|
-| ![Lamplighter on an iPhone in landscape: a street at dusk with the title, the level, and the hints "Tap here: start" and "Tap a side: level"](site/shots/ios-toy-lamplighter.png) | ![Skate Pond on an iPhone in portrait: the frozen pond with the title and the level, and the bag, Undo, and Restart below it](site/shots/ios-toy-skatepond.png) | ![Tin Moon on an iPhone in landscape: a balloon under the moon, with the heat slider on the right](site/shots/ios-toy-tinmoon.png) |
+No game has a d-pad: each one reads the finger on its canvas. Lamplighter and Tin Moon keep the screen in landscape, and Skate Pond turns with the phone. [iOS features](ios/features.md#the-games-of-the-toys-page) and [Android features](android/features.md#the-games-of-the-toys-page) show the games on each phone.
 
-The pictures show the three games in the iOS Simulator, each made with the `ztk --ios` command above and its own game script. No game has a d-pad: each one reads the finger on its canvas. Lamplighter and Tin Moon keep the screen in landscape, and Skate Pond turns with the phone.
-
-The same games in the Android emulator, with the phone turned to landscape, each made with `ztk --android` and the same three files:
-
-![Lamplighter on an Android phone in landscape: a street at dusk with the title, the level, and the hint "Tap here: start"](site/shots/android-toy-lamplighter.png)
-
-![Skate Pond on an Android phone in landscape: the frozen pond with the title and the level on the left, and the bag, Undo, and Restart on the right](site/shots/android-toy-skatepond.png)
-
-![Tin Moon on an Android phone in landscape: a balloon under the moon, with the heat slider on the right](site/shots/android-toy-tinmoon.png)
-
-On a touch screen, the host sets the orientation of the game with `-orientation`, and makes the game fill the screen with `-zoom` inside `tk insets`. Each game reads taps, swipes, and drags on its own canvas with the pointer bindings of Tk ([Touch](toys.md#touch)). For a game that does not read touch, the host puts a d-pad, A, B, and Start in the margins beside the game. Each finger holds its own button through `<<TouchBegan>>` and `<<TouchEnded>>`. The game keeps its saved state in `toy.save` in `tk appdata`.
+On a touch screen, the host sets the orientation of the game with `-orientation`, and makes the game fill the screen with `-zoom` inside `tk insets`. Each game reads taps, swipes, and drags on its own canvas with the pointer bindings of Tk ([Touch](../toys.md#touch)). For a game that does not read touch, the host puts a d-pad, A, B, and Start in the margins beside the game. Each finger holds its own button through `<<TouchBegan>>` and `<<TouchEnded>>`. The game keeps its saved state in `toy.save` in `tk appdata`.
 
 ## Limits
 

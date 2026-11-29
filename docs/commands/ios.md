@@ -2,7 +2,7 @@
 
 The classes of `ztk::ios` make the views of UIKit from a script: a navigation stack with a navigation bar and a back button, screens, labels, buttons, switches, text fields, and stacks. Each view is the real view of iOS. It follows the dark mode, the size of text of Dynamic Type, and the safe areas with no script, and VoiceOver reads it.
 
-The namespace exists only in an app on iOS. On a desktop and in the headless build, `namespace exists ztk::ios` gives 0. Each example on this page runs in the iOS Simulator with `ztk --ios FILE` ([On iOS](../ios.md)).
+The namespace exists only in an app on iOS. On a desktop and in the headless build, `namespace exists ztk::ios` gives 0. Each example on this page runs in the iOS Simulator with `ztk --ios FILE` ([iOS](../platforms/ios/README.md)).
 
 | Light | Dark |
 |---|---|

@@ -220,4 +220,4 @@ A drag of `ztk::dnd drag` goes to the drop targets of the app, by mouse and by t
 - `a drag needs -files or -text`: `ztk::dnd drag` with no data.
 - `read "PATH": no such file or directory`: `ztk::dnd read` of a dropped file that is gone.
 
-The guides [On Windows](../windows.md) and [macOS features](../platforms/macos/features.md#drags-with-finder) give the details of each system.
+The pages [Windows features](../platforms/windows/features.md#drags-with-explorer), [Linux features](../platforms/linux/features.md#drags-with-other-apps), and [macOS features](../platforms/macos/features.md#drags-with-finder) give the details of each system.

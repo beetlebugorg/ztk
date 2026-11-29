@@ -22,7 +22,7 @@ cp ztk-VERSION-aarch64-macos/ztk ~/.local/bin/
 
 ## From source
 
-Use the source to get the newest code, or to build the iOS runtime ([On iOS](../../ios.md)). You need:
+Use the source to get the newest code, or to build the iOS runtime ([iOS](../ios/README.md)). You need:
 
 - [Zig 0.17.0](https://ziglang.org/download/).
 - The Xcode command line tools: `xcode-select --install`.

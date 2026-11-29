@@ -15,9 +15,12 @@ The window follows two settings of macOS, also while the app runs:
 | Appearance: Light, Dark, or Auto | The colors of each widget. |
 | Accent color | The default button, the check boxes, the switches, and the scales. |
 
+<!-- figure: macos-gallery-canvas | The gallery on macOS with the tab Canvas open: a bar chart of five colored bars | The tab Canvas: `ztk examples/platform-gallery.tcl tab=canvas`. -->
+
 <!-- figure: macos-gallery-dark | The gallery on macOS in the dark appearance | The same gallery with the dark appearance of macOS. -->
 
 - `ztk::style scheme` gives `light` or `dark`.
+- `.` gets `<<SchemeChanged>>` at a change of the mode, so a script can draw its own colors again ([Dark mode](../phones.md#dark-mode)).
 - A rule of a style sheet in `@media (prefers-color-scheme: dark)` has the colors of the dark scheme ([Styling](../../styling.md)).
 - `ztk --dark` forces the dark scheme.
 - `ztk::style theme classic` gives the look of Tk on X11.

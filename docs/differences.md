@@ -14,11 +14,11 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 | Platform | Window and renderer | What the system gives a script | Reference |
 |---|---|---|---|
-| Linux, Wayland | The Wayland client of ztk, Vulkan into dma-bufs or the CPU renderer | The clipboard, drops and drags, tray icons, file dialogs through the portal, full screen, window icons, less motion | [On Linux](linux.md) |
-| Linux, X11 | The X11 client of ztk with the CPU renderer, for a desktop with no Wayland compositor | One window, the keys, the pointer, and window icons. No clipboard, no popups, and no input method yet | [On Linux](linux.md#what-works-on-x11) |
+| Linux, Wayland | The Wayland client of ztk, Vulkan into dma-bufs or the CPU renderer | The clipboard, drops and drags, tray icons, file dialogs through the portal, full screen, window icons, less motion | [Linux](platforms/linux/README.md) |
+| Linux, X11 | The X11 client of ztk with the CPU renderer, for a desktop with no Wayland compositor | One window, the keys, the pointer, and window icons. No clipboard, no popups, and no input method yet | [Linux features](platforms/linux/features.md#wayland-and-x11) |
 | macOS 13 and later | AppKit and Metal, with live resize | Native menus and dialogs, Core Text with SF Pro, drops and drags, tray, the Dock menu and badge, window tabs, full screen | [macOS](platforms/macos/README.md) |
-| Windows 10 and 11 | Win32 and Direct3D 12 | Native menus and dialogs, DirectWrite with Segoe UI Variable, the Fluent look, drops and drags, tray, taskbar, jump list, global shortcuts | [On Windows](windows.md) |
-| Android 10 and later | A native activity, with Vulkan or the CPU renderer | Touch and each finger, the life of the app, insets, orientation and zoom, `tk appdata`. No soft keyboard yet | [On Android](android.md) |
+| Windows 10 and 11 | Win32 and Direct3D 12 | Native menus and dialogs, DirectWrite with Segoe UI Variable, the Fluent look, drops and drags, tray, taskbar, jump list, global shortcuts | [Windows](platforms/windows/README.md) |
+| Android 10 and later | A native activity, with Vulkan or the CPU renderer | Touch and each finger, the life of the app, insets, orientation and zoom, `tk appdata`. No soft keyboard yet | [Android](platforms/android/README.md) |
 | The web | WebGPU, WebGL 2, or a 2D canvas, in WebAssembly | One window (`.`) on a canvas, and drops of files and text from the desktop. A second `toplevel` has no canvas | [On the web](web.md) |
 | No display | The headless backend with the CPU renderer | Screenshots and input for tests and agents | [For agents](agents.md) |
 
@@ -111,7 +111,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - The platform commands: `ztk::dnd`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::hotkey`, `ztk::win::*`, and `ztk::mac::*`.
 - `image create photo -density 2`: a photo made for a screen of scale 2. A widget lays it out at its logical size and renders its pixels 1:1 on such a screen. An image item of a canvas has the same size and the same pixels.
 - `wm iconphoto` sets the window icon on each desktop platform, and the Dock icon on macOS.
-- `tk insets`, `tk touchscreen`, `tk appdata`, `wm attributes -orientation` and `-zoom`, and the virtual events `<<Insets>>`, `<<AppBackground>>`, `<<AppForeground>>`, `<<LowMemory>>`, `<<AppTerminate>>`, `<<TouchBegan>>`, `<<TouchMoved>>`, `<<TouchEnded>>`, `<<PinchBegan>>`, `<<PinchMoved>>`, and `<<PinchEnded>>`, for phones ([On phones](mobile.md)).
-- The virtual event `<<SchemeChanged>>` on `.` at a change of the light or dark mode of the system, on each platform ([Dark mode](mobile.md#dark-mode)).
+- `tk insets`, `tk touchscreen`, `tk appdata`, `wm attributes -orientation` and `-zoom`, and the virtual events `<<Insets>>`, `<<AppBackground>>`, `<<AppForeground>>`, `<<LowMemory>>`, `<<AppTerminate>>`, `<<TouchBegan>>`, `<<TouchMoved>>`, `<<TouchEnded>>`, `<<PinchBegan>>`, `<<PinchMoved>>`, and `<<PinchEnded>>`, for phones ([Touch and the screen](platforms/phones.md)).
+- The virtual event `<<SchemeChanged>>` on `.` at a change of the light or dark mode of the system, on each platform ([Dark mode](platforms/phones.md#dark-mode)).
 - The style classes `switch`, `segmented`, and `search`, `-placeholder` on entries, undo in entries, and fractional wheel steps.
 - Text widgets move, delete, and wrap by grapheme cluster (UAX #29), where Tk 8.6 steps by character. The text index unit `graphemes` is a ztk addition.

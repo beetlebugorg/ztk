@@ -100,6 +100,35 @@ PAGES = [
     ("docs/platforms/macos/menus.md", "platforms/macos/menus/", "Platforms/macOS", "Menus"),
     ("docs/platforms/macos/features.md", "platforms/macos/features/", "Platforms/macOS", "macOS features"),
     ("docs/platforms/macos/limits.md", "platforms/macos/limits/", "Platforms/macOS", "Limits"),
+    ("docs/platforms/linux/README.md", "platforms/linux/", "Platforms/Linux", "Overview"),
+    ("docs/platforms/linux/install.md", "platforms/linux/install/", "Platforms/Linux", "Install"),
+    ("docs/platforms/linux/develop.md", "platforms/linux/develop/", "Platforms/Linux", "Develop"),
+    ("docs/platforms/linux/widgets.md", "platforms/linux/widgets/", "Platforms/Linux", "Widgets"),
+    ("docs/platforms/linux/menus.md", "platforms/linux/menus/", "Platforms/Linux", "Menus"),
+    ("docs/platforms/linux/features.md", "platforms/linux/features/", "Platforms/Linux", "Linux features"),
+    ("docs/platforms/linux/limits.md", "platforms/linux/limits/", "Platforms/Linux", "Limits"),
+    ("docs/platforms/windows/README.md", "platforms/windows/", "Platforms/Windows", "Overview"),
+    ("docs/platforms/windows/install.md", "platforms/windows/install/", "Platforms/Windows", "Install"),
+    ("docs/platforms/windows/develop.md", "platforms/windows/develop/", "Platforms/Windows", "Develop"),
+    ("docs/platforms/windows/widgets.md", "platforms/windows/widgets/", "Platforms/Windows", "Widgets"),
+    ("docs/platforms/windows/menus.md", "platforms/windows/menus/", "Platforms/Windows", "Menus"),
+    ("docs/platforms/windows/features.md", "platforms/windows/features/", "Platforms/Windows", "Windows features"),
+    ("docs/platforms/windows/limits.md", "platforms/windows/limits/", "Platforms/Windows", "Limits"),
+    ("docs/platforms/ios/README.md", "platforms/ios/", "Platforms/iOS", "Overview"),
+    ("docs/platforms/ios/install.md", "platforms/ios/install/", "Platforms/iOS", "Install"),
+    ("docs/platforms/ios/develop.md", "platforms/ios/develop/", "Platforms/iOS", "Develop"),
+    ("docs/platforms/ios/widgets.md", "platforms/ios/widgets/", "Platforms/iOS", "Widgets"),
+    ("docs/platforms/ios/menus.md", "platforms/ios/menus/", "Platforms/iOS", "Menus"),
+    ("docs/platforms/ios/features.md", "platforms/ios/features/", "Platforms/iOS", "iOS features"),
+    ("docs/platforms/ios/limits.md", "platforms/ios/limits/", "Platforms/iOS", "Limits"),
+    ("docs/platforms/android/README.md", "platforms/android/", "Platforms/Android", "Overview"),
+    ("docs/platforms/android/install.md", "platforms/android/install/", "Platforms/Android", "Install"),
+    ("docs/platforms/android/develop.md", "platforms/android/develop/", "Platforms/Android", "Develop"),
+    ("docs/platforms/android/widgets.md", "platforms/android/widgets/", "Platforms/Android", "Widgets"),
+    ("docs/platforms/android/menus.md", "platforms/android/menus/", "Platforms/Android", "Menus"),
+    ("docs/platforms/android/features.md", "platforms/android/features/", "Platforms/Android", "Android features"),
+    ("docs/platforms/android/limits.md", "platforms/android/limits/", "Platforms/Android", "Limits"),
+    ("docs/platforms/phones.md", "platforms/phones/", "Platforms", "Touch and the screen"),
     ("docs/widgets/README.md", "widgets/", "Widgets", "All widgets"),
     ("docs/toys.md", "toys/", "Widgets", "Toys"),
     ("docs/build/lamplighter.md", "toys/lamplighter/", "Widgets", "Lamplighter: the design"),
@@ -124,11 +153,6 @@ PAGES = [
     ("docs/debugging.md", "debugging/", "Guide", "Debugging"),
     ("docs/debug-a-form.md", "debugging/form/", "Guide", "Debug a form"),
     ("docs/web.md", "web/", "Guide", "On the web"),
-    ("docs/linux.md", "linux/", "Guide", "On Linux"),
-    ("docs/windows.md", "windows/", "Guide", "On Windows"),
-    ("docs/mobile.md", "mobile/", "Guide", "On phones"),
-    ("docs/android.md", "android/", "Guide", "On Android"),
-    ("docs/ios.md", "ios/", "Guide", "On iOS"),
     ("docs/embedding.md", "embedding/", "Guide", "Embed in Zig"),
     ("SECURITY.md", "security/", "Guide", "Security model"),
     ("docs/commands/README.md", "commands/", "Commands", "All ztk:: commands"),
@@ -160,6 +184,11 @@ REDIRECTS = {
     "stage2-tasks/": f"{REPO}/blob/main/docs/dev/stage2-tasks/README.md",
     "toys/backspin/": "toys/",
     "macos/": "platforms/macos/",
+    "linux/": "platforms/linux/",
+    "windows/": "platforms/windows/",
+    "ios/": "platforms/ios/",
+    "android/": "platforms/android/",
+    "mobile/": "platforms/phones/",
 }
 for folder in ("tasks", "stage2-tasks"):
     for task in sorted((ROOT / "docs/dev" / folder).glob("[0-9]*.md")):
@@ -600,7 +629,7 @@ class Build:
                 elif section in FOLDED:
                     state = " open" if section == active else ""
                     out.append(f"<details{state}><summary>{html.escape(section)}</summary>")
-                else:
+                elif section != part:
                     out.append(f"<h2>{html.escape(section)}</h2>")
                 group, part = section, head
             current = ' aria-current="page"' if other == page else ""
