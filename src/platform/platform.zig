@@ -486,6 +486,10 @@ pub const Platform = struct {
     /// True when the backend shows native menus: the menu functions of
     /// the table. Else the core draws each menu as Tk does on X11.
     native_menus: bool = false,
+    /// The namespace of the native views of the fake backend of a test
+    /// (`headless_native.zig`): `ios` or `android`. Empty on a phone,
+    /// whose target gives the namespace, and on a desktop.
+    fake_native: []const u8 = "",
     /// True when the backend shows the menu of a tray natively and the
     /// core draws the other menus. The core then sends only the menus of
     /// the trays, and their cascades, with `menuSet`.

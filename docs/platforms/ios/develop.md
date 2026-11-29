@@ -100,3 +100,7 @@ The device needs Developer Mode on (Settings, Privacy and Security), and it must
 3. Open the Devices and Simulators window of Xcode one time.
 
 The next page, [Widgets](widgets.md), shows the widgets on an iPhone and an iPad.
+
+## An app in Rust or Go
+
+A WebAssembly app can use the native screens of the phone through the import module `native`, with the same views as the classes of [`ztk::ios`](../../commands/ios/README.md). [Native screens on a phone](../../wasm-apps.md#native-screens-on-a-phone) has an example in Rust. No simulator and no device ran such an app yet.

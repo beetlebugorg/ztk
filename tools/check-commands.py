@@ -48,7 +48,7 @@ INTERNAL |= {f"ztk::wasm::{n}" for n in ("boot", "Call", "color", "command", "en
 INTERNAL |= {"ztk::android::TabScreen", "ztk::android::TextView", "ztk::android::TextInput", "ztk::android::TkScreen", "ztk::android::DatePicker",
              "ztk::android::photos"}
 # The procs of the program `ztk code claude` (src/library/code_claude.tcl).
-INTERNAL_NS = ("ztk::priv::", "ztk::dialog::", "ztk::claude::", "ztk::wasm::glue::", "ztk::wasm::tk::")
+INTERNAL_NS = ("ztk::priv::", "ztk::dialog::", "ztk::claude::", "ztk::wasm::glue::", "ztk::wasm::tk::", "ztk::wasm::native::")
 
 
 def registered():

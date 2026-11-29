@@ -206,7 +206,7 @@ COMMANDS = [
     ("Each platform", ["ztk::has", "ztk::limit", "ztk::clock", "ztk::animate", "ztk::style", "ztk::class",
                        "ztk::tooltip", "ztk::toast", "ztk::terminal", "ztk::dnd", "tkdnd::drop_target",
                        "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::inject", "ztk::wasm::run",
-                       "ztk::wasm::widget", "ztk::wasm::item"]),
+                       "ztk::wasm::widget", "ztk::wasm::item", "ztk::wasm::view"]),
     ("Desktop", ["ztk::tray", "ztk::taskbar", "ztk::recent", "ztk::hotkey"]),
     ("Windows", ["ztk::win::backdrop", "ztk::win::fileassoc", "ztk::win::jumplist", "ztk::win::thumbbar"]),
     ("macOS", ["ztk::mac::dockmenu", "ztk::mac::tabbing"]),

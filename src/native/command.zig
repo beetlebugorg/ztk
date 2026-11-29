@@ -30,7 +30,9 @@
 //!
 //! The namespace exists only with a backend that has native views, so a
 //! script on a desktop finds no `ztk::ios` or `ztk::android` command and
-//! checks `namespace exists ztk::ios`.
+//! checks `namespace exists ztk::ios`. The target gives the namespace. On
+//! a desktop, the fake native views of the headless backend give it for a
+//! test (`Platform.fake_native`).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -44,7 +46,6 @@ const event = @import("../base/event.zig");
 /// The namespace of the native views of this target, or empty for a
 /// target with none.
 const os_name: []const u8 = if (builtin.target.os.tag == .ios) "ios" else if (builtin.target.abi.isAndroid()) "android" else "";
-const view_cmd = "ztk::" ++ os_name ++ "::_view";
 
 /// The scripts of the classes, in the order of their load: each
 /// file uses the classes of the files before it.
@@ -66,13 +67,19 @@ const ios_library = [_][]const u8{
 /// backend has native views.
 pub fn register(app: *App) !void {
     if (app.platform.vtable.native == null) return;
-    if (comptime os_name.len == 0) return;
+    // The browser build has no file layer for the paths of `pick`, so it
+    // gets no native views, also no fake ones.
+    if (comptime builtin.target.cpu.arch.isWasm()) return;
+    const ns = if (comptime os_name.len > 0) os_name else app.platform.fake_native;
+    if (ns.len == 0) return;
+    app.native_ns = ns;
     const it = app.it;
-    try it.register(view_cmd, cmdView);
+    // The interpreter keeps the name, so it is a literal.
+    try it.register(if (std.mem.eql(u8, ns, "ios")) "ztk::ios::_view" else "ztk::android::_view", cmdView);
     app.on_native = handleEvent;
     if (app.platform.vtable.nativeQuery) |f| f(app.platform.ptr, .{ .f = answer, .ctx = app });
     for (ios_library) |script| {
-        const text = try forOs(app.gpa, script);
+        const text = try forOs(app.gpa, script, ns);
         defer app.gpa.free(text);
         _ = it.eval(text) catch @panic("a script of src/native/ios/ failed");
     }
@@ -82,7 +89,7 @@ pub fn register(app: *App) !void {
 /// result is the text of the backend, or its error.
 fn cmdView(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
-    if (argv.len < 2) return it.wrongArgs(view_cmd ++ " request ?arg ...?");
+    if (argv.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::{s}::_view request ?arg ...?\"", .{app.native_ns});
     const f = app.platform.vtable.native.?;
     const words = try it.alloc().alloc([]const u8, argv.len - 1);
     for (argv[1..], 0..) |v, i| words[i] = try it.str(v);
@@ -104,7 +111,7 @@ fn answer(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []
     const it = app.it;
     const words = it.alloc().alloc(Value, args.len + 2) catch return false;
     var num: [16]u8 = undefined;
-    words[0] = .{ .str = "::ztk::" ++ os_name ++ "::_query" };
+    words[0] = .{ .str = std.fmt.allocPrint(it.alloc(), "::ztk::{s}::_query", .{app.native_ns}) catch return false };
     words[1] = .{ .str = std.fmt.bufPrint(&num, "{d}", .{handle}) catch return false };
     // Copies in the memory of the interpreter: the views free their text,
     // such as the paths of a pick, and a script can keep each word.
@@ -136,14 +143,14 @@ fn answer(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []
 /// Runs `::ztk::ios::_event HANDLE KIND` for an event of a native view.
 fn handleEvent(app: *App, handle: u32, kind: event.NativeEvent) void {
     var buf: [64]u8 = undefined;
-    const script = std.fmt.bufPrint(&buf, "::ztk::" ++ os_name ++ "::_event {d} {s}", .{ handle, @tagName(kind) }) catch return;
+    const script = std.fmt.bufPrint(&buf, "::ztk::{s}::_event {d} {s}", .{ app.native_ns, handle, @tagName(kind) }) catch return;
     app.callback(script);
 }
 
 /// A script of `native/ios/` for this target: the names of `ztk::ios` and
 /// the error codes `ZTK IOS` become those of the target.
-fn forOs(gpa: std.mem.Allocator, script: []const u8) ![]u8 {
-    if (comptime std.mem.eql(u8, os_name, "ios")) return gpa.dupe(u8, script);
+fn forOs(gpa: std.mem.Allocator, script: []const u8, ns: []const u8) ![]u8 {
+    if (std.mem.eql(u8, ns, "ios")) return gpa.dupe(u8, script);
     return rename(gpa, script);
 }
 

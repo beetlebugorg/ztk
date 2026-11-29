@@ -12,7 +12,9 @@
 # The imports have two layers. glue.tcl has one proc for each import: it
 # reads the core arguments and writes the result. tools/wasm-tk-gen.py
 # writes that file from tk.wit. tk.tcl has the proc ztk::wasm::tk::NAME
-# of each function, with Tcl values, over the commands of Tk.
+# of each function, with Tcl values, over the commands of Tk. The module
+# `native` of native.wit has the same two layers: native-glue.tcl and
+# native.tcl, over the classes of ztk::ios and ztk::android.
 package require ztcl::wasm
 
 namespace eval ztk::wasm {
@@ -109,8 +111,13 @@ proc ztk::wasm::Call {name args} {
     if {$code} { puts stderr "$name: $r" }
     while {$depth == 0 && [llength $queue]} {
         set queue [lassign $queue next]
-        event {*}$next
+        if {[lindex $next 0] eq "-native"} {
+            ztk::wasm::native::fire {*}[lrange $next 1 end]
+        } else {
+            event {*}$next
+        }
     }
+    if {$depth == 0} { ztk::wasm::native::Flush }
     return -options $opts $r
 }
 
@@ -160,9 +167,9 @@ proc ztk::wasm::start {file} {
 
 # Runs the module of these bytes: gives it the imports and calls app_init.
 proc ztk::wasm::boot {bytes} {
-    variable inst; variable imports
+    variable inst; variable imports; variable native_imports
     set m [ztcl::wasm new $bytes]
-    set opts [list -imports [list tk $imports]]
+    set opts [list -imports [list tk $imports native $native_imports]]
     # A module from a WASI toolchain gets the WASI imports. They have no
     # folder, no clock, and no arguments.
     set wasi 0

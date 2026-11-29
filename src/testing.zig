@@ -119,6 +119,20 @@ pub const Harness = struct {
     /// `initWith` with the native look and the text engine of the headless
     /// backend, for a test of a native look.
     pub fn initFull(h: *Harness, style_root: ?[]const u8, look: ?[]const u8, text: ?@import("text/system.zig").System) !void {
+        return h.initAll(style_root, look, text, null);
+    }
+
+    /// Like `init`, with the fake native views of the headless backend
+    /// (`platform/headless_native.zig`) in the namespace `ios` or
+    /// `android`, as on a phone.
+    pub fn initNative(h: *Harness, ns: []const u8) !void {
+        h.render_mode = .inline_draw;
+        h.animations = false;
+        h.dark = false;
+        return h.initAll(null, null, null, ns);
+    }
+
+    fn initAll(h: *Harness, style_root: ?[]const u8, look: ?[]const u8, text: ?@import("text/system.zig").System, fake_native: ?[]const u8) !void {
         try h.it.init(std.testing.allocator);
         errdefer h.it.deinit();
         // The JIT is off in the tests. The testing allocator records a
@@ -132,6 +146,7 @@ pub const Harness = struct {
         h.head = try Headless.init(std.testing.allocator);
         h.head.native_look = look;
         h.head.text_system = text;
+        h.head.fake_native = fake_native;
         errdefer h.head.deinit();
         h.app = try App.init(std.testing.allocator, &h.it, .{
             .render_mode = h.render_mode,

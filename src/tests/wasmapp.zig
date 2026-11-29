@@ -72,3 +72,139 @@ test "wasm app: run -remote with no module of a URL is an error" {
     defer h.deinit();
     try t.expectEqualStrings("ztk::wasm::run -remote: the program has no module of a URL", try h.evalError("ztk::wasm::run -remote"));
 }
+
+test "wasm app: the native module of a desktop gives none, and each view is an error" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const ztcl = @import("ztcl");
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setRoot(&h.it, ".");
+    // The module asks the platform and makes no view on a desktop.
+    _ = try h.eval("ztk::wasm::run tests/wasm/native.wasm; update");
+    try t.expectEqualStrings("", h.err.items);
+    try t.expectEqualStrings("none 0 0", try h.eval("list [ztk::wasm::native::platform] [ztk::wasm::native::glue::platform] [ztk::wasm::native::has screen]"));
+    try t.expectEqualStrings("no native screens on this platform", try h.evalError("ztk::wasm::native::screen Plants"));
+    try t.expectEqualStrings("no native screens on this platform", try h.evalError("ztk::wasm::native::alert Saved {} 0"));
+    // The glue keeps the message of a failed call for last-error.
+    try t.expectEqualStrings("0", try h.eval("ztk::wasm::native::glue::navigation 1"));
+    try t.expectEqualStrings("no native screens on this platform", try h.eval("ztk::wasm::native::last_error"));
+    _ = try h.eval("ztk::wasm::native::glue::has 0");
+    try t.expectEqualStrings("", try h.eval("ztk::wasm::native::last_error"));
+}
+
+test "wasm app: the native module drives the fake views of iOS" {
+    var h: Harness = undefined;
+    try h.initNative("ios");
+    defer h.deinit();
+    const ztcl = @import("ztcl");
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setRoot(&h.it, ".");
+    const log = &h.head.native.?.log;
+    _ = try h.eval("ztk::wasm::run tests/wasm/native.wasm; update");
+    try t.expectEqualStrings("ios 1 1", try h.eval("list [ztk::wasm::native::platform] [ztk::wasm::native::glue::platform] [ztk::wasm::native::has tk_screen]"));
+    // app_init: a list screen in a navigation stack over the Tk window.
+    try t.expectEqualStrings(
+        \\new list insetGrouped
+        \\set 1 title Plants
+        \\new navigation 1
+        \\root 2
+        \\
+    , log.items);
+    // A reload asks the module for the rows and the cells.
+    log.clearRetainingCapacity();
+    _ = try h.eval("[ztk::wasm::view plants] reload");
+    try t.expectEqualStrings(
+        \\reload 1
+        \\cell 1 text Basil
+        \\cell 1 accessory disclosure
+        \\cell 1 text Fern
+        \\cell 1 accessory disclosure
+        \\cell 1 text Mint
+        \\cell 1 accessory disclosure
+        \\
+    , log.items);
+    // A tap on the row Fern pushes its screen.
+    log.clearRetainingCapacity();
+    _ = try h.eval("[ztk::wasm::view plants] invoke 0 1; update");
+    try t.expectEqualStrings(
+        \\select 1 0 1
+        \\new screen
+        \\set 3 title Fern
+        \\new label
+        \\get 4 text
+        \\add 3 4
+        \\set 4 text Water this plant each day
+        \\new switch
+        \\get 5 on
+        \\add 3 5
+        \\new button
+        \\get 6 text
+        \\add 3 6
+        \\set 6 text Save
+        \\push 2 3
+        \\
+    , log.items);
+    // The switch turns on, and Save reads it and shows an alert.
+    log.clearRetainingCapacity();
+    _ = try h.eval("[ztk::wasm::view water] invoke; update; [ztk::wasm::view save] invoke; update");
+    try t.expectEqualStrings(
+        \\send 5
+        \\send 6
+        \\get 5 on
+        \\new alert alert Saved Water each day.
+        \\button 7 OK default
+        \\present 7
+        \\
+    , log.items);
+    // A tap on OK runs the module, which pops the screen. Then the alert
+    // is free, and the stack frees the screen with its views.
+    log.clearRetainingCapacity();
+    _ = try h.eval("[lindex [info class instances ztk::ios::Alert] 0] invoke 0; update");
+    try t.expectEqualStrings(
+        \\press 7 0
+        \\pop 2
+        \\destroy 7
+        \\destroy 4
+        \\destroy 5
+        \\destroy 6
+        \\destroy 3
+        \\
+    , log.items);
+    try t.expectEqualStrings("no view with the handle 7", try h.evalError("ztk::wasm::native::O 7"));
+    try t.expectEqualStrings("", h.err.items);
+}
+
+test "wasm app: a question of a list while the module runs gets the default, and a reload after" {
+    var h: Harness = undefined;
+    try h.initNative("ios");
+    defer h.deinit();
+    const ztcl = @import("ztcl");
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setRoot(&h.it, ".");
+    _ = try h.eval("ztk::wasm::run tests/wasm/native.wasm; update");
+    const log = &h.head.native.?.log;
+    log.clearRetainingCapacity();
+    // depth 1 is a call of the module in progress.
+    try t.expectEqualStrings("0", try h.eval("incr ::ztk::wasm::depth; set r [ztk::ios::_query 1 rows 0]; incr ::ztk::wasm::depth -1; set r"));
+    try t.expectEqualStrings("3", try h.eval("ztk::ios::_query 1 rows 0"));
+    _ = try h.eval("ztk::wasm::native::Flush");
+    try t.expect(std.mem.startsWith(u8, log.items, "reload 1\ncell 1 text Basil\n"));
+}
+
+test "wasm app: the native module on Android has no Tk screen and no photo picker" {
+    var h: Harness = undefined;
+    try h.initNative("android");
+    defer h.deinit();
+    const ztcl = @import("ztcl");
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setRoot(&h.it, ".");
+    _ = try h.eval("ztk::wasm::run tests/wasm/native.wasm; update");
+    try t.expectEqualStrings("android 2", try h.eval("list [ztk::wasm::native::platform] [ztk::wasm::native::glue::platform]"));
+    try t.expectEqualStrings("0 0 1 1", try h.eval("lmap k {tk_screen photos list switch} {ztk::wasm::native::has $k}"));
+    try t.expectEqualStrings("android has no view of the kind tk-screen", try h.evalError("ztk::wasm::native::tk_screen T"));
+    try t.expectEqualStrings("android has no view of the kind photos", try h.evalError("ztk::wasm::native::photos 1 images png 9"));
+    // The classes of ztk::android make the views of the module.
+    try t.expectEqualStrings("1", try h.eval("info object isa typeof [ztk::wasm::view plants] ztk::android::ListScreen"));
+    try t.expectEqualStrings("", h.err.items);
+}

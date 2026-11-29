@@ -4,8 +4,10 @@
 //! The host side of the interface is Tcl over the engine `ztcl::wasm`:
 //! `host.tcl` loads the module and routes its events, `glue.tcl` has one
 //! proc for each import (written by tools/wasm-tk-gen.py from tk.wit),
-//! and `tk.tcl` has each function over the commands of Tk. The three
-//! files are in the program. The first call of `ztk::wasm::run` reads
+//! and `tk.tcl` has each function over the commands of Tk.
+//! `native-glue.tcl` and `native.tcl` are the same two layers for the
+//! interface `native` (native.wit), over the classes of the native views
+//! of a phone. The files are in the program. The first call of `ztk::wasm::run` reads
 //! them, so an app with no module pays no start time for them. The
 //! command then calls `ztk::wasm::start FILE`, which gives the module
 //! its imports and calls its export `app_init`.
@@ -32,6 +34,8 @@ const scripts = [_][]const u8{
     @embedFile("library/wasm/host.tcl"),
     @embedFile("library/wasm/glue.tcl"),
     @embedFile("library/wasm/tk.tcl"),
+    @embedFile("library/wasm/native-glue.tcl"),
+    @embedFile("library/wasm/native.tcl"),
 };
 
 /// The script of `ztk FILE.wasm`: `argv0` is the file.
