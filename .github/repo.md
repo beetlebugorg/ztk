@@ -1,6 +1,6 @@
 # GitHub repository settings
 
-**Description:** Experimental Tk replacement in Zig, on the ztcl interpreter. The plan has a GPU renderer, CSS styling, and no third-party runtime dependencies. Early work: no release yet.
+**Description:** Experimental Tk replacement in Zig, on the ztcl interpreter. The plan has a GPU renderer, CSS styling, and no third-party runtime dependencies.
 
 **Website:** https://beetlebug.org/ztk/
 

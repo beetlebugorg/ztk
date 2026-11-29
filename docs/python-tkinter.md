@@ -105,7 +105,7 @@ The time from `import tkinter` to the first `update` of a `Tk()`, and the time t
 
 ## Known gaps
 
-- Linux only. A build for arm64 Linux stops at the variadic Tcl slots of libztcl (Zig 0.17 disables `VaList` there), and libztcl has no Windows build. macOS needs the AppKit backend in `Tk_Init`.
+- Linux only. `zig build libztk -Dtarget=aarch64-linux-gnu` builds for arm64 Linux, and no test ran that build on an arm64 machine. libztcl has no Windows build. macOS needs the AppKit backend in `Tk_Init`.
 - The X11 backend has one window, so a program with a second toplevel needs Wayland or the headless backend.
 - The Tk stubs table (`Tk_InitStubs`) is missing, so a Tk extension built with stubs does not load.
 - `exit` from a script during a busy loop of `update` in Python does not end the process.

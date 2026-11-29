@@ -33,7 +33,7 @@ if (location.hash && !document.getElementById(decodeURIComponent(location.hash.s
 <section class="hero">
   <div class="wrap">
     <div>
-      <span class="pill"><b>1.0.0-beta.3</b> BSD-2-Clause · Zig 0.17</span>
+      <span class="pill"><b>1.0.0-beta.4</b> BSD-2-Clause · Zig 0.17</span>
       <h1>The GUI toolkit <em>AI can see</em>.</h1>
       <p class="sub">Tk, rebuilt in Zig. An agent can see the window (<code>ztk::snapshot</code>), read each widget (<code>ztk::tree</code>), and click and type in it (<code>ztk::inject</code>). The window on the right is live: edit its code.</p>
       <div class="actions">
@@ -255,11 +255,11 @@ if (location.hash && !document.getElementById(decodeURIComponent(location.hash.s
     <p class="lede">Each platform renders with its own GPU API, with no translation layer between ztk and the driver. ztk does not use MoltenVK, ANGLE, or DXVK. A CPU renderer gives the same image on each machine, and the tests compare the GPU output with it.</p>
     <div class="grid g3">
       <div class="card"><span class="tag">Works</span><h3>CPU renderer</h3><p class="muted">The reference renderer. It renders the demo into a Wayland shared memory buffer and into a framebuffer.</p></div>
-      <div class="card"><span class="tag">Works offscreen</span><h3>Vulkan on Linux</h3><p class="muted">The Vulkan renderer matches the CPU renderer on two GPUs, within 2 levels. The swapchain on a window is not written yet.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Vulkan on Linux</h3><p class="muted">The Vulkan renderer matches the CPU renderer on two GPUs, within 2 levels. On Wayland it renders the window into dma-bufs.</p></div>
       <div class="card"><span class="tag">Works</span><h3>AppKit and Metal on macOS</h3><p class="muted">Native windows rendered with Metal, the system menu bar with <code>NSMenu</code>, input methods, the clipboard, file dialogs, the Dock, the tray, and dark mode and the accent color.</p></div>
       <div class="card"><span class="tag">Works</span><h3>Win32 and Direct3D 12 on Windows</h3><p class="muted">Native windows with a Direct3D 12 swapchain, text with DirectWrite, native menus, input methods with TSF, the clipboard, file dialogs, the taskbar, the tray, and dark mode.</p></div>
       <div class="card"><span class="tag">Works</span><h3>WebGPU and WebGL 2 on the web</h3><p class="muted">WebGPU with WGSL shaders where the browser gives an adapter, else WebGL 2, else the CPU renderer into a 2D canvas. No library is in the WebAssembly file.</p></div>
-      <div class="card"><span class="tag plan">Planned</span><h3>X11 on Linux</h3><p class="muted">With <code>libxcb</code> and Vulkan.</p></div>
+      <div class="card"><span class="tag">First version</span><h3>X11 on Linux</h3><p class="muted">The X11 client of ztk with the CPU renderer, for a desktop with no Wayland compositor: one window, the keys, and the pointer.</p></div>
     </div>
   </div>
 </section>
@@ -326,7 +326,7 @@ if (location.hash && !document.getElementById(decodeURIComponent(location.hash.s
   <div class="wrap">
     <div class="callout">
       <p class="eyebrow">Status</p>
-      <p><b>Experimental.</b> ztk is not yet a drop-in Tk. The widgets of Tk 8.6 are in (with <code>text</code>, <code>ttk::treeview</code>, <code>ttk::notebook</code>, and native menus), and AppKit and Win32 backends render native windows. Still to come: the native look of each platform (<a href="https://github.com/beetlebugorg/ztk/issues/154">#154</a>), Vulkan on a window, X11, and the dialogs that ztk draws. AI coding agents wrote the code and the docs, under human direction, so review the code before you depend on it. The <a href="security/">security model</a> lists what a script can reach. <a href="differences/">Differences from Tk</a> lists the gaps, and the <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/dev/plan.md#11-stages">plan</a> has the roadmap.</p>
+      <p><b>Experimental.</b> ztk is not yet a drop-in Tk. The widgets of Tk 8.6 are in (with <code>text</code>, <code>ttk::treeview</code>, <code>ttk::notebook</code>, and native menus), and AppKit and Win32 backends render native windows. Still to come: the native look of each platform (<a href="https://github.com/beetlebugorg/ztk/issues/154">#154</a>). AI coding agents wrote the code and the docs, under human direction, so review the code before you depend on it. The <a href="security/">security model</a> lists what a script can reach. <a href="differences/">Differences from Tk</a> lists the gaps, and the <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/dev/plan.md#11-stages">plan</a> has the roadmap.</p>
     </div>
   </div>
 </section>
