@@ -215,18 +215,23 @@ fn run(s: *Android) !void {
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     try it.allow(conf.allow);
     const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
-    if (conf.allow & fs_bits != 0) try ztcl.fsroot.setRoot(&it, root);
-    it.script_name = main_path;
+    // The file commands run inside the root folder of the app, so the
+    // script has its path in that folder, as `info script` gives it.
+    const in_root = conf.allow & fs_bits != 0;
+    if (in_root) try ztcl.fsroot.setRoot(&it, root);
+    const script_path = if (in_root) try std.fmt.allocPrint(arena, "/{s}", .{conf.main}) else main_path;
+    it.script_name = script_path;
 
     // The window of the activity, so the main script sees the size of the screen.
     s.waitWindow();
-    // `tk appdata`: the root folder, a writable copy of the files of the APK.
-    s.app_data = root;
+    // `tk appdata`: the root folder, a writable copy of the files of the
+    // APK, as the file commands name it.
+    s.app_data = if (in_root) "/" else root;
     const app = try ztk.App.init(gpa, &it, .{ .platform = s.platform(), .dark = s.dark, .style_root = root, .io = io, .on_exit = onExit, .render_mode = .inline_draw, .animations = true });
     defer app.deinit();
     try it.setVar("argv", .{ .str = "" });
     try it.setVar("argc", .{ .int = 0 });
-    try it.setVar("argv0", .{ .str = main_path });
+    try it.setVar("argv0", .{ .str = script_path });
     app.runScript(text) catch |e| return report(&it, e);
     app.run() catch |e| return report(&it, e);
 }
