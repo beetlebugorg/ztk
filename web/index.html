@@ -179,9 +179,12 @@ if (params.has("test")) {
   ztk.frame(performance.now());
   const canvas = ztk.canvas;
   // ?pre=script runs before the input, for example a post of a menu.
+  // The frames after it are 16 ms apart, as the frames of a page, so a
+  // fade that starts in a frame runs to its end.
   if (params.get("pre")) {
     ztk.eval(params.get("pre"));
-    ztk.frame(performance.now() + 500);
+    const t0 = performance.now() + 500;
+    for (let i = 0; i <= 30; i++) ztk.frame(t0 + i * 16);
   }
   // ?popclick: a click on the middle of the first popup canvas.
   let popup;

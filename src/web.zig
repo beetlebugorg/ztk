@@ -119,6 +119,7 @@ export fn ztk_frame(time_ms: f64) i32 {
     const before = app.frames;
     _ = app.doOneEvent(false) catch {};
     app.flush() catch {};
+    @import("widgets/menupop.zig").advance(app);
     if (app.frames == before) {
         // No new frame: the animations and the drags of the last frame move for the new time.
         if (!app.render.advance(head.now_us)) return -1;
