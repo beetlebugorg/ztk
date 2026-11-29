@@ -80,6 +80,20 @@ pub fn callStruct(comptime Ret: type, target: Id, selector: [*:0]const u8) Ret {
     return f(target, sel_registerName(selector));
 }
 
+/// Sends `selector` with two arguments to `target` and gives a structure,
+/// as `callStruct`: `objc_msgSend_stret` on x86-64 for a structure larger
+/// than 16 bytes, such as the `CGRect` of `convertRect:fromView:`.
+pub fn callStruct2(comptime Ret: type, comptime A: type, comptime B: type, target: Id, selector: [*:0]const u8, a: A, b: B) Ret {
+    if (builtin.cpu.arch == .x86_64 and @sizeOf(Ret) > 16) {
+        const f: *const fn (*Ret, Id, Sel, A, B) callconv(.c) void = @ptrCast(&objc_msgSend_stret);
+        var out: Ret = undefined;
+        f(&out, target, sel_registerName(selector), a, b);
+        return out;
+    }
+    const f: *const fn (Id, Sel, A, B) callconv(.c) Ret = @ptrCast(&objc_msgSend);
+    return f(target, sel_registerName(selector), a, b);
+}
+
 /// `[[cls alloc] init]`.
 pub fn new(cls: Class) Id {
     const obj = call(fn (Id, Sel) callconv(.c) Id, cls, "alloc", .{});

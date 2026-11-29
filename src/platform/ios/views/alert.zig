@@ -81,7 +81,7 @@ pub fn present(window: Id, controller: Id) void {
     }
     if (objc.call(fn (Id, Sel) callconv(.c) ?Id, controller, "popoverPresentationController", .{})) |pop| {
         const view = objc.call(fn (Id, Sel) callconv(.c) Id, top, "view", .{});
-        const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, view, "bounds", .{});
+        const bounds = objc.callStruct(CGRect, view, "bounds");
         send(pop, "setSourceView:", .{view});
         send(pop, "setSourceRect:", .{CGRect{ .x = bounds.w / 2, .y = bounds.h / 2 }});
         // No arrow: the sheet is in the middle of the view.
