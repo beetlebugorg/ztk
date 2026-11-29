@@ -13,7 +13,7 @@ source [file join [file dirname [info script]] ../../src/library/code_claude.tcl
 proc check {} {
     namespace upvar ::ztk::claude state state status status h h
     foreach e {
-        {kind usage model claude-opus in 1200 out 340 cache_read 52000 cache_write 900}
+        {kind usage model m1 in 1200 out 340 cache_read 52000 cache_write 900}
         {kind prompt text "Fix the parser"}
         {kind todos list {{completed {Read the parser}} {in_progress {Fix the bug}} {pending {Run the tests}}}}
         {kind tool id t1 name Read arg src/parse.zig}

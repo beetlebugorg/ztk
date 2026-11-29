@@ -303,7 +303,7 @@ fn mainHost(init: std.process.Init) !void {
     var scale: f32 = 1;
     var script: ?[]const u8 = null;
     var rest: []const [:0]const u8 = &.{};
-    var claude = false;
+    var harness = false;
     // A program with an app in its slot (`ztk bundle` with a target) runs
     // the app, reads no flag, and gives each word to the script.
     const own_app = ztk.appbin.own(io, arena) catch |e| fail(err, "ztk: cannot read the app in this program: {s}\n", .{@errorName(e)});
@@ -440,10 +440,10 @@ fn mainHost(init: std.process.Init) !void {
                 max_frames = std.fmt.parseInt(u64, v, 10) catch fail(err, "ztk: bad frame count \"{s}\"\n", .{v});
             }
         } else if (std.mem.eql(u8, a, "code") and script == null) {
-            // `ztk code claude ...`: the words after `claude` go to
+            // `ztk code claude ...`: the words after the word go to
             // `ztcl::code::claude::start`.
             if (i + 1 >= args.len or !std.mem.eql(u8, args[i + 1], "claude")) fail(err, "ztk: usage: ztk [flags] code claude [options] [-- claude-arg ...]\n", .{});
-            claude = true;
+            harness = true;
             for (claude_caps) |n| allow_bits |= ztcl.interp.Capability.parse(n).?;
             script = "code_claude.tcl";
             rest = args[i + 2 ..];
@@ -524,7 +524,7 @@ fn mainHost(init: std.process.Init) !void {
     // lines of the stack.
     if (@import("builtin").mode != .debug) ztk.crash.install(ztk.version, path);
     // The script of an app comes from its mount through `source`.
-    const text = if (claude)
+    const text = if (harness)
         claude_script
     else if (own_app != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
@@ -542,7 +542,7 @@ fn mainHost(init: std.process.Init) !void {
     // inside the root: a file next to the script is at
     // `[file dirname [info script]]`, as with each other way to run.
     const script_name = if (in_bundle) |b| path[b.root.len..] else path;
-    if (own_app == null and !claude) it.script_name = script_name;
+    if (own_app == null and !harness) it.script_name = script_name;
     // With --mcp, stdout has only the answers, so the output of the script goes to stderr.
     it.output = .{ .ctx = if (mcp) err else out, .write = write };
     // The capabilities of the program: the file commands by default, as a
@@ -564,7 +564,7 @@ fn mainHost(init: std.process.Init) !void {
             it.setVar(name, .{ .str = e.value_ptr.* }) catch {};
         }
     }
-    if (claude) try setupClaude(&it, arena, init.environ_map);
+    if (harness) try setupClaude(&it, arena, init.environ_map);
     // With `thread`, `thread::create -isolation process` starts this
     // program as the child (`--iso-fd`).
     const thread_on = allow_bits & @backingInt(ztcl.interp.Capability.thread) != 0;
@@ -690,9 +690,9 @@ fn mainHost(init: std.process.Init) !void {
     const argv_value = try ztcl.value.wrapList(arena, list);
     try it.setVar("argv", argv_value);
     try it.setVar("argc", .{ .int = @intCast(rest.len) });
-    try it.setVar("argv0", .{ .str = if (own_app != null) args[0] else if (claude) "ztk code claude" else path });
+    try it.setVar("argv0", .{ .str = if (own_app != null) args[0] else if (harness) "ztk code claude" else path });
     // `info script` gives the path of the main script, as in wish.
-    if (own_app == null and !claude) it.script_name = script_name;
+    if (own_app == null and !harness) it.script_name = script_name;
 
     // `tk windowingsystem` gives the name of --windowingsystem, for a Tk
     // app that tests for x11, win32, or aqua.
