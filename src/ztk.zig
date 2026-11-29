@@ -158,6 +158,8 @@ test {
     _ = @import("pesign.zig");
     _ = @import("bundle/zipw.zig");
     _ = @import("bundle/iosicon.zig");
+    _ = @import("bundle/iosplist.zig");
+    _ = @import("bundle/plist.zig");
     _ = @import("bundle/axml.zig");
     _ = @import("bundle/apksign.zig");
     _ = @import("bundle/apk.zig");

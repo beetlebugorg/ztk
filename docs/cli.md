@@ -77,6 +77,10 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
 
   -o Name.ipa        an iOS app for a device (--target aarch64-ios), signed with
                     --ios-identity and --ios-profile
+  --ios-plist FILE   keys to add to the Info.plist of an iOS app, such as the
+                    usage text of a permission (a plist in XML)
+  --ios-privacy FILE the privacy manifest of an iOS app (default: one that
+                    declares the file timestamps of the app container)
   --ios-identity ID  the code signing identity of an iOS app for a device, as
                     codesign names it (default: ZTK_IOS_SIGN_IDENTITY)
   --ios-profile FILE the provisioning profile of that app (default: ZTK_IOS_PROFILE)

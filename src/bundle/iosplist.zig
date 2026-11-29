@@ -1,0 +1,157 @@
+//! The `Info.plist` and the privacy manifest of an iOS app of
+//! `ztk bundle`.
+//!
+//! `info` writes the keys of the program: the name, the identifier, the
+//! version, the platform of the device or of the simulator, the iPhone
+//! and the iPad, the four orientations, full screen on an iPad, and an
+//! empty launch screen of the background color. Then come the keys of the
+//! icon (`iosicon.zig`) and the keys of `--ios-plist`, such as the usage
+//! text of a permission. `checkExtra` refuses a key of `--ios-plist` that
+//! `info` writes, because a plist with a key two times is invalid.
+//!
+//! Each iOS app has a privacy manifest, `PrivacyInfo.xcprivacy`, which the
+//! App Store needs. `privacy_manifest` declares the one API of the list of
+//! Apple with a required reason that the runtime calls: `fstat` and
+//! `fstatat` (file timestamps), for the file commands of ztcl in the
+//! container of the app (reason C617.1). It declares no tracking and no
+//! collected data. An app that collects data, or reads the files that the
+//! user picks, gives its own manifest with `--ios-privacy`.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Io = std.Io;
+const plist = @import("plist.zig");
+
+/// The facts of the app for `info`.
+pub const Info = struct {
+    name: []const u8,
+    id: []const u8,
+    version: []const u8 = "1.0",
+};
+
+/// The keys that `info` writes. A key of the icon comes from `actool`.
+const own_keys = [_][]const u8{
+    "CFBundleName",        "CFBundleDisplayName",        "CFBundleIdentifier",               "CFBundleExecutable",
+    "CFBundlePackageType", "CFBundleShortVersionString", "CFBundleVersion",                  "CFBundleInfoDictionaryVersion",
+    "MinimumOSVersion",    "CFBundleSupportedPlatforms", "LSRequiresIPhoneOS",               "UIDeviceFamily",
+    "UILaunchScreen",      "UIRequiresFullScreen",       "UISupportedInterfaceOrientations", "UIApplicationSceneManifest",
+    "CFBundleIcons",       "CFBundleIcons~ipad",
+};
+
+/// The privacy manifest of an app with no manifest of its own.
+pub const privacy_manifest =
+    \\<?xml version="1.0" encoding="UTF-8"?>
+    \\<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    \\<plist version="1.0">
+    \\<dict>
+    \\    <key>NSPrivacyTracking</key>
+    \\    <false/>
+    \\    <key>NSPrivacyTrackingDomains</key>
+    \\    <array/>
+    \\    <key>NSPrivacyCollectedDataTypes</key>
+    \\    <array/>
+    \\    <key>NSPrivacyAccessedAPITypes</key>
+    \\    <array>
+    \\        <dict>
+    \\            <key>NSPrivacyAccessedAPIType</key>
+    \\            <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+    \\            <key>NSPrivacyAccessedAPITypeReasons</key>
+    \\            <array>
+    \\                <string>C617.1</string>
+    \\            </array>
+    \\        </dict>
+    \\    </array>
+    \\</dict>
+    \\</plist>
+    \\
+;
+
+/// The first key of `extra` (the inside of a dictionary) that `info`
+/// writes, or null.
+pub fn checkExtra(extra: []const u8) ?[]const u8 {
+    var found: ?[]const u8 = null;
+    _ = plist.topKeys(extra, &found, struct {
+        fn f(out: *?[]const u8, name: []const u8) bool {
+            for (own_keys) |k| if (std.mem.eql(u8, k, name)) {
+                out.* = name;
+                return false;
+            };
+            return true;
+        }
+    }.f);
+    return found;
+}
+
+/// The Info.plist of an iOS app. `icon_keys` are the keys of the icon of
+/// `actool`, and `extra` the keys of `--ios-plist`; each one can be empty.
+pub fn info(gpa: std.mem.Allocator, o: Info, simulator: bool, icon_keys: []const u8, extra: []const u8) ![]u8 {
+    var out: Io.Writer.Allocating = .init(gpa);
+    errdefer out.deinit();
+    const w = &out.writer;
+    try w.writeAll(
+        \\<?xml version="1.0" encoding="UTF-8"?>
+        \\<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        \\<plist version="1.0">
+        \\<dict>
+        \\
+    );
+    try plist.key(w, "CFBundleName", o.name);
+    try plist.key(w, "CFBundleDisplayName", o.name);
+    try plist.key(w, "CFBundleIdentifier", o.id);
+    try plist.key(w, "CFBundleExecutable", o.name);
+    try plist.key(w, "CFBundlePackageType", "APPL");
+    try plist.key(w, "CFBundleShortVersionString", o.version);
+    try plist.key(w, "CFBundleVersion", o.version);
+    try plist.key(w, "CFBundleInfoDictionaryVersion", "6.0");
+    try plist.key(w, "MinimumOSVersion", "18.0");
+    try w.print("\t<key>CFBundleSupportedPlatforms</key>\n\t<array><string>{s}</string></array>\n", .{if (simulator) "iPhoneSimulator" else "iPhoneOS"});
+    try w.writeAll(icon_keys);
+    try w.writeAll(extra);
+    try w.writeAll(
+        \\    <key>LSRequiresIPhoneOS</key>
+        \\    <true/>
+        \\    <key>UIDeviceFamily</key>
+        \\    <array><integer>1</integer><integer>2</integer></array>
+        \\    <key>UILaunchScreen</key>
+        \\    <dict/>
+        \\    <key>UIRequiresFullScreen</key>
+        \\    <true/>
+        \\    <key>UISupportedInterfaceOrientations</key>
+        \\    <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+        \\    <key>UIApplicationSceneManifest</key>
+        \\    <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+        \\</dict>
+        \\</plist>
+        \\
+    );
+    return out.toOwnedSlice();
+}
+
+test "iosplist: the Info.plist names the program, the platform, and the orientations" {
+    const tt = std.testing;
+    const text = try info(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, true, "", "");
+    defer tt.allocator.free(text);
+    try tt.expect(std.mem.indexOf(u8, text, "<key>CFBundleExecutable</key>\n\t<string>Snake</string>") != null);
+    try tt.expect(std.mem.indexOf(u8, text, "<string>iPhoneSimulator</string>") != null);
+    const dev = try info(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, false, "", "");
+    defer tt.allocator.free(dev);
+    try tt.expect(std.mem.indexOf(u8, dev, "<string>iPhoneOS</string>") != null);
+}
+
+test "iosplist: the Info.plist has the keys of the icon and of --ios-plist" {
+    const tt = std.testing;
+    const icon = "\n\t<key>CFBundleIcons</key>\n\t<dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconName</key><string>AppIcon</string></dict></dict>\n";
+    const extra = "\n\t<key>NSCameraUsageDescription</key>\n\t<string>Scan a code.</string>\n";
+    const text = try info(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, false, icon, extra);
+    defer tt.allocator.free(text);
+    try tt.expect(std.mem.indexOf(u8, text, "<key>CFBundleIconName</key><string>AppIcon</string>") != null);
+    try tt.expect(std.mem.indexOf(u8, text, "<key>NSCameraUsageDescription</key>") != null);
+    try tt.expect(std.mem.endsWith(u8, text, "</dict>\n</plist>\n"));
+}
+
+test "iosplist: checkExtra finds a key of ztk bundle" {
+    try std.testing.expectEqual(@as(?[]const u8, null), checkExtra("<key>NSCameraUsageDescription</key><string>x</string>"));
+    try std.testing.expectEqualStrings("MinimumOSVersion", checkExtra("<key>NSCameraUsageDescription</key><string>x</string><key>MinimumOSVersion</key><string>17.0</string>").?);
+    // A key of a nested dictionary is no key of the Info.plist.
+    try std.testing.expectEqual(@as(?[]const u8, null), checkExtra("<key>CFBundleURLTypes</key><array><dict><key>CFBundleName</key><string>x</string></dict></array>"));
+}
