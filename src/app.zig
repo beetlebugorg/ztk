@@ -1279,6 +1279,13 @@ pub const App = struct {
         if (ztcl.event.hasWatches(app.it)) {
             if (try ztcl.event.doOne(app.it, false, false)) ran = true;
         }
+        // The messages of other threads to the main thread, such as the
+        // result of `thread::send -async`, are in the queue of the worker
+        // of the interpreter: the loop of ztcl serves it, so this loop
+        // does too.
+        if (comptime ztcl.thread.supported) {
+            if (try ztcl.thread.serve(app.it, 64)) ran = true;
+        }
         if (!ran) ran = try app.loop.runIdle();
         // An event or a timer can move the focus or change the text: the
         // input method of the backend hears of it now, also with no `update`.
@@ -1296,6 +1303,11 @@ pub const App = struct {
         // A channel with a handler can become ready at any time: the wait
         // ends after 5 ms to look at it again.
         if (ztcl.event.hasWatches(app.it)) timeout = @min(timeout orelse 5000, 5000);
+        // Another thread can send to this one at any time: the wait ends
+        // after 5 ms to look at the queue again.
+        if (comptime ztcl.thread.supported) {
+            if (ztcl.thread.canWake(app.it)) timeout = @min(timeout orelse 5000, 5000);
+        }
         if (timeout == null and !app.platform.live) return false;
         app.platform.wait(timeout);
         return app.pass();
