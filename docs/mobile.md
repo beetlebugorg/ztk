@@ -11,7 +11,7 @@ The first finger on the screen is the pointer. A finger down is a press of butto
 - A tap is a click. A tap on a button, a check button, a radio button, or a tab of a notebook invokes it.
 - A tap on a row of a listbox or a treeview selects the row.
 - A tap on a menubutton or a combobox opens its menu or its list. A tap on an entry of the menu or the list picks it.
-- An option menu of `tk_optionMenu` opens over its button, with the current value under the finger. Slide the finger to an entry and lift it.
+- A tap on an option menu of `tk_optionMenu` opens it over its button, with the current value under the finger. A tap on an entry picks it. A slide of the finger to an entry and a lift there picks it too.
 - A drag in an entry selects text, as a drag of the mouse does.
 - A drag of the thumb of a scrollbar scrolls the view. The modern theme shows the thumb while the view scrolls and while the pointer is over the scrollbar, so the thumb shows when a finger touches the scrollbar.
 - A drag on a canvas with no `-scrollregion` gives `<B1-Motion>` to the bindings of the canvas and of its items.
@@ -43,19 +43,20 @@ A gesture of the system, such as a swipe from the edge of the screen or a call, 
 
 ### A long press
 
-A finger has no button 3. Make a long press with a timer:
+A finger that stays for half a second, with a move of less than 10 pixels, is a long press. On a widget with a binding of a press of button 3, in one of its tags, a long press is a press of button 3 at the point of the finger, and the lift is its release. So the context menu of a desktop app opens on a phone with no change:
 
 ```tcl
-canvas .c -width 300 -height 200 -background white
-pack .c
-bind .c <ButtonPress-1>   {set ::hold [after 500 {long_press %x %y}]}
-bind .c <B1-Motion>       {after cancel $::hold}
-bind .c <ButtonRelease-1> {after cancel $::hold}
-proc long_press {x y} {
-    .c create oval [expr {$x-20}] [expr {$y-20}] \
-        [expr {$x+20}] [expr {$y+20}] -fill orange
-}
+text .t
+pack .t -fill both -expand 1
+menu .m -tearoff 0
+.m add command -label Copy -command {tk_textCopy .t}
+.m add command -label Paste -command {tk_textPaste .t}
+bind .t <Button-3> {tk_popup .m %X %Y}
 ```
+
+The menu of `tk_popup` opens under the finger, and stays open when the finger lifts there. A tap on an entry picks it, and a tap out of the menu closes it. On such a widget a tap waits for the lift, as on a view that scrolls.
+
+On a widget with no binding of button 3, a long press presses button 1 at the point of the finger, so a drag after it selects text or rows.
 
 ### Each finger
 
@@ -79,6 +80,31 @@ bind .pad <<TouchBegan>> {
 bind .pad <<TouchMoved>> {.pad moveto f%d [expr {%x-15}] [expr {%y-15}]}
 bind .pad <<TouchEnded>> {.pad delete f%d}
 ```
+
+### Two fingers
+
+Two fingers on the screen give a pinch to the widget under the first finger:
+
+| Event | When |
+|---|---|
+| `<<PinchBegan>>` | The second finger goes down. |
+| `<<PinchMoved>>` | One of the two fingers moves. |
+| `<<PinchEnded>>` | One of the two fingers goes up. |
+
+`%x` and `%y` are the point between the two fingers in that widget, and `%d` is the distance of the fingers over their distance at `<<PinchBegan>>`: 1.0 at the start, 2.0 when the fingers are twice as far apart, and 0.5 at half the distance. A third finger has no part in the pinch. This canvas zooms its items about the point between the fingers:
+
+```tcl
+canvas .c -width 300 -height 300 -background white
+pack .c -fill both -expand 1
+.c create rectangle 100 100 200 200 -fill orange
+bind .c <<PinchBegan>> {set ::last 1.0}
+bind .c <<PinchMoved>> {
+    .c scale all %x %y [expr {%d / $::last}] [expr {%d / $::last}]
+    set ::last %d
+}
+```
+
+A second finger ends the scroll of a view and the wait of a tap: the first finger gives no more click.
 
 ## The soft keyboard
 
@@ -146,6 +172,16 @@ A size in a `-font` value, such as `-font {Helvetica 12}`, stays as it is. Use t
 ### Dark mode
 
 The colors of the themes follow the light or dark mode of the system, also when it changes while the app runs. `ztk::style scheme` gives `light` or `dark`. A rule of a style sheet in `@media (prefers-color-scheme: dark)` gives the colors of the dark scheme ([Styling](styling.md)).
+
+At a change of the mode, `.` gets `<<SchemeChanged>>`, after the themes have their new colors. A script that draws with colors of its own, such as the items of a canvas, draws them again there:
+
+```tcl
+proc paint {} {
+    set ink [expr {[ztk::style scheme] eq "dark" ? "#e8e8ec" : "#202024"}]
+    .c itemconfigure label -fill $ink
+}
+bind . <<SchemeChanged>> paint
+```
 
 ## The life of the app
 
@@ -218,7 +254,7 @@ On a touch screen, the host sets the orientation of the game with `-orientation`
 
 ## Limits
 
-- ztk gives no long press, no pinch, and no button 2 or button 3 from a finger. So a binding of `<Button-3>`, such as a popup menu of `tk_popup`, gets no event from a finger. Use a long press, as in [A long press](#a-long-press).
+- A finger gives no button 2. Button 3 comes only from a long press ([A long press](#a-long-press)).
+- ztk has no zoom of its own for a pinch: a script zooms with the pinch events ([Two fingers](#two-fingers)).
 - The composition of an input method (Chinese, Japanese, and Korean), a word from a swipe on the keyboard, and the corrections of the keyboard do not go to the widget.
-- No virtual event comes at a change of the dark mode. The widgets of the themes change their colors with no script.
 - Native APIs of the phone, such as the location and the sensors, are not available yet.

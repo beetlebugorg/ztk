@@ -444,6 +444,11 @@ pub const Android = struct {
             // to the app): the process and the script stay, as after Home,
             // and the next activity of the process comes with `adopt`.
             .destroy => {
+                // No `terminate` goes to the core: the process and the
+                // script stay after Back, and the next launch adopts the
+                // new activity. A kill of the process gives no event at
+                // all, so a script saves its state at `<<AppBackground>>`,
+                // and Android sends no `<<AppTerminate>>`.
                 s.mutex.lockUncancelable(s.io);
                 s.activity = null;
                 s.mutex.unlock(s.io);

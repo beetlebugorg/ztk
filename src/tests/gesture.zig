@@ -3,7 +3,11 @@
 //! scroll region, with no selection; a tap is a click; a lift with speed
 //! glides on, and a touch stops the glide; a long press starts the drag
 //! of a mouse; a drag keeps its meaning on a scrollbar, on a canvas with
-//! no scroll region, and on a canvas item with a binding.
+//! no scroll region, and on a canvas item with a binding. A long press
+//! is button 3 where a widget binds it, and the menu of `tk_popup` stays
+//! open at the lift; a tap opens an option menu, and a second tap picks;
+//! two fingers give the pinch events; a new dark mode gives
+//! `<<SchemeChanged>>`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -176,4 +180,130 @@ test "gesture: a drag keeps its meaning on a scrollbar, a canvas with no scroll 
     try h.update();
     try t.expectEqual(c0, try top(&h, ".c"));
     try t.expect(std.mem.indexOf(u8, try h.eval("set ::log"), "knob-drag") != null);
+}
+
+test "gesture: a long press is button 3 on a widget with a binding of it, and a tap is still button 1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x200
+        \\frame .f -width 300 -height 200
+        \\pack .f
+        \\set log {}
+        \\foreach {e n} {ButtonPress-1 p1 ButtonRelease-1 r1 ButtonPress-3 p3 ButtonRelease-3 r3} {bind .f <$e> "lappend ::log $n"}
+        \\update
+    );
+    h.head.touch(h.win, 1, .began, 50, 50);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set log"));
+    h.head.now_us += 600_000;
+    try h.update();
+    try t.expectEqualStrings("p3", try h.eval("set log"));
+    h.head.touch(h.win, 1, .ended, 50, 50);
+    h.head.now_us += 100_000;
+    h.head.touch(h.win, 2, .began, 60, 60);
+    h.head.touch(h.win, 2, .ended, 60, 60);
+    try h.update();
+    try t.expectEqualStrings("p3 r3 p1 r1", try h.eval("set log"));
+}
+
+test "gesture: a long press opens the menu of tk_popup, the lift picks nothing, and a tap picks" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\frame .f -width 400 -height 300
+        \\pack .f
+        \\menu .m -tearoff 0
+        \\.m add command -label One -command {lappend ::log one}
+        \\.m add command -label Two -command {lappend ::log two}
+        \\bind .f <Button-3> {tk_popup .m %X %Y}
+        \\set log {}
+        \\update
+    );
+    const m = h.app.find(".m").?;
+    h.head.touch(h.win, 1, .began, 50, 50);
+    try h.update();
+    h.head.now_us += 600_000;
+    try h.update();
+    try t.expect(h.app.menu_root == m);
+    // The finger lifts over the first entry: no pick.
+    h.head.touch(h.win, 1, .moved, 53, 52);
+    h.head.touch(h.win, 1, .ended, 53, 52);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set log"));
+    try t.expect(h.app.menu_root == m);
+    const md = @import("../widgets/menudraw.zig");
+    const r = md.rect(m);
+    const y2: f32 = @floatFromInt(r.y + @import("../widgets/menu.zig").yOf(m, 1) + 4);
+    const x2: f32 = @floatFromInt(r.x + 10);
+    h.head.now_us += 300_000;
+    h.head.touch(h.win, 2, .began, x2, y2);
+    h.head.touch(h.win, 2, .ended, x2, y2);
+    try h.update();
+    try t.expectEqualStrings("two", try h.eval("set log"));
+    try t.expect(h.app.menu_root == null);
+}
+
+test "gesture: a tap opens an option menu, and a second tap picks" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\set v Apples
+        \\tk_optionMenu .om v Apples Pears Plums
+        \\place .om -x 20 -y 20
+        \\update
+    );
+    const om = h.app.find(".om").?;
+    const m = h.app.find(".om.menu").?;
+    const x: f32 = @floatFromInt(om.geom.x + @divTrunc(om.geom.w, 2));
+    const y: f32 = @floatFromInt(om.geom.y + @divTrunc(om.geom.h, 2));
+    h.head.touch(h.win, 1, .began, x, y);
+    h.head.touch(h.win, 1, .ended, x, y);
+    try h.update();
+    try t.expect(h.app.menu_root == m);
+    try t.expectEqualStrings("Apples", try h.eval("set v"));
+    const md = @import("../widgets/menudraw.zig");
+    const r = md.rect(m);
+    const y3: f32 = @floatFromInt(r.y + @import("../widgets/menu.zig").yOf(m, 2) + 4);
+    h.head.now_us += 300_000;
+    h.head.touch(h.win, 2, .began, @floatFromInt(r.x + 10), y3);
+    h.head.touch(h.win, 2, .ended, @floatFromInt(r.x + 10), y3);
+    try h.update();
+    try t.expectEqualStrings("Plums", try h.eval("set v"));
+}
+
+test "gesture: two fingers give the pinch events with the scale and the middle point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\frame .f -width 400 -height 300
+        \\pack .f
+        \\set log {}
+        \\foreach e {PinchBegan PinchMoved PinchEnded} {bind .f <<$e>> "lappend ::log {$e %d %x %y}"}
+        \\update
+    );
+    h.head.touch(h.win, 1, .began, 100, 100);
+    h.head.touch(h.win, 2, .began, 200, 100);
+    h.head.touch(h.win, 2, .moved, 300, 100);
+    h.head.touch(h.win, 2, .ended, 300, 100);
+    h.head.touch(h.win, 1, .ended, 100, 100);
+    try h.update();
+    try t.expectEqualStrings("{PinchBegan 1.000 150 100} {PinchMoved 2.000 200 100} {PinchEnded 2.000 200 100}", try h.eval("set log"));
+}
+
+test "gesture: a change of the dark mode of the system sends <<SchemeChanged>> to ." {
+    var h: Harness = undefined;
+    try h.initTouch();
+    defer h.deinit();
+    _ = try h.eval("set log {}; bind . <<SchemeChanged>> {lappend ::log [ztk::style scheme]}; update");
+    h.head.setAppearance(h.win, .{ .dark = true, .font_scale = 1 });
+    try h.update();
+    try t.expectEqualStrings("dark", try h.eval("set log"));
 }
