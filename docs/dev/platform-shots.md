@@ -128,6 +128,16 @@ The pages of `docs/platforms/windows/` name these pictures. Take each one on Win
 
 The pages of `docs/platforms/android/` name `android-gallery-tree`, `android-gallery-keyboard`, `android-gallery-landscape`, `android-gallery-tablet`, `android-gallery-menu`, and `android-toy-NAME`, as the table of iOS and Android above describes.
 
+## The first picture of the README
+
+`tools/hero.py` makes `hero-light.png` and `hero-dark.png`, the first picture of the README and of the home page. It shows the game Lamplighter on its title screen with "Endless street" selected: `ios-toy-lamplighter.png`, `android-toy-lamplighter.png`, and a desktop window. No picture of a real window of the game exists yet. So the script renders the game with `ztk --headless --scale 2` and draws a plain window frame around the render. When one of these files exists, the script uses it in place of the render:
+
+| File (OS is `macos` or `windows`) | Command | What to capture |
+|---|---|---|
+| `OS-toy-lamplighter-light.png` | `ztk docs/toys/native/lamplighter.tcl`, then press Right two times | The window with its frame and its shadow, on the title screen with "Endless street", in the light appearance. Take `-dark.png` in the dark appearance. |
+
+Then run `python3 -I tools/hero.py`.
+
 ## Add a picture to a page
 
 A page names a picture with one line:
