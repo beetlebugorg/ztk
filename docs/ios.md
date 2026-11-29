@@ -4,6 +4,19 @@ ztk runs a Tcl and Tk script as an app on an iPhone or an iPad, with iOS 18 or l
 
 The parts that are the same on each phone are on [On phones](mobile.md): touch, the soft keyboard, the insets, the size of text, the dark mode, the life of the app, and `tk appdata`.
 
+The pictures on this page show [`examples/phone-gallery.tcl`](../examples/phone-gallery.tcl), a script of about 100 lines with the common widgets of ztk, in the iOS Simulator on an iPhone 18 Pro. Copy it as a start for an app. These commands run it:
+
+```sh
+zig-out/bin/ztk --ios examples/phone-gallery.tcl
+xcrun simctl ui booted appearance dark
+```
+
+| Light | Dark |
+|---|---|
+| ![The widget gallery on an iPhone in portrait, light: buttons, an entry, check and radio buttons, a listbox, a notebook, a menubutton, a scale over a progressbar, and a text widget](site/shots/ios-gallery-light.png) | ![The same gallery in the dark mode of iOS](site/shots/ios-gallery-dark.png) |
+
+The widgets stay below the status bar and above the bar of the home gesture through `tk insets`. The second command turns on the dark mode of the Simulator, and the theme follows it while the app runs.
+
 ## What you need
 
 | To | You need |
@@ -129,9 +142,31 @@ Two environment variables of the app change the renderer:
 
 The keyboard types its text into the widget, also accented letters and the letters of other scripts. Its Delete key is the key `BackSpace`, and Return is the key `Return`. The height of the keyboard is the `keyboard` value of `tk insets`.
 
+| The keyboard | A menu |
+|---|---|
+| ![The gallery after a tap on its entry: the entry has the focus, and the keyboard of iOS covers the lower part of the screen](site/shots/ios-gallery-keyboard.png) | ![The gallery after a tap on its menubutton: the menu of fruit opens below the button](site/shots/ios-gallery-menu.png) |
+
+On the left, a tap on the entry of the gallery opened the keyboard. The gallery moves its bottom edge above the keyboard with the `keyboard` value of `tk insets`, so the entry stays in view. On the right, a tap on the menubutton opened its menu.
+
 ### The screen
 
 The app runs on an iPhone and on an iPad, in the four orientations, and on an iPad it fills the screen. `tk insets` has the status bar, the Dynamic Island, and the bar of the home gesture, from the safe area of iOS. The size of text of Dynamic Type scales the named fonts ([The size of text](mobile.md#the-size-of-text)).
+
+In landscape the Dynamic Island is at a side of the screen. `tk insets` gives it as the `left` or the `right` value, and the gallery keeps its widgets clear of it. When the window is wider than it is tall, the gallery puts its two groups of widgets side by side. These pictures show the gallery with one more line at the end of the script, `wm attributes . -orientation landscape`:
+
+![The gallery on an iPhone in landscape, light: the buttons, the entry, the check and radio buttons, and the listbox on the left, the notebook, the menubutton, the scale, the progressbar, and the text widget on the right](site/shots/ios-gallery-landscape-light.png)
+
+![The same gallery in landscape, dark](site/shots/ios-gallery-landscape-dark.png)
+
+On an iPad the window is 1032 points wide in portrait, and the gallery uses two columns there too. The command selects the simulator with `--device`:
+
+```sh
+zig-out/bin/ztk --ios --device "iPad Pro 13-inch (M5)" examples/phone-gallery.tcl
+```
+
+| Light | Dark |
+|---|---|
+| ![The gallery on an iPad in portrait, light, in two columns](site/shots/ios-gallery-ipad-light.png) | ![The gallery on an iPad in portrait, dark](site/shots/ios-gallery-ipad-dark.png) |
 
 ### Files
 
