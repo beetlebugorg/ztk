@@ -1067,6 +1067,7 @@ pub const App = struct {
         const animating = anim.tick(app, now) or opt_running;
         // A part that moved in the last frame paints again when the time moved on.
         if (app.anim_more and now != app.anim_more_us) top.dirty.paint = true;
+        @import("titlebar.zig").sync(app, top);
         if (!top.dirty.any() and !app.style_pending and app.styles.generation == app.style_gen) return false;
         const wall = &app.wall;
         const wall0 = wall.*();
@@ -1115,6 +1116,7 @@ pub const App = struct {
         app.anim_frame = fr;
         defer app.anim_frame = null;
         try app.paintNode(top, &b);
+        try @import("titlebar.zig").paintBar(app, top, &b);
         try @import("widgets/menudraw.zig").paintBar(app, top, &b);
         try @import("ttk/combobox.zig").paintPopdown(app, top, &b);
         try @import("widgets/menudraw.zig").paintPosted(app, top, &b);
@@ -1245,6 +1247,8 @@ pub const App = struct {
                 top.geom.w = std.math.clamp(r.size.w, 1, max_window);
                 top.geom.h = std.math.clamp(r.size.h, 1, max_window);
                 top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
+                // The backend sends a resize when the drawn frame changes.
+                @import("titlebar.zig").sync(app, top);
             },
             .close => app.closeTop(top),
             .frame => {
@@ -1309,7 +1313,7 @@ pub const App = struct {
     }
 
     /// Runs the `WM_DELETE_WINDOW` script of a toplevel, or destroys it.
-    fn closeTop(app: *App, top: *Widget) void {
+    pub fn closeTop(app: *App, top: *Widget) void {
         if (app.wmOf(top).delete_script) |script| {
             const copy = app.gpa.dupe(u8, script) catch return;
             defer app.gpa.free(copy);

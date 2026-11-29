@@ -44,6 +44,7 @@ const loop_mod = @import("../loop.zig");
 const style_mod = @import("../style.zig");
 const menu = @import("menu.zig");
 const menupop = @import("menupop.zig");
+const titlebar = @import("../titlebar.zig");
 const options = @import("../options.zig");
 const App = @import("../app.zig").App;
 const Widget = widget.Widget;
@@ -127,7 +128,7 @@ fn shownTop(w: *Widget) *Widget {
 pub fn rect(w: *Widget) geom.Rect {
     const d = menu.data(w);
     const top = shownTop(w);
-    if (d.is_bar) return .{ .x = 0, .y = 0, .w = top.geom.w, .h = barHeight(w) };
+    if (d.is_bar) return .{ .x = 0, .y = barY(w), .w = top.geom.w, .h = barHeight(w) };
     if (menupop.boxOf(w.app, w)) |r| return r;
     const sz = size(w);
     var r: geom.Rect = .{ .x = d.post_at.x, .y = d.post_at.y, .w = sz.w, .h = sz.h };
@@ -224,7 +225,7 @@ pub fn postCascade(w: *Widget, index: i64) ztcl.Error!void {
     if (x + sz.w > shownTop(w).geom.w - edge) x = r.x - sz.w + 2;
     md.post_at = .{ .x = x, .y = r.y + menu.yOf(w, index) - pad };
     // A cascade of a menu bar opens below its entry.
-    if (d.is_bar) md.post_at = .{ .x = barX(w, index), .y = r.h };
+    if (d.is_bar) md.post_at = .{ .x = barX(w, index), .y = r.y + r.h };
     md.posted = true;
     md.active = -1;
     md.cascade = -1;
@@ -419,7 +420,7 @@ pub fn barEntryRect(w: *Widget, index: i64) geom.Rect {
     const ps = BarParts.of(w);
     const d = menu.data(w);
     const wd = if (index >= 0 and index < d.entries.items.len) barWidth(w, &ps, &d.entries.items[@intCast(index)]) else 0;
-    return .{ .x = barX(w, index), .y = 0, .w = wd, .h = barHeight(w) };
+    return .{ .x = barX(w, index), .y = barY(w), .w = wd, .h = barHeight(w) };
 }
 
 fn barEntryAt(w: *Widget, x: i32) i64 {
@@ -433,16 +434,24 @@ fn barEntryAt(w: *Widget, x: i32) i64 {
     return -1;
 }
 
-/// The extra top inset of a toplevel with a drawn menu bar: the height of the row.
+/// The top of the row of a menu bar: below the title bar that the core draws.
+fn barY(w: *Widget) i32 {
+    return titlebar.height(topWithBar(w.app, w) orelse shownTop(w));
+}
+
+/// The extra top inset of a toplevel with a drawn menu bar: the height of
+/// the row, and the height of the title bar that the core draws.
 pub fn barInsets(top: *Widget) geom.Insets {
-    const m = barOf(top) orelse return .{};
-    return .{ .top = barHeight(m) };
+    const tb = titlebar.height(top);
+    const m = barOf(top) orelse return .{ .top = tb };
+    return .{ .top = tb + barHeight(m) };
 }
 
 /// The menu bar at a point of the window of a toplevel, or null.
 pub fn barAt(top: *Widget, x: i32, y: i32) ?*Widget {
     const m = barOf(top) orelse return null;
-    if (x < 0 or y < 0 or x >= top.geom.w or y >= barHeight(m)) return null;
+    const y0 = titlebar.height(top);
+    if (x < 0 or y < y0 or x >= top.geom.w or y >= y0 + barHeight(m)) return null;
     return m;
 }
 
@@ -451,6 +460,8 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
     const w = barOf(top) orelse return;
     const ps = BarParts.of(w);
     const h = barHeight(w);
+    b.pushOffset(0, titlebar.height(top));
+    defer b.popOffset();
     try paint.styledBox(b, .{ .x = 0, .y = 0, .w = top.geom.w, .h = h }, &ps.row);
     const ins = paint.insets(&ps.row);
     const d = menu.data(w);

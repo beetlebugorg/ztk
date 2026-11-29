@@ -1,0 +1,206 @@
+//! Tests of the title bar that the core draws (`titlebar.zig`) on the
+//! headless backend: the content below the bar, the menu bar below the
+//! bar, the requests of a press on each part, the close button, the
+//! cursor of an edge, and the pixels of the bar.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Harness = @import("../testing.zig").Harness;
+const titlebar = @import("../titlebar.zig");
+const plat = @import("../platform/platform.zig");
+const t = std.testing;
+
+fn start(h: *Harness) !void {
+    try h.init();
+    h.head.decor = .{ .client = true };
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\frame .f -width 100 -height 50
+        \\place .f -x 0 -y 0
+        \\update
+    );
+}
+
+fn barH(h: *Harness) i32 {
+    return titlebar.height(h.app.root.?);
+}
+
+fn lastAction(h: *Harness) ?plat.WindowAction {
+    const a = h.head.actions.items;
+    return if (a.len == 0) null else a[a.len - 1];
+}
+
+test "titlebar: the content goes below the bar, and the bar goes with the decorations" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const bh = barH(&h);
+    try t.expect(bh >= 30);
+    var buf: [16]u8 = undefined;
+    try t.expectEqualStrings(try std.fmt.bufPrint(&buf, "{d}", .{bh}), try h.eval("winfo y .f"));
+    // The bar is outside the size of `wm geometry`.
+    try t.expectEqualStrings("400x300+0+0", try h.eval("wm geometry ."));
+    try t.expectEqualStrings(try std.fmt.bufPrint(&buf, "{d}", .{300 + bh}), try h.eval("winfo height ."));
+    // A full screen window, a window with override-redirect, and a window
+    // with a frame of the system have no bar.
+    h.head.decor.fullscreen = true;
+    try h.update();
+    try t.expectEqualStrings("0", try h.eval("winfo y .f"));
+    h.head.decor.fullscreen = false;
+    try h.update();
+    try t.expect(!std.mem.eql(u8, "0", try h.eval("winfo y .f")));
+    _ = try h.eval("wm overrideredirect . 1; update");
+    try t.expectEqualStrings("0", try h.eval("winfo y .f"));
+    _ = try h.eval("wm overrideredirect . 0; update");
+    h.head.decor = .{};
+    try h.update();
+    try t.expectEqualStrings("0", try h.eval("winfo y .f"));
+    try t.expectEqualStrings("300", try h.eval("winfo height ."));
+}
+
+test "titlebar: a drawn menu bar goes below the title bar" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\menu .m
+        \\.m add cascade -label File -menu .m.f
+        \\menu .m.f
+        \\.m.f add command -label Quit
+        \\. configure -menu .m
+        \\update
+    );
+    const bh = barH(&h);
+    const md = @import("../widgets/menudraw.zig");
+    const bar = h.app.find(".m").?;
+    try t.expect(md.barAt(h.app.root.?, 10, bh + 2) == bar);
+    try t.expect(md.barAt(h.app.root.?, 10, bh - 2) == null);
+    try t.expectEqual(bh, md.barEntryRect(bar, 0).y);
+    try t.expectEqual(bh + md.barHeight(bar), try std.fmt.parseInt(i32, try h.eval("winfo y .f"), 10));
+}
+
+test "titlebar: a press on each part sends its request" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const l = titlebar.Layout.of(400, barH(&h), true);
+    // A press on the title starts a move, and the widgets do not see it.
+    _ = try h.eval("set got {}; bind . <ButtonPress> {lappend got %W}");
+    h.head.pointerMove(h.win, 200, 15);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
+    try t.expectEqualStrings("", try h.eval("set got"));
+    // A second press in a short time toggles the maximized state.
+    h.head.advance(100);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction.maximize, lastAction(&h).?);
+    h.head.decor.maximized = true;
+    h.head.advance(1000);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.advance(100);
+    h.head.pointerButton(h.win, 1, false);
+    h.head.pointerButton(h.win, 1, true);
+    try h.update();
+    try t.expectEqual(plat.WindowAction.unmaximize, lastAction(&h).?);
+    h.head.decor.maximized = false;
+    h.head.pointerButton(h.win, 1, false);
+    h.head.advance(1000);
+    // Button 3 shows the window menu at the pointer.
+    h.head.pointerButton(h.win, 3, true);
+    h.head.pointerButton(h.win, 3, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction{ .menu = .{ .x = 200, .y = 15 } }, lastAction(&h).?);
+    // The buttons act at the release.
+    const min = l.buttons[@intFromEnum(titlebar.Button.minimize)].?;
+    const n = h.head.actions.items.len;
+    h.head.pointerMove(h.win, @floatFromInt(min.x + 4), @floatFromInt(min.y + 4));
+    h.head.pointerButton(h.win, 1, true);
+    try h.update();
+    try t.expectEqual(n, h.head.actions.items.len);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction.minimize, lastAction(&h).?);
+    const max = l.buttons[@intFromEnum(titlebar.Button.maximize)].?;
+    h.head.click(h.win, @floatFromInt(max.x + 4), @floatFromInt(max.y + 4));
+    try h.update();
+    try t.expectEqual(plat.WindowAction.maximize, lastAction(&h).?);
+    // A release off the button sends no request.
+    const m2 = h.head.actions.items.len;
+    h.head.pointerMove(h.win, @floatFromInt(min.x + 4), @floatFromInt(min.y + 4));
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerMove(h.win, 200, 15);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(m2, h.head.actions.items.len);
+    // A press on an edge starts a resize of that edge, with its cursor.
+    h.head.pointerMove(h.win, 398, 150);
+    try h.update();
+    try t.expectEqual(plat.Cursor.ew_resize, h.head.cursor.?);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction{ .resize = .{ .right = true } }, lastAction(&h).?);
+    h.head.pointerMove(h.win, 1, @floatFromInt(300 + barH(&h) - 2));
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction{ .resize = .{ .bottom = true, .left = true } }, lastAction(&h).?);
+    // The content gets its pointer again, with its cursor.
+    h.head.pointerMove(h.win, 200, 150);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.Cursor.default, h.head.cursor.?);
+    try t.expectEqualStrings(".", try h.eval("set got"));
+    // A maximized window and a window with `wm resizable . 0 0` have no edges.
+    h.head.decor.maximized = true;
+    const m3 = h.head.actions.items.len;
+    h.head.pointerMove(h.win, 398, 150);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(m3, h.head.actions.items.len);
+    try t.expectEqualStrings(". .", try h.eval("set got"));
+}
+
+test "titlebar: the close button runs WM_DELETE_WINDOW" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    _ = try h.eval("set closed 0; wm protocol . WM_DELETE_WINDOW {set closed 1}");
+    const l = titlebar.Layout.of(400, barH(&h), true);
+    const close = l.buttons[@intFromEnum(titlebar.Button.close)].?;
+    h.head.click(h.win, @floatFromInt(close.x + 12), @floatFromInt(close.y + 12));
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("set closed"));
+}
+
+test "titlebar: the bar paints with its style" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add { :root::titlebar { background-color: #123456; } }
+        \\wm title . "A title"
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    const at = (5 * @as(usize, img.width) + 30) * 4;
+    try t.expectEqualSlices(u8, &.{ 0x12, 0x34, 0x56 }, img.pixels[at..][0..3]);
+    // The title text has pixels of another color in the middle of the bar.
+    var other = false;
+    const bh: usize = @intCast(barH(&h));
+    var y: usize = 0;
+    while (y < bh) : (y += 1) {
+        var x: usize = 150;
+        while (x < 250) : (x += 1) {
+            const p = img.pixels[(y * img.width + x) * 4 ..][0..3];
+            if (!std.mem.eql(u8, p, &.{ 0x12, 0x34, 0x56 })) other = true;
+        }
+    }
+    try t.expect(other);
+}

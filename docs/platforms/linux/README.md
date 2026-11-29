@@ -18,6 +18,7 @@ The desktop gives these parts:
 - An icon in the tray of the panel.
 - Drags of files and text to and from other apps.
 - The icon of the window, and an entry in the menu of the desktop for a bundled app.
+- The frame of the window. On GNOME and weston, which draw no frame for an app, ztk draws a title bar.
 
 [Linux features](features.md) shows each one with a script.
 
@@ -44,5 +45,5 @@ ttk::button .b -text "Hello, Linux" -command exit; pack .b -padx 40 -pady 30
 2. [Develop](develop.md): run, debug, test, and make an app with a desktop entry.
 3. [Widgets](widgets.md): the look, the scale, the keys, and the text on Linux.
 4. [Menus](menus.md): the menu bar in the window, the keys, and the context menus.
-5. [Linux features](features.md): Wayland and X11, the tray, the portal dialogs, drags, and the display of a device with no desktop.
+5. [Linux features](features.md): Wayland and X11, the title bar on GNOME and weston, the tray, the portal dialogs, drags, and the display of a device with no desktop.
 6. [Limits](limits.md): what does not work on Linux.

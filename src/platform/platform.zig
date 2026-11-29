@@ -291,6 +291,44 @@ pub const WindowState = struct {
     /// The window is maximized: it covers the work area of its monitor.
     zoomed: bool = false,
 };
+/// The frame of a window that the core draws: a title bar and the edges
+/// for a resize (`titlebar.zig`). A backend gives it for a window with no
+/// frame of the system, as on a Wayland compositor without server-side
+/// decorations.
+pub const Decorations = struct {
+    /// True: the core draws the title bar and handles the edges.
+    client: bool = false,
+    maximized: bool = false,
+    fullscreen: bool = false,
+    /// The window has the keyboard focus of the compositor.
+    active: bool = true,
+    /// The window is on an edge of a tiled layout: no resize at the edges.
+    tiled: bool = false,
+};
+/// The edges of a resize from the frame that the core draws. The bits
+/// are the values of `xdg_toplevel.resize_edge`.
+pub const Edges = packed struct(u4) {
+    top: bool = false,
+    bottom: bool = false,
+    left: bool = false,
+    right: bool = false,
+
+    pub fn any(e: Edges) bool {
+        return @as(u4, @bitCast(e)) != 0;
+    }
+};
+/// A request of the title bar that the core draws to the compositor.
+/// `move` and `resize` start an interactive move or resize with the
+/// pointer press of the event. `menu` shows the window menu of the
+/// compositor at a point of the window.
+pub const WindowAction = union(enum) {
+    move,
+    resize: Edges,
+    maximize,
+    unmaximize,
+    minimize,
+    menu: geom.Point,
+};
 /// The options of a native color dialog. The title is UTF-8 and is valid
 /// only during the call.
 pub const ColorDialog = struct {
@@ -531,6 +569,11 @@ pub const Platform = struct {
         /// True when a window is maximized now, for `wm state` and
         /// `wm attributes -zoomed`.
         windowZoomed: ?*const fn (ptr: *anyopaque, w: *Window) bool = null,
+        /// The frame that the core draws for a window. Null: the system
+        /// draws the frame of each window.
+        decorations: ?*const fn (ptr: *anyopaque, w: *Window) Decorations = null,
+        /// Sends a request of the drawn title bar to the compositor.
+        windowAction: ?*const fn (ptr: *anyopaque, w: *Window, a: WindowAction) void = null,
         reducedMotion: ?*const fn (ptr: *anyopaque) bool = null,
 
         // The native menus. A backend with `native_menus` has each of these
@@ -785,6 +828,14 @@ pub const Platform = struct {
     pub fn windowZoomed(p: Platform, w: *Window) ?bool {
         const f = p.vtable.windowZoomed orelse return null;
         return f(p.ptr, w);
+    }
+    /// The frame that the core draws for a window. The default has no frame.
+    pub fn decorations(p: Platform, w: *Window) Decorations {
+        const f = p.vtable.decorations orelse return .{};
+        return f(p.ptr, w);
+    }
+    pub fn windowAction(p: Platform, w: *Window, a: WindowAction) void {
+        if (p.vtable.windowAction) |f| f(p.ptr, w, a);
     }
     /// Null: the backend does not know the setting.
     pub fn reducedMotion(p: Platform) ?bool {

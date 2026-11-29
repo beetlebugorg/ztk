@@ -254,6 +254,14 @@ pub fn handle(app: *App, ev: event.Event) void {
 /// Turns one backend event of the window of a toplevel into widget events and delivers them.
 pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
     const d = &app.dispatch;
+    // The title bar that the core draws and its resize edges take the
+    // pointer first, unless a widget or a posted menu holds the pointer.
+    if ((ev == .motion or ev == .button or ev == .leave) and d.grab == null and app.menu_root == null) {
+        if (@import("titlebar.zig").pointer(app, ev, root)) {
+            updateHover(app, null, 0, 0, .{}, 0);
+            return;
+        }
+    }
     // A binding can destroy the toplevel of the event. Its window is then
     // gone, so each step after a binding reads `root` only while it is alive.
     defer if ((ev == .motion or ev == .leave) and root.alive()) syncCursor(app, root);

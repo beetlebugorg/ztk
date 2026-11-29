@@ -51,6 +51,13 @@
 //! posted menu. The surface of a popup has premultiplied alpha
 //! (ARGB8888) and its own copy of the atlas.
 //!
+//! Each toplevel asks for server-side decorations with
+//! `zxdg_decoration_manager_v1`. With no manager (GNOME, weston), or when
+//! the compositor answers `client_side`, `decorations` tells the core to
+//! draw the title bar (`titlebar.zig`), and `windowAction` sends its
+//! move, resize, maximize, minimize, and window menu requests
+//! (`wl/decor.zig`). The window geometry is then the whole surface.
+//!
 //! The requests and events come from the protocol XML files: wayland.xml,
 //! xdg-shell, xdg-decoration, viewporter, fractional-scale, cursor-shape,
 //! text-input-unstable-v3, and linux-dmabuf-v1 (docs/references/wayland.md).
@@ -69,6 +76,7 @@ const sni = @import("sni.zig");
 const launcher = @import("launcher.zig");
 const atspi = @import("atspi.zig");
 const xkb = @import("wl/xkb.zig");
+const decor = @import("wl/decor.zig");
 const host = @import("../sys/host.zig");
 const Event = event.Event;
 const Mods = event.Mods;
@@ -157,7 +165,7 @@ const Pop = struct {
     xdg_surface: u32,
     popup: u32,
     top: bool = false,
-    deco: u32 = 0,
+    csd: Csd = .{},
     cursor: plat.Cursor = .default,
     viewport: u32 = 0,
     /// The margin of the surface around the window geometry, and the margin of the parent.
@@ -191,6 +199,24 @@ pub const Options = struct {
     /// ZTK_ACCESSIBILITY=1: the AT-SPI bridge starts with no request of
     /// a screen reader.
     accessibility: bool = false,
+    /// ZTK_WAYLAND_CSD=1: the core draws the title bar also on a
+    /// compositor with server-side decorations.
+    client_decorations: bool = false,
+};
+
+/// The decorations of one toplevel: the decoration object (0: the core
+/// draws the title bar), the mode of its last configure, the states of
+/// the last configure of the toplevel, and the size of the last
+/// `xdg_surface.set_window_geometry`.
+const Csd = struct {
+    deco: u32 = 0,
+    mode: u32 = 0,
+    states: plat.Decorations = .{},
+    geom_set: geom.Size = .{},
+
+    fn client(c: *const Csd) bool {
+        return c.deco == 0 or c.mode == decor.mode_client;
+    }
 };
 
 /// The renderer of the main window. `auto` uses Vulkan when the device and
@@ -266,6 +292,8 @@ pub const Wayland = struct {
     fullscreen_now: bool = false,
     /// The size of the window before it was maximized or full screen.
     normal_size: geom.Size = .{},
+    /// The decorations of the main window.
+    csd: Csd = .{},
     /// A configure of the toplevel changed the size: the next configure
     /// of the xdg surface gives a frame.
     size_changed: bool = false,
@@ -447,6 +475,8 @@ pub const Wayland = struct {
         .textInput = vTextInput,
         .setWindowState = vSetWindowState,
         .windowZoomed = vWindowZoomed,
+        .decorations = vDecorations,
+        .windowAction = vWindowAction,
         .reducedMotion = vReducedMotion,
         .appearance = vAppearance,
         .dropTypes = vDropTypes,
@@ -688,8 +718,11 @@ pub const Wayland = struct {
                     const width = a.int();
                     const height = a.int();
                     // The states: an array of u32, 1 maximized, 2 fullscreen.
-                    const st = toplevelStates(a.array());
+                    const states = a.array();
+                    const st = toplevelStates(states);
                     const win = w.window orelse return;
+                    const was_csd = w.csd.states;
+                    w.csd.states = decor.states(states);
                     const was_big = w.maximized or w.fullscreen_now;
                     const big = st.maximized or st.fullscreen;
                     // The size before a maximize or a full screen comes back
@@ -703,6 +736,9 @@ pub const Wayland = struct {
                         win.size = size;
                         w.push(.{ .resize = .{ .window = win, .size = win.size } });
                         w.size_changed = true;
+                    } else if (!std.meta.eql(was_csd, w.csd.states)) {
+                        // The drawn title bar shows the new state.
+                        w.push(.{ .resize = .{ .window = win, .size = win.size } });
                     }
                 },
                 1 => if (w.window) |win| w.push(.{ .close = .{ .window = win } }),
@@ -712,8 +748,12 @@ pub const Wayland = struct {
                 0 => {
                     const width = a.int();
                     const height = a.int();
+                    const was = p.csd.states;
+                    p.csd.states = decor.states(a.array());
                     if (width > 0 and height > 0 and (p.win.size.w != width or p.win.size.h != height)) {
                         p.win.size = .{ .w = width, .h = height };
+                        w.push(.{ .resize = .{ .window = p.win, .size = p.win.size } });
+                    } else if (!std.meta.eql(was, p.csd.states)) {
                         w.push(.{ .resize = .{ .window = p.win, .size = p.win.size } });
                     }
                 },
@@ -733,6 +773,7 @@ pub const Wayland = struct {
                 1 => w.push(.{ .close = .{ .window = p.win } }),
                 else => {},
             },
+            I.deco => if (e.op == 0) w.onDecoMode(e.id, a.uint()),
             I.frac => if (e.op == 0) w.setScale(a.uint()),
             I.surface => if (e.op == 2 and e.id == w.surface) {
                 // The integer scale counts only without the fractional scale.
@@ -857,12 +898,7 @@ pub const Wayland = struct {
         w.req(w.xdg_surface, 1, .{w.toplevel});
         w.req(w.toplevel, 3, .{wire.Str{ .s = w.opts.app_id }});
         if (opts.title.len > 0) vSetTitle(ptr, win, opts.title) else w.req(w.toplevel, 2, .{wire.Str{ .s = "ztk" }});
-        if (w.decoration_mgr != 0) {
-            const dec = try w.new(I.deco, .main, 0);
-            w.req(w.decoration_mgr, 1, .{ dec, w.toplevel });
-            // Mode 2 is server_side.
-            w.req(dec, 1, .{@as(u32, 2)});
-        }
+        w.csd.deco = try w.askDecorations(w.toplevel);
         if (w.fractional_mgr != 0 and w.viewporter != 0) {
             w.fractional = try w.new(I.frac, .main, 0);
             w.req(w.fractional_mgr, 1, .{ w.fractional, w.surface });
@@ -970,6 +1006,81 @@ pub const Wayland = struct {
             w.req(p.xdg_surface, 3, .{ m.left, m.top, @max(size.w - m.left - m.right, 1), @max(size.h - m.top - m.bottom, 1) });
         }
         w.push(.{ .resize = .{ .window = win, .size = size } });
+    }
+
+    /// Asks for server-side decorations of a toplevel. Gives the decoration
+    /// object, or 0 with no manager or with ZTK_WAYLAND_CSD=1.
+    fn askDecorations(w: *Wayland, toplevel: u32) !u32 {
+        if (w.decoration_mgr == 0 or w.opts.client_decorations) return 0;
+        const dec = try w.new(I.deco, .main, 0);
+        w.req(w.decoration_mgr, 1, .{ dec, toplevel });
+        w.req(dec, 1, .{decor.mode_server});
+        return dec;
+    }
+
+    /// The mode of a `zxdg_toplevel_decoration_v1.configure`. A change
+    /// sends a resize, so the core adds or removes the drawn title bar.
+    fn onDecoMode(w: *Wayland, id: u32, mode: u32) void {
+        var c: *Csd = &w.csd;
+        var win: ?*Window = null;
+        if (id == w.csd.deco) {
+            win = w.window;
+        } else {
+            w.lock.lock();
+            for (w.pops.items) |p| if (p.top and p.csd.deco == id) {
+                c = &p.csd;
+                win = p.win;
+            };
+            w.lock.unlock();
+        }
+        const x = win orelse return;
+        if (c.mode == mode) return;
+        c.mode = mode;
+        w.push(.{ .resize = .{ .window = x, .size = x.size } });
+    }
+
+    const CsdOf = struct { c: *Csd, toplevel: u32 };
+
+    /// The decorations and the `xdg_toplevel` of a window: the main window or another toplevel.
+    fn csdOf(w: *Wayland, win: *Window) ?CsdOf {
+        if (win == w.window) return if (w.toplevel != 0) .{ .c = &w.csd, .toplevel = w.toplevel } else null;
+        const p = popOf(win) orelse return null;
+        return if (p.top) .{ .c = &p.csd, .toplevel = p.popup } else null;
+    }
+
+    /// The core draws the title bar of a toplevel with no decoration object
+    /// (no manager, or ZTK_WAYLAND_CSD=1), or when the compositor answers
+    /// `client_side`.
+    fn vDecorations(ptr: *anyopaque, win: *Window) plat.Decorations {
+        const x = self(ptr).csdOf(win) orelse return .{};
+        var d = x.c.states;
+        d.client = x.c.client();
+        return d;
+    }
+
+    /// A request of the drawn title bar. A move, a resize, and the window
+    /// menu use the serial of the last press.
+    fn vWindowAction(ptr: *anyopaque, win: *Window, act: plat.WindowAction) void {
+        const w = self(ptr);
+        const x = w.csdOf(win) orelse return;
+        const r = decor.requestOf(act);
+        const serial = @atomicLoad(u32, &w.press_serial, .acquire);
+        if (r.args != .none and (w.seat == 0 or serial == 0)) return;
+        switch (r.args) {
+            .none => w.req(x.toplevel, r.op, .{}),
+            .seat_serial => w.req(x.toplevel, r.op, .{ w.seat, serial }),
+            .seat_serial_edges => w.req(x.toplevel, r.op, .{ w.seat, serial, r.edges }),
+            .seat_serial_point => w.req(x.toplevel, r.op, .{ w.seat, serial, r.x, r.y }),
+        }
+        w.flush();
+    }
+
+    /// A window with a drawn title bar has no shadow, so its window
+    /// geometry is the whole surface. The request applies at the next commit.
+    fn setGeometry(w: *Wayland, c: *Csd, xdg_surface: u32, size: geom.Size) void {
+        if (!c.client() or (c.geom_set.w == size.w and c.geom_set.h == size.h)) return;
+        w.req(xdg_surface, 3, .{ @as(i32, 0), @as(i32, 0), size.w, size.h });
+        c.geom_set = size;
     }
 
     fn vSetMinSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
@@ -1852,6 +1963,7 @@ pub const Wayland = struct {
     /// commits it. No damage range means the whole buffer.
     fn commit(w: *Wayland, win: *Window, buffer: u32, width: u32, height: u32, damage: []const renderer.RowRange) void {
         const surface = w.surface;
+        w.setGeometry(&w.csd, w.xdg_surface, win.size);
         // The scale: a viewport for the fractional scale, or the integer buffer scale.
         if (w.viewport != 0) {
             w.req(w.viewport, 2, .{ win.size.w, win.size.h });
@@ -2492,12 +2604,7 @@ pub const Wayland = struct {
         p.* = .{ .owner = w, .win = win, .surface = surface, .xdg_surface = xs, .popup = xt, .top = true, .margin = .{}, .parent_margin = .{}, .atlas = Atlas.init(w.gpa) };
         win.impl = p;
         w.req(xt, 2, .{wire.Str{ .s = if (opts.title.len > 0) opts.title else "ztk" }});
-        if (w.decoration_mgr != 0) {
-            p.deco = try w.new(I.deco, .main, 0);
-            w.req(w.decoration_mgr, 1, .{ p.deco, xt });
-            // Mode 2 is server_side.
-            w.req(p.deco, 1, .{@as(u32, 2)});
-        }
+        p.csd.deco = try w.askDecorations(xt);
         if (w.viewporter != 0) {
             p.viewport = try w.new(I.viewport, .main, 0);
             w.req(w.viewporter, 1, .{ p.viewport, surface });
@@ -2518,7 +2625,7 @@ pub const Wayland = struct {
     fn freePopup(w: *Wayland, p: *Pop) void {
         if (p.frame_cb != 0) w.conn.destroyed(p.frame_cb);
         w.destroy(p.viewport, 0);
-        w.destroy(p.deco, 0);
+        w.destroy(p.csd.deco, 0);
         w.destroy(p.popup, 0);
         w.destroy(p.xdg_surface, 0);
         w.destroy(p.surface, 0);
@@ -2594,6 +2701,7 @@ pub const Wayland = struct {
         } else if (w.compositor_version >= 3) {
             w.req(p.surface, 8, .{@as(i32, @intCast(w.int_scale))});
         }
+        if (p.top) w.setGeometry(&p.csd, p.xdg_surface, p.win.size);
         w.req(p.surface, 1, .{ buf.buffer, @as(i32, 0), @as(i32, 0) });
         w.req(p.surface, 9, .{ @as(i32, 0), @as(i32, 0), @as(i32, @intCast(cur.width)), @as(i32, @intCast(cur.height)) });
         @atomicStore(bool, &buf.busy, true, .release);
@@ -2605,6 +2713,7 @@ pub const Wayland = struct {
 test {
     _ = wire;
     _ = xkb;
+    _ = decor;
 }
 
 test "wayland: a uri-list gives the paths of its file URIs" {

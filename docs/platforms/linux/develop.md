@@ -41,6 +41,7 @@ These variables change the choice:
 | `ZTK_RENDERER=cpu` (or the flag `--cpu`) | Uses the CPU renderer on Wayland. |
 | `ZTK_RENDERER=vulkan` | Uses Vulkan, and stops the program when Vulkan does not work. |
 | `ZTK_WAYLAND_DEBUG=1` | Prints each Wayland event to the terminal. |
+| `ZTK_WAYLAND_CSD=1` | Draws the title bar of ztk also on a compositor that draws the frames of the windows ([The title bar on GNOME and weston](features.md#the-title-bar-on-gnome-and-weston)). |
 | `ZTK_NO_ANIMATION=1` | Turns the animations off. |
 
 ## Find a bug

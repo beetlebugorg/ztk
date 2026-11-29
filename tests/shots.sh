@@ -26,7 +26,8 @@ for file in "$root"/docs/site/shots/*.png; do
     # linux-fonts-* is a real window, as it shows the installed fonts.
     # tests/usecases.sh makes the pictures of the use-case pages
     # (usecase-*), and the picture of the outliner is from its repository.
-    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*|desk-*|usecase-*|linux-fonts-*) continue ;; esac
+    # tests/wayland-csd.sh makes the pictures of the drawn title bar on weston (linux-csd-*).
+    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*|desk-*|usecase-*|linux-fonts-*|linux-csd-*) continue ;; esac
     if cmp -s "$file" "$work/shots/$name"; then
         echo "ok: $name"
     else

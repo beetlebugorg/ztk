@@ -49,6 +49,23 @@ The dock finds the button from the desktop entry of the app, `APP_ID.desktop`, w
 
 [ztk::taskbar](../../commands/taskbar.md) has each subcommand.
 
+## The title bar on GNOME and weston
+
+KDE Plasma, sway, Hyprland, and most other Wayland compositors draw the frame of each window. GNOME and weston draw no frame for an app. On those desktops ztk draws a title bar at the top of each toplevel, in the look of the theme:
+
+<!-- figure: linux-csd | The widget gallery on weston with the title bar of ztk: the title in the middle, and the buttons minimize, maximize, and close on the right | The widget gallery on weston, with the title bar that ztk draws. -->
+
+- The bar shows the text of `wm title` in the middle.
+- Drag the bar to move the window. Double-click the bar to maximize the window, and again to give it its size back.
+- The buttons on the right minimize, maximize, and close the window. When the window is maximized, the middle button gives the window its size back.
+- The close button runs the script of `wm protocol . WM_DELETE_WINDOW`, as the close of the desktop does. With no script, it closes the app.
+- Click the bar with mouse button 3 to open the window menu of the compositor.
+- Drag an edge or a corner of the window to change its size. Over an edge, the pointer shows the arrows of a resize.
+
+The bar follows the scheme of the app, which `ztk::style scheme` gives, so `ztk --dark` gives a dark bar. The size of `wm geometry` does not include the bar, as it does not include the frame of a compositor. `wm resizable . 0 0` removes the maximize button and the resize edges. A full screen window and a window with `wm overrideredirect . 1` have no bar.
+
+Set `ZTK_WAYLAND_CSD=1` to get the title bar of ztk on a compositor that draws frames.
+
 ## An icon in the tray
 
 `ztk::tray` puts an icon in the tray of the panel, as a StatusNotifierItem on the session bus. A panel that hosts these items, such as the panel of KDE Plasma, shows it.
