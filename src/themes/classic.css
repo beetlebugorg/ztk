@@ -289,6 +289,18 @@ Label.dialog-icon {
   font-weight: 700;
 }
 
+Frame.dialog-scrim {
+  background-color: rgba(0, 0, 0, 0.32);
+}
+
+Dialog.dialog-card {
+  border: 2px raised var(--bg);
+}
+
+Label.dialog-title {
+  font-weight: 700;
+}
+
 Listbox {
   color: var(--fg);
   background-color: var(--field-bg);

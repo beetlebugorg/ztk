@@ -296,10 +296,32 @@ export async function start(firstCanvas, options = {}) {
   const dec = new TextDecoder();
   let ex = null;
   const log = options.log || ((t) => console.log(t));
+  // A vwait or a tkwait of a script (a dialog) suspends the module with
+  // the JavaScript Promise Integration (JSPI): ztk_frame_async and
+  // ztk_eval_async run through WebAssembly.promising, and ztk_wait is
+  // the suspending import. In the time of a suspension, ztk_wait draws
+  // the scene of each step of the wait, and the frame loop of the page
+  // runs no frame of its own. With no JSPI, a wait of a script ends with
+  // an error, as before.
+  const jspi = typeof WebAssembly.Suspending === "function" && typeof WebAssembly.promising === "function";
+  // The count of calls of the module that wait for a frame (suspended) or run.
+  let busy = 0;
+  const waitFrame = async (n) => {
+    // After destroy() the stack of the module stays suspended.
+    const never = () => new Promise(() => {});
+    if (signal.aborted) await never();
+    if (n >= 0) draw(n);
+    drawPops();
+    await new Promise((res) => requestAnimationFrame(res));
+    if (signal.aborted) await never();
+    setScreen();
+    return performance.now();
+  };
   const imports = {
     env: {
       ztk_now_ms: () => performance.now(),
       ztk_print: (p, n) => log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))),
+      ztk_wait: jspi ? new WebAssembly.Suspending(waitFrame) : () => performance.now(),
     },
   };
   // A page with several demos compiles the module one time and gives it as options.module.
@@ -310,6 +332,9 @@ export async function start(firstCanvas, options = {}) {
   // Each listener of the page and of the canvas goes away with destroy().
   const life = new AbortController();
   const signal = life.signal;
+  // Resolves when the app is destroyed: a call that waits in a dialog
+  // then ends for the page, and its stack in the module stays suspended.
+  const destroyed = new Promise((res) => signal.addEventListener("abort", () => res(null), { once: true }));
   const dark = matchMedia("(prefers-color-scheme: dark)");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let forceDark = options.dark;
@@ -354,6 +379,23 @@ export async function start(firstCanvas, options = {}) {
   // line in the script of a command in a proc (ztk_eval_main).
   const evalScript = (text, main = false) => {
     const code = withBytes(text, (p, n) => (main ? ex.ztk_eval_main : ex.ztk_eval)(p, n));
+    const r = result();
+    if (code !== 0) log("error: " + r);
+    return { ok: code === 0, result: r };
+  };
+  // evalScript in a call that can suspend: a dialog of the script waits
+  // for its answer, and the promise resolves after the script ends.
+  const evalAsyncExport = jspi ? WebAssembly.promising(ex.ztk_eval_async) : null;
+  const evalAsync = async (text, main = false) => {
+    if (!evalAsyncExport || busy > 0) return evalScript(text, main);
+    const b = enc.encode(text);
+    const p = ex.ztk_alloc(Math.max(b.length, 1));
+    new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+    busy++;
+    let code;
+    try { code = await Promise.race([evalAsyncExport(p, b.length, main), destroyed]); } finally { busy--; }
+    if (signal.aborted) return { ok: false, result: "the app was destroyed" };
+    ex.ztk_free(p, Math.max(b.length, 1));
     const r = result();
     if (code !== 0) log("error: " + r);
     return { ok: code === 0, result: r };
@@ -715,18 +757,30 @@ export async function start(firstCanvas, options = {}) {
   };
 
   let raf = 0;
-  const loop = (t) => {
+  // A frame that can suspend, for a dialog in a binding. It gives -1 at
+  // once while a call of the module waits: the wait draws the frames.
+  const frameAsyncExport = jspi ? WebAssembly.promising(ex.ztk_frame_async) : null;
+  const frameAsync = async (t) => {
+    if (signal.aborted || busy > 0) return -1;
+    if (!frameAsyncExport) return frame(t);
     setScreen();
-    const n = ex.ztk_frame(t);
+    busy++;
+    let n;
+    try { n = await Promise.race([frameAsyncExport(t), destroyed]); } finally { busy--; }
+    if (signal.aborted) return -1;
     if (n >= 0) draw(n);
     drawPops();
+    return n;
+  };
+  const loop = (t) => {
     raf = requestAnimationFrame(loop);
+    frameAsync(t);
   };
   // options.loop false leaves the frames to the page, for a test.
   if (options.loop !== false) raf = requestAnimationFrame(loop);
   const addFile = (name, text) => withBytes(name, (pn, nn) => withBytes(text, (pt, nt) => ex.ztk_add_file(pn, nn, pt, nt)));
   const frame = (t) => {
-    if (signal.aborted) return -1;
+    if (signal.aborted || busy > 0) return -1;
     setScreen();
     const n = ex.ztk_frame(t);
     if (n >= 0) draw(n);
@@ -755,7 +809,7 @@ export async function start(firstCanvas, options = {}) {
   const snapshot = (type = "image/png") => { redraw(); return canvas.toDataURL(type); };
   // A test: the GPU device is lost, and the renderer draws on a new one.
   const loseDevice = async () => (renderer?.lose ? renderer.lose() : false);
-  return { eval: evalScript, exports: ex, frame, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
+  return { eval: evalScript, evalAsync, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
@@ -809,7 +863,7 @@ export async function mount(el, options = {}) {
   };
   for (const [name, text] of Object.entries(options.files || {})) app.addFile(name, text);
   if (options.script != null) {
-    const r = app.eval(options.script);
+    const r = await app.evalAsync(options.script);
     if (!r.ok) {
       app.destroy();
       const err = new Error(r.result);

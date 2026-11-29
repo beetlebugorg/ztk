@@ -67,6 +67,13 @@ export interface StartOptions {
 export interface App {
   /** Runs Tcl text in the interpreter of the app. The next frame shows the change. */
   eval(script: string): EvalResult;
+  /**
+   * Runs Tcl text in a call that can suspend: a `vwait` or a dialog of the
+   * script waits for its answer, and the promise resolves when the script
+   * ends. It needs the JavaScript Promise Integration of the browser, and
+   * else it is `eval`.
+   */
+  evalAsync(script: string): Promise<EvalResult>;
   /** Adds a file by name for `ztk::style load`. */
   addFile(name: string, text: string): boolean;
   /** Gives the window of the script a new logical size. */
@@ -80,6 +87,13 @@ export interface App {
   destroy(): void;
   /** Runs the events and draws one frame now, at the time `ms`. Returns the count of quads, or -1 when no frame was drawn. */
   frame(ms: number): number;
+  /**
+   * `frame` in a call that can suspend, so a dialog of a binding waits
+   * for its answer. It gives -1 at once while another call of the app waits.
+   */
+  frameAsync(ms: number): Promise<number>;
+  /** True while a call of the app waits, for example for the answer of a dialog. */
+  readonly waiting: boolean;
   /** The canvas of the app. */
   readonly canvas: HTMLCanvasElement;
   /** The renderer in use. */

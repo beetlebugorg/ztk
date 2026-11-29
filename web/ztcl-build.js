@@ -10,7 +10,7 @@ let ex = null;
 async function core() {
   if (ex) return ex;
   const instance = await WebAssembly.instantiate(await compileModule(), {
-    env: { ztk_now_ms: () => 0, ztk_print: () => {} },
+    env: { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: () => {} },
   });
   ex = instance.exports;
   return ex;

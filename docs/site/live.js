@@ -988,12 +988,21 @@ class Demo {
   // snippet is on the screen.
   tick() {
     if (this.raf || !this.visible || !this.h || this.paused || this.stopped) return;
-    const loop = (t) => {
+    const loop = async (t) => {
       this.raf = 0;
       // A toy sets paused (assets/toys.js).
       if (!this.visible || !this.h || this.paused) return;
       const t0 = performance.now();
-      const n = this.h.frame(t);
+      // frameAsync can suspend for a dialog of the snippet. Until it ends,
+      // raf is -1, so tick() starts no second loop.
+      let n;
+      if (this.h.frameAsync) {
+        const h = this.h;
+        this.raf = -1;
+        n = await h.frameAsync(t);
+        this.raf = 0;
+        if (h !== this.h || !this.visible || this.paused) return;
+      } else n = this.h.frame(t);
       if (this.breaks.size && this.hitBreak()) return;
       if (n >= 0) {
         this.times.push(performance.now() - t0);

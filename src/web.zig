@@ -17,6 +17,20 @@
 //! canvas to the popup (`ztk_popup_*`). The screen of the popups is the
 //! viewport of the page (`ztk_screen`), so a menu can extend past the
 //! canvas of the window.
+//!
+//! A `vwait` or a `tkwait` in a script cannot block the page. The page
+//! calls `ztk_frame_async` and `ztk_eval_async` through the
+//! JavaScript Promise Integration (`WebAssembly.promising`), and the
+//! import `ztk_wait` is a `WebAssembly.Suspending` function. In such a
+//! call, each step of a wait (`waitStep`) runs one frame as `ztk_frame`
+//! does, and then `ztk_wait` gives the scene to the page and suspends
+//! the stack of the module until the next animation frame of the page.
+//! The other exports run in the time of a suspension as a script runs
+//! in the event loop of a wait. They cannot suspend: `can_suspend` is
+//! false while the stack is suspended. A wait there, or in a browser with no JSPI,
+//! goes on as on the headless backend, and ends with an error when no
+//! timer can end it. The dialogs of ztk are frames in the window of
+//! ".", because the page shows only that window.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -34,6 +48,39 @@ var it: ztcl.Interp = undefined;
 var head: *Headless = undefined;
 var app: *ztk.App = undefined;
 var ready = false;
+
+/// Gives the page the count of quads of a new scene (-1: no new scene),
+/// waits for the next animation frame, and gives its time in ms.
+extern "env" fn ztk_wait(quads: i32) f64;
+
+/// True in an export that the page calls through `WebAssembly.promising`.
+var can_suspend = false;
+
+/// Sets `can_suspend` for one export, and puts the old value back at its end.
+const Suspend = struct {
+    old: bool,
+    fn set(on: bool) Suspend {
+        const s: Suspend = .{ .old = can_suspend };
+        can_suspend = on;
+        return s;
+    }
+    fn end(s: Suspend) void {
+        can_suspend = s.old;
+    }
+};
+
+/// A step of a `vwait` or a `tkwait` (`App.wait_step`): one frame, and
+/// then the module waits for the next frame of the page.
+fn waitStep(_: *ztk.App) ztcl.Error!bool {
+    if (!can_suspend) return false;
+    const n = step();
+    // The exports that the page calls in the time of the suspension cannot suspend.
+    can_suspend = false;
+    const t = ztk_wait(n);
+    can_suspend = true;
+    head.now_us = @intFromFloat(t * 1000);
+    return true;
+}
 
 /// The text of the last result or error, for the page.
 var result_buf: std.ArrayListUnmanaged(u8) = .empty;
@@ -65,6 +112,8 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;
+    app.wait_step = waitStep;
+    _ = it.eval("set ::ztk::priv::dialogs_in_window 1") catch return false;
     const win = app.window orelse return false;
     win.scale = scale;
     head.resize(win, .{ .w = w, .h = h });
@@ -74,13 +123,25 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
 
 /// Runs a script. Returns 0 for ok and 1 for an error. `ztk_result` has the text.
 export fn ztk_eval(ptr: [*]const u8, len: usize) i32 {
+    const s = Suspend.set(false);
+    defer s.end();
     return evalText(ptr[0..len], false);
+}
+
+/// `ztk_eval` or `ztk_eval_main` (main true) for `WebAssembly.promising`:
+/// a wait of the script suspends the module.
+export fn ztk_eval_async(ptr: [*]const u8, len: usize, main: bool) i32 {
+    const s = Suspend.set(true);
+    defer s.end();
+    return evalText(ptr[0..len], main);
 }
 
 /// Runs the main script of the page as `ztk_eval` does. The debug state
 /// keeps the place of its text, so a command in a proc of the script
 /// gets its line in the script (`fileline` of `ztk::debug why`).
 export fn ztk_eval_main(ptr: [*]const u8, len: usize) i32 {
+    const s = Suspend.set(false);
+    defer s.end();
     return evalText(ptr[0..len], true);
 }
 
@@ -114,8 +175,28 @@ export fn ztk_result_len() usize {
 /// Sets the clock and runs the waiting events, timers, and one frame. Returns
 /// the count of quads of the scene, or -1 when nothing new was drawn.
 export fn ztk_frame(time_ms: f64) i32 {
+    const s = Suspend.set(false);
+    defer s.end();
+    return frameAt(time_ms);
+}
+
+/// `ztk_frame` for `WebAssembly.promising`: a wait in a script of the
+/// frame suspends the module.
+export fn ztk_frame_async(time_ms: f64) i32 {
+    const s = Suspend.set(true);
+    defer s.end();
+    return frameAt(time_ms);
+}
+
+fn frameAt(time_ms: f64) i32 {
     if (!ready) return -1;
     head.now_us = @intFromFloat(time_ms * 1000);
+    return step();
+}
+
+/// Runs the waiting events, the timers, and one frame at the time of the
+/// clock. Returns the count of quads of the scene, or -1 when no new scene was drawn.
+fn step() i32 {
     const before = app.frames;
     _ = app.doOneEvent(false) catch {};
     app.flush() catch {};

@@ -150,11 +150,13 @@ async function run() {
   old.parentElement.replaceChildren(canvas);
   logEl.textContent = "";
   ztk = await start(canvas, { log, loop: !params.has("test"), colorSpace: params.get("colorspace") || undefined, dark: params.has("dark") ? true : (params.has("light") ? false : undefined) });
+  window.ztk = ztk;
   for (const name of examples) {
     const css = await fetch(`examples/${name}.css`);
     if (css.ok) ztk.addFile(name + ".css", await css.text());
   }
-  const r = ztk.eval(code.value);
+  // evalAsync: a dialog at the top of the script waits for its answer.
+  const r = await ztk.evalAsync(code.value);
   window.ztkResult = r;
   document.getElementById("renderer").textContent = ztk.renderer;
   document.title = r.ok ? "ztk: ok" : "ztk: error";

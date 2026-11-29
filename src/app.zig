@@ -158,6 +158,12 @@ pub const App = struct {
     frames: u64 = 0,
     /// `run` returns after this count of frames.
     max_frames: ?u64 = null,
+    /// A step of a wait for a backend that cannot block in a wait (the web
+    /// build): it runs one frame of events and draws, and then gives the
+    /// control to the host until its next frame. It returns false when the
+    /// host cannot take the control now, and the wait goes on as with no
+    /// step. `vwait` and `tkwait` call it through `doOneEvent`.
+    wait_step: ?*const fn (app: *App) ztcl.Error!bool = null,
     /// Writes the output of `puts` that waits in a buffer, at the start of
     /// each pass, so that a pipe or a file gets it while the app runs.
     flush_output: ?*const fn () void = null,
@@ -1367,6 +1373,7 @@ pub const App = struct {
     /// the first two did no work. With `wait`, it blocks until work exists.
     /// Gives false when it did no work.
     pub fn doOneEvent(app: *App, wait: bool) ztcl.Error!bool {
+        if (wait) if (app.wait_step) |step| if (try step(app)) return true;
         if (try app.pass()) return true;
         if (!wait) return false;
         var timeout = app.loop.nextTimeoutUs();
