@@ -90,6 +90,10 @@ pub const Headless = struct {
     soft_keyboard: bool = false,
     /// True: the backend has a touch screen (`tk touchscreen`). A test sets it before `platform`.
     touch_screen: bool = false,
+    /// The frame that the core draws for each window (`decorations`), and
+    /// the requests of that frame (`windowAction`), for the tests.
+    decor: plat.Decorations = .{},
+    actions: std.ArrayListUnmanaged(plat.WindowAction) = .empty,
     /// The last dark mode of a window from `setWindowDark`, or null.
     window_dark: ?bool = null,
     /// The last orientation of `setOrientation`.
@@ -205,6 +209,7 @@ pub const Headless = struct {
         h.ime_texts.deinit(h.gpa);
         h.ime_texts_old.deinit(h.gpa);
         h.menu_log.deinit(h.gpa);
+        h.actions.deinit(h.gpa);
         h.gpa.destroy(h);
     }
 
@@ -227,6 +232,8 @@ pub const Headless = struct {
         .textInput = vTextInput,
         .setOrientation = vSetOrientation,
         .setWindowDark = vSetWindowDark,
+        .decorations = vDecorations,
+        .windowAction = vWindowAction,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
         .reducedMotion = vReducedMotion,
@@ -606,6 +613,15 @@ pub const Headless = struct {
         w.size = size;
         h.push(.{ .resize = .{ .window = w, .size = size } });
         h.push(.{ .scale = .{ .window = w, .scale = f } });
+    }
+
+    fn vDecorations(ptr: *anyopaque, _: *Window) plat.Decorations {
+        return self(ptr).decor;
+    }
+
+    fn vWindowAction(ptr: *anyopaque, _: *Window, a: plat.WindowAction) void {
+        const h = self(ptr);
+        h.actions.append(h.gpa, a) catch {};
     }
 
     fn vSetWindowDark(ptr: *anyopaque, _: *Window, dark: bool) void {

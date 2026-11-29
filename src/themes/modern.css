@@ -20,6 +20,9 @@
   --thumb: rgba(0, 0, 0, 0.38);
   --thumb-hover: rgba(0, 0, 0, 0.55);
   --track: rgba(0, 0, 0, 0.05);
+  --chrome: #e8e8ea;
+  --chrome-hover: rgba(0, 0, 0, 0.1);
+  --close-fg: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -43,6 +46,8 @@
     --thumb: rgba(255, 255, 255, 0.4);
     --thumb-hover: rgba(255, 255, 255, 0.6);
     --track: rgba(255, 255, 255, 0.07);
+    --chrome: #2c2c2e;
+    --chrome-hover: rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -804,6 +809,38 @@ Menu::bar-item-active {
   background-color: var(--accent);
   border-radius: 5px;
   padding: 3px 8px;
+}
+
+/* The title bar that ztk draws for a window with no frame of the
+   system, as on GNOME and weston: the title in the middle, and round
+   buttons for minimize, maximize, and close on the right. */
+:root::titlebar, Toplevel::titlebar {
+  color: var(--fg);
+  background-color: var(--chrome);
+  border-style: solid;
+  border-color: var(--border);
+  border-width: 0px 0px 1px 0px;
+  padding: 6px 8px;
+  font-weight: 600;
+  min-height: 36px;
+}
+
+:root::titlebar-button, Toplevel::titlebar-button {
+  color: var(--fg);
+  background-color: var(--track);
+  border-radius: 12px;
+}
+
+:root::titlebar-button-hover, Toplevel::titlebar-button-hover {
+  color: var(--fg);
+  background-color: var(--chrome-hover);
+  border-radius: 12px;
+}
+
+:root::titlebar-close-hover, Toplevel::titlebar-close-hover {
+  color: var(--close-fg);
+  background-color: var(--danger);
+  border-radius: 12px;
 }
 
 /* A menu button: a button with a chevron in its right padding. */

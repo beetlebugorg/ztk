@@ -33,6 +33,8 @@ The words come from the arguments of the script, from `ZTK_GALLERY` with `ztk --
 
 The command is `ztk --headless --scale 2 --exit-after-frames 10 --screenshot FILE examples/platform-gallery.tcl WORDS`. Each file has a `-dark` twin from the same command with `--dark`.
 
+`tests/wayland-csd.sh ZTK shots` writes `linux-csd-light.png` and `linux-csd-dark.png`: a real window of `examples/platform-gallery.tcl` on a private headless weston at scale 2, with the title bar that ztk draws, cropped to the window and a margin of the background. weston puts the window at a random place, so the script tries again when the window is partly off the output. `tests/shots.sh` does not compare these two files.
+
 ## macOS and Windows
 
 Take each picture of a real window with its frame, at the scale of the display (2 on a Retina display). Crop the picture to the window and its shadow. Take each picture twice: with the light appearance of the system as `-light.png`, and with the dark appearance as `-dark.png`. Leave the accent color of the system at its default.

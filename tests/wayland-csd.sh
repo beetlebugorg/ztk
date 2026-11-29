@@ -1,0 +1,180 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
+# Checks the title bar that ztk draws on a Wayland compositor with no
+# server-side decorations. Each compositor is private and headless, with
+# its own runtime folder, so the test never touches the desktop session.
+#
+# 1. weston has no xdg-decoration: the content of tests/scripts/csd.tcl
+#    must start below a drawn bar, in "." and in a second toplevel.
+# 2. sway has server-side decorations: the content must start at 0.
+# 3. sway with ZTK_WAYLAND_CSD=1: a click of the virtual pointer on the
+#    close button of the drawn bar must run WM_DELETE_WINDOW.
+#
+# With the word "shots", the test also writes linux-csd-light.png and
+# linux-csd-dark.png of examples/platform-gallery.tcl on weston at scale
+# 2 into docs/site/shots. That needs weston-screenshooter and a Python
+# with Pillow in PYTHON (default python3).
+# Use: tests/wayland-csd.sh [ztk] [shots]
+# Exit status: 0 passed, 1 failed, 77 when weston is missing.
+set -u
+root="$(cd "$(dirname "$0")/.." && pwd)"
+ztk="${1:-$root/zig-out/bin/ztk}"
+shots="${2:-}"
+pointer="$(dirname "$ztk")/ztk-test-pointer"
+command -v weston >/dev/null 2>&1 || { echo "SKIP: weston is not on the path"; exit 77; }
+[ -x "$ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
+cap="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 --"
+rt="$(mktemp -d /tmp/ztkrt.XXXX)"
+chmod 700 "$rt"
+wpid=""
+spid=""
+cleanup() {
+    # Stop only the compositors of this test, by process number.
+    [ -n "$wpid" ] && kill "$wpid" 2>/dev/null
+    for p in $(pgrep -f "sway -c $rt/sway.conf"); do kill "$p" 2>/dev/null; done
+    [ -n "$spid" ] && kill "$spid" 2>/dev/null
+    wait 2>/dev/null
+    rm -rf "$rt"
+}
+trap cleanup EXIT
+fail=0
+
+# Waits for the socket of a compositor in a runtime folder.
+wait_socket() {
+    n=0
+    while [ ! -S "$1/wayland-1" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
+    [ -S "$1/wayland-1" ]
+}
+
+# Starts weston in the folder $1 with the scale $2 and the size $3 x $4.
+start_weston() {
+    mkdir -p "$1"
+    chmod 700 "$1"
+    printf '[shell]\nbackground-color=0xff3d4f63\npanel-position=none\n' >"$1/weston.ini"
+    env XDG_RUNTIME_DIR="$1" weston --config="$1/weston.ini" --backend=headless --renderer=pixman \
+        --socket=wayland-1 --width="$3" --height="$4" --scale="$2" --idle-time=0 --debug >"$1/weston.log" 2>&1 &
+    wpid=$!
+    wait_socket "$1" || { echo "FAIL: weston has no socket"; tail -5 "$1/weston.log"; exit 1; }
+}
+
+stop_weston() {
+    kill "$wpid" 2>/dev/null
+    wait "$wpid" 2>/dev/null
+    wpid=""
+}
+
+# 1. weston: the drawn bar.
+start_weston "$rt/w" 1 800 600
+out="$($cap env XDG_RUNTIME_DIR="$rt/w" WAYLAND_DISPLAY=wayland-1 timeout 30 "$ztk" "$root/tests/scripts/csd.tcl" 2>"$rt/w/ztk.err" & p=$!; sleep 2; kill $p 2>/dev/null; wait $p 2>/dev/null)"
+stop_weston
+echo "weston: $out"
+top="$(echo "$out" | sed -n 's/^top \([0-9]*\) width.*/\1/p')"
+if [ -n "$top" ] && [ "$top" -gt 20 ]; then
+    echo "PASS: on weston the content starts below a drawn title bar of $top pixels"
+else
+    echo "FAIL: on weston the content starts at '$top': the drawn title bar is missing"
+    cat "$rt/w/ztk.err"
+    fail=1
+fi
+second="$(echo "$out" | sed -n 's/^second \([0-9]*\)$/\1/p')"
+if [ -n "$second" ] && [ "$second" -eq "$top" ]; then
+    echo "PASS: on weston a second toplevel has the drawn title bar too"
+else
+    echo "FAIL: on weston the content of the second toplevel starts at '$second'"
+    fail=1
+fi
+
+# 2 and 3. sway: server-side decorations, and the forced drawn bar.
+if command -v sway >/dev/null 2>&1 && command -v dbus-run-session >/dev/null 2>&1; then
+    printf 'output HEADLESS-1 resolution 800x600\ndefault_border none\n' >"$rt/sway.conf"
+    $cap env XDG_RUNTIME_DIR="$rt" WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+        dbus-run-session -- sway -c "$rt/sway.conf" >"$rt/sway.log" 2>&1 &
+    spid=$!
+    wait_socket "$rt" || { echo "FAIL: sway has no socket"; exit 1; }
+    out="$(env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 timeout 30 "$ztk" "$root/tests/scripts/csd.tcl" 2>&1 & p=$!; sleep 2; kill $p 2>/dev/null; wait $p 2>/dev/null)"
+    echo "sway: $out"
+    if echo "$out" | grep -q '^top 0 ' && echo "$out" | grep -qx 'second 0'; then
+        echo "PASS: on sway the compositor draws the frame, and the content starts at 0"
+    else
+        echo "FAIL: on sway the content does not start at 0"
+        fail=1
+    fi
+    if [ -x "$pointer" ]; then
+        env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 ZTK_WAYLAND_CSD=1 timeout 30 "$ztk" "$root/tests/scripts/csd.tcl" >"$rt/forced" 2>&1 &
+        app=$!
+        sleep 1.5
+        line="$(sed -n 's/^top \([0-9]*\) width \([0-9]*\)$/\1 \2/p' "$rt/forced")"
+        bar="${line% *}"
+        width="${line#* }"
+        if [ -n "$line" ] && [ "$bar" -gt 20 ]; then
+            # The close button is a box of 24 pixels at the right of the bar.
+            x=$((width - (bar - 24) / 2 - 12))
+            y=$((bar / 2))
+            env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 "$pointer" move "$x" "$y" wait 300 down wait 100 up wait 800 >/dev/null 2>&1
+        fi
+        sleep 0.5
+        kill "$app" 2>/dev/null
+        wait "$app" 2>/dev/null
+        echo "sway with ZTK_WAYLAND_CSD=1: $(tr '\n' ' ' <"$rt/forced")"
+        if grep -qx closed "$rt/forced"; then
+            echo "PASS: a click on the close button of the drawn bar ran WM_DELETE_WINDOW"
+        else
+            echo "FAIL: a click on the close button did not close the window"
+            fail=1
+        fi
+    else
+        echo "SKIP: the close button: build the pointer first: zig build test-pointer"
+    fi
+else
+    echo "SKIP: sway parts: sway or dbus-run-session is not on the path"
+fi
+
+# The pictures of the docs.
+if [ "$shots" = shots ]; then
+    py="${PYTHON:-python3}"
+    command -v weston-screenshooter >/dev/null 2>&1 || { echo "FAIL: shots need weston-screenshooter"; exit 1; }
+    for scheme in light dark; do
+        flag=""
+        [ "$scheme" = dark ] && flag="--dark"
+        # weston puts a new window at a random place, so a window that is
+        # partly off the output gets a new try.
+        try=0
+        done=0
+        while [ "$try" -lt 10 ] && [ "$done" -eq 0 ]; do
+            try=$((try + 1))
+            dir="$rt/s-$scheme-$try"
+            start_weston "$dir" 2 2400 1600
+            env XDG_RUNTIME_DIR="$dir" WAYLAND_DISPLAY=wayland-1 ZTK_NO_ANIMATION=1 timeout 30 "$ztk" $flag "$root/examples/platform-gallery.tcl" >/dev/null 2>&1 &
+            app=$!
+            sleep 3
+            (cd "$dir" && env XDG_RUNTIME_DIR="$dir" WAYLAND_DISPLAY=wayland-1 weston-screenshooter >/dev/null 2>&1)
+            kill "$app" 2>/dev/null
+            wait "$app" 2>/dev/null
+            stop_weston
+            shot="$(ls "$dir"/wayland-screenshot-*.png 2>/dev/null | head -n 1)"
+            [ -n "$shot" ] || { echo "FAIL: weston-screenshooter wrote no picture"; exit 1; }
+            # Crop to the window and a margin of the background of 48 pixels.
+            # Exit status 3: the window touches an edge of the output.
+            "$py" -I -c '
+import sys
+from PIL import Image, ImageChops
+im = Image.open(sys.argv[1]).convert("RGB")
+bg = Image.new("RGB", im.size, im.getpixel((0, 0)))
+box = ImageChops.difference(im, bg).getbbox()
+m = 48
+if box is None or box[0] < m or box[1] < m or box[2] > im.width - m or box[3] > im.height - m:
+    sys.exit(3)
+im.crop((box[0] - m, box[1] - m, box[2] + m, box[3] + m)).save(sys.argv[2], optimize=True)
+' "$shot" "$root/docs/site/shots/linux-csd-$scheme.png"
+            case $? in
+                0) done=1 ;;
+                3) ;;
+                *) echo "FAIL: the crop of the picture"; exit 1 ;;
+            esac
+        done
+        [ "$done" -eq 1 ] || { echo "FAIL: the window was not inside the output in 10 tries"; exit 1; }
+        echo "wrote docs/site/shots/linux-csd-$scheme.png"
+    done
+fi
+[ "$fail" -eq 0 ] && echo "PASS: the drawn title bar"
+exit "$fail"

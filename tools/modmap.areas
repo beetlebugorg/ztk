@@ -75,6 +75,7 @@ src/style.zig core
 src/anim.zig core
 src/textinput.zig core
 src/paint.zig core
+src/titlebar.zig core
 
 # cmds: the commands of Tk and ztk on the core and the platform.
 src/cmds.zig cmds

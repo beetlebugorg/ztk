@@ -39,6 +39,8 @@ pub const State = struct {
     /// The insets of the last `insets` event of the window (`tk insets`).
     insets: geom.Insets = .{},
     keyboard: i32 = 0,
+    /// The title bar that the core draws (`titlebar.zig`).
+    titlebar: @import("titlebar.zig").State = .{},
     /// The values of the subcommands that the window manager of ztk
     /// stores and gives back but does not use: iconname, group,
     /// transient, attributes, and the others. The keys are static, and
@@ -150,6 +152,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         app.gpa.free(st.title);
         st.title = copy;
         if (app.winOf(w)) |win| app.platform.vtable.setTitle(app.platform.ptr, win, copy);
+        // A drawn title bar shows the title.
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (eq(name, "geometry")) {
@@ -163,7 +167,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             @import("layout.zig").measureNow(w);
         }
         if (args.len == 0) {
-            var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h };
+            // The title bar that the core draws is outside the size, as a frame of the system is.
+            var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h - @import("titlebar.zig").height(w) };
             if (grid) |g| size = .{ .w = g[0] + @divTrunc(size.w - w.req.w, g[2]), .h = g[1] + @divTrunc(size.h - w.req.h, g[3]) };
             return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ size.w, size.h, st.pos.x, st.pos.y }) };
         }
@@ -194,7 +199,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             .h = w.req.h +| (std.math.clamp(size.h, 0, app_mod.max_window) - g[1]) *| g[3],
         };
         st.geometry = .{ .w = std.math.clamp(size.w, 1, app_mod.max_window), .h = std.math.clamp(size.h, 1, app_mod.max_window) };
-        app.setTopSize(w, st.geometry.?);
+        @import("titlebar.zig").setGeometry(app, w);
         return Value.empty;
     }
     if (eq(name, "minsize") or eq(name, "maxsize")) {
@@ -216,6 +221,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             const t = try it.str(v);
             st.resizable[i] = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
         }
+        // A drawn title bar has the maximize button only for a resizable window.
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (eq(name, "protocol")) {
@@ -276,6 +283,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         const t = try it.str(args[0]);
         const b = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
         try st.setProp(app.gpa, "overrideredirect", if (b) "1" else "0");
+        // A window with override-redirect has no drawn title bar.
+        w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         return Value.empty;
     }
     if (eq(name, "focusmodel")) {

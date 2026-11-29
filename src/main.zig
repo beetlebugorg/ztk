@@ -653,6 +653,7 @@ fn mainHost(init: std.process.Init) !void {
             .display = init.environ_map.get("WAYLAND_DISPLAY"),
             .no_input_thread = if (init.environ_map.get("ZTK_NO_INPUT_THREAD")) |v| std.mem.eql(u8, v, "1") else false,
             .debug = if (init.environ_map.get("ZTK_WAYLAND_DEBUG")) |v| std.mem.eql(u8, v, "1") else false,
+            .client_decorations = if (init.environ_map.get("ZTK_WAYLAND_CSD")) |v| std.mem.eql(u8, v, "1") else false,
             // ZTK_RENDERER=cpu, vulkan, or auto. The default is auto: Vulkan when the compositor accepts its dma-bufs.
             .bus_address = init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"),
             .accessibility = if (init.environ_map.get("ZTK_ACCESSIBILITY")) |v| std.mem.eql(u8, v, "1") else false,

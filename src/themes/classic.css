@@ -425,6 +425,28 @@ Menu::indicator {
   color: var(--fg);
 }
 
+/* The title bar that ztk draws for a window with no frame of the system. */
+:root::titlebar, Toplevel::titlebar {
+  color: var(--fg);
+  background-color: var(--select);
+  border: 1px outset var(--bg);
+  padding: 3px 6px;
+  min-height: 30px;
+}
+
+:root::titlebar-button, Toplevel::titlebar-button {
+  color: var(--fg);
+  background-color: var(--bg);
+  border: 1px outset var(--bg);
+}
+
+:root::titlebar-button-hover, Toplevel::titlebar-button-hover,
+:root::titlebar-close-hover, Toplevel::titlebar-close-hover {
+  color: var(--fg);
+  background-color: var(--active);
+  border: 1px outset var(--active);
+}
+
 /* The menu bar row, as Tk draws it on X11. */
 Menu::bar {
   background-color: var(--bg);
