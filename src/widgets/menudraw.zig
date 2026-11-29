@@ -16,7 +16,10 @@
 //! the list of a combobox. The two paints at the ends of the move go to
 //! the render thread as a frame animation. An unpost ends the chain at
 //! once, as Tk does, and the menus of the chain fade out in 150 ms
-//! (`Fade`): the frame paints them from their last state.
+//! (`Fade`): the frame paints them from their last state. The highlight
+//! of the active entry eases from one entry to the next in 120 ms, and
+//! in that move the text of each entry mixes from its color to the
+//! active color by the part of its row that the highlight covers.
 //!
 //! While a chain is posted, the first menu holds the grab, so each
 //! pointer event of the window goes to the bindings of the class `Menu`
@@ -550,10 +553,16 @@ fn paintMenu(w: *Widget, b: *scene.Builder, r0: geom.Rect, p: f32, active_entry:
     const ins = paint.insets(&raw.box);
     const m = menu.metrics(w);
     // The highlight of the active entry: at its eased place during a move between entries.
+    // In the move, the text of each entry mixes from its color to the active color by the
+    // part of the row that the highlight covers, so the text and the highlight move together.
+    var moving_hy: ?i32 = null;
     if (active_entry >= 0 and active_entry == d.active and active_entry < d.entries.items.len) {
         const now = if (app.anim_frame) |fr| fr.time_us else app.platform.nowUs();
         const hy = highlightY(w, now);
-        if (d.hl_us != 0 and now - d.hl_us < hl_dur_us) app.anim_more = true;
+        if (d.hl_us != 0 and now - d.hl_us < hl_dur_us) {
+            app.anim_more = true;
+            moving_hy = hy;
+        }
         try paint.styledBox(b, .{ .x = r.x + ins.left, .y = r.y + hy, .w = r.w - ins.horizontal(), .h = m.row }, &active);
     } else if (active_entry >= 0 and active_entry < d.entries.items.len) {
         try paint.styledBox(b, .{ .x = r.x + ins.left, .y = r.y + menu.yOf(w, active_entry), .w = r.w - ins.horizontal(), .h = m.row }, &active);
@@ -575,6 +584,14 @@ fn paintMenu(w: *Widget, b: *scene.Builder, r0: geom.Rect, p: f32, active_entry:
         const on = i == active_entry;
         const disabled = std.mem.eql(u8, en.get(.state), "disabled");
         var st = if (on) active else item;
+        var cover: ?f32 = null;
+        if (moving_hy) |hy| {
+            const gap: f32 = @floatFromInt(@abs(hy - (y - r.y)));
+            const cv = std.math.clamp(1 - gap / @as(f32, @floatFromInt(@max(m.row, 1))), 0, 1);
+            st = item;
+            st.color = anim.lerpColor(item.color, active.color, cv);
+            cover = cv;
+        }
         if (disabled) st.color.a = @intFromFloat(@as(f32, @floatFromInt(st.color.a)) * 0.45);
         const inner = row.inset(paint.insets(&raw.item));
         var x = inner.x;
@@ -588,7 +605,9 @@ fn paintMenu(w: *Widget, b: *scene.Builder, r0: geom.Rect, p: f32, active_entry:
         const acc = en.get(.accelerator);
         if (acc.len > 0) {
             var ast = faded(raw.accel, p);
-            if (on) ast.color = st.color;
+            if (cover) |cv| {
+                ast.color = anim.lerpColor(ast.color, active.color, cv);
+            } else if (on) ast.color = st.color;
             if (disabled) ast.color.a = st.color.a;
             const ar: geom.Rect = .{ .x = inner.x + inner.w - c.arrow - c.accel, .y = inner.y, .w = c.accel, .h = inner.h };
             try paint.label(w, b, ar, acc, &ast, .e, .right);

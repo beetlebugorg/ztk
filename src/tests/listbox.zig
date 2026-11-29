@@ -278,6 +278,68 @@ test "listbox: the selection background moves between rows, and -emptytext" {
     try t.expectEqualStrings("0", try h.eval(".l size"));
 }
 
+/// The first and the last row of the image of ".l" with a pixel of the color `rgb`.
+fn rowsOf(h: *Harness, rgb: [3]u8) ?[2]usize {
+    const img = h.head.image(h.win).?;
+    const w = h.app.find(".l").?;
+    const s = h.win.scale;
+    const x0: usize = @intFromFloat(@as(f32, @floatFromInt(w.geom.x)) * s);
+    const x1: usize = @intFromFloat(@as(f32, @floatFromInt(w.geom.x + w.geom.w)) * s);
+    const y0: usize = @intFromFloat(@as(f32, @floatFromInt(w.geom.y)) * s);
+    const y1: usize = @intFromFloat(@as(f32, @floatFromInt(w.geom.y + w.geom.h)) * s);
+    var out: ?[2]usize = null;
+    for (y0..y1) |y| for (x0..x1) |x| {
+        const px = img.pixels[(y * img.width + x) * 4 ..][0..3];
+        if (px[0] == rgb[0] and px[1] == rgb[1] and px[2] == rgb[2]) {
+            out = if (out) |o| .{ @min(o[0], y), @max(o[1], y) } else .{ y, y };
+            break;
+        }
+    };
+    return out;
+}
+
+test "listbox: the outline of the active row and the text colors move with the selection background" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    // Plain colors and square corners, so each part has its own exact color.
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  Listbox::selection { border-radius: 0px; }
+        \\  Listbox::active { border: 1px solid #00ff00; border-radius: 0px; }
+        \\}
+        \\listbox .l -height 4 -activestyle dotbox -background #ffffff -foreground #000000 \
+        \\    -selectbackground #ff0000 -selectforeground #0000ff
+        \\.l insert end HHHH HHHH HHHH HHHH
+        \\pack .l; .l selection set 0; .l activate 0; focus -force .l; update
+    );
+    h.head.advance(400);
+    try h.update();
+    const bg0 = rowsOf(&h, .{ 255, 0, 0 }).?;
+    // The Down key moves the active row and the selection to row 1.
+    _ = try h.eval("ztk::inject . key Down; update");
+    try t.expectEqualStrings("1", try h.eval(".l curselection"));
+    h.head.advance(40);
+    try h.update();
+    const bg = rowsOf(&h, .{ 255, 0, 0 }).?;
+    const ring = rowsOf(&h, .{ 0, 255, 0 }).?;
+    // The outline is on the edge of the background.
+    try t.expect(@max(ring[0], bg[0]) - @min(ring[0], bg[0]) <= 1);
+    try t.expect(@max(ring[1], bg[1]) - @min(ring[1], bg[1]) <= 1);
+    // No text of the new row has the full selected color before the background covers the row.
+    try t.expect(rowsOf(&h, .{ 0, 0, 255 }) == null);
+    // At the end, the parts are on row 1.
+    h.head.advance(400);
+    try h.update();
+    const bg2 = rowsOf(&h, .{ 255, 0, 0 }).?;
+    const ring2 = rowsOf(&h, .{ 0, 255, 0 }).?;
+    // In the middle of the move, the background was between the two rows.
+    try t.expect(bg0[0] < bg[0] and bg[0] < bg2[0]);
+    try t.expect(ring2[0] > ring[0]);
+    try t.expect(@max(ring2[0], bg2[0]) - @min(ring2[0], bg2[0]) <= 1);
+    try t.expect(rowsOf(&h, .{ 0, 0, 255 }) != null);
+}
+
 test "listbox: -width and -height at the edge of 64 bits give a limited size" {
     var h: Harness = undefined;
     try h.init();
