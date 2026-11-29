@@ -5,8 +5,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ztcl = .{
-            .url = "git+https://github.com/beetlebugorg/ztcl#9af1be64de74508160d7102dc0e3e2b63e1ed2dd",
-            .hash = "ztcl-1.0.0-beta.3-WhPN_k5CkgDqiBzO0mq48KLO-Hp8y3ZmY8F0K3gd2ySq",
+            .url = "git+https://github.com/beetlebugorg/ztcl#34529fa749e5f45512b49e7a203e18818a1ab70f",
+            .hash = "ztcl-1.0.0-beta.3-WhPN_mGpkwBEoNjqun0-99mkjHwPXqA_A07VZg9hlfG9",
         },
         .vulkan_headers = .{
             .url = "git+https://github.com/KhronosGroup/Vulkan-Headers?ref=v1.4.369#d277a0a3cda9c682708c93279f0c72cd6b0ae3f3",
