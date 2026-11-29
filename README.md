@@ -7,26 +7,40 @@
 >
 > The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. It is for agents.
 
-Tk, rebuilt in Zig. ztk runs Tk scripts on the [ztcl](https://github.com/beetlebugorg/ztcl) interpreter, with a GPU renderer, a modern look from CSS, smooth animation, and a WebAssembly build for the browser.
+Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on the web, and on phones.
 
 **Docs and live demos:** https://beetlebug.org/ztk/
 
-![The widget gallery drawn by ztk: buttons, switches, radio buttons, entries, a scale, ttk widgets, and a canvas in cards](docs/site/shots/gallery-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/site/shots/hero-dark.png">
+  <img src="docs/site/shots/hero-light.png" width="830" alt="Two ztk apps. On the left, the Vector example in a desktop window: a tool column, a drawing of a sun over two mountains, and a properties panel. On the right, the widget gallery in the iOS Simulator on an iPhone.">
+</picture>
 
-- **Tk scripts.** The widgets of Tk 8.6, among them `text`, `canvas`, `listbox`, `menu`, `ttk::notebook`, `ttk::treeview`, and the other `ttk` widgets, with `pack`, `grid`, `place`, `bind`, and the option database. Each example also runs in `wish` 8.6, and [well-known Tk apps](https://beetlebug.org/ztk/apps/) run with no change.
-- **Native on each desktop.** Its own Wayland and X11 clients on Linux, AppKit with Metal on macOS, and Win32 with Direct3D 12 on Windows, with the tray, drag and drop, and the dialogs of each system. `ztk bundle` makes one program for each platform from any host.
-- **A modern look.** A stylesheet in a subset of CSS styles each widget, with a dark scheme, transitions, and a classic theme with the look of Tk.
-- **Fluid.** A frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile, and a render thread draws animations while the script is busy.
-- **On the web.** The same scripts run in the browser with WebGPU, WebGL 2, or a 2D canvas.
-- **No third-party library.** ztk uses the platform, ztcl, and the Zig standard library. `ztk::terminal` uses libghostty-vt through ztcl.
+#### Write it once
+
+- **[One script, every screen.](https://beetlebug.org/ztk/mobile/)** The same Tk script runs on Linux, macOS, Windows, the web, iOS, and Android.
+- **[A modern look.](https://beetlebug.org/ztk/styling/)** A CSS stylesheet styles each widget, in light and dark.
+- **[Fast.](https://beetlebug.org/ztk/performance/)** In `zig build bench`, a frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile.
+- **[Other languages.](https://beetlebug.org/ztk/wasm-apps/)** An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.
+
+#### Check it and ship it
+
+- **[Made for agents.](https://beetlebug.org/ztk/agents/)** An agent can see the window, read each widget, and click in it, with no display.
+- **[Safe to run.](https://beetlebug.org/ztk/security/)** An app from a URL runs in a sandbox with no file, network, or process access.
+- **[One command to ship.](https://beetlebug.org/ztk/install/#an-app-in-one-file)** `ztk bundle` writes the app for each desktop and phone platform.
+- **[No third-party library.](https://beetlebug.org/ztk/references/)** ztk uses the platform, the ztcl interpreter, and the Zig standard library.
 
 ## Install
 
-```sh
-npm install @beetlebug/ztk     # for the web
-```
+| Platform | Install |
+|---|---|
+| macOS | `brew install beetlebugorg/tap/ztk`, or the `.tar.gz` of a [release](https://github.com/beetlebugorg/ztk/releases) |
+| Linux | `brew install beetlebugorg/tap/ztk`, or the static `.tar.gz` of a [release](https://github.com/beetlebugorg/ztk/releases) |
+| Windows | The `.zip` of a [release](https://github.com/beetlebugorg/ztk/releases) |
+| iOS and Android | `ztk bundle` writes the app from your script: [On phones](https://beetlebug.org/ztk/mobile/) |
+| Web | `npm install @beetlebug/ztk` |
 
-[Install](https://beetlebug.org/ztk/install/) has the release binaries and the build from source.
+[Install](https://beetlebug.org/ztk/install/) has the build from source.
 
 ## Example
 
@@ -51,6 +65,9 @@ ztk hello.tcl
 - [Styling and themes](https://beetlebug.org/ztk/styling/) and [animation](https://beetlebug.org/ztk/animation/)
 - [Apps in Rust, Go, or JavaScript](https://beetlebug.org/ztk/wasm-apps/): a program that compiles to WebAssembly makes a native ztk window. The [demos](https://github.com/beetlebugorg/ztk-wasm-demos) have a spreadsheet and a vector app in each language.
 - [On the web](https://beetlebug.org/ztk/web/), [On Linux](https://beetlebug.org/ztk/linux/), [On macOS](https://beetlebug.org/ztk/platforms/macos/), [On Windows](https://beetlebug.org/ztk/windows/), and [embed in Zig](https://beetlebug.org/ztk/embedding/)
+- [On phones](https://beetlebug.org/ztk/mobile/), [On iOS](https://beetlebug.org/ztk/ios/), and [On Android](https://beetlebug.org/ztk/android/)
+- [For agents](https://beetlebug.org/ztk/agents/): the tools that see, read, and drive a window
+- [Tk apps on ztk](https://beetlebug.org/ztk/apps/) and [the games](https://beetlebug.org/ztk/toys/)
 - [The ztk:: commands](https://beetlebug.org/ztk/commands/) and [debugging](https://beetlebug.org/ztk/debugging/)
 - [Performance](https://beetlebug.org/ztk/performance/) and [differences from Tk](https://beetlebug.org/ztk/differences/)
 - For contributors: [docs/dev/](docs/dev/README.md) has the plan, the task lists, and the reports.
