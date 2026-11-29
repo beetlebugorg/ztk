@@ -330,6 +330,8 @@ export async function start(firstCanvas, options = {}) {
     return [Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height))];
   };
   let k = 1;
+  // The scale of the last frame: the backing store is the scene at this scale.
+  let drawnScale = 0;
   if (fixed) {
     const r = canvas.getBoundingClientRect();
     if (r.width > 0) k = r.width / options.width;
@@ -441,8 +443,9 @@ export async function start(firstCanvas, options = {}) {
     // No renderer while a fallback waits for WebGL 2.
     if (!renderer) return;
     const w = ex.ztk_scene_width(), h = ex.ztk_scene_height();
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const sc = scaleNow();
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    drawnScale = sc;
     const cw = `${(w * k) / sc}px`, ch = `${(h * k) / sc}px`;
     if (canvas.style.width !== cw || canvas.style.height !== ch) { canvas.style.width = cw; canvas.style.height = ch; }
     renderer.draw(n, w, h);
@@ -457,23 +460,45 @@ export async function start(firstCanvas, options = {}) {
   const on = (target, type, f) => target.addEventListener(type, f, { signal });
   const input = document.createElement("textarea");
   input.setAttribute("aria-hidden", "true");
-  input.style.cssText = "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+  // A font of 16 pixels keeps Safari on iOS from a zoom of the page at
+  // the focus. The keyboard of a touch screen stays closed (inputmode
+  // none) until a widget for typed text has the focus (syncInputMode).
+  input.style.cssText = "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px;";
+  input.inputMode = "none";
+  input.setAttribute("autocapitalize", "off");
+  input.setAttribute("autocomplete", "off");
+  input.spellcheck = false;
   canvas.parentElement.style.position ||= "relative";
   canvas.parentElement.appendChild(input);
+  // The place of an event in logical pixels. It uses the CSS box of the
+  // canvas, because a page can stretch the canvas (a width of 100 % in a
+  // frame that turns with a phone).
   const pos = (e) => {
     const r = canvas.getBoundingClientRect();
-    return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
+    if (!(canvas.width > 0 && canvas.height > 0 && r.width > 0 && r.height > 0 && drawnScale > 0)) return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
+    return [(e.clientX - r.left) * canvas.width / drawnScale / r.width, (e.clientY - r.top) * canvas.height / drawnScale / r.height];
   };
+  // A finger after the first on a touch screen.
+  const second = (e) => e.pointerType === "touch" && !e.isPrimary;
   const mods = (e) => ex.ztk_mods(e.shiftKey, e.ctrlKey || e.metaKey, e.altKey);
   // The listeners of the canvas. A fallback of the renderer puts them on the new canvas.
   const bindCanvas = () => {
-    on(canvas, "pointermove", (e) => { mods(e); ex.ztk_pointer(...pos(e)); });
+    on(canvas, "pointermove", (e) => { if (second(e)) return; mods(e); ex.ztk_pointer(...pos(e)); });
+    // Only the first finger of a touch screen is the pointer: a second
+    // finger (a pinch) sends no event (second).
     on(canvas, "pointerdown", (e) => {
+      e.preventDefault();
+      if (second(e)) return;
       mods(e); ex.ztk_pointer(...pos(e)); ex.ztk_button([1, 2, 3][e.button] || 1, true);
       try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic event has no capture */ }
-      input.focus({ preventScroll: true }); e.preventDefault();
+      syncInputMode();
+      input.focus({ preventScroll: true });
     });
-    on(canvas, "pointerup", (e) => { mods(e); ex.ztk_pointer(...pos(e)); ex.ztk_button([1, 2, 3][e.button] || 1, false); });
+    on(canvas, "pointerup", (e) => {
+      if (second(e)) return;
+      mods(e); ex.ztk_pointer(...pos(e)); ex.ztk_button([1, 2, 3][e.button] || 1, false);
+      syncInputMode();
+    });
     on(canvas, "pointerleave", () => ex.ztk_leave());
     // A wheel step is 100 pixels in deltaMode 0 and 3 lines in deltaMode 1.
     canvas.addEventListener("wheel", (e) => {
@@ -483,7 +508,27 @@ export async function start(firstCanvas, options = {}) {
       ex.ztk_wheel(e.deltaX * k, e.deltaY * k);
     }, { passive: false, signal });
     on(canvas, "contextmenu", (e) => e.preventDefault());
+    watchSize();
   };
+  // A page can show the canvas of a fixed size at another CSS size than
+  // the one that this file gives it. k then follows the CSS width of the
+  // canvas, so the backing store stays the CSS size times
+  // devicePixelRatio, for example after a turn of a phone.
+  let sizeWatch = null;
+  const watchSize = () => {
+    if (!fixed || typeof ResizeObserver === "undefined") return;
+    sizeWatch?.disconnect();
+    sizeWatch = new ResizeObserver(() => {
+      const r = canvas.getBoundingClientRect();
+      if (!(r.width > 0 && canvas.width > 0 && drawnScale > 0)) return;
+      const k2 = r.width / (canvas.width / drawnScale);
+      if (Math.abs(k2 - k) / k < 0.01) return;
+      k = k2;
+      ex.ztk_scale(scaleNow());
+    });
+    sizeWatch.observe(canvas);
+  };
+  signal.addEventListener("abort", () => sizeWatch?.disconnect());
   bindCanvas();
   let composing = false;
   on(input, "compositionstart", () => { composing = true; });
@@ -519,12 +564,18 @@ export async function start(firstCanvas, options = {}) {
   canvas.parentElement.appendChild(tree);
   const ARIA = { "button": "button", "check box": "checkbox", "radio button": "radio", "text field": "textbox", "label": "note", "slider": "slider", "group": "group", "window": "dialog" };
   let lastA11y = "";
+  // True while a widget for typed text has the focus.
+  let textFocus = false;
+  const TEXT = new Set(["text field", "spin button", "combo box", "text area", "terminal"]);
   const updateA11y = () => {
     const n = ex.ztk_a11y();
     const text = dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_a11y_ptr(), n));
     if (text === lastA11y) return;
     lastA11y = text;
-    tree.replaceChildren(...JSON.parse(text).map((node) => {
+    const nodes = JSON.parse(text);
+    textFocus = nodes.some((node) => node.focus && TEXT.has(node.role));
+    if (document.activeElement !== input) input.inputMode = textFocus ? "text" : "none";
+    tree.replaceChildren(...nodes.map((node) => {
       const el = document.createElement("div");
       el.setAttribute("role", ARIA[node.role] || "generic");
       el.setAttribute("aria-label", node.name);
@@ -534,6 +585,17 @@ export async function start(firstCanvas, options = {}) {
       el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;opacity:0;`;
       return el;
     }));
+  };
+
+  // The keyboard of a touch screen opens only for a widget for typed
+  // text. A change while the input has the focus takes effect at a new
+  // focus, so this runs in the handler of a press or a release.
+  const syncInputMode = () => {
+    updateA11y();
+    const mode = textFocus ? "text" : "none";
+    if (input.inputMode === mode) return;
+    input.inputMode = mode;
+    if (document.activeElement === input) { input.blur(); input.focus({ preventScroll: true }); }
   };
 
   // The popups: a posted menu and its cascades. Each popup is a 2D canvas
