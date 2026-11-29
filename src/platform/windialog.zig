@@ -86,6 +86,24 @@ fn wide(a: std.mem.Allocator, s: []const u8) ![:0]u16 {
     };
 }
 
+/// A path of Tcl in the form of Windows: each `/` becomes `\`. The parser
+/// of the shell takes no `/`, so `C:/work` gave no folder.
+fn widePath(a: std.mem.Allocator, s: []const u8) ![:0]u16 {
+    const w = try wide(a, s);
+    for (w) |*c| {
+        if (c.* == '/') c.* = '\\';
+    }
+    return w;
+}
+
+test "widePath: the slashes of Tcl become the backslashes of Windows" {
+    const a = std.testing.allocator;
+    const w = try widePath(a, "C:/work/a b/notes.txt");
+    defer a.free(w);
+    const want = std.unicode.utf8ToUtf16LeStringLiteral("C:\\work\\a b\\notes.txt");
+    try std.testing.expectEqualSlices(u16, want, w);
+}
+
 /// Makes a dialog of Windows and sets its options.
 pub fn configure(gpa: std.mem.Allocator, opts: *const plat.FileDialog) !Dialog {
     // S_FALSE (1): COM was on for the thread already, and the call still counts.
@@ -110,12 +128,12 @@ pub fn configure(gpa: std.mem.Allocator, opts: *const plat.FileDialog) !Dialog {
     }
     try com.check(call(HRESULT, d.obj, slot.set_options, .{flags}));
     if (opts.title.len > 0) _ = call(HRESULT, d.obj, slot.set_title, .{@as([*:0]const u16, try wide(a, opts.title))});
-    if (opts.initial_file.len > 0) _ = call(HRESULT, d.obj, slot.set_file_name, .{@as([*:0]const u16, try wide(a, opts.initial_file))});
+    if (opts.initial_file.len > 0) _ = call(HRESULT, d.obj, slot.set_file_name, .{@as([*:0]const u16, try widePath(a, opts.initial_file))});
     if (opts.default_ext.len > 0) _ = call(HRESULT, d.obj, slot.set_default_extension, .{@as([*:0]const u16, try wide(a, opts.default_ext))});
     if (opts.initial_dir.len > 0) {
         var item: ?*anyopaque = null;
         // A folder that does not exist leaves the folder of the system.
-        if (SHCreateItemFromParsingName(try wide(a, opts.initial_dir), null, &IID_IShellItem, &item) >= 0) {
+        if (SHCreateItemFromParsingName(try widePath(a, opts.initial_dir), null, &IID_IShellItem, &item) >= 0) {
             _ = call(HRESULT, d.obj, slot.set_folder, .{item.?});
             com.release(item.?);
         }
