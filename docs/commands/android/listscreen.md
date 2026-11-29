@@ -27,6 +27,14 @@ $CELL configure ?OPTION VALUE ...?
 | `actions SECTION ROW` | method | | Gives the actions of a row: a list of `{LABEL ?STYLE?}`, where `STYLE` is `normal` or `destructive`. A long tap on the row shows them in a menu. The default method gives an empty list: a long tap shows no menu. |
 | `swiped SECTION ROW LABEL` | method | | Runs at a tap on an action of the menu, with its label. |
 | `closed` | method | | Runs when the screen leaves its navigation stack, before the screen is destroyed. |
+| `-search` | boolean | 0 | 1 shows a search field (`SearchView`) over the rows. Each change of its text runs the method `search`. |
+| `-editing` | boolean | 0 | The editing mode of iOS, where the user drags rows. A list of Android has no drag of its rows: the option keeps its value, and `move` runs only from `invokeMove`. |
+| `search TEXT` | method | | Runs at each change of the text of the search field. The method keeps the rows that match and calls `reload`. |
+| `movable SECTION ROW` | method | | Gives 1 when the user can drag the row in the editing mode of iOS. The default method gives 0. |
+| `move FROMSECTION FROMROW TOSECTION TOROW` | method | | Runs when a row moves to another place. The method moves the row in its data. |
+| `searchText` | method | | Gives the text of the search field. |
+| `invokeSearch TEXT` | method | | Puts `TEXT` in the search field and runs `search`, as typing does. |
+| `invokeMove FROMSECTION FROMROW TOSECTION TOROW` | method | | Runs `move`, as a drop does on iOS. |
 | `reload` | method | | Asks the data source again for each row. |
 | `invoke SECTION ROW` | method | | Runs `select`, as a tap on the row does. |
 | `invokeAction SECTION ROW INDEX` | method | | Runs `swiped` for the action `INDEX` of `actions`, as a tap on it in the menu does. |
@@ -46,7 +54,7 @@ Android calls the methods of the data source for the rows on the screen. An erro
 
 ## Return value
 
-`new` gives the object. The methods `reload`, `invoke`, and `invokeAction`, and `$CELL configure`, give an empty string.
+`new` gives the object. The methods `reload`, `invoke`, `invokeAction`, `invokeSearch`, and `invokeMove`, and `$CELL configure`, give an empty string.
 
 ## Errors
 

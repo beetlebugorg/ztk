@@ -91,6 +91,32 @@ update
 check field-command {set ::done} Grace
 check field-placeholder {$field cget -placeholder} Ada
 
+# A text view with a row of buttons over the keyboard.
+set note [$s add textview -text "First line" -accessory {Indent Outdent Done} \
+    -accessorycommand {apply {{view label} {set ::accessoryLabel $label}}}]
+check textview-text {$note cget -text} "First line"
+$note configure -text "Two\nlines"
+check textview-text2 {$note cget -text} "Two\nlines"
+check textview-accessory {$note cget -accessory} {Indent Outdent Done}
+$note tapAccessory 2
+check textview-tap {set ::accessoryLabel} Done
+$note focus
+$note blur
+$field configure -accessory {Next Done} -accessorycommand {apply {{view label} {set ::fieldLabel $label}}}
+$field tapAccessory 0
+check textfield-tap {set ::fieldLabel} Next
+$field configure -accessory {}
+# The example of docs/commands/android/textview.md.
+set docView [$s add textview -text "A note" -accessory {Indent Done} \
+    -accessorycommand {apply {{view label} {if {$label eq "Done"} {$view blur}; set ::docLabel $label}}}]
+$docView focus
+$docView tapAccessory 1
+check doc-textview {set ::docLabel} Done
+$docView destroy
+checkError focus-label {ztk::android::_view focus [[ztk::android::Label new] _handle]} {"*" is not a text field or a text view}
+checkError textview-font {$note configure -font huge} {bad font "huge": *}
+checkError textview-option {$note configure -placeholder x} {unknown option "-placeholder": must be *}
+
 # configure with no value, and the errors.
 check configure-one {$save configure -style} {-style filled filled}
 checkError bad-option {$save configure -colour red} {unknown option "-colour": must be *}
@@ -115,7 +141,7 @@ $boom invoke
 update
 check bgerror {set ::bg} boom
 $boom destroy
-check views-after-destroy {llength [$s views]} 4
+check views-after-destroy {llength [$s views]} 5
 
 # The examples of docs/commands/android/screen.md and others.
 oo::class create Counter {
@@ -192,6 +218,75 @@ checkError alert-nobutton {ztk::android::alert -buttons {}} {an alert needs a bu
 checkError alert-button-style {ztk::android::alert -buttons {{Go loud}}} {bad button style "loud": *}
 check alert-objects-freed {llength [info class instances ztk::android::Alert]} 0
 set closedLog {}
+
+# Search and reorder: a list of five names.
+oo::class create Names {
+    superclass ztk::android::ListScreen
+    variable all shown
+    constructor {} {
+        set all {Ada Alan Grace Linus Barbara}
+        set shown $all
+        next -title Names -search 1
+    }
+    method rows {section} { llength $shown }
+    method cell {section row cell} { $cell configure -text [lindex $shown $row] }
+    method search {text} {
+        set shown [lsearch -all -inline -nocase -glob $all *$text*]
+        my reload
+    }
+    method movable {section row} { return 1 }
+    method move {fs fr ts tr} {
+        set item [lindex $all $fr]
+        set all [linsert [lreplace $all $fr $fr] $tr $item]
+        set shown $all
+    }
+    method shown {} { return $shown }
+}
+set names [Names new]
+check search-on {$names cget -search} 1
+$names invokeSearch al
+check search-filter {$names shown} {Alan}
+check search-text {$names searchText} al
+$names invokeSearch ""
+check search-clear {llength [$names shown]} 5
+$names configure -editing 1
+check editing-on {$names cget -editing} 1
+check movable {ztk::android::_query [$names _handle] movable 0 2} 1
+$names invokeMove 0 2 0 0
+check move {$names shown} {Grace Ada Alan Linus Barbara}
+$names configure -editing 0 -search 0
+check editing-off {$names cget -editing} 0
+$names destroy
+# The search and the reorder of docs/platforms/ios/features.md.
+oo::class create DocNames {
+    superclass ztk::android::ListScreen
+    variable all shown
+    constructor {} {
+        set all {Ada Alan Grace Linus}
+        set shown $all
+        next -title Names -search 1 -editing 1
+    }
+    method rows {section} { llength $shown }
+    method cell {section row cell} { $cell configure -text [lindex $shown $row] }
+    method search {text} {
+        set shown [lsearch -all -inline -nocase -glob $all *$text*]
+        my reload
+    }
+    method movable {section row} { expr {[llength $shown] == [llength $all]} }
+    method move {fromSection fromRow toSection toRow} {
+        set name [lindex $all $fromRow]
+        set all [linsert [lreplace $all $fromRow $fromRow] $toRow $name]
+        set shown $all
+    }
+    method shown {} { return $shown }
+}
+set docNames [DocNames new]
+$docNames invokeMove 0 3 0 1
+check doc-names-move {$docNames shown} {Ada Linus Alan Grace}
+$docNames invokeSearch gr
+check doc-names-search {$docNames shown} {Grace}
+check doc-names-movable {ztk::android::_query [$docNames _handle] movable 0 0} 0
+$docNames destroy
 
 # The example of docs/commands/android/listscreen.md, with select.
 oo::class create DocFruit {

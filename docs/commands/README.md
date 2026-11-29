@@ -85,4 +85,5 @@ These classes make the native views of Android, with the names and options of th
 - [`ztk::android::Button`](android/button.md): makes a button (`Button`) that runs a script at a tap, with its text as written and no capitals of the theme.
 - [`ztk::android::Switch`](android/switch.md): makes an on and off switch (`Switch`).
 - [`ztk::android::TextField`](android/textfield.md): makes a field of one line of text (`EditText`) with the line of the theme under it.
+- [`ztk::android::TextView`](android/textview.md): makes a text of many lines (`EditText`) that grows with its text, with a row of buttons over the keyboard.
 - [`ztk::android::Stack`](android/stack.md): makes a row or a column of views (`LinearLayout`).

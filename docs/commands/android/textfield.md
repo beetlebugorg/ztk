@@ -20,13 +20,18 @@ $screen add textfield ?OPTION VALUE ...?
 | `-command` | script | empty | Runs at the done key of the keyboard, with the field appended. |
 | `-changecommand` | script | empty | Runs at each change of the text, with the field appended. A change with `configure -text` runs it too. |
 | `invoke` | method | | Runs the action of the done key. |
+| `-accessory` | list | empty | The labels of a row of buttons over the soft keyboard, such as `{Next Done}`, at the right edge. An empty list shows no row. The row shows while the field has the focus, as for a [text view](textview.md). |
+| `-accessorycommand` | script | empty | Runs at the global level at a tap on a button of the row, with the field and the label appended. |
+| `focus` | method | | Gives the keyboard focus to the field, and the keyboard opens. |
+| `blur` | method | | Takes the keyboard focus from the field, and the keyboard closes. |
+| `tapAccessory INDEX` | method | | Runs `-accessorycommand` for the button `INDEX` of the row, as a tap does. |
 | `-hidden` | boolean | 0 | 1 hides the view, and its column or row closes the gap. |
 | `-accessibilityLabel` | text | empty | The name that TalkBack reads: the content description of the view. |
 | `-accessibilityHint` | text | empty | Android has no hint for a view: the option keeps its value and has no effect. |
 
 ## Return value
 
-`new` gives the object. `invoke` gives an empty string.
+`new` gives the object. `invoke`, `focus`, `blur`, and `tapAccessory` give an empty string.
 
 ## Errors
 
@@ -59,5 +64,6 @@ ztk::android::app root $screen
 
 ## See also
 
+- [`ztk::android::TextView`](textview.md)
 - [`ztk::android::Screen`](screen.md)
 - [Android features: native views of Android](../../platforms/android/features.md#native-views-of-android)
