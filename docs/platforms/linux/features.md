@@ -111,12 +111,23 @@ wm iconphoto . -default icon16 icon64
 
 On Wayland the photos go to the compositor with `xdg-toplevel-icon-v1`. A compositor without that protocol shows the icon of the desktop entry of the app ([Make an app](develop.md#make-an-app)). On X11 the photos go in the property `_NET_WM_ICON`.
 
-## The full screen
+## Window states
 
 | Command | The window |
 |---|---|
 | `wm attributes . -fullscreen 1` | Goes to the full screen of the compositor. |
 | `wm attributes . -fullscreen 0` | Comes back from the full screen. |
+| `wm state . zoomed` | Is maximized. `wm state .` gives `zoomed` also after the user maximizes the window in the compositor. |
+| `wm state . normal` | Comes back from the maximized state. |
+
+```tcl
+ttk::button .max -text "Maximize" -command {
+    if {[wm state .] eq "zoomed"} {wm state . normal} else {wm state . zoomed}
+}
+pack .max -padx 20 -pady 20
+```
+
+These states are for Wayland. On X11 the window keeps its size.
 
 Wayland has no request to keep a window above the others, so `wm attributes . -topmost 1` keeps the value and does not change the window.
 

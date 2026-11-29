@@ -233,6 +233,15 @@ pub const Wayland = struct {
     bus_wait: bool = false,
     /// The state of `wm attributes` that the backend sent.
     win_state: plat.WindowState = .{},
+    /// The states of the last configure of the toplevel: maximized and
+    /// full screen, which the user can also change in the compositor.
+    maximized: bool = false,
+    fullscreen_now: bool = false,
+    /// The size of the window before it was maximized or full screen.
+    normal_size: geom.Size = .{},
+    /// A configure of the toplevel changed the size: the next configure
+    /// of the xdg surface gives a frame.
+    size_changed: bool = false,
     /// The version of `wl_data_device_manager`.
     data_version: u32 = 0,
     /// The kinds of drops that the main window accepts, and the drag of
@@ -407,6 +416,7 @@ pub const Wayland = struct {
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
         .setWindowState = vSetWindowState,
+        .windowZoomed = vWindowZoomed,
         .reducedMotion = vReducedMotion,
         .appearance = vAppearance,
         .dropTypes = vDropTypes,
@@ -619,16 +629,34 @@ pub const Wayland = struct {
                     w.configured = true;
                     // The first frame needs no callback.
                     if (w.window) |win| w.push(.{ .frame = .{ .window = win, .time_us = nowUs() } });
+                } else if (w.size_changed) {
+                    // A new size draws at once: a compositor applies a
+                    // state such as maximized at the commit of the new
+                    // size, and it can hold the frame callback until then.
+                    w.size_changed = false;
+                    if (w.window) |win| w.push(.{ .frame = .{ .window = win, .time_us = nowUs() } });
                 }
             },
             I.toplevel => switch (e.op) {
                 0 => {
                     const width = a.int();
                     const height = a.int();
+                    // The states: an array of u32, 1 maximized, 2 fullscreen.
+                    const st = toplevelStates(a.array());
                     const win = w.window orelse return;
-                    if (width > 0 and height > 0 and (win.size.w != width or win.size.h != height)) {
-                        win.size = .{ .w = width, .h = height };
+                    const was_big = w.maximized or w.fullscreen_now;
+                    const big = st.maximized or st.fullscreen;
+                    // The size before a maximize or a full screen comes back
+                    // when the compositor leaves the size to the client.
+                    if (big and !was_big) w.normal_size = win.size;
+                    w.maximized = st.maximized;
+                    w.fullscreen_now = st.fullscreen;
+                    var size: geom.Size = .{ .w = width, .h = height };
+                    if ((width <= 0 or height <= 0) and was_big and !big and w.normal_size.w > 0) size = w.normal_size;
+                    if (size.w > 0 and size.h > 0 and (win.size.w != size.w or win.size.h != size.h)) {
+                        win.size = size;
                         w.push(.{ .resize = .{ .window = win, .size = win.size } });
+                        w.size_changed = true;
                     }
                 },
                 1 => if (w.window) |win| w.push(.{ .close = .{ .window = win } }),
@@ -1964,7 +1992,7 @@ pub const Wayland = struct {
     }
 
     /// Full screen with `xdg_toplevel.set_fullscreen` on the output of the
-    /// compositor's choice. Wayland has no request for topmost, so the
+    /// compositor's choice, and the maximized state of `wm state zoomed`. Wayland has no request for topmost, so the
     /// backend keeps that value only.
     fn vSetWindowState(ptr: *anyopaque, win: *Window, s: plat.WindowState) void {
         const w = self(ptr);
@@ -1973,7 +2001,35 @@ pub const Wayland = struct {
             if (s.fullscreen) w.req(w.toplevel, 11, .{@as(u32, 0)}) else w.req(w.toplevel, 12, .{});
             w.flush();
         }
+        // `set_maximized` 9 and `unset_maximized` 10, against the state of
+        // the compositor, because the user can maximize the window.
+        if (s.zoomed != w.maximized) {
+            w.req(w.toplevel, if (s.zoomed) 9 else 10, .{});
+            w.flush();
+        }
         w.win_state = s;
+    }
+
+    /// The states of an `xdg_toplevel.configure`: an array of u32 values,
+    /// where 1 is maximized and 2 is full screen.
+    const States = struct { maximized: bool = false, fullscreen: bool = false };
+
+    fn toplevelStates(st: []const u8) States {
+        var r: States = .{};
+        var k: usize = 0;
+        while (k + 4 <= st.len) : (k += 4) switch (std.mem.readInt(u32, st[k..][0..4], .little)) {
+            1 => r.maximized = true,
+            2 => r.fullscreen = true,
+            else => {},
+        };
+        return r;
+    }
+
+    /// The maximized state of the last configure of the toplevel.
+    fn vWindowZoomed(ptr: *anyopaque, win: *Window) bool {
+        const w = self(ptr);
+        if (popOf(win) != null) return false;
+        return w.maximized;
     }
 
     /// Reads the events of the compositor while a portal dialog is open,
@@ -2364,4 +2420,13 @@ test "wayland: a uri-list gives the paths of its file URIs" {
     const got = try Wayland.uriListPaths(t.allocator, "# a comment\r\nfile:///tmp/a%20b.txt\r\nhttps://x.org/y\r\nfile:///srv/c\r\n");
     defer t.allocator.free(got);
     try t.expectEqualStrings("/tmp/a b.txt\x00/srv/c", got);
+}
+
+test "wayland: the states of a toplevel configure" {
+    const t = std.testing;
+    const max = Wayland.toplevelStates(&[_]u8{ 4, 0, 0, 0, 1, 0, 0, 0 });
+    try t.expect(max.maximized and !max.fullscreen);
+    const full = Wayland.toplevelStates(&[_]u8{ 2, 0, 0, 0, 4, 0, 0 });
+    try t.expect(!full.maximized and full.fullscreen);
+    try t.expect(!Wayland.toplevelStates(&.{}).maximized);
 }
