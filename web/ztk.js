@@ -610,9 +610,14 @@ export async function start(firstCanvas, options = {}) {
   const pops = [];
   let popDraws = -1;
   let popPlace = "";
+  // The CSS pixels in one logical pixel of the canvas as the page shows
+  // it. It differs from k when the page stretches the canvas, as pos()
+  // allows.
+  const shownK = (r) => (canvas.width > 0 && r.width > 0 && drawnScale > 0 ? r.width * drawnScale / canvas.width : k);
   const popPos = (c, e) => {
     const r = c.getBoundingClientRect();
-    return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
+    const q = shownK(canvas.getBoundingClientRect());
+    return [(e.clientX - r.left) / q, (e.clientY - r.top) / q];
   };
   const makePop = (i) => {
     const c = document.createElement("canvas");
@@ -635,8 +640,9 @@ export async function start(firstCanvas, options = {}) {
     while (pops.length < n) pops.push(makePop(pops.length));
     if (n === 0) return;
     const cr = canvas.getBoundingClientRect();
+    const q = shownK(cr);
     const draws = ex.ztk_draws();
-    const place = `${cr.left},${cr.top},${k}`;
+    const place = `${cr.left},${cr.top},${q}`;
     if (draws === popDraws && place === popPlace) return;
     const fresh = draws !== popDraws;
     popDraws = draws;
@@ -645,10 +651,10 @@ export async function start(firstCanvas, options = {}) {
       const c = pops[i];
       const r = new Int32Array(ex.memory.buffer, ex.ztk_popup_rect(i), 6);
       const [x, y, w, h, iw, ih] = r;
-      c.style.left = `${cr.left + x * k}px`;
-      c.style.top = `${cr.top + y * k}px`;
-      c.style.width = `${w * k}px`;
-      c.style.height = `${h * k}px`;
+      c.style.left = `${cr.left + x * q}px`;
+      c.style.top = `${cr.top + y * q}px`;
+      c.style.width = `${w * q}px`;
+      c.style.height = `${h * q}px`;
       const p = ex.ztk_popup_image(i);
       if (!fresh || !p || iw === 0 || ih === 0) continue;
       if (c.width !== iw || c.height !== ih) { c.width = iw; c.height = ih; }
@@ -666,7 +672,8 @@ export async function start(firstCanvas, options = {}) {
   }, { capture: true, signal });
   const setScreen = () => {
     const r = canvas.getBoundingClientRect();
-    ex.ztk_screen(Math.round(-r.left / k), Math.round(-r.top / k), Math.round(innerWidth / k), Math.round(innerHeight / k));
+    const q = shownK(r);
+    ex.ztk_screen(Math.round(-r.left / q), Math.round(-r.top / q), Math.round(innerWidth / q), Math.round(innerHeight / q));
   };
 
   let raf = 0;

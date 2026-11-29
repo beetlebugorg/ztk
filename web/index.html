@@ -58,6 +58,32 @@
   .download button.mine { font-weight: 600; border-color: var(--accent); color: var(--accent); }
   .download p { margin: 0; color: var(--text-2); }
   #log { font: 12px var(--mono); white-space: pre-wrap; padding: 0 24px 16px; color: var(--text-2); }
+  /* A phone. The top bar fits with less space, and the link of this
+     page goes, since the title of the page names it. */
+  @media (max-width: 480px) {
+    .top .wrap { gap: 8px; padding: 0 16px; }
+    .logo { gap: 6px; font-size: 16px; }
+    .toplinks { gap: 0; min-width: 0; }
+    .toplinks a { padding: 6px 4px; font-size: 13.5px; }
+    .toplinks .sib { gap: 4px; }
+    .bar { padding: 12px 16px; }
+    main { padding: 0 16px 16px; }
+    .download { margin: 0 16px 16px; }
+    #log { padding: 0 16px 16px; }
+  }
+  @media (max-width: 420px) { .toplinks a[aria-current] { display: none; } }
+  /* Safari on a phone zooms the page at the focus of a field with a font
+     under 16 px. */
+  /* On a touch screen a drag on the window goes to the window, so the
+     stage cannot scroll it. A window wider than the stage shows at the
+     width of the stage, and ztk.js maps the input and the menus through
+     the CSS box of the canvas. A window taller than the stage makes the
+     stage taller, for a phone held sideways. */
+  @media (pointer: coarse) {
+    textarea.code, .bar select { font-size: 16px; }
+    .stage { height: auto; min-height: 72vh; }
+    .stage canvas { max-width: 100%; height: auto !important; }
+  }
 </style>
 </head>
 <body>
