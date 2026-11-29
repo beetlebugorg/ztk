@@ -82,6 +82,7 @@ const base: widget.Class = .{
     .configured = configured,
     .measure = measure,
     .paint = paintTree,
+    .pan = pan,
     .event = tagEvent,
     .subcommand = subcommand,
 };
@@ -1321,7 +1322,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                 const n = try optIndex(it, &tag_opts, try it.str(argv[i]));
                 if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{tag_opts[n]});
                 const v = try it.str(argv[i + 1]);
-                        if ((n == 3 or n == 4) and v.len > 0 and geom.Color.parseTk(v) == null) return it.fail("unknown color name \"{s}\"", .{v});
+                if ((n == 3 or n == 4) and v.len > 0 and geom.Color.parseTk(v) == null) return it.fail("unknown color name \"{s}\"", .{v});
             }
             i = 4;
             while (i < argv.len) : (i += 2) {
@@ -1817,4 +1818,11 @@ pub fn register(app: *App) !void {
 pub fn openShownOf(w: *Widget, id: []const u8) f32 {
     const item = data(w).items.get(id) orelse return 0;
     return openShown(w, item);
+}
+
+/// The views that a finger drags (`gesture.zig`).
+fn pan(w: *Widget, _: i32, _: i32) ?scroll.Pan {
+    sync(w);
+    const d = data(w);
+    return .{ .x = &d.vx, .y = &d.vy };
 }

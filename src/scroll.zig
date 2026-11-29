@@ -167,6 +167,12 @@ pub const View = struct {
 /// The pixels of one unit and of one page of a view.
 pub const Steps = struct { unit: f64, page: f64 };
 
+/// The views that a finger drags, from the hook `pan` of a class
+/// (`gesture.zig`). `layout`: a move needs a layout, as for the
+/// embedded windows of a text. `own`: the point has a drag of its own,
+/// such as a canvas item with a binding, and no view moves.
+pub const Pan = struct { x: *View, y: *View, layout: bool = false, own: bool = false };
+
 /// `path xview|yview ?args?` for a widget with a view. An index form
 /// (`xview index`) is for the caller, and the function
 /// returns null for it. Returns the fractions for no argument.

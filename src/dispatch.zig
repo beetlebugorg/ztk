@@ -45,10 +45,14 @@ pub const State = struct {
     /// `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>`.
     fingers: [10]Finger = @splat(.{}),
 
+    /// The first finger: the pointer, a tap, or a scroll (`gesture.zig`).
+    gesture: @import("gesture.zig").State = .{},
+
     pub const Finger = struct { id: u32 = 0, widget: ?*Widget = null };
 
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
+        s.gesture.forget(w);
         if (s.hover == w) s.hover = null;
         if (s.grab == w) s.grab = null;
         for (&s.fingers) |*f| if (f.widget == w) {
@@ -122,7 +126,7 @@ pub fn widgetAt(top: *Widget, x: i32, y: i32) *Widget {
     }
 }
 
-fn rootOrigin(w: *const Widget) struct { x: i32, y: i32 } {
+pub fn rootOrigin(w: *const Widget) struct { x: i32, y: i32 } {
     var x: i32 = 0;
     var y: i32 = 0;
     var p: ?*const Widget = w;

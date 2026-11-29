@@ -1,0 +1,321 @@
+//! The gestures of the fingers of a phone (Android, iOS): from the
+//! `touch` events of the backend to the pointer events of the core and
+//! to the scroll of a view.
+//!
+//! The first finger down is the pointer until it ends. At its start the
+//! core looks for a widget that a drag scrolls: from the widget under the
+//! finger up to the toplevel, the first one whose class has the hook
+//! `pan` and whose content is larger than its window (a text, a listbox,
+//! a treeview, a canvas with `-scrollregion`). The walk stops at a widget
+//! whose drag has a meaning of its own: a scrollbar, a scale, an entry, a
+//! spinbox, a combobox, a menubutton, a paned window, a widget with a
+//! binding of its own for `<B1-Motion>`, `<<TouchBegan>>`, or
+//! `<<TouchMoved>>`, and an item of a canvas with a binding for a press
+//! or a drag of button 1.
+//!
+//! With no such widget, the finger is a mouse at once: a `motion` to the
+//! point and a press of button 1, as on a desktop. With one, the press
+//! waits:
+//!
+//! - A move of more than `slop` pixels is a pan: the view follows the
+//!   finger, with no press, and the lift gives the view the speed of the
+//!   last 100 ms of the finger. The view glides on (`fling_tau`) from a
+//!   speed of `fling_min` pixels in each second.
+//! - A lift before that is a tap: the press and the release of button 1
+//!   at that time, so a tap selects a row or sets the insert cursor.
+//! - A finger that stays for `hold_us` is a long press: the press of
+//!   button 1 at its start, so the drag after it selects, as with a mouse.
+//!
+//! A finger on a view that glides stops the glide and gives no click. A
+//! second finger during the wait or the pan ends them with no click. A
+//! cancel (a gesture of the system, a call) ends a press with a release
+//! and a `leave`, so a grab ends.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const event = @import("base/event.zig");
+const bind = @import("bind.zig");
+const dispatch = @import("dispatch.zig");
+const scroll = @import("scroll.zig");
+const widget_mod = @import("widget.zig");
+const Window = @import("platform/platform.zig").Window;
+const App = @import("app.zig").App;
+const Widget = widget_mod.Widget;
+const Event = event.Event;
+const TouchEvent = @FieldType(Event, "touch");
+
+/// The move of a finger, in logical pixels, that makes a wait a pan.
+pub const slop: f32 = 10;
+/// The time of a long press.
+pub const hold_us: i64 = 500_000;
+/// The slowest finger, in pixels in each second, that gives a glide.
+const fling_min: f64 = 250;
+/// The glide goes the speed times this time, in seconds.
+const fling_tau: f64 = 0.35;
+/// The time of the glide. The ease-out curve starts at 1.72 times its
+/// mean speed, so the glide starts at the speed of the finger.
+const fling_us: i64 = 600_000;
+/// The samples of the finger in this time give its speed at the lift.
+const sample_ms: u32 = 100;
+
+const Mode = enum {
+    /// No finger.
+    none,
+    /// The press waits for a move, a lift, or the time of a long press.
+    wait,
+    /// The finger moves a view.
+    pan,
+    /// The finger is a mouse with button 1 down.
+    direct,
+    /// The finger gives no more events until it ends.
+    dead,
+};
+
+const Sample = struct { ms: u32, x: f32, y: f32 };
+
+pub const State = struct {
+    mode: Mode = .none,
+    id: u32 = 0,
+    window: ?*Window = null,
+    top: ?*Widget = null,
+    /// The widget whose views the finger moves.
+    target: ?*Widget = null,
+    views: [2]?*scroll.View = .{ null, null },
+    layout: bool = false,
+    /// The offsets of the views at the start of the pan.
+    base: [2]f64 = .{ 0, 0 },
+    start: [2]f32 = .{ 0, 0 },
+    last: [2]f32 = .{ 0, 0 },
+    start_ms: u32 = 0,
+    samples: [8]Sample = undefined,
+    n: usize = 0,
+    timer: ?u64 = null,
+
+    /// A widget that is deleted must not stay in the state.
+    pub fn forget(s: *State, w: *const Widget) void {
+        if (s.target == w) {
+            s.target = null;
+            s.views = .{ null, null };
+        }
+        if (s.top == w) {
+            s.top = null;
+            s.window = null;
+            if (s.mode != .none) s.mode = .dead;
+        }
+    }
+};
+
+/// Gives one `touch` event of the backend to the gestures of the first finger.
+pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
+    const s = &app.dispatch.gesture;
+    switch (t.phase) {
+        .began => {
+            if (s.mode == .none) return begin(app, s, t, top);
+            if (t.id == s.id) return;
+            // A second finger: no tap and no pan.
+            if (s.mode == .wait or s.mode == .pan) {
+                cancelTimer(app, s);
+                s.mode = .dead;
+            }
+        },
+        .moved => if (s.mode != .none and t.id == s.id) move(app, s, t),
+        .ended, .cancelled => if (s.mode != .none and t.id == s.id) end(app, s, t),
+    }
+}
+
+fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
+    s.* = .{ .mode = .dead, .id = t.id, .window = t.window, .top = top, .start = .{ t.x, t.y }, .last = .{ t.x, t.y }, .start_ms = t.time_ms };
+    s.samples[0] = .{ .ms = t.time_ms, .x = t.x, .y = t.y };
+    s.n = 1;
+    const px = @import("base/num.zig").pxFloor(t.x);
+    const py = @import("base/num.zig").pxFloor(t.y);
+    const under = dispatch.widgetAt(top, px, py);
+    const stopped = stopGlides(under);
+    send(app, s, .{ .motion = .{ .window = t.window, .x = t.x, .y = t.y, .mods = .{}, .time_ms = t.time_ms } });
+    // A touch that stops a glide is no click.
+    if (stopped) return;
+    if (scroller(app, under, px, py)) |p| {
+        s.mode = .wait;
+        s.target = p.w;
+        s.views = .{ p.pan.x, p.pan.y };
+        s.layout = p.pan.layout;
+        s.timer = app.loop.addNative(hold_us, holdFire, app) catch null;
+        return;
+    }
+    s.mode = .direct;
+    press(app, s, s.start, t.time_ms);
+}
+
+fn move(app: *App, s: *State, t: TouchEvent) void {
+    s.last = .{ t.x, t.y };
+    addSample(s, t);
+    switch (s.mode) {
+        .wait => {
+            if (std.math.hypot(t.x - s.start[0], t.y - s.start[1]) <= slop) return;
+            cancelTimer(app, s);
+            s.mode = .pan;
+            for (s.views, 0..) |v, a| s.base[a] = if (v) |view| view.pos else 0;
+            pan(s);
+        },
+        .pan => pan(s),
+        .direct => send(app, s, .{ .motion = .{ .window = s.window.?, .x = t.x, .y = t.y, .mods = .{ .button1 = true }, .time_ms = t.time_ms } }),
+        .dead, .none => {},
+    }
+}
+
+fn end(app: *App, s: *State, t: TouchEvent) void {
+    cancelTimer(app, s);
+    if (t.phase == .ended) s.last = .{ t.x, t.y };
+    switch (s.mode) {
+        .wait => if (t.phase == .ended) {
+            // A tap: the press waited until now.
+            press(app, s, s.start, s.start_ms);
+            release(app, s, t.time_ms);
+        },
+        .pan => if (t.phase == .ended) {
+            addSample(s, t);
+            fling(s);
+        },
+        .direct => release(app, s, t.time_ms),
+        .dead, .none => {},
+    }
+    if (s.window) |win| send(app, s, .{ .leave = .{ .window = win } });
+    s.* = .{};
+}
+
+/// The long press: the press of button 1 at the start of the finger.
+fn holdFire(ctx: ?*anyopaque) void {
+    const app: *App = @ptrCast(@alignCast(ctx.?));
+    const s = &app.dispatch.gesture;
+    s.timer = null;
+    if (s.mode != .wait) return;
+    s.mode = .direct;
+    const ms = s.start_ms +% @as(u32, @intCast(@divTrunc(hold_us, 1000)));
+    press(app, s, s.start, ms);
+    if (s.mode == .direct and (s.last[0] != s.start[0] or s.last[1] != s.start[1]))
+        send(app, s, .{ .motion = .{ .window = s.window.?, .x = s.last[0], .y = s.last[1], .mods = .{ .button1 = true }, .time_ms = ms } });
+}
+
+fn cancelTimer(app: *App, s: *State) void {
+    if (s.timer) |id| _ = app.loop.cancel(id);
+    s.timer = null;
+}
+
+fn press(app: *App, s: *State, p: [2]f32, ms: u32) void {
+    const win = s.window orelse return;
+    send(app, s, .{ .button = .{ .window = win, .button = 1, .pressed = true, .x = p[0], .y = p[1], .mods = .{}, .time_ms = ms } });
+}
+
+fn release(app: *App, s: *State, ms: u32) void {
+    const win = s.window orelse return;
+    send(app, s, .{ .button = .{ .window = win, .button = 1, .pressed = false, .x = s.last[0], .y = s.last[1], .mods = .{ .button1 = true }, .time_ms = ms } });
+}
+
+/// Gives a pointer event to the core, while the toplevel lives.
+fn send(app: *App, s: *State, ev: Event) void {
+    const top = s.top orelse return;
+    if (!top.alive()) return;
+    dispatch.handleIn(app, ev, top);
+}
+
+/// Moves the views with the finger from the start of the pan.
+fn pan(s: *State) void {
+    const w = s.target orelse return;
+    if (!w.alive()) return;
+    for (s.views, 0..) |view, a| {
+        const v = view orelse continue;
+        if (v.total <= v.visible) continue;
+        v.jump(s.base[a] - @as(f64, s.last[a] - s.start[a]));
+    }
+    w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true });
+}
+
+/// The glide after the lift, from the speed of the last samples.
+fn fling(s: *State) void {
+    const w = s.target orelse return;
+    if (!w.alive() or s.n < 2) return;
+    const last = s.samples[(s.n - 1) % s.samples.len];
+    var first = last;
+    var k: usize = s.n - 1;
+    while (k > 0) {
+        k -= 1;
+        const sm = s.samples[k % s.samples.len];
+        if (s.n - k > s.samples.len or last.ms -% sm.ms > sample_ms) break;
+        first = sm;
+    }
+    const dt_ms = last.ms -% first.ms;
+    if (dt_ms == 0) return;
+    const dt: f64 = @as(f64, @floatFromInt(dt_ms)) / 1000;
+    const speed = [2]f64{ (last.x - first.x) / dt, (last.y - first.y) / dt };
+    var moved = false;
+    for (s.views, 0..) |view, a| {
+        const v = view orelse continue;
+        if (v.total <= v.visible or @abs(speed[a]) < fling_min) continue;
+        // The content moves with the finger, so the offset goes the other way.
+        v.moveTo(w, v.pos - speed[a] * fling_tau, fling_us);
+        moved = true;
+    }
+    if (moved) w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true });
+}
+
+fn addSample(s: *State, t: TouchEvent) void {
+    s.samples[s.n % s.samples.len] = .{ .ms = t.time_ms, .x = t.x, .y = t.y };
+    s.n += 1;
+}
+
+/// Stops each view that moves, from `w` up to its toplevel. True when one moved.
+fn stopGlides(w: *Widget) bool {
+    var stopped = false;
+    var cur: ?*Widget = w;
+    while (cur) |c| : (cur = if (c.isToplevel()) null else c.parent) {
+        const f = c.class.pan orelse continue;
+        const p = f(c, -1 << 20, -1 << 20) orelse continue;
+        for ([2]*scroll.View{ p.x, p.y }) |v| if (v.moving) {
+            v.jump(v.shown(c));
+            stopped = true;
+            c.invalidate(.{ .style = false, .measure = false, .layout = p.layout, .paint = true });
+        };
+    }
+    return stopped;
+}
+
+const Found = struct { w: *Widget, pan: scroll.Pan };
+
+/// The widget that a drag from a point of the toplevel scrolls, or null.
+fn scroller(app: *App, under: *Widget, x: i32, y: i32) ?Found {
+    var cur = under;
+    while (true) {
+        if (ownsDrag(app, cur)) return null;
+        if (cur.class.pan) |f| {
+            const o = dispatch.rootOrigin(cur);
+            if (f(cur, x - o.x, y - o.y)) |p| {
+                if (p.own) return null;
+                if (p.x.total > p.x.visible or p.y.total > p.y.visible) return .{ .w = cur, .pan = p };
+            }
+        }
+        if (cur.isToplevel()) return null;
+        cur = cur.parent orelse return null;
+    }
+}
+
+/// The classes whose drag has a meaning of its own.
+const drag_classes = [_][]const u8{ "Scrollbar", "TScrollbar", "Scale", "TScale", "Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox", "Menubutton", "TMenubutton", "Panedwindow", "TPanedwindow" };
+
+/// True when a drag on the widget has a meaning of its own: its class, or
+/// a binding of the widget itself for a drag of button 1 or a finger.
+fn ownsDrag(app: *App, w: *Widget) bool {
+    for (drag_classes) |c| if (std.mem.eql(u8, w.tk_class, c)) return true;
+    return bindsDrag(&app.bindings, w.path, w);
+}
+
+/// True when the tag of a table has a binding for a drag of button 1,
+/// `<<TouchBegan>>`, or `<<TouchMoved>>`.
+pub fn bindsDrag(table: *bind.Table, tag: []const u8, w: *Widget) bool {
+    const evs = [_]bind.WidgetEvent{
+        .{ .type = .motion, .widget = w, .mods = .{ .button1 = true } },
+        .{ .type = .virtual, .widget = w, .virtual = "TouchBegan" },
+        .{ .type = .virtual, .widget = w, .virtual = "TouchMoved" },
+    };
+    for (&evs) |*e| if (table.match(tag, e) != null) return true;
+    return false;
+}

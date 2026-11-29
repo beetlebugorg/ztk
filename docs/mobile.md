@@ -12,9 +12,32 @@ The first finger on the screen is the pointer. A finger down is a press of butto
 - A tap on a row of a listbox or a treeview selects the row.
 - A tap on a menubutton or a combobox opens its menu or its list. A tap on an entry of the menu or the list picks it.
 - An option menu of `tk_optionMenu` opens over its button, with the current value under the finger. Slide the finger to an entry and lift it.
-- A drag in an entry or a text widget selects text, as a drag of the mouse does.
+- A drag in an entry selects text, as a drag of the mouse does.
 - A drag of the thumb of a scrollbar scrolls the view. The modern theme shows the thumb while the view scrolls and while the pointer is over the scrollbar, so the thumb shows when a finger touches the scrollbar.
-- A drag on a canvas gives `<B1-Motion>` to the bindings of the canvas and of its items.
+- A drag on a canvas with no `-scrollregion` gives `<B1-Motion>` to the bindings of the canvas and of its items.
+
+### Scroll with a finger
+
+A drag in a text widget, a listbox, a treeview, or a canvas with a `-scrollregion` scrolls its view, as on the other apps of a phone. The content moves with the finger, and after a fast lift it glides on and slows down. A touch on a view that glides stops it, and that touch is no click. A drag on a widget inside a view that scrolls, such as a button in a text widget, scrolls the view too.
+
+On these views the press of button 1 waits for the finger:
+
+- A lift before a move of 10 pixels is a tap: the press and the release of button 1 come at the lift. A tap selects a row or puts the insert cursor in the text.
+- A finger that stays for half a second without a move presses button 1 then, as a mouse does. A drag after it selects text or rows.
+
+A drag keeps the meaning that it has with a mouse on a scrollbar, a scale, an entry, a spinbox, a combobox, a menubutton, and a paned window. It keeps it also on a widget with a binding of its own for `<B1-Motion>`, `<<TouchBegan>>`, or `<<TouchMoved>>`, and on an item of a canvas with a binding for a press or a drag of button 1. So a game that reads the finger on its canvas gets each event at once:
+
+```tcl
+canvas .c -scrollregion {0 0 400 2000} -yscrollcommand {.s set}
+scrollbar .s -command {.c yview}
+pack .s -side right -fill y
+pack .c -side left -fill both -expand 1
+.c create rectangle 20 20 120 80 -fill orange -tags knob
+# A drag on the knob moves it; a drag elsewhere scrolls the canvas.
+.c bind knob <B1-Motion> {.c coords knob \
+    [expr {[.c canvasx %x]-50}] [expr {[.c canvasy %y]-30}] \
+    [expr {[.c canvasx %x]+50}] [expr {[.c canvasy %y]+30}]}
+```
 
 A gesture of the system, such as a swipe from the edge of the screen or a call, cancels a touch. The press then ends with a release and a `<Leave>`, so a grab and the press of a button end.
 
@@ -195,7 +218,6 @@ On a touch screen, the host sets the orientation of the game with `-orientation`
 
 ## Limits
 
-- A drag in a listbox, a text widget, a canvas, or a treeview does not scroll its view. The drag selects or moves, as with a mouse. Drag the thumb of a scrollbar to scroll.
 - ztk gives no long press, no pinch, and no button 2 or button 3 from a finger. So a binding of `<Button-3>`, such as a popup menu of `tk_popup`, gets no event from a finger. Use a long press, as in [A long press](#a-long-press).
 - The composition of an input method (Chinese, Japanese, and Korean), a word from a swipe on the keyboard, and the corrections of the keyboard do not go to the widget.
 - No virtual event comes at a change of the dark mode. The widgets of the themes change their colors with no script.

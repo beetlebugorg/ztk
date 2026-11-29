@@ -204,8 +204,6 @@ pub const App = struct {
     virtual_events: std.ArrayListUnmanaged(bind.VirtualDef) = .empty,
     /// The input method: what the backend has, and the composition text.
     text_input: @import("textinput.zig").State = .{},
-    /// The finger that is the pointer, for the `touch` events of a phone.
-    fingers: @import("platform/touch.zig").Fingers = .{},
     /// The font scale of the system (`Appearance.font_scale`).
     font_scale: f64 = 1,
     /// The icons of `ztk::tray`.
@@ -1200,8 +1198,7 @@ pub const App = struct {
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => dispatch.handleIn(app, ev, top),
             .touch => |t| {
                 dispatch.touchFinger(app, t, top);
-                var out: [3]event.Event = undefined;
-                for (app.fingers.feed(t, &out)) |p| dispatch.handleIn(app, p, top);
+                @import("gesture.zig").feed(app, t, top);
             },
             .insets => |in| {
                 const st = app.wmOf(top);
