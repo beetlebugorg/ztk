@@ -227,7 +227,7 @@ pub const UIKit = struct {
         const w = winOf(win);
         w.zoom = factor;
         w.window.scale = w.screen_scale * factor;
-        const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, w.view, "bounds", .{});
+        const bounds = objc.callStruct(CGRect, w.view, "bounds");
         const size = zoomedSize(w, bounds);
         win.size = size;
         a.push(.{ .resize = .{ .window = win, .size = size } });
@@ -332,7 +332,7 @@ pub const UIKit = struct {
 
         const ui_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIWindow").?, "alloc", .{});
         const ui_window = objc.call(fn (Id, Sel, Id) callconv(.c) Id, ui_alloc, "initWithWindowScene:", .{scene.?});
-        const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, ui_window, "bounds", .{});
+        const bounds = objc.callStruct(CGRect, ui_window, "bounds");
         const controller = objc.new(controllerClass());
         const view_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, a.view_class, "alloc", .{});
         const view = objc.call(fn (Id, Sel, CGRect) callconv(.c) Id, view_alloc, "initWithFrame:", .{bounds});
@@ -717,7 +717,7 @@ pub const UIKit = struct {
 
     /// Gives an `insets` event when the safe area of the view changed.
     fn safeEvent(w: *Win) void {
-        const e = objc.call(fn (Id, Sel) callconv(.c) UIEdgeInsets, w.view, "safeAreaInsets", .{});
+        const e = objc.callStruct(UIEdgeInsets, w.view, "safeAreaInsets");
         const z: f64 = w.zoom;
         const safe: geom.Insets = .{ .top = @intFromFloat(@ceil(e.top / z)), .right = @intFromFloat(@ceil(e.right / z)), .bottom = @intFromFloat(@ceil(e.bottom / z)), .left = @intFromFloat(@ceil(e.left / z)) };
         if (std.meta.eql(safe, w.safe) and w.keyboard == w.last_keyboard) return;
@@ -764,7 +764,7 @@ pub const UIKit = struct {
 
     fn onLayout(view: Id, _: Sel) callconv(.c) void {
         const w = dataOf(view) orelse return;
-        const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, view, "bounds", .{});
+        const bounds = objc.callStruct(CGRect, view, "bounds");
         placeLayer(w, bounds);
         const size = zoomedSize(w, bounds);
         if (size.w != w.window.size.w or size.h != w.window.size.h) {
@@ -835,9 +835,9 @@ pub const UIKit = struct {
         const w = dataOf(view) orelse return;
         const info = objc.call(fn (Id, Sel) callconv(.c) ?Id, note, "userInfo", .{}) orelse return;
         const value = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, info, "objectForKey:", .{UIKeyboardFrameEndUserInfoKey}) orelse return;
-        const screen_rect = objc.call(fn (Id, Sel) callconv(.c) CGRect, value, "CGRectValue", .{});
-        const r = objc.call(fn (Id, Sel, CGRect, ?Id) callconv(.c) CGRect, view, "convertRect:fromView:", .{ screen_rect, null });
-        const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, view, "bounds", .{});
+        const screen_rect = objc.callStruct(CGRect, value, "CGRectValue");
+        const r = objc.callStruct2(CGRect, CGRect, ?Id, view, "convertRect:fromView:", screen_rect, null);
+        const bounds = objc.callStruct(CGRect, view, "bounds");
         const hidden = objc.call(fn (Id, Sel) callconv(.c) Id, note, "name", .{});
         const over = if (objc.call(fn (Id, Sel, Id) callconv(.c) bool, hidden, "isEqualToString:", .{UIKeyboardWillHideNotification})) 0 else @max(0, bounds.size.h - r.origin.y);
         w.keyboard = @intFromFloat(@ceil(over / w.zoom));
