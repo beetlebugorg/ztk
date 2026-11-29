@@ -26,6 +26,7 @@ const Allocator = std.mem.Allocator;
 
 pub const acc_public: u32 = 0x1;
 pub const acc_private: u32 = 0x2;
+pub const acc_protected: u32 = 0x4;
 pub const acc_static: u32 = 0x8;
 pub const acc_final: u32 = 0x10;
 pub const acc_native: u32 = 0x100;
@@ -46,7 +47,10 @@ pub const FieldRef = struct { class: []const u8, name: []const u8, type: []const
 /// of the frame; the parameters are its last registers.
 pub const Insn = union(enum) {
     /// invoke-direct {regs}, meth (35c), for a constructor.
-    invoke_direct: struct { m: MethodRef, regs: []const u4 },
+    invoke_direct: Invoke,
+    /// invoke-super {regs}, meth (35c), for the method of the super class
+    /// that a method overrides.
+    invoke_super: Invoke,
     /// invoke-static/range {vFIRST .. vFIRST+COUNT-1}, meth (3rc).
     invoke_static_range: struct { m: MethodRef, first: u16, count: u8 },
     /// invoke-virtual/range (3rc).
@@ -74,6 +78,9 @@ pub const Insn = union(enum) {
     return_wide: u8,
     return_object: u8,
 };
+
+/// The method and the registers of an instruction of the format 35c.
+pub const Invoke = struct { m: MethodRef, regs: []const u4 };
 
 pub const Code = struct { registers: u16, ins: u16, outs: u16, insns: []const Insn };
 
@@ -246,7 +253,7 @@ fn collect(t: *Tables, classes: []const ClassDef) !void {
             try t.addMethod(.{ .class = c.name, .name = m.name, .ret = m.ret, .params = m.params });
             const code = m.code orelse continue;
             for (code.insns) |in| switch (in) {
-                .invoke_direct => |x| try t.addMethod(x.m),
+                .invoke_direct, .invoke_super => |x| try t.addMethod(x.m),
                 .invoke_static_range => |x| try t.addMethod(x.m),
                 .invoke_virtual_range => |x| try t.addMethod(x.m),
                 .iget_wide => |x| try t.addField(x.f),
@@ -262,13 +269,14 @@ fn collect(t: *Tables, classes: []const ClassDef) !void {
 fn encode(t: *const Tables, a: Allocator, insns: []const Insn) ![]u16 {
     var out: std.ArrayList(u16) = .empty;
     for (insns) |in| switch (in) {
-        .invoke_direct => |x| {
+        .invoke_direct, .invoke_super => |x| {
+            const op: u16 = if (in == .invoke_super) 0x6f else 0x70;
             const r = x.regs;
             if (r.len > 5) return error.TooMany;
             var g: [5]u16 = @splat(0);
             for (r, 0..) |v, i| g[i] = v;
             try out.appendSlice(a, &.{
-                0x70 | (@as(u16, @intCast(r.len)) << 12) | (g[4] << 8),
+                op | (@as(u16, @intCast(r.len)) << 12) | (g[4] << 8),
                 @intCast(t.methodIdx(x.m)),
                 g[0] | (g[1] << 4) | (g[2] << 8) | (g[3] << 12),
             });

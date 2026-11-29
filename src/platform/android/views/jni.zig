@@ -128,6 +128,52 @@ pub const J = struct {
         return r;
     }
 
+    /// The int result of a static method.
+    pub fn staticCallInt(j: J, cls_name: [*:0]const u8, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) ?i32 {
+        const cls = j.class(cls_name);
+        defer j.drop(cls);
+        if (cls == null) return null;
+        const m = j.fun(*const fn (*a.JNIEnv, Obj, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetStaticMethodID)(j.env, cls, name, sig);
+        if (j.failed() or m == null) return null;
+        const r = j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) i32, a.jni.CallStaticIntMethodA)(j.env, cls, m, args.ptr);
+        if (j.failed()) return null;
+        return r;
+    }
+
+    /// The long result of a static method.
+    pub fn staticCallLong(j: J, cls_name: [*:0]const u8, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) ?i64 {
+        const cls = j.class(cls_name);
+        defer j.drop(cls);
+        if (cls == null) return null;
+        const m = j.fun(*const fn (*a.JNIEnv, Obj, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetStaticMethodID)(j.env, cls, name, sig);
+        if (j.failed() or m == null) return null;
+        const r = j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) i64, a.jni.CallStaticLongMethodA)(j.env, cls, m, args.ptr);
+        if (j.failed()) return null;
+        return r;
+    }
+
+    /// A static object field, such as `Bitmap$CompressFormat.PNG`.
+    pub fn staticField(j: J, cls_name: [*:0]const u8, name: [*:0]const u8, sig: [*:0]const u8) Obj {
+        const cls = j.class(cls_name);
+        defer j.drop(cls);
+        if (cls == null) return null;
+        const f = j.fun(*const fn (*a.JNIEnv, Obj, [*:0]const u8, [*:0]const u8) callconv(.c) a.jfieldID, a.jni.GetStaticFieldID)(j.env, cls, name, sig);
+        if (j.failed() or f == null) return null;
+        const v = j.fun(*const fn (*a.JNIEnv, Obj, a.jfieldID) callconv(.c) Obj, a.jni.GetStaticObjectField)(j.env, cls, f);
+        if (j.failed()) return null;
+        return v;
+    }
+
+    /// An empty array of the class `cls_name`, for a parameter of varargs.
+    pub fn emptyArray(j: J, cls_name: [*:0]const u8) Obj {
+        const cls = j.class(cls_name);
+        defer j.drop(cls);
+        if (cls == null) return null;
+        const arr = j.fun(*const fn (*a.JNIEnv, i32, Obj, Obj) callconv(.c) Obj, a.jni.NewObjectArray)(j.env, 0, cls, null);
+        if (j.failed()) return null;
+        return arr;
+    }
+
     /// A static int field, such as `android.os.Build$VERSION.SDK_INT`.
     pub fn staticInt(j: J, cls_name: [*:0]const u8, name: [*:0]const u8) ?i32 {
         const cls = j.class(cls_name);

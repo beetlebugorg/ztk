@@ -164,6 +164,9 @@ pub const Android = struct {
         s.* = .{ .gpa = gpa, .io = io, .activity = activity, .vm = activity.vm, .pipe = fds, .atlas = Atlas.init(gpa) };
         s.views = .{ .gpa = gpa, .sink = .{ .f = viewEvent, .ctx = s } };
         s.views.init();
+        // The root folder of the file commands, as android_main.zig makes
+        // it: the photo picker writes its files there.
+        if (activity.internalDataPath) |base| s.views.photo_root = std.fs.path.join(gpa, &.{ std.mem.span(base), "app" }) catch null;
         // The native methods of the listeners of classes.dex, once for the process.
         if (activity.env) |env| {
             if (!android_views.registerNatives(.{ .env = @ptrCast(@alignCast(env)) }, activity.clazz)) std.log.info("native views: no classes.dex in the APK", .{});

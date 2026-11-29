@@ -129,10 +129,10 @@ $picker destroy
 # The example of docs/commands/android/datepicker.md.
 set docScreen [ztk::android::Screen new -title Reminder]
 $docScreen add label -text "Water the plants on"
-set docPicker [$docScreen add datepicker -style inline -command {apply {{p} {set ::docDate [$p cget -date]}}}]
+set docPicker [$docScreen add datepicker -style inline -command {apply {{p} {set ::docDate [clock format [$p cget -date] -format "%e %B %Y"]}}}]
 $docPicker invoke
 update
-check doc-datepicker {string is integer -strict $::docDate} 1
+check doc-datepicker {regexp {^ ?\d+ [A-Z][a-z]+ \d{4}$} $::docDate} 1
 $docScreen destroy
 checkError focus-label {ztk::android::_view focus [[ztk::android::Label new] _handle]} {"*" is not a text field or a text view}
 checkError textview-font {$note configure -font huge} {bad font "huge": *}
@@ -232,12 +232,32 @@ set plainList [ztk::android::ListScreen new]
 check swipe-none {ztk::android::_view swipeactions [$plainList _handle] 0 0} 0
 $plainList destroy
 
+# tk appdata is the root folder of the file commands of the app, and a
+# script writes a file there.
+check appdata {tk appdata} /
+set f [open [file join [tk appdata] appdata-test.txt] w]
+puts -nonewline $f saved
+close $f
+check appdata-file {set f [open [file join [tk appdata] appdata-test.txt]]; set t [read $f]; close $f; set t} saved
+file delete [file join [tk appdata] appdata-test.txt]
+
 # The errors of an alert.
 checkError alert-option {ztk::android::alert -colour red} {unknown option "-colour": must be *}
 checkError alert-style {ztk::android::alert -style popup} {bad style "popup": must be alert or sheet}
 checkError alert-nobutton {ztk::android::alert -buttons {}} {an alert needs a button}
 checkError alert-button-style {ztk::android::alert -buttons {{Go loud}}} {bad button style "loud": *}
 check alert-objects-freed {llength [info class instances ztk::android::Alert]} 0
+
+# The errors of the photo picker.
+checkError photos-option {ztk::android::photos -count 2} {unknown option "-count": must be -command, -filter, -format, or -limit}
+checkError photos-format {ztk::android::photos -format heic} {bad format "heic": must be original or png}
+checkError photos-filter {ztk::android::photos -filter music} {bad filter "music": must be any, images, or videos}
+checkError photos-limit {ztk::android::photos -limit -1} {expected a count but got "-1"}
+check photos-objects-freed {llength [info class instances ztk::android::PhotoPicker]} 0
+# A file of the root folder for the picks of the tests: a PNG of 1 by 1.
+set f [open /photo-test.png wb]
+puts -nonewline $f [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==]
+close $f
 set closedLog {}
 
 # Search and reorder: a list of five names.
@@ -365,7 +385,36 @@ after 1500 {
             set ::alert [ztk::android::alert -title "Delete Plums?" -message "The fruit leaves the list." \
                 -buttons {{Cancel cancel} {Delete destructive}} -command {apply {{label} {set ::alertPicked $label}}}]
             check alert-buttons {$::alert buttons} {Cancel Delete}
+            # Two picks of the photo picker: two files, and Cancel. The
+            # files load on threads of the system, so the checks wait.
+            set ::photosPicked none
+            set ::photosCancel none
+            set ::picker [ztk::android::photos -limit 2 -command {apply {{files} {set ::photosPicked $files}}}]
+            $::picker invoke /photo-test.png /photo-test.png
+            set ::photosOriginal none
+            set original [ztk::android::photos -format original -command {apply {{files} {set ::photosOriginal $files}}}]
+            $original invoke /photo-test.png
+            set cancel [ztk::android::photos -filter any -command {apply {{files} {set ::photosCancel $files}}}]
+            $cancel invoke
+            # A file out of the root folder, and a file that is not there.
+            # The example of docs/commands/android/photos.md.
+            set docPhotos [ztk::android::photos -limit 4 -command {apply {{files} {
+                foreach f $files { puts "[file tail $f]: [file size $f] bytes" }
+            }}}]
+            check doc-photos {$docPhotos invoke /photo-test.png} {}
+            checkError photos-escape {[ztk::android::photos] invoke /../../../no-such-photo.png} {couldn't access "/../../../no-such-photo.png": permission denied}
+            checkError photos-missing {[ztk::android::photos] invoke /no-such-photo.png} {no file "/no-such-photo.png"}
             after 1500 {
+                check photos-count {llength $::photosPicked} 2
+                check photos-folder {string match /ztk-photos/*.png [lindex $::photosPicked 0]} 1
+                check photos-distinct {expr {[lindex $::photosPicked 0] ne [lindex $::photosPicked 1]}} 1
+                # The format png writes the picture again; original copies the file.
+                check photos-original {file size [lindex $::photosOriginal 0]} 70
+                check photos-image {image width [image create photo -file [lindex $::photosPicked 1]]} 1
+                check photos-destroyed {info object isa object $::picker} 0
+                check photos-cancel {set ::photosCancel} {}
+                foreach p [info class instances ztk::android::PhotoPicker] { $p destroy }
+                check photos-all-freed {llength [info class instances ztk::android::PhotoPicker]} 0
                 $::alert invoke 1
                 check alert-picked {set ::alertPicked} Delete
                 check alert-destroyed {info object isa object $::alert} 0

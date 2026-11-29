@@ -161,6 +161,7 @@ pub const jni = struct {
     pub const GetFloatField = 102;
     pub const GetStaticMethodID = 113;
     pub const CallStaticIntMethodA = 131;
+    pub const CallStaticLongMethodA = 134;
     pub const NewStringUTF = 167;
     pub const ExceptionCheck = 228;
     pub const NewGlobalRef = 21;

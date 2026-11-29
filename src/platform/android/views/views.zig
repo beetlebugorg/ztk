@@ -59,6 +59,7 @@ const jni = @import("jni.zig");
 const event = @import("../../../base/event.zig");
 const What = @import("../../../bundle/dexztk.zig").What;
 const lists = @import("list.zig");
+const photos = @import("photos.zig");
 const tabs = @import("tabs.zig");
 
 const J = jni.J;
@@ -81,6 +82,8 @@ pub const Kind = enum {
     stack,
     /// An alert or an action sheet (`list.zig`).
     alert,
+    /// The photo picker of the system (`photos.zig`).
+    photos,
     /// A tab screen: the host of the selected tab over the tab bar
     /// (`tabs.zig`).
     tabs,
@@ -144,6 +147,8 @@ const Entry = struct {
     /// The state of a list or of an alert (`list.zig`).
     list: ?*lists.List = null,
     alert: ?*lists.Alert = null,
+    /// The state of a photo picker (`photos.zig`).
+    pick: ?*photos.Pick = null,
 };
 
 /// The answer of the script to a question of a view
@@ -166,6 +171,7 @@ const usage = "wrong # args: should be \"ztk::android::_view new|set|get|add|pus
 var listener_cls: Obj = null;
 var back_cls: Obj = null;
 var adapter_cls: Obj = null;
+var picker_cls: Obj = null;
 /// The views of the process, for `fire`.
 var active: ?*Views = null;
 
@@ -192,6 +198,12 @@ pub const Views = struct {
     slot: Obj = null,
     accessory_place: Obj = null,
     accessory_owner: u32 = 0,
+    /// The photo picker that shows (its handle, or 0), the activity
+    /// `org.ztk.Picker` while it runs, and the root folder of the file
+    /// commands, where the picked files go (`photos.zig`).
+    picking: u32 = 0,
+    picker_act: Obj = null,
+    photo_root: ?[]u8 = null,
     /// The background of the theme when the views last took their colors.
     scheme_bg: i32 = 0,
     /// True while a request types in a search field: its listener asks
@@ -227,6 +239,7 @@ pub const Views = struct {
             v.gpa.free(x.title);
         };
         v.entries.deinit(v.gpa);
+        if (v.photo_root) |r| v.gpa.free(r);
     }
 
     /// Runs one request on the main thread, for `activity`. The result or
@@ -346,6 +359,27 @@ pub const Views = struct {
             const l = e.list orelse return fail(gpa, out, "\"{s}\" is not a list", .{handle});
             return lists.setCell(gpa, l, args[2], args[3], out);
         }
+        if (e.kind == .photos and (eql(op, "present") or eql(op, "pick"))) {
+            const pk = e.pick.?;
+            if (eql(op, "present")) {
+                if (args.len != 2) return error.Usage;
+                if (picker_cls == null) return fail(gpa, out, "the APK has no photo picker", .{});
+                v.closePicker(j);
+                v.picking = h32;
+                const intent = j.new("android/content/Intent", "(Landroid/content/Context;Ljava/lang/Class;)V", &.{ .{ .l = v.activity }, .{ .l = picker_cls } });
+                j.call(v.activity, "startActivity", "(Landroid/content/Intent;)V", &.{.{ .l = intent }});
+                return true;
+            }
+            if (pk.done) return fail(gpa, out, "the picker has closed", .{});
+            if (v.picking == h32) v.closePicker(j);
+            const root = v.photoRoot(j) orelse return fail(gpa, out, "no folder for the photos", .{});
+            for (args[2..]) |path| {
+                if (pk.full()) break;
+                photos.takeFile(j, gpa, root, pk, path);
+            }
+            v.postAnswer(j, e);
+            return true;
+        }
         if (eql(op, "button") or eql(op, "present") or eql(op, "press")) {
             const al = e.alert orelse return fail(gpa, out, "\"{s}\" is not an alert", .{handle});
             if (eql(op, "button")) {
@@ -413,7 +447,7 @@ pub const Views = struct {
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, blur, button, cell, destroy, focus, get, move, new, pop, present, press, push, reload, root, search, select, send, set, swipe, swipeactions, or tab", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, blur, button, cell, destroy, focus, get, move, new, pick, pop, present, press, push, reload, root, search, select, send, set, swipe, swipeactions, or tab", .{op});
     }
 
     /// `new KIND ?ROOT?`, `new list STYLE`, `new alert STYLE TITLE
@@ -421,9 +455,10 @@ pub const Views = struct {
     fn new(v: *Views, j: J, args: []const []const u8, out: *Out) error{ OutOfMemory, Usage }!bool {
         const gpa = v.gpa;
         if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(args, out);
+        if (args.len >= 2 and eql(args[1], "photos")) return v.newPhotos(j, args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, datepicker, label, list, navigation, screen, stack, switch, tabs, textfield, or textview", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, datepicker, label, list, navigation, photos, screen, stack, switch, tabs, textfield, or textview", .{args[1]});
         var root: ?u32 = null;
         if (kind == .navigation) {
             if (args.len != 3) return fail(gpa, out, "a navigation stack needs its root screen", .{});
@@ -595,7 +630,7 @@ pub const Views = struct {
                 e.host = j.keep(host);
                 e.toolbar = j.keep(bar);
             },
-            .alert => return null,
+            .alert, .photos => return null,
         }
         if (kind.isControl()) {
             e.listener = j.keep(listenerFor(j, handle));
@@ -631,6 +666,12 @@ pub const Views = struct {
             l.deinit(v.gpa);
             v.gpa.destroy(l);
         }
+        if (e.pick) |pk| {
+            pk.closed = true;
+            if (v.picking == pk.handle) v.closePicker(j);
+            pk.deinit(v.gpa);
+            v.gpa.destroy(pk);
+        }
         if (e.alert) |al| {
             if (al.dialog != null) {
                 j.call(al.dialog, "dismiss", "()V", &.{});
@@ -642,6 +683,109 @@ pub const Views = struct {
     }
 
     // ---- Lists and alerts (list.zig) ----
+
+    // ---- The photo picker (photos.zig) ----
+
+    /// `new photos LIMIT FILTER FORMAT`: a picker with no activity yet;
+    /// it starts at `present`.
+    fn newPhotos(v: *Views, j: J, args: []const []const u8, out: *Out) error{ OutOfMemory, Usage }!bool {
+        const gpa = v.gpa;
+        if (args.len != 5) return error.Usage;
+        const png = if (eql(args[4], "png")) true else if (eql(args[4], "original")) false else return fail(gpa, out, "bad format \"{s}\": must be original or png", .{args[4]});
+        const limit = std.fmt.parseInt(u32, args[2], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[2]});
+        const filter = std.meta.stringToEnum(photos.Filter, args[3]) orelse return fail(gpa, out, "bad filter \"{s}\": must be any, images, or videos", .{args[3]});
+        try v.entries.ensureUnusedCapacity(gpa, 1);
+        const handle: u32 = @intCast(v.entries.items.len + 1);
+        const pk = try gpa.create(photos.Pick);
+        pk.* = .{ .handle = handle, .limit = limit, .filter = filter, .png = png };
+        v.entries.appendAssumeCapacity(.{ .obj = null, .kind = .photos, .pick = pk, .listener = j.keep(listenerFor(j, handle)) });
+        try out.print(gpa, "{d}", .{handle});
+        return true;
+    }
+
+    /// The root folder of the file commands, where the picked files go.
+    fn photoRoot(v: *Views, j: J) ?[]const u8 {
+        if (v.photo_root == null) v.photo_root = photos.root(j, v.gpa, v.activity);
+        return v.photo_root;
+    }
+
+    /// Ends the picker of the system and the activity `org.ztk.Picker`, if
+    /// they show. The script gets no answer from them.
+    fn closePicker(v: *Views, j: J) void {
+        v.picking = 0;
+        if (v.picker_act == null) return;
+        j.call(v.picker_act, "finishActivity", "(I)V", &.{.{ .i = 1 }});
+        j.call(v.picker_act, "finish", "()V", &.{});
+        j.dropGlobal(v.picker_act);
+        v.picker_act = null;
+    }
+
+    /// Gives the script `picked PATH ...` from the queue of the main
+    /// thread, after the request or the activity that made the paths: the
+    /// command of the script destroys the picker.
+    fn postAnswer(v: *Views, j: J, e: *Entry) void {
+        _ = v;
+        const looper = j.staticObject("android/os/Looper", "getMainLooper", "()Landroid/os/Looper;", &.{});
+        defer j.drop(looper);
+        const handler = j.new("android/os/Handler", "(Landroid/os/Looper;)V", &.{.{ .l = looper }});
+        defer j.drop(handler);
+        _ = j.boolean(handler, "post", "(Ljava/lang/Runnable;)Z", &.{.{ .l = e.listener }});
+    }
+
+    /// The answer of a picker: `picked PATH ...`, once.
+    fn answerPick(v: *Views, e: *Entry, handle: u32) void {
+        const pk = e.pick orelse return;
+        if (pk.done or pk.closed) return;
+        pk.done = true;
+        var words: std.ArrayListUnmanaged([]const u8) = .empty;
+        defer words.deinit(v.gpa);
+        words.append(v.gpa, "picked") catch return;
+        for (pk.paths.items) |x| words.append(v.gpa, x) catch return;
+        var reply: Out = .empty;
+        defer reply.deinit(v.gpa);
+        _ = v.ask(handle, words.items, &reply);
+    }
+
+    /// `org.ztk.Picker.onCreate`: starts the picker of the system for the
+    /// picker that shows.
+    fn pickerStart(v: *Views, j: J, act: Obj) void {
+        const e = v.entryOf(v.picking) orelse return j.call(act, "finish", "()V", &.{});
+        const pk = e.pick orelse return j.call(act, "finish", "()V", &.{});
+        j.dropGlobal(v.picker_act);
+        // keep frees the local reference of act: the calls after it use
+        // the global one.
+        v.picker_act = j.keep(act);
+        const intent = photos.intent(j, pk);
+        defer j.drop(intent);
+        if (intent != null) j.call(v.picker_act, "startActivityForResult", "(Landroid/content/Intent;I)V", &.{ .{ .l = intent }, .{ .i = 1 } });
+        if (intent == null) {
+            // No picker on this device: an empty pick, as Cancel.
+            v.closePicker(j);
+            v.postAnswer(j, e);
+        }
+    }
+
+    /// `org.ztk.Picker.onActivityResult`: the picked items become files,
+    /// the activity ends, and the script gets their paths.
+    fn pickerResult(v: *Views, j: J, act: Obj, code: i32, data: Obj) void {
+        const e = v.entryOf(v.picking) orelse return j.call(act, "finish", "()V", &.{});
+        const pk = e.pick orelse return;
+        // Activity.RESULT_OK -1.
+        if (code == -1) if (v.photoRoot(j)) |root| {
+            var uris: std.ArrayListUnmanaged(Obj) = .empty;
+            defer uris.deinit(v.gpa);
+            photos.items(j, v.gpa, data, &uris);
+            for (uris.items) |uri| {
+                if (!pk.full()) photos.takeUri(j, v.gpa, act, root, pk, uri);
+                j.drop(uri);
+            }
+        };
+        j.call(act, "finish", "()V", &.{});
+        j.dropGlobal(v.picker_act);
+        v.picker_act = null;
+        v.picking = 0;
+        v.postAnswer(j, e);
+    }
 
     /// `new alert STYLE TITLE MESSAGE`: an alert with no view yet; the
     /// dialog comes at `present`.
@@ -1624,7 +1768,7 @@ pub const Views = struct {
                     return true;
                 }
             },
-            .datepicker => {},
+            .datepicker, .photos => {},
             .@"switch" => if (eql(prop, "on")) {
                 const b = parseBool(value) orelse return badBool(gpa, out, value);
                 // A change from the script gives no action, as on iOS.
@@ -1923,7 +2067,25 @@ pub fn registerNatives(j: J, activity: Obj) bool {
         .{ .name = "view", .sig = "(JILandroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;", .f = @ptrCast(&adapterView) },
     };
     if (ad != null and j.register(ad, &adapter_natives)) adapter_cls = ad else j.dropGlobal(ad);
+    const pc = loadClass(j, loader, "org.ztk.Picker");
+    const picker_natives = [_]jni.Native{
+        .{ .name = "start", .sig = "(Landroid/app/Activity;)V", .f = @ptrCast(&pickerStartNative) },
+        .{ .name = "result", .sig = "(Landroid/app/Activity;IILandroid/content/Intent;)V", .f = @ptrCast(&pickerResultNative) },
+    };
+    if (pc != null and j.register(pc, &picker_natives)) picker_cls = pc else j.dropGlobal(pc);
     return true;
+}
+
+fn pickerStartNative(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, act: Obj) callconv(.c) void {
+    const j: J = .{ .env = env };
+    const v = active orelse return j.call(act, "finish", "()V", &.{});
+    v.pickerStart(j, act);
+}
+
+fn pickerResultNative(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, act: Obj, _: i32, code: i32, data: Obj) callconv(.c) void {
+    const j: J = .{ .env = env };
+    const v = active orelse return j.call(act, "finish", "()V", &.{});
+    v.pickerResult(j, act, code, data);
 }
 
 fn loadClass(j: J, loader: Obj, name: []const u8) Obj {
@@ -1965,6 +2127,11 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
     if (id <= 0 or id > std.math.maxInt(u32)) return false;
     const handle: u32 = @intCast(id);
     const e = v.entryOf(handle) orelse return false;
+    // The answer of a photo picker, from the queue of the main thread.
+    if (e.kind == .photos) {
+        if (w == .run) v.answerPick(e, handle);
+        return false;
+    }
     // The back of the root window: pop, or the app to the background.
     if (w == .back) {
         v.back(j, e);
