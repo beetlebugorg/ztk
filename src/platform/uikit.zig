@@ -30,6 +30,14 @@
 //! Dynamic Type (`UIFontMetrics`) from the traits of the first window.
 //! `traitCollectionDidChange:` of the view gives an `appearance` event.
 //!
+//! The soft keyboard: the view adopts `UIKeyInput`. `textInput` makes the
+//! view the first responder, which shows the keyboard, or resigns it.
+//! `insertText:` gives a `commit` event, or the key Return for a new
+//! line, and `deleteBackward` gives the key BackSpace. The frame of the
+//! keyboard (`UIKeyboardWillChangeFrameNotification`) gives the
+//! `keyboard` part of the `insets` events: the height of the keyboard
+//! over the view. The text of a `commit` lives until the next `poll`.
+//!
 //! `setZoom` multiplies the density: the scale of the window is the scale
 //! of the screen times the zoom, and the logical size, the points of the
 //! fingers, and the insets are the points of UIKit over the zoom. The
@@ -85,6 +93,9 @@ extern "c" const NSRunLoopCommonModes: Id;
 extern "c" fn CGColorSpaceCreateWithName(name: *const anyopaque) ?*anyopaque;
 extern "c" fn CGColorSpaceRelease(space: *anyopaque) void;
 extern "c" const kCGColorSpaceSRGB: *const anyopaque;
+extern "c" const UIKeyboardFrameEndUserInfoKey: Id;
+extern "c" const UIKeyboardWillChangeFrameNotification: Id;
+extern "c" const UIKeyboardWillHideNotification: Id;
 extern "c" fn CFDataCreate(alloc: ?*anyopaque, bytes: [*]const u8, len: isize) ?*anyopaque;
 extern "c" fn CFRelease(obj: *anyopaque) void;
 extern "c" fn CGDataProviderCreateWithCFData(data: *anyopaque) ?*anyopaque;
@@ -146,6 +157,9 @@ pub const Win = struct {
     fingers: [max_fingers]?Id = @splat(null),
     /// The last safe area, for an `insets` event at each change.
     safe: geom.Insets = .{},
+    /// The height of the soft keyboard over the view, in logical pixels.
+    keyboard: i32 = 0,
+    last_keyboard: i32 = 0,
     /// The factor of `wm attributes -zoom`, and the scale of the screen.
     zoom: f32 = 1,
     screen_scale: f32 = 1,
@@ -160,6 +174,10 @@ pub const UIKit = struct {
     wins: std.ArrayListUnmanaged(*Win) = .empty,
     /// The folder of `tk appdata`.
     app_data: []const u8 = "",
+    /// The texts of the `commit` events. The first `handed` texts went
+    /// out with the last `poll`, and the next `poll` frees them.
+    texts: std.ArrayListUnmanaged([]u8) = .empty,
+    handed: usize = 0,
 
     /// Gives the backend of the scene of `run`. It fails before the first
     /// scene connects, or off the main thread.
@@ -178,6 +196,8 @@ pub const UIKit = struct {
     pub fn deinit(a: *UIKit) void {
         backend = null;
         if (a.app_data.len > 0) a.gpa.free(a.app_data);
+        for (a.texts.items) |t| a.gpa.free(t);
+        a.texts.deinit(a.gpa);
         a.wins.deinit(a.gpa);
         a.events.deinit(a.gpa);
         a.gpa.destroy(a);
@@ -253,6 +273,7 @@ pub const UIKit = struct {
         .appearance = vAppearance,
         .setZoom = vSetZoom,
         .setOrientation = vSetOrientation,
+        .textInput = vTextInput,
     };
 
     fn self(ptr: *anyopaque) *UIKit {
@@ -334,6 +355,10 @@ pub const UIKit = struct {
         send(ui_window, "setRootViewController:", .{controller});
         send(ui_window, "makeKeyAndVisible", .{});
         a.wins.append(a.gpa, w) catch {};
+        const center = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSNotificationCenter").?, "defaultCenter", .{});
+        for ([_]Id{ UIKeyboardWillChangeFrameNotification, UIKeyboardWillHideNotification }) |name| {
+            objc.call(fn (Id, Sel, Id, Sel, Id, ?Id) callconv(.c) void, center, "addObserver:selector:name:object:", .{ view, objc.sel("ztkKeyboard:"), name, null });
+        }
         if (a.wins.items.len == 1) startTestTaps(w);
         a.push(.{ .resize = .{ .window = &w.window, .size = size } });
         a.push(.{ .frame = .{ .window = &w.window, .time_us = nowUs() } });
@@ -351,6 +376,8 @@ pub const UIKit = struct {
         }
         send(w.link, "invalidate", .{});
         objc.release(w.link);
+        const center = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSNotificationCenter").?, "defaultCenter", .{});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, center, "removeObserver:", .{w.view});
         objc.setData(w.view, null);
         send(w.ui_window, "setHidden:", .{true});
         objc.release(w.ui_window);
@@ -432,12 +459,15 @@ pub const UIKit = struct {
 
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
         const a = self(ptr);
+        for (a.texts.items[0..a.handed]) |t| a.gpa.free(t);
+        a.texts.replaceRangeAssumeCapacity(0, a.handed, &.{});
         var n: u32 = 0;
         while (n < 256) : (n += 1) {
             if (CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, true) != run_handled_source) break;
         }
         try out.appendSlice(gpa, a.events.items);
         a.events.clearRetainingCapacity();
+        a.handed = a.texts.items.len;
     }
 
     // ---- Drawing ----
@@ -598,7 +628,12 @@ pub const UIKit = struct {
         const w = dataOf(view) orelse return;
         const rest = test_taps orelse return;
         var it = std.mem.tokenizeScalar(u8, rest, ' ');
-        const point = it.next() orelse return;
+        const point = it.next() orelse {
+            // After the last tap: the text of ZTK_TEST_TEXT, one second later.
+            test_text = if (std.c.getenv("ZTK_TEST_TEXT")) |t| std.mem.span(t) else null;
+            if (test_text != null) objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestText"), null, 1.0 });
+            return;
+        };
         const comma = std.mem.indexOfScalar(u8, point, ',') orelse return;
         // The points of UIKit, as a finger gives them, over the zoom.
         const x = (std.fmt.parseFloat(f32, point[0..comma]) catch return) / w.zoom;
@@ -614,6 +649,31 @@ pub const UIKit = struct {
         test_down = false;
         test_taps = rest[@min(rest.len, it.index)..];
         objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTap"), null, 0.3 });
+    }
+
+    /// The text of `ZTK_TEST_TEXT`, a hook of the tests: the parts between
+    /// `|` go to the view, one every 200 ms, through the methods of
+    /// `UIKeyInput` that the soft keyboard calls. `<BS>` is
+    /// `deleteBackward`, `<NL>` is a new line, and another part is the text
+    /// of `insertText:`.
+    var test_text: ?[]const u8 = null;
+
+    fn onTestText(view: Id, _: Sel) callconv(.c) void {
+        const rest = test_text orelse return;
+        if (rest.len == 0) return;
+        const end = std.mem.indexOfScalar(u8, rest, '|') orelse rest.len;
+        const part = rest[0..end];
+        test_text = rest[@min(rest.len, end + 1)..];
+        const pool = objc.Pool.push();
+        defer pool.pop();
+        if (std.mem.eql(u8, part, "<BS>")) {
+            send(view, "deleteBackward", .{});
+        } else {
+            const text = objc.nsString(if (std.mem.eql(u8, part, "<NL>")) "\n" else part);
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, view, "insertText:", .{text});
+            objc.release(text);
+        }
+        objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestText"), null, 0.2 });
     }
 
     /// The id of the finger `t`: its slot, or a free slot for a new finger.
@@ -632,9 +692,10 @@ pub const UIKit = struct {
         const e = objc.call(fn (Id, Sel) callconv(.c) UIEdgeInsets, w.view, "safeAreaInsets", .{});
         const z: f64 = w.zoom;
         const safe: geom.Insets = .{ .top = @intFromFloat(@ceil(e.top / z)), .right = @intFromFloat(@ceil(e.right / z)), .bottom = @intFromFloat(@ceil(e.bottom / z)), .left = @intFromFloat(@ceil(e.left / z)) };
-        if (std.meta.eql(safe, w.safe)) return;
+        if (std.meta.eql(safe, w.safe) and w.keyboard == w.last_keyboard) return;
         w.safe = safe;
-        w.owner.push(.{ .insets = .{ .window = &w.window, .safe = safe, .keyboard = 0 } });
+        w.last_keyboard = w.keyboard;
+        w.owner.push(.{ .insets = .{ .window = &w.window, .safe = safe, .keyboard = w.keyboard } });
     }
 
     // ---- The classes of the run time ----
@@ -659,6 +720,13 @@ pub const UIKit = struct {
         b.method("safeAreaInsetsDidChange", @ptrCast(&onSafeArea), "v@:");
         b.method("traitCollectionDidChange:", @ptrCast(&onTraits), "v@:@");
         b.method("ztkTestTap", @ptrCast(&onTestTap), "v@:");
+        b.method("ztkTestText", @ptrCast(&onTestText), "v@:");
+        b.method("ztkKeyboard:", @ptrCast(&onKeyboard), "v@:@");
+        b.method("canBecomeFirstResponder", @ptrCast(&onYes), "B@:");
+        b.method("hasText", @ptrCast(&onYes), "B@:");
+        b.method("insertText:", @ptrCast(&onInsertText), "v@:@");
+        b.method("deleteBackward", @ptrCast(&onDeleteBackward), "v@:");
+        _ = b.protocol("UIKeyInput");
         return b.finish();
     }
 
@@ -685,6 +753,67 @@ pub const UIKit = struct {
     fn onTraits(view: Id, _: Sel, _: ?Id) callconv(.c) void {
         const w = dataOf(view) orelse return;
         w.owner.push(.{ .appearance = .{ .window = &w.window } });
+    }
+
+    // ---- The soft keyboard ----
+
+    fn vTextInput(_: *anyopaque, win: *Window, on: bool, _: geom.Rect) void {
+        const w = winOf(win);
+        _ = objc.call(fn (Id, Sel) callconv(.c) bool, w.view, if (on) "becomeFirstResponder" else "resignFirstResponder", .{});
+    }
+
+    fn onYes(_: Id, _: Sel) callconv(.c) bool {
+        return true;
+    }
+
+    fn onInsertText(view: Id, _: Sel, text: Id) callconv(.c) void {
+        const w = dataOf(view) orelse return;
+        insertText(w, objc.utf8(text));
+    }
+
+    /// A new line is the key Return, for the bindings of an entry; other
+    /// text is a `commit`.
+    fn insertText(w: *Win, text: []const u8) void {
+        const a = w.owner;
+        if (std.mem.eql(u8, text, "\n")) return keyTap(w, 0xff0d, "\r");
+        const copy = a.gpa.dupe(u8, text) catch return;
+        a.texts.append(a.gpa, copy) catch {
+            a.gpa.free(copy);
+            return;
+        };
+        a.push(.{ .commit = .{ .window = &w.window, .text = copy } });
+    }
+
+    fn onDeleteBackward(view: Id, _: Sel) callconv(.c) void {
+        const w = dataOf(view) orelse return;
+        keyTap(w, 0xff08, "\x08");
+    }
+
+    /// A press and a release of a key with its keysym and text.
+    fn keyTap(w: *Win, keysym: u32, text: []const u8) void {
+        const t: u32 = @intCast(@divTrunc(nowUs(), 1000) & 0xffff_ffff);
+        var ev: event.Event = .{ .key = .{ .window = &w.window, .keysym = keysym, .keycode = 0, .pressed = true, .repeat = false, .mods = .{}, .time_ms = t } };
+        @memcpy(ev.key.text[0..text.len], text);
+        ev.key.text_len = @intCast(text.len);
+        w.owner.push(ev);
+        ev.key.pressed = false;
+        w.owner.push(ev);
+    }
+
+    /// The frame of the keyboard at the end of its animation, in the
+    /// coordinates of the screen: its height over the view is the
+    /// `keyboard` inset.
+    fn onKeyboard(view: Id, _: Sel, note: Id) callconv(.c) void {
+        const w = dataOf(view) orelse return;
+        const info = objc.call(fn (Id, Sel) callconv(.c) ?Id, note, "userInfo", .{}) orelse return;
+        const value = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, info, "objectForKey:", .{UIKeyboardFrameEndUserInfoKey}) orelse return;
+        const screen_rect = objc.call(fn (Id, Sel) callconv(.c) CGRect, value, "CGRectValue", .{});
+        const r = objc.call(fn (Id, Sel, CGRect, ?Id) callconv(.c) CGRect, view, "convertRect:fromView:", .{ screen_rect, null });
+        const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, view, "bounds", .{});
+        const hidden = objc.call(fn (Id, Sel) callconv(.c) Id, note, "name", .{});
+        const over = if (objc.call(fn (Id, Sel, Id) callconv(.c) bool, hidden, "isEqualToString:", .{UIKeyboardWillHideNotification})) 0 else @max(0, bounds.size.h - r.origin.y);
+        w.keyboard = @intFromFloat(@ceil(over / w.zoom));
+        safeEvent(w);
     }
 
     fn onBegan(view: Id, _: Sel, touches: Id, _: ?Id) callconv(.c) void {
