@@ -26,8 +26,10 @@ These three commands are the whole path. [Install](install.md) gives `ztk`, and 
 
 ```sh
 brew install beetlebugorg/tap/ztk
-ztk hello.tcl                          # a window
-ztk bundle -o Hello.app hello.tcl      # an app for the Finder and the Dock
+# A window:
+ztk hello.tcl
+# An app for the Finder and the Dock:
+ztk bundle -o Hello.app hello.tcl
 ```
 
 `hello.tcl` can be one line:

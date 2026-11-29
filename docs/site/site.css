@@ -328,6 +328,14 @@ figure.chart { margin: 0; }
   .shot .frame { min-height: 0; padding: 20px 16px; }
 }
 .prose img { display: block; max-width: min(100%, 480px); height: auto; margin: 8px 0 20px; border-radius: 10px; border: 1px solid var(--line); }
+/* The pages of a platform section (tools/build-docs.py, onpage). */
+.prose .pf h2 { border-top: 1px solid var(--line); padding-top: 28px; margin-top: 44px; }
+.prose .pf > p, .prose .pf > ul, .prose .pf > ol { max-width: 70ch; }
+.prose .onpage { margin: 8px 0 28px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); font-size: 14.5px; }
+.prose .onpage b { display: block; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); margin-bottom: 6px; }
+.prose .onpage ul { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin: 0; padding: 0; }
+.prose .onpage li { margin: 0; }
+.prose .onpage a { text-decoration: none; }
 /* A picture of a platform page (<!-- figure: -->): half its pixels, never wider than the text. */
 .prose .pfig { margin: 16px 0 28px; }
 .prose .pfig img { max-width: 100%; height: auto; margin: 0; }

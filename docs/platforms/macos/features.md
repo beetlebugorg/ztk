@@ -2,7 +2,7 @@
 
 This page shows the parts of macOS that a ztk script reaches: the Dock icon, an icon in the menu bar, the dialogs of macOS, drags with Finder, window tabs, and the full screen. Each part has a script that you can run with `ztk`.
 
-The commands of this page also exist on the other platforms. A command that has no effect there gives an error, so test the platform first with `ztk::has`:
+The commands of this page exist on each platform, and they give an error where they have no effect. Test the platform first with `ztk::has`:
 
 | Test | 1 on macOS when |
 |---|---|
@@ -15,19 +15,23 @@ The commands of this page also exist on the other platforms. A command that has 
 
 `ztk::taskbar` changes the Dock icon of the app. It shows a count, a progress bar over the icon, or a bounce that asks the user to look at the app:
 
-```tcl
-ztk::taskbar badge 3                  ;# a red badge with 3
-ztk::taskbar badge 0                  ;# no badge
-ztk::taskbar progress 0.4             ;# a bar along the bottom of the icon
-ztk::taskbar progress indeterminate   ;# a bar with no value
-ztk::taskbar progress none            ;# no bar
-ztk::taskbar attention                ;# one bounce
-ztk::taskbar attention -critical      ;# bounces until the app is active
-```
+| Command | The Dock icon |
+|---|---|
+| `ztk::taskbar badge 3` | A red badge with 3. |
+| `ztk::taskbar badge 0` | No badge. |
+| `ztk::taskbar progress 0.4` | A bar along the bottom of the icon. |
+| `ztk::taskbar progress indeterminate` | A bar with no value. |
+| `ztk::taskbar progress none` | No bar. |
+| `ztk::taskbar attention` | One bounce. |
+| `ztk::taskbar attention -critical` | Bounces until the app is active. |
 
 <!-- figure: macos-dock | The Dock icon of a ztk app with a red badge of 3 and a progress bar along its bottom | The Dock icon after `ztk::taskbar badge 3` and `ztk::taskbar progress 0.4`. -->
 
-macOS bounces the icon only while the app is not active. The Dock has no colors for a paused or a failed job, so `-state paused` and `-state error` show the bar with its value. This script shows the progress of a job of ten steps:
+macOS bounces the icon only while the app is not active. The Dock has no colors for a paused or a failed job, so `-state paused` and `-state error` show the bar with its value.
+
+### A job with a progress bar
+
+This script moves a progressbar in the window and the bar of the Dock icon together:
 
 ```tcl
 ttk::progressbar .p -maximum 10 -length 240
@@ -81,11 +85,18 @@ if {[ztk::has tray]} {
 }
 ```
 
-With `-template 1`, macOS draws the image in the colors of the menu bar: for a light bar, for a dark bar, and while the menu is open. Use a black image with an alpha channel. The icon is 18 points high. A tray with no `-image` shows the icon of the app.
+| Option | On macOS |
+|---|---|
+| `-template 1` | macOS draws the image in the colors of the menu bar: for a light bar, for a dark bar, and while the menu is open. Use a black image with an alpha channel. |
+| `-image` | The icon, 18 points high. With no image, the icon of the app. |
+| `-menu` | A click opens the menu. |
+| `-tooltip` | The text that shows when the pointer stays on the icon. |
 
 <!-- figure: macos-tray | The menu bar of macOS with the icon of a ztk app and its open menu: Open Notes and Quit | A menu bar icon with its menu. -->
 
-An icon with no `-menu` runs its `-command` instead. `%a` is the action: `click`, or `menu` for a right click or a click with Control. This script uses the image `dot` of the script above:
+### An icon with a command
+
+An icon with no `-menu` runs its `-command`. `%a` is the action: `click`, or `menu` for a right click or a click with Control. This script uses the image `dot` above:
 
 ```tcl
 if {[ztk::has tray]} {
@@ -95,7 +106,9 @@ if {[ztk::has tray]} {
 }
 ```
 
-For an app that runs only in the menu bar, with no Dock icon and no menu bar of its own, make the app with `--menu-bar-only`:
+### An app with no Dock icon
+
+An app that runs only in its menu bar icon has no Dock icon and no menu bar. Make it with `--menu-bar-only`:
 
 ```sh
 ztk bundle -o Sync.app --menu-bar-only sync.tcl
@@ -105,7 +118,7 @@ ztk bundle -o Sync.app --menu-bar-only sync.tcl
 
 ## The dialogs of macOS
 
-The file dialogs, the message box, and the color dialog of Tk are the dialogs of macOS.
+The dialogs of Tk are the dialogs of macOS:
 
 | Command | Dialog |
 |---|---|
@@ -115,7 +128,7 @@ The file dialogs, the message box, and the color dialog of Tk are the dialogs of
 | `tk_messageBox` | An alert of macOS, with the buttons of `-type`. |
 | `tk_chooseColor` | The color panel of macOS. |
 
-With `-parent`, a file dialog and a message box open as a sheet of the parent window, as in a Mac app. The command waits for the answer, as in Tk:
+With `-parent`, a file dialog and a message box open as a sheet of the parent window. The command waits for the answer, as in Tk:
 
 ```tcl
 ttk::button .open -text "Open..." -command {
@@ -135,7 +148,9 @@ pack .open .ask -side left -padx 10 -pady 20
 
 <!-- figure: macos-dialog-alert | An alert of macOS from tk_messageBox with a warning icon and the buttons No and Yes | `tk_messageBox -type yesno -icon warning`. -->
 
-The filters of `-filetypes` become the file types that the panel accepts. The default button of an alert is on the right, and Return chooses it. The color panel of macOS has no Cancel button, so `tk_chooseColor` gives the color of the panel when the user closes it.
+- The filters of `-filetypes` become the file types that the panel accepts.
+- The default button of an alert is on the right, and Return chooses it.
+- The color panel has no Cancel button. `tk_chooseColor` gives the color of the panel when the user closes it.
 
 ## Drags with Finder
 
@@ -148,7 +163,11 @@ tkdnd::drop_target register .drop {DND_Files DND_Text}
 bind .drop <<Drop>> {.drop configure -text "[llength %D] items"}
 ```
 
-`ztk::dnd drag` drags files or text out of a window, to Finder or to another app. Call it from a binding of `<B1-Motion>`. It waits until the drop, and it gives `copy`, `move`, or `none`:
+<!-- figure: macos-drop | A ztk window with the label "3 items" after a drop of three files from Finder | The label after a drop of three files from Finder. -->
+
+### Drag out of a window
+
+`ztk::dnd drag` drags files or text to Finder or to another app. Call it from a binding of `<B1-Motion>`. It waits until the drop, and it gives `copy`, `move`, or `none`:
 
 ```tcl
 set path [file normalize notes.txt]
@@ -191,12 +210,12 @@ The windows of one `-group` join one tab bar.
 
 ## The full screen and floating windows
 
-`wm attributes` puts a window in the full screen of macOS, a space of its own with the animation of the system, or keeps it above the windows of other apps:
+`wm attributes` puts a window in the full screen of macOS, a space of its own. It can also keep a window above the windows of other apps:
 
-```tcl
-wm attributes . -fullscreen 1    ;# the full screen
-wm attributes . -fullscreen 0    ;# back to a window
-wm attributes . -topmost 1       ;# above the windows of other apps
-```
+| Command | The window |
+|---|---|
+| `wm attributes . -fullscreen 1` | Goes to the full screen. |
+| `wm attributes . -fullscreen 0` | Comes back from the full screen. |
+| `wm attributes . -topmost 1` | Stays above the windows of other apps. |
 
 The green button of the title bar also puts the window in the full screen. The next page, [Limits](limits.md), lists what does not work on macOS.
