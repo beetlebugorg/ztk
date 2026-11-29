@@ -1215,7 +1215,10 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     const caps = Capability.parse(o.allow).?;
     if (caps & @backingInt(Capability.socket) != 0) try permissions.append(a, "android.permission.INTERNET");
 
+    // The Java classes of the listeners of the native views (`dexztk.zig`).
+    const dex_bytes = @import("bundle/dexztk.zig").bytes(a) catch return error.OutOfMemory;
     const opts: apk.Options = .{
+        .dex = dex_bytes,
         .label = app_name,
         .id = o.id orelse try defaultId(a, app_name),
         .version_name = o.version,
