@@ -35,7 +35,7 @@ The views have 16 points between them. A column longer than the screen scrolls, 
 
 | Error | When |
 |---|---|
-| `bad kind "KIND": must be button, label, stack, switch, or textfield` | `add` has another kind. |
+| `bad kind "KIND": must be button, datepicker, label, stack, switch, textfield, or textview` | `add` has another kind. |
 | `the screen is not on a navigation stack` | `push` or `pop` on a screen of no stack. |
 | `unknown option "-X": must be -title` | Another option. |
 

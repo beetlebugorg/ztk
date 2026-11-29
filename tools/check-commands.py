@@ -44,7 +44,7 @@ INTERNAL |= {f"ztk::wasm::{n}" for n in ("boot", "Call", "color", "command", "en
                                          "put_f64s", "put_str", "start", "str", "words")}
 # The classes that the Android backend lacks: they give `bad kind`, and
 # the page of ztk::android says so.
-INTERNAL |= {"ztk::android::TabScreen", "ztk::android::TextView", "ztk::android::TextInput", "ztk::android::TkScreen"}
+INTERNAL |= {"ztk::android::TabScreen", "ztk::android::TextView", "ztk::android::TextInput", "ztk::android::TkScreen", "ztk::android::DatePicker"}
 # The procs of the program `ztk code claude` (src/library/code_claude.tcl).
 INTERNAL_NS = ("ztk::priv::", "ztk::dialog::", "ztk::claude::", "ztk::wasm::glue::", "ztk::wasm::tk::")
 

@@ -33,6 +33,8 @@ pub const Kind = enum {
     label,
     button,
     @"switch",
+    /// A date picker (`UIDatePicker`).
+    datepicker,
     textfield,
     /// A text view of many lines (`textinput.zig`).
     textview,
@@ -52,7 +54,7 @@ pub const Kind = enum {
 
     /// A control: it has actions.
     pub fn isControl(k: Kind) bool {
-        return k == .button or k == .@"switch" or k == .textfield;
+        return k == .button or k == .@"switch" or k == .textfield or k == .datepicker;
     }
 };
 
@@ -130,6 +132,12 @@ pub fn make(kind: Kind, root: ?Id) Entry {
             e.obj = objc.call(fn (Id, Sel) callconv(.c) Id, b, "retain", .{});
         },
         .@"switch" => e.obj = objc.new(objc.class("UISwitch").?),
+        .datepicker => {
+            e.obj = objc.new(objc.class("UIDatePicker").?);
+            // UIDatePickerModeDate and UIDatePickerStyleCompact.
+            send(e.obj, "setDatePickerMode:", .{@as(isize, 1)});
+            send(e.obj, "setPreferredDatePickerStyle:", .{@as(isize, 2)});
+        },
         .textfield => {
             e.obj = objc.new(objc.class("UITextField").?);
             // UITextBorderStyleRoundedRect.

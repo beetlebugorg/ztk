@@ -118,6 +118,26 @@ $docView focus
 $docView tapAccessory 1
 check doc-textview {set ::docLabel} Done
 $docView destroy
+# A date picker.
+set picker [$s add datepicker -date 1798761600 -command {apply {{p} {set ::pickedDate [$p cget -date]}}}]
+check datepicker-date {$picker cget -date} 1798761600
+$picker invoke
+update
+check datepicker-command {set ::pickedDate} 1798761600
+$picker configure -mode time -style wheels
+check datepicker-mode {$picker cget -mode} time
+checkError datepicker-bad-mode {$picker configure -mode week} {bad mode "week": must be date, dateAndTime, or time}
+checkError datepicker-bad-style {$picker configure -style dial} {bad style "dial": must be *}
+checkError datepicker-bad-date {$picker configure -date soon} {expected a number of seconds but got "soon"}
+$picker destroy
+# The example of docs/commands/ios/datepicker.md.
+set docScreen [ztk::ios::Screen new -title Reminder]
+$docScreen add label -text "Water the plants on"
+set docPicker [$docScreen add datepicker -style inline -command {apply {{p} {set ::docDate [$p cget -date]}}}]
+$docPicker invoke
+update
+check doc-datepicker {string is integer -strict $::docDate} 1
+$docScreen destroy
 checkError focus-label {ztk::ios::_view focus [[ztk::ios::Label new] _handle]} {"*" is not a text field or a text view}
 checkError textview-font {$note configure -font huge} {bad font "huge": *}
 checkError textview-option {$note configure -placeholder x} {unknown option "-placeholder": must be *}

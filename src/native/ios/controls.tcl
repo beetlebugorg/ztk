@@ -32,6 +32,17 @@ oo::class create ztk::ios::Switch {
     }
 }
 
+# A date picker: a date, a time, or both, as a compact field that opens a
+# calendar, a calendar in the page, or wheels. -date is a number of
+# seconds since 1970, as clock seconds gives; a new picker shows the
+# current date. A change by the user runs -command.
+oo::class create ztk::ios::DatePicker {
+    superclass ztk::ios::Object
+    constructor {args} {
+        next datepicker [dict merge $::ztk::ios::viewOptions {-date {} -mode date -style compact -enabled 1 -command {}}] {-date} {*}$args
+    }
+}
+
 # The options and the methods of a text field and a text view: the row of
 # buttons over the keyboard, and the keyboard focus.
 namespace eval ztk::ios {

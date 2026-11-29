@@ -25,6 +25,7 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::ios::Label`](label.md) | class | | A text (`UILabel`). |
 | [`ztk::ios::Button`](button.md) | class | | A button (`UIButton`). |
 | [`ztk::ios::Switch`](switch.md) | class | | An on and off switch (`UISwitch`). |
+| [`ztk::ios::DatePicker`](datepicker.md) | class | | A picker of a date, a time, or both (`UIDatePicker`). |
 | [`ztk::ios::TextField`](textfield.md) | class | | A field of one line of text (`UITextField`). |
 | [`ztk::ios::TextView`](textview.md) | class | | A text of many lines (`UITextView`). |
 | [`ztk::ios::Stack`](stack.md) | class | | A row or a column of views (`UIStackView`). |
