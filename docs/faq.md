@@ -18,7 +18,7 @@ Linux with Wayland, Windows with Win32 and Direct3D 12 ([On Windows](windows.md)
 
 ## Why does my script fail with `invalid command name "open"`?
 
-The `ztk` program gives a script no file or network access. A script can read style sheets from its folder with `ztk::style load`. An app that embeds ztk can turn on capabilities of ztcl.
+The `ztk` program gives a script `file`, `channels`, and `clock` by default, so `open` works there. A program that embeds the ztk library gives a script only the capabilities that it turns on, and a script in the browser has no file access. An app from a URL has no capability. [Security](../SECURITY.md) has each default.
 
 ## Does it work with screen readers?
 
