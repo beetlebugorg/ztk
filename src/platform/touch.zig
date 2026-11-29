@@ -7,6 +7,13 @@
 //! first widget that scrolls, in Stage 2): a move of more than 12 pixels
 //! is a scroll and not a tap, and a fling starts at 250 pixels in each
 //! second and slows with a time constant of 0.35 seconds.
+//!
+//! `Fingers` does the same for the `touch` events of a phone backend
+//! (Android, iOS), which give a finger ID and logical pixels. The first
+//! finger down is the pointer until it ends. A `cancelled` finger (a
+//! gesture of the system, a call) ends as an `ended` one, with a release
+//! and a `leave`, so a grab and a press of a button end. The other
+//! fingers give no pointer events.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -116,7 +123,68 @@ pub const Touch = struct {
     }
 };
 
+/// The pointer of the first finger of the `touch` events.
+pub const Fingers = struct {
+    /// The ID of the finger that is the pointer, or null.
+    primary: ?u32 = null,
+    last: [2]f32 = .{ 0, 0 },
+
+    pub const TouchEvent = @FieldType(Event, "touch");
+
+    /// The pointer events of one `touch` event, in `out`: at most three.
+    pub fn feed(f: *Fingers, t: TouchEvent, out: *[3]Event) []Event {
+        const ms = t.time_ms;
+        switch (t.phase) {
+            .began => {
+                if (f.primary != null) return out[0..0];
+                f.primary = t.id;
+                f.last = .{ t.x, t.y };
+                out[0] = .{ .motion = .{ .window = t.window, .x = t.x, .y = t.y, .mods = .{}, .time_ms = ms } };
+                out[1] = .{ .button = .{ .window = t.window, .button = 1, .pressed = true, .x = t.x, .y = t.y, .mods = .{}, .time_ms = ms } };
+                return out[0..2];
+            },
+            .moved => {
+                if (f.primary != t.id) return out[0..0];
+                f.last = .{ t.x, t.y };
+                out[0] = .{ .motion = .{ .window = t.window, .x = t.x, .y = t.y, .mods = .{ .button1 = true }, .time_ms = ms } };
+                return out[0..1];
+            },
+            .ended, .cancelled => {
+                if (f.primary != t.id) return out[0..0];
+                f.primary = null;
+                // An end has the place of the last move.
+                out[0] = .{ .button = .{ .window = t.window, .button = 1, .pressed = false, .x = f.last[0], .y = f.last[1], .mods = .{ .button1 = true }, .time_ms = ms } };
+                out[1] = .{ .leave = .{ .window = t.window } };
+                return out[0..2];
+            },
+        }
+    }
+};
+
 const testing = std.testing;
+
+test "touch: the first finger is the pointer, a second finger gives no event, and a cancel ends the press" {
+    var win: Window = undefined;
+    var f: Fingers = .{};
+    var out: [3]Event = undefined;
+    const T = Fingers.TouchEvent;
+    var r = f.feed(T{ .window = &win, .id = 7, .phase = .began, .x = 10, .y = 20, .time_ms = 1 }, &out);
+    try testing.expectEqual(@as(usize, 2), r.len);
+    try testing.expect(r[0] == .motion and r[1] == .button and r[1].button.pressed);
+    r = f.feed(T{ .window = &win, .id = 8, .phase = .began, .x = 50, .y = 50, .time_ms = 2 }, &out);
+    try testing.expectEqual(@as(usize, 0), r.len);
+    r = f.feed(T{ .window = &win, .id = 8, .phase = .moved, .x = 55, .y = 55, .time_ms = 3 }, &out);
+    try testing.expectEqual(@as(usize, 0), r.len);
+    r = f.feed(T{ .window = &win, .id = 7, .phase = .moved, .x = 12, .y = 24, .time_ms = 4 }, &out);
+    try testing.expect(r.len == 1 and r[0].motion.mods.button1 and r[0].motion.x == 12);
+    r = f.feed(T{ .window = &win, .id = 7, .phase = .cancelled, .x = 0, .y = 0, .time_ms = 5 }, &out);
+    try testing.expect(r.len == 2 and !r[0].button.pressed and r[0].button.x == 12 and r[0].button.y == 24 and r[1] == .leave);
+    // The other finger does not become the pointer; a new finger does.
+    r = f.feed(T{ .window = &win, .id = 8, .phase = .ended, .x = 55, .y = 55, .time_ms = 6 }, &out);
+    try testing.expectEqual(@as(usize, 0), r.len);
+    r = f.feed(T{ .window = &win, .id = 9, .phase = .began, .x = 1, .y = 2, .time_ms = 7 }, &out);
+    try testing.expectEqual(@as(usize, 2), r.len);
+}
 
 fn drain(list: *std.ArrayListUnmanaged(Event)) void {
     list.clearRetainingCapacity();

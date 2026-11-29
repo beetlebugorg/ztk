@@ -82,7 +82,13 @@ fn apply(app: *App, a: Attrs, fixed: bool, base: FontDesc) FontDesc {
 /// bold`. Gives null for a value that is none of these.
 pub fn parse(app: *App, text: []const u8, base: FontDesc) ?FontDesc {
     const t = std.mem.trim(u8, text, " \t\n");
-    if (app.named_fonts.fonts.get(t)) |n| return apply(app, n.attrs, n.fixed, base);
+    if (app.named_fonts.fonts.get(t)) |n| {
+        // A named font with its own size follows the font scale of the
+        // system. With no size, it has the root size, which follows it too.
+        var d = apply(app, n.attrs, n.fixed, base);
+        if (n.attrs.size != null) d.size = @floatCast(d.size * app.font_scale);
+        return d;
+    }
     if (t.len > 0 and t[0] == '-') {
         const a = parseOptions(app, t) orelse return null;
         return apply(app, a, false, base);

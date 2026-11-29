@@ -64,6 +64,15 @@ pub const AppCommand = enum {
     quit,
 };
 
+pub const TouchPhase = enum { began, moved, ended, cancelled };
+
+/// The steps of the life of a mobile app. `foreground` and `background`
+/// come on Android and iOS. `surface_lost` and `surface_ready` come on
+/// Android when the system removes the surface of the window and
+/// gives a new one: the core draws each window in full after
+/// `surface_ready`.
+pub const Lifecycle = enum { foreground, background, surface_lost, surface_ready, low_memory, terminate };
+
 pub const Event = union(enum) {
     motion: struct { window: *Window, x: f32, y: f32, mods: Mods, time_ms: u32 },
     button: struct { window: *Window, button: u8, pressed: bool, x: f32, y: f32, mods: Mods, time_ms: u32 },
@@ -113,6 +122,23 @@ pub const Event = union(enum) {
     drop: struct { window: *Window, phase: DropPhase, x: f32 = 0, y: f32 = 0, files: []const u8 = "", text: []const u8 = "" },
     /// A command of the application menu. It can come with no window open.
     app_command: struct { window: ?*Window = null, command: AppCommand },
+    /// A finger on a touch screen (Android and iOS). `x` and `y` are
+    /// logical pixels of the window, as in `motion`. `id` stays the same
+    /// from `began` to `ended` or `cancelled`. The backend gives only these
+    /// events for a finger, and the core makes the pointer events of the
+    /// first finger (`touch.zig`).
+    touch: struct { window: *Window, id: u32, phase: TouchPhase, x: f32, y: f32, pressure: f32 = 1, time_ms: u32 },
+    /// A step of the life of the app on a phone. It has no window.
+    lifecycle: struct { window: ?*Window = null, state: Lifecycle },
+    /// The parts of the window under the bars of the system, a notch, or
+    /// rounded corners (`safe`), and the height of the part under the soft
+    /// keyboard, in logical pixels.
+    insets: struct { window: *Window, safe: geom.Insets, keyboard: i32 },
+    /// The input method deletes `before` characters (Unicode scalars)
+    /// before the insert cursor and `after` characters after it.
+    delete_surrounding: struct { window: *Window, before: u32, after: u32 },
+    /// The input method moves the insert cursor by `offset` characters.
+    cursor_move: struct { window: *Window, offset: i32 },
 
     /// The window of the event, or null for an `app_command` with no
     /// window. The pointer is never dereferenced by the caller when the

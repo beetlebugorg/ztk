@@ -204,6 +204,10 @@ pub const App = struct {
     virtual_events: std.ArrayListUnmanaged(bind.VirtualDef) = .empty,
     /// The input method: what the backend has, and the composition text.
     text_input: @import("textinput.zig").State = .{},
+    /// The finger that is the pointer, for the `touch` events of a phone.
+    fingers: @import("platform/touch.zig").Fingers = .{},
+    /// The font scale of the system (`Appearance.font_scale`).
+    font_scale: f64 = 1,
     /// The icons of `ztk::tray`.
     trays: @import("tray.zig").State = .{},
     /// The progress and the badge of `ztk::taskbar`.
@@ -591,6 +595,16 @@ pub const App = struct {
     /// each widget when the scheme changed.
     pub fn followSystem(app: *App) void {
         const a = app.platform.appearance() orelse return;
+        const scale: f64 = std.math.clamp(a.font_scale, 0.5, 4);
+        if (scale != app.font_scale) {
+            // The named fonts and the root size of the styles follow the
+            // size of text of the system. A size in a -font value stays.
+            app.font_scale = scale;
+            app.env.root_font_size = @floatCast(13 * scale);
+            app.styles.generation +%= 1;
+            if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+            for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+        }
         const same_accent = if (app.accent) |x| (if (a.accent) |y| x.r == y.r and x.g == y.g and x.b == y.b else false) else a.accent == null;
         app.accent = a.accent;
         if (!same_accent) {
@@ -1148,6 +1162,7 @@ pub const App = struct {
 
     pub fn handleEvent(app: *App, ev: event.Event) void {
         if (ev == .app_command) return app.appCommand(ev.app_command.command);
+        if (ev == .lifecycle) return app.lifecycle(ev.lifecycle.state);
         // A window that is gone has no events. Compare the pointer only.
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
         const top = app.topOfWindow(ev.window() orelse return) orelse return;
@@ -1165,7 +1180,19 @@ pub const App = struct {
             },
             .focus => |f| focus_mod.windowFocus(app, f.focused),
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
-            .motion, .button, .leave, .key, .scroll, .preedit, .commit => dispatch.handleIn(app, ev, top),
+            .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => dispatch.handleIn(app, ev, top),
+            .touch => |t| {
+                var out: [3]event.Event = undefined;
+                for (app.fingers.feed(t, &out)) |p| dispatch.handleIn(app, p, top);
+            },
+            .insets => |in| {
+                const st = app.wmOf(top);
+                if (std.meta.eql(st.insets, in.safe) and st.keyboard == in.keyboard) return;
+                st.insets = in.safe;
+                st.keyboard = in.keyboard;
+                app.virtualEvent(top, "Insets");
+            },
+            .lifecycle => {},
             .appearance => {
                 app.followSystem();
                 app.followMotion();
@@ -1177,6 +1204,31 @@ pub const App = struct {
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
             .app_command => {},
         }
+    }
+
+    /// Sends the virtual event `<<name>>` to a widget.
+    pub fn virtualEvent(app: *App, w: *Widget, name: []const u8) void {
+        if (!w.alive()) return;
+        const ev: bind.WidgetEvent = .{ .type = .virtual, .widget = w, .virtual = name, .serial = dispatch.nextSerial(app) };
+        bind.deliver(app, &ev);
+    }
+
+    /// A step of the life of a mobile app: a virtual event on `.`, and a
+    /// full draw of each window when the system gives a new surface.
+    pub fn lifecycle(app: *App, state: event.Lifecycle) void {
+        const name: ?[]const u8 = switch (state) {
+            .foreground => "AppForeground",
+            .background => "AppBackground",
+            .low_memory => "LowMemory",
+            .terminate => "AppTerminate",
+            .surface_lost => null,
+            .surface_ready => null,
+        };
+        if (state == .surface_ready or state == .foreground) {
+            if (app.root) |r| r.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+            for (app.tops.items) |t| t.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        }
+        if (name) |n| if (app.root) |r| app.virtualEvent(r, n);
     }
 
     /// Runs the `WM_DELETE_WINDOW` script of a toplevel, or destroys it.

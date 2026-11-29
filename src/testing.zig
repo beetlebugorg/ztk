@@ -80,6 +80,14 @@ pub const Harness = struct {
         _ = try h.eval(text);
     }
 
+    /// Like `init`, with a headless backend that has `textContext`, as a
+    /// phone backend with a soft keyboard.
+    pub fn initSoftKeyboard(h: *Harness) !void {
+        try h.init();
+        h.head.soft_keyboard = true;
+        h.app.platform = h.head.platform();
+    }
+
     /// Like `init`, with transitions on.
     pub fn initAnimated(h: *Harness) !void {
         h.render_mode = .inline_draw;

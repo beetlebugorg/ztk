@@ -350,7 +350,25 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             }
         },
         .preedit => |p| @import("textinput.zig").setPreedit(app, p.text, p.caret),
+        // The edits of a soft keyboard are presses of BackSpace, Delete,
+        // Left, and Right, so the bindings of the widget do them.
+        .delete_surrounding => |ds| {
+            pressKeys(app, ds.window, 0xff08, ds.before, root);
+            pressKeys(app, ds.window, 0xffff, ds.after, root);
+        },
+        .cursor_move => |m| pressKeys(app, m.window, if (m.offset < 0) 0xff51 else 0xff53, @abs(m.offset), root),
         else => {},
+    }
+}
+
+/// A press and a release of `sym`, `count` times, at most 4,096.
+fn pressKeys(app: *App, window: *@import("platform/platform.zig").Window, sym: u32, count: u32, root: *Widget) void {
+    var k: event.Event = .{ .key = .{ .window = window, .keysym = sym, .keycode = 0, .pressed = true, .repeat = false, .mods = .{}, .time_ms = 0 } };
+    for (0..@min(count, 4096)) |_| {
+        k.key.pressed = true;
+        handleIn(app, k, root);
+        k.key.pressed = false;
+        handleIn(app, k, root);
     }
 }
 
