@@ -53,7 +53,7 @@ The picker shows the date in the time zone and the calendar of the system, and `
 | Linux, X11 | No |
 | Web | No |
 | iOS | Yes |
-| Android | No: the class exists, and the backend of Android gives `bad kind "datepicker"`. |
+| Android | Yes, as [`ztk::android::DatePicker`](../android/datepicker.md). |
 | Headless | No: the namespace does not exist. |
 
 ## Example

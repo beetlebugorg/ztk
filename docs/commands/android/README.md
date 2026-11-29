@@ -26,6 +26,7 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::android::Label`](label.md) | class | | A text (`TextView`). |
 | [`ztk::android::Button`](button.md) | class | | A button (`Button`). |
 | [`ztk::android::Switch`](switch.md) | class | | An on and off switch (`Switch`). |
+| [`ztk::android::DatePicker`](datepicker.md) | class | | A picker of a date, a time, or both (`DatePicker`, `TimePicker`). |
 | [`ztk::android::TextField`](textfield.md) | class | | A field of one line of text (`EditText`). |
 | [`ztk::android::TextView`](textview.md) | class | | A text of many lines (`EditText`). |
 | [`ztk::android::Stack`](stack.md) | class | | A row or a column of views (`LinearLayout`). |
@@ -48,7 +49,6 @@ $OBJECT METHOD ?ARG ...?
 | `value for "-X" missing` | `configure` has an option with no value. |
 | `expected boolean value but got "X"` | A boolean option has another value. |
 | `bad kind "tkscreen": must be ...` | `ztk::android::TkScreen`: the class exists, and the backend of Android has no Tk screen. |
-| `bad kind "datepicker": must be ...` | `ztk::android::DatePicker`: the class exists, and the backend of Android has no date picker. |
 | `invalid command name "ztk::android::..."` | The program is not an app on Android. |
 
 ## Platforms

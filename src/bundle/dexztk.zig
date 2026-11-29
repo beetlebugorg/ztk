@@ -51,6 +51,8 @@ pub const What = enum(i16) {
     surface_destroyed,
     dialog_key,
     focus_change,
+    date_changed,
+    time_changed,
 };
 
 pub const listener = "Lorg/ztk/Listener;";
@@ -94,6 +96,8 @@ const hooks = [_]Hook{
     // The key of a dialog: its KeyEvent (the second object) and its key code.
     .{ .name = "onKey", .ret = "Z", .params = &.{ "Landroid/content/DialogInterface;", "I", "Landroid/view/KeyEvent;" }, .what = .dialog_key, .obj = 1 },
     .{ .name = "onFocusChange", .ret = "V", .params = &.{ "Landroid/view/View;", "Z" }, .what = .focus_change },
+    .{ .name = "onDateChanged", .ret = "V", .params = &.{ "Landroid/widget/DatePicker;", "I", "I", "I" }, .what = .date_changed },
+    .{ .name = "onTimeChanged", .ret = "V", .params = &.{ "Landroid/widget/TimePicker;", "I", "I" }, .what = .time_changed },
 };
 
 const interfaces = [_][]const u8{
@@ -114,6 +118,8 @@ const interfaces = [_][]const u8{
     "Landroid/view/SurfaceHolder$Callback;",
     "Landroid/content/DialogInterface$OnKeyListener;",
     "Landroid/view/View$OnFocusChangeListener;",
+    "Landroid/widget/DatePicker$OnDateChangedListener;",
+    "Landroid/widget/TimePicker$OnTimeChangedListener;",
 };
 
 /// The parameters of `fire` and `fireZ`: the id, what, an object, and a number.
