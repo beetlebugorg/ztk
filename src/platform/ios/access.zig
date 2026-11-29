@@ -10,7 +10,11 @@
 //!
 //! An element is an object of the run-time class `ZtkAccessElement`, a
 //! subclass of `UIAccessibilityElement` whose instance variable holds the
-//! id of its node. Its label is the name of the node, its value the text
+//! id of its node. The view keeps one element for each node id while the
+//! node lives, so VoiceOver keeps its place on an element across the
+//! changes of the screen; each call of `accessibilityElements` sets the
+//! label, the value, the traits, and the frame again, and drops the
+//! elements of the nodes that are gone. Its label is the name of the node, its value the text
 //! of an entry, and its traits come from the role (`traits`). Its frame
 //! is the rectangle of the node in points of the view: logical pixels
 //! times the zoom of the window. A double tap of VoiceOver calls
@@ -56,6 +60,14 @@ pub var resolve: ?*const fn (view: Id) ?Ctx = null;
 
 const CGRect = extern struct { x: f64, y: f64, w: f64, h: f64 };
 
+/// The element of each node id, +1 each. The key mixes the address of the
+/// view into the id.
+var cache: std.AutoHashMapUnmanaged(u64, Id) = .empty;
+
+fn keyOf(view: Id, id: u64) u64 {
+    return id ^ (@as(u64, @intFromPtr(view)) *% 0x9e3779b97f4a7c15);
+}
+
 /// The traits of UIKit for a role of `a11y.zig`.
 fn traits(n: plat.AccessNode) u64 {
     var t: u64 = 0;
@@ -98,26 +110,67 @@ pub fn elements(view: Id) ?Id {
     defer nodes.deinit(c.gpa);
     c.hook.call(c.hook.ctx, c.win, c.gpa, &nodes);
     const array = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableArray").?, "array", .{});
+    var live: std.AutoHashMapUnmanaged(u64, void) = .empty;
+    defer live.deinit(c.gpa);
     for (nodes.items) |n| {
         if (!isElement(n)) continue;
-        const e = make(view, c, n);
+        const key = keyOf(view, n.id);
+        live.put(c.gpa, key, {}) catch {};
+        const e = element(view, key, n.id, c.gpa) orelse continue;
+        update(e, c, n);
         objc.call(fn (Id, Sel, Id) callconv(.c) void, array, "addObject:", .{e});
-        objc.release(e);
     }
+    drop(view, &live);
     return array;
 }
 
-/// Makes the element of a node, +1.
-fn make(view: Id, c: Ctx, n: plat.AccessNode) Id {
+/// Frees the cached elements of `view` whose key is not in `live`, or all
+/// of them with no `live`.
+fn drop(view: Id, live: ?*const std.AutoHashMapUnmanaged(u64, void)) void {
+    var buf: [256]u64 = undefined;
+    var n: usize = 0;
+    var it = cache.iterator();
+    while (it.next()) |kv| {
+        const owner = objc.call(fn (Id, Sel) callconv(.c) ?Id, kv.value_ptr.*, "accessibilityContainer", .{});
+        const keep = if (live) |l| l.contains(kv.key_ptr.*) else false;
+        if (owner == view and !keep and n < buf.len) {
+            buf[n] = kv.key_ptr.*;
+            n += 1;
+        }
+    }
+    for (buf[0..n]) |k| if (cache.fetchRemove(k)) |kv| objc.release(kv.value);
+}
+
+/// Frees the elements of a view that closes.
+pub fn forget(view: Id) void {
+    drop(view, null);
+}
+
+/// The cached element of a node, or a new one.
+fn element(view: Id, key: u64, id: u64, gpa: std.mem.Allocator) ?Id {
+    if (cache.get(key)) |e| return e;
     const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, elementClass(), "alloc", .{});
     const e = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alloc, "initWithAccessibilityContainer:", .{view});
-    objc.setData(e, @ptrFromInt(@as(usize, @truncate(n.id)) | 1));
+    objc.setData(e, @ptrFromInt(@as(usize, @truncate(id)) | 1));
     send(e, "setIsAccessibilityElement:", .{true});
-    if (n.name.len > 0) setString(e, "setAccessibilityLabel:", n.name);
-    if (c.hook.value) |value| if (value(c.hook.ctx, c.win, n.id, c.gpa)) |v| {
-        defer c.gpa.free(v.text);
-        if (!v.password) setString(e, "setAccessibilityValue:", v.text);
+    cache.put(gpa, key, e) catch {
+        objc.release(e);
+        return null;
     };
+    return e;
+}
+
+/// Sets the label, the value, the traits, and the frame of an element.
+fn update(e: Id, c: Ctx, n: plat.AccessNode) void {
+    setString(e, "setAccessibilityLabel:", n.name);
+    var value: []const u8 = "";
+    var owned: ?[]u8 = null;
+    defer if (owned) |o| c.gpa.free(o);
+    if (c.hook.value) |f| if (f(c.hook.ctx, c.win, n.id, c.gpa)) |v| {
+        owned = v.text;
+        if (!v.password) value = v.text;
+    };
+    setString(e, "setAccessibilityValue:", value);
     objc.call(fn (Id, Sel, u64) callconv(.c) void, e, "setAccessibilityTraits:", .{traits(n)});
     const z: f64 = c.zoom;
     const r: CGRect = .{
@@ -127,7 +180,6 @@ fn make(view: Id, c: Ctx, n: plat.AccessNode) Id {
         .h = @as(f64, @floatFromInt(n.rect.h)) * z,
     };
     send(e, "setAccessibilityFrameInContainerSpace:", .{r});
-    return e;
 }
 
 /// The id of the node of an element. The low bit is always set, so the
@@ -157,17 +209,8 @@ fn activate(view: Id, id: usize) bool {
 /// VoiceOver follows the keyboard focus to the node `id`.
 pub fn focus(view: Id, id: u64) void {
     if (!UIAccessibilityIsVoiceOverRunning()) return;
-    const f = resolve orelse return;
-    const c = f(view) orelse return;
-    var nodes: std.ArrayListUnmanaged(plat.AccessNode) = .empty;
-    defer nodes.deinit(c.gpa);
-    c.hook.call(c.hook.ctx, c.win, c.gpa, &nodes);
-    for (nodes.items) |n| if (n.id == id and isElement(n)) {
-        const e = make(view, c, n);
-        defer objc.release(e);
-        UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, e);
-        return;
-    };
+    const e = cache.get(keyOf(view, id)) orelse return;
+    UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, e);
 }
 
 /// The hash of the nodes of the last frame, to see a change.
@@ -210,7 +253,7 @@ pub fn testDump(view: Id) void {
         const label = text(e, "accessibilityLabel");
         const value = text(e, "accessibilityValue");
         const t = objc.call(fn (Id, Sel) callconv(.c) u64, e, "accessibilityTraits", .{});
-        const r = objc.call(fn (Id, Sel) callconv(.c) CGRect, e, "accessibilityFrameInContainerSpace", .{});
+        const r = objc.callStruct(CGRect, e, "accessibilityFrameInContainerSpace");
         const line = std.fmt.bufPrint(&buf, "a11y: {s}|{s}|{d}|{d},{d},{d},{d}\n", .{ label, value, t, @as(i64, @intFromFloat(r.x)), @as(i64, @intFromFloat(r.y)), @as(i64, @intFromFloat(r.w)), @as(i64, @intFromFloat(r.h)) }) catch continue;
         _ = std.c.write(2, line.ptr, line.len);
         if (want.len > 0 and eql(label, want)) {
