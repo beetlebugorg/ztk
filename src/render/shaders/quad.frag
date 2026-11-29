@@ -2,7 +2,7 @@
 // The fragment shader of the quad renderer. It has the formulas of
 // src/render/renderer.zig, one function for each function there:
 // roundedDistance, boxCoverage, shadowCoverage, and gradientT. The pixel
-// center is gl_FragCoord.xy, which has the 0.5 already. The output color
+// center is gl_FragCoord.xy (scenePoint), which has the 0.5 already. The output color
 // is premultiplied, so that a box with a fill and a border blends in one
 // step. The blend is ONE and ONE_MINUS_SRC_ALPHA on the UNORM target. The
 // result equals "source over" of the CPU renderer.
@@ -24,6 +24,25 @@ layout(set = 0, binding = 0) uniform texture2D atlas;
 layout(set = 0, binding = 1) uniform texture2D images;
 
 layout(location = 0) out vec4 out_color;
+
+// The size of the scene and the quarter turns of the framebuffer
+// (src/render/vulkan.zig): a swapchain of Android has the transform of
+// the display, and the vertex shader turns the quads clockwise.
+layout(push_constant) uniform Push {
+    vec2 target;
+    uint rot;
+} pc;
+
+// The point of the scene of this fragment: gl_FragCoord with the turn
+// taken back. The sides of the scene are whole pixels, so the centers
+// keep their 0.5.
+vec2 scenePoint() {
+    vec2 f = gl_FragCoord.xy;
+    if (pc.rot == 1u) return vec2(f.y, pc.target.y - f.x);
+    if (pc.rot == 2u) return pc.target - f;
+    if (pc.rot == 3u) return vec2(pc.target.x - f.y, f.x);
+    return f;
+}
 
 float clamp01(float x) {
     return clamp(x, 0.0, 1.0);
@@ -87,7 +106,7 @@ float gradientT(vec2 p) {
 }
 
 void main() {
-    vec2 p = gl_FragCoord.xy;
+    vec2 p = scenePoint();
     if (p.x < f_clip.x || p.y < f_clip.y || p.x >= f_clip.x + f_clip.z || p.y >= f_clip.y + f_clip.w) discard;
     float opacity = f_params.w;
     if (f_kind == 0u) {

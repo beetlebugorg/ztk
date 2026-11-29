@@ -20,6 +20,7 @@ layout(location = 9) in uint a_kind;
 
 layout(push_constant) uniform Push {
     vec2 target;
+    uint rot;
 } pc;
 
 layout(location = 0) flat out vec4 f_rect;
@@ -44,7 +45,13 @@ void main() {
     hi = max(hi, lo);
     vec2 corner = vec2(float(gl_VertexIndex & 1), float(gl_VertexIndex >> 1));
     vec2 pos = mix(lo, hi, corner);
-    gl_Position = vec4(pos / pc.target * 2.0 - 1.0, 0.0, 1.0);
+    vec2 ndc = pos / pc.target * 2.0 - 1.0;
+    // A quarter turn clockwise for each step of rot (the transform of a
+    // swapchain of Android); with 0 the position is as before.
+    if (pc.rot == 1u) ndc = vec2(-ndc.y, ndc.x);
+    else if (pc.rot == 2u) ndc = -ndc;
+    else if (pc.rot == 3u) ndc = vec2(ndc.y, -ndc.x);
+    gl_Position = vec4(ndc, 0.0, 1.0);
     f_rect = a_rect;
     f_clip = a_clip;
     f_radii = a_radii;

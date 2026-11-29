@@ -4,11 +4,30 @@
 const std = @import("std");
 
 /// Compiles one shader with glslc and returns the SPIR-V file. A machine with no `glslc` needs the package `shaderc`.
-fn shader(b: *std.Build, stage: []const u8, src: []const u8, out: []const u8) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ "glslc", b.fmt("-fshader-stage={s}", .{stage}), "-o" });
+/// For an Android target it is the glslc of the NDK in ANDROID_NDK_HOME.
+fn shader(b: *std.Build, target: std.Build.ResolvedTarget, stage: []const u8, src: []const u8, out: []const u8) std.Build.LazyPath {
+    const run = b.addSystemCommand(&.{ glslc(b, target), b.fmt("-fshader-stage={s}", .{stage}), "-o" });
     const spv = run.addOutputFileArg(out);
     run.addFileArg(b.path(src));
     return spv;
+}
+
+/// The folder of the prebuilt tools of the NDK for this host, or null.
+fn ndkHost(b: *std.Build) ?[]const u8 {
+    return switch (b.graph.host.result.os.tag) {
+        .linux => "linux-x86_64",
+        .macos => "darwin-x86_64",
+        .windows => "windows-x86_64",
+        else => null,
+    };
+}
+
+fn glslc(b: *std.Build, target: std.Build.ResolvedTarget) []const u8 {
+    if (!target.result.abi.isAndroid()) return "glslc";
+    const ndk = b.graph.environ_map.get("ANDROID_NDK_HOME") orelse return "glslc";
+    const host = ndkHost(b) orelse return "glslc";
+    const exe = if (b.graph.host.result.os.tag == .windows) "glslc.exe" else "glslc";
+    return b.pathJoin(&.{ ndk, "shader-tools", host, exe });
 }
 
 const Protocol = struct { xml: []const u8, name: []const u8 };
@@ -48,7 +67,7 @@ const Config = struct { backends: []const u8, vulkan: bool, drop: []const u8 = "
 /// Windows build has it.
 fn fullConfig(t: std.Target) Config {
     // Android draws with the CPU renderer into the native window (ztk#305).
-    if (t.abi.isAndroid()) return .{ .backends = "android,headless", .vulkan = false };
+    if (t.abi.isAndroid()) return .{ .backends = "android,headless", .vulkan = true };
     return switch (t.os.tag) {
         .linux => .{ .backends = "wayland,direct,headless", .vulkan = true },
         .macos => .{ .backends = "appkit,headless", .vulkan = false },
@@ -255,8 +274,8 @@ pub fn build(b: *std.Build) void {
     const drop = splitDrop(b, b.option([]const u8, "drop", "The features of ztk and ztcl to leave out, separated by commas (docs/strip.md)") orelse "");
     const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl };
     const shaders: Shaders = .{
-        .vert = shader(b, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
-        .frag = shader(b, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),
+        .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
+        .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),
     };
 
     const main_ztk = addZtk(b, target, optimize, cfg, shaders, true);
@@ -427,14 +446,9 @@ fn androidLink(b: *std.Build, c: *std.Build.Step.Compile) void {
         c.step.dependOn(&b.addFail("an Android build needs the NDK: set ANDROID_NDK_HOME to its folder (NDK r28c or later)").step);
         return;
     };
-    const host = switch (b.graph.host.result.os.tag) {
-        .linux => "linux-x86_64",
-        .macos => "darwin-x86_64",
-        .windows => "windows-x86_64",
-        else => {
-            c.step.dependOn(&b.addFail("the NDK has no toolchain for this host").step);
-            return;
-        },
+    const host = ndkHost(b) orelse {
+        c.step.dependOn(&b.addFail("the NDK has no toolchain for this host").step);
+        return;
     };
     const triple = b.fmt("{s}-linux-android", .{@tagName(t.cpu.arch)});
     const sysroot = b.pathJoin(&.{ ndk, "toolchains", "llvm", "prebuilt", host, "sysroot" });

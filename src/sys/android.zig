@@ -167,3 +167,8 @@ pub const jni = struct {
 pub const ANDROID_LOG_INFO = 4;
 pub const ANDROID_LOG_ERROR = 6;
 pub extern fn __android_log_write(prio: c_int, tag: [*:0]const u8, text: [*:0]const u8) c_int;
+
+/// The longest value of a system property, with its 0 byte.
+pub const prop_value_max = 92;
+/// Reads a system property of bionic into `value`; gives its length, 0 when it is not set.
+pub extern fn __system_property_get(name: [*:0]const u8, value: *[prop_value_max]u8) c_int;

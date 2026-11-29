@@ -22,10 +22,19 @@
 //! - `onContentRectChanged` gives `insets`: the part of the window out of
 //!   the content rectangle, with the bottom as the soft keyboard.
 //!
-//! The drawing: the CPU renderer draws the scene into an image, and each
-//! frame copies it into the buffer of the native window (`RGBA_8888`)
-//! with `ANativeWindow_lock`. A frame comes at most each 16 ms while the
-//! core asks for one and the app draws.
+//! The drawing: at the first frame the backend opens Vulkan
+//! (`libvulkan.so`, at run time) with a surface of the native window, and
+//! each frame draws into its swapchain (`src/render/vulkan.zig`, with the
+//! turn of the display). When Vulkan does not open, or a Vulkan draw
+//! fails, the CPU renderer draws the scene into an image, and each frame
+//! copies it into the buffer of the native window (`RGBA_8888`) with
+//! `ANativeWindow_lock`. The system property `debug.ztk.renderer`
+//! (`auto`, `cpu`, or `vulkan`) forces a renderer at the start of the app;
+//! the log gets the renderer and the cause of the CPU path. The swapchain
+//! and the surface go away before the native window does, and come again
+//! with the next window. With `debug.ztk.stats` at 1, the log gets the
+//! time of the draw each 120 frames. A frame comes at most each 16 ms
+//! while the core asks for one and the app draws.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -38,7 +47,12 @@ const cpu = @import("../render/cpu.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Image = @import("../render/renderer.zig").Image;
 const rthread = @import("../render/thread.zig");
+const vk_on = @import("build_options").vulkan;
+const vulkan = if (vk_on) @import("../render/vulkan.zig") else @import("../render/vulkan_off.zig");
 const Platform = plat.Platform;
+
+/// The renderer that `debug.ztk.renderer` asks for.
+const Pref = enum { auto, cpu, vulkan };
 const Window = plat.Window;
 const Event = event.Event;
 
@@ -83,6 +97,16 @@ pub const Android = struct {
     last_frame_us: i64 = 0,
     atlas: Atlas,
     image: ?Image = null,
+    /// The Vulkan renderer, after the first frame that opened it.
+    gpu: ?*vulkan.Vulkan = null,
+    /// Vulkan did not open, or a draw failed: the CPU renderer draws.
+    gpu_off: bool = false,
+    pref: ?Pref = null,
+    /// The time of the draw (`debug.ztk.stats`): frames, sum, and most, in µs.
+    stats_on: bool = false,
+    stat_n: u32 = 0,
+    stat_sum: i64 = 0,
+    stat_max: i64 = 0,
     dark: bool = false,
     /// The root folder of the app, writable (`tk appdata`).
     app_data: []const u8 = "",
@@ -348,6 +372,8 @@ pub const Android = struct {
                 s.ack();
             },
             .window_destroyed => {
+                // The swapchain and the surface go before the window.
+                if (s.gpu) |v| v.detach();
                 if (s.native) |n| a.ANativeWindow_release(n);
                 s.native = null;
                 s.push(.{ .lifecycle = .{ .state = .surface_lost } });
@@ -494,6 +520,8 @@ pub const Android = struct {
 
     fn vDeinit(ptr: *anyopaque) void {
         const s = self(ptr);
+        if (s.gpu) |v| v.deinit();
+        s.gpu = null;
         if (s.image) |im| s.gpa.free(im.pixels);
         s.atlas.deinit();
         s.queue.deinit(s.gpa);
@@ -606,8 +634,83 @@ pub const Android = struct {
         return .{ .ctx = self(ptr), .draw = drawFrame };
     }
 
-    /// Draws the scene with the CPU renderer and copies it to the buffer
-    /// of the native window. It runs on the ztk thread (inline draws).
+    /// A system property, or "" when it is not set.
+    fn property(name: [*:0]const u8, buf: *[a.prop_value_max]u8) []const u8 {
+        const len = a.__system_property_get(name, buf);
+        return buf[0..@intCast(@max(len, 0))];
+    }
+
+    fn readPrefs(s: *Android) void {
+        var buf: [a.prop_value_max]u8 = undefined;
+        const r = property("debug.ztk.renderer", &buf);
+        s.pref = std.meta.stringToEnum(Pref, r) orelse .auto;
+        s.stats_on = std.mem.eql(u8, property("debug.ztk.stats", &buf), "1");
+    }
+
+    /// The CPU renderer draws from now on; the log gets the cause.
+    fn cpuPath(s: *Android, comptime fmt: []const u8, args: anytype) void {
+        s.gpu_off = true;
+        if (s.pref == .vulkan) {
+            std.log.err("renderer cpu: debug.ztk.renderer is vulkan, and " ++ fmt, args);
+        } else {
+            std.log.info("renderer cpu: " ++ fmt, args);
+        }
+    }
+
+    /// The Vulkan renderer with a surface of the window `n`, or null for the CPU path.
+    fn useGpu(s: *Android, n: *a.ANativeWindow) ?*vulkan.Vulkan {
+        if (!vk_on) {
+            if (!s.gpu_off) s.cpuPath("the build has no Vulkan renderer", .{});
+            return null;
+        }
+        if (s.gpu_off) return null;
+        if (s.pref == .cpu) {
+            s.cpuPath("debug.ztk.renderer is cpu", .{});
+            return null;
+        }
+        if (s.gpu == null) {
+            const exts = [_][*:0]const u8{ "VK_KHR_surface", "VK_KHR_android_surface" };
+            s.gpu = vulkan.Vulkan.init(s.gpa, .{ .library_name = "libvulkan.so", .instance_extensions = &exts, .swapchain = true }) catch |e| {
+                s.cpuPath("Vulkan: {s}: {s}", .{ @errorName(e), vulkan.reason() });
+                return null;
+            };
+            std.log.info("renderer vulkan: {s}", .{s.gpu.?.deviceName()});
+        }
+        const v = s.gpu.?;
+        if (!v.attached()) v.attachAndroid(n) catch |e| {
+            s.stopGpu(e);
+            return null;
+        };
+        return v;
+    }
+
+    /// Closes Vulkan after a failure: the CPU renderer draws the next frames.
+    fn stopGpu(s: *Android, e: anyerror) void {
+        s.cpuPath("Vulkan failed: {s}: {s}", .{ @errorName(e), vulkan.reason() });
+        if (s.gpu) |v| v.deinit();
+        s.gpu = null;
+    }
+
+    fn countFrame(s: *Android, t0: i64) void {
+        if (!s.stats_on) return;
+        const dt = s.nowUs() - t0;
+        s.stat_n += 1;
+        s.stat_sum += dt;
+        s.stat_max = @max(s.stat_max, dt);
+        if (s.stat_n < 120) return;
+        const mean = @as(f64, @floatFromInt(s.stat_sum)) / @as(f64, @floatFromInt(s.stat_n)) / 1000.0;
+        const most = @as(f64, @floatFromInt(s.stat_max)) / 1000.0;
+        const r = if (s.gpu != null) "vulkan" else "cpu";
+        const turns = if (s.gpu) |v| v.turns() else 0;
+        std.log.info("frames: {s}, {d} frames, draw {d:.2} ms mean, {d:.2} ms most, turns {d}", .{ r, s.stat_n, mean, most, turns });
+        s.stat_n = 0;
+        s.stat_sum = 0;
+        s.stat_max = 0;
+    }
+
+    /// Draws the scene with Vulkan into the swapchain of the native window,
+    /// or with the CPU renderer into the buffer of the window. It runs on
+    /// the ztk thread (inline draws).
     fn drawFrame(ctx: *anyopaque, frame: *const @import("../scene.zig").Frame) anyerror!void {
         const s: *Android = @ptrCast(@alignCast(ctx));
         for (frame.patches.items) |p| try s.atlas.applyPatch(p);
@@ -615,6 +718,12 @@ pub const Android = struct {
         if (s.paused) return;
         const sc = &frame.scene;
         if (sc.width == 0 or sc.height == 0) return;
+        if (s.pref == null) s.readPrefs();
+        const t0 = s.nowUs();
+        defer s.countFrame(t0);
+        if (s.useGpu(n)) |v| {
+            if (v.present(sc, &s.atlas)) |_| return else |e| s.stopGpu(e);
+        }
         const need = @as(usize, sc.width) * sc.height * 4;
         if (s.image == null or s.image.?.pixels.len != need or s.image.?.width != sc.width) {
             if (s.image) |im| s.gpa.free(im.pixels);
