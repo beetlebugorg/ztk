@@ -113,4 +113,33 @@ rlog=zig-out/ios-sim/run.txt
 ZTK_IOS_NO_OPEN=1 zig-out/bin/ztk --ios --device "$udid" tests/ios/run.tcl tests/ios/main.tcl >"$rlog" 2>&1
 grep -q "ztk-ios: run 1" "$rlog" || { echo "ios-sim.sh: ztk --ios gave no line of the script; the output:" >&2; cat "$rlog" >&2; exit 1; }
 grep "ztk-ios:" "$rlog"
+
+# The soft keyboard: a tap on the entry opens it, and ZTK_TEST_TEXT types
+# through the methods of UIKeyInput that the keyboard calls. Return moves
+# the focus away, and the keyboard closes.
+kapp=zig-out/ios-sim/ZtkKeys.app
+rm -rf "$kapp"
+zig-out/bin/ztk bundle -o "$kapp" --target "$target" --id org.ztk.keys tests/ios/keyboard.tcl
+xcrun simctl install "$udid" "$kapp"
+klog=zig-out/ios-sim/keyboard.txt
+SIMCTL_CHILD_ZTK_TEST_TAPS="200,140" SIMCTL_CHILD_ZTK_TEST_TEXT="hé|llo|<BS>|<BS>|y|<NL>" xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.keys >"$klog" 2>&1 &
+kpid=$!
+n=0
+until tr -d '\r' <"$klog" | grep -q "ztk-ios: keyboard 0$"; do
+    n=$((n + 1))
+    if [ "$n" -gt 30 ]; then
+        echo "ios-sim.sh: the keyboard did not open and close; the output:" >&2
+        cat "$klog" >&2
+        kill "$kpid" 2>/dev/null || true
+        exit 1
+    fi
+    sleep 1
+done
+xcrun simctl terminate "$udid" org.ztk.keys || true
+kill "$kpid" 2>/dev/null || true
+tr -d '\r' <"$klog" | grep "ztk-ios:"
+tr -d '\r' <"$klog" | grep -q "ztk-ios: keyboard [1-9]" || { echo "ios-sim.sh: no keyboard inset" >&2; exit 1; }
+for want in "ztk-ios: text héllo" "ztk-ios: text hél" "ztk-ios: return hély"; do
+    tr -d '\r' <"$klog" | grep -qx "$want" || { echo "ios-sim.sh: no line \"$want\"" >&2; exit 1; }
+done
 echo "simulator: $name ($udid), screenshot: $shot"

@@ -96,7 +96,8 @@ These times are times of the Mac. The Simulator draws Metal with the GPU of the 
 | The light or dark appearance, at the start and at each change | done. `tests/ios-robust.sh` checks `ztk::style scheme` after `simctl ui appearance dark`. |
 | No draws in the background | done |
 | A memory warning as `<<LowMemory>>` | done. `tests/ios-robust.sh` writes the file of `SIMULATOR_MEMORY_WARNINGS`, which libdispatch of the simulator watches, and the app must still run at the end. |
-| The soft keyboard and text input (`UITextInput`, `textContext`) | next |
+| The soft keyboard and typed text (`UIKeyInput`), and the keyboard as the `keyboard` inset | done. The keyboard opens when a text widget gets the focus and closes when it loses it. `tests/ios-sim.sh` taps an entry and types through `ZTK_TEST_TEXT`. |
+| The marked text of an input method, such as Japanese (`UITextInput`), and `textContext` for corrections | not yet. Android is in the same state. |
 | `wm attributes -orientation` and `-zoom`, `tk touchscreen`, and `tk appdata` | done. `tests/ios-sim.sh` taps a canvas in landscape at a zoom of 2 and checks the point of the finger, the press, and the release. |
 | The files of an app in a writable folder: `ztk bundle` lists them in `ztk.files`, and the program copies them to `Library/Application Support/app`, the folder of `tk appdata`, at each start | done |
 | The text system of the platform | not yet: `coretext.zig` uses `NSFont` of AppKit. The bundled fonts draw the text. |
