@@ -2,7 +2,8 @@
 # Builds the ztk program for the iOS Simulator, makes an app of
 # tests/ios/main.tcl with ztk bundle, installs the app in a simulator,
 # starts it, taps its button three times through ZTK_TEST_TAPS, and
-# saves a screenshot. It needs Xcode.
+# saves a screenshot, with the Metal renderer and with the CPU renderer.
+# It needs Xcode.
 # Usage: tests/ios-sim.sh [screenshot.png] [simulator name]
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
@@ -56,6 +57,28 @@ xcrun simctl io "$udid" screenshot "$shot" >/dev/null
 grep "ztk-ios:" "$log"
 xcrun simctl terminate "$udid" org.ztk.test || true
 kill "$pid" 2>/dev/null || true
+grep -q "ztk: renderer metal" "$log" || { echo "ios-sim.sh: the app did not draw with Metal" >&2; exit 1; }
+
+# The same app with the CPU renderer (ZTK_RENDERER=cpu).
+plog=zig-out/ios-sim/cpu.txt
+SIMCTL_CHILD_ZTK_RENDERER=cpu SIMCTL_CHILD_ZTK_TEST_TAPS="200,330 200,330 200,330" xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.test >"$plog" 2>&1 &
+ppid_=$!
+n=0
+until grep -q "ztk-ios: count 3" "$plog" 2>/dev/null; do
+    n=$((n + 1))
+    if [ "$n" -gt 30 ]; then
+        echo "ios-sim.sh: the app with the CPU renderer did not count to 3; the output:" >&2
+        cat "$plog" >&2
+        kill "$ppid_" 2>/dev/null || true
+        exit 1
+    fi
+    sleep 1
+done
+sleep 1
+xcrun simctl io "$udid" screenshot "${shot%.png}-cpu.png" >/dev/null
+xcrun simctl terminate "$udid" org.ztk.test || true
+kill "$ppid_" 2>/dev/null || true
+grep -q "ztk: renderer cpu: ZTK_RENDERER is cpu" "$plog" || { echo "ios-sim.sh: no line of the CPU renderer" >&2; exit 1; }
 
 # The canvas app turns to landscape at a zoom of 2. A tap at the point
 # (400, 200) of UIKit is the point (200, 100) of the canvas.

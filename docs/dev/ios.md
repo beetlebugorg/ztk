@@ -48,11 +48,30 @@ The iOS 27 SDK gives the stubs (`.tbd`) of libSystem, libobjc, and the framework
 
 The start code of Zig 0.17 makes a `std.Io.Threaded` for `main(init)`, and `Threaded` does not compile for iOS. On iOS, the parameter of `main` is `std.process.Init.Minimal`, and `uikit.run` starts `UIApplicationMain`. When the first scene connects, the scene delegate runs the body of the program from the run loop, with the `Io` of `ztcl.procio` (libc). The body ends the process with its exit code.
 
+## The renderer
+
+The backend draws with Metal: the render thread of the window draws each frame into a drawable of a `CAMetalLayer`, with the Metal renderer of macOS. When Metal does not start, or a draw fails, the CPU renderer of ztk draws the frame into an image, and the image becomes the contents of a plain `CALayer` above the Metal layer. The log on stderr says which renderer draws, and why the CPU renderer draws.
+
+Two environment variables are for tests. In the Simulator, `simctl launch` passes a variable with the prefix `SIMCTL_CHILD_`:
+
+- `ZTK_RENDERER` is `auto` (the default), `cpu`, or `metal`. With `metal`, the log line of the CPU path is an error.
+- `ZTK_STATS=1` writes the time of the draw on the render thread for each 120 frames: the mean and the most.
+
+The time of the draw of Lamplighter (`docs/toys/native/lamplighter.tcl`), the animated title screen, in the iPhone 18 Pro Simulator (2622 × 1206 pixels, landscape) on a Mac with Apple silicon, for 1,320 frames of each renderer:
+
+| Renderer | Mean | Most, after the first 120 frames |
+|---|---|---|
+| Metal | 3.6 to 3.8 ms | 5.3 ms |
+| CPU | 16.3 to 16.7 ms | 20.2 ms |
+
+These times are times of the Mac. The Simulator draws Metal with the GPU of the Mac, and the CPU renderer runs on the CPU of the Mac. A device has no measurement yet.
+
 ## The state
 
 | Part | State |
 |---|---|
 | A window that fills the scene, drawn with Metal | done |
+| The CPU renderer as the fallback of Metal, `ZTK_RENDERER`, `ZTK_STATS` | done ([The renderer](#the-renderer)) |
 | The frame clock (`CADisplayLink`) | done |
 | Each finger as a `touch` event, and the first finger as button 1 in the core | done. `tests/ios-sim.sh` taps a button three times through `ZTK_TEST_TAPS`, because `simctl` has no command for a touch. |
 | The scene states as `lifecycle` events | done |
