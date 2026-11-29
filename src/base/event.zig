@@ -51,6 +51,9 @@ pub const NativeEvent = enum {
     action,
     /// A change of the text of a text field.
     changed,
+    /// The screen left its navigation stack: the back button, a swipe
+    /// from the edge, or a pop.
+    closed,
 };
 
 pub const TrayAction = enum {

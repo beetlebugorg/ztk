@@ -16,7 +16,7 @@ proc ztk::ios::app {sub args} {
         return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"ztk::ios::app root ?object?\""
     }
     set obj [lindex $args 0]
-    if {![info object isa typeof $obj ztk::ios::Screen] && ![info object isa typeof $obj ztk::ios::NavigationStack]} {
+    if {![ztk::ios::_isScreen $obj] && ![info object isa typeof $obj ztk::ios::NavigationStack]} {
         return -code error -errorcode [list ZTK IOS NOTSCREEN $obj] "\"$obj\" is not a screen or a navigation stack"
     }
     ztk::ios::_view root [$obj _handle]
