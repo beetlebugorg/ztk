@@ -109,6 +109,7 @@ PAGES = [
     ("docs/windows.md", "windows/", "Guide", "On Windows"),
     ("docs/mobile.md", "mobile/", "Guide", "On phones"),
     ("docs/android.md", "android/", "Guide", "On Android"),
+    ("docs/ios.md", "ios/", "Guide", "On iOS"),
     ("docs/macos.md", "macos/", "Guide", "On macOS"),
     ("docs/embedding.md", "embedding/", "Guide", "Embed in Zig"),
     ("SECURITY.md", "security/", "Guide", "Security model"),
