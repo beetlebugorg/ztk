@@ -19,6 +19,31 @@ xcrun simctl launch booted org.ztk.Snake
 
 `tests/ios-sim.sh` does these steps for `tests/ios/main.tcl`, installs the app in the first iPhone simulator, starts it, waits for the line `ztk-ios: ready` of the script, taps its button three times through `ZTK_TEST_TAPS`, waits for the count of 3, and saves a screenshot. The `test-ios` job of CI runs it.
 
+## A device
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+zig build runtimes -Druntime-targets=aarch64-ios
+export ZTK_IOS_SIGN_IDENTITY=...   # an identity of `security find-identity -v -p codesigning`
+export ZTK_IOS_PROFILE=...         # a development profile (.mobileprovision) whose app ID matches --id
+zig-out/bin/ztk bundle -o Snake.ipa --id org.ztk.snake snake.tcl
+zig-out/bin/ztk bundle -o Snake.app --target aarch64-ios --id org.ztk.snake snake.tcl
+xcrun devicectl device install app --device DEVICE Snake.app
+```
+
+`--ios-identity` and `--ios-profile` give the same as the two variables. `ztk bundle` puts the profile in the app as `embedded.mobileprovision`, copies the entitlements of the profile with the application identifier of `--id` (a profile of `TEAM.*` matches each identifier), and signs the app with `codesign`. `-o Name.ipa` writes a zip of `Payload/Name.app`. With no identity, an app of `aarch64-ios` gets an ad hoc signature, which a device refuses.
+
+The iOS 27 SDK gives the stubs (`.tbd`) of libSystem, libobjc, and the frameworks for `arm64e` only. The linker of Zig accepts only a stub that names the target of the program, `arm64`. So the build of `aarch64-ios` makes copies of those eight stubs with `arm64-ios` added to their targets in `.zig-cache/ios-arm64-sdk/`, with a `libc.txt` that points to them. The copies are made from the SDK of the Xcode of the build computer, at each configure, and no file of the SDK is in the repository. The simulator build does not need them.
+
+## What needs a Mac
+
+| Step | A Mac | Linux or Windows |
+|---|---|---|
+| Build the ztk program for iOS (`zig build runtimes -Druntime-targets=...`) | yes, with Xcode for the iOS SDK | no: the build needs the iOS SDK |
+| `ztk bundle -o Name.app --target aarch64-ios-simulator` or `aarch64-ios` | yes, signed ad hoc or with an identity | the app folder, with a program built on a Mac (`--runner`), and no signature: `codesign` runs only on macOS. Not tested. |
+| `ztk bundle -o Name.ipa` | yes | no: it fails, because the .ipa needs `codesign` |
+| The Simulator, and an install on a device | yes, with Xcode | no |
+
 ## How it starts
 
 The start code of Zig 0.17 makes a `std.Io.Threaded` for `main(init)`, and `Threaded` does not compile for iOS. On iOS, the parameter of `main` is `std.process.Init.Minimal`, and `uikit.run` starts `UIApplicationMain`. When the first scene connects, the scene delegate runs the body of the program from the run loop, with the `Io` of `ztcl.procio` (libc). The body ends the process with its exit code.

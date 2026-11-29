@@ -151,6 +151,11 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     if (uikit_on) {
         const sdk = std.zig.system.darwin.getSdk(b.allocator, b.graph.io, &target.result) orelse
             @panic("the UIKit backend needs the iOS SDK of Xcode: set DEVELOPER_DIR to the Developer folder of Xcode");
+        if (target.result.abi != .simulator) {
+            const own = arm64Sdk(b, sdk);
+            ztk.addSystemFrameworkPath(.{ .cwd_relative = b.pathJoin(&.{ own, "System/Library/Frameworks" }) });
+            ztk.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ own, "usr/lib" }) });
+        }
         ztk.addSystemFrameworkPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "System/Library/Frameworks" }) });
         ztk.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/lib" }) });
         ztk.link_libc = true;
@@ -175,6 +180,57 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     };
 }
 
+/// The libraries and frameworks of the UIKit backend that the iOS SDK
+/// gives as text stubs (`.tbd`).
+const ios_stubs = [_][]const u8{
+    "usr/lib/libSystem.B.tbd",
+    "usr/lib/libobjc.A.tbd",
+    "System/Library/Frameworks/Foundation.framework/Foundation.tbd",
+    "System/Library/Frameworks/CoreFoundation.framework/CoreFoundation.tbd",
+    "System/Library/Frameworks/UIKit.framework/UIKit.tbd",
+    "System/Library/Frameworks/Metal.framework/Metal.tbd",
+    "System/Library/Frameworks/QuartzCore.framework/QuartzCore.tbd",
+    "System/Library/Frameworks/CoreGraphics.framework/CoreGraphics.tbd",
+};
+
+/// The iOS 27 SDK gives the stubs of the system for `arm64e-ios` only.
+/// The linker of Apple links an `arm64` program against them, and the
+/// linker of Zig accepts only a stub that names the target of the program.
+/// So the device build gets an SDK folder of its own in the cache, made
+/// when the build is configured: copies of the stubs with `arm64-ios`
+/// added to each list of targets, and the headers of the SDK. Gives the
+/// path of that folder.
+fn arm64Sdk(b: *std.Build, sdk: []const u8) []const u8 {
+    const io = b.graph.io;
+    // The configure step runs in the folder of build.zig.
+    const here = std.process.currentPathAlloc(io, b.allocator) catch @panic("no current folder");
+    const dir = b.pathJoin(&.{ here, ".zig-cache", "ios-arm64-sdk" });
+    const cwd = std.Io.Dir.cwd();
+    // The settings of the SDK, which the linker of Zig reads for its version.
+    const settings = cwd.readFileAlloc(io, b.pathJoin(&.{ sdk, "SDKSettings.json" }), b.allocator, .limited(1 << 20)) catch @panic("the iOS SDK has no SDKSettings.json");
+    cwd.createDirPath(io, dir) catch @panic("cannot make the folder of the iOS stubs");
+    cwd.writeFile(io, .{ .sub_path = b.pathJoin(&.{ dir, "SDKSettings.json" }), .data = settings }) catch @panic("cannot write SDKSettings.json");
+    for (ios_stubs ++ [_][]const u8{ "usr/lib/libSystem.tbd", "usr/lib/libobjc.tbd" }) |rel| {
+        const text = cwd.readFileAlloc(io, b.pathJoin(&.{ sdk, rel }), b.allocator, .limited(64 << 20)) catch continue;
+        const fixed = std.mem.replaceOwned(u8, b.allocator, text, "[ arm64e-ios,", "[ arm64-ios, arm64e-ios,") catch @panic("OOM");
+        const out = b.pathJoin(&.{ dir, rel });
+        cwd.createDirPath(io, std.fs.path.dirname(out).?) catch @panic("cannot make the folder of the iOS stubs");
+        cwd.writeFile(io, .{ .sub_path = out, .data = fixed }) catch @panic("cannot write an iOS stub");
+    }
+    const libc = b.fmt(
+        \\include_dir={0s}/usr/include
+        \\sys_include_dir={0s}/usr/include
+        \\crt_dir={1s}/usr/lib
+        \\msvc_lib_dir=
+        \\kernel32_lib_dir=
+        \\gcc_dir=
+        \\darwin_sdk_dir={1s}
+        \\
+    , .{ sdk, dir });
+    cwd.writeFile(io, .{ .sub_path = b.pathJoin(&.{ dir, "libc.txt" }), .data = libc }) catch @panic("cannot write libc.txt");
+    return dir;
+}
+
 /// The `ztk` program of one target.
 fn addProgram(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, strip: ?bool, shaders: Shaders) *std.Build.Step.Compile {
     const m = addZtk(b, target, optimize, cfg, shaders, false);
@@ -192,6 +248,11 @@ fn addProgram(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bui
     // Space after the load commands, for the code signature that
     // `ztk bundle --target` adds to a Mach-O file.
     if (target.result.os.tag == .macos) exe.headerpad_size = 0x1000;
+    // An iOS device: the libc of the SDK folder of `arm64Sdk`.
+    if (target.result.os.tag == .ios and target.result.abi != .simulator and m.libc) {
+        if (std.zig.system.darwin.getSdk(b.allocator, b.graph.io, &target.result)) |sdk|
+            exe.setLibCFile(.{ .cwd_relative = b.pathJoin(&.{ arm64Sdk(b, sdk), "libc.txt" }) });
+    }
     return exe;
 }
 

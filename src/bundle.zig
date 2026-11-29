@@ -70,6 +70,11 @@ pub const usage =
     \\  --sign-key FILE    the private key of that certificate: a PEM file with no
     \\                    password, with a P-256, P-384, or RSA key
     \\
+    \\  -o Name.ipa        an iOS app for a device (--target aarch64-ios), signed with
+    \\                    --ios-identity and --ios-profile
+    \\  --ios-identity ID  the code signing identity of an iOS app for a device, as
+    \\                    codesign names it (default: ZTK_IOS_SIGN_IDENTITY)
+    \\  --ios-profile FILE the provisioning profile of that app (default: ZTK_IOS_PROFILE)
     \\  -o Name.apk        an Android app, with --target aarch64-linux-android or
     \\                    x86_64-linux-android: the ztk runtime libztk.so of
     \\                    lib/ztk/runtime/TARGET/ (or --runner) and the scripts;
@@ -284,7 +289,7 @@ fn isIosTarget(target: []const u8) bool {
 /// as Name, Info.plist, ztk.conf, and the scripts and files in app/. On
 /// macOS, codesign signs it ad hoc, which the simulator accepts. A device
 /// needs the signature of a developer: that is the .ipa step (ztk#306).
-fn iosApp(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: bool) !u8 {
+fn iosApp(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: ?IosSign) !u8 {
     const cwd = Io.Dir.cwd();
     const runner_path = try runtimePath(io, a, target, "ztk", runner);
     const exe = cwd.readFileAlloc(io, runner_path, a, .limited(512 << 20)) catch |e| {
@@ -318,17 +323,129 @@ fn iosApp(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, t
     }
     try app.writeFile(io, .{ .sub_path = "ztk.files", .data = list.written() });
     try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosPlist(a, opts, std.mem.endsWith(u8, target, "-simulator")) });
-    if (!sign) return 0;
+    const how = sign orelse return 0;
     if (@import("builtin").os.tag != .macos) {
         try err.print("ztk bundle: an iOS app is signed with codesign on macOS; this app is not signed\n", .{});
         return 0;
     }
-    const r = std.process.run(a, io, .{ .argv = &.{ "codesign", "--force", "--sign", "-", out_path } }) catch |e| {
+    const identity = how.identity orelse {
+        // An ad hoc signature: the simulator accepts it, a device does not.
+        if (!std.mem.endsWith(u8, target, "-simulator")) try err.print("ztk bundle: the app has an ad hoc signature, which a device refuses: give --ios-identity and --ios-profile\n", .{});
+        return codesign(io, a, err, &.{ "codesign", "--force", "--sign", "-", out_path });
+    };
+    const profile_path = how.profile orelse {
+        try err.print("ztk bundle: --ios-identity needs --ios-profile\n", .{});
+        return 1;
+    };
+    const profile_bytes = cwd.readFileAlloc(io, profile_path, a, .limited(1 << 20)) catch |e| {
+        try err.print("ztk bundle: {s}: {s}\n", .{ profile_path, @errorName(e) });
+        return 1;
+    };
+    try app.writeFile(io, .{ .sub_path = "embedded.mobileprovision", .data = profile_bytes });
+    // The plist in the profile, which `security cms` reads from its CMS envelope.
+    const r = std.process.run(a, io, .{ .argv = &.{ "security", "cms", "-D", "-i", profile_path } }) catch |e| {
+        try err.print("ztk bundle: security cms: {s}\n", .{@errorName(e)});
+        return 1;
+    };
+    if (r.term != .exited or r.term.exited != 0) {
+        try err.print("ztk bundle: {s} is no provisioning profile\n", .{profile_path});
+        return 1;
+    }
+    const ents = profileEntitlements(a, r.stdout, opts.id) catch |e| {
+        try err.print("ztk bundle: {s}: {s}\n", .{ profile_path, switch (e) {
+            error.NoEntitlements => "the profile has no entitlements",
+            error.WrongAppId => "the application identifier of the profile does not match the bundle identifier (--id)",
+            else => @errorName(e),
+        } });
+        return 1;
+    };
+    const ents_path = try std.fmt.allocPrint(a, "{s}.entitlements", .{out_path});
+    try cwd.writeFile(io, .{ .sub_path = ents_path, .data = ents });
+    defer cwd.deleteFile(io, ents_path) catch {};
+    return codesign(io, a, err, &.{ "codesign", "--force", "--sign", identity, "--entitlements", ents_path, "--timestamp=none", out_path });
+}
+
+/// The signature of an iOS app: an identity of the keychain and the
+/// provisioning profile that allows it on a device. Null fields: an ad
+/// hoc signature.
+pub const IosSign = struct {
+    identity: ?[]const u8 = null,
+    profile: ?[]const u8 = null,
+};
+
+fn codesign(io: Io, a: std.mem.Allocator, err: *Io.Writer, argv: []const []const u8) !u8 {
+    const r = std.process.run(a, io, .{ .argv = argv }) catch |e| {
         try err.print("ztk bundle: codesign: {s}; the app is not signed\n", .{@errorName(e)});
-        return 0;
+        return 1;
     };
     if (r.term != .exited or r.term.exited != 0) {
         try err.print("ztk bundle: codesign failed: {s}", .{r.stderr});
+        return 1;
+    }
+    return 0;
+}
+
+/// The entitlements of the app, from the dictionary `Entitlements` of the
+/// plist of a provisioning profile. The `application-identifier` of the
+/// profile is the team prefix and a pattern: `PREFIX.*`, `PREFIX.org.x.*`,
+/// or `PREFIX.ID`. The app gets `PREFIX.ID` for its bundle identifier
+/// `id`, and an error when the pattern does not match `id`.
+pub fn profileEntitlements(a: std.mem.Allocator, plist_text: []const u8, id: []const u8) ![]u8 {
+    const key = "<key>Entitlements</key>";
+    const at = std.mem.indexOf(u8, plist_text, key) orelse return error.NoEntitlements;
+    const open = std.mem.indexOfPos(u8, plist_text, at + key.len, "<dict>") orelse return error.NoEntitlements;
+    // The end of the dictionary: the `</dict>` at depth 0.
+    var depth: usize = 0;
+    var k = open;
+    const end = while (k < plist_text.len) : (k += 1) {
+        if (std.mem.startsWith(u8, plist_text[k..], "<dict>")) depth += 1;
+        if (std.mem.startsWith(u8, plist_text[k..], "</dict>")) {
+            depth -= 1;
+            if (depth == 0) break k + "</dict>".len;
+        }
+    } else return error.NoEntitlements;
+    const dict = plist_text[open..end];
+    const app_key = "<key>application-identifier</key>";
+    const ak = std.mem.indexOf(u8, dict, app_key) orelse return error.NoEntitlements;
+    const so = (std.mem.indexOfPos(u8, dict, ak, "<string>") orelse return error.NoEntitlements) + "<string>".len;
+    const se = std.mem.indexOfPos(u8, dict, so, "</string>") orelse return error.NoEntitlements;
+    const value = dict[so..se];
+    const dot = std.mem.indexOfScalar(u8, value, '.') orelse return error.WrongAppId;
+    const pattern = value[dot + 1 ..];
+    const matches = if (std.mem.endsWith(u8, pattern, "*")) std.mem.startsWith(u8, id, pattern[0 .. pattern.len - 1]) else std.mem.eql(u8, pattern, id);
+    if (!matches) return error.WrongAppId;
+    return std.fmt.allocPrint(a,
+        \\<?xml version="1.0" encoding="UTF-8"?>
+        \\<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        \\<plist version="1.0">
+        \\{s}{s}.{s}{s}
+        \\</plist>
+        \\
+    , .{ dict[0..so], value[0..dot], id, dict[se..] });
+}
+
+/// Writes `Name.ipa`: a zip of `Payload/Name.app`, the signed app for a
+/// device.
+fn iosIpa(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: IosSign) !u8 {
+    if (@import("builtin").os.tag != .macos) {
+        try err.print("ztk bundle: an .ipa is signed with codesign, which runs only on macOS\n", .{});
+        return 1;
+    }
+    const work = try std.fmt.allocPrint(a, "{s}.d", .{out_path});
+    const cwd = Io.Dir.cwd();
+    cwd.deleteTree(io, work) catch {};
+    defer cwd.deleteTree(io, work) catch {};
+    const app_path = try std.fmt.allocPrint(a, "{s}/Payload/{s}.app", .{ work, opts.name });
+    const status = try iosApp(io, a, err, app_path, target, runner, opts, allow, tcl, files, sign);
+    if (status != 0) return status;
+    cwd.deleteFile(io, out_path) catch {};
+    const payload = try std.fmt.allocPrint(a, "{s}/Payload", .{work});
+    const r = std.process.run(a, io, .{ .argv = &.{ "ditto", "-c", "-k", "--keepParent", payload, out_path } }) catch |e| {
+        try err.print("ztk bundle: ditto: {s}\n", .{@errorName(e)});
+        return 1;
+    };
+    if (r.term != .exited or r.term.exited != 0) {
+        try err.print("ztk bundle: ditto failed: {s}", .{r.stderr});
         return 1;
     }
     return 0;
@@ -511,6 +628,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var runner: ?[]const u8 = null;
     var sign_cert: ?[]const u8 = null;
     var sign_key: ?[]const u8 = null;
+    var sign_identity: ?[]const u8 = null;
+    var profile: ?[]const u8 = null;
     var target: ?[]const u8 = null;
     var sign = true;
     var console = false;
@@ -522,7 +641,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const arg: []const u8 = args[i];
         const value: ?[]const u8 = if (i + 1 < args.len) args[i + 1] else null;
         if (try strip.parse(a, args, &i)) continue;
-        const slot: ?*?[]const u8 = if (std.mem.eql(u8, arg, "-o")) &output else if (std.mem.eql(u8, arg, "--target")) &target else if (std.mem.eql(u8, arg, "--name")) &name else if (std.mem.eql(u8, arg, "--id")) &id else if (std.mem.eql(u8, arg, "--icon")) &icon else if (std.mem.eql(u8, arg, "--runner")) &runner else if (std.mem.eql(u8, arg, "--sign-cert")) &sign_cert else if (std.mem.eql(u8, arg, "--sign-key")) &sign_key else null;
+        const slot: ?*?[]const u8 = if (std.mem.eql(u8, arg, "-o")) &output else if (std.mem.eql(u8, arg, "--target")) &target else if (std.mem.eql(u8, arg, "--name")) &name else if (std.mem.eql(u8, arg, "--id")) &id else if (std.mem.eql(u8, arg, "--icon")) &icon else if (std.mem.eql(u8, arg, "--runner")) &runner else if (std.mem.eql(u8, arg, "--sign-cert")) &sign_cert else if (std.mem.eql(u8, arg, "--sign-key")) &sign_key else if (std.mem.eql(u8, arg, "--ios-identity")) &sign_identity else if (std.mem.eql(u8, arg, "--ios-profile")) &profile else null;
         if (slot) |s| {
             s.* = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             i += 1;
@@ -572,6 +691,20 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             .sign = sign,
         });
     }
+    const ios_sign: IosSign = .{
+        .identity = sign_identity orelse env.get("ZTK_IOS_SIGN_IDENTITY"),
+        .profile = profile orelse env.get("ZTK_IOS_PROFILE"),
+    };
+    if (std.mem.endsWith(u8, out_path, ".ipa")) {
+        const tg = target orelse "aarch64-ios";
+        if (!std.mem.eql(u8, tg, "aarch64-ios")) return usageError(err, "ztk bundle: an .ipa is for the target aarch64-ios, and the target is {s}\n", .{tg});
+        if (ios_sign.identity == null or ios_sign.profile == null) return usageError(err, "ztk bundle: an .ipa needs --ios-identity and --ios-profile, or ZTK_IOS_SIGN_IDENTITY and ZTK_IOS_PROFILE\n", .{});
+        const base = std.fs.path.basename(out_path);
+        const app_name = name orelse base[0 .. base.len - 4];
+        if (app_name.len == 0) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
+        const opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version };
+        return iosIpa(io, a, err, out_path, tg, runner, opts, allow, tcl, files.items, ios_sign);
+    }
     const is_app = std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app");
     if (!is_app) {
         const tg = target orelse ztcl.buildnative.hostTarget();
@@ -600,7 +733,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only };
     if (target) |tg| if (isIosTarget(tg)) {
         if (icon != null) return usageError(err, "ztk bundle: --icon has no iOS form yet\n", .{});
-        return iosApp(io, a, err, out_path, tg, runner, opts, allow, tcl, files.items, sign);
+        if (ios_sign.identity != null and std.mem.endsWith(u8, tg, "-simulator")) return usageError(err, "ztk bundle: --ios-identity is for the device target aarch64-ios\n", .{});
+        return iosApp(io, a, err, out_path, tg, runner, opts, allow, tcl, files.items, if (sign) ios_sign else null);
     };
 
     // The program to copy: a macOS ztk.
@@ -931,6 +1065,30 @@ fn desktopFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const
     try cwd.writeFile(io, .{ .sub_path = entry_path, .data = try desktopEntry(a, program, name orelse program, icon != null) });
     try err.print("{s}\n", .{entry_path});
     return 0;
+}
+
+test "the entitlements of an iOS app come from its profile, with its bundle identifier" {
+    const tt = std.testing;
+    const profile =
+        \\<plist version="1.0"><dict><key>Name</key><string>x</string>
+        \\<key>Entitlements</key>
+        \\<dict>
+        \\    <key>application-identifier</key>
+        \\    <string>ABCDE12345.*</string>
+        \\    <key>get-task-allow</key>
+        \\    <true/>
+        \\</dict>
+        \\<key>TeamName</key><string>y</string></dict></plist>
+    ;
+    const ents = try profileEntitlements(tt.allocator, profile, "org.ztk.snake");
+    defer tt.allocator.free(ents);
+    try tt.expect(std.mem.indexOf(u8, ents, "<string>ABCDE12345.org.ztk.snake</string>") != null);
+    try tt.expect(std.mem.indexOf(u8, ents, "<key>get-task-allow</key>") != null);
+    try tt.expect(std.mem.indexOf(u8, ents, "TeamName") == null);
+    const exact = try std.mem.replaceOwned(u8, tt.allocator, profile, "ABCDE12345.*", "ABCDE12345.org.ztk.moon");
+    defer tt.allocator.free(exact);
+    try tt.expectError(error.WrongAppId, profileEntitlements(tt.allocator, exact, "org.ztk.snake"));
+    try tt.expectError(error.NoEntitlements, profileEntitlements(tt.allocator, "<plist/>", "org.ztk.snake"));
 }
 
 test "an iOS Info.plist names the program, the platform, and the orientations" {
