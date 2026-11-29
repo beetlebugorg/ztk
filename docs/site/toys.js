@@ -44,6 +44,8 @@ const KEYS = {
 };
 // The buttons of a standard gamepad: A, B, Start, and the d-pad.
 const PAD = { 0: "a", 1: "b", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" };
+// A touch screen: the cover says tap, and the touch buttons show.
+const coarse = matchMedia("(pointer: coarse)").matches;
 const quote = (s) => "{" + String(s).replace(/[{}\\]/g, "") + "}";
 
 class Game {
@@ -78,21 +80,35 @@ class Game {
     // The cover: the first click or Enter gives the game the keys.
     const cover = (this.cover = document.createElement("div"));
     cover.className = "toy-cover";
-    cover.innerHTML = `<button type="button" class="toy-go"><span aria-hidden="true">▶</span> <span class="toy-go-t">Click to play</span></button>
-<p class="toy-keys">Arrows or WASD move. Space or Z is A, X is B, Enter starts. Escape pauses.</p>`;
+    const keys = coarse ? "The pad under the game moves. A and B act. Pause stops the game."
+      : "Arrows or WASD move. Space or Z is A, X is B, Enter starts. Escape pauses.";
+    cover.innerHTML = `<button type="button" class="toy-go"><span aria-hidden="true">▶</span> <span class="toy-go-t">${this.playText()}</span></button>
+<p class="toy-keys">${keys}</p>`;
     view.appendChild(cover);
     cover.querySelector(".toy-go").addEventListener("click", (e) => { e.preventDefault(); this.grab(); });
-    // The touch buttons, inside the frame, for a touch screen.
+    // The touch buttons, for a touch screen: under the frame, or on the
+    // frame in a short landscape view (site.css). A touch on them gives
+    // the focus to no button, selects no text, and opens no menu.
     const touch = document.createElement("div");
     touch.className = "toy-touch";
     touch.setAttribute("aria-hidden", "true");
     const arrows = { up: "▲", left: "◀", right: "▶", down: "▼" };
     touch.innerHTML = `<span class="toy-dpad">${Object.entries(arrows).map(([k, t]) => `<button type="button" data-in="${k}">${t}</button>`).join("")}</span>
 <span class="toy-ab"><button type="button" data-in="b">B</button><button type="button" data-in="a">A</button></span>`;
-    view.appendChild(touch);
+    touch.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    touch.addEventListener("contextmenu", (e) => e.preventDefault());
+    // A mouse on a touch screen: the press keeps the focus in the game.
+    touch.addEventListener("mousedown", (e) => e.preventDefault());
     for (const b of touch.querySelectorAll("button")) {
       const k = b.dataset.in;
-      b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); this.press(k, true); });
+      b.tabIndex = -1;
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        // A press while the game is paused starts it.
+        if (!this.active) { this.grab(); return; }
+        b.setPointerCapture?.(e.pointerId);
+        this.press(k, true);
+      });
       for (const ev of ["pointerup", "pointercancel"]) b.addEventListener(ev, () => this.press(k, false));
     }
     // The bar under the frame: pause, sound, music, shake, and restart.
@@ -102,8 +118,10 @@ class Game {
 <button type="button" class="toy-fx" aria-pressed="false">Sound off</button>
 <button type="button" class="toy-music" aria-pressed="false">Music off</button>
 <button type="button" class="toy-calm" aria-pressed="false" title="Turns off the screen shake and the flashes">Shake on</button>
-<button type="button" class="toy-restart">Restart</button>`;
+<button type="button" class="toy-restart">Restart</button>
+<button type="button" class="toy-full-b" aria-pressed="false">Full screen</button>`;
     view.after(bar);
+    bar.before(touch);
     const set = (cls, on, a, b) => {
       const el = bar.querySelector(cls);
       el.textContent = on ? a : b;
@@ -114,7 +132,12 @@ class Game {
       set(".toy-music", prefs.music, "Music on", "Music off");
       set(".toy-calm", prefs.calm, "Shake off", "Shake on");
       set(".toy-pause", this.paused() || !this.active, "Play", "Pause");
+      set(".toy-full-b", this.isFull(), "Exit full screen", "Full screen");
     };
+    // The button keeps the game running: the click takes the focus, and
+    // grab() gives it back.
+    bar.querySelector(".toy-full-b").addEventListener("click", () => { this.setFull(!this.isFull()); this.grab(); });
+    for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => this.paint());
     bar.querySelector(".toy-fx").addEventListener("click", () => { prefs.fx = !prefs.fx; store.set("fx", prefs.fx ? "1" : "0"); sound.setFx(prefs.fx); this.paint(); });
     bar.querySelector(".toy-music").addEventListener("click", () => { prefs.music = !prefs.music; store.set("music", prefs.music ? "1" : "0"); sound.setMusic(prefs.music); this.paint(); });
     bar.querySelector(".toy-calm").addEventListener("click", () => { prefs.calm = !prefs.calm; store.set("calm", prefs.calm ? "1" : "0"); this.eval(`set ::toy(calm) ${prefs.calm ? 1 : 0}`); this.paint(); });
@@ -141,6 +164,40 @@ class Game {
   }
 
   paused() { return Boolean(this.demo?.paused); }
+
+  // Full screen. The Fullscreen API shows the figure of the game on the
+  // whole screen. Where the API is absent (Safari on an iPhone), the class
+  // toy-full is the fallback: a fixed box of the size of the viewport
+  // (site.css), and the browser keeps its own bars.
+  isFull() {
+    const el = document.fullscreenElement ?? document.webkitFullscreenElement;
+    return el === this.fig || this.fig.classList.contains("toy-full");
+  }
+
+  setFull(on) {
+    const fig = this.fig;
+    if (!on) {
+      if (fig.classList.contains("toy-full")) this.fallbackFull(false);
+      else if (document.fullscreenElement === fig) document.exitFullscreen?.();
+      else if (document.webkitFullscreenElement === fig) document.webkitExitFullscreen?.();
+      return;
+    }
+    const req = fig.requestFullscreen ?? fig.webkitRequestFullscreen;
+    const enabled = document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? false;
+    if (!req || !enabled) { this.fallbackFull(true); return; }
+    try {
+      const p = req.call(fig);
+      p?.catch?.(() => this.fallbackFull(true));
+    } catch { this.fallbackFull(true); }
+  }
+
+  fallbackFull(on) {
+    this.fig.classList.toggle("toy-full", on);
+    document.documentElement.classList.toggle("toy-full-page", on);
+    this.paint();
+  }
+
+  playText() { return coarse ? "Tap to play" : "Click to play"; }
 
   // The game gets the keys and runs.
   async grab() {
@@ -169,7 +226,7 @@ class Game {
     if (pause && this.demo && this.h) {
       this.demo.paused = true;
       this.cover.hidden = false;
-      this.cover.querySelector(".toy-go-t").textContent = "Paused. Click to play";
+      this.cover.querySelector(".toy-go-t").textContent = `Paused. ${this.playText()}`;
       sound.suspend(true);
     }
     if (this.view.contains(document.activeElement)) document.activeElement.blur();
@@ -179,7 +236,14 @@ class Game {
   key(e, down) {
     if (!this.active || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target !== this.input) return;
-    if (e.key === "Escape") { e.preventDefault(); this.release(true); return; }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      // Escape also ends the full screen of the fallback, as it ends the
+      // full screen of the API.
+      if (this.fig.classList.contains("toy-full")) this.fallbackFull(false);
+      this.release(true);
+      return;
+    }
     if (e.key === "p" || e.key === "P") { if (down) { e.preventDefault(); this.release(true); } return; }
     const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
     if (!k) return;

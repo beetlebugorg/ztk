@@ -14,6 +14,8 @@
 # poster in pixels) or, for a card, with the aspect ratio of the poster,
 # and its backing store must be the CSS size times devicePixelRatio. At
 # ratio 2 the image of the playground must equal the poster.
+# Last, tests/touch.mjs plays the games on two phone sizes with touch
+# events, in portrait, in landscape, and on the whole screen.
 # Use: tests/site.sh      (after: zig build wasm)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -154,6 +156,10 @@ done
 timeout 900 node "$root/tests/toy-keys.mjs" "$browser" "$work/profile-keys" "http://127.0.0.1:$port/toys/" \
     --enable-unsafe-webgpu --use-angle=vulkan --enable-features=Vulkan --use-vulkan=swiftshader \
     --disable-gpu-vsync --disable-frame-rate-limit || fail=1
+# The games on a phone, with the touch events of the DevTools protocol,
+# in portrait, in landscape, and on the whole screen.
+timeout 2400 node "$root/tests/touch.mjs" "$browser" "$work/profile-touch" "http://127.0.0.1:$port/" \
+    --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
 # The panel of Inspect: in view and off its widget, at three widths.
 timeout 180 node "$root/tests/inspect.mjs" "$browser" "$work/profile-inspect" "http://127.0.0.1:$port/widgets/basic/" \
     --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
