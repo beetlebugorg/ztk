@@ -186,8 +186,10 @@ proc ::toyhost::place {k} {
 }
 
 # Makes the game fill the screen: the largest zoom of the window at which
-# the game, at its requested size, fits inside the insets, with the game
-# in the middle (the padding of `.`). The touch buttons go in the margin.
+# the game, at its requested size, fits inside the insets with room for
+# the touch buttons on each side, with the game in the middle (the
+# padding of `.`). The buttons go in the margins and never cover the
+# game.
 proc ::toyhost::fit {} {
     variable zoom
     variable fitting 0
@@ -201,7 +203,10 @@ proc ::toyhost::fit {} {
     set rw [expr {[winfo reqwidth .] - 2 * [. cget -padx]}]
     set rh [expr {[winfo reqheight .] - 2 * [. cget -pady]}]
     if {$rw <= 1 || $rh <= 1 || $w <= 1 || $h <= 1} return
-    set nz [expr {min(($w - 2 * $sx) / double($rw), ($h - 2 * $sy) / double($rh))}]
+    # The width of the buttons on each side, at a zoom of 1: the d-pad and
+    # A and B are 160 pixels and a gap of 8 on each side.
+    set bw 176
+    set nz [expr {min(($w - 2 * ($sx + $bw)) / double($rw), ($h - 2 * $sy) / double($rh))}]
     set nz [expr {round(max(0.5, min(4.0, $nz)) * 100) / 100.0}]
     # A change below 0.02 is a rounding of the size: no new zoom, so a
     # resize cannot start a loop of fits.
@@ -217,10 +222,9 @@ proc ::toyhost::fit {} {
         . configure -padx $px -pady $py
     }
     # The buttons keep their size on the screen (1 / the zoom), or shrink
-    # to fit the margin beside the game, down to 60 percent of it. With
-    # no room, they go over the game.
-    set margin [expr {[. cget -padx] - ceil($sx / $zoom) - 8}]
-    set k [expr {max(min(1.0, $margin / 160.0), 0.6) / $zoom}]
+    # to the margin beside the game when the zoom is at its floor of 0.5.
+    set margin [expr {[. cget -padx] - ceil($sx / $zoom) - 16}]
+    set k [expr {max(min(1.0, $margin * $zoom / 160.0), 0.3) / $zoom}]
     variable built
     if {![info exists built] || abs($built - $k) > 0.01 || ![winfo exists .toyhost_pad]} {
         set built $k
