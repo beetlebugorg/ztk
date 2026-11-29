@@ -105,13 +105,53 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
     const conf_path = std.fs.path.join(arena, &.{ res, "ztk.conf" }) catch return null;
     const text = Io.Dir.cwd().readFileAlloc(io, conf_path, arena, .limited(1 << 16)) catch return null;
     const conf = parseConf(text) orelse return null;
-    const root = std.fs.path.join(arena, &.{ res, "app" }) catch return null;
+    const root = if (ios) iosCopy(io, arena, res) orelse return null else std.fs.path.join(arena, &.{ res, "app" }) catch return null;
     return .{
         .main = std.fs.path.join(arena, &.{ root, conf.main }) catch return null,
         .root = root,
         .allow = conf.allow,
         .tcl = conf.tcl,
     };
+}
+
+/// The folder of an iOS app is read-only, so the program copies the
+/// files of `app/` that `ztk.files` lists to `Library/Application
+/// Support/app` of the container, the folder of `tk appdata`, and runs
+/// them there. Gives that folder, or null when a copy fails.
+fn iosCopy(io: Io, arena: std.mem.Allocator, res: []const u8) ?[]const u8 {
+    const home = std.c.getenv("HOME") orelse return null;
+    const dest = std.fmt.allocPrint(arena, "{s}/Library/Application Support/app", .{std.mem.span(home)}) catch return null;
+    const list_path = std.fs.path.join(arena, &.{ res, "ztk.files" }) catch return null;
+    const list = Io.Dir.cwd().readFileAlloc(io, list_path, arena, .limited(1 << 20)) catch return null;
+    var lines = std.mem.tokenizeScalar(u8, list, '\n');
+    while (lines.next()) |rel| {
+        if (!safeRelative(rel)) continue;
+        const from = std.fs.path.join(arena, &.{ res, "app", rel }) catch return null;
+        const to = std.fs.path.join(arena, &.{ dest, rel }) catch return null;
+        const bytes = Io.Dir.cwd().readFileAlloc(io, from, arena, .limited(256 << 20)) catch return null;
+        writeWithLibc(arena, to, bytes) catch return null;
+    }
+    return dest;
+}
+
+/// Writes `bytes` to `path` with libc, and makes its folders. The `Io` of
+/// iOS has no functions that make a file or a folder.
+fn writeWithLibc(arena: std.mem.Allocator, path: []const u8, bytes: []const u8) !void {
+    var k: usize = 1;
+    while (std.mem.indexOfScalarPos(u8, path, k, '/')) |slash| : (k = slash + 1) {
+        const dir = try arena.dupeSentinel(u8, path[0..slash], 0);
+        if (std.c.mkdir(dir, 0o755) != 0 and std.c._errno().* != @backingInt(std.c.E.EXIST)) return error.MakeFolder;
+    }
+    const z = try arena.dupeSentinel(u8, path, 0);
+    const fd = std.c.open(z, .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = true }, @as(std.c.mode_t, 0o644));
+    if (fd < 0) return error.OpenFile;
+    defer _ = std.c.close(fd);
+    var off: usize = 0;
+    while (off < bytes.len) {
+        const n = std.c.write(fd, bytes[off..].ptr, bytes.len - off);
+        if (n <= 0) return error.WriteFile;
+        off += @intCast(n);
+    }
 }
 
 pub const Conf = struct { main: []const u8, allow: u32, tcl: TclVersion = TclVersion.host_default };
@@ -265,6 +305,18 @@ fn iosApp(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, t
     for (files[1..], names[1..]) |f, n| try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "app", n }));
     const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\n", .{ names[0], allow, tcl.version() });
     try app.writeFile(io, .{ .sub_path = "ztk.conf", .data = conf });
+    // The list of the files of app/, which the program copies to its data
+    // folder at the start (`iosCopy`).
+    var list: Io.Writer.Allocating = .init(a);
+    var app_dir = try app.openDir(io, "app", .{ .iterate = true });
+    defer app_dir.close(io);
+    var walker = try app_dir.walk(a);
+    defer walker.deinit();
+    while (try walker.next(io)) |entry| {
+        if (entry.kind != .file) continue;
+        try list.writer.print("{s}\n", .{entry.path});
+    }
+    try app.writeFile(io, .{ .sub_path = "ztk.files", .data = list.written() });
     try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosPlist(a, opts, std.mem.endsWith(u8, target, "-simulator")) });
     if (!sign) return 0;
     if (@import("builtin").os.tag != .macos) {

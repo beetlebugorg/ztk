@@ -56,4 +56,31 @@ xcrun simctl io "$udid" screenshot "$shot" >/dev/null
 grep "ztk-ios:" "$log"
 xcrun simctl terminate "$udid" org.ztk.test || true
 kill "$pid" 2>/dev/null || true
+
+# The canvas app turns to landscape at a zoom of 2. A tap at the point
+# (400, 200) of UIKit is the point (200, 100) of the canvas.
+capp=zig-out/ios-sim/ZtkCanvas.app
+rm -rf "$capp"
+zig-out/bin/ztk bundle -o "$capp" --target "$target" --id org.ztk.canvas tests/ios/canvas.tcl
+xcrun simctl install "$udid" "$capp"
+clog=zig-out/ios-sim/canvas.txt
+SIMCTL_CHILD_ZTK_TEST_TAPS="400,200" xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.canvas >"$clog" 2>&1 &
+cpid=$!
+n=0
+until grep -q "ztk-ios: release" "$clog" 2>/dev/null; do
+    n=$((n + 1))
+    if [ "$n" -gt 30 ]; then
+        echo "ios-sim.sh: the tap did not reach the canvas; the output:" >&2
+        cat "$clog" >&2
+        kill "$cpid" 2>/dev/null || true
+        exit 1
+    fi
+    sleep 1
+done
+grep "ztk-ios:" "$clog"
+xcrun simctl terminate "$udid" org.ztk.canvas || true
+kill "$cpid" 2>/dev/null || true
+for want in "ztk-ios: press 200 100" "ztk-ios: finger 0 200 100" "ztk-ios: release 200 100"; do
+    grep -q "$want" "$clog" || { echo "ios-sim.sh: no line \"$want\"" >&2; exit 1; }
+done
 echo "simulator: $name ($udid), screenshot: $shot"
