@@ -177,6 +177,12 @@ ztk --ios docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl \
     docs/toys/native/toyhost.tcl
 ```
 
+| Lamplighter | Skate Pond | Tin Moon |
+|---|---|---|
+| ![Lamplighter on an iPhone in landscape: a street at dusk with the title, the level, and the hints "Tap here: start" and "Tap a side: level"](site/shots/ios-toy-lamplighter.png) | ![Skate Pond on an iPhone in portrait: the frozen pond with the title and the level, and the bag, Undo, and Restart below it](site/shots/ios-toy-skatepond.png) | ![Tin Moon on an iPhone in landscape: a balloon under the moon, with the heat slider on the right](site/shots/ios-toy-tinmoon.png) |
+
+The pictures show the three games in the iOS Simulator, each made with the `ztk --ios` command above and its own game script. No game has a d-pad: each one reads the finger on its canvas. Skate Pond keeps the screen in portrait.
+
 On a touch screen, the host sets the orientation of the game with `-orientation`, and makes the game fill the screen with `-zoom` inside `tk insets`. Each game reads taps, swipes, and drags on its own canvas with the pointer bindings of Tk ([Touch](toys.md#touch)). For a game that does not read touch, the host puts a d-pad, A, B, and Start in the margins beside the game. Each finger holds its own button through `<<TouchBegan>>` and `<<TouchEnded>>`. The game keeps its saved state in `toy.save` in `tk appdata`.
 
 ## Limits

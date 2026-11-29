@@ -325,6 +325,7 @@ figure.chart { margin: 0; }
   .shot .frame { min-height: 0; padding: 20px 16px; }
 }
 .prose img { display: block; max-width: min(100%, 480px); height: auto; margin: 8px 0 20px; border-radius: 10px; border: 1px solid var(--line); }
+.prose td img { max-height: 480px; width: auto; margin: 4px 0; }
 
 /* Live snippets (assets/live.js): the code as an editor next to the running window. */
 .o { color: var(--accent); }
