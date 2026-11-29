@@ -20,7 +20,7 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | Renderer | Vulkan, or the CPU renderer | The CPU renderer |
 | Scale | The scale of the output, also fractional | `Xft.dpi` of the X resources divided by 96, also fractional |
 | Menus | Popup surfaces that can go past the window | Inside the window |
-| Clipboard | Yes | No |
+| Clipboard | Yes | Text (`CLIPBOARD`) |
 | Input methods | Yes (`text-input-v3`) | No |
 | Drags with other apps | Yes | No |
 | Tray, portal dialogs | Yes, with a session bus | No |

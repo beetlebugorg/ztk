@@ -15,7 +15,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 | Platform | Window and renderer | What the system gives a script | Reference |
 |---|---|---|---|
 | Linux, Wayland | The Wayland client of ztk, Vulkan into dma-bufs or the CPU renderer | The clipboard, drops and drags, tray icons, file dialogs through the portal, full screen, window icons, less motion | [Linux](platforms/linux/README.md) |
-| Linux, X11 | The X11 client of ztk with the CPU renderer, for a desktop with no Wayland compositor | One window for each toplevel, the keys, the pointer, and window icons. No clipboard, no popups, and no input method yet | [Linux features](platforms/linux/features.md#wayland-and-x11) |
+| Linux, X11 | The X11 client of ztk with the CPU renderer, for a desktop with no Wayland compositor | One window for each toplevel, the keys, the pointer, window icons, and the clipboard. No popups, and no input method yet | [Linux features](platforms/linux/features.md#wayland-and-x11) |
 | macOS 13 and later | AppKit and Metal, with live resize | Native menus and dialogs, Core Text with SF Pro, drops and drags, tray, the Dock menu and badge, window tabs, full screen | [macOS](platforms/macos/README.md) |
 | Windows 10 and 11 | Win32 and Direct3D 12 | Native menus and dialogs, DirectWrite with Segoe UI Variable, the Fluent look, drops and drags, tray, taskbar, jump list, global shortcuts | [Windows](platforms/windows/README.md) |
 | Android 10 and later | A native activity, with Vulkan or the CPU renderer | Touch and each finger, the life of the app, insets, orientation and zoom, `tk appdata`. No soft keyboard yet | [Android](platforms/android/README.md) |
@@ -32,7 +32,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 | `canvas postscript` | Gives an error. | [#181](https://github.com/beetlebugorg/ztk/issues/181) |
 | Rotated canvas text (`-angle`) | The option is stored, and the text renders level. | |
 | Tk in a child interpreter (`load {} Tk child`) | Not in ztk. One app has one Tk. | |
-| `selection` with other apps | The selection works inside the app only. The clipboard is the clipboard of the system on Windows, macOS, and Wayland, and local to the app on X11 and the web. | |
+| `selection` with other apps | The selection works inside the app only. The clipboard is the clipboard of the system on Windows, macOS, Wayland, and X11, and local to the app on the web. | |
 | `tk busy` | Keeps the busy mark of a window and does not block its input. | |
 | `tk fontchooser` | On Windows, `show` runs the font dialog of the system to its end, then sets `-font`, calls `-command` with the font, and sends `<<TkFontchooserFontChanged>>`. On the other platforms it keeps its options and shows no dialog. | [#57](https://github.com/beetlebugorg/ztk/issues/57) |
 | Bold monospace text | ztk has the regular face of JetBrains Mono only, so `{TkFixedFont 9 bold}` renders in the regular weight. | [#300](https://github.com/beetlebugorg/ztk/issues/300) |
