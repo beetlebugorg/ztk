@@ -2,16 +2,26 @@
 # Runs each game of docs/toys/ with its native host, docs/toys/native/toyhost.tcl,
 # in `ztk --headless`, as an app of the game does: the game script with
 # no change, then the host. The host gets the touch layout
-# (::toyhost::touch). The test checks that:
+# (::toyhost::touch). Each game reads touch on its own canvas
+# (toy(direct)), so the test checks that:
 #
 # - in a window of a phone in landscape (914x411 logical pixels, the
 #   emulator of Android at 2400x1080 and a density of 2.625) and of
 #   two tablets (1280x800 and 960x600, the screens of 2560x1600 and
-#   1920x1200 at a density of 2), the game fills the window (a zoom above
-#   1), and the d-pad, A and B, and Start are inside the window and beside
-#   the game, with no part over the game;
-# - a key, and two fingers at once (the right arrow and A), reach
-#   `toy_input` in order, with a press and a release each;
+#   1920x1200 at a density of 2), the host sets toy(touch), shows no
+#   touch buttons, and makes the game fill the window: a zoom above 1,
+#   and the game as wide or as high as the window;
+# - Skate Pond, the game that plays upright, also fills a phone and a
+#   tablet in portrait (411x914 and 800x1280) with its side panel under
+#   the pond;
+# - a key reaches `toy_input` with a press and a release;
+# - each gesture of each game, sent with `event generate` of the pointer
+#   events on its canvas, reaches the state of the game that it is for
+#   (docs/toys.md has the table of the gestures);
+# - the endless run of Lamplighter: a bot that taps at the taps of the
+#   generator passes 4,000 pixels on three seeds, a run with no tap ends
+#   in the water of the first gap, and the count of canvas items stays
+#   under 320;
 # - no background error happened;
 # - the main script of the app of the game (docs/toys/native/NAME.tcl)
 #   runs, with the keys only on a desktop.
@@ -28,13 +38,189 @@ trap 'rm -rf "$work"' EXIT
 # A Windows ztk reads Windows paths: cygpath gives them under Git Bash.
 native() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 host="$(native "$root/docs/toys/native/toyhost.tcl")"
-run() { timeout 60 "$ztk" --headless "$(native "$1")" 2>&1 | grep '^check: ' | tr -d '\r'; }
+# Each run starts with no saved state (toy.save in the current folder).
+run() { rm -f "$work/toy.save"; (cd "$work" && timeout 300 "$ztk" --headless "$(native "$1")") 2>&1 | grep '^check: ' | tr -d '\r'; }
 fail=0
+
+# A tap and a drag on the canvas c, in its own pixels.
+common='
+proc tapAt {c x y} {
+    update idletasks
+    event generate $c <ButtonPress-1> -x [expr {int($x)}] -y [expr {int($y)}]
+    event generate $c <ButtonRelease-1> -x [expr {int($x)}] -y [expr {int($y)}]
+}
+proc dragAt {c x0 y0 x1 y1} {
+    update idletasks
+    event generate $c <ButtonPress-1> -x $x0 -y $y0
+    for {set i 1} {$i <= 6} {incr i} {
+        event generate $c <B1-Motion> -x [expr {$x0 + ($x1 - $x0) * $i / 6}] -y [expr {$y0 + ($y1 - $y0) * $i / 6}]
+    }
+    event generate $c <ButtonRelease-1> -x $x1 -y $y1
+}
+proc stop {} { foreach id [after info] { after cancel $id } }
+'
+# The gestures of each game, as Tcl that prints "check: SIZE NAME VALUE"
+# lines, and the lines that the test wants.
+gestures_lamplighter='
+stop
+set c .nb.s0
+puts "check: $size title [set g(pick)]"
+tapAt $c 236 120
+puts "check: $size tap-middle-starts-run [set g(state)]"
+runStep
+tapAt $c 236 120
+runStep; runStep
+puts "check: $size tap-jumps [expr {$h(vy) < 0}]"
+tapAt $c 460 16
+puts "check: $size tap-pause [set g(paused)]"
+tapAt $c 300 120
+puts "check: $size tap-play-on [set g(paused)]"
+tapAt $c 460 16
+tapAt $c 60 120
+puts "check: $size tap-left-of-pause-is-title [set g(state)]"
+tapAt $c 60 120
+puts "check: $size tap-left-third-picks [set g(pick)]"
+tapAt $c 400 120
+puts "check: $size tap-right-third-picks [set g(pick)]"
+if {$size eq "914x411"} {
+    # The endless run: the bot taps at the taps of the generator.
+    set out {}
+    foreach seed {1 2 3} {
+        set toy(seed) $seed
+        runStart
+        set most 0
+        while {$g(state) eq "run" && $h(x) < 4000} {
+            if {[llength $run(taps)] && $h(x) >= [lindex $run(taps) 0] - 1} { set run(press) 1; set run(taps) [lrange $run(taps) 1 end] }
+            runStep
+            set most [expr {max($most, [llength [$c find all]])}]
+        }
+        lappend out "[set g(state)] [expr {$h(x) >= 4000}] [expr {$most < 320}]"
+    }
+    puts "check: $size bot-seeds-1-2-3 $out"
+    set toy(seed) 1
+    runStart
+    while {$g(state) eq "run"} runStep
+    puts "check: $size no-tap-ends [set g(state)] [expr {[$c itemcget msg -text] eq "The flame went out"}] [expr {$h(x) < 600}]"
+    # A seed gives the same street.
+    runStart; set a $run(pieces)
+    runStart; puts "check: $size seed-repeats [expr {$a eq $run(pieces)}]"
+    # Lantern Lane by touch: the hero walks, and one tap jumps onto the step.
+    set g(pick) 0; title; tapAt $c 236 120
+    set f 0; set tapped 0
+    while {$g(state) eq "play" && $f < 3000} {
+        if {$g(scene) == 1 && $h(x) >= 150 && !$tapped} { tapAt .nb.s1 200 150; set tapped 1 }
+        if {$g(freeze) > 0} { incr g(freeze) -1 } else step
+        incr f
+    }
+    puts "check: $size level-1-by-taps [set g(state)] auto [set g(auto)]"
+    start 0
+    set f 0
+    while {$g(state) eq "play" && $f < 9000} { if {$g(freeze) > 0} { incr g(freeze) -1 } else step; incr f }
+    puts "check: $size level-1-no-tap [set g(state)]"
+}
+'
+want_lamplighter='title run
+tap-middle-starts-run run
+tap-jumps 1
+tap-pause 1
+tap-play-on 0
+tap-left-of-pause-is-title title
+tap-left-third-picks 0
+tap-right-third-picks run'
+want_lamplighter_big='bot-seeds-1-2-3 {run 1 1} {run 1 1} {run 1 1}
+no-tap-ends runover 1 1
+seed-repeats 1
+level-1-by-taps clear auto 1
+level-1-no-tap night'
+gestures_skatepond='
+stop
+proc settle {} { while {$::sk(t) < 1 || [llength $::sk(route)] || $::sk(queue) ne ""} { tick; stop } }
+proc at {x y} { list [expr {($x + 0.5) * $::T}] [expr {($y + 0.5) * $::T}] }
+puts "check: $size tall [expr {[dict get [pack info .c] -side] eq "top"}]"
+tapAt .c {*}[at 6 4]
+puts "check: $size tap-middle-starts [set g(state)] [set g(level)]"
+# First Ice: a tap on the flag skates there in two pushes.
+tapAt .c {*}[at 9 7]
+puts "check: $size tap-square-route [set sk(route)] [llength [.c find withtag aim]]"
+settle
+puts "check: $size route-reaches-flag [set g(state)] [set g(moves)]"
+tapAt .c {*}[at 6 4]
+puts "check: $size tap-next [set g(state)] [set g(level)]"
+start 0
+# A tap near a square where the skater stops goes there.
+tapAt .c [expr {8.9 * $T}] [expr {1.5 * $T}]
+puts "check: $size tap-snaps [set sk(route)]"
+settle
+# A tap with no way gives a cross and no move.
+start 0
+tapAt .c {*}[at 5 4]
+puts "check: $size tap-no-way [llength [set sk(route)]] [llength [.c find withtag aim]] [set g(moves)]"
+dragAt .c 100 100 150 104
+settle
+puts "check: $size swipe-right [set sk(x)],[set sk(y)]"
+dragAt .c 150 104 100 104
+settle
+puts "check: $size swipe-left [set sk(x)],[set sk(y)]"
+event generate .side.act.undo <ButtonPress-1>
+puts "check: $size undo-label [set sk(x)],[set sk(y)] [set g(moves)]"
+event generate .side.act.again <ButtonPress-1>
+puts "check: $size restart-label [set sk(x)],[set sk(y)] [set g(moves)]"
+# A Plank: pick up the plank, slide down to the snow, and tap the water.
+start 3
+dragAt .c 100 100 150 100
+settle
+dragAt .c 150 100 150 160
+settle
+tapAt .c {*}[at 8 4]
+puts "check: $size tap-water-lays-plank [tile 8 4] [llength $bag]"
+'
+want_skatepond='tap-middle-starts play 0
+tap-square-route down right 1
+route-reaches-flag clear 2
+tap-next play 1
+tap-snaps right
+tap-no-way 0 2 0
+swipe-right 9,1
+swipe-left 1,1
+undo-label 9,1 1
+restart-label 1,1 0
+tap-water-lays-plank . 0'
+gestures_tinmoon='
+stop
+tapAt .c 210 120
+puts "check: $size tap-middle-starts [set g(state)]"
+set h0 $heat
+dragAt .c 200 180 200 120
+puts "check: $size drag-up-heats [expr {$heat - $h0 > 0.4}]"
+set h0 $heat
+dragAt .c 200 120 200 170
+puts "check: $size drag-down-cools [expr {$h0 - $heat > 0.3}]"
+tapAt .c 405 16
+puts "check: $size tap-pause [set g(paused)]"
+tapAt .c 200 120
+puts "check: $size tap-play-on [set g(paused)]"
+crash
+tapAt .c 210 120
+puts "check: $size tap-after-crash [set g(state)]"
+'
+want_tinmoon='tap-middle-starts play
+drag-up-heats 1
+drag-down-cools 1
+tap-pause 1
+tap-play-on 0
+tap-after-crash play'
+
 for game in "$root"/docs/toys/*.tcl; do
     name="$(basename "$game" .tcl)"
     got=""
     want=""
-    for size in 914x411 1280x800 960x600; do
+    sizes="914x411 1280x800 960x600"
+    [ "$name" = skatepond ] && sizes="$sizes 411x914 800x1280"
+    eval "gest=\$gestures_$name"
+    eval "gwant=\$want_$name"
+    for size in $sizes; do
+        w=${size%x*}; h=${size#*x}
+        tall=0; [ "$h" -gt "$w" ] && tall=1
         cat > "$work/$name-$size.tcl" <<EOF
 wm geometry . $size
 update
@@ -47,47 +233,40 @@ rename toy_input ::game_input
 proc toy_input {key state} { lappend ::log "\$key \$state"; ::game_input \$key \$state }
 source {$host}
 update
-# The game is between the paddings of .: each button is inside the
-# window and in a margin.
-proc layout {} {
-    set W [winfo width .]
-    set H [winfo height .]
-    set px [. cget -padx]
-    set ok 1
-    foreach {w side} {.toyhost_pad left .toyhost_ab right .toyhost_start right} {
-        set x0 [winfo x \$w]
-        set x1 [expr {\$x0 + [winfo width \$w]}]
-        set y0 [winfo y \$w]
-        set y1 [expr {\$y0 + [winfo height \$w]}]
-        if {\$x0 < 0 || \$y0 < 0 || \$x1 > \$W || \$y1 > \$H} {set ok "\$w outside"}
-        if {\$side eq "left" && \$x1 > \$px} {set ok "\$w over the game"}
-        if {\$side eq "right" && \$x0 < \$W - \$px} {set ok "\$w over the game"}
-    }
-    return \$ok
-}
-puts "check: $size zoom [expr {[wm attributes . -zoom] > 1}] layout [layout]"
+after 200 {set ::settled 1}
+vwait ::settled
+update
+set size $size
+# The game fills the window: as wide or as high as it, less 4 pixels.
+set ::test_w [winfo width .]; set ::test_h [winfo height .]
+set ::test_fills [expr {\$::test_w - 2 * [. cget -padx] >= \$::test_w - 4 || \$::test_h - 2 * [. cget -pady] >= \$::test_h - 4}]
+puts "check: $size touch \$toy(touch) pad [winfo exists .toyhost_pad] fills \$::test_fills zoom [expr {[wm attributes . -zoom] > 1}]"
 set ::log {}
 focus -force .
 event generate . <KeyPress-x>
 event generate . <KeyRelease-x>
-# A finger on the right arrow of the d-pad, and a second one on A.
-set p .toyhost_pad
-set a .toyhost_ab
-event generate \$p <<TouchBegan>> -data 1 -x [expr {int([winfo width \$p] * 0.8)}] -y [expr {[winfo height \$p] / 2}]
-event generate \$a <<TouchBegan>> -data 2 -x [expr {int([winfo width \$a] * 0.75)}] -y [expr {int([winfo height \$a] * 0.36)}]
-event generate \$a <<TouchEnded>> -data 2
-event generate \$p <<TouchEnded>> -data 1
 update
 puts "check: $size input \$::log"
+$common
+$gest
 puts "check: $size errors [llength \$::errors]"
 if {[llength \$::errors]} {puts "check: $size error [lindex \$::errors 0]"}
 exit
 EOF
         got="$got$(run "$work/$name-$size.tcl")
 "
-        want="${want}check: $size zoom 1 layout 1
-check: $size input {b press} {b release} {right press} {a press} {a release} {right release}
-check: $size errors 0
+        want="${want}check: $size touch 1 pad 0 fills 1 zoom 1
+check: $size input {b press} {b release}
+"
+        [ "$name" = skatepond ] && want="${want}check: $size tall $tall
+"
+        want="$want$(printf '%s\n' "$gwant" | sed "s/^/check: $size /")
+"
+        if [ "$name" = lamplighter ] && [ "$size" = 914x411 ]; then
+            want="$want$(printf '%s\n' "$want_lamplighter_big" | sed "s/^/check: $size /")
+"
+        fi
+        want="${want}check: $size errors 0
 "
     done
     # The main script of the app of the game, as `ztk bundle` runs it: on a
@@ -95,11 +274,11 @@ check: $size errors 0
     cat > "$work/$name-main.tcl" <<EOF
 source {$(native "$root/docs/toys/native/$name.tcl")}
 update
-puts "check: main [llength [info commands ::toyhost::start]] [winfo exists .toyhost_pad]"
+puts "check: main [llength [info commands ::toyhost::start]] [winfo exists .toyhost_pad] \$toy(touch)"
 exit
 EOF
     got="$got$(run "$work/$name-main.tcl")"
-    want="${want}check: main 1 0"
+    want="${want}check: main 1 0 0"
     if [ "$got" = "$want" ]; then
         echo "ok: $name"
     else

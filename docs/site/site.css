@@ -512,6 +512,10 @@ html.toy-full-page, html.toy-full-page body { overflow: hidden; }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
   .live-demo.toy:is(:fullscreen, .toy-full) { --pad: 0px; }
 }
+/* A game that reads touch on its own canvas (toy(direct)) has no touch
+   buttons, and its frame gets the whole screen. */
+.live-demo.toy.toy-direct .toy-touch { display: none; }
+.live-demo.toy.toy-direct:is(:fullscreen, .toy-full) { --pad: 0px; }
 /* The picker of the Toys page. */
 .toy-pick { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 8px 0 14px; }
 .toy-pick button { display: grid; gap: 6px; padding: 6px 6px 8px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--text-2); font: 600 14px/1.2 var(--sans); cursor: pointer; }

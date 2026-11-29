@@ -5,8 +5,10 @@
 // the game of the landing page at 390x844 (ratio 3) and 412x915 (ratio
 // 2.625), in portrait and then in landscape. For each game it checks:
 // the viewport tag, no horizontal scroll, a tap on the cover starts the
-// game, the touch buttons play it and leave its widget free, a tap goes
-// to the place under the finger, a drag on the window does not scroll
+// game, the page shows no touch buttons (each game reads touch on its
+// own canvas: toy(direct)), each gesture of the game reaches the state
+// that it is for (the table of docs/toys.md), a tap goes to the place
+// under the finger, a drag on the window does not scroll
 // or zoom the page, a long press opens no menu and selects no text, a
 // pinch does not zoom the page, the keyboard of the screen stays closed
 // in a game, and the backing store of the canvas has the size of the
@@ -14,11 +16,12 @@
 // game on the whole screen, with the Fullscreen API and, for Lamplighter
 // and the landing page, on a page with no Fullscreen API (the fallback
 // for Safari on an iPhone). In portrait and in landscape the frame must
-// be the largest box of 16 by 9 that fits, and the game must keep its
-// state. Then a pick of each game of the Toys page must show the count
-// of lines of that game. Last, the sign-in example of the playground
-// gets taps on its entry and a drag in portrait and in landscape, and
-// its window and its editor must fit the page.
+// be the largest box of 16 by 9 that fits, with no touch buttons, and
+// the game must keep its state. Then a pick of each game of the Toys
+// page must show the count of lines of that game. Last, the sign-in
+// example of the playground gets taps on its entry and a drag in
+// portrait and in landscape, and its window and its editor must fit the
+// page.
 // It prints one line for each check and
 // exits with 1 when a check fails. With `--shots DIR` it writes a
 // screenshot of each game in each view to DIR.
@@ -65,7 +68,7 @@ const check = (ok, text) => {
   console.log(`${ok ? "ok" : "FAIL"}: ${text}`);
   if (!ok) fail = 1;
 };
-const timer = setTimeout(() => { console.log("FAIL: the page did not finish in time"); child.kill(); process.exit(1); }, 1500000);
+const timer = setTimeout(() => { console.log("FAIL: the page did not finish in time"); child.kill(); process.exit(1); }, 2300000);
 if (shots) mkdirSync(shots, { recursive: true });
 const shot = async (name) => {
   if (!shots) return;
@@ -90,10 +93,10 @@ const drag = async (from, to, steps = 12, ms = 25) => {
 };
 
 const GAMES = [
-  { name: "lamplighter", url: "toys/?game=lamplighter", widget: ".nb", fallback: true },
-  { name: "skatepond", url: "toys/?game=skate-pond", widget: ".side.bag" },
-  { name: "tinmoon", url: "toys/?game=tin-moon", widget: ".side.heat" },
-  { name: "tinmoon-landing", url: "index.html", widget: ".side.heat", fallback: true },
+  { name: "lamplighter", url: "toys/?game=lamplighter", widget: ".nb", fallback: true, canvas: ".nb.s0", mid: [236, 120], first: "run" },
+  { name: "skatepond", url: "toys/?game=skate-pond", widget: ".side.bag", canvas: ".c", mid: [168, 126], first: "play" },
+  { name: "tinmoon", url: "toys/?game=tin-moon", widget: ".side.heat", canvas: ".c", mid: [210, 140], first: "play" },
+  { name: "tinmoon-landing", url: "index.html", widget: ".side.heat", fallback: true, canvas: ".c", mid: [210, 140], first: "play" },
 ];
 const DEVICES = [
   { name: "390x844", width: 390, height: 844, ratio: 3 },
@@ -145,20 +148,15 @@ const view = async (dev, landscape) => {
 
 // The checks that hold in each view: the fit, the place of a tap, and
 // the backing store.
-const viewChecks = async (tag, g, landscape = false) => {
+const viewChecks = async (tag, g) => {
   const vw = await value("innerWidth"), vh = await value("innerHeight");
   check((await value("document.documentElement.scrollWidth")) <= vw, `${tag}: no horizontal scroll (page width ${await value("document.documentElement.scrollWidth")}, viewport ${vw})`);
   await value(`${fig}.querySelector(".ld-view").scrollIntoView({ block: "center", behavior: "instant" })`);
   await wait(400);
   const v = await value(rect(`${fig}.querySelector(".ld-view")`));
   check(v.x >= -0.5 && v.x + v.w <= vw + 0.5 && v.h <= vh, `${tag}: the frame fits the viewport (${Math.round(v.w)}x${Math.round(v.h)} in ${vw}x${vh})`);
-  // The controls and the frame together fit the viewport.
-  const pad = await value(rect(`${fig}.querySelector(".toy-touch")`));
-  const top = Math.min(v.y, pad?.h ? pad.y : v.y), bottom = Math.max(v.y + v.h, pad?.h ? pad.y + pad.h : 0);
-  check(bottom - top <= vh, `${tag}: the frame and the touch buttons fit the viewport together (${Math.round(bottom - top)} of ${vh})`);
-  // In portrait the touch buttons go under the window.
-  const cv = await value(rect(`${fig}.querySelector(".ld-frame canvas")`));
-  if (!landscape) check(pad?.h > 0 && pad.y >= cv.y + cv.h - 0.5, `${tag}: the touch buttons do not cover the window (buttons at y ${pad ? Math.round(pad.y) : "none"}, window to y ${Math.round(cv.y + cv.h)})`);
+  // No touch buttons: the game reads touch on its canvas.
+  check(await noPad(), `${tag}: the page shows no touch buttons (${await padState()})`);
   // A tap goes to the place under the finger.
   const c = await value(rect(`${fig}.querySelector(".ld-frame canvas")`));
   await value(tcl("bind . <ButtonPress-1> {+set ::touchtest [list %X %Y]}; set ::touchtest {}"));
@@ -205,17 +203,16 @@ const fullTest = async (tag, g, dev, mode) => {
     await view(dev, landscape);
     const vw = await value("innerWidth"), vh = await value("innerHeight");
     const v = await value(rect(`${fig}.querySelector(".ld-view")`));
-    const pad = await value(rect(`${fig}.querySelector(".toy-touch")`));
     const bar = await value(rect(`${fig}.querySelector(".toy-controls")`));
     const inside = (r) => r && r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= vw + 0.5 && r.y + r.h <= vh + 0.5;
-    check(inside(v) && inside(pad) && inside(bar), `${t} ${o}: the frame, the touch buttons, and the bar fit the screen (frame ${Math.round(v.w)}x${Math.round(v.h)} at ${Math.round(v.x)},${Math.round(v.y)} in ${vw}x${vh})`);
+    check(inside(v) && inside(bar), `${t} ${o}: the frame and the bar fit the screen (frame ${Math.round(v.w)}x${Math.round(v.h)} at ${Math.round(v.x)},${Math.round(v.y)} in ${vw}x${vh})`);
     check(Math.abs(v.w / v.h - 16 / 9) < 0.02, `${t} ${o}: the frame keeps the aspect ratio 16:9 (${(v.w / v.h).toFixed(3)})`);
-    const top = Math.min(v.y, pad.y, bar.y), bottom = Math.max(v.y + v.h, pad.y + pad.h, bar.y + bar.h);
-    check(v.w >= vw - 2 || bottom - top >= vh - 4, `${t} ${o}: the frame is the largest that fits (width ${Math.round(v.w)} of ${vw}, height of the parts ${Math.round(bottom - top)} of ${vh})`);
-    if (!landscape) check(pad.y >= v.y + v.h - 0.5, `${t} ${o}: the touch buttons are under the frame`);
+    const top = Math.min(v.y, bar.y), bottom = Math.max(v.y + v.h, bar.y + bar.h);
+    check(v.w >= vw - 2 || bottom - top >= vh - 4, `${t} ${o}: the frame is the largest that fits, with no room kept for touch buttons (width ${Math.round(v.w)} of ${vw}, height of the parts ${Math.round(bottom - top)} of ${vh})`);
+    check(await noPad(), `${t} ${o}: no touch buttons (${await padState()})`);
     check(await value(tcl("set ::touchmark")) === "42" && await value(tcl("set g(level)")) === level, `${t} ${o}: the game keeps its state (level ${level})`);
     check(await value(on), `${t} ${o}: the game stays on the whole screen`);
-    await viewChecks(`${t} ${o}`, g, landscape);
+    await viewChecks(`${t} ${o}`, g);
     await shot(`${g.name}-${dev.name}-full-${mode === "API" ? "api" : "fallback"}-${o}`);
   }
   await value(`${fig}.querySelector(".toy-full-b").scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })`);
@@ -226,7 +223,7 @@ const fullTest = async (tag, g, dev, mode) => {
 };
 
 // Starts a game: a tap on the cover and a tap on A.
-const startGame = async (tag) => {
+const startGame = async (tag, g) => {
   await until(`Boolean(${fig}) && document.readyState === "complete"`);
   await value(`${fig}.scrollIntoView({ block: "center", behavior: "instant" })`);
   await wait(300);
@@ -234,9 +231,80 @@ const startGame = async (tag) => {
   await tap(go.x + go.w / 2, go.y + go.h / 2);
   if (!(await until(`Boolean(${fig}.ztkDemo?.h) && ${fig}.classList.contains("toy-active")`, 60000))) return false;
   await wait(1200);
-  const a = await value(rect(`${fig}.querySelector('.toy-touch [data-in="a"]')`));
-  await tap(a.x + a.w / 2, a.y + a.h / 2, 80);
-  return until(`${tcl("set g(state)")} === "play"`, 5000);
+  await tapGame(g.canvas, g.mid[0], g.mid[1]);
+  return until(`["play", "run"].includes(${tcl("set g(state)")})`, 5000);
+};
+
+// No touch buttons: the box of the buttons is not shown.
+const padState = () => value(`(() => { const p = ${fig}.querySelector(".toy-touch"); if (!p) return "none"; const r = p.getBoundingClientRect(); return getComputedStyle(p).display + " " + Math.round(r.width) + "x" + Math.round(r.height); })()`);
+const noPad = () => value(`(() => { const p = ${fig}.querySelector(".toy-touch"); return !p || (getComputedStyle(p).display === "none" && p.getBoundingClientRect().height === 0); })()`);
+// A point of a canvas of the game, in its own pixels, in CSS pixels of
+// the viewport.
+const gamePoint = async (canvas, x, y) => {
+  const b = await value(widgetBox(canvas));
+  const k = b.w / Number(await value(tcl(`winfo width ${canvas}`)));
+  return [b.x + x * k, b.y + y * k];
+};
+const tapGame = async (canvas, x, y, hold = 60) => { const [px, py] = await gamePoint(canvas, x, y); await tap(px, py, hold); };
+const dragGame = async (canvas, x0, y0, x1, y1) => drag(await gamePoint(canvas, x0, y0), await gamePoint(canvas, x1, y1));
+const tclNum = async (script) => Number(await value(tcl(script)));
+
+// The gestures of each game (docs/toys.md), with the touch events of
+// the protocol on its canvas. The game is on its first level or run.
+const gestures = async (tag, g) => {
+  if (g.name === "lamplighter") {
+    // A tap jumps: the hero leaves the ground.
+    await until(`${tcl("set h(ground)")} === "1"`, 3000);
+    const y0 = await tclNum("set h(y)");
+    await tapGame(".nb.s0", 236, 140, 40);
+    await until(`${tcl("set h(y)")} < ${y0 - 4}`, 20000);
+    check((await tclNum("set h(y)")) < y0 - 4, `${tag}: a tap on the street jumps (y ${y0} to ${await tclNum("set h(y)")})`);
+    check(await value(tcl("set g(auto)")) === "1", `${tag}: the hero walks by itself`);
+    // The hero walks 1.7 pixels or more in each frame. A loaded host can
+    // draw few frames in a second, so the check counts frames.
+    const x0 = await tclNum("set h(x)"), f0 = await tclNum("set g(frames)"), t0 = Date.now();
+    await until(`${tcl("set g(frames)")} - ${f0} >= 12 || ${tcl("set g(state)")} !== "run"`, 30000);
+    const x1 = await tclNum("set h(x)"), f1 = await tclNum("set g(frames)"), t1 = Date.now();
+    check(f1 > f0 && x1 - x0 >= 1.6 * (f1 - f0), `${tag}: the street goes on with no input (x ${x0.toFixed(0)} to ${x1.toFixed(0)} in ${f1 - f0} frames, ${t1 - t0} ms)`);
+    await tapGame(".nb.s0", 458, 14);
+    await wait(150);
+    check(await value(tcl("set g(paused)")) === "1", `${tag}: a tap on the mark II pauses`);
+    await tapGame(".nb.s0", 300, 120);
+    await wait(150);
+    check(await value(tcl("set g(paused)")) === "0", `${tag}: a tap plays on`);
+  } else if (g.name === "skatepond") {
+    // First Ice: a tap on the flag skates there in two pushes.
+    await tapGame(".c", 9.5 * 28, 7.5 * 28);
+    check(await until(`${tcl("set g(state)")} === "clear"`, 60000), `${tag}: a tap on the flag skates to it (state ${await state()}, moves ${await value(tcl("set g(moves)"))})`);
+    check(await value(tcl("set g(moves)")) === "2", `${tag}: the way has the fewest pushes (moves ${await value(tcl("set g(moves)"))})`);
+    await tapGame(".c", 168, 126);
+    await until(`${tcl("set g(level)")} === "1"`, 3000);
+    check(await value(tcl("list $g(state) $g(level)")) === "play 1", `${tag}: a tap after the flag opens the next pond (${await value(tcl("list $g(state) $g(level)"))})`);
+    await wait(1000);
+    await dragGame(".c", 80, 120, 150, 124);
+    await until(`${tcl("set sk(t)")} === "1"`, 30000);
+    check(await value(tcl("list $sk(x) $sk(y)")) === "6 1", `${tag}: a swipe right pushes the skater to the snow (${await value(tcl("list $sk(x) $sk(y)"))})`);
+    const undo = await value(widgetBox(".side.act.undo"));
+    await tap(undo.x + undo.w / 2, undo.y + undo.h / 2);
+    check(await value(tcl("list $sk(x) $sk(y) $g(moves)")) === "1 1 0", `${tag}: a tap on Undo takes the push back (${await value(tcl("list $sk(x) $sk(y) $g(moves)"))})`);
+  } else {
+    const h0 = await tclNum("set heat");
+    await dragGame(".c", 200, 190, 200, 120);
+    const h1 = await tclNum("set heat");
+    check(h1 > h0 + 0.4, `${tag}: a drag up on the sky raises the burner (heat ${h0.toFixed(2)} to ${h1.toFixed(2)})`);
+    await dragGame(".c", 200, 100, 200, 140);
+    const h2 = await tclNum("set heat");
+    check(h2 < h1 - 0.25, `${tag}: a drag down on the sky lowers the burner (heat ${h1.toFixed(2)} to ${h2.toFixed(2)})`);
+    // The pause works in flight: a slow host can land or crash the
+    // balloon during the drags, so the flight starts again first.
+    if (await state() !== "play") await value(tcl("start $g(level)"));
+    await tapGame(".c", 405, 16);
+    await wait(150);
+    check(await value(tcl("set g(paused)")) === "1", `${tag}: a tap on the mark II pauses`);
+    await tapGame(".c", 200, 120);
+    await wait(150);
+    check(await value(tcl("set g(paused)")) === "0", `${tag}: a tap plays on`);
+  }
 };
 
 const only = process.env.ZTK_TOUCH_ONLY;
@@ -260,59 +328,20 @@ for (const dev of DEVICES) {
     await wait(1200);
     check(await state() === "title", `${tag}: the game shows its title screen`);
     await shot(`${g.name}-${dev.name}-title`);
-    // The touch buttons: visible, and A starts the first level.
-    const a = await value(rect(`${fig}.querySelector('.toy-touch [data-in="a"]')`));
-    check(a && a.w >= 40 && a.h >= 40, `${tag}: the touch buttons show (A is ${a ? `${Math.round(a.w)}x${Math.round(a.h)}` : "absent"})`);
-    if (!a?.w) continue;
-    const under = await value(`(() => { const e = document.elementFromPoint(${a.x + a.w / 2}, ${a.y + a.h / 2}); return e ? e.tagName + "." + e.className + "[" + (e.dataset.in ?? "") + "]" : "none"; })()`);
-    await tap(a.x + a.w / 2, a.y + a.h / 2, 80);
-    await until(`${tcl("set g(state)")} === "play"`, 5000);
-    check(await state() === "play", `${tag}: a tap on A starts the first level (state ${await state()}, tap on ${under})`);
+    // No touch buttons, and a tap in the middle of the title starts the
+    // game: the endless run of Lamplighter, the first level of the others.
+    check(await noPad(), `${tag}: the page shows no touch buttons (${await padState()})`);
+    check(/tap|drag|swipe/i.test(await value(`${fig}.querySelector(".toy-keys")?.textContent ?? ""`)), `${tag}: the cover tells the gestures ("${await value(`${fig}.querySelector(".toy-keys")?.textContent ?? ""`)}")`);
+    await tapGame(g.canvas, g.mid[0], g.mid[1], 80);
+    await until(`${tcl("set g(state)")} === "${g.first}"`, 5000);
+    check(await state() === g.first, `${tag}: a tap in the middle of the title starts the game (state ${await state()})`);
     // The keyboard of the screen stays closed in a game.
     const ta = `${fig}.querySelector(".ld-frame textarea")`;
     check(await value(`document.activeElement === ${ta}`), `${tag}: the game has the focus`);
     check(await value(`${ta}.inputMode === "none"`), `${tag}: the keyboard of the screen stays closed (inputmode ${await value(`${ta}.inputMode || "unset"`)})`);
     check(parseFloat(await value(`getComputedStyle(${ta}).fontSize`)) >= 16, `${tag}: the focus of the input does not zoom the page (font size ${await value(`getComputedStyle(${ta}).fontSize`)})`);
-    // A held button plays the game.
-    if (g.name === "lamplighter") {
-      const r = await value(rect(`${fig}.querySelector('.toy-touch [data-in="right"]')`));
-      const x0 = Number(await value(tcl("set h(x)")));
-      const ab = await value(rect(`${fig}.querySelector('.toy-touch [data-in="a"]')`));
-      await touch("touchStart", [[r.x + r.w / 2, r.y + r.h / 2]]);
-      await wait(1000);
-      // A second finger on A while the first holds Right: both are held.
-      await touch("touchStart", [[r.x + r.w / 2, r.y + r.h / 2], [ab.x + ab.w / 2, ab.y + ab.h / 2]]);
-      await wait(150);
-      check(await value(`${fig}.toyGame.held.has("right") && ${fig}.toyGame.held.has("a")`), `${tag}: Right and A are held at once with two fingers`);
-      // A touchEnd lists the fingers that go up.
-      await touch("touchEnd", [[ab.x + ab.w / 2, ab.y + ab.h / 2, 2]]);
-      await wait(150);
-      check(await value(`${fig}.toyGame.held.has("right") && !${fig}.toyGame.held.has("a")`), `${tag}: the release of A keeps Right held (held ${await value(`[...${fig}.toyGame.held].join(" ")`)})`);
-      await wait(500);
-      await touch("touchEnd", [[r.x + r.w / 2, r.y + r.h / 2, 1]]);
-      await wait(150);
-      check(await value(`${fig}.toyGame.held.size === 0`), `${tag}: the release of both fingers releases both buttons`);
-      const x1 = Number(await value(tcl("set h(x)")));
-      check(x1 > x0 + 8, `${tag}: a held Right moves the hero (x ${x0} to ${x1})`);
-    } else if (g.name === "skatepond") {
-      const r = await value(rect(`${fig}.querySelector('.toy-touch [data-in="down"]')`));
-      const m0 = await value(tcl("set g(moves)"));
-      await tap(r.x + r.w / 2, r.y + r.h / 2);
-      await wait(800);
-      check(await value(tcl("set g(moves)")) !== m0, `${tag}: a tap on Down pushes the skater (moves ${m0} to ${await value(tcl("set g(moves)"))})`);
-    } else {
-      // Tin Moon: a drag on the burner scale moves it, and the page stays.
-      const wb = await value(widgetBox(".side.heat"));
-      const h0 = Number(await value(tcl("set heat")));
-      const y0 = await value("scrollY");
-      // The drag starts on the slider: `coords` gives its place in the scale.
-      const k = wb.w / Number(await value(tcl("winfo width .side.heat")));
-      const [tx, ty] = String(await value(tcl(".side.heat coords"))).split(" ").map(Number);
-      await drag([wb.x + tx * k, wb.y + ty * k], [wb.x + tx * k, wb.y + wb.h * 0.05]);
-      const h1 = Number(await value(tcl("set heat")));
-      check(h1 > h0 + 0.3, `${tag}: a drag up on the scale raises the burner (heat ${h0.toFixed(2)} to ${h1.toFixed(2)})`);
-      check((await value("scrollY")) === y0, `${tag}: the drag on the scale does not scroll the page`);
-    }
+    await gestures(tag, g);
+    await shot(`${g.name}-${dev.name}-play`);
     // A drag on the window does not scroll the page.
     const c = await value(rect(`${fig}.querySelector(".ld-frame canvas")`));
     const y0 = await value("scrollY");
@@ -326,7 +355,7 @@ for (const dev of DEVICES) {
     await wait(400);
     check((await value("visualViewport.scale")) === 1, `${tag}: a pinch on the window does not zoom the page (scale ${await value("visualViewport.scale")})`);
     // A long press opens no menu and selects no text.
-    for (const [what, sel] of [["the window", `${fig}.querySelector(".ld-frame canvas")`], ["a touch button", `${fig}.querySelector('.toy-touch [data-in="b"]')`]]) {
+    for (const [what, sel] of [["the window", `${fig}.querySelector(".ld-frame canvas")`]]) {
       const r = await value(rect(sel));
       if (!r?.w) continue;
       await value("__menus.length = 0; getSelection().removeAllRanges()");
@@ -339,7 +368,7 @@ for (const dev of DEVICES) {
     await shot(`${g.name}-${dev.name}-portrait`);
     // A turn of the phone.
     await view(dev, true);
-    await viewChecks(`${tag} landscape`, g, true);
+    await viewChecks(`${tag} landscape`, g);
     await shot(`${g.name}-${dev.name}-landscape`);
     await view(dev, false);
     await viewChecks(`${tag} portrait again`, g);
@@ -347,7 +376,7 @@ for (const dev of DEVICES) {
     // The fallback where the Fullscreen API is absent.
     if (g.fallback) {
       await open(dev, base + g.url, true);
-      const ok = await startGame(tag);
+      const ok = await startGame(tag, g);
       check(ok, `${tag}: the game starts on a page with no Fullscreen API`);
       if (ok) await fullTest(tag, g, dev, "fallback");
     }
