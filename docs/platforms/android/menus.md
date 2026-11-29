@@ -1,6 +1,6 @@
 # Menus on Android
 
-A phone has no menu bar and no right button. This page shows the menus that work by touch on Android, and the long press that opens a context menu.
+A phone has no menu bar and no right button. This page shows the Tk menus that work by touch on Android, and the long press that opens a context menu. A native screen shows its choices with [`ztk::android::alert`](../../commands/android/alert.md) and the actions of the rows of a [list screen](../../commands/android/listscreen.md).
 
 ## Menus by touch
 
