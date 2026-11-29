@@ -209,6 +209,7 @@ pub const AppKit = struct {
         .setLiveResize = vSetLiveResize,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
+        .setWindowDark = vSetWindowDark,
         .setTitle = vSetTitle,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
@@ -448,6 +449,7 @@ pub const AppKit = struct {
         const ns_window = objc.call(fn (Id, Sel, NSRect, usize, usize, bool) callconv(.c) Id, alloc, "initWithContentRect:styleMask:backing:defer:", .{ rect, style_mask, backing_buffered, false });
         // The backend releases the window itself, in destroyWindow.
         send(ns_window, "setReleasedWhenClosed:", .{false});
+        if (opts.dark) setDark(ns_window, true);
 
         const view_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, a.view_class, "alloc", .{});
         const view = objc.call(fn (Id, Sel, NSRect) callconv(.c) Id, view_alloc, "initWithFrame:", .{rect});
@@ -1352,6 +1354,19 @@ pub const AppKit = struct {
 };
 
 /// Sends a message with no result and at most one argument.
+/// Gives a window the dark or the light appearance of AppKit, so its
+/// title bar follows the scheme of the app (`--dark`, or a change of the
+/// system while the app runs).
+fn setDark(ns_window: Id, dark: bool) void {
+    const name = if (dark) NSAppearanceNameDarkAqua else NSAppearanceNameAqua;
+    const appearance = objc.call(fn (Class, Sel, Id) callconv(.c) ?Id, objc.class("NSAppearance").?, "appearanceNamed:", .{name});
+    send(ns_window, "setAppearance:", .{appearance});
+}
+
+fn vSetWindowDark(_: *anyopaque, w: *Window, dark: bool) void {
+    setDark(AppKit.winOf(w).ns_window, dark);
+}
+
 fn send(target: Id, selector: [*:0]const u8, args: anytype) void {
     const fields = @typeInfo(@TypeOf(args)).@"struct".field_types;
     switch (fields.len) {
