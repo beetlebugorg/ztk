@@ -49,8 +49,9 @@ test "toy: on a touch screen, a finger on the d-pad and a tap on A work at the s
     // the game in the middle of the 400x200 logical pixels.
     try t.expect(h.head.zoom == 2);
     try t.expectEqualStrings("2.0 400 200 50 0", try h.eval("list [wm attributes . -zoom] [winfo width .] [winfo height .] [. cget -padx] [. cget -pady]"));
-    // The touch buttons keep their size on the screen: half the logical size.
-    try t.expectEqualStrings("75 80", try h.eval("list [winfo width .ztk_toy_pad] [winfo width .ztk_toy_ab]"));
+    // The margin of 50 is narrow, so the buttons shrink to 60 percent of
+    // their size on the screen, and the d-pad begins in the margin.
+    try t.expectEqualStrings("45 48 1", try h.eval("list [winfo width .ztk_toy_pad] [winfo width .ztk_toy_ab] [expr {[winfo x .ztk_toy_pad] < [. cget -padx]}]"));
     // The left arrow, the up arrow, and A, at fractions of their canvas.
     const at = struct {
         fn of(hh: *Harness, w: []const u8, fx: f32, fy: f32) ![2]f32 {
