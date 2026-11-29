@@ -148,6 +148,9 @@ pub const Android = struct {
     /// question of a view from the main thread that waits, under `mutex`.
     query_fn: ?plat.NativeQuery = null,
     query_req: ?*QueryReq = null,
+    /// The list whose question had no answer in time (0 for none): the
+    /// thread of ztk reloads it when it is free again.
+    late_list: u32 = 0,
     /// The events of the views from the main thread, under `mutex`.
     native_events: std.ArrayListUnmanaged(NativeEv) = .empty,
     /// The soft keyboard that the core wants: shown or hidden. Under `mutex`.
@@ -992,8 +995,15 @@ pub const Android = struct {
         if (s.query_fn == null) return false;
         var req: QueryReq = .{ .handle = handle, .args = args };
         defer req.out.deinit(s.gpa);
+        // A question of the adapter waits 250 ms for the thread of ztk, so
+        // a busy script makes the rows late and Android shows no "isn't
+        // responding". While a list waits for its late reload, the next
+        // questions of the adapter do not wait.
+        const limit = s.views.limit;
+        const deadline: std.Io.Clock.Timestamp = .fromNow(s.io, .{ .raw = .fromMilliseconds(250), .clock = .awake });
         s.mutex.lockUncancelable(s.io);
-        if (!s.running) {
+        if (!s.running or (limit and s.late_list != 0)) {
+            if (limit and s.late_list != 0) s.views.missed = true;
             s.mutex.unlock(s.io);
             return false;
         }
@@ -1012,6 +1022,20 @@ pub const Android = struct {
                 s.mutex.lockUncancelable(s.io);
                 continue;
             };
+            // Once the thread of ztk takes the question, the answer runs
+            // in the limits of the script, and this thread waits for it.
+            if (limit and !req.taken) {
+                s.cond.waitTimeout(s.io, &s.mutex, .{ .deadline = deadline }) catch {
+                    if (!req.taken and !req.done) {
+                        s.query_req = null;
+                        s.late_list = handle;
+                        s.views.missed = true;
+                        s.mutex.unlock(s.io);
+                        return false;
+                    }
+                };
+                continue;
+            }
             s.cond.waitUncancelable(s.io, &s.mutex);
         }
         s.mutex.unlock(s.io);
@@ -1021,6 +1045,17 @@ pub const Android = struct {
 
     /// The ztk thread: answers the question that waits, if any.
     fn runQuery(s: *Android) void {
+        s.mutex.lockUncancelable(s.io);
+        const late = s.late_list;
+        s.late_list = 0;
+        s.mutex.unlock(s.io);
+        if (late != 0) {
+            // The list asked when this thread was busy: it asks again now.
+            var b: [16]u8 = undefined;
+            var out: std.ArrayListUnmanaged(u8) = .empty;
+            defer out.deinit(s.gpa);
+            _ = vNative(s, s.gpa, &.{ "reload", std.fmt.bufPrint(&b, "{d}", .{late}) catch unreachable }, &out);
+        }
         s.mutex.lockUncancelable(s.io);
         const req = s.query_req;
         if (req) |r| {

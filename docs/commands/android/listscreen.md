@@ -38,7 +38,7 @@ $CELL configure ?OPTION VALUE ...?
 | `-accessory` | cell option | `none` | The mark at the end of the row: `none`, `disclosure` (a chevron), `checkmark`, or `detail`. |
 | `-indent` | cell option | 0 | The level of indent: 16 dp for each level. |
 
-Android calls the methods of the data source for the rows on the screen. An error in one goes to `bgerror`, and the list uses the default of the method.
+Android calls the methods of the data source for the rows on the screen. An error in one goes to `bgerror`, and the list uses the default of the method. Android reuses the view of a row that scrolls out, so `cell` sets each option that the row shows. The list asks `sections`, `title`, and `rows` again only after `reload`. When the script is busy, a question of the list waits 250 ms; past that, the list shows no rows, and it asks again when the script is free.
 
 | Light | Dark |
 |---|---|

@@ -48,6 +48,14 @@ pub const J = struct {
         return c;
     }
 
+    /// True when `obj` is an instance of the class `name`.
+    pub fn isInstance(j: J, obj: Obj, name: [*:0]const u8) bool {
+        const c = j.class(name);
+        if (c == null) return false;
+        defer j.drop(c);
+        return j.fun(*const fn (*a.JNIEnv, Obj, Obj) callconv(.c) u8, a.jni.IsInstanceOf)(j.env, obj, c) != 0;
+    }
+
     fn methodOf(j: J, cls: Obj, name: [*:0]const u8, sig: [*:0]const u8) a.jmethodID {
         if (cls == null) return null;
         const m = j.fun(*const fn (*a.JNIEnv, Obj, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetMethodID)(j.env, cls, name, sig);

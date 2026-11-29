@@ -51,6 +51,9 @@ pub const List = struct {
     /// The adapter of the `ListView` (global).
     adapter: Obj = null,
     rows: std.ArrayListUnmanaged(Pos) = .empty,
+    /// True when `rows` has the answers of the script since the last
+    /// `reload`, so `getCount` does not ask again.
+    counted: bool = false,
     /// True while the script fills a cell, and the content of the cell.
     filling: bool = false,
     text: std.ArrayListUnmanaged(u8) = .empty,
