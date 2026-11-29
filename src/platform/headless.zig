@@ -90,6 +90,8 @@ pub const Headless = struct {
     soft_keyboard: bool = false,
     /// True: the backend has a touch screen (`tk touchscreen`). A test sets it before `platform`.
     touch_screen: bool = false,
+    /// The last dark mode of a window from `setWindowDark`, or null.
+    window_dark: ?bool = null,
     /// The last orientation of `setOrientation`.
     orientation: plat.Orientation = .any,
     /// The factor of the last `setZoom`.
@@ -224,6 +226,7 @@ pub const Headless = struct {
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
         .setOrientation = vSetOrientation,
+        .setWindowDark = vSetWindowDark,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
         .reducedMotion = vReducedMotion,
@@ -603,6 +606,10 @@ pub const Headless = struct {
         w.size = size;
         h.push(.{ .resize = .{ .window = w, .size = size } });
         h.push(.{ .scale = .{ .window = w, .scale = f } });
+    }
+
+    fn vSetWindowDark(ptr: *anyopaque, _: *Window, dark: bool) void {
+        self(ptr).window_dark = dark;
     }
 
     fn vSetOrientation(ptr: *anyopaque, _: *Window, o: plat.Orientation) void {

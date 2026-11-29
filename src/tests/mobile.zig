@@ -3,7 +3,8 @@
 //! gives virtual events on `.`, `insets` sets `tk insets` and sends
 //! `<<Insets>>`, the edits of a soft keyboard become key presses, the
 //! backend hears of the text around the insert cursor, and the font
-//! scale of the system scales the root size and the named fonts.
+//! scale of the system scales the root size and the named fonts, and
+//! the icons of the system bars follow the background of the window.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -117,4 +118,20 @@ test "mobile: a label grows with the font scale of the system" {
     _ = try h.eval("update");
     const after = try std.fmt.parseInt(i32, try h.eval("winfo reqheight .l"), 10);
     try t.expect(after > before);
+}
+
+test "mobile: the icons of the system bars follow the background of the window" {
+    var h: Harness = undefined;
+    try h.initTouch();
+    defer h.deinit();
+    _ = try h.eval(". configure -background #f5f5f7; update");
+    try t.expectEqual(@as(?bool, false), h.head.window_dark);
+    _ = try h.eval(". configure -background #101a2a; update");
+    try t.expectEqual(@as(?bool, true), h.head.window_dark);
+    // A desktop keeps the title bar of the scheme of the system.
+    var d: Harness = undefined;
+    try d.init();
+    defer d.deinit();
+    _ = try d.eval(". configure -background #101a2a; update");
+    try t.expectEqual(@as(?bool, null), d.head.window_dark);
 }

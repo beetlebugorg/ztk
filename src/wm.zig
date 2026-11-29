@@ -27,6 +27,9 @@ pub const State = struct {
     withdrawn: bool = false,
     /// The requested size of `.` at the last window size request.
     last_req: geom.Size = .{},
+    /// On a phone: the backend heard that the background of the window
+    /// is dark, for the icons of the system bars over it.
+    bars_dark: ?bool = null,
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
     iconic: bool = false,

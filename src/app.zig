@@ -618,9 +618,10 @@ pub const App = struct {
         }
         if (a.dark == app.env.dark) return;
         app.env.dark = a.dark;
-        // The title bars of the system follow the scheme.
-        if (app.window) |w| app.platform.setWindowDark(w, a.dark);
-        for (app.tops.items) |t| if (app.winOf(t)) |w| app.platform.setWindowDark(w, a.dark);
+        // The title bars of the system follow the scheme. On a phone the
+        // icons of the system bars follow the background (`barsFollow`).
+        if (!app.platform.touch) if (app.window) |w| app.platform.setWindowDark(w, a.dark);
+        if (!app.platform.touch) for (app.tops.items) |t| if (app.winOf(t)) |w| app.platform.setWindowDark(w, a.dark);
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
@@ -993,6 +994,20 @@ pub const App = struct {
         };
     }
 
+    /// On a phone the app draws under the status bar and the navigation
+    /// bar, so their icons follow the background of the window: light
+    /// icons over a dark background (a relative luminance under 0.5), and
+    /// dark icons over a light one. The backend hears of each change.
+    fn barsFollow(app: *App, top: *widget.Widget, win: *platform_mod.Window, wms: anytype) void {
+        const c = top.style.background;
+        if (c.a == 0) return;
+        const lum = (0.2126 * @as(f32, @floatFromInt(c.r)) + 0.7152 * @as(f32, @floatFromInt(c.g)) + 0.0722 * @as(f32, @floatFromInt(c.b))) / 255;
+        const dark = lum < 0.5;
+        if (wms.bars_dark == dark) return;
+        wms.bars_dark = dark;
+        app.platform.setWindowDark(win, dark);
+    }
+
     /// Runs the stages that the dirty flags ask for, for one toplevel:
     /// style, measure and layout, the window size, paint, and draw. It
     /// returns true when it drew. With no dirty flag it does nothing.
@@ -1048,6 +1063,7 @@ pub const App = struct {
         fr.reset(app.gpa);
         fr.scene.reset(@max(dw, 1), @max(dh, 1));
         fr.scene.clear = colorF(top.style.background);
+        if (app.platform.touch) app.barsFollow(top, win, wms);
         var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
         fr.time_us = now;
         app.anim_more = false;
