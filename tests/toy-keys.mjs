@@ -2,9 +2,10 @@
 // Checks the frame of the games of the Toys page in a headless Chromium,
 // with real input events of the DevTools protocol: before a click the
 // wheel scrolls the page, a click on the cover gives the game the keys,
-// the keys play the game and do not scroll the page, Escape gives the
-// keys back and pauses, and the window of the game stays inside its
-// frame. It prints the frame times of the game, one line for each
+// the keys play the game and do not scroll the page, a click on the
+// game or on a button of the bar keeps the game running, the button
+// Pause pauses and plays on, Escape gives the keys back and pauses, and
+// the window of the game stays inside its frame. It prints the frame times of the game, one line for each
 // check, and exits with 1 when a check fails. With `--shots DIR` it also
 // writes screenshots and the frames of a short clip to DIR.
 // Use: node tests/toy-keys.mjs <browser> <profile dir> <url of toys/> [flag ...] [--shots DIR]
@@ -138,6 +139,29 @@ if (shots) {
   }
   await key("ArrowRight", "keyUp");
 }
+// The mouse: a click on the game and a click on a button of the bar
+// keep the game running, and the button Pause pauses it until the next
+// click on that button.
+const click = async (sel) => {
+  const [x, y] = await value(`(() => { const r = ${sel}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+  await wait(120);
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+  await wait(300);
+};
+const runs = () => value(`${fig}.classList.contains("toy-active") && !${fig}.ztkDemo.paused && document.activeElement === ${fig}.querySelector(".ld-frame textarea")`);
+await click(`${fig}.querySelector(".ld-frame canvas")`);
+check(await runs(), "a click on the game keeps it running");
+for (const b of ["toy-fx", "toy-calm"]) {
+  await click(`${fig}.querySelector(".${b}")`);
+  await click(`${fig}.querySelector(".${b}")`);
+  check(await runs(), `two clicks on the button .${b} keep the game running`);
+}
+await click(`${fig}.querySelector(".toy-pause")`);
+check(await value(`!${fig}.classList.contains("toy-active") && ${fig}.ztkDemo.paused`), "a click on Pause pauses the game");
+await click(`${fig}.querySelector(".toy-pause")`);
+check(await runs(), "a second click on Pause plays on");
 // Escape gives the keys back and pauses.
 await press("Escape");
 await wait(300);

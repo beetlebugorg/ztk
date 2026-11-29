@@ -7,7 +7,9 @@
 // the viewport tag, no horizontal scroll, a tap on the cover starts the
 // game, the page shows no touch buttons (each game reads touch on its
 // own canvas: toy(direct)), each gesture of the game reaches the state
-// that it is for (the table of docs/toys.md), a tap goes to the place
+// that it is for (the table of docs/toys.md), no tap, double tap, long
+// press, drag, or tap with two fingers on the game pauses it (with the
+// blur of a phone browser at a tap, PHONE_BLUR), a tap goes to the place
 // under the finger, a drag on the window does not scroll
 // or zoom the page, a long press opens no menu and selects no text, a
 // pinch does not zoom the page, the keyboard of the screen stays closed
@@ -125,12 +127,18 @@ let target = null;
 // iPhone has none for an element.
 const NO_FULLSCREEN = `for (const p of [Element.prototype, HTMLElement.prototype]) for (const k of ["requestFullscreen", "webkitRequestFullscreen"]) Object.defineProperty(p, k, { value: undefined, configurable: true, writable: true });
 for (const k of ["fullscreenEnabled", "webkitFullscreenEnabled"]) Object.defineProperty(Document.prototype, k, { get: () => false, configurable: true });`;
-const open = async (dev, url, noFullscreen = false) => {
+// A browser on a phone can move the focus to the body at a tap on an
+// element that takes no focus: Safari on an iPhone does this at the
+// click of the tap. Chromium keeps the focus, so the pages of the games
+// get the same blur here.
+const PHONE_BLUR = `addEventListener("click", (e) => { if (e.target instanceof Element && !e.target.closest("button, a, input, textarea, select, summary, [tabindex]")) document.activeElement?.blur(); }, true);`;
+const open = async (dev, url, noFullscreen = false, phoneBlur = false) => {
   if (target) { session = undefined; await send("Target.closeTarget", { targetId: target }); }
   target = (await send("Target.createTarget", { url: "about:blank" })).result.targetId;
   session = (await send("Target.attachToTarget", { targetId: target, flatten: true })).result.sessionId;
   await send("Page.enable");
   if (noFullscreen) await send("Page.addScriptToEvaluateOnNewDocument", { source: NO_FULLSCREEN });
+  if (phoneBlur) await send("Page.addScriptToEvaluateOnNewDocument", { source: PHONE_BLUR });
   await view(dev, false);
   await send("Page.navigate", { url });
 };
@@ -248,6 +256,25 @@ const gamePoint = async (canvas, x, y) => {
 const tapGame = async (canvas, x, y, hold = 60) => { const [px, py] = await gamePoint(canvas, x, y); await tap(px, py, hold); };
 const dragGame = async (canvas, x0, y0, x1, y1) => drag(await gamePoint(canvas, x0, y0), await gamePoint(canvas, x1, y1));
 const tclNum = async (script) => Number(await value(tcl(script)));
+// The game runs and has the keys: the page did not pause it.
+const GPAUSED = "expr {[info exists g(paused)] ? $g(paused) : 0}";
+const runState = () => value(`[${fig}.classList.contains("toy-active") ? "active" : "not active", ${fig}.ztkDemo.paused ? "page paused" : "page runs", "game paused " + ${tcl(GPAUSED)}, "focus " + (document.activeElement?.tagName ?? "none")].join(", ")`);
+const running = () => value(`${fig}.classList.contains("toy-active") && !${fig}.ztkDemo.paused && ${tcl(GPAUSED)} === "0"`);
+// A double tap, a long press, and a tap with two fingers on the game:
+// none of them pauses the game.
+const gestureRun = async (tag, canvas, [x, y]) => {
+  const [px, py] = await gamePoint(canvas, x, y);
+  for (let i = 0; i < 2; i++) { await touch("touchStart", [[px, py]]); await wait(40); await touch("touchEnd", []); await wait(80); }
+  await wait(300);
+  check(await running(), `${tag}: a double tap does not pause the game (${await runState()})`);
+  await tap(px, py, 900);
+  check(await running(), `${tag}: a long press does not pause the game (${await runState()})`);
+  await touch("touchStart", [[px - 30, py], [px + 30, py]]);
+  await wait(60);
+  await touch("touchEnd", []);
+  await wait(200);
+  check(await running(), `${tag}: a tap with two fingers does not pause the game (${await runState()})`);
+};
 
 // The gestures of each game (docs/toys.md), with the touch events of
 // the protocol on its canvas. The game is on its first level or run.
@@ -266,17 +293,31 @@ const gestures = async (tag, g) => {
     await until(`${tcl("set g(frames)")} - ${f0} >= 12 || !["run", "play"].includes(${tcl("set g(state)")})`, 30000);
     const x1 = await tclNum("set h(x)"), f1 = await tclNum("set g(frames)"), t1 = Date.now();
     check(f1 > f0 && x1 - x0 >= 1.6 * (f1 - f0), `${tag}: the street goes on with no input (x ${x0.toFixed(0)} to ${x1.toFixed(0)} in ${f1 - f0} frames, ${t1 - t0} ms)`);
+    // Each tap of a row is one jump, and no tap pauses the game.
+    let jumps = 0, still = true;
+    for (let i = 0; i < 6; i++) {
+      await until(`${tcl("set h(ground)")} === "1"`, 5000);
+      const j0 = await tclNum("set h(y)");
+      await tapGame(".nb.s0", 120 + i * 40, 130, 40);
+      if (await until(`${tcl("set h(y)")} < ${j0 - 4}`, 5000)) jumps++;
+      if (!(await running())) still = false;
+    }
+    check(jumps === 6, `${tag}: six taps give six jumps (${jumps})`);
+    check(still && (await running()), `${tag}: no tap pauses the game (${await runState()})`);
+    await gestureRun(tag, ".nb.s0", [236, 130]);
     await tapGame(".nb.s0", 458, 14);
     await wait(150);
     check(await value(tcl("set g(paused)")) === "1", `${tag}: a tap on the mark II pauses`);
+    check(await value(`${fig}.classList.contains("toy-active")`), `${tag}: the mark II keeps the keys in the game`);
     await tapGame(".nb.s0", 300, 120);
     await wait(150);
-    check(await value(tcl("set g(paused)")) === "0", `${tag}: a tap plays on`);
+    check(await value(tcl("set g(paused)")) === "0" && (await running()), `${tag}: a tap plays on (${await runState()})`);
   } else if (g.name === "skatepond") {
     // First Ice: a tap on the flag skates there in two pushes.
     await tapGame(".c", 9.5 * 28, 7.5 * 28);
     check(await until(`${tcl("set g(state)")} === "clear"`, 60000), `${tag}: a tap on the flag skates to it (state ${await state()}, moves ${await value(tcl("set g(moves)"))})`);
     check(await value(tcl("set g(moves)")) === "2", `${tag}: the way has the fewest pushes (moves ${await value(tcl("set g(moves)"))})`);
+    check(await running(), `${tag}: a tap on a square does not pause the game (${await runState()})`);
     await tapGame(".c", 168, 126);
     await until(`${tcl("set g(level)")} === "1"`, 3000);
     check(await value(tcl("list $g(state) $g(level)")) === "play 1", `${tag}: a tap after the flag opens the next pond (${await value(tcl("list $g(state) $g(level)"))})`);
@@ -284,9 +325,16 @@ const gestures = async (tag, g) => {
     await dragGame(".c", 80, 120, 150, 124);
     await until(`${tcl("set sk(t)")} === "1"`, 30000);
     check(await value(tcl("list $sk(x) $sk(y)")) === "6 1", `${tag}: a swipe right pushes the skater to the snow (${await value(tcl("list $sk(x) $sk(y)"))})`);
+    check(await running(), `${tag}: a swipe does not pause the game (${await runState()})`);
     const undo = await value(widgetBox(".side.act.undo"));
     await tap(undo.x + undo.w / 2, undo.y + undo.h / 2);
     check(await value(tcl("list $sk(x) $sk(y) $g(moves)")) === "1 1 0", `${tag}: a tap on Undo takes the push back (${await value(tcl("list $sk(x) $sk(y) $g(moves)"))})`);
+    // A tap on a square of the pond moves the skater.
+    const m0 = await value(tcl("list $sk(x) $sk(y)"));
+    await tapGame(".c", 6.5 * 28, 1.5 * 28);
+    await until(`${tcl("list $sk(x) $sk(y)")} !== "${m0}"`, 20000);
+    check(await value(tcl("list $sk(x) $sk(y)")) !== m0 && (await running()), `${tag}: a tap on a square moves the skater and does not pause the game (${m0} to ${await value(tcl("list $sk(x) $sk(y)"))}, ${await runState()})`);
+    await gestureRun(tag, ".c", [168, 126]);
   } else {
     const h0 = await tclNum("set heat");
     await dragGame(".c", 200, 190, 200, 120);
@@ -295,6 +343,9 @@ const gestures = async (tag, g) => {
     await dragGame(".c", 200, 100, 200, 140);
     const h2 = await tclNum("set heat");
     check(h2 < h1 - 0.25, `${tag}: a drag down on the sky lowers the burner (heat ${h1.toFixed(2)} to ${h2.toFixed(2)})`);
+    check(await running(), `${tag}: a drag does not pause the game (${await runState()})`);
+    if (await state() !== "play") await value(tcl("start $g(level)"));
+    await gestureRun(tag, ".c", [200, 140]);
     // The pause works in flight: a slow host can land or crash the
     // balloon during the drags, so the flight starts again first.
     if (await state() !== "play") await value(tcl("start $g(level)"));
@@ -311,7 +362,7 @@ const only = process.env.ZTK_TOUCH_ONLY;
 for (const dev of DEVICES) {
   for (const g of GAMES.filter((x) => !only || only.split(",").includes(x.name))) {
     const tag = `${g.name} ${dev.name}`;
-    await open(dev, base + g.url);
+    await open(dev, base + g.url, false, true);
     await until(`Boolean(${fig}) && document.readyState === "complete"`);
     await value(`window.__menus = []; addEventListener("contextmenu", (e) => __menus.push(e.defaultPrevented));`);
     check((await value(`document.querySelector('meta[name="viewport"]')?.content ?? ""`)).includes("width=device-width"), `${tag}: the viewport tag has width=device-width`);
@@ -376,7 +427,7 @@ for (const dev of DEVICES) {
     await fullTest(tag, g, dev, "API");
     // The fallback where the Fullscreen API is absent.
     if (g.fallback) {
-      await open(dev, base + g.url, true);
+      await open(dev, base + g.url, true, true);
       const ok = await startGame(tag, g);
       check(ok, `${tag}: the game starts on a page with no Fullscreen API`);
       if (ok) await fullTest(tag, g, dev, "fallback");
