@@ -13,6 +13,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
        ztk --android [--device SERIAL] main.tcl [files]   run as an app on an Android emulator or device, with its log here
        ztk --ios [--device NAME] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
+       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
   --headless               use the headless backend and the CPU renderer
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
   --cpu                    use the CPU renderer on Wayland
