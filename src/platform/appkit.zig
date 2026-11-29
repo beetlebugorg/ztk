@@ -53,6 +53,7 @@ const Pasteboard = @import("pasteboard.zig").Pasteboard;
 const Ime = @import("macime.zig").Ime;
 const nsmenu = @import("nsmenu.zig");
 const macdock = @import("macdock.zig");
+const access = @import("macos/access.zig");
 const mactray = @import("mactray.zig");
 const macdialog = @import("macdialog.zig");
 const macdrag = @import("macdrag.zig");
@@ -117,6 +118,8 @@ pub const Win = struct {
 
 pub const AppKit = struct {
     gpa: std.mem.Allocator,
+    /// The accessible nodes of the core, for VoiceOver (`macos/access.zig`).
+    access_tree: ?plat.AccessTree = null,
     app: Id,
     view_class: Class,
     delegate_class: Class,
@@ -203,6 +206,8 @@ pub const AppKit = struct {
     }
 
     const vtable: Platform.VTable = .{
+        .setAccessTree = vSetAccessTree,
+        .accessFocus = vAccessFocus,
         .deinit = vDeinit,
         .textSystem = vTextSystem,
         .nativeLook = vNativeLook,
@@ -420,6 +425,31 @@ pub const AppKit = struct {
         return self(ptr).clip.get(gpa, typ);
     }
 
+    fn vSetAccessTree(ptr: *anyopaque, hook: plat.AccessTree) void {
+        const a = self(ptr);
+        a.access_tree = hook;
+        the_access = a;
+        access.resolve = accessCtx;
+    }
+
+    fn vAccessFocus(_: *anyopaque, win: *Window, id: u64) void {
+        access.focus(winOf(win).view, id);
+    }
+
+    /// The backend for the elements of VoiceOver.
+    var the_access: ?*AppKit = null;
+
+    fn accessCtx(view: Id) ?access.Ctx {
+        const a = the_access orelse return null;
+        const hook = a.access_tree orelse return null;
+        const w = dataOf(view) orelse return null;
+        return .{ .win = &w.window, .hook = hook, .gpa = a.gpa };
+    }
+
+    fn onAccessChildren(view: Id, _: Sel) callconv(.c) ?Id {
+        return access.children(view);
+    }
+
     fn self(ptr: *anyopaque) *AppKit {
         return @ptrCast(@alignCast(ptr));
     }
@@ -508,6 +538,7 @@ pub const AppKit = struct {
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const a = self(ptr);
         const w = winOf(win);
+        access.forget(w.view);
         const pool = objc.Pool.push();
         defer pool.pop();
         // No event of the window stays in the queue.
@@ -1208,6 +1239,7 @@ pub const AppKit = struct {
         const b = objc.ClassBuilder.begin("NSView", "ZtkView").?;
         // "c@:": a BOOL result and no argument.
         b.method("isFlipped", @ptrCast(&yes), "c@:");
+        b.method("accessibilityChildren", @ptrCast(&onAccessChildren), "@@:");
         b.method("acceptsFirstResponder", @ptrCast(&yes), "c@:");
         b.method("ztkTick:", @ptrCast(&onTick), "v@:@");
         // "v@:@": no result and one object, the NSEvent.
@@ -1308,6 +1340,7 @@ pub const AppKit = struct {
 
     fn onTick(view: Id, _: Sel, _: Id) callconv(.c) void {
         if (dataOf(view)) |w| tick(w);
+        access.afterFrame(view);
     }
 
     fn onShouldClose(delegate: Id, _: Sel, _: Id) callconv(.c) bool {
