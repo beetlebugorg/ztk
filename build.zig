@@ -238,6 +238,8 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
 
 /// The targets of `ztk bundle --target`, and of `zig build runtimes`.
 const runtime_targets = [_][]const u8{ "x86_64-linux", "aarch64-linux", "x86_64-macos", "aarch64-macos", "x86_64-windows", "aarch64-windows" };
+/// The iOS targets of `ztk bundle -o Name.app --target T`.
+const ios_runtime_targets = [_][]const u8{ "aarch64-ios", "aarch64-ios-simulator", "x86_64-ios-simulator" };
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -293,8 +295,11 @@ pub fn build(b: *std.Build) void {
     // finds it there next to bin/ztk. `-Druntime-targets` builds a part of
     // the list.
     const runtimes = b.step("runtimes", "Build the ztk program of each target of ztk bundle into lib/ztk/runtime");
-    const rt_only = b.option([]const u8, "runtime-targets", "The targets of zig build runtimes, separated by commas (default: all six)");
-    for (runtime_targets) |name| {
+    const rt_only = b.option([]const u8, "runtime-targets", "The targets of zig build runtimes, separated by commas (default: the six of Linux, macOS, and Windows; the iOS targets only by name)");
+    // The iOS targets need the iOS SDK of Xcode, so only a list of
+    // -Druntime-targets that names them builds them.
+    for (runtime_targets ++ ios_runtime_targets, 0..) |name, ri| {
+        if (ri >= runtime_targets.len and rt_only == null) continue;
         if (rt_only) |list| {
             var it = std.mem.splitScalar(u8, list, ',');
             const found = while (it.next()) |t| {

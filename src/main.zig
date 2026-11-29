@@ -196,8 +196,8 @@ pub const std_options_debug_io: Io = if (builtin.os.tag == .ios) ztcl.procio.lib
 
 var ios_minimal: std.process.Init.Minimal = undefined;
 
-/// The start of the iOS app. With no script argument, the script is
-/// `main.tcl` in the folder of the app.
+/// The start of the iOS app. The app of `ztk bundle` has the main script
+/// in `ztk.conf` next to the program (`bundle.start`).
 fn mainIos(minimal: std.process.Init.Minimal) void {
     ios_minimal = minimal;
     ztk.uikit.run(iosBody);
@@ -209,21 +209,8 @@ fn iosBody() u8 {
     defer arena.deinit();
     var environ_map = std.process.Environ.createMap(ios_minimal.environ, gpa) catch return 1;
     defer environ_map.deinit();
-    var minimal = ios_minimal;
-    const given = minimal.args.toSlice(arena.allocator()) catch return 1;
-    if (given.len < 2) {
-        // The program file is in the folder of the app.
-        const exe: []const u8 = if (given.len > 0) given[0] else "";
-        const dir = std.fs.path.dirname(exe) orelse ".";
-        const script = std.fmt.allocPrintSentinel(arena.allocator(), "{s}/main.tcl", .{dir}, 0) catch return 1;
-        const argv0: [*:0]const u8 = if (given.len > 0) given[0].ptr else "ztk";
-        const vec = arena.allocator().alloc([*:0]const u8, 2) catch return 1;
-        vec[0] = argv0;
-        vec[1] = script.ptr;
-        minimal.args = .{ .vector = vec };
-    }
     mainHost(.{
-        .minimal = minimal,
+        .minimal = ios_minimal,
         .arena = &arena,
         .gpa = gpa,
         .io = ztcl.procio.libc_io,
