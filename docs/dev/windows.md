@@ -121,6 +121,8 @@ Rule 12 of `AGENTS.md` forbids windows on the live desktop session of the develo
 - The candidate window shows at the box of the text widget. The caret position is known only to the paint code of the entry.
 - The clipboard code of PR 6 has not run with success: the development machine and the CI runner give the test process no clipboard access.
 - The themes do not use the accent color of the system yet. `app.accent` has it.
+- No input method has typed into ztk on a real desktop yet. The tests drive the text store of ztk the way an input method does. (From the user page `docs/windows.md`.)
+- In the tests, each scene of Direct3D 12 equals the image of the CPU renderer within 2 levels in a channel. (From the user page `docs/windows.md`.)
 - The fonts of the system (DirectWrite) and the accessibility tree (UI Automation) are not part of this plan.
 
 ## Decisions

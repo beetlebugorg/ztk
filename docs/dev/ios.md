@@ -109,3 +109,42 @@ These times are times of the Mac. The Simulator draws Metal with the GPU of the 
 | A device | not tested |
 
 ![The test app in the iOS Simulator, light](images/ios-sim-light.png) ![The test app in the iOS Simulator, dark](images/ios-sim-dark.png)
+
+## The state of the user page
+
+The user page is [On iOS](../ios.md). All the runs behind it were in the iOS Simulator (iPhone 18 Pro, iOS 27, Xcode 27 on a Mac with Apple silicon), and none on an iPhone. A build for a device is signed, and `codesign -v --strict` accepts the apps of the three games, but no app of ztk has run on a device yet. The `devicectl` steps of the user page have not run with an app of ztk.
+
+Each part of [The state](#the-state) that is done ran in the Simulator: the widgets drawn with Metal and the CPU fallback, touch, the soft keyboard, the life of the app, a turn, Dynamic Type, the dark mode, the safe area, `wm attributes -orientation` and `-zoom`, `tk touchscreen`, `tk appdata`, and the games of the Toys page with no change.
+
+`ztk bundle -o Name.app --target aarch64-ios-simulator` on Linux or Windows, with a program built on a Mac (`--runner`), writes an unsigned app folder. That path is not tested.
+
+The commands of the system of iOS (location, motion, sound, share, notifications, haptics) are planned as `ztcl::ios::` and `ztk::ios::`.
+
+## Tests
+
+| Test | What it checks |
+|---|---|
+| `tests/ios-sim.sh` | An app with a button: three taps through `ZTK_TEST_TAPS`, with Metal and with the CPU renderer. A canvas in landscape at a zoom of 2: the point of a tap. An entry: the keyboard opens, typed text and Delete through `ZTK_TEST_TEXT`, Return, and the close. `ztk --ios` with a file of the app. |
+| `tests/ios-robust.sh` | A turn to landscape and back, the safe areas, the dark mode, the size of text, the background and the foreground, a memory warning, and that the app still runs at the end. It changes the appearance and the size of text of the simulator, and it puts them back to light and large. |
+
+`ZTK_TEST_TAPS` and `ZTK_TEST_TEXT` are hooks of the tests, because `simctl` has no command for a touch or for a key of the soft keyboard. They send their taps and their text through the same methods of the view that UIKit calls.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+tests/ios-sim.sh zig-out/ios-sim.png
+tests/ios-robust.sh
+```
+
+## Check list for an iPhone
+
+These parts ran only in the Simulator. A person with an iPhone installs an app of each game of the Toys page and a script with an entry, and checks:
+
+1. The app installs and starts from its icon, signed with the development certificate.
+2. The renderer: a start with `xcrun devicectl device process launch --console --device DEVICE ID` prints the output of the app, with `ztk: renderer metal` and no `renderer cpu`. With `DEVICECTL_CHILD_ZTK_STATS=1` in the environment of that command, the `frames:` lines give the time of the draw. A game must stay under 16 ms.
+3. Touch: a tap goes to the point of the finger, at the edges of the screen and beside the Dynamic Island, and two fingers hold two parts of a game.
+4. The soft keyboard: it opens on a tap on an entry, it types letters, digits, and accented letters, Delete and Return work, and the entry stays above the keyboard when the script follows `tk insets`.
+5. A turn of the phone by hand, with `wm attributes . -orientation any`: the app draws upright, with no stretch and no black band.
+6. Home, the app switcher, the screen off and on, a call, and a return: the app draws again, with no black screen, and iOS does not end it.
+7. The size of text and the dark mode of Settings, changed while the app runs.
+8. The insets: no widget under the status bar, the Dynamic Island, or the bar of the home gesture, in portrait and in landscape.
+9. An iPad: the app lists the iPhone and the iPad as its devices, so check the layout at the size of an iPad, in portrait and landscape.

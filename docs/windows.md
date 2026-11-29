@@ -30,7 +30,7 @@ The variable `ZTK_RENDERER` picks the output of the window:
 - Scale: each window has the scale of its monitor (per-monitor DPI), and the scale changes when the window moves to another monitor.
 - Screen readers: UI Automation finds each widget of a window with its type, its name, its place, and the states enabled and focused. A tool can press a button, toggle a check box, read and set the text of an entry, and gets an event when the focus moves. The text of an entry with `-show` stays hidden. The items of a list and the text of a text widget are not there yet ([issue 320](https://github.com/beetlebugorg/ztk/issues/320)).
 - Window icon: `wm iconphoto .w $photo` gives the window its small icon (the title bar and Alt+Tab) and its big icon (the taskbar), each one from the photo nearest to the size of the system at the DPI of the window. With `-default` the photos go to each toplevel made after the call too. Several photos of different sizes give the sharpest icons.
-- Drawing: Direct3D 12 on the first hardware GPU, then WARP. In the tests, each test scene equals the image of the CPU renderer within 2 levels in a channel.
+- Drawing: Direct3D 12 on the first hardware GPU, then WARP.
 - Text: DirectWrite with the fonts of Windows. The default font is Segoe UI Variable with the optical size of each text size (Segoe UI on Windows 10), `monospace` is Cascadia Mono, and the glyphs have the grayscale antialiasing of Windows 11 apps.
 - Look: the controls have the Fluent look of Windows 11 from the theme resources of WinUI 3 (shapes, strokes, fills, sizes, and the accent of the system), in light and dark. See `src/themes/fluent-windows.css`.
 - Keys: the keysyms of Tk, the text of each key, and the modifiers Shift, Control, Alt, and the Windows key. Alt+F4 closes the window.
@@ -50,9 +50,7 @@ The variable `ZTK_RENDERER` picks the output of the window:
 
 - The text is shaped by DirectWrite on one font: a character that the font lacks shows as its missing glyph, because font fallback is not done yet, and right-to-left text keeps the order of the characters. The glyph images do not have the contrast and gamma of the system yet.
 
-- No input method has typed into ztk on a real desktop yet. The tests drive the text store of ztk the way an input method does.
 - The entry does not show the text that an input method composes. The input method shows its list of choices next to the entry.
-- The clipboard code has not run in a test with success, because the test machines gave the tests no clipboard access.
 - The frames come at 60 each second, also on a monitor with a faster refresh.
 - While a window moves or changes size, it shows its last frame until the move ends.
 - The menus of Windows have the light look, also in dark mode.
