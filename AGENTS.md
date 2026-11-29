@@ -70,7 +70,8 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `node tests/stage.mjs chromium URL` | Steps through the stage of a build replay (for example `/toys/backspin/` of a site build) with the arrow keys. Each step must pass its check and keep scrollY and the boxes of the stage, and the mark must be on the canvas. It prints the frame times. |
 | `tests/debug-form.sh` | Runs the form of `docs/debug-a-form.md` in `ztk --headless` with its bugs and with its fixes, and checks the answers of `ztk::debug` that the page shows. |
 | `tests/replay.sh` | Runs the script and the check of each step of each replay in `docs/site/replays` in `ztk --headless`. Each check must give 1. |
-| `tests/toys.sh [ztk]` | Runs each game of `docs/toys/` with its native host `docs/toys/native/toyhost.tcl` in `ztk --headless`: the zoom, the touch buttons in the margins, a key and two fingers at once into `toy_input`, and the main script of the app of each game. |
+| `tests/toys.sh [ztk]` | Runs each game of `docs/toys/` with its native host `docs/toys/native/toyhost.tcl` in `ztk --headless`: the zoom with no touch buttons, a key into `toy_input`, each touch gesture of each game, the bot of the endless run, each shipped level of the generators with its solver or bot, and the main script of the app of each game. |
+| `ztk --headless tools/toys-curate.tcl GAME` | Makes the list of the shipped levels of a game of `docs/toys/` from its generator, and prints an estimate of the time of play. Use a ReleaseFast build. |
 | `ZTK_TEST_WINDOWS=1 zig build test -Dtest-filter=windows` | On Windows: runs the tests of the Win32 backend with hidden windows. Without the variable they print `SKIP:`. |
 | `ZTK_RENDERER=cpu\|d3d12\|warp zig-out/bin/ztk script.tcl` | On Windows: runs a script in a window with the CPU output, Direct3D 12, or Direct3D 12 on WARP. The default is Direct3D 12, and the CPU output when no device exists. |
 
