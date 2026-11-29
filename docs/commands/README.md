@@ -57,6 +57,7 @@ These classes make the native views of UIKit. The namespace exists only in an ap
 - [`ztk::ios`](ios/README.md): makes the views of UIKit from a script: screens, lists, a navigation stack, tabs, alerts, and controls.
 - [`ztk::ios::app`](ios/app.md): shows a screen, a navigation stack, or a tab screen as the whole window of the app, in place of the Tk window.
 - [`ztk::ios::alert`](ios/alert.md): shows an alert or an action sheet (`UIAlertController`) over the top screen of the window, and gives its object at once.
+- [`ztk::ios::photos`](ios/photos.md): shows the photo picker of iOS (`PHPickerViewController`) over the top screen of the window, and gives its object at once.
 - [`ztk::ios::NavigationStack`](ios/navigationstack.md): makes a navigation stack (`UINavigationController`): one screen at a time, with the title of the top screen in a bar and a back button.
 - [`ztk::ios::TabScreen`](ios/tabscreen.md): makes a tab screen (`UITabBarController`) that shows one of its tabs at a time.
 - [`ztk::ios::Screen`](ios/screen.md): makes a screen (`UIViewController`): one page of the app with a column of views along the margins of the safe area.

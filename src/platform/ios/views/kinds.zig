@@ -41,6 +41,8 @@ pub const Kind = enum {
     stack,
     /// An alert or an action sheet (`alert.zig`).
     alert,
+    /// The photo picker (`photos.zig`).
+    photos,
 
     /// A view controller: it goes on a navigation stack or at the root.
     pub fn isController(k: Kind) bool {
@@ -113,7 +115,7 @@ pub fn make(kind: Kind, root: ?Id) Entry {
             pin(content, frame, "widthAnchor", 0);
             e.stack = stack;
         },
-        .list, .alert, .tabs, .textview, .tkscreen => unreachable,
+        .list, .alert, .photos, .tabs, .textview, .tkscreen => unreachable,
         .navigation => {
             const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UINavigationController").?, "alloc", .{});
             e.obj = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alloc, "initWithRootViewController:", .{root.?});

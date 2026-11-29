@@ -49,6 +49,7 @@ $OBJECT METHOD ?ARG ...?
 | `value for "-X" missing` | `configure` has an option with no value. |
 | `expected boolean value but got "X"` | A boolean option has another value. |
 | `bad kind "tkscreen": must be ...` | `ztk::android::TkScreen`: the class exists, and the backend of Android has no Tk screen. |
+| `bad kind "photos": must be ...` | `ztk::android::photos`: the command exists, and the backend of Android has no photo picker yet. |
 | `invalid command name "ztk::android::..."` | The program is not an app on Android. |
 
 ## Platforms

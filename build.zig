@@ -161,7 +161,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         ztk.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/lib" }) });
         ztk.link_libc = true;
         ztk.linkSystemLibrary("objc", .{});
-        for ([_][]const u8{ "Foundation", "CoreFoundation", "UIKit", "Metal", "QuartzCore", "CoreGraphics" }) |f| ztk.linkFramework(f, .{});
+        for ([_][]const u8{ "Foundation", "CoreFoundation", "UIKit", "PhotosUI", "Metal", "QuartzCore", "CoreGraphics" }) |f| ztk.linkFramework(f, .{});
     }
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });

@@ -197,6 +197,7 @@ pub const UIKit = struct {
         a.* = .{ .gpa = gpa, .view_class = viewClass() };
         a.views = .{ .gpa = gpa, .sink = .{ .f = sinkEvent, .ctx = a } };
         if (std.c.getenv("HOME")) |home| a.app_data = std.fmt.allocPrint(gpa, "{s}/Library/Application Support/app", .{std.mem.span(home)}) catch "";
+        a.views.root = a.app_data;
         if (std.c.getenv("ZTK_RENDERER")) |v| pref = std.meta.stringToEnum(Pref, std.mem.span(v)) orelse .auto;
         if (std.c.getenv("ZTK_STATS")) |v| stats_on = std.mem.eql(u8, std.mem.span(v), "1");
         backend = a;

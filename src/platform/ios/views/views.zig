@@ -7,7 +7,8 @@
 //!   new KIND ?ARG ...?     makes a view or a controller, gives its handle;
 //!                          the root screen of a navigation stack, the
 //!                          style of a list, or the style, the title, and
-//!                          the message of an alert
+//!                          the message of an alert, or the limit, the
+//!                          filter, and the format of a photo picker
 //!   set HANDLE PROP VALUE  sets a property (props.zig)
 //!   get HANDLE PROP        gives a property
 //!   add HANDLE CHILD       puts a view into a screen or a stack
@@ -27,7 +28,9 @@
 //!   search HANDLE TEXT             types TEXT in the search field of a list
 //!   move HANDLE FS FR TS TR        asks the script about a move of a row
 //!   button HANDLE LABEL STYLE  adds a button to an alert
-//!   present HANDLE         shows an alert
+//!   present HANDLE         shows an alert or a photo picker
+//!   pick HANDLE PATH ...   closes a photo picker as a pick of the files
+//!                          PATH does
 //!   press HANDLE INDEX     closes an alert as a tap on a button does
 //!   destroy HANDLE         frees the view
 //!
@@ -38,6 +41,7 @@
 //!   list.zig     the list screen and its data source in Tcl
 //!   nav.zig      the screens that leave a navigation stack
 //!   alert.zig    alerts and action sheets
+//!   photos.zig   the photo picker
 //!   tabs.zig     the tab screen
 //!   textinput.zig  the text view, the row over the keyboard, the focus
 //!   search.zig   the search field of a list
@@ -64,6 +68,7 @@ const target = @import("target.zig");
 const list = @import("list.zig");
 const nav = @import("nav.zig");
 const alert = @import("alert.zig");
+const photos = @import("photos.zig");
 const tabs = @import("tabs.zig");
 const textinput = @import("textinput.zig");
 const search = @import("search.zig");
@@ -94,7 +99,12 @@ pub const Views = struct {
     lists: std.ArrayListUnmanaged(*list.List) = .empty,
     navs: std.ArrayListUnmanaged(*nav.Nav) = .empty,
     alerts: std.ArrayListUnmanaged(*alert.Alert) = .empty,
+    picks: std.ArrayListUnmanaged(*photos.Pick) = .empty,
     accessories: std.ArrayListUnmanaged(*textinput.Accessory) = .empty,
+    /// The folder of the app data, the root folder of the file commands
+    /// of an app of `ztk bundle` (`photos.zig` copies the picked files
+    /// there).
+    root: []const u8 = "",
     /// Answers the questions of the lists (`Platform.nativeQuery`).
     query: ?NativeQuery = null,
 
@@ -118,6 +128,11 @@ pub const Views = struct {
             v.gpa.destroy(a);
         }
         v.alerts.deinit(v.gpa);
+        for (v.picks.items) |p| {
+            p.deinit();
+            v.gpa.destroy(p);
+        }
+        v.picks.deinit(v.gpa);
         for (v.accessories.items) |x| v.gpa.destroy(x);
         v.accessories.deinit(v.gpa);
     }
@@ -251,6 +266,15 @@ pub const Views = struct {
             try out.print(gpa, "{d}", .{n});
             return true;
         }
+        if (e.kind == .photos and (eql(op, "present") or eql(op, "pick"))) {
+            const p: *photos.Pick = @ptrCast(@alignCast(e.data.?));
+            if (eql(op, "present")) {
+                if (args.len != 2) return error.Usage;
+                photos.present(window, e.obj);
+                return true;
+            }
+            return photos.pick(gpa, p, e.obj, args[2..], out);
+        }
         if (eql(op, "button") or eql(op, "present") or eql(op, "press")) {
             if (e.kind != .alert) return fail(gpa, out, "\"{s}\" is not an alert", .{handle});
             const a: *alert.Alert = @ptrCast(@alignCast(e.data.?));
@@ -307,15 +331,16 @@ pub const Views = struct {
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, blur, button, cell, destroy, focus, get, move, new, pop, present, press, push, reload, root, search, select, send, set, swipe, swipeactions, or tab", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, blur, button, cell, destroy, focus, get, move, new, pick, pop, present, press, push, reload, root, search, select, send, set, swipe, swipeactions, or tab", .{op});
     }
 
     /// `new KIND ?ROOT?`: makes a view and gives its handle.
     fn new(v: *Views, gpa: std.mem.Allocator, window: Id, tk_controller: Id, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) error{ OutOfMemory, Usage }!bool {
         if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(gpa, args, out);
+        if (args.len >= 2 and eql(args[1], "photos")) return v.newPhotos(gpa, args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, datepicker, label, list, navigation, screen, stack, switch, tabs, textfield, textview, or tkscreen", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, datepicker, label, list, navigation, photos, screen, stack, switch, tabs, textfield, textview, or tkscreen", .{args[1]});
         var root: ?Id = null;
         var table_style: isize = 2;
         if (kind == .navigation) {
@@ -401,6 +426,28 @@ pub const Views = struct {
         return true;
     }
 
+    /// `new photos LIMIT FILTER FORMAT`.
+    fn newPhotos(v: *Views, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) error{ OutOfMemory, Usage }!bool {
+        if (args.len != 5) return error.Usage;
+        const png = if (eql(args[4], "png")) true else if (eql(args[4], "original")) false else return fail(gpa, out, "bad format \"{s}\": must be original or png", .{args[4]});
+        const limit = std.fmt.parseInt(usize, args[2], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[2]});
+        const controller = photos.make(limit, args[3]) orelse
+            return fail(gpa, out, "bad filter \"{s}\": must be any, images, or videos", .{args[3]});
+        try v.entries.ensureUnusedCapacity(v.gpa, 1);
+        try v.picks.ensureUnusedCapacity(v.gpa, 1);
+        const handle: u32 = @intCast(v.entries.items.len + 1);
+        const p = v.gpa.create(photos.Pick) catch |err| {
+            objc.release(controller);
+            return err;
+        };
+        p.* = .{ .views = v, .handle = handle, .png = png };
+        v.picks.appendAssumeCapacity(p);
+        const delegate = photos.attach(controller, p);
+        v.entries.appendAssumeCapacity(.{ .obj = controller, .kind = .photos, .data = p, .target = delegate });
+        try out.print(gpa, "{d}", .{handle});
+        return true;
+    }
+
     fn lookup(v: *Views, handle: []const u8) ?Entry {
         const i = index(handle) orelse return null;
         if (i >= v.entries.items.len) return null;
@@ -440,9 +487,14 @@ fn free(e: Entry) void {
             objc.release(t);
         },
         .alert => {},
+        .photos => {
+            photos.close(@ptrCast(@alignCast(e.data.?)), e.obj);
+            send(e.obj, "setDelegate:", .{@as(?Id, null)});
+            objc.release(t);
+        },
         else => target.detach(e.obj, t),
     };
-    if (e.kind == .alert) {
+    if (e.kind == .alert or e.kind == .photos) {
         alert.dismiss(e.obj, true);
         objc.release(e.obj);
         return;

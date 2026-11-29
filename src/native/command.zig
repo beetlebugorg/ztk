@@ -25,6 +25,9 @@
 //! `::ztk::android::_event`) in the global frame, as a binding of Tk
 //! runs. The classes find the object of the handle and run its `-command`.
 //!
+//! The paths of the files of a request `pick` and of the answer
+//! `picked` change between the script and the host (`paths.zig`).
+//!
 //! The namespace exists only with a backend that has native views, so a
 //! script on a desktop finds no `ztk::ios` or `ztk::android` command and
 //! checks `namespace exists ztk::ios`.
@@ -33,6 +36,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const ztcl = @import("ztcl");
+const paths = @import("paths.zig");
 const Value = ztcl.Value;
 const App = @import("../app.zig").App;
 const event = @import("../base/event.zig");
@@ -52,6 +56,7 @@ const ios_library = [_][]const u8{
     @embedFile("ios/navigation.tcl"),
     @embedFile("ios/list.tcl"),
     @embedFile("ios/alert.tcl"),
+    @embedFile("ios/photos.tcl"),
     @embedFile("ios/tabs.tcl"),
     @embedFile("ios/tkscreen.tcl"),
     @embedFile("ios/app.tcl"),
@@ -79,12 +84,15 @@ fn cmdView(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs(view_cmd ++ " request ?arg ...?");
     const f = app.platform.vtable.native.?;
-    var words: [8][]const u8 = undefined;
-    if (argv.len - 1 > words.len) return it.fail("too many words in a request of " ++ view_cmd, .{});
+    const words = try it.alloc().alloc([]const u8, argv.len - 1);
     for (argv[1..], 0..) |v, i| words[i] = try it.str(v);
+    // The files of a pick are paths of the host for the backend.
+    if (std.mem.eql(u8, words[0], "pick") and words.len > 2) {
+        for (words[2..]) |*w| w.* = try paths.toHost(it, w.*);
+    }
     var out: std.ArrayListUnmanaged(u8) = .empty;
     defer out.deinit(app.gpa);
-    const ok = f(app.platform.ptr, app.gpa, words[0 .. argv.len - 1], &out);
+    const ok = f(app.platform.ptr, app.gpa, words, &out);
     if (!ok) return it.fail("{s}", .{out.items});
     return .{ .str = try it.alloc().dupe(u8, out.items) };
 }
@@ -94,12 +102,15 @@ fn cmdView(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
 fn answer(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
     const app: *App = @ptrCast(@alignCast(ctx));
     const it = app.it;
-    var words: [10]Value = undefined;
-    if (args.len + 2 > words.len) return false;
+    const words = it.alloc().alloc(Value, args.len + 2) catch return false;
     var num: [16]u8 = undefined;
     words[0] = .{ .str = "::ztk::" ++ os_name ++ "::_query" };
     words[1] = .{ .str = std.fmt.bufPrint(&num, "{d}", .{handle}) catch return false };
     for (args, 0..) |a, i| words[i + 2] = .{ .str = a };
+    // The files of a pick are paths of the script.
+    if (args.len > 1 and std.mem.eql(u8, args[0], "picked")) {
+        for (args[1..], 0..) |a, i| words[i + 3] = .{ .str = paths.toScript(it, a) catch return false };
+    }
     const saved_frame = it.frame;
     const saved_ns = it.ns;
     const saved_result = it.result;
@@ -112,7 +123,7 @@ fn answer(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []
         it.result = saved_result;
         app.leave();
     }
-    const v = it.callWords(words[0 .. args.len + 2]) catch |e| {
+    const v = it.callWords(words) catch |e| {
         app.backgroundError(e);
         return false;
     };
