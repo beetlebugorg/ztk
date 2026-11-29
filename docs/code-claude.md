@@ -5,7 +5,7 @@
 ```sh
 ztk code claude
 ztk code claude -- --resume
-ztk code claude -isolation interp -- --model opus
+ztk code claude -isolation interp -- --continue
 ```
 
 The words before `--` are options of the harness. The words after `--` go to Claude Code. The flags of `ztk`, such as `--dark`, go before `code`.
