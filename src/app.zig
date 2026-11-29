@@ -1279,6 +1279,9 @@ pub const App = struct {
             if (try ztcl.event.doOne(app.it, false, false)) ran = true;
         }
         if (!ran) ran = try app.loop.runIdle();
+        // An event or a timer can move the focus or change the text: the
+        // input method of the backend hears of it now, also with no `update`.
+        if (ran) @import("textinput.zig").sync(app);
         return ran;
     }
 
