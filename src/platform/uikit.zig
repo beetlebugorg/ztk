@@ -73,6 +73,7 @@ const Frame = @import("../scene.zig").Frame;
 const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const ios_views = @import("ios/views/views.zig");
+const ios_log = @import("ios/log.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -187,6 +188,8 @@ pub const UIKit = struct {
     pub fn init(gpa: std.mem.Allocator) !*UIKit {
         if (pthread_main_np() == 0) return error.NotMainThread;
         if (scene == null) return error.NoScene;
+        // The output of the script also goes to the unified log.
+        ios_log.start();
         const a = try gpa.create(UIKit);
         a.* = .{ .gpa = gpa, .view_class = viewClass() };
         a.views = .{ .gpa = gpa, .sink = .{ .f = sinkEvent, .ctx = a } };
