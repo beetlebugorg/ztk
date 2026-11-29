@@ -62,8 +62,28 @@ The file commands reach no folder out of it. Save data in a file with a name of 
 | The devices | The iPhone and the iPad. |
 | The orientations | All four, and full screen on an iPad. |
 | The launch screen | An empty launch screen. |
+| The icon | From `--icon`. |
 
-The app asks for no permission of iOS, so it has no camera, microphone, or location. `ztk bundle` has no option to add an entry to `Info.plist`.
+`--ios-plist FILE` adds keys of the app from a plist in XML, such as the text that iOS shows when the app asks for a permission. A key that `ztk bundle` writes itself gives an error.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSCameraUsageDescription</key>
+    <string>Scan the code of a plant.</string>
+</dict>
+</plist>
+```
+
+```sh
+zig-out/bin/ztk bundle -o Plants.app --target aarch64-ios --ios-plist extra.plist main.tcl
+```
+
+## The privacy manifest
+
+Each app has a privacy manifest, `PrivacyInfo.xcprivacy`, which the App Store needs. The default manifest declares no tracking and no collected data, and one API with a reason: the file timestamps that the file commands read in the container of the app (reason `C617.1`). An app that collects data, or reads the files that the user picks, gives its own manifest with `--ios-privacy FILE`.
 
 ## The games of the Toys page
 

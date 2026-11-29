@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const Io = std.Io;
+const plist = @import("plist.zig");
 
 const size = 1024;
 const xcode_actool = "/Applications/Xcode.app/Contents/Developer/usr/bin/actool";
@@ -93,28 +94,14 @@ pub fn compile(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map
         try err.print("ztk bundle: actool wrote no partial Info.plist: {s}\n", .{@errorName(e)});
         return null;
     };
-    return keys(text) orelse {
+    return plist.keys(text) orelse {
         try err.print("ztk bundle: the partial Info.plist of actool has no dictionary\n", .{});
         return null;
     };
-}
-
-/// The keys of the top dictionary of a plist in XML: the text between its
-/// `<dict>` and its last `</dict>`.
-pub fn keys(plist: []const u8) ?[]const u8 {
-    const start = std.mem.indexOf(u8, plist, "<dict>") orelse return null;
-    const end = std.mem.lastIndexOf(u8, plist, "</dict>") orelse return null;
-    if (end < start + 6) return null;
-    return plist[start + 6 .. end];
 }
 
 test "iosicon: flatten puts a transparent pixel on white" {
     var px = [_]u8{ 0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 255, 128 };
     flatten(&px);
     try std.testing.expectEqualSlices(u8, &.{ 255, 255, 255, 255, 255, 0, 0, 255, 127, 127, 255, 255 }, &px);
-}
-
-test "iosicon: keys gives the inside of the top dictionary" {
-    const text = "<?xml?>\n<plist>\n<dict>\n\t<key>CFBundleIcons</key>\n\t<dict><key>A</key></dict>\n</dict>\n</plist>\n";
-    try std.testing.expectEqualStrings("\n\t<key>CFBundleIcons</key>\n\t<dict><key>A</key></dict>\n", keys(text).?);
 }
