@@ -1120,6 +1120,13 @@ pub const Android = struct {
     }
 
     /// The main thread: runs the request of the views that waits, if any.
+    /// A change of the configuration, on the main thread: the native views
+    /// take the colors of a new dark mode.
+    pub fn viewsConfig(s: *Android, act: *a.ANativeActivity) void {
+        const env = act.env orelse return;
+        s.views.schemeChanged(.{ .env = @ptrCast(@alignCast(env)) });
+    }
+
     fn runViewRequest(s: *Android) void {
         s.mutex.lockUncancelable(s.io);
         const req = s.view_req;
