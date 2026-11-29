@@ -133,10 +133,10 @@ $picker destroy
 # The example of docs/commands/ios/datepicker.md.
 set docScreen [ztk::ios::Screen new -title Reminder]
 $docScreen add label -text "Water the plants on"
-set docPicker [$docScreen add datepicker -style inline -command {apply {{p} {set ::docDate [$p cget -date]}}}]
+set docPicker [$docScreen add datepicker -style inline -command {apply {{p} {set ::docDate [clock format [$p cget -date] -format "%e %B %Y"]}}}]
 $docPicker invoke
 update
-check doc-datepicker {string is integer -strict $::docDate} 1
+check doc-datepicker {regexp {^ ?\d+ [A-Z][a-z]+ \d{4}$} $::docDate} 1
 $docScreen destroy
 checkError focus-label {ztk::ios::_view focus [[ztk::ios::Label new] _handle]} {"*" is not a text field or a text view}
 checkError textview-font {$note configure -font huge} {bad font "huge": *}
