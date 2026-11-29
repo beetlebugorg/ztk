@@ -4,32 +4,35 @@
 
 ## menu, menubutton, and ttk::menubutton
 
-![A window with a menu bar of File, Edit, and View, and the File menu open with New, Open, a separator, and Close, each with its key](../site/shots/widget-menu-light.png)
+![A window with a menu bar of File, Edit, and View, the File menu open with New, Open, a separator, and Close, each with its key, and a status line](../site/shots/widget-menu-light.png)
 
 <!-- widget: menu; shot: event generate . <Key-F10> -->
 ```tcl
+wm title . "Sketch"
+ztk::style add {Label.muted { color: var(--muted); }}
 menu .bar
 . configure -menu .bar
 foreach {name text} {file File edit Edit view View} {
     menu .bar.$name -tearoff 0
     .bar add cascade -label $text -menu .bar.$name -underline 0
 }
-.bar.file add command -label New -accelerator Ctrl+N -command {set status New}
-.bar.file add command -label Open... -accelerator Ctrl+O -command {set status Open}
+.bar.file add command -label New -accelerator Ctrl+N -command {set status "New sketch"}
+.bar.file add command -label Open... -accelerator Ctrl+O -command {set status "Open a sketch"}
 .bar.file add separator
-.bar.file add command -label Close -accelerator Ctrl+W -command {set status Close}
-.bar.edit add command -label Undo -accelerator Ctrl+Z -command {set status Undo}
+.bar.file add command -label Close -accelerator Ctrl+W -command {set status Closed}
+.bar.edit add command -label Undo -accelerator Ctrl+Z -command {set status "Undid the last stroke"}
 .bar.edit add command -label Redo -state disabled
-.bar.view add checkbutton -label "Show grid" -variable grid
-.bar.view add radiobutton -label Small -variable size -value small
-.bar.view add radiobutton -label Large -variable size -value large
+.bar.view add checkbutton -label "Show grid" -variable grid -command {set status "Grid: $grid"}
+.bar.view add radiobutton -label Small -variable size -value small -command {set status "Size: $size"}
+.bar.view add radiobutton -label Large -variable size -value large -command {set status "Size: $size"}
 set grid 1
 set size small
 set status "Click File, press F10, or right-click"
-ttk::menubutton .mb -text Size -menu .bar.view
-label .status -textvariable status
-pack .mb -pady {24 8}
-pack .status
+menubutton .mb -text "Brush size" -menu .bar.view -direction below
+label .status -textvariable status -anchor w
+ztk::class .status add muted
+pack .status -side bottom -fill x -padx 16 -pady 8
+pack .mb -anchor nw -padx 16 -pady 16
 bind . <Button-3> {tk_popup .bar.edit %X %Y}
 ```
 

@@ -4,20 +4,29 @@ The canvas has every item type of Tk 8.6: `arc`, `bitmap`, `image`, `line`, `ova
 
 **Live:** the Canvas card of the [gallery](https://beetlebug.org/ztk/play/index.html?example=gallery), the [spreadsheet](https://beetlebug.org/ztk/play/index.html?example=spreadsheet), and the [vector tool](https://beetlebug.org/ztk/play/index.html?example=vector).
 
-![A canvas with a blue square, an orange circle, a green triangle, and the text Drag a shape](../site/shots/widget-canvas-light.png)
+![A sprint board with three sticky notes in yellow, blue, and green, and the text Drag a note](../site/shots/widget-canvas-light.png)
 
 <!-- widget: canvas; shot: update -->
 ```tcl
-canvas .c -width 300 -height 110 -highlightthickness 0
+wm title . "Sprint board"
+canvas .c -highlightthickness 0
 pack .c -fill both -expand 1
-.c create rectangle 8 10 88 66 -fill #2563eb -activefill #3b82f6 -outline {} -tags shape
-.c create oval 108 8 168 68 -fill #f59e0b -outline {} -tags shape
-.c create polygon 188 68 218 8 248 68 -fill #10b981 -tags shape
-.c create text 12 90 -text "Drag a shape" -anchor w
-.c bind shape <Button-1> {set ::xy [list %x %y]; %W raise current}
-.c bind shape <B1-Motion> {
+set x 16
+foreach {text color} {"Fix the login bug" #fde68a "Write the release notes" #bfdbfe "Ship 1.2" #bbf7d0} {
+    set tag note[incr n]
+    .c create rectangle $x 48 [expr {$x + 100}] 128 -fill $color -outline {} -tags [list note $tag]
+    .c create text [expr {$x + 10}] 58 -text $text -width 80 -anchor nw -fill #1f2937 -tags [list note $tag]
+    incr x 112
+}
+.c create text 16 24 -text "Drag a note" -anchor w
+.c bind note <Button-1> {
+    set ::xy [list %x %y]
+    set ::tag [lindex [%W gettags current] 1]
+    %W raise $::tag
+}
+.c bind note <B1-Motion> {
     lassign $::xy x0 y0
-    %W move current [expr {%x - $x0}] [expr {%y - $y0}]
+    %W move $::tag [expr {%x - $x0}] [expr {%y - $y0}]
     set ::xy [list %x %y]
 }
 ```

@@ -4,25 +4,26 @@
 
 ## text
 
-![A text widget with a heading in bold, a line with a blue link, a selected word, and a list of steps with a hanging indent](../site/shots/widget-text-light.png)
+![A text widget with the heading ztk 1.2, a line with a blue link and the selected word faster, and a list of three steps with a hanging indent](../site/shots/widget-text-light.png)
 
 <!-- widget: text; shot: update -->
 ```tcl
-text .t -wrap word -undo 1 -width 30 -height 8 -yscrollcommand {.sb set}
+wm title . "Release notes"
+text .t -font TkDefaultFont -wrap word -undo 1 -padx 12 -pady 8 -yscrollcommand {.sb set}
 scrollbar .sb -command {.t yview}
 .t tag configure title -font {TkDefaultFont 14 bold} -spacing3 6
-.t tag configure link -foreground #2563eb -underline 1
-.t tag configure step -lmargin1 8 -lmargin2 24
-.t insert end "Release notes\n" title
-.t insert end "The text widget has tags, marks, undo, and smooth scrolling. See the " {} "manual page" link ".\n\n"
-.t insert end "1. Type in the text. Control-z undoes a change.\n" step
-.t insert end "2. Drag to select. A double click selects a word.\n" step
+.t tag configure link -foreground #3b82f6 -underline 1
+.t tag configure step -lmargin1 4 -lmargin2 22 -spacing1 2
+.t insert end "ztk 1.2\n" title
+.t insert end "This release makes text faster. Read the " {} "full changelog" link ".\n\n"
+.t insert end "1. Type here: Control-z undoes a change.\n" step
+.t insert end "2. A double click selects a word.\n" step
 .t insert end "3. The wheel scrolls by pixels, with momentum on a touchpad.\n" step
 .t tag bind link <Enter> {.t configure -cursor hand2}
 .t tag bind link <Leave> {.t configure -cursor xterm}
-.t tag add sel 2.4 2.8
-pack .sb -side right -fill y
-pack .t -side left -fill both -expand 1 -padx 8 -pady 8
+.t tag add sel 2.24 2.30
+pack .sb -side right -fill y -pady 8
+pack .t -side left -fill both -expand 1 -padx {8 0} -pady 8
 focus .t
 ```
 

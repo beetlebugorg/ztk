@@ -4,17 +4,28 @@
 
 ## checkbutton
 
-![The check button Sync files on, the check button Some of the folders, in the mixed state, and a Wi-Fi switch that is off](../site/shots/widget-checkbutton-light.png)
+![A Back up every night switch that is on, and the check button All folders in the mixed state above Documents and Photos, which are on, and Music, which is off](../site/shots/widget-checkbutton-light.png)
 
 <!-- widget: checkbutton; shot: update -->
 ```tcl
-set opts(sync) 1
-set opts(mixed) x
-checkbutton .sync -text "Sync files" -variable opts(sync)
-checkbutton .mixed -text "Some of the folders" -variable opts(mixed) -tristatevalue x
-checkbutton .wifi -text "Wi-Fi" -variable opts(wifi)
-ztk::class .wifi add switch
-pack .sync .mixed .wifi -anchor w -padx 12 -pady 2
+wm title . "Backup"
+set nightly 1
+checkbutton .nightly -text "Back up every night" -variable nightly
+ztk::class .nightly add switch
+checkbutton .all -text "All folders" -variable all -tristatevalue some -command {
+    foreach f {docs photos music} { set $f $all }
+}
+pack .nightly .all -anchor w -padx 16 -pady {16 4}
+proc count {} {
+    set n [expr {$::docs + $::photos + $::music}]
+    set ::all [expr {$n == 0 ? 0 : $n == 3 ? 1 : "some"}]
+}
+foreach {f t} {docs Documents photos Photos music Music} {
+    set $f [expr {$f ne "music"}]
+    checkbutton .$f -text $t -variable $f -command count
+    pack .$f -anchor w -padx {40 16}
+}
+count
 ```
 
 
@@ -24,23 +35,30 @@ pack .sync .mixed .wifi -anchor w -padx 12 -pady 2
 
 ## radiobutton
 
-![Three radio buttons with Fine detail selected, and a segmented control of List, Grid, and Columns with List selected](../site/shots/widget-radiobutton-light.png)
+![A segmented control of PNG, JPEG, and WebP with PNG selected, the radio buttons Draft, Normal, and Best with Best selected, and the line PNG, best quality](../site/shots/widget-radiobutton-light.png)
 
 <!-- widget: radiobutton; shot: update -->
 ```tcl
-set quality high
-foreach {v t} {low Draft normal Normal high "Fine detail"} {
-    radiobutton .q$v -text $t -variable quality -value $v
-    pack .q$v -anchor w -padx 12
+wm title . "Export image"
+ztk::style add {Label.muted { color: var(--muted); }}
+proc show {} { .sum configure -text "$::format, [string tolower $::quality] quality" }
+frame .fmt
+foreach {w f} {png PNG jpeg JPEG webp WebP} {
+    radiobutton .fmt.$w -text $f -variable format -value $f -indicatoron 0 -command show
+    ztk::class .fmt.$w add segmented
+    pack .fmt.$w -side left
 }
-frame .seg
-foreach {v t} {list List grid Grid columns Columns} {
-    radiobutton .seg.$v -text $t -variable view -value $v -indicatoron 0
-    ztk::class .seg.$v add segmented
-    pack .seg.$v -side left
+pack .fmt -anchor w -padx 16 -pady {16 8}
+foreach q {Draft Normal Best} {
+    radiobutton .[string tolower $q] -text $q -variable quality -value $q -command show
+    pack .[string tolower $q] -anchor w -padx 16
 }
-set view list
-pack .seg -padx 12 -pady 8
+label .sum
+ztk::class .sum add muted
+pack .sum -anchor w -padx 16 -pady 8
+set format PNG
+set quality Best
+show
 ```
 
 The style class `segmented` joins radio buttons with `-indicatoron 0` into a segmented control.

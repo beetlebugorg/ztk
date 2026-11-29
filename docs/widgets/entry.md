@@ -4,22 +4,35 @@
 
 ## entry
 
-![An entry with the text Ada Lovelace, an empty password entry, and a round search field with the placeholder Search files](../site/shots/widget-entry-light.png)
+![A sign-in form with the email ada@example.com, an empty password entry with the placeholder 8 characters or more, and a blue Sign in button](../site/shots/widget-entry-light.png)
 
 <!-- widget: entry; shot: update -->
 ```tcl
-set name "Ada Lovelace"
-entry .name -textvariable name -width 22
-entry .pw -show * -width 22
-entry .search -width 22 -placeholder "Search files"
-ztk::class .search add search
-pack .name .pw .search -padx 12 -pady 4
+wm title . "Sign in"
+ztk::style add {Label.muted { color: var(--muted); }}
+set email "ada@example.com"
+. configure -padx 16 -pady 16
+label .le -text Email
+entry .email -textvariable email -width 24
+label .lp -text Password
+entry .pw -show • -width 24 -placeholder "8 characters or more"
+button .go -text "Sign in" -command {
+    set status "Signed in as $email"
+}
+ztk::class .go add primary
+label .status -textvariable status
+ztk::class .status add muted
+grid .le .email -sticky w -padx 8 -pady 4
+grid .lp .pw -sticky w -padx 8 -pady 4
+grid x .go -sticky w -padx 8 -pady 8
+grid x .status -sticky w -padx 8
+grid configure .le .lp -sticky e
 ```
 
 
 - `-placeholder` and `-placeholderforeground` show a hint in an empty entry. They are the names of Tk 8.7.
 - The style class `search` adds a search icon and a clear button.
-- Undo and redo: Control-z, Control-Shift-z, and Control-y, or `event generate .name <<Undo>>`. A run of typed text is one step.
+- Undo and redo: Control-z, Control-Shift-z, and Control-y, or `event generate .email <<Undo>>`. A run of typed text is one step.
 - Cut, copy, and paste use the `clipboard` command. The clipboard is the clipboard of the system on Windows, macOS, and Wayland, and local to the app on X11 and the web.
 - `xview` and `-xscrollcommand` connect an entry to a [scrollbar](range.md).
 - Left, Right, Backspace, and Delete move and delete by grapheme cluster (Unicode UAX #29), and a double click selects a word of UAX #29. The index of an entry still counts characters, as in Tk.
@@ -30,20 +43,48 @@ Validation follows Tk: the modes, the `%` fields, and `-invalidcommand`.
 
 <!-- live -->
 ```tcl
-entry .qty -validate key -validatecommand {string is integer %P} -invalidcommand bell
-pack .qty -padx 12 -pady 4
+wm title . "Order"
+ztk::style add {Label.muted { color: var(--muted); }}
+. configure -padx 16 -pady 16
+label .l -text "Copies"
+entry .qty -textvariable qty -width 6 -validate key \
+    -validatecommand {string is integer %P} -invalidcommand bell
+label .total
+ztk::class .total add muted
+trace add variable qty write {apply {args {
+    .total configure -text [format "%.2f EUR" [expr {[scan 0$::qty %d] * 4.5}]]
+}}}
+set qty 3
+grid .l .qty .total -padx 4
+label .hint -text "A letter rings the bell and changes nothing."
+ztk::class .hint add muted
+grid .hint - - -sticky w -padx 4 -pady 8
 ```
 
 ## spinbox
 
-![A spinbox with the number 1 and a readonly spinbox with the text Medium](../site/shots/widget-spinbox-light.png)
+![A print form with a Copies spinbox at 1, a readonly Paper spinbox at A4, and a blue Print button](../site/shots/widget-spinbox-light.png)
 
 <!-- widget: spinbox; shot: update -->
 ```tcl
+wm title . "Print"
+ztk::style add {Label.muted { color: var(--muted); }}
+. configure -padx 16 -pady 16
+label .lc -text Copies
 spinbox .copies -from 1 -to 99 -width 6
-spinbox .size -values {Small Medium Large} -state readonly -width 10
-.size set Medium
-pack .copies .size -padx 12 -pady 4
+label .ls -text Paper
+spinbox .paper -values {A4 A5 Letter Legal} -state readonly -width 8
+button .go -text Print -command {
+    .status configure -text "[.copies get] × [.paper get] sent to the printer"
+}
+ztk::class .go add primary
+label .status
+ztk::class .status add muted
+grid .lc .copies -sticky w -padx 8 -pady 4
+grid .ls .paper -sticky w -padx 8 -pady 4
+grid x .go -sticky w -padx 8 -pady 8
+grid x .status -sticky w -padx 8
+grid configure .lc .ls -sticky e
 ```
 
 A spinbox has `-format`, `-wrap`, `-command`, and the repeat of a held button. The buttons are the parts `::buttonup` and `::buttondown` in CSS.

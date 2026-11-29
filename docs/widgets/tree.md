@@ -4,25 +4,34 @@
 
 ## ttk::treeview
 
-![A tree of files with the columns Name, Size, and Modified, an open folder, and a selected row](../site/shots/widget-treeview-light.png)
+![A tree of files with the columns Name, Size, and Modified, an open folder, a selected row, and the line Report.pdf 1.2 MB under the tree](../site/shots/widget-treeview-light.png)
 
 <!-- widget: treeview; shot: update -->
 ```tcl
+wm title . "Files"
+ztk::style add {Label.muted { color: var(--muted); }}
 ttk::treeview .t -columns {size modified} -height 6
 .t heading #0 -text Name -anchor w
 .t heading size -text Size -anchor w
 .t heading modified -text Modified -anchor w
 .t column #0 -width 150
 .t column size -width 70 -anchor e
-.t column modified -width 100
+.t column modified -width 90
 .t insert {} end -id docs -text Documents -open 1
 .t insert docs end -text Report.pdf -values {"1.2 MB" "Nov 24"}
 .t insert docs end -text Budget.ods -values {"88 KB" "Nov 20"}
 .t insert {} end -id pics -text Pictures -values {"" "Nov 18"}
 .t insert pics end -text beach.png -values {"2.4 MB" "Nov 18"}
 .t insert {} end -text notes.txt -values {"4 KB" Today}
-.t selection set [lindex [.t children docs] 0]
+label .info
+ztk::class .info add muted
+bind .t <<TreeviewSelect>> {
+    set row [.t selection]
+    .info configure -text "[.t item $row -text]  [lindex [.t item $row -values] 0]"
+}
+pack .info -side bottom -anchor w -padx 16 -pady {0 8}
 pack .t -fill both -expand 1 -padx 8 -pady 8
+.t selection set [lindex [.t children docs] 0]
 focus .t
 ```
 

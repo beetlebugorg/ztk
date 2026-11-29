@@ -4,17 +4,31 @@
 
 ## frame, label, and button
 
-![A frame with the label Print farm and the buttons Start and Stop, with Stop disabled](../site/shots/widget-button-light.png)
+![A print queue window with the file bracket-v2.gcode, the line Ready, 42 minutes, PLA, a blue Start print button, and a disabled Stop button](../site/shots/widget-button-light.png)
 
 <!-- widget: button; shot: update -->
 ```tcl
-frame .card -padx 16 -pady 12
-label .card.title -text "Print farm"
-button .card.go -text "Start" -command {puts started}
-button .card.off -text "Stop" -state disabled
-pack .card -fill both -expand 1
-pack .card.title -anchor w
-pack .card.go .card.off -side left -padx 4 -pady 8
+wm title . "Print queue"
+ztk::style add {Label.muted { color: var(--muted); }}
+label .file -text "bracket-v2.gcode" -font {TkDefaultFont 13 bold}
+label .info -text "Ready · 42 minutes · PLA"
+ztk::class .info add muted
+frame .bar
+button .bar.start -text "Start print" -command {
+    .bar.start configure -state disabled
+    .bar.stop configure -state normal
+    .info configure -text "Printing layer 1 of 180"
+}
+button .bar.stop -text "Stop" -state disabled -command {
+    .bar.stop configure -state disabled
+    .bar.start configure -state normal
+    .info configure -text "Stopped · the bed cools down"
+}
+ztk::class .bar.start add primary
+pack .file -anchor w -padx 16 -pady {16 0}
+pack .info -anchor w -padx 16
+pack .bar -anchor w -padx 12 -pady 12
+pack .bar.start .bar.stop -side left -padx 4
 ```
 
 
@@ -24,30 +38,35 @@ The [reference of button](../reference/button.tcl) has each option and each widg
 
 - `button` has `invoke`, `flash`, `-command`, `-state`, and `-default`. A button is a `Button` in CSS.
 - The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. A value of the script overrides the theme.
-- `ztk::class .card.go add primary` gives a widget a style class for your stylesheet.
+- `ztk::class .bar.start add primary` gives a widget a style class for your stylesheet.
 
 <!-- end more -->
 
 ## labelframe and message
 
-![A labelframe with the title Notes around a message of three lines](../site/shots/widget-labelframe-light.png)
+![A labelframe with the title Before you print around a tip of three lines, and a Got it button](../site/shots/widget-labelframe-light.png)
 
 <!-- widget: labelframe; shot: update -->
 ```tcl
-labelframe .notes -text "Notes" -padx 12 -pady 6
-message .notes.m -width 260 -text "A message breaks its text into lines. A labelframe puts a title above a group of widgets."
-pack .notes.m -anchor w
-pack .notes -fill x -padx 8 -pady 8
+wm title . "Printer tips"
+labelframe .tip -text "Before you print" -padx 12 -pady 8
+message .tip.m -width 280 -text "Clean the bed with alcohol, and check that the filament turns freely on its spool. A first layer that sticks well saves the whole print."
+button .ok -text "Got it" -command {.tip configure -text "Tip read"}
+pack .tip.m -anchor w
+pack .tip -fill x -padx 16 -pady {16 8}
+pack .ok -anchor e -padx 16
 ```
 
 ## toplevel and grab
 
 ```tcl
-toplevel .about
-wm title .about "About"
-label .about.l -text "ztk"
+toplevel .about -padx 24 -pady 16
+wm title .about "About Sketch"
+label .about.name -text "Sketch 1.2" -font {TkDefaultFont 14 bold}
+label .about.note -text "A small drawing app made with ztk."
 button .about.ok -text "Close" -command {destroy .about}
-pack .about.l .about.ok -padx 20 -pady 8
+pack .about.name .about.note -pady 4
+pack .about.ok -pady {12 0}
 grab .about
 ```
 
@@ -57,11 +76,25 @@ Each `toplevel` has its own window and render thread. `grab` is local: `-global`
 
 `ztk::tooltip path ?text?` shows a text when the pointer rests on a widget. The tooltip fades in and out, and its part `::tooltip` accepts CSS rules.
 
-![A window with one button, Save](../site/shots/widget-tooltip-light.png)
+![An editor toolbar with the buttons Save, Share, and Print, and a hint to rest the pointer on a button](../site/shots/widget-tooltip-light.png)
 
 <!-- widget: tooltip; shot: update -->
 ```tcl
-button .save -text "Save"
-pack .save -padx 20 -pady 20
-ztk::tooltip .save "Saves the document"
+wm title . "Editor"
+ztk::style add {Label.muted { color: var(--muted); }}
+frame .tools
+foreach {name text tip done} {
+    save Save "Save the document (Ctrl+S)" "Saved"
+    share Share "Copy a link to the document" "Link copied"
+    print Print "Print on the default printer" "Sent to the printer"
+} {
+    button .tools.$name -text $text -command [list set status $done]
+    ztk::tooltip .tools.$name $tip
+    pack .tools.$name -side left -padx 4
+}
+set status "Rest the pointer on a button to see its tip."
+label .status -textvariable status
+ztk::class .status add muted
+pack .tools -anchor w -padx 12 -pady 12
+pack .status -anchor w -padx 16
 ```
