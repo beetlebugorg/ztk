@@ -1,6 +1,6 @@
 # On phones
 
-ztk has backends for Android and iOS (issues #305 and #306). This page has the parts that a script sees on both: touch, the life of the app, the insets of the screen, the soft keyboard, and the size of text. The two backends give the same events, so one script runs on both. [On Android](android.md) goes from a script to an app on an Android phone.
+ztk has backends for Android and iOS (issues #305 and #306). This page has the parts that a script sees on both: touch, the life of the app, the insets of the screen, the soft keyboard, and the size of text. The two backends give the same events, so one script runs on both. [On Android](android.md) and [On iOS](ios.md) go from a script to an app on each phone.
 
 ## Touch
 
@@ -41,12 +41,12 @@ bind . <<Insets>> {
 
 The soft keyboard opens at a focus in the entry, the spinbox, the combobox, or the text widget, and types into it.
 
-- On iOS, a correction and a delete of a word come as presses of BackSpace and Delete, and a move of the cursor (a drag on the space bar) as presses of Left and Right, so the bindings of the widget do them. ztk gives the keyboard the text around the insert cursor, up to 256 characters on each side, for its corrections.
+- On iOS, the keyboard types its text into the widget, its Delete key is BackSpace, and Return is the key Return. The marked text of an input method (Chinese, Japanese, Korean), a swipe, and the corrections of the keyboard do not work yet ([On iOS](ios.md#not-yet)).
 - On Android, the keyboard sends key events: letters, digits, BackSpace, and Enter. A composition (Chinese, Japanese, Korean), a swipe, and a correction do not work yet ([On Android](android.md#not-yet)).
 
 ## The size of text
 
-The size of text that the user chose in the settings of the system (the font scale of Android, Dynamic Type of iOS) scales the default size of the styles and the named fonts, such as `TkDefaultFont` and a font of `font create` with a size. A size in a `-font` value, such as `-font {Helvetica 12}`, stays as it is.
+The size of text that the user chose in the settings of the system (the font scale of Android, Dynamic Type of iOS) scales the text of the styles, the sizes in px and pt of a style sheet too, and the named fonts, such as `TkDefaultFont` and a font of `font create` with a size. A size in a `-font` value, such as `-font {Helvetica 12}`, stays as it is. A change of the size of text while the app runs comes to the app at once.
 
 ## Each finger
 
@@ -70,6 +70,14 @@ The games of the [Toys](toys.md) page run on a phone with no change, through a h
 
 ```sh
 ztk bundle -o Lamplighter.apk --target aarch64-linux-android \
+    docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
+```
+
+The same files make the app for iOS, and `ztk --ios` runs it in the iOS Simulator:
+
+```sh
+ztk --ios docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
+ztk bundle -o Lamplighter.app --target aarch64-ios-simulator \
     docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
 ```
 
