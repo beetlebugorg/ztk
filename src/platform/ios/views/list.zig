@@ -1,0 +1,204 @@
+//! The list screen of `ztk::ios`: a `UIViewController` with a
+//! `UITableView` that fills its view, and a data source in Tcl.
+//!
+//! The data source and the delegate of the table are one object of the
+//! run-time class `ZtkListSource`. Each call of UIKit becomes a question
+//! to the script (`Platform.nativeQuery`) with the handle of the list:
+//!
+//!   numberOfSectionsInTableView:        sections
+//!   tableView:numberOfRowsInSection:    rows SECTION
+//!   tableView:titleForHeaderInSection:  title SECTION
+//!   tableView:cellForRowAtIndexPath:    cell SECTION ROW
+//!   tableView:didSelectRowAtIndexPath:  select SECTION ROW
+//!
+//! UIKit asks only for the rows on the screen, and it reuses the cells
+//! that scroll out. For `cell`, the list keeps the cell and its content
+//! configuration (`UIListContentConfiguration`) while the script runs,
+//! and the requests `cell HANDLE PROP VALUE` change them (`setCell`).
+//! After the script, the cell gets the configuration.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const objc = @import("../../../sys/objc.zig");
+const values = @import("values.zig");
+const msg = @import("msg.zig");
+const Views = @import("views.zig").Views;
+
+const Id = objc.Id;
+const Class = objc.Class;
+const Sel = objc.Sel;
+const send = msg.send;
+const eql = msg.eql;
+const fail = msg.fail;
+
+const reuse_id = "ztk";
+
+const CGRect = extern struct { x: f64 = 0, y: f64 = 0, w: f64 = 0, h: f64 = 0 };
+
+/// The state of one list.
+pub const List = struct {
+    views: *Views,
+    handle: u32,
+    /// The cell and its configuration while the script runs `cell`.
+    cell: ?Id = null,
+    config: ?Id = null,
+};
+
+/// The style of a table: `plain`, `grouped`, or `insetGrouped`.
+pub fn style(name: []const u8) ?isize {
+    if (eql(name, "plain")) return 0;
+    if (eql(name, "grouped")) return 1;
+    if (eql(name, "insetGrouped")) return 2;
+    return null;
+}
+
+/// Makes the controller of a list with its table. Gives the controller
+/// and the table: the view of the controller owns the table.
+pub fn make(table_style: isize) struct { controller: Id, table: Id } {
+    const controller = objc.new(objc.class("UIViewController").?);
+    const view = objc.call(fn (Id, Sel) callconv(.c) Id, controller, "view", .{});
+    const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UITableView").?, "alloc", .{});
+    const table = objc.call(fn (Id, Sel, CGRect, isize) callconv(.c) Id, alloc, "initWithFrame:style:", .{ CGRect{}, table_style });
+    defer objc.release(table);
+    send(table, "setTranslatesAutoresizingMaskIntoConstraints:", .{false});
+    objc.call(fn (Id, Sel, Class, Id) callconv(.c) void, table, "registerClass:forCellReuseIdentifier:", .{ objc.class("UITableViewCell").?, objc.nsString(reuse_id) });
+    send(view, "addSubview:", .{table});
+    for ([_][*:0]const u8{ "topAnchor", "bottomAnchor", "leadingAnchor", "trailingAnchor" }) |anchor| {
+        const a = objc.call(fn (Id, Sel) callconv(.c) Id, table, anchor, .{});
+        const b = objc.call(fn (Id, Sel) callconv(.c) Id, view, anchor, .{});
+        send(objc.call(fn (Id, Sel, Id) callconv(.c) Id, a, "constraintEqualToAnchor:", .{b}), "setActive:", .{true});
+    }
+    return .{ .controller = controller, .table = table };
+}
+
+/// Makes the data source of a table and gives it to the table. The table
+/// keeps no reference to its data source, so the caller keeps the result.
+pub fn attach(table: Id, data: *List) Id {
+    const source = objc.new(sourceClass());
+    objc.setData(source, data);
+    send(table, "setDataSource:", .{source});
+    send(table, "setDelegate:", .{source});
+    return source;
+}
+
+/// `cell HANDLE PROP VALUE`: changes the cell that the script fills.
+pub fn setCell(gpa: std.mem.Allocator, data: *List, prop: []const u8, value: []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+    const cell = data.cell orelse return fail(gpa, out, "no cell to change: change a cell in the method cell of the list", .{});
+    const config = data.config.?;
+    if (eql(prop, "text") or eql(prop, "detail")) {
+        const s = objc.nsString(value);
+        defer objc.release(s);
+        send(config, if (eql(prop, "text")) "setText:" else "setSecondaryText:", .{s});
+        return true;
+    }
+    if (eql(prop, "indent")) {
+        const n = std.fmt.parseInt(isize, value, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{value});
+        send(cell, "setIndentationLevel:", .{n});
+        return true;
+    }
+    if (eql(prop, "accessory")) {
+        // UITableViewCellAccessoryType.
+        const t: isize = if (eql(value, "none")) 0 else if (eql(value, "disclosure")) 1 else if (eql(value, "checkmark")) 3 else if (eql(value, "detail")) 4 else return fail(gpa, out, "bad accessory \"{s}\": must be checkmark, detail, disclosure, or none", .{value});
+        send(cell, "setAccessoryType:", .{t});
+        return true;
+    }
+    if (eql(prop, "symbol")) {
+        if (value.len == 0) {
+            send(config, "setImage:", .{@as(?Id, null)});
+            return true;
+        }
+        const s = objc.nsString(value);
+        defer objc.release(s);
+        const image = objc.call(fn (Class, Sel, Id) callconv(.c) ?Id, objc.class("UIImage").?, "systemImageNamed:", .{s}) orelse
+            return fail(gpa, out, "no symbol \"{s}\" of the system", .{value});
+        send(config, "setImage:", .{image});
+        return true;
+    }
+    return fail(gpa, out, "unknown property \"{s}\" of a cell", .{prop});
+}
+
+fn sourceClass() Class {
+    if (objc.class("ZtkListSource")) |c| return c;
+    const b = objc.ClassBuilder.begin("NSObject", "ZtkListSource").?;
+    _ = b.protocol("UITableViewDataSource");
+    _ = b.protocol("UITableViewDelegate");
+    b.method("numberOfSectionsInTableView:", @ptrCast(&onSections), "q@:@");
+    b.method("tableView:numberOfRowsInSection:", @ptrCast(&onRows), "q@:@q");
+    b.method("tableView:titleForHeaderInSection:", @ptrCast(&onTitle), "@@:@q");
+    b.method("tableView:cellForRowAtIndexPath:", @ptrCast(&onCell), "@@:@@");
+    b.method("tableView:didSelectRowAtIndexPath:", @ptrCast(&onSelect), "v@:@@");
+    return b.finish();
+}
+
+fn listOf(source: Id) *List {
+    return @ptrCast(@alignCast(objc.getData(source).?));
+}
+
+/// Asks the script and gives the answer as an integer, or `default`.
+fn askInt(data: *List, args: []const []const u8, default: isize) isize {
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    defer out.deinit(data.views.gpa);
+    if (!data.views.ask(data.handle, args, &out)) return default;
+    const n = std.fmt.parseInt(isize, std.mem.trim(u8, out.items, " "), 10) catch return default;
+    return @max(n, 0);
+}
+
+fn onSections(source: Id, _: Sel, _: Id) callconv(.c) isize {
+    return askInt(listOf(source), &.{"sections"}, 1);
+}
+
+fn onRows(source: Id, _: Sel, _: Id, section: isize) callconv(.c) isize {
+    var buf: [24]u8 = undefined;
+    return askInt(listOf(source), &.{ "rows", std.fmt.bufPrint(&buf, "{d}", .{section}) catch "0" }, 0);
+}
+
+fn onTitle(source: Id, _: Sel, _: Id, section: isize) callconv(.c) ?Id {
+    const data = listOf(source);
+    var buf: [24]u8 = undefined;
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    defer out.deinit(data.views.gpa);
+    if (!data.views.ask(data.handle, &.{ "title", std.fmt.bufPrint(&buf, "{d}", .{section}) catch "0" }, &out)) return null;
+    if (out.items.len == 0) return null;
+    const s = objc.nsString(out.items);
+    return objc.call(fn (Id, Sel) callconv(.c) Id, s, "autorelease", .{});
+}
+
+fn indexWords(path: Id, buf: *[48]u8) [2][]const u8 {
+    const section = objc.call(fn (Id, Sel) callconv(.c) isize, path, "section", .{});
+    const row = objc.call(fn (Id, Sel) callconv(.c) isize, path, "row", .{});
+    const s = std.fmt.bufPrint(buf[0..24], "{d}", .{section}) catch "0";
+    const r = std.fmt.bufPrint(buf[24..], "{d}", .{row}) catch "0";
+    return .{ s, r };
+}
+
+fn onCell(source: Id, _: Sel, table: Id, path: Id) callconv(.c) Id {
+    const data = listOf(source);
+    const cell = objc.call(fn (Id, Sel, Id, Id) callconv(.c) Id, table, "dequeueReusableCellWithIdentifier:forIndexPath:", .{ objc.nsString(reuse_id), path });
+    const config = objc.call(fn (Id, Sel) callconv(.c) Id, cell, "defaultContentConfiguration", .{});
+    // A reused cell starts with no accessory and no indent.
+    send(cell, "setAccessoryType:", .{@as(isize, 0)});
+    send(cell, "setIndentationLevel:", .{@as(isize, 0)});
+    data.cell = cell;
+    data.config = config;
+    defer {
+        data.cell = null;
+        data.config = null;
+    }
+    var buf: [48]u8 = undefined;
+    const w = indexWords(path, &buf);
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    defer out.deinit(data.views.gpa);
+    _ = data.views.ask(data.handle, &.{ "cell", w[0], w[1] }, &out);
+    send(cell, "setContentConfiguration:", .{config});
+    return cell;
+}
+
+fn onSelect(source: Id, _: Sel, table: Id, path: Id) callconv(.c) void {
+    const data = listOf(source);
+    objc.call(fn (Id, Sel, Id, bool) callconv(.c) void, table, "deselectRowAtIndexPath:animated:", .{ path, true });
+    var buf: [48]u8 = undefined;
+    const w = indexWords(path, &buf);
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    defer out.deinit(data.views.gpa);
+    _ = data.views.ask(data.handle, &.{ "select", w[0], w[1] }, &out);
+}

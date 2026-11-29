@@ -13,7 +13,8 @@ The pictures show [`examples/ios-settings.tcl`](../../examples/ios-settings.tcl)
 ## The model
 
 - A **screen** (`ztk::ios::Screen`) is one page of the app. It has a column of views along the margins of the safe area. A script makes a screen with `new`, or writes a subclass with the views and the methods of its page.
-- A **navigation stack** (`ztk::ios::NavigationStack`) shows one screen at a time, with the title of the screen in a bar at the top and a back button. `push` shows a screen, and the back button or `pop` goes back.
+- A **list screen** (`ztk::ios::ListScreen`) is a page of rows in sections, as the lists of Settings. A subclass gives the rows with its methods `sections`, `rows`, `title`, `cell`, and `select`.
+- A **navigation stack** (`ztk::ios::NavigationStack`) shows one screen at a time, with the title of the screen in a bar at the top and a back button. `push` shows a screen, and the back button, a swipe from the left edge, or `pop` goes back. The screen that leaves runs its method `closed` and is destroyed.
 - A **control** (`ztk::ios::Label`, `Button`, `Switch`, `TextField`, and `Stack`) is an object with options, as a Tk widget: `configure`, `cget`, and `-command`. `add` on a screen or a stack makes a control and puts it in.
 - `ztk::ios::app root` shows a screen or a navigation stack in place of the Tk window of the app.
 
@@ -56,8 +57,8 @@ Makes a navigation stack (`UINavigationController`) with the screen `ROOT` at th
 | Method | Result | What it does |
 |---|---|---|
 | `push SCREEN` | empty | Shows `SCREEN` on top, with the slide of the system. |
-| `pop` | empty | Goes back to the screen under the top one. The screen stays until a script destroys it. |
-| `screens` | list | The screens of the stack and of each `push`, the root first. |
+| `pop` | empty | Goes back to the screen under the top one. When the animation ends, the top screen runs its method `closed` and is destroyed, as after a tap on the back button. |
+| `screens` | list | The screens on the stack, the root first. |
 | `configure`, `cget` | | As for each object, below. |
 
 `destroy` frees the stack and each screen of `screens`.
@@ -72,7 +73,7 @@ Makes a navigation stack (`UINavigationController`) with the screen `ROOT` at th
 ztk::ios::Screen new ?-title TEXT?
 ```
 
-Makes a screen (`UIViewController`) with a column of views. The column starts at the top margin of the safe area and fills the width between the margins. Each view has the height that it needs, with 16 points between views.
+Makes a screen (`UIViewController`) with a column of views. The column starts at the top margin of the safe area and fills the width between the margins. Each view has the height that it needs, with 16 points between views. A column longer than the screen scrolls, and the screen ends at the top of the soft keyboard, so the text field with the focus stays in view.
 
 | Option | Type | Default | What it does |
 |---|---|---|---|
@@ -85,6 +86,7 @@ Makes a screen (`UIViewController`) with a column of views. The column starts at
 | `push SCREEN` | empty | Shows `SCREEN` on the navigation stack of this screen. |
 | `pop` | empty | Goes back to the screen under this one. |
 | `navigationStack` | object | The navigation stack of the screen, or an empty string. |
+| `closed` | empty | Runs when the screen leaves its navigation stack, before the screen is destroyed. The method of `Screen` is empty, and a subclass overrides it, for example to save what the user typed. |
 
 A subclass makes its views in its constructor and has a method for each action:
 
@@ -110,6 +112,86 @@ ztk::ios::app root [ztk::ios::NavigationStack new [Counter new]]
 |---|---|
 | `bad kind "KIND": must be button, label, stack, switch, or textfield` | `add` has another kind. |
 | `the screen is not on a navigation stack` | `push` or `pop` on a screen of no stack. |
+
+## ztk::ios::ListScreen
+
+```tcl
+ztk::ios::ListScreen new ?-title TEXT? ?-style STYLE?
+```
+
+| Light | Dark |
+|---|---|
+| ![A list screen of iOS with the large title Fruit, the section Orchard with Apples, Pears, and Plums, and the section Berries with Cherries and Figs. Each row has a leaf symbol and a chevron](../site/shots/ios-native-list-light.png) | ![The same list in the dark mode of iOS](../site/shots/ios-native-list-dark.png) |
+
+The pictures show [`examples/ios-list.tcl`](../../examples/ios-list.tcl), the example below, with `ztk --ios examples/ios-list.tcl`.
+
+Makes a screen of rows in sections (`UITableView`). The rows scroll, and UIKit asks the data source only for the rows on the screen, so a list of many rows costs as much as the rows that the user sees. A list screen goes on a navigation stack as a screen does, and it has the methods `push`, `pop`, `navigationStack`, and `closed` of a screen.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-title` | text | empty | The title in the navigation bar. |
+| `-style` | `insetGrouped`, `grouped`, `plain` | `insetGrouped` | The look of the sections: `insetGrouped` as Settings, `grouped` with sections from edge to edge, `plain` with no gap between sections. Only `new` sets it. |
+
+A subclass overrides the methods of its data source. UIKit calls each one when it needs the answer, and the answer goes back at once:
+
+| Method | Result | What it does |
+|---|---|---|
+| `sections` | integer | The number of sections. The default is 1. |
+| `rows SECTION` | integer | The number of rows of a section, from 0. The default is 0. |
+| `title SECTION` | text | The title over a section. The default is an empty string: no title. |
+| `cell SECTION ROW CELL` | | Fills a row with `$CELL configure`. |
+| `select SECTION ROW` | | Runs at a tap on a row. |
+
+The other methods:
+
+| Method | Result | What it does |
+|---|---|---|
+| `reload` | empty | Asks the data source again for each row on the screen, after a change of the data. |
+| `invoke SECTION ROW` | empty | Runs `select`, as a tap on the row does. |
+
+`CELL` is one object for each list: each call of `cell` changes the row of that call. UIKit reuses the rows that scroll out of the screen, so the method sets each option that the row shows. These are the options of `$CELL configure`:
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-text` | text | empty | The main text of the row. |
+| `-detail` | text | empty | A second line of smaller text in a secondary color. |
+| `-symbol` | name | none | A symbol of SF Symbols before the text, such as `folder` or `star.fill`. An empty string shows no symbol. |
+| `-accessory` | `none`, `disclosure`, `checkmark`, `detail` | `none` | The mark at the end of the row: `disclosure` (a chevron) for a row that opens a screen, `checkmark` for a chosen row. |
+| `-indent` | integer | 0 | The level of indent, as in an outline. |
+
+An error in a method of the data source goes to `bgerror`, and the list uses the default of the method.
+
+```tcl
+oo::class create Fruit {
+    superclass ztk::ios::ListScreen
+    variable names
+    constructor {} {
+        set names {{Apples Pears Plums} {Cherries Figs}}
+        next -title Fruit
+    }
+    method sections {} { llength $names }
+    method rows {section} { llength [lindex $names $section] }
+    method title {section} { lindex {Orchard Berries} $section }
+    method cell {section row cell} {
+        $cell configure -text [lindex $names $section $row] -symbol leaf -accessory disclosure
+    }
+    method select {section row} {
+        set name [lindex $names $section $row]
+        set detail [ztk::ios::Screen new -title $name]
+        $detail add label -text "$name are in season."
+        my push $detail
+    }
+}
+ztk::ios::app root [ztk::ios::NavigationStack new [Fruit new]]
+```
+
+| Error | When |
+|---|---|
+| `-style of a list is set by new only` | `configure -style` after `new`. |
+| `bad style "STYLE": must be grouped, insetGrouped, or plain` | `-style` has another value. |
+| `unknown option "-OPTION": must be -accessory, -detail, -indent, -symbol, or -text` | `$CELL configure` has another option. |
+| `no symbol "NAME" of the system` | `-symbol` names no symbol of SF Symbols. |
+| `no cell to change: change a cell in the method cell of the list` | The cell object is used outside of the method `cell`. |
 
 ## The options and methods of each object
 
@@ -239,7 +321,5 @@ $row add switch -on 1 -command {apply {{sw} {puts [$sw cget -on]}}}
 
 These parts come in later steps of [the design](https://github.com/beetlebugorg/ztk/blob/main/docs/dev/native-mobile-ui.md):
 
-- Lists with many rows, swipe actions, tabs, alerts, sheets, and a Tk canvas inside a screen.
-- An event when the back button pops a screen. A popped screen stays until a script destroys it.
-- A column longer than the screen does not scroll.
+- Swipe actions, reorder, and search in a list, tabs, alerts, sheets, and a Tk canvas inside a screen.
 - Android: the same classes in `ztk::android`.

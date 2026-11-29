@@ -144,12 +144,89 @@ check doc-stack-views {llength [$row views]} 2
 $counter destroy
 check doc-counter-freed {info object isa object $wifi} 0
 
-# A detail screen on the stack.
-set detail [ztk::ios::Screen new -title "Plums"]
-$detail add label -text "A plum is a stone fruit. The fruit of this list is ripe in late summer." -color secondaryLabel
-$detail add button -text "Back" -style tinted -command [list $detail pop]
+# A list screen: the data source is a subclass.
+oo::class create Fruit {
+    superclass ztk::ios::ListScreen
+    variable asked
+    constructor {} {
+        set asked {}
+        next -title Fruit -style insetGrouped
+    }
+    method sections {} { return 2 }
+    method rows {section} { expr {$section == 0 ? 3 : 2} }
+    method title {section} { lindex {Orchard Berries} $section }
+    method cell {section row cell} {
+        set name [lindex {{Apples Pears Plums} {Cherries Figs}} $section $row]
+        lappend asked $name
+        $cell configure -text $name -detail "Row $row" -accessory disclosure -indent [expr {$section}] -symbol leaf
+    }
+    method select {section row} { set ::picked [list $section $row] }
+    method asked {} { return $asked }
+}
+set fruit [Fruit new]
+check list-style {$fruit cget -style} insetGrouped
+checkError list-style-ro {$fruit configure -style plain} {-style of a list is set by new only}
+checkError list-add {$fruit add label} {unknown method "add": *}
+$fruit invoke 1 0
+check list-select {set ::picked} {1 0}
+checkError cell-outside {ztk::ios::_view cell [$fruit _handle] text x} {no cell to change: *}
+checkError list-bad-style {ztk::ios::ListScreen new -style fancy} {bad style "fancy": *}
+set closedLog {}
+
+# The example of ListScreen in docs/commands/ios.md, with select.
+oo::class create DocFruit {
+    superclass ztk::ios::ListScreen
+    variable names
+    constructor {} {
+        set names {{Apples Pears Plums} {Cherries Figs}}
+        next -title Fruit
+    }
+    method sections {} { llength $names }
+    method rows {section} { llength [lindex $names $section] }
+    method title {section} { lindex {Orchard Berries} $section }
+    method cell {section row cell} {
+        $cell configure -text [lindex $names $section $row] -symbol leaf -accessory disclosure
+    }
+    method select {section row} {
+        set name [lindex $names $section $row]
+        set detail [ztk::ios::Screen new -title $name]
+        $detail add label -text "$name are in season."
+        my push $detail
+    }
+}
+set docFruit [DocFruit new]
+set docNav [ztk::ios::NavigationStack new $docFruit]
+check doc-list-sections {$docFruit sections} 2
+$docFruit invoke 1 1
+check doc-list-push {llength [$docNav screens]} 2
+check doc-list-detail {[lindex [$docNav screens] 1] cget -title} Figs
+$docNav destroy
+check doc-list-freed {info object isa object $docFruit} 0
+
+# A detail screen on the stack. It leaves the stack with pop: its method
+# closed runs, and it is destroyed.
+oo::class create Detail {
+    superclass ztk::ios::Screen
+    method closed {} { lappend ::closedLog [self] }
+}
+set detail [Detail new -title "Plums"]
+$detail add label -text "A plum is a stone fruit." -color secondaryLabel
 $s push $detail
 check screens {llength [$nav screens]} 2
-
-say "done $failures failures"
-say ready
+after 1500 {
+    $detail pop
+    after 1500 {
+        check closed {expr {$::closedLog eq [list $detail]}} 1
+        check closed-destroyed {info object isa object $detail} 0
+        check screens-after-close {llength [$nav screens]} 1
+        # A long column scrolls: 30 labels on the root screen.
+        for {set i 1} {$i <= 30} {incr i} { $s add label -text "Line $i" }
+        $s push $fruit
+        after 1500 {
+            check list-cells {expr {[llength [$fruit asked]] >= 5}} 1
+            check list-first {lindex [$fruit asked] 0} Apples
+            say "done $failures failures"
+            say ready
+        }
+    }
+}

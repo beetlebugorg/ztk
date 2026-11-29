@@ -280,7 +280,12 @@ pub const UIKit = struct {
         .setOrientation = vSetOrientation,
         .textInput = vTextInput,
         .native = vNative,
+        .nativeQuery = vNativeQuery,
     };
+
+    fn vNativeQuery(ptr: *anyopaque, q: plat.NativeQuery) void {
+        self(ptr).views.query = q;
+    }
 
     fn sinkEvent(ctx: *anyopaque, e: Event) void {
         self(ctx).push(e);

@@ -4,7 +4,9 @@
 //! `ztk::ios::_view` (src/native/command.zig). A request is a list of
 //! words:
 //!
-//!   new KIND ?ROOT?        makes a view or a controller, gives its handle
+//!   new KIND ?ARG?         makes a view or a controller, gives its handle;
+//!                          ARG is the root screen of a navigation stack
+//!                          or the style of a list
 //!   set HANDLE PROP VALUE  sets a property (props.zig)
 //!   get HANDLE PROP        gives a property
 //!   add HANDLE CHILD       puts a view into a screen or a stack
@@ -13,12 +15,17 @@
 //!   root ?HANDLE?          shows a controller as the root of the window;
 //!                          with no handle, the Tk view again
 //!   send HANDLE            sends the action of a control, as a tap does
+//!   reload HANDLE          asks the script again for the rows of a list
+//!   cell HANDLE PROP VALUE changes the cell that the script fills
+//!   select HANDLE SECTION ROW  asks the script about a tap on a row
 //!   destroy HANDLE         frees the view
 //!
 //! The files of this folder:
 //!
 //!   views.zig    the handles and the requests
 //!   kinds.zig    the kinds of view and the UIKit object of each
+//!   list.zig     the list screen and its data source in Tcl
+//!   nav.zig      the screens that leave a navigation stack
 //!   props.zig    the properties of each kind
 //!   target.zig   the actions of the controls, as `native` events
 //!   values.zig   booleans, text styles, and colors of the system
@@ -39,7 +46,10 @@ const objc = @import("../../../sys/objc.zig");
 const kinds = @import("kinds.zig");
 const props = @import("props.zig");
 const target = @import("target.zig");
+const list = @import("list.zig");
+const nav = @import("nav.zig");
 const msg = @import("msg.zig");
+const NativeQuery = @import("../../platform.zig").NativeQuery;
 
 const Id = objc.Id;
 const Sel = objc.Sel;
@@ -60,12 +70,38 @@ pub const Views = struct {
     /// The data of the targets, freed at `deinit`: a late action of UIKit
     /// can reach a target after its view is gone.
     targets: std.ArrayListUnmanaged(*target.Target) = .empty,
+    /// The state of each list and each navigation stack, freed at `deinit`.
+    lists: std.ArrayListUnmanaged(*list.List) = .empty,
+    navs: std.ArrayListUnmanaged(*nav.Nav) = .empty,
+    /// Answers the questions of the lists (`Platform.nativeQuery`).
+    query: ?NativeQuery = null,
 
     pub fn deinit(v: *Views) void {
         for (v.entries.items) |e| if (e) |entry| free(entry);
         v.entries.deinit(v.gpa);
         for (v.targets.items) |t| v.gpa.destroy(t);
         v.targets.deinit(v.gpa);
+        for (v.lists.items) |l| v.gpa.destroy(l);
+        v.lists.deinit(v.gpa);
+        for (v.navs.items) |n| {
+            n.deinit();
+            v.gpa.destroy(n);
+        }
+        v.navs.deinit(v.gpa);
+    }
+
+    /// Asks the script a question of the view `handle`. The answer goes
+    /// to `out`, which uses `gpa` of the views. False: no answer.
+    pub fn ask(v: *Views, handle: u32, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+        const q = v.query orelse return false;
+        return q.f(q.ctx, v.gpa, handle, args, out);
+    }
+
+    /// The UIKit object of a handle, or null for a freed handle.
+    pub fn objectOf(v: *Views, handle: u32) ?Id {
+        if (handle == 0 or handle > v.entries.items.len) return null;
+        const e = v.entries.items[handle - 1] orelse return null;
+        return e.obj;
     }
 
     /// Runs one request. `window` is the `UIWindow` of the app, and
@@ -118,8 +154,9 @@ pub const Views = struct {
             if (args.len != 3) return error.Usage;
             if (e.kind != .navigation) return fail(gpa, out, "\"{s}\" is not a navigation stack", .{handle});
             const s = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
-            if (s.kind != .screen) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
+            if (s.kind != .screen and s.kind != .list) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
             objc.call(fn (Id, Sel, Id, bool) callconv(.c) void, e.obj, "pushViewController:animated:", .{ s.obj, true });
+            nav.pushed(@ptrCast(@alignCast(e.data.?)), @intCast(index(args[2]).? + 1));
             return true;
         }
         if (eql(op, "pop")) {
@@ -134,31 +171,72 @@ pub const Views = struct {
             target.sendAction(e.obj, e.kind);
             return true;
         }
+        if (eql(op, "reload")) {
+            if (args.len != 2) return error.Usage;
+            if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            send(e.stack.?, "reloadData", .{});
+            return true;
+        }
+        if (eql(op, "select")) {
+            if (args.len != 4) return error.Usage;
+            if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            var reply: std.ArrayListUnmanaged(u8) = .empty;
+            defer reply.deinit(v.gpa);
+            _ = v.ask(@intCast(index(handle).? + 1), &.{ "select", args[2], args[3] }, &reply);
+            return true;
+        }
+        if (eql(op, "cell")) {
+            if (args.len != 4) return error.Usage;
+            if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            return list.setCell(gpa, @ptrCast(@alignCast(e.data.?)), args[2], args[3], out);
+        }
         if (eql(op, "destroy")) {
             if (args.len != 2) return error.Usage;
             free(e);
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, destroy, get, new, pop, push, root, send, or set", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, cell, destroy, get, new, pop, push, reload, root, select, send, or set", .{op});
     }
 
     /// `new KIND ?ROOT?`: makes a view and gives its handle.
     fn new(v: *Views, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) error{ OutOfMemory, Usage }!bool {
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be button, label, navigation, screen, stack, switch, or textfield", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be button, label, list, navigation, screen, stack, switch, or textfield", .{args[1]});
         var root: ?Id = null;
+        var table_style: isize = 2;
         if (kind == .navigation) {
             if (args.len != 3) return fail(gpa, out, "a navigation stack needs its root screen", .{});
             const e = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
-            if (e.kind != .screen) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
+            if (e.kind != .screen and e.kind != .list) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
             root = e.obj;
+        } else if (kind == .list) {
+            if (args.len == 3) table_style = list.style(args[2]) orelse
+                return fail(gpa, out, "bad style \"{s}\": must be grouped, insetGrouped, or plain", .{args[2]});
         } else if (args.len != 2) return error.Usage;
         try v.entries.ensureUnusedCapacity(v.gpa, 1);
         try v.targets.ensureUnusedCapacity(v.gpa, 1);
+        try v.lists.ensureUnusedCapacity(v.gpa, 1);
+        try v.navs.ensureUnusedCapacity(v.gpa, 1);
         const handle: u32 = @intCast(v.entries.items.len + 1);
-        var e = kinds.make(kind, root);
+        var e: Entry = undefined;
+        if (kind == .list) {
+            const made = list.make(table_style);
+            e = .{ .obj = made.controller, .kind = .list, .stack = made.table };
+            const l = try v.gpa.create(list.List);
+            l.* = .{ .views = v, .handle = handle };
+            v.lists.appendAssumeCapacity(l);
+            e.data = l;
+            e.target = list.attach(made.table, l);
+        } else e = kinds.make(kind, root);
+        if (kind == .navigation) {
+            const n = try v.gpa.create(nav.Nav);
+            n.* = .{ .views = v };
+            v.navs.appendAssumeCapacity(n);
+            e.data = n;
+            e.target = nav.attach(e.obj, n);
+        }
         if (kind.isControl()) {
             const t = try v.gpa.create(target.Target);
             t.* = .{ .sink = v.sink, .handle = handle };
@@ -185,7 +263,18 @@ fn index(handle: []const u8) ?usize {
 }
 
 fn free(e: Entry) void {
-    if (e.target) |t| target.detach(e.obj, t);
+    if (e.target) |t| switch (e.kind) {
+        .list => {
+            send(e.stack.?, "setDataSource:", .{@as(?Id, null)});
+            send(e.stack.?, "setDelegate:", .{@as(?Id, null)});
+            objc.release(t);
+        },
+        .navigation => {
+            send(e.obj, "setDelegate:", .{@as(?Id, null)});
+            objc.release(t);
+        },
+        else => target.detach(e.obj, t),
+    };
     kinds.free(e);
 }
 

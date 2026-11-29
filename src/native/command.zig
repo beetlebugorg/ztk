@@ -8,6 +8,11 @@
 //! the handles, keep the `-command` scripts, and free a view at
 //! `destroy`; docs/commands/ios.md is their reference.
 //!
+//! A question of a view, such as the number of rows of a list, needs its
+//! answer at once: `answer` runs `::ztk::ios::_query HANDLE WORD ...` and
+//! gives the result to the backend. An error goes to `bgerror`, and the
+//! view uses its default.
+//!
 //! An event of a view comes from the backend as a `native` event with
 //! the handle and the kind. The core calls `App.on_native`, which this
 //! file sets, and `handleEvent` runs `::ztk::ios::_event` in the global
@@ -34,6 +39,7 @@ const ios_library = [_][]const u8{
     @embedFile("ios/container.tcl"),
     @embedFile("ios/screen.tcl"),
     @embedFile("ios/navigation.tcl"),
+    @embedFile("ios/list.tcl"),
     @embedFile("ios/app.tcl"),
 };
 
@@ -46,6 +52,7 @@ pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("ztk::ios::_view", cmdView);
     app.on_native = handleEvent;
+    if (app.platform.vtable.nativeQuery) |f| f(app.platform.ptr, .{ .f = answer, .ctx = app });
     for (ios_library) |script| {
         _ = it.eval(script) catch @panic("a script of src/native/ios/ failed");
     }
@@ -65,6 +72,37 @@ fn cmdView(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     const ok = f(app.platform.ptr, app.gpa, words[0 .. argv.len - 1], &out);
     if (!ok) return it.fail("{s}", .{out.items});
     return .{ .str = try it.alloc().dupe(u8, out.items) };
+}
+
+/// Answers a question of a native view with the result of
+/// `::ztk::ios::_query HANDLE WORD ...`, run in the global frame.
+fn answer(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+    const app: *App = @ptrCast(@alignCast(ctx));
+    const it = app.it;
+    var words: [10]Value = undefined;
+    if (args.len + 2 > words.len) return false;
+    var num: [16]u8 = undefined;
+    words[0] = .{ .str = "::ztk::ios::_query" };
+    words[1] = .{ .str = std.fmt.bufPrint(&num, "{d}", .{handle}) catch return false };
+    for (args, 0..) |a, i| words[i + 2] = .{ .str = a };
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    const saved_result = it.result;
+    it.frame = &it.global;
+    it.ns = "";
+    app.enter();
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+        it.result = saved_result;
+        app.leave();
+    }
+    const v = it.callWords(words[0 .. args.len + 2]) catch |e| {
+        app.backgroundError(e);
+        return false;
+    };
+    out.appendSlice(gpa, it.str(v) catch return false) catch return false;
+    return true;
 }
 
 /// Runs `::ztk::ios::_event HANDLE KIND` for an event of a native view.

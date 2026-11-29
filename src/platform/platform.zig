@@ -163,6 +163,15 @@ pub const AccessTree = struct {
     set_value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, text: []const u8) bool = null,
 };
 
+/// A question of a native view to the script (`Platform.nativeQuery`).
+/// `args` are the words of the question, such as `{rows 0}`. The answer
+/// goes to `out` with `gpa`. False: the script gave an error, which went
+/// to `bgerror`, and the view uses its default.
+pub const NativeQuery = struct {
+    f: *const fn (ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool,
+    ctx: *anyopaque,
+};
+
 /// The id of one tray icon. 0 is no tray.
 pub const TrayId = u32;
 
@@ -603,6 +612,9 @@ pub const Platform = struct {
         /// result or the error message to `out` with `gpa`, and gives
         /// false for an error. Only a backend with native views has it.
         native: ?*const fn (ptr: *anyopaque, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool = null,
+        /// Gives the backend the function that answers the questions of
+        /// its native views at once, such as the number of rows of a list.
+        nativeQuery: ?*const fn (ptr: *anyopaque, q: NativeQuery) void = null,
         /// The direct API of Windows (ztk#66): the system backdrop of a
         /// window. False when the system has none (before Windows 11 22H2).
         winBackdrop: ?*const fn (ptr: *anyopaque, w: *Window, kind: Backdrop) bool = null,

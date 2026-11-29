@@ -1,8 +1,11 @@
 //! The kinds of native view of `ztk::ios` and the UIKit object of each.
 //!
-//! A screen is a `UIViewController` whose view has a vertical
-//! `UIStackView` along the layout margins, so the system lays out its
-//! views and keeps them in the safe area. A navigation stack is a
+//! A screen is a `UIViewController` whose view has a `UIScrollView` with a
+//! vertical `UIStackView` along the layout margins, so the system lays
+//! out its views and keeps them in the safe area. The scroll view ends at
+//! the top of the soft keyboard (`keyboardLayoutGuide`), so a text field
+//! stays in view, and a column longer than the screen scrolls. A list
+//! screen is in `list.zig`. A navigation stack is a
 //! `UINavigationController` with large titles. The controls use the
 //! text styles of Dynamic Type and the colors of the system, so they
 //! follow the size of text and the dark mode with no script.
@@ -19,6 +22,7 @@ const Sel = objc.Sel;
 
 pub const Kind = enum {
     screen,
+    list,
     navigation,
     label,
     button,
@@ -28,7 +32,7 @@ pub const Kind = enum {
 
     /// A view controller: it goes on a navigation stack or at the root.
     pub fn isController(k: Kind) bool {
-        return k == .screen or k == .navigation;
+        return k == .screen or k == .list or k == .navigation;
     }
 
     /// A control: it has actions.
@@ -41,14 +45,19 @@ pub const Kind = enum {
 pub const Entry = struct {
     obj: Id,
     kind: Kind,
-    /// The stack view of a screen. The view of the screen owns it.
+    /// The stack view of a screen, or the table view of a list. The view
+    /// of the controller owns it.
     stack: ?Id = null,
-    /// The target of the actions of a control (`target.zig`).
+    /// The object that UIKit calls for the entry: the target of a
+    /// control (`target.zig`), the data source of a list (`list.zig`), or
+    /// the delegate of a navigation stack (`nav.zig`).
     target: ?Id = null,
+    /// The Zig state of a list or a navigation stack.
+    data: ?*anyopaque = null,
 };
 
 /// Makes the object of a kind. `root` is the root screen of a
-/// navigation stack.
+/// navigation stack. A list comes from `list.zig`.
 pub fn make(kind: Kind, root: ?Id) Entry {
     var e: Entry = .{ .obj = undefined, .kind = kind };
     switch (kind) {
@@ -56,17 +65,34 @@ pub fn make(kind: Kind, root: ?Id) Entry {
             e.obj = objc.new(objc.class("UIViewController").?);
             const view = objc.call(fn (Id, Sel) callconv(.c) Id, e.obj, "view", .{});
             send(view, "setBackgroundColor:", .{values.color("systemBackground").?});
+            const scroll = objc.new(objc.class("UIScrollView").?);
+            defer objc.release(scroll);
+            send(scroll, "setTranslatesAutoresizingMaskIntoConstraints:", .{false});
+            send(scroll, "setAlwaysBounceVertical:", .{true});
+            // UIScrollViewKeyboardDismissModeInteractive.
+            send(scroll, "setKeyboardDismissMode:", .{@as(isize, 2)});
+            send(view, "addSubview:", .{scroll});
+            pin(scroll, view, "topAnchor", 0);
+            pin(scroll, view, "leadingAnchor", 0);
+            pin(scroll, view, "trailingAnchor", 0);
+            const keyboard = objc.call(fn (Id, Sel) callconv(.c) Id, view, "keyboardLayoutGuide", .{});
+            pin(scroll, keyboard, "bottomAnchor:topAnchor", 0);
             const stack = objc.new(objc.class("UIStackView").?);
             defer objc.release(stack);
             setStack(stack, true, 16);
-            send(view, "addSubview:", .{stack});
-            const guide = objc.call(fn (Id, Sel) callconv(.c) Id, view, "layoutMarginsGuide", .{});
-            pin(stack, guide, "topAnchor", "constraintEqualToAnchor:");
-            pin(stack, guide, "leadingAnchor", "constraintEqualToAnchor:");
-            pin(stack, guide, "trailingAnchor", "constraintEqualToAnchor:");
-            pin(stack, guide, "bottomAnchor", "constraintLessThanOrEqualToAnchor:");
+            send(scroll, "addSubview:", .{stack});
+            const content = objc.call(fn (Id, Sel) callconv(.c) Id, scroll, "contentLayoutGuide", .{});
+            const frame = objc.call(fn (Id, Sel) callconv(.c) Id, scroll, "frameLayoutGuide", .{});
+            const margins = objc.call(fn (Id, Sel) callconv(.c) Id, view, "layoutMarginsGuide", .{});
+            pin(stack, content, "topAnchor", 8);
+            pin(stack, content, "bottomAnchor", -20);
+            pin(stack, margins, "leadingAnchor", 0);
+            pin(stack, margins, "trailingAnchor", 0);
+            // The content has the width of the scroll view: no scroll across.
+            pin(content, frame, "widthAnchor", 0);
             e.stack = stack;
         },
+        .list => unreachable,
         .navigation => {
             const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UINavigationController").?, "alloc", .{});
             e.obj = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alloc, "initWithRootViewController:", .{root.?});
@@ -123,11 +149,17 @@ fn setStack(stack: Id, vertical: bool, spacing: f64) void {
     send(stack, "setSpacing:", .{spacing});
 }
 
-/// Activates a constraint between an anchor of a view and the same
-/// anchor of a layout guide.
-fn pin(view: Id, guide: Id, anchor: [*:0]const u8, relation: [*:0]const u8) void {
-    const a = objc.call(fn (Id, Sel) callconv(.c) Id, view, anchor, .{});
-    const b = objc.call(fn (Id, Sel) callconv(.c) Id, guide, anchor, .{});
-    const c = objc.call(fn (Id, Sel, Id) callconv(.c) Id, a, relation, .{b});
+/// Activates a constraint between an anchor of `view` and an anchor of
+/// `other` (a view or a layout guide), with a constant in points. The
+/// anchor `a:b` pins anchor a of the view to anchor b of the other.
+fn pin(view: Id, other: Id, anchor: []const u8, constant: f64) void {
+    var buf_a: [32]u8 = undefined;
+    var buf_b: [32]u8 = undefined;
+    const colon = std.mem.indexOfScalar(u8, anchor, ':');
+    const name_a = std.mem.printSentinel(&buf_a, "{s}", .{if (colon) |c| anchor[0..c] else anchor}, 0) catch unreachable;
+    const name_b = std.mem.printSentinel(&buf_b, "{s}", .{if (colon) |c| anchor[c + 1 ..] else anchor}, 0) catch unreachable;
+    const a = objc.call(fn (Id, Sel) callconv(.c) Id, view, name_a, .{});
+    const b = objc.call(fn (Id, Sel) callconv(.c) Id, other, name_b, .{});
+    const c = objc.call(fn (Id, Sel, Id, f64) callconv(.c) Id, a, "constraintEqualToAnchor:constant:", .{ b, constant });
     send(c, "setActive:", .{true});
 }
