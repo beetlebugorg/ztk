@@ -73,7 +73,9 @@ Tab and Shift-Tab move the focus between the widgets that take it. The widget wi
 
 ## Screen readers
 
-A screen reader such as Narrator finds each widget of a window through UI Automation, with its type, its name, its place, and the states enabled and focused. A screen reader can press a button, toggle a check box, and read and set the text of an entry. It gets an event when the focus moves. The text of an entry with `-show` stays hidden.
+A screen reader such as Narrator finds each widget of a window through UI Automation, with its type, its name, its place, and the states enabled and focused. A screen reader can press a button, toggle a check box, and read and set the text of an entry.
+
+It gets an event when the focus moves. The text of an entry with `-show` stays hidden.
 
 ## Less motion
 

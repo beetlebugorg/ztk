@@ -25,7 +25,9 @@ A cascade with the name `help`, such as `.bar.help`, goes at the right end of th
 
 ## Open a menu with the keys
 
-Alt and F10 open the menu bar. Alt with the letter of `-underline` opens the menu with that letter, so Alt+F opens File in the script above. Windows underlines that letter. In an open menu, the arrow keys move, Enter chooses, and Esc closes the menu.
+Alt and F10 open the menu bar. Alt with the letter of `-underline` opens the menu with that letter, so Alt+F opens File in the script above.
+
+Windows underlines that letter. In an open menu, the arrow keys move, Enter chooses, and Esc closes the menu.
 
 ## Keys of the menu items
 
