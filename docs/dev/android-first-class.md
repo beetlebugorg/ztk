@@ -39,11 +39,11 @@ Each statement below must be true, and a test or a shipped sample app proves it:
 
 ## What Android 16 changes
 
-ztk targets SDK 35 (Android 15). The policy of Play moves the target SDK each year, so the move to SDK 36 (Android 16) is the first item of phase 1. With target 36:
+ztk targets SDK 36 (Android 16) since item 2 below. The policy of Play moves the target SDK each year. With target 36:
 
-- **Predictive back.** The system no longer calls `onBackPressed` and no longer sends `KEYCODE_BACK` to the app. ztk sends the app to the background at Back from that key today. The app registers `org.ztk.Back` (ztk#492) as an `OnBackInvokedCallback` on Android 13 and later, or the manifest sets `enableOnBackInvokedCallback="false"` until it does.
+- **Predictive back.** The system no longer calls `onBackPressed` and no longer sends `KEYCODE_BACK` to the app. ztk gives that key to the system already, so a Tk app goes to the background at Back as before. The window of the native views registers `org.ztk.Back` (ztk#492) as an `OnBackInvokedCallback`, so Back pops a navigation stack.
 - **Edge to edge with no opt-out.** ztk draws under the system bars already, with the insets from `tk insets`, so this changes no layout.
-- **Large screens.** On a screen with a smallest width of 600 dp or more, the system ignores the orientation, the resizability, and the aspect ratio of the manifest. So `wm attributes -orientation` is a hint on a tablet. A game is exempt with `android:appCategory="game"` in the manifest, and item 2 gives that attribute to the apps of the games of the Toys page.
+- **Large screens.** On a screen with a smallest width of 600 dp or more, the system ignores the orientation, the resizability, and the aspect ratio of the manifest. So `wm attributes -orientation` is a hint on a tablet. A game is exempt with `android:appCategory="game"` in the manifest, and a later option of `ztk bundle` gives that attribute to the apps of the games of the Toys page.
 
 From November 2025, Play asks an app that targets Android 15 or later for pages of 16 KB. ztk links its library with 16 KB pages and aligns it to 16 KiB in the APK. The emulator image `google_apis_ps16k` of this computer runs with 16 KB pages, and a test on it is part of item 1.
 

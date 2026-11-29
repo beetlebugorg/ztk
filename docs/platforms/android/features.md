@@ -61,7 +61,7 @@ Other apps cannot read it, and the file commands reach no folder out of it. Save
 |---|---|
 | The package name, the label, the version | From `--id`, `-o` or `--name`, `--version`, and `--version-code`. |
 | The minimum SDK | 29 (Android 10). |
-| The target SDK | 35. |
+| The target SDK | 36 (Android 16). On a tablet or an open foldable (a smallest width of 600 dp or more), Android 16 ignores the orientation of `wm attributes -orientation`, so a script lays out its window for each shape. Back goes to the system with no key event, and the app goes to the background. |
 | The activity | Keeps its window at a turn of the screen and at a change of the size, the keyboard, the density, the dark mode, and the font scale, so the script gets each change as an event. |
 
 The app asks for one permission only: with `--allow socket`, the manifest has `android.permission.INTERNET`. With no permission, the app has no network, location, camera, or microphone. `ztk bundle` has no option to add an entry to the manifest.

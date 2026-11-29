@@ -819,8 +819,10 @@ pub const Views = struct {
         j.call(e.obj, "setFitsSystemWindows", "(Z)V", &.{.{ .i = 1 }});
         j.call(v.dialog, "setContentView", "(Landroid/view/View;)V", &.{.{ .l = e.obj }});
         if (j.failed()) return fail(v.gpa, out, "Android could not show the view", .{});
-        v.setRootBack(j, @intCast(v.handleOf(e)));
         if (!j.boolean(v.dialog, "isShowing", "()Z", &.{})) j.call(v.dialog, "show", "()V", &.{});
+        // After show: the dialog registers its own back callback when it
+        // shows, and the views take Back before it.
+        v.setRootBack(j, @intCast(v.handleOf(e)));
         v.lightBars(j);
         v.native_root = true;
         return true;
@@ -868,7 +870,8 @@ pub const Views = struct {
         v.root = handle;
         if (handle == 0) return;
         v.back_cb = j.keep(j.newOf(back_cls, "(J)V", &.{.{ .j = handle }}));
-        j.call(dispatcher, "registerOnBackInvokedCallback", "(ILandroid/window/OnBackInvokedCallback;)V", &.{ .{ .i = 0 }, .{ .l = v.back_cb } });
+        // OnBackInvokedDispatcher.PRIORITY_OVERLAY: before the callback of the dialog.
+        j.call(dispatcher, "registerOnBackInvokedCallback", "(ILandroid/window/OnBackInvokedCallback;)V", &.{ .{ .i = 1000000 }, .{ .l = v.back_cb } });
     }
 
     fn handleOf(v: *Views, e: *const Entry) i64 {
@@ -1221,7 +1224,9 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
     // A key of the window of the views: Back (KEYCODE_BACK 4) goes to the
     // root at its release (KeyEvent.ACTION_UP 1), and both of its events stay here.
     if (w == .dialog_key) {
-        if (n != 4) return false;
+        // On Android 13 and later Back goes to the back callback of the
+        // window (target SDK 36), and the key also comes here: one of them.
+        if (n != 4 or back_cls != null) return false;
         if (j.int(obj, "getAction", "()I", &.{}) == 1) {
             if (v.entryOf(v.root)) |root| v.back(j, root);
         }
