@@ -153,6 +153,10 @@ pub const Views = struct {
     back_cb: Obj = null,
     /// The questions to the script, from `Platform.nativeQuery`.
     asker: ?Asker = null,
+    /// True while the adapter asks: the asker waits a short time for the
+    /// thread of ztk, and sets `missed` when it gives up.
+    limit: bool = false,
+    missed: bool = false,
 
     pub fn init(v: *Views) void {
         active = v;
@@ -163,6 +167,13 @@ pub const Views = struct {
     pub fn ask(v: *Views, handle: u32, args: []const []const u8, out: *Out) bool {
         const q = v.asker orelse return false;
         return q.f(q.ctx, v.gpa, handle, args, out);
+    }
+
+    /// A question of the adapter, with the limit of time of the asker.
+    fn askRow(v: *Views, handle: u32, args: []const []const u8, out: *Out) bool {
+        v.limit = true;
+        defer v.limit = false;
+        return v.ask(handle, args, out);
     }
 
     pub fn deinit(v: *Views) void {
@@ -256,6 +267,7 @@ pub const Views = struct {
         if (eql(op, "reload")) {
             if (args.len != 2) return error.Usage;
             const l = e.list orelse return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            l.counted = false;
             j.call(l.adapter, "notifyDataSetChanged", "()V", &.{});
             return true;
         }
@@ -617,38 +629,50 @@ pub const Views = struct {
     /// `getCount` of the adapter: the rows of each section, and a row for
     /// the title of each section with a title.
     fn listCount(v: *Views, l: *lists.List) i32 {
+        if (l.counted) return @intCast(l.rows.items.len);
         const gpa = v.gpa;
         l.rows.clearRetainingCapacity();
+        v.missed = false;
         var reply: Out = .empty;
         defer reply.deinit(gpa);
-        if (!v.ask(l.handle, &.{"sections"}, &reply)) return 0;
+        if (!v.askRow(l.handle, &.{"sections"}, &reply)) return 0;
         const n = lists.answerInt(reply.items, 0, 1000);
         var s: i32 = 0;
         while (s < n) : (s += 1) {
             var b: [16]u8 = undefined;
             reply.clearRetainingCapacity();
-            _ = v.ask(l.handle, &.{ "title", fmtInt(&b, s) }, &reply);
+            _ = v.askRow(l.handle, &.{ "title", fmtInt(&b, s) }, &reply);
             if (reply.items.len > 0) l.rows.append(gpa, .{ .section = s, .row = -1 }) catch return 0;
             reply.clearRetainingCapacity();
-            _ = v.ask(l.handle, &.{ "rows", fmtInt(&b, s) }, &reply);
+            _ = v.askRow(l.handle, &.{ "rows", fmtInt(&b, s) }, &reply);
             const m = lists.answerInt(reply.items, 0, 100000);
             var r: i32 = 0;
             while (r < m) : (r += 1) l.rows.append(gpa, .{ .section = s, .row = r }) catch return 0;
         }
+        // After a question with no answer in time, the late reload of the
+        // asker counts again.
+        l.counted = !v.missed;
         return @intCast(l.rows.items.len);
     }
 
     /// `getView` of the adapter: the view of the title of a section, or of a
     /// row that the script fills in its method `cell`.
-    fn listView(v: *Views, j: J, l: *lists.List, position: i64) Obj {
+    fn listView(v: *Views, j: J, l: *lists.List, position: i64, old: Obj) Obj {
         const gpa = v.gpa;
         const p = l.posAt(position) orelse return null;
         var b1: [16]u8 = undefined;
         var b2: [16]u8 = undefined;
+        // A view of the list that scrolled out, of the same kind: a
+        // `TextView` for a title, and a `LinearLayout` for a row.
+        const is_row = old != null and j.isInstance(old, "android/widget/LinearLayout");
         if (p.row < 0) {
             var title: Out = .empty;
             defer title.deinit(gpa);
-            _ = v.ask(l.handle, &.{ "title", fmtInt(&b1, p.section) }, &title);
+            _ = v.askRow(l.handle, &.{ "title", fmtInt(&b1, p.section) }, &title);
+            if (old != null and !is_row) {
+                _ = setText(j, gpa, old, title.items);
+                return old;
+            }
             const t = v.textView(j, title.items, "subheadline", "secondaryLabel");
             const m = v.dp(16);
             j.call(t, "setPadding", "(IIII)V", &.{ .{ .i = m }, .{ .i = m }, .{ .i = m }, .{ .i = v.dp(6) } });
@@ -661,20 +685,27 @@ pub const Views = struct {
         l.filling = true;
         var reply: Out = .empty;
         defer reply.deinit(gpa);
-        _ = v.ask(l.handle, &.{ "cell", fmtInt(&b1, p.section), fmtInt(&b2, p.row) }, &reply);
+        _ = v.askRow(l.handle, &.{ "cell", fmtInt(&b1, p.section), fmtInt(&b2, p.row) }, &reply);
         l.filling = false;
-        const ctx_sig = "(Landroid/content/Context;)V";
-        const row = j.new("android/widget/LinearLayout", ctx_sig, &.{.{ .l = v.activity }});
-        // Gravity.CENTER_VERTICAL 16.
-        j.call(row, "setGravity", "(I)V", &.{.{ .i = 16 }});
-        j.call(row, "setMinimumHeight", "(I)V", &.{.{ .i = v.dp(56) }});
+        // Each row has a column (the text and the detail) and the mark at
+        // the end, with the detail and the mark gone when empty, so a row
+        // that scrolled out takes the content of the next one.
+        const row = if (is_row) old else v.newRow(j);
+        if (row == null) return null;
         j.call(row, "setPadding", "(IIII)V", &.{ .{ .i = v.dp(16 + 16 * @as(f32, @floatFromInt(l.indent))) }, .{ .i = v.dp(8) }, .{ .i = v.dp(16) }, .{ .i = v.dp(8) } });
-        const col = j.new("android/widget/LinearLayout", ctx_sig, &.{.{ .l = v.activity }});
-        j.call(col, "setOrientation", "(I)V", &.{.{ .i = 1 }});
-        addWith(j, col, v.textView(j, l.text.items, "body", "label"), -1, -2);
-        if (l.detail.items.len > 0) addWith(j, col, v.textView(j, l.detail.items, "subheadline", "secondaryLabel"), -1, -2);
-        const lp = j.new("android/widget/LinearLayout$LayoutParams", "(IIF)V", &.{ .{ .i = 0 }, .{ .i = -2 }, .{ .i = @bitCast(@as(f32, 1)) } });
-        j.call(row, "addView", "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V", &.{ .{ .l = col }, .{ .l = lp } });
+        const child_sig = "(I)Landroid/view/View;";
+        const col = j.object(row, "getChildAt", child_sig, &.{.{ .i = 0 }});
+        defer j.drop(col);
+        const text = j.object(col, "getChildAt", child_sig, &.{.{ .i = 0 }});
+        defer j.drop(text);
+        const detail = j.object(col, "getChildAt", child_sig, &.{.{ .i = 1 }});
+        defer j.drop(detail);
+        const mark_view = j.object(row, "getChildAt", child_sig, &.{.{ .i = 1 }});
+        defer j.drop(mark_view);
+        _ = setText(j, gpa, text, l.text.items);
+        _ = setText(j, gpa, detail, l.detail.items);
+        // View.VISIBLE 0, View.GONE 8.
+        j.call(detail, "setVisibility", "(I)V", &.{.{ .i = if (l.detail.items.len > 0) 0 else 8 }});
         const mark: ?struct { []const u8, []const u8 } = switch (l.accessory) {
             .none => null,
             .disclosure => .{ "\u{203a}", "secondaryLabel" },
@@ -682,9 +713,28 @@ pub const Views = struct {
             .detail => .{ "\u{24d8}", "tint" },
         };
         if (mark) |mk| {
-            const t = v.textView(j, mk[0], "title3", mk[1]);
-            addWith(j, row, t, -2, -2);
+            _ = setText(j, gpa, mark_view, mk[0]);
+            _ = v.setColor(j, mark_view, mk[1]);
         }
+        j.call(mark_view, "setVisibility", "(I)V", &.{.{ .i = if (mark != null) 0 else 8 }});
+        return row;
+    }
+
+    /// The views of an empty row of a list (`listView`).
+    fn newRow(v: *Views, j: J) Obj {
+        const ctx_sig = "(Landroid/content/Context;)V";
+        const row = j.new("android/widget/LinearLayout", ctx_sig, &.{.{ .l = v.activity }});
+        if (row == null) return null;
+        // Gravity.CENTER_VERTICAL 16.
+        j.call(row, "setGravity", "(I)V", &.{.{ .i = 16 }});
+        j.call(row, "setMinimumHeight", "(I)V", &.{.{ .i = v.dp(56) }});
+        const col = j.new("android/widget/LinearLayout", ctx_sig, &.{.{ .l = v.activity }});
+        j.call(col, "setOrientation", "(I)V", &.{.{ .i = 1 }});
+        addWith(j, col, v.textView(j, "", "body", "label"), -1, -2);
+        addWith(j, col, v.textView(j, "", "subheadline", "secondaryLabel"), -1, -2);
+        const lp = j.new("android/widget/LinearLayout$LayoutParams", "(IIF)V", &.{ .{ .i = 0 }, .{ .i = -2 }, .{ .i = @bitCast(@as(f32, 1)) } });
+        j.call(row, "addView", "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V", &.{ .{ .l = col }, .{ .l = lp } });
+        addWith(j, row, v.textView(j, "", "title3", "secondaryLabel"), -2, -2);
         return row;
     }
 
@@ -1329,12 +1379,12 @@ fn adapterCount(_: *@import("../../../sys/android.zig").JNIEnv, _: Obj, id: i64)
     return v.listCount(l);
 }
 
-fn adapterView(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, id: i64, position: i32, _: Obj, _: Obj) callconv(.c) Obj {
+fn adapterView(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, id: i64, position: i32, old: Obj, _: Obj) callconv(.c) Obj {
     const v = active orelse return null;
     if (id <= 0 or id > std.math.maxInt(u32)) return null;
     const e = v.entryOf(@intCast(id)) orelse return null;
     const l = e.list orelse return null;
-    const view = v.listView(.{ .env = env }, l, position);
+    const view = v.listView(.{ .env = env }, l, position, old);
     if (view != null) return view;
     // A view of no row, so the list never gets null.
     return (J{ .env = env }).new("android/view/View", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
