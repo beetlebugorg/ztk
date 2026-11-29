@@ -171,6 +171,9 @@ jobs:
       - name: Run a bundled app headless
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/bundle-headless.sh
+      - name: Start an isolated thread
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: sh tests/isolation.sh
       - name: Test the D-Bus client on a private bus
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/dbus.sh

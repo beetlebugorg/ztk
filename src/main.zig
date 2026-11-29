@@ -228,6 +228,25 @@ fn mainHost(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
+    // The child process of an isolated thread (`thread::create -isolation
+    // process`): `--iso-fd N`, or `--iso-handle 0x...` on Windows, as for
+    // the ztcl runner. ztk is the runner of its isolated threads, and the
+    // child is a ztcl interpreter with no Tk.
+    if (comptime ztcl.isothread.supported) {
+        const flag = if (builtin.os.tag == .windows) "--iso-handle" else "--iso-fd";
+        if (args.len == 3 and std.mem.eql(u8, args[1], flag)) {
+            const fd: ztcl.isothread.Fd = if (comptime builtin.os.tag == .windows)
+                @ptrFromInt(std.fmt.parseInt(usize, args[2], 0) catch std.process.exit(2))
+            else
+                std.fmt.parseInt(i32, args[2], 10) catch std.process.exit(2);
+            host_io = io;
+            std.process.exit(ztcl.isothread.childProcess(init.gpa, fd, .{
+                .clock = .{ .now = hostNow, .zone = hostZone },
+                .event = .{ .now = hostTicks, .sleep = hostSleep },
+                .sandbox = true,
+            }));
+        }
+    }
     if (comptime builtin.os.tag == .windows) attachConsole();
 
     var err_buf: [1024]u8 = undefined;
@@ -415,6 +434,8 @@ fn mainHost(init: std.process.Init) !void {
     var it: ztcl.Interp = undefined;
     try it.init(init.gpa);
     defer it.deinit();
+    // The program itself starts the child processes of isolated threads.
+    if (comptime ztcl.isothread.supported) it.iso_runner = std.process.executablePathAlloc(io, arena) catch null;
     const env_release = if (init.environ_map.get("ZTCL_TCL")) |v|
         ztcl.interp.TclVersion.parse(v) orelse fail(err, "ztk: ZTCL_TCL needs 8.6 or 9.1\n", .{})
     else
