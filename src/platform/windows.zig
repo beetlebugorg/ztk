@@ -58,6 +58,7 @@ const windrag = @import("windrag.zig");
 const wintaskbar = @import("wintaskbar.zig");
 const winrecent = @import("winrecent.zig");
 const winhotkey = @import("winhotkey.zig");
+const windark = @import("windark.zig");
 
 pub const Renderer = enum { auto, d3d12, cpu };
 
@@ -98,6 +99,8 @@ const WinRec = struct {
     tracking: bool = false,
     /// The text store of the input method, when TSF exists.
     store: ?*tsf.Store = null,
+    /// The dark scheme of the app, for the menu bar (`windark.zig`).
+    dark: bool = false,
     /// The menu bar of the window and the id of its menu.
     bar: ?w32.HMENU = null,
     bar_id: plat.MenuId = 0,
@@ -314,7 +317,8 @@ pub const Win32 = struct {
         }
         const rec = try b.gpa.create(WinRec);
         errdefer b.gpa.destroy(rec);
-        rec.* = .{ .win = w, .hwnd = hwnd, .host = b, .surface = surf };
+        rec.* = .{ .win = w, .hwnd = hwnd, .host = b, .surface = surf, .dark = opts.dark };
+        if (opts.dark) windark.setAppDark(hwnd, true);
         try b.windows.append(b.gpa, rec);
         if (b.default_icons.len > 0) setRecIcons(b, rec, b.default_icons);
         if (b.tsf) |*m| {
@@ -763,6 +767,10 @@ pub const Win32 = struct {
     fn vSetWindowDark(ptr: *anyopaque, w: *Window, dark: bool) void {
         const r = self(ptr).recOf(w) orelse return;
         _ = winstate.setDark(r.hwnd, dark);
+        // The menus follow: the popups of the process and the bar.
+        r.dark = dark;
+        windark.setAppDark(r.hwnd, dark);
+        if (r.bar != null) _ = w32.DrawMenuBar(r.hwnd);
     }
 
     /// `wm iconphoto`: the small and the big icon of the window, and with
@@ -1139,6 +1147,7 @@ pub const Win32 = struct {
     fn message(b: *Win32, rec: *WinRec, msg: w32.UINT, wp: w32.WPARAM, lp: w32.LPARAM) w32.LRESULT {
         const w = rec.win;
         if (msg == wintray.callback_msg) return b.trayMessage(rec, wp, lp);
+        if (windark.handle(rec.hwnd, rec.dark, msg, wp, lp)) |r| return r;
         if (msg == b.taskbar.button_created and msg != 0) {
             b.taskbar.apply(rec.hwnd, rec.taskbar);
             // A new button, also after Explorer starts again, gets the

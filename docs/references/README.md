@@ -16,6 +16,7 @@ ztk credits each source of an idea, a table, a method, or a library here. Each p
 | [Android APK](android-apk.md) | The formats of an Android app and of its signature |
 | [ELF loader](elf-loader.md) | The specifications that the loader of shared libraries follows |
 | [Printdeck](printdeck.md) | What ztk learned from the UI framework of Printdeck |
+| [Dark menus of Windows](windows-dark-menus.md) | The calls and the messages of the dark menu bar and menus of Windows |
 | [Not used](not-used.md) | Sources that ztk does not use, and why |
 
 The repository has no toolkit code yet. Each page states the planned use. A task that adds code updates its page in the same commit.
