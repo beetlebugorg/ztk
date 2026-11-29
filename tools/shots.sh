@@ -55,7 +55,7 @@ for spec in ":2:" "-1x:1:" "-tree:2:tab=tree" "-canvas:2:tab=canvas" "-menu:2:me
         file="$out/linux-gallery$state-$scheme.png"
         if ! ZTK_NO_ANIMATION=1 timeout 60 "$ztk" --headless $flag --scale "$scale" \
             --exit-after-frames 10 --screenshot "$file" "$root/examples/platform-gallery.tcl" $words >/dev/null 2>"$log" \
-            || grep -qv '^frames: ' "$log"; then
+            || grep -v -e '^frames: ' -e '^ztk: slow frame ' "$log" | grep -q .; then
             echo "error: examples/platform-gallery.tcl $words failed:" >&2
             cat "$log" >&2
             exit 1
