@@ -208,7 +208,7 @@ COMMANDS = [
     ("Desktop", ["ztk::tray", "ztk::taskbar", "ztk::recent", "ztk::hotkey"]),
     ("Windows", ["ztk::win::backdrop", "ztk::win::fileassoc", "ztk::win::jumplist", "ztk::win::thumbbar"]),
     ("macOS", ["ztk::mac::dockmenu", "ztk::mac::tabbing"]),
-    ("iOS", ["ztk::ios", "ztk::ios::app", "ztk::ios::alert", "ztk::ios::NavigationStack", "ztk::ios::TabScreen",
+    ("iOS", ["ztk::ios", "ztk::ios::app", "ztk::ios::alert", "ztk::ios::photos", "ztk::ios::NavigationStack", "ztk::ios::TabScreen",
              "ztk::ios::Screen",
              "ztk::ios::ListScreen", "ztk::ios::Label", "ztk::ios::Button", "ztk::ios::Switch",
              "ztk::ios::TextField", "ztk::ios::TextView", "ztk::ios::Stack", "ztk::ios::TkScreen", "ztk::ios::DatePicker"]),

@@ -7,6 +7,7 @@ Makes the views of UIKit from a script: screens, lists, a navigation stack, tabs
 ```tcl
 ztk::ios::app root ?OBJECT?
 ztk::ios::alert ?OPTION VALUE ...?
+ztk::ios::photos ?OPTION VALUE ...?
 ztk::ios::CLASS new ?ARG ...?
 $OBJECT METHOD ?ARG ...?
 ```
@@ -17,6 +18,7 @@ $OBJECT METHOD ?ARG ...?
 |---|---|---|---|
 | [`ztk::ios::app`](app.md) | command | | Shows a screen, a navigation stack, or a tab screen in place of the Tk window. |
 | [`ztk::ios::alert`](alert.md) | command | | Shows an alert or an action sheet, and gives its object. |
+| [`ztk::ios::photos`](photos.md) | command | | Shows the photo picker, and gives copies of the picked photos and videos. |
 | [`ztk::ios::NavigationStack`](navigationstack.md) | class | | A stack of screens with a navigation bar (`UINavigationController`). |
 | [`ztk::ios::TabScreen`](tabscreen.md) | class | | One of its tabs at a time, with a tab bar (`UITabBarController`). |
 | [`ztk::ios::Screen`](screen.md) | class | | A page with a column of views (`UIViewController`). |

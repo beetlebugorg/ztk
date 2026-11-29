@@ -45,7 +45,7 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
         return true;
     }
     switch (e.kind) {
-        .alert => {},
+        .alert, .photos => {},
         .tabs => if (eql(prop, "selected")) {
             const n = std.fmt.parseInt(usize, value, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{value});
             const tabs = objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "viewControllers", .{});

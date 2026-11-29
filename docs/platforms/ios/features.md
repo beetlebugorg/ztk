@@ -14,6 +14,16 @@ if {[namespace exists ztk::ios]} {
 
 [ztk::ios](../../commands/ios/README.md) has each class, with pictures.
 
+### Photos from the library
+
+[`ztk::ios::photos`](../../commands/ios/photos.md) shows the photo picker of the system. The app needs no permission and no key in its `Info.plist`, because the picker shows the library in a process of iOS and the app gets only the photos and the videos that the user picks. They come as files in the folder `ztk-photos` of the app data:
+
+```tcl
+ztk::ios::photos -limit 4 -command {apply {{files} {
+    foreach f $files { image create photo -file $f }
+}}}
+```
+
 ### A list with search and reorder
 
 A [list screen](../../commands/ios/listscreen.md) with `-search 1` has a search field, and with `-editing 1` a handle on each row to drag it. The script filters its rows in the method `search`, and moves a row in its data in the method `move`:

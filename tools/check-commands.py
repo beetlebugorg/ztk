@@ -36,15 +36,17 @@ HEADINGS = ["Synopsis", "Arguments", "Return value", "Errors", "Platforms", "Exa
 # Commands with no page of their own: the helpers of ztk itself, and the
 # classes of ztk::ios that a script gets from another command. The page
 # of ztk::ios has the methods of Object, Container, and Navigable, the
-# page of ztk::ios::alert has Alert, and the page of ListScreen has Cell.
+# page of ztk::ios::alert has Alert, the page of ztk::ios::photos has
+# PhotoPicker, and the page of ListScreen has Cell.
 INTERNAL = {"ztk::ios::_view", "ztk::wasm::utf8", "ztk::ios::Object", "ztk::ios::Container",
-            "ztk::ios::Navigable", "ztk::ios::Alert", "ztk::ios::Cell", "ztk::ios::TextInput"}
+            "ztk::ios::Navigable", "ztk::ios::Alert", "ztk::ios::PhotoPicker", "ztk::ios::Cell", "ztk::ios::TextInput"}
 # The steps of ztk::wasm::run in src/library/wasm/host.tcl.
 INTERNAL |= {f"ztk::wasm::{n}" for n in ("boot", "Call", "color", "command", "enum", "event", "f64s", "fail",
                                          "put_f64s", "put_str", "start", "str", "words")}
 # The classes that the Android backend lacks: they give `bad kind`, and
 # the page of ztk::android says so.
-INTERNAL |= {"ztk::android::TabScreen", "ztk::android::TextView", "ztk::android::TextInput", "ztk::android::TkScreen", "ztk::android::DatePicker"}
+INTERNAL |= {"ztk::android::TabScreen", "ztk::android::TextView", "ztk::android::TextInput", "ztk::android::TkScreen", "ztk::android::DatePicker",
+             "ztk::android::photos"}
 # The procs of the program `ztk code claude` (src/library/code_claude.tcl).
 INTERNAL_NS = ("ztk::priv::", "ztk::dialog::", "ztk::claude::", "ztk::wasm::glue::", "ztk::wasm::tk::")
 
