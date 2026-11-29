@@ -53,6 +53,7 @@ const ios_library = [_][]const u8{
     @embedFile("ios/list.tcl"),
     @embedFile("ios/alert.tcl"),
     @embedFile("ios/tabs.tcl"),
+    @embedFile("ios/tkscreen.tcl"),
     @embedFile("ios/app.tcl"),
 };
 

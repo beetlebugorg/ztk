@@ -71,6 +71,7 @@ const msg = @import("msg.zig");
 const NativeQuery = @import("../../platform.zig").NativeQuery;
 
 const Id = objc.Id;
+const Class = objc.Class;
 const Sel = objc.Sel;
 const Kind = kinds.Kind;
 const Entry = kinds.Entry;
@@ -150,9 +151,15 @@ pub const Views = struct {
     fn run(v: *Views, gpa: std.mem.Allocator, window: Id, tk_controller: Id, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) error{ OutOfMemory, Usage }!bool {
         if (args.len == 0) return error.Usage;
         const op = args[0];
-        if (eql(op, "new")) return v.new(gpa, args, out);
+        if (eql(op, "new")) return v.new(gpa, window, tk_controller, args, out);
         if (eql(op, "root")) {
             if (args.len == 1) {
+                // The Tk controller in a navigation stack or a tab screen
+                // (a Tk screen) leaves it first: a controller has one parent.
+                if (objc.call(fn (Id, Sel) callconv(.c) ?Id, tk_controller, "parentViewController", .{})) |parent| {
+                    const empty = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSArray").?, "array", .{});
+                    objc.call(fn (Id, Sel, Id, bool) callconv(.c) void, parent, "setViewControllers:animated:", .{ empty, false });
+                }
                 send(window, "setRootViewController:", .{tk_controller});
                 return true;
             }
@@ -195,7 +202,8 @@ pub const Views = struct {
             if (args.len != 3) return error.Usage;
             if (e.kind != .navigation) return fail(gpa, out, "\"{s}\" is not a navigation stack", .{handle});
             const s = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
-            if (s.kind != .screen and s.kind != .list) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
+            if (!s.kind.isScreen()) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
+            leaveRoot(window, s.obj);
             objc.call(fn (Id, Sel, Id, bool) callconv(.c) void, e.obj, "pushViewController:animated:", .{ s.obj, true });
             nav.pushed(@ptrCast(@alignCast(e.data.?)), @intCast(index(args[2]).? + 1));
             return true;
@@ -283,8 +291,9 @@ pub const Views = struct {
             if (args.len != 5) return error.Usage;
             if (e.kind != .tabs) return fail(gpa, out, "\"{s}\" is not a tab screen", .{handle});
             const c = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
-            if (c.kind != .screen and c.kind != .list and c.kind != .navigation)
+            if (!c.kind.isScreen() and c.kind != .navigation)
                 return fail(gpa, out, "\"{s}\" is not a screen or a navigation stack", .{args[2]});
+            leaveRoot(window, c.obj);
             return tabs.addTab(gpa, e.obj, c.obj, args[3], args[4], out);
         }
         if (eql(op, "cell")) {
@@ -302,17 +311,18 @@ pub const Views = struct {
     }
 
     /// `new KIND ?ROOT?`: makes a view and gives its handle.
-    fn new(v: *Views, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) error{ OutOfMemory, Usage }!bool {
+    fn new(v: *Views, gpa: std.mem.Allocator, window: Id, tk_controller: Id, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) error{ OutOfMemory, Usage }!bool {
         if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(gpa, args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, textfield, or textview", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, textfield, textview, or tkscreen", .{args[1]});
         var root: ?Id = null;
         var table_style: isize = 2;
         if (kind == .navigation) {
             if (args.len != 3) return fail(gpa, out, "a navigation stack needs its root screen", .{});
             const e = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
-            if (e.kind != .screen and e.kind != .list) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
+            if (!e.kind.isScreen()) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
+            leaveRoot(window, e.obj);
             root = e.obj;
         } else if (kind == .list) {
             if (args.len == 3) table_style = list.style(args[2]) orelse
@@ -332,6 +342,11 @@ pub const Views = struct {
             v.lists.appendAssumeCapacity(l);
             e.data = l;
             e.target = list.attach(made.table, l);
+        } else if (kind == .tkscreen) {
+            // The app has one Tk window, so one Tk screen at a time.
+            for (v.entries.items) |x| if (x) |y| if (y.kind == .tkscreen)
+                return fail(gpa, out, "the Tk window is in a Tk screen already", .{});
+            e = .{ .obj = objc.call(fn (Id, Sel) callconv(.c) Id, tk_controller, "retain", .{}), .kind = .tkscreen };
         } else if (kind == .tabs) {
             e = .{ .obj = tabs.make(), .kind = .tabs };
         } else if (kind == .textview) {
@@ -392,6 +407,18 @@ pub const Views = struct {
         return v.entries.items[i];
     }
 };
+
+/// A controller that is the root of the window, such as the Tk controller
+/// of a Tk screen at the start, cannot join a navigation stack or a tab
+/// screen. So the window gets an empty controller as its root first, and
+/// the `root` request of the script replaces it.
+fn leaveRoot(window: Id, controller: Id) void {
+    const root = objc.call(fn (Id, Sel) callconv(.c) ?Id, window, "rootViewController", .{}) orelse return;
+    if (root != controller) return;
+    const empty = objc.new(objc.class("UIViewController").?);
+    defer objc.release(empty);
+    send(window, "setRootViewController:", .{empty});
+}
 
 /// The index of a handle in `entries`.
 fn index(handle: []const u8) ?usize {

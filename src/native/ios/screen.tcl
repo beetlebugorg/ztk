@@ -47,9 +47,11 @@ oo::class create ztk::ios::Navigable {
     export _setNav _event
 }
 
-# Gives 1 when OBJECT is a screen of ztk::ios: a Screen or a ListScreen.
+# Gives 1 when OBJECT is a screen of ztk::ios: a Screen, a ListScreen, or
+# a TkScreen.
 proc ztk::ios::_isScreen {object} {
-    expr {[info object isa typeof $object ztk::ios::Screen] || [info object isa typeof $object ztk::ios::ListScreen]}
+    expr {[info object isa typeof $object ztk::ios::Screen] || [info object isa typeof $object ztk::ios::ListScreen]
+        || [info object isa typeof $object ztk::ios::TkScreen]}
 }
 
 oo::class create ztk::ios::Screen {
