@@ -85,6 +85,29 @@ test "terminal: a frame with colors, wide characters, and the alternate screen" 
     _ = try h.eval("destroy .t; update");
 }
 
+test "terminal: -padx and -pady put a margin around the cell grid" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::terminal .t -width 10 -height 3 -padx 0 -pady 0; pack .t; update");
+    _ = try h.eval("set w0 [winfo reqwidth .t]; set h0 [winfo reqheight .t]; set cw [expr {$w0 / 10.0}]; set ch [expr {$h0 / 3.0}]");
+    try t.expectEqualStrings("12 10", try h.eval("ztk::terminal .d; list [.d cget -padx] [.d cget -pady]"));
+    _ = try h.eval(".t configure -padx 8 -pady 6; update");
+    try t.expectEqualStrings("16 12", try h.eval("list [expr {[winfo reqwidth .t] - $w0}] [expr {[winfo reqheight .t] - $h0}]"));
+    try t.expectEqualStrings("10 3", try h.eval(".t size"));
+    // The padding of the stylesheet is the same margin.
+    try t.expectEqualStrings("24 20", try h.eval("ztk::terminal .e -width 10 -height 3; list [expr {[winfo reqwidth .e] - $w0}] [expr {[winfo reqheight .e] - $h0}]"));
+    // A drag from the middle of cell 1 to the middle of cell 3 of row 1
+    // selects the cells 1 to 3: the hit test starts at the margin.
+    _ = try h.eval(".t write \"one\\r\\nabcdef\"; set y [expr {int(6 + 1.5 * $ch)}]");
+    _ = try h.eval("event generate .t <Button-1> -x [expr {int(8 + 1.5 * $cw)}] -y $y; event generate .t <B1-Motion> -x [expr {int(8 + 3.5 * $cw)}] -y $y; event generate .t <ButtonRelease-1> -x [expr {int(8 + 3.5 * $cw)}] -y $y");
+    try t.expectEqualStrings("bcd", try h.eval(".t selection get"));
+    // A point in the margin goes to the nearest cell.
+    _ = try h.eval("event generate .t <Button-1> -x 1 -y $y; event generate .t <B1-Motion> -x [expr {int(8 + 1.5 * $cw)}] -y $y; event generate .t <ButtonRelease-1> -x [expr {int(8 + 1.5 * $cw)}] -y $y");
+    try t.expectEqualStrings("ab", try h.eval(".t selection get"));
+    try t.expectEqualStrings("bad screen distance \"x\"", try h.evalError(".t configure -padx x"));
+}
+
 test "terminal: -command runs cmd.exe on the pseudo console of Windows" {
     if (@import("builtin").os.tag != .windows or !@import("ztcl").pty.supported) return error.SkipZigTest;
     const ztcl = @import("ztcl");
@@ -135,7 +158,7 @@ test "terminal: hello in the cells of the monospace face" {
     const fonts = &h.app.fonts;
     const f = try fonts.get(.{ .family = "monospace", .size = 12 }, 1);
     try t.expect(f.face == fonts.faces.items[@import("../text/font.zig").Fonts.mono_face]);
-    _ = try h.eval("wm geometry . 120x40; ztk::terminal .t -width 8 -height 1; pack .t; .t write hello; update");
+    _ = try h.eval("wm geometry . 120x40; ztk::terminal .t -width 8 -height 1 -padx 0 -pady 0; pack .t; .t write hello; update");
     try h.update();
     try testing_h.expectGolden("terminal-hello", h.head.image(h.win).?, .{});
     try testing_h.expectScene("terminal-hello", h.app.lastScene());

@@ -379,6 +379,30 @@ figure.chart { margin: 0; }
 .live-demo .ld-code:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .live-demo .ld-view { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: var(--bg-soft); position: relative; }
 .live-demo .ld-frame { width: 360px; max-width: 100%; aspect-ratio: 3 / 2; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow); display: grid; place-items: center; background: var(--surface); }
+/* The window of an example (tools/build-docs.py): a title bar, and the
+   canvas at its logical size under it. The window controls are a
+   picture: three line icons in the color of the muted text. */
+.ld-win { --win-bar: #f1f2f4; --win-edge: #c9ced6; --win-ctl: #7a8190; --win-shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 12px 32px -6px rgba(16, 24, 40, .18);
+  display: flex; flex-direction: column; width: calc(360px + 2px); max-width: 100%; box-sizing: border-box; border: 1px solid var(--win-edge); border-radius: 10px; overflow: hidden; background: var(--surface); box-shadow: var(--win-shadow); }
+@media (prefers-color-scheme: dark) {
+  .ld-win { --win-bar: #20242b; --win-edge: #3a414c; --win-ctl: #8b92a0; --win-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 36px -6px rgba(0, 0, 0, .6); }
+}
+.ld-wbar { flex: none; display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: center; height: 30px; padding: 0 8px; background: var(--win-bar); border-bottom: 1px solid var(--win-edge); -webkit-user-select: none; user-select: none; }
+.ld-wtitle { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font: 600 12.5px/1 var(--sans); color: var(--text-2); }
+.ld-wctl { grid-column: 3; justify-self: end; display: flex; gap: 2px; }
+.ld-wctl i { position: relative; width: 16px; height: 16px; color: var(--win-ctl); }
+.ld-wctl i::before, .ld-wctl i::after { content: ""; position: absolute; box-sizing: border-box; }
+.ld-wctl .min::before { left: 4px; right: 4px; bottom: 4px; height: 1.5px; border-radius: 1px; background: currentColor; }
+.ld-wctl .max::before { inset: 4px; border: 1.5px solid currentColor; border-radius: 2px; }
+.ld-wctl .close::before, .ld-wctl .close::after { left: 3px; right: 3px; top: 7.25px; height: 1.5px; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
+.ld-wctl .close::after { transform: rotate(-45deg); }
+.live-demo .ld-win .ld-frame { width: 100%; max-width: none; border: 0; border-radius: 0; box-shadow: none; position: relative; top: auto; }
+/* The screenshot of an example in a page. */
+.prose .ld-shot { display: inline-flex; width: auto; max-width: min(100%, 482px); margin: 8px 0 20px; vertical-align: top; }
+.prose .ld-shot picture { display: block; }
+.prose .ld-shot img { display: block; width: 100%; max-width: none; height: auto; max-height: none; margin: 0; border: 0; border-radius: 0; }
+.prose td .ld-shot { margin: 4px 0; }
+@media (max-width: 640px) { .live-demo:not(.toy) .ld-view { padding: 12px; } }
 .live-demo .ld-frame img { display: block; width: 100%; height: auto; }
 .live-demo .ld-frame canvas { display: block; touch-action: none; }
 .live-demo .ld-empty { color: var(--text-3); font-size: 14px; }
@@ -408,7 +432,7 @@ figure.chart { margin: 0; }
 .wgrid .wkind { font: 12px var(--mono); color: var(--text-3); border: 1px solid var(--line-strong); border-radius: 999px; padding: 1px 8px; }
 
 /* X-ray and Inspect of the live snippets. */
-.live-demo .ld-frame { position: sticky; top: 76px; }
+.live-demo .ld-frame, .live-demo .ld-win { position: sticky; top: 76px; }
 .live-demo .ld-view { place-items: start center; }
 .live-demo .ld-layer { position: absolute; inset: 0; pointer-events: none; }
 .live-demo .ld-layer.pick { pointer-events: auto; cursor: crosshair; }
@@ -464,7 +488,7 @@ figure.chart { margin: 0; }
 .live-demo.stack .ld-view { order: 1; }
 .live-demo.stack .ld-bar { order: 3; }
 .live-demo.stack .ld-err { order: 4; }
-.live-demo.stack .ld-frame { position: relative; top: auto; }
+.live-demo.stack .ld-frame, .live-demo.stack .ld-win { position: relative; top: auto; }
 
 /* The replay player (assets/replay.js). */
 .replay { margin: 8px 0 12px; }

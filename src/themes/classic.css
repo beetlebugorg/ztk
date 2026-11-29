@@ -461,6 +461,7 @@ Menubutton::indicator {
 Terminal {
   color: var(--fg);
   background-color: var(--field-bg);
+  padding: 10px 12px;
 }
 
 Terminal::selection {

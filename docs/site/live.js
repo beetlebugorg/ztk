@@ -380,6 +380,16 @@ class Demo {
     addEventListener("resize", again, { passive: true });
   }
 
+  // The title bar shows the `wm title` of the code, or else the title
+  // of the page build.
+  retitle(h) {
+    const bar = this.fig.querySelector(".ld-wtitle");
+    if (!bar) return;
+    bar.dataset.page ??= bar.textContent;
+    const t = /^\s*wm\s+title\s+\.\s/m.test(this.ta.value) ? h.eval("wm title .") : null;
+    bar.textContent = t && t.ok && t.result ? t.result : bar.dataset.page;
+  }
+
   // Adds text to the output of the console. It keeps the last 400 lines.
   say(text) {
     const out = this.consoleOut;
@@ -405,7 +415,9 @@ class Demo {
     } catch (e) {
       return this.fail(`The web build did not load: ${e.message}`);
     }
-    const view = this.fig.querySelector(".ld-view");
+    // The frame of the canvas is in the window of the example (.ld-win),
+    // or in the view of a game.
+    const view = this.fig.querySelector(".ld-frame").parentElement;
     const frame = document.createElement("div");
     frame.className = "ld-frame";
     const canvas = document.createElement("canvas");
@@ -455,6 +467,7 @@ class Demo {
     this.h?.destroy();
     view.querySelector(".ld-frame").remove();
     frame.style.cssText = "";
+    this.retitle(h);
     this.h = h;
     // The probes were in the old instance.
     this.probes = new Map();

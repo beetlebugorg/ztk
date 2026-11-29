@@ -21,6 +21,10 @@
 //! teardown during a key marks the box, and the key handler frees it
 //! after the shell returns.
 //!
+//! The cells start inside the border and the padding. The padding is the
+//! inner margin of a terminal app: `padding: 10px 12px` of the stylesheet,
+//! or `-padx` and `-pady` of the script.
+//!
 //! The paint draws each row in two passes. The first pass merges the
 //! cells with one background into one box. The second pass shapes each
 //! run of cells with one foreground and one font, and then puts glyph k
@@ -86,6 +90,8 @@ pub const specs = [_]Spec{
     .{ .name = "-foreground", .db_name = "foreground", .db_class = "Foreground", .type = .color, .default = "#000000", .from_style = true },
     .{ .name = "-height", .db_name = "height", .db_class = "Height", .type = .int, .default = "24" },
     .{ .name = "-inputcommand", .db_name = "inputCommand", .db_class = "Command", .type = .script, .allow_empty = true },
+    .{ .name = "-padx", .db_name = "padX", .db_class = "Pad", .type = .pixels, .default = "12" },
+    .{ .name = "-pady", .db_name = "padY", .db_class = "Pad", .type = .pixels, .default = "10" },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
     .{ .name = "-shell", .db_name = "shell", .db_class = "Shell", .type = .boolean, .default = "0" },
     .{ .name = "-scrollback", .db_name = "scrollback", .db_class = "Scrollback", .type = .int, .default = "10000" },
