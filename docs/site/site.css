@@ -148,6 +148,22 @@ img, svg { max-width: 100%; }
 .grid { display: grid; gap: 20px; }
 .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hero-shot { margin: 8px 0 48px; }
+.hero-shot img { display: block; width: 100%; height: auto; }
+.section .feat-group { font: 600 13px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin: 0 0 14px; }
+.section .feats + .feat-group { margin-top: 36px; }
+.card.feat { padding: 20px 22px; }
+.section .feat h3 { font-size: 17px; margin: 0 0 6px; }
+.feat h3 a { color: var(--text); text-decoration: none; }
+.feat h3 a:hover { color: var(--accent); text-decoration: underline; }
+.section .feat p { color: var(--text-2); font-size: 15px; line-height: 1.5; margin: 0; }
+.install { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px 28px; margin: 0 0 14px; padding: 18px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 15px; }
+.install dt { font-weight: 600; }
+.install dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+@media (max-width: 640px) { .install { grid-template-columns: minmax(0, 1fr); gap: 4px; } .install dd + dt { margin-top: 10px; } }
+@media (max-width: 960px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .g4 { grid-template-columns: minmax(0, 1fr); gap: 12px; } .card.feat { padding: 16px 18px; } .hero-shot { margin-bottom: 32px; } }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; min-width: 0; }
 .card p:last-child, .card ul:last-child { margin-bottom: 0; }
 .card .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-strong); margin-bottom: 12px; }
@@ -342,6 +358,7 @@ figure.chart { margin: 0; }
 .prose .pfig.tall img { max-height: 560px; width: auto; }
 .prose .pfig figcaption { margin-top: 8px; font-size: 14px; color: var(--text-2); line-height: 1.5; }
 .prose td img { max-height: 480px; width: auto; margin: 4px 0; }
+.prose .hero-pic img { max-width: 100%; border: 0; border-radius: 14px; margin: 28px 0 32px; }
 
 /* Live snippets (assets/live.js): the code as an editor next to the running window. */
 .o { color: var(--accent); }

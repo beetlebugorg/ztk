@@ -290,6 +290,20 @@ class Build:
                 t.type, t.children = "html_block", None
                 t.content = self.figure(page, *m.groups())
                 continue
+            if t.type == "inline" and t.content.startswith("<picture>"):
+                # The first picture of the README: a light and a dark file, as GitHub shows them.
+                dark = re.search(r'<source media="\(prefers-color-scheme: dark\)" srcset="([^"]+)">', t.content)
+                light = re.search(r'<img src="([^"]+)" width="(\d+)" alt="([^"]+)">', t.content)
+                if not dark or not light:
+                    raise SystemExit(f"{src}: a <picture> needs a dark <source> and an <img> with src, width, and alt")
+                tokens[i - 1].type = tokens[i + 1].type = "html_block"
+                tokens[i - 1].content, tokens[i + 1].content = "", ""
+                t.type, t.children = "html_block", None
+                t.content = (f'<p class="hero-pic"><picture><source media="(prefers-color-scheme: dark)" '
+                             f'srcset="{self.image(src, page, dark.group(1))}">'
+                             f'<img src="{self.image(src, page, light.group(1))}" width="{light.group(2)}" '
+                             f'alt="{light.group(3)}"></picture></p>\n')
+                continue
             if t.type == "inline" and t.content.strip() == "<!-- widget-grid -->":
                 tokens[i - 1].type = tokens[i + 1].type = "html_block"
                 tokens[i - 1].content, tokens[i + 1].content = "", ""
