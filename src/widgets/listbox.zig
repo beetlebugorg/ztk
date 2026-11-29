@@ -100,6 +100,7 @@ pub const class: widget.Class = .{
     .traced_var = tracedVar,
     .measure = measure,
     .paint = paintListbox,
+    .pan = pan,
     .subcommand = subcommand,
     .bad_option_list = "activate, bbox, cget, configure, curselection, delete, get, index, insert, itemcget, itemconfigure, nearest, scan, see, selection, size, xview, or yview",
 };
@@ -1242,4 +1243,11 @@ pub fn register(app: *App) !void {
         \\bind Listbox <<SelectNone>> {::ztk::priv::listbox none %W}
         \\bind Listbox <<Copy>> {::ztk::priv::listbox copy %W}
     );
+}
+
+/// The views that a finger drags (`gesture.zig`).
+fn pan(w: *Widget, _: i32, _: i32) ?scroll.Pan {
+    sync(w);
+    const d = data(w);
+    return .{ .x = &d.vx, .y = &d.vy };
 }

@@ -106,6 +106,7 @@ pub const class: widget.Class = .{
     .teardown = textbind.teardown,
     .measure = measure,
     .paint = textview.paintText,
+    .pan = pan,
     .event = texttag.tagEvent,
     .subcommand = subcommand,
     .bad_option_list = "bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, mark, peer, pendingsync, replace, scan, search, see, sync, tag, window, xview, or yview",
@@ -172,7 +173,7 @@ fn syncSel(w: *Widget) !void {
         const slot = options.get(w, pr[1]);
         if (slot.set) {
             const gpa = w.app.gpa;
-            const i = @intFromEnum(pr[0]);
+            const i = @backingInt(pr[0]);
             gpa.free(sel.text[i]);
             sel.text[i] = try gpa.dupe(u8, slot.text);
             sel.value[i] = switch (slot.value) {
@@ -185,7 +186,7 @@ fn syncSel(w: *Widget) !void {
             try texttag.showOnly(w, sel, pr[0], spec.default);
         }
     }
-    if (sel.text[@intFromEnum(T.relief)].len == 0) try texttag.showOnly(w, sel, .relief, "raised");
+    if (sel.text[@backingInt(T.relief)].len == 0) try texttag.showOnly(w, sel, .relief, "raised");
 }
 
 fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
@@ -866,4 +867,11 @@ pub fn register(app: *App) !void {
     try app.it.register("tk::text", widget.classCommand(&class));
     try app.classes.put(app.gpa, "text", &class);
     try textbind.register(app);
+}
+
+/// The views that a finger drags (`gesture.zig`).
+fn pan(w: *Widget, _: i32, _: i32) ?scroll.Pan {
+    textview.sync(w);
+    const d = data(w);
+    return .{ .x = &d.vx, .y = &d.vy, .layout = d.embeds.items.len > 0 and textembed.windowCount(w) > 0 };
 }

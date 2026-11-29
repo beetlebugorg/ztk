@@ -36,6 +36,7 @@ const path = @import("../path.zig");
 const bind = @import("../bind.zig");
 const layout = @import("../layout.zig");
 const scroll = @import("../scroll.zig");
+const gesture = @import("../gesture.zig");
 const easing = @import("../base/easing.zig");
 const shape = @import("../text/shape.zig");
 const font_mod = @import("../text/font.zig");
@@ -96,6 +97,7 @@ pub const class: widget.Class = .{
     .configured = configured,
     .measure = measure,
     .paint = paintCanvas,
+    .pan = pan,
     .subcommand = subcommand,
     .bad_option_list = subcommand_list,
     .event = itemEvent,
@@ -575,11 +577,11 @@ fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     var hits: usize = 0;
     for (items.type_names, 0..) |n, i| if (tname.len > 0 and std.mem.startsWith(u8, n, tname)) {
         if (std.mem.eql(u8, n, tname)) {
-            ty = @enumFromInt(i);
+            ty = @fromBackingInt(@intCast(i));
             hits = 1;
             break;
         }
-        ty = @enumFromInt(i);
+        ty = @fromBackingInt(@intCast(i));
         hits += 1;
     };
     if (hits != 1) return it.fail("unknown or ambiguous item type \"{s}\"", .{tname});
@@ -1176,7 +1178,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (std.mem.eql(u8, sub, "type")) {
         if (args.len != 1) return it.fail("wrong # args: should be \"{s} type tag\"", .{w.path});
         const item = (try first(w, it, args[0])) orelse return Value.empty;
-        return .{ .str = items.type_names[@intFromEnum(item.type)] };
+        return .{ .str = items.type_names[@backingInt(item.type)] };
     }
     if (std.mem.eql(u8, sub, "bbox")) {
         if (args.len < 1) return it.fail("wrong # args: should be \"{s} bbox tagOrId ?tagOrId ...?\"", .{w.path});
@@ -1949,7 +1951,7 @@ fn quad(rect: [4]f32, clip: [4]f32, fill: [4]f32) scene.Quad {
         .border_color = .{ 0, 0, 0, 0 },
         .uv = .{ 0, 0, 0, 0 },
         .params = .{ 0, 0, 0, 1 },
-        .kind = @intFromEnum(scene.Kind.box),
+        .kind = @backingInt(scene.Kind.box),
     };
 }
 
@@ -2661,8 +2663,15 @@ fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool {
     const off_at = fr.anim_offsets.items.len;
     try fr.anim_offsets.appendSlice(gpa, &.{ pr.p, 1 });
     try fr.anims.append(gpa, .{
-        .first = @intCast(at), .count = @intCast(n), .from = @intCast(mark), .stops = 2, .offsets = @intCast(off_at),
-        .start_us = a.start_us, .delay_us = @as(i64, a.delay_ms) * 1000, .len_us = a.lenUs(), .timing = a.timing,
+        .first = @intCast(at),
+        .count = @intCast(n),
+        .from = @intCast(mark),
+        .stops = 2,
+        .offsets = @intCast(off_at),
+        .start_us = a.start_us,
+        .delay_us = @as(i64, a.delay_ms) * 1000,
+        .len_us = a.lenUs(),
+        .timing = a.timing,
         .iterations = @floatFromInt(a.repeat),
     });
     return true;
@@ -2777,4 +2786,26 @@ pub fn register(app: *App) !void {
         \\bind Canvas <MouseWheel> {%W yview scroll [expr {-%D / 60.0}] units}
         \\bind Canvas <Shift-MouseWheel> {%W xview scroll [expr {-%D / 60.0}] units}
     );
+}
+
+/// The views that a finger drags (`gesture.zig`): none with no
+/// `-scrollregion`. An item with a binding for a press or a drag of
+/// button 1, or for a finger, keeps the finger.
+fn pan(w: *Widget, x: i32, y: i32) ?scroll.Pan {
+    const d = dataOf(w);
+    if (d.region == null) return null;
+    syncViews(w);
+    var p: scroll.Pan = .{ .x = &d.vx, .y = &d.vy };
+    const item = pick(w, x, y) orelse return p;
+    var buf: [32]u8 = undefined;
+    const id = std.fmt.bufPrint(&buf, "{d}", .{item.id}) catch return p;
+    const press: bind.WidgetEvent = .{ .type = .button_press, .widget = w, .button = 1 };
+    const tags = [_][]const u8{ "all", id, "current" };
+    for (tags) |t| {
+        if (d.bindings.match(t, &press) != null or gesture.bindsDrag(&d.bindings, t, w)) p.own = true;
+    }
+    for (item.tags.items) |t| {
+        if (d.bindings.match(t, &press) != null or gesture.bindsDrag(&d.bindings, t, w)) p.own = true;
+    }
+    return p;
 }

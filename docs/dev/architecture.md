@@ -63,7 +63,7 @@ Each area is one folder. Phase 2 of #304 makes each move in a move-only PR.
 |---|---|---|
 | `src/` | api | `ztk.zig`, `main.zig`, `web.zig` |
 | `src/base/` | base | `geom.zig`, `num.zig`, `event.zig`, `keysym.zig`, `easing.zig`, `png.zig`, `gif.zig`, `tkcolors.zig` |
-| `src/core/` | core | `app.zig`, `widget.zig`, `options.zig`, `optiondb.zig`, `varlink.zig`, `dispatch.zig`, `bind.zig`, `focus.zig`, `grab.zig`, `loop.zig`, `scroll.zig`, `compact.zig`, `stats.zig`, `image.zig`, `animate.zig`, `anim.zig`, `style.zig`, `textinput.zig`, `paint.zig` |
+| `src/core/` | core | `app.zig`, `widget.zig`, `options.zig`, `optiondb.zig`, `varlink.zig`, `dispatch.zig`, `bind.zig`, `focus.zig`, `grab.zig`, `loop.zig`, `scroll.zig`, `gesture.zig`, `compact.zig`, `stats.zig`, `image.zig`, `animate.zig`, `anim.zig`, `style.zig`, `textinput.zig`, `paint.zig` |
 | `src/core/layout/` | core | `layout.zig`, `pack.zig`, `place.zig`, `grid.zig` |
 | `src/css/` | style | `css/` with no change |
 | `src/scene/` | scene | `scene.zig`, `path.zig` |

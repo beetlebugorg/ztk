@@ -293,6 +293,9 @@ pub const Class = struct {
     cursor: ?*const fn (w: *const Widget) ?@import("platform/platform.zig").Cursor = null,
     /// Adds quads over the children of the widget, after their paint.
     overlay: ?*const fn (w: *Widget, b: *scene.Builder) anyerror!void = null,
+    /// The views that a finger on the point `x`, `y` of the widget drags,
+    /// with their sizes up to date, or null when the widget has none now.
+    pan: ?*const fn (w: *Widget, x: i32, y: i32) ?@import("scroll.zig").Pan = null,
 };
 
 /// The name of a variable in the global namespace, as `-textvariable` reads it.
