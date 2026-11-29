@@ -34,6 +34,9 @@ const TclVersion = ztcl.interp.TclVersion;
 const appbin = @import("appbin.zig");
 const machosign = @import("machosign.zig");
 const pesign = @import("pesign.zig");
+const apk = @import("bundle/apk.zig");
+const apk_zip = @import("bundle/zipw.zig");
+const apk_sign = @import("bundle/apksign.zig");
 
 pub const usage =
     \\usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
@@ -59,10 +62,17 @@ pub const usage =
     \\                    with the JIT entitlement, from codesign on macOS)
     \\  --console          a Windows program with a console window (default: the GUI
     \\                    subsystem, with the console of the terminal that starts it)
-    \\  --sign-cert FILE   sign a Windows program (Authenticode): a PEM file with the
-    \\                    certificate of the signer first, then the rest of its chain
+    \\  --sign-cert FILE   sign a Windows program (Authenticode) or an Android app (APK
+    \\                    v2): a PEM file with the certificate of the signer first,
+    \\                    then the rest of its chain
     \\  --sign-key FILE    the private key of that certificate: a PEM file with no
     \\                    password, with a P-256, P-384, or RSA key
+    \\
+    \\  -o Name.apk        an Android app, with --target aarch64-linux-android or
+    \\                    x86_64-linux-android and --runner, the native library of
+    \\                    the app; signed with --sign-cert and --sign-key, or with the
+    \\                    debug key of this computer (made at the first use)
+    \\  --version-code N   the version code of an Android app (default: 1)
     \\
 ;
 
@@ -356,6 +366,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var sign = true;
     var console = false;
     var desktop = false;
+    var version_code: u32 = 1;
     var files: std.ArrayList([]const u8) = .empty;
     var i: usize = 0;
     while (i < args.len) : (i += 1) {
@@ -382,6 +393,11 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             console = true;
         } else if (std.mem.eql(u8, arg, "--desktop")) {
             desktop = true;
+        } else if (std.mem.eql(u8, arg, "--version-code")) {
+            const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
+            version_code = std.fmt.parseInt(u32, v, 10) catch return usageError(err, "ztk bundle: --version-code needs a number from 1 to 2100000000\n", .{});
+            if (version_code == 0 or version_code > 2100000000) return usageError(err, "ztk bundle: --version-code needs a number from 1 to 2100000000\n", .{});
+            i += 1;
         } else if (arg.len > 1 and arg[0] == '-') {
             return usageError(err, "ztk bundle: unknown flag {s}\n", .{arg});
         } else try files.append(a, arg);
@@ -389,6 +405,24 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const out_path = output orelse return usageError(err, "ztk bundle: needs -o Name.app\n", .{});
     if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
     if (Capability.parse(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
+    if (std.mem.endsWith(u8, out_path, ".apk")) {
+        if (strip.on) return usageError(err, "ztk bundle: --strip has no Android target yet\n", .{});
+        return androidApp(io, a, env, err, .{
+            .out_path = out_path,
+            .target = target,
+            .runner = runner,
+            .name = name,
+            .id = id,
+            .version = version,
+            .version_code = version_code,
+            .allow = allow,
+            .tcl = tcl,
+            .files = files.items,
+            .sign_cert = sign_cert,
+            .sign_key = sign_key,
+            .sign = sign,
+        });
+    }
     const is_app = std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app");
     if (!is_app) {
         const tg = target orelse ztcl.buildnative.hostTarget();
@@ -750,6 +784,153 @@ test "bundle: the desktop entry of a program" {
     const e = try desktopEntry(std.testing.allocator, "notes", "My Notes", true);
     defer std.testing.allocator.free(e);
     try std.testing.expectEqualStrings("[Desktop Entry]\nType=Application\nName=My Notes\nExec=notes\nTerminal=false\nCategories=Utility;\nStartupWMClass=notes\nIcon=notes\n", e);
+}
+
+const AndroidOptions = struct {
+    out_path: []const u8,
+    target: ?[]const u8,
+    runner: ?[]const u8,
+    name: ?[]const u8,
+    id: ?[]const u8,
+    version: []const u8,
+    version_code: u32,
+    allow: []const u8,
+    tcl: TclVersion,
+    files: []const []const u8,
+    sign_cert: ?[]const u8,
+    sign_key: ?[]const u8,
+    sign: bool,
+};
+
+/// True when `b` is an ELF shared library for the ABI folder `abi`.
+fn isElfLib(b: []const u8, abi: []const u8) bool {
+    if (b.len < 20 or !std.mem.eql(u8, b[0..4], "\x7fELF") or b[4] != 2) return false;
+    if (std.mem.readInt(u16, b[16..18], .little) != 3) return false;
+    const machine = std.mem.readInt(u16, b[18..20], .little);
+    return machine == (if (std.mem.eql(u8, abi, "x86_64")) @as(u16, 62) else 183);
+}
+
+/// Adds the file `src`, or each file below the folder `src`, to `list`
+/// under the zip path `dest`.
+fn addTree(io: Io, a: std.mem.Allocator, src: []const u8, dest: []const u8, list: *std.ArrayList(apk_zip.Entry)) !void {
+    const cwd = Io.Dir.cwd();
+    var dir = cwd.openDir(io, src, .{ .iterate = true }) catch |e| switch (e) {
+        error.NotDir => {
+            try list.append(a, .{ .name = dest, .data = try cwd.readFileAlloc(io, src, a, .limited(1 << 30)) });
+            return;
+        },
+        else => return e,
+    };
+    defer dir.close(io);
+    var walker = try dir.walk(a);
+    defer walker.deinit();
+    while (try walker.next(io)) |entry| {
+        if (entry.kind != .file) continue;
+        const rel = try std.mem.replaceOwned(u8, a, entry.path, "\\", "/");
+        const name = try std.fmt.allocPrint(a, "{s}/{s}", .{ std.mem.trimEnd(u8, dest, "/"), rel });
+        try list.append(a, .{ .name = name, .data = try dir.readFileAlloc(io, entry.path, a, .limited(1 << 30)) });
+    }
+}
+
+/// The file of the debug key of Android apps on this computer:
+/// %APPDATA%\ztk\android-debug.pem on Windows, else
+/// $XDG_CONFIG_HOME/ztk/android-debug.pem or ~/.config/ztk/android-debug.pem.
+fn debugKeyPath(a: std.mem.Allocator, env: *const std.process.Environ.Map) !?[]const u8 {
+    if (@import("builtin").os.tag == .windows) {
+        const appdata = env.get("APPDATA") orelse return null;
+        return try std.fs.path.join(a, &.{ appdata, "ztk", "android-debug.pem" });
+    }
+    if (env.get("XDG_CONFIG_HOME")) |x| if (x.len > 0) return try std.fs.path.join(a, &.{ x, "ztk", "android-debug.pem" });
+    const home = env.get("HOME") orelse return null;
+    return try std.fs.path.join(a, &.{ home, ".config", "ztk", "android-debug.pem" });
+}
+
+/// Writes an Android app (`apk.zig`).
+fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, o: AndroidOptions) !u8 {
+    const tg = o.target orelse return usageError(err, "ztk bundle: an .apk needs --target aarch64-linux-android or x86_64-linux-android\n", .{});
+    const abi = apk.abiOf(tg) orelse return usageError(err, "ztk bundle: an .apk is for an Android target, and the target is {s}\n", .{tg});
+    if ((o.sign_cert == null) != (o.sign_key == null)) return usageError(err, "ztk bundle: --sign-cert and --sign-key go together\n", .{});
+    const runner = o.runner orelse return usageError(err, "ztk bundle: an .apk needs --runner FILE, the native library of the app: ztk has no Android runtime yet (ztk#305)\n", .{});
+    const cwd = Io.Dir.cwd();
+    const lib = cwd.readFileAlloc(io, runner, a, .limited(512 << 20)) catch |e| {
+        try err.print("ztk bundle: {s}: {s}\n", .{ runner, @errorName(e) });
+        return 1;
+    };
+    if (!isElfLib(lib, abi)) {
+        try err.print("ztk bundle: {s} is no shared library for {s}\n", .{ runner, tg });
+        return 1;
+    }
+    const base = std.fs.path.basename(o.out_path);
+    const app_name = o.name orelse base[0 .. base.len - 4];
+    if (app_name.len == 0 or std.mem.indexOfAny(u8, app_name, "/\\") != null) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
+
+    // The scripts and the files in assets/app, as in Resources/app of a
+    // macOS app, and the main script and the capabilities in ztk.conf.
+    var entries: std.ArrayList(apk_zip.Entry) = .empty;
+    const names = try layout(io, a, o.files);
+    for (o.files, names) |f, n| {
+        const dest = if (n.len == 0) "assets/app" else try std.fmt.allocPrint(a, "assets/app/{s}", .{n});
+        try addTree(io, a, f, dest, &entries);
+    }
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\n", .{ names[0], o.allow, o.tcl.version() });
+    try entries.append(a, .{ .name = "assets/ztk.conf", .data = conf });
+
+    // The permissions of the capabilities.
+    var permissions: std.ArrayList([]const u8) = .empty;
+    const caps = Capability.parse(o.allow).?;
+    if (caps & @backingInt(Capability.socket) != 0) try permissions.append(a, "android.permission.INTERNET");
+
+    const opts: apk.Options = .{
+        .label = app_name,
+        .id = o.id orelse try defaultId(a, app_name),
+        .version_name = o.version,
+        .version_code = o.version_code,
+        .abi = abi,
+        .lib = lib,
+        .permissions = permissions.items,
+        .debuggable = o.sign_cert == null,
+        .files = entries.items,
+    };
+    const bytes = if (!o.sign) (try apk.zip(a, opts)).bytes else signed: {
+        var cert_pem: []const u8 = undefined;
+        var key_pem: []const u8 = undefined;
+        if (o.sign_cert) |c| {
+            cert_pem = cwd.readFileAlloc(io, c, a, .limited(1 << 20)) catch |e| {
+                try err.print("ztk bundle: {s}: {s}\n", .{ c, @errorName(e) });
+                return 1;
+            };
+            key_pem = cwd.readFileAlloc(io, o.sign_key.?, a, .limited(1 << 20)) catch |e| {
+                try err.print("ztk bundle: {s}: {s}\n", .{ o.sign_key.?, @errorName(e) });
+                return 1;
+            };
+        } else {
+            const path = try debugKeyPath(a, env) orelse {
+                try err.print("ztk bundle: no folder for the debug key (no HOME or APPDATA): give --sign-cert and --sign-key\n", .{});
+                return 1;
+            };
+            const text = cwd.readFileAlloc(io, path, a, .limited(1 << 20)) catch |e| switch (e) {
+                error.FileNotFound => made: {
+                    const pem_text = try apk_sign.debugPem(a, io);
+                    if (std.fs.path.dirname(path)) |d| try cwd.createDirPath(io, d);
+                    try cwd.writeFile(io, .{ .sub_path = path, .data = pem_text, .flags = .{ .permissions = if (@import("builtin").os.tag == .windows) .default_file else .fromMode(0o600) } });
+                    try err.print("ztk bundle: made the debug key {s}\n", .{path});
+                    break :made pem_text;
+                },
+                else => {
+                    try err.print("ztk bundle: {s}: {s}\n", .{ path, @errorName(e) });
+                    return 1;
+                },
+            };
+            cert_pem = text;
+            key_pem = text;
+        }
+        break :signed apk.build(a, opts, cert_pem, key_pem) catch |e| {
+            try err.print("ztk bundle: the signature of {s}: {s}\n", .{ o.out_path, @errorName(e) });
+            return 1;
+        };
+    };
+    try cwd.writeFile(io, .{ .sub_path = o.out_path, .data = bytes });
+    return 0;
 }
 
 fn usageError(err: *Io.Writer, comptime fmt: []const u8, args: anytype) !u8 {
