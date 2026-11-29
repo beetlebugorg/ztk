@@ -73,6 +73,7 @@ Each area is one folder. Phase 2 of #304 makes each move in a move-only PR.
 | `src/platform/` | iface, platform | `platform.zig` and `headless.zig` |
 | `src/platform/linux/` | platform | `wayland.zig`, `wl/`, `x11.zig`, `direct.zig`, `direct_off.zig`, `vkdisplay.zig`, `evdev.zig`, `fbdev.zig`, `touch.zig`, `keymap.zig`, `console.zig`, `console_off.zig`, `dbus.zig`, `portal.zig`, `sni.zig` |
 | `src/platform/macos/` | platform | `appkit.zig`, `coretext.zig`, `mac*.zig`, `nsmenu.zig`, `pasteboard.zig` |
+| `src/platform/ios/` | platform | `uikit.zig` |
 | `src/platform/windows/` | platform | `win32.zig`, `windows.zig`, `win*.zig`, `dwrite.zig`, `tsf.zig` |
 | `src/widgets/` | widgets | `widgets/` with no change |
 | `src/widgets/text/` | widgets | `text_widget/` |

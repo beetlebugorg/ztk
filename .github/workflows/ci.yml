@@ -211,6 +211,29 @@ jobs:
           timeout 900 sh tests/elf-tls.sh
           sh tests/static-vulkan.sh
 
+  test-ios:
+    # The UIKit backend: the ztk program for the iOS Simulator, an app
+    # with tests/ios/main.tcl, and a screenshot of its first window.
+    name: Test (iOS Simulator)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Build, install, and start the app
+        run: |
+          export DEVELOPER_DIR=$(xcode-select -p)
+          tests/ios-sim.sh "$RUNNER_TEMP/ios-sim.png"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-sim
+          path: ${{ runner.temp }}/ios-sim.png
+          if-no-files-found: ignore
+
   test-macos:
     # The core, the headless backend, and the AppKit backend with Metal on
     # macOS. The runner has a desktop session, so the window tests run.
@@ -430,7 +453,7 @@ jobs:
   report:
     name: Report a failure of the full run
     if: failure() && github.event_name == 'schedule'
-    needs: [check, docs, test, test-macos, cross-macos-window, test-windows, cross, wasm, famous-apps]
+    needs: [check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, famous-apps]
     runs-on: ubuntu-latest
     permissions:
       issues: write

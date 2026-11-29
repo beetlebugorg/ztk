@@ -185,7 +185,55 @@ fn exitNow(code: u8) noreturn {
     std.process.exit(code);
 }
 
-pub fn main(init: std.process.Init) !void {
+/// On iOS, the start code of Zig 0.17 cannot make the `Threaded` Io of
+/// `main(init)`, because `Threaded` does not compile for iOS. `mainIos`
+/// gets the arguments, and UIKit runs the body with the libc `Io` of
+/// ztcl.
+pub const main = if (builtin.os.tag == .ios) mainIos else mainHost;
+
+/// The `Io` of `std.debug`: the libc `Io` on iOS, and the default elsewhere.
+pub const std_options_debug_io: Io = if (builtin.os.tag == .ios) ztcl.procio.libc_io else std.Options.debug_threaded_io.?.io();
+
+var ios_minimal: std.process.Init.Minimal = undefined;
+
+/// The start of the iOS app. With no script argument, the script is
+/// `main.tcl` in the folder of the app.
+fn mainIos(minimal: std.process.Init.Minimal) void {
+    ios_minimal = minimal;
+    ztk.uikit.run(iosBody);
+}
+
+fn iosBody() u8 {
+    const gpa = std.heap.c_allocator;
+    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer arena.deinit();
+    var environ_map = std.process.Environ.createMap(ios_minimal.environ, gpa) catch return 1;
+    defer environ_map.deinit();
+    var minimal = ios_minimal;
+    const given = minimal.args.toSlice(arena.allocator()) catch return 1;
+    if (given.len < 2) {
+        // The program file is in the folder of the app.
+        const exe: []const u8 = if (given.len > 0) given[0] else "";
+        const dir = std.fs.path.dirname(exe) orelse ".";
+        const script = std.fmt.allocPrintSentinel(arena.allocator(), "{s}/main.tcl", .{dir}, 0) catch return 1;
+        const argv0: [*:0]const u8 = if (given.len > 0) given[0].ptr else "ztk";
+        const vec = arena.allocator().alloc([*:0]const u8, 2) catch return 1;
+        vec[0] = argv0;
+        vec[1] = script.ptr;
+        minimal.args = .{ .vector = vec };
+    }
+    mainHost(.{
+        .minimal = minimal,
+        .arena = &arena,
+        .gpa = gpa,
+        .io = ztcl.procio.libc_io,
+        .environ_map = &environ_map,
+        .preopens = .empty,
+    }) catch return 1;
+    return 0;
+}
+
+fn mainHost(init: std.process.Init) !void {
     // The first thing: the start time, for the time to the first frame.
     const start_us = ztk.loop.system_clock.now(null);
     const arena = init.arena.allocator();
@@ -430,6 +478,11 @@ pub fn main(init: std.process.Init) !void {
     host_io = io;
     it.clock_host = .{ .now = hostNow, .zone = hostZone };
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
+    // ztcl has no file layer for iOS yet (ztcl#541), so there the
+    // default grant has no files and no file channels.
+    if (comptime !ztcl.fsroot.supported) {
+        if (!grant_given) allow_bits &= ~(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    }
     try it.allow(allow_bits);
     // With the env capability, the global array env has the environment
     // of the program, as in wish.
@@ -473,6 +526,9 @@ pub fn main(init: std.process.Init) !void {
     } else if (headless) {
         head = try ztk.headless.Headless.init(init.gpa);
         platform = head.?.platform();
+    } else if (ztk.uikit_enabled) {
+        const ui = ztk.uikit.UIKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
+        platform = ui.platform();
     } else if (ztk.appkit_enabled) {
         mac = ztk.appkit.AppKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use AppKit: {s}\n", .{@errorName(e)});
         // With a window, the crash message also shows as an alert.
