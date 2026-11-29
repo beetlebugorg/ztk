@@ -21,6 +21,7 @@ These files are the plan, the task lists, the reviews, and the reports of ztk. T
 | [menus.md](menus.md) | The design of the menus: the native menus of macOS and Windows, and the drawn menus of Linux and the web. |
 | [platform-features.md](platform-features.md) | The plan of the platform features in ztk and in ztcl: the rules of the namespaces and of `ztk::has`, the features by priority, and the platform interface for them. |
 | [native-look.md](native-look.md) | The plan of a native look and feel on each platform (ztk#154): the native themes, the text of the system, the window chrome, the behavior, accessibility, and the pixel tests against native reference apps. |
+| [ios-first-class.md](ios-first-class.md) | The plan to make iOS a first-class platform of ztk: what "first-class" means, the state, the changes of iOS 27, the APIs that need Swift, and the work in six phases. |
 | [native-mobile-ui.md](native-mobile-ui.md) | The design of the native views of iOS and Android (`ztk::ios`, `ztk::android`): the object model, threads, lists, lifetime, the developer path of one app on five platforms, the outliner as the example, and the documentation plan. |
 
 The user page [Differences from Tk](../differences.md) has the short form of the limits.
