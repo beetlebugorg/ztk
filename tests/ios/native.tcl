@@ -56,6 +56,14 @@ oo::class create Settings {
 }
 
 check namespace {namespace exists ztk::ios} 1
+# A Tk screen while the Tk window is the root of the window: UIKit refuses
+# a root controller in a navigation stack, so the backend puts an empty
+# root first.
+set early [ztk::ios::TkScreen new -title Start]
+set earlyNav [ztk::ios::NavigationStack new $early]
+check tkscreen-from-root {llength [$earlyNav screens]} 1
+$earlyNav destroy
+check tkscreen-freed {info object isa object $early} 0
 set s [Settings new]
 set nav [ztk::ios::NavigationStack new $s]
 ztk::ios::app root $nav
@@ -375,9 +383,31 @@ after 1500 {
                 $docTabs add [ztk::ios::NavigationStack new [ztk::ios::Screen new -title Settings]] -title Settings -symbol gear
                 check doc-tabs {llength [$docTabs tabs]} 2
                 $docTabs destroy
-                after 1500 {
-                    say "done $failures failures"
-                    say ready
+                # The Tk window in a navigation stack: the bar of the stack is
+                # in the insets of the window.
+                after 1000 {
+                    set ::topAlone [dict get [tk insets .] top]
+                    set ::tkScreen [ztk::ios::TkScreen new -title "Tk window"]
+                    set ::tkNav [ztk::ios::NavigationStack new $::tkScreen]
+                    ztk::ios::app root $::tkNav
+                    checkError tkscreen-two {ztk::ios::TkScreen new} {the Tk window is in a Tk screen already}
+                    check tkscreen-title {$::tkScreen cget -title} "Tk window"
+                    after 1500 {
+                        set top [dict get [tk insets .] top]
+                        check tkscreen-insets {expr {$top > $::topAlone + 40}} 1
+                        # A native screen over the Tk window, and back.
+                        set over [ztk::ios::Screen new -title Native]
+                        $over add label -text "Over the Tk window."
+                        $::tkScreen push $over
+                        after 1200 {
+                            check tkscreen-push {llength [$::tkNav screens]} 2
+                            $::tkScreen configure -title "Tk"
+                            after 1200 {
+                                say "done $failures failures"
+                                say ready
+                            }
+                        }
+                    }
                 }
             }
         }

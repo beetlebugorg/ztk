@@ -23,6 +23,10 @@ const Sel = objc.Sel;
 pub const Kind = enum {
     screen,
     list,
+    /// The Tk window of the app as a screen: the view controller of the
+    /// Tk view of the backend, which a navigation stack or a tab screen
+    /// can hold.
+    tkscreen,
     navigation,
     /// A tab screen (`tabs.zig`).
     tabs,
@@ -38,7 +42,12 @@ pub const Kind = enum {
 
     /// A view controller: it goes on a navigation stack or at the root.
     pub fn isController(k: Kind) bool {
-        return k == .screen or k == .list or k == .navigation or k == .tabs;
+        return k == .screen or k == .list or k == .tkscreen or k == .navigation or k == .tabs;
+    }
+
+    /// A kind that goes on a navigation stack or in a tab.
+    pub fn isScreen(k: Kind) bool {
+        return k == .screen or k == .list or k == .tkscreen;
     }
 
     /// A control: it has actions.
@@ -102,7 +111,7 @@ pub fn make(kind: Kind, root: ?Id) Entry {
             pin(content, frame, "widthAnchor", 0);
             e.stack = stack;
         },
-        .list, .alert, .tabs, .textview => unreachable,
+        .list, .alert, .tabs, .textview, .tkscreen => unreachable,
         .navigation => {
             const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UINavigationController").?, "alloc", .{});
             e.obj = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alloc, "initWithRootViewController:", .{root.?});

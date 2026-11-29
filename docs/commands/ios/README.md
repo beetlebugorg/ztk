@@ -21,6 +21,7 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::ios::TabScreen`](tabscreen.md) | class | | One of its tabs at a time, with a tab bar (`UITabBarController`). |
 | [`ztk::ios::Screen`](screen.md) | class | | A page with a column of views (`UIViewController`). |
 | [`ztk::ios::ListScreen`](listscreen.md) | class | | A page of rows in sections (`UITableView`). |
+| [`ztk::ios::TkScreen`](tkscreen.md) | class | | The Tk window of the app as a screen of a navigation stack or a tab screen. |
 | [`ztk::ios::Label`](label.md) | class | | A text (`UILabel`). |
 | [`ztk::ios::Button`](button.md) | class | | A button (`UIButton`). |
 | [`ztk::ios::Switch`](switch.md) | class | | An on and off switch (`UISwitch`). |

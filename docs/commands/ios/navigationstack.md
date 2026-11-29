@@ -27,7 +27,7 @@ ztk::ios::NavigationStack new ROOT ?-largeTitles BOOLEAN?
 
 | Error | When |
 |---|---|
-| `"OBJECT" is not a screen` | `ROOT` or the argument of `push` is no `Screen` or `ListScreen`. |
+| `"OBJECT" is not a screen` | `ROOT` or the argument of `push` is no `Screen`, `ListScreen`, or `TkScreen`. |
 | `unknown option "-X": must be -largeTitles` | Another option. |
 
 ## Platforms
