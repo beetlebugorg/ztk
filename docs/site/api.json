@@ -7,6 +7,8 @@
    "append",
    "apply",
    "array",
+   "bell",
+   "bgerror",
    "binary",
    "bind",
    "bindtags",
@@ -15,24 +17,45 @@
    "canvas",
    "case",
    "catch",
+   "cd",
+   "chan",
    "checkbutton",
    "clipboard",
+   "clock",
+   "close",
    "concat",
+   "const",
    "continue",
+   "coroinject",
+   "coroprobe",
    "coroutine",
    "destroy",
    "dict",
+   "divmod",
+   "encoding",
    "entry",
+   "eof",
    "error",
    "eval",
    "event",
    "exit",
    "expr",
+   "fblocked",
+   "fconfigure",
+   "fcopy",
+   "file",
+   "flush",
    "focus",
+   "font",
    "for",
    "foreach",
+   "foreachLine",
    "format",
+   "fpclassify",
    "frame",
+   "frexp",
+   "gets",
+   "glob",
    "global",
    "grab",
    "grid",
@@ -46,39 +69,57 @@
    "labelframe",
    "lappend",
    "lassign",
+   "ledit",
+   "lfilter",
    "lindex",
    "linsert",
    "list",
    "listbox",
    "llength",
    "lmap",
+   "lower",
+   "lpop",
    "lrange",
+   "lremove",
    "lrepeat",
    "lreplace",
    "lreverse",
    "lsearch",
+   "lseq",
    "lset",
    "lsort",
    "menu",
    "menubutton",
    "message",
+   "modf",
    "namespace",
    "noise3",
+   "open",
+   "option",
    "pack",
    "package",
    "panedwindow",
    "place",
    "proc",
    "puts",
+   "pwd",
    "radiobutton",
+   "raise",
+   "read",
+   "readFile",
    "regexp",
    "regsub",
+   "remquo",
    "rename",
    "return",
    "scale",
    "scan",
    "scrollbar",
+   "seek",
+   "selection",
+   "send",
    "set",
+   "source",
    "spinbox",
    "split",
    "string",
@@ -90,12 +131,28 @@
    "tcl_startOfPreviousWord",
    "tcl_wordBreakAfter",
    "tcl_wordBreakBefore",
+   "tell",
+   "text",
    "throw",
+   "time",
+   "timerate",
    "tk",
+   "tk_bisque",
+   "tk_chooseColor",
+   "tk_chooseDirectory",
+   "tk_dialog",
    "tk_focusFollowsMouse",
    "tk_focusNext",
    "tk_focusPrev",
+   "tk_getOpenFile",
+   "tk_getSaveFile",
+   "tk_messageBox",
+   "tk_optionMenu",
    "tk_popup",
+   "tk_setPalette",
+   "tk_textCopy",
+   "tk_textCut",
+   "tk_textPaste",
    "tkwait",
    "toplevel",
    "trace",
@@ -110,13 +167,16 @@
    "while",
    "winfo",
    "wm",
+   "writeFile",
    "yield",
-   "yieldto"
+   "yieldto",
+   "zipfs"
   ],
   "ttk": [
    "ttk::button",
    "ttk::checkbutton",
    "ttk::combobox",
+   "ttk::cursor",
    "ttk::entry",
    "ttk::frame",
    "ttk::label",
@@ -126,25 +186,37 @@
    "ttk::panedwindow",
    "ttk::progressbar",
    "ttk::radiobutton",
+   "ttk::saveCursor",
    "ttk::scale",
    "ttk::scrollbar",
    "ttk::separator",
+   "ttk::setCursor",
+   "ttk::setTheme",
    "ttk::sizegrip",
    "ttk::spinbox",
    "ttk::style",
-   "ttk::takefocus"
+   "ttk::takefocus",
+   "ttk::themes",
+   "ttk::treeview"
   ],
   "ztk": [
    "ztk::animate",
    "ztk::class",
    "ztk::clock",
    "ztk::debug",
+   "ztk::dnd",
+   "ztk::has",
+   "ztk::hotkey",
    "ztk::inject",
    "ztk::limit",
+   "ztk::recent",
    "ztk::snapshot",
    "ztk::style",
+   "ztk::taskbar",
    "ztk::terminal",
+   "ztk::toast",
    "ztk::tooltip",
+   "ztk::tray",
    "ztk::tree"
   ]
  },
@@ -178,11 +250,31 @@
      "alias": "-background"
     },
     {
+     "name": "-colormap",
+     "default": ""
+    },
+    {
+     "name": "-container",
+     "default": "0"
+    },
+    {
      "name": "-cursor",
      "default": ""
     },
     {
      "name": "-height",
+     "default": "0"
+    },
+    {
+     "name": "-highlightbackground",
+     "default": "#d9d9d9"
+    },
+    {
+     "name": "-highlightcolor",
+     "default": "#000000"
+    },
+    {
+     "name": "-highlightthickness",
      "default": "0"
     },
     {
@@ -198,6 +290,10 @@
      "default": "0"
     },
     {
+     "name": "-visual",
+     "default": ""
+    },
+    {
      "name": "-width",
      "default": "0"
     }
@@ -207,6 +303,14 @@
    "command": "label",
    "class": "Label",
    "options": [
+    {
+     "name": "-activebackground",
+     "default": "#ececec"
+    },
+    {
+     "name": "-activeforeground",
+     "default": "#000000"
+    },
     {
      "name": "-anchor",
      "default": "center"
@@ -224,12 +328,24 @@
      "alias": "-background"
     },
     {
+     "name": "-bitmap",
+     "default": ""
+    },
+    {
      "name": "-borderwidth",
      "default": "0"
     },
     {
+     "name": "-compound",
+     "default": "none"
+    },
+    {
      "name": "-cursor",
      "default": ""
+    },
+    {
+     "name": "-disabledforeground",
+     "default": "#a3a3a3"
     },
     {
      "name": "-fg",
@@ -246,6 +362,22 @@
     {
      "name": "-height",
      "default": "0"
+    },
+    {
+     "name": "-highlightbackground",
+     "default": "#d9d9d9"
+    },
+    {
+     "name": "-highlightcolor",
+     "default": "#000000"
+    },
+    {
+     "name": "-highlightthickness",
+     "default": "0"
+    },
+    {
+     "name": "-image",
+     "default": ""
     },
     {
      "name": "-justify",
@@ -280,7 +412,15 @@
      "default": ""
     },
     {
+     "name": "-underline",
+     "default": "-1"
+    },
+    {
      "name": "-width",
+     "default": "0"
+    },
+    {
+     "name": "-wraplength",
      "default": "0"
     }
    ]
@@ -314,6 +454,10 @@
      "alias": "-background"
     },
     {
+     "name": "-bitmap",
+     "default": ""
+    },
+    {
      "name": "-borderwidth",
      "default": "0"
     },
@@ -322,8 +466,16 @@
      "default": ""
     },
     {
+     "name": "-compound",
+     "default": "none"
+    },
+    {
      "name": "-cursor",
      "default": ""
+    },
+    {
+     "name": "-default",
+     "default": "disabled"
     },
     {
      "name": "-disabledforeground",
@@ -346,8 +498,28 @@
      "default": "0"
     },
     {
+     "name": "-highlightbackground",
+     "default": "#d9d9d9"
+    },
+    {
+     "name": "-highlightcolor",
+     "default": "#000000"
+    },
+    {
+     "name": "-highlightthickness",
+     "default": "1"
+    },
+    {
+     "name": "-image",
+     "default": ""
+    },
+    {
      "name": "-justify",
      "default": "center"
+    },
+    {
+     "name": "-overrelief",
+     "default": ""
     },
     {
      "name": "-padx",
@@ -360,6 +532,14 @@
     {
      "name": "-relief",
      "default": "flat"
+    },
+    {
+     "name": "-repeatdelay",
+     "default": "0"
+    },
+    {
+     "name": "-repeatinterval",
+     "default": "0"
     },
     {
      "name": "-state",
@@ -378,7 +558,15 @@
      "default": ""
     },
     {
+     "name": "-underline",
+     "default": "-1"
+    },
+    {
      "name": "-width",
+     "default": "0"
+    },
+    {
+     "name": "-wraplength",
      "default": "0"
     }
    ]
@@ -3130,6 +3318,64 @@
    ]
   },
   {
+   "command": "ttk::treeview",
+   "class": "Treeview",
+   "options": [
+    {
+     "name": "-columns",
+     "default": ""
+    },
+    {
+     "name": "-displaycolumns",
+     "default": "#all"
+    },
+    {
+     "name": "-show",
+     "default": "tree headings"
+    },
+    {
+     "name": "-selectmode",
+     "default": "extended"
+    },
+    {
+     "name": "-height",
+     "default": "10"
+    },
+    {
+     "name": "-padding",
+     "default": ""
+    },
+    {
+     "name": "-xscrollcommand",
+     "default": ""
+    },
+    {
+     "name": "-yscrollcommand",
+     "default": ""
+    },
+    {
+     "name": "-takefocus",
+     "default": "ttk::takefocus"
+    },
+    {
+     "name": "-cursor",
+     "default": ""
+    },
+    {
+     "name": "-style",
+     "default": ""
+    },
+    {
+     "name": "-class",
+     "default": ""
+    },
+    {
+     "name": "-emptytext",
+     "default": ""
+    }
+   ]
+  },
+  {
    "command": "ztk::terminal",
    "class": "Terminal",
    "options": [
@@ -3186,8 +3432,20 @@
      "default": ""
     },
     {
+     "name": "-padx",
+     "default": "12"
+    },
+    {
+     "name": "-pady",
+     "default": "10"
+    },
+    {
      "name": "-relief",
      "default": "flat"
+    },
+    {
+     "name": "-shell",
+     "default": "0"
     },
     {
      "name": "-scrollback",
@@ -3200,6 +3458,188 @@
     {
      "name": "-width",
      "default": "80"
+    }
+   ]
+  },
+  {
+   "command": "text",
+   "class": "Text",
+   "options": [
+    {
+     "name": "-autoseparators",
+     "default": "1"
+    },
+    {
+     "name": "-background",
+     "default": "#ffffff"
+    },
+    {
+     "name": "-bd",
+     "alias": "-borderwidth"
+    },
+    {
+     "name": "-bg",
+     "alias": "-background"
+    },
+    {
+     "name": "-blockcursor",
+     "default": "0"
+    },
+    {
+     "name": "-borderwidth",
+     "default": "1"
+    },
+    {
+     "name": "-cursor",
+     "default": "xterm"
+    },
+    {
+     "name": "-endline",
+     "default": ""
+    },
+    {
+     "name": "-exportselection",
+     "default": "1"
+    },
+    {
+     "name": "-fg",
+     "alias": "-foreground"
+    },
+    {
+     "name": "-font",
+     "default": "TkFixedFont"
+    },
+    {
+     "name": "-foreground",
+     "default": "#000000"
+    },
+    {
+     "name": "-height",
+     "default": "24"
+    },
+    {
+     "name": "-highlightbackground",
+     "default": "#d9d9d9"
+    },
+    {
+     "name": "-highlightcolor",
+     "default": "#000000"
+    },
+    {
+     "name": "-highlightthickness",
+     "default": "1"
+    },
+    {
+     "name": "-inactiveselectbackground",
+     "default": "#c3c3c3"
+    },
+    {
+     "name": "-insertbackground",
+     "default": "#000000"
+    },
+    {
+     "name": "-insertborderwidth",
+     "default": "0"
+    },
+    {
+     "name": "-insertofftime",
+     "default": "300"
+    },
+    {
+     "name": "-insertontime",
+     "default": "600"
+    },
+    {
+     "name": "-insertunfocussed",
+     "default": "none"
+    },
+    {
+     "name": "-insertwidth",
+     "default": "2"
+    },
+    {
+     "name": "-maxundo",
+     "default": "0"
+    },
+    {
+     "name": "-padx",
+     "default": "1"
+    },
+    {
+     "name": "-pady",
+     "default": "1"
+    },
+    {
+     "name": "-relief",
+     "default": "sunken"
+    },
+    {
+     "name": "-selectbackground",
+     "default": "#c3c3c3"
+    },
+    {
+     "name": "-selectborderwidth",
+     "default": "0"
+    },
+    {
+     "name": "-selectforeground",
+     "default": "#000000"
+    },
+    {
+     "name": "-setgrid",
+     "default": "0"
+    },
+    {
+     "name": "-spacing1",
+     "default": "0"
+    },
+    {
+     "name": "-spacing2",
+     "default": "0"
+    },
+    {
+     "name": "-spacing3",
+     "default": "0"
+    },
+    {
+     "name": "-startline",
+     "default": ""
+    },
+    {
+     "name": "-state",
+     "default": "normal"
+    },
+    {
+     "name": "-tabs",
+     "default": ""
+    },
+    {
+     "name": "-tabstyle",
+     "default": "tabular"
+    },
+    {
+     "name": "-takefocus",
+     "default": ""
+    },
+    {
+     "name": "-undo",
+     "default": "0"
+    },
+    {
+     "name": "-width",
+     "default": "80"
+    },
+    {
+     "name": "-wrap",
+     "default": "char"
+    },
+    {
+     "name": "-xscrollcommand",
+     "default": ""
+    },
+    {
+     "name": "-yscrollcommand",
+     "default": ""
     }
    ]
   }

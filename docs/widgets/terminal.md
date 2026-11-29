@@ -17,6 +17,7 @@ focus .t
 | `-command list` | Runs a program on a pseudo-terminal, for example `-command {/bin/sh -l}`. It needs `exec`. |
 | `-inputcommand script` | Gets the keys and the replies when no program runs. |
 | `-width`, `-height` | The size in cells. |
+| `-padx`, `-pady` | The margin between the edge of the widget and the cells (default 12 and 10 pixels). |
 | `-font` | The font of the cells. The default is TkFixedFont, a monospace face. |
 | `-scrollback n` | The lines of the scrollback (default 10,000). |
 | `write`, `send`, `paste` | Put text and sequences on the screen, or send bytes to the program. |
@@ -63,6 +64,7 @@ On 2026-11-26, `zig build term-bench` (ReleaseFast, 8,388,627 bytes of generated
 - Without a program, `pathName write data` puts text and control sequences on the screen, and the keys and the replies of the terminal go to the script of `-inputcommand`, with the bytes as the last word.
 - `-shell 1` runs the interactive shell of the `ztcl` program in the interpreter of the widget, with no program and no PTY. It is the same line editor as in a terminal: Tab completes commands, subcommands, variables, and the file names when the interpreter has `file`. Up and Down go through the history, `shell mode vi` turns on vim keys, and the code has colors. The output of `puts` goes to the screen. The shell has the capabilities and the compute limit of the interpreter, so in `ztk` and in the playground it has no files, network, or clock. Ctrl-D on an empty line starts a new prompt. The editor key (Ctrl-X Ctrl-E) gives the line back with no change, because the widget has no editor.
 - `-width` and `-height` are the size in cells. After the layout, the size of the grid follows the size of the widget, and the program gets the new size.
+- `-padx` and `-pady` are the margin around the cell grid, in screen distances. The default is the rule `Terminal { padding: 10px 12px; }` of the theme: 12 pixels at the sides and 10 at the top and the bottom. The margin has the background of the terminal. A click in the margin goes to the nearest cell. `-padx 0 -pady 0` puts the cells at the edge of the widget.
 - The terminal understands the sequences of xterm that shells and full-screen programs use: the cursor moves, the erase and insert functions, the scroll region, SGR with 16, 256, and 24-bit colors, bold, italic, underline, inverse, and strike, the alternate screen, the DEC line drawing set, wide characters, grapheme clusters (mode 2027, on by default: a cell holds a whole cluster, such as an emoji ZWJ sequence), bracketed paste, the mouse reports (X10, normal, button, and any-motion, in the SGR form or the X10 form), the focus reports, the window title, and the replies to the status queries and the color queries.
 - The box drawing characters and the block elements are rendered as boxes, so their lines meet with each font.
 - `-scrollback n` keeps n lines (default 10,000). The wheel and Shift with Prior or Next scroll the view, and `yview` works as for a listbox.

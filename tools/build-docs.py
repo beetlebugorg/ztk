@@ -23,6 +23,9 @@ The line `<!-- toy-play: NAME -->` becomes the game docs/toys/NAME.tcl in
 its frame (assets/toys.js), for the first page of its tutorial. The
 steps of a tutorial (toys/GAME/STEP/) show in the sidebar only on the
 pages of their game.
+Each snippet shows in a window with a title bar. The title is the
+`wm title .` of the code, else `window: TEXT` of a marker such as
+`<!-- live; window: TEXT -->`, else the card title or the heading.
 The line `<!-- widget-grid -->` in docs/widgets/README.md becomes a grid
 with a card for each widget snippet of the widget pages.
 
@@ -289,7 +292,25 @@ def rel(from_page, to_page):
     return "./" if path == "." else path.rstrip("/") + "/"
 
 
-MARK = re.compile(r"^<!-- (live|showcase: \d+x\d+; narrow: \d+x\d+|widget: ([a-z0-9-]+);.*) -->$")
+MARK = re.compile(r"^<!-- (live(?:; .*)?|showcase: \d+x\d+; narrow: \d+x\d+|widget: ([a-z0-9-]+);.*) -->$")
+# The title of a window: `wm title . TEXT` of the code.
+WM_TITLE = re.compile(r'^wm title \. (?:"([^"$\[\\]*)"|\{([^}]*)\}|([^\s"{$\[\\]+))\s*$', re.M)
+
+
+def window_title(code, *fallbacks):
+    """The text of the title bar of an example window: the `wm title` of
+    the code, or else the first fallback that is not empty."""
+    m = WM_TITLE.search(code)
+    if m:
+        return next(g for g in m.groups() if g is not None)
+    return next((f for f in fallbacks if f), "ztk")
+
+
+def title_bar(title):
+    """The title bar of an example window: the title, and three window
+    controls that are drawn by site.css and are only a picture."""
+    return (f'<div class="ld-wbar"><span class="ld-wtitle">{html.escape(title)}</span>'
+            '<span class="ld-wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></span></div>')
 
 
 class Build:
@@ -445,6 +466,7 @@ class Build:
         if src.startswith("docs/platforms/"):
             body = self.onpage(tokens, body)
         body = body.replace("<table>", '<div class="table"><table>').replace("</table>", "</table></div>")
+        body = self.example_shots(body)
         body = self.more(src, body)
         body = self.tabs(src, body)
         return title or src, self.alerts(body)
@@ -472,6 +494,28 @@ class Build:
         return body
 
     @staticmethod
+    def example_shots(body):
+        """Puts each screenshot of an example (docs/site/shots/NAME-light.png
+        of examples/NAME.tcl) in a window with a title bar, and gives it its
+        dark shot for the dark color scheme."""
+        def window(m):
+            img, path, name = m.group(0), m.group(1), m.group(2)
+            code = ROOT / "examples" / f"{name}.tcl"
+            if not code.is_file():
+                return img
+            text = code.read_text(encoding="utf-8")
+            # A title with a variable, as `wm title . "ttk widgets: $theme theme"`.
+            def value(v):
+                found = re.search(rf"\bset {v.group(1)} (\w+)", text)
+                return found.group(1) if found else v.group(0)
+            title = window_title(re.sub(r"\$(\w+)", value, text), name)
+            dark = ""
+            if (SITE_DIR / "shots" / f"{name}-dark.png").is_file():
+                dark = f'<source srcset="{path}{name}-dark.png" media="(prefers-color-scheme: dark)">'
+            return f'<span class="ld-win ld-shot">{title_bar(title)}<picture>{dark}{img}</picture></span>'
+        return re.sub(r'<img src="([^"]*assets/shots/)([a-z0-9-]+)-light\.png"[^>]*>', window, body)
+
+    @staticmethod
     def more(src, body):
         """`<!-- more: TITLE -->` and `<!-- end more -->` lines make a folded
         section: the reader opens it with its title."""
@@ -497,9 +541,11 @@ class Build:
                 raise SystemExit(f"{src}: a live marker is not just before a tcl block")
             name = m.group(2)
             title = re.search(r"; title: ([^;]+);", m.group(1))
+            window = re.search(r"(?:^|; )window: ([^;]+?)\s*(?:;|$)", m.group(1))
             count += 1
             meta = {"live": True, "name": name, "id": f"live-{name}" if name else f"live-{count}", "alt": "",
                     "still": m.group(1).endswith("shot: update"), "title": title.group(1).strip() if title else None,
+                    "window": window.group(1) if window else None,
                     "showcase": re.findall(r"\d+x\d+", m.group(1)) if m.group(1).startswith("showcase: ") else None}
             if meta["title"] is None:
                 heads = [k for k in range(len(out) - 1) if out[k].type == "heading_open"]
@@ -694,9 +740,12 @@ class Build:
                     f'<details class="ld-more"><summary>The code: {lines} lines of Tcl</summary>{code_html}'
                     f'<div class="ld-bar"><span class="ld-tag">Live</span></div></details>'
                     f'<div class="ld-err" role="status" hidden></div></figure>\n')
+        # An example: a window with a title bar, the frame of the
+        # canvas, and a border and a shadow of site.css.
+        title = window_title(code, meta.get("window"), meta.get("title"), name)
         return (f'<figure class="live-demo" id="{meta["id"]}"{data}>'
                 f'{code_html}'
-                f'<div class="ld-view"><div class="ld-frame">{pic}</div></div>'
+                f'<div class="ld-view"><div class="ld-win">{title_bar(title)}<div class="ld-frame">{pic}</div></div></div>'
                 f'<figcaption class="ld-bar"><span class="ld-tag">Live</span></figcaption>'
                 f'<div class="ld-err" role="status" hidden></div></figure>\n')
 
