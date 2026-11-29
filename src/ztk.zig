@@ -262,6 +262,7 @@ test {
         _ = @import("platform/dbusmenu.zig");
         _ = @import("platform/launcher.zig");
         _ = @import("platform/atspi.zig");
+        _ = @import("platform/shortcuts.zig");
     }
     _ = @import("tests/entry.zig");
     _ = @import("tests/entry2.zig");

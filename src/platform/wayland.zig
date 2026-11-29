@@ -64,6 +64,7 @@ const plat = @import("platform.zig");
 const wire = @import("wl/wire.zig");
 const dbus = @import("dbus.zig");
 const portal = @import("portal.zig");
+const shortcuts_mod = @import("shortcuts.zig");
 const sni = @import("sni.zig");
 const launcher = @import("launcher.zig");
 const atspi = @import("atspi.zig");
@@ -253,6 +254,8 @@ pub const Wayland = struct {
     has_keyboard: bool = false,
     /// The tray icons (StatusNotifierItem), after the first `trayCreate`.
     tray: ?sni.Tray = null,
+    /// The global shortcuts of the portal, after the first `hotkeyAdd`.
+    shortcuts: ?shortcuts_mod.Shortcuts = null,
     /// True while a portal call waits on the bus: the poll leaves the bus alone.
     bus_wait: bool = false,
     /// The state of `wm attributes` that the backend sent.
@@ -390,6 +393,7 @@ pub const Wayland = struct {
         };
         if (w.dmabuf != 0) w.destroy(w.dmabuf, 0);
         if (w.tray) |*t| t.deinit();
+        if (w.shortcuts) |*s| s.deinit();
         if (w.bus) |b| b.deinit();
         w.atlas.deinit();
         if (w.prev) |p| w.gpa.free(p.pixels);
@@ -457,6 +461,8 @@ pub const Wayland = struct {
         .attention = vAttention,
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
+        .hotkeyAdd = vHotkeyAdd,
+        .hotkeyRemove = vHotkeyRemove,
     };
 
     /// With a file chooser portal: `tk_getOpenFile` and the others use it.
@@ -525,16 +531,24 @@ pub const Wayland = struct {
             .{ .fd = w.wake_ui[0], .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = if (w.a11y) |b| b.conn.fd else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
         };
         // The session bus, when the backend reads its SettingChanged signals.
         if ((w.motion_read or w.look_read or w.a11y_watch or w.tray != null) and !w.bus_wait) if (w.bus) |b| {
             pfd[2].fd = b.fd;
         };
-        const r = linux.poll(&pfd, 4, ms);
+        // The connection of the global shortcuts. A call of the shortcuts
+        // can leave signals in its pending list.
+        if (w.shortcuts) |*s| {
+            pfd[4].fd = s.bus.fd;
+            if (s.bus.pending.items.len > 0) w.onShortcuts(false);
+        }
+        const r = linux.poll(&pfd, 5, ms);
         if (@as(isize, @bitCast(r)) <= 0) return false;
         drainFd(w.wake_ui[0]);
         if (pfd[2].fd >= 0 and pfd[2].revents != 0) w.onBus();
         if (pfd[3].fd >= 0 and pfd[3].revents != 0) if (w.a11y) |b| b.onReadable();
+        if (pfd[4].fd >= 0 and pfd[4].revents != 0) w.onShortcuts(true);
         if (pfd[0].revents & (linux.POLL.IN | linux.POLL.HUP | linux.POLL.ERR) == 0) return false;
         const got = try w.conn.read();
         if (got & 2 != 0) w.wakeInput();
@@ -1857,16 +1871,21 @@ pub const Wayland = struct {
 
     // ---- The portals ----
 
+    /// The address of the session bus: DBUS_SESSION_BUS_ADDRESS, or the
+    /// file `bus` in the runtime folder.
+    fn busAddress(w: *Wayland, buf: []u8) []const u8 {
+        return w.opts.bus_address orelse blk: {
+            const dir = w.opts.runtime_dir orelse "";
+            break :blk std.fmt.bufPrint(buf, "unix:path={s}/bus", .{dir}) catch "";
+        };
+    }
+
     /// The session bus, opened once. A failure prints its cause once.
     fn sessionBus(w: *Wayland) ?*dbus.Conn {
         if (w.bus) |b| return b;
         if (w.bus_failed) return null;
         var buf: [300]u8 = undefined;
-        const addr = w.opts.bus_address orelse blk: {
-            const dir = w.opts.runtime_dir orelse "";
-            break :blk std.fmt.bufPrint(&buf, "unix:path={s}/bus", .{dir}) catch "";
-        };
-        w.bus = dbus.Conn.connect(w.gpa, addr) catch |e| {
+        w.bus = dbus.Conn.connect(w.gpa, w.busAddress(&buf)) catch |e| {
             w.bus_failed = true;
             std.debug.print("ztk: no session bus, so ztk draws the file dialogs: {s}\n", .{@errorName(e)});
             return null;
@@ -2110,6 +2129,46 @@ pub const Wayland = struct {
         }
         const l = w.look orelse return .{ .dark = false };
         return .{ .dark = l.dark, .accent = l.accent };
+    }
+
+    // ---- Global shortcuts ----
+
+    fn vHotkeyAdd(ptr: *anyopaque, win: *Window, mods: event.Mods, sym: u32) plat.HotkeyId {
+        const w = self(ptr);
+        if (w.shortcuts == null) {
+            var buf: [300]u8 = undefined;
+            const bus = dbus.Conn.connect(w.gpa, w.busAddress(&buf)) catch |e| {
+                std.debug.print("ztk: no session bus for the global shortcuts: {s}\n", .{@errorName(e)});
+                return 0;
+            };
+            w.shortcuts = .init(w.gpa, bus, w.opts.app_id);
+        }
+        return w.shortcuts.?.add(win, mods, sym);
+    }
+
+    fn vHotkeyRemove(ptr: *anyopaque, id: plat.HotkeyId) void {
+        const w = self(ptr);
+        if (w.shortcuts) |*s| s.remove(id);
+    }
+
+    fn pushHotkey(w: *Wayland, hit: shortcuts_mod.Hit) void {
+        w.push(.{ .hotkey = .{ .window = hit.window, .id = hit.id } });
+    }
+
+    /// Reads the connection of the shortcuts (`read`) or only the signals
+    /// that wait. Each `Activated` signal gives a `hotkey` event. A lost
+    /// connection ends the shortcuts.
+    fn onShortcuts(w: *Wayland, read: bool) void {
+        const s = if (w.shortcuts) |*v| v else return;
+        const ok = if (read) s.onReadable(w, pushHotkey) else blk: {
+            s.drain(w, pushHotkey);
+            break :blk true;
+        };
+        if (!ok) {
+            std.debug.print("ztk: the connection of the global shortcuts is lost\n", .{});
+            s.deinit();
+            w.shortcuts = null;
+        }
     }
 
     fn vReducedMotion(ptr: *anyopaque) bool {
