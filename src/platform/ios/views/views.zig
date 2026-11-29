@@ -4,9 +4,10 @@
 //! `ztk::ios::_view` (src/native/command.zig). A request is a list of
 //! words:
 //!
-//!   new KIND ?ARG?         makes a view or a controller, gives its handle;
-//!                          ARG is the root screen of a navigation stack
-//!                          or the style of a list
+//!   new KIND ?ARG ...?     makes a view or a controller, gives its handle;
+//!                          the root screen of a navigation stack, the
+//!                          style of a list, or the style, the title, and
+//!                          the message of an alert
 //!   set HANDLE PROP VALUE  sets a property (props.zig)
 //!   get HANDLE PROP        gives a property
 //!   add HANDLE CHILD       puts a view into a screen or a stack
@@ -18,6 +19,11 @@
 //!   reload HANDLE          asks the script again for the rows of a list
 //!   cell HANDLE PROP VALUE changes the cell that the script fills
 //!   select HANDLE SECTION ROW  asks the script about a tap on a row
+//!   swipeactions HANDLE SECTION ROW  gives the number of swipe actions
+//!   swipe HANDLE SECTION ROW INDEX   asks the script about a swipe action
+//!   button HANDLE LABEL STYLE  adds a button to an alert
+//!   present HANDLE         shows an alert
+//!   press HANDLE INDEX     closes an alert as a tap on a button does
 //!   destroy HANDLE         frees the view
 //!
 //! The files of this folder:
@@ -26,6 +32,7 @@
 //!   kinds.zig    the kinds of view and the UIKit object of each
 //!   list.zig     the list screen and its data source in Tcl
 //!   nav.zig      the screens that leave a navigation stack
+//!   alert.zig    alerts and action sheets
 //!   props.zig    the properties of each kind
 //!   target.zig   the actions of the controls, as `native` events
 //!   values.zig   booleans, text styles, and colors of the system
@@ -48,6 +55,7 @@ const props = @import("props.zig");
 const target = @import("target.zig");
 const list = @import("list.zig");
 const nav = @import("nav.zig");
+const alert = @import("alert.zig");
 const msg = @import("msg.zig");
 const NativeQuery = @import("../../platform.zig").NativeQuery;
 
@@ -73,6 +81,7 @@ pub const Views = struct {
     /// The state of each list and each navigation stack, freed at `deinit`.
     lists: std.ArrayListUnmanaged(*list.List) = .empty,
     navs: std.ArrayListUnmanaged(*nav.Nav) = .empty,
+    alerts: std.ArrayListUnmanaged(*alert.Alert) = .empty,
     /// Answers the questions of the lists (`Platform.nativeQuery`).
     query: ?NativeQuery = null,
 
@@ -81,13 +90,21 @@ pub const Views = struct {
         v.entries.deinit(v.gpa);
         for (v.targets.items) |t| v.gpa.destroy(t);
         v.targets.deinit(v.gpa);
-        for (v.lists.items) |l| v.gpa.destroy(l);
+        for (v.lists.items) |l| {
+            l.deinit();
+            v.gpa.destroy(l);
+        }
         v.lists.deinit(v.gpa);
         for (v.navs.items) |n| {
             n.deinit();
             v.gpa.destroy(n);
         }
         v.navs.deinit(v.gpa);
+        for (v.alerts.items) |a| {
+            a.deinit();
+            v.gpa.destroy(a);
+        }
+        v.alerts.deinit(v.gpa);
     }
 
     /// Asks the script a question of the view `handle`. The answer goes
@@ -185,6 +202,39 @@ pub const Views = struct {
             _ = v.ask(@intCast(index(handle).? + 1), &.{ "select", args[2], args[3] }, &reply);
             return true;
         }
+        if (eql(op, "swipeactions") or eql(op, "swipe")) {
+            const want: usize = if (eql(op, "swipe")) 5 else 4;
+            if (args.len != want) return error.Usage;
+            if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            const section = std.fmt.parseInt(isize, args[2], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[2]});
+            const row = std.fmt.parseInt(isize, args[3], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[3]});
+            const l: *list.List = @ptrCast(@alignCast(e.data.?));
+            if (want == 5) {
+                const i = std.fmt.parseInt(usize, args[4], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[4]});
+                list.swiped(l, section, row, i);
+                return true;
+            }
+            var n: usize = 0;
+            _ = list.swipeActions(l, section, row, &n);
+            try out.print(gpa, "{d}", .{n});
+            return true;
+        }
+        if (eql(op, "button") or eql(op, "present") or eql(op, "press")) {
+            if (e.kind != .alert) return fail(gpa, out, "\"{s}\" is not an alert", .{handle});
+            const a: *alert.Alert = @ptrCast(@alignCast(e.data.?));
+            if (eql(op, "button")) {
+                if (args.len != 4) return error.Usage;
+                return alert.addButton(gpa, a, e.obj, args[2], args[3], out);
+            }
+            if (eql(op, "present")) {
+                if (args.len != 2) return error.Usage;
+                alert.present(window, e.obj);
+                return true;
+            }
+            if (args.len != 3) return error.Usage;
+            const i = std.fmt.parseInt(usize, args[2], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[2]});
+            return alert.press(gpa, a, e.obj, i, out);
+        }
         if (eql(op, "cell")) {
             if (args.len != 4) return error.Usage;
             if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
@@ -196,14 +246,15 @@ pub const Views = struct {
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, cell, destroy, get, new, pop, push, reload, root, select, send, or set", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, button, cell, destroy, get, new, pop, present, press, push, reload, root, select, send, set, swipe, or swipeactions", .{op});
     }
 
     /// `new KIND ?ROOT?`: makes a view and gives its handle.
     fn new(v: *Views, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) error{ OutOfMemory, Usage }!bool {
+        if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(gpa, args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be button, label, list, navigation, screen, stack, switch, or textfield", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, or textfield", .{args[1]});
         var root: ?Id = null;
         var table_style: isize = 2;
         if (kind == .navigation) {
@@ -248,6 +299,25 @@ pub const Views = struct {
         return true;
     }
 
+    /// `new alert STYLE TITLE MESSAGE`.
+    fn newAlert(v: *Views, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) error{ OutOfMemory, Usage }!bool {
+        if (args.len != 5) return error.Usage;
+        const controller = alert.make(args[2], args[3], args[4]) orelse
+            return fail(gpa, out, "bad style \"{s}\": must be alert or sheet", .{args[2]});
+        try v.entries.ensureUnusedCapacity(v.gpa, 1);
+        try v.alerts.ensureUnusedCapacity(v.gpa, 1);
+        const handle: u32 = @intCast(v.entries.items.len + 1);
+        const a = v.gpa.create(alert.Alert) catch |err| {
+            objc.release(controller);
+            return err;
+        };
+        a.* = .{ .views = v, .handle = handle };
+        v.alerts.appendAssumeCapacity(a);
+        v.entries.appendAssumeCapacity(.{ .obj = controller, .kind = .alert, .data = a });
+        try out.print(gpa, "{d}", .{handle});
+        return true;
+    }
+
     fn lookup(v: *Views, handle: []const u8) ?Entry {
         const i = index(handle) orelse return null;
         if (i >= v.entries.items.len) return null;
@@ -273,8 +343,14 @@ fn free(e: Entry) void {
             send(e.obj, "setDelegate:", .{@as(?Id, null)});
             objc.release(t);
         },
+        .alert => {},
         else => target.detach(e.obj, t),
     };
+    if (e.kind == .alert) {
+        alert.dismiss(e.obj, true);
+        objc.release(e.obj);
+        return;
+    }
     kinds.free(e);
 }
 

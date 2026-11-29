@@ -3,7 +3,8 @@
 #
 # A list screen is a table of rows in sections, as the lists of Settings
 # and Mail. Its data source is a set of methods that a subclass
-# overrides: sections, rows, title, cell, and select. UIKit asks only for
+# overrides: sections, rows, title, cell, select, and for the swipe
+# actions of a row, actions and swiped. UIKit asks only for
 # the rows on the screen, and src/native/command.zig runs each question
 # at once through ztk::ios::_query. The method cell gets one cell object,
 # the same for each row: it changes the row that UIKit asks for, and it
@@ -63,6 +64,11 @@ oo::class create ztk::ios::ListScreen {
     method cell {section row cell} {}
     # Runs at a tap on a row.
     method select {section row} {}
+    # The swipe actions of a row: a list of {LABEL ?STYLE?}, with the
+    # style normal or destructive. The first action is at the right edge.
+    method actions {section row} { return {} }
+    # Runs at a tap on a swipe action, with its label.
+    method swiped {section row label} {}
     # Runs when the screen leaves its navigation stack, before destroy.
     method closed {} {}
 
@@ -76,8 +82,28 @@ oo::class create ztk::ios::ListScreen {
         ztk::ios::_view select [my _handle] $section $row
         return
     }
+    # invokeAction SECTION ROW INDEX: runs swiped as a tap on the swipe
+    # action INDEX does (for tests).
+    method invokeAction {section row index} {
+        ztk::ios::_view swipe [my _handle] $section $row $index
+        return
+    }
     method _query {what args} {
         switch -- $what {
+            actions {
+                set lines {}
+                foreach action [my actions {*}$args] {
+                    set style [expr {[lindex $action 1] eq "destructive" ? "destructive" : "normal"}]
+                    lappend lines "$style\t[string map {\t { } \n { }} [lindex $action 0]]"
+                }
+                return [join $lines \n]
+            }
+            swiped {
+                lassign $args section row index
+                set label [lindex [my actions $section $row] $index 0]
+                my swiped $section $row $label
+                return ""
+            }
             sections { return [my sections] }
             rows { return [my rows {*}$args] }
             title { return [my title {*}$args] }

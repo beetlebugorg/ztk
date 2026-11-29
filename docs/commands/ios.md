@@ -17,6 +17,7 @@ The pictures show [`examples/ios-settings.tcl`](../../examples/ios-settings.tcl)
 - A **navigation stack** (`ztk::ios::NavigationStack`) shows one screen at a time, with the title of the screen in a bar at the top and a back button. `push` shows a screen, and the back button, a swipe from the left edge, or `pop` goes back. The screen that leaves runs its method `closed` and is destroyed.
 - A **control** (`ztk::ios::Label`, `Button`, `Switch`, `TextField`, and `Stack`) is an object with options, as a Tk widget: `configure`, `cget`, and `-command`. `add` on a screen or a stack makes a control and puts it in.
 - `ztk::ios::app root` shows a screen or a navigation stack in place of the Tk window of the app.
+- `ztk::ios::alert` shows an alert or an action sheet over the window, over native screens or over Tk.
 
 Each object is a TclOO object. `destroy` frees its view. A screen frees the controls of its `add` calls, and a navigation stack frees its screens.
 
@@ -123,7 +124,7 @@ ztk::ios::ListScreen new ?-title TEXT? ?-style STYLE?
 |---|---|
 | ![A list screen of iOS with the large title Fruit, the section Orchard with Apples, Pears, and Plums, and the section Berries with Cherries and Figs. Each row has a leaf symbol and a chevron](../site/shots/ios-native-list-light.png) | ![The same list in the dark mode of iOS](../site/shots/ios-native-list-dark.png) |
 
-The pictures show [`examples/ios-list.tcl`](../../examples/ios-list.tcl), the example below, with `ztk --ios examples/ios-list.tcl`.
+The pictures show [`examples/ios-list.tcl`](../../examples/ios-list.tcl), the example below with a swipe action that deletes a row after an alert, with `ztk --ios examples/ios-list.tcl`.
 
 Makes a screen of rows in sections (`UITableView`). The rows scroll, and UIKit asks the data source only for the rows on the screen, so a list of many rows costs as much as the rows that the user sees. A list screen goes on a navigation stack as a screen does, and it has the methods `push`, `pop`, `navigationStack`, and `closed` of a screen.
 
@@ -141,6 +142,8 @@ A subclass overrides the methods of its data source. UIKit calls each one when i
 | `title SECTION` | text | The title over a section. The default is an empty string: no title. |
 | `cell SECTION ROW CELL` | | Fills a row with `$CELL configure`. |
 | `select SECTION ROW` | | Runs at a tap on a row. |
+| `actions SECTION ROW` | list | The swipe actions of a row: a list of `{LABEL ?STYLE?}`, where `STYLE` is `normal` (gray) or `destructive` (red). A swipe to the left shows them, the first one at the right edge. The default is an empty list: no swipe. |
+| `swiped SECTION ROW LABEL` | | Runs at a tap on a swipe action, with its label. The row closes after the method. |
 
 The other methods:
 
@@ -148,6 +151,7 @@ The other methods:
 |---|---|---|
 | `reload` | empty | Asks the data source again for each row on the screen, after a change of the data. |
 | `invoke SECTION ROW` | empty | Runs `select`, as a tap on the row does. |
+| `invokeAction SECTION ROW INDEX` | empty | Runs `swiped` for the swipe action `INDEX` of `actions`, as a tap on it does. |
 
 `CELL` is one object for each list: each call of `cell` changes the row of that call. UIKit reuses the rows that scroll out of the screen, so the method sets each option that the row shows. These are the options of `$CELL configure`:
 
@@ -192,6 +196,46 @@ ztk::ios::app root [ztk::ios::NavigationStack new [Fruit new]]
 | `unknown option "-OPTION": must be -accessory, -detail, -indent, -symbol, or -text` | `$CELL configure` has another option. |
 | `no symbol "NAME" of the system` | `-symbol` names no symbol of SF Symbols. |
 | `no cell to change: change a cell in the method cell of the list` | The cell object is used outside of the method `cell`. |
+
+## ztk::ios::alert
+
+```tcl
+ztk::ios::alert ?-title TEXT? ?-message TEXT? ?-style alert|sheet? ?-buttons LIST? ?-command SCRIPT?
+```
+
+Shows an alert (`UIAlertController`) over the top screen of the window and gives its object at once. A tap on a button closes the alert, runs `-command` with the label of the button appended, and destroys the object. The alert shows over native screens and over the Tk window of the app.
+
+| Light | Dark |
+|---|---|
+| ![An alert of iOS over the Fruit list: the title Delete Plums?, the message Plums leave the list., and the buttons Cancel and Delete in red](../site/shots/ios-native-alert-light.png) | ![The same alert in the dark mode of iOS](../site/shots/ios-native-alert-dark.png) |
+
+The pictures show the alert of the swipe action of [`examples/ios-list.tcl`](../../examples/ios-list.tcl).
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-title` | text | empty | The title in bold. |
+| `-message` | text | empty | The text under the title. |
+| `-style` | `alert`, `sheet` | `alert` | `alert` shows a box in the middle of the screen. `sheet` shows an action sheet: a list of choices over the screen. |
+| `-buttons` | list | `{OK}` | The buttons, each one `{LABEL ?STYLE?}`. `STYLE` is `default`, `cancel` (iOS puts it in its own place, and an action sheet shows it as a tap outside), or `destructive` (red). |
+| `-command` | script | empty | Runs at a tap on a button, with the label of the button appended. |
+
+| Method | Result | What it does |
+|---|---|---|
+| `buttons` | list | The labels of the buttons, in their order. |
+| `invoke INDEX` | empty | Closes the alert and runs `-command`, as a tap on the button `INDEX` does. |
+
+```tcl
+ztk::ios::alert -title "Delete Plums?" -message "Plums leave the list." \
+    -buttons {{Cancel cancel} {Delete destructive}} \
+    -command {apply {{label} {if {$label eq "Delete"} {puts deleted}}}}
+```
+
+| Error | When |
+|---|---|
+| `unknown option "-OPTION": must be -buttons, -command, -message, -style, or -title` | Another option. |
+| `bad style "STYLE": must be alert or sheet` | `-style` has another value. |
+| `bad button style "STYLE": must be cancel, default, or destructive` | A button has another style. |
+| `an alert needs a button` | `-buttons` is an empty list. |
 
 ## The options and methods of each object
 
@@ -321,5 +365,5 @@ $row add switch -on 1 -command {apply {{sw} {puts [$sw cget -on]}}}
 
 These parts come in later steps of [the design](https://github.com/beetlebugorg/ztk/blob/main/docs/dev/native-mobile-ui.md):
 
-- Swipe actions, reorder, and search in a list, tabs, alerts, sheets, and a Tk canvas inside a screen.
+- Reorder and search in a list, tabs, sheets with a screen, and a Tk canvas inside a screen.
 - Android: the same classes in `ztk::android`.

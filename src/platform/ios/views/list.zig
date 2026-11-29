@@ -10,6 +10,16 @@
 //!   tableView:titleForHeaderInSection:  title SECTION
 //!   tableView:cellForRowAtIndexPath:    cell SECTION ROW
 //!   tableView:didSelectRowAtIndexPath:  select SECTION ROW
+//!   tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:
+//!                                       actions SECTION ROW
+//!
+//! The answer of `actions` has one line for each swipe action, the style
+//! and the label with a tab between them (`list.tcl` makes it). Each
+//! action is a `UIContextualAction` whose handler is a block of
+//! `sys/block.zig`: a tap asks the script `swiped SECTION ROW INDEX`, and
+//! the block then runs the completion handler of UIKit, which closes the
+//! row. The blocks live until the views are freed: UIKit keeps an action
+//! while its row is open.
 //!
 //! UIKit asks only for the rows on the screen, and it reuses the cells
 //! that scroll out. For `cell`, the list keeps the cell and its content
@@ -22,6 +32,7 @@ const std = @import("std");
 const objc = @import("../../../sys/objc.zig");
 const values = @import("values.zig");
 const msg = @import("msg.zig");
+const block = @import("../../../sys/block.zig");
 const Views = @import("views.zig").Views;
 
 const Id = objc.Id;
@@ -42,7 +53,20 @@ pub const List = struct {
     /// The cell and its configuration while the script runs `cell`.
     cell: ?Id = null,
     config: ?Id = null,
+    /// The blocks of the swipe actions.
+    blocks: std.ArrayListUnmanaged(*SwipeBlock) = .empty,
+
+    pub fn deinit(l: *List) void {
+        for (l.blocks.items) |b| l.views.gpa.destroy(b);
+        l.blocks.deinit(l.views.gpa);
+    }
 };
+
+/// The data of the block of one swipe action.
+const SwipeData = extern struct { list: *List, section: isize, row: isize, index: usize };
+const SwipeHandler = fn (*anyopaque, ?Id, ?Id, *anyopaque) callconv(.c) void;
+const SwipeBlock = block.Block(SwipeData, SwipeHandler);
+const swipe_descriptor: block.Descriptor = .{ .size = @sizeOf(SwipeBlock), .signature = "v@?@@@?" };
 
 /// The style of a table: `plain`, `grouped`, or `insetGrouped`.
 pub fn style(name: []const u8) ?isize {
@@ -127,6 +151,7 @@ fn sourceClass() Class {
     b.method("tableView:titleForHeaderInSection:", @ptrCast(&onTitle), "@@:@q");
     b.method("tableView:cellForRowAtIndexPath:", @ptrCast(&onCell), "@@:@@");
     b.method("tableView:didSelectRowAtIndexPath:", @ptrCast(&onSelect), "v@:@@");
+    b.method("tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:", @ptrCast(&onSwipe), "@@:@@");
     return b.finish();
 }
 
@@ -201,4 +226,66 @@ fn onSelect(source: Id, _: Sel, table: Id, path: Id) callconv(.c) void {
     var out: std.ArrayListUnmanaged(u8) = .empty;
     defer out.deinit(data.views.gpa);
     _ = data.views.ask(data.handle, &.{ "select", w[0], w[1] }, &out);
+}
+
+/// Asks the script for the swipe actions of a row, and gives the
+/// configuration of UIKit, or null for a row with none. `count` gets the
+/// number of actions.
+pub fn swipeActions(data: *List, section: isize, row: isize, count: *usize) ?Id {
+    count.* = 0;
+    var sb: [24]u8 = undefined;
+    var rb: [24]u8 = undefined;
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    defer out.deinit(data.views.gpa);
+    const s = std.fmt.bufPrint(&sb, "{d}", .{section}) catch return null;
+    const r = std.fmt.bufPrint(&rb, "{d}", .{row}) catch return null;
+    if (!data.views.ask(data.handle, &.{ "actions", s, r }, &out)) return null;
+    var actions: [8]Id = undefined;
+    var n: usize = 0;
+    var lines = std.mem.splitScalar(u8, out.items, '\n');
+    while (lines.next()) |line| {
+        if (line.len == 0 or n == actions.len) continue;
+        const tab = std.mem.indexOfScalar(u8, line, '\t') orelse continue;
+        // UIContextualActionStyle: normal 0, destructive 1.
+        const action_style: isize = if (eql(line[0..tab], "destructive")) 1 else 0;
+        data.blocks.ensureUnusedCapacity(data.views.gpa, 1) catch return null;
+        const b = SwipeBlock.create(data.views.gpa, &onSwipeAction, &swipe_descriptor, .{ .list = data, .section = section, .row = row, .index = n }) catch return null;
+        data.blocks.appendAssumeCapacity(b);
+        const title = objc.nsString(line[tab + 1 ..]);
+        defer objc.release(title);
+        actions[n] = objc.call(fn (Class, Sel, isize, Id, *anyopaque) callconv(.c) Id, objc.class("UIContextualAction").?, "contextualActionWithStyle:title:handler:", .{ action_style, title, b.id() });
+        n += 1;
+    }
+    count.* = n;
+    if (n == 0) return null;
+    const array = objc.call(fn (Class, Sel, [*]const Id, usize) callconv(.c) Id, objc.class("NSArray").?, "arrayWithObjects:count:", .{ &actions, n });
+    return objc.call(fn (Class, Sel, Id) callconv(.c) Id, objc.class("UISwipeActionsConfiguration").?, "configurationWithActions:", .{array});
+}
+
+/// Asks the script about a tap on a swipe action.
+pub fn swiped(data: *List, section: isize, row: isize, index: usize) void {
+    var sb: [24]u8 = undefined;
+    var rb: [24]u8 = undefined;
+    var ib: [24]u8 = undefined;
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    defer out.deinit(data.views.gpa);
+    _ = data.views.ask(data.handle, &.{
+        "swiped",
+        std.fmt.bufPrint(&sb, "{d}", .{section}) catch "0",
+        std.fmt.bufPrint(&rb, "{d}", .{row}) catch "0",
+        std.fmt.bufPrint(&ib, "{d}", .{index}) catch "0",
+    }, &out);
+}
+
+fn onSwipe(source: Id, _: Sel, _: Id, path: Id) callconv(.c) ?Id {
+    const section = objc.call(fn (Id, Sel) callconv(.c) isize, path, "section", .{});
+    const row = objc.call(fn (Id, Sel) callconv(.c) isize, path, "row", .{});
+    var n: usize = 0;
+    return swipeActions(listOf(source), section, row, &n);
+}
+
+fn onSwipeAction(blk: *anyopaque, _: ?Id, _: ?Id, completion: *anyopaque) callconv(.c) void {
+    const b: *SwipeBlock = @ptrCast(@alignCast(blk));
+    swiped(b.data.list, b.data.section, b.data.row, b.data.index);
+    block.call(void, completion, .{true});
 }
