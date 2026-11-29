@@ -119,4 +119,8 @@ Each service is a capability of its own, off by default (rule 3 of ztcl), with i
 
 1. **Swift-only APIs:** yes, through a Swift library in ztk (phase 6). The user decided this on 2026-11-29.
 2. **CI:** the iOS tests run in the Simulator on the macOS runners of GitHub, and device tests run by hand. The user decided this on 2026-11-29: the runners of GitHub have no device, and a device farm costs money.
-3. **The App Store check (open):** the validation of item 5 needs an Apple Developer account with a distribution certificate. The user decides whether a session may use it for a validation with no upload.
+3. **The App Store check:** a session may use the distribution certificate of the user to sign an app and validate it with App Store Connect, with no upload. The user decided this on 2026-11-29. The validation needs these parts, which the user makes in the Apple Developer account, because a session makes no certificate and no profile there:
+   - an Apple Distribution certificate with its key in the keychain of the Mac,
+   - an App Store provisioning profile for the id of the sample app,
+   - an app record in App Store Connect with that id,
+   - an App Store Connect API key for `xcrun altool --validate-app`, in `~/.appstoreconnect/private_keys/`.
