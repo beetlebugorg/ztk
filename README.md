@@ -50,7 +50,7 @@ ztk hello.tcl
 - [Quick start](https://beetlebug.org/ztk/quickstart/) and [the widgets](https://beetlebug.org/ztk/widgets/)
 - [Styling and themes](https://beetlebug.org/ztk/styling/) and [animation](https://beetlebug.org/ztk/animation/)
 - [Apps in Rust, Go, or JavaScript](https://beetlebug.org/ztk/wasm-apps/): a program that compiles to WebAssembly makes a native ztk window. The [demos](https://github.com/beetlebugorg/ztk-wasm-demos) have a spreadsheet and a vector app in each language.
-- [On the web](https://beetlebug.org/ztk/web/), [On Linux](https://beetlebug.org/ztk/linux/), [On macOS](https://beetlebug.org/ztk/macos/), [On Windows](https://beetlebug.org/ztk/windows/), and [embed in Zig](https://beetlebug.org/ztk/embedding/)
+- [On the web](https://beetlebug.org/ztk/web/), [On Linux](https://beetlebug.org/ztk/linux/), [On macOS](https://beetlebug.org/ztk/platforms/macos/), [On Windows](https://beetlebug.org/ztk/windows/), and [embed in Zig](https://beetlebug.org/ztk/embedding/)
 - [The ztk:: commands](https://beetlebug.org/ztk/commands/) and [debugging](https://beetlebug.org/ztk/debugging/)
 - [Performance](https://beetlebug.org/ztk/performance/) and [differences from Tk](https://beetlebug.org/ztk/differences/)
 - For contributors: [docs/dev/](docs/dev/README.md) has the plan, the task lists, and the reports.

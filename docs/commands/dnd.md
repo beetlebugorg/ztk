@@ -202,4 +202,4 @@ A drag between widgets of one app works on each platform, because it uses only t
 - `this platform has no drops from other apps`: `tkdnd::drop_target register` on a backend with no drops.
 - `ZTK DND UNAVAILABLE` (the `errorCode`): `ztk::dnd drag` on a backend with no drags.
 
-The guides [On Windows](../windows.md) and [On macOS](../macos.md#drops-from-other-apps) give the details of each system.
+The guides [On Windows](../windows.md) and [macOS features](../platforms/macos/features.md#drags-with-finder) give the details of each system.
