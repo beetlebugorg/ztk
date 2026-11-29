@@ -2,22 +2,28 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """Makes the first picture of the README and of the site home page.
 
-The picture puts real ztk screenshots from docs/site/shots on a plain
-background: examples/platform-gallery.tcl in its first state, in a
-desktop window and on two phones. The desktop window is the first file
-that exists of DESKTOPS: a real window of macOS or Windows with its
-frame, or else the headless render of Linux, which gets a title bar from
-this script. The script draws only the background, that title bar, a
-frame for each phone, and the shadows. Each pixel inside a window or a
-screen comes from a screenshot.
+The picture shows one game of the Toys page, run by the same script
+(docs/toys/native/GAME.tcl), on three screens: a desktop window, and two
+phones in landscape. Each game is on its title screen with "Endless
+street" selected, the state of the phone pictures.
 
-Use: python3 -I tools/hero.py   (needs Pillow)
+- The phones are the files PHONES in docs/site/shots, from the iOS
+  Simulator and the Android emulator (docs/dev/platform-shots.md).
+- The desktop window is the first file of DESKTOPS that exists: a real
+  window of macOS or Windows with its frame and its shadow. With none,
+  this script runs zig-out/bin/ztk --headless at scale 2 on the game,
+  and puts the render inside a window frame that it draws.
+
+The script draws only the background, the window frame of a headless
+render, the phone frames, and the shadows. Each pixel inside a window or
+a screen comes from a screenshot or a render of ztk. The game draws its
+own colors, so only the background and the frames follow the scheme.
+
+Use: python3 -I tools/hero.py   (needs Pillow, and zig build first)
 It writes docs/site/shots/hero-light.png and hero-dark.png at scale 2.
-Run it again after tools/shots.sh or a new phone picture changes a source.
-To add a device, add a line to PHONES. The layout puts the phones in a
-row on the right and makes the desktop window narrower to give them room.
-No device covers another.
 """
+import subprocess
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -25,23 +31,23 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "docs" / "site" / "shots"
 FONT = ROOT / "assets" / "fonts" / "Inter-Regular.ttf"
+ZTK = ROOT / "zig-out" / "bin" / "ztk"
+
+GAME = "lamplighter"
+TITLE = "Lamplighter"     # the title of the window that this script draws
+# The keys that select "Endless street" on the title screen, as the phones show it.
+KEYS = ["right", "right"]
 
 W, H = 1660, 880          # device pixels; the page shows it at 830 x 440
 MARGIN = 56
-TITLE_H = 44              # the title bar that the script draws on the window
+TITLE_H = 44              # the title bar of the drawn window frame
 BEZEL = 14                # the border of a phone frame
-GAP = 28                  # the space between two phones
-SPACE = 48                # the space between the window and the first phone
+GAP = 32                  # the space between two phones
+SPACE = 48                # the space between the window and the phones
+PHONE_H = 340             # the height of a phone frame in landscape
 
-# Each source is NAME-SCHEME.png. A name without a scheme part (for
-# example a game with one look) uses one file for both schemes.
-DESKTOPS = ["macos-gallery", "windows-gallery", "linux-gallery"]
-TITLE = "Widget gallery"  # the title of examples/platform-gallery.tcl
-PHONES = [
-    "ios-gallery",
-    "android-gallery",
-]
-PHONE_H = 720             # the height of a phone frame
+DESKTOPS = [f"macos-toy-{GAME}", f"windows-toy-{GAME}"]
+PHONES = [f"ios-toy-{GAME}", f"android-toy-{GAME}"]
 
 SCHEMES = {
     "light": {
@@ -57,11 +63,30 @@ SCHEMES = {
 }
 
 
-def source(name, scheme):
-    path = SHOTS / f"{name}-{scheme}.png"
-    if not path.is_file():
-        path = SHOTS / f"{name}.png"
-    return Image.open(path).convert("RGBA")
+def shot(name, scheme):
+    """Gives NAME-SCHEME.png, or NAME.png for a picture with one look, or None."""
+    for path in (SHOTS / f"{name}-{scheme}.png", SHOTS / f"{name}.png"):
+        if path.is_file():
+            return Image.open(path).convert("RGBA")
+    return None
+
+
+def render():
+    """Renders the game on the headless backend at scale 2, after KEYS."""
+    script = [f"source {{{ROOT / 'docs' / 'toys' / 'native' / (GAME + '.tcl')}}}"]
+    t = 800
+    for key in KEYS:
+        script.append(f"after {t} {{toy_input {key} press}}")
+        script.append(f"after {t + 100} {{toy_input {key} release}}")
+        t += 300
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = Path(tmp) / "hero.tcl", Path(tmp) / "hero.png"
+        src.write_text("\n".join(script) + "\n", encoding="utf-8")
+        # The game saves to toy.save in the current folder: keep it in tmp.
+        subprocess.run([str(ZTK), "--headless", "--scale", "2", "--exit-after-frames", "200",
+                        "--screenshot", str(out), str(src)], cwd=tmp, check=True,
+                       env={"ZTK_NO_ANIMATION": "1"}, capture_output=True)
+        return Image.open(out).convert("RGBA")
 
 
 def rounded_mask(size, radius):
@@ -86,40 +111,39 @@ def background(c):
     return grad.resize((W, H)).convert("RGBA")
 
 
-def make(scheme):
+def make(scheme, headless):
     c = SCHEMES[scheme]
     canvas = background(c)
-    phones = [source(n, scheme) for n in PHONES]
 
+    # The phones, in a column on the right, each in landscape.
+    phones = [shot(n, scheme) for n in PHONES]
     sizes = []
     for img in phones:
         sh = PHONE_H - 2 * BEZEL
         sw = round(img.width * sh / img.height)
         sizes.append((sw + 2 * BEZEL, PHONE_H, sw, sh))
-    row_w = sum(s[0] for s in sizes) + GAP * (len(sizes) - 1)
+    col_w = max(s[0] for s in sizes)
+    col_h = sum(s[1] for s in sizes) + GAP * (len(sizes) - 1)
 
-    # The window fills the rest of the width, and keeps the aspect ratio of its shot.
-    name = next(n for n in DESKTOPS if (SHOTS / f"{n}-{scheme}.png").is_file())
-    shot = source(name, scheme)
-    framed = not name.startswith("linux-")
+    # The window fills the rest of the width.
+    desk = next((img for img in (shot(n, scheme) for n in DESKTOPS) if img), None)
+    framed = desk is not None
     if framed:
-        # A macOS shot has the shadow of the system around the window. Keep
-        # only the window, with its round corners, and draw one shadow here.
-        box = shot.getchannel("A").point(lambda a: 255 if a > 250 else 0).getbbox()
-        shot = shot.crop(box)
+        # A real window has the shadow of the system around it. Keep only
+        # the window, with its round corners, and draw one shadow here.
+        desk = desk.crop(desk.getchannel("A").point(lambda a: 255 if a > 250 else 0).getbbox())
+    else:
+        desk = headless
     title_h = 0 if framed else TITLE_H
-    ww = W - 2 * MARGIN - row_w - SPACE
-    wh = round(shot.height * ww / shot.width) + title_h
-    if wh > H - 2 * MARGIN:
-        wh = H - 2 * MARGIN
-        ww = round((wh - title_h) * shot.width / shot.height)
+    ww = W - 2 * MARGIN - col_w - SPACE
+    wh = round(desk.height * ww / desk.width) + title_h
     wx, wy = MARGIN, (H - wh) // 2
     shadow(canvas, (wx, wy, wx + ww, wy + wh), 14, c["shadow"])
     if framed:
-        canvas.alpha_composite(shot.resize((ww, wh), Image.LANCZOS), (wx, wy))
+        canvas.alpha_composite(desk.resize((ww, wh), Image.LANCZOS), (wx, wy))
     else:
         win = Image.new("RGBA", (ww, wh), c["title_bg"] + (255,))
-        win.paste(shot.resize((ww, wh - title_h), Image.LANCZOS), (0, title_h))
+        win.paste(desk.convert("RGB").resize((ww, wh - title_h), Image.LANCZOS), (0, title_h))
         d = ImageDraw.Draw(win)
         d.line((0, title_h - 1, ww, title_h - 1), fill=c["line"], width=2)
         font = ImageFont.truetype(str(FONT), 22)
@@ -127,16 +151,15 @@ def make(scheme):
         canvas.paste(win, (wx, wy), rounded_mask(win.size, 14))
         ImageDraw.Draw(canvas).rounded_rectangle((wx, wy, wx + ww - 1, wy + wh - 1), 14, outline=c["line"], width=2)
 
-    # The phones, from the right edge of the window to the right margin.
-    x = W - MARGIN - row_w
+    y = (H - col_h) // 2
     for img, (fw, fh, sw, sh) in zip(phones, sizes):
-        y = (H - fh) // 2
+        x = W - MARGIN - col_w + (col_w - fw) // 2
         shadow(canvas, (x, y, x + fw, y + fh), 36, c["shadow"])
         frame = Image.new("RGBA", (fw, fh), c["bezel"] + (255,))
         screen = img.convert("RGB").resize((sw, sh), Image.LANCZOS)
         frame.paste(screen, (BEZEL, BEZEL), rounded_mask(screen.size, 22))
         canvas.paste(frame, (x, y), rounded_mask(frame.size, 36))
-        x += fw + GAP
+        y += fh + GAP
 
     out = SHOTS / f"hero-{scheme}.png"
     # Round the corners of the background, so the picture needs no border on a page.
@@ -146,5 +169,7 @@ def make(scheme):
 
 
 if __name__ == "__main__":
+    real = any(shot(n, s) for n in DESKTOPS for s in SCHEMES)
+    frame = None if real else render()
     for s in SCHEMES:
-        make(s)
+        make(s, frame)
