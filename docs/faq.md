@@ -22,7 +22,7 @@ The `ztk` program gives a script `file`, `channels`, and `clock` by default, so 
 
 ## Does it work with screen readers?
 
-In the browser, ztk keeps a hidden tree of elements with ARIA roles and names over the canvas. On Windows, UI Automation finds each widget of a window ([On Windows](windows.md)). Native accessibility on the other systems is planned.
+In the browser, ztk keeps a hidden tree of elements with ARIA roles and names over the canvas. On Windows, UI Automation finds each widget of a window ([Screen readers](platforms/windows/widgets.md#screen-readers)). Native accessibility on the other systems is planned.
 
 ## Who wrote ztk?
 
