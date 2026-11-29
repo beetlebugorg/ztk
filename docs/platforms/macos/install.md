@@ -30,7 +30,8 @@ Use the source to get the newest code, or to build the iOS runtime ([On iOS](../
 ```sh
 git clone https://github.com/beetlebugorg/ztk
 cd ztk
-zig build -Doptimize=ReleaseFast       # makes zig-out/bin/ztk
+# Makes zig-out/bin/ztk:
+zig build -Doptimize=ReleaseFast
 ```
 
 `zig build` with no `-Doptimize` makes a Debug program, with each safety check on. Use it while you change ztk itself.
@@ -46,7 +47,8 @@ The second command needs the `examples` folder of the source. It opens the widge
 
 ```sh
 printf 'puts [expr {6 * 7}]\nexit\n' > t.tcl
-ztk --headless t.tcl                   # prints 42
+# Prints 42:
+ztk --headless t.tcl
 ```
 
 The next page, [Develop](develop.md), runs your own script.

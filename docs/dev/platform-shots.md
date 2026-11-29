@@ -81,18 +81,24 @@ The games of the Toys page: make the app as `docs/mobile.md` shows, for example 
 
 The iOS pictures of `docs/ios.md` before the tabs Tree and Canvas were added show the tabs General and About only. Take them again with this script.
 
-## The pictures of the features of macOS
+## The other pictures of macOS
 
-`docs/platforms/macos/features.md` names these pictures. Run the script of the section on a Mac, and take a picture of the part of the screen that the second column names, in the light and the dark appearance.
+The pages of `docs/platforms/macos/` name these pictures. Run the script of the section on a Mac, and take a picture of the part of the screen that the third column names, in the light and the dark appearance.
 
-| File | Section of features.md | What to capture |
+| File | Page and section | What to capture |
 |---|---|---|
-| `macos-dock-light.png` | The Dock icon | The Dock icon after `ztk::taskbar badge 3` and `ztk::taskbar progress 0.4`, with the icons next to it. |
-| `macos-dockmenu-light.png` | The menu of the Dock icon | The open menu of the Dock icon, with New Window and Pause Sync. |
-| `macos-tray-light.png` | An icon in the menu bar | The right part of the menu bar with the icon and its open menu. |
-| `macos-dialog-sheet-light.png` | The dialogs of macOS | The window with the open panel as a sheet, after a click on "Open...". |
-| `macos-dialog-alert-light.png` | The dialogs of macOS | The window with the alert as a sheet, after a click on "Delete...". |
-| `macos-tabs-light.png` | Window tabs | The window with two tabs, from the script of the section with `-mode preferred`. |
+| `macos-bundle-light.png` | develop.md, Make an app | A Finder window with `Notes.app` of the section, with an icon. |
+| `macos-fonts-light.png` | widgets.md, Text and fonts | The window of the three labels. |
+| `macos-appmenu-light.png` | menus.md, The application menu | The open application menu of a script with the three procs. |
+| `macos-viewmenu-light.png` | menus.md, Check and radio items | The open View menu of the section, with the submenu Sort By open. |
+| `macos-context-light.png` | menus.md, Context menus | The context menu over the text widget. |
+| `macos-drop-light.png` | features.md, Drags with Finder | The window after a drop of three files from Finder. |
+| `macos-dock-light.png` | features.md, The Dock icon | The Dock icon after `ztk::taskbar badge 3` and `ztk::taskbar progress 0.4`, with the icons next to it. |
+| `macos-dockmenu-light.png` | features.md, The menu of the Dock icon | The open menu of the Dock icon, with New Window and Pause Sync. |
+| `macos-tray-light.png` | features.md, An icon in the menu bar | The right part of the menu bar with the icon and its open menu. |
+| `macos-dialog-sheet-light.png` | features.md, The dialogs of macOS | The window with the open panel as a sheet, after a click on "Open...". |
+| `macos-dialog-alert-light.png` | features.md, The dialogs of macOS | The window with the alert as a sheet, after a click on "Delete...". |
+| `macos-tabs-light.png` | features.md, Window tabs | The window with two tabs, from the script of the section with `-mode preferred`. |
 
 ## Add a picture to a page
 

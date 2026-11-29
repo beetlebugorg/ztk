@@ -31,7 +31,8 @@ exists (docs/dev/platform-shots.md).
 
 A sidebar group of the form `PART/NAME`, such as `Platforms/macOS`, is a
 section of PART: the sidebar shows PART once, and each section under it
-closed, except the section of the page.
+closed, except the section of the page. A page of docs/platforms/ gets a
+list "On this page" of its h2 headings when it has four or more.
 
 The lines `<!-- tabs -->`, `<!-- tab: NAME -->`, and `<!-- end tabs -->`
 make a tab group, for example one tab for each language. The reader
@@ -317,6 +318,8 @@ class Build:
                 ids.add(anchor)
         self.anchors[page] = ids
         body = self.md.renderer.render(tokens, self.md.options, {"root": rel(page, "")})
+        if src.startswith("docs/platforms/"):
+            body = self.onpage(tokens, body)
         body = body.replace("<table>", '<div class="table"><table>').replace("</table>", "</table></div>")
         body = self.more(src, body)
         body = self.tabs(src, body)
@@ -418,6 +421,20 @@ class Build:
             raise SystemExit(f"{src}: link to a missing file: {href}")
         kind = "tree" if (ROOT / target).is_dir() else "blob"
         return f"{REPO}/{kind}/main/{target}" + (f"#{frag}" if frag else "")
+
+    @staticmethod
+    def onpage(tokens, body):
+        """A page of a platform section: the class `pf` for its spacing, and
+        a list "On this page" of its h2 headings after the first paragraph,
+        when it has four or more."""
+        heads = [(tokens[i].attrGet("id"), inline_text(tokens[i + 1])) for i, t in enumerate(tokens)
+                 if t.type == "heading_open" and t.tag == "h2"]
+        if len(heads) >= 4:
+            items = "".join(f'<li><a href="#{a}">{html.escape(text)}</a></li>' for a, text in heads)
+            nav = f'<nav class="onpage" aria-label="On this page"><b>On this page</b><ul>{items}</ul></nav>\n'
+            at = body.find("</p>")
+            body = body[:at + 4] + "\n" + nav + body[at + 4:] if at >= 0 else nav + body
+        return f'<div class="pf">{body}</div>'
 
     def figure(self, page, name, alt, caption):
         """A picture of a platform page in the light and the dark scheme,

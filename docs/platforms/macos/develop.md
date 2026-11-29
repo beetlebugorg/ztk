@@ -8,9 +8,13 @@ This page is the loop of a developer on a Mac: run a script, find a bug, test th
 ztk app.tcl
 ```
 
-The script opens its windows, and the program runs until the last window closes or the script calls `exit`. `puts` and the errors of the script go to the terminal. An error in a binding or a `-command` script prints its message there, and the window stays open. An error in the main script ends the program with the status 1.
+The program runs until the last window closes or the script calls `exit`. After you change the script, close the window and run the command again.
 
-After you change the script, close the window and run the command again. [Quick start](../../quickstart.md) has a first script with a style sheet.
+| Output | Where it goes |
+|---|---|
+| `puts` | The terminal. |
+| An error in a binding or a `-command` | The terminal. The window stays open. |
+| An error in the main script | The terminal. The program ends with the status 1. |
 
 The words after the script name go to `$argv`. The flags before it change the program:
 
@@ -21,11 +25,11 @@ The words after the script name go to `$argv`. The flags before it change the pr
 | `--root DIR` | Keeps the file commands in one folder. |
 | `--tcl 8.6` | Runs the script as Tcl and Tk 8.6. The default is 9.1. |
 
-[The ztk program](../../cli.md) has each flag.
+[The ztk program](../../cli.md) has each flag, and [Quick start](../../quickstart.md) has a first script with a style sheet.
 
 ## Find a bug
 
-`ztk::debug` tells you why a widget looks or acts as it does: the source of each option, the geometry chain of its size, and what ran for a click.
+`ztk::debug` tells you why a widget looks or acts as it does. It gives the source of each option, the geometry chain of a size, and what ran for a click.
 
 ```tcl
 ztk::debug sources on
@@ -35,7 +39,7 @@ pack .ok
 puts [ztk::debug why .ok -state]
 ```
 
-The output names the line that set the option. [Debugging](../../debugging.md) has each tool. `ztk --mcp app.tcl` gives the same tools to an agent.
+The output names the line that set the option. [Debugging](../../debugging.md) has each tool, and `ztk --mcp app.tcl` gives them to an agent.
 
 ## See the window with no screen
 
@@ -49,23 +53,13 @@ A headless picture has the look of ztk on Linux. The headless program has no App
 
 ## Test the window
 
-A test script drives the window with `ztk::inject` and reads it with `ztk::tree`. This test clicks a button and checks the count:
+A test drives the window with `ztk::inject` and reads it with `ztk::tree`. It runs with `--headless`, so the same test runs on a Mac, in CI on Linux, and on Windows.
 
-```tcl
-set n 0
-ttk::button .go -text Count -command {incr ::n}
-pack .go -padx 20 -pady 20
-update
-lassign [lsearch -inline -index 0 [ztk::tree .] .go] path class x y w h
-ztk::inject . motion [expr {$x + $w / 2}] [expr {$y + $h / 2}]
-ztk::inject . press 1 [expr {$x + $w / 2}] [expr {$y + $h / 2}]
-ztk::inject . release 1 [expr {$x + $w / 2}] [expr {$y + $h / 2}]
-update
-puts [expr {$n == 1 ? "pass" : "fail"}]
-exit
+```sh
+ztk --headless test.tcl
 ```
 
-`ztk --headless test.tcl` prints `pass`. The test runs the same on a Mac, on Linux in CI, and on Windows. [For agents](../../agents.md) has more about `ztk::tree` and `ztk::inject`.
+[For agents](../../agents.md#a-check-script) has a test that clicks a button and checks the count.
 
 ## Make an app
 
@@ -77,7 +71,19 @@ ztk bundle -o Notes.app --icon notes.png --id org.example.notes \
 open Notes.app
 ```
 
-The app has a copy of the `ztk` program, the scripts and the files in `Contents/Resources/app`, an icon set made from the PNG, and an `Info.plist`. Each file keeps its path relative to the main script. The app runs its main script with the folder `app` as the root of the file commands. The words of the command line of the app go to `$argv`, so a flag cannot add a capability.
+<!-- figure: macos-bundle | The app Notes.app in a Finder window, with its icon | The app of `ztk bundle` in Finder. -->
+
+The app folder has these parts:
+
+| Part | What it is |
+|---|---|
+| `Contents/MacOS/Notes` | A copy of the `ztk` program. |
+| `Contents/Resources/app` | The scripts and the files, each at its path relative to the main script. This folder is the root of the file commands. |
+| `Contents/Resources/AppIcon.icns` | The icon set, made from the PNG. |
+| `Contents/Resources/ztk.conf` | The name of the main script and the capabilities. |
+| `Contents/Info.plist` | The name, the identifier, and the version. |
+
+The words of the command line of the app go to `$argv`, so a flag cannot add a capability. The options of `ztk bundle` for a Mac app:
 
 | Option | What it does |
 |---|---|
@@ -97,11 +103,11 @@ The app has a copy of the `ztk` program, the scripts and the files in `Contents/
 ZTK_HEADLESS=1 Notes.app/Contents/MacOS/Notes
 ```
 
-A Linux or a Windows computer can also make a Mac app. Give `--target aarch64-macos` and the Mac program of that target in `lib/ztk/runtime/aarch64-macos/` next to `ztk`, or with `--runner`. Windows has no mode bits for files, so run `chmod +x Name.app/Contents/MacOS/Name` on the Mac.
+A Linux or a Windows computer can also make a Mac app. Give `--target aarch64-macos`, and the Mac program of that target with `--runner` or in `lib/ztk/runtime/aarch64-macos/` next to `ztk`. An app from Windows needs `chmod +x Name.app/Contents/MacOS/Name` on the Mac.
 
 ## Sign and notarize the app
 
-`ztk bundle` gives the app an ad hoc signature, so it runs on the Mac that made it. A Mac of another person opens only an app with a Developer ID signature and a notarization from Apple. Each step needs an Apple Developer account.
+`ztk bundle` gives the app an ad hoc signature, so it runs on the Mac that made it. Another Mac opens only an app with a Developer ID signature and a notarization from Apple. Both steps need an Apple Developer account.
 
 1. Sign the app with your Developer ID and the hardened runtime. Give the entitlement `com.apple.security.cs.allow-jit` in a plist, because the Tcl interpreter of ztk has a JIT compiler:
 

@@ -1,6 +1,6 @@
 # Menus on macOS
 
-On macOS each menu of a script is a native menu of macOS. This page shows the menu bar at the top of the screen, the application menu, the keys of the menu items, and the menus that open in a window.
+On macOS each menu of a script is a native menu of macOS. This page shows the menu bar at the top of the screen, the application menu, the keys of the items, and the context menus.
 
 ## The menu bar
 
@@ -21,11 +21,11 @@ proc openDoc {} {puts open}
 
 <!-- figure: macos-gallery-menubar | The menu bar of macOS with the File menu of the gallery open | The File menu of the gallery in the menu bar of macOS. -->
 
-The window has no row for the bar, so its content keeps its full height. When no window has a bar, the menu bar shows the application menu alone.
+The window has no row for the bar, so its content keeps its full height. When no window has a bar, the menu bar shows only the application menu.
 
 ## The application menu
 
-macOS puts the application menu first in the menu bar, with the name of the app. ztk fills it with the standard items:
+The application menu is the first menu of the bar, with the name of the app. ztk fills it with the standard items, and three of them call a proc of the script:
 
 | Item | What it does |
 |---|---|
@@ -35,24 +35,25 @@ macOS puts the application menu first in the menu bar, with the name of the app.
 | Hide NAME, Hide Others, Show All | Hide and show the windows of the apps, as in each Mac app. |
 | Quit NAME (Command-Q) | Calls the proc `::tk::mac::Quit`. With no such proc, it closes the main window, and the app ends. |
 
-NAME is the name of the app of `ztk bundle`, or `ztk` for a script that the `ztk` program runs. Define the procs to connect the items to the script:
+NAME is the name of the app of `ztk bundle`, or `ztk` for a script that the `ztk` program runs. Define the procs to connect the items:
 
 ```tcl
 proc tkAboutDialog {} {
-    tk_messageBox -title "About Notes" -message "Notes 1.2" -detail "Made with ztk."
+    tk_messageBox -message "Notes 1.2" -detail "Made with ztk."
 }
 proc ::tk::mac::ShowPreferences {} {
     toplevel .settings
-    wm title .settings Settings
-    ttk::checkbutton .settings.open -text "Open the last file at start" -variable openLast
-    pack .settings.open -padx 20 -pady 20
 }
 proc ::tk::mac::Quit {} {
     if {[tk_messageBox -type yesno -message "Quit Notes?"] eq "yes"} exit
 }
 ```
 
-A cascade of the menu bar with the name `apple` adds its items at the top of the application menu, in place of About:
+<!-- figure: macos-appmenu | The application menu of a ztk app open: About, Settings, Services, Hide, Hide Others, Show All, and Quit | The application menu that ztk fills. -->
+
+### Items of your own
+
+A cascade of the bar with the name `apple` puts its items at the top of the application menu, in place of About:
 
 ```tcl
 menu .bar.apple -tearoff 0
@@ -66,8 +67,10 @@ proc checkUpdates {} {puts check}
 
 Two other names of a cascade have a special place, as in Tk on macOS:
 
-- `.bar.help` is the Help menu of macOS, at the end of the menu bar.
-- `.bar.window` is the Window menu of macOS.
+| Cascade | Menu of macOS |
+|---|---|
+| `.bar.help` | The Help menu, at the end of the bar. |
+| `.bar.window` | The Window menu. |
 
 ```tcl
 menu .bar.window -tearoff 0
@@ -79,16 +82,25 @@ menu .bar.help -tearoff 0
 
 ## Keys of the menu items
 
-An accelerator such as `Command-N` becomes the key equivalent of its item, and the menu shows it with the symbols of macOS. The modifier names are `Command` (or `Cmd`), `Shift`, `Option`, and `Control`, joined with `-` or `+`: `Command-Shift-S`, `Option-Command-I`, `Cmd+,`.
+An accelerator such as `Command-N` becomes the key equivalent of its item. The menu shows it with the symbols of macOS.
 
-The key equivalent shows the key, and a binding of the script runs the command, as in Tk. When the user presses the key, the key goes to the window as a key event, and the item does not run. So bind each key to the command of its item:
+| Accelerator | Menu shows |
+|---|---|
+| `Command-N` or `Cmd+N` | ⌘N |
+| `Command-Shift-S` | ⇧⌘S |
+| `Option-Command-I` | ⌥⌘I |
+| `Command-,` | ⌘, |
+
+The key of an accelerator goes to the window as a key event, as in Tk, and the item does not run. So bind each key to the command of its item:
 
 ```tcl
 bind all <Command-n> newDoc
 bind all <Command-o> openDoc
 ```
 
-One script can give each platform its own keys. macOS uses Command, and the other platforms use Control:
+### One script for each platform
+
+macOS uses Command, and the other platforms use Control. This script gives each platform its own keys:
 
 ```tcl
 if {[ztk::has mac]} {
@@ -106,11 +118,13 @@ bind all <$mod-n> newDoc
 
 Each kind of entry of Tk is a native item:
 
-- A `checkbutton` entry shows a check mark while its variable is on.
-- A `radiobutton` entry shows a check mark on the entry of the current value.
-- A `cascade` entry opens a submenu.
-- A `separator` is the line of macOS.
-- An entry with `-state disabled` is gray, and a click on it runs no command.
+| Entry | On macOS |
+|---|---|
+| `checkbutton` | A check mark while its variable is on. |
+| `radiobutton` | A check mark on the entry of the current value. |
+| `cascade` | A submenu. |
+| `separator` | The line of macOS. |
+| `-state disabled` | A gray item that runs no command. |
 
 ```tcl
 menu .bar.view -tearoff 0
@@ -127,9 +141,11 @@ set sidebar 1
 set size small
 ```
 
+<!-- figure: macos-viewmenu | The View menu of macOS with a check mark on Show Sidebar, a check mark on Small, and the submenu Sort By open | Check and radio items and a submenu in the menu bar. -->
+
 `-postcommand` runs before the menu opens, so it can change the entries. A change of the active item sends `<<MenuSelect>>` to the menu.
 
-A native menu shows the label, the accelerator, the check mark, and the state of each entry. It does not show the `-image`, the `-font`, or the colors of an entry. macOS has no tear-off menus, so a menu with `-tearoff 1` shows no tear-off entry.
+A native menu shows the label, the accelerator, the check mark, and the state of each entry. It does not show the `-image`, the `-font`, or the colors of an entry, and it has no tear-off entry.
 
 ## Context menus
 
@@ -145,6 +161,8 @@ pack .t -padx 10 -pady 10
 bind .t <Button-3> {tk_popup .ctx %X %Y}
 bind .t <Control-Button-1> {tk_popup .ctx %X %Y}
 ```
+
+<!-- figure: macos-context | A context menu of macOS with Cut, Copy, and Paste over a text widget | `tk_popup` opens a menu of macOS. -->
 
 The menu of a `menubutton`, a `ttk::menubutton`, and `tk_optionMenu` is also a menu of macOS.
 

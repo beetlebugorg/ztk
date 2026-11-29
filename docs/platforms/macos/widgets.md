@@ -4,19 +4,27 @@ The widgets of Tk and ttk work on macOS with no change to a script. This page sh
 
 ## The look of AppKit
 
-On macOS the default theme has the look of AppKit. ztk draws each widget itself, with the sizes, the corners, and the colors of the AppKit controls, measured from AppKit in the light and the dark appearance.
+On macOS the default theme has the look of AppKit. ztk draws each widget itself, with the sizes, the corners, and the colors that it measured from the AppKit controls.
 
 <!-- figure: macos-gallery-tree | The gallery on macOS with the tab Tree open: a treeview with the folders Documents and Pictures and a selected row | The tab Tree of the gallery: `ztk examples/platform-gallery.tcl tab=tree`. -->
 
-The window follows the appearance of macOS. When you change Light, Dark, or Auto in System Settings, the open windows change with no script. The default button, the check boxes, the switches, and the scales use the accent color of System Settings, and they also change at once.
+The window follows two settings of macOS, also while the app runs:
+
+| Setting | What follows it |
+|---|---|
+| Appearance: Light, Dark, or Auto | The colors of each widget. |
+| Accent color | The default button, the check boxes, the switches, and the scales. |
 
 <!-- figure: macos-gallery-dark | The gallery on macOS in the dark appearance | The same gallery with the dark appearance of macOS. -->
 
-A script reads the scheme with `ztk::style scheme`, and a style sheet gives colors for each scheme with `@media (prefers-color-scheme: dark)`. `ztk --dark` forces the dark scheme. [Styling](../../styling.md) has the style sheets, and the `classic` theme gives the look of Tk on X11 on each platform.
+- `ztk::style scheme` gives `light` or `dark`.
+- A rule of a style sheet in `@media (prefers-color-scheme: dark)` has the colors of the dark scheme ([Styling](../../styling.md)).
+- `ztk --dark` forces the dark scheme.
+- `ztk::style theme classic` gives the look of Tk on X11.
 
 ## Text and fonts
 
-Core Text draws the text, as AppKit does. The default font is the system font, SF Pro, at 13 points with the optical size of each point size. The fonts `monospace`, `Courier`, and `TkFixedFont` are SF Mono. Any font that macOS has works by its family name:
+Core Text draws the text, as AppKit does. The default font is SF Pro, the system font, at 13 points. `monospace`, `Courier`, and `TkFixedFont` are SF Mono. Each other font of the Mac works by its family name:
 
 ```tcl
 ttk::label .a -text "The system font"
@@ -25,7 +33,9 @@ ttk::label .c -text "Georgia, italic" -font {Georgia 14 italic}
 pack .a .b .c -anchor w -padx 16 -pady 4
 ```
 
-On a Retina display each window draws at twice the pixels, and it changes its scale when you move it to a display of another kind.
+<!-- figure: macos-fonts | Three labels on macOS in SF Pro, Menlo, and Georgia italic | Three fonts of the Mac in labels. -->
+
+On a Retina display a window draws at twice the pixels. It changes its scale when it moves to another kind of display.
 
 ## The Command key
 
@@ -37,7 +47,9 @@ bind . <Command-Shift-s> {saveAs}
 bind . <Option-Left> {wordLeft}
 ```
 
-The entry and the text widget copy, cut, and paste with Control-C, Control-X, and Control-V, as on Linux and Windows. Add these bindings to give them the Command keys of a Mac:
+### Command-C and Command-V in text
+
+The entry and the text widget copy, cut, and paste with Control-C, Control-X, and Control-V, as on Linux and Windows. These bindings give them the Command keys of a Mac:
 
 ```tcl
 if {[tk windowingsystem] eq "aqua" || [ztk::has mac]} {
@@ -51,11 +63,11 @@ if {[tk windowingsystem] eq "aqua" || [ztk::has mac]} {
 }
 ```
 
-The test `ztk::has mac` is 1 in the `ztk` program on macOS. `tk windowingsystem` gives `aqua` only with `ztk --windowingsystem aqua`, so test both.
+`ztk::has mac` is 1 on macOS. `tk windowingsystem` gives `aqua` only with `ztk --windowingsystem aqua`, so the script tests both.
 
 ## The pointer and the trackpad
 
-A click is button 1. A right click, or a click with two fingers on the trackpad, is button 3, as on the other platforms. 
+A click is button 1. A right click, or a click with two fingers on the trackpad, is button 3, as on the other platforms. Bind Control-click too for a mouse with one button ([Context menus](menus.md#context-menus)). 
 ```tcl
 listbox .l
 pack .l -padx 20 -pady 20
