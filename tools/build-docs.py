@@ -135,6 +135,7 @@ PAGES = [
     ("docs/commands/dnd.md", "commands/dnd/", "Commands", "ztk::dnd"),
     ("docs/commands/tray.md", "commands/tray/", "Commands", "ztk::tray and ztk::has"),
     ("docs/commands/taskbar.md", "commands/taskbar/", "Commands", "ztk::taskbar, recent, hotkey"),
+    ("docs/commands/ios.md", "commands/ios/", "Commands", "ztk::ios"),
     ("docs/commands/win.md", "commands/win/", "Commands", "ztk::win"),
     ("docs/commands/limit.md", "commands/limit/", "Commands", "ztk::limit and ztk::clock"),
     ("docs/performance.md", "performance/", "Project", "Performance"),

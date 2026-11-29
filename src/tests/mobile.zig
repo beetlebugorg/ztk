@@ -135,3 +135,14 @@ test "mobile: the icons of the system bars follow the background of the window" 
     _ = try d.eval(". configure -background #101a2a; update");
     try t.expectEqual(@as(?bool, null), d.head.window_dark);
 }
+
+test "mobile: ztk::ios is absent from a backend with no native views" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("0", try h.eval("namespace exists ztk::ios"));
+    try t.expectEqualStrings("", try h.eval("info commands ::ztk::ios::*"));
+    // A native event reaches no script when no command set the hook.
+    h.app.handleEvent(.{ .native = .{ .handle = 1, .kind = .action } });
+    try h.update();
+}
