@@ -46,6 +46,9 @@ const theme_no_title: u32 = 0x01030006;
 /// android:style/Theme.DeviceDefault.DayNight (API 29): the views of the
 /// framework in the look of the device, light or dark with the system.
 const theme_day_night: u32 = 0x010302e3;
+/// `@android:style/Theme.Translucent.NoTitleBar`: the photo picker
+/// activity of `classes.dex` shows the app under it.
+const theme_translucent: u32 = 0x01030010;
 
 pub const Icon = @import("apkicon.zig").Icon;
 
@@ -123,7 +126,16 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
             .{ .name = "category", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.category.LAUNCHER" } }} },
         } },
     } };
-    try children.append(ar, .{ .name = "application", .attrs = app_attrs.items, .children = &.{activity} });
+    // org.ztk.Picker of classes.dex, which gets the result of the photo
+    // picker of the system for native code (dexztk.zig).
+    const picker: axml.Node = .{ .name = "activity", .attrs = &.{
+        .{ .name = "theme", .value = .{ .ref = theme_translucent } },
+        .{ .name = "name", .value = .{ .str = "org.ztk.Picker" } },
+        .{ .name = "exported", .value = .{ .boolean = false } },
+        .{ .name = "configChanges", .value = .{ .hex = config_changes } },
+    } };
+    const activities: []const axml.Node = if (o.dex != null) &.{ activity, picker } else &.{activity};
+    try children.append(ar, .{ .name = "application", .attrs = app_attrs.items, .children = activities });
     return axml.encode(a, .{ .name = "manifest", .attrs = &.{
         .{ .android = false, .name = "package", .value = .{ .str = o.id } },
         .{ .name = "versionCode", .value = .{ .int = o.version_code } },

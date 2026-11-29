@@ -64,7 +64,7 @@ The command gives the object of the picker. `invoke` gives an empty string.
 | Linux, X11 | No |
 | Web | No |
 | iOS | Yes |
-| Android | No: `bad kind "photos"` |
+| Android | Yes, as [`ztk::android::photos`](../android/photos.md). |
 | Headless | No: the namespace does not exist. |
 
 ## Example

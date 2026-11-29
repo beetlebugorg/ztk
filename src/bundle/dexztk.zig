@@ -58,6 +58,7 @@ pub const What = enum(i16) {
 pub const listener = "Lorg/ztk/Listener;";
 pub const adapter = "Lorg/ztk/Adapter;";
 pub const back = "Lorg/ztk/Back;";
+pub const picker = "Lorg/ztk/Picker;";
 
 const Obj = "Ljava/lang/Object;";
 
@@ -241,12 +242,39 @@ const back_methods = [_]dex.MethodDef{
     } } },
 };
 
+/// The activity of the photo picker: the picker of the system gives its
+/// result to `onActivityResult` of an activity, which NativeActivity does
+/// not give to native code. Picker starts with the theme
+/// Theme.Translucent.NoTitleBar, so the app shows under it; native code
+/// does the rest: `start` opens the picker of the system, and `result`
+/// reads the items and ends the activity.
+const picker_methods = [_]dex.MethodDef{
+    .{ .name = "<init>", .ret = "V", .flags = dex.acc_public | dex.acc_constructor, .code = .{ .registers = 1, .ins = 1, .outs = 1, .insns = &.{
+        .{ .invoke_direct = .{ .m = .{ .class = "Landroid/app/Activity;", .name = "<init>", .ret = "V" }, .regs = &.{0} } },
+        .return_void,
+    } } },
+    .{ .name = "start", .ret = "V", .params = &.{"Landroid/app/Activity;"}, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    .{ .name = "result", .ret = "V", .params = &.{ "Landroid/app/Activity;", "I", "I", "Landroid/content/Intent;" }, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    // onCreate: super.onCreate(bundle), then start(this).
+    .{ .name = "onCreate", .ret = "V", .params = &.{"Landroid/os/Bundle;"}, .flags = dex.acc_protected, .code = .{ .registers = 2, .ins = 2, .outs = 2, .insns = &.{
+        .{ .invoke_super = .{ .m = .{ .class = "Landroid/app/Activity;", .name = "onCreate", .ret = "V", .params = &.{"Landroid/os/Bundle;"} }, .regs = &.{ 0, 1 } } },
+        .{ .invoke_static_range = .{ .m = .{ .class = picker, .name = "start", .ret = "V", .params = &.{"Landroid/app/Activity;"} }, .first = 0, .count = 1 } },
+        .return_void,
+    } } },
+    // onActivityResult: result(this, request, code, data).
+    .{ .name = "onActivityResult", .ret = "V", .params = &.{ "I", "I", "Landroid/content/Intent;" }, .flags = dex.acc_protected, .code = .{ .registers = 4, .ins = 4, .outs = 4, .insns = &.{
+        .{ .invoke_static_range = .{ .m = .{ .class = picker, .name = "result", .ret = "V", .params = &.{ "Landroid/app/Activity;", "I", "I", "Landroid/content/Intent;" } }, .first = 0, .count = 4 } },
+        .return_void,
+    } } },
+};
+
 const private_final = dex.acc_private | dex.acc_final;
 
 pub const classes = [_]dex.ClassDef{
     .{ .name = listener, .interfaces = &interfaces, .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = listener_methods },
     .{ .name = adapter, .super = "Landroid/widget/BaseAdapter;", .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &adapter_methods },
     .{ .name = back, .interfaces = &.{"Landroid/window/OnBackInvokedCallback;"}, .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &back_methods },
+    .{ .name = picker, .super = "Landroid/app/Activity;", .flags = dex.acc_public, .methods = &picker_methods },
 };
 
 /// The bytes of `classes.dex`.
@@ -261,6 +289,6 @@ test "dexztk: the classes make a dex file, the same bytes each time" {
     const y = try bytes(a);
     defer a.free(y);
     try std.testing.expectEqualSlices(u8, x, y);
-    try std.testing.expectEqual(@as(u32, 3), std.mem.readInt(u32, x[96..100], .little));
+    try std.testing.expectEqual(@as(u32, 4), std.mem.readInt(u32, x[96..100], .little));
     try std.testing.expect(x.len < 8192);
 }

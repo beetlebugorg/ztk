@@ -78,6 +78,7 @@ These classes make the native views of Android, with the names and options of th
 - [`ztk::android`](android/README.md): makes the views of the Android framework from a script: screens, lists, a navigation stack, alerts, and controls.
 - [`ztk::android::app`](android/app.md): shows a screen, a navigation stack, or a tab screen over the whole Tk window of the app, in a window of its own.
 - [`ztk::android::alert`](android/alert.md): shows an alert or a list of choices (`AlertDialog`) over the window, and gives its object at once.
+- [`ztk::android::photos`](android/photos.md): shows the photo picker of Android over the app, and gives its object at once.
 - [`ztk::android::NavigationStack`](android/navigationstack.md): makes a navigation stack: a `Toolbar` with the title of the top screen and a back arrow, and the top screen under it.
 - [`ztk::android::Screen`](android/screen.md): makes a screen: a `ScrollView` with a column of views (`LinearLayout`), with margins of 16 dp and 16 dp between views.
 - [`ztk::android::ListScreen`](android/listscreen.md): makes a screen of rows in sections (`ListView`), with the rows from the methods of a subclass.

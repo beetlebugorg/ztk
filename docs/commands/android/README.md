@@ -19,6 +19,7 @@ $OBJECT METHOD ?ARG ...?
 |---|---|---|---|
 | [`ztk::android::app`](app.md) | command | | Shows a screen, a navigation stack, or a tab screen over the Tk window. |
 | [`ztk::android::alert`](alert.md) | command | | Shows an alert or a list of choices (`AlertDialog`), and gives its object. |
+| [`ztk::android::photos`](photos.md) | command | | Shows the photo picker of the system, and gives the copies of the picked items to a script. |
 | [`ztk::android::NavigationStack`](navigationstack.md) | class | | A stack of screens with a `Toolbar` and a back arrow. |
 | [`ztk::android::Screen`](screen.md) | class | | A page with a column of views (`ScrollView` and `LinearLayout`). |
 | [`ztk::android::ListScreen`](listscreen.md) | class | | A page of rows in sections (`ListView`). |
@@ -49,7 +50,6 @@ $OBJECT METHOD ?ARG ...?
 | `value for "-X" missing` | `configure` has an option with no value. |
 | `expected boolean value but got "X"` | A boolean option has another value. |
 | `bad kind "tkscreen": must be ...` | `ztk::android::TkScreen`: the class exists, and the backend of Android has no Tk screen. |
-| `bad kind "photos": must be ...` | `ztk::android::photos`: the command exists, and the backend of Android has no photo picker yet. |
 | `invalid command name "ztk::android::..."` | The program is not an app on Android. |
 
 ## Platforms
