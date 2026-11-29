@@ -28,7 +28,7 @@ $screen add datepicker ?OPTION VALUE ...?
 | `-hidden`, `-accessibilityLabel`, `-accessibilityHint` | option | | As for each view ([`ztk::ios`](README.md)). |
 | `configure`, `cget`, `destroy` | method | | As for each object ([`ztk::ios`](README.md)). |
 
-The picker shows the date in the time zone and the calendar of the system. `clock format` of ztcl gives UTC for `:localtime`, so give `-timezone` a zone name, such as `:Europe/Paris`, to show the same hour as the picker.
+The picker shows the date in the time zone and the calendar of the system, and `clock format` gives the date in the same time zone.
 
 ## Return value
 
@@ -61,7 +61,7 @@ The picker shows the date in the time zone and the calendar of the system. `cloc
 ```tcl
 set screen [ztk::ios::Screen new -title Reminder]
 $screen add label -text "Water the plants on"
-$screen add datepicker -style inline -command {apply {{p} {puts [$p cget -date]}}}
+$screen add datepicker -style inline -command {apply {{p} {puts [clock format [$p cget -date] -format "%e %B %Y"]}}}
 ztk::ios::app root [ztk::ios::NavigationStack new $screen]
 ```
 
