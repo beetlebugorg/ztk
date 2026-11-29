@@ -1,12 +1,5 @@
 # ztk
 
-> [!IMPORTANT]
-> **This project is 100% AI-driven, on purpose.** AI agents write the code, the tests, and the docs. A person sets the direction.
->
-> It is an experiment in how far a project can go when you let go of how software "should" be developed and move as fast as the agents permit. An optimization that was too much work before is a 15-minute change now, so we try each one.
->
-> The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. It is for agents.
-
 Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on the web, and on phones.
 
 **Docs and live demos:** https://beetlebug.org/ztk/
@@ -15,6 +8,9 @@ Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on th
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/shots/hero-dark.png">
   <img src="docs/site/shots/hero-light.png" width="830" alt="Two ztk apps. On the left, the Vector example in a desktop window: a tool column, a drawing of a sun over two mountains, and a properties panel. On the right, the widget gallery in the iOS Simulator on an iPhone.">
 </picture>
+
+> [!NOTE]
+> AI agents write the code, the tests, and the docs of this project, on purpose. A person sets the direction. [Why](#why-ai-driven)
 
 #### Write it once
 
@@ -71,6 +67,14 @@ ztk hello.tcl
 - [The ztk:: commands](https://beetlebug.org/ztk/commands/) and [debugging](https://beetlebug.org/ztk/debugging/)
 - [Performance](https://beetlebug.org/ztk/performance/) and [differences from Tk](https://beetlebug.org/ztk/differences/)
 - For contributors: [docs/dev/](docs/dev/README.md) has the plan, the task lists, and the reports.
+
+## Why AI-driven
+
+**This project is 100% AI-driven, on purpose.** AI agents write the code, the tests, and the docs. A person sets the direction.
+
+It is an experiment in how far a project can go when you let go of how software "should" be developed and move as fast as the agents permit. An optimization that was too much work before is a 15-minute change now, so we try each one.
+
+The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. It is for agents.
 
 ## Status
 
