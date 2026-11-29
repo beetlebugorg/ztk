@@ -302,6 +302,26 @@ fn refresh(app: *App, p: *Pop, org: geom.Point, ghost: bool) void {
     paintPop(app, p, org, ghost) catch |e| app.frameError(e);
 }
 
+/// Moves the frame animations of the popups (the fade and the slide) to
+/// the time of the clock. The web build calls it at each frame of the
+/// page. Its clock moves only between two frames, so the refresh that
+/// `keepMoving` asks for comes at the time of the last draw and asks for
+/// no new refresh: without this call, a popup kept the image of the
+/// first frame of its fade.
+pub fn advance(app: *App) void {
+    const ps = &app.menu_pops;
+    for (ps.live[0..ps.n]) |*p| advanceOne(app, p);
+    for (ps.ghosts[0..ps.ng]) |*p| advanceOne(app, p);
+}
+
+fn advanceOne(app: *App, p: *Pop) void {
+    if (!p.painted or p.render.mode != .inline_draw or !p.render.held_running) return;
+    const now = app.platform.nowUs();
+    if (now == p.advanced_us) return;
+    p.advanced_us = now;
+    if (p.render.advance(now)) keepMoving(app, p);
+}
+
 /// An event of a popup window with the window of the toplevel and the
 /// position in the coordinates of the toplevel.
 fn retarget(ev: event.Event, win: *Window, o: geom.Point) event.Event {

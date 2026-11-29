@@ -289,7 +289,9 @@ WebAssembly.instantiate(fs.readFileSync(wasmPath), imports).then(({ instance }) 
 JS
 # A posted menu opens in a popup canvas above the page. A click on the
 # middle of the popup invokes its one entry, and the popup goes away.
-pre='menu .pm -tearoff 0; .pm add command -label Hit -command {set ::hit 1}; set ::hit 0; .pm post 20 20'
+# The post runs in a frame, as after a click, so the fade of the popup
+# starts in that frame and must reach its end in the frames after it.
+pre='menu .pm -tearoff 0; .pm add command -label Hit -command {set ::hit 1}; set ::hit 0; after idle {.pm post 20 20}'
 q="$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$pre")"
 out="$(page "example=demo&light&size=$size&pre=$q&popclick&test=set%20hit")"
 echo "$out" > "$work/popup.json"
