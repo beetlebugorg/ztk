@@ -125,6 +125,26 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
                 return true;
             }
         },
+        .datepicker => {
+            if (eql(prop, "date")) {
+                const secs = std.fmt.parseFloat(f64, value) catch return fail(gpa, out, "expected a number of seconds but got \"{s}\"", .{value});
+                const date = objc.call(fn (Class, Sel, f64) callconv(.c) Id, objc.class("NSDate").?, "dateWithTimeIntervalSince1970:", .{secs});
+                objc.call(fn (Id, Sel, Id, bool) callconv(.c) void, o, "setDate:animated:", .{ date, false });
+                return true;
+            }
+            if (eql(prop, "mode")) {
+                // UIDatePickerMode: time 0, date 1, dateAndTime 2.
+                const m: isize = if (eql(value, "time")) 0 else if (eql(value, "date")) 1 else if (eql(value, "dateAndTime")) 2 else return fail(gpa, out, "bad mode \"{s}\": must be date, dateAndTime, or time", .{value});
+                send(o, "setDatePickerMode:", .{m});
+                return true;
+            }
+            if (eql(prop, "style")) {
+                // UIDatePickerStyle: automatic 0, wheels 1, compact 2, inline 3.
+                const st: isize = if (eql(value, "compact")) 2 else if (eql(value, "inline")) 3 else if (eql(value, "wheels")) 1 else if (eql(value, "automatic")) 0 else return fail(gpa, out, "bad style \"{s}\": must be automatic, compact, inline, or wheels", .{value});
+                send(o, "setPreferredDatePickerStyle:", .{st});
+                return true;
+            }
+        },
         .@"switch" => if (eql(prop, "on")) {
             const b = values.parseBool(value) orelse return badBool(gpa, out, value);
             objc.call(fn (Id, Sel, bool, bool) callconv(.c) void, o, "setOn:animated:", .{ b, false });
@@ -210,6 +230,12 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
     if (e.kind == .list and eql(prop, "editing")) {
         const on = objc.call(fn (Id, Sel) callconv(.c) bool, e.stack.?, "isEditing", .{});
         out.appendSlice(gpa, if (on) "1" else "0") catch return false;
+        return true;
+    }
+    if (e.kind == .datepicker and eql(prop, "date")) {
+        const date = objc.call(fn (Id, Sel) callconv(.c) Id, o, "date", .{});
+        const secs = objc.call(fn (Id, Sel) callconv(.c) f64, date, "timeIntervalSince1970", .{});
+        out.print(gpa, "{d}", .{@as(i64, @intFromFloat(@floor(secs)))}) catch return false;
         return true;
     }
     if (e.kind == .tabs and eql(prop, "selected")) {

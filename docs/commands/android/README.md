@@ -48,6 +48,7 @@ $OBJECT METHOD ?ARG ...?
 | `bad kind "tabs": must be alert, button, label, list, navigation, screen, stack, switch, or textfield` | `ztk::android::TabScreen`: the class exists, and the backend of Android has no tab screen. |
 | `bad kind "textview": must be ...` | `ztk::android::TextView`: the class exists, and the backend of Android has no text view. The options `-accessory` and `-accessorycommand` and the methods `focus` and `blur` of a text field give an error there too. |
 | `bad kind "tkscreen": must be ...` | `ztk::android::TkScreen`: the class exists, and the backend of Android has no Tk screen. |
+| `bad kind "datepicker": must be ...` | `ztk::android::DatePicker`: the class exists, and the backend of Android has no date picker. |
 | `invalid command name "ztk::android::..."` | The program is not an app on Android. |
 
 ## Platforms
