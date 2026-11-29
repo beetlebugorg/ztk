@@ -151,6 +151,7 @@ img, svg { max-width: 100%; }
 .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .hero-shot { margin: 8px 0 48px; }
 .hero-shot img { display: block; width: 100%; height: auto; }
+.hero-shot figcaption { margin-top: 12px; text-align: center; font-size: 14px; color: var(--text-3); }
 .section .feat-group { font: 600 13px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin: 0 0 14px; }
 .section .feats + .feat-group { margin-top: 36px; }
 .card.feat { padding: 20px 22px; }

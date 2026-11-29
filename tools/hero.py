@@ -3,10 +3,13 @@
 """Makes the first picture of the README and of the site home page.
 
 The picture puts real ztk screenshots from docs/site/shots on a plain
-background: a desktop window and one or more phones. The script draws
-only the background, a title bar for the window, a frame for each phone,
-and the shadows. Each pixel inside a window or a screen comes from a
-screenshot.
+background: examples/platform-gallery.tcl in its first state, in a
+desktop window and on two phones. The desktop window is the first file
+that exists of DESKTOPS: a real window of macOS or Windows with its
+frame, or else the headless render of Linux, which gets a title bar from
+this script. The script draws only the background, that title bar, a
+frame for each phone, and the shadows. Each pixel inside a window or a
+screen comes from a screenshot.
 
 Use: python3 -I tools/hero.py   (needs Pillow)
 It writes docs/site/shots/hero-light.png and hero-dark.png at scale 2.
@@ -32,10 +35,13 @@ SPACE = 48                # the space between the window and the first phone
 
 # Each source is NAME-SCHEME.png. A name without a scheme part (for
 # example a game with one look) uses one file for both schemes.
-DESKTOP = ("vector", "Vector")
+DESKTOPS = ["macos-gallery", "windows-gallery", "linux-gallery"]
+TITLE = "Widget gallery"  # the title of examples/platform-gallery.tcl
 PHONES = [
     "ios-gallery",
+    "android-gallery",
 ]
+PHONE_H = 720             # the height of a phone frame
 
 SCHEMES = {
     "light": {
@@ -55,7 +61,7 @@ def source(name, scheme):
     path = SHOTS / f"{name}-{scheme}.png"
     if not path.is_file():
         path = SHOTS / f"{name}.png"
-    return Image.open(path).convert("RGB")
+    return Image.open(path).convert("RGBA")
 
 
 def rounded_mask(size, radius):
@@ -85,42 +91,51 @@ def make(scheme):
     canvas = background(c)
     phones = [source(n, scheme) for n in PHONES]
 
-    # Each phone fills the height between the margins.
-    ph = H - 2 * MARGIN
     sizes = []
     for img in phones:
-        sh = ph - 2 * BEZEL
+        sh = PHONE_H - 2 * BEZEL
         sw = round(img.width * sh / img.height)
-        sizes.append((sw + 2 * BEZEL, ph, sw, sh))
+        sizes.append((sw + 2 * BEZEL, PHONE_H, sw, sh))
     row_w = sum(s[0] for s in sizes) + GAP * (len(sizes) - 1)
 
     # The window fills the rest of the width, and keeps the aspect ratio of its shot.
-    shot = source(DESKTOP[0], scheme)
+    name = next(n for n in DESKTOPS if (SHOTS / f"{n}-{scheme}.png").is_file())
+    shot = source(name, scheme)
+    framed = not name.startswith("linux-")
+    if framed:
+        # A macOS shot has the shadow of the system around the window. Keep
+        # only the window, with its round corners, and draw one shadow here.
+        box = shot.getchannel("A").point(lambda a: 255 if a > 250 else 0).getbbox()
+        shot = shot.crop(box)
+    title_h = 0 if framed else TITLE_H
     ww = W - 2 * MARGIN - row_w - SPACE
-    wh = round(shot.height * ww / shot.width) + TITLE_H
+    wh = round(shot.height * ww / shot.width) + title_h
     if wh > H - 2 * MARGIN:
         wh = H - 2 * MARGIN
-        ww = round((wh - TITLE_H) * shot.width / shot.height)
+        ww = round((wh - title_h) * shot.width / shot.height)
     wx, wy = MARGIN, (H - wh) // 2
     shadow(canvas, (wx, wy, wx + ww, wy + wh), 14, c["shadow"])
-    win = Image.new("RGBA", (ww, wh), c["title_bg"] + (255,))
-    win.paste(shot.resize((ww, wh - TITLE_H), Image.LANCZOS), (0, TITLE_H))
-    d = ImageDraw.Draw(win)
-    d.line((0, TITLE_H - 1, ww, TITLE_H - 1), fill=c["line"], width=2)
-    font = ImageFont.truetype(str(FONT), 22)
-    d.text((ww // 2, TITLE_H // 2), DESKTOP[1], font=font, fill=c["title_fg"], anchor="mm")
-    canvas.paste(win, (wx, wy), rounded_mask(win.size, 14))
-    ImageDraw.Draw(canvas).rounded_rectangle((wx, wy, wx + ww - 1, wy + wh - 1), 14, outline=c["line"], width=2)
+    if framed:
+        canvas.alpha_composite(shot.resize((ww, wh), Image.LANCZOS), (wx, wy))
+    else:
+        win = Image.new("RGBA", (ww, wh), c["title_bg"] + (255,))
+        win.paste(shot.resize((ww, wh - title_h), Image.LANCZOS), (0, title_h))
+        d = ImageDraw.Draw(win)
+        d.line((0, title_h - 1, ww, title_h - 1), fill=c["line"], width=2)
+        font = ImageFont.truetype(str(FONT), 22)
+        d.text((ww // 2, title_h // 2), TITLE, font=font, fill=c["title_fg"], anchor="mm")
+        canvas.paste(win, (wx, wy), rounded_mask(win.size, 14))
+        ImageDraw.Draw(canvas).rounded_rectangle((wx, wy, wx + ww - 1, wy + wh - 1), 14, outline=c["line"], width=2)
 
     # The phones, from the right edge of the window to the right margin.
     x = W - MARGIN - row_w
     for img, (fw, fh, sw, sh) in zip(phones, sizes):
-        y = MARGIN
-        shadow(canvas, (x, y, x + fw, y + fh), 56, c["shadow"])
+        y = (H - fh) // 2
+        shadow(canvas, (x, y, x + fw, y + fh), 36, c["shadow"])
         frame = Image.new("RGBA", (fw, fh), c["bezel"] + (255,))
-        screen = img.resize((sw, sh), Image.LANCZOS)
-        frame.paste(screen, (BEZEL, BEZEL), rounded_mask(screen.size, 42))
-        canvas.paste(frame, (x, y), rounded_mask(frame.size, 56))
+        screen = img.convert("RGB").resize((sw, sh), Image.LANCZOS)
+        frame.paste(screen, (BEZEL, BEZEL), rounded_mask(screen.size, 22))
+        canvas.paste(frame, (x, y), rounded_mask(frame.size, 36))
         x += fw + GAP
 
     out = SHOTS / f"hero-{scheme}.png"

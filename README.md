@@ -6,8 +6,10 @@ Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/shots/hero-dark.png">
-  <img src="docs/site/shots/hero-light.png" width="830" alt="Two ztk apps. On the left, the Vector example in a desktop window: a tool column, a drawing of a sun over two mountains, and a properties panel. On the right, the widget gallery in the iOS Simulator on an iPhone.">
+  <img src="docs/site/shots/hero-light.png" width="830" alt="One script, three screens: the widget gallery of examples/platform-gallery.tcl in a macOS window, on an iPhone in the iOS Simulator, and on an Android phone, each in its first state.">
 </picture>
+
+*One script, three screens: [`examples/platform-gallery.tcl`](examples/platform-gallery.tcl) on macOS, iOS, and Android.*
 
 > [!NOTE]
 > AI agents write the code, the tests, and the docs of this project, on purpose. A person sets the direction. [Why](#why-ai-driven)
