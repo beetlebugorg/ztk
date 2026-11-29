@@ -23,7 +23,11 @@
 //!
 //! When the selection is one row and it changes to another row, the
 //! selection background eases from the old row to the new row. The
-//! paint notes the move, so the render thread moves the background. The
+//! outline of the active row moves with the background when the active
+//! row is the selected row, and the text color of each row mixes from
+//! its color to the selected color by the part of the row that the
+//! background covers. The paint notes the move, so the render thread
+//! moves the background, the outline, and the colors together. The
 //! parts are `::item`, `::selection`, `::active`, and `::empty` (the
 //! text of `-emptytext`).
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -871,10 +875,13 @@ fn paintListbox(w: *Widget, b: *scene.Builder) anyerror!void {
     var sel_box = ss;
     sel_box.background = sel_bg;
     sel_box.color = sel_fg;
-    // The background of the single selected row moves on its own.
+    // The background of the single selected row moves on its own. The
+    // text colors and the outline of the active row move with it, so the
+    // three parts show the same row at each frame.
+    const at: f64 = if (moving_hl) shownHighlight(w) else 0;
+    const hl_y = c.y + num.pxRound(at * frh - yoff);
     if (moving_hl) {
-        const at = shownHighlight(w);
-        const y = c.y + num.pxRound(at * frh - yoff);
+        const y = hl_y;
         const o = d.items.items[@intCast(d.hl_row)].opts;
         var bx = sel_box;
         if (o) |oo| if (oo.color[2]) |col| {
@@ -896,11 +903,18 @@ fn paintListbox(w: *Widget, b: *scene.Builder) anyerror!void {
             if (o.color[0]) |col| try b.box(row, .{ .fill = col, .opacity = st.opacity });
             if (o.color[1]) |col| fg = col;
         }
+        var row_sel_fg = sel_fg;
+        if (item.opts) |o| if (o.color[3]) |col| {
+            row_sel_fg = col;
+        };
+        if (moving_hl) {
+            // The part of the row that the moving background covers.
+            const cover = std.math.clamp(1 - @abs(at - @as(f64, @floatFromInt(k))), 0, 1);
+            fg = anim.lerpColor(fg, row_sel_fg, @floatCast(cover));
+        } else if (item.sel) {
+            fg = row_sel_fg;
+        }
         if (item.sel) {
-            fg = sel_fg;
-            if (item.opts) |o| if (o.color[3]) |col| {
-                fg = col;
-            };
             if (!moving_hl) {
                 var bx = sel_box;
                 if (item.opts) |o| if (o.color[2]) |col| {
@@ -924,7 +938,9 @@ fn paintListbox(w: *Widget, b: *scene.Builder) anyerror!void {
                 try b.box(.{ .x = tx, .y = ty + lh - 1, .w = tw, .h = 1 }, .{ .fill = fg });
             } else if (style_word == 0) {
                 const act = paint.partStyle(w, "active", &d.active_anim).style;
-                try paint.styledBox(b, row, &act);
+                var box = row;
+                if (moving_hl and d.active == d.hl_row) box.y = hl_y;
+                try paint.styledBox(b, box, &act);
             }
         }
     }

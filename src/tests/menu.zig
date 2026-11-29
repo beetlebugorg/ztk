@@ -587,3 +587,48 @@ test "menu: a popup extends past the window when the screen has room" {
     try t.expectEqual(@as(i32, 390), r.x);
     try t.expectEqual(@as(i32, 290), r.y);
 }
+
+/// True when the image of the popup of the menu has a pixel of the color `rgb`.
+fn popupHas(h: *Harness, rgb: [3]u8) bool {
+    const img = h.head.image(h.app.menu_pops.live[0].win).?;
+    var i: usize = 0;
+    while (i + 3 < img.pixels.len) : (i += 4) {
+        if (img.pixels[i] == rgb[0] and img.pixels[i + 1] == rgb[1] and img.pixels[i + 2] == rgb[2] and img.pixels[i + 3] == 255) return true;
+    }
+    return false;
+}
+
+test "menu: the text color of the entries follows the highlight in its move" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  Menu::item { color: #000000; }
+        \\  Menu::item-active { color: #0000ff; background-color: #ff0000; }
+        \\}
+        \\wm geometry . 400x300
+        \\menu .m -tearoff 0
+        \\.m add command -label HHHHHH
+        \\.m add command -label HHHHHH
+        \\.m add command -label HHHHHH
+        \\update; .m post 20 30
+    );
+    h.head.advance(400);
+    try h.update();
+    _ = try h.eval("ztk::inject . key Down; update");
+    h.head.advance(400);
+    try h.update();
+    try expectEval(&h, ".m index active", "0");
+    try t.expect(popupHas(&h, .{ 0, 0, 255 }));
+    // In the move to the next entry, no text has the full active color.
+    _ = try h.eval("ztk::inject . key Down; update");
+    h.head.advance(30);
+    try h.update();
+    try expectEval(&h, ".m index active", "1");
+    try t.expect(!popupHas(&h, .{ 0, 0, 255 }));
+    // At the end of the move, the text of the active entry has the active color.
+    h.head.advance(400);
+    try h.update();
+    try t.expect(popupHas(&h, .{ 0, 0, 255 }));
+}
