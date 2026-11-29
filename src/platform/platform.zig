@@ -340,6 +340,9 @@ pub const Taskbar = struct {
 /// gives the window no tab bar.
 pub const Tabbing = enum { automatic, preferred, disallowed };
 
+/// The orientations of the screen that a phone can keep.
+pub const Orientation = enum { any, landscape, portrait };
+
 /// The appearance of the system.
 pub const Appearance = struct {
     dark: bool,
@@ -423,6 +426,8 @@ pub const Platform = struct {
     /// A wait on such a backend can end. A wait on the headless backend
     /// with no timer cannot.
     live: bool = false,
+    /// True for a backend with a touch screen (Android, iOS): `tk touchscreen`.
+    touch: bool = false,
     /// True when the target can draw on a thread other than the UI thread.
     thread_safe_draw: bool = false,
     /// True when the backend shows native menus: the menu functions of
@@ -466,6 +471,9 @@ pub const Platform = struct {
         /// focus, or off. `rect` is the place of the text in logical pixels
         /// of the window, for the candidate window of the input method.
         textInput: ?*const fn (ptr: *anyopaque, w: *Window, on: bool, rect: geom.Rect) void = null,
+        /// The orientation of the screen that a phone keeps for the window
+        /// (`wm attributes -orientation`).
+        setOrientation: ?*const fn (ptr: *anyopaque, w: *Window, o: Orientation) void = null,
         /// The text of the focused text widget around the insert cursor,
         /// up to 256 characters on each side, in UTF-8, after each change of the
         /// focus, the text, or the cursor. A soft keyboard reads it for its
@@ -774,6 +782,10 @@ pub const Platform = struct {
     pub fn appearance(p: Platform) ?Appearance {
         const f = p.vtable.appearance orelse return null;
         return f(p.ptr);
+    }
+
+    pub fn setOrientation(p: Platform, w: *Window, o: Orientation) void {
+        if (p.vtable.setOrientation) |f| f(p.ptr, w, o);
     }
 
     pub fn textInput(p: Platform, w: *Window, on: bool, rect: geom.Rect) void {
