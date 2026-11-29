@@ -272,16 +272,27 @@ pub fn build(b: *std.Build) void {
     // (ztk#305). It needs the NDK in ANDROID_NDK_HOME.
     const android_step = b.step("android", "Build lib/ztk/runtime/TARGET/libztk.so, the runtime of an Android app (-Dtarget=aarch64-linux-android or x86_64-linux-android, with ANDROID_NDK_HOME)");
     if (target.result.abi.isAndroid()) {
-        const lib = b.addLibrary(.{ .name = "ztk", .linkage = .dynamic, .use_llvm = true, .use_lld = true, .root_module = b.createModule(.{
-            .root_source_file = b.path("src/android_main.zig"),
-            .target = target,
-            .optimize = optimize,
-            .link_libc = true,
-            .imports = &.{
-                .{ .name = "ztcl", .module = main_ztk.ztcl },
-                .{ .name = "ztk", .module = ztk },
-            },
-        }) });
+        const lib = b.addLibrary(.{
+            .name = "ztk",
+            .linkage = .dynamic,
+            .use_llvm = true,
+            .use_lld = true,
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/android_main.zig"),
+                .target = target,
+                .optimize = optimize,
+                // No debug info in a release: the DWARF of a build has the
+                // absolute paths of the sources on the host, so the bytes of the
+                // runtime and of each APK differed between hosts. A Debug build
+                // keeps it.
+                .strip = optimize != .debug,
+                .link_libc = true,
+                .imports = &.{
+                    .{ .name = "ztcl", .module = main_ztk.ztcl },
+                    .{ .name = "ztk", .module = ztk },
+                },
+            }),
+        });
         androidLink(b, lib);
         const triple = b.fmt("{s}-linux-android", .{@tagName(target.result.cpu.arch)});
         android_step.dependOn(&b.addInstallArtifact(lib, .{ .dest_dir = .{ .override = .{ .custom = b.fmt("lib/ztk/runtime/{s}", .{triple}) } } }).step);
