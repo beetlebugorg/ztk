@@ -317,7 +317,9 @@ fn bindsMenu(app: *App, w: *Widget) bool {
 fn send(app: *App, s: *State, ev: Event) void {
     const top = s.top orelse return;
     if (!top.alive()) return;
-    dispatch.handleIn(app, ev, top);
+    // An in-app drag sees the event first (dnd.zig).
+    if (app.dnd.session != null) @import("dnd.zig").pointer(app, ev, top);
+    if (top.alive()) dispatch.handleIn(app, ev, top);
 }
 
 /// Moves the views with the finger from the start of the pan.

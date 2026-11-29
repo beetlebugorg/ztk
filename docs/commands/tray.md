@@ -41,6 +41,7 @@ The tray is on Windows (the notification area), macOS (the menu bar), and Linux 
 
 | Feature | 1 when |
 |---|---|
+| `drag-out` | [`ztk::dnd drag`](dnd.md) starts a drag of the system, so a drag can go to other apps. |
 | `tray` | `ztk::tray create` can show an icon. |
 | `taskbar` | [`ztk::taskbar`](taskbar.md) reaches the taskbar or Dock button of the app. |
 | `recent` | [`ztk::recent`](taskbar.md#ztkrecent) reaches the recent documents of the system. |

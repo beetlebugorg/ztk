@@ -186,7 +186,9 @@ pub fn cmdHas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     const app = App.of(it);
     if (argv.len != 2) return it.wrongArgs("ztk::has feature");
     const name = try it.str(argv[1]);
-    const on = if (std.mem.eql(u8, name, "tray"))
+    const on = if (std.mem.eql(u8, name, "drag-out"))
+        app.platform.vtable.dragStart != null
+    else if (std.mem.eql(u8, name, "tray"))
         app.platform.hasTray()
     else if (std.mem.eql(u8, name, "taskbar"))
         app.platform.hasTaskbar()
@@ -199,6 +201,6 @@ pub fn cmdHas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     else if (std.mem.eql(u8, name, "win"))
         app.platform.vtable.winBackdrop != null
     else
-        return it.fail("bad feature \"{s}\": must be mac, native-menus, recent, taskbar, tray, or win", .{name});
+        return it.fail("bad feature \"{s}\": must be drag-out, mac, native-menus, recent, taskbar, tray, or win", .{name});
     return .{ .int = @intFromBool(on) };
 }

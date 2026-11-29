@@ -19,7 +19,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 | macOS 13 and later | AppKit and Metal, with live resize | Native menus and dialogs, Core Text with SF Pro, drops and drags, tray, the Dock menu and badge, window tabs, full screen | [macOS](platforms/macos/README.md) |
 | Windows 10 and 11 | Win32 and Direct3D 12 | Native menus and dialogs, DirectWrite with Segoe UI Variable, the Fluent look, drops and drags, tray, taskbar, jump list, global shortcuts | [On Windows](windows.md) |
 | Android 10 and later | A native activity, with Vulkan or the CPU renderer | Touch and each finger, the life of the app, insets, orientation and zoom, `tk appdata`. No soft keyboard yet | [On Android](android.md) |
-| The web | WebGPU, WebGL 2, or a 2D canvas, in WebAssembly | One window (`.`) on a canvas. A second `toplevel` has no canvas | [On the web](web.md) |
+| The web | WebGPU, WebGL 2, or a 2D canvas, in WebAssembly | One window (`.`) on a canvas, and drops of files and text from the desktop. A second `toplevel` has no canvas | [On the web](web.md) |
 | No display | The headless backend with the CPU renderer | Screenshots and input for tests and agents | [For agents](agents.md) |
 
 `ztk::has` tells a script which platform features this program has ([ztk::has](commands/tray.md#platform-features)).

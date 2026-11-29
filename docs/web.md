@@ -45,6 +45,10 @@ The app has `eval(script)`, `addFile(name, text)`, `resize(width, height)`, `set
 
 `start(canvas, options)` is the API under `mount`. The playground and the landing page use it.
 
+## Drag and drop
+
+A drag of `ztk::dnd drag` goes to the drop targets of the app, by mouse and by touch. When a widget is a drop target, the canvas accepts files and text from the desktop and from other pages. A dropped file is in memory at a path such as `//zipfs:/drop/1/notes.txt`, and `ztk::dnd read` gives its bytes. A drag out of the page is not available. [ztk::dnd](commands/dnd.md#in-a-browser) has the details and the limits.
+
 ## HiDPI and the color scheme
 
 The backing store of the canvas is the scene in device pixels, and the CSS size of the canvas is the scene in CSS pixels. A change of `devicePixelRatio` gives the module a new scale, and the next frame is sharp at that scale. With `theme: "auto"`, a change of `prefers-color-scheme` changes the scheme of the app. A change of `prefers-reduced-motion` turns the animations off or on.

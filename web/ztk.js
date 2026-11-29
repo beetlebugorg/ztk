@@ -342,8 +342,9 @@ export async function start(firstCanvas, options = {}) {
   dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(dark.matches), { signal });
   reduce.addEventListener("change", () => ex.ztk_reduce_motion(reduce.matches), { signal });
 
+  // Puts a string (as UTF-8) or a Uint8Array into the memory of the module for f.
   const withBytes = (text, f) => {
-    const b = enc.encode(text);
+    const b = typeof text === "string" ? enc.encode(text) : text;
     const p = ex.ztk_alloc(Math.max(b.length, 1));
     new Uint8Array(ex.memory.buffer, p, b.length).set(b);
     try { return f(p, b.length); } finally { ex.ztk_free(p, Math.max(b.length, 1)); }
@@ -508,7 +509,44 @@ export async function start(firstCanvas, options = {}) {
       ex.ztk_wheel(e.deltaX * k, e.deltaY * k);
     }, { passive: false, signal });
     on(canvas, "contextmenu", (e) => e.preventDefault());
+    // Drops of files and text from the desktop or another page
+    // (docs/commands/dnd.md). They count only when a widget of the app
+    // is a drop target. Otherwise the browser keeps its own handling.
+    const accepts = () => ex.ztk_drop_types() !== 0;
+    on(canvas, "dragenter", (e) => { if (!accepts()) return; e.preventDefault(); ex.ztk_drag(0, ...pos(e)); });
+    on(canvas, "dragover", (e) => {
+      if (!accepts()) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      ex.ztk_drag(1, ...pos(e));
+    });
+    on(canvas, "dragleave", () => { if (accepts()) ex.ztk_drag(2, 0, 0); });
+    on(canvas, "drop", (e) => {
+      if (!accepts()) return;
+      e.preventDefault();
+      const [x, y] = pos(e);
+      const dt = e.dataTransfer;
+      const uris = dt.getData("text/uri-list").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).join("\n");
+      dropIn(x, y, [...dt.files], dt.getData("text/plain") || uris);
+    });
     watchSize();
+  };
+  // The page reads the bytes of each file and gives them to the module,
+  // which mounts them for the script (ztk_drop). A file past the limits
+  // of the module (16 MiB for a file, 32 MiB for a drop, 64 files) is
+  // not part of the drop.
+  const maxFile = 16 << 20, maxDrop = 32 << 20, maxFiles = 64;
+  const dropIn = async (x, y, files, text) => {
+    let total = 0;
+    for (const f of files.slice(0, maxFiles)) {
+      if (f.size > maxFile || total + f.size > maxDrop) { console.warn(`ztk: the file ${f.name} is too large for a drop`); continue; }
+      let bytes;
+      try { bytes = new Uint8Array(await f.arrayBuffer()); } catch (_) { continue; /* a folder or a file that the browser cannot read */ }
+      if (signal.aborted) return;
+      if (withBytes(f.name, (np, nl) => withBytes(bytes, (p, l) => ex.ztk_drop_file(np, nl, p, l)))) total += f.size;
+    }
+    if (signal.aborted) return;
+    withBytes(text, (p, l) => ex.ztk_drop(x, y, p, l));
   };
   // A page can show the canvas of a fixed size at another CSS size than
   // the one that this file gives it. k then follows the CSS width of the

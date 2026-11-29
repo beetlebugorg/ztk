@@ -1205,7 +1205,11 @@ pub const App = struct {
             },
             .focus => |f| focus_mod.windowFocus(app, f.focused),
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
-            .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => dispatch.handleIn(app, ev, top),
+            .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {
+                // An in-app drag sees the event first (dnd.zig).
+                if (app.dnd.session != null) @import("dnd.zig").pointer(app, ev, top);
+                if (top.alive()) dispatch.handleIn(app, ev, top);
+            },
             .touch => |t| {
                 dispatch.touchFinger(app, t, top);
                 @import("gesture.zig").feed(app, t, top);
