@@ -24,7 +24,7 @@ cat <<'T'
 
 ## ztk bundle
 
-`ztk bundle` makes an app for Linux, macOS, or Windows from a script and its files.
+`ztk bundle` makes an app for Linux, macOS, Windows, or Android from a script and its files. An Android app needs a native library (`--runner`) until ztk has an Android runtime (ztk#305).
 
 ```text
 T

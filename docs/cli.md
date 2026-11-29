@@ -36,7 +36,7 @@ usage: ztk [flags] script.tcl [arguments]
 
 ## ztk bundle
 
-`ztk bundle` makes an app for Linux, macOS, or Windows from a script and its files.
+`ztk bundle` makes an app for Linux, macOS, Windows, or Android from a script and its files. An Android app needs a native library (`--runner`) until ztk has an Android runtime (ztk#305).
 
 ```text
 usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
@@ -62,8 +62,15 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     with the JIT entitlement, from codesign on macOS)
   --console          a Windows program with a console window (default: the GUI
                     subsystem, with the console of the terminal that starts it)
-  --sign-cert FILE   sign a Windows program (Authenticode): a PEM file with the
-                    certificate of the signer first, then the rest of its chain
+  --sign-cert FILE   sign a Windows program (Authenticode) or an Android app (APK
+                    v2): a PEM file with the certificate of the signer first,
+                    then the rest of its chain
   --sign-key FILE    the private key of that certificate: a PEM file with no
                     password, with a P-256, P-384, or RSA key
+
+  -o Name.apk        an Android app, with --target aarch64-linux-android or
+                    x86_64-linux-android and --runner, the native library of
+                    the app; signed with --sign-cert and --sign-key, or with the
+                    debug key of this computer (made at the first use)
+  --version-code N   the version code of an Android app (default: 1)
 ```
