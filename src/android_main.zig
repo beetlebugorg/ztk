@@ -218,6 +218,8 @@ fn run(s: *Android) !void {
     if (conf.allow & fs_bits != 0) try ztcl.fsroot.setRoot(&it, root);
     it.script_name = main_path;
 
+    // The window of the activity, so the main script sees the size of the screen.
+    s.waitWindow();
     const app = try ztk.App.init(gpa, &it, .{ .platform = s.platform(), .dark = s.dark, .style_root = root, .io = io, .on_exit = onExit, .render_mode = .inline_draw, .animations = true });
     defer app.deinit();
     try it.setVar("argv", .{ .str = "" });
