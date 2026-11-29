@@ -400,7 +400,7 @@ fn eq(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
 
-const tk_names = "appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem";
+const tk_names = "appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem";
 
 /// `tk scaling ?number?` and `tk windowingsystem`.
 pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -421,6 +421,11 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         return Value.empty;
+    }
+    if (eq(sub, "appdata")) {
+        // `tk appdata`: the folder of the backend for the data of the app.
+        if (argv.len != 2) return it.wrongArgs("tk appdata");
+        return .{ .str = app.platform.app_data };
     }
     if (eq(sub, "touchscreen")) {
         // `tk touchscreen`: 1 when the backend has a touch screen.

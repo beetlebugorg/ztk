@@ -100,3 +100,12 @@ test "toy: wm attributes -orientation keeps a value and gives the backend the or
     try t.expectEqualStrings("portrait", try h.eval("wm attributes . -orientation"));
     try t.expectEqualStrings("bad orientation \"sideways\": must be any, landscape, or portrait", try h.evalError("wm attributes . -orientation sideways"));
 }
+
+test "toy: tk appdata is empty on a desktop, and the save goes in the current folder" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.app.runScript(game);
+    try t.expectEqualStrings("{} toy.save", try h.eval("list [tk appdata] [::ztk::toy::savefile]"));
+    try t.expectEqualStrings("wrong # args: should be \"tk appdata\"", try h.evalError("tk appdata x"));
+}
