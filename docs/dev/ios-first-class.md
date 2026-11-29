@@ -118,5 +118,5 @@ Each service is a capability of its own, off by default (rule 3 of ztcl), with i
 ## Decisions
 
 1. **Swift-only APIs:** yes, through a Swift library in ztk (phase 6). The user decided this on 2026-11-29.
-2. **A real device for CI:** the user accepts it if it is free. The runners of GitHub have the Simulator and no device, and the device farms cost money. So the Simulator tests run in CI, and device tests run by hand. A self-hosted runner on a Mac of the user with an iPhone connected is free, and it is an option for later: it runs the jobs of the repository on that Mac.
+2. **CI:** the iOS tests run in the Simulator on the macOS runners of GitHub, and device tests run by hand. The user decided this on 2026-11-29: the runners of GitHub have no device, and a device farm costs money.
 3. **The App Store check (open):** the validation of item 5 needs an Apple Developer account with a distribution certificate. The user decides whether a session may use it for a validation with no upload.
