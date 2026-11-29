@@ -21,6 +21,7 @@
 //!   select HANDLE SECTION ROW  asks the script about a tap on a row
 //!   swipeactions HANDLE SECTION ROW  gives the number of swipe actions
 //!   swipe HANDLE SECTION ROW INDEX   asks the script about a swipe action
+//!   tab HANDLE CHILD TITLE SYMBOL  puts a screen or a stack in the next tab
 //!   button HANDLE LABEL STYLE  adds a button to an alert
 //!   present HANDLE         shows an alert
 //!   press HANDLE INDEX     closes an alert as a tap on a button does
@@ -33,6 +34,7 @@
 //!   list.zig     the list screen and its data source in Tcl
 //!   nav.zig      the screens that leave a navigation stack
 //!   alert.zig    alerts and action sheets
+//!   tabs.zig     the tab screen
 //!   props.zig    the properties of each kind
 //!   target.zig   the actions of the controls, as `native` events
 //!   values.zig   booleans, text styles, and colors of the system
@@ -56,6 +58,7 @@ const target = @import("target.zig");
 const list = @import("list.zig");
 const nav = @import("nav.zig");
 const alert = @import("alert.zig");
+const tabs = @import("tabs.zig");
 const msg = @import("msg.zig");
 const NativeQuery = @import("../../platform.zig").NativeQuery;
 
@@ -144,7 +147,7 @@ pub const Views = struct {
             }
             if (args.len != 2) return error.Usage;
             const e = v.lookup(args[1]) orelse return noView(gpa, out, args[1]);
-            if (!e.kind.isController()) return fail(gpa, out, "\"{s}\" is not a screen or a navigation stack", .{args[1]});
+            if (!e.kind.isController()) return fail(gpa, out, "\"{s}\" is not a screen, a navigation stack, or a tab screen", .{args[1]});
             send(window, "setRootViewController:", .{e.obj});
             return true;
         }
@@ -235,6 +238,14 @@ pub const Views = struct {
             const i = std.fmt.parseInt(usize, args[2], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[2]});
             return alert.press(gpa, a, e.obj, i, out);
         }
+        if (eql(op, "tab")) {
+            if (args.len != 5) return error.Usage;
+            if (e.kind != .tabs) return fail(gpa, out, "\"{s}\" is not a tab screen", .{handle});
+            const c = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
+            if (c.kind != .screen and c.kind != .list and c.kind != .navigation)
+                return fail(gpa, out, "\"{s}\" is not a screen or a navigation stack", .{args[2]});
+            return tabs.addTab(gpa, e.obj, c.obj, args[3], args[4], out);
+        }
         if (eql(op, "cell")) {
             if (args.len != 4) return error.Usage;
             if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
@@ -246,7 +257,7 @@ pub const Views = struct {
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, button, cell, destroy, get, new, pop, present, press, push, reload, root, select, send, set, swipe, or swipeactions", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, button, cell, destroy, get, new, pop, present, press, push, reload, root, select, send, set, swipe, swipeactions, or tab", .{op});
     }
 
     /// `new KIND ?ROOT?`: makes a view and gives its handle.
@@ -254,7 +265,7 @@ pub const Views = struct {
         if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(gpa, args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, or textfield", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, tabs, or textfield", .{args[1]});
         var root: ?Id = null;
         var table_style: isize = 2;
         if (kind == .navigation) {
@@ -280,6 +291,8 @@ pub const Views = struct {
             v.lists.appendAssumeCapacity(l);
             e.data = l;
             e.target = list.attach(made.table, l);
+        } else if (kind == .tabs) {
+            e = .{ .obj = tabs.make(), .kind = .tabs };
         } else e = kinds.make(kind, root);
         if (kind == .navigation) {
             const n = try v.gpa.create(nav.Nav);
@@ -287,6 +300,12 @@ pub const Views = struct {
             v.navs.appendAssumeCapacity(n);
             e.data = n;
             e.target = nav.attach(e.obj, n);
+        }
+        if (kind == .tabs) {
+            const t = try v.gpa.create(target.Target);
+            t.* = .{ .sink = v.sink, .handle = handle };
+            v.targets.appendAssumeCapacity(t);
+            e.target = tabs.attach(e.obj, t);
         }
         if (kind.isControl()) {
             const t = try v.gpa.create(target.Target);
@@ -339,7 +358,7 @@ fn free(e: Entry) void {
             send(e.stack.?, "setDelegate:", .{@as(?Id, null)});
             objc.release(t);
         },
-        .navigation => {
+        .navigation, .tabs => {
             send(e.obj, "setDelegate:", .{@as(?Id, null)});
             objc.release(t);
         },

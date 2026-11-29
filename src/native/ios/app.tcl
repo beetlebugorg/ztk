@@ -1,8 +1,8 @@
 # ztk::ios: the command app.
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# ztk::ios::app root ?OBJECT?: shows a screen or a navigation stack in
-# place of the Tk window. With no object, the Tk window comes back.
+# ztk::ios::app root ?OBJECT?: shows a screen, a navigation stack, or a tab
+# screen in place of the Tk window. With no object, the Tk window comes back.
 
 proc ztk::ios::app {sub args} {
     if {$sub ne "root"} {
@@ -16,8 +16,8 @@ proc ztk::ios::app {sub args} {
         return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"ztk::ios::app root ?object?\""
     }
     set obj [lindex $args 0]
-    if {![ztk::ios::_isScreen $obj] && ![info object isa typeof $obj ztk::ios::NavigationStack]} {
-        return -code error -errorcode [list ZTK IOS NOTSCREEN $obj] "\"$obj\" is not a screen or a navigation stack"
+    if {![ztk::ios::_isScreen $obj] && ![info object isa typeof $obj ztk::ios::NavigationStack] && ![info object isa typeof $obj ztk::ios::TabScreen]} {
+        return -code error -errorcode [list ZTK IOS NOTSCREEN $obj] "\"$obj\" is not a screen, a navigation stack, or a tab screen"
     }
     ztk::ios::_view root [$obj _handle]
     return

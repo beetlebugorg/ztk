@@ -96,7 +96,7 @@ checkError bad-font {ztk::ios::Label new -font huge} {bad font "huge": must be *
 checkError bad-color {ztk::ios::Label new -color nosuch} {bad color "nosuch": must be *}
 checkError bad-kind {$s add slider} {bad kind "slider": must be *}
 checkError not-screen {ztk::ios::NavigationStack new $save} {"*" is not a screen}
-checkError app-root {ztk::ios::app root $save} {"*" is not a screen or a navigation stack}
+checkError app-root {ztk::ios::app root $save} {"*" is not a screen, a navigation stack, or a tab screen}
 checkError no-view {ztk::ios::_view get 9999 text} {no native view "9999"}
 
 # destroy frees the view and its handle.
@@ -256,8 +256,30 @@ after 1500 {
                     -command {apply {{label} {if {$label eq "Delete"} {set ::docAlert deleted}}}}]
                 $doc invoke 1
                 check doc-alert {set ::docAlert} deleted
-                # An action sheet, left on the screen for the picture.
-                ztk::ios::alert -style sheet -title "Plums" -buttons {Share {Delete destructive} {Cancel cancel}}
+                # A tab screen as the root: a navigation stack and a list.
+                set home [ztk::ios::Screen new -title Today]
+                $home add label -text "Three notes today."
+                set homeNav [ztk::ios::NavigationStack new $home]
+                set tabList [Fruit new]
+                set tabs [ztk::ios::TabScreen new -command {apply {{t} {set ::tabPicked [$t cget -selected]}}}]
+                check tabs-add {$tabs add $homeNav -title Today -symbol calendar} $homeNav
+                $tabs add $tabList -title Fruit -symbol leaf
+                check tabs-list {llength [$tabs tabs]} 2
+                checkError tabs-symbol {$tabs add [ztk::ios::Screen new] -symbol no.such.symbol} {no symbol "no.such.symbol" of the system}
+                checkError tabs-child {$tabs add $save} {"*" is not a screen or a navigation stack}
+                checkError tabs-option {$tabs add $home -badge 3} {unknown option "-badge": must be -symbol or -title}
+                ztk::ios::app root $tabs
+                check tabs-selected {$tabs cget -selected} 0
+                $tabs invoke 1
+                check tabs-invoke {list [$tabs cget -selected] $::tabPicked} {1 1}
+                checkError tabs-range {$tabs configure -selected 5} {no tab 5: the tab screen has 2 tabs}
+                $tabs configure -selected 0
+                # The example of TabScreen in docs/commands/ios.md.
+                set docTabs [ztk::ios::TabScreen new]
+                $docTabs add [ztk::ios::NavigationStack new [ztk::ios::Screen new -title Notes]] -title Notes -symbol note.text
+                $docTabs add [ztk::ios::NavigationStack new [ztk::ios::Screen new -title Settings]] -title Settings -symbol gear
+                check doc-tabs {llength [$docTabs tabs]} 2
+                $docTabs destroy
                 after 1500 {
                     say "done $failures failures"
                     say ready

@@ -44,6 +44,14 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
     }
     switch (e.kind) {
         .alert => {},
+        .tabs => if (eql(prop, "selected")) {
+            const n = std.fmt.parseInt(usize, value, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{value});
+            const tabs = objc.call(fn (Id, Sel) callconv(.c) ?Id, o, "viewControllers", .{});
+            const count: usize = if (tabs) |t| objc.call(fn (Id, Sel) callconv(.c) usize, t, "count", .{}) else 0;
+            if (n >= count) return fail(gpa, out, "no tab {d}: the tab screen has {d} tabs", .{ n, count });
+            send(o, "setSelectedIndex:", .{n});
+            return true;
+        },
         .screen, .list => if (eql(prop, "title")) {
             const s = objc.nsString(value);
             defer objc.release(s);
@@ -162,6 +170,10 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
         objc.call(fn (Id, Sel) callconv(.c) bool, o, "isEnabled", .{})
     else
         null;
+    if (e.kind == .tabs and eql(prop, "selected")) {
+        out.print(gpa, "{d}", .{objc.call(fn (Id, Sel) callconv(.c) usize, o, "selectedIndex", .{})}) catch return false;
+        return true;
+    }
     if (b) |x| {
         out.appendSlice(gpa, if (x) "1" else "0") catch return false;
         return true;
