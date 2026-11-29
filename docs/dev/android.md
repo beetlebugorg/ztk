@@ -28,7 +28,7 @@ Each test gets the `ztk` program and the target as arguments, and runs on the ru
 | `tests/android-games.sh` | The games of the Toys page through `tests/android-device.sh`, with the renderer of each. |
 | `tests/android-life.sh` | Home, Back, a turn, the soft keyboard, the font scale, the dark mode, a kill and a launch, and no ANR. It changes settings of the system, so it runs only on an emulator. |
 | `tests/android-dex.sh` | The classes of `classes.dex` in a native activity in C: they load, their native methods register, a `Button`, a `Switch`, and a `ListView` call back, and native code draws in a `SurfaceView` among the views. |
-| `tests/android-native.sh` | The native views of `ztk::android` with `tests/android/native.tcl`, the script of `tests/ios/native.tcl` with the names of Android: 30 checks of the classes, the options, the events, and the errors, and a picture of the detail screen. |
+| `tests/android-native.sh` | The native views of `ztk::android` with `tests/android/native.tcl`, the script of `tests/ios/native.tcl` with the names of Android: 57 checks of the classes, the options, the events, the lists, the alerts, and the errors, and a picture of the action sheet. |
 
 `tests/android-device.sh APK PACKAGE [actions]` installs an app, starts it, taps, makes screenshots, keeps the log of the app only, and removes the app. It changes no other app, data, or setting of the device.
 

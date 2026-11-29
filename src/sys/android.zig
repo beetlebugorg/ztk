@@ -184,6 +184,8 @@ pub const jni = struct {
     pub const PushLocalFrame = 19;
     pub const PopLocalFrame = 20;
     pub const SetIntField = 109;
+    pub const NewObjectArray = 172;
+    pub const SetObjectArrayElement = 174;
     // JavaVM
     pub const AttachCurrentThread = 4;
     pub const DetachCurrentThread = 5;
