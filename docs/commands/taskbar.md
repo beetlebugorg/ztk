@@ -17,7 +17,7 @@ ztk::taskbar attention ?-critical?
 | `progress` | subcommand | | With no argument, gives the current value. `VALUE` from 0 to 1 shows a progress bar, `indeterminate` shows a progress with no value, and `none` removes the bar. |
 | `-state` | `normal`, `paused`, `error` | `normal` | The colors of the system for a running, a paused, or a failed job. It needs a `VALUE`. |
 | `badge` | subcommand | | With no argument, gives the current count. `COUNT` shows the count on the button, and 0 removes the badge. |
-| `attention` | subcommand | | Asks the user to look at the app. Windows flashes the button 3 times. macOS makes an informational request on the Dock icon, and makes no request while the app is active. |
+| `attention` | subcommand | | Asks the user to look at the app. Windows flashes the button 3 times. macOS makes an informational request on the Dock icon, and makes no request while the app is active. Linux marks the button as urgent until the window gets the keyboard, and makes no request while the window has the keyboard. |
 | `-critical` | flag | off | Windows flashes the button until the app comes to the front. macOS makes a critical request. |
 
 The command acts on the window of `.`. The app keeps the state and sends all of it to the system at each change.
@@ -44,7 +44,7 @@ The command acts on the window of `.`. The app keeps the state and sends all of 
 |---|---|
 | Windows | Yes: the taskbar button. |
 | macOS | Yes: the Dock icon. The Dock has no colors for `-state paused` and `-state error`, so the bar shows only its value. |
-| Linux, Wayland | No: the command keeps the state and gives no error. |
+| Linux, Wayland | Yes: the button of the app in a dock that reads the Unity launcher API, such as the task manager of KDE Plasma, Dash to Dock, or Plank. The bar has no colors for `-state paused` and `-state error`, and an indeterminate bar shows as an empty bar. A desktop with no such dock shows nothing. |
 | Linux, X11 | No: the command keeps the state and gives no error. |
 | Web | No: the command keeps the state and gives no error. |
 | iOS, Android | No: the command keeps the state and gives no error. |
