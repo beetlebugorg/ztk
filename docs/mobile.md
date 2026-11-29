@@ -59,6 +59,13 @@ bind .pad <<TouchEnded>> {release %d}
 - `wm attributes . -zoom 1.5` makes the content of the window larger: the window keeps its pixels, and its size in logical pixels divides by the factor (0.25 to 8). A desktop keeps the value, with no effect.
 - `tk appdata` gives a writable folder for the data of the app, which the file commands reach, or an empty string on a desktop.
 
-## The games of the Toys page
+## An example: the games of the Toys page
 
-A script with the proc `toy_input`, as each game of the [Toys](toys.md) page has, gets the host of the games of ztk after its main script. The host gives `toy_input` the keys of the site (the arrows or W, A, S, and D; Space or Z for A; X for B; Enter for Start). On a phone it turns the screen to landscape, makes the game fill the screen with `-zoom`, and places a d-pad, A, B, and Start in the margins beside the game, where each finger holds its own button. The game keeps its saved state in `toy.save` of `tk appdata`. So each game runs on a phone with no change: `ztk bundle -o Lamplighter.apk --target aarch64-linux-android docs/toys/lamplighter.tcl`.
+The games of the [Toys](toys.md) page run on a phone with no change, through a host written only with the commands of this page: `docs/toys/native/toyhost.tcl`. An app of a game is the game script and the host, with a main script of two lines that sources both (`docs/toys/native/NAME.tcl`):
+
+```sh
+ztk bundle -o Lamplighter.apk --target aarch64-linux-android \
+    docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
+```
+
+The host gives the game the keys of the site. With `tk touchscreen`, it turns the screen to landscape with `-orientation`, makes the game fill the screen with `-zoom` inside `tk insets`, and places a d-pad, A, B, and Start in the margins beside the game, where each finger holds its own button through `<<TouchBegan>>` and `<<TouchEnded>>`. The game keeps its saved state in `toy.save` of `tk appdata`.
