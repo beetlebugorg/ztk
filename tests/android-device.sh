@@ -116,7 +116,7 @@ while [ $# -gt 0 ]; do
 done
 alive=$(adb shell pidof "$pkg" | tr -d '\r' || true)
 applog > "$out/$pkg.log"
-renderer=$(sed -n 's/.*ztk: renderer //p' "$out/$pkg.log" | tail -1)
+renderer=$(sed -n 's/.*: renderer //p' "$out/$pkg.log" | tail -1)
 echo "renderer: ${renderer:-not logged}"
 anr=$(adb logcat -d | tr -d '\r' | grep -c "ANR in $pkg" || true)
 crash=$(grep -c -E 'FATAL|Fatal signal' "$out/$pkg.log" || true)

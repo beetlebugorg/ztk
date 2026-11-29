@@ -18,6 +18,8 @@ pub fn reason() []const u8 {
 pub const Options = struct {
     device_index: ?u32 = null,
     library_name: []const u8 = "libvulkan.so.1",
+    instance_extensions: []const [*:0]const u8 = &.{},
+    swapchain: bool = false,
     validate: bool = false,
 };
 
@@ -26,4 +28,20 @@ pub const Vulkan = struct {
         return error.NoVulkan;
     }
     pub fn deinit(_: *Vulkan) void {}
+    pub fn deviceName(_: *const Vulkan) []const u8 {
+        return "";
+    }
+    pub fn attachAndroid(_: *Vulkan, _: *anyopaque) !void {
+        return error.NoVulkan;
+    }
+    pub fn detach(_: *Vulkan) void {}
+    pub fn attached(_: *const Vulkan) bool {
+        return false;
+    }
+    pub fn turns(_: *const Vulkan) u32 {
+        return 0;
+    }
+    pub fn present(_: *Vulkan, _: anytype, _: anytype) !void {
+        return error.NoVulkan;
+    }
 };

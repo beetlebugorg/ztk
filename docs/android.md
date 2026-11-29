@@ -4,7 +4,7 @@ ztk runs a Tcl and Tk app on Android 10 and later, on arm64 and x86-64. `ztk bun
 
 ## Build the runtime
 
-The runtime is the library `libztk.so` for each target. Its build needs the Android NDK (r28c or later) in `ANDROID_NDK_HOME`:
+The runtime is the library `libztk.so` for each target. Its build needs the Android NDK (r28c or later) in `ANDROID_NDK_HOME`, for bionic and for `glslc` of `shader-tools/`, which compiles the shaders of Vulkan:
 
 ```sh
 export ANDROID_NDK_HOME=$HOME/android/android-ndk-r28c
@@ -26,7 +26,7 @@ The app has the debug key of this computer, made at the first use. A release for
 
 ## What works
 
-- Each widget of Tk and ttk, drawn by the CPU renderer of ztk into the window of the activity, at the density of the screen.
+- Each widget of Tk and ttk, drawn with Vulkan or by the CPU renderer of ztk into the window of the activity, at the density of the screen ([The renderer](#the-renderer)).
 - Touch: the first finger is the pointer, so a tap is a click and a drag is a drag ([On phones](mobile.md)).
 - A hardware keyboard, such as the keyboard of the emulator.
 - The life of the app: `<<AppBackground>>` and `<<AppForeground>>` at Home and at the return, with a full draw after the return.
@@ -37,8 +37,30 @@ The app has the debug key of this computer, made at the first use. A release for
 ## Not yet
 
 - The soft keyboard: the native activity of Android has no text editor, so the keyboard of the screen does not open. A small text input class in the APK comes next (issue #305).
-- The GPU: the runtime draws with the CPU renderer. Vulkan comes later.
-- A run on an arm64 device: the arm64 runtime builds, and the tests ran in the x86-64 emulator.
+- A run on an arm64 device: the arm64 runtime builds, and the tests ran in the x86-64 emulator. So Vulkan has run only on the software Vulkan of the emulator, and the times of [The renderer](#the-renderer) are not the times of a phone.
+
+## The renderer
+
+At the first frame the runtime opens Vulkan: it loads `libvulkan.so` of the system at run time, makes a surface of the window (`VK_KHR_android_surface`) and a swapchain, and draws each frame into it with the shaders of the Vulkan renderer of Linux. It uses the CPU renderer when one of these steps fails: no `libvulkan.so`, no device, no `VK_KHR_swapchain`, no `R8G8B8A8_UNORM` format for the window, or a failed draw later. The log says which renderer draws, and why the CPU renderer draws:
+
+```
+I ztk     : renderer vulkan: llvmpipe (LLVM 21.1.8, 256 bits)
+I ztk     : renderer cpu: Vulkan: NoSwapchain: the window has no R8G8B8A8_UNORM swapchain
+```
+
+The swapchain follows the turn of the display (its `currentTransform`), so the compositor does not turn each frame again: the shaders draw the scene turned, and the swapchain is made again when the size or the turn changes, also for a turn of 180 degrees with no new size. The swapchain and the surface go away when the window goes away (Home, the screen off) and come back with the next window.
+
+A system property forces a renderer at the next start of the app; it needs no new APK:
+
+```sh
+adb shell setprop debug.ztk.renderer cpu      # or vulkan, or auto (the default)
+adb shell setprop debug.ztk.stats 1           # the time of the draw in the log, each 120 frames
+adb shell am force-stop org.example.hello
+```
+
+With `vulkan`, a failure still gives the CPU renderer, and the log has the cause as an error. With `debug.ztk.stats`, the log gets lines such as `frames: vulkan, 120 frames, draw 29.06 ms mean, 38.41 ms most, turns 1`: the time from the start of the draw to the end of the present, with the wait of the GPU.
+
+In the emulator (Android 16, x86-64, 1080x2400), Vulkan is lavapipe of the host (`llvmpipe` in the log), a Vulkan on the CPU, and Tin Moon draws in about 29 ms with Vulkan and 31 ms with the CPU renderer. These times say only that both paths work: a phone with a GPU is the measure.
 
 ## Test in the emulator
 
@@ -49,4 +71,4 @@ zig build android -Dtarget=x86_64-linux-android
 tests/android-app.sh zig-out/bin/ztk x86_64-linux-android
 ```
 
-`tests/android-apk.sh` checks the APK writer alone with a native activity in C.
+`tests/android-apk.sh` checks the APK writer alone with a native activity in C. `tests/android-touch.sh` checks the place of taps and drags on a canvas under the zoom and a turn, and `tests/android-games.sh` plays the games of the Toys page through `tests/android-device.sh`, which also prints the renderer of the app.

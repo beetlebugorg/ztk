@@ -14,9 +14,24 @@
 //! with linear memory that exports as a dma-buf (VK_KHR_external_memory_fd
 //! and VK_EXT_external_memory_dma_buf), for the Wayland backend. The device
 //! enables these extensions only when it has all of them.
+//!
+//! On Android the renderer draws into a swapchain of the surface of the
+//! native window (`attachAndroid`, `present`). The swapchain images are
+//! R8G8B8A8_UNORM, the format of the render pass, so the one pipeline draws
+//! into them. The swapchain has the transform of the display
+//! (`preTransform` = `currentTransform`), so the compositor does not rotate
+//! the frame: the extent has the sides of the display in its natural
+//! orientation, and the push constant `rot` turns the position in the
+//! vertex shader by a quarter turn per step. The fragment shader turns
+//! `gl_FragCoord` back to the point of the scene. With `rot` 0 both shaders
+//! compute what they did before. A new size of the scene,
+//! VK_ERROR_OUT_OF_DATE_KHR, or a new transform after VK_SUBOPTIMAL_KHR
+//! makes a new swapchain.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const builtin = @import("builtin");
+const is_android = builtin.abi.isAndroid();
 const scene_mod = @import("../scene.zig");
 const renderer_mod = @import("renderer.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
@@ -90,12 +105,14 @@ pub const Options = struct {
     library_name: []const u8 = "libvulkan.so.1",
     /// Instance extensions that the backend needs for its surface.
     instance_extensions: []const [*:0]const u8 = &.{},
+    /// The device gets VK_KHR_swapchain, or `init` fails with `error.NoSwapchain`.
+    swapchain: bool = false,
     validate: bool = false,
 };
 
 const GetProc = *const fn (c.VkInstance, [*c]const u8) callconv(.c) c.PFN_vkVoidFunction;
 
-const Error = error{ NoVulkan, VulkanFailed, NoDevice, NoMemoryType, OutOfMemory };
+const Error = error{ NoVulkan, VulkanFailed, NoDevice, NoMemoryType, OutOfMemory, NoSwapchain };
 
 fn check(r: c.VkResult) Error!void {
     if (r != c.VK_SUCCESS) return error.VulkanFailed;
@@ -121,6 +138,11 @@ const InstanceFns = struct {
     vkCreateDebugUtilsMessengerEXT: c.PFN_vkCreateDebugUtilsMessengerEXT = null,
     vkDestroyDebugUtilsMessengerEXT: c.PFN_vkDestroyDebugUtilsMessengerEXT = null,
     vkEnumerateDeviceExtensionProperties: c.PFN_vkEnumerateDeviceExtensionProperties = null,
+    vkDestroySurfaceKHR: c.PFN_vkDestroySurfaceKHR = null,
+    vkGetPhysicalDeviceSurfaceSupportKHR: c.PFN_vkGetPhysicalDeviceSurfaceSupportKHR = null,
+    vkGetPhysicalDeviceSurfaceCapabilitiesKHR: c.PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR = null,
+    vkGetPhysicalDeviceSurfaceFormatsKHR: c.PFN_vkGetPhysicalDeviceSurfaceFormatsKHR = null,
+    vkCreateAndroidSurfaceKHR: if (is_android) c.PFN_vkCreateAndroidSurfaceKHR else ?*const fn () callconv(.c) void = null,
 };
 
 const DeviceFns = struct {
@@ -179,6 +201,38 @@ const DeviceFns = struct {
     vkCmdPipelineBarrier: c.PFN_vkCmdPipelineBarrier = null,
     vkGetImageSubresourceLayout: c.PFN_vkGetImageSubresourceLayout = null,
     vkGetMemoryFdKHR: c.PFN_vkGetMemoryFdKHR = null,
+    vkCreateSwapchainKHR: c.PFN_vkCreateSwapchainKHR = null,
+    vkDestroySwapchainKHR: c.PFN_vkDestroySwapchainKHR = null,
+    vkGetSwapchainImagesKHR: c.PFN_vkGetSwapchainImagesKHR = null,
+    vkAcquireNextImageKHR: c.PFN_vkAcquireNextImageKHR = null,
+    vkQueuePresentKHR: c.PFN_vkQueuePresentKHR = null,
+    vkCreateSemaphore: c.PFN_vkCreateSemaphore = null,
+    vkDestroySemaphore: c.PFN_vkDestroySemaphore = null,
+};
+
+/// The most images of a swapchain that the renderer keeps.
+const max_swap_images = 8;
+
+/// The swapchain of a surface, and an image view, a framebuffer, and a
+/// semaphore of the end of the draw for each image.
+const Swap = struct {
+    surface: c.VkSurfaceKHR = null,
+    chain: c.VkSwapchainKHR = null,
+    /// The size of the scene that the swapchain was made for.
+    scene_w: u32 = 0,
+    scene_h: u32 = 0,
+    extent: c.VkExtent2D = .{ .width = 0, .height = 0 },
+    transform: c.VkSurfaceTransformFlagBitsKHR = c.VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR,
+    /// Quarter turns of the transform: 0 to 3.
+    rot: u32 = 0,
+    count: u32 = 0,
+    images: [max_swap_images]c.VkImage = @splat(null),
+    views: [max_swap_images]c.VkImageView = @splat(null),
+    fbs: [max_swap_images]c.VkFramebuffer = @splat(null),
+    done: [max_swap_images]c.VkSemaphore = @splat(null),
+    acquired: c.VkSemaphore = null,
+    /// The swapchain needs a new build before the next frame.
+    stale: bool = true,
 };
 
 const GlobalFns = struct {
@@ -221,6 +275,11 @@ const Buffer = struct {
 };
 
 const atlas_size: u32 = Atlas.page_size;
+
+/// The push constants of both shaders: the size of the scene, and the
+/// quarter turns of the framebuffer (`quad.vert`, `quad.frag`).
+const Push = extern struct { width: f32, height: f32, rot: u32, pad: u32 = 0 };
+const push_stages = c.VK_SHADER_STAGE_VERTEX_BIT | c.VK_SHADER_STAGE_FRAGMENT_BIT;
 
 pub const Vulkan = struct {
     gpa: std.mem.Allocator,
@@ -268,6 +327,12 @@ pub const Vulkan = struct {
     /// The device has the extensions of `export_exts`.
     export_on: bool = false,
     dedicated_on: bool = false,
+    /// The device has VK_KHR_swapchain (`Options.swapchain`).
+    swapchain_on: bool = false,
+    /// The render pass of a swapchain image: as `render_pass`, with the
+    /// image ready to present at the end.
+    present_pass: c.VkRenderPass = null,
+    swap: Swap = .{},
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Vulkan {
         var lib = Lib.open(opts.library_name) catch return error.NoVulkan;
@@ -283,7 +348,7 @@ pub const Vulkan = struct {
         loadFns(GlobalFns, &v.global, get_proc, null);
         try v.createInstance(opts);
         try v.pickDevice(opts);
-        try v.createDevice();
+        try v.createDevice(opts);
         try v.createSwapIndependent();
         return v;
     }
@@ -299,6 +364,8 @@ pub const Vulkan = struct {
     fn teardown(v: *Vulkan) void {
         if (v.device != null) {
             _ = v.dfn.vkDeviceWaitIdle.?(v.device);
+            v.detach();
+            if (v.present_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.present_pass, null);
             v.destroyBuffer(&v.instances);
             v.destroyBuffer(&v.readback);
             v.destroyBuffer(&v.atlas_staging);
@@ -461,14 +528,24 @@ pub const Vulkan = struct {
         return error.NoDevice;
     }
 
-    fn createDevice(v: *Vulkan) !void {
+    fn createDevice(v: *Vulkan, opts: Options) !void {
         const prio: f32 = 1;
         var qi = zero(c.VkDeviceQueueCreateInfo, c.VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO);
         qi.queueFamilyIndex = v.queue_family;
         qi.queueCount = 1;
         qi.pQueuePriorities = &prio;
-        var exts: [export_exts.len + dedicated_exts.len][*:0]const u8 = undefined;
+        var exts: [export_exts.len + dedicated_exts.len + 1][*:0]const u8 = undefined;
         var n_ext: usize = 0;
+        if (opts.swapchain) {
+            const sw = [_][*:0]const u8{"VK_KHR_swapchain"};
+            if (v.ifn.vkEnumerateDeviceExtensionProperties == null or !v.hasDeviceExts(&sw)) {
+                setReason("{s} has no VK_KHR_swapchain", .{v.deviceName()});
+                return error.NoSwapchain;
+            }
+            exts[n_ext] = sw[0];
+            n_ext += 1;
+            v.swapchain_on = true;
+        }
         if (v.ifn.vkEnumerateDeviceExtensionProperties != null and v.hasDeviceExts(&export_exts)) {
             v.export_on = true;
             for (export_exts) |e| {
@@ -674,6 +751,20 @@ pub const Vulkan = struct {
         rp.subpassCount = 1;
         rp.pSubpasses = &sub;
         try check(v.dfn.vkCreateRenderPass.?(v.device, &rp, null, &v.render_pass));
+        if (v.swapchain_on) {
+            // The same attachment, so the pipeline fits both passes.
+            att.finalLayout = c.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+            // The draw waits for the acquire of the image.
+            var dep = std.mem.zeroes(c.VkSubpassDependency);
+            dep.srcSubpass = c.VK_SUBPASS_EXTERNAL;
+            dep.dstSubpass = 0;
+            dep.srcStageMask = c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+            dep.dstStageMask = c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+            dep.dstAccessMask = c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+            rp.dependencyCount = 1;
+            rp.pDependencies = &dep;
+            try check(v.dfn.vkCreateRenderPass.?(v.device, &rp, null, &v.present_pass));
+        }
 
         // The descriptor set of the atlas: the coverage page at binding 0
         // and the image page at binding 1.
@@ -772,7 +863,7 @@ pub const Vulkan = struct {
         var ds = zero(c.VkPipelineDynamicStateCreateInfo, c.VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO);
         ds.dynamicStateCount = 2;
         ds.pDynamicStates = &dyn;
-        const pcr = c.VkPushConstantRange{ .stageFlags = c.VK_SHADER_STAGE_VERTEX_BIT, .offset = 0, .size = 8 };
+        const pcr = c.VkPushConstantRange{ .stageFlags = push_stages, .offset = 0, .size = @sizeOf(Push) };
         var pl = zero(c.VkPipelineLayoutCreateInfo, c.VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO);
         pl.setLayoutCount = 1;
         pl.pSetLayouts = &v.set_layout;
@@ -975,6 +1066,15 @@ pub const Vulkan = struct {
     /// Draws a scene to the current target.
     pub fn draw(v: *Vulkan, scene: *const Scene, atlas: *const Atlas) !void {
         const t = v.target orelse return error.NoTarget;
+        try v.record(scene, atlas, v.render_pass, t.framebuffer, .{ .width = t.width, .height = t.height }, 0);
+        // An exported image goes to the compositor in the general layout.
+        if (t.fd >= 0) v.barrier(t.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_GENERAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_ACCESS_MEMORY_READ_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+        try v.submitAndWait();
+    }
+
+    /// Begins the command buffer and records the draw of a scene into a
+    /// framebuffer of `extent` pixels, turned by `rot` quarter turns.
+    fn record(v: *Vulkan, scene: *const Scene, atlas: *const Atlas, pass: c.VkRenderPass, fb: c.VkFramebuffer, extent: c.VkExtent2D, rot: u32) !void {
         const n = scene.quads.items.len;
         const need: u64 = @as(u64, n) * @sizeOf(Quad);
         if (need > v.instances.size) {
@@ -989,29 +1089,235 @@ pub const Vulkan = struct {
         v.syncAtlas(atlas);
         var clear = c.VkClearValue{ .color = .{ .float32 = scene.clear } };
         var rb = zero(c.VkRenderPassBeginInfo, c.VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
-        rb.renderPass = v.render_pass;
-        rb.framebuffer = t.framebuffer;
-        rb.renderArea = .{ .offset = .{ .x = 0, .y = 0 }, .extent = .{ .width = t.width, .height = t.height } };
+        rb.renderPass = pass;
+        rb.framebuffer = fb;
+        rb.renderArea = .{ .offset = .{ .x = 0, .y = 0 }, .extent = extent };
         rb.clearValueCount = 1;
         rb.pClearValues = &clear;
         v.dfn.vkCmdBeginRenderPass.?(v.cmd, &rb, c.VK_SUBPASS_CONTENTS_INLINE);
         if (n > 0) {
             v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
-            const viewport = c.VkViewport{ .x = 0, .y = 0, .width = @floatFromInt(t.width), .height = @floatFromInt(t.height), .minDepth = 0, .maxDepth = 1 };
+            const viewport = c.VkViewport{ .x = 0, .y = 0, .width = @floatFromInt(extent.width), .height = @floatFromInt(extent.height), .minDepth = 0, .maxDepth = 1 };
             v.dfn.vkCmdSetViewport.?(v.cmd, 0, 1, &viewport);
-            const sc = c.VkRect2D{ .offset = .{ .x = 0, .y = 0 }, .extent = .{ .width = t.width, .height = t.height } };
+            const sc = c.VkRect2D{ .offset = .{ .x = 0, .y = 0 }, .extent = extent };
             v.dfn.vkCmdSetScissor.?(v.cmd, 0, 1, &sc);
             v.dfn.vkCmdBindDescriptorSets.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipe_layout, 0, 1, &v.desc_set, 0, null);
             const offset: u64 = 0;
             v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
-            const size = [2]f32{ @floatFromInt(t.width), @floatFromInt(t.height) };
-            v.dfn.vkCmdPushConstants.?(v.cmd, v.pipe_layout, c.VK_SHADER_STAGE_VERTEX_BIT, 0, 8, &size);
+            // The size of the scene: the extent with the turn taken back.
+            const odd = rot & 1 == 1;
+            const push = Push{
+                .width = @floatFromInt(if (odd) extent.height else extent.width),
+                .height = @floatFromInt(if (odd) extent.width else extent.height),
+                .rot = rot,
+            };
+            v.dfn.vkCmdPushConstants.?(v.cmd, v.pipe_layout, push_stages, 0, @sizeOf(Push), &push);
             v.dfn.vkCmdDraw.?(v.cmd, 4, @intCast(n), 0, 0);
         }
         v.dfn.vkCmdEndRenderPass.?(v.cmd);
-        // An exported image goes to the compositor in the general layout.
-        if (t.fd >= 0) v.barrier(t.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_GENERAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_ACCESS_MEMORY_READ_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
-        try v.submitAndWait();
+    }
+
+    // ---- A swapchain of an Android window ----
+
+    /// Makes the surface of an ANativeWindow. The swapchain comes with the
+    /// next `present`. The window must stay alive until `detach`.
+    pub fn attachAndroid(v: *Vulkan, window: *anyopaque) !void {
+        if (!is_android) return error.NoSwapchain;
+        v.detach();
+        const create = v.ifn.vkCreateAndroidSurfaceKHR orelse {
+            setReason("the loader has no vkCreateAndroidSurfaceKHR", .{});
+            return error.NoSwapchain;
+        };
+        var ci = zero(c.VkAndroidSurfaceCreateInfoKHR, c.VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR);
+        ci.window = @ptrCast(window);
+        try check(create(v.instance_h, &ci, null, &v.swap.surface));
+        errdefer v.detach();
+        var ok: c.VkBool32 = 0;
+        try check(v.ifn.vkGetPhysicalDeviceSurfaceSupportKHR.?(v.phys, v.queue_family, v.swap.surface, &ok));
+        if (ok == 0) {
+            setReason("the queue of {s} cannot present to the window", .{v.deviceName()});
+            return error.NoSwapchain;
+        }
+        // The pipeline draws R8G8B8A8_UNORM.
+        var n: u32 = 0;
+        try check(v.ifn.vkGetPhysicalDeviceSurfaceFormatsKHR.?(v.phys, v.swap.surface, &n, null));
+        var formats: [32]c.VkSurfaceFormatKHR = undefined;
+        n = @min(n, formats.len);
+        const r = v.ifn.vkGetPhysicalDeviceSurfaceFormatsKHR.?(v.phys, v.swap.surface, &n, &formats);
+        if (r != c.VK_SUCCESS and r != c.VK_INCOMPLETE) return error.VulkanFailed;
+        for (formats[0..n]) |f| {
+            if (f.format == c.VK_FORMAT_R8G8B8A8_UNORM) break;
+        } else {
+            setReason("the window has no R8G8B8A8_UNORM swapchain", .{});
+            return error.NoSwapchain;
+        }
+        var si = zero(c.VkSemaphoreCreateInfo, c.VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO);
+        try check(v.dfn.vkCreateSemaphore.?(v.device, &si, null, &v.swap.acquired));
+        v.swap.stale = true;
+    }
+
+    /// Frees the swapchain and the surface: before the window goes away.
+    pub fn detach(v: *Vulkan) void {
+        if (v.device == null) return;
+        if (v.swap.surface == null and v.swap.chain == null) return;
+        _ = v.dfn.vkDeviceWaitIdle.?(v.device);
+        v.freeImages();
+        if (v.swap.chain != null) v.dfn.vkDestroySwapchainKHR.?(v.device, v.swap.chain, null);
+        if (v.swap.acquired != null) v.dfn.vkDestroySemaphore.?(v.device, v.swap.acquired, null);
+        if (v.swap.surface != null) v.ifn.vkDestroySurfaceKHR.?(v.instance_h, v.swap.surface, null);
+        v.swap = .{};
+    }
+
+    /// The surface of a window is there (`attachAndroid`).
+    pub fn attached(v: *const Vulkan) bool {
+        return v.swap.surface != null;
+    }
+
+    /// The quarter turns of the swapchain: 0 for none.
+    pub fn turns(v: *const Vulkan) u32 {
+        return v.swap.rot;
+    }
+
+    fn freeImages(v: *Vulkan) void {
+        for (0..v.swap.count) |i| {
+            if (v.swap.fbs[i] != null) v.dfn.vkDestroyFramebuffer.?(v.device, v.swap.fbs[i], null);
+            if (v.swap.views[i] != null) v.dfn.vkDestroyImageView.?(v.device, v.swap.views[i], null);
+            if (v.swap.done[i] != null) v.dfn.vkDestroySemaphore.?(v.device, v.swap.done[i], null);
+            v.swap.fbs[i] = null;
+            v.swap.views[i] = null;
+            v.swap.done[i] = null;
+        }
+        v.swap.count = 0;
+    }
+
+    fn turnsOf(t: c.VkSurfaceTransformFlagBitsKHR) ?u32 {
+        return switch (t) {
+            c.VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR => 0,
+            c.VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR => 1,
+            c.VK_SURFACE_TRANSFORM_ROTATE_180_BIT_KHR => 2,
+            c.VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR => 3,
+            else => null,
+        };
+    }
+
+    /// Makes the swapchain for a scene of `w` x `h` pixels, in place of the old one.
+    fn build(v: *Vulkan, w: u32, h: u32) !void {
+        _ = v.dfn.vkDeviceWaitIdle.?(v.device);
+        var caps: c.VkSurfaceCapabilitiesKHR = undefined;
+        try check(v.ifn.vkGetPhysicalDeviceSurfaceCapabilitiesKHR.?(v.phys, v.swap.surface, &caps));
+        // The transform of the display, or none when it mirrors.
+        var transform: c.VkSurfaceTransformFlagBitsKHR = caps.currentTransform;
+        var rot = turnsOf(transform) orelse 0;
+        if (turnsOf(transform) == null or caps.supportedTransforms & transform == 0) {
+            transform = c.VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+            rot = 0;
+        }
+        const odd = rot & 1 == 1;
+        var extent = c.VkExtent2D{ .width = if (odd) h else w, .height = if (odd) w else h };
+        extent.width = std.math.clamp(extent.width, caps.minImageExtent.width, @max(caps.minImageExtent.width, caps.maxImageExtent.width));
+        extent.height = std.math.clamp(extent.height, caps.minImageExtent.height, @max(caps.minImageExtent.height, caps.maxImageExtent.height));
+        var count = caps.minImageCount + 1;
+        if (caps.maxImageCount > 0) count = @min(count, caps.maxImageCount);
+        count = @min(count, max_swap_images);
+        // Android often has only INHERIT.
+        var alpha: c.VkCompositeAlphaFlagBitsKHR = c.VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+        for ([_]c.VkCompositeAlphaFlagBitsKHR{ c.VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, c.VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR, c.VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR, c.VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR }) |a| {
+            if (caps.supportedCompositeAlpha & a != 0) {
+                alpha = a;
+                break;
+            }
+        }
+        var ci = zero(c.VkSwapchainCreateInfoKHR, c.VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR);
+        ci.surface = v.swap.surface;
+        ci.minImageCount = count;
+        ci.imageFormat = c.VK_FORMAT_R8G8B8A8_UNORM;
+        ci.imageColorSpace = c.VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+        ci.imageExtent = extent;
+        ci.imageArrayLayers = 1;
+        ci.imageUsage = c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        ci.imageSharingMode = c.VK_SHARING_MODE_EXCLUSIVE;
+        ci.preTransform = transform;
+        ci.compositeAlpha = alpha;
+        ci.presentMode = c.VK_PRESENT_MODE_FIFO_KHR;
+        ci.clipped = 1;
+        ci.oldSwapchain = v.swap.chain;
+        var chain: c.VkSwapchainKHR = null;
+        try check(v.dfn.vkCreateSwapchainKHR.?(v.device, &ci, null, &chain));
+        v.freeImages();
+        if (v.swap.chain != null) v.dfn.vkDestroySwapchainKHR.?(v.device, v.swap.chain, null);
+        v.swap.chain = chain;
+        var n: u32 = 0;
+        try check(v.dfn.vkGetSwapchainImagesKHR.?(v.device, chain, &n, null));
+        n = @min(n, max_swap_images);
+        const r = v.dfn.vkGetSwapchainImagesKHR.?(v.device, chain, &n, &v.swap.images);
+        if (r != c.VK_SUCCESS and r != c.VK_INCOMPLETE) return error.VulkanFailed;
+        v.swap.count = n;
+        for (0..n) |i| {
+            v.swap.views[i] = try v.createView(v.swap.images[i], c.VK_FORMAT_R8G8B8A8_UNORM);
+            var fi = zero(c.VkFramebufferCreateInfo, c.VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO);
+            fi.renderPass = v.present_pass;
+            fi.attachmentCount = 1;
+            fi.pAttachments = &v.swap.views[i];
+            fi.width = extent.width;
+            fi.height = extent.height;
+            fi.layers = 1;
+            try check(v.dfn.vkCreateFramebuffer.?(v.device, &fi, null, &v.swap.fbs[i]));
+            var si = zero(c.VkSemaphoreCreateInfo, c.VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO);
+            try check(v.dfn.vkCreateSemaphore.?(v.device, &si, null, &v.swap.done[i]));
+        }
+        v.swap.extent = extent;
+        v.swap.transform = transform;
+        v.swap.rot = rot;
+        v.swap.scene_w = w;
+        v.swap.scene_h = h;
+        v.swap.stale = false;
+    }
+
+    /// Draws a scene into the next image of the swapchain and presents it.
+    /// It makes the swapchain first when it is stale or the scene has a new
+    /// size. It waits for the queue, as `draw` does.
+    pub fn present(v: *Vulkan, scene: *const Scene, atlas: *const Atlas) !void {
+        if (v.swap.surface == null) return error.NoSwapchain;
+        var tries: u32 = 0;
+        while (true) : (tries += 1) {
+            if (v.swap.stale or v.swap.scene_w != scene.width or v.swap.scene_h != scene.height) try v.build(scene.width, scene.height);
+            var index: u32 = 0;
+            const ar = v.dfn.vkAcquireNextImageKHR.?(v.device, v.swap.chain, std.math.maxInt(u64), v.swap.acquired, null, &index);
+            if (ar == c.VK_ERROR_OUT_OF_DATE_KHR and tries < 2) {
+                v.swap.stale = true;
+                continue;
+            }
+            if (ar != c.VK_SUCCESS and ar != c.VK_SUBOPTIMAL_KHR) return error.VulkanFailed;
+            try v.record(scene, atlas, v.present_pass, v.swap.fbs[index], v.swap.extent, v.swap.rot);
+            try check(v.dfn.vkEndCommandBuffer.?(v.cmd));
+            const wait_stage: c.VkPipelineStageFlags = c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+            var si = zero(c.VkSubmitInfo, c.VK_STRUCTURE_TYPE_SUBMIT_INFO);
+            si.waitSemaphoreCount = 1;
+            si.pWaitSemaphores = &v.swap.acquired;
+            si.pWaitDstStageMask = &wait_stage;
+            si.commandBufferCount = 1;
+            si.pCommandBuffers = &v.cmd;
+            si.signalSemaphoreCount = 1;
+            si.pSignalSemaphores = &v.swap.done[index];
+            try check(v.dfn.vkQueueSubmit.?(v.queue, 1, &si, null));
+            var pi = zero(c.VkPresentInfoKHR, c.VK_STRUCTURE_TYPE_PRESENT_INFO_KHR);
+            pi.waitSemaphoreCount = 1;
+            pi.pWaitSemaphores = &v.swap.done[index];
+            pi.swapchainCount = 1;
+            pi.pSwapchains = &v.swap.chain;
+            pi.pImageIndices = &index;
+            const pr = v.dfn.vkQueuePresentKHR.?(v.queue, &pi);
+            try check(v.dfn.vkQueueWaitIdle.?(v.queue));
+            if (pr == c.VK_ERROR_OUT_OF_DATE_KHR) {
+                v.swap.stale = true;
+            } else if (pr == c.VK_SUBOPTIMAL_KHR or ar == c.VK_SUBOPTIMAL_KHR) {
+                // A turn of the display by 180 degrees keeps the size: a
+                // new transform needs a new swapchain.
+                var caps: c.VkSurfaceCapabilitiesKHR = undefined;
+                if (v.ifn.vkGetPhysicalDeviceSurfaceCapabilitiesKHR.?(v.phys, v.swap.surface, &caps) == c.VK_SUCCESS and caps.currentTransform != v.swap.transform) v.swap.stale = true;
+            } else if (pr != c.VK_SUCCESS) return error.VulkanFailed;
+            return;
+        }
     }
 
     /// Copies the pixels of an offscreen target to an image of the same size.
