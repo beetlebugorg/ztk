@@ -45,7 +45,7 @@ The tray is on Windows (the notification area), macOS (the menu bar), and Linux 
 | `taskbar` | [`ztk::taskbar`](taskbar.md) reaches the taskbar or Dock button of the app. |
 | `recent` | [`ztk::recent`](taskbar.md#ztkrecent) reaches the recent documents of the system. |
 | `native-menus` | Menus show as menus of the system. |
-| `mac` | The [`ztk::mac::` commands](../macos.md#direct-apis-of-macos) work. |
+| `mac` | The [`ztk::mac::` commands](../platforms/macos/features.md) work. |
 | `win` | The [`ztk::win::` commands](win.md) work. |
 
 ## Errors

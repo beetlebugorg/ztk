@@ -80,3 +80,26 @@ The games of the Toys page: make the app as `docs/mobile.md` shows, for example 
 | `OS-toy-tinmoon.png` | Tin Moon |
 
 The iOS pictures of `docs/ios.md` before the tabs Tree and Canvas were added show the tabs General and About only. Take them again with this script.
+
+## The pictures of the features of macOS
+
+`docs/platforms/macos/features.md` names these pictures. Run the script of the section on a Mac, and take a picture of the part of the screen that the second column names, in the light and the dark appearance.
+
+| File | Section of features.md | What to capture |
+|---|---|---|
+| `macos-dock-light.png` | The Dock icon | The Dock icon after `ztk::taskbar badge 3` and `ztk::taskbar progress 0.4`, with the icons next to it. |
+| `macos-dockmenu-light.png` | The menu of the Dock icon | The open menu of the Dock icon, with New Window and Pause Sync. |
+| `macos-tray-light.png` | An icon in the menu bar | The right part of the menu bar with the icon and its open menu. |
+| `macos-dialog-sheet-light.png` | The dialogs of macOS | The window with the open panel as a sheet, after a click on "Open...". |
+| `macos-dialog-alert-light.png` | The dialogs of macOS | The window with the alert as a sheet, after a click on "Delete...". |
+| `macos-tabs-light.png` | Window tabs | The window with two tabs, from the script of the section with `-mode preferred`. |
+
+## Add a picture to a page
+
+A page names a picture with one line:
+
+```
+<!-- figure: NAME | ALT TEXT | CAPTION -->
+```
+
+The build shows `docs/site/shots/NAME-light.png`, with `NAME-dark.png` in the dark scheme, or `NAME.png` in both schemes. It shows the picture at half its size in pixels, so take each picture at the scale 2. With no file, the line shows nothing. So add the files, and the pages show them at the next build with no edit. The pages of macOS already have the line of each macOS file of this page.

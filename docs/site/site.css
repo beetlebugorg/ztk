@@ -208,6 +208,9 @@ img, svg { max-width: 100%; }
 .sidebar h2, .sidebar summary { font: 600 12px/1 var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); margin: 24px 0 8px; }
 .sidebar h2:first-child { margin-top: 0; }
 .sidebar summary { cursor: pointer; list-style-position: outside; }
+/* A section of a part, such as Platforms/macOS (tools/build-docs.py). */
+.sidebar details.sub > summary { font: 600 15px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--text-2); margin: 2px 0; padding: 5px 10px; }
+.sidebar details.sub a.item { padding-left: 24px; }
 .sidebar a.item { display: block; padding: 5px 10px; margin: 1px 0; border-radius: 8px; color: var(--text-2); text-decoration: none; line-height: 1.4; }
 .sidebar a.item:hover { color: var(--text); background: var(--bg-soft); }
 .sidebar a.item[aria-current] { color: var(--accent-strong); background: var(--accent-soft); font-weight: 600; }
@@ -325,6 +328,11 @@ figure.chart { margin: 0; }
   .shot .frame { min-height: 0; padding: 20px 16px; }
 }
 .prose img { display: block; max-width: min(100%, 480px); height: auto; margin: 8px 0 20px; border-radius: 10px; border: 1px solid var(--line); }
+/* A picture of a platform page (<!-- figure: -->): half its pixels, never wider than the text. */
+.prose .pfig { margin: 16px 0 28px; }
+.prose .pfig img { max-width: 100%; height: auto; margin: 0; }
+.prose .pfig.tall img { max-height: 560px; width: auto; }
+.prose .pfig figcaption { margin-top: 8px; font-size: 14px; color: var(--text-2); line-height: 1.5; }
 .prose td img { max-height: 480px; width: auto; margin: 4px 0; }
 
 /* Live snippets (assets/live.js): the code as an editor next to the running window. */

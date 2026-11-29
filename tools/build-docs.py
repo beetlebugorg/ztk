@@ -22,6 +22,17 @@ A marker can have `title: TEXT;` before `shot:`, for the overview grid.
 The line `<!-- widget-grid -->` in docs/widgets/README.md becomes a grid
 with a card for each widget snippet of the widget pages.
 
+A line `<!-- figure: NAME | ALT | CAPTION -->` is a picture of a
+platform page: docs/site/shots/NAME-light.png with NAME-dark.png for the
+dark scheme, or NAME.png in both schemes. The build shows the picture at
+half its size in pixels, with the caption under it. With no such file,
+the line shows nothing, so a page can name a picture before the picture
+exists (docs/dev/platform-shots.md).
+
+A sidebar group of the form `PART/NAME`, such as `Platforms/macOS`, is a
+section of PART: the sidebar shows PART once, and each section under it
+closed, except the section of the page.
+
 The lines `<!-- tabs -->`, `<!-- tab: NAME -->`, and `<!-- end tabs -->`
 make a tab group, for example one tab for each language. The reader
 selects a tab, and assets/tabs.js selects the tab of the same name in
@@ -81,6 +92,13 @@ PAGES = [
     ("docs/apps.md", "apps/", "Start", "Runs on ztk"),
     ("docs/python-tkinter.md", "python-tkinter/", "Start", "Python tkinter"),
     ("docs/wasm-apps.md", "wasm-apps/", "Start", "Rust, Go, or JavaScript"),
+    ("docs/platforms/macos/README.md", "platforms/macos/", "Platforms/macOS", "Overview"),
+    ("docs/platforms/macos/install.md", "platforms/macos/install/", "Platforms/macOS", "Install"),
+    ("docs/platforms/macos/develop.md", "platforms/macos/develop/", "Platforms/macOS", "Develop"),
+    ("docs/platforms/macos/widgets.md", "platforms/macos/widgets/", "Platforms/macOS", "Widgets"),
+    ("docs/platforms/macos/menus.md", "platforms/macos/menus/", "Platforms/macOS", "Menus"),
+    ("docs/platforms/macos/features.md", "platforms/macos/features/", "Platforms/macOS", "macOS features"),
+    ("docs/platforms/macos/limits.md", "platforms/macos/limits/", "Platforms/macOS", "Limits"),
     ("docs/widgets/README.md", "widgets/", "Widgets", "All widgets"),
     ("docs/toys.md", "toys/", "Widgets", "Toys"),
     ("docs/build/lamplighter.md", "toys/lamplighter/", "Widgets", "Lamplighter: the design"),
@@ -110,7 +128,6 @@ PAGES = [
     ("docs/mobile.md", "mobile/", "Guide", "On phones"),
     ("docs/android.md", "android/", "Guide", "On Android"),
     ("docs/ios.md", "ios/", "Guide", "On iOS"),
-    ("docs/macos.md", "macos/", "Guide", "On macOS"),
     ("docs/embedding.md", "embedding/", "Guide", "Embed in Zig"),
     ("SECURITY.md", "security/", "Guide", "Security model"),
     ("docs/commands/README.md", "commands/", "Commands", "All ztk:: commands"),
@@ -140,6 +157,7 @@ REDIRECTS = {
     "tasks/": f"{REPO}/blob/main/docs/dev/tasks/README.md",
     "stage2-tasks/": f"{REPO}/blob/main/docs/dev/stage2-tasks/README.md",
     "toys/backspin/": "toys/",
+    "macos/": "platforms/macos/",
 }
 for folder in ("tasks", "stage2-tasks"):
     for task in sorted((ROOT / "docs/dev" / folder).glob("[0-9]*.md")):
@@ -262,6 +280,13 @@ class Build:
                              f'<div class="st-view">{fig}<div class="st-mark" aria-hidden="true"><span></span></div></div>'
                              f'</section><script type="module" src="{root}assets/stage.js"></script>'
                              f'<script type="module" src="{root}assets/showcase.js"></script>\n')
+                continue
+            m = re.match(r"^<!-- figure: ([a-z0-9-]+) \| (.+?) \| (.+) -->$", t.content.strip()) if t.type == "inline" else None
+            if m:
+                tokens[i - 1].type = tokens[i + 1].type = "html_block"
+                tokens[i - 1].content, tokens[i + 1].content = "", ""
+                t.type, t.children = "html_block", None
+                t.content = self.figure(page, *m.groups())
                 continue
             if t.type == "inline" and t.content.strip() == "<!-- widget-grid -->":
                 tokens[i - 1].type = tokens[i + 1].type = "html_block"
@@ -394,6 +419,22 @@ class Build:
         kind = "tree" if (ROOT / target).is_dir() else "blob"
         return f"{REPO}/{kind}/main/{target}" + (f"#{frag}" if frag else "")
 
+    def figure(self, page, name, alt, caption):
+        """A picture of a platform page in the light and the dark scheme,
+        or an empty string when docs/site/shots has no file of NAME."""
+        shots, root = SITE_DIR / "shots", rel(page, "") + "assets/shots/"
+        light = next((f for f in (f"{name}-light.png", f"{name}.png") if (shots / f).is_file()), None)
+        if light is None:
+            return ""
+        head = (shots / light).read_bytes()[:24]
+        w, h = int.from_bytes(head[16:20], "big") // 2, int.from_bytes(head[20:24], "big") // 2
+        dark = f"{name}-dark.png" if (shots / f"{name}-dark.png").is_file() else None
+        source = f'<source srcset="{root}{dark}" media="(prefers-color-scheme: dark)">' if dark else ""
+        tall = " tall" if h > w else ""
+        return (f'<figure class="pfig{tall}"><picture>{source}<img src="{root}{light}" width="{w}" height="{h}" '
+                f'alt="{html.escape(alt)}" loading="lazy"></picture>'
+                f'<figcaption>{self.md.renderInline(caption)}</figcaption></figure>\n')
+
     @staticmethod
     def image(src, page, href):
         """Gives the URL of an image of a Markdown page. The build copies
@@ -510,23 +551,29 @@ class Build:
                 f'<div class="ld-err" role="status" hidden></div></figure>\n')
 
     def nav(self, page):
-        out, group = [], None
+        out, group, part = [], None, None
         # A page of the reference (refdoc.tcl) is in the group of widgets/.
         home = "widgets/" if page.startswith("reference/") else page
         active = next(section for _, other, section, _ in PAGES if other == home)
         for _, other, section, label in PAGES:
             if section != group:
-                if group in FOLDED:
+                if group in FOLDED or "/" in (group or ""):
                     out.append("</details>")
-                if section in FOLDED:
+                head, _, sub = section.partition("/")
+                if sub:
+                    if head != part:
+                        out.append(f"<h2>{html.escape(head)}</h2>")
+                    state = " open" if section == active else ""
+                    out.append(f'<details class="sub"{state}><summary>{html.escape(sub)}</summary>')
+                elif section in FOLDED:
                     state = " open" if section == active else ""
                     out.append(f"<details{state}><summary>{html.escape(section)}</summary>")
                 else:
                     out.append(f"<h2>{html.escape(section)}</h2>")
-                group = section
+                group, part = section, head
             current = ' aria-current="page"' if other == page else ""
             out.append(f'<a class="item" href="{rel(page, other)}"{current}>{html.escape(label)}</a>')
-        if group in FOLDED:
+        if group in FOLDED or "/" in (group or ""):
             out.append("</details>")
         out.append("<h2>Source</h2>")
         out.append(f'<a class="item" href="{REPO}">GitHub</a>')
@@ -635,7 +682,7 @@ class Build:
             if section == "References":
                 continue
             if section != group:
-                lines.append(f"\n## {section}\n\n")
+                lines.append(f"\n## {section.replace('/', ': ')}\n\n")
                 group = section
             lines.append(f"- [{label}]({SITE}{page})\n")
             full.append(f"\n\n<!-- {SITE}{page} -->\n\n" + (ROOT / src).read_text(encoding="utf-8"))

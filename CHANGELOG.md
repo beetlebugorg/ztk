@@ -40,7 +40,7 @@ The first beta of ztk 1.0. ztk adds native clients for Wayland and X11 with no C
 - Adds drops of files and text from other apps (`tkdnd::drop_target`) and drags to them (`ztk::dnd drag`) on Windows, macOS, and Wayland. See [ztk::dnd](docs/commands/dnd.md).
 - Adds `ztk::tray` on Windows, macOS, and Linux (StatusNotifierItem), and `ztk::has`. See [ztk::tray](docs/commands/tray.md).
 - Adds `ztk::taskbar` (Windows and macOS), `ztk::recent`, and `ztk::hotkey` (Windows). See [ztk::taskbar](docs/commands/taskbar.md).
-- Adds `ztk::win::backdrop`, `ztk::win::jumplist`, and `ztk::win::thumbbar`, and `ztk::mac::dockmenu` and `ztk::mac::tabbing`. See [ztk::win](docs/commands/win.md) and [On macOS](docs/macos.md).
+- Adds `ztk::win::backdrop`, `ztk::win::jumplist`, and `ztk::win::thumbbar`, and `ztk::mac::dockmenu` and `ztk::mac::tabbing`. See [ztk::win](docs/commands/win.md) and [macOS features](docs/platforms/macos/features.md).
 - Adds the native look of each platform: Core Text with SF Pro, the native message box, color dialog, and file dialogs on macOS; DirectWrite with Segoe UI Variable, the Fluent controls of WinUI 3, the title bar in the scheme of the app, and the native dialogs on Windows; the `FileChooser` portal on Linux.
 - Adds `wm attributes -fullscreen` and `-topmost`, and follows the less-motion setting of the system, on macOS, Windows, and Wayland.
 - Adds `ztk bundle --target` for each platform from any host: a signed macOS app folder with `-o Name.app`, a Windows program with its icon, manifest, and version info, and a Linux program with a desktop entry. `ZTK_HEADLESS=1` runs a bundled app with no display.
