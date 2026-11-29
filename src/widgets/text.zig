@@ -97,6 +97,7 @@ pub const specs = [_]Spec{
 pub const class: widget.Class = .{
     .command = "text",
     .tk_class = "Text",
+    .clips_children = true,
     .role = "text area",
     .focusable = true,
     .specs = &specs,

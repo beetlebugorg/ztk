@@ -762,10 +762,19 @@ pub const App = struct {
         }
     }
 
+    /// Paints a widget and its children. The children are clipped to the
+    /// box of the widget, as a window of Tk is. A focus outline or a shadow
+    /// (`paint.overflow`) is drawn outside the box of its widget, so a
+    /// child gets the box grown by the reach of its subtree (`reach`),
+    /// inside the clip of the widget itself: the outline of an entry flush
+    /// with the edge of its frame shows on each side, also when that frame
+    /// is flush with its own parent. A class whose children scroll with its
+    /// content (`clips_children`) keeps each child inside its box.
     fn paintNode(app: *App, w: *widget.Widget, b: *scene_mod.Builder) anyerror!void {
         if (!w.mapped) return;
         b.pushOffset(w.geom.x, w.geom.y);
         defer b.popOffset();
+        const outer = b.clip;
         const ov = paint.overflow(&w.style);
         b.pushClip(.{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
         defer b.popClip();
@@ -773,8 +782,31 @@ pub const App = struct {
         b.pushClip(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
         defer b.popClip();
         // A child toplevel has its own window and its own scene.
-        for (w.children.items) |c| if (!c.isToplevel()) try app.paintNode(c, b);
+        for (w.children.items) |c| if (!c.isToplevel()) {
+            const cov = if (w.class.clips_children) 0 else reach(c);
+            if (cov == 0) {
+                try app.paintNode(c, b);
+                continue;
+            }
+            b.pushClipIn(outer, .{ .x = -cov, .y = -cov, .w = w.geom.w + 2 * cov, .h = w.geom.h + 2 * cov });
+            defer b.popClip();
+            try app.paintNode(c, b);
+        };
         if (w.class.overlay) |f| try f(w, b);
+    }
+
+    /// How far the focus outline or the shadow of a widget or of one of its
+    /// descendants can reach out of the box of the widget, in logical
+    /// pixels. A descendant inside a class with `clips_children` stays in
+    /// its box.
+    fn reach(w: *const widget.Widget) i32 {
+        if (!w.mapped) return 0;
+        var r = paint.overflow(&w.style);
+        if (w.class.clips_children) return r;
+        for (w.children.items) |c| if (!c.isToplevel()) {
+            r = @max(r, reach(c));
+        };
+        return r;
     }
 
     /// Paints the quads of one widget. A widget with an animation of its

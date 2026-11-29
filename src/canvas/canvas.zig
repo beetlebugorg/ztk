@@ -89,6 +89,7 @@ const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, 
 pub const class: widget.Class = .{
     .command = "canvas",
     .tk_class = "Canvas",
+    .clips_children = true,
     .role = "canvas",
     .specs = &specs,
     .init = init,

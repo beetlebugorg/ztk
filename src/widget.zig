@@ -240,6 +240,10 @@ pub const Class = struct {
     /// "Frame"
     tk_class: []const u8,
     is_toplevel: bool = false,
+    /// True for a class whose children scroll with its content, such as the
+    /// window items of a canvas: each child stays inside the box of the
+    /// widget, with its focus outline and its shadow (`App.paintNode`).
+    clips_children: bool = false,
     focusable: bool = false,
     init: ?*const fn (w: *Widget) anyerror!void = null,
     deinit: ?*const fn (w: *Widget) void = null,
