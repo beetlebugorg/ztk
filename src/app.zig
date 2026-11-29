@@ -601,6 +601,7 @@ pub const App = struct {
             // size of text of the system. A size in a -font value stays.
             app.font_scale = scale;
             app.env.root_font_size = @floatCast(13 * scale);
+            app.env.font_scale = @floatCast(scale);
             app.styles.generation +%= 1;
             if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
             for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });

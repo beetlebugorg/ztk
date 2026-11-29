@@ -90,11 +90,12 @@ These times are times of the Mac. The Simulator draws Metal with the GPU of the 
 | The CPU renderer as the fallback of Metal, `ZTK_RENDERER`, `ZTK_STATS` | done ([The renderer](#the-renderer)) |
 | The frame clock (`CADisplayLink`) | done |
 | Each finger as a `touch` event, and the first finger as button 1 in the core | done. `tests/ios-sim.sh` taps a button three times through `ZTK_TEST_TAPS`, because `simctl` has no command for a touch. |
-| The scene states as `lifecycle` events | done |
-| The safe area as `insets` events (`tk insets`) | done |
-| The font scale of Dynamic Type | done |
-| The light or dark appearance at the start | done |
+| The scene states as `lifecycle` events | done. `tests/ios-robust.sh` brings the Settings app to the front and back, and checks `<<AppBackground>>` and `<<AppForeground>>`. |
+| The safe area as `insets` events (`tk insets`), and the size after each turn | done. `tests/ios-robust.sh` turns the app to landscape and back to portrait, and checks the size and the insets after each turn. |
+| The font scale of Dynamic Type, at the start and at each change | done. A `font-size` of a theme in px or pt grows with it. `tests/ios-robust.sh` sets the size of text of the simulator to `extra-extra-large` and checks that a label grows. |
+| The light or dark appearance, at the start and at each change | done. `tests/ios-robust.sh` checks `ztk::style scheme` after `simctl ui appearance dark`. |
 | No draws in the background | done |
+| A memory warning as `<<LowMemory>>` | done. `tests/ios-robust.sh` writes the file of `SIMULATOR_MEMORY_WARNINGS`, which libdispatch of the simulator watches, and the app must still run at the end. |
 | The soft keyboard and text input (`UITextInput`, `textContext`) | next |
 | `wm attributes -orientation` and `-zoom`, `tk touchscreen`, and `tk appdata` | done. `tests/ios-sim.sh` taps a canvas in landscape at a zoom of 2 and checks the point of the finger, the press, and the release. |
 | The files of an app in a writable folder: `ztk bundle` lists them in `ztk.files`, and the program copies them to `Library/Application Support/app`, the folder of `tk appdata`, at each start | done |

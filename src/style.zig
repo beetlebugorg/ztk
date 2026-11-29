@@ -146,6 +146,10 @@ pub const Env = struct {
     dark: bool = false,
     platform: []const u8 = "linux",
     root_font_size: f32 = 13,
+    /// The size of text of the system (Dynamic Type, the font scale of
+    /// Android). A `font-size` in px or pt grows with it, so the text of a
+    /// theme follows the system.
+    font_scale: f32 = 1,
 };
 
 const Sheet = struct {
@@ -889,6 +893,7 @@ const Ctx = struct {
                 st.font.size = switch (l.unit) {
                     .em => l.value * base,
                     .percent => l.value / 100 * base,
+                    .px, .pt => c.lengthPx(l, base) * c.env.font_scale,
                     else => c.lengthPx(l, base),
                 };
             },

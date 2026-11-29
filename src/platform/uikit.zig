@@ -27,7 +27,8 @@
 //! window draws no frame, because the system stops an app that sends
 //! work to the GPU there. The `safeAreaInsets` of the view give `insets`
 //! events, and `appearance` gives the dark mode and the font scale of
-//! Dynamic Type (`UIFontMetrics`).
+//! Dynamic Type (`UIFontMetrics`) from the traits of the first window.
+//! `traitCollectionDidChange:` of the view gives an `appearance` event.
 //!
 //! `setZoom` multiplies the density: the scale of the window is the scale
 //! of the screen times the zoom, and the logical size, the points of the
@@ -385,14 +386,20 @@ pub const UIKit = struct {
         return loop.system_clock.now(null);
     }
 
-    fn vAppearance(_: *anyopaque) plat.Appearance {
-        const traits = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UITraitCollection").?, "currentTraitCollection", .{});
+    fn vAppearance(ptr: *anyopaque) plat.Appearance {
+        // The traits of the first window, which follow the changes of the
+        // system; before a window, the current traits.
+        const a = self(ptr);
+        const traits = if (a.wins.items.len > 0)
+            objc.call(fn (Id, Sel) callconv(.c) Id, a.wins.items[0].view, "traitCollection", .{})
+        else
+            objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UITraitCollection").?, "currentTraitCollection", .{});
         // UIUserInterfaceStyleDark is 2.
         const style = objc.call(fn (Id, Sel) callconv(.c) isize, traits, "userInterfaceStyle", .{});
         // The scale of Dynamic Type: the size of 17 points, the body size
         // of iOS, at the text size that the user chose, over 17.
         const metrics = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIFontMetrics").?, "defaultMetrics", .{});
-        const scaled = objc.call(fn (Id, Sel, f64) callconv(.c) f64, metrics, "scaledValueForValue:", .{17});
+        const scaled = objc.call(fn (Id, Sel, f64, Id) callconv(.c) f64, metrics, "scaledValueForValue:compatibleWithTraitCollection:", .{ 17, traits });
         return .{ .dark = style == 2, .font_scale = @floatCast(scaled / 17) };
     }
 
@@ -650,6 +657,7 @@ pub const UIKit = struct {
         b.method("touchesEnded:withEvent:", @ptrCast(&onEnded), "v@:@@");
         b.method("touchesCancelled:withEvent:", @ptrCast(&onCancelled), "v@:@@");
         b.method("safeAreaInsetsDidChange", @ptrCast(&onSafeArea), "v@:");
+        b.method("traitCollectionDidChange:", @ptrCast(&onTraits), "v@:@");
         b.method("ztkTestTap", @ptrCast(&onTestTap), "v@:");
         return b.finish();
     }
@@ -663,8 +671,20 @@ pub const UIKit = struct {
         const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, view, "bounds", .{});
         placeLayer(w, bounds);
         const size = zoomedSize(w, bounds);
-        if (size.w != w.window.size.w or size.h != w.window.size.h) w.owner.push(.{ .resize = .{ .window = &w.window, .size = size } });
+        if (size.w != w.window.size.w or size.h != w.window.size.h) {
+            // The size of the window is the size of the last `resize`, so
+            // the next layout compares with it.
+            w.window.size = size;
+            w.owner.push(.{ .resize = .{ .window = &w.window, .size = size } });
+        }
         safeEvent(w);
+    }
+
+    /// A change of the dark mode or of the size of Dynamic Type gives an
+    /// `appearance` event: the core reads them again with `vAppearance`.
+    fn onTraits(view: Id, _: Sel, _: ?Id) callconv(.c) void {
+        const w = dataOf(view) orelse return;
+        w.owner.push(.{ .appearance = .{ .window = &w.window } });
     }
 
     fn onBegan(view: Id, _: Sel, touches: Id, _: ?Id) callconv(.c) void {
