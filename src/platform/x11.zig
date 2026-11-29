@@ -20,6 +20,15 @@
 //! `RESOURCE_MANAGER` of the root window) divided by 96, read once at the
 //! connection. The sizes of the window and the positions of the pointer
 //! are in device pixels on the wire and in logical pixels in the events.
+//! The clipboard is the `CLIPBOARD` selection of the ICCCM, with text of
+//! the targets `UTF8_STRING`, `STRING`, and `TEXT`. An unmapped window of
+//! the class InputOnly owns the selection and receives the converted
+//! data. The owner answers a `SelectionRequest` with a property on the
+//! window of the requestor and a `SelectionNotify`. Data larger than one
+//! request goes in parts with the `INCR` protocol: the requestor deletes
+//! the property, and each `PropertyNotify` of the delete gets the next
+//! part. A read sends `ConvertSelection` and waits up to one second for
+//! each event of the answer, and keeps the other events for the poll.
 //!
 //! The source of the protocol is the X Window System Protocol document
 //! and the ICCCM and EWMH documents (docs/references/x11.md).
@@ -51,12 +60,17 @@ pub const Options = struct {
 
 const Op = struct {
     const create_window = 1;
+    const change_window_attributes = 2;
     const destroy_window = 4;
     const map_window = 8;
     const configure_window = 12;
     const intern_atom = 16;
     const change_property = 18;
+    const delete_property = 19;
     const get_property = 20;
+    const set_selection_owner = 22;
+    const convert_selection = 24;
+    const send_event = 25;
     const create_gc = 55;
     const free_gc = 60;
     const put_image = 72;
@@ -67,6 +81,45 @@ const Op = struct {
 /// exposure, structure, and focus.
 const event_mask: u32 = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x8000 | 0x20000 | 0x200000;
 const frame_us: i64 = 16_000;
+/// The event mask PropertyChange.
+const property_change: u32 = 0x400000;
+/// The size of one part of an `INCR` transfer.
+const incr_part: usize = 64 * 1024;
+/// The wait for each event of an answer to `ConvertSelection`.
+const selection_wait_ms: i32 = 1000;
+/// The largest text that a read of the clipboard keeps.
+const max_clipboard: usize = 64 << 20;
+
+/// The predefined atoms of the core protocol.
+const atom_atom: u32 = 4;
+const atom_string: u32 = 31;
+
+/// One `INCR` transfer to a requestor: the data and the bytes sent.
+const Transfer = struct {
+    requestor: u32,
+    property: u32,
+    typ: u32,
+    data: []u8,
+    sent: usize = 0,
+};
+
+/// The SelectionNotify event (31) of the wire, which the owner sends to
+/// the requestor. A property of 0 (None) tells of a refusal.
+fn selectionNotify(time: u32, requestor: u32, selection: u32, target: u32, property: u32) [32]u8 {
+    var e: [32]u8 = @splat(0);
+    e[0] = 31;
+    std.mem.writeInt(u32, e[4..8], time, .little);
+    std.mem.writeInt(u32, e[8..12], requestor, .little);
+    std.mem.writeInt(u32, e[12..16], selection, .little);
+    std.mem.writeInt(u32, e[16..20], target, .little);
+    std.mem.writeInt(u32, e[20..24], property, .little);
+    return e;
+}
+
+/// The length of the next part of an `INCR` transfer. The last part is empty.
+fn nextPart(total: usize, sent: usize) usize {
+    return @min(total - sent, incr_part);
+}
 
 /// The X window of one toplevel.
 const XWin = struct {
@@ -148,6 +201,19 @@ pub const X11 = struct {
     utf8_string: u32 = 0,
     /// The windows. The first one is the main window.
     wins: std.ArrayListUnmanaged(*XWin) = .empty,
+    clipboard: u32 = 0,
+    targets: u32 = 0,
+    text_atom: u32 = 0,
+    incr: u32 = 0,
+    /// The property of `sel_win` that receives converted data.
+    sel_prop: u32 = 0,
+    /// The unmapped window that owns the selection and receives its data.
+    sel_win: u32 = 0,
+    /// The text of the selection while this client owns it.
+    sel_text: ?[]u8 = null,
+    /// The time of the last event with a time, for SetSelectionOwner.
+    last_time: u32 = 0,
+    transfers: std.ArrayListUnmanaged(Transfer) = .empty,
     events: std.ArrayListUnmanaged(Event) = .empty,
     last_frame_us: i64 = 0,
     /// True after the connection ended.
@@ -172,6 +238,15 @@ pub const X11 = struct {
         x.utf8_string = try x.atom("UTF8_STRING");
         x.net_wm_icon = try x.atom("_NET_WM_ICON");
         x.scale = x.resourceScale() orelse 1;
+        x.clipboard = try x.atom("CLIPBOARD");
+        x.targets = try x.atom("TARGETS");
+        x.text_atom = try x.atom("TEXT");
+        x.incr = try x.atom("INCR");
+        x.sel_prop = try x.atom("ZTK_SELECTION");
+        x.sel_win = x.newId();
+        // An InputOnly window (class 2) of depth 0 and the visual of the
+        // parent (0), with the event mask (0x800) PropertyChange.
+        _ = try x.send(Op.create_window, 0, &.{ x.sel_win, x.root, 0, 1 | (1 << 16), 2 << 16, 0, 0x800, property_change }, "");
         return x;
     }
 
@@ -183,6 +258,9 @@ pub const X11 = struct {
         x.gpa.free(x.keysyms);
         for (x.wins.items) |xw| x.freeWin(xw);
         x.wins.deinit(x.gpa);
+        if (x.sel_text) |t| x.gpa.free(t);
+        for (x.transfers.items) |tr| x.gpa.free(tr.data);
+        x.transfers.deinit(x.gpa);
         x.gpa.destroy(x);
     }
 
@@ -203,6 +281,8 @@ pub const X11 = struct {
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
+        .clipboardSet = vClipboardSet,
+        .clipboardGet = vClipboardGet,
     };
 
     fn self(ptr: *anyopaque) *X11 {
@@ -684,9 +764,17 @@ pub const X11 = struct {
     }
 
     fn handle(x: *X11, e: *const [32]u8) void {
+        const code = e[0] & 0x7f;
+        switch (code) {
+            // KeyPress to LeaveNotify have the time at byte 4.
+            2...8 => x.last_time = std.mem.readInt(u32, e[4..8], .little),
+            28 => return x.propertyNotify(e),
+            29 => return x.selectionClear(e),
+            30 => return x.selectionRequest(e),
+            else => {},
+        }
         const xw = x.winById(eventWindow(e) orelse return) orelse return;
         const win = xw.win;
-        const code = e[0] & 0x7f;
         const rd16 = struct {
             fn f(b: *const [32]u8, at: usize) u16 {
                 return std.mem.readInt(u16, b[at..][0..2], .little);
@@ -775,6 +863,176 @@ pub const X11 = struct {
         if (x.in.items.len < 32) return false;
         const n = x.in.items[0..32];
         return n[0] & 0x7f == 2 and n[1] == rel[1] and std.mem.eql(u8, n[4..8], rel[4..8]);
+    }
+
+    // ---- The clipboard ----
+
+    fn rd32(e: *const [32]u8, at: usize) u32 {
+        return std.mem.readInt(u32, e[at..][0..4], .little);
+    }
+
+    /// Sets this client as the owner of `CLIPBOARD`, with a copy of the text.
+    fn vClipboardSet(ptr: *anyopaque, typ: []const u8, data: []const u8) void {
+        const x = self(ptr);
+        if (!std.mem.eql(u8, typ, "STRING")) return;
+        const copy = x.gpa.dupe(u8, data) catch return;
+        if (x.sel_text) |t| x.gpa.free(t);
+        x.sel_text = copy;
+        _ = x.send(Op.set_selection_owner, 0, &.{ x.sel_win, x.clipboard, x.last_time }, "") catch {};
+    }
+
+    /// The selection lost to another client.
+    fn selectionClear(x: *X11, e: *const [32]u8) void {
+        if (rd32(e, 8) != x.sel_win or rd32(e, 12) != x.clipboard) return;
+        if (x.sel_text) |t| x.gpa.free(t);
+        x.sel_text = null;
+    }
+
+    /// Answers a request for the selection: the list of the targets, the
+    /// text in one property, or the start of an `INCR` transfer.
+    fn selectionRequest(x: *X11, e: *const [32]u8) void {
+        const time = rd32(e, 4);
+        const requestor = rd32(e, 12);
+        const selection = rd32(e, 16);
+        const target = rd32(e, 20);
+        // A property of None comes from an old client: use the target.
+        var prop = rd32(e, 24);
+        if (prop == 0) prop = target;
+        const ok = x.answer(requestor, selection, target, prop) catch false;
+        const ev = selectionNotify(time, requestor, selection, target, if (ok) prop else 0);
+        // SendEvent with propagate false and an event mask of 0.
+        _ = x.send(Op.send_event, 0, &.{ requestor, 0 }, &ev) catch {};
+    }
+
+    fn answer(x: *X11, requestor: u32, selection: u32, target: u32, prop: u32) !bool {
+        const text = x.sel_text orelse return false;
+        if (selection != x.clipboard) return false;
+        if (target == x.targets) {
+            const list = [_]u32{ x.targets, x.utf8_string, atom_string, x.text_atom };
+            try x.propertyOn(requestor, prop, atom_atom, 32, 0, std.mem.sliceAsBytes(&list));
+            return true;
+        }
+        const typ = if (target == x.utf8_string or target == x.text_atom) x.utf8_string else if (target == atom_string) atom_string else return false;
+        // The request has 6 words before the data.
+        if (text.len <= (@as(usize, x.max_request) - 6) * 4) {
+            try x.propertyOn(requestor, prop, typ, 8, 0, text);
+            return true;
+        }
+        // INCR: the property has the size, and the parts follow the deletes.
+        const copy = try x.gpa.dupe(u8, text);
+        errdefer x.gpa.free(copy);
+        try x.transfers.append(x.gpa, .{ .requestor = requestor, .property = prop, .typ = typ, .data = copy });
+        _ = try x.send(Op.change_window_attributes, 0, &.{ requestor, 0x800, property_change }, "");
+        const size: u32 = @intCast(@min(text.len, std.math.maxInt(u32)));
+        try x.propertyOn(requestor, prop, x.incr, 32, 0, std.mem.asBytes(&size));
+        return true;
+    }
+
+    /// ChangeProperty on any window, with the mode 0 (Replace) or 2 (Append).
+    fn propertyOn(x: *X11, win: u32, prop: u32, typ: u32, format: u8, mode: u8, data: []const u8) !void {
+        const units: u32 = @intCast(data.len / (format / 8));
+        _ = try x.send(Op.change_property, mode, &.{ win, prop, typ, format, units }, data);
+    }
+
+    /// The delete of a property of an `INCR` transfer: the next part, and
+    /// the end after the empty part.
+    fn propertyNotify(x: *X11, e: *const [32]u8) void {
+        // The state 1 is Deleted.
+        if (e[16] != 1) return;
+        const win = rd32(e, 4);
+        const prop = rd32(e, 8);
+        for (x.transfers.items, 0..) |*tr, i| if (tr.requestor == win and tr.property == prop) {
+            const n = nextPart(tr.data.len, tr.sent);
+            x.propertyOn(win, prop, tr.typ, 8, 0, tr.data[tr.sent..][0..n]) catch {};
+            tr.sent += n;
+            if (n == 0) {
+                x.gpa.free(tr.data);
+                _ = x.transfers.swapRemove(i);
+            }
+            return;
+        };
+    }
+
+    /// Reads the text of `CLIPBOARD` from its owner. Null when this client
+    /// owns it, as the core has the data, or when no owner answers.
+    fn vClipboardGet(ptr: *anyopaque, gpa: std.mem.Allocator, typ: []const u8) ?[]u8 {
+        const x = self(ptr);
+        if (!std.mem.eql(u8, typ, "STRING") or x.sel_text != null) return null;
+        for ([_]u32{ x.utf8_string, atom_string }) |target| {
+            if (x.convert(gpa, target) catch null) |data| return data;
+        }
+        return null;
+    }
+
+    fn convert(x: *X11, gpa: std.mem.Allocator, target: u32) !?[]u8 {
+        _ = try x.send(Op.delete_property, 0, &.{ x.sel_win, x.sel_prop }, "");
+        _ = try x.send(Op.convert_selection, 0, &.{ x.sel_win, x.clipboard, target, x.sel_prop, x.last_time }, "");
+        const ev = (try x.waitEvent(31, 8, x.sel_win)) orelse return null;
+        if (rd32(&ev, 20) == 0) return null;
+        var out: std.ArrayListUnmanaged(u8) = .empty;
+        errdefer out.deinit(gpa);
+        const first = try x.getProperty(gpa, &out);
+        if (first == x.incr) {
+            // The delete of the INCR property in getProperty asks for the
+            // first part. Each part comes as a new value of the property.
+            out.clearRetainingCapacity();
+            while (true) {
+                if (!try x.waitProperty()) return null;
+                const before = out.items.len;
+                _ = try x.getProperty(gpa, &out);
+                if (out.items.len == before) break;
+                if (out.items.len > max_clipboard) return null;
+            }
+        }
+        return try out.toOwnedSlice(gpa);
+    }
+
+    /// GetProperty of `sel_prop` with delete, appended to `out`. Gives the type.
+    fn getProperty(x: *X11, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)) !u32 {
+        const words: u32 = @intCast(max_clipboard / 4);
+        const seq = try x.send(Op.get_property, 1, &.{ x.sel_win, x.sel_prop, 0, 0, words }, "");
+        const r = try x.reply(seq);
+        defer x.gpa.free(r);
+        const format = r[1];
+        const typ = std.mem.readInt(u32, r[8..12], .little);
+        const units = std.mem.readInt(u32, r[16..20], .little);
+        const n = @as(usize, units) * (format / 8);
+        if (32 + n > r.len) return error.BadReply;
+        try out.appendSlice(gpa, r[32..][0..n]);
+        return typ;
+    }
+
+    /// Waits for a PropertyNotify of `sel_prop` with the state NewValue (0).
+    fn waitProperty(x: *X11) !bool {
+        while (try x.waitEvent(28, 4, x.sel_win)) |e| {
+            if (rd32(&e, 8) == x.sel_prop and e[16] == 0) return true;
+        }
+        return false;
+    }
+
+    /// Reads until an event of `code` with the window `win` at byte `at`,
+    /// and keeps the other events for the poll. Null after a second with
+    /// no such event.
+    fn waitEvent(x: *X11, code: u8, at: usize, win: u32) !?[32]u8 {
+        const end = nowUs() + @as(i64, selection_wait_ms) * 1000;
+        while (true) {
+            const left = end - nowUs();
+            if (left <= 0) return null;
+            if (!try x.fill(32, @intCast(@divFloor(left + 999, 1000)))) return null;
+            const kind = x.in.items[0];
+            if (kind == 1) {
+                // A reply to no wait of this client: skip it.
+                const n = 32 + @as(usize, std.mem.readInt(u32, x.in.items[4..8], .little)) * 4;
+                if (!try x.fill(n, 5000)) return error.Timeout;
+                x.consume(n);
+                continue;
+            }
+            const e = x.in.items[0..32].*;
+            x.consume(32);
+            if (kind == 0) continue;
+            if (e[0] & 0x7f == code and rd32(&e, at) == win) return e;
+            try x.queued.append(x.gpa, e);
+        }
     }
 
     // ---- The draw ----
@@ -868,4 +1126,30 @@ test "x11: the scale of Xft.dpi in the X resources" {
     try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpi: big\n"));
     try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpi: 0\n"));
     try std.testing.expectEqual(@as(?f32, null), dpiScale(""));
+}
+
+test "x11: the SelectionNotify event of an answer and of a refusal" {
+    const e = selectionNotify(7, 0x400001, 0x45, 0x46, 0x47);
+    try std.testing.expectEqual(@as(u8, 31), e[0]);
+    try std.testing.expectEqual(@as(u32, 7), std.mem.readInt(u32, e[4..8], .little));
+    try std.testing.expectEqual(@as(u32, 0x400001), std.mem.readInt(u32, e[8..12], .little));
+    try std.testing.expectEqual(@as(u32, 0x45), std.mem.readInt(u32, e[12..16], .little));
+    try std.testing.expectEqual(@as(u32, 0x46), std.mem.readInt(u32, e[16..20], .little));
+    try std.testing.expectEqual(@as(u32, 0x47), std.mem.readInt(u32, e[20..24], .little));
+    const no = selectionNotify(7, 1, 2, 3, 0);
+    try std.testing.expectEqual(@as(u32, 0), std.mem.readInt(u32, no[20..24], .little));
+    try std.testing.expect(std.mem.allEqual(u8, no[24..], 0));
+}
+
+test "x11: the parts of an INCR transfer end with an empty part" {
+    const total = 2 * incr_part + 10;
+    var sent: usize = 0;
+    var parts: usize = 0;
+    while (true) : (parts += 1) {
+        const n = nextPart(total, sent);
+        sent += n;
+        if (n == 0) break;
+    }
+    try std.testing.expectEqual(@as(usize, 3), parts);
+    try std.testing.expectEqual(total, sent);
 }
