@@ -67,7 +67,9 @@ if {!$phone} {
 # the other systems in the window. An accelerator names the key of the
 # platform: Command on macOS, and Ctrl on the others.
 if {!$phone} {
-    set mac [expr {[tk windowingsystem] eq "aqua"}]
+    # `tk windowingsystem` gives aqua only with --windowingsystem aqua, so
+    # ask ztk for macOS.
+    set mac [expr {[tk windowingsystem] eq "aqua" || (![catch {ztk::has mac} m] && $m)}]
     set mod [expr {$mac ? "Command" : "Ctrl"}]
     set key [expr {$mac ? "Command" : "Control"}]
     menu .bar
