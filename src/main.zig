@@ -655,6 +655,7 @@ fn mainHost(init: std.process.Init) !void {
             .debug = if (init.environ_map.get("ZTK_WAYLAND_DEBUG")) |v| std.mem.eql(u8, v, "1") else false,
             // ZTK_RENDERER=cpu, vulkan, or auto. The default is auto: Vulkan when the compositor accepts its dma-bufs.
             .bus_address = init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"),
+            .accessibility = if (init.environ_map.get("ZTK_ACCESSIBILITY")) |v| std.mem.eql(u8, v, "1") else false,
             // The .desktop file of `ztk bundle --desktop` has the name of the program file.
             .app_id = if (own_app != null) std.fs.path.basename(args[0]) else "ztk",
             .renderer = if (force_cpu) .cpu else if (init.environ_map.get("ZTK_RENDERER")) |v| std.meta.stringToEnum(ztk.wayland.Renderer, v) orelse fail(err, "ztk: ZTK_RENDERER is cpu, vulkan, or auto\n", .{}) else .auto,
