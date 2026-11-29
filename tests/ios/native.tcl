@@ -236,6 +236,15 @@ set plainList [ztk::ios::ListScreen new]
 check swipe-none {ztk::ios::_view swipeactions [$plainList _handle] 0 0} 0
 $plainList destroy
 
+# tk appdata is the root folder of the file commands of the app, and a
+# script writes a file there.
+check appdata {tk appdata} /
+set f [open [file join [tk appdata] appdata-test.txt] w]
+puts -nonewline $f saved
+close $f
+check appdata-file {set f [open [file join [tk appdata] appdata-test.txt]]; set t [read $f]; close $f; set t} saved
+file delete [file join [tk appdata] appdata-test.txt]
+
 # The errors of an alert.
 checkError alert-option {ztk::ios::alert -colour red} {unknown option "-colour": must be *}
 checkError alert-style {ztk::ios::alert -style popup} {bad style "popup": must be alert or sheet}

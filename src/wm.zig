@@ -484,9 +484,18 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         return Value.empty;
     }
     if (eq(sub, "appdata")) {
-        // `tk appdata`: the folder of the backend for the data of the app.
+        // `tk appdata`: the folder of the backend for the data of the app,
+        // as the file commands name it. In the jail of a root folder, such
+        // as the folder of an app of `ztk bundle` on a phone, that is the
+        // path from the root.
         if (argv.len != 2) return it.wrongArgs("tk appdata");
-        return .{ .str = app.platform.app_data };
+        const dir = app.platform.app_data;
+        if (dir.len > 0 and !it.fs.host and it.fs.path.len > 0 and std.mem.startsWith(u8, dir, it.fs.path)) {
+            const rest = dir[it.fs.path.len..];
+            if (rest.len == 0) return .{ .str = "/" };
+            if (rest[0] == '/') return .{ .str = rest };
+        }
+        return .{ .str = dir };
     }
     if (eq(sub, "touchscreen")) {
         // `tk touchscreen`: 1 when the backend has a touch screen.
