@@ -429,6 +429,7 @@ pub const UIKit = struct {
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const a = self(ptr);
         const w = winOf(win);
+        access.forget(w.view);
         const pool = objc.Pool.push();
         defer pool.pop();
         var i: usize = 0;
