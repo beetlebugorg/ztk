@@ -27,6 +27,9 @@ pub const objc = if (appkit_enabled or uikit_enabled) @import("sys/objc.zig") el
 pub const metal = if (appkit_enabled or uikit_enabled) @import("render/metal.zig") else @import("render/metal_off.zig");
 pub const appkit = if (appkit_enabled) @import("platform/appkit.zig") else struct {};
 pub const uikit = if (uikit_enabled) @import("platform/uikit.zig") else struct {};
+pub const android_enabled = @import("build_options").android;
+pub const android = if (android_enabled) @import("platform/android.zig") else struct {};
+pub const android_sys = if (android_enabled) @import("sys/android.zig") else struct {};
 /// The error of the `ztk` program when the build has no display backend
 /// for the system `os`, such as a macOS build with `-Dbackends=headless`.
 pub fn noBackendText(comptime os: @import("std").Target.Os.Tag) []const u8 {
@@ -153,6 +156,7 @@ test {
     _ = @import("bundle/axml.zig");
     _ = @import("bundle/apksign.zig");
     _ = @import("bundle/apk.zig");
+    _ = @import("platform/android_keys.zig");
     _ = @import("tests/pesign.zig");
     _ = @import("tests/tree.zig");
     _ = @import("tests/options.zig");

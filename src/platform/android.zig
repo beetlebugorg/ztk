@@ -1,0 +1,624 @@
+//! The Android backend (ztk#305): a `NativeActivity` with no Java code.
+//!
+//! The system calls the callbacks of the activity on the main thread of
+//! the app. ztk runs on a thread of its own (`android_main.zig`), so each
+//! callback writes one command byte to a pipe and returns. The ztk thread
+//! waits in `ALooper_pollOnce` on that pipe and on the input queue. Two
+//! commands wait for the ztk thread: the end of a window and the end of
+//! an input queue, because the system frees them when the callback
+//! returns. The start of a window and of a queue also wait, so the ztk
+//! thread has them before the next callback.
+//!
+//! The events:
+//! - Touch: each pointer of an `AMotionEvent` gives a `touch` event with
+//!   its pointer ID, in logical pixels (pixels / density × 160).
+//! - Keys of a hardware keyboard give `key` events, with the keysyms of
+//!   the keys of `android_keys.zig`. The Back key goes to the system.
+//! - The lifecycle: `onResume` gives `foreground`, `onStop` gives
+//!   `background`, `onDestroy` gives `terminate`, `onLowMemory` gives
+//!   `low_memory`. `onPause` stops the draws with no event. The end and
+//!   the start of the native window give `surface_lost` and
+//!   `surface_ready`.
+//! - `onContentRectChanged` gives `insets`: the part of the window out of
+//!   the content rectangle, with the bottom as the soft keyboard.
+//!
+//! The drawing: the CPU renderer draws the scene into an image, and each
+//! frame copies it into the buffer of the native window (`RGBA_8888`)
+//! with `ANativeWindow_lock`. A frame comes at most each 16 ms while the
+//! core asks for one and the app draws.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const a = @import("../sys/android.zig");
+const plat = @import("platform.zig");
+const geom = @import("../base/geom.zig");
+const event = @import("../base/event.zig");
+const keysym = @import("../base/keysym.zig");
+const cpu = @import("../render/cpu.zig");
+const Atlas = @import("../text/atlas.zig").Atlas;
+const Image = @import("../render/renderer.zig").Image;
+const rthread = @import("../render/thread.zig");
+const Platform = plat.Platform;
+const Window = plat.Window;
+const Event = event.Event;
+
+/// The commands of the main thread to the ztk thread.
+const Cmd = enum(u8) { start, resume_, pause, stop, destroy, focus_on, focus_off, window_created, window_destroyed, window_resized, redraw, input_created, input_destroyed, content_rect, config, low_memory };
+
+const ident_cmd = 1;
+const ident_input = 2;
+const frame_us = 16_000;
+
+pub const Android = struct {
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    activity: *a.ANativeActivity,
+    looper: ?*a.ALooper = null,
+    /// The pipe of the commands: the main thread writes [1], ztk reads [0].
+    pipe: [2]c_int,
+
+    // Shared with the main thread, under `mutex`.
+    mutex: std.Io.Mutex = .init,
+    cond: std.Io.Condition = .init,
+    pending_window: ?*a.ANativeWindow = null,
+    pending_input: ?*a.AInputQueue = null,
+    pending_rect: a.ARect = .{ .left = 0, .top = 0, .right = 0, .bottom = 0 },
+    /// The ztk thread did the last command that waits.
+    done: bool = false,
+    /// False after the ztk thread ends: the callbacks no longer wait.
+    running: bool = true,
+
+    // Owned by the ztk thread.
+    native: ?*a.ANativeWindow = null,
+    input: ?*a.AInputQueue = null,
+    window: ?*Window = null,
+    /// Pixels for each logical pixel: density / 160.
+    scale: f32 = 1,
+    paused: bool = false,
+    queue: std.ArrayListUnmanaged(Event) = .empty,
+    frame_wanted: bool = false,
+    last_frame_us: i64 = 0,
+    atlas: Atlas,
+    image: ?Image = null,
+    dark: bool = false,
+    /// The JNI environment of the ztk thread, for `WindowInsets`.
+    env: ?*a.JNIEnv = null,
+    /// The last insets that went to the core, in pixels.
+    last_insets: [5]i32 = .{ -1, -1, -1, -1, -1 },
+    /// The polls send the insets until this time, after a change of the keyboard.
+    insets_until_us: i64 = 0,
+
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, activity: *a.ANativeActivity) !*Android {
+        const s = try gpa.create(Android);
+        errdefer gpa.destroy(s);
+        var fds: [2]c_int = undefined;
+        if (std.c.pipe(&fds) != 0) return error.NoPipe;
+        s.* = .{ .gpa = gpa, .io = io, .activity = activity, .pipe = fds, .atlas = Atlas.init(gpa) };
+        s.readConfig();
+        return s;
+    }
+
+    /// The ztk thread calls it first: it makes the looper of the thread
+    /// and adds the pipe of the commands.
+    pub fn attach(s: *Android) void {
+        s.looper = a.ALooper_prepare(a.ALOOPER_PREPARE_ALLOW_NON_CALLBACKS);
+        _ = a.ALooper_addFd(s.looper.?, s.pipe[0], ident_cmd, a.ALOOPER_EVENT_INPUT, null, null);
+        // The thread of ztk calls Java for the insets.
+        if (s.activity.vm) |p| {
+            const vm: *a.JavaVM = @ptrCast(@alignCast(p));
+            const f: *const fn (*a.JavaVM, *?*a.JNIEnv, ?*anyopaque) callconv(.c) i32 = @ptrCast(vm.*[a.jni.AttachCurrentThread].?);
+            var env: ?*a.JNIEnv = null;
+            if (f(vm, &env, null) == 0) s.env = env;
+        }
+    }
+
+    /// The ztk thread ended: the callbacks no longer wait for it.
+    pub fn detach(s: *Android) void {
+        if (s.env != null) if (s.activity.vm) |p| {
+            const vm: *a.JavaVM = @ptrCast(@alignCast(p));
+            const f: *const fn (*a.JavaVM) callconv(.c) i32 = @ptrCast(vm.*[a.jni.DetachCurrentThread].?);
+            _ = f(vm);
+            s.env = null;
+        };
+        s.mutex.lockUncancelable(s.io);
+        defer s.mutex.unlock(s.io);
+        s.running = false;
+        s.cond.broadcast(s.io);
+    }
+
+    pub fn platform(s: *Android) Platform {
+        return .{ .ptr = s, .vtable = &vtable, .live = true };
+    }
+
+    fn self(ptr: *anyopaque) *Android {
+        return @ptrCast(@alignCast(ptr));
+    }
+
+    fn readConfig(s: *Android) void {
+        const c = a.AConfiguration_new();
+        defer a.AConfiguration_delete(c);
+        a.AConfiguration_fromAssetManager(c, s.activity.assetManager);
+        const d = a.AConfiguration_getDensity(c);
+        s.scale = if (d > 0 and d < 0xfffe) @as(f32, @floatFromInt(d)) / 160 else 1;
+        s.dark = a.AConfiguration_getUiModeNight(c) == a.ACONFIGURATION_UI_MODE_NIGHT_YES;
+    }
+
+    // ---- The main thread ----
+
+    /// Sends a command to the ztk thread. `wait`: returns when the ztk
+    /// thread did it.
+    pub fn send(s: *Android, cmd: Cmd, wait: bool) void {
+        s.mutex.lockUncancelable(s.io);
+        defer s.mutex.unlock(s.io);
+        if (!s.running) return;
+        s.done = false;
+        const b = [1]u8{@backingInt(cmd)};
+        _ = std.c.write(s.pipe[1], &b, 1);
+        if (!wait) return;
+        while (!s.done and s.running) s.cond.waitUncancelable(s.io, &s.mutex);
+    }
+
+    pub fn setWindow(s: *Android, w: ?*a.ANativeWindow) void {
+        s.mutex.lockUncancelable(s.io);
+        s.pending_window = w;
+        s.mutex.unlock(s.io);
+        s.send(if (w != null) .window_created else .window_destroyed, true);
+    }
+
+    pub fn setInput(s: *Android, q: ?*a.AInputQueue) void {
+        s.mutex.lockUncancelable(s.io);
+        s.pending_input = q;
+        s.mutex.unlock(s.io);
+        s.send(if (q != null) .input_created else .input_destroyed, true);
+    }
+
+    pub fn setRect(s: *Android, r: a.ARect) void {
+        s.mutex.lockUncancelable(s.io);
+        s.pending_rect = r;
+        s.mutex.unlock(s.io);
+        s.send(.content_rect, false);
+    }
+
+    // ---- The ztk thread ----
+
+    fn ack(s: *Android) void {
+        s.mutex.lockUncancelable(s.io);
+        s.done = true;
+        s.cond.broadcast(s.io);
+        s.mutex.unlock(s.io);
+    }
+
+    fn push(s: *Android, e: Event) void {
+        s.queue.append(s.gpa, e) catch {};
+    }
+
+    fn logicalSize(s: *const Android) geom.Size {
+        const n = s.native orelse return .{ .w = 1, .h = 1 };
+        const w: f32 = @floatFromInt(a.ANativeWindow_getWidth(n));
+        const h: f32 = @floatFromInt(a.ANativeWindow_getHeight(n));
+        return .{ .w = @max(1, @as(i32, @intFromFloat(@round(w / s.scale)))), .h = @max(1, @as(i32, @intFromFloat(@round(h / s.scale)))) };
+    }
+
+    // ---- JNI ----
+
+    fn jfn(s: *const Android, comptime T: type, comptime index: usize) T {
+        return @ptrCast(s.env.?.*[index].?);
+    }
+
+    /// True after a Java exception, which it clears.
+    fn jfailed(s: *const Android) bool {
+        const check = s.jfn(*const fn (*a.JNIEnv) callconv(.c) u8, a.jni.ExceptionCheck);
+        if (check(s.env.?) == 0) return false;
+        s.jfn(*const fn (*a.JNIEnv) callconv(.c) void, a.jni.ExceptionClear)(s.env.?);
+        return true;
+    }
+
+    fn jdelete(s: *const Android, o: a.jobject) void {
+        if (o != null) s.jfn(*const fn (*a.JNIEnv, a.jobject) callconv(.c) void, a.jni.DeleteLocalRef)(s.env.?, o);
+    }
+
+    /// `obj.name(args)` of the signature `sig`, which gives an object.
+    fn jcallObject(s: *const Android, obj: a.jobject, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) a.jobject {
+        const env = s.env.?;
+        if (obj == null) return null;
+        const cls = s.jfn(*const fn (*a.JNIEnv, a.jobject) callconv(.c) a.jobject, a.jni.GetObjectClass)(env, obj);
+        defer s.jdelete(cls);
+        const mid = s.jfn(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetMethodID)(env, cls, name, sig);
+        if (s.jfailed() or mid == null) return null;
+        const r = s.jfn(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) a.jobject, a.jni.CallObjectMethodA)(env, obj, mid, args.ptr);
+        if (s.jfailed()) return null;
+        return r;
+    }
+
+    /// A static `int name()` of the class `cls`.
+    fn jstaticInt(s: *const Android, cls: a.jobject, name: [*:0]const u8) ?i32 {
+        const env = s.env.?;
+        const mid = s.jfn(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetStaticMethodID)(env, cls, name, "()I");
+        if (s.jfailed() or mid == null) return null;
+        const none = [1]a.jvalue{.{ .i = 0 }};
+        const r = s.jfn(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) i32, a.jni.CallStaticIntMethodA)(env, cls, mid, &none);
+        if (s.jfailed()) return null;
+        return r;
+    }
+
+    /// The fields left, top, right, and bottom of an `android.graphics.Insets`.
+    fn jinsets(s: *const Android, ins: a.jobject) ?[4]i32 {
+        const env = s.env.?;
+        if (ins == null) return null;
+        const cls = s.jfn(*const fn (*a.JNIEnv, a.jobject) callconv(.c) a.jobject, a.jni.GetObjectClass)(env, ins);
+        defer s.jdelete(cls);
+        var out: [4]i32 = undefined;
+        for ([_][*:0]const u8{ "left", "top", "right", "bottom" }, 0..) |name, i| {
+            const fid = s.jfn(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jfieldID, a.jni.GetFieldID)(env, cls, name, "I");
+            if (s.jfailed() or fid == null) return null;
+            out[i] = s.jfn(*const fn (*a.JNIEnv, a.jobject, a.jfieldID) callconv(.c) i32, a.jni.GetIntField)(env, ins, fid);
+        }
+        return out;
+    }
+
+    /// The insets of the window in pixels, from Java: the system bars
+    /// and the display cutout (left, top, right, bottom), and the bottom
+    /// of the soft keyboard. Android 11 (API 30) or later.
+    fn windowInsets(s: *Android) ?[5]i32 {
+        if (s.env == null or s.activity.sdkVersion < 30) return null;
+        const env = s.env.?;
+        const win = s.jcallObject(s.activity.clazz, "getWindow", "()Landroid/view/Window;", &.{.{ .i = 0 }});
+        defer s.jdelete(win);
+        const decor = s.jcallObject(win, "getDecorView", "()Landroid/view/View;", &.{.{ .i = 0 }});
+        defer s.jdelete(decor);
+        const ins = s.jcallObject(decor, "getRootWindowInsets", "()Landroid/view/WindowInsets;", &.{.{ .i = 0 }});
+        defer s.jdelete(ins);
+        if (ins == null) return null;
+        const tcls = s.jfn(*const fn (*a.JNIEnv, [*:0]const u8) callconv(.c) a.jobject, a.jni.FindClass)(env, "android/view/WindowInsets$Type");
+        defer s.jdelete(tcls);
+        if (s.jfailed() or tcls == null) return null;
+        const bars = (s.jstaticInt(tcls, "systemBars") orelse return null) | (s.jstaticInt(tcls, "displayCutout") orelse 0);
+        const ime = s.jstaticInt(tcls, "ime") orelse return null;
+        const sig = "(I)Landroid/graphics/Insets;";
+        const bi = s.jcallObject(ins, "getInsets", sig, &.{.{ .i = bars }});
+        defer s.jdelete(bi);
+        const ii = s.jcallObject(ins, "getInsets", sig, &.{.{ .i = ime }});
+        defer s.jdelete(ii);
+        const b = s.jinsets(bi) orelse return null;
+        const k = s.jinsets(ii) orelse return null;
+        return .{ b[0], b[1], b[2], b[3], k[3] };
+    }
+
+    /// Sends the insets of the window when they changed.
+    fn sendInsets(s: *Android) void {
+        const win = s.window orelse return;
+        const v = s.windowInsets() orelse return;
+        if (std.mem.eql(i32, &v, &s.last_insets)) return;
+        s.last_insets = v;
+        const px = struct {
+            fn f(x: i32, sc: f32) i32 {
+                return @intFromFloat(@ceil(@as(f32, @floatFromInt(@max(x, 0))) / sc));
+            }
+        }.f;
+        s.push(.{ .insets = .{
+            .window = win,
+            .safe = .{ .left = px(v[0], s.scale), .top = px(v[1], s.scale), .right = px(v[2], s.scale), .bottom = px(v[3], s.scale) },
+            .keyboard = px(v[4], s.scale),
+        } });
+    }
+
+    fn resized(s: *Android) void {
+        defer s.sendInsets();
+        const win = s.window orelse return;
+        const size = s.logicalSize();
+        win.scale = s.scale;
+        if (!std.meta.eql(win.size, size)) {
+            win.size = size;
+            s.push(.{ .resize = .{ .window = win, .size = size } });
+        }
+        s.frame_wanted = true;
+    }
+
+    fn doCmd(s: *Android, cmd: Cmd) void {
+        switch (cmd) {
+            .start => {},
+            .resume_ => {
+                s.paused = false;
+                s.push(.{ .lifecycle = .{ .state = .foreground } });
+                s.frame_wanted = true;
+            },
+            .pause => {
+                s.paused = true;
+                s.ack();
+            },
+            .stop => s.push(.{ .lifecycle = .{ .state = .background } }),
+            .destroy => s.push(.{ .lifecycle = .{ .state = .terminate } }),
+            .focus_on, .focus_off => if (s.window) |w| s.push(.{ .focus = .{ .window = w, .focused = cmd == .focus_on } }),
+            .window_created => {
+                s.mutex.lockUncancelable(s.io);
+                const w = s.pending_window;
+                s.mutex.unlock(s.io);
+                if (w) |n| {
+                    a.ANativeWindow_acquire(n);
+                    s.native = n;
+                }
+                s.resized();
+                s.push(.{ .lifecycle = .{ .state = .surface_ready } });
+                s.ack();
+            },
+            .window_destroyed => {
+                if (s.native) |n| a.ANativeWindow_release(n);
+                s.native = null;
+                s.push(.{ .lifecycle = .{ .state = .surface_lost } });
+                s.ack();
+            },
+            .window_resized, .redraw, .config => {
+                if (cmd == .config) s.readConfig();
+                s.resized();
+            },
+            .input_created => {
+                s.mutex.lockUncancelable(s.io);
+                const q = s.pending_input;
+                s.mutex.unlock(s.io);
+                if (q) |queue| a.AInputQueue_attachLooper(queue, s.looper.?, ident_input, null, null);
+                s.input = q;
+                s.ack();
+            },
+            .input_destroyed => {
+                if (s.input) |q| a.AInputQueue_detachLooper(q);
+                s.input = null;
+                s.ack();
+            },
+            .content_rect => {
+                s.mutex.lockUncancelable(s.io);
+                const r = s.pending_rect;
+                s.mutex.unlock(s.io);
+                // Android 11 and later: the insets of WindowInsets. The content
+                // rectangle is the whole window of an app that is edge to edge.
+                if (s.env != null and s.activity.sdkVersion >= 30) return s.sendInsets();
+                const n = s.native orelse return;
+                const win = s.window orelse return;
+                const w = a.ANativeWindow_getWidth(n);
+                const h = a.ANativeWindow_getHeight(n);
+                const px = struct {
+                    fn f(v: i32, sc: f32) i32 {
+                        return @intFromFloat(@round(@as(f32, @floatFromInt(@max(v, 0))) / sc));
+                    }
+                }.f;
+                s.push(.{ .insets = .{
+                    .window = win,
+                    .safe = .{ .top = px(r.top, s.scale), .left = px(r.left, s.scale), .right = px(w - r.right, s.scale), .bottom = 0 },
+                    .keyboard = px(h - r.bottom, s.scale),
+                } });
+            },
+            .low_memory => s.push(.{ .lifecycle = .{ .state = .low_memory } }),
+        }
+    }
+
+    fn readCmds(s: *Android) void {
+        var buf: [64]u8 = undefined;
+        while (true) {
+            var fds = [1]std.posix.pollfd{.{ .fd = s.pipe[0], .events = std.posix.POLL.IN, .revents = 0 }};
+            if (std.c.poll(&fds, 1, 0) <= 0) return;
+            const n = std.c.read(s.pipe[0], &buf, buf.len);
+            if (n <= 0) return;
+            for (buf[0..@intCast(n)]) |b| if (b <= @backingInt(Cmd.low_memory)) s.doCmd(@fromBackingInt(b));
+        }
+    }
+
+    fn readInput(s: *Android) void {
+        const q = s.input orelse return;
+        var e: ?*a.AInputEvent = null;
+        while (a.AInputQueue_getEvent(q, &e) >= 0) {
+            const ev = e orelse break;
+            if (a.AInputQueue_preDispatchEvent(q, ev) != 0) continue;
+            const handled = s.inputEvent(ev);
+            a.AInputQueue_finishEvent(q, ev, @intFromBool(handled));
+        }
+    }
+
+    fn inputEvent(s: *Android, e: *a.AInputEvent) bool {
+        const win = s.window orelse return false;
+        switch (a.AInputEvent_getType(e)) {
+            a.AINPUT_EVENT_TYPE_MOTION => {
+                const action = a.AMotionEvent_getAction(e);
+                const kind = action & a.AMOTION_EVENT_ACTION_MASK;
+                const index: usize = @intCast((action & a.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> a.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
+                const ms: u32 = @truncate(@as(u64, @intCast(@max(@divTrunc(a.AMotionEvent_getEventTime(e), 1_000_000), 0))));
+                const count = a.AMotionEvent_getPointerCount(e);
+                for (0..count) |i| {
+                    const phase: event.TouchPhase = switch (kind) {
+                        a.AMOTION_EVENT_ACTION_DOWN, a.AMOTION_EVENT_ACTION_POINTER_DOWN => if (i == index) .began else continue,
+                        a.AMOTION_EVENT_ACTION_UP, a.AMOTION_EVENT_ACTION_POINTER_UP => if (i == index) .ended else continue,
+                        a.AMOTION_EVENT_ACTION_MOVE => .moved,
+                        a.AMOTION_EVENT_ACTION_CANCEL => .cancelled,
+                        else => return false,
+                    };
+                    s.push(.{ .touch = .{
+                        .window = win,
+                        .id = @bitCast(a.AMotionEvent_getPointerId(e, i)),
+                        .phase = phase,
+                        .x = a.AMotionEvent_getX(e, i) / s.scale,
+                        .y = a.AMotionEvent_getY(e, i) / s.scale,
+                        .pressure = a.AMotionEvent_getPressure(e, i),
+                        .time_ms = ms,
+                    } });
+                }
+                return true;
+            },
+            a.AINPUT_EVENT_TYPE_KEY => {
+                const code = a.AKeyEvent_getKeyCode(e);
+                const meta = a.AKeyEvent_getMetaState(e);
+                const shift = meta & 1 != 0;
+                const k = @import("android_keys.zig").keysymOf(code, shift) orelse return false;
+                var ev: Event = .{ .key = .{
+                    .window = win,
+                    .keysym = k.sym,
+                    .keycode = @bitCast(code),
+                    .pressed = a.AKeyEvent_getAction(e) == a.AKEY_EVENT_ACTION_DOWN,
+                    .repeat = a.AKeyEvent_getRepeatCount(e) > 0,
+                    .mods = .{ .shift = shift, .control = meta & 0x1000 != 0 },
+                    .time_ms = 0,
+                } };
+                if (k.text != 0 and ev.key.pressed) {
+                    ev.key.text[0] = k.text;
+                    ev.key.text_len = 1;
+                }
+                s.push(ev);
+                return true;
+            },
+            else => return false,
+        }
+    }
+
+    // ---- The table of the backend ----
+
+    const vtable: Platform.VTable = .{
+        .deinit = vDeinit,
+        .createWindow = vCreateWindow,
+        .destroyWindow = vDestroyWindow,
+        .setTitle = vSetTitle,
+        .requestSize = vRequestSize,
+        .setMinSize = vSetMinSize,
+        .requestFrame = vRequestFrame,
+        .wait = vWait,
+        .poll = vPoll,
+        .nowUs = vNowUs,
+        .target = vTarget,
+        .textInput = vTextInput,
+        .appearance = vAppearance,
+    };
+
+    fn vDeinit(ptr: *anyopaque) void {
+        const s = self(ptr);
+        if (s.image) |im| s.gpa.free(im.pixels);
+        s.atlas.deinit();
+        s.queue.deinit(s.gpa);
+        if (s.native) |n| a.ANativeWindow_release(n);
+    }
+
+    /// The first window is the window of the activity. Another toplevel
+    /// gets a window object with no surface: an Android activity has one
+    /// window.
+    fn vCreateWindow(ptr: *anyopaque, opts: plat.WindowOptions) anyerror!*Window {
+        const s = self(ptr);
+        const w = try s.gpa.create(Window);
+        w.* = .{ .size = opts.size, .scale = s.scale };
+        if (s.window == null) {
+            s.window = w;
+            if (s.native != null) w.size = s.logicalSize();
+            s.frame_wanted = true;
+        }
+        return w;
+    }
+
+    fn vDestroyWindow(ptr: *anyopaque, w: *Window) void {
+        const s = self(ptr);
+        if (s.window == w) s.window = null;
+        s.gpa.destroy(w);
+    }
+
+    fn vSetTitle(_: *anyopaque, _: *Window, _: []const u8) void {}
+
+    /// The window of the activity has the size of the screen. A request
+    /// gives the real size back.
+    fn vRequestSize(ptr: *anyopaque, w: *Window, _: geom.Size) void {
+        const s = self(ptr);
+        if (s.window != w or s.native == null) return;
+        const size = s.logicalSize();
+        s.push(.{ .resize = .{ .window = w, .size = size } });
+    }
+
+    fn vSetMinSize(_: *anyopaque, _: *Window, _: geom.Size) void {}
+
+    fn vRequestFrame(ptr: *anyopaque, w: *Window) void {
+        const s = self(ptr);
+        if (s.window == w) s.frame_wanted = true;
+    }
+
+    fn nowUs(s: *const Android) i64 {
+        const t = std.Io.Clock.awake.now(s.io);
+        return @intCast(@divFloor(t.toNanoseconds(), 1000));
+    }
+
+    fn vNowUs(ptr: *anyopaque) i64 {
+        return self(ptr).nowUs();
+    }
+
+    fn canDraw(s: *const Android) bool {
+        return s.frame_wanted and s.native != null and !s.paused and s.window != null;
+    }
+
+    fn vWait(ptr: *anyopaque, timeout_us: ?i64) void {
+        const s = self(ptr);
+        if (s.queue.items.len > 0) return;
+        var t = timeout_us;
+        if (s.canDraw()) {
+            const next = s.last_frame_us + frame_us - s.nowUs();
+            t = @max(0, if (t) |x| @min(x, next) else next);
+        }
+        const ms: c_int = if (t) |x| @intCast(@min(@divTrunc(x + 999, 1000), std.math.maxInt(c_int))) else -1;
+        var r = a.ALooper_pollOnce(ms, null, null, null);
+        // Each source that is ready, with no more wait.
+        while (r >= 0) : (r = a.ALooper_pollOnce(0, null, null, null)) {
+            if (r == ident_cmd) s.readCmds() else if (r == ident_input) s.readInput();
+        }
+    }
+
+    fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
+        const s = self(ptr);
+        try out.appendSlice(gpa, s.queue.items);
+        s.queue.clearRetainingCapacity();
+        if (s.insets_until_us > s.nowUs()) s.sendInsets();
+        if (s.canDraw()) {
+            const now = s.nowUs();
+            if (now - s.last_frame_us >= frame_us) {
+                s.frame_wanted = false;
+                s.last_frame_us = now;
+                try out.append(gpa, .{ .frame = .{ .window = s.window.?, .time_us = now } });
+            }
+        }
+    }
+
+    fn vTarget(ptr: *anyopaque, _: *Window) rthread.Target {
+        return .{ .ctx = self(ptr), .draw = drawFrame };
+    }
+
+    /// Draws the scene with the CPU renderer and copies it to the buffer
+    /// of the native window. It runs on the ztk thread (inline draws).
+    fn drawFrame(ctx: *anyopaque, frame: *const @import("../scene.zig").Frame) anyerror!void {
+        const s: *Android = @ptrCast(@alignCast(ctx));
+        for (frame.patches.items) |p| try s.atlas.applyPatch(p);
+        const n = s.native orelse return;
+        if (s.paused) return;
+        const sc = &frame.scene;
+        if (sc.width == 0 or sc.height == 0) return;
+        const need = @as(usize, sc.width) * sc.height * 4;
+        if (s.image == null or s.image.?.pixels.len != need or s.image.?.width != sc.width) {
+            if (s.image) |im| s.gpa.free(im.pixels);
+            s.image = null;
+            s.image = .{ .width = sc.width, .height = sc.height, .pixels = try s.gpa.alloc(u8, need) };
+        }
+        cpu.render(sc, &s.atlas, &s.image.?);
+        _ = a.ANativeWindow_setBuffersGeometry(n, @intCast(sc.width), @intCast(sc.height), a.WINDOW_FORMAT_RGBA_8888);
+        var buf: a.ANativeWindow_Buffer = undefined;
+        if (a.ANativeWindow_lock(n, &buf, null) != 0) return;
+        defer _ = a.ANativeWindow_unlockAndPost(n);
+        const bits: [*]u8 = @ptrCast(buf.bits orelse return);
+        const rows: usize = @intCast(@min(buf.height, @as(i32, @intCast(sc.height))));
+        const cols: usize = @intCast(@min(buf.width, @as(i32, @intCast(sc.width))));
+        const src = s.image.?.pixels;
+        for (0..rows) |y| {
+            @memcpy(bits[y * @as(usize, @intCast(buf.stride)) * 4 ..][0 .. cols * 4], src[y * sc.width * 4 ..][0 .. cols * 4]);
+        }
+    }
+
+    fn vTextInput(ptr: *anyopaque, _: *Window, on: bool, _: geom.Rect) void {
+        const s = self(ptr);
+        // The view of a native activity is no text editor, so the show is
+        // forced (ANATIVEACTIVITY_SHOW_SOFT_INPUT_FORCED).
+        if (on) a.ANativeActivity_showSoftInput(s.activity, 2) else a.ANativeActivity_hideSoftInput(s.activity, 0);
+        // The window keeps its size when the keyboard opens: the insets
+        // go to the core from the next polls.
+        s.insets_until_us = s.nowUs() + 1_000_000;
+    }
+
+    fn vAppearance(ptr: *anyopaque) plat.Appearance {
+        return .{ .dark = self(ptr).dark };
+    }
+};
