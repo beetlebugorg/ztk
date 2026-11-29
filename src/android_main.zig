@@ -1,0 +1,233 @@
+//! The root of `libztk.so`, the ztk runtime of an Android app
+//! (`ztk bundle -o Name.apk`, ztk#305). The `NativeActivity` of the system
+//! loads the library and calls `ANativeActivity_onCreate` on the main
+//! thread. It sets the callbacks of the activity, makes the Android
+//! backend, and starts the ztk thread, which:
+//!
+//! 1. copies the files of `assets/app` (the list in `assets/ztk.files`)
+//!    to `app` in the internal folder of the app, the root folder of the
+//!    file commands;
+//! 2. reads the main script, the capabilities, and the Tcl release from
+//!    `assets/ztk.conf`, as the `ztk` program does in a macOS app;
+//! 3. runs the main script and the event loop of ztk;
+//! 4. ends the activity when the loop ends.
+//!
+//! `puts` and the errors go to the log of the system with the tag `ztk`.
+//! The callbacks send commands to the backend (`platform/android.zig`).
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztk = @import("ztk");
+const ztcl = @import("ztcl");
+const a = ztk.android_sys;
+const Android = ztk.android.Android;
+
+pub const std_options: std.Options = .{ .page_size_max = ztcl.sys.page_size_max, .logFn = log };
+
+fn log(comptime level: std.log.Level, comptime scope: @EnumLiteral(), comptime format: []const u8, args: anytype) void {
+    _ = scope;
+    var buf: [512]u8 = undefined;
+    const text = std.fmt.bufPrintSentinel(&buf, format, args, 0) catch return;
+    _ = a.__android_log_write(if (level == .err) a.ANDROID_LOG_ERROR else a.ANDROID_LOG_INFO, "ztk", text);
+}
+
+const gpa = std.heap.c_allocator;
+
+var threaded: std.Io.Threaded = undefined;
+var backend: ?*Android = null;
+
+fn logText(prio: c_int, text: []const u8) void {
+    var buf: [1024]u8 = undefined;
+    var rest = text;
+    while (rest.len > 0) {
+        const n = @min(rest.len, buf.len - 1);
+        @memcpy(buf[0..n], rest[0..n]);
+        buf[n] = 0;
+        _ = a.__android_log_write(prio, "ztk", @ptrCast(&buf));
+        rest = rest[n..];
+    }
+}
+
+fn output(_: ?*anyopaque, bytes: []const u8) void {
+    logText(a.ANDROID_LOG_INFO, std.mem.trimEnd(u8, bytes, "\n"));
+}
+
+export fn ANativeActivity_onCreate(activity: *a.ANativeActivity, state: ?*anyopaque, size: usize) callconv(.c) void {
+    _ = state;
+    _ = size;
+    const cb = activity.callbacks;
+    cb.onStart = onStart;
+    cb.onResume = onResume;
+    cb.onPause = onPause;
+    cb.onStop = onStop;
+    cb.onDestroy = onDestroy;
+    cb.onWindowFocusChanged = onFocus;
+    cb.onNativeWindowCreated = onWindowCreated;
+    cb.onNativeWindowResized = onWindowResized;
+    cb.onNativeWindowRedrawNeeded = onWindowRedraw;
+    cb.onNativeWindowDestroyed = onWindowDestroyed;
+    cb.onInputQueueCreated = onInputCreated;
+    cb.onInputQueueDestroyed = onInputDestroyed;
+    cb.onContentRectChanged = onContentRect;
+    cb.onConfigurationChanged = onConfig;
+    cb.onLowMemory = onLowMemory;
+    threaded = std.Io.Threaded.init(gpa, .{});
+    const s = Android.init(gpa, threaded.io(), activity) catch {
+        logText(a.ANDROID_LOG_ERROR, "ztk: cannot start the backend");
+        a.ANativeActivity_finish(activity);
+        return;
+    };
+    backend = s;
+    activity.instance = s;
+    const t = std.Thread.spawn(.{ .stack_size = 16 << 20 }, appThread, .{s}) catch {
+        logText(a.ANDROID_LOG_ERROR, "ztk: cannot start the thread of ztk");
+        a.ANativeActivity_finish(activity);
+        return;
+    };
+    t.detach();
+}
+
+fn of(act: *a.ANativeActivity) ?*Android {
+    return @ptrCast(@alignCast(act.instance orelse return null));
+}
+
+fn onStart(act: *a.ANativeActivity) callconv(.c) void {
+    if (of(act)) |s| s.send(.start, false);
+}
+fn onResume(act: *a.ANativeActivity) callconv(.c) void {
+    if (of(act)) |s| s.send(.resume_, false);
+}
+fn onPause(act: *a.ANativeActivity) callconv(.c) void {
+    if (of(act)) |s| s.send(.pause, true);
+}
+fn onStop(act: *a.ANativeActivity) callconv(.c) void {
+    if (of(act)) |s| s.send(.stop, false);
+}
+fn onDestroy(act: *a.ANativeActivity) callconv(.c) void {
+    if (of(act)) |s| s.send(.destroy, false);
+}
+fn onFocus(act: *a.ANativeActivity, on: c_int) callconv(.c) void {
+    if (of(act)) |s| s.send(if (on != 0) .focus_on else .focus_off, false);
+}
+fn onWindowCreated(act: *a.ANativeActivity, w: *a.ANativeWindow) callconv(.c) void {
+    if (of(act)) |s| s.setWindow(w);
+}
+fn onWindowResized(act: *a.ANativeActivity, _: *a.ANativeWindow) callconv(.c) void {
+    if (of(act)) |s| s.send(.window_resized, false);
+}
+fn onWindowRedraw(act: *a.ANativeActivity, _: *a.ANativeWindow) callconv(.c) void {
+    if (of(act)) |s| s.send(.redraw, false);
+}
+fn onWindowDestroyed(act: *a.ANativeActivity, _: *a.ANativeWindow) callconv(.c) void {
+    if (of(act)) |s| s.setWindow(null);
+}
+fn onInputCreated(act: *a.ANativeActivity, q: *a.AInputQueue) callconv(.c) void {
+    if (of(act)) |s| s.setInput(q);
+}
+fn onInputDestroyed(act: *a.ANativeActivity, _: *a.AInputQueue) callconv(.c) void {
+    if (of(act)) |s| s.setInput(null);
+}
+fn onContentRect(act: *a.ANativeActivity, r: *const a.ARect) callconv(.c) void {
+    if (of(act)) |s| s.setRect(r.*);
+}
+fn onConfig(act: *a.ANativeActivity) callconv(.c) void {
+    if (of(act)) |s| s.send(.config, false);
+}
+fn onLowMemory(act: *a.ANativeActivity) callconv(.c) void {
+    if (of(act)) |s| s.send(.low_memory, false);
+}
+
+/// The bytes of an asset, in memory of `alloc`, or null.
+fn asset(s: *Android, alloc: std.mem.Allocator, name: [:0]const u8) ?[]u8 {
+    const as = a.AAssetManager_open(s.activity.assetManager, name.ptr, a.AASSET_MODE_BUFFER) orelse return null;
+    defer a.AAsset_close(as);
+    const len: usize = @intCast(@max(a.AAsset_getLength(as), 0));
+    const p: [*]const u8 = @ptrCast(a.AAsset_getBuffer(as) orelse return null);
+    return alloc.dupe(u8, p[0..len]) catch null;
+}
+
+/// Copies the files of `assets/app` to `root`. A path with `..` or a
+/// leading `/` is skipped.
+fn copyApp(s: *Android, io: std.Io, arena: std.mem.Allocator, root: []const u8) !void {
+    const list = asset(s, arena, "ztk.files") orelse return error.NoFileList;
+    const cwd = std.Io.Dir.cwd();
+    try cwd.createDirPath(io, root);
+    var dir = try cwd.openDir(io, root, .{});
+    defer dir.close(io);
+    var lines = std.mem.tokenizeScalar(u8, list, '\n');
+    while (lines.next()) |rel| {
+        if (rel.len == 0 or rel[0] == '/' or std.mem.indexOf(u8, rel, "..") != null) continue;
+        const name = try std.fmt.allocPrintSentinel(arena, "app/{s}", .{rel}, 0);
+        const bytes = asset(s, arena, name) orelse continue;
+        if (std.fs.path.dirname(rel)) |d| try dir.createDirPath(io, d);
+        try dir.writeFile(io, .{ .sub_path = rel, .data = bytes });
+    }
+}
+
+fn hostNow(_: ?*anyopaque) i64 {
+    const t = std.Io.Clock.real.now(threaded.io());
+    return @intCast(@divFloor(t.toNanoseconds(), 1000));
+}
+
+fn hostTicks(_: ?*anyopaque) i64 {
+    const t = std.Io.Clock.awake.now(threaded.io());
+    return @intCast(@divFloor(t.toNanoseconds(), 1000));
+}
+
+fn hostSleep(_: ?*anyopaque, micros: i64) void {
+    std.Io.sleep(threaded.io(), .fromNanoseconds(micros * 1000), .awake) catch {};
+}
+
+fn onExit(code: u8) noreturn {
+    if (backend) |s| a.ANativeActivity_finish(s.activity);
+    std.process.exit(code);
+}
+
+fn appThread(s: *Android) void {
+    s.attach();
+    defer {
+        s.detach();
+        a.ANativeActivity_finish(s.activity);
+    }
+    run(s) catch |e| logText(a.ANDROID_LOG_ERROR, @errorName(e));
+}
+
+fn run(s: *Android) !void {
+    const io = threaded.io();
+    var arena_state = std.heap.ArenaAllocator.init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const base = std.mem.span(s.activity.internalDataPath orelse return error.NoDataFolder);
+    const root = try std.fs.path.join(arena, &.{ base, "app" });
+    try copyApp(s, io, arena, root);
+    const conf_text = asset(s, arena, "ztk.conf") orelse return error.NoConf;
+    const conf = ztk.bundle.parseConf(conf_text) orelse return error.BadConf;
+    const main_path = try std.fs.path.join(arena, &.{ root, conf.main });
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, main_path, arena, .limited(64 << 20));
+
+    var it: ztcl.Interp = undefined;
+    try it.init(gpa);
+    defer it.deinit();
+    try it.setTclVersion(conf.tcl);
+    it.output = .{ .ctx = null, .write = output };
+    it.clock_host = .{ .now = hostNow };
+    it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
+    try it.allow(conf.allow);
+    const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
+    if (conf.allow & fs_bits != 0) try ztcl.fsroot.setRoot(&it, root);
+    it.script_name = main_path;
+
+    const app = try ztk.App.init(gpa, &it, .{ .platform = s.platform(), .dark = s.dark, .style_root = root, .io = io, .on_exit = onExit, .render_mode = .inline_draw, .animations = true });
+    defer app.deinit();
+    try it.setVar("argv", .{ .str = "" });
+    try it.setVar("argc", .{ .int = 0 });
+    try it.setVar("argv0", .{ .str = main_path });
+    app.runScript(text) catch |e| return report(&it, e);
+    app.run() catch |e| return report(&it, e);
+}
+
+fn report(it: *ztcl.Interp, e: anyerror) void {
+    const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
+    logText(a.ANDROID_LOG_ERROR, msg);
+}

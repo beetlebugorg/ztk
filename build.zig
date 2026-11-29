@@ -47,6 +47,8 @@ const Config = struct { backends: []const u8, vulkan: bool, drop: []const u8 = "
 /// with Direct3D 12 on Windows. The Win32 backend has no flag: each
 /// Windows build has it.
 fn fullConfig(t: std.Target) Config {
+    // Android draws with the CPU renderer into the native window (ztk#305).
+    if (t.abi.isAndroid()) return .{ .backends = "android,headless", .vulkan = false };
     return switch (t.os.tag) {
         .linux => .{ .backends = "wayland,direct,headless", .vulkan = true },
         .macos => .{ .backends = "appkit,headless", .vulkan = false },
@@ -76,7 +78,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     const is_linux = target.result.os.tag == .linux;
     const is_macos = target.result.os.tag == .macos;
     // The Wayland and X11 code exists for Linux only.
-    const wayland_on = is_linux and std.mem.indexOf(u8, cfg.backends, "wayland") != null;
+    const wayland_on = is_linux and !target.result.abi.isAndroid() and std.mem.indexOf(u8, cfg.backends, "wayland") != null;
     // The AppKit backend links the frameworks through the text stubs in
     // `src/sys/macos-stubs`, so a build on each host has it.
     const appkit_on = is_macos and std.mem.indexOf(u8, cfg.backends, "appkit") != null;
@@ -90,6 +92,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     opts.addOption(bool, "wayland", wayland_on);
     opts.addOption(bool, "appkit", appkit_on);
     opts.addOption(bool, "uikit", uikit_on);
+    const android_on = target.result.abi.isAndroid() and std.mem.indexOf(u8, cfg.backends, "android") != null;
+    opts.addOption(bool, "android", android_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
 
     const mod_opts: std.Build.Module.CreateOptions = .{
@@ -109,6 +113,9 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         addElfShim(b, ztk, target);
         ztk.addAnonymousImport("quad_vert_spv", .{ .root_source_file = shaders.vert });
         ztk.addAnonymousImport("quad_frag_spv", .{ .root_source_file = shaders.frag });
+    }
+    if (android_on) {
+        ztk.link_libc = true;
     }
     if (appkit_on) {
         ztk.link_libc = true;
@@ -135,7 +142,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
     ztk.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
 
-    const libc_on = vulkan_on or appkit_on or uikit_on;
+    // Android links bionic of the NDK, and its binaries link with LLVM and LLD (`androidLink`).
+    const libc_on = vulkan_on or appkit_on or uikit_on or target.result.abi.isAndroid();
     // The self-hosted backend covers x86-64 Linux. Each other target uses LLVM.
     const use_llvm = libc_on or !is_linux or target.result.cpu.arch != .x86_64;
     return .{
@@ -253,7 +261,31 @@ pub fn build(b: *std.Build) void {
     const ztk = main_ztk.ztk;
 
     const exe = addProgram(b, target, optimize, cfg, strip, shaders);
-    b.installArtifact(exe);
+    // An Android app runs ztk only as the library of `zig build android`.
+    if (!target.result.abi.isAndroid()) b.installArtifact(exe);
+
+    // `zig build android -Dtarget=aarch64-linux-android` (or x86_64):
+    // libztk.so, the runtime of an Android app, in
+    // lib/ztk/runtime/TARGET/, where `ztk bundle -o Name.apk` takes it
+    // (ztk#305). It needs the NDK in ANDROID_NDK_HOME.
+    const android_step = b.step("android", "Build lib/ztk/runtime/TARGET/libztk.so, the runtime of an Android app (-Dtarget=aarch64-linux-android or x86_64-linux-android, with ANDROID_NDK_HOME)");
+    if (target.result.abi.isAndroid()) {
+        const lib = b.addLibrary(.{ .name = "ztk", .linkage = .dynamic, .use_llvm = true, .use_lld = true, .root_module = b.createModule(.{
+            .root_source_file = b.path("src/android_main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .imports = &.{
+                .{ .name = "ztcl", .module = main_ztk.ztcl },
+                .{ .name = "ztk", .module = ztk },
+            },
+        }) });
+        androidLink(b, lib);
+        const triple = b.fmt("{s}-linux-android", .{@tagName(target.result.cpu.arch)});
+        android_step.dependOn(&b.addInstallArtifact(lib, .{ .dest_dir = .{ .override = .{ .custom = b.fmt("lib/ztk/runtime/{s}", .{triple}) } } }).step);
+    } else {
+        android_step.dependOn(&b.addFail("zig build android needs -Dtarget=aarch64-linux-android or -Dtarget=x86_64-linux-android").step);
+    }
 
     // `zig build runtimes`: the ztk program of each target of
     // `ztk bundle --target`, with the full GUI backend of its platform, in
@@ -362,4 +394,49 @@ pub fn build(b: *std.Build) void {
         .filters = if (filter) |f| &.{f} else &.{},
     });
     b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
+}
+
+/// Links an Android library with LLVM and LLD, with its segments aligned
+/// to 16 KiB (Android 15 and later can run with pages of 16 KiB), against
+/// the bionic of the NDK in ANDROID_NDK_HOME: the headers and the
+/// libraries of the sysroot for the target and its API level. Zig has no
+/// bionic of its own, and its own ELF linker writes no PT_PHDR. With no
+/// NDK, the step fails with the reason.
+fn androidLink(b: *std.Build, c: *std.Build.Step.Compile) void {
+    c.use_llvm = true;
+    c.use_lld = true;
+    c.link_z_max_page_size = 16384;
+    const t = c.rootModuleTarget();
+    const ndk = b.graph.environ_map.get("ANDROID_NDK_HOME") orelse {
+        c.step.dependOn(&b.addFail("an Android build needs the NDK: set ANDROID_NDK_HOME to its folder (NDK r28c or later)").step);
+        return;
+    };
+    const host = switch (b.graph.host.result.os.tag) {
+        .linux => "linux-x86_64",
+        .macos => "darwin-x86_64",
+        .windows => "windows-x86_64",
+        else => {
+            c.step.dependOn(&b.addFail("the NDK has no toolchain for this host").step);
+            return;
+        },
+    };
+    const triple = b.fmt("{s}-linux-android", .{@tagName(t.cpu.arch)});
+    const sysroot = b.pathJoin(&.{ ndk, "toolchains", "llvm", "prebuilt", host, "sysroot" });
+    const crt = b.pathJoin(&.{ sysroot, "usr", "lib", triple, b.fmt("{d}", .{t.os.version_range.linux.android}) });
+    // Zig 0.17 wants each key in the file, and a cc_dir for Linux.
+    const text = b.fmt(
+        \\include_dir={s}
+        \\sys_include_dir={s}
+        \\cc_dir={s}
+        \\crt_dir={s}
+        \\msvc_lib_dir=
+        \\kernel32_lib_dir=
+        \\darwin_sdk_dir=
+        \\
+    , .{ b.pathJoin(&.{ sysroot, "usr", "include" }), b.pathJoin(&.{ sysroot, "usr", "include", triple }), crt, crt });
+    c.setLibCFile(b.addWriteFiles().add("android-libc.txt", text));
+    // libandroid.so and liblog.so of the system, as inputs of the link:
+    // LLD on Windows finds no `-l:` with a full path.
+    c.root_module.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ crt, "libandroid.so" }) });
+    c.root_module.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ crt, "liblog.so" }) });
 }
