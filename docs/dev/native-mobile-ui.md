@@ -36,7 +36,7 @@ These facts limit the design. Each one comes from the code or from a run on 2026
 | On Android ztk runs on a thread of its own. The callbacks of `NativeActivity` come on the main thread and go to the ztk thread through a pipe. A call to a `View` must go to the main thread. | `src/platform/android.zig` |
 | ztk makes Objective-C classes at run time: `objc_allocateClassPair`, `class_addMethod`, `objc_registerClassPair`. The view of the UIKit backend is such a class, and it adopts `UIKeyInput`. | `src/sys/objc.zig` |
 | ztk has no Objective-C block. An API with a block parameter, such as the handler of `UIAlertAction`, needs one. | |
-| The APK of `ztk bundle` has no Java code (`hasCode="false"`). A listener of an Android view is a Java object, so the native UI on Android needs a small `classes.dex`. | `src/bundle/apk.zig` |
+| A listener of an Android view is a Java object, so the native UI on Android needs Java classes. Each APK of `ztk bundle` has a small `classes.dex` of listener classes, which ztk writes with no Android SDK (ztk#492). | `src/bundle/dex.zig`, `src/bundle/dexztk.zig` |
 | ztk gives the system no accessibility tree on iOS or Android. `src/a11y.zig` makes the tree, and only desktop backends read it. A screen reader on a phone reads no Tk widget today. | `src/a11y.zig` |
 | ztcl has TclOO with classes, `oo::define`, `oo::objdefine`, mixins, filters, `forward`, `unknown`, `next`, `my variable`, `info object`, and `info class`. It lacks the additions of Tcl 8.7 and 9.0: `callback`, `classvariable`, `link`, `private`, `property`, `oo::abstract`, and `oo::configurable` (ztcl#356). | the `ztcl` program, 9.1.0 |
 | In a ReleaseFast `ztcl` on an M-series Mac, a call of a proc costs 84 ns, a call of a command prefix with `{*}` costs 140 ns, and a call of a method costs 111 ns. `[C new]` and `destroy` cost 48 µs together (ztcl#894: the destroy reads the full command table). | `tclsh` link to `ztcl` |
@@ -165,9 +165,10 @@ A script shares its logic and differs only in a small UI file for each platform.
 
 | Concept | ztk class or command | iOS (UIKit) | Android (framework, no library) |
 |---|---|---|---|
-| The app window | `app root SCREEN` | `UIWindow.rootViewController` | The content view of the activity |
+| The app window | `app root SCREEN` | `UIWindow.rootViewController` | The content view of the activity, after `Window.takeSurface(null)` and `takeInputQueue(null)` give the window of `NativeActivity` back to the views |
+| The look | the theme of the system | The system | `Theme.DeviceDefault.DayNight` in the manifest: the look of the device, light and dark |
 | A screen | `Screen` | `UIViewController` | A `FrameLayout` that ztk manages as a screen |
-| A navigation stack | `NavigationStack` with `push`, `pop`, `popToRoot` | `UINavigationController` | A stack of screens in ztk, with `android.widget.Toolbar` and the back gesture (`OnBackInvokedCallback`) |
+| A navigation stack | `NavigationStack` with `push`, `pop`, `popToRoot` | `UINavigationController` | A stack of screens in ztk, with `android.widget.Toolbar` (the action bar of the theme hidden) and the back gesture: `OnBackInvokedCallback` (`org.ztk.Back`) on Android 13 and later, the Back key before |
 | Tabs | `TabScreen` with `-tabs` | `UITabBarController` | A bottom bar that ztk draws with `LinearLayout` and `ImageButton` (the Material bottom bar is a library) |
 | A list | `ListScreen` and `List` | `UITableView` with a data source | `ListView` with an adapter (RecyclerView is a library) |
 | A row | the `cell` method | `UITableViewCell` | A row view of the adapter |
@@ -182,9 +183,11 @@ A script shares its logic and differs only in a small UI file for each platform.
 | A sheet of actions | `actionsheet` | `UIAlertController`, style action sheet | `AlertDialog` with items |
 | A sheet with a screen | `$screen present SCREEN -style sheet` | `UISheetPresentationController` | A dialog that ztk sizes as a sheet |
 | A row of views | `stack` with `-axis` | `UIStackView` | `LinearLayout` |
-| A Tk window in a screen | `tkview` | A `UIView` that ztk draws | A `SurfaceView` that ztk draws |
+| A Tk window in a screen | `tkview` | A `UIView` that ztk draws | A `SurfaceView` that ztk draws, through `SurfaceHolder.Callback` and `ANativeWindow_fromSurface` |
 
-The Android column is the plan of the Mac session. The Windows session confirms it or changes it before code.
+The Windows session checked the Android column in the emulator (Android 16) with `tests/android-dex.sh` of ztk#492. A native activity loads the classes of `classes.dex`, gives its window back to the views, and shows a `Button`, a `Switch`, a `ListView` with `org.ztk.Adapter`, and a `SurfaceView`. A tap on each view reaches native code, and native code draws in the `SurfaceView` among the views. With the theme that ztk had before (`Theme.NoTitleBar`), the views have the look of Android before Material, so an APK with the dex has `Theme.DeviceDefault.DayNight`. A Tk app looks the same with that theme: the surface of the activity covers the window. The theme has an action bar, which a native screen hides for its own `Toolbar`.
+
+The views of the framework cover each row of the column. The views of Material 3 (a bottom bar, a floating action button, chips) and `RecyclerView` are libraries, which rule 7 keeps out ([android-first-class.md](android-first-class.md), decision 1).
 
 ## Layout
 
@@ -227,7 +230,15 @@ The focus, the keyboard, and the scroll:
 
 - On iOS each call from Tcl to UIKit is a direct call on the main thread. A callback of UIKit, such as a tap or a data source call, runs the method in the interpreter at once. A data source call during `reloadData` nests inside the Tcl command that called it, as a `-command` of Tk nests in `invoke`.
 - On Android each call from Tcl goes to the main thread as a message, and the ztk thread waits for the result. A batch of calls (the build of a screen) goes as one message, so a screen costs one round trip. An event of a view goes to the ztk thread through the pipe of the backend and runs in the event loop of Tcl. A data source call (`getView` of the adapter) comes on the main thread at any time. So the adapter asks the ztk thread for the row and waits, with a limit of time.
-- The Windows session decides the Android details. The rule for the script is the same on both: methods and `-command` scripts run in the interpreter thread, one at a time.
+- The rule for the script is the same on both: methods and `-command` scripts run in the interpreter thread, one at a time.
+
+The Android details:
+
+- **Calls to the views.** The ztk thread puts a batch of calls in a queue and writes one byte to `ui_pipe`, the pipe on the looper of the main thread that the soft keyboard uses today. The main thread runs the batch with its own `JNIEnv`, keeps the results, and wakes the ztk thread, which waits with a limit of 2 seconds. Past the limit the command fails with an error, and the script goes on.
+- **Events of the views.** `Listener.fire` runs on the main thread. It copies what the event needs (the id, the code of the method, the number, and a text, since a Java object is a local reference of that call) into a command of the pipe of the backend, and returns at once. The ztk thread gives it to the core as a native event, and the `-command` runs in the event loop of Tcl. `fireZ`, for a method that returns a boolean (an editor action, a long click, a menu item), returns at once too: true when the view has a `-command` for it, so the main thread never waits for Tcl.
+- **Rows of a list.** `Adapter.count` gives the count that the last `reloadData` of the script set, with no wait. `Adapter.view` asks the ztk thread for the content of the row and waits up to 250 ms. Past it, the row shows empty, and the adapter calls `notifyDataSetChanged` when the answer comes.
+- **No deadlock.** While the ztk thread waits for a batch, it answers the requests for rows, so a `reloadData` in a batch, which makes the list ask for rows, finishes.
+- **An ANR.** Android shows "isn't responding" when the main thread is busy for 5 seconds with an input event. The main thread waits for Tcl only for a row, up to 250 ms, so a slow script makes rows late and no ANR.
 
 ## Lists with many rows
 
@@ -276,14 +287,23 @@ ztk calls UIKit through `objc_msgSend`, with no Objective-C or Swift source. Lim
 
 ### Android: JNI and a small dex
 
-A listener of a view is a Java interface. JNI cannot make a class that implements an interface with no Java code. So `ztk bundle` puts a small `classes.dex` in the APK, with one class that implements the listeners that ztk needs and calls one native method. The Windows session decides how the build makes the dex (with no Android SDK on the build host). This is work item 4.
+A listener of a view is a Java interface. JNI cannot make a class that implements an interface with no Java code. So `ztk bundle` puts a small `classes.dex` in the APK (work item 4, ztk#492):
+
+- `src/bundle/dex.zig` writes the dex format from class definitions in Zig, with no Android SDK and no Java on the build host.
+- `org.ztk.Listener(long id)` implements the listeners of the framework that the native UI needs (a click, a long click, a checked change, a seek bar, a text watcher, an editor action, an item click, the clicks of a dialog, a query text, a menu item, `Runnable`, and `SurfaceHolder.Callback`). Each method calls the native `fire(id, what, object, number)` or `fireZ`, which `libztk.so` registers with `RegisterNatives`.
+- `org.ztk.Adapter(long id)` extends `BaseAdapter`, an abstract class, for a `ListView`.
+- `org.ztk.Back(long id)` implements `OnBackInvokedCallback` of Android 13 in a class of its own, so the other classes load on Android 10.
+
+Two other ways were checked and dropped. `java.lang.reflect.Proxy` makes an object of an interface, but it needs an object of `InvocationHandler`, an interface too, and it makes no subclass of an abstract class such as `BaseAdapter`. A dex loaded from memory (`InMemoryDexClassLoader`) needs the same dex bytes, and a file in the APK is simpler.
+
+The services of [android-first-class.md](android-first-class.md) add classes of the same kind: an `Activity` subclass for results and permissions, an `AccessibilityNodeProvider` for TalkBack, and an `InputConnection` for the input methods.
 
 ## Tests, and the desktop
 
 - **On a desktop and in the headless build** the namespaces `ztk::ios` and `ztk::android` are absent. A script checks `ztk::platform os` (work item 9) or `namespace exists ztk::ios`.
 - **In the Simulator** a test app runs a Tcl script inside the app with `ZTK_TEST_SCRIPT`. The script drives the native views with commands for tests: `$button tap`, `$list selectRow 0 3`, `$field type "hello"`, `$screen back`. It checks the state with `cget` and the output with `puts`. A shell script installs the app, starts it, and compares the output. This follows `tests/ios-sim.sh`.
 - **Pictures** come from `xcrun simctl io booted screenshot` in light and dark, as in ztk#474.
-- **The Android emulator** runs the same test scripts. The Windows session sets this up.
+- **The Android emulator** runs the same test scripts. A shell script bundles the test app with the script, installs it with `adb`, starts it, and compares the output in logcat, as `tests/android-life.sh` and `tests/android-dex.sh` do. The pictures come from `adb exec-out screencap -p`, with `cmd uimode night yes` for dark.
 - **Each command** has its reference example, and the reference tool runs each example in the Simulator.
 
 ## The developer path
@@ -511,5 +531,4 @@ The Android pages use the same shape and the same article titles.
 
 - The name `ztk::platform`, or a subcommand of `tk`, such as `tk platform`.
 - The format of the project file: a Tcl dict (this page) or another format.
-- The Android column of [The common concepts](#the-common-concepts): the Windows session confirms it.
 - On iPad: a split view in the first slice, or after it.
