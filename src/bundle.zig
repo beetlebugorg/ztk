@@ -69,8 +69,9 @@ pub const usage =
     \\                    password, with a P-256, P-384, or RSA key
     \\
     \\  -o Name.apk        an Android app, with --target aarch64-linux-android or
-    \\                    x86_64-linux-android and --runner, the native library of
-    \\                    the app; signed with --sign-cert and --sign-key, or with the
+    \\                    x86_64-linux-android: the ztk runtime libztk.so of
+    \\                    lib/ztk/runtime/TARGET/ (or --runner) and the scripts;
+    \\                    signed with --sign-cert and --sign-key, or with the
     \\                    debug key of this computer (made at the first use)
     \\  --version-code N   the version code of an Android app (default: 1)
     \\
@@ -109,12 +110,12 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
     };
 }
 
-const Conf = struct { main: []const u8, allow: u32, tcl: TclVersion = TclVersion.host_default };
+pub const Conf = struct { main: []const u8, allow: u32, tcl: TclVersion = TclVersion.host_default };
 
 /// Reads `main=`, `allow=`, and `tcl=` lines. Null without a main script,
 /// with an unknown capability or release, or with a main path that leaves
 /// the folder.
-fn parseConf(text: []const u8) ?Conf {
+pub fn parseConf(text: []const u8) ?Conf {
     var main: ?[]const u8 = null;
     var allow: u32 = 0;
     var tcl: TclVersion = TclVersion.host_default;
@@ -850,10 +851,12 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     const tg = o.target orelse return usageError(err, "ztk bundle: an .apk needs --target aarch64-linux-android or x86_64-linux-android\n", .{});
     const abi = apk.abiOf(tg) orelse return usageError(err, "ztk bundle: an .apk is for an Android target, and the target is {s}\n", .{tg});
     if ((o.sign_cert == null) != (o.sign_key == null)) return usageError(err, "ztk bundle: --sign-cert and --sign-key go together\n", .{});
-    const runner = o.runner orelse return usageError(err, "ztk bundle: an .apk needs --runner FILE, the native library of the app: ztk has no Android runtime yet (ztk#305)\n", .{});
+    // The ztk runtime of the target: lib/ztk/runtime/TARGET/libztk.so next
+    // to this program (`zig build android`), or --runner.
+    const runner = try runtimePath(io, a, tg, "libztk.so", o.runner);
     const cwd = Io.Dir.cwd();
     const lib = cwd.readFileAlloc(io, runner, a, .limited(512 << 20)) catch |e| {
-        try err.print("ztk bundle: {s}: {s}\n", .{ runner, @errorName(e) });
+        try err.print("ztk bundle: {s}: {s}: build the runtime with `zig build android -Dtarget={s}`, or give --runner\n", .{ runner, @errorName(e), tg });
         return 1;
     };
     if (!isElfLib(lib, abi)) {
@@ -873,7 +876,16 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         try addTree(io, a, f, dest, &entries);
     }
     const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\n", .{ names[0], o.allow, o.tcl.version() });
+    // The list of the files of assets/app, one path on each line: the
+    // asset manager of Android lists no subfolder, so the runtime copies
+    // the app with this list.
+    var list: std.ArrayList(u8) = .empty;
+    for (entries.items) |e| {
+        try list.appendSlice(a, e.name["assets/app/".len..]);
+        try list.append(a, '\n');
+    }
     try entries.append(a, .{ .name = "assets/ztk.conf", .data = conf });
+    try entries.append(a, .{ .name = "assets/ztk.files", .data = list.items });
 
     // The permissions of the capabilities.
     var permissions: std.ArrayList([]const u8) = .empty;
