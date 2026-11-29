@@ -1,10 +1,10 @@
 # On phones
 
-ztk has backends for Android and iOS in progress (issues #305 and #306). This page has the parts that a script sees on both: touch, the life of the app, the insets of the screen, the soft keyboard, and the size of text. The two backends give the same events, so one script runs on both.
+ztk has backends for Android and iOS (issues #305 and #306). This page has the parts that a script sees on both: touch, the life of the app, the insets of the screen, the soft keyboard, and the size of text. The two backends give the same events, so one script runs on both. [On Android](android.md) goes from a script to an app on an Android phone.
 
 ## Touch
 
-The first finger on the screen is the pointer. It gives a `<Motion>` to its point and a press of button 1, then `<B1-Motion>` for each move, then a release of button 1 and a `<Leave>`. A button, a scrollbar, and each binding of button 1 work with no change. The other fingers give no events yet. A gesture of the system, such as a swipe from the edge or a call, cancels a touch: the press ends with a release and a `<Leave>`, so a grab ends.
+The first finger on the screen is the pointer. It gives a `<Motion>` to its point and a press of button 1, then `<B1-Motion>` for each move, then a release of button 1 and a `<Leave>`. A button, a scrollbar, and each binding of button 1 work with no change. Each finger, the first one too, also gives its own events ([Each finger](#each-finger)). A gesture of the system, such as a swipe from the edge or a call, cancels a touch: the press ends with a release and a `<Leave>`, so a grab ends.
 
 ## The life of the app
 
@@ -20,6 +20,8 @@ The system can stop an app that is not in front. ztk sends these virtual events 
 ```tcl
 bind . <<AppBackground>> {save_state}
 ```
+
+On Android, Back sends the app to the background as Home does, and the script goes on. The system can end the process of an app in the background with no event: the next launch runs the script from the start, so a script saves its state in `tk appdata` at `<<AppBackground>>`.
 
 ## Insets
 
@@ -37,7 +39,10 @@ bind . <<Insets>> {
 
 ## The soft keyboard
 
-The soft keyboard types into the entry, the spinbox, the combobox, or the text widget with the focus. A correction and a delete of a word come as presses of BackSpace and Delete, and a move of the cursor (a drag on the space bar) as presses of Left and Right, so the bindings of the widget do them. ztk gives the keyboard the text around the insert cursor, up to 256 characters on each side, for its corrections.
+The soft keyboard opens at a focus in the entry, the spinbox, the combobox, or the text widget, and types into it.
+
+- On iOS, a correction and a delete of a word come as presses of BackSpace and Delete, and a move of the cursor (a drag on the space bar) as presses of Left and Right, so the bindings of the widget do them. ztk gives the keyboard the text around the insert cursor, up to 256 characters on each side, for its corrections.
+- On Android, the keyboard sends key events: letters, digits, BackSpace, and Enter. A composition (Chinese, Japanese, Korean), a swipe, and a correction do not work yet ([On Android](android.md#not-yet)).
 
 ## The size of text
 
