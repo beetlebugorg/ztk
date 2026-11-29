@@ -70,6 +70,11 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
   --sign-key FILE    the private key of that certificate: a PEM file with no
                     password, with a P-256, P-384, or RSA key
 
+  -o Name.ipa        an iOS app for a device (--target aarch64-ios), signed with
+                    --ios-identity and --ios-profile
+  --ios-identity ID  the code signing identity of an iOS app for a device, as
+                    codesign names it (default: ZTK_IOS_SIGN_IDENTITY)
+  --ios-profile FILE the provisioning profile of that app (default: ZTK_IOS_PROFILE)
   -o Name.apk        an Android app, with --target aarch64-linux-android or
                     x86_64-linux-android: the ztk runtime libztk.so of
                     lib/ztk/runtime/TARGET/ (or --runner) and the scripts;
