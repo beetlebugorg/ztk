@@ -4,7 +4,8 @@ These parts of Tk and ztk do not work on Linux, or work in a smaller form. Each 
 
 ## Commands
 
-- `ztk::taskbar`, `ztk::recent`, and `ztk::hotkey` give an error on Linux. `ztk::has taskbar` and `ztk::has recent` give 0.
+- `ztk::recent` and `ztk::hotkey` give an error on Linux. `ztk::has recent` gives 0.
+- `ztk::taskbar` shows its state only in a dock that reads the Unity launcher API. On X11 it keeps the state and shows nothing.
 - The desktop gets no notification from ztk. `ztk::toast` shows a short message at the bottom of the window.
 - `tk_messageBox`, `tk_chooseColor`, and `tk fontchooser` show the dialogs that ztk draws, with the same look on each desktop.
 - `wm attributes -topmost` keeps its value on Wayland and does not change the window.

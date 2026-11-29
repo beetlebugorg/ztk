@@ -1,13 +1,13 @@
 # Linux features
 
-This page shows the parts of a Linux desktop that a ztk script reaches: the two display protocols, the tray, the file dialogs of the desktop, drags with other apps, the icon of a window, and the display of a device with no desktop. Each part has a script that you can run with `ztk`.
+This page shows the parts of a Linux desktop that a ztk script reaches: the two display protocols, the button in the dock, the tray, the file dialogs of the desktop, drags with other apps, the icon of a window, and the display of a device with no desktop. Each part has a script that you can run with `ztk`.
 
 Some commands exist on each platform but work only on some. Test the platform first with `ztk::has`:
 
 | Test | 1 on Linux when |
 |---|---|
 | `ztk::has tray` | `ztk::tray` can show an icon: a Wayland session with a session bus. |
-| `ztk::has taskbar` | Never: Linux has no `ztk::taskbar`. |
+| `ztk::has taskbar` | `ztk::taskbar` sends its state to the dock: a Wayland session. |
 | `ztk::has native-menus` | Never: ztk draws the menus. |
 
 ## Wayland and X11
@@ -32,6 +32,20 @@ ztk uses Wayland when `WAYLAND_DISPLAY` is set, and X11 when only `DISPLAY` is s
 ```sh
 env -u WAYLAND_DISPLAY ztk app.tcl
 ```
+
+## The button of the app in the dock
+
+`ztk::taskbar` shows a progress bar, a badge, and a request for attention on the button of the app in the dock or the task manager of the desktop. The task manager of KDE Plasma, Dash to Dock of GNOME, and Plank show them.
+
+```tcl
+ztk::taskbar badge 3
+ztk::taskbar progress 0.4
+after 3000 {ztk::taskbar progress none; ztk::taskbar attention}
+```
+
+The dock finds the button from the desktop entry of the app, `APP_ID.desktop`, where `APP_ID` is the app id of the window: `ztk`, or the name of a bundled app ([Make an app](develop.md#make-an-app)). The bar has no colors for `-state paused` and `-state error`. A request for attention marks the button until the window gets the keyboard.
+
+[ztk::taskbar](../../commands/taskbar.md) has each subcommand.
 
 ## An icon in the tray
 

@@ -60,6 +60,7 @@ const wire = @import("wl/wire.zig");
 const dbus = @import("dbus.zig");
 const portal = @import("portal.zig");
 const sni = @import("sni.zig");
+const launcher = @import("launcher.zig");
 const xkb = @import("wl/xkb.zig");
 const host = @import("../sys/host.zig");
 const Event = event.Event;
@@ -227,6 +228,12 @@ pub const Wayland = struct {
     /// then from its `SettingChanged` signals. Null: the portal has none.
     look: ?portal.Look = null,
     look_read: bool = false,
+    /// The state of `ztk::taskbar`, and a request for attention that
+    /// waits for the focus of the window.
+    taskbar: plat.Taskbar = .{},
+    urgent: bool = false,
+    /// True while a surface of the app has the keyboard.
+    has_keyboard: bool = false,
     /// The tray icons (StatusNotifierItem), after the first `trayCreate`.
     tray: ?sni.Tray = null,
     /// True while a portal call waits on the bus: the poll leaves the bus alone.
@@ -427,6 +434,8 @@ pub const Wayland = struct {
         .menuSet = vMenuSet,
         .menuEntrySet = vMenuEntrySet,
         .menuDrop = vMenuDrop,
+        .taskbarSet = vTaskbarSet,
+        .attention = vAttention,
     };
 
     /// With a file chooser portal: `tk_getOpenFile` and the others use it.
@@ -1218,6 +1227,12 @@ pub const Wayland = struct {
                 w.keymap = km;
             },
             1 => {
+                // The focus ends a request for attention.
+                w.has_keyboard = true;
+                if (w.urgent) {
+                    w.urgent = false;
+                    w.sendLauncher();
+                }
                 _ = a.uint();
                 // The grab of a popup moves the keyboard to the popup, and
                 // the keys stay on the toplevel that had them.
@@ -1227,6 +1242,7 @@ pub const Wayland = struct {
             },
             2 => {
                 w.repeat_key = null;
+                w.has_keyboard = false;
                 // The grab of a posted menu takes the keyboard: the
                 // toplevel keeps the focus.
                 if (w.menuPosted()) return;
@@ -1890,6 +1906,31 @@ pub const Wayland = struct {
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
             }
         }
+    }
+
+    // ---- The button of the app in the dock ----
+
+    /// The progress and the badge of `ztk::taskbar`, as an `Update` signal
+    /// of the Unity launcher API.
+    fn vTaskbarSet(ptr: *anyopaque, _: *Window, state: plat.Taskbar) void {
+        const w = self(ptr);
+        w.taskbar = state;
+        w.sendLauncher();
+    }
+
+    /// A request for attention: `urgent` until the window has the focus.
+    /// The dock shows both kinds of request in the same way. An app with
+    /// the keyboard makes no request.
+    fn vAttention(ptr: *anyopaque, _: *Window, _: bool) void {
+        const w = self(ptr);
+        if (w.has_keyboard) return;
+        w.urgent = true;
+        w.sendLauncher();
+    }
+
+    fn sendLauncher(w: *Wayland) void {
+        const bus = w.sessionBus() orelse return;
+        launcher.send(w.gpa, bus, w.opts.app_id, w.taskbar, w.urgent) catch {};
     }
 
     // ---- Tray icons ----
