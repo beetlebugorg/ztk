@@ -1,6 +1,6 @@
 # Android
 
-The Android backend (`src/platform/android.zig`, `src/android_main.zig`, ztk#305) runs a Tcl and Tk script as a `NativeActivity`. The APK has a `classes.dex` of listener classes that `src/bundle/dexztk.zig` writes, for the native views of Android (`tests/android-dex.sh`). The user page is [On Android](../android.md). This page has the state, the tests, the measurements, and the check list for a phone.
+The Android backend (`src/platform/android.zig`, `src/android_main.zig`, ztk#305) runs a Tcl and Tk script as a `NativeActivity`. The APK has a `classes.dex` of listener classes that `src/bundle/dexztk.zig` writes, for the native views of Android (`tests/android-dex.sh`). The user pages are in [platforms/android](../platforms/android/README.md). This page has the state, the tests, the measurements, and the check list for a phone.
 
 ## The state
 
@@ -27,6 +27,8 @@ Each test gets the `ztk` program and the target as arguments, and runs on the ru
 | `tests/android-touch.sh` | The place of taps and drags on a canvas under the zoom and a turn, and a write and a read in `tk appdata`. |
 | `tests/android-games.sh` | The games of the Toys page through `tests/android-device.sh`, with the renderer of each. |
 | `tests/android-life.sh` | Home, Back, a turn, the soft keyboard, the font scale, the dark mode, a kill and a launch, and no ANR. It changes settings of the system, so it runs only on an emulator. |
+| `tests/android-dex.sh` | The classes of `classes.dex` in a native activity in C: they load, their native methods register, a `Button`, a `Switch`, and a `ListView` call back, and native code draws in a `SurfaceView` among the views. |
+| `tests/android-native.sh` | The native views of `ztk::android` with `tests/android/native.tcl`, the script of `tests/ios/native.tcl` with the names of Android: 30 checks of the classes, the options, the events, and the errors, and a picture of the detail screen. |
 
 `tests/android-device.sh APK PACKAGE [actions]` installs an app, starts it, taps, makes screenshots, keeps the log of the app only, and removes the app. It changes no other app, data, or setting of the device.
 

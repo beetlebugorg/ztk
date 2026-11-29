@@ -40,6 +40,8 @@
 const std = @import("std");
 const a = @import("../sys/android.zig");
 const plat = @import("platform.zig");
+const android_views = @import("android/views/views.zig");
+const views_jni = @import("android/views/jni.zig");
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
 const keysym = @import("../base/keysym.zig");
@@ -57,7 +59,9 @@ const Window = plat.Window;
 const Event = event.Event;
 
 /// The commands of the main thread to the ztk thread.
-const Cmd = enum(u8) { start, resume_, pause, stop, destroy, adopt, focus_on, focus_off, window_created, window_destroyed, window_resized, redraw, input_created, input_destroyed, content_rect, config, low_memory };
+/// The commands from the main thread. `readCmds` takes each byte up to the
+/// last one, so a new command goes at the end.
+const Cmd = enum(u8) { start, resume_, pause, stop, destroy, adopt, focus_on, focus_off, window_created, window_destroyed, window_resized, redraw, input_created, input_destroyed, content_rect, config, low_memory, native };
 
 const ident_cmd = 1;
 const ident_input = 2;
@@ -134,6 +138,14 @@ pub const Android = struct {
     bars_dark: ?bool = null,
     /// The requests for the main thread: `ui_keyboard` and `ui_bars`. Under `mutex`.
     ui_want: u8 = 0,
+    /// The native views of `ztk::android` (`android/views/`). Only the
+    /// main thread touches them.
+    views: android_views.Views = undefined,
+    /// The request of `ztk::android::_view` that waits for the main
+    /// thread, under `mutex`.
+    view_req: ?*ViewReq = null,
+    /// The events of the views from the main thread, under `mutex`.
+    native_events: std.ArrayListUnmanaged(NativeEv) = .empty,
     /// The soft keyboard that the core wants: shown or hidden. Under `mutex`.
     keyboard_on: bool = false,
 
@@ -143,6 +155,12 @@ pub const Android = struct {
         var fds: [2]c_int = undefined;
         if (std.c.pipe(&fds) != 0) return error.NoPipe;
         s.* = .{ .gpa = gpa, .io = io, .activity = activity, .vm = activity.vm, .pipe = fds, .atlas = Atlas.init(gpa) };
+        s.views = .{ .gpa = gpa, .sink = .{ .f = viewEvent, .ctx = s } };
+        s.views.init();
+        // The native methods of the listeners of classes.dex, once for the process.
+        if (activity.env) |env| {
+            if (!android_views.registerNatives(.{ .env = @ptrCast(@alignCast(env)) }, activity.clazz)) std.log.info("native views: no classes.dex in the APK", .{});
+        }
         s.readConfig();
         // The soft keyboard needs the views of the activity, which only the
         // main thread may touch: the ztk thread asks through `ui_pipe`.
@@ -258,7 +276,17 @@ pub const Android = struct {
         const b = [1]u8{@backingInt(cmd)};
         _ = std.c.write(s.pipe[1], &b, 1);
         if (!wait) return;
-        while (!s.done and s.running) s.cond.waitUncancelable(s.io, &s.mutex);
+        while (!s.done and s.running) {
+            // The ztk thread can wait for a request of the views from this
+            // thread: run it here, or both threads wait for each other.
+            if (s.view_req != null) {
+                s.mutex.unlock(s.io);
+                s.runViewRequest();
+                s.mutex.lockUncancelable(s.io);
+                continue;
+            }
+            s.cond.waitUncancelable(s.io, &s.mutex);
+        }
     }
 
     pub fn setWindow(s: *Android, w: ?*a.ANativeWindow) void {
@@ -525,6 +553,13 @@ pub const Android = struct {
                 } });
             },
             .low_memory => s.push(.{ .lifecycle = .{ .state = .low_memory } }),
+            .native => {
+                s.mutex.lockUncancelable(s.io);
+                const evs = s.native_events.toOwnedSlice(s.gpa) catch &.{};
+                s.mutex.unlock(s.io);
+                defer s.gpa.free(evs);
+                for (evs) |e| s.push(.{ .native = .{ .handle = e.handle, .kind = e.kind } });
+            },
         }
     }
 
@@ -535,7 +570,7 @@ pub const Android = struct {
             if (std.c.poll(&fds, 1, 0) <= 0) return;
             const n = std.c.read(s.pipe[0], &buf, buf.len);
             if (n <= 0) return;
-            for (buf[0..@intCast(n)]) |b| if (b <= @backingInt(Cmd.low_memory)) s.doCmd(@fromBackingInt(b));
+            for (buf[0..@intCast(n)]) |b| if (b <= @backingInt(Cmd.native)) s.doCmd(@fromBackingInt(b));
         }
     }
 
@@ -621,6 +656,7 @@ pub const Android = struct {
         .textInput = vTextInput,
         .setOrientation = vSetOrientation,
         .setWindowDark = vSetWindowDark,
+        .native = vNative,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
     };
@@ -911,6 +947,87 @@ pub const Android = struct {
 
     const ui_keyboard: u8 = 1;
     const ui_bars: u8 = 2;
+    const ui_views: u8 = 4;
+
+    /// A request of `ztk::android::_view` from the ztk thread to the main
+    /// thread. The main thread fills `out` and `ok` and sets `done`.
+    const ViewReq = struct {
+        args: []const []const u8,
+        out: std.ArrayListUnmanaged(u8) = .empty,
+        ok: bool = false,
+        done: bool = false,
+        taken: bool = false,
+    };
+
+    /// An event of a native view, from the main thread to the ztk thread.
+    const NativeEv = struct { handle: u32, kind: @import("../base/event.zig").NativeEvent };
+
+    /// `Platform.native`, on the ztk thread: the main thread runs the
+    /// request, and this thread waits for it.
+    fn vNative(ptr: *anyopaque, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+        const s = self(ptr);
+        if (s.ui_pipe[1] < 0) {
+            out.appendSlice(gpa, "no main thread for the native views") catch {};
+            return false;
+        }
+        var req: ViewReq = .{ .args = args };
+        defer req.out.deinit(s.gpa);
+        s.mutex.lockUncancelable(s.io);
+        s.view_req = &req;
+        s.ui_want |= ui_views;
+        s.mutex.unlock(s.io);
+        const b = [1]u8{1};
+        _ = std.c.write(s.ui_pipe[1], &b, 1);
+        s.mutex.lockUncancelable(s.io);
+        while (!req.done) s.cond.waitUncancelable(s.io, &s.mutex);
+        s.mutex.unlock(s.io);
+        out.appendSlice(gpa, req.out.items) catch return false;
+        return req.ok;
+    }
+
+    /// The main thread: runs the request of the views that waits, if any.
+    fn runViewRequest(s: *Android) void {
+        s.mutex.lockUncancelable(s.io);
+        const req = s.view_req;
+        if (req) |r| {
+            if (r.taken) {
+                s.mutex.unlock(s.io);
+                return;
+            }
+            r.taken = true;
+        }
+        const act = s.activity;
+        s.mutex.unlock(s.io);
+        const r = req orelse return;
+        if (act) |x| {
+            const j: views_jni.J = .{ .env = @ptrCast(@alignCast(x.env.?)) };
+            r.ok = s.views.request(j, x.clazz, r.args, &r.out);
+        } else {
+            r.out.appendSlice(s.gpa, "the app has no activity now") catch {};
+            r.ok = false;
+        }
+        s.mutex.lockUncancelable(s.io);
+        r.done = true;
+        s.view_req = null;
+        s.cond.broadcast(s.io);
+        s.mutex.unlock(s.io);
+    }
+
+    /// The sink of the views, on the main thread: the event goes to the
+    /// ztk thread, which gives it to the core.
+    fn viewEvent(ctx: *anyopaque, handle: u32, kind: @import("../base/event.zig").NativeEvent) void {
+        const s: *Android = @ptrCast(@alignCast(ctx));
+        s.mutex.lockUncancelable(s.io);
+        s.native_events.append(s.gpa, .{ .handle = handle, .kind = kind }) catch {};
+        const running = s.running;
+        s.mutex.unlock(s.io);
+        // The byte goes with no change of `done`: this can run inside a
+        // `send` that waits for the ack of another command.
+        if (running) {
+            const b = [1]u8{@backingInt(Cmd.native)};
+            _ = std.c.write(s.pipe[1], &b, 1);
+        }
+    }
 
     /// Asks the main thread for a change of the views of the activity.
     fn requestUi(s: *Android, what: u8) void {
@@ -935,6 +1052,7 @@ pub const Android = struct {
         const dark = s.bars_dark orelse s.dark;
         const act = s.activity;
         s.mutex.unlock(s.io);
+        if (want & ui_views != 0) s.runViewRequest();
         const x = act orelse return 1;
         if (want & ui_keyboard != 0) showKeyboard(x, on);
         if (want & ui_bars != 0) applyBars(x, dark);

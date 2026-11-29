@@ -49,6 +49,7 @@ pub const What = enum(i16) {
     surface_created,
     surface_changed,
     surface_destroyed,
+    dialog_key,
 };
 
 pub const listener = "Lorg/ztk/Listener;";
@@ -63,6 +64,8 @@ const Hook = struct {
     ret: []const u8,
     params: []const []const u8,
     what: What,
+    /// Which object parameter goes to `fire`: 0 for the first one.
+    obj: u8 = 0,
 };
 
 const hooks = [_]Hook{
@@ -87,6 +90,8 @@ const hooks = [_]Hook{
     .{ .name = "surfaceCreated", .ret = "V", .params = &.{"Landroid/view/SurfaceHolder;"}, .what = .surface_created },
     .{ .name = "surfaceChanged", .ret = "V", .params = &.{ "Landroid/view/SurfaceHolder;", "I", "I", "I" }, .what = .surface_changed },
     .{ .name = "surfaceDestroyed", .ret = "V", .params = &.{"Landroid/view/SurfaceHolder;"}, .what = .surface_destroyed },
+    // The key of a dialog: its KeyEvent (the second object) and its key code.
+    .{ .name = "onKey", .ret = "Z", .params = &.{ "Landroid/content/DialogInterface;", "I", "Landroid/view/KeyEvent;" }, .what = .dialog_key, .obj = 1 },
 };
 
 const interfaces = [_][]const u8{
@@ -105,6 +110,7 @@ const interfaces = [_][]const u8{
     "Landroid/widget/Toolbar$OnMenuItemClickListener;",
     "Ljava/lang/Runnable;",
     "Landroid/view/SurfaceHolder$Callback;",
+    "Landroid/content/DialogInterface$OnKeyListener;",
 };
 
 /// The parameters of `fire` and `fireZ`: the id, what, an object, and a number.
@@ -142,11 +148,13 @@ fn hookCode(comptime h: Hook) dex.Code {
             .{ .const16 = .{ .a = 2, .v = @backingInt(h.what) } },
         };
         var obj: ?u16 = null;
+        var objs: u8 = 0;
         var num: ?struct { reg: u16, wide: bool } = null;
         var reg: u16 = 7;
         for (h.params) |p| {
             if (p[0] == 'L' or p[0] == '[') {
-                if (obj == null) obj = reg;
+                if (objs == h.obj) obj = reg;
+                objs += 1;
                 reg += 1;
             } else {
                 const wide = p[0] == 'J' or p[0] == 'D';

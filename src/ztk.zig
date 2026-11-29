@@ -165,6 +165,8 @@ test {
     _ = @import("bundle/apk.zig");
     _ = @import("bundle/dex.zig");
     _ = @import("bundle/dexztk.zig");
+    _ = @import("native/command.zig");
+    _ = @import("platform/android/views/views.zig");
     _ = @import("bundle/android_run.zig");
     _ = iosrun;
     _ = @import("platform/android_keys.zig");

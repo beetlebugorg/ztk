@@ -1,6 +1,18 @@
 # Android features
 
-This page shows the parts of Android that a ztk app reaches: the renderer, the life of the app, the files of the app, and the manifest.
+This page shows the parts of Android that a ztk app reaches: the native views of Android, the renderer, the life of the app, the files of the app, and the manifest.
+
+## Native views of Android
+
+The classes of `ztk::android` make the real views of the Android framework from a script: a navigation stack with a toolbar and a back arrow, screens, labels, buttons, switches, text fields, and stacks, in the theme of the device. They follow the dark mode and the font size of the system, the keyboard of the phone types into a text field with each of its features, and TalkBack reads them. They have the classes and the options of `ztk::ios`, so the UI files of the two platforms differ in the namespace. The namespace exists only in an app on Android, so test it first:
+
+```tcl
+if {[namespace exists ztk::android]} {
+    puts "the views of Android"
+}
+```
+
+[ztk::android](../../commands/android.md) has each class, with pictures.
 
 ## The renderer
 
