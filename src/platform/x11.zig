@@ -16,6 +16,11 @@
 //! `WM_DELETE_WINDOW` protocol of the ICCCM. A frame comes 16 ms after
 //! the last one, as the server gives no frame callback.
 //!
+//! The scale is `Xft.dpi` of the X resources (the property
+//! `RESOURCE_MANAGER` of the root window) divided by 96, read once at the
+//! connection. The sizes of the window and the positions of the pointer
+//! are in device pixels on the wire and in logical pixels in the events.
+//!
 //! The source of the protocol is the X Window System Protocol document
 //! and the ICCCM and EWMH documents (docs/references/x11.md).
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -51,6 +56,7 @@ const Op = struct {
     const configure_window = 12;
     const intern_atom = 16;
     const change_property = 18;
+    const get_property = 20;
     const create_gc = 55;
     const free_gc = 60;
     const put_image = 72;
@@ -100,6 +106,20 @@ const SpinLock = struct {
     }
 };
 
+/// The scale of the line `Xft.dpi` in the text of the X resources: the
+/// dots per inch divided by 96. Null when the text has no such line.
+fn dpiScale(text: []const u8) ?f32 {
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        const colon = std.mem.indexOfScalar(u8, line, ':') orelse continue;
+        if (!std.mem.eql(u8, std.mem.trim(u8, line[0..colon], " \t"), "Xft.dpi")) continue;
+        const dpi = std.fmt.parseFloat(f32, std.mem.trim(u8, line[colon + 1 ..], " \t\r")) catch return null;
+        if (!(dpi >= 24 and dpi <= 960)) return null;
+        return dpi / 96;
+    }
+    return null;
+}
+
 pub const X11 = struct {
     gpa: std.mem.Allocator,
     fd: i32,
@@ -135,6 +155,8 @@ pub const X11 = struct {
     held: [256]bool = @splat(false),
     px: f32 = 0,
     py: f32 = 0,
+    /// Device pixels for each logical pixel, from `Xft.dpi`.
+    scale: f32 = 1,
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*X11 {
         const fd = try connectDisplay(opts.display);
@@ -149,6 +171,7 @@ pub const X11 = struct {
         x.net_wm_name = try x.atom("_NET_WM_NAME");
         x.utf8_string = try x.atom("UTF8_STRING");
         x.net_wm_icon = try x.atom("_NET_WM_ICON");
+        x.scale = x.resourceScale() orelse 1;
         return x;
     }
 
@@ -398,6 +421,27 @@ pub const X11 = struct {
         for (x.keysyms, 0..) |*k, i| k.* = std.mem.readInt(u32, r[32 + i * 4 ..][0..4], .little);
     }
 
+    /// The scale of `Xft.dpi` in the property RESOURCE_MANAGER (23) of the
+    /// root window, of type STRING (31).
+    fn resourceScale(x: *X11) ?f32 {
+        const seq = x.send(Op.get_property, 0, &.{ x.root, 23, 31, 0, 1 << 16 }, "") catch return null;
+        const r = x.reply(seq) catch return null;
+        defer x.gpa.free(r);
+        const n = std.mem.readInt(u32, r[16..20], .little);
+        if (r[1] != 8 or 32 + @as(usize, n) > r.len) return null;
+        return dpiScale(r[32..][0..n]);
+    }
+
+    /// A logical length in device pixels, at least 1.
+    fn device(x: *X11, v: i32) u32 {
+        return @intFromFloat(@max(@round(@as(f32, @floatFromInt(v)) * x.scale), 1));
+    }
+
+    /// A device length in logical pixels.
+    fn logical(x: *X11, v: u16) i32 {
+        return @intFromFloat(@round(@as(f32, @floatFromInt(v)) / x.scale));
+    }
+
     fn keysym(x: *X11, code: u8, state: u16) u32 {
         if (code < x.min_key or x.per_key == 0) return 0;
         const at = @as(usize, code - x.min_key) * x.per_key;
@@ -429,7 +473,7 @@ pub const X11 = struct {
         if (opts.popup != null) return error.NoPopups;
         const win = try x.gpa.create(Window);
         errdefer x.gpa.destroy(win);
-        win.* = .{ .size = opts.size };
+        win.* = .{ .size = opts.size, .scale = x.scale };
         const xw = try x.gpa.create(XWin);
         errdefer x.gpa.destroy(xw);
         xw.* = .{ .owner = x, .win = win, .xid = x.newId(), .gc = x.newId(), .atlas = Atlas.init(x.gpa) };
@@ -438,7 +482,7 @@ pub const X11 = struct {
         // Value mask: the background pixel (0x2) and the event mask (0x800).
         _ = try x.send(Op.create_window, x.root_depth, &.{
             xw.xid,                                        x.root,
-            0,                                             @as(u32, @intCast(@max(opts.size.w, 1))) | (@as(u32, @intCast(@max(opts.size.h, 1))) << 16),
+            0,                                             x.device(opts.size.w) | (x.device(opts.size.h) << 16),
             // Border 0, class InputOutput (1).
             1 << 16,                                       x.root_visual,
             0x2 | 0x800,                                   0xffffff,
@@ -542,7 +586,7 @@ pub const X11 = struct {
         if (win.size.w == size.w and win.size.h == size.h) return;
         win.size = size;
         // ConfigureWindow with the width (0x4) and the height (0x8).
-        _ = x.send(Op.configure_window, 0, &.{ xwinOf(win).xid, 0x4 | 0x8, @intCast(@max(size.w, 1)), @intCast(@max(size.h, 1)) }, "") catch {};
+        _ = x.send(Op.configure_window, 0, &.{ xwinOf(win).xid, 0x4 | 0x8, x.device(size.w), x.device(size.h) }, "") catch {};
         x.events.append(x.gpa, .{ .resize = .{ .window = win, .size = size } }) catch {};
     }
 
@@ -551,8 +595,8 @@ pub const X11 = struct {
         // WM_NORMAL_HINTS (40) of type WM_SIZE_HINTS (41): 18 words, the flag PMinSize (16).
         var hints: [18]u32 = @splat(0);
         hints[0] = 16;
-        hints[5] = @intCast(@max(size.w, 0));
-        hints[6] = @intCast(@max(size.h, 0));
+        hints[5] = if (size.w > 0) x.device(size.w) else 0;
+        hints[6] = if (size.h > 0) x.device(size.h) else 0;
         x.property(xwinOf(win).xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
     }
 
@@ -648,8 +692,8 @@ pub const X11 = struct {
                 return std.mem.readInt(u16, b[at..][0..2], .little);
             }
         }.f;
-        const ex: f32 = @floatFromInt(@as(i16, @bitCast(rd16(e, 24))));
-        const ey: f32 = @floatFromInt(@as(i16, @bitCast(rd16(e, 26))));
+        const ex = @as(f32, @floatFromInt(@as(i16, @bitCast(rd16(e, 24))))) / x.scale;
+        const ey = @as(f32, @floatFromInt(@as(i16, @bitCast(rd16(e, 26))))) / x.scale;
         const state = rd16(e, 28);
         switch (code) {
             // KeyPress, KeyRelease.
@@ -705,7 +749,7 @@ pub const X11 = struct {
             12 => if (rd16(e, 16) == 0) x.putFrame(xw),
             // ConfigureNotify.
             22 => {
-                const size: geom.Size = .{ .w = rd16(e, 20), .h = rd16(e, 22) };
+                const size: geom.Size = .{ .w = x.logical(rd16(e, 20)), .h = x.logical(rd16(e, 22)) };
                 if (size.w != win.size.w or size.h != win.size.h) {
                     win.size = size;
                     x.push(.{ .resize = .{ .window = win, .size = size } });
@@ -814,4 +858,14 @@ test "x11: the window field of each kind of event" {
     // MappingNotify has no window.
     e[0] = 34;
     try std.testing.expectEqual(@as(?u32, null), eventWindow(&e));
+}
+
+test "x11: the scale of Xft.dpi in the X resources" {
+    try std.testing.expectEqual(@as(?f32, 1.5), dpiScale("Xft.antialias:\t1\nXft.dpi:\t144\nXft.hinting:\t1\n"));
+    try std.testing.expectEqual(@as(?f32, 2), dpiScale("Xft.dpi: 192"));
+    try std.testing.expectEqual(@as(?f32, 1.25), dpiScale("*.foreground: black\nXft.dpi:120.0\r\n"));
+    try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpix: 144\n"));
+    try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpi: big\n"));
+    try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpi: 0\n"));
+    try std.testing.expectEqual(@as(?f32, null), dpiScale(""));
 }

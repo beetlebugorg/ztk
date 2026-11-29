@@ -18,7 +18,7 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 |---|---|---|
 | Windows | One window for each toplevel | One window for each toplevel |
 | Renderer | Vulkan, or the CPU renderer | The CPU renderer |
-| Scale | The scale of the output, also fractional | 1 |
+| Scale | The scale of the output, also fractional | `Xft.dpi` of the X resources divided by 96, also fractional |
 | Menus | Popup surfaces that can go past the window | Inside the window |
 | Clipboard | Yes | No |
 | Input methods | Yes (`text-input-v3`) | No |
@@ -26,6 +26,8 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | Tray, portal dialogs | Yes, with a session bus | No |
 | Dark mode and accent color of the desktop | Yes, with the Settings portal | No |
 | `wm iconphoto` | Yes (`xdg-toplevel-icon-v1`) | Yes (`_NET_WM_ICON`) |
+
+On X11, set the scale with `Xft.dpi` in the X resources. For example, put `Xft.dpi: 144` in `~/.Xresources` for the scale 1.5, and load the file with `xrdb -merge ~/.Xresources`.
 
 ztk uses Wayland when `WAYLAND_DISPLAY` is set, and X11 when only `DISPLAY` is set. To use X11 in a Wayland session, for example through XWayland, unset the variable:
 
