@@ -119,3 +119,58 @@ test "focus: a deleted focus widget leaves no pointer" {
     try h.update();
     try t.expectEqualStrings("top", try log(&h));
 }
+
+/// The RGB of a pixel of the image of the window of the harness.
+fn rgb(h: *Harness, x: i32, y: i32) [3]u8 {
+    const img = h.head.image(h.win).?;
+    const i = (@as(usize, @intCast(y)) * img.width + @as(usize, @intCast(x))) * 4;
+    return .{ img.pixels[i], img.pixels[i + 1], img.pixels[i + 2] };
+}
+
+fn num(h: *Harness, script: []const u8) !i32 {
+    return std.fmt.parseInt(i32, try h.eval(script), 10);
+}
+
+test "focus: the outline of an entry flush with its frames shows on each side" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // An entry flush in a frame flush in a frame, and an entry in a window
+    // item at the left edge of a canvas.
+    _ = try h.eval(
+        \\wm geometry . 300x160
+        \\ttk::frame .f -padding 10
+        \\pack .f -fill both -expand 1
+        \\ttk::frame .f.b
+        \\ttk::frame .f.b.a
+        \\ttk::entry .f.b.a.e
+        \\pack .f.b.a.e -fill x
+        \\pack .f.b.a -fill x
+        \\pack .f.b -fill x
+        \\canvas .f.c -height 60 -highlightthickness 0 -background #808080
+        \\ttk::entry .f.c.e
+        \\.f.c create window 0 10 -window .f.c.e -anchor nw -width 100
+        \\pack .f.c -fill x -pady 20
+        \\update
+        \\focus -force .f.b.a.e
+        \\update
+    );
+    try h.update();
+    const x = try num(&h, "winfo rootx .f.b.a.e");
+    const y = try num(&h, "winfo rooty .f.b.a.e");
+    const w = try num(&h, "winfo width .f.b.a.e");
+    const mid = y + @divTrunc(try num(&h, "winfo height .f.b.a.e"), 2);
+    // The background of the frame, away from the entry.
+    const bg = rgb(&h, 3, mid);
+    // The outline is outside the box of the entry on the left and on the
+    // right, where the frames end. Before the fix, the frames clipped it.
+    try t.expect(!std.mem.eql(u8, &rgb(&h, x - 1, mid), &bg));
+    try t.expect(!std.mem.eql(u8, &rgb(&h, x + w, mid), &bg));
+    // A canvas keeps a window item inside its box: the outline of an entry
+    // at the left edge of the canvas does not reach out of the canvas.
+    _ = try h.eval("focus -force .f.c.e; update");
+    try h.update();
+    const cx = try num(&h, "winfo rootx .f.c");
+    const cmid = try num(&h, "winfo rooty .f.c.e") + @divTrunc(try num(&h, "winfo height .f.c.e"), 2);
+    try t.expectEqualSlices(u8, &rgb(&h, 3, cmid), &rgb(&h, cx - 1, cmid));
+}

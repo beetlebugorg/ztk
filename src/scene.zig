@@ -200,6 +200,19 @@ pub const Builder = struct {
         b.clip = intersect(b.clip, b.deviceRect(r));
     }
 
+    /// Sets the clip to a rectangle inside the clip `outer`, an earlier
+    /// value of `clip`, in place of the current clip. `popClip` restores
+    /// the current clip.
+    pub fn pushClipIn(b: *Builder, outer: [4]f32, r: geom.Rect) void {
+        if (b.n_clips == max_depth) {
+            b.failed = true;
+            return;
+        }
+        b.clips[b.n_clips] = b.clip;
+        b.n_clips += 1;
+        b.clip = intersect(outer, b.deviceRect(r));
+    }
+
     pub fn popClip(b: *Builder) void {
         if (b.n_clips == 0) return;
         b.n_clips -= 1;
