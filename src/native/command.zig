@@ -26,7 +26,7 @@
 //! runs. The classes find the object of the handle and run its `-command`.
 //!
 //! The paths of the files of a request `pick` and of the answer
-//! `picked` change between the script and the host (`paths.zig`).
+//! `picked` change between the script and the host (`scriptpaths.zig`).
 //!
 //! The namespace exists only with a backend that has native views, so a
 //! script on a desktop finds no `ztk::ios` or `ztk::android` command and
@@ -36,7 +36,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const ztcl = @import("ztcl");
-const paths = @import("paths.zig");
+const paths = @import("../scriptpaths.zig");
 const Value = ztcl.Value;
 const App = @import("../app.zig").App;
 const event = @import("../base/event.zig");

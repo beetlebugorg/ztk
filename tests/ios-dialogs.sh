@@ -1,8 +1,9 @@
 #!/bin/sh
-# Tests the native dialogs of tk_messageBox and tk_chooseColor on iOS
+# Tests the native dialogs of tk_messageBox, tk_chooseColor, and
+# tk_getOpenFile on iOS
 # (src/platform/ios/dialogs.zig) in the iOS Simulator. A script waits for
 # each dialog, so ZTK_TEST_MODAL gives the answer of each one after a
-# second; the test runs tests/ios/dialogs.tcl with three answers and
+# second; the test runs tests/ios/dialogs.tcl with five answers and
 # checks each result. It needs Xcode.
 # Usage: tests/ios-dialogs.sh [simulator name or UDID]
 # SPDX-License-Identifier: BSD-2-Clause
@@ -65,6 +66,13 @@ check okcancel cancel
 answer=retry
 run "$answer"
 check abortretryignore retry
+check kinds "1 1 1"
+check open none
+check multiple "0 "
+answer="pick-me.txt,note.md"
+run "$answer"
+check open "1 a list"
+check multiple "2 pick-me.txt note.md"
 answer="#22c55e"
 run "$answer"
 check color "#22c55e"

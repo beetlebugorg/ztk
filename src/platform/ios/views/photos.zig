@@ -23,7 +23,7 @@
 //!   of HEIC (the mode `compatible` of the picker); a video is always its
 //!   file.
 //!
-//! The paths are paths of the host; `native/paths.zig` gives the script
+//! The paths are paths of the host; `scriptpaths.zig` gives the script
 //! the paths of its file commands. Each handler writes its path into its
 //! own slot, and the last one asks the main thread, through
 //! `dispatch_async_f`, to give the script `picked PATH ...`. An item that

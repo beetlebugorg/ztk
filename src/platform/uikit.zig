@@ -219,7 +219,7 @@ pub const UIKit = struct {
     }
 
     pub fn platform(a: *UIKit) Platform {
-        return .{ .ptr = a, .vtable = &vtable, .live = true, .thread_safe_draw = true, .touch = true, .app_data = a.app_data };
+        return .{ .ptr = a, .vtable = &vtable, .live = true, .thread_safe_draw = true, .touch = true, .app_data = a.app_data, .file_dialogs = .{ .save = false, .folder = false } };
     }
 
     // ---- Zoom and orientation ----
@@ -298,6 +298,7 @@ pub const UIKit = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .messageBox = vMessageBox,
+        .fileDialog = vFileDialog,
         .colorDialog = vColorDialog,
         .appearance = vAppearance,
         .setZoom = vSetZoom,
@@ -319,6 +320,12 @@ pub const UIKit = struct {
     fn vMessageBox(ptr: *anyopaque, opts: *const plat.MessageBox) ?plat.MessageBox.Button {
         const a = self(ptr);
         return dialogs.messageBox(dialogWindow(a, opts.parent) orelse return null, opts);
+    }
+
+    fn vFileDialog(ptr: *anyopaque, gpa: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileDialogResult {
+        const a = self(ptr);
+        if (opts.kind != .open) return null;
+        return dialogs.openFiles(gpa, dialogWindow(a, opts.parent) orelse return null, a.app_data, opts);
     }
 
     fn vColorDialog(ptr: *anyopaque, _: std.mem.Allocator, opts: *const plat.ColorDialog) ?geom.Color {

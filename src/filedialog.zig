@@ -4,6 +4,14 @@
 //! when the backend has `fileDialog`. The dialogs that ztk draws for the
 //! other backends are task 17 of the widget stage.
 //!
+//! A backend can show some kinds only (`Platform.file_dialogs`): iOS
+//! shows the document picker for an open, and the dialogs that ztk draws
+//! (`library/dialogs.tcl`) are the others.
+//!
+//! The paths of the backend are paths of the host, and the script gets
+//! the paths of its file commands (`scriptpaths.zig`): in the jail of a
+//! root folder, the path from the root.
+//!
 //! A dialog gives paths, so it needs the file capability of ztcl, as
 //! decision D19 of the plan says. `-filetypes` becomes the filters of the
 //! backend: a pattern `.txt` is `*.txt`, and `*` stays. An open gives a
@@ -15,6 +23,7 @@
 
 const std = @import("std");
 const ztcl = @import("ztcl");
+const paths = @import("scriptpaths.zig");
 const App = @import("app.zig").App;
 const plat = @import("platform/platform.zig");
 const Value = ztcl.Value;
@@ -26,9 +35,10 @@ const dir_options = [_][]const u8{ "-initialdir", "-mustexist", "-parent", "-tit
 pub fn register(app: *App) !void {
     if (!app.platform.hasFileDialog()) return;
     const it = app.it;
-    try it.register("tk_getOpenFile", cmdOpen);
-    try it.register("tk_getSaveFile", cmdSave);
-    try it.register("tk_chooseDirectory", cmdDir);
+    const kinds = app.platform.file_dialogs;
+    if (kinds.open) try it.register("tk_getOpenFile", cmdOpen);
+    if (kinds.save) try it.register("tk_getSaveFile", cmdSave);
+    if (kinds.folder) try it.register("tk_chooseDirectory", cmdDir);
 }
 
 fn cmdOpen(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -110,7 +120,7 @@ fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names:
         }
         // -message has no place in the dialogs of Windows.
     }
-    if (it.capabilities & @intFromEnum(ztcl.interp.Capability.file) == 0) return it.fail("the file dialogs need the file capability", .{});
+    if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0) return it.fail("the file dialogs need the file capability", .{});
     if (opts.parent == null) opts.parent = app.window;
     const result = app.platform.fileDialog(app.gpa, &opts) orelse return Value.empty;
     defer result.deinit(app.gpa);
@@ -119,9 +129,9 @@ fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names:
     };
     if (kind == .open and opts.multiple) {
         const list = a.alloc(Value, result.paths.len) catch return error.OutOfMemory;
-        for (result.paths, list) |p, *lv| lv.* = .{ .str = try a.dupe(u8, p) };
+        for (result.paths, list) |p, *lv| lv.* = .{ .str = try a.dupe(u8, try paths.toScript(it, p)) };
         return ztcl.value.newList(a, list);
     }
     if (result.paths.len == 0) return Value.empty;
-    return .{ .str = try a.dupe(u8, result.paths[0]) };
+    return .{ .str = try a.dupe(u8, try paths.toScript(it, result.paths[0])) };
 }
