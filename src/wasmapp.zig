@@ -79,18 +79,50 @@ pub fn rawUrl(a: std.mem.Allocator, url: []const u8) std.mem.Allocator.Error![]c
 
 pub const FetchError = error{ NotHttps, Network, Status, TooLarge, NotWasm, OutOfMemory };
 
+/// The most redirects that `fetch` follows.
+const max_redirects = 3;
+
 /// Downloads the module of an https URL into memory of `gpa`: at most
 /// `max_remote` bytes, and only bytes that start as a WebAssembly module.
+/// Each redirect must go to an https URL too.
 pub fn fetch(io: std.Io, gpa: std.mem.Allocator, url: []const u8) FetchError![]u8 {
-    if (!std.ascii.startsWithIgnoreCase(url, "https://")) return error.NotHttps;
+    return get(io, gpa, url, "https");
+}
+
+/// `fetch` with the scheme of each URL: https, or http in a test with a
+/// local server. The client of the standard library follows a redirect to
+/// any scheme, so the loop follows each one itself: it resolves the
+/// Location against the URL of now, in one of two buffers in turn (the
+/// URL of now points into the other one), and stops at a URL of another
+/// scheme.
+fn get(io: std.Io, gpa: std.mem.Allocator, url: []const u8, scheme: []const u8) FetchError![]u8 {
+    var uri = std.Uri.parse(url) catch return error.NotHttps;
+    if (!std.ascii.eqlIgnoreCase(uri.scheme, scheme)) return error.NotHttps;
     var client: std.http.Client = .{ .allocator = gpa, .io = io };
     defer client.deinit();
-    const uri = std.Uri.parse(url) catch return error.Network;
-    var req = client.request(.GET, uri, .{ .redirect_behavior = @fromBackingInt(3), .headers = .{ .accept_encoding = .omit } }) catch return error.Network;
+    var places: [2][8192]u8 = undefined;
+    var head_buf: [8192]u8 = undefined;
+    var req: std.http.Client.Request = undefined;
+    var response: std.http.Client.Response = undefined;
+    var hop: usize = 0;
+    while (true) : (hop += 1) {
+        req = client.request(.GET, uri, .{ .redirect_behavior = .unhandled, .headers = .{ .accept_encoding = .omit } }) catch return error.Network;
+        errdefer req.deinit();
+        req.sendBodiless() catch return error.Network;
+        response = req.receiveHead(&head_buf) catch return error.Network;
+        if (response.head.status.class() != .redirect) break;
+        if (hop == max_redirects) return error.Network;
+        const location = response.head.location orelse return error.Network;
+        const place = &places[hop % 2];
+        if (location.len > place.len) return error.Network;
+        @memcpy(place[0..location.len], location);
+        var aux: []u8 = place;
+        const next = uri.resolveInPlace(location.len, &aux) catch return error.Network;
+        if (!std.ascii.eqlIgnoreCase(next.scheme, scheme)) return error.NotHttps;
+        req.deinit();
+        uri = next;
+    }
     defer req.deinit();
-    req.sendBodiless() catch return error.Network;
-    var redirect: [8192]u8 = undefined;
-    var response = req.receiveHead(&redirect) catch return error.Network;
     if (response.head.status != .ok) return error.Status;
     if (response.head.content_encoding != .identity) return error.Network;
     var transfer: [64]u8 = undefined;
@@ -193,6 +225,76 @@ test "isUrl, isWasm, and the https rule of fetch" {
     try std.testing.expect(isUrl("https://a/b.wasm") and isUrl("HTTP://a/b") and !isUrl("app.wasm") and !isUrl("/https://x"));
     try std.testing.expect(isWasm("\x00asm\x01\x00\x00\x00rest") and !isWasm("<!DOCTYPE html>") and !isWasm(""));
     try std.testing.expectError(error.NotHttps, fetch(std.testing.io, std.testing.allocator, "http://example.org/app.wasm"));
+}
+
+/// A server of the tests on 127.0.0.1: it gives each reply of `replies`
+/// to one connection, in order, after the head of the request.
+const TestServer = struct {
+    server: std.Io.net.Server,
+    replies: []const []const u8,
+    io: std.Io,
+
+    fn run(t: *TestServer) void {
+        for (t.replies) |reply| {
+            const s = t.server.accept(t.io) catch return;
+            defer s.close(t.io);
+            // The head of the request: lines up to an empty one.
+            var buf: [4096]u8 = undefined;
+            var r = s.reader(t.io, &buf);
+            while (true) {
+                const line = r.interface.takeDelimiterInclusive('\n') catch return;
+                if (line.len <= 2) break;
+            }
+            var wbuf: [256]u8 = undefined;
+            var w = s.writer(t.io, &wbuf);
+            w.interface.writeAll(reply) catch return;
+            w.interface.flush() catch return;
+        }
+    }
+};
+
+/// A server of the tests on a free port of 127.0.0.1.
+fn getLocal(replies: []const []const u8) !TestServer {
+    const io = std.testing.io;
+    const addr = try std.Io.net.IpAddress.parseIp4("127.0.0.1", 0);
+    return .{ .server = try addr.listen(io, .{ .reuse_address = true }), .replies = replies, .io = io };
+}
+
+test "fetch follows a redirect of the same scheme, and stops at a redirect to another scheme" {
+    const io = std.testing.io;
+    const gpa = std.testing.allocator;
+    const wasm = "\x00asm\x01\x00\x00\x00";
+    // A relative redirect, then the module.
+    {
+        const replies = [_][]const u8{
+            "HTTP/1.1 302 Found\r\nLocation: /b\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\n" ++ wasm,
+        };
+        var t = try getLocal(&replies);
+        defer t.server.deinit(io);
+        const th = try std.Thread.spawn(.{}, TestServer.run, .{&t});
+        defer th.join();
+        const url = try std.fmt.allocPrint(gpa, "http://127.0.0.1:{d}/a", .{t.server.socket.address.getPort()});
+        defer gpa.free(url);
+        const got = try get(io, gpa, url, "http");
+        defer gpa.free(got);
+        try std.testing.expectEqualStrings(wasm, got);
+    }
+    // A redirect to another scheme: fetch stops before it connects there.
+    {
+        var loc_buf: [128]u8 = undefined;
+        var t = try getLocal(&.{});
+        defer t.server.deinit(io);
+        const port = t.server.socket.address.getPort();
+        const loc = try std.fmt.bufPrint(&loc_buf, "HTTP/1.1 301 Moved Permanently\r\nLocation: https://127.0.0.1:{d}/b\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", .{port});
+        const replies = [_][]const u8{loc};
+        t.replies = &replies;
+        const th = try std.Thread.spawn(.{}, TestServer.run, .{&t});
+        defer th.join();
+        const url = try std.fmt.allocPrint(gpa, "http://127.0.0.1:{d}/a", .{port});
+        defer gpa.free(url);
+        try std.testing.expectError(error.NotHttps, get(io, gpa, url, "http"));
+    }
 }
 
 test "isModule reads the extension" {
