@@ -51,12 +51,7 @@ The SDK has no change that breaks the code of ztk today.
 
 Some APIs of Apple exist only in Swift: WidgetKit (widgets on the home screen), ActivityKit (Live Activities), App Intents (Shortcuts and Siri), and StoreKit 2. Their headers in the iOS 27 SDK have no Objective-C class. StoreKit 1 is in Objective-C, and the SDK marks it deprecated since iOS 18. A widget is also an app extension with a SwiftUI view, built as its own target.
 
-Two ways exist:
-
-- **A small Swift library in ztk**, built with `swiftc` of Xcode, with a C interface that the Zig code calls. ztk then needs Xcode to build, which it already needs for the iOS SDK.
-- **Leave them out**, and say so in the docs.
-
-This is a decision for the user (see the end of the page). The plan puts these APIs last.
+The user decided (2026-11-29) that ztk reaches them through **a small Swift library in ztk**, built with `swiftc` of Xcode, with a C interface that the Zig code calls. ztk already needs Xcode for the iOS SDK. A widget or a Live Activity also needs an app extension, so `ztk bundle` learns to build and sign an extension target. The plan puts these APIs last, in phase 6.
 
 ## The work in order
 
@@ -104,13 +99,15 @@ Each service is a capability of its own, off by default (rule 3 of ztcl), with i
 24. **The debugger in the Simulator:** `ztcl debug` and its MCP tools attach to the app.
 25. **A sample app in the App Store style,** built up by the articles of the docs, kept running by a test, and checked on a device.
 
-### Phase 6: the APIs of Swift (after the decision)
+### Phase 6: the APIs of Swift
 
-26. Widgets, Live Activities, App Intents, StoreKit 2, through a Swift library or not at all.
+26. **The Swift library:** a Swift package in ztk with a C interface, built for each iOS target with `swiftc`, and linked into the iOS runtime only.
+27. **StoreKit 2** for in-app purchases, and **App Intents** for Shortcuts and Siri, through that library.
+28. **Widgets and Live Activities:** an app extension in SwiftUI that `ztk bundle` builds and signs with the app, and a way for the script to give the extension its data (an App Group).
 
 ### Each year
 
-27. **The check of a new iOS:** read the SDK in June, list the new and deprecated APIs that matter, and add the work here.
+29. **The check of a new iOS:** read the SDK in June, list the new and deprecated APIs that matter, and add the work here.
 
 ## How we know it is done
 
@@ -118,8 +115,8 @@ Each service is a capability of its own, off by default (rule 3 of ztcl), with i
 - The sample app and the outliner run on an iPhone and an iPad with VoiceOver on, and each screen can be used with VoiceOver alone.
 - Each native class and each service has its reference entry, its article, its pictures in light and dark, and its Simulator test in CI.
 
-## Decisions for the user
+## Decisions
 
-1. **Swift-only APIs** (phase 6): a Swift library in ztk, or leave them out.
-2. **A real device for CI:** the Simulator tests run in CI, and a device test runs only by hand. A device in CI needs a Mac with an iPhone connected.
-3. **The App Store check:** the validation of item 5 needs an Apple Developer account with a distribution certificate. The user decides whether a session may use it for a validation with no upload.
+1. **Swift-only APIs:** yes, through a Swift library in ztk (phase 6). The user decided this on 2026-11-29.
+2. **A real device for CI:** the user accepts it if it is free. The runners of GitHub have the Simulator and no device, and the device farms cost money. So the Simulator tests run in CI, and device tests run by hand. A self-hosted runner on a Mac of the user with an iPhone connected is free, and it is an option for later: it runs the jobs of the repository on that Mac.
+3. **The App Store check (open):** the validation of item 5 needs an Apple Developer account with a distribution certificate. The user decides whether a session may use it for a validation with no upload.
