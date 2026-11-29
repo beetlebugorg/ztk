@@ -160,6 +160,8 @@ test {
     _ = @import("bundle/axml.zig");
     _ = @import("bundle/apksign.zig");
     _ = @import("bundle/apk.zig");
+    _ = @import("bundle/dex.zig");
+    _ = @import("bundle/dexztk.zig");
     _ = @import("bundle/android_run.zig");
     _ = iosrun;
     _ = @import("platform/android_keys.zig");

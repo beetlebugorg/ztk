@@ -3,16 +3,24 @@
 //!
 //!   AndroidManifest.xml        binary XML (`axml.zig`)
 //!   lib/ABI/libNAME.so         the native library, stored, 16 KiB aligned
+//!   classes.dex                the listener classes of `dexztk.zig`
 //!   assets/ztk.conf            the main script and the capabilities
 //!   assets/app/...             the scripts and the files of the app
 //!
 //! and a v2 signature (`apksign.zig`). The activity is the
-//! `android.app.NativeActivity` of the system, so the app has no Java
-//! code (`hasCode="false"`). Its meta-data `android.app.lib_name` names
-//! the library, which exports `ANativeActivity_onCreate`. The library is
-//! stored, so the system maps it from the APK with no copy
-//! (`extractNativeLibs="false"`). The scripts are in `assets/`, which the
-//! app reads through the asset manager of the activity.
+//! `android.app.NativeActivity` of the system. Its meta-data
+//! `android.app.lib_name` names the library, which exports
+//! `ANativeActivity_onCreate`. The library is stored, so the system maps
+//! it from the APK with no copy (`extractNativeLibs="false"`). The
+//! scripts are in `assets/`, which the app reads through the asset
+//! manager of the activity.
+//!
+//! `classes.dex` has the few Java classes that let a view of Android
+//! call ztk back (`hasCode="true"`). With it, the theme of the app is
+//! `Theme.DeviceDefault.DayNight`, so the views of the framework have the
+//! look of the device in light and dark; the surface of ztk draws over
+//! the whole window, so the theme changes nothing of a Tk app. With no
+//! dex, the app has no Java code and the theme with no title bar.
 //!
 //! The activity keeps itself on a change of the orientation, the size,
 //! the keyboard, the density, and the night mode (`configChanges`), so
@@ -35,6 +43,9 @@ pub const target_sdk = 35;
 const config_changes: u32 = 0x80 | 0x20 | 0x10 | 0x400 | 0x800 | 0x100 | 0x200 | 0x1000 | 0x40000000;
 /// `@android:style/Theme.NoTitleBar`.
 const theme_no_title: u32 = 0x01030006;
+/// android:style/Theme.DeviceDefault.DayNight (API 29): the views of the
+/// framework in the look of the device, light or dark with the system.
+const theme_day_night: u32 = 0x010302e3;
 
 pub const Options = struct {
     /// The label of the app on the launcher.
@@ -52,6 +63,9 @@ pub const Options = struct {
     /// The permissions of the manifest, such as android.permission.INTERNET.
     permissions: []const []const u8 = &.{},
     debuggable: bool = false,
+    /// The bytes of classes.dex (`dexztk.zig`), or null for an APK with no
+    /// Java code (`hasCode` false).
+    dex: ?[]const u8 = null,
     /// The other entries, such as assets/app/main.tcl.
     files: []const zipw.Entry = &.{},
 };
@@ -81,9 +95,9 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
     var app_attrs: std.ArrayList(axml.Attr) = .empty;
     try app_attrs.appendSlice(ar, &.{
         .{ .name = "label", .value = .{ .str = o.label } },
-        .{ .name = "hasCode", .value = .{ .boolean = false } },
+        .{ .name = "hasCode", .value = .{ .boolean = o.dex != null } },
         .{ .name = "extractNativeLibs", .value = .{ .boolean = false } },
-        .{ .name = "theme", .value = .{ .ref = theme_no_title } },
+        .{ .name = "theme", .value = .{ .ref = if (o.dex != null) theme_day_night else theme_no_title } },
     });
     if (o.debuggable) try app_attrs.append(ar, .{ .name = "debuggable", .value = .{ .boolean = true } });
     const activity: axml.Node = .{ .name = "activity", .attrs = &.{
@@ -122,6 +136,7 @@ pub fn zip(a: Allocator, o: Options) !zipw.Zip {
         .method = .store,
         .alignment = 16384,
     });
+    if (o.dex) |d| try entries.append(ar, .{ .name = "classes.dex", .data = d });
     try entries.appendSlice(ar, o.files);
     return zipw.write(a, entries.items);
 }

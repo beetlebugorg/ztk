@@ -37,7 +37,7 @@ zig-out/bin/ztk --android examples/platform-gallery.tcl examples/gallery.state
 | Write an APK | The `ztk` program, and the runtime of the target next to it |
 | Install and run the app | `adb` of the Android platform-tools, and a phone with USB debugging on, or the emulator |
 
-The build and `ztk bundle` need no Android Studio, Gradle, Java, or Android SDK. The app is a native activity with no Java code of its own. The build uses the NDK folder of the host: `windows-x86_64`, `darwin-x86_64`, or `linux-x86_64`.
+The build and `ztk bundle` need no Android Studio, Gradle, Java, or Android SDK. The app is a native activity. The APK has a small file of Java classes for the views of Android, which ztk writes with no Java tools. The build uses the NDK folder of the host: `windows-x86_64`, `darwin-x86_64`, or `linux-x86_64`.
 
 ## Build the runtime
 

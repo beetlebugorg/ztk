@@ -1,6 +1,6 @@
 # Android
 
-The Android backend (`src/platform/android.zig`, `src/android_main.zig`, ztk#305) runs a Tcl and Tk script as a `NativeActivity` with no Java code. The user page is [On Android](../android.md). This page has the state, the tests, the measurements, and the check list for a phone.
+The Android backend (`src/platform/android.zig`, `src/android_main.zig`, ztk#305) runs a Tcl and Tk script as a `NativeActivity`. The APK has a `classes.dex` of listener classes that `src/bundle/dexztk.zig` writes, for the native views of Android (`tests/android-dex.sh`). The user page is [On Android](../android.md). This page has the state, the tests, the measurements, and the check list for a phone.
 
 ## The state
 

@@ -11,6 +11,8 @@
 | Android Open Source Project, the headers `ResourceTypes.h` of the framework, read for the layout | Apache 2.0 | The chunk headers, the string pool, the resource map, and the element and attribute chunks of binary XML, and the types of a typed value |
 | Android developers, `R.attr` (developer.android.com) | CC BY 2.5 (documentation) | The resource IDs of the attributes of the manifest |
 | Android developers, "App manifest overview" and "NativeActivity" | CC BY 2.5 (documentation) | The elements of the manifest of a native activity and the meta-data `android.app.lib_name` |
+| Android Open Source Project, "Dalvik executable format" and "Dalvik bytecode" (source.android.com) | CC BY 2.5 (documentation) | The header, the id tables and their order, the code items, the class data, the map, and the encoding of the instructions of `classes.dex` (`dex.zig`) |
+| Android developers, the reference of `android.view`, `android.widget`, `android.text`, `android.content`, and `android.window` | CC BY 2.5 (documentation) | The interfaces of the listeners and the signatures of their methods (`dexztk.zig`), and the resource ID of `Theme.DeviceDefault.DayNight` (0x010302e3) |
 | RFC 5280, "Internet X.509 Public Key Infrastructure Certificate" | IETF Trust | The self-signed certificate of the debug key and its SubjectPublicKeyInfo |
 | RFC 5915, "Elliptic Curve Private Key Structure" | IETF Trust | The file of the debug key |
 | The Zig standard library, `std.crypto` and `std.compress.flate` | MIT | SHA-256, ECDSA on P-256, and DEFLATE |

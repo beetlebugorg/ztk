@@ -1,0 +1,249 @@
+//! The Java classes of the Android runtime of ztk, as a dex file that
+//! `ztk bundle` puts in each APK (`classes.dex`). They let a view of
+//! Android call ztk: JNI makes the views and calls their methods, and a
+//! view calls back through a listener, which must be an object of a
+//! class that implements the interface of the listener.
+//!
+//! - `org.ztk.Listener` keeps an id (a `long` of ztk) and implements the
+//!   listeners of the views of the framework that the native UI uses.
+//!   Each method calls `Listener.fire(id, what, object, number)`, a
+//!   native method of `libztk.so`, or `fireZ` for a method that returns
+//!   a boolean. `what` names the method (`What`), `object` is its first
+//!   object parameter or null, and `number` its first number (an int, a
+//!   long, or a boolean as 0 or 1) or 0.
+//! - `org.ztk.Adapter` extends `android.widget.BaseAdapter`, an abstract
+//!   class, for a `ListView`: `getCount` and `getView` call the native
+//!   methods `count` and `view` with the id.
+//! - `org.ztk.Back` implements `android.window.OnBackInvokedCallback`.
+//!   That interface came in Android 13, and a class with an interface
+//!   that the system lacks does not load, so it is a class of its own.
+//!
+//! The runtime finds the classes through the class loader of the
+//! activity and registers the native methods with `RegisterNatives`.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const dex = @import("dex.zig");
+
+/// The method of a listener that called `fire`: the `what` argument.
+pub const What = enum(i16) {
+    click = 1,
+    long_click,
+    checked,
+    progress,
+    track_start,
+    track_stop,
+    text_before,
+    text_changed,
+    text_after,
+    editor_action,
+    item_click,
+    item_long_click,
+    dialog_click,
+    dialog_dismiss,
+    query_change,
+    query_submit,
+    menu_item,
+    run,
+    back,
+    surface_created,
+    surface_changed,
+    surface_destroyed,
+};
+
+pub const listener = "Lorg/ztk/Listener;";
+pub const adapter = "Lorg/ztk/Adapter;";
+pub const back = "Lorg/ztk/Back;";
+
+const Obj = "Ljava/lang/Object;";
+
+/// A method of an interface and how its parameters go to `fire`.
+const Hook = struct {
+    name: []const u8,
+    ret: []const u8,
+    params: []const []const u8,
+    what: What,
+};
+
+const hooks = [_]Hook{
+    .{ .name = "onClick", .ret = "V", .params = &.{"Landroid/view/View;"}, .what = .click },
+    .{ .name = "onLongClick", .ret = "Z", .params = &.{"Landroid/view/View;"}, .what = .long_click },
+    .{ .name = "onCheckedChanged", .ret = "V", .params = &.{ "Landroid/widget/CompoundButton;", "Z" }, .what = .checked },
+    .{ .name = "onProgressChanged", .ret = "V", .params = &.{ "Landroid/widget/SeekBar;", "I", "Z" }, .what = .progress },
+    .{ .name = "onStartTrackingTouch", .ret = "V", .params = &.{"Landroid/widget/SeekBar;"}, .what = .track_start },
+    .{ .name = "onStopTrackingTouch", .ret = "V", .params = &.{"Landroid/widget/SeekBar;"}, .what = .track_stop },
+    .{ .name = "beforeTextChanged", .ret = "V", .params = &.{ "Ljava/lang/CharSequence;", "I", "I", "I" }, .what = .text_before },
+    .{ .name = "onTextChanged", .ret = "V", .params = &.{ "Ljava/lang/CharSequence;", "I", "I", "I" }, .what = .text_changed },
+    .{ .name = "afterTextChanged", .ret = "V", .params = &.{"Landroid/text/Editable;"}, .what = .text_after },
+    .{ .name = "onEditorAction", .ret = "Z", .params = &.{ "Landroid/widget/TextView;", "I", "Landroid/view/KeyEvent;" }, .what = .editor_action },
+    .{ .name = "onItemClick", .ret = "V", .params = &.{ "Landroid/widget/AdapterView;", "Landroid/view/View;", "I", "J" }, .what = .item_click },
+    .{ .name = "onItemLongClick", .ret = "Z", .params = &.{ "Landroid/widget/AdapterView;", "Landroid/view/View;", "I", "J" }, .what = .item_long_click },
+    .{ .name = "onClick", .ret = "V", .params = &.{ "Landroid/content/DialogInterface;", "I" }, .what = .dialog_click },
+    .{ .name = "onDismiss", .ret = "V", .params = &.{"Landroid/content/DialogInterface;"}, .what = .dialog_dismiss },
+    .{ .name = "onQueryTextChange", .ret = "Z", .params = &.{"Ljava/lang/String;"}, .what = .query_change },
+    .{ .name = "onQueryTextSubmit", .ret = "Z", .params = &.{"Ljava/lang/String;"}, .what = .query_submit },
+    .{ .name = "onMenuItemClick", .ret = "Z", .params = &.{"Landroid/view/MenuItem;"}, .what = .menu_item },
+    .{ .name = "run", .ret = "V", .params = &.{}, .what = .run },
+    .{ .name = "surfaceCreated", .ret = "V", .params = &.{"Landroid/view/SurfaceHolder;"}, .what = .surface_created },
+    .{ .name = "surfaceChanged", .ret = "V", .params = &.{ "Landroid/view/SurfaceHolder;", "I", "I", "I" }, .what = .surface_changed },
+    .{ .name = "surfaceDestroyed", .ret = "V", .params = &.{"Landroid/view/SurfaceHolder;"}, .what = .surface_destroyed },
+};
+
+const interfaces = [_][]const u8{
+    "Landroid/view/View$OnClickListener;",
+    "Landroid/view/View$OnLongClickListener;",
+    "Landroid/widget/CompoundButton$OnCheckedChangeListener;",
+    "Landroid/widget/SeekBar$OnSeekBarChangeListener;",
+    "Landroid/text/TextWatcher;",
+    "Landroid/widget/TextView$OnEditorActionListener;",
+    "Landroid/widget/AdapterView$OnItemClickListener;",
+    "Landroid/widget/AdapterView$OnItemLongClickListener;",
+    "Landroid/content/DialogInterface$OnClickListener;",
+    "Landroid/content/DialogInterface$OnDismissListener;",
+    "Landroid/widget/SearchView$OnQueryTextListener;",
+    "Landroid/view/MenuItem$OnMenuItemClickListener;",
+    "Landroid/widget/Toolbar$OnMenuItemClickListener;",
+    "Ljava/lang/Runnable;",
+    "Landroid/view/SurfaceHolder$Callback;",
+};
+
+/// The parameters of `fire` and `fireZ`: the id, what, an object, and a number.
+const fire_params = [_][]const u8{ "J", "I", Obj, "J" };
+
+fn idField(class: []const u8) dex.FieldRef {
+    return .{ .class = class, .name = "id", .type = "J" };
+}
+
+/// The words of the parameters of a method: 2 for a long or a double.
+fn words(params: []const []const u8) u16 {
+    var n: u16 = 0;
+    for (params) |p| n += if (p[0] == 'J' or p[0] == 'D') 2 else 1;
+    return n;
+}
+
+/// The constructor `<init>(J)V` that keeps the id.
+fn constructor(comptime class: []const u8, comptime super: []const u8) dex.MethodDef {
+    return .{ .name = "<init>", .ret = "V", .params = &.{"J"}, .flags = dex.acc_public | dex.acc_constructor, .code = .{ .registers = 3, .ins = 3, .outs = 1, .insns = &.{
+        .{ .invoke_direct = .{ .m = .{ .class = super, .name = "<init>", .ret = "V" }, .regs = &.{0} } },
+        .{ .iput_wide = .{ .a = 1, .b = 0, .f = idField(class) } },
+        .return_void,
+    } } };
+}
+
+/// The code of a listener method: v0-v1 the id, v2 what, v3 the first
+/// object parameter, v4-v5 the first number, then the call of `fire`.
+/// The parameters are the registers from 6 on, `this` first.
+fn hookCode(comptime h: Hook) dex.Code {
+    const ins = 1 + comptime words(h.params);
+    const insns = comptime blk: {
+        var list: []const dex.Insn = &.{};
+        list = list ++ [_]dex.Insn{
+            .{ .iget_wide = .{ .a = 0, .b = 6, .f = idField(listener) } },
+            .{ .const16 = .{ .a = 2, .v = @backingInt(h.what) } },
+        };
+        var obj: ?u16 = null;
+        var num: ?struct { reg: u16, wide: bool } = null;
+        var reg: u16 = 7;
+        for (h.params) |p| {
+            if (p[0] == 'L' or p[0] == '[') {
+                if (obj == null) obj = reg;
+                reg += 1;
+            } else {
+                const wide = p[0] == 'J' or p[0] == 'D';
+                if (num == null) num = .{ .reg = reg, .wide = wide };
+                reg += if (wide) 2 else 1;
+            }
+        }
+        list = list ++ [_]dex.Insn{if (obj) |r| .{ .move_object_from16 = .{ .a = 3, .b = r } } else .{ .const4 = .{ .a = 3, .v = 0 } }};
+        if (num) |n| {
+            list = list ++ [_]dex.Insn{if (n.wide) .{ .move_wide_from16 = .{ .a = 4, .b = n.reg } } else .{ .int_to_long = .{ .a = 4, .b = @intCast(n.reg) } }};
+        } else {
+            list = list ++ [_]dex.Insn{.{ .const_wide16 = .{ .a = 4, .v = 0 } }};
+        }
+        const z = h.ret[0] == 'Z';
+        list = list ++ [_]dex.Insn{.{ .invoke_static_range = .{ .m = .{ .class = listener, .name = if (z) "fireZ" else "fire", .ret = if (z) "Z" else "V", .params = &fire_params }, .first = 0, .count = 6 } }};
+        list = list ++ if (z) [_]dex.Insn{ .{ .move_result = 0 }, .{ .@"return" = 0 } } else [_]dex.Insn{.return_void};
+        break :blk list;
+    };
+    return .{ .registers = 6 + ins, .ins = ins, .outs = 6, .insns = insns };
+}
+
+const listener_methods = blk: {
+    var list: []const dex.MethodDef = &.{
+        constructor(listener, Obj),
+        .{ .name = "fire", .ret = "V", .params = &fire_params, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+        .{ .name = "fireZ", .ret = "Z", .params = &fire_params, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    };
+    for (hooks) |h| list = list ++ [_]dex.MethodDef{.{ .name = h.name, .ret = h.ret, .params = h.params, .flags = dex.acc_public, .code = hookCode(h) }};
+    break :blk list;
+};
+
+const adapter_methods = [_]dex.MethodDef{
+    constructor(adapter, "Landroid/widget/BaseAdapter;"),
+    .{ .name = "count", .ret = "I", .params = &.{"J"}, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    .{ .name = "view", .ret = "Landroid/view/View;", .params = &.{ "J", "I", "Landroid/view/View;", "Landroid/view/ViewGroup;" }, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    // getCount: count(id).
+    .{ .name = "getCount", .ret = "I", .flags = dex.acc_public, .code = .{ .registers = 3, .ins = 1, .outs = 2, .insns = &.{
+        .{ .iget_wide = .{ .a = 0, .b = 2, .f = idField(adapter) } },
+        .{ .invoke_static_range = .{ .m = .{ .class = adapter, .name = "count", .ret = "I", .params = &.{"J"} }, .first = 0, .count = 2 } },
+        .{ .move_result = 0 },
+        .{ .@"return" = 0 },
+    } } },
+    // getItem: null; the script keeps the data.
+    .{ .name = "getItem", .ret = Obj, .params = &.{"I"}, .flags = dex.acc_public, .code = .{ .registers = 3, .ins = 2, .outs = 0, .insns = &.{
+        .{ .const4 = .{ .a = 0, .v = 0 } },
+        .{ .return_object = 0 },
+    } } },
+    // getItemId: the position.
+    .{ .name = "getItemId", .ret = "J", .params = &.{"I"}, .flags = dex.acc_public, .code = .{ .registers = 4, .ins = 2, .outs = 0, .insns = &.{
+        .{ .int_to_long = .{ .a = 0, .b = 3 } },
+        .{ .return_wide = 0 },
+    } } },
+    // getView: view(id, position, convertView, parent).
+    .{ .name = "getView", .ret = "Landroid/view/View;", .params = &.{ "I", "Landroid/view/View;", "Landroid/view/ViewGroup;" }, .flags = dex.acc_public, .code = .{ .registers = 9, .ins = 4, .outs = 5, .insns = &.{
+        .{ .iget_wide = .{ .a = 0, .b = 5, .f = idField(adapter) } },
+        .{ .move_from16 = .{ .a = 2, .b = 6 } },
+        .{ .move_object_from16 = .{ .a = 3, .b = 7 } },
+        .{ .move_object_from16 = .{ .a = 4, .b = 8 } },
+        .{ .invoke_static_range = .{ .m = .{ .class = adapter, .name = "view", .ret = "Landroid/view/View;", .params = &.{ "J", "I", "Landroid/view/View;", "Landroid/view/ViewGroup;" } }, .first = 0, .count = 5 } },
+        .{ .move_result_object = 0 },
+        .{ .return_object = 0 },
+    } } },
+};
+
+const back_methods = [_]dex.MethodDef{
+    constructor(back, Obj),
+    // onBackInvoked: Listener.fire(id, back, null, 0).
+    .{ .name = "onBackInvoked", .ret = "V", .flags = dex.acc_public, .code = .{ .registers = 7, .ins = 1, .outs = 6, .insns = &.{
+        .{ .iget_wide = .{ .a = 0, .b = 6, .f = idField(back) } },
+        .{ .const16 = .{ .a = 2, .v = @backingInt(What.back) } },
+        .{ .const4 = .{ .a = 3, .v = 0 } },
+        .{ .const_wide16 = .{ .a = 4, .v = 0 } },
+        .{ .invoke_static_range = .{ .m = .{ .class = listener, .name = "fire", .ret = "V", .params = &fire_params }, .first = 0, .count = 6 } },
+        .return_void,
+    } } },
+};
+
+const private_final = dex.acc_private | dex.acc_final;
+
+pub const classes = [_]dex.ClassDef{
+    .{ .name = listener, .interfaces = &interfaces, .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = listener_methods },
+    .{ .name = adapter, .super = "Landroid/widget/BaseAdapter;", .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &adapter_methods },
+    .{ .name = back, .interfaces = &.{"Landroid/window/OnBackInvokedCallback;"}, .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &back_methods },
+};
+
+/// The bytes of `classes.dex`.
+pub fn bytes(a: std.mem.Allocator) dex.Error![]u8 {
+    return dex.write(a, &classes);
+}
+
+test "dexztk: the classes make a dex file, the same bytes each time" {
+    const a = std.testing.allocator;
+    const x = try bytes(a);
+    defer a.free(x);
+    const y = try bytes(a);
+    defer a.free(y);
+    try std.testing.expectEqualSlices(u8, x, y);
+    try std.testing.expectEqual(@as(u32, 3), std.mem.readInt(u32, x[96..100], .little));
+    try std.testing.expect(x.len < 8192);
+}
