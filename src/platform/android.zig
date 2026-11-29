@@ -501,7 +501,10 @@ pub const Android = struct {
         w.* = .{ .size = opts.size, .scale = s.scale };
         if (s.window == null) {
             s.window = w;
-            if (s.native != null) w.size = s.logicalSize();
+            if (s.native != null) {
+                w.size = s.logicalSize();
+                s.sendInsets();
+            }
             s.frame_wanted = true;
         }
         return w;
@@ -553,8 +556,21 @@ pub const Android = struct {
             t = @max(0, if (t) |x| @min(x, next) else next);
         }
         const ms: c_int = if (t) |x| @intCast(@min(@divTrunc(x + 999, 1000), std.math.maxInt(c_int))) else -1;
+        s.drain(ms);
+    }
+
+    /// Waits for the first native window, at most 5 seconds, so the main
+    /// script sees the size of the screen. The ztk thread calls it before
+    /// the script.
+    pub fn waitWindow(s: *Android) void {
+        var n: u32 = 0;
+        while (s.native == null and n < 50) : (n += 1) s.drain(100);
+    }
+
+    /// Reads the commands and the input that are ready, after a wait of
+    /// at most `ms` (-1: no limit) for the first one.
+    fn drain(s: *Android, ms: c_int) void {
         var r = a.ALooper_pollOnce(ms, null, null, null);
-        // Each source that is ready, with no more wait.
         while (r >= 0) : (r = a.ALooper_pollOnce(0, null, null, null)) {
             if (r == ident_cmd) s.readCmds() else if (r == ident_input) s.readInput();
         }
@@ -562,6 +578,9 @@ pub const Android = struct {
 
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
         const s = self(ptr);
+        // A loop with timers always due runs no wait: the input and the
+        // commands are read here too, or the system finds the app stuck.
+        s.drain(0);
         try out.appendSlice(gpa, s.queue.items);
         s.queue.clearRetainingCapacity();
         if (s.insets_until_us > s.nowUs()) s.sendInsets();
