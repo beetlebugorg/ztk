@@ -40,6 +40,7 @@ const ios_library = [_][]const u8{
     @embedFile("ios/screen.tcl"),
     @embedFile("ios/navigation.tcl"),
     @embedFile("ios/list.tcl"),
+    @embedFile("ios/alert.tcl"),
     @embedFile("ios/app.tcl"),
 };
 

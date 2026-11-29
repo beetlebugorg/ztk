@@ -161,6 +161,8 @@ oo::class create Fruit {
         $cell configure -text $name -detail "Row $row" -accessory disclosure -indent [expr {$section}] -symbol leaf
     }
     method select {section row} { set ::picked [list $section $row] }
+    method actions {section row} { list {Delete destructive} Flag }
+    method swiped {section row label} { set ::swiped [list $section $row $label] }
     method asked {} { return $asked }
 }
 set fruit [Fruit new]
@@ -171,6 +173,21 @@ $fruit invoke 1 0
 check list-select {set ::picked} {1 0}
 checkError cell-outside {ztk::ios::_view cell [$fruit _handle] text x} {no cell to change: *}
 checkError list-bad-style {ztk::ios::ListScreen new -style fancy} {bad style "fancy": *}
+check swipe-count {ztk::ios::_view swipeactions [$fruit _handle] 0 1} 2
+$fruit invokeAction 0 1 0
+check swipe-delete {set ::swiped} {0 1 Delete}
+$fruit invokeAction 1 0 1
+check swipe-flag {set ::swiped} {1 0 Flag}
+set plainList [ztk::ios::ListScreen new]
+check swipe-none {ztk::ios::_view swipeactions [$plainList _handle] 0 0} 0
+$plainList destroy
+
+# The errors of an alert.
+checkError alert-option {ztk::ios::alert -colour red} {unknown option "-colour": must be *}
+checkError alert-style {ztk::ios::alert -style popup} {bad style "popup": must be alert or sheet}
+checkError alert-nobutton {ztk::ios::alert -buttons {}} {an alert needs a button}
+checkError alert-button-style {ztk::ios::alert -buttons {{Go loud}}} {bad button style "loud": *}
+check alert-objects-freed {llength [info class instances ztk::ios::Alert]} 0
 set closedLog {}
 
 # The example of ListScreen in docs/commands/ios.md, with select.
@@ -225,8 +242,27 @@ after 1500 {
         after 1500 {
             check list-cells {expr {[llength [$fruit asked]] >= 5}} 1
             check list-first {lindex [$fruit asked] 0} Apples
-            say "done $failures failures"
-            say ready
+            # An alert over the list: a tap on Delete runs -command.
+            set ::alert [ztk::ios::alert -title "Delete Plums?" -message "The fruit leaves the list." \
+                -buttons {{Cancel cancel} {Delete destructive}} -command {apply {{label} {set ::alertPicked $label}}}]
+            check alert-buttons {$::alert buttons} {Cancel Delete}
+            after 1500 {
+                $::alert invoke 1
+                check alert-picked {set ::alertPicked} Delete
+                check alert-destroyed {info object isa object $::alert} 0
+                # The example of ztk::ios::alert in docs/commands/ios.md.
+                set doc [ztk::ios::alert -title "Delete Plums?" -message "Plums leave the list." \
+                    -buttons {{Cancel cancel} {Delete destructive}} \
+                    -command {apply {{label} {if {$label eq "Delete"} {set ::docAlert deleted}}}}]
+                $doc invoke 1
+                check doc-alert {set ::docAlert} deleted
+                # An action sheet, left on the screen for the picture.
+                ztk::ios::alert -style sheet -title "Plums" -buttons {Share {Delete destructive} {Cancel cancel}}
+                after 1500 {
+                    say "done $failures failures"
+                    say ready
+                }
+            }
         }
     }
 }

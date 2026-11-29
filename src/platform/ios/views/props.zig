@@ -43,6 +43,7 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
         return true;
     }
     switch (e.kind) {
+        .alert => {},
         .screen, .list => if (eql(prop, "title")) {
             const s = objc.nsString(value);
             defer objc.release(s);

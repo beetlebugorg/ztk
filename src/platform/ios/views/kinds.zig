@@ -29,6 +29,8 @@ pub const Kind = enum {
     @"switch",
     textfield,
     stack,
+    /// An alert or an action sheet (`alert.zig`).
+    alert,
 
     /// A view controller: it goes on a navigation stack or at the root.
     pub fn isController(k: Kind) bool {
@@ -92,7 +94,7 @@ pub fn make(kind: Kind, root: ?Id) Entry {
             pin(content, frame, "widthAnchor", 0);
             e.stack = stack;
         },
-        .list => unreachable,
+        .list, .alert => unreachable,
         .navigation => {
             const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UINavigationController").?, "alloc", .{});
             e.obj = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alloc, "initWithRootViewController:", .{root.?});
