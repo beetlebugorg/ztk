@@ -47,6 +47,8 @@ const theme_no_title: u32 = 0x01030006;
 /// framework in the look of the device, light or dark with the system.
 const theme_day_night: u32 = 0x010302e3;
 
+pub const Icon = @import("apkicon.zig").Icon;
+
 pub const Options = struct {
     /// The label of the app on the launcher.
     label: []const u8,
@@ -66,6 +68,8 @@ pub const Options = struct {
     /// The bytes of classes.dex (`dexztk.zig`), or null for an APK with no
     /// Java code (`hasCode` false).
     dex: ?[]const u8 = null,
+    /// The icon of the app (`icon`), or null for the icon of Android.
+    icon: ?Icon = null,
     /// The other entries, such as assets/app/main.tcl.
     files: []const zipw.Entry = &.{},
 };
@@ -98,6 +102,10 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
         .{ .name = "hasCode", .value = .{ .boolean = o.dex != null } },
         .{ .name = "extractNativeLibs", .value = .{ .boolean = false } },
         .{ .name = "theme", .value = .{ .ref = if (o.dex != null) theme_day_night else theme_no_title } },
+    });
+    if (o.icon) |ic| try app_attrs.appendSlice(ar, &.{
+        .{ .name = "icon", .value = .{ .ref = ic.id } },
+        .{ .name = "roundIcon", .value = .{ .ref = ic.id } },
     });
     if (o.debuggable) try app_attrs.append(ar, .{ .name = "debuggable", .value = .{ .boolean = true } });
     const activity: axml.Node = .{ .name = "activity", .attrs = &.{
@@ -137,6 +145,11 @@ pub fn zip(a: Allocator, o: Options) !zipw.Zip {
         .alignment = 16384,
     });
     if (o.dex) |d| try entries.append(ar, .{ .name = "classes.dex", .data = d });
+    if (o.icon) |ic| {
+        // Android 11 and later want the table stored and 4-byte aligned.
+        try entries.append(ar, .{ .name = "resources.arsc", .data = ic.arsc, .method = .store, .alignment = 4 });
+        try entries.appendSlice(ar, ic.files);
+    }
     try entries.appendSlice(ar, o.files);
     return zipw.write(a, entries.items);
 }

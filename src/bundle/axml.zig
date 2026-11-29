@@ -54,6 +54,8 @@ const attr_ids = std.StaticStringMap(u32).initComptime(.{
     .{ "theme", 0x01010000 },
     .{ "label", 0x01010001 },
     .{ "icon", 0x01010002 },
+    .{ "drawable", 0x01010199 },
+    .{ "roundIcon", 0x0101052c },
     .{ "name", 0x01010003 },
     .{ "hasCode", 0x0101000c },
     .{ "debuggable", 0x0101000f },
