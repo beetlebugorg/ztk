@@ -1094,6 +1094,11 @@ pub const Android = struct {
         var req: ViewReq = .{ .args = args };
         defer req.out.deinit(s.gpa);
         s.mutex.lockUncancelable(s.io);
+        // A request of this thread can wait already: the answer to a
+        // question (the cell of a row) makes requests while the main thread
+        // has not taken the first one yet. The main thread runs the new one
+        // first, and the first one comes back after it.
+        const prev = s.view_req;
         s.view_req = &req;
         // The main thread can wait on the condition for an answer of this
         // thread: it wakes and runs the request there.
@@ -1114,12 +1119,15 @@ pub const Android = struct {
             };
             s.cond.waitUncancelable(s.io, &s.mutex);
         }
+        if (prev) |p| if (!p.done and s.view_req == null) {
+            s.view_req = p;
+            s.cond.broadcast(s.io);
+        };
         s.mutex.unlock(s.io);
         out.appendSlice(gpa, req.out.items) catch return false;
         return req.ok;
     }
 
-    /// The main thread: runs the request of the views that waits, if any.
     /// A change of the configuration, on the main thread: the native views
     /// take the colors of a new dark mode.
     pub fn viewsConfig(s: *Android, act: *a.ANativeActivity) void {
@@ -1127,6 +1135,7 @@ pub const Android = struct {
         s.views.schemeChanged(.{ .env = @ptrCast(@alignCast(env)) });
     }
 
+    /// The main thread: runs the request of the views that waits, if any.
     fn runViewRequest(s: *Android) void {
         s.mutex.lockUncancelable(s.io);
         const req = s.view_req;
