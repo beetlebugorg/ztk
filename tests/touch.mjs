@@ -93,7 +93,7 @@ const drag = async (from, to, steps = 12, ms = 25) => {
 };
 
 const GAMES = [
-  { name: "lamplighter", url: "toys/?game=lamplighter", widget: ".nb", fallback: true, canvas: ".nb.s0", mid: [236, 120], first: "run" },
+  { name: "lamplighter", url: "toys/?game=lamplighter", widget: ".nb", fallback: true, canvas: ".nb.s0", mid: [236, 120], first: "play" },
   { name: "skatepond", url: "toys/?game=skate-pond", widget: ".side.bag", canvas: ".c", mid: [168, 126], first: "play" },
   { name: "tinmoon", url: "toys/?game=tin-moon", widget: ".side.heat", canvas: ".c", mid: [210, 140], first: "play" },
   { name: "tinmoon-landing", url: "index.html", widget: ".side.heat", fallback: true, canvas: ".c", mid: [210, 140], first: "play" },
@@ -263,7 +263,7 @@ const gestures = async (tag, g) => {
     // The hero walks 1.7 pixels or more in each frame. A loaded host can
     // draw few frames in a second, so the check counts frames.
     const x0 = await tclNum("set h(x)"), f0 = await tclNum("set g(frames)"), t0 = Date.now();
-    await until(`${tcl("set g(frames)")} - ${f0} >= 12 || ${tcl("set g(state)")} !== "run"`, 30000);
+    await until(`${tcl("set g(frames)")} - ${f0} >= 12 || !["run", "play"].includes(${tcl("set g(state)")})`, 30000);
     const x1 = await tclNum("set h(x)"), f1 = await tclNum("set g(frames)"), t1 = Date.now();
     check(f1 > f0 && x1 - x0 >= 1.6 * (f1 - f0), `${tag}: the street goes on with no input (x ${x0.toFixed(0)} to ${x1.toFixed(0)} in ${f1 - f0} frames, ${t1 - t0} ms)`);
     await tapGame(".nb.s0", 458, 14);
@@ -329,12 +329,13 @@ for (const dev of DEVICES) {
     check(await state() === "title", `${tag}: the game shows its title screen`);
     await shot(`${g.name}-${dev.name}-title`);
     // No touch buttons, and a tap in the middle of the title starts the
-    // game: the endless run of Lamplighter, the first level of the others.
+    // game: Continue, the first level of each game.
     check(await noPad(), `${tag}: the page shows no touch buttons (${await padState()})`);
     check(/tap|drag|swipe/i.test(await value(`${fig}.querySelector(".toy-keys")?.textContent ?? ""`)), `${tag}: the cover tells the gestures ("${await value(`${fig}.querySelector(".toy-keys")?.textContent ?? ""`)}")`);
     await tapGame(g.canvas, g.mid[0], g.mid[1], 80);
     await until(`${tcl("set g(state)")} === "${g.first}"`, 5000);
     check(await state() === g.first, `${tag}: a tap in the middle of the title starts the game (state ${await state()})`);
+    check(await value(tcl("set g(level)")) === "0", `${tag}: Continue starts the first level (level ${await value(tcl("set g(level)"))})`);
     // The keyboard of the screen stays closed in a game.
     const ta = `${fig}.querySelector(".ld-frame textarea")`;
     check(await value(`document.activeElement === ${ta}`), `${tag}: the game has the focus`);

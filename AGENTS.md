@@ -72,7 +72,8 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tests/replay.sh` | Runs the script and the check of each step of each replay in `docs/site/replays` in `ztk --headless`. Each check must give 1. |
 | `tests/dnd-docs.sh [ztk]` | Runs the examples of `docs/commands/dnd.md` in `ztk --headless` and checks the drops, the highlight of a target, and the drags between widgets with `ztk::inject`. |
 | `tests/dnd-web.sh` | Runs `tests/dnd-web.mjs` on the playground example `dnd` in a headless Chromium: an in-app drag by mouse and by touch, and drops of text and of a file from outside the page with `Input.dispatchDragEvent`. It needs `node` and `zig build wasm`. |
-| `tests/toys.sh [ztk]` | Runs each game of `docs/toys/` with its native host `docs/toys/native/toyhost.tcl` in `ztk --headless`: the zoom, the touch buttons in the margins, a key and two fingers at once into `toy_input`, and the main script of the app of each game. |
+| `tests/toys.sh [ztk]` | Runs each game of `docs/toys/` with its native host `docs/toys/native/toyhost.tcl` in `ztk --headless`: the zoom with no touch buttons, a key into `toy_input`, each touch gesture of each game, the bot of the endless run, each shipped level of the generators with its solver or bot, and the main script of the app of each game. |
+| `ztk --headless tools/toys-curate.tcl GAME` | Makes the list of the shipped levels of a game of `docs/toys/` from its generator, and prints an estimate of the time of play. Use a ReleaseFast build. |
 | `ZTK_TEST_WINDOWS=1 zig build test -Dtest-filter=windows` | On Windows: runs the tests of the Win32 backend with hidden windows. Without the variable they print `SKIP:`. |
 | `ZTK_RENDERER=cpu\|d3d12\|warp zig-out/bin/ztk script.tcl` | On Windows: runs a script in a window with the CPU output, Direct3D 12, or Direct3D 12 on WARP. The default is Direct3D 12, and the CPU output when no device exists. |
 
