@@ -35,6 +35,7 @@ A balloon flight, where a `ttk::scale` is the burner and each layer of the sky h
 - Click the frame, or press Enter on its button, to give the game the keys. A ring shows that the game has them.
 - The arrow keys or W, A, S, and D move. Space or Z is A, and X is B. Enter starts.
 - Escape or P pauses the game and gives the keys back to the page. The page scrolls as usual while the game has no keys.
+- "Pause" under the frame, a click outside the frame, a scroll of the frame off the screen, and a tab in the background also pause the game. A click or a tap on the game goes only to the game, and the other buttons under the frame keep the game running. Click or tap the frame again to play on.
 - A gamepad works while the game has the keys.
 - On a touch screen, tap the frame to play. Each game reads taps, swipes, and drags on the game itself, so no pad or button covers the screen. The tables under [Touch](#touch) give the gestures of each game. A drag on the game does not scroll or zoom the page.
 - "Full screen" under the frame shows the game on the whole screen, at the largest size that fits. A turn of the phone keeps the game where it is. Safari on an iPhone has no full screen for a part of a page, so there the game fills the browser window, and the bars of the browser stay.

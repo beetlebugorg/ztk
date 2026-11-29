@@ -8,8 +8,10 @@
 // content, and nothing of the game goes on the page. The game gets no
 // key, no wheel, and no touch until the reader clicks the cover or
 // presses Enter on it. A ring then shows that the game has the keys.
-// Escape, a click outside, or a scroll of the page off the frame gives
-// them back and pauses the game. The wheel always scrolls the page.
+// Escape, a click outside, the button Pause, a tab in the background,
+// or a scroll of the page off the frame gives them back and pauses the
+// game. A click or a tap on the game goes only to the game: the page
+// does not pause it. The wheel always scrolls the page.
 //
 // The Tcl code of a game keeps the array `toy`, and this file reads it
 // once in each frame:
@@ -99,7 +101,8 @@ class Game {
     cover.innerHTML = `<button type="button" class="toy-go"><span aria-hidden="true">▶</span> <span class="toy-go-t">${this.playText()}</span></button>
 <p class="toy-keys">${keys}</p>`;
     view.appendChild(cover);
-    cover.querySelector(".toy-go").addEventListener("click", (e) => { e.preventDefault(); this.grab(); });
+    // A click or a tap on any part of the cover starts the game.
+    cover.addEventListener("click", (e) => { e.preventDefault(); this.grab(); });
     // The touch buttons, for a touch screen: under the frame, or on the
     // frame in a short landscape view (site.css). A touch on them gives
     // the focus to no button, selects no text, and opens no menu.
@@ -136,6 +139,9 @@ class Game {
 <button type="button" class="toy-full-b" aria-pressed="false">Full screen</button>`;
     view.after(bar);
     bar.before(touch);
+    // A press on a button of the bar keeps the focus in the game, so the
+    // game runs on. Only the button Pause stops it.
+    bar.addEventListener("mousedown", (e) => { if (this.active) e.preventDefault(); });
     const set = (cls, on, a, b) => {
       const el = bar.querySelector(cls);
       el.textContent = on ? a : b;
@@ -173,8 +179,19 @@ class Game {
     view.addEventListener("pointerdown", (e) => {
       if (!this.active && e.target.tagName === "CANVAS") { e.stopPropagation(); e.preventDefault(); this.grab(); }
     }, true);
+    // A press outside the frame gives the keys back. A browser on a
+    // phone can move the focus to the body at a tap on the game (Safari
+    // on an iPhone does this at the click). Then the last press was in
+    // the frame, and the focus goes back to the game: a tap on the game
+    // is for the game only.
+    document.addEventListener("pointerdown", (e) => { this.pressIn = view.contains(e.target); }, true);
     view.addEventListener("focusout", () => {
-      requestAnimationFrame(() => { if (this.active && !view.contains(document.activeElement)) this.release(true); });
+      requestAnimationFrame(() => {
+        if (!this.active || view.contains(document.activeElement)) return;
+        const el = document.activeElement;
+        if (this.pressIn && !document.hidden && (!el || el === document.body)) this.input?.focus({ preventScroll: true });
+        else this.release(true);
+      });
     });
   }
 
