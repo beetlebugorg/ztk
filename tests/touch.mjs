@@ -15,8 +15,10 @@
 // and the landing page, on a page with no Fullscreen API (the fallback
 // for Safari on an iPhone). In portrait and in landscape the frame must
 // be the largest box of 16 by 9 that fits, and the game must keep its
-// state. Last, a tap on the sign-in example of the playground must open
-// the keyboard of the screen for its entry.
+// state. Then a pick of each game of the Toys page must show the count
+// of lines of that game. Last, the sign-in example of the playground
+// gets taps on its entry and a drag in portrait and in landscape, and
+// its window and its editor must fit the page.
 // It prints one line for each check and
 // exits with 1 when a check fails. With `--shots DIR` it writes a
 // screenshot of each game in each view to DIR.
@@ -351,21 +353,102 @@ for (const dev of DEVICES) {
     }
   }
 }
-// The keyboard of the screen opens for a widget for typed text: a tap
-// on the window of the sign-in example of the playground, whose entry
-// has the focus.
-if (!only || only.split(",").includes("playground")) {
-  await open(DEVICES[0], base + "play/?example=signin");
-  await until(`window.ztkResult?.ok === true`, 60000);
-  await wait(800);
-  await value(`document.getElementById("screen").scrollIntoView({ block: "center", behavior: "instant" })`);
+// The playground with the sign-in example on each phone, in portrait
+// and in landscape: no horizontal scroll, the window inside the page, a
+// tap on an entry goes to the place under the finger and opens the
+// keyboard of the screen, a tap after the focus leaves the entry closes
+// it, no focus zooms the page, a drag on the window does not scroll the
+// page, and the editor fits the page.
+const pg = 'document.querySelector(".stage canvas")';
+// The box of a widget of the playground in CSS pixels of the viewport.
+const pgBox = (path) => `(() => {
+  const c = ${pg}.getBoundingClientRect();
+  const n = (s) => Number(ztk.eval(s).result);
+  const k = c.width / n("winfo width .");
+  return { x: c.left + (n("winfo rootx ${path}") - n("winfo rootx .")) * k, y: c.top + (n("winfo rooty ${path}") - n("winfo rooty .")) * k,
+    w: n("winfo width ${path}") * k, h: n("winfo height ${path}") * k };
+})()`;
+const playChecks = async (tag, dev, landscape) => {
+  // On a phone the layout viewport grows to the width of a wide page, so
+  // the checks use the width of the screen.
+  const vw = landscape ? dev.height : dev.width, vh = landscape ? dev.width : dev.height;
+  const sw = await value("document.documentElement.scrollWidth");
+  check(sw <= vw && (await value("innerWidth")) === vw, `${tag}: no horizontal scroll (page width ${sw}, layout viewport ${await value("innerWidth")}, screen ${vw})`);
+  await value(`${pg}.scrollIntoView({ block: "center", behavior: "instant" })`);
   await wait(300);
-  const c = await value(rect(`document.getElementById("screen")`));
-  const ta = `document.getElementById("screen").parentElement.querySelector("textarea")`;
-  check(await value(`${ta}.inputMode`) === "text", `playground: the input has inputmode text while an entry has the focus (focus ${await value(tcl0("focus"))})`);
-  await tap(c.x + c.w * 0.05, c.y + c.h * 0.05);
-  await wait(400);
-  check(await value(`document.activeElement === ${ta} && ${ta}.inputMode === "text"`), `playground: a tap opens the keyboard of the screen for the entry (inputmode ${await value(`${ta}.inputMode`)})`);
+  const c = await value(rect(pg));
+  check(c.x >= -0.5 && c.x + c.w <= vw + 0.5, `${tag}: the window is inside the page (x ${c.x.toFixed(0)} to ${(c.x + c.w).toFixed(0)}, viewport ${vw})`);
+  const st = await value(rect(`document.querySelector(".stage")`));
+  check(c.x >= st.x - 0.5 && c.x + c.w <= st.x + st.w + 0.5 && c.y >= st.y - 0.5 && c.y + c.h <= st.y + st.h + 0.5,
+    `${tag}: the stage shows the whole window (window ${Math.round(c.w)}x${Math.round(c.h)}, stage ${Math.round(st.w)}x${Math.round(st.h)})`);
+  // A window wider than the stage shows smaller, from the same backing
+  // store: the store has at least the CSS size times devicePixelRatio,
+  // and the same aspect ratio.
+  const store = await value(`[${pg}.width, ${pg}.height]`);
+  const dpr = await value("devicePixelRatio");
+  check(store[0] >= c.w * dpr - 3 && Math.abs(store[0] / store[1] - c.w / c.h) < 0.01,
+    `${tag}: the canvas is sharp (backing store ${store[0]}x${store[1]}, CSS ${c.w.toFixed(1)}x${c.h.toFixed(1)} at ratio ${dpr})`);
+  // A tap on the email entry: the place, the focus, and the keyboard.
+  await value(tcl0("focus .; bind all <ButtonPress-1> {+set ::touchtest [list %W %x %y]}; set ::touchtest {}"));
+  const e = await value(pgBox(".card.email"));
+  const ew = Number(await value(tcl0("winfo width .card.email"))), eh = Number(await value(tcl0("winfo height .card.email")));
+  await tap(e.x + e.w * 0.25, e.y + e.h * 0.5);
+  await wait(300);
+  const got = String(await value(tcl0("set ::touchtest"))).split(" ");
+  check(got[0] === ".card.email" && Math.abs(Number(got[1]) - ew * 0.25) <= 2 && Math.abs(Number(got[2]) - eh * 0.5) <= 2,
+    `${tag}: a tap on the entry goes to the place under the finger (got ${got.join(" ") || "no press"}, expected .card.email ${(ew * 0.25).toFixed(0)} ${(eh * 0.5).toFixed(0)})`);
+  const ta = `${pg}.parentElement.querySelector("textarea")`;
+  check(await value(`document.activeElement === ${ta} && ${ta}.inputMode === "text"`) && (await value(tcl0("focus"))) === ".card.email",
+    `${tag}: a tap on the entry opens the keyboard of the screen (focus ${await value(tcl0("focus"))}, inputmode ${await value(`${ta}.inputMode`)})`);
+  // The focus leaves the entry: the next tap closes the keyboard.
+  await value(tcl0("focus ."));
+  const t = await value(pgBox(".card.title"));
+  await tap(t.x + t.w / 2, t.y + t.h / 2);
+  await wait(300);
+  check(await value(`${ta}.inputMode === "none"`), `${tag}: a tap after the focus leaves the entry closes the keyboard (inputmode ${await value(`${ta}.inputMode`)})`);
+  // No focus zooms the page: Safari zooms on a field under 16 px.
+  for (const [what, sel] of [["the input of the window", ta], ["the editor", `document.getElementById("code")`], ["the example list", `document.getElementById("pick")`]]) {
+    const fs = parseFloat(await value(`getComputedStyle(${sel}).fontSize`));
+    check(fs >= 16, `${tag}: the focus of ${what} does not zoom the page (font size ${fs}px)`);
+  }
+  // A drag on the window does not scroll the page.
+  await value(`${pg}.scrollIntoView({ block: "center", behavior: "instant" })`);
+  await wait(200);
+  const c2 = await value(rect(pg));
+  const y0 = await value("scrollY");
+  await drag([c2.x + c2.w * 0.5, c2.y + c2.h * 0.9], [c2.x + c2.w * 0.5, c2.y + c2.h * 0.1]);
+  check((await value("scrollY")) === y0, `${tag}: a drag on the window does not scroll the page (scrollY ${y0} to ${await value("scrollY")})`);
+  // The editor fits the width of the page and has room for lines.
+  const ed = await value(rect(`document.getElementById("code")`));
+  check(ed.x >= -0.5 && ed.x + ed.w <= vw + 0.5 && ed.h >= Math.min(200, vh * 0.5), `${tag}: the editor fits the page (${Math.round(ed.w)}x${Math.round(ed.h)} at x ${Math.round(ed.x)} in ${vw}x${vh})`);
+};
+// The picker of the Toys page: the count of lines under the frame is
+// for the game in the frame.
+if (!only || only.split(",").includes("picker")) {
+  await open(DEVICES[0], base + "toys/?game=lamplighter");
+  await until(`Boolean(document.querySelector(".toy-pick button")) && document.readyState === "complete"`);
+  for (const slug of ["skate-pond", "tin-moon", "lamplighter"]) {
+    const g = await value(`(() => { const p = [...document.querySelectorAll("pre.toy-game")].find((x) => x.dataset.slug === "${slug}"); return { name: p.dataset.name, lines: p.textContent.split("\\n").length - 1 }; })()`);
+    await value(`document.querySelector('.toy-pick button[data-game="${g.name}"]').click()`);
+    await wait(300);
+    const text = await value(`${fig}.querySelector(".ld-more summary").textContent`);
+    check(text === `The code: ${g.lines} lines of Tcl`, `picker ${slug}: the count of lines is for the game in the frame ("${text}", ${g.lines} lines)`);
+  }
+}
+if (!only || only.split(",").includes("playground")) {
+  for (const dev of DEVICES) {
+    await open(dev, base + "play/?example=signin");
+    await until(`window.ztkResult?.ok === true`, 60000);
+    await wait(800);
+    const ta = `${pg}.parentElement.querySelector("textarea")`;
+    check(await value(`${ta}.inputMode`) === "text", `playground ${dev.name}: the input has inputmode text while an entry has the focus (focus ${await value(tcl0("focus"))})`);
+    await playChecks(`playground ${dev.name} portrait`, dev, false);
+    await shot(`playground-${dev.name}-portrait`);
+    await view(dev, true);
+    await playChecks(`playground ${dev.name} landscape`, dev, true);
+    await shot(`playground-${dev.name}-landscape`);
+    await view(dev, false);
+  }
 }
 clearTimeout(timer);
 child.kill();

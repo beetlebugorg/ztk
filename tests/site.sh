@@ -15,7 +15,8 @@
 # and its backing store must be the CSS size times devicePixelRatio. At
 # ratio 2 the image of the playground must equal the poster.
 # Last, tests/touch.mjs plays the games on two phone sizes with touch
-# events, in portrait, in landscape, and on the whole screen.
+# events, in portrait, in landscape, and on the whole screen, and checks
+# the picker of the Toys page and the playground on the same phones.
 # Use: tests/site.sh      (after: zig build wasm)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
