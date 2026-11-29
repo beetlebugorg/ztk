@@ -9,7 +9,9 @@ Three games made with ztk. Each one runs in the page as WebAssembly, and a widge
 - Click the frame, or press Enter on its button, to give the game the keys. A ring shows that the game has them.
 - The arrow keys or W, A, S, and D move. Space or Z is A, and X is B. Enter starts.
 - Escape or P pauses the game and gives the keys back to the page. The page scrolls as usual while the game has no keys.
-- A gamepad works while the game has the keys. A touch screen shows a pad and two buttons in the frame.
+- A gamepad works while the game has the keys.
+- On a touch screen, tap the frame to play. A pad and the buttons A and B show under the frame, or on the frame when you hold the phone sideways. A tap on the game is a click, and a drag on it does not scroll the page.
+- "Full screen" under the frame shows the game on the whole screen, at the largest size that fits. A turn of the phone keeps the game where it is. Safari on an iPhone has no full screen for a part of a page, so there the game fills the browser window, and the bars of the browser stay.
 - The sound and the music are off until you turn them on under the frame. "Shake off" turns off the screen shake and the flashes.
 - Each game keeps your open levels and your best scores in this browser only.
 

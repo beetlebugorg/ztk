@@ -450,12 +450,24 @@ figure.chart { margin: 0; }
 .toy-go:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .toy-keys { margin: 0; max-width: 40ch; font-size: 13px; line-height: 1.45; color: #eceaf4; text-align: center; text-shadow: 0 1px 2px #000; }
 .toy-touch { display: none; }
+/* A touch screen: the touch buttons go under the frame, so they do not
+   cover the game. In a short landscape view the frame fits the height of
+   the view, and the buttons go on the frame. A touch on the frame and on
+   the buttons selects no text and opens no menu. */
 @media (pointer: coarse) {
-  .toy-active .toy-touch { position: absolute; inset: auto 10px 10px; z-index: 3; display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
-  .toy-touch button { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; border: 0; font: 700 14px/1 var(--mono); color: #fff; background: rgb(255 255 255 / 22%); touch-action: none; }
-  .toy-dpad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); }
+  .live-demo.toy .ld-view, .toy-touch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .toy-controls button, .toy-go { touch-action: manipulation; }
+  .toy-touch { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: #0b0f1a; touch-action: none; }
+  .toy-touch button { width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 0; font: 700 15px/1 var(--mono); color: #fff; background: rgb(255 255 255 / 22%); touch-action: none; -webkit-tap-highlight-color: transparent; }
+  .toy-touch button:active { background: rgb(255 255 255 / 40%); }
+  .toy-dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); }
   .toy-dpad [data-in="up"] { grid-area: 1 / 2; } .toy-dpad [data-in="left"] { grid-area: 2 / 1; } .toy-dpad [data-in="right"] { grid-area: 2 / 3; } .toy-dpad [data-in="down"] { grid-area: 3 / 2; }
-  .toy-ab { display: flex; gap: 12px; }
+  .toy-ab { display: flex; gap: 14px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  .live-demo.toy .ld-view { grid-area: 1 / 1; justify-self: center; width: min(100%, calc((100vh - 16px) * 16 / 9)); width: min(100%, calc((100svh - 16px) * 16 / 9)); }
+  .toy-touch { grid-area: 1 / 1; align-self: end; z-index: 3; padding: 10px; background: none; pointer-events: none; }
+  .toy-touch button { pointer-events: auto; }
 }
 .toy-controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px 12px; border-top: 1px solid var(--line); }
 .toy-controls button { font: 500 13px/1 var(--sans); padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); cursor: pointer; }
@@ -465,6 +477,41 @@ figure.chart { margin: 0; }
 .live-demo.toy .ld-more > summary { cursor: pointer; padding: 10px 14px; font-size: 14px; color: var(--text-2); }
 .live-demo.toy .ld-more > summary:hover { color: var(--accent); }
 .live-demo.toy .ld-more .ld-code { max-height: 560px; overflow: auto; border-right: 0; border-top: 1px solid var(--line); }
+/* The order of the parts of a game in one column: the frame, the touch
+   buttons, the bar, and the code. */
+.live-demo.toy .ld-view { order: 1; }
+.live-demo.toy .toy-touch { order: 2; }
+.live-demo.toy .toy-controls { order: 3; }
+.live-demo.toy .ld-more { order: 4; }
+.live-demo.toy .ld-err { order: 5; }
+/* Full screen: the Fullscreen API on the figure of the game, or the
+   class toy-full where the API is absent (Safari on an iPhone). The
+   class fills the viewport with a fixed box of 100dvh inside the safe
+   area. The frame is the largest box of 16 by 9 that fits beside the bar
+   and, in portrait on a touch screen, above the touch buttons. */
+.live-demo.toy:is(:fullscreen, .toy-full) {
+  --bar: 52px; --pad: 0px;
+  --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px);
+  position: fixed; inset: 0; z-index: 2147483000; margin: 0; max-width: none; width: 100vw; height: 100vh; height: 100dvh; box-sizing: border-box;
+  padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); border: 0; border-radius: 0; background: #0b0f1a;
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; overflow: hidden;
+}
+html.toy-full-page, html.toy-full-page body { overflow: hidden; }
+.live-demo.toy:is(:fullscreen, .toy-full) .ld-more { display: none; }
+.live-demo.toy:is(:fullscreen, .toy-full) .ld-view {
+  width: min(calc(100vw - var(--sa-l) - var(--sa-r)), calc((100vh - var(--sa-t) - var(--sa-b) - var(--bar) - var(--pad)) * 16 / 9));
+  width: min(calc(100vw - var(--sa-l) - var(--sa-r)), calc((100dvh - var(--sa-t) - var(--sa-b) - var(--bar) - var(--pad)) * 16 / 9));
+}
+.live-demo.toy:is(:fullscreen, .toy-full) .toy-touch { justify-self: stretch; }
+.live-demo.toy:is(:fullscreen, .toy-full) .toy-controls { box-sizing: border-box; height: var(--bar); align-items: center; flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; border-top: 0; padding: 6px 8px; justify-self: stretch; gap: 4px; }
+.live-demo.toy:is(:fullscreen, .toy-full) .toy-full-b { order: -1; }
+.live-demo.toy:is(:fullscreen, .toy-full) .toy-controls button { flex: none; font-size: 12px; padding: 7px 9px; background: rgb(255 255 255 / 10%); color: #eceaf4; border-color: rgb(255 255 255 / 18%); }
+@media (pointer: coarse) {
+  .live-demo.toy:is(:fullscreen, .toy-full) { --pad: 154px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  .live-demo.toy:is(:fullscreen, .toy-full) { --pad: 0px; }
+}
 /* The picker of the Toys page. */
 .toy-pick { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 8px 0 14px; }
 .toy-pick button { display: grid; gap: 6px; padding: 6px 6px 8px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--text-2); font: 600 14px/1.2 var(--sans); cursor: pointer; }
