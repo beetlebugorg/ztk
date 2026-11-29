@@ -45,12 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <a class="btn ghost" href="quickstart/">Get started</a>
       </div>
       <p class="meta">Tk compatible: each example on this page also runs in <code>wish</code> 8.6. No third-party library, on the <a href="https://beetlebug.org/ztcl/">ztcl</a> interpreter.</p>
-      <div class="manifest" id="ai-driven">
-        <p class="eyebrow">100% AI-driven, on purpose</p>
-        <p><b>AI agents write the code, the tests, and the docs.</b> A person sets the direction.</p>
-        <p>It is an experiment in how far a project can go when you let go of how software "should" be developed and move as fast as the agents permit. An optimization that was too much work before is a 15-minute change now, so we try each one.</p>
-        <p>The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. It is for agents.</p>
-      </div>
+      <p class="ai-note">AI agents write the code, the tests, and the docs of this project, on purpose. A person sets the direction. <a href="#ai-driven">Why</a></p>
     </div>
     <!-- live: hero -->
   </div>
@@ -357,6 +352,18 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="card"><span class="tag">Works</span><h3>Headless</h3><p class="muted">For tests and for the oracle that compares ztk with <code>wish</code>. It runs on Linux, macOS, and Windows. Pull requests check Linux, and the full run checks macOS and Windows every 6 hours.</p></div>
       <div class="card"><span class="tag">Works</span><h3>Wayland</h3><p class="muted">Our own client of the Wayland protocol and the XKB key map, with no libwayland, so a static Linux program opens a window. The CPU renderer into shared memory. <code>tests/wayland-input.sh</code> checks keys, a resize, the scale 1.5, and the clipboard on a private headless sway.</p></div>
       <div class="card"><span class="tag plan">Not tried on a device</span><h3>Direct</h3><p class="muted">For a Linux device with no display server: the framebuffer and <code>evdev</code>. Tests use fake hosts. <code>--direct</code> needs the flag <code>--direct-unsafe-test-device</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="ai-driven">
+  <div class="wrap">
+    <p class="eyebrow">100% AI-driven, on purpose</p>
+    <h2>AI agents write the code, the tests, and the docs.</h2>
+    <div class="why">
+      <p>A person sets the direction.</p>
+      <p>It is an experiment in how far a project can go when you let go of how software "should" be developed and move as fast as the agents permit. An optimization that was too much work before is a 15-minute change now, so we try each one.</p>
+      <p>The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. It is for agents.</p>
     </div>
   </div>
 </section>
