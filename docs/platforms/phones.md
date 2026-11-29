@@ -226,7 +226,7 @@ These commands need the `file` and `channels` capabilities. An app of `ztk bundl
 
 ## An example: the games of the Toys page
 
-The games of the [Toys](../toys.md) page run on a phone with no change, through a host written only with the commands of this page: `docs/toys/native/toyhost.tcl`. An app of a game is the game script and the host, with a main script of two lines that sources both (`docs/toys/native/NAME.tcl`):
+The games of the [Games](../toys.md) page run on a phone with no change, through a host written only with the commands of this page: `docs/toys/native/toyhost.tcl`. An app of a game is the game script and the host, with a main script of two lines that sources both (`docs/toys/native/NAME.tcl`):
 
 ```sh
 ztk bundle -o Lamplighter.apk --target aarch64-linux-android \

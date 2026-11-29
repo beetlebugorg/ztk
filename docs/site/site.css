@@ -229,6 +229,8 @@ img, svg { max-width: 100%; }
 .sidebar a.item { display: block; padding: 5px 10px; margin: 1px 0; border-radius: 8px; color: var(--text-2); text-decoration: none; line-height: 1.4; }
 .sidebar a.item:hover { color: var(--text); background: var(--bg-soft); }
 .sidebar a.item[aria-current] { color: var(--accent-strong); background: var(--accent-soft); font-weight: 600; }
+/* The steps of a game tutorial, under the name of the game. */
+.sidebar a.item.step { padding-left: 24px; font-size: 14px; }
 .toc-toggle { position: absolute; opacity: 0; pointer-events: none; }
 .toc-button { display: none; }
 .prose { padding: 40px 0 80px; max-width: 780px; min-width: 0; }

@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
 # Draws the screenshots of the examples for the docs site and the README.
+# A line about a slow frame on a busy host is no error.
 # Each example draws in the light and the dark color scheme at scale 2 on
 # the headless backend with the CPU renderer. The program writes the first
 # frame with no transitions, so the same build gives the same files.
@@ -27,7 +28,7 @@ for name in demo signin calculator settings dashboard gallery spreadsheet vector
             cat "$log" >&2
             exit 1
         fi
-        if grep -qv '^frames: ' "$log"; then
+        if grep -v -e '^frames: ' -e '^ztk: slow frame ' "$log" | grep -q .; then
             echo "error: examples/$name.tcl printed an error:" >&2
             cat "$log" >&2
             exit 1
@@ -74,7 +75,7 @@ for scheme in light dark; do
     [ "$scheme" = dark ] && flag="--dark"
     file="$out/widget-hero-$scheme.png"
     if ! ZTK_NO_ANIMATION=1 timeout 60 "$ztk" --headless $flag --scale 2 \
-        --exit-after-frames 2 --screenshot "$file" "$hero" >/dev/null 2>"$log" || grep -qv '^frames: ' "$log"; then
+        --exit-after-frames 2 --screenshot "$file" "$hero" >/dev/null 2>"$log" || grep -v -e '^frames: ' -e '^ztk: slow frame ' "$log" | grep -q .; then
         echo "error: docs/site/hero.tcl failed:" >&2
         cat "$log" >&2
         exit 1
@@ -83,8 +84,8 @@ for scheme in light dark; do
 done
 
 # The shots of the widget pages (docs/dev/widget-pages.md). A line
-# `<!-- widget: NAME; shot: SCRIPT -->` in a page of docs/widgets or in
-# docs/toys.md marks the next `tcl` block. The shot runs that block in a
+# `<!-- widget: NAME; shot: SCRIPT -->` in a page of docs/widgets, in
+# docs/toys.md, or in a game tutorial of docs/games marks the next `tcl` block. The shot runs that block in a
 # window of 360 by 240 logical pixels, runs SCRIPT, and writes widget-NAME-light.png and
 # widget-NAME-dark.png.
 snippet="$(mktemp)"
@@ -105,7 +106,7 @@ for game in "$root"/docs/toys/*.tcl; do
         [ "$scheme" = dark ] && flag="--dark"
         file="$out/widget-$name-$scheme.png"
         if ! ZTK_NO_ANIMATION=1 timeout 60 "$ztk" --headless $flag --scale 2 \
-            --exit-after-frames 30 --screenshot "$file" "$snippet" >/dev/null 2>"$log" || grep -qv '^frames: ' "$log"; then
+            --exit-after-frames 30 --screenshot "$file" "$snippet" >/dev/null 2>"$log" || grep -v -e '^frames: ' -e '^ztk: slow frame ' "$log" | grep -q .; then
             echo "error: the game $name failed:" >&2
             cat "$log" >&2
             exit 1
@@ -113,7 +114,59 @@ for game in "$root"/docs/toys/*.tcl; do
         echo "wrote $file ($(wc -c <"$file") bytes)"
     done
 done
-for page in "$root"/docs/widgets/*.md "$root"/docs/toys.md "$root"/docs/platforms/linux/*.md; do
+# The pictures of the game tutorials (docs/games/): a game of docs/toys/
+# in a window of a size, then tools/game-shots.tcl, then the script of
+# the picture, as game-NAME.png. The games draw their own colors, so one
+# picture is right for the light and the dark scheme. A size with "phone"
+# is a phone in landscape: the native host (docs/toys/native/toyhost.tcl)
+# runs as on a touch screen and zooms the game to fill the window.
+while IFS='|' read -r name game size script; do
+    # The host draws a frame of the title when it fits the game, so the
+    # picture of a phone is the third frame.
+    count=2
+    case "$size" in phone*) count=3 ;; esac
+    {
+        echo "wm geometry . ${size#phone }"
+        cat "$root/docs/toys/$game.tcl"
+        case "$size" in phone*)
+            echo 'namespace eval ::toyhost { variable touch 1 }'
+            cat "$root/docs/toys/native/toyhost.tcl" ;;
+        esac
+        echo 'update'
+        cat "$root/tools/game-shots.tcl"
+        echo "$script"
+    } >"$snippet"
+    file="$out/game-$name.png"
+    if ! ZTK_NO_ANIMATION=1 timeout 60 "$ztk" --headless --scale 2 \
+        --exit-after-frames "$count" --screenshot "$file" "$snippet" >/dev/null 2>"$log" || grep -v -e '^frames: ' -e '^ztk: slow frame ' "$log" | grep -q .; then
+        echo "error: the picture game-$name failed:" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+    echo "wrote $file ($(wc -c <"$file") bytes)"
+done <<'EOF'
+skatepond-clear|skatepond|480x270|start 0; frames 60; keys {down right}; frames 30
+skatepond-bag|skatepond|480x270|start 3; cardOff $g(card); keys {right down}
+skatepond-tap|skatepond|480x270|start 1; cardOff $g(card); tap 182 154; frames 12
+skatepond-picker|skatepond|480x270|toy_restore {unlocked 5 stars {0 3 1 3 2 2 3 1}}; for {set n 0} {$n < 8} {incr n} { levelData $n }; picker 4
+skatepond-iris|skatepond|480x270|start 17; frames 20
+skatepond-jade|skatepond|480x270|start 21; cardOff $g(card); keys {down}
+skatepond-violet|skatepond|480x270|start 34; cardOff $g(card); frames 120
+skatepond-phone|skatepond|340x600|set toy(touch) 1; start 10; cardOff $g(card); frames 60
+lamplighter-tabs|lamplighter|480x270|start 1; frames 30
+lamplighter-lamp|lamplighter|480x270|start 0; frames 130; toy_input right press; frames 92; toy_input right release; frames 6
+lamplighter-night|lamplighter|480x270|start 2; frames 150; set g(dark) 0.8; paint 0; frames 2
+lamplighter-run|lamplighter|480x270|set toy(seed) 7; runStart; walk 420
+lamplighter-street|lamplighter|480x270|playLevel 18; walk 260
+lamplighter-picker|lamplighter|480x270|toy_restore {unlocked 5 best {0 21.4 1 30.2 2 44.9}}; picker 5
+lamplighter-phone|lamplighter|phone 844x390|playLevel 7; walk 200
+tinmoon-play|tinmoon|480x270|start 1; set heat 0.8; frames 150; set heat 0.5; frames 40
+tinmoon-sky|tinmoon|480x270|start 24; flyPlan [lindex [skyOf 24] 5] 500
+tinmoon-landed|tinmoon|480x270|start 9; flyPlan [lindex [skyOf 9] 5] 3000; frames 20
+tinmoon-picker|tinmoon|480x270|toy_restore {unlocked 5 best {0 1210 1 980 2 760}}; picker 5
+tinmoon-phone|tinmoon|phone 844x390|start 3; set heat 0.7; frames 200
+EOF
+for page in "$root"/docs/widgets/*.md "$root"/docs/toys.md "$root"/docs/platforms/linux/*.md "$root"/docs/games/*/*.md; do
     grep -o '<!-- widget: [a-z0-9-]*' "$page" | sed 's/<!-- widget: //' | while read -r name; do
         {
             echo 'wm geometry . 360x240'
@@ -129,7 +182,7 @@ for page in "$root"/docs/widgets/*.md "$root"/docs/toys.md "$root"/docs/platform
             [ "$scheme" = dark ] && flag="--dark"
             file="$out/widget-$name-$scheme.png"
             if ! ZTK_NO_ANIMATION=1 timeout 60 "$ztk" --headless $flag --scale 2 \
-                --exit-after-frames 2 --screenshot "$file" "$snippet" >/dev/null 2>"$log" || grep -qv '^frames: ' "$log"; then
+                --exit-after-frames 2 --screenshot "$file" "$snippet" >/dev/null 2>"$log" || grep -v -e '^frames: ' -e '^ztk: slow frame ' "$log" | grep -q .; then
                 echo "error: the widget $name of $page failed:" >&2
                 cat "$log" >&2
                 exit 1

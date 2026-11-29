@@ -19,6 +19,10 @@ The build writes a figure with the code and the shot widget-NAME-light.png
 and widget-NAME-dark.png, and the page loads assets/live.js. An image
 paragraph of the same shot just before the marker goes into the figure.
 A marker can have `title: TEXT;` before `shot:`, for the overview grid.
+The line `<!-- toy-play: NAME -->` becomes the game docs/toys/NAME.tcl in
+its frame (assets/toys.js), for the first page of its tutorial. The
+steps of a tutorial (toys/GAME/STEP/) show in the sidebar only on the
+pages of their game.
 The line `<!-- widget-grid -->` in docs/widgets/README.md becomes a grid
 with a card for each widget snippet of the widget pages.
 
@@ -130,10 +134,6 @@ PAGES = [
     ("docs/platforms/android/limits.md", "platforms/android/limits/", "Platforms/Android", "Limits"),
     ("docs/platforms/phones.md", "platforms/phones/", "Platforms", "Touch and the screen"),
     ("docs/widgets/README.md", "widgets/", "Widgets", "All widgets"),
-    ("docs/toys.md", "toys/", "Widgets", "Toys"),
-    ("docs/build/lamplighter.md", "toys/lamplighter/", "Widgets", "Lamplighter: the design"),
-    ("docs/build/skatepond.md", "toys/skatepond/", "Widgets", "Skate Pond: the design"),
-    ("docs/build/tinmoon.md", "toys/tinmoon/", "Widgets", "Tin Moon: the design"),
     ("docs/widgets/basic.md", "widgets/basic/", "Widgets", "Frames, labels, and buttons"),
     ("docs/widgets/toggles.md", "widgets/toggles/", "Widgets", "Check and radio buttons"),
     ("docs/widgets/entry.md", "widgets/entry/", "Widgets", "Entry and spinbox"),
@@ -148,6 +148,29 @@ PAGES = [
     ("docs/widgets/terminal.md", "widgets/terminal/", "Widgets", "Terminal"),
     ("docs/widgets/ttk.md", "widgets/ttk/", "Widgets", "Themed widgets (ttk)"),
     ("docs/widgets/geometry.md", "widgets/geometry/", "Widgets", "pack, grid, and place"),
+    ("docs/toys.md", "toys/", "Learn with games", "The games"),
+    ("docs/games/skatepond/README.md", "toys/skatepond/", "Learn with games", "Skate Pond"),
+    ("docs/games/skatepond/pond.md", "toys/skatepond/pond/", "Learn with games", "1. Draw the pond"),
+    ("docs/games/skatepond/slide.md", "toys/skatepond/slide/", "Learn with games", "2. Slide on the ice"),
+    ("docs/games/skatepond/tap.md", "toys/skatepond/tap/", "Learn with games", "3. Tap and swipe"),
+    ("docs/games/skatepond/bag.md", "toys/skatepond/bag/", "Learn with games", "4. The bag"),
+    ("docs/games/skatepond/screens.md", "toys/skatepond/screens/", "Learn with games", "5. Screens"),
+    ("docs/games/skatepond/levels.md", "toys/skatepond/levels/", "Learn with games", "6. Levels from a seed"),
+    ("docs/games/skatepond/themes.md", "toys/skatepond/themes/", "Learn with games", "7. Themes"),
+    ("docs/games/skatepond/everywhere.md", "toys/skatepond/everywhere/", "Learn with games", "8. Save and run everywhere"),
+    ("docs/games/skatepond/yours.md", "toys/skatepond/yours/", "Learn with games", "9. Make it yours"),
+    ("docs/games/lamplighter/README.md", "toys/lamplighter/", "Learn with games", "Lamplighter"),
+    ("docs/games/lamplighter/streets.md", "toys/lamplighter/streets/", "Learn with games", "1. Streets as tabs"),
+    ("docs/games/lamplighter/sky.md", "toys/lamplighter/sky/", "Learn with games", "2. Paint the night"),
+    ("docs/games/lamplighter/jump.md", "toys/lamplighter/jump/", "Learn with games", "3. Run and jump"),
+    ("docs/games/lamplighter/run.md", "toys/lamplighter/run/", "Learn with games", "4. The endless street"),
+    ("docs/games/lamplighter/yours.md", "toys/lamplighter/yours/", "Learn with games", "5. Make it yours"),
+    ("docs/games/tinmoon/README.md", "toys/tinmoon/", "Learn with games", "Tin Moon"),
+    ("docs/games/tinmoon/widgets.md", "toys/tinmoon/widgets/", "Learn with games", "1. The burner and the fuel"),
+    ("docs/games/tinmoon/world.md", "toys/tinmoon/world/", "Learn with games", "2. A world wider than the window"),
+    ("docs/games/tinmoon/fly.md", "toys/tinmoon/fly/", "Learn with games", "3. Wind, lift, and a drag"),
+    ("docs/games/tinmoon/bot.md", "toys/tinmoon/bot/", "Learn with games", "4. A bot proves each sky"),
+    ("docs/games/tinmoon/yours.md", "toys/tinmoon/yours/", "Learn with games", "5. Make it yours"),
     ("docs/styling.md", "styling/", "Guide", "Styling and themes"),
     ("docs/animation.md", "animation/", "Guide", "Animation"),
     ("docs/debugging.md", "debugging/", "Guide", "Debugging"),
@@ -204,6 +227,13 @@ TOY_DIR = ROOT / "docs" / "toys"
 def slug(text):
     text = re.sub(r"[^\w\- ]", "", text.lower()).strip()
     return re.sub(r" +", "-", text)
+
+
+def step_of(page):
+    """The folder of the game of a step page of a game tutorial, such as
+    toys/skatepond/ for toys/skatepond/pond/, or None."""
+    m = re.fullmatch(r"(toys/[a-z]+/)[a-z-]+/", page)
+    return m.group(1) if m else None
 
 
 def inline_text(token):
@@ -279,13 +309,19 @@ class Build:
                              + self.live_figure({"live": True, "name": None, "id": f"live-replay-{m.group(1)}"}, first, root)
                              + f'<script type="module" src="{root}assets/replay.js"></script>\n')
                 continue
-            m = re.match(r"^<!-- toy-(picker|card: ([a-z]+)) -->$", t.content.strip()) if t.type == "inline" else None
+            m = re.match(r"^<!-- toy-(picker|card: ([a-z]+)|play: ([a-z]+)) -->$", t.content.strip()) if t.type == "inline" else None
             if m:
-                # The games: the picker of the Toys page, or a card of a widget page.
+                # The games: the picker of the Toys page, a card of a widget
+                # page, or one game to play on the page of its tutorial.
                 tokens[i - 1].type = tokens[i + 1].type = "html_block"
                 tokens[i - 1].content, tokens[i + 1].content = "", ""
                 t.type, t.children = "html_block", None
-                t.content = self.toy_picker(page) if m.group(1) == "picker" else self.toy_card(page, m.group(2))
+                if m.group(1) == "picker":
+                    t.content = self.toy_picker(page)
+                elif m.group(2):
+                    t.content = self.toy_card(page, m.group(2))
+                else:
+                    t.content = self.toy_play(page, m.group(3))
                 continue
             m = re.match(r"^<!-- stage: (toy-[a-z0-9-]+) -->$", t.content.strip()) if t.type == "inline" else None
             if m:
@@ -527,7 +563,7 @@ class Build:
             for key in ("title", "widget", "page", "pitch", "order"):
                 if key not in meta:
                     raise SystemExit(f"{f}: the header has no line \"# {key}: ...\"")
-            meta.update(name=f"toy-{f.stem}", code=code, design=f"docs/build/{f.stem}.md")
+            meta.update(name=f"toy-{f.stem}", code=code, design=f"docs/games/{f.stem}/README.md")
             games.append(meta)
         return sorted(games, key=lambda g: int(g["order"]))
 
@@ -548,7 +584,7 @@ class Build:
             notes.append(f'<div class="toy-note" data-for="{g["name"]}"{hidden}>'
                          f'<p><b>{html.escape(g["title"])}</b>. {html.escape(g["pitch"])}</p>'
                          f'<p class="muted">The widget: <a href="{rel(page, other)}"><code>{html.escape(g["widget"])}</code></a>. '
-                         f'<a href="{rel(page, design)}">The design of {html.escape(g["title"])}</a>.</p></div>')
+                         f'<a href="{rel(page, design)}">Learn how {html.escape(g["title"])} works</a>.</p></div>')
         first = games[0]
         meta = {"live": True, "name": first["name"], "id": "live-toys", "alt": f"The title screen of {first['title']}", "still": True,
                 "shot": (SITE_DIR / "shots" / f"widget-{first['name']}-light.png").is_file()}
@@ -568,6 +604,15 @@ class Build:
                 f'<img src="{root}assets/shots/widget-{g["name"]}-light.png" width="240" height="135" alt="" loading="lazy"></picture>'
                 f'<span class="tc-text"><span class="tc-kicker">A game on this widget</span><b>{html.escape(g["title"])}</b>'
                 f'<span>{html.escape(g["pitch"])}</span><span class="tc-go">Play {html.escape(g["title"])} &#8594;</span></span></a>\n')
+
+    def toy_play(self, page, name):
+        """One game in its frame, to play on the page of its tutorial."""
+        g = next((g for g in self.toys() if g["name"] == f"toy-{name}"), None)
+        if g is None:
+            raise SystemExit(f"{page}: no game docs/toys/{name}.tcl")
+        meta = {"live": True, "name": g["name"], "id": f"live-{g['name']}", "alt": f"The title screen of {g['title']}", "still": True,
+                "shot": (SITE_DIR / "shots" / f"widget-{g['name']}-light.png").is_file()}
+        return self.live_figure(meta, g["code"], rel(page, ""))
 
     @staticmethod
     def live_figure(meta, code, root):
@@ -633,7 +678,12 @@ class Build:
                     out.append(f"<h2>{html.escape(section)}</h2>")
                 group, part = section, head
             current = ' aria-current="page"' if other == page else ""
-            out.append(f'<a class="item" href="{rel(page, other)}"{current}>{html.escape(label)}</a>')
+            game = step_of(other)
+            if game and not page.startswith(game):
+                # A step of a game tutorial shows only on the pages of its game.
+                continue
+            css = "item step" if game else "item"
+            out.append(f'<a class="{css}" href="{rel(page, other)}"{current}>{html.escape(label)}</a>')
         if group in FOLDED or "/" in (group or ""):
             out.append("</details>")
         out.append("<h2>Source</h2>")
@@ -676,7 +726,7 @@ class Build:
 <link rel="stylesheet" href="{root}assets/site.css">{f'<link rel="stylesheet" href="{root}assets/reference.css">' if meta.get("head") else ""}{script}{meta.get("head", "")}</head>
 <body><a class="skip" href="#content">Skip to the content</a>
 <header class="top"><div class="wrap"><a class="back" href="https://beetlebug.org/" title="Back to beetlebug.org"><svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg><span>beetlebug</span></a><a class="logo" href="{root}"><span class="glyph" aria-hidden="true">tk</span>ztk</a>
-<nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}toys/">Toys</a><a class="sib" href="https://beetlebug.org/ztcl/">ztcl</a><a href="{REPO}">GitHub</a></nav></div></header>
+<nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}toys/">Games</a><a class="sib" href="https://beetlebug.org/ztcl/">ztcl</a><a href="{REPO}">GitHub</a></nav></div></header>
 <div class="docs"><input class="toc-toggle" type="checkbox" id="toc"><label class="toc-button" for="toc">Contents</label>
 <aside class="sidebar"><nav aria-label="Documentation">{self.nav(page)}</nav></aside>
 <script>
