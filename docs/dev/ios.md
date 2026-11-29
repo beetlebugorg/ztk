@@ -8,13 +8,16 @@ The build needs Xcode for the iOS SDK. When `xcode-select` points to the command
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-zig build -Dtarget=aarch64-ios-simulator
-tests/ios-sim.sh zig-out/ios-sim.png
+zig build
+zig build runtimes -Druntime-targets=aarch64-ios-simulator
+zig-out/bin/ztk bundle -o Snake.app --target aarch64-ios-simulator snake.tcl
+xcrun simctl install booted Snake.app
+xcrun simctl launch booted org.ztk.Snake
 ```
 
-`tests/ios-sim.sh` builds the program, puts it in `zig-out/ios-sim/ZtkTest.app` with `tests/ios/main.tcl` as `main.tcl`, signs the app ad hoc, installs it in the first iPhone simulator, starts it, waits for the line `ztk-ios: ready` of the script, and saves a screenshot. The `test-ios` job of CI runs it.
+`zig build runtimes` builds the iOS targets (`aarch64-ios`, `aarch64-ios-simulator`, `x86_64-ios-simulator`) only when `-Druntime-targets` names them, because they need the iOS SDK. `ztk bundle -o Name.app --target T` with an iOS target writes a flat app folder: the program `Name`, `Info.plist`, `ztk.conf`, and the scripts and files in `app/`. On macOS, `codesign` signs it ad hoc, which the simulator accepts. At the start, the program reads `ztk.conf` next to it and runs the main script with `app/` as its root folder.
 
-With no script argument, the program on iOS runs `main.tcl` from the folder of the app.
+`tests/ios-sim.sh` does these steps for `tests/ios/main.tcl`, installs the app in the first iPhone simulator, starts it, waits for the line `ztk-ios: ready` of the script, taps its button three times through `ZTK_TEST_TAPS`, waits for the count of 3, and saves a screenshot. The `test-ios` job of CI runs it.
 
 ## How it starts
 
@@ -35,8 +38,11 @@ The start code of Zig 0.17 makes a `std.Io.Threaded` for `main(init)`, and `Thre
 | The soft keyboard and text input (`UITextInput`, `textContext`) | next |
 | `wm attributes -orientation` and `tk touchscreen` for `ztk::toy` | next |
 | The text system of the platform | not yet: `coretext.zig` uses `NSFont` of AppKit. The bundled fonts draw the text. |
-| The files of a script | not yet: ztcl has no file layer for iOS, so the default grant of the program on iOS has no files |
-| `ztk bundle --target aarch64-ios-simulator` and `aarch64-ios`, the .ipa | next |
+| The files of a script, in the root folder `app/` (ztcl#938) | done |
+| `ztk bundle --target aarch64-ios-simulator` | done |
+| An icon of an iOS app | next |
+| `ztk bundle --target aarch64-ios`, signed with the certificate of a developer, and the .ipa | next |
+| `ztk app.tcl` starts the app in the simulator | next |
 | A device | not tested |
 
 ![The test app in the iOS Simulator, light](images/ios-sim-light.png) ![The test app in the iOS Simulator, dark](images/ios-sim-dark.png)
