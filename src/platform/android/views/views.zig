@@ -652,8 +652,13 @@ pub const Views = struct {
         if (al.items.items.len > 0) {
             var labels: std.ArrayListUnmanaged([]const u8) = .empty;
             defer labels.deinit(gpa);
-            for (al.items.items) |i| labels.append(gpa, al.labels.items[i]) catch return fail(gpa, out, "out of memory", .{});
-            const arr = j.stringArray(gpa, labels.items);
+            var red: std.ArrayListUnmanaged(bool) = .empty;
+            defer red.deinit(gpa);
+            for (al.items.items) |i| {
+                labels.append(gpa, al.labels.items[i]) catch return fail(gpa, out, "out of memory", .{});
+                red.append(gpa, al.styles.items[i] == .destructive) catch return fail(gpa, out, "out of memory", .{});
+            }
+            const arr = v.itemArray(j, labels.items, red.items);
             _ = j.object(b, "setItems", "([Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;", &.{ .{ .l = arr }, .{ .l = listener } });
         } else if (al.message.len > 0) {
             const m = j.string(gpa, al.message);
@@ -683,6 +688,29 @@ pub const Views = struct {
             j.drop(button);
         };
         return true;
+    }
+
+    /// The items of a list of choices: a destructive one in red, as an
+    /// action sheet of iOS shows it.
+    fn itemArray(v: *Views, j: J, labels: []const []const u8, red: []const bool) Obj {
+        const arr = j.stringArray(v.gpa, labels);
+        if (arr == null) return null;
+        const red_color = v.color(j, "systemRed") orelse return arr;
+        for (labels, red, 0..) |label, r, i| {
+            if (!r) continue;
+            const s = j.string(v.gpa, label);
+            defer j.drop(s);
+            const span = j.new("android/text/SpannableString", "(Ljava/lang/CharSequence;)V", &.{.{ .l = s }});
+            defer j.drop(span);
+            const fg = j.new("android/text/style/ForegroundColorSpan", "(I)V", &.{.{ .i = red_color }});
+            defer j.drop(fg);
+            if (span == null or fg == null) continue;
+            const n = j.int(span, "length", "()I", &.{});
+            // Spanned.SPAN_EXCLUSIVE_EXCLUSIVE 33.
+            j.call(span, "setSpan", "(Ljava/lang/Object;III)V", &.{ .{ .l = fg }, .{ .i = 0 }, .{ .i = n }, .{ .i = 33 } });
+            j.setElement(arr, @intCast(i), span);
+        }
+        return arr;
     }
 
     /// A tap on a button of an alert: the script runs `button INDEX`.
@@ -717,11 +745,13 @@ pub const Views = struct {
         if (!v.ask(l.handle, &.{ "actions", fmtInt(&b1, p.section), fmtInt(&b2, p.row) }, &reply)) return false;
         var labels: std.ArrayListUnmanaged([]const u8) = .empty;
         defer labels.deinit(gpa);
-        lists.actionLabels(gpa, reply.items, &labels) catch return false;
+        var red: std.ArrayListUnmanaged(bool) = .empty;
+        defer red.deinit(gpa);
+        lists.actionItems(gpa, reply.items, &labels, &red) catch return false;
         if (labels.items.len == 0) return false;
         l.menu = p;
         const b = j.new("android/app/AlertDialog$Builder", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
-        const arr = j.stringArray(gpa, labels.items);
+        const arr = v.itemArray(j, labels.items, red.items);
         _ = j.object(b, "setItems", "([Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;", &.{ .{ .l = arr }, .{ .l = listenerFor(j, l.handle) } });
         _ = j.object(b, "show", "()Landroid/app/AlertDialog;", &.{});
         return true;

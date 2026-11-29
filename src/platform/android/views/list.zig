@@ -146,11 +146,18 @@ pub fn answerInt(text: []const u8, default: i32, max: i32) i32 {
 /// The swipe actions of a row from the answer of `actions`: one line for
 /// each, the style and the label with a tab between them.
 pub fn actionLabels(gpa: std.mem.Allocator, answer: []const u8, labels: *std.ArrayListUnmanaged([]const u8)) !void {
+    try actionItems(gpa, answer, labels, null);
+}
+
+/// The labels of the actions of `answer`, and for each one, true when its
+/// style is destructive.
+pub fn actionItems(gpa: std.mem.Allocator, answer: []const u8, labels: *std.ArrayListUnmanaged([]const u8), red: ?*std.ArrayListUnmanaged(bool)) !void {
     var it = std.mem.splitScalar(u8, answer, '\n');
     while (it.next()) |line| {
         if (line.len == 0) continue;
         const tab = std.mem.indexOfScalar(u8, line, '\t') orelse continue;
         try labels.append(gpa, line[tab + 1 ..]);
+        if (red) |r| try r.append(gpa, std.mem.eql(u8, line[0..tab], "destructive"));
     }
 }
 
@@ -209,6 +216,12 @@ test "android list: the actions, the answers, and the buttons of an alert" {
     var labels: std.ArrayListUnmanaged([]const u8) = .empty;
     defer labels.deinit(a);
     try actionLabels(a, "destructive\tDelete\nnormal\tFlag", &labels);
+    var red: std.ArrayListUnmanaged(bool) = .empty;
+    defer red.deinit(a);
+    var labels2: std.ArrayListUnmanaged([]const u8) = .empty;
+    defer labels2.deinit(a);
+    try actionItems(a, "destructive\tDelete\nnormal\tFlag", &labels2, &red);
+    try std.testing.expectEqualSlices(bool, &.{ true, false }, red.items);
     try testing.expectEqual(@as(usize, 2), labels.items.len);
     try testing.expectEqualStrings("Flag", labels.items[1]);
     try testing.expectEqual(@as(i32, 3), answerInt(" 3\n", 0, 100));

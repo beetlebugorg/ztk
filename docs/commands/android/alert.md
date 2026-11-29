@@ -19,7 +19,7 @@ ztk::android::alert ?-title TEXT? ?-message TEXT? ?-style alert|sheet? ?-buttons
 | `-title` | text | empty | The title. |
 | `-message` | text | empty | The text under the title. A sheet, and an alert of more than two buttons besides cancel, show their buttons as a list in place of the message. |
 | `-style` | `alert`, `sheet` | `alert` | `alert` shows the buttons along the bottom of the dialog: the cancel button on the left and the last button on the right. `sheet` shows the buttons as a list of choices, with the cancel button under them. |
-| `-buttons` | list | `{OK}` | The buttons, each one `{LABEL ?STYLE?}`. `STYLE` is `default`, `cancel`, or `destructive` (red, along the bottom). |
+| `-buttons` | list | `{OK}` | The buttons, each one `{LABEL ?STYLE?}`. `STYLE` is `default`, `cancel`, or `destructive`. A destructive button or item of a list of choices is red. |
 | `-command` | script | empty | Runs at the global level at a tap on a button, with the label of the button appended. |
 | `buttons` | method | | Gives the labels of the buttons, in their order. |
 | `invoke INDEX` | method | | Closes the alert and runs `-command`, as a tap on the button `INDEX` does. |
