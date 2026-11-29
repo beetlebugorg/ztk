@@ -82,6 +82,19 @@ pub fn checkExtra(extra: []const u8) ?[]const u8 {
     return found;
 }
 
+/// True when the inside of a dictionary has the key `name` at its top level.
+fn hasKey(inside: []const u8, name: []const u8) bool {
+    const Ctx = struct { name: []const u8, found: bool = false };
+    var c: Ctx = .{ .name = name };
+    _ = plist.topKeys(inside, &c, struct {
+        fn f(x: *Ctx, k: []const u8) bool {
+            if (std.mem.eql(u8, k, x.name)) x.found = true;
+            return !x.found;
+        }
+    }.f);
+    return c.found;
+}
+
 /// The Info.plist of an iOS app. `icon_keys` are the keys of the icon of
 /// `actool`, and `extra` the keys of `--ios-plist`; each one can be empty.
 pub fn info(gpa: std.mem.Allocator, o: Info, simulator: bool, icon_keys: []const u8, extra: []const u8) ![]u8 {
@@ -103,6 +116,9 @@ pub fn info(gpa: std.mem.Allocator, o: Info, simulator: bool, icon_keys: []const
     try plist.key(w, "CFBundleShortVersionString", o.version);
     try plist.key(w, "CFBundleVersion", o.version);
     try plist.key(w, "CFBundleInfoDictionaryVersion", "6.0");
+    // The language of the app; iOS warns at the start of an app with no
+    // such key. A key of --ios-plist replaces it.
+    if (!hasKey(extra, "CFBundleDevelopmentRegion")) try plist.key(w, "CFBundleDevelopmentRegion", "en");
     try plist.key(w, "MinimumOSVersion", "18.0");
     try w.print("\t<key>CFBundleSupportedPlatforms</key>\n\t<array><string>{s}</string></array>\n", .{if (simulator) "iPhoneSimulator" else "iPhoneOS"});
     try w.writeAll(icon_keys);
@@ -154,4 +170,15 @@ test "iosplist: checkExtra finds a key of ztk bundle" {
     try std.testing.expectEqualStrings("MinimumOSVersion", checkExtra("<key>NSCameraUsageDescription</key><string>x</string><key>MinimumOSVersion</key><string>17.0</string>").?);
     // A key of a nested dictionary is no key of the Info.plist.
     try std.testing.expectEqual(@as(?[]const u8, null), checkExtra("<key>CFBundleURLTypes</key><array><dict><key>CFBundleName</key><string>x</string></dict></array>"));
+}
+
+test "iosplist: the development region is en, or the one of --ios-plist" {
+    const tt = std.testing;
+    const plain = try info(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, true, "", "");
+    defer tt.allocator.free(plain);
+    try tt.expect(std.mem.indexOf(u8, plain, "<key>CFBundleDevelopmentRegion</key>\n\t<string>en</string>") != null);
+    const extra = "<key>CFBundleDevelopmentRegion</key><string>fr</string>";
+    const fr = try info(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, true, "", extra);
+    defer tt.allocator.free(fr);
+    try tt.expectEqual(@as(usize, 1), std.mem.count(u8, fr, "CFBundleDevelopmentRegion"));
 }
