@@ -1,0 +1,74 @@
+# Widgets on Linux
+
+The widgets of Tk and ttk work on Linux with no change to a script. This page shows how they look, how the window scales, and the keys and the text on Linux.
+
+## The look
+
+ztk draws each widget with the modern theme: round corners, an accent color, and scrollbars that show while a view scrolls or the pointer is over them. The look is the same on each desktop.
+
+<!-- figure: linux-gallery-tree | The gallery on Linux with the tab Tree open: a treeview with the folders Documents and Pictures and a selected row | The tab Tree of the gallery: `ztk examples/platform-gallery.tcl tab=tree`. -->
+
+<!-- figure: linux-gallery-canvas | The gallery on Linux with the tab Canvas open: a bar chart of five colored bars | The tab Canvas: `ztk examples/platform-gallery.tcl tab=canvas`. -->
+
+The window does not follow the dark mode of the desktop. Start the program with `--dark` for the dark scheme:
+
+```sh
+ztk --dark app.tcl
+```
+
+A script reads the scheme with `ztk::style scheme`, and a style sheet gives colors for each scheme with `@media (prefers-color-scheme: dark)`. [Styling](../../styling.md) has the style sheets. The `classic` theme gives the look of Tk on X11:
+
+```tcl
+ztk::style theme classic
+```
+
+## Text and fonts
+
+ztk draws the text with its own two fonts: Inter, and JetBrains Mono for `TkFixedFont`. A font family name in a script selects one of the two: a monospace name, such as `monospace`, `Courier`, `Menlo`, or `DejaVu Sans Mono`, selects JetBrains Mono, and each other name selects Inter. A weight of bold selects Inter Bold.
+
+<!-- widget: linux-fonts; shot: update -->
+```tcl
+ttk::label .a -text "Inter, the default font"
+ttk::label .b -text "JetBrains Mono" -font {Courier 12}
+ttk::label .c -text "Inter Bold" -font {Helvetica 12 bold}
+pack .a .b .c -anchor w -padx 16 -pady 4
+```
+
+An emoji shows in color when the system has the font Noto Color Emoji. `ZTK_EMOJI_FONT=/path/to/font.ttf` names another color emoji font.
+
+## The scale
+
+On Wayland each window has the scale of its output, also a fractional scale such as 1.25 or 1.5, and the window draws again when it moves to an output of another scale. Sizes in a script are logical pixels, so a layout keeps its size on each output.
+
+<!-- figure: linux-gallery-1x | The gallery on Linux at the scale 1 | The gallery at the scale 1: `ztk --headless --scale 1 --screenshot gallery.png examples/platform-gallery.tcl`. -->
+
+The X11 client draws at the scale 1.
+
+## Keys
+
+The keys of Tk work as on X11 Tk: `Control`, `Shift`, and `Alt` in a binding are the keys of those names. The entry and the text widget copy, cut, and paste with Control-C, Control-X, and Control-V, and they undo with Control-Z.
+
+```tcl
+bind . <Control-s> {puts save}
+bind . <Control-Shift-s> {puts "save as"}
+```
+
+On Wayland the text of an input method, such as Pinyin or Japanese, goes into an entry or a text widget (`text-input-v3`). The clipboard is the clipboard of the desktop.
+
+## The keyboard focus
+
+Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows a blue focus ring.
+
+<!-- figure: linux-gallery-focus | The gallery on Linux with the focus ring around the entry | The focus in the entry: `ztk examples/platform-gallery.tcl focus=entry`. -->
+
+## A narrow window
+
+The widgets keep their logical size in a small window, so a layout that fits a phone also fits a narrow window on the desktop. The gallery puts its two columns in one column under 600 logical pixels:
+
+<!-- figure: linux-gallery-narrow | The gallery on Linux in a narrow window, with its widgets in one column | The gallery at 390 by 844: `ztk examples/platform-gallery.tcl size=390x844`. -->
+
+## Less motion
+
+When the desktop asks for less motion, `ztk::animate` shows the end state of each animation at once. ztk reads the setting of GNOME (`enable-animations`) and of KDE (`AnimationDurationFactor`) through the portal of the desktop, also when it changes while the app runs. [Animation](../../animation.md#reduced-motion) has the details.
+
+The next page, [Menus](menus.md), shows the menus on Linux.

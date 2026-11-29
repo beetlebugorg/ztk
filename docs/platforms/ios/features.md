@@ -1,0 +1,83 @@
+# iOS features
+
+This page shows the parts of iOS that a ztk app reaches: the native views of UIKit, the renderer, the life of the app, the files of the app, and `Info.plist`.
+
+## Native views of UIKit
+
+The classes of `ztk::ios` make the real views of UIKit from a script: a navigation stack with a navigation bar and a back button, screens, labels, buttons, switches, text fields, and stacks. They follow the dark mode, Dynamic Type, and the safe areas with no script, and VoiceOver reads them. The namespace exists only in an app on iOS, so test it first:
+
+```tcl
+if {[namespace exists ztk::ios]} {
+    puts "the views of UIKit"
+}
+```
+
+[ztk::ios](../../commands/ios.md) has each class, with pictures.
+
+## The renderer
+
+Metal draws each frame into a `CAMetalLayer`. When Metal does not start, or a draw fails, the CPU renderer of ztk draws the frame. The output of the app gives the renderer, and the cause of the CPU path:
+
+```
+ztk: renderer metal
+ztk: renderer cpu: ZTK_RENDERER is cpu
+```
+
+| Variable of the app | What it does |
+|---|---|
+| `ZTK_RENDERER` | `auto` (the default), `cpu`, or `metal`. With `metal`, the line of the CPU path is an error. |
+| `ZTK_STATS=1` | Writes the time of the draw for each 120 frames, such as `ztk: frames: metal, 120 frames, draw 3.65 ms mean, 5.28 ms most`. |
+
+Give a variable with the prefix `SIMCTL_CHILD_` or `DEVICECTL_CHILD_` ([See the output](develop.md#see-the-output)).
+
+## The life of the app
+
+iOS can stop an app that is not in front. ztk sends `<<AppBackground>>`, `<<AppForeground>>`, `<<LowMemory>>`, and `<<AppTerminate>>` to `.`. Save the state of the app at `<<AppBackground>>`:
+
+```tcl
+bind . <<AppBackground>> save_state
+proc save_state {} {puts "save the state"}
+```
+
+[The life of the app](../phones.md#the-life-of-the-app) has each event and a full example.
+
+## Files
+
+The app folder of iOS is read-only. At each start, the app copies the scripts and files of `ztk bundle` to `Library/Application Support/app` of the container of the app. That folder is:
+
+- the folder of `tk appdata`,
+- the root folder of the file commands,
+- the folder of the main script.
+
+The file commands reach no folder out of it. Save data in a file with a name of its own, because the next start copies the files of the app again.
+
+## Info.plist and permissions
+
+`ztk bundle` writes an `Info.plist` with:
+
+| Key | Value |
+|---|---|
+| The name, the identifier, the version | From `-o` or `--name`, `--id`, and `--version`. |
+| The minimum iOS version | 18.0. |
+| The devices | The iPhone and the iPad. |
+| The orientations | All four, and full screen on an iPad. |
+| The launch screen | An empty launch screen. |
+
+The app asks for no permission of iOS, so it has no camera, microphone, or location. `ztk bundle` has no option to add an entry to `Info.plist`.
+
+## The games of the Toys page
+
+The three games of the [Toys](../../toys.md) page run on a phone through a host script ([An example: the games](../phones.md#an-example-the-games-of-the-toys-page)):
+
+```sh
+ztk --ios docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl \
+    docs/toys/native/toyhost.tcl
+```
+
+<!-- figure: ios-toy-lamplighter | Lamplighter on an iPhone in landscape: a street at dusk with the title and the hints | Lamplighter in the iOS Simulator. -->
+
+<!-- figure: ios-toy-skatepond | Skate Pond on an iPhone in portrait: the frozen pond with the title and the level | Skate Pond keeps the screen in portrait. -->
+
+<!-- figure: ios-toy-tinmoon | Tin Moon on an iPhone in landscape: a balloon under the moon with the heat slider | Tin Moon in landscape. -->
+
+The next page, [Limits](limits.md), lists what does not work on iOS.

@@ -14,7 +14,7 @@ Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on th
 
 #### Write it once
 
-- **[One script, every screen.](https://beetlebug.org/ztk/mobile/)** The same Tk script runs on Linux, macOS, Windows, the web, iOS, and Android.
+- **[One script, every screen.](https://beetlebug.org/ztk/platforms/phones/)** The same Tk script runs on Linux, macOS, Windows, the web, iOS, and Android.
 - **[A modern look.](https://beetlebug.org/ztk/styling/)** A CSS stylesheet styles each widget, in light and dark.
 - **[Fast.](https://beetlebug.org/ztk/performance/)** In `zig build bench`, a frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile.
 - **[Other languages.](https://beetlebug.org/ztk/wasm-apps/)** An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.
@@ -33,7 +33,7 @@ Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on th
 | macOS | `brew install beetlebugorg/tap/ztk`, or the `.tar.gz` of a [release](https://github.com/beetlebugorg/ztk/releases) |
 | Linux | `brew install beetlebugorg/tap/ztk`, or the static `.tar.gz` of a [release](https://github.com/beetlebugorg/ztk/releases) |
 | Windows | The `.zip` of a [release](https://github.com/beetlebugorg/ztk/releases) |
-| iOS and Android | `ztk bundle` writes the app from your script: [On phones](https://beetlebug.org/ztk/mobile/) |
+| iOS and Android | `ztk bundle` writes the app from your script: [Touch and the screen](https://beetlebug.org/ztk/platforms/phones/) |
 | Web | `npm install @beetlebug/ztk` |
 
 [Install](https://beetlebug.org/ztk/install/) has the build from source.
@@ -60,8 +60,8 @@ ztk hello.tcl
 - [Quick start](https://beetlebug.org/ztk/quickstart/) and [the widgets](https://beetlebug.org/ztk/widgets/)
 - [Styling and themes](https://beetlebug.org/ztk/styling/) and [animation](https://beetlebug.org/ztk/animation/)
 - [Apps in Rust, Go, or JavaScript](https://beetlebug.org/ztk/wasm-apps/): a program that compiles to WebAssembly makes a native ztk window. The [demos](https://github.com/beetlebugorg/ztk-wasm-demos) have a spreadsheet and a vector app in each language.
-- [On the web](https://beetlebug.org/ztk/web/), [On Linux](https://beetlebug.org/ztk/linux/), [On macOS](https://beetlebug.org/ztk/platforms/macos/), [On Windows](https://beetlebug.org/ztk/windows/), and [embed in Zig](https://beetlebug.org/ztk/embedding/)
-- [On phones](https://beetlebug.org/ztk/mobile/), [On iOS](https://beetlebug.org/ztk/ios/), and [On Android](https://beetlebug.org/ztk/android/)
+- [On the web](https://beetlebug.org/ztk/web/), [On Linux](https://beetlebug.org/ztk/platforms/linux/), [On macOS](https://beetlebug.org/ztk/platforms/macos/), [On Windows](https://beetlebug.org/ztk/platforms/windows/), and [embed in Zig](https://beetlebug.org/ztk/embedding/)
+- [Touch and the screen](https://beetlebug.org/ztk/platforms/phones/), [On iOS](https://beetlebug.org/ztk/platforms/ios/), and [On Android](https://beetlebug.org/ztk/platforms/android/)
 - [For agents](https://beetlebug.org/ztk/agents/): the tools that see, read, and drive a window
 - [Tk apps on ztk](https://beetlebug.org/ztk/apps/) and [the games](https://beetlebug.org/ztk/toys/)
 - [The ztk:: commands](https://beetlebug.org/ztk/commands/) and [debugging](https://beetlebug.org/ztk/debugging/)

@@ -25,7 +25,7 @@ The commands of this page exist on each platform, and they give an error where t
 | `ztk::taskbar attention` | One bounce. |
 | `ztk::taskbar attention -critical` | Bounces until the app is active. |
 
-<!-- figure: macos-dock | The Dock icon of a ztk app with a red badge of 3 and a progress bar along its bottom | The Dock icon after `ztk::taskbar badge 3` and `ztk::taskbar progress 0.4`. -->
+<!-- figure: macos-dock-badge | The Dock icon of a ztk app with a red badge of 3 and a progress bar along its bottom | The Dock icon after `ztk::taskbar badge 3` and `ztk::taskbar progress 0.4`. -->
 
 macOS bounces the icon only while the app is not active. The Dock has no colors for a paused or a failed job, so `-state paused` and `-state error` show the bar with its value.
 
@@ -67,7 +67,7 @@ proc newWindow {} {
 
 `ztk::mac::dockmenu` with no menu removes the entries.
 
-<!-- figure: macos-dockmenu | The menu of the Dock icon of a ztk app, with New Window and Pause Sync above the items of macOS | The menu of the Dock icon with the entries of `.dock`. -->
+<!-- figure: macos-dock-menu | The menu of the Dock icon of a ztk app, with New Window and Pause Sync above the items of macOS | The menu of the Dock icon with the entries of `.dock`. -->
 
 ## An icon in the menu bar
 
@@ -92,7 +92,7 @@ if {[ztk::has tray]} {
 | `-menu` | A click opens the menu. |
 | `-tooltip` | The text that shows when the pointer stays on the icon. |
 
-<!-- figure: macos-tray | The menu bar of macOS with the icon of a ztk app and its open menu: Open Notes and Quit | A menu bar icon with its menu. -->
+<!-- figure: macos-tray-menu | The menu bar of macOS with the icon of a ztk app and its open menu: Open Notes and Quit | A menu bar icon with its menu. -->
 
 ### An icon with a command
 
@@ -144,9 +144,9 @@ ttk::button .ask -text "Delete..." -command {
 pack .open .ask -side left -padx 10 -pady 20
 ```
 
-<!-- figure: macos-dialog-sheet | A ztk window with the open panel of macOS as a sheet below its title bar | `tk_getOpenFile -parent .` opens the open panel as a sheet of the window. -->
+<!-- figure: macos-opendialog | A ztk window with the open panel of macOS as a sheet below its title bar | `tk_getOpenFile -parent .` opens the open panel as a sheet of the window. -->
 
-<!-- figure: macos-dialog-alert | An alert of macOS from tk_messageBox with a warning icon and the buttons No and Yes | `tk_messageBox -type yesno -icon warning`. -->
+<!-- figure: macos-alert | An alert of macOS from tk_messageBox with a warning icon and the buttons No and Yes | `tk_messageBox -type yesno -icon warning`. -->
 
 - The filters of `-filetypes` become the file types that the panel accepts.
 - The default button of an alert is on the right, and Return chooses it.
@@ -217,5 +217,7 @@ The windows of one `-group` join one tab bar.
 | `wm attributes . -fullscreen 1` | Goes to the full screen. |
 | `wm attributes . -fullscreen 0` | Comes back from the full screen. |
 | `wm attributes . -topmost 1` | Stays above the windows of other apps. |
+
+<!-- figure: macos-fullscreen | A ztk window in the full screen of macOS, with no title bar | A window after `wm attributes . -fullscreen 1`. -->
 
 The green button of the title bar also puts the window in the full screen. The next page, [Limits](limits.md), lists what does not work on macOS.

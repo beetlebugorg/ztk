@@ -59,4 +59,4 @@ ztk::win::thumbbar . [list image play tooltip Play command {player toggle}]
 - `bad backdrop "X": must be acrylic, auto, mica, none, or tabbed`.
 - `a thumbnail has at most 7 buttons`, `bad key "K" of a button: must be command, disabled, image, or tooltip`, `image "NAME" doesn't exist`, `a task needs a title`.
 
-[On Windows](../windows.md) is the guide for the Windows backend.
+[Windows](../platforms/windows/README.md) is the guide for the Windows backend.

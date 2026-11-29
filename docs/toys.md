@@ -66,7 +66,7 @@ A game that reads touch on its own canvas sets `toy(direct)` to 1 in its first `
 
 ## Play outside the page
 
-Each game runs as an app on a desktop, Android, or iOS, with no change: `docs/toys/native/NAME.tcl` sources the game and then `docs/toys/native/toyhost.tcl`, a host of the keys, of the screen, and of the saved state that uses only public commands of ztk ([On phones](mobile.md#an-example-the-games-of-the-toys-page)).
+Each game runs as an app on a desktop, Android, or iOS, with no change: `docs/toys/native/NAME.tcl` sources the game and then `docs/toys/native/toyhost.tcl`, a host of the keys, of the screen, and of the saved state that uses only public commands of ztk ([Touch and the screen](platforms/phones.md#an-example-the-games-of-the-toys-page)).
 
 ```sh
 ztk docs/toys/native/lamplighter.tcl

@@ -1,0 +1,73 @@
+# Android features
+
+This page shows the parts of Android that a ztk app reaches: the renderer, the life of the app, the files of the app, and the manifest.
+
+## The renderer
+
+At the first frame the app opens the Vulkan of the system and draws each frame with it. When Vulkan does not open, or a draw fails, the CPU renderer of ztk draws the frame. The log gives the renderer, and the cause of the CPU path:
+
+```
+I ztk     : renderer vulkan: llvmpipe (LLVM 21.1.8, 256 bits)
+I ztk     : renderer cpu: Vulkan: NoSwapchain: the window has no R8G8B8A8_UNORM swapchain
+```
+
+A system property selects the renderer at the next start of the app, with no new APK:
+
+| Command | What it does |
+|---|---|
+| `adb shell setprop debug.ztk.renderer cpu` | The CPU renderer. The values are `cpu`, `vulkan`, and `auto` (the default). |
+| `adb shell setprop debug.ztk.stats 1` | The time of the draw in the log, for each 120 frames. |
+| `adb shell am force-stop org.example.hello` | Stops the app, so the next start reads the properties. |
+
+With `vulkan`, a failure of Vulkan still gives the CPU renderer, and the log has the cause as an error.
+
+## The life of the app
+
+Android can stop an app that is not in front. ztk sends `<<AppBackground>>`, `<<AppForeground>>`, and `<<LowMemory>>` to `.`. Android sends no `<<AppTerminate>>`. Save the state of the app at `<<AppBackground>>`:
+
+```tcl
+bind . <<AppBackground>> save_state
+proc save_state {} {puts "save the state"}
+```
+
+[The life of the app](../phones.md#the-life-of-the-app) has each event and a full example.
+
+## Files
+
+At each start, the app copies the scripts and files of the APK to a folder in the internal storage of the app. That folder is:
+
+- the folder of `tk appdata`,
+- the root folder of the file commands.
+
+Other apps cannot read it, and the file commands reach no folder out of it. Save data in a file with a name of its own, because the next start copies the files of the app again.
+
+## The manifest and permissions
+
+`ztk bundle` writes a manifest:
+
+| Entry | Value |
+|---|---|
+| The package name, the label, the version | From `--id`, `-o` or `--name`, `--version`, and `--version-code`. |
+| The minimum SDK | 29 (Android 10). |
+| The target SDK | 35. |
+| The activity | Keeps its window at a turn of the screen and at a change of the size, the keyboard, the density, the dark mode, and the font scale, so the script gets each change as an event. |
+
+The app asks for one permission only: with `--allow socket`, the manifest has `android.permission.INTERNET`. With no permission, the app has no network, location, camera, or microphone. `ztk bundle` has no option to add an entry to the manifest.
+
+## The games of the Toys page
+
+The three games of the [Toys](../../toys.md) page run on a phone through a host script ([An example: the games](../phones.md#an-example-the-games-of-the-toys-page)):
+
+```sh
+ztk bundle -o Lamplighter.apk --target aarch64-linux-android \
+    docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl \
+    docs/toys/native/toyhost.tcl
+```
+
+<!-- figure: android-toy-lamplighter | Lamplighter on an Android phone in landscape | Lamplighter on Android. -->
+
+<!-- figure: android-toy-skatepond | Skate Pond on an Android phone in portrait | Skate Pond on Android. -->
+
+<!-- figure: android-toy-tinmoon | Tin Moon on an Android phone in landscape | Tin Moon on Android. -->
+
+The next page, [Limits](limits.md), lists what does not work on Android.

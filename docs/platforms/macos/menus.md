@@ -127,6 +127,8 @@ Each kind of entry of Tk is a native item:
 | `-state disabled` | A gray item that runs no command. |
 
 ```tcl
+menu .bar
+. configure -menu .bar
 menu .bar.view -tearoff 0
 .bar add cascade -label View -menu .bar.view
 .bar.view add checkbutton -label "Show Sidebar" -variable sidebar

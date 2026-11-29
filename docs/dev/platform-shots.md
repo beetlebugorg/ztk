@@ -100,6 +100,33 @@ The pages of `docs/platforms/macos/` name these pictures. Run the script of the 
 | `macos-dialog-alert-light.png` | features.md, The dialogs of macOS | The window with the alert as a sheet, after a click on "Delete...". |
 | `macos-tabs-light.png` | features.md, Window tabs | The window with two tabs, from the script of the section with `-mode preferred`. |
 
+## The other pictures of Windows
+
+The pages of `docs/platforms/windows/` name these pictures. Take each one on Windows 11 at the scale 200 %, in light and dark mode, as `-light.png` and `-dark.png`.
+
+| File | Page and section | What to capture |
+|---|---|---|
+| `windows-bundle-light.png` | develop.md, Make a program | The properties of `notes.exe` in Explorer, tab Details. |
+| `windows-fonts-light.png` | widgets.md, Text and fonts | The window of the three labels. |
+| `windows-viewmenu-light.png` | menus.md, Check and radio items | The open View menu of the section. |
+| `windows-context-light.png` | menus.md, Context menus | The context menu over the text widget. |
+| `windows-taskbar-light.png` | features.md, The taskbar button | The taskbar button after `ztk::taskbar progress 0.4` and `ztk::taskbar badge 3`. |
+| `windows-jumplist-light.png` | features.md, The jump list | The jump list of the script of the section. Run it from a bundled program, so the tasks start that program. |
+| `windows-thumbbar-light.png` | features.md, Buttons under the thumbnail | The thumbnail of the window with its button. |
+| `windows-tray-light.png` | features.md, An icon in the notification area | The notification area with the icon and its open menu. |
+| `windows-dialog-open-light.png` | features.md, The dialogs of Windows | The open dialog over the window. |
+| `windows-backdrop-light.png` | features.md, The backdrop of a window | The window with Mica in its title bar. |
+
+## The other pictures of Linux
+
+| File | Page and section | What to capture |
+|---|---|---|
+| `linux-tray-light.png` | features.md, An icon in the tray | The panel of KDE Plasma with the icon of the script of the section. This picture needs a real desktop. |
+
+## The other pictures of Android
+
+The pages of `docs/platforms/android/` name `android-gallery-tree`, `android-gallery-keyboard`, `android-gallery-landscape`, `android-gallery-tablet`, `android-gallery-menu`, and `android-toy-NAME`, as the table of iOS and Android above describes.
+
 ## Add a picture to a page
 
 A page names a picture with one line:
@@ -108,4 +135,4 @@ A page names a picture with one line:
 <!-- figure: NAME | ALT TEXT | CAPTION -->
 ```
 
-The build shows `docs/site/shots/NAME-light.png`, with `NAME-dark.png` in the dark scheme, or `NAME.png` in both schemes. It shows the picture at half its size in pixels, so take each picture at the scale 2. With no file, the line shows nothing. So add the files, and the pages show them at the next build with no edit. The pages of macOS already have the line of each macOS file of this page.
+The build shows `docs/site/shots/NAME-light.png`, with `NAME-dark.png` in the dark scheme, or `NAME.png` in both schemes. It shows the picture at half its size in pixels, so take each picture at the scale 2. With no file, the line shows nothing. So add the files, and the pages show them at the next build with no edit. Each file name of this page already has its line on its page.
