@@ -57,7 +57,7 @@ ztk hello.tcl
 
 ## Status
 
-ztk is experimental, and it is not yet a drop-in Tk. [Differences from Tk](https://beetlebug.org/ztk/differences/) lists what is missing, such as `send` and the selections and clipboard of the system. AI coding agents wrote the code and the docs, under human direction. Review the code before you depend on it. The [plan](docs/dev/plan.md#11-stages) has the roadmap, and the [issues](https://github.com/beetlebugorg/ztk/issues) take bug reports and requests.
+ztk is experimental, and it is not yet a drop-in Tk. [Differences from Tk](https://beetlebug.org/ztk/differences/) lists what is missing, such as text peers and the selections of the system. AI coding agents wrote the code and the docs, under human direction. Review the code before you depend on it. The [plan](docs/dev/plan.md#11-stages) has the roadmap, and the [issues](https://github.com/beetlebugorg/ztk/issues) take bug reports and requests.
 
 ## Contributing
 

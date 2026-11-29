@@ -49,4 +49,4 @@ The script runs on one thread and makes a scene: a list of quads. A render threa
 
 ## Not measured yet
 
-The frame rate on a real display, and the GPU path on a window. The Vulkan renderer works offscreen, and its window output is not written yet.
+The frame rate on a real display, and the GPU path on a window. On Wayland the Vulkan renderer draws the window into dma-bufs.

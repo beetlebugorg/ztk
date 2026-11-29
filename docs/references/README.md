@@ -19,4 +19,4 @@ ztk credits each source of an idea, a table, a method, or a library here. Each p
 | [Dark menus of Windows](windows-dark-menus.md) | The calls and the messages of the dark menu bar and menus of Windows |
 | [Not used](not-used.md) | Sources that ztk does not use, and why |
 
-The repository has no toolkit code yet. Each page states the planned use. A task that adds code updates its page in the same commit.
+Each page states how ztk uses the source. A task that adds code updates its page in the same commit.
