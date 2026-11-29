@@ -4,6 +4,31 @@ ztk runs a Tcl and Tk script as an app on an Android phone or tablet, with Andro
 
 The parts that are the same on each phone are on [On phones](mobile.md): touch, the soft keyboard, the insets, the size of text, the dark mode, the life of the app, and `tk appdata`.
 
+The pictures on this page show [`examples/platform-gallery.tcl`](../examples/platform-gallery.tcl), a script with the common widgets of ztk, in the Android emulator on a phone of 412 by 915 dp with Android 16. Copy it as a start for an app. These commands run it:
+
+```sh
+zig-out/bin/ztk --android examples/platform-gallery.tcl
+adb shell cmd uimode night yes
+```
+
+| Light | Dark |
+|---|---|
+| ![The widget gallery on an Android phone in portrait, light: buttons, an entry, check and radio buttons, a listbox, a notebook, a combobox, a menubutton, a scale over a progressbar, and a text widget](site/shots/android-gallery-light.png) | ![The same gallery in the dark mode of Android](site/shots/android-gallery-dark.png) |
+
+The widgets stay below the status bar and above the bar of the gesture through `tk insets`. The second command turns on the dark mode of Android, and the theme follows it while the app runs.
+
+The notebook of the gallery has a tab with a treeview and a tab with a canvas. An app gets no arguments, so a file `gallery.state` next to the script opens the gallery in a state. The words of the file are in the comment at the top of the script:
+
+```sh
+printf 'tab=tree\n' > examples/gallery.state
+zig-out/bin/ztk --android examples/platform-gallery.tcl examples/gallery.state
+```
+
+| The tab Tree | The tab Canvas |
+|---|---|
+| ![The gallery with the tab Tree open: a treeview of folders and files with their sizes, light](site/shots/android-gallery-tree-light.png) | ![The gallery with the tab Canvas open: a bar chart of five colored bars on a canvas, light](site/shots/android-gallery-canvas-light.png) |
+| ![The tab Tree in the dark mode](site/shots/android-gallery-tree-dark.png) | ![The tab Canvas in the dark mode](site/shots/android-gallery-canvas-dark.png) |
+
 ## What you need
 
 | To | You need |
@@ -116,6 +141,28 @@ The Back key and the back gesture go to the system. They send the app to the bac
 ### The soft keyboard
 
 The keyboard sends key events. These keys type into the widget: the Latin letters, the digits, the space, the comma, the period, Backspace (the key `BackSpace`), and Enter (the key `Return`). A hardware keyboard, such as the keyboard of the emulator, gives the same keys, the Tab, Escape, Delete, Home, and End keys, and the arrows.
+
+| The keyboard | A menu |
+|---|---|
+| ![The gallery after a tap on its entry: the entry has the focus, and the keyboard of Android covers the lower part of the screen](site/shots/android-gallery-keyboard.png) | ![The gallery after a tap on its menubutton: the menu of fruit opens below the button](site/shots/android-gallery-menu.png) |
+
+On the left, a tap on the entry of the gallery opened the keyboard. The gallery moves its bottom edge above the keyboard with the `keyboard` value of `tk insets`, so the entry stays in view. On the right, a tap on the menubutton opened its menu. The words `focus=entry` and `menu=1` in `gallery.state` open these states.
+
+### The screen
+
+The app runs on a phone and on a tablet, in the four orientations, and fills the screen. `tk insets` has the status bar, the bar of the gesture, and the cutout of the camera, from the `WindowInsets` of Android. The app draws under the status bar and the bar of the gesture, and their icons follow the background of `.`: dark icons over a light background, and light icons over a dark one.
+
+When the window is wider than it is tall, the gallery puts its two groups of widgets side by side. These pictures show the gallery with one more line at the end of the script, `wm attributes . -orientation landscape`:
+
+![The gallery on an Android phone in landscape, light: the buttons, the entry, the check and radio buttons, and the listbox on the left, the notebook, the combobox, the menubutton, the scale, the progressbar, and the text widget on the right](site/shots/android-gallery-landscape-light.png)
+
+![The same gallery in landscape, dark](site/shots/android-gallery-landscape-dark.png)
+
+On a tablet of 800 by 1280 dp the gallery uses two columns in portrait too. The emulator of a phone takes the size and the density of a tablet with `adb shell wm size 1600x2560` and `adb shell wm density 320`, and `wm size reset` and `wm density reset` give the phone back:
+
+| Light | Dark |
+|---|---|
+| ![The gallery on an Android tablet in portrait, light, in two columns](site/shots/android-gallery-tablet-light.png) | ![The gallery on an Android tablet in portrait, dark](site/shots/android-gallery-tablet-dark.png) |
 
 ### Files
 
