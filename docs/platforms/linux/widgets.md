@@ -10,13 +10,32 @@ ztk draws each widget with the modern theme: round corners, an accent color, and
 
 <!-- figure: linux-gallery-canvas | The gallery on Linux with the tab Canvas open: a bar chart of five colored bars | The tab Canvas: `ztk examples/platform-gallery.tcl tab=canvas`. -->
 
-The window does not follow the dark mode of the desktop. Start the program with `--dark` for the dark scheme:
+On Wayland the window follows the dark mode and the accent color of the desktop. ztk reads them from the Settings portal (`org.freedesktop.portal.Settings`) on the session bus: the keys `color-scheme` and `accent-color` of `org.freedesktop.appearance`. GNOME, KDE Plasma, and the desktops that use the portal of GTK give these keys.
+
+| Setting of the desktop | What it changes |
+|---|---|
+| The dark style, or the dark color scheme | The colors of each widget. |
+| The accent color | The buttons of the style class `primary`, the check and radio buttons, the switches, the scales, and the focus ring. |
+
+- `ztk::style scheme` gives `light` or `dark`.
+- `.` gets `<<SchemeChanged>>` at a change of the mode, so a script can draw its own colors again ([Dark mode](../phones.md#dark-mode)).
+- A rule of a style sheet in `@media (prefers-color-scheme: dark)` has the colors of the dark scheme ([Styling](../../styling.md)).
+
+```tcl
+ttk::label .scheme -text "The scheme is [ztk::style scheme]" -padding 20
+pack .scheme
+bind . <<SchemeChanged>> {
+    .scheme configure -text "The scheme is [ztk::style scheme]"
+}
+```
+
+With no portal, and on X11, the window has the light scheme. Start the program with `--dark` for the dark scheme on each desktop:
 
 ```sh
 ztk --dark app.tcl
 ```
 
-A script reads the scheme with `ztk::style scheme`, and a style sheet gives colors for each scheme with `@media (prefers-color-scheme: dark)`. [Styling](../../styling.md) has the style sheets. The `classic` theme gives the look of Tk on X11:
+The `classic` theme gives the look of Tk on X11:
 
 ```tcl
 ztk::style theme classic

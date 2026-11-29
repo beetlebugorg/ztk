@@ -6,11 +6,18 @@
 //! files as `file://` URIs in `uris`, and the name of the chosen filter in
 //! `current_filter`. A folder dialog is `OpenFile` with `directory`. The
 //! interface comes from the XML of the portal (docs/references/dbus.md).
+//!
+//! The settings come from `org.freedesktop.portal.Settings`: `ReadOne`,
+//! or `Read` of version 1, which wraps the value in a second variant. The
+//! less-motion keys of GNOME and KDE, and the keys `color-scheme` and
+//! `accent-color` of `org.freedesktop.appearance`, become values of the
+//! backend. A `SettingChanged` signal gives the new value of one key.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const dbus = @import("dbus.zig");
 const plat = @import("platform.zig");
+const geom = @import("../base/geom.zig");
 
 const dest = "org.freedesktop.portal.Desktop";
 const obj = "/org/freedesktop/portal/desktop";
@@ -251,6 +258,89 @@ pub fn motionChange(body: []const u8) ?bool {
 
 pub const setting_rule = "type='signal',interface='org.freedesktop.portal.Settings',member='SettingChanged',path='/org/freedesktop/portal/desktop'";
 
+/// The namespace of the appearance keys of the portal: `color-scheme`
+/// (u: 0 no preference, 1 dark, 2 light) and `accent-color` ((ddd): red,
+/// green, and blue from 0 to 1; a value out of that range is no accent).
+pub const appearance_ns = "org.freedesktop.appearance";
+
+/// The first value of a setting body, after the variants around it: its
+/// signature. The reader stands at the value.
+fn settingSig(r: *dbus.Reader) ![]const u8 {
+    var sig = try r.signature();
+    if (std.mem.eql(u8, sig, "v")) sig = try r.signature();
+    return sig;
+}
+
+/// True for the dark scheme, from the value of `color-scheme`.
+pub fn schemeValue(r: *dbus.Reader) !?bool {
+    if (!std.mem.eql(u8, try settingSig(r), "u")) return null;
+    return (try r.uint()) == 1;
+}
+
+/// The color of the value of `accent-color`, or null for no accent.
+pub fn accentValue(r: *dbus.Reader) !?geom.Color {
+    if (!std.mem.eql(u8, try settingSig(r), "(ddd)")) return null;
+    try r.alignTo(8);
+    var c: [3]u8 = undefined;
+    for (&c) |*x| {
+        const v = try r.double();
+        if (!(v >= 0 and v <= 1)) return null;
+        x.* = @intFromFloat(@round(v * 255));
+    }
+    return .{ .r = c[0], .g = c[1], .b = c[2] };
+}
+
+/// The reply of `ReadOne` (version 2 of the portal), or of `Read`.
+fn readSetting(gpa: std.mem.Allocator, conn: *dbus.Conn, ns: []const u8, key: []const u8) ?dbus.Message {
+    for ([_][]const u8{ "ReadOne", "Read" }) |member| {
+        var w: dbus.Writer = .{ .gpa = gpa };
+        defer w.deinit();
+        w.string(ns);
+        w.string(key);
+        return conn.call(.{ .destination = dest, .path = obj, .interface = "org.freedesktop.portal.Settings", .member = member, .signature = "ss", .body = w.bytes() catch return null }, 2000) catch continue;
+    }
+    return null;
+}
+
+/// The dark scheme and the accent color of the portal. The value is null
+/// when the portal has no `color-scheme` key.
+pub fn appearance(gpa: std.mem.Allocator, conn: *dbus.Conn) ?Look {
+    const m = readSetting(gpa, conn, appearance_ns, "color-scheme") orelse return null;
+    var look: Look = .{};
+    {
+        defer m.deinit(gpa);
+        var r = m.reader();
+        look.dark = (schemeValue(&r) catch null) orelse false;
+    }
+    if (readSetting(gpa, conn, appearance_ns, "accent-color")) |a| {
+        defer a.deinit(gpa);
+        var r = a.reader();
+        look.accent = accentValue(&r) catch null;
+    }
+    return look;
+}
+
+/// The appearance of the desktop: the scheme and the accent color.
+pub const Look = struct { dark: bool = false, accent: ?geom.Color = null };
+
+/// A change of the appearance in a `SettingChanged` signal.
+pub const LookChange = union(enum) { dark: bool, accent: ?geom.Color };
+
+/// The appearance change of a `SettingChanged` signal, or null for another
+/// setting.
+pub fn appearanceChange(body: []const u8) ?LookChange {
+    var r: dbus.Reader = .{ .data = body };
+    const ns = r.string() catch return null;
+    const key = r.string() catch return null;
+    if (!std.mem.eql(u8, ns, appearance_ns)) return null;
+    if (std.mem.eql(u8, key, "color-scheme")) {
+        const d = (schemeValue(&r) catch null) orelse return null;
+        return .{ .dark = d };
+    }
+    if (std.mem.eql(u8, key, "accent-color")) return .{ .accent = accentValue(&r) catch null };
+    return null;
+}
+
 const t = std.testing;
 
 test "portal: SettingChanged of the animations of GNOME and of KDE" {
@@ -277,6 +367,51 @@ test "portal: SettingChanged of the animations of GNOME and of KDE" {
     w3.variant("u");
     w3.uint(1);
     try t.expectEqual(@as(?bool, null), motionChange(try w3.bytes()));
+}
+
+test "portal: SettingChanged of the color scheme and of the accent color" {
+    var w: dbus.Writer = .{ .gpa = t.allocator };
+    defer w.deinit();
+    w.string(appearance_ns);
+    w.string("color-scheme");
+    w.variant("u");
+    w.uint(1);
+    try t.expectEqual(LookChange{ .dark = true }, appearanceChange(try w.bytes()).?);
+    var w2: dbus.Writer = .{ .gpa = t.allocator };
+    defer w2.deinit();
+    w2.string(appearance_ns);
+    w2.string("color-scheme");
+    w2.variant("v");
+    w2.variant("u");
+    w2.uint(2);
+    try t.expectEqual(LookChange{ .dark = false }, appearanceChange(try w2.bytes()).?);
+    var w3: dbus.Writer = .{ .gpa = t.allocator };
+    defer w3.deinit();
+    w3.string(appearance_ns);
+    w3.string("accent-color");
+    w3.variant("(ddd)");
+    w3.alignTo(8);
+    for ([_]f64{ 1.0, 0.5, 0.0 }) |v| w3.raw(&@as([8]u8, @bitCast(v)));
+    const c = appearanceChange(try w3.bytes()).?.accent.?;
+    try t.expectEqual(@as(u8, 255), c.r);
+    try t.expectEqual(@as(u8, 128), c.g);
+    try t.expectEqual(@as(u8, 0), c.b);
+    // A value out of the range is no accent.
+    var w4: dbus.Writer = .{ .gpa = t.allocator };
+    defer w4.deinit();
+    w4.string(appearance_ns);
+    w4.string("accent-color");
+    w4.variant("(ddd)");
+    w4.alignTo(8);
+    for ([_]f64{ -1.0, 0.5, 0.0 }) |v| w4.raw(&@as([8]u8, @bitCast(v)));
+    try t.expectEqual(LookChange{ .accent = null }, appearanceChange(try w4.bytes()).?);
+    var w5: dbus.Writer = .{ .gpa = t.allocator };
+    defer w5.deinit();
+    w5.string("org.gnome.desktop.interface");
+    w5.string("enable-animations");
+    w5.variant("b");
+    w5.boolean(true);
+    try t.expect(appearanceChange(try w5.bytes()) == null);
 }
 
 test "portal: the request path of a unique name" {
@@ -422,6 +557,21 @@ fn fakeBus(fd: i32) void {
             _ = c.send(.{ .type = .method_return, .reply_serial = m.serial, .signature = "s", .body = w.bytes() catch return }) catch return;
         } else if (std.mem.eql(u8, m.member, "AddMatch")) {
             _ = c.send(.{ .type = .method_return, .reply_serial = m.serial }) catch return;
+        } else if (std.mem.eql(u8, m.member, "ReadOne")) {
+            // The settings of a dark desktop with an orange accent.
+            var r = m.reader();
+            _ = r.string() catch return;
+            const key = r.string() catch return;
+            if (std.mem.eql(u8, key, "color-scheme")) {
+                w.variant("u");
+                w.uint(1);
+            } else {
+                w.variant("(ddd)");
+                w.alignTo(8);
+                for ([_]f64{ 1.0, 0.5, 0.0 }) |v| w.raw(&@as([8]u8, @bitCast(v)));
+            }
+            _ = c.send(.{ .type = .method_return, .reply_serial = m.serial, .signature = "v", .body = w.bytes() catch return }) catch return;
+            if (std.mem.eql(u8, key, "accent-color")) return;
         } else if (std.mem.eql(u8, m.member, "OpenFile")) {
             const path = "/org/freedesktop/portal/desktop/request/1_7/ztk" ++ "";
             var pbuf: [128]u8 = undefined;
@@ -453,4 +603,20 @@ test "portal: an open over a fake bus gives the file of the response" {
     const res = (try fileDialog(t.allocator, conn, &opts, "", null)).?;
     defer res.deinit(t.allocator);
     try t.expectEqualStrings("/srv/data/report 1.csv", res.paths[0]);
+}
+
+test "portal: the appearance over a fake bus has the scheme and the accent" {
+    const linux = std.os.linux;
+    var fds: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) < 0) return error.SkipZigTest;
+    const th = try std.Thread.spawn(.{}, fakeBus, .{fds[1]});
+    defer {
+        th.join();
+        _ = linux.close(fds[1]);
+    }
+    const conn = try dbus.Conn.fromFd(t.allocator, fds[0]);
+    defer conn.deinit();
+    const look = appearance(t.allocator, conn).?;
+    try t.expect(look.dark);
+    try t.expectEqual(geom.Color{ .r = 255, .g = 128, .b = 0 }, look.accent.?);
 }

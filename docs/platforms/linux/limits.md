@@ -11,7 +11,7 @@ These parts of Tk and ztk do not work on Linux, or work in a smaller form. Each 
 
 ## The look
 
-- The window does not follow the dark mode or the accent color of the desktop. Use `ztk --dark`.
+- On X11, and on a desktop with no Settings portal, the window does not follow the dark mode or the accent color of the desktop. Use `ztk --dark`.
 - ztk draws text only with its own fonts, Inter and JetBrains Mono, and a color emoji font of the system. A family name such as `{DejaVu Serif 12}` selects Inter.
 - The menus do not show the `-image` of an entry.
 

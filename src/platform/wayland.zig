@@ -4,7 +4,9 @@
 //! turns the events of the compositor into `Event` values. The pointer,
 //! the keyboard (with the key map of the compositor, read by `wl/xkb.zig`),
 //! the close request, the fractional scale, the focus, the clipboard, and
-//! the text of an input method all become events.
+//! the text of an input method all become events. The color scheme and
+//! the accent color come from the Settings portal on the session bus, and
+//! a `SettingChanged` signal of them gives an `appearance` event.
 //!
 //! The main window renders with Vulkan when the compositor lists linear
 //! XBGR8888 in `zwp_linux_dmabuf_v1` (version 3) and the device exports
@@ -210,6 +212,10 @@ pub const Wayland = struct {
     /// from its `SettingChanged` signals.
     less_motion: ?bool = null,
     motion_read: bool = false,
+    /// The dark scheme and the accent color of the portal, read once, and
+    /// then from its `SettingChanged` signals. Null: the portal has none.
+    look: ?portal.Look = null,
+    look_read: bool = false,
     /// The tray icons (StatusNotifierItem), after the first `trayCreate`.
     tray: ?sni.Tray = null,
     /// True while a portal call waits on the bus: the poll leaves the bus alone.
@@ -389,6 +395,7 @@ pub const Wayland = struct {
         .textInput = vTextInput,
         .setWindowState = vSetWindowState,
         .reducedMotion = vReducedMotion,
+        .appearance = vAppearance,
         .dropTypes = vDropTypes,
         .dragStart = vDragStart,
         .trayCreate = vTrayCreate,
@@ -466,7 +473,7 @@ pub const Wayland = struct {
             .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
         };
         // The session bus, when the backend reads its SettingChanged signals.
-        if ((w.motion_read or w.tray != null) and !w.bus_wait) if (w.bus) |b| {
+        if ((w.motion_read or w.look_read or w.tray != null) and !w.bus_wait) if (w.bus) |b| {
             pfd[2].fd = b.fd;
         };
         const r = linux.poll(&pfd, 3, ms);
@@ -1770,7 +1777,8 @@ pub const Wayland = struct {
     }
 
     /// Reads one message of the session bus, and the signals that waited.
-    /// A change of the setting for less motion gives an appearance event.
+    /// A change of the setting for less motion, of the color scheme, or of
+    /// the accent color gives an appearance event.
     fn onBus(w: *Wayland) void {
         const bus = w.bus orelse return;
         if (bus.read(100)) |m| {
@@ -1796,6 +1804,15 @@ pub const Wayland = struct {
                 w.less_motion = v;
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
             };
+            if (portal.appearanceChange(m.body)) |c| {
+                var look = w.look orelse portal.Look{};
+                switch (c) {
+                    .dark => |d| look.dark = d,
+                    .accent => |a| look.accent = a,
+                }
+                w.look = look;
+                if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
+            }
         }
     }
 
@@ -1868,6 +1885,22 @@ pub const Wayland = struct {
         t.actions.clearRetainingCapacity();
         for (t.menus.actions.items) |a| w.push(.{ .menu = .{ .window = win, .menu = a.menu, .entry = a.entry, .action = a.action } });
         t.menus.actions.clearRetainingCapacity();
+    }
+
+    /// The color scheme and the accent color of the portal
+    /// `org.freedesktop.portal.Settings`. With no portal or no key, the
+    /// light scheme and no accent.
+    fn vAppearance(ptr: *anyopaque) plat.Appearance {
+        const w = self(ptr);
+        if (!w.look_read) {
+            w.look_read = true;
+            if (w.sessionBus()) |bus| {
+                w.look = portal.appearance(w.gpa, bus);
+                bus.addMatch(portal.setting_rule) catch {};
+            }
+        }
+        const l = w.look orelse return .{ .dark = false };
+        return .{ .dark = l.dark, .accent = l.accent };
     }
 
     fn vReducedMotion(ptr: *anyopaque) bool {

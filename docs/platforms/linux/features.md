@@ -24,6 +24,7 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | Input methods | Yes (`text-input-v3`) | No |
 | Drags with other apps | Yes | No |
 | Tray, portal dialogs | Yes, with a session bus | No |
+| Dark mode and accent color of the desktop | Yes, with the Settings portal | No |
 | `wm iconphoto` | Yes (`xdg-toplevel-icon-v1`) | Yes (`_NET_WM_ICON`) |
 
 ztk uses Wayland when `WAYLAND_DISPLAY` is set, and X11 when only `DISPLAY` is set. To use X11 in a Wayland session, for example through XWayland, unset the variable:
