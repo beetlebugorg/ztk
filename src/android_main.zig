@@ -71,6 +71,15 @@ export fn ANativeActivity_onCreate(activity: *a.ANativeActivity, state: ?*anyopa
     cb.onContentRectChanged = onContentRect;
     cb.onConfigurationChanged = onConfig;
     cb.onLowMemory = onLowMemory;
+    // A new activity in a process that runs the script (after Back, or a
+    // change of the configuration that the manifest does not list): the
+    // script goes on with it. One thread of ztk and one interpreter for
+    // each process.
+    if (backend) |s| if (s.alive()) {
+        activity.instance = s;
+        s.adopt(activity);
+        return;
+    };
     threaded = std.Io.Threaded.init(gpa, .{});
     const s = Android.init(gpa, threaded.io(), activity) catch {
         logText(a.ANDROID_LOG_ERROR, "ztk: cannot start the backend");
@@ -104,7 +113,8 @@ fn onStop(act: *a.ANativeActivity) callconv(.c) void {
     if (of(act)) |s| s.send(.stop, false);
 }
 fn onDestroy(act: *a.ANativeActivity) callconv(.c) void {
-    if (of(act)) |s| s.send(.destroy, false);
+    // It waits: the thread of ztk lets go of the activity before Android frees it.
+    if (of(act)) |s| s.send(.destroy, true);
 }
 fn onFocus(act: *a.ANativeActivity, on: c_int) callconv(.c) void {
     if (of(act)) |s| s.send(if (on != 0) .focus_on else .focus_off, false);
@@ -139,7 +149,8 @@ fn onLowMemory(act: *a.ANativeActivity) callconv(.c) void {
 
 /// The bytes of an asset, in memory of `alloc`, or null.
 fn asset(s: *Android, alloc: std.mem.Allocator, name: [:0]const u8) ?[]u8 {
-    const as = a.AAssetManager_open(s.activity.assetManager, name.ptr, a.AASSET_MODE_BUFFER) orelse return null;
+    const act = s.activity orelse return null;
+    const as = a.AAssetManager_open(act.assetManager, name.ptr, a.AASSET_MODE_BUFFER) orelse return null;
     defer a.AAsset_close(as);
     const len: usize = @intCast(@max(a.AAsset_getLength(as), 0));
     const p: [*]const u8 = @ptrCast(a.AAsset_getBuffer(as) orelse return null);
@@ -182,7 +193,7 @@ fn hostSleep(_: ?*anyopaque, micros: i64) void {
 /// libraries of the system while their threads (hwui) still run, and one
 /// of them aborts on a destroyed mutex, so the process ends with `_exit`.
 fn onExit(code: u8) noreturn {
-    if (backend) |s| a.ANativeActivity_finish(s.activity);
+    if (backend) |s| if (s.activity) |act| a.ANativeActivity_finish(act);
     std.c._exit(code);
 }
 
@@ -190,7 +201,7 @@ fn appThread(s: *Android) void {
     s.attach();
     defer {
         s.detach();
-        a.ANativeActivity_finish(s.activity);
+        if (s.activity) |act| a.ANativeActivity_finish(act);
     }
     run(s) catch |e| logText(a.ANDROID_LOG_ERROR, @errorName(e));
 }
@@ -201,7 +212,7 @@ fn run(s: *Android) !void {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    const base = std.mem.span(s.activity.internalDataPath orelse return error.NoDataFolder);
+    const base = std.mem.span((s.activity orelse return error.NoDataFolder).internalDataPath orelse return error.NoDataFolder);
     const root = try std.fs.path.join(arena, &.{ base, "app" });
     try copyApp(s, io, arena, root);
     const conf_text = asset(s, arena, "ztk.conf") orelse return error.NoConf;
