@@ -26,6 +26,8 @@ The "source over" operator of Thomas Porter and Tom Duff, "Compositing Digital I
 
 The OpenType specification, Microsoft. https://learn.microsoft.com/en-us/typography/opentype/spec/
 
+The `name` table (the family names 1 and 16), the `OS/2` table (`usWeightClass` and the bits of `fsSelection`), and the font collection header (`ttcf`) of the OpenType specification. `src/text/fontdir.zig` reads them for the index of the installed fonts of Linux.
+
 The TrueType Reference Manual, Apple. https://developer.apple.com/fonts/TrueType-Reference-Manual/
 
 **License:** Specifications

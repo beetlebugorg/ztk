@@ -94,6 +94,11 @@ pub const vulkan = if (@import("build_options").vulkan) @import("render/vulkan.z
 pub const ttf = @import("text/ttf.zig");
 pub const raster = @import("text/raster.zig");
 pub const font = @import("text/font.zig");
+pub const fontdir = @import("text/fontdir.zig");
+/// The installed fonts of Linux for the built-in text path.
+pub const linux_fonts = if (@import("builtin").os.tag == .linux) @import("platform/linux/fonts.zig") else struct {
+    pub const SystemFonts = void;
+};
 pub const shape = @import("text/shape.zig");
 pub const atlas = @import("text/atlas.zig");
 pub const style = @import("style.zig");
@@ -263,7 +268,9 @@ test {
         _ = @import("platform/launcher.zig");
         _ = @import("platform/atspi.zig");
         _ = @import("platform/shortcuts.zig");
+        _ = @import("platform/linux/fonts.zig");
     }
+    _ = @import("text/fontdir.zig");
     _ = @import("tests/entry.zig");
     _ = @import("tests/entry2.zig");
     _ = @import("tests/spinbox.zig");

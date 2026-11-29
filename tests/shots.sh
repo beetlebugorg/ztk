@@ -23,9 +23,10 @@ for file in "$root"/docs/site/shots/*.png; do
     # The pictures of the other platforms come from a real window on
     # each platform (docs/dev/platform-shots.md). tools/hero.py makes the
     # first pictures of the README (hero-*, desk-*) from the other pictures.
+    # linux-fonts-* is a real window, as it shows the installed fonts.
     # tests/usecases.sh makes the pictures of the use-case pages
     # (usecase-*), and the picture of the outliner is from its repository.
-    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*|desk-*|usecase-*) continue ;; esac
+    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*|desk-*|usecase-*|linux-fonts-*) continue ;; esac
     if cmp -s "$file" "$work/shots/$name"; then
         echo "ok: $name"
     else

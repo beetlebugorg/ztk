@@ -231,7 +231,7 @@ fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8) ztcl.Erro
     const it = app.it;
     const a = it.alloc();
     const pts: i64 = @intFromFloat(@round(@as(f64, d.size) / app.scaling));
-    const family: []const u8 = if (eq(d.family, "monospace")) "JetBrains Mono" else if (eq(d.family, "system-ui")) "Inter" else d.family;
+    const family = app.fonts.actualFamily(d);
     const items = [_][2]Value{
         .{ .{ .str = "-family" }, .{ .str = family } },
         .{ .{ .str = "-size" }, .{ .int = pts } },
@@ -338,10 +338,20 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (eq(c, "families")) {
         const rest = try dropDisplayof(it, argv[2..]);
         if (rest.len != 0) return it.wrongArgs("font families ?-displayof window?");
+        // The built-in names and the installed families, sorted, each once.
         const fams = [_][]const u8{ "Courier", "Helvetica", "Inter", "JetBrains Mono", "Times" };
-        const out = try a.alloc(Value, fams.len);
-        for (fams, out) |f, *slot| slot.* = .{ .str = f };
-        return ztcl.value.wrapList(a, out);
+        const more = app.fonts.installedFamilies();
+        var out: std.ArrayListUnmanaged(Value) = .empty;
+        try out.ensureTotalCapacity(a, fams.len + more.len);
+        var i: usize = 0;
+        var j: usize = 0;
+        while (i < fams.len or j < more.len) {
+            const x: []const u8 = if (i < fams.len and (j >= more.len or !std.mem.lessThan(u8, more[j], fams[i]))) fams[i] else more[j];
+            if (i < fams.len and std.mem.eql(u8, x, fams[i])) i += 1;
+            if (j < more.len and std.mem.eql(u8, x, more[j])) j += 1;
+            out.appendAssumeCapacity(.{ .str = x });
+        }
+        return ztcl.value.wrapList(a, out.items);
     }
     if (eq(c, "measure")) {
         if (argv.len < 4) return it.wrongArgs("font measure font ?-displayof window? text");
