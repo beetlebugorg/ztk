@@ -114,6 +114,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     const android_on = target.result.abi.isAndroid() and std.mem.indexOf(u8, cfg.backends, "android") != null;
     opts.addOption(bool, "android", android_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
+    opts.addOption([]const u8, "commit", commitOption(b));
 
     const mod_opts: std.Build.Module.CreateOptions = .{
         .root_source_file = b.path("src/ztk.zig"),
@@ -419,6 +420,7 @@ pub fn build(b: *std.Build) void {
         wasm_opts.addOption(bool, "wayland", false);
         wasm_opts.addOption([]const u8, "drop", drop.ztk);
         wasm_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
+        wasm_opts.addOption([]const u8, "commit", "");
         const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = .fast, .drop = drop.ztcl }).module("ztcl");
         const wasm_mod = b.createModule(.{
             .root_source_file = b.path("src/web.zig"),
@@ -533,4 +535,12 @@ fn androidLink(b: *std.Build, c: *std.Build.Step.Compile) void {
     // LLD on Windows finds no `-l:` with a full path.
     c.root_module.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ crt, "libandroid.so" }) });
     c.root_module.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ crt, "liblog.so" }) });
+}
+
+/// The value of `-Dcommit`. The build declares the option one time, and
+/// each program gets the same value.
+var commit_value: ?[]const u8 = null;
+fn commitOption(b: *std.Build) []const u8 {
+    if (commit_value == null) commit_value = b.option([]const u8, "commit", "The commit that `ztk version` prints (default: none)") orelse "";
+    return commit_value.?;
 }

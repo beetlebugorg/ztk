@@ -72,9 +72,12 @@ if [ -z "$ztcl_dir" ] || [ ! -f "$ztcl_dir/LICENSE" ]; then
     exit 1
 fi
 
+# The commit that `ztk version` prints.
+commit=$(git rev-parse --short=7 HEAD 2>/dev/null || true)
+
 for t in x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos x86_64-windows; do
     # shellcheck disable=SC2046
-    zig build -Dtarget="$t" -Doptimize=ReleaseFast --prefix "$work/out/$t" $(flags "$t")
+    zig build -Dtarget="$t" -Doptimize=ReleaseFast -Dcommit="$commit" --prefix "$work/out/$t" $(flags "$t")
     name="ztk-$version-$t"
     pkg="$work/pkg/$name"
     mkdir -p "$pkg/licenses/ztcl"

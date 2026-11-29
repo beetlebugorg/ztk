@@ -33,7 +33,7 @@ The program is `zig-out\bin\ztk.exe`. `zig build` with no `-Doptimize` makes a D
 ## Check the install
 
 ```sh
-ztk --version
+ztk version
 ztk examples\platform-gallery.tcl
 ```
 

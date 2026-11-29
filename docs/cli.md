@@ -35,7 +35,7 @@ usage: ztk [flags] script.tcl [arguments]
   --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
   --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
   --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
-  --version
+  version, --version       print the version, the Tcl release, the target, the build mode, and the commit
   --help, -h               print this text
 ```
 

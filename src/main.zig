@@ -54,10 +54,25 @@ const usage =
     \\  --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
     \\  --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
     \\  --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
-    \\  --version
+    \\  version, --version       print the version, the Tcl release, the target, the build mode, and the commit
     \\  --help, -h               print this text
     \\
 ;
+
+/// Prints the line of `ztk version`, in the form of `ztcl version`: the
+/// version of build.zig.zon, the default Tcl release, the target, the
+/// build mode, and the commit of `-Dcommit`.
+fn printVersion(out: *std.Io.Writer) !void {
+    const mode = switch (builtin.mode) {
+        .Debug => "debug",
+        .ReleaseSafe => "safe",
+        .ReleaseFast => "fast",
+        .ReleaseSmall => "small",
+    };
+    try out.print("ztk {s} ({s}) {s}-{s}-{s} {s}", .{ ztk.version, ztcl.interp.TclVersion.host_default.patchLevel(), @tagName(builtin.cpu.arch), @tagName(builtin.os.tag), @tagName(builtin.abi), mode });
+    if (ztk.commit.len > 0) try out.print(" {s}", .{ztk.commit});
+    try out.writeAll("\n");
+}
 
 /// The capabilities of `ztk code claude`, as in `ztcl code claude`
 /// (src/cli/codecmd.zig of ztcl): the files of the host, `exec`, the
@@ -398,8 +413,8 @@ fn mainHost(init: std.process.Init) !void {
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             tcl_release = ztcl.interp.TclVersion.parse(args[i]) orelse fail(err, "ztk: --tcl needs 8.6 or 9.1\n", .{});
             tcl_text = args[i];
-        } else if (std.mem.eql(u8, a, "--version")) {
-            try out.print("ztk {s}\n", .{ztk.version});
+        } else if (std.mem.eql(u8, a, "--version") or (std.mem.eql(u8, a, "version") and script == null and args.len == 2)) {
+            try printVersion(out);
             return;
         } else if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(usage);
