@@ -106,10 +106,12 @@ fn answer(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []
     var num: [16]u8 = undefined;
     words[0] = .{ .str = "::ztk::" ++ os_name ++ "::_query" };
     words[1] = .{ .str = std.fmt.bufPrint(&num, "{d}", .{handle}) catch return false };
-    for (args, 0..) |a, i| words[i + 2] = .{ .str = a };
+    // Copies in the memory of the interpreter: the views free their text,
+    // such as the paths of a pick, and a script can keep each word.
+    for (args, 0..) |a, i| words[i + 2] = .{ .str = it.alloc().dupe(u8, a) catch return false };
     // The files of a pick are paths of the script.
     if (args.len > 1 and std.mem.eql(u8, args[0], "picked")) {
-        for (args[1..], 0..) |a, i| words[i + 3] = .{ .str = paths.toScript(it, a) catch return false };
+        for (args[1..], 0..) |a, i| words[i + 3] = .{ .str = it.alloc().dupe(u8, paths.toScript(it, a) catch return false) catch return false };
     }
     const saved_frame = it.frame;
     const saved_ns = it.ns;
