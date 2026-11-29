@@ -24,6 +24,8 @@ pub const wayland_enabled = @import("build_options").wayland;
 pub const appkit_enabled = @import("build_options").appkit;
 pub const uikit_enabled = @import("build_options").uikit;
 pub const objc = if (appkit_enabled or uikit_enabled) @import("sys/objc.zig") else struct {};
+/// The time zones of `clock` (`sys/timezone.zig`).
+pub const timezone = @import("sys/timezone.zig");
 pub const metal = if (appkit_enabled or uikit_enabled) @import("render/metal.zig") else @import("render/metal_off.zig");
 pub const appkit = if (appkit_enabled) @import("platform/appkit.zig") else struct {};
 pub const uikit = if (uikit_enabled) @import("platform/uikit.zig") else struct {};

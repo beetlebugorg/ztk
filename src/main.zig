@@ -185,10 +185,14 @@ fn hostSleep(_: ?*anyopaque, micros: i64) void {
     Io.sleep(host_io, .fromNanoseconds(micros * 1000), .awake) catch {};
 }
 
-/// The TZif file of a zone for `clock`, from the zone files of the system.
+/// The TZif data of a zone for `clock` (`sys/timezone.zig`).
 fn hostZone(_: ?*anyopaque, name: []const u8, a: std.mem.Allocator) ?[]const u8 {
-    const path = std.fmt.allocPrint(a, "/usr/share/zoneinfo/{s}", .{name}) catch return null;
-    return Io.Dir.cwd().readFileAlloc(host_io, path, a, .limited(1 << 20)) catch null;
+    return ztk.timezone.named(host_io, name, a);
+}
+
+/// The TZif data of the zone of the system, the local zone of `clock`.
+fn hostLocal(_: ?*anyopaque, a: std.mem.Allocator) ?[]const u8 {
+    return ztk.timezone.system(host_io, a);
 }
 
 var exit_out: ?*Io.Writer = null;
@@ -547,7 +551,7 @@ fn mainHost(init: std.process.Init) !void {
     it.output = .{ .ctx = if (mcp) err else out, .write = write };
     // The capabilities of the program: the file commands by default, as a
     // desktop program needs them, and more from --allow.
-    it.clock_host = .{ .now = hostNow, .zone = hostZone };
+    it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl has no file layer for iOS yet (ztcl#541), so there the
     // default grant has no files and no file channels.
