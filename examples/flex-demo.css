@@ -1,0 +1,39 @@
+/* The layout of examples/flex-demo.tcl. The rules with `display: flex`
+   lay out the children of each frame. The toolbar uses the command
+   `flex` in the script. */
+:root {
+  --panel: #ffffff;
+  --side: #e8ecf2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --panel: #1d2026;
+    --side: #121418;
+  }
+}
+
+/* The page: a header, a row of three columns, and a footer. */
+Frame.page { display: flex; flex-direction: column; }
+Frame.bar { padding: 8px 12px; border-width: 0 0 1px 0; border-color: var(--border); }
+Frame.main { display: flex; flex: 1 1 auto; }
+Frame.foot { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-width: 1px 0 0 0; border-color: var(--border); }
+Frame.foot > Label { color: var(--muted); }
+
+/* The two side columns keep their width. The middle column shrinks. */
+Frame.nav, Frame.aside { display: flex; flex-direction: column; gap: 4px; padding: 12px; flex-shrink: 0; background-color: var(--side); }
+Frame.nav { width: 140px; }
+Frame.aside { width: 170px; gap: 8px; }
+Frame.nav > Label, Frame.aside > Label { background-color: var(--side); }
+Frame.nav > Label.here { color: var(--accent); }
+Label.heading { font-size: 16px; font-weight: bold; }
+Label.muted { color: var(--muted); }
+
+/* The cards wrap: each has a basis of 180px and grows to fill its line. */
+Frame.content { display: flex; flex-direction: column; flex: 1 1 auto; gap: 10px; padding: 16px; }
+Frame.cards { display: flex; flex-wrap: wrap; gap: 12px; flex: 1 1 auto; align-content: flex-start; }
+Frame.card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: 1 1 180px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background-color: var(--panel); }
+Frame.card > Label { background-color: var(--panel); }
+Frame.card > Label.title { font-weight: bold; }
+Frame.card > Label.muted { color: var(--muted); }
+Frame.card > Button { align-self: flex-end; }

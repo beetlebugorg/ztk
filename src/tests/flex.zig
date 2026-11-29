@@ -1,0 +1,201 @@
+//! Tests of the `flex` command and of the CSS flex properties in the
+//! headless backend: the options, `info`, `forget`, the messages, the
+//! geometry, the precedence of an explicit manager, and the items that a
+//! style rule manages. The solver has its table tests in `flex_solve.zig`.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Harness = @import("../testing.zig").Harness;
+const t = std.testing;
+
+fn setup(h: *Harness) !void {
+    try h.init();
+    _ = try h.eval("ztk::style add {Frame { border-width: 0; padding: 0 }}");
+}
+
+fn geo(h: *Harness, path: []const u8) ![]const u8 {
+    var buf: [256]u8 = undefined;
+    return h.eval(try std.fmt.bufPrint(&buf, "update; list [winfo x {s}] [winfo y {s}] [winfo width {s}] [winfo height {s}]", .{ path, path, path, path }));
+}
+
+test "flex: the command lays out a row" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .c; place .c -x 0 -y 0 -width 300 -height 50
+        \\frame .c.a -width 50 -height 20; frame .c.b -width 30 -height 20; frame .c.d -width 20 -height 10
+        \\flex .c.a; flex .c.b -grow 1 -margin {0 10}; flex .c.d -align center
+    );
+    try t.expectEqualStrings("0 0 50 50", try geo(&h, ".c.a"));
+    try t.expectEqualStrings("60 0 210 50", try geo(&h, ".c.b"));
+    try t.expectEqualStrings("280 20 20 10", try geo(&h, ".c.d"));
+    try t.expectEqualStrings("flex", try h.eval("winfo manager .c.a"));
+    // The requested size is one line: 50 + 10 + 30 + 10 + 20, and the tallest.
+    try t.expectEqualStrings("120 20", try h.eval("list [winfo reqwidth .c] [winfo reqheight .c]"));
+    _ = try h.eval("place .c -height 100; flex container .c -direction column -gap 5 -padding 4 -align start");
+    try t.expectEqualStrings("4 4 50 20", try geo(&h, ".c.a"));
+    try t.expectEqualStrings("14 29 30 52", try geo(&h, ".c.b"));
+    try t.expectEqualStrings("140 86 20 10", try geo(&h, ".c.d"));
+}
+
+test "flex: info, slaves, forget, container, and propagate" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .a -width 10 -height 10; frame .b -width 10 -height 10; flex .a -grow 2 -shrink 0.5 -basis 40 -order -1 -margin {1 2 3 4}; flex .b");
+    try t.expectEqualStrings("-in . -align auto -basis 40 -grow 2 -margin {1 2 3 4} -order -1 -shrink 0.5", try h.eval("flex info .a"));
+    try t.expectEqualStrings("-in . -align auto -basis auto -grow 0 -margin 0 -order 0 -shrink 1", try h.eval("flex info .b"));
+    try t.expectEqualStrings(".a .b", try h.eval("flex slaves ."));
+    try t.expectEqualStrings(".a .b", try h.eval("flex content ."));
+    try t.expectEqualStrings("-align stretch -aligncontent stretch -direction row -gap 0 -justify start -padding 0 -wrap nowrap", try h.eval("flex container ."));
+    _ = try h.eval("flex container . -justify space-between -wrap wrap -gap {4 8} -aligncontent center -padding {1 2}");
+    try t.expectEqualStrings("-align stretch -aligncontent center -direction row -gap {4 8} -justify space-between -padding {1 2 1 2} -wrap wrap", try h.eval("flex container ."));
+    try t.expectEqualStrings("1", try h.eval("flex propagate ."));
+    _ = try h.eval("flex propagate . 0");
+    try t.expectEqualStrings("0", try h.eval("flex propagate ."));
+    _ = try h.eval("flex forget .a");
+    try t.expectEqualStrings(".b", try h.eval("flex slaves ."));
+    try t.expectEqualStrings("", try h.eval("winfo manager .a"));
+    _ = try h.eval("destroy .b");
+    try t.expectEqualStrings("", try h.eval("flex slaves ."));
+}
+
+test "flex: the messages" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .a; frame .p; pack .p; frame .p.x; pack .p.x; frame .p.y");
+    const cases = [_][2][]const u8{
+        .{ "flex", "wrong # args: should be \"flex option arg ?arg ...?\"" },
+        .{ "flex bogus .a", "bad option \"bogus\": must be configure, container, content, forget, info, propagate, or slaves" },
+        .{ "flex .a -grow x", "expected floating-point number but got \"x\"" },
+        .{ "flex .a -grow -1", "bad grow value \"-1\": must be a number that is 0 or more" },
+        .{ "flex .a -basis -3", "bad basis value \"-3\": must be positive screen distance" },
+        .{ "flex .a -align top", "bad align \"top\": must be auto, start, end, center, or stretch" },
+        .{ "flex .a -order 1.5", "expected integer but got \"1.5\"" },
+        .{ "flex .a -margin {1 2 3 4 5}", "wrong number of parts to margin specification" },
+        .{ "flex .a -foo 1", "bad option \"-foo\": must be -align, -basis, -grow, -margin, -order, or -shrink" },
+        .{ "flex .a -grow", "extra option \"-grow\" (option with no value?)" },
+        .{ "flex container . -direction up", "bad direction \"up\": must be row, row-reverse, column, or column-reverse" },
+        .{ "flex container . -wrap x", "bad wrap \"x\": must be nowrap, wrap, or wrap-reverse" },
+        .{ "flex container . -align auto", "bad align \"auto\": must be start, end, center, or stretch" },
+        .{ "flex container . -bogus 1", "bad option \"-bogus\": must be -align, -aligncontent, -direction, -gap, -justify, -padding, or -wrap" },
+        .{ "flex info .a", "window \".a\" isn't managed by flex" },
+        .{ "flex .", "can't manage \".\": it's a top-level window" },
+        .{ "flex .zz", "bad window path name \".zz\"" },
+        .{ "flex .p.y", "cannot use geometry manager flex inside .p which already has slaves managed by pack" },
+    };
+    for (cases) |c| try t.expectEqualStrings(c[1], try h.evalError(c[0]));
+    _ = try h.eval("frame .f; frame .f.a; flex .f.a");
+    try t.expectEqualStrings("cannot use geometry manager pack inside .f which already has slaves managed by flex", try h.evalError("frame .f.q; pack .f.q"));
+}
+
+test "flex: a style rule lays out the children with no layout call" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    Frame.bar { display: flex; gap: 10px; align-items: center; padding: 5px; }
+        \\    Frame.bar > .grow { flex: 1; }
+        \\    Frame.bar > .tall { align-self: stretch; margin: 0 4px; }
+        \\}
+        \\frame .bar; ztk::class .bar add bar
+        \\frame .bar.a -width 40 -height 20
+        \\frame .bar.b -width 40 -height 20; ztk::class .bar.b add grow
+        \\frame .bar.c -width 30 -height 10; ztk::class .bar.c add tall
+        \\place .bar -x 0 -y 0 -width 300 -height 40
+    );
+    try t.expectEqualStrings("flex", try h.eval("update; winfo manager .bar.a"));
+    try t.expectEqualStrings(".bar.a .bar.b .bar.c", try h.eval("flex slaves .bar"));
+    // `flex: 1` has the basis 0: 5 + 40 + 10 + 0 + 10 + 4 + 30 + 4 + 5 by 5 + 20 + 5.
+    try t.expectEqualStrings("108 30", try h.eval("list [winfo reqwidth .bar] [winfo reqheight .bar]"));
+    try t.expectEqualStrings("5 10 40 20", try geo(&h, ".bar.a"));
+    try t.expectEqualStrings("55 10 192 20", try geo(&h, ".bar.b"));
+    try t.expectEqualStrings("261 5 30 30", try geo(&h, ".bar.c"));
+    // A child made later joins the end of the line.
+    _ = try h.eval("frame .bar.d -width 8 -height 8");
+    try t.expectEqualStrings(".bar.a .bar.b .bar.c .bar.d", try h.eval("update; flex slaves .bar"));
+    try t.expectEqualStrings("287 16 8 8", try geo(&h, ".bar.d"));
+    // An option of the command wins over the CSS value.
+    _ = try h.eval("flex .bar.b -grow 0 -basis auto");
+    try t.expectEqualStrings("55 10 40 20", try geo(&h, ".bar.b"));
+    try t.expectEqualStrings("-in .bar -align auto -basis auto -grow 0 -margin 0 -order 0 -shrink 1", try h.eval("flex info .bar.b"));
+    try t.expectEqualStrings("-in .bar -align stretch -basis auto -grow 0 -margin {0 4 0 4} -order 0 -shrink 1", try h.eval("flex info .bar.c"));
+}
+
+test "flex: an explicit manager wins over the style of the parent" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {Frame.row { display: flex }}
+        \\frame .r; ztk::class .r add row; pack .r
+        \\frame .r.a -width 10 -height 10; frame .r.b -width 10 -height 10; frame .r.c -width 10 -height 10
+        \\place .r.c -x 0 -y 0
+    );
+    try t.expectEqualStrings(".r.a .r.b", try h.eval("update; flex slaves .r"));
+    try t.expectEqualStrings("place", try h.eval("winfo manager .r.c"));
+    // `flex forget` keeps a child out of the CSS items.
+    _ = try h.eval("flex forget .r.b");
+    try t.expectEqualStrings(".r.a", try h.eval("update; flex slaves .r"));
+    try t.expectEqualStrings("0", try h.eval("winfo ismapped .r.b"));
+    _ = try h.eval("flex .r.b");
+    try t.expectEqualStrings(".r.a .r.b", try h.eval("update; flex slaves .r"));
+    // pack becomes the manager of a container with CSS items only. The other items have no manager.
+    _ = try h.eval("frame .s; ztk::class .s add row; pack .s; frame .s.a; frame .s.b; update; pack .s.a");
+    try t.expectEqualStrings("pack", try h.eval("update; winfo manager .s.a"));
+    try t.expectEqualStrings("", try h.eval("winfo manager .s.b"));
+    try t.expectEqualStrings("pack", try h.eval("winfo manager .s.a"));
+    try t.expectEqualStrings("", try h.eval("flex slaves .s"));
+}
+
+test "flex: a style change adds and releases the items" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    Frame.grid { display: flex; flex-flow: row wrap; gap: 4px 6px; align-content: flex-start; }
+        \\    Frame.col { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+        \\}
+        \\frame .g; place .g -x 0 -y 0 -width 100 -height 100
+        \\for {set i 0} {$i < 3} {incr i} { frame .g.$i -width 40 -height 20 }
+        \\update
+    );
+    try t.expectEqualStrings("", try h.eval("winfo manager .g.0"));
+    _ = try h.eval("ztk::class .g add grid");
+    try t.expectEqualStrings("0 0 40 20", try geo(&h, ".g.0"));
+    try t.expectEqualStrings("46 0 40 20", try geo(&h, ".g.1"));
+    try t.expectEqualStrings("0 24 40 20", try geo(&h, ".g.2"));
+    _ = try h.eval("ztk::class .g set col");
+    // column-reverse with flex-end puts the group at the top, last item first.
+    try t.expectEqualStrings("0 40 100 20", try geo(&h, ".g.0"));
+    try t.expectEqualStrings("0 0 100 20", try geo(&h, ".g.2"));
+    _ = try h.eval("ztk::class .g set");
+    try t.expectEqualStrings("", try h.eval("update; winfo manager .g.0"));
+    try t.expectEqualStrings("0", try h.eval("winfo ismapped .g.0"));
+}
+
+test "flex: the CSS values parse and reject" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    Frame.a { flex: 2 3 10px; order: 2; width: 30px; max-height: 5px; margin-left: 7px; }
+        \\    Frame.b { flex: none; flex-basis: 12px; }
+        \\    Frame.c { flex: 3; flex-grow: -1; order: 1.5; align-self: baseline; }
+        \\    Frame.d { flex: auto; }
+        \\    Frame.box { display: flex; }
+        \\}
+        \\frame .p; ztk::class .p add box
+        \\foreach n {a b c d} { frame .p.$n; ztk::class .p.$n add $n }
+        \\update
+    );
+    try t.expectEqualStrings("-in .p -align auto -basis 10 -grow 2 -margin {0 0 0 7} -order 2 -shrink 3", try h.eval("flex info .p.a"));
+    try t.expectEqualStrings("-in .p -align auto -basis 12 -grow 0 -margin 0 -order 0 -shrink 0", try h.eval("flex info .p.b"));
+    try t.expectEqualStrings("-in .p -align auto -basis 0 -grow 3 -margin 0 -order 0 -shrink 1", try h.eval("flex info .p.c"));
+    try t.expectEqualStrings("-in .p -align auto -basis auto -grow 1 -margin 0 -order 0 -shrink 1", try h.eval("flex info .p.d"));
+}

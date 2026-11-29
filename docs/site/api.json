@@ -44,6 +44,7 @@
    "fconfigure",
    "fcopy",
    "file",
+   "flex",
    "flush",
    "focus",
    "font",
