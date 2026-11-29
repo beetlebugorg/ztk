@@ -61,7 +61,7 @@ const Event = event.Event;
 /// The commands of the main thread to the ztk thread.
 /// The commands from the main thread. `readCmds` takes each byte up to the
 /// last one, so a new command goes at the end.
-const Cmd = enum(u8) { start, resume_, pause, stop, destroy, adopt, focus_on, focus_off, window_created, window_destroyed, window_resized, redraw, input_created, input_destroyed, content_rect, config, low_memory, native };
+const Cmd = enum(u8) { start, resume_, pause, stop, destroy, adopt, focus_on, focus_off, window_created, window_destroyed, window_resized, redraw, input_created, input_destroyed, content_rect, config, low_memory, native, query };
 
 const ident_cmd = 1;
 const ident_input = 2;
@@ -144,6 +144,10 @@ pub const Android = struct {
     /// The request of `ztk::android::_view` that waits for the main
     /// thread, under `mutex`.
     view_req: ?*ViewReq = null,
+    /// The answer function of the script (`Platform.nativeQuery`), and the
+    /// question of a view from the main thread that waits, under `mutex`.
+    query_fn: ?plat.NativeQuery = null,
+    query_req: ?*QueryReq = null,
     /// The events of the views from the main thread, under `mutex`.
     native_events: std.ArrayListUnmanaged(NativeEv) = .empty,
     /// The soft keyboard that the core wants: shown or hidden. Under `mutex`.
@@ -553,6 +557,7 @@ pub const Android = struct {
                 } });
             },
             .low_memory => s.push(.{ .lifecycle = .{ .state = .low_memory } }),
+            .query => s.runQuery(),
             .native => {
                 s.mutex.lockUncancelable(s.io);
                 const evs = s.native_events.toOwnedSlice(s.gpa) catch &.{};
@@ -570,7 +575,7 @@ pub const Android = struct {
             if (std.c.poll(&fds, 1, 0) <= 0) return;
             const n = std.c.read(s.pipe[0], &buf, buf.len);
             if (n <= 0) return;
-            for (buf[0..@intCast(n)]) |b| if (b <= @backingInt(Cmd.native)) s.doCmd(@fromBackingInt(b));
+            for (buf[0..@intCast(n)]) |b| if (b <= @backingInt(Cmd.query)) s.doCmd(@fromBackingInt(b));
         }
     }
 
@@ -657,6 +662,7 @@ pub const Android = struct {
         .setOrientation = vSetOrientation,
         .setWindowDark = vSetWindowDark,
         .native = vNative,
+        .nativeQuery = vNativeQuery,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
     };
@@ -959,6 +965,82 @@ pub const Android = struct {
         taken: bool = false,
     };
 
+    /// A question of a view from the main thread to the script on the ztk
+    /// thread. The ztk thread fills `out` and `ok` and sets `done`.
+    const QueryReq = struct {
+        handle: u32,
+        args: []const []const u8,
+        out: std.ArrayListUnmanaged(u8) = .empty,
+        ok: bool = false,
+        done: bool = false,
+        taken: bool = false,
+    };
+
+    /// `Platform.nativeQuery`: the answer function of the script, which
+    /// the views ask through the ztk thread.
+    fn vNativeQuery(ptr: *anyopaque, q: plat.NativeQuery) void {
+        const s = self(ptr);
+        s.query_fn = q;
+        s.views.asker = .{ .f = askScript, .ctx = s };
+    }
+
+    /// The main thread: asks the script a question of a view and waits.
+    /// While it waits it runs the requests of the views that the script
+    /// makes in its answer (the cell of a row), or both threads would wait.
+    fn askScript(ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+        const s: *Android = @ptrCast(@alignCast(ctx));
+        if (s.query_fn == null) return false;
+        var req: QueryReq = .{ .handle = handle, .args = args };
+        defer req.out.deinit(s.gpa);
+        s.mutex.lockUncancelable(s.io);
+        if (!s.running) {
+            s.mutex.unlock(s.io);
+            return false;
+        }
+        s.query_req = &req;
+        // The ztk thread can wait on the condition for a request of this
+        // thread: it wakes and answers there.
+        s.cond.broadcast(s.io);
+        s.mutex.unlock(s.io);
+        const b = [1]u8{@backingInt(Cmd.query)};
+        _ = std.c.write(s.pipe[1], &b, 1);
+        s.mutex.lockUncancelable(s.io);
+        while (!req.done) {
+            if (s.view_req) |r| if (!r.taken) {
+                s.mutex.unlock(s.io);
+                s.runViewRequest();
+                s.mutex.lockUncancelable(s.io);
+                continue;
+            };
+            s.cond.waitUncancelable(s.io, &s.mutex);
+        }
+        s.mutex.unlock(s.io);
+        out.appendSlice(gpa, req.out.items) catch return false;
+        return req.ok;
+    }
+
+    /// The ztk thread: answers the question that waits, if any.
+    fn runQuery(s: *Android) void {
+        s.mutex.lockUncancelable(s.io);
+        const req = s.query_req;
+        if (req) |r| {
+            if (r.taken) {
+                s.mutex.unlock(s.io);
+                return;
+            }
+            r.taken = true;
+        }
+        s.mutex.unlock(s.io);
+        const r = req orelse return;
+        const q = s.query_fn.?;
+        r.ok = q.f(q.ctx, s.gpa, r.handle, r.args, &r.out);
+        s.mutex.lockUncancelable(s.io);
+        r.done = true;
+        if (s.query_req == r) s.query_req = null;
+        s.cond.broadcast(s.io);
+        s.mutex.unlock(s.io);
+    }
+
     /// An event of a native view, from the main thread to the ztk thread.
     const NativeEv = struct { handle: u32, kind: @import("../base/event.zig").NativeEvent };
 
@@ -974,12 +1056,25 @@ pub const Android = struct {
         defer req.out.deinit(s.gpa);
         s.mutex.lockUncancelable(s.io);
         s.view_req = &req;
+        // The main thread can wait on the condition for an answer of this
+        // thread: it wakes and runs the request there.
+        s.cond.broadcast(s.io);
         s.ui_want |= ui_views;
         s.mutex.unlock(s.io);
         const b = [1]u8{1};
         _ = std.c.write(s.ui_pipe[1], &b, 1);
         s.mutex.lockUncancelable(s.io);
-        while (!req.done) s.cond.waitUncancelable(s.io, &s.mutex);
+        while (!req.done) {
+            // The main thread can ask this thread a question while it runs
+            // the request (a list asks for its rows): answer it here.
+            if (s.query_req) |q| if (!q.taken) {
+                s.mutex.unlock(s.io);
+                s.runQuery();
+                s.mutex.lockUncancelable(s.io);
+                continue;
+            };
+            s.cond.waitUncancelable(s.io, &s.mutex);
+        }
         s.mutex.unlock(s.io);
         out.appendSlice(gpa, req.out.items) catch return false;
         return req.ok;
@@ -1008,7 +1103,8 @@ pub const Android = struct {
         }
         s.mutex.lockUncancelable(s.io);
         r.done = true;
-        s.view_req = null;
+        // A request of the answer to a question can come during this one.
+        if (s.view_req == r) s.view_req = null;
         s.cond.broadcast(s.io);
         s.mutex.unlock(s.io);
     }

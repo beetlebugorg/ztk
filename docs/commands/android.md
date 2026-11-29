@@ -15,7 +15,7 @@ The pictures show [`examples/android-settings.tcl`](../../examples/android-setti
 ## The model
 
 - A **screen** (`ztk::android::Screen`) is one page of the app. It has a column of views inside the margins of the screen, and the column scrolls when it is longer than the screen. A script makes a screen with `new`, or writes a subclass with the views and the methods of its page.
-- A **navigation stack** (`ztk::android::NavigationStack`) shows one screen at a time, with the title of the screen in a toolbar at the top and a back arrow. `push` shows a screen, and the arrow, Back, or `pop` goes back.
+- A **navigation stack** (`ztk::android::NavigationStack`) shows one screen at a time, with the title of the screen in a toolbar at the top and a back arrow. `push` shows a screen, and the arrow, Back, or `pop` goes back. The screen that leaves runs its method `closed` and is destroyed.
 - A **control** (`ztk::android::Label`, `Button`, `Switch`, `TextField`, and `Stack`) is an object with options, as a Tk widget: `configure`, `cget`, and `-command`. `add` on a screen or a stack makes a control and puts it in.
 - `ztk::android::app root` shows a screen or a navigation stack over the Tk window of the app.
 
@@ -57,12 +57,12 @@ Makes a navigation stack with the screen `ROOT` at the bottom: a `Toolbar` with 
 
 | Option | Type | Default | What it does |
 |---|---|---|---|
-| `-largeTitles` | boolean | 1 | Android has no large title, so the option keeps its value and changes nothing. It is here for a script of iOS. |
+| `-largeTitles` | boolean | 1 | Android has no large title, so the option keeps its value with no effect. It is here for a script of iOS. |
 
 | Method | Result | What it does |
 |---|---|---|
 | `push SCREEN` | empty | Shows `SCREEN` on top. |
-| `pop` | empty | Goes back to the screen under the top one. The screen stays until a script destroys it. |
+| `pop` | empty | Goes back to the screen under the top one. The top screen runs its method `closed` and is destroyed, as after Back or a tap on the arrow. |
 | `screens` | list | The screens of the stack and of each `push`, the root first. |
 | `configure`, `cget` | | As for each object, below. |
 
@@ -91,6 +91,7 @@ Makes a screen: a `ScrollView` with a column of views (`LinearLayout`). The colu
 | `push SCREEN` | empty | Shows `SCREEN` on the navigation stack of this screen. |
 | `pop` | empty | Goes back to the screen under this one. |
 | `navigationStack` | object | The navigation stack of the screen, or an empty string. |
+| `closed` | empty | Runs when the screen leaves its navigation stack, before the screen is destroyed. The method of `Screen` is empty, and a subclass overrides it, for example to save what the user typed. |
 
 A subclass makes its views in its constructor and has a method for each action:
 
@@ -117,6 +118,134 @@ ztk::android::app root [ztk::android::NavigationStack new [Counter new]]
 | `bad kind "KIND": must be button, label, stack, switch, or textfield` | `add` has another kind. |
 | `the screen is not on a navigation stack` | `push` or `pop` on a screen of no stack. |
 
+## ztk::android::ListScreen
+
+```tcl
+ztk::android::ListScreen new ?-title TEXT? ?-style STYLE?
+```
+
+| Light | Dark |
+|---|---|
+| ![A list screen of Android with the title Fruit in the toolbar, the section Orchard with Apples, Pears, and Plums, and the section Berries with Cherries and Figs. Each row has a chevron](../site/shots/android-native-list-light.png) | ![The same list in the dark mode of Android](../site/shots/android-native-list-dark.png) |
+
+The pictures show [`examples/android-list.tcl`](../../examples/android-list.tcl), the example below with a long tap that deletes a row after an alert, with `ztk --android examples/android-list.tcl`.
+
+Makes a screen of rows in sections (`ListView`). The rows scroll, and Android asks the data source only for the rows on the screen. A list screen goes on a navigation stack as a screen does, and it has the methods `push`, `pop`, `navigationStack`, and `closed` of a screen.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-title` | text | empty | The title in the toolbar. |
+| `-style` | `insetGrouped`, `grouped`, `plain` | `insetGrouped` | The look of the sections on iOS. A list of Android has one look, so each value gives the same list. Only `new` sets it. |
+
+A subclass overrides the methods of its data source. Android calls each one when it needs the answer, and the answer goes back at once:
+
+| Method | Result | What it does |
+|---|---|---|
+| `sections` | integer | The number of sections. The default is 1. |
+| `rows SECTION` | integer | The number of rows of a section, from 0. The default is 0. |
+| `title SECTION` | text | The title over a section, in small text. The default is an empty string: no title. |
+| `cell SECTION ROW CELL` | | Fills a row with `$CELL configure`. |
+| `select SECTION ROW` | | Runs at a tap on a row. |
+| `actions SECTION ROW` | list | The actions of a row: a list of `{LABEL ?STYLE?}`, where `STYLE` is `normal` or `destructive`. A long tap on the row shows them in a menu. The default is an empty list: a long tap shows no menu. |
+| `swiped SECTION ROW LABEL` | | Runs at a tap on an action of the menu, with its label. |
+
+| Light | Dark |
+|---|---|
+| ![The menu of a long tap on the row Plums, with the action Delete, over the list](../site/shots/android-native-actions-light.png) | ![The same menu in the dark mode of Android](../site/shots/android-native-actions-dark.png) |
+
+The other methods:
+
+| Method | Result | What it does |
+|---|---|---|
+| `reload` | empty | Asks the data source again for each row, after a change of the data. |
+| `invoke SECTION ROW` | empty | Runs `select`, as a tap on the row does. |
+| `invokeAction SECTION ROW INDEX` | empty | Runs `swiped` for the action `INDEX` of `actions`, as a tap on it in the menu does. |
+
+`CELL` is one object for each list: each call of `cell` changes the row of that call, so the method sets each option that the row shows. These are the options of `$CELL configure`:
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-text` | text | empty | The main text of the row. |
+| `-detail` | text | empty | A second line of smaller text in a secondary color. |
+| `-symbol` | name | none | A symbol of SF Symbols on iOS. Android has no image of that name, so the option has no effect. |
+| `-accessory` | `none`, `disclosure`, `checkmark`, `detail` | `none` | The mark at the end of the row: `disclosure` (a chevron) for a row that opens a screen, `checkmark` for a chosen row, `detail` for a row with more information. |
+| `-indent` | integer | 0 | The level of indent, as in an outline: 16 dp for each level. |
+
+An error in a method of the data source goes to `bgerror`, and the list uses the default of the method.
+
+```tcl
+oo::class create Fruit {
+    superclass ztk::android::ListScreen
+    variable names
+    constructor {} {
+        set names {{Apples Pears Plums} {Cherries Figs}}
+        next -title Fruit
+    }
+    method sections {} { llength $names }
+    method rows {section} { llength [lindex $names $section] }
+    method title {section} { lindex {Orchard Berries} $section }
+    method cell {section row cell} {
+        $cell configure -text [lindex $names $section $row] -accessory disclosure
+    }
+    method select {section row} {
+        set name [lindex $names $section $row]
+        set detail [ztk::android::Screen new -title $name]
+        $detail add label -text "$name are in season."
+        my push $detail
+    }
+}
+ztk::android::app root [ztk::android::NavigationStack new [Fruit new]]
+```
+
+| Error | When |
+|---|---|
+| `-style of a list is set by new only` | `configure -style` after `new`. |
+| `bad style "STYLE": must be grouped, insetGrouped, or plain` | `-style` has another value. |
+| `unknown option "-OPTION": must be -accessory, -detail, -indent, -symbol, or -text` | `$CELL configure` has another option. |
+| `no cell to change: change a cell in the method cell of the list` | The cell object is used outside of the method `cell`. |
+
+## ztk::android::alert
+
+```tcl
+ztk::android::alert ?-title TEXT? ?-message TEXT? ?-style alert|sheet? ?-buttons LIST? ?-command SCRIPT?
+```
+
+Shows an alert (`AlertDialog`) over the window and gives its object at once. A tap on a button closes the alert, runs `-command` with the label of the button appended, and destroys the object. The alert shows over native screens and over the Tk window of the app.
+
+| Light | Dark |
+|---|---|
+| ![An alert of Android over the Fruit list: the title Delete Plums?, the message Plums leave the list., and the buttons Cancel and Delete in red](../site/shots/android-native-alert-light.png) | ![The same alert in the dark mode of Android](../site/shots/android-native-alert-dark.png) |
+
+The pictures show the alert of the long tap of [`examples/android-list.tcl`](../../examples/android-list.tcl).
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-title` | text | empty | The title. |
+| `-message` | text | empty | The text under the title. An action sheet, and an alert of more than two buttons besides cancel, show their buttons as a list in place of the message. |
+| `-style` | `alert`, `sheet` | `alert` | `alert` shows the buttons along the bottom of the dialog: the cancel button on the left and the last button on the right. `sheet` shows the buttons as a list of choices, with the cancel button under them. |
+| `-buttons` | list | `{OK}` | The buttons, each one `{LABEL ?STYLE?}`. `STYLE` is `default`, `cancel`, or `destructive` (red, along the bottom). |
+| `-command` | script | empty | Runs at a tap on a button, with the label of the button appended. |
+
+A tap out of the alert does not close it: the script gets a button each time.
+
+| Method | Result | What it does |
+|---|---|---|
+| `buttons` | list | The labels of the buttons, in their order. |
+| `invoke INDEX` | empty | Closes the alert and runs `-command`, as a tap on the button `INDEX` does. |
+
+```tcl
+ztk::android::alert -title "Delete Plums?" -message "Plums leave the list." \
+    -buttons {{Cancel cancel} {Delete destructive}} \
+    -command {apply {{label} {if {$label eq "Delete"} {puts deleted}}}}
+```
+
+| Error | When |
+|---|---|
+| `unknown option "-OPTION": must be -buttons, -command, -message, -style, or -title` | Another option. |
+| `bad style "STYLE": must be alert or sheet` | `-style` has another value. |
+| `bad button style "STYLE": must be cancel, default, or destructive` | A button has another style. |
+| `an alert needs a button` | `-buttons` is an empty list. |
+
 ## The options and methods of each object
 
 Each object of `ztk::android` has these methods:
@@ -135,7 +264,7 @@ Each control (each object but a screen and a navigation stack) has these options
 |---|---|---|---|
 | `-hidden` | boolean | 0 | 1 hides the view, and its column or row closes the gap. |
 | `-accessibilityLabel` | text | empty | The name that TalkBack reads (the content description of the view). Set it for a control with no text. |
-| `-accessibilityHint` | text | empty | Android has no hint for a view, so the option keeps its value and changes nothing. TalkBack reads the `-placeholder` of a text field. |
+| `-accessibilityHint` | text | empty | Android has no hint for a view, so the option keeps its value with no effect. TalkBack reads the `-placeholder` of a text field. |
 
 | Error | When |
 |---|---|
@@ -270,8 +399,7 @@ $row add switch -on 1 -command {apply {{sw} {puts [$sw cget -on]}}}
 
 These parts come in later steps of [the design](https://github.com/beetlebugorg/ztk/blob/main/docs/dev/native-mobile-ui.md):
 
-- Lists with many rows, swipe actions, tabs, alerts, sheets, and a Tk canvas inside a screen. The classes `ListScreen`, `Cell`, and `Alert` and the command `alert` of `ztk::ios` are in `ztk::android` too, and on Android they give an error of the request, such as `bad kind "list"`, until the backend of Android has them.
-- An event when Back or the arrow pops a screen. A popped screen stays until a script destroys it.
+- Tabs, sheets with a screen, and a Tk canvas inside a screen.
 - A push and a pop show the new screen with no slide.
 - When the system ends the activity and makes a new one in the same process, the window of the views goes with the old activity. Show the root again in `<<AppForeground>>`.
 - A change of the dark mode while a native root shows changes the views at the next start of the app: Android gives a view the colors of the theme when it makes the view.

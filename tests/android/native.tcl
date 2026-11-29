@@ -146,12 +146,125 @@ check doc-stack-views {llength [$row views]} 2
 $counter destroy
 check doc-counter-freed {info object isa object $wifi} 0
 
-# A detail screen on the stack.
-set detail [ztk::android::Screen new -title "Plums"]
-$detail add label -text "A plum is a stone fruit. The fruit of this list is ripe in late summer." -color secondaryLabel
-$detail add button -text "Back" -style tinted -command [list $detail pop]
+# A list screen: the data source is a subclass.
+oo::class create Fruit {
+    superclass ztk::android::ListScreen
+    variable asked
+    constructor {} {
+        set asked {}
+        next -title Fruit -style insetGrouped
+    }
+    method sections {} { return 2 }
+    method rows {section} { expr {$section == 0 ? 3 : 2} }
+    method title {section} { lindex {Orchard Berries} $section }
+    method cell {section row cell} {
+        set name [lindex {{Apples Pears Plums} {Cherries Figs}} $section $row]
+        lappend asked $name
+        $cell configure -text $name -detail "Row $row" -accessory disclosure -indent [expr {$section}] -symbol leaf
+    }
+    method select {section row} { set ::picked [list $section $row] }
+    method actions {section row} { list {Delete destructive} Flag }
+    method swiped {section row label} { set ::swiped [list $section $row $label] }
+    method asked {} { return $asked }
+}
+set fruit [Fruit new]
+check list-style {$fruit cget -style} insetGrouped
+checkError list-style-ro {$fruit configure -style plain} {-style of a list is set by new only}
+checkError list-add {$fruit add label} {unknown method "add": *}
+$fruit invoke 1 0
+check list-select {set ::picked} {1 0}
+checkError cell-outside {ztk::android::_view cell [$fruit _handle] text x} {no cell to change: *}
+checkError list-bad-style {ztk::android::ListScreen new -style fancy} {bad style "fancy": *}
+check swipe-count {ztk::android::_view swipeactions [$fruit _handle] 0 1} 2
+$fruit invokeAction 0 1 0
+check swipe-delete {set ::swiped} {0 1 Delete}
+$fruit invokeAction 1 0 1
+check swipe-flag {set ::swiped} {1 0 Flag}
+set plainList [ztk::android::ListScreen new]
+check swipe-none {ztk::android::_view swipeactions [$plainList _handle] 0 0} 0
+$plainList destroy
+
+# The errors of an alert.
+checkError alert-option {ztk::android::alert -colour red} {unknown option "-colour": must be *}
+checkError alert-style {ztk::android::alert -style popup} {bad style "popup": must be alert or sheet}
+checkError alert-nobutton {ztk::android::alert -buttons {}} {an alert needs a button}
+checkError alert-button-style {ztk::android::alert -buttons {{Go loud}}} {bad button style "loud": *}
+check alert-objects-freed {llength [info class instances ztk::android::Alert]} 0
+set closedLog {}
+
+# The example of ListScreen in docs/commands/android.md, with select.
+oo::class create DocFruit {
+    superclass ztk::android::ListScreen
+    variable names
+    constructor {} {
+        set names {{Apples Pears Plums} {Cherries Figs}}
+        next -title Fruit
+    }
+    method sections {} { llength $names }
+    method rows {section} { llength [lindex $names $section] }
+    method title {section} { lindex {Orchard Berries} $section }
+    method cell {section row cell} {
+        $cell configure -text [lindex $names $section $row] -symbol leaf -accessory disclosure
+    }
+    method select {section row} {
+        set name [lindex $names $section $row]
+        set detail [ztk::android::Screen new -title $name]
+        $detail add label -text "$name are in season."
+        my push $detail
+    }
+}
+set docFruit [DocFruit new]
+set docNav [ztk::android::NavigationStack new $docFruit]
+check doc-list-sections {$docFruit sections} 2
+$docFruit invoke 1 1
+check doc-list-push {llength [$docNav screens]} 2
+check doc-list-detail {[lindex [$docNav screens] 1] cget -title} Figs
+$docNav destroy
+check doc-list-freed {info object isa object $docFruit} 0
+
+# A detail screen on the stack. It leaves the stack with pop: its method
+# closed runs, and it is destroyed.
+oo::class create Detail {
+    superclass ztk::android::Screen
+    method closed {} { lappend ::closedLog [self] }
+}
+set detail [Detail new -title "Plums"]
+$detail add label -text "A plum is a stone fruit." -color secondaryLabel
 $s push $detail
 check screens {llength [$nav screens]} 2
-
-say "done $failures failures"
-say ready
+after 1500 {
+    $detail pop
+    after 1500 {
+        check closed {expr {$::closedLog eq [list $detail]}} 1
+        check closed-destroyed {info object isa object $detail} 0
+        check screens-after-close {llength [$nav screens]} 1
+        # A long column scrolls: 30 labels on the root screen.
+        for {set i 1} {$i <= 30} {incr i} { $s add label -text "Line $i" }
+        $s push $fruit
+        after 1500 {
+            check list-cells {expr {[llength [$fruit asked]] >= 5}} 1
+            check list-first {lindex [$fruit asked] 0} Apples
+            # An alert over the list: a tap on Delete runs -command.
+            set ::alert [ztk::android::alert -title "Delete Plums?" -message "The fruit leaves the list." \
+                -buttons {{Cancel cancel} {Delete destructive}} -command {apply {{label} {set ::alertPicked $label}}}]
+            check alert-buttons {$::alert buttons} {Cancel Delete}
+            after 1500 {
+                $::alert invoke 1
+                check alert-picked {set ::alertPicked} Delete
+                check alert-destroyed {info object isa object $::alert} 0
+                # The example of ztk::android::alert in docs/commands/android.md.
+                set doc [ztk::android::alert -title "Delete Plums?" -message "Plums leave the list." \
+                    -buttons {{Cancel cancel} {Delete destructive}} \
+                    -command {apply {{label} {if {$label eq "Delete"} {set ::docAlert deleted}}}}]
+                $doc invoke 1
+                check doc-alert {set ::docAlert} deleted
+                # An action sheet, left on the screen for the picture.
+                ztk::android::alert -style sheet -title "Plums" -buttons {Share {Delete destructive} {Cancel cancel}}
+                after 1500 {
+                    say "done $failures failures"
+                    say ready
+                }
+            }
+        }
+    }
+}

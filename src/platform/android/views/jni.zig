@@ -227,6 +227,22 @@ pub const J = struct {
         return if (j.failed()) 0 else v;
     }
 
+    /// A `CharSequence[]` of the texts, such as the items of a dialog.
+    pub fn stringArray(j: J, gpa: std.mem.Allocator, texts: []const []const u8) Obj {
+        const cls = j.class("java/lang/CharSequence");
+        defer j.drop(cls);
+        if (cls == null) return null;
+        const arr = j.fun(*const fn (*a.JNIEnv, i32, Obj, Obj) callconv(.c) Obj, a.jni.NewObjectArray)(j.env, @intCast(texts.len), cls, null);
+        if (j.failed() or arr == null) return null;
+        for (texts, 0..) |t, i| {
+            const s = j.string(gpa, t);
+            defer j.drop(s);
+            j.fun(*const fn (*a.JNIEnv, Obj, i32, Obj) callconv(.c) void, a.jni.SetObjectArrayElement)(j.env, arr, @intCast(i), s);
+            if (j.failed()) return null;
+        }
+        return arr;
+    }
+
     /// Registers native methods on a class.
     pub fn register(j: J, cls: Obj, methods: []const Native) bool {
         const r = j.fun(*const fn (*a.JNIEnv, Obj, [*]const Native, i32) callconv(.c) i32, a.jni.RegisterNatives)(j.env, cls, methods.ptr, @intCast(methods.len));

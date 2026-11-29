@@ -58,6 +58,7 @@ const std = @import("std");
 const jni = @import("jni.zig");
 const event = @import("../../../base/event.zig");
 const What = @import("../../../bundle/dexztk.zig").What;
+const lists = @import("list.zig");
 
 const J = jni.J;
 const Obj = jni.Obj;
@@ -65,15 +66,22 @@ const Out = std.ArrayListUnmanaged(u8);
 
 pub const Kind = enum {
     screen,
+    list,
     navigation,
     label,
     button,
     @"switch",
     textfield,
     stack,
+    /// An alert or an action sheet (`list.zig`).
+    alert,
 
     pub fn isController(k: Kind) bool {
-        return k == .screen or k == .navigation;
+        return k == .screen or k == .list or k == .navigation;
+    }
+    /// A screen of a navigation stack: a screen or a list.
+    pub fn isScreen(k: Kind) bool {
+        return k == .screen or k == .list;
     }
     pub fn isControl(k: Kind) bool {
         return k == .button or k == .@"switch" or k == .textfield;
@@ -101,6 +109,17 @@ const Entry = struct {
     spacing: f32 = 8,
     vertical: bool = true,
     alignment: Align = .fill,
+    /// The state of a list or of an alert (`list.zig`).
+    list: ?*lists.List = null,
+    alert: ?*lists.Alert = null,
+};
+
+/// The answer of the script to a question of a view
+/// (`Platform.nativeQuery`), on the thread of ztk: `android.zig` runs it
+/// while the main thread waits.
+pub const Asker = struct {
+    f: *const fn (ctx: *anyopaque, gpa: std.mem.Allocator, handle: u32, args: []const []const u8, out: *Out) bool,
+    ctx: *anyopaque,
 };
 
 /// The receiver of the events of the views.
@@ -114,6 +133,7 @@ const usage = "wrong # args: should be \"ztk::android::_view new|set|get|add|pus
 /// The classes of `classes.dex`, from `registerNatives`.
 var listener_cls: Obj = null;
 var back_cls: Obj = null;
+var adapter_cls: Obj = null;
 /// The views of the process, for `fire`.
 var active: ?*Views = null;
 
@@ -131,9 +151,18 @@ pub const Views = struct {
     dialog: Obj = null,
     root: u32 = 0,
     back_cb: Obj = null,
+    /// The questions to the script, from `Platform.nativeQuery`.
+    asker: ?Asker = null,
 
     pub fn init(v: *Views) void {
         active = v;
+    }
+
+    /// Asks the script a question of the view `handle`, such as `{rows 0}`.
+    /// False when the script has no answer.
+    pub fn ask(v: *Views, handle: u32, args: []const []const u8, out: *Out) bool {
+        const q = v.asker orelse return false;
+        return q.f(q.ctx, v.gpa, handle, args, out);
     }
 
     pub fn deinit(v: *Views) void {
@@ -201,7 +230,7 @@ pub const Views = struct {
             if (args.len != 3) return error.Usage;
             if (e.kind != .navigation) return fail(gpa, out, "\"{s}\" is not a navigation stack", .{handle});
             const s = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
-            if (s.kind != .screen) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
+            if (!s.kind.isScreen()) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
             const h: u32 = @intCast(index(args[2]).? + 1);
             try e.screens.append(gpa, h);
             v.showTop(j, e);
@@ -223,27 +252,96 @@ pub const Views = struct {
             }
             return true;
         }
+        const h32: u32 = @intCast(index(handle).? + 1);
+        if (eql(op, "reload")) {
+            if (args.len != 2) return error.Usage;
+            const l = e.list orelse return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            j.call(l.adapter, "notifyDataSetChanged", "()V", &.{});
+            return true;
+        }
+        if (eql(op, "select")) {
+            if (args.len != 4) return error.Usage;
+            if (e.list == null) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            var reply: Out = .empty;
+            defer reply.deinit(gpa);
+            _ = v.ask(h32, &.{ "select", args[2], args[3] }, &reply);
+            return true;
+        }
+        if (eql(op, "swipeactions") or eql(op, "swipe")) {
+            const want: usize = if (eql(op, "swipe")) 5 else 4;
+            if (args.len != want) return error.Usage;
+            if (e.list == null) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            for (args[2..]) |a| _ = std.fmt.parseInt(i32, a, 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{a});
+            var reply: Out = .empty;
+            defer reply.deinit(gpa);
+            if (want == 5) {
+                _ = v.ask(h32, &.{ "swiped", args[2], args[3], args[4] }, &reply);
+                return true;
+            }
+            _ = v.ask(h32, &.{ "actions", args[2], args[3] }, &reply);
+            var labels: std.ArrayListUnmanaged([]const u8) = .empty;
+            defer labels.deinit(gpa);
+            try lists.actionLabels(gpa, reply.items, &labels);
+            try out.print(gpa, "{d}", .{labels.items.len});
+            return true;
+        }
+        if (eql(op, "cell")) {
+            if (args.len != 4) return error.Usage;
+            const l = e.list orelse return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            return lists.setCell(gpa, l, args[2], args[3], out);
+        }
+        if (eql(op, "button") or eql(op, "present") or eql(op, "press")) {
+            const al = e.alert orelse return fail(gpa, out, "\"{s}\" is not an alert", .{handle});
+            if (eql(op, "button")) {
+                if (args.len != 4) return error.Usage;
+                const bstyle = std.meta.stringToEnum(lists.ButtonStyle, args[3]) orelse return fail(gpa, out, "bad button style \"{s}\": must be cancel, default, or destructive", .{args[3]});
+                const label = try gpa.dupe(u8, args[2]);
+                errdefer gpa.free(label);
+                try al.labels.append(gpa, label);
+                try al.styles.append(gpa, bstyle);
+                return true;
+            }
+            if (eql(op, "present")) {
+                if (args.len != 2) return error.Usage;
+                return v.present(j, al, out);
+            }
+            if (args.len != 3) return error.Usage;
+            const i = std.fmt.parseInt(usize, args[2], 10) catch return fail(gpa, out, "expected integer but got \"{s}\"", .{args[2]});
+            if (al.dialog != null) j.call(al.dialog, "dismiss", "()V", &.{});
+            var reply: Out = .empty;
+            defer reply.deinit(gpa);
+            var num: [24]u8 = undefined;
+            _ = v.ask(h32, &.{ "button", std.fmt.bufPrint(&num, "{d}", .{i}) catch unreachable }, &reply);
+            return true;
+        }
         if (eql(op, "destroy")) {
             if (args.len != 2) return error.Usage;
             v.free(j, e);
             v.entries.items[index(handle).?] = null;
             return true;
         }
-        return fail(gpa, out, "bad request \"{s}\": must be add, destroy, get, new, pop, push, root, send, or set", .{op});
+        return fail(gpa, out, "bad request \"{s}\": must be add, button, cell, destroy, get, new, pop, present, press, push, reload, root, select, send, set, swipe, or swipeactions", .{op});
     }
 
-    /// `new KIND ?ROOT?`: makes a view and gives its handle.
+    /// `new KIND ?ROOT?`, `new list STYLE`, `new alert STYLE TITLE
+    /// MESSAGE`: makes a view and gives its handle.
     fn new(v: *Views, j: J, args: []const []const u8, out: *Out) error{ OutOfMemory, Usage }!bool {
         const gpa = v.gpa;
+        if (args.len >= 2 and eql(args[1], "alert")) return v.newAlert(args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be button, label, navigation, screen, stack, switch, or textfield", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, label, list, navigation, screen, stack, switch, or textfield", .{args[1]});
         var root: ?u32 = null;
         if (kind == .navigation) {
             if (args.len != 3) return fail(gpa, out, "a navigation stack needs its root screen", .{});
             const r = v.lookup(args[2]) orelse return noView(gpa, out, args[2]);
-            if (r.kind != .screen) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
+            if (!r.kind.isScreen()) return fail(gpa, out, "\"{s}\" is not a screen", .{args[2]});
             root = @intCast(index(args[2]).? + 1);
+        } else if (kind == .list) {
+            // The style of a table of iOS: a list of Android has one look.
+            if (args.len != 3) return error.Usage;
+            if (!eql(args[2], "grouped") and !eql(args[2], "insetGrouped") and !eql(args[2], "plain"))
+                return fail(gpa, out, "bad style \"{s}\": must be grouped, insetGrouped, or plain", .{args[2]});
         } else if (args.len != 2) return error.Usage;
         try v.entries.ensureUnusedCapacity(gpa, 1);
         const handle: u32 = @intCast(v.entries.items.len + 1);
@@ -338,6 +436,19 @@ pub const Views = struct {
                 e.obj = j.keep(l);
                 j.call(e.obj, "setOrientation", "(I)V", &.{.{ .i = 1 }});
             },
+            .list => {
+                if (adapter_cls == null) return null;
+                const lv = j.new("android/widget/ListView", ctx_sig, &c) orelse return null;
+                const st = v.gpa.create(lists.List) catch return null;
+                st.* = .{ .handle = handle, .adapter = j.keep(j.newOf(adapter_cls, "(J)V", &.{.{ .j = handle }})) };
+                e.obj = j.keep(lv);
+                e.list = st;
+                e.listener = j.keep(listenerFor(j, handle));
+                j.call(e.obj, "setAdapter", "(Landroid/widget/ListAdapter;)V", &.{.{ .l = st.adapter }});
+                j.call(e.obj, "setOnItemClickListener", "(Landroid/widget/AdapterView$OnItemClickListener;)V", &.{.{ .l = e.listener }});
+                j.call(e.obj, "setOnItemLongClickListener", "(Landroid/widget/AdapterView$OnItemLongClickListener;)V", &.{.{ .l = e.listener }});
+            },
+            .alert => return null,
         }
         if (kind.isControl()) {
             e.listener = j.keep(listenerFor(j, handle));
@@ -365,6 +476,226 @@ pub const Views = struct {
         for ([_]Obj{ e.obj, e.column, e.toolbar, e.host, e.listener }) |o| j.dropGlobal(o);
         e.screens.deinit(v.gpa);
         v.gpa.free(e.title);
+        if (e.list) |l| {
+            j.dropGlobal(l.adapter);
+            l.deinit(v.gpa);
+            v.gpa.destroy(l);
+        }
+        if (e.alert) |al| {
+            if (al.dialog != null) {
+                j.call(al.dialog, "dismiss", "()V", &.{});
+                j.dropGlobal(al.dialog);
+            }
+            al.deinit(v.gpa);
+            v.gpa.destroy(al);
+        }
+    }
+
+    // ---- Lists and alerts (list.zig) ----
+
+    /// `new alert STYLE TITLE MESSAGE`: an alert with no view yet; the
+    /// dialog comes at `present`.
+    fn newAlert(v: *Views, args: []const []const u8, out: *Out) error{ OutOfMemory, Usage }!bool {
+        const gpa = v.gpa;
+        if (args.len != 5) return error.Usage;
+        const sheet = if (eql(args[2], "sheet")) true else if (eql(args[2], "alert")) false else return fail(gpa, out, "bad style \"{s}\": must be alert or sheet", .{args[2]});
+        try v.entries.ensureUnusedCapacity(gpa, 1);
+        const handle: u32 = @intCast(v.entries.items.len + 1);
+        const al = try gpa.create(lists.Alert);
+        errdefer gpa.destroy(al);
+        const title = try gpa.dupe(u8, args[3]);
+        errdefer gpa.free(title);
+        al.* = .{ .handle = handle, .sheet = sheet, .title = title, .message = try gpa.dupe(u8, args[4]) };
+        v.entries.appendAssumeCapacity(.{ .obj = null, .kind = .alert, .alert = al });
+        try out.print(gpa, "{d}", .{handle});
+        return true;
+    }
+
+    /// Shows an alert as an `AlertDialog` over the window of the views or
+    /// over the Tk window.
+    fn present(v: *Views, j: J, al: *lists.Alert, out: *Out) bool {
+        const gpa = v.gpa;
+        lists.layoutButtons(gpa, al) catch return fail(gpa, out, "out of memory", .{});
+        const b = j.new("android/app/AlertDialog$Builder", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+        if (b == null) return fail(gpa, out, "Android could not make the alert", .{});
+        const listener = listenerFor(j, al.handle);
+        const lsig = "(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;";
+        if (al.title.len > 0) {
+            const t = j.string(gpa, al.title);
+            _ = j.object(b, "setTitle", "(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;", &.{.{ .l = t }});
+        }
+        if (al.items.items.len > 0) {
+            var labels: std.ArrayListUnmanaged([]const u8) = .empty;
+            defer labels.deinit(gpa);
+            for (al.items.items) |i| labels.append(gpa, al.labels.items[i]) catch return fail(gpa, out, "out of memory", .{});
+            const arr = j.stringArray(gpa, labels.items);
+            _ = j.object(b, "setItems", "([Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;", &.{ .{ .l = arr }, .{ .l = listener } });
+        } else if (al.message.len > 0) {
+            const m = j.string(gpa, al.message);
+            _ = j.object(b, "setMessage", "(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;", &.{.{ .l = m }});
+        }
+        const buttons = [_]struct { ?usize, [*:0]const u8 }{
+            .{ al.positive, "setPositiveButton" },
+            .{ al.negative, "setNegativeButton" },
+            .{ al.neutral, "setNeutralButton" },
+        };
+        for (buttons) |bt| if (bt[0]) |i| {
+            const s = j.string(gpa, al.labels.items[i]);
+            _ = j.object(b, bt[1], lsig, &.{ .{ .l = s }, .{ .l = listener } });
+        };
+        // A tap out of the alert does not close it: the script waits for a button.
+        _ = j.object(b, "setCancelable", "(Z)Landroid/app/AlertDialog$Builder;", &.{.{ .i = 0 }});
+        const d = j.object(b, "create", "()Landroid/app/AlertDialog;", &.{});
+        if (d == null) return fail(gpa, out, "Android could not make the alert", .{});
+        al.dialog = j.keep(d);
+        j.call(al.dialog, "show", "()V", &.{});
+        // A destructive button is red (DialogInterface.BUTTON_POSITIVE -1, BUTTON_NEUTRAL -3).
+        const red = v.color(j, "systemRed") orelse 0;
+        for ([_]struct { ?usize, i32 }{ .{ al.positive, -1 }, .{ al.neutral, -3 } }) |bt| if (bt[0]) |i| {
+            if (al.styles.items[i] != .destructive) continue;
+            const button = j.object(al.dialog, "getButton", "(I)Landroid/widget/Button;", &.{.{ .i = bt[1] }});
+            j.call(button, "setTextColor", "(I)V", &.{.{ .i = red }});
+            j.drop(button);
+        };
+        return true;
+    }
+
+    /// A tap on a button of an alert: the script runs `button INDEX`.
+    fn alertClick(v: *Views, al: *lists.Alert, which: i64) void {
+        const i = al.buttonOf(which) orelse return;
+        var reply: Out = .empty;
+        defer reply.deinit(v.gpa);
+        var num: [24]u8 = undefined;
+        _ = v.ask(al.handle, &.{ "button", std.fmt.bufPrint(&num, "{d}", .{i}) catch unreachable }, &reply);
+    }
+
+    /// A tap on a row of a list: `select SECTION ROW`.
+    fn listSelect(v: *Views, l: *lists.List, position: i64) void {
+        const p = l.posAt(position) orelse return;
+        if (p.row < 0) return;
+        var reply: Out = .empty;
+        defer reply.deinit(v.gpa);
+        var b1: [16]u8 = undefined;
+        var b2: [16]u8 = undefined;
+        _ = v.ask(l.handle, &.{ "select", fmtInt(&b1, p.section), fmtInt(&b2, p.row) }, &reply);
+    }
+
+    /// A long tap on a row: a menu of its swipe actions, or false when it has none.
+    fn listActions(v: *Views, j: J, l: *lists.List, position: i64) bool {
+        const gpa = v.gpa;
+        const p = l.posAt(position) orelse return false;
+        if (p.row < 0) return false;
+        var reply: Out = .empty;
+        defer reply.deinit(gpa);
+        var b1: [16]u8 = undefined;
+        var b2: [16]u8 = undefined;
+        if (!v.ask(l.handle, &.{ "actions", fmtInt(&b1, p.section), fmtInt(&b2, p.row) }, &reply)) return false;
+        var labels: std.ArrayListUnmanaged([]const u8) = .empty;
+        defer labels.deinit(gpa);
+        lists.actionLabels(gpa, reply.items, &labels) catch return false;
+        if (labels.items.len == 0) return false;
+        l.menu = p;
+        const b = j.new("android/app/AlertDialog$Builder", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+        const arr = j.stringArray(gpa, labels.items);
+        _ = j.object(b, "setItems", "([Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;", &.{ .{ .l = arr }, .{ .l = listenerFor(j, l.handle) } });
+        _ = j.object(b, "show", "()Landroid/app/AlertDialog;", &.{});
+        return true;
+    }
+
+    /// A tap on an action of the menu of a row: `swiped SECTION ROW INDEX`.
+    fn listSwiped(v: *Views, l: *lists.List, which: i64) void {
+        if (which < 0 or l.menu.row < 0) return;
+        var reply: Out = .empty;
+        defer reply.deinit(v.gpa);
+        var b1: [16]u8 = undefined;
+        var b2: [16]u8 = undefined;
+        var b3: [16]u8 = undefined;
+        _ = v.ask(l.handle, &.{ "swiped", fmtInt(&b1, l.menu.section), fmtInt(&b2, l.menu.row), fmtInt(&b3, @intCast(which)) }, &reply);
+        l.menu = .{ .section = -1, .row = -1 };
+    }
+
+    /// `getCount` of the adapter: the rows of each section, and a row for
+    /// the title of each section with a title.
+    fn listCount(v: *Views, l: *lists.List) i32 {
+        const gpa = v.gpa;
+        l.rows.clearRetainingCapacity();
+        var reply: Out = .empty;
+        defer reply.deinit(gpa);
+        if (!v.ask(l.handle, &.{"sections"}, &reply)) return 0;
+        const n = lists.answerInt(reply.items, 0, 1000);
+        var s: i32 = 0;
+        while (s < n) : (s += 1) {
+            var b: [16]u8 = undefined;
+            reply.clearRetainingCapacity();
+            _ = v.ask(l.handle, &.{ "title", fmtInt(&b, s) }, &reply);
+            if (reply.items.len > 0) l.rows.append(gpa, .{ .section = s, .row = -1 }) catch return 0;
+            reply.clearRetainingCapacity();
+            _ = v.ask(l.handle, &.{ "rows", fmtInt(&b, s) }, &reply);
+            const m = lists.answerInt(reply.items, 0, 100000);
+            var r: i32 = 0;
+            while (r < m) : (r += 1) l.rows.append(gpa, .{ .section = s, .row = r }) catch return 0;
+        }
+        return @intCast(l.rows.items.len);
+    }
+
+    /// `getView` of the adapter: the view of the title of a section, or of a
+    /// row that the script fills in its method `cell`.
+    fn listView(v: *Views, j: J, l: *lists.List, position: i64) Obj {
+        const gpa = v.gpa;
+        const p = l.posAt(position) orelse return null;
+        var b1: [16]u8 = undefined;
+        var b2: [16]u8 = undefined;
+        if (p.row < 0) {
+            var title: Out = .empty;
+            defer title.deinit(gpa);
+            _ = v.ask(l.handle, &.{ "title", fmtInt(&b1, p.section) }, &title);
+            const t = v.textView(j, title.items, "subheadline", "secondaryLabel");
+            const m = v.dp(16);
+            j.call(t, "setPadding", "(IIII)V", &.{ .{ .i = m }, .{ .i = m }, .{ .i = m }, .{ .i = v.dp(6) } });
+            return t;
+        }
+        l.text.clearRetainingCapacity();
+        l.detail.clearRetainingCapacity();
+        l.indent = 0;
+        l.accessory = .none;
+        l.filling = true;
+        var reply: Out = .empty;
+        defer reply.deinit(gpa);
+        _ = v.ask(l.handle, &.{ "cell", fmtInt(&b1, p.section), fmtInt(&b2, p.row) }, &reply);
+        l.filling = false;
+        const ctx_sig = "(Landroid/content/Context;)V";
+        const row = j.new("android/widget/LinearLayout", ctx_sig, &.{.{ .l = v.activity }});
+        // Gravity.CENTER_VERTICAL 16.
+        j.call(row, "setGravity", "(I)V", &.{.{ .i = 16 }});
+        j.call(row, "setMinimumHeight", "(I)V", &.{.{ .i = v.dp(56) }});
+        j.call(row, "setPadding", "(IIII)V", &.{ .{ .i = v.dp(16 + 16 * @as(f32, @floatFromInt(l.indent))) }, .{ .i = v.dp(8) }, .{ .i = v.dp(16) }, .{ .i = v.dp(8) } });
+        const col = j.new("android/widget/LinearLayout", ctx_sig, &.{.{ .l = v.activity }});
+        j.call(col, "setOrientation", "(I)V", &.{.{ .i = 1 }});
+        addWith(j, col, v.textView(j, l.text.items, "body", "label"), -1, -2);
+        if (l.detail.items.len > 0) addWith(j, col, v.textView(j, l.detail.items, "subheadline", "secondaryLabel"), -1, -2);
+        const lp = j.new("android/widget/LinearLayout$LayoutParams", "(IIF)V", &.{ .{ .i = 0 }, .{ .i = -2 }, .{ .i = @bitCast(@as(f32, 1)) } });
+        j.call(row, "addView", "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V", &.{ .{ .l = col }, .{ .l = lp } });
+        const mark: ?struct { []const u8, []const u8 } = switch (l.accessory) {
+            .none => null,
+            .disclosure => .{ "\u{203a}", "secondaryLabel" },
+            .checkmark => .{ "\u{2713}", "tint" },
+            .detail => .{ "\u{24d8}", "tint" },
+        };
+        if (mark) |mk| {
+            const t = v.textView(j, mk[0], "title3", mk[1]);
+            addWith(j, row, t, -2, -2);
+        }
+        return row;
+    }
+
+    /// A `TextView` with a text, a text style, and a color.
+    fn textView(v: *Views, j: J, text: []const u8, font: []const u8, color_name: []const u8) Obj {
+        const t = j.new("android/widget/TextView", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
+        if (t == null) return null;
+        _ = setText(j, v.gpa, t, text);
+        v.setFont(j, t, font);
+        _ = v.setColor(j, t, color_name);
+        return t;
     }
 
     /// Puts `child` at the end of `into`, the column of a screen or a
@@ -434,10 +765,13 @@ pub const Views = struct {
         j.call(nav.toolbar, "setNavigationIcon", "(Landroid/graphics/drawable/Drawable;)V", &.{.{ .l = arrow }});
     }
 
+    /// Shows the screen under the top one. The top screen gets the event
+    /// `closed`: its method closed runs, and the script destroys it.
     fn pop(v: *Views, j: J, nav: *Entry) void {
         if (nav.screens.items.len <= 1) return;
-        _ = nav.screens.pop();
+        const gone = nav.screens.pop().?;
         v.showTop(j, nav);
+        v.sink.f(v.sink.ctx, gone, .closed);
     }
 
     /// Back of the root: a navigation stack pops while it can; at its root
@@ -464,7 +798,7 @@ pub const Views = struct {
             v.dialog = j.keep(d);
             // No title area: a stack has its own toolbar (Window.FEATURE_NO_TITLE 1).
             _ = j.boolean(v.dialog, "requestWindowFeature", "(I)Z", &.{.{ .i = 1 }});
-            // Back reaches the callback, and a tap out of the views does nothing.
+            // Back reaches the callback, and a tap out of the views closes no window.
             j.call(v.dialog, "setCancelable", "(Z)V", &.{.{ .i = @intFromBool(back_cls == null) }});
             const win = j.object(v.dialog, "getWindow", "()Landroid/view/Window;", &.{});
             defer j.drop(win);
@@ -571,7 +905,7 @@ pub const Views = struct {
             return true;
         }
         switch (e.kind) {
-            .screen => if (eql(prop, "title")) {
+            .screen, .list => if (eql(prop, "title")) {
                 const t = gpa.dupe(u8, value) catch return fail(gpa, out, "out of memory", .{});
                 gpa.free(e.title);
                 e.title = t;
@@ -661,6 +995,7 @@ pub const Views = struct {
                     return true;
                 }
             },
+            .alert => {},
         }
         return fail(gpa, out, "unknown property \"{s}\" of a {s}", .{ prop, @tagName(e.kind) });
     }
@@ -668,7 +1003,7 @@ pub const Views = struct {
     fn get(v: *Views, j: J, e: *Entry, prop: []const u8, out: *Out) bool {
         const gpa = v.gpa;
         const o = e.obj;
-        if (e.kind == .screen and eql(prop, "title")) {
+        if (e.kind.isScreen() and eql(prop, "title")) {
             out.appendSlice(gpa, e.title) catch return false;
             return true;
         }
@@ -849,6 +1184,12 @@ pub fn registerNatives(j: J, activity: Obj) bool {
     }
     listener_cls = cls;
     if ((j.staticInt("android/os/Build$VERSION", "SDK_INT") orelse 0) >= 33) back_cls = loadClass(j, loader, "org.ztk.Back");
+    const ad = loadClass(j, loader, "org.ztk.Adapter");
+    const adapter_natives = [_]jni.Native{
+        .{ .name = "count", .sig = "(J)I", .f = @ptrCast(&adapterCount) },
+        .{ .name = "view", .sig = "(JILandroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;", .f = @ptrCast(&adapterView) },
+    };
+    if (ad != null and j.register(ad, &adapter_natives)) adapter_cls = ad else j.dropGlobal(ad);
     return true;
 }
 
@@ -893,6 +1234,23 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
     if (w == .back) {
         v.back(j, e);
         return true;
+    }
+    // A tap, a long tap, and a menu of a list; a button of an alert.
+    if (e.list) |l| switch (w) {
+        .item_click => {
+            v.listSelect(l, n);
+            return false;
+        },
+        .item_long_click => return v.listActions(j, l, n),
+        .dialog_click => {
+            v.listSwiped(l, n);
+            return false;
+        },
+        else => {},
+    };
+    if (e.alert) |al| {
+        if (w == .dialog_click) v.alertClick(al, n);
+        return false;
     }
     // The arrow of the toolbar of a navigation stack.
     if (e.kind == .navigation) {
@@ -950,4 +1308,29 @@ test "android views: the text styles and the button styles of iOS" {
     try std.testing.expectEqual(@as(?bool, true), parseBool("yes"));
     try std.testing.expectEqual(@as(?usize, 2), index("3"));
     try std.testing.expect(index("0") == null);
+}
+
+fn fmtInt(buf: []u8, n: i32) []const u8 {
+    return std.fmt.bufPrint(buf, "{d}", .{n}) catch "0";
+}
+
+// ---- The native methods of org.ztk.Adapter ----
+
+fn adapterCount(_: *@import("../../../sys/android.zig").JNIEnv, _: Obj, id: i64) callconv(.c) i32 {
+    const v = active orelse return 0;
+    if (id <= 0 or id > std.math.maxInt(u32)) return 0;
+    const e = v.entryOf(@intCast(id)) orelse return 0;
+    const l = e.list orelse return 0;
+    return v.listCount(l);
+}
+
+fn adapterView(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, id: i64, position: i32, _: Obj, _: Obj) callconv(.c) Obj {
+    const v = active orelse return null;
+    if (id <= 0 or id > std.math.maxInt(u32)) return null;
+    const e = v.entryOf(@intCast(id)) orelse return null;
+    const l = e.list orelse return null;
+    const view = v.listView(.{ .env = env }, l, position);
+    if (view != null) return view;
+    // A view of no row, so the list never gets null.
+    return (J{ .env = env }).new("android/view/View", "(Landroid/content/Context;)V", &.{.{ .l = v.activity }});
 }
