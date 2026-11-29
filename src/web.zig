@@ -295,6 +295,88 @@ export fn ztk_add_file(name_ptr: [*]const u8, name_len: usize, ptr: [*]const u8,
     return true;
 }
 
+// ---- Drops from the page ----
+//
+// The page turns the HTML drag events of the canvas into the phases of a
+// drop (`ztk_drag`, `ztk_drop`). A browser gives a dropped file as a name
+// and its bytes. `ztk_drop_file` keeps the bytes of each file, and
+// `ztk_drop` mounts them with `dnd.mountFiles` at `//zipfs:/drop/N`, so
+// `%D` has the paths of the mount and `ztk::dnd read` gives the bytes.
+
+const dnd = @import("dnd.zig");
+
+/// The files of the drop that comes, owned by gpa.
+var drop_files: std.ArrayListUnmanaged(ztcl.zipwrite.Entry) = .empty;
+var drop_bytes: usize = 0;
+/// The paths and the text of the last drop. They live until the next drop,
+/// after the poll that reads them.
+var drop_paths: []u8 = &.{};
+var drop_text: []u8 = &.{};
+const max_drop_text = 1 << 20;
+
+/// The kinds of data that the window accepts: 1 for files, 2 for text.
+export fn ztk_drop_types() u32 {
+    const t = head.drop_types;
+    return @as(u32, @intFromBool(t.files)) | @as(u32, @intFromBool(t.text)) << 1;
+}
+
+/// A drag over the canvas: phase 0 is enter, 1 is a motion, 2 is leave.
+export fn ztk_drag(phase: u8, x: f32, y: f32) void {
+    const win = app.window orelse return;
+    const p: @import("base/event.zig").DropPhase = switch (phase) {
+        0 => .enter,
+        1 => .over,
+        else => .leave,
+    };
+    head.dragAt(win, p, x, y, "", "");
+}
+
+/// Keeps one dropped file for `ztk_drop`. Gives false past the limits of
+/// `dnd.zig`, and the file is then not part of the drop.
+export fn ztk_drop_file(name_ptr: [*]const u8, name_len: usize, ptr: [*]const u8, len: usize) bool {
+    if (drop_files.items.len >= dnd.max_drop_files or len > dnd.max_file_bytes or drop_bytes + len > dnd.max_drop_bytes) return false;
+    const name = gpa.dupe(u8, name_ptr[0..name_len]) catch return false;
+    const data = gpa.dupe(u8, ptr[0..len]) catch {
+        gpa.free(name);
+        return false;
+    };
+    drop_files.append(gpa, .{ .name = name, .data = data }) catch {
+        gpa.free(name);
+        gpa.free(data);
+        return false;
+    };
+    drop_bytes += len;
+    return true;
+}
+
+/// Drops the files of `ztk_drop_file`, or else the text, at (x, y) of the
+/// canvas. Gives false when the drop has no data that the module keeps.
+export fn ztk_drop(x: f32, y: f32, text_ptr: [*]const u8, text_len: usize) bool {
+    const win = app.window orelse return false;
+    defer {
+        for (drop_files.items) |f| {
+            gpa.free(f.name);
+            gpa.free(f.data);
+        }
+        drop_files.clearRetainingCapacity();
+        drop_bytes = 0;
+    }
+    gpa.free(drop_paths);
+    drop_paths = &.{};
+    gpa.free(drop_text);
+    drop_text = &.{};
+    if (drop_files.items.len > 0) {
+        drop_paths = dnd.mountFiles(app, drop_files.items) catch return false;
+    }
+    if (text_len > 0 and text_len <= max_drop_text) drop_text = gpa.dupe(u8, text_ptr[0..text_len]) catch &.{};
+    if (drop_paths.len == 0 and drop_text.len == 0) {
+        head.dragAt(win, .leave, 0, 0, "", "");
+        return false;
+    }
+    head.dragAt(win, .drop, x, y, drop_paths, drop_text);
+    return true;
+}
+
 // ---- Popups ----
 
 /// The popup window `i`, in the order of their creation, or null.
