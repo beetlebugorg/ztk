@@ -4,8 +4,7 @@ These parts of Tk and ztk do not work on iOS, or work in a smaller form.
 
 ## The app
 
-- `--icon` has no iOS form. The app has the default icon of iOS.
-- `ztk bundle` writes a development app. An app for TestFlight or the App Store needs a distribution certificate, a distribution profile, and an icon.
+- `ztk bundle` writes a development app. An app for TestFlight or the App Store needs a distribution certificate and a distribution profile.
 - Native APIs of iOS, such as the location, the motion sensors, and notifications, are not available.
 
 ## Text and input

@@ -26,6 +26,7 @@
 const std = @import("std");
 const Io = std.Io;
 const png = @import("base/png.zig");
+const iosicon = @import("bundle/iosicon.zig");
 const peres = @import("peres.zig");
 const Image = @import("render/renderer.zig").Image;
 const ztcl = @import("ztcl");
@@ -52,7 +53,8 @@ pub const usage =
     \\  --id ID            the bundle identifier (default: org.ztk.NAME)
     \\  --version V        the version (default: 1.0)
     \\  --icon FILE.png    the icon, square, 1024 pixels or less (a Windows program: a
-    \\                    .ico, or a .png of 256 pixels or less)
+    \\                    .ico, or a .png of 256 pixels or less; an iOS app: 1024
+    \\                    pixels, put on white, compiled with actool of Xcode)
     \\  --allow CAPS       the capabilities of the app, as for ztk --allow
     \\  --tcl 8.6|9.1      the Tcl and Tk release of the app (default: 9.1)
     \\  --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
@@ -89,6 +91,8 @@ pub const Options = struct {
     id: []const u8,
     version: []const u8 = "1.0",
     menu_bar_only: bool = false,
+    /// The PNG of `--icon` of an iOS app (`bundle/iosicon.zig`).
+    ios_icon: ?[]const u8 = null,
 };
 
 /// The start of a program in a bundle: the main script and the root.
@@ -238,8 +242,9 @@ pub fn plist(gpa: std.mem.Allocator, o: Options, has_icon: bool) ![]u8 {
 /// The Info.plist of an iOS app: the program, the platform of the device
 /// or of the simulator, the four orientations, and full screen on an
 /// iPad. The empty `UILaunchScreen` gives a launch screen of the
-/// background color.
-pub fn iosPlist(gpa: std.mem.Allocator, o: Options, simulator: bool) ![]u8 {
+/// background color. `icon_keys` are the keys of the icons from `actool`,
+/// or an empty string.
+pub fn iosPlist(gpa: std.mem.Allocator, o: Options, simulator: bool, icon_keys: []const u8) ![]u8 {
     var out: Io.Writer.Allocating = .init(gpa);
     errdefer out.deinit();
     const w = &out.writer;
@@ -260,6 +265,7 @@ pub fn iosPlist(gpa: std.mem.Allocator, o: Options, simulator: bool) ![]u8 {
     try plistKey(w, "CFBundleInfoDictionaryVersion", "6.0");
     try plistKey(w, "MinimumOSVersion", "18.0");
     try w.print("\t<key>CFBundleSupportedPlatforms</key>\n\t<array><string>{s}</string></array>\n", .{if (simulator) "iPhoneSimulator" else "iPhoneOS"});
+    try w.writeAll(icon_keys);
     try w.writeAll(
         \\    <key>LSRequiresIPhoneOS</key>
         \\    <true/>
@@ -289,7 +295,7 @@ fn isIosTarget(target: []const u8) bool {
 /// as Name, Info.plist, ztk.conf, and the scripts and files in app/. On
 /// macOS, codesign signs it ad hoc, which the simulator accepts. A device
 /// needs the signature of a developer: that is the .ipa step (ztk#306).
-fn iosApp(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: ?IosSign) !u8 {
+fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: ?IosSign) !u8 {
     const cwd = Io.Dir.cwd();
     const runner_path = try runtimePath(io, a, target, "ztk", runner);
     const exe = cwd.readFileAlloc(io, runner_path, a, .limited(512 << 20)) catch |e| {
@@ -322,7 +328,12 @@ fn iosApp(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, t
         try list.writer.print("{s}\n", .{entry.path});
     }
     try app.writeFile(io, .{ .sub_path = "ztk.files", .data = list.written() });
-    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosPlist(a, opts, std.mem.endsWith(u8, target, "-simulator")) });
+    const simulator = std.mem.endsWith(u8, target, "-simulator");
+    var icon_keys: []const u8 = "";
+    if (opts.ios_icon) |icon_png| {
+        icon_keys = try iosicon.compile(io, a, env, err, icon_png, out_path, simulator) orelse return 1;
+    }
+    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosPlist(a, opts, simulator, icon_keys) });
     const how = sign orelse return 0;
     if (@import("builtin").os.tag != .macos) {
         try err.print("ztk bundle: an iOS app is signed with codesign on macOS; this app is not signed\n", .{});
@@ -426,7 +437,7 @@ pub fn profileEntitlements(a: std.mem.Allocator, plist_text: []const u8, id: []c
 
 /// Writes `Name.ipa`: a zip of `Payload/Name.app`, the signed app for a
 /// device.
-fn iosIpa(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: IosSign) !u8 {
+fn iosIpa(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: IosSign) !u8 {
     if (@import("builtin").os.tag != .macos) {
         try err.print("ztk bundle: an .ipa is signed with codesign, which runs only on macOS\n", .{});
         return 1;
@@ -436,7 +447,7 @@ fn iosIpa(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, t
     cwd.deleteTree(io, work) catch {};
     defer cwd.deleteTree(io, work) catch {};
     const app_path = try std.fmt.allocPrint(a, "{s}/Payload/{s}.app", .{ work, opts.name });
-    const status = try iosApp(io, a, err, app_path, target, runner, opts, allow, tcl, files, sign);
+    const status = try iosApp(io, a, env, err, app_path, target, runner, opts, allow, tcl, files, sign);
     if (status != 0) return status;
     cwd.deleteFile(io, out_path) catch {};
     const payload = try std.fmt.allocPrint(a, "{s}/Payload", .{work});
@@ -452,6 +463,23 @@ fn iosIpa(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, t
 }
 
 // ---- The icon set ----
+
+/// The PNG of the icon of an iOS app from the file `path`: 1024 pixels,
+/// on white, with no alpha (`bundle/iosicon.zig`). Null after an error.
+fn iosIconPng(io: Io, a: std.mem.Allocator, err: *Io.Writer, path: []const u8) !?[]const u8 {
+    const bytes = Io.Dir.cwd().readFileAlloc(io, path, a, .limited(64 << 20)) catch |e| {
+        try err.print("ztk bundle: {s}: {s}\n", .{ path, @errorName(e) });
+        return null;
+    };
+    const src = png.decode(a, bytes) catch |e| {
+        try err.print("ztk bundle: {s}: {s}: the icon is an 8-bit RGBA PNG\n", .{ path, @errorName(e) });
+        return null;
+    };
+    if (@max(src.width, src.height) < 1024) try err.print("ztk bundle: {s}: {d} pixels; the App Store wants an icon of 1024 pixels, so ztk scales it up\n", .{ path, @max(src.width, src.height) });
+    const img = try scale(a, src, 1024);
+    iosicon.flatten(img.pixels);
+    return try png.encode(a, img);
+}
 
 /// The kinds of an `.icns` file and their sizes in pixels.
 const icon_kinds = [_]struct { *const [4]u8, u32 }{
@@ -702,8 +730,9 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const base = std.fs.path.basename(out_path);
         const app_name = name orelse base[0 .. base.len - 4];
         if (app_name.len == 0) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-        const opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version };
-        return iosIpa(io, a, err, out_path, tg, runner, opts, allow, tcl, files.items, ios_sign);
+        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version };
+        if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
+        return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, files.items, ios_sign);
     }
     const is_app = std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app");
     if (!is_app) {
@@ -730,11 +759,11 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const base = std.fs.path.basename(std.mem.trimEnd(u8, out_path, "/"));
     const app_name = name orelse (if (std.mem.endsWith(u8, base, ".app")) base[0 .. base.len - 4] else base);
     if (app_name.len == 0 or std.mem.indexOfAny(u8, app_name, "/\\") != null) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-    const opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only };
+    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only };
     if (target) |tg| if (isIosTarget(tg)) {
-        if (icon != null) return usageError(err, "ztk bundle: --icon has no iOS form yet\n", .{});
+        if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (ios_sign.identity != null and std.mem.endsWith(u8, tg, "-simulator")) return usageError(err, "ztk bundle: --ios-identity is for the device target aarch64-ios\n", .{});
-        return iosApp(io, a, err, out_path, tg, runner, opts, allow, tcl, files.items, if (sign) ios_sign else null);
+        return iosApp(io, a, env, err, out_path, tg, runner, opts, allow, tcl, files.items, if (sign) ios_sign else null);
     };
 
     // The program to copy: a macOS ztk.
@@ -1093,15 +1122,24 @@ test "the entitlements of an iOS app come from its profile, with its bundle iden
 
 test "an iOS Info.plist names the program, the platform, and the orientations" {
     const tt = std.testing;
-    const text = try iosPlist(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, true);
+    const text = try iosPlist(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, true, "");
     defer tt.allocator.free(text);
     try tt.expect(std.mem.indexOf(u8, text, "<key>CFBundleExecutable</key>\n\t<string>Snake</string>") != null);
     try tt.expect(std.mem.indexOf(u8, text, "<string>iPhoneSimulator</string>") != null);
     try tt.expect(std.mem.indexOf(u8, text, "UIInterfaceOrientationLandscapeRight") != null);
     try tt.expect(std.mem.indexOf(u8, text, "<key>MinimumOSVersion</key>\n\t<string>18.0</string>") != null);
-    const dev = try iosPlist(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, false);
+    const dev = try iosPlist(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, false, "");
     defer tt.allocator.free(dev);
     try tt.expect(std.mem.indexOf(u8, dev, "<string>iPhoneOS</string>") != null);
+}
+
+test "bundle: the Info.plist of an iOS app has the keys of the icon" {
+    const tt = std.testing;
+    const keys = "\n\t<key>CFBundleIcons</key>\n\t<dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconName</key><string>AppIcon</string></dict></dict>\n";
+    const text = try iosPlist(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, false, keys);
+    defer tt.allocator.free(text);
+    try tt.expect(std.mem.indexOf(u8, text, "<key>CFBundleIconName</key><string>AppIcon</string>") != null);
+    try tt.expect(std.mem.endsWith(u8, text, "</dict>\n</plist>\n"));
 }
 
 test "bundle: the desktop entry of a program" {
