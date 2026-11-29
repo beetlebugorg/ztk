@@ -114,6 +114,12 @@ const Entry = struct {
     /// The row of buttons over the keyboard of a text field or a text
     /// view (a `LinearLayout`), or null.
     accessory: Obj = null,
+    /// The color of a label (empty for `label`) and the style of a button,
+    /// for a change of the dark mode (`schemeChanged`).
+    color_name: [16]u8 = undefined,
+    color_len: u8 = 0,
+    button_style: [8]u8 = undefined,
+    button_style_len: u8 = 0,
     /// The search field of a list (a `SearchView`), and the editing mode.
     search: Obj = null,
     editing: bool = false,
@@ -176,8 +182,10 @@ pub const Views = struct {
     slot: Obj = null,
     accessory_place: Obj = null,
     accessory_owner: u32 = 0,
+    /// The background of the theme when the views last took their colors.
+    scheme_bg: i32 = 0,
     /// True while a request types in a search field: its listener asks
-    /// nothing.
+    /// no question.
     typing: bool = false,
     /// True while the adapter asks: the asker waits a short time for the
     /// thread of ztk, and sets `missed` when it gives up.
@@ -814,6 +822,7 @@ pub const Views = struct {
             _ = v.askRow(l.handle, &.{ "title", fmtInt(&b1, p.section) }, &title);
             if (old != null and !is_row) {
                 _ = setText(j, gpa, old, title.items);
+                _ = v.setColor(j, old, "secondaryLabel");
                 return old;
             }
             const t = v.textView(j, title.items, "subheadline", "secondaryLabel");
@@ -847,6 +856,8 @@ pub const Views = struct {
         defer j.drop(mark_view);
         _ = setText(j, gpa, text, l.text.items);
         _ = setText(j, gpa, detail, l.detail.items);
+        _ = v.setColor(j, text, "label");
+        _ = v.setColor(j, detail, "secondaryLabel");
         // View.VISIBLE 0, View.GONE 8.
         j.call(detail, "setVisibility", "(I)V", &.{.{ .i = if (l.detail.items.len > 0) 0 else 8 }});
         const mark: ?struct { []const u8, []const u8 } = switch (l.accessory) {
@@ -979,6 +990,59 @@ pub const Views = struct {
         }
         if (e.kind == .navigation and e.screens.items.len > 1) return v.pop(j, e);
         _ = j.boolean(v.activity, "moveTaskToBack", "(Z)Z", &.{.{ .i = 1 }});
+    }
+
+    // ---- The dark mode ----
+
+    /// A change of the dark mode of the system, on the main thread: the
+    /// views take the colors of the theme of the new mode that ztk sets
+    /// itself: the window, the bars, the texts, the buttons, the toolbars,
+    /// the tab bars, and the rows. The colors that a view of the framework
+    /// takes from the theme when it is made, such as the line under a text
+    /// field or the track of a switch, stay as they were.
+    pub fn schemeChanged(v: *Views, j: J) void {
+        if (!v.native_root or v.dialog == null or v.activity == null) return;
+        if (!j.pushFrame(64)) return;
+        defer j.popFrame();
+        // The background of the theme tells a change of the mode from
+        // another change of the configuration, such as a rotation.
+        const bg = v.color(j, "systemBackground") orelse -1;
+        if (bg == v.scheme_bg) return;
+        v.scheme_bg = bg;
+        const win = j.object(v.dialog, "getWindow", "()Landroid/view/Window;", &.{});
+        const drawable = j.new("android/graphics/drawable/ColorDrawable", "(I)V", &.{.{ .i = bg }});
+        j.call(win, "setBackgroundDrawable", "(Landroid/graphics/drawable/Drawable;)V", &.{.{ .l = drawable }});
+        v.lightBars(j);
+        for (v.entries.items) |*x| if (x.*) |*e| {
+            if (!j.pushFrame(16)) return;
+            defer j.popFrame();
+            switch (e.kind) {
+                .label => _ = v.setColor(j, e.obj, if (e.color_len > 0) e.color_name[0..e.color_len] else "label"),
+                .button => v.setButtonStyle(j, e.obj, if (e.button_style_len > 0) e.button_style[0..e.button_style_len] else "filled"),
+                .textfield, .textview => {
+                    _ = v.setColor(j, e.obj, "label");
+                    if (v.color(j, "placeholderText")) |c| j.call(e.obj, "setHintTextColor", "(I)V", &.{.{ .i = c }});
+                },
+                .navigation => {
+                    if (v.color(j, "label")) |c| j.call(e.toolbar, "setTitleTextColor", "(I)V", &.{.{ .i = c }});
+                    v.showTop(j, e);
+                },
+                .tabs => {
+                    const line = j.object(e.obj, "getChildAt", "(I)Landroid/view/View;", &.{.{ .i = 1 }});
+                    const sec: u32 = @bitCast(v.color(j, "secondaryLabel") orelse @as(i32, -8355712));
+                    j.call(line, "setBackgroundColor", "(I)V", &.{.{ .i = @bitCast((sec & 0xffffff) | 0x33000000) }});
+                    v.paintTabs(j, e);
+                },
+                .list => if (e.list) |l| j.call(l.adapter, "notifyDataSetChanged", "()V", &.{}),
+                else => {},
+            }
+            if (e.accessory != null) {
+                j.call(e.accessory, "setBackgroundColor", "(I)V", &.{.{ .i = bg }});
+                const n = j.int(e.accessory, "getChildCount", "()I", &.{});
+                var i: i32 = 0;
+                while (i < n) : (i += 1) _ = v.setColor(j, j.object(e.accessory, "getChildAt", "(I)Landroid/view/View;", &.{.{ .i = i }}), "tint");
+            }
+        };
     }
 
     // ---- Text input ----
@@ -1193,6 +1257,7 @@ pub const Views = struct {
         // shows, and the views take Back before it.
         v.setRootBack(j, @intCast(v.handleOf(e)));
         v.lightBars(j);
+        v.scheme_bg = v.color(j, "systemBackground") orelse -1;
         v.native_root = true;
         return true;
     }
@@ -1336,6 +1401,9 @@ pub const Views = struct {
                 }
                 if (eql(prop, "color")) {
                     if (!v.setColor(j, o, value)) return fail(gpa, out, "bad color \"{s}\": must be a color of the system, such as label or systemBlue, or #RRGGBB", .{value});
+                    const n = @min(value.len, e.color_name.len);
+                    @memcpy(e.color_name[0..n], value[0..n]);
+                    e.color_len = @intCast(n);
                     return true;
                 }
                 if (eql(prop, "lines")) {
@@ -1355,6 +1423,9 @@ pub const Views = struct {
                 if (eql(prop, "style")) {
                     if (!isButtonStyle(value)) return fail(gpa, out, "bad style \"{s}\": must be bordered, filled, gray, plain, or tinted", .{value});
                     v.setButtonStyle(j, o, value);
+                    const n = @min(value.len, e.button_style.len);
+                    @memcpy(e.button_style[0..n], value[0..n]);
+                    e.button_style_len = @intCast(n);
                     return true;
                 }
             },

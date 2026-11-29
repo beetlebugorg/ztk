@@ -141,7 +141,12 @@ fn onContentRect(act: *a.ANativeActivity, r: *const a.ARect) callconv(.c) void {
     if (of(act)) |s| s.setRect(r.*);
 }
 fn onConfig(act: *a.ANativeActivity) callconv(.c) void {
-    if (of(act)) |s| s.send(.config, false);
+    if (of(act)) |s| {
+        // The native views live on this thread: they take the colors of
+        // a new dark mode here.
+        s.viewsConfig(act);
+        s.send(.config, false);
+    }
 }
 fn onLowMemory(act: *a.ANativeActivity) callconv(.c) void {
     if (of(act)) |s| s.send(.low_memory, false);
