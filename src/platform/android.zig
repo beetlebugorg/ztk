@@ -126,8 +126,14 @@ pub const Android = struct {
     last_insets: [5]i32 = .{ -1, -1, -1, -1, -1 },
     /// The polls send the insets until this time, after a change of the keyboard.
     insets_until_us: i64 = 0,
-    /// The pipe of the requests of the soft keyboard to the main thread.
+    /// The pipe of the requests to the main thread: the soft keyboard and the system bars.
     ui_pipe: [2]c_int = .{ -1, -1 },
+    /// The dark mode of the window from the core (`setWindowDark`), for
+    /// the color of the icons of the system bars; null before the core
+    /// gives it, and then the dark mode of the system counts. Under `mutex`.
+    bars_dark: ?bool = null,
+    /// The requests for the main thread: `ui_keyboard` and `ui_bars`. Under `mutex`.
+    ui_want: u8 = 0,
     /// The soft keyboard that the core wants: shown or hidden. Under `mutex`.
     keyboard_on: bool = false,
 
@@ -161,6 +167,8 @@ pub const Android = struct {
             if (f(vm, &env, null) == 0) s.env = env;
             // The font scale needs Java.
             s.readConfig();
+            // The icons of the system bars follow the window from the start.
+            s.requestUi(ui_bars);
         }
     }
 
@@ -448,6 +456,7 @@ pub const Android = struct {
                 s.mutex.unlock(s.io);
                 s.readConfig();
                 s.applyOrientation();
+                s.requestUi(ui_bars);
                 s.ack();
             },
             .focus_on, .focus_off => if (s.window) |w| s.push(.{ .focus = .{ .window = w, .focused = cmd == .focus_on } }),
@@ -606,6 +615,7 @@ pub const Android = struct {
         .target = vTarget,
         .textInput = vTextInput,
         .setOrientation = vSetOrientation,
+        .setWindowDark = vSetWindowDark,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
     };
@@ -857,6 +867,16 @@ pub const Android = struct {
         s.sendInsets();
     }
 
+    /// The core gives the dark mode of the window: the icons of the system
+    /// bars follow it.
+    fn vSetWindowDark(ptr: *anyopaque, _: *Window, dark: bool) void {
+        const s = self(ptr);
+        s.mutex.lockUncancelable(s.io);
+        s.bars_dark = dark;
+        s.mutex.unlock(s.io);
+        s.requestUi(ui_bars);
+    }
+
     /// `Activity.setRequestedOrientation` through JNI: unspecified (-1),
     /// sensorLandscape (6), or sensorPortrait (7).
     fn vSetOrientation(ptr: *anyopaque, _: *Window, o: plat.Orientation) void {
@@ -884,17 +904,54 @@ pub const Android = struct {
         _ = s.jfailed();
     }
 
-    /// The main thread: a request of the soft keyboard came on `ui_pipe`.
+    const ui_keyboard: u8 = 1;
+    const ui_bars: u8 = 2;
+
+    /// Asks the main thread for a change of the views of the activity.
+    fn requestUi(s: *Android, what: u8) void {
+        if (s.ui_pipe[1] < 0) return;
+        s.mutex.lockUncancelable(s.io);
+        s.ui_want |= what;
+        s.mutex.unlock(s.io);
+        const b = [1]u8{1};
+        _ = std.c.write(s.ui_pipe[1], &b, 1);
+    }
+
+    /// The main thread: a request for the soft keyboard or the system bars
+    /// came on `ui_pipe`.
     fn uiCallback(fd: c_int, _: c_int, data: ?*anyopaque) callconv(.c) c_int {
         const s: *Android = @ptrCast(@alignCast(data orelse return 0));
         var b: [16]u8 = undefined;
         _ = std.c.read(fd, &b, b.len);
         s.mutex.lockUncancelable(s.io);
+        const want = s.ui_want;
+        s.ui_want = 0;
         const on = s.keyboard_on;
+        const dark = s.bars_dark orelse s.dark;
         const act = s.activity;
         s.mutex.unlock(s.io);
-        if (act) |x| showKeyboard(x, on);
+        const x = act orelse return 1;
+        if (want & ui_keyboard != 0) showKeyboard(x, on);
+        if (want & ui_bars != 0) applyBars(x, dark);
         return 1;
+    }
+
+    /// Gives the status bar and the navigation bar dark icons over a
+    /// light window, and light icons over a dark one, on the main thread:
+    /// the flags SYSTEM_UI_FLAG_LIGHT_STATUS_BAR (0x2000) and
+    /// SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR (0x10) of the decor view. The
+    /// app draws under the bars, so their icons are over its background.
+    fn applyBars(act: *a.ANativeActivity, dark: bool) void {
+        const j: MainJni = .{ .env = @ptrCast(@alignCast(act.env orelse return)) };
+        const win = j.object(act.clazz, "getWindow", "()Landroid/view/Window;", &.{});
+        defer j.delete(win);
+        const decor = j.object(win, "getDecorView", "()Landroid/view/View;", &.{});
+        defer j.delete(decor);
+        if (decor == null) return;
+        const light: i32 = 0x2000 | 0x10;
+        const flags = j.int(decor, "getSystemUiVisibility", "()I", &.{});
+        const new = if (dark) flags & ~light else flags | light;
+        if (new != flags) j.call(decor, "setSystemUiVisibility", "(I)V", &.{.{ .i = new }});
     }
 
     /// Shows or hides the soft keyboard for the view of the window, on the
@@ -960,6 +1017,11 @@ pub const Android = struct {
             const r = j.fun(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) u8, a.jni.CallBooleanMethodA)(j.env, obj, mid, args.ptr);
             return !j.failed() and r != 0;
         }
+        fn int(j: MainJni, obj: a.jobject, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) i32 {
+            const mid = j.method(obj, name, sig) orelse return 0;
+            const r = j.fun(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) i32, a.jni.CallIntMethodA)(j.env, obj, mid, args.ptr);
+            return if (j.failed()) 0 else r;
+        }
         fn call(j: MainJni, obj: a.jobject, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) void {
             const mid = j.method(obj, name, sig) orelse return;
             j.fun(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) void, a.jni.CallVoidMethodA)(j.env, obj, mid, args.ptr);
@@ -978,8 +1040,7 @@ pub const Android = struct {
             s.mutex.lockUncancelable(s.io);
             s.keyboard_on = on;
             s.mutex.unlock(s.io);
-            const b = [1]u8{1};
-            _ = std.c.write(s.ui_pipe[1], &b, 1);
+            s.requestUi(ui_keyboard);
         }
         // The window keeps its size when the keyboard opens: the insets
         // go to the core from the next polls.
