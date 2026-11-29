@@ -233,6 +233,19 @@ proc ::toyhost::fit {} {
         lights
     }
     place $k
+    after 0 {update idletasks; ::toyhost::report}
+}
+
+# One line for a test on a device (tests/android-device.sh): the zoom and
+# the box (x y width height) of each touch button, in logical pixels.
+proc ::toyhost::report {} {
+    variable zoom
+    set out "toyhost: zoom $zoom"
+    foreach w {.toyhost_pad .toyhost_ab .toyhost_start} {
+        if {![winfo exists $w]} return
+        append out " [winfo x $w] [winfo y $w] [winfo width $w] [winfo height $w]"
+    }
+    puts $out
 }
 
 proc ::toyhost::later {} {
