@@ -567,6 +567,8 @@ fn mainHost(init: std.process.Init) !void {
     // The capabilities of the program: the file commands by default, as a
     // desktop program needs them, and more from --allow.
     it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
+    // iOS has no program that opens a URL: UIKit opens it for ztcl::open.
+    if (comptime ztk.uikit_enabled) it.launch_host = .{ .open = ztk.ios_open.open };
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl has no file layer for iOS yet (ztcl#541), so there the
     // default grant has no files and no file channels.

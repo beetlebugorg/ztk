@@ -78,6 +78,16 @@ set color [tk_chooseColor -initialcolor #3b82f6 -title "Pen color"]
 
 The file dialogs and `tk fontchooser` are still the dialogs that ztk draws.
 
+## The clipboard and links
+
+`clipboard` and the copy and paste of the text widgets use the clipboard of iOS. When another app put text on the clipboard, `clipboard get` reads it, and iOS can show its prompt "Allow Paste" first, as for each app that reads the clipboard in code. The text that the app put there itself reads with no prompt.
+
+`ztcl::open` opens a link: an `http` or `https` URL in Safari or in the app of the link, and a `mailto` URL in Mail. It needs the capability `launch` of the app (`ztk bundle --allow launch`). iOS has no default app for a file, so `ztcl::open` of a file is an error.
+
+```tcl
+ztcl::open https://example.com
+```
+
 ## VoiceOver
 
 VoiceOver reads the Tk widgets of an app, and a double tap does the action of a widget:
