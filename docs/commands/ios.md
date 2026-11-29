@@ -16,7 +16,8 @@ The pictures show [`examples/ios-settings.tcl`](../../examples/ios-settings.tcl)
 - A **list screen** (`ztk::ios::ListScreen`) is a page of rows in sections, as the lists of Settings. A subclass gives the rows with its methods `sections`, `rows`, `title`, `cell`, and `select`.
 - A **navigation stack** (`ztk::ios::NavigationStack`) shows one screen at a time, with the title of the screen in a bar at the top and a back button. `push` shows a screen, and the back button, a swipe from the left edge, or `pop` goes back. The screen that leaves runs its method `closed` and is destroyed.
 - A **control** (`ztk::ios::Label`, `Button`, `Switch`, `TextField`, and `Stack`) is an object with options, as a Tk widget: `configure`, `cget`, and `-command`. `add` on a screen or a stack makes a control and puts it in.
-- `ztk::ios::app root` shows a screen or a navigation stack in place of the Tk window of the app.
+- A **tab screen** (`ztk::ios::TabScreen`) shows one of its tabs at a time, with a tab bar at the bottom. Each tab is a screen or a navigation stack.
+- `ztk::ios::app root` shows a screen, a navigation stack, or a tab screen in place of the Tk window of the app.
 - `ztk::ios::alert` shows an alert or an action sheet over the window, over native screens or over Tk.
 
 Each object is a TclOO object. `destroy` frees its view. A screen frees the controls of its `add` calls, and a navigation stack frees its screens.
@@ -36,11 +37,11 @@ ztk::ios::app root [ztk::ios::NavigationStack new $screen]
 ztk::ios::app root ?OBJECT?
 ```
 
-`root OBJECT` shows a screen or a navigation stack as the whole window of the app, in place of the Tk window. `root` with no object shows the Tk window again. The Tk widgets keep their state while a native root shows.
+`root OBJECT` shows a screen, a navigation stack, or a tab screen as the whole window of the app, in place of the Tk window. `root` with no object shows the Tk window again. The Tk widgets keep their state while a native root shows.
 
 | Error | When |
 |---|---|
-| `"OBJECT" is not a screen or a navigation stack` | The object is a control, or no TclOO object. |
+| `"OBJECT" is not a screen, a navigation stack, or a tab screen` | The object is a control, or no TclOO object. |
 | `unknown or ambiguous subcommand "SUB": must be root` | The subcommand is not `root`. |
 
 ## ztk::ios::NavigationStack
@@ -67,6 +68,45 @@ Makes a navigation stack (`UINavigationController`) with the screen `ROOT` at th
 | Error | When |
 |---|---|
 | `"OBJECT" is not a screen` | `ROOT` or the argument of `push` is no screen. |
+
+## ztk::ios::TabScreen
+
+```tcl
+ztk::ios::TabScreen new ?-command SCRIPT?
+```
+
+Makes a tab screen (`UITabBarController`). It shows one tab at a time. An iPhone has the tab bar at the bottom, and an iPad has a bar at the top or a sidebar. The tab screen owns its tabs, and its `destroy` frees them.
+
+| Light | Dark |
+|---|---|
+| ![A tab screen of iOS: the list Notes with three notes, and the tab bar with the tabs Notes and Settings at the bottom](../site/shots/ios-native-tabs-light.png) | ![The same tab screen in the dark mode of iOS](../site/shots/ios-native-tabs-dark.png) |
+
+The pictures show [`examples/ios-tabs.tcl`](../../examples/ios-tabs.tcl), with `ztk --ios examples/ios-tabs.tcl`.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `-selected` | integer | 0 | The index of the tab that shows. `cget -selected` gives the tab after the taps of the user. |
+| `-command` | script | empty | Runs at a tap on a tab, with the tab screen appended. A change of `-selected` by the script does not run it. |
+
+| Method | Result | What it does |
+|---|---|---|
+| `add CHILD ?-title TEXT? ?-symbol NAME?` | `CHILD` | Puts a screen or a navigation stack in the next tab. `-title` is the text under the symbol of the tab, and `-symbol` a symbol of SF Symbols, such as `calendar` or `gear`. |
+| `tabs` | list | The screens and navigation stacks of the tabs, in their order. |
+| `invoke INDEX` | empty | Shows the tab `INDEX` and runs `-command`, as a tap does. |
+
+```tcl
+set tabs [ztk::ios::TabScreen new]
+$tabs add [ztk::ios::NavigationStack new [ztk::ios::Screen new -title Notes]] -title Notes -symbol note.text
+$tabs add [ztk::ios::NavigationStack new [ztk::ios::Screen new -title Settings]] -title Settings -symbol gear
+ztk::ios::app root $tabs
+```
+
+| Error | When |
+|---|---|
+| `"OBJECT" is not a screen or a navigation stack` | The argument of `add` is a control or another tab screen. |
+| `unknown option "-OPTION": must be -symbol or -title` | `add` has another option. |
+| `no symbol "NAME" of the system` | `-symbol` names no symbol of SF Symbols. |
+| `no tab N: the tab screen has M tabs` | `-selected` is out of range. |
 
 ## ztk::ios::Screen
 
@@ -365,5 +405,5 @@ $row add switch -on 1 -command {apply {{sw} {puts [$sw cget -on]}}}
 
 These parts come in later steps of [the design](https://github.com/beetlebugorg/ztk/blob/main/docs/dev/native-mobile-ui.md):
 
-- Reorder and search in a list, tabs, sheets with a screen, and a Tk canvas inside a screen.
+- Reorder and search in a list, sheets with a screen, and a Tk canvas inside a screen.
 - Android: the same classes in `ztk::android`.

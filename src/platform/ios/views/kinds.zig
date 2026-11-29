@@ -24,6 +24,8 @@ pub const Kind = enum {
     screen,
     list,
     navigation,
+    /// A tab screen (`tabs.zig`).
+    tabs,
     label,
     button,
     @"switch",
@@ -34,7 +36,7 @@ pub const Kind = enum {
 
     /// A view controller: it goes on a navigation stack or at the root.
     pub fn isController(k: Kind) bool {
-        return k == .screen or k == .list or k == .navigation;
+        return k == .screen or k == .list or k == .navigation or k == .tabs;
     }
 
     /// A control: it has actions.
@@ -52,7 +54,8 @@ pub const Entry = struct {
     stack: ?Id = null,
     /// The object that UIKit calls for the entry: the target of a
     /// control (`target.zig`), the data source of a list (`list.zig`), or
-    /// the delegate of a navigation stack (`nav.zig`).
+    /// the delegate of a navigation stack (`nav.zig`) or of a tab screen
+    /// (`tabs.zig`).
     target: ?Id = null,
     /// The Zig state of a list or a navigation stack.
     data: ?*anyopaque = null,
@@ -94,7 +97,7 @@ pub fn make(kind: Kind, root: ?Id) Entry {
             pin(content, frame, "widthAnchor", 0);
             e.stack = stack;
         },
-        .list, .alert => unreachable,
+        .list, .alert, .tabs => unreachable,
         .navigation => {
             const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UINavigationController").?, "alloc", .{});
             e.obj = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alloc, "initWithRootViewController:", .{root.?});
