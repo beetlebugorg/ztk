@@ -264,7 +264,17 @@ pub const UIKit = struct {
         if (objc.class("ZtkViewController")) |c| return c;
         const b = objc.ClassBuilder.begin("UIViewController", "ZtkViewController").?;
         b.method("supportedInterfaceOrientations", @ptrCast(&onOrientations), "Q@:");
+        b.method("viewDidAppear:", @ptrCast(&onDidAppear), "v@:B");
         return b.finish();
+    }
+
+    /// The first appearance of the Tk controller has ended: a root that
+    /// the script gave before it now replaces the controller
+    /// (`Views.appeared`).
+    fn onDidAppear(controller: Id, _: Sel, animated: bool) callconv(.c) void {
+        objc.callSuper(fn (Id, Sel, bool) callconv(.c) void, controller, objc.class("UIViewController").?, "viewDidAppear:", .{animated});
+        const a = backend orelse return;
+        for (a.wins.items) |w| if (w.controller == controller) a.views.appeared(w.ui_window, controller);
     }
 
     fn onOrientations(_: Id, _: Sel) callconv(.c) usize {

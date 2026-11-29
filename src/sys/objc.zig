@@ -26,6 +26,7 @@ extern "objc" fn objc_getClass(name: [*:0]const u8) ?Class;
 extern "objc" fn sel_registerName(name: [*:0]const u8) Sel;
 extern "objc" fn objc_msgSend() void;
 extern "objc" fn objc_msgSend_stret() void;
+extern "objc" fn objc_msgSendSuper() void;
 extern "objc" fn objc_allocateClassPair(super: Class, name: [*:0]const u8, extra: usize) ?Class;
 extern "objc" fn objc_registerClassPair(cls: Class) void;
 extern "objc" fn objc_disposeClassPair(cls: Class) void;
@@ -64,6 +65,28 @@ pub fn call(comptime Fn: type, target: anytype, selector: [*:0]const u8, args: a
     }
     const receiver: Receiver = @ptrCast(target);
     return @call(.auto, f, .{ receiver, sel_registerName(selector) } ++ args);
+}
+
+/// The receiver and the class where the search of a method starts, for
+/// `objc_msgSendSuper`.
+const Super = extern struct { receiver: Id, super_class: Class };
+
+/// Sends `selector` with `args` to `target` as an instance of `super`:
+/// the method of the superclass, from the method of a class of
+/// `ClassBuilder` with the same name. `Fn` is as for `call`, with an Id
+/// receiver; no result larger than 16 bytes.
+pub fn callSuper(comptime Fn: type, target: Id, super: Class, selector: [*:0]const u8, args: anytype) @typeInfo(Fn).@"fn".return_type.? {
+    const Ret = @typeInfo(Fn).@"fn".return_type.?;
+    if (@typeInfo(Ret) == .@"struct" and @sizeOf(Ret) > 16) @compileError("callSuper gives no structure larger than 16 bytes");
+    const P = @typeInfo(Fn).@"fn".param_types;
+    const SuperFn = switch (P.len) {
+        2 => fn (*const Super, Sel) callconv(.c) Ret,
+        3 => fn (*const Super, Sel, P[2].?) callconv(.c) Ret,
+        else => @compileError("callSuper takes up to one argument"),
+    };
+    const f: *const SuperFn = @ptrCast(&objc_msgSendSuper);
+    const s: Super = .{ .receiver = target, .super_class = super };
+    return @call(.auto, f, .{ &s, sel_registerName(selector) } ++ args);
 }
 
 /// Sends `selector` with no arguments to `target` and gives the structure

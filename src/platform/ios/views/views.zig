@@ -105,6 +105,12 @@ pub const Views = struct {
     /// of an app of `ztk bundle` (`photos.zig` copies the picked files
     /// there).
     root: []const u8 = "",
+    /// The first appearance of the Tk controller has ended. Before it, a
+    /// new root waits in `pending_root`: UIKit warns of unbalanced calls
+    /// of the appearance of a controller that leaves the window during
+    /// its appearance.
+    tk_appeared: bool = false,
+    pending_root: ?Id = null,
     /// Answers the questions of the lists (`Platform.nativeQuery`).
     query: ?NativeQuery = null,
 
@@ -135,6 +141,18 @@ pub const Views = struct {
         v.picks.deinit(v.gpa);
         for (v.accessories.items) |x| v.gpa.destroy(x);
         v.accessories.deinit(v.gpa);
+    }
+
+    /// The first appearance of the Tk controller has ended: the root that
+    /// waits replaces it.
+    pub fn appeared(v: *Views, window: Id, tk_controller: Id) void {
+        if (v.tk_appeared) return;
+        v.tk_appeared = true;
+        const p = v.pending_root orelse return;
+        v.pending_root = null;
+        defer objc.release(p);
+        const now = objc.call(fn (Id, Sel) callconv(.c) ?Id, window, "rootViewController", .{});
+        if (now == tk_controller) send(window, "setRootViewController:", .{p});
     }
 
     /// Asks the script a question of the view `handle`. The answer goes
@@ -169,6 +187,10 @@ pub const Views = struct {
         if (eql(op, "new")) return v.new(gpa, window, tk_controller, args, out);
         if (eql(op, "root")) {
             if (args.len == 1) {
+                if (v.pending_root) |p| {
+                    objc.release(p);
+                    v.pending_root = null;
+                }
                 // The Tk controller in a navigation stack or a tab screen
                 // (a Tk screen) leaves it first: a controller has one parent.
                 if (objc.call(fn (Id, Sel) callconv(.c) ?Id, tk_controller, "parentViewController", .{})) |parent| {
@@ -181,6 +203,12 @@ pub const Views = struct {
             if (args.len != 2) return error.Usage;
             const e = v.lookup(args[1]) orelse return noView(gpa, out, args[1]);
             if (!e.kind.isController()) return fail(gpa, out, "\"{s}\" is not a screen, a navigation stack, or a tab screen", .{args[1]});
+            const now = objc.call(fn (Id, Sel) callconv(.c) ?Id, window, "rootViewController", .{});
+            if (!v.tk_appeared and now == tk_controller) {
+                if (v.pending_root) |p| objc.release(p);
+                v.pending_root = objc.call(fn (Id, Sel) callconv(.c) Id, e.obj, "retain", .{});
+                return true;
+            }
             send(window, "setRootViewController:", .{e.obj});
             return true;
         }
