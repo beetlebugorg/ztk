@@ -22,6 +22,10 @@
 #   generator passes 4,000 pixels on three seeds, a run with no tap ends
 #   in the water of the first gap, and the count of canvas items stays
 #   under 320;
+# - each shipped level of the generators (docs/toys.md) passes its solver
+#   or its bot again, its theme passes the rules of contrast, the eight
+#   ponds of New set of Skate Pond pass the solver, and a tap on a card
+#   of the picker plays its level;
 # - no background error happened;
 # - the main script of the app of the game (docs/toys/native/NAME.tcl)
 #   runs, with the keys only on a desktop.
@@ -39,7 +43,7 @@ trap 'rm -rf "$work"' EXIT
 native() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 host="$(native "$root/docs/toys/native/toyhost.tcl")"
 # Each run starts with no saved state (toy.save in the current folder).
-run() { rm -f "$work/toy.save"; (cd "$work" && timeout 300 "$ztk" --headless "$(native "$1")") 2>&1 | grep '^check: ' | tr -d '\r'; }
+run() { rm -f "$work/toy.save"; (cd "$work" && timeout "${LONG:+1800}${LONG:-300}" "$ztk" --headless "$(native "$1")") 2>&1 | grep '^check: ' | tr -d '\r'; }
 fail=0
 
 # A tap and a drag on the canvas c, in its own pixels.
@@ -65,6 +69,9 @@ gestures_lamplighter='
 stop
 set c .nb.s0
 puts "check: $size title [set g(pick)]"
+tapAt $c 400 120
+tapAt $c 400 120
+puts "check: $size tap-right-third-picks-run [set g(pick)]"
 tapAt $c 236 120
 puts "check: $size tap-middle-starts-run [set g(state)]"
 runStep
@@ -105,7 +112,7 @@ if {$size eq "914x411"} {
     runStart; set a $run(pieces)
     runStart; puts "check: $size seed-repeats [expr {$a eq $run(pieces)}]"
     # Lantern Lane by touch: the hero walks, and one tap jumps onto the step.
-    set g(pick) 0; title; tapAt $c 236 120
+    set g(pick) continue; title; tapAt $c 236 120
     set f 0; set tapped 0
     while {$g(state) eq "play" && $f < 3000} {
         if {$g(scene) == 1 && $h(x) >= 150 && !$tapped} { tapAt .nb.s1 200 150; set tapped 1 }
@@ -119,13 +126,14 @@ if {$size eq "914x411"} {
     puts "check: $size level-1-no-tap [set g(state)]"
 }
 '
-want_lamplighter='title run
+want_lamplighter='title continue
+tap-right-third-picks-run run
 tap-middle-starts-run run
 tap-jumps 1
 tap-pause 1
 tap-play-on 0
 tap-left-of-pause-is-title title
-tap-left-third-picks 0
+tap-left-third-picks levels
 tap-right-third-picks run'
 want_lamplighter_big='bot-seeds-1-2-3 {run 1 1} {run 1 1} {run 1 1}
 no-tap-ends runover 1 1
@@ -210,6 +218,68 @@ tap-pause 1
 tap-play-on 0
 tap-after-crash play'
 
+# The shipped levels of the generators: each one passes its solver or
+# its bot again, and its theme passes the rules of contrast. A tap on a
+# card of the picker plays its level.
+levels_skatepond='
+set bad {}
+for {set n [llength $levels]} {$n < [count]} {incr n} {
+    lassign [levelData $n] name par rows mods theme
+    set sol [gen::solve $rows $mods]
+    if {$sol eq "none" || [gen::moves $sol] > $par || ![themeOk $theme]} { lappend bad $n }
+}
+puts "check: levels [expr {[count] >= 50}] bad {$bad}"
+newSet
+set bad {}
+for {set n [expr {[count] - 8}]} {$n < [count]} {incr n} {
+    lassign [levelData $n] name par rows mods theme
+    set sol [gen::solve $rows $mods]
+    if {$sol eq "none" || [gen::moves $sol] > $par} { lappend bad $n }
+}
+puts "check: new-set [llength $extra] bad {$bad}"
+set toy(touch) 1
+picker 0
+tapAt .c 170 50
+puts "check: tap-card-plays [set g(state)] [set g(level)]"
+'
+want_levels_skatepond='check: levels 1 bad {}
+check: new-set 8 bad {}
+check: tap-card-plays play 2'
+levels_lamplighter='
+set bad {}; set most 0
+for {set n 5} {$n < [count]} {incr n} {
+    playLevel $n
+    set f 0
+    while {$g(state) eq "run" && $f < 20000} {
+        if {[llength $run(taps)] && $h(x) >= [lindex $run(taps) 0] - 1} { set run(press) 1; set run(taps) [lrange $run(taps) 1 end] }
+        runStep; incr f
+        if {$f % 50 == 0} { set most [expr {max($most, [llength [.nb.s0 find all]])}] }
+    }
+    if {$g(state) ne "streetclear" || $g(dark) > 0.8 || ![themeOk [levelTheme $n]]} { lappend bad $n }
+}
+puts "check: levels [expr {[count] >= 30}] bad {$bad} items [expr {$most < 320}]"
+set toy(touch) 1
+picker 0
+tapAt .nb.s0 150 40
+puts "check: tap-card-plays [set g(state)] [set g(level)]"
+'
+want_levels_lamplighter='check: levels 1 bad {} items 1
+check: tap-card-plays play 1'
+levels_tinmoon='
+set bad {}
+for {set n [llength $levels]} {$n < [count]} {incr n} {
+    lassign [levelData $n] cur mods theme
+    if {[lindex [gen::flyPlan [lindex [skyOf $n] 5]] 0] ne "pad" || ![themeOk $theme]} { lappend bad $n }
+}
+puts "check: levels [expr {[count] >= 30}] bad {$bad}"
+set toy(touch) 1
+picker 0
+tapAt .c 130 40
+puts "check: tap-card-plays [set g(state)] [set g(level)]"
+'
+want_levels_tinmoon='check: levels 1 bad {}
+check: tap-card-plays play 1'
+
 for game in "$root"/docs/toys/*.tcl; do
     name="$(basename "$game" .tcl)"
     got=""
@@ -269,6 +339,23 @@ check: $size input {b press} {b release}
         want="${want}check: $size errors 0
 "
     done
+    eval "lv=\$levels_$name"
+    eval "lvwant=\$want_levels_$name"
+    cat > "$work/$name-levels.tcl" <<EOF
+set ::errors {}
+proc bgerror {msg} { lappend ::errors \$msg }
+source {$(native "$game")}
+$common
+stop
+$lv
+puts "check: levels-errors [llength \$::errors]"
+exit
+EOF
+    got="$got$(LONG=1 run "$work/$name-levels.tcl")
+"
+    want="$want$lvwant
+check: levels-errors 0
+"
     # The main script of the app of the game, as `ztk bundle` runs it: on a
     # desktop, the keys only.
     cat > "$work/$name-main.tcl" <<EOF
