@@ -4,20 +4,24 @@
 
 ## panedwindow and ttk::panedwindow
 
-![A window with a list of mail folders on the left and two panes on the right, one above the other, with a thin line between each pair of panes](../site/shots/widget-panedwindow-light.png)
+![A mail window with a list of folders on the left, and two panes on the right, the messages above and the text of a message below, with a thin line between each pair of panes](../site/shots/widget-panedwindow-light.png)
 
 <!-- widget: panedwindow; shot: update -->
 ```tcl
+wm title . "Mail"
 panedwindow .p
-listbox .p.list -width 10
-.p.list insert end Inbox Drafts Sent Archive Trash
-.p.list selection set 0
+listbox .p.folders -width 8 -activestyle none
+.p.folders insert end Inbox Drafts Sent Archive
+.p.folders selection set 0
+ztk::class .p.folders add sidebar
 ttk::panedwindow .p.right -orient vertical
-label .p.right.mail -text "Drag a sash"
-label .p.right.info -text "This pane gets twice the space"
-.p.right add .p.right.mail -weight 1
-.p.right add .p.right.info -weight 2
-.p add .p.list -stretch never
+listbox .p.right.list -height 3
+.p.right.list insert end "Lunch on Friday?" "Your invoice for November" "Build 412 passed"
+.p.right.list selection set 0
+message .p.right.body -width 220 -text "Hi! Are you free for lunch on Friday at noon? The new place on Main Street has a terrace. Drag a sash to resize the panes."
+.p.right add .p.right.list -weight 1
+.p.right add .p.right.body -weight 2
+.p add .p.folders -stretch never
 .p add .p.right -stretch always
 pack .p -fill both -expand 1 -padx 8 -pady 8
 ```
@@ -36,22 +40,27 @@ pack .p -fill both -expand 1 -padx 8 -pady 8
 
 ## ttk::notebook
 
-![A notebook with the tabs General, Network, and Advanced, the General tab selected with a blue line under it, and a page with two check buttons](../site/shots/widget-notebook-light.png)
+![A preferences window with the tabs General, Network, and Advanced, the General tab selected, and three switches, with Open at login on](../site/shots/widget-notebook-light.png)
 
 <!-- widget: notebook; shot: update -->
 ```tcl
+wm title . "Preferences"
 ttk::notebook .n
 foreach {page title} {general General network Network advanced Advanced} {
-    ttk::frame .n.$page -padding 12
+    frame .n.$page -padx 16 -pady 12
     .n add .n.$page -text $title -underline 0
 }
 set login 1
-set menubar 0
-ttk::checkbutton .n.general.a -text "Open at login" -variable login
-ttk::checkbutton .n.general.b -text "Show in the menu bar" -variable menubar
-pack .n.general.a .n.general.b -anchor w -pady 2
-ttk::label .n.network.l -text "Proxy: none"
-pack .n.network.l -anchor w
+foreach {w text} {login "Open at login" menubar "Show in the menu bar" sounds "Play sounds"} {
+    checkbutton .n.general.$w -text $text -variable $w
+    ztk::class .n.general.$w add switch
+    pack .n.general.$w -anchor w -pady 4
+}
+set proxy none
+foreach {v t} {none "No proxy" system "Use the system proxy"} {
+    radiobutton .n.network.$v -text $t -variable proxy -value $v
+    pack .n.network.$v -anchor w -pady 4
+}
 .n tab .n.advanced -state disabled
 ttk::notebook::enableTraversal .n
 pack .n -fill both -expand 1 -padx 8 -pady 8

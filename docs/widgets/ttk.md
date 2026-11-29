@@ -2,6 +2,9 @@
 
 ztk has these widgets of the Tk themed set: `ttk::button`, `ttk::checkbutton`, `ttk::radiobutton`, `ttk::label`, `ttk::frame`, `ttk::labelframe`, `ttk::entry`, `ttk::separator`, `ttk::sizegrip`, and the range widgets `ttk::combobox`, `ttk::spinbox`, `ttk::scale`, `ttk::scrollbar`, and `ttk::progressbar`. Each one has the options of `wish` 8.6.16, in its order, with its defaults and its error messages. `ttk::style` restyles them, and the theme sets their look.
 
+> [!NOTE]
+> You do not need `ttk` for the look. One stylesheet styles each widget, and the classic widgets have the look of the theme. A `ttk` widget with a classic twin, such as `ttk::button`, uses the code and the CSS rules of the classic widget. It adds `-style`, `-padding`, `state`, `instate`, and `identify`. Use `ttk` for the widgets that only `ttk` has: `ttk::notebook`, `ttk::treeview`, `ttk::combobox`, `ttk::progressbar`, `ttk::separator`, and `ttk::sizegrip`. Use it also to run a script that uses it.
+
 **Live:** the [ttk window in the modern theme](https://beetlebug.org/ztk/play/index.html?example=themes), the [same window in the classic theme](https://beetlebug.org/ztk/play/index.html?example=themes-classic), and the Themed widgets card of the [gallery](https://beetlebug.org/ztk/play/index.html?example=gallery).
 
 | Modern theme | Classic theme |
@@ -12,31 +15,31 @@ ztk has these widgets of the Tk themed set: `ttk::button`, `ttk::checkbutton`, `
 
 ## The widgets
 
-![A ttk labelframe with an accent button Apply, a check button, a switch, two radio buttons, a separator, and an entry, with a status line and a size grip](../site/shots/widget-ttk-light.png)
+![A ttk labelframe Account with an entry, a check button, a switch, two radio buttons, a separator, and a blue Apply button, with a status line and a size grip](../site/shots/widget-ttk-light.png)
 
 <!-- widget: ttk; title: ttk buttons, entry, and labelframe; shot: update -->
 ```tcl
+wm title . "Sync settings"
 ttk::style configure Accent.TButton -foreground white -background #2563eb
 ttk::style map Accent.TButton -background {active #1d4ed8}
-
 ttk::frame .f -padding 16
-ttk::labelframe .f.lf -text "Options" -padding 10
-ttk::button .f.lf.ok -text "Apply" -style Accent.TButton
-ttk::checkbutton .f.lf.notify -text "Notify me" -variable notify
-ttk::checkbutton .f.lf.wifi -text "Wi-Fi" -style Switch.TCheckbutton -variable wifi
-ttk::radiobutton .f.lf.s -text "Small" -variable size -value S
-ttk::radiobutton .f.lf.m -text "Medium" -variable size -value M
-ttk::separator .f.lf.sep -orient horizontal
+ttk::labelframe .f.lf -text "Account" -padding 12
 ttk::entry .f.lf.name -width 24
+ttk::checkbutton .f.lf.notify -text "Email me" -variable notify
+ttk::checkbutton .f.lf.wifi -text "Wi-Fi only" -style Switch.TCheckbutton -variable wifi
+ttk::radiobutton .f.lf.s -text "Hourly" -variable every -value hour
+ttk::radiobutton .f.lf.m -text "Daily" -variable every -value day
+ttk::separator .f.lf.sep -orient horizontal
+ttk::button .f.lf.ok -text "Apply" -style Accent.TButton -command {.f.status configure -text "Saved for [.f.lf.name get]"}
 ttk::label .f.status -text "Ready"
 ttk::sizegrip .f.grip
-set notify 0
-set wifi 1
-set size M
-grid .f.lf.ok .f.lf.notify .f.lf.wifi -sticky w -padx 4 -pady 4
-grid .f.lf.s .f.lf.m -sticky w -padx 4 -pady 4
-grid .f.lf.sep - - -sticky ew -pady 6
-grid .f.lf.name - - -sticky ew -padx 4
+.f.lf.name insert 0 "ada@example.com"
+set notify 0; set wifi 1; set every day
+grid .f.lf.name - - -sticky ew -pady {0 8}
+grid .f.lf.notify .f.lf.wifi -sticky w -padx {0 12}
+grid .f.lf.s .f.lf.m -sticky w -padx {0 12}
+grid .f.lf.sep - - -sticky ew -pady 8
+grid .f.lf.ok -sticky w
 pack .f -fill both -expand 1
 pack .f.lf -fill both -expand 1
 pack .f.status -side left -pady {8 0}
@@ -56,21 +59,35 @@ pack .f.grip -side right -anchor se
 
 ## The range widgets
 
-![A combobox with Medium, a spinbox with 1, a scale at 60, a progress bar at 60 percent, and an indeterminate progress bar](../site/shots/widget-ttk-range-light.png)
+![A combobox at 1080p, a spinbox at 1, a scale at 60, a progress bar at 60 percent, and an indeterminate progress bar](../site/shots/widget-ttk-range-light.png)
 
 <!-- widget: ttk-range; title: ttk combobox, scale, and progressbar; shot: update idletasks -->
 ```tcl
+wm title . "Export video"
+ttk::frame .f -padding 16
 set level 60
-ttk::combobox .size -values {Small Medium Large} -state readonly
-.size current 1
-bind .size <<ComboboxSelected>> {puts "size: [.size get]"}
-ttk::spinbox .copies -from 1 -to 10 -width 4
-.copies set 1
-ttk::scale .volume -from 0 -to 100 -variable level
-ttk::progressbar .meter -maximum 100 -variable level
-ttk::progressbar .busy -mode indeterminate
-after 500 {.busy start}
-pack .size .copies .volume .meter .busy -fill x -padx 12 -pady 4
+ttk::label .f.lq -text Quality
+ttk::combobox .f.q -values {720p 1080p 4K} -state readonly -width 8
+.f.q current 1
+bind .f.q <<ComboboxSelected>> {puts "quality: [.f.q get]"}
+ttk::label .f.ln -text Copies
+ttk::spinbox .f.n -from 1 -to 10 -width 4
+.f.n set 1
+ttk::label .f.lv -text Volume
+ttk::scale .f.v -from 0 -to 100 -variable level
+ttk::progressbar .f.p -maximum 100 -variable level
+ttk::progressbar .f.busy -mode indeterminate
+grid .f.lq .f.q -sticky w -pady 4
+grid .f.ln .f.n -sticky w -pady 4
+grid .f.lv .f.v -sticky ew -pady 4
+ttk::label .f.lp -text Level
+ttk::label .f.lb -text Upload
+grid .f.lp .f.p -sticky ew -pady 4
+grid .f.lb .f.busy -sticky ew -pady 4
+grid columnconfigure .f 1 -weight 1
+grid configure .f.lq .f.ln .f.lv .f.lp .f.lb -sticky w -padx {0 12}
+pack .f -fill both -expand 1
+after 500 {.f.busy start}
 ```
 
 <!-- toy-card: tinmoon -->

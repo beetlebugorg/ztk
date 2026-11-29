@@ -23,6 +23,7 @@ ztk::class .go add big
 | `Button` | The class of the widget (`winfo class`). `TButton` is the `ttk` button. |
 | `#ok` | The last part of the path: `#ok` matches `.f.ok`. |
 | `.big` | A style class. `ztk::class path add big` adds one to a classic widget. A `ttk` style `Big.TButton` is the selector `TButton.Big`. |
+| `Button.primary` | A style class on a classic widget gives the same look as a `ttk` style: `ztk::class .b add primary` on a `button` looks the same as `-style Primary.TButton` on a `ttk::button`, because the rules of `Button` also match `TButton`. |
 | `A B`, `A > B` | A descendant and a child in the widget tree. |
 | `:hover`, `:active`, `:focus`, `:disabled`, `:checked`, `:read-only`, `:invalid`, `:indeterminate`, `:placeholder-shown`, `:scrolling` | The states of the widget. |
 | `:state(user1)`, `:state(!hover)` | Any state flag of Tk, and its negation. |

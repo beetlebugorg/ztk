@@ -6,6 +6,7 @@
 
 <!-- widget: terminal; shot: update idletasks; .t send "lsort {pear apple fig}\r"; .t send "string toupper hello\r"; update -->
 ```tcl
+wm title . "ztcl shell"
 ztk::terminal .t -shell 1 -width 60 -height 14
 pack .t -fill both -expand 1
 focus .t
@@ -30,12 +31,14 @@ Without a program, `write` puts text and escape sequences on the screen, and `-i
 
 <!-- live -->
 ```tcl
+wm title . "Build log"
 ztk::terminal .t -width 40 -height 12 -inputcommand echo
 pack .t -fill both -expand 1
 proc echo {data} {.t write [string map [list \r \r\n] $data]}
-.t write "\x1b\[1;32m$\x1b\[0m echo hello\r\nhello\r\n"
-.t write "\x1b\[1;34mblue\x1b\[0m \x1b\[7minverse\x1b\[0m \x1b\[4munderline\x1b\[0m\r\n"
-.t write "╭────╮\r\n│ ok │\r\n╰────╯\r\n$ "
+.t write "\x1b\[1;32m$\x1b\[0m zig build test\r\n"
+.t write "\x1b\[32m✓\x1b\[0m 412 tests passed \x1b\[2m(3.1 s)\x1b\[0m\r\n"
+.t write "\x1b\[33m!\x1b\[0m 2 skipped: \x1b\[4mno GPU\x1b\[0m\r\n"
+.t write "╭──────────╮\r\n│ \x1b\[1mbuild ok\x1b\[0m │\r\n╰──────────╯\r\n\x1b\[1;32m$\x1b\[0m "
 focus .t
 ```
 

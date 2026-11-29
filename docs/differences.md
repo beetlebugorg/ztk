@@ -74,6 +74,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 ### Styles and themes
 
+- The classic widgets have the look of the theme, as the `ttk` widgets do. One stylesheet styles both kinds. In Tk, the theme changes only the `ttk` widgets.
 - `ttk::style configure` and `map` change the look through CSS for `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-font`, and `-indicatorcolor`. Other options are stored for `lookup`.
 - `ttk::style layout` and `element create` store their data with no effect on the look, because CSS gives the look of each part ([ttk::style](styling.md#ttkstyle)).
 - In `ttk::style map`, a pair with more states wins over an earlier pair with fewer states. Tk takes the earlier pair.

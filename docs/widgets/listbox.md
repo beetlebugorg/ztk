@@ -4,20 +4,31 @@
 
 ## listbox
 
-![A listbox with four file names](../site/shots/widget-listbox-light.png)
+![A mail window with a sidebar of Inbox, Drafts, Sent, and Archive, with Inbox selected, and a list of three messages](../site/shots/widget-listbox-light.png)
 
 <!-- widget: listbox; shot: update -->
 ```tcl
-listbox .files -height 6 -selectmode extended -yscrollcommand {.sb set} -emptytext "No files"
-scrollbar .sb -command {.files yview}
-.files insert end report.pdf notes.txt photo.png budget.xlsx
-bind .files <<ListboxSelect>> {puts [.files curselection]}
-pack .files -side left -fill both -expand 1
-pack .sb -side right -fill y
-
-listbox .side -height 4 -activestyle none
+wm title . "Mail"
+array set box {
+    Inbox {"Lunch on Friday?" "Your invoice for November" "Build 412 passed"}
+    Drafts {"Re: the new logo"}
+    Sent {}
+    Archive {"Trip photos" "Tickets for Lisbon" "Welcome to the team"}
+}
+listbox .side -width 8 -activestyle none -exportselection 0
 .side insert end Inbox Drafts Sent Archive
 ztk::class .side add sidebar
+listbox .mail -yscrollcommand {.sb set} -emptytext "No messages"
+scrollbar .sb -command {.mail yview}
+bind .side <<ListboxSelect>> {
+    .mail delete 0 end
+    .mail insert end {*}$box([.side get [.side curselection]])
+}
+.side selection set 0
+event generate .side <<ListboxSelect>>
+pack .side -side left -fill y -padx 8 -pady 8
+pack .sb -side right -fill y -pady 8
+pack .mail -side left -fill both -expand 1 -pady 8
 ```
 
 <!-- toy-card: skatepond -->

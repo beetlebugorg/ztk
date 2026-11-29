@@ -4,24 +4,27 @@
 
 ## The dialogs and ztk::toast
 
-![A banner and three buttons that open a message box, a color dialog, and a toast](../site/shots/widget-dialogs-light.png)
+![A blue banner with the text Your changes are not saved, a blue Close button, and a Banner color button](../site/shots/widget-dialogs-light.png)
 
 <!-- widget: dialogs; shot: update -->
 ```tcl
-frame .banner
+wm title . "Draft.txt"
+. configure -padx 16 -pady 16
+frame .banner -padx 12 -pady 8
 label .banner.l -text "Your changes are not saved."
 pack .banner.l -anchor w
 ztk::class .banner add banner
-button .ask -text "Message box" -command {
+button .close -text "Close…" -command {
     set r [tk_messageBox -message "Save the changes?" -detail "The changes are lost when you close the window." -type yesnocancel -icon question]
     ztk::toast "You chose $r"
 }
-button .color -text "Color" -command {
+button .color -text "Banner color…" -command {
     set c [tk_chooseColor -initialcolor #2563eb]
     if {$c ne ""} { .banner configure -background $c }
 }
-pack .banner -fill x -padx 12 -pady 12
-pack .ask .color -side left -anchor n -padx {12 0}
+ztk::class .close add primary
+pack .banner -fill x -pady {0 12}
+pack .close .color -side left -anchor n -padx {0 8}
 ```
 
 - `tk_messageBox` has the options, the types, the icons, and the results of `messageBox.n`. Return invokes the button with the focus, and Escape gives `cancel`, or `no`, `abort`, or `ok` when the type has no cancel button. On Windows it is the message box of the system.
