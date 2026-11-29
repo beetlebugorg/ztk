@@ -1,3 +1,17 @@
 /* The platform sheet of the modern theme for Linux, origin "platform".
-   It has no rules yet. Rules that follow the look of the desktop
-   (the system font, the accent color of the desktop) belong here. */
+   --system-accent is the accent color of the desktop, from the key
+   accent-color of the Settings portal. With no accent, the colors of
+   modern.css stay. */
+:root {
+  --accent: var(--system-accent, #2563eb);
+  --accent-hover: var(--system-accent, #1d4ed8);
+  --focus-ring: var(--system-accent, #7aa2f7);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: var(--system-accent, #4c8dff);
+    --accent-hover: var(--system-accent, #6aa0ff);
+    --focus-ring: var(--system-accent, #7aa2f7);
+  }
+}
