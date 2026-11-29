@@ -110,6 +110,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - The platform commands: `ztk::dnd`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::hotkey`, `ztk::win::*`, and `ztk::mac::*`.
 - `image create photo -density 2`: a photo made for a screen of scale 2. A widget lays it out at its logical size and renders its pixels 1:1 on such a screen. An image item of a canvas has the same size and the same pixels.
 - `wm iconphoto` sets the window icon on each desktop platform, and the Dock icon on macOS.
-- `tk insets`, `tk touchscreen`, `tk appdata`, `wm attributes -orientation` and `-zoom`, and the virtual events `<<Insets>>`, `<<AppBackground>>`, `<<AppForeground>>`, `<<LowMemory>>`, `<<AppTerminate>>`, `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>`, for phones ([On phones](mobile.md)).
+- `tk insets`, `tk touchscreen`, `tk appdata`, `wm attributes -orientation` and `-zoom`, and the virtual events `<<Insets>>`, `<<AppBackground>>`, `<<AppForeground>>`, `<<LowMemory>>`, `<<AppTerminate>>`, `<<TouchBegan>>`, `<<TouchMoved>>`, `<<TouchEnded>>`, `<<PinchBegan>>`, `<<PinchMoved>>`, and `<<PinchEnded>>`, for phones ([On phones](mobile.md)).
+- The virtual event `<<SchemeChanged>>` on `.` at a change of the light or dark mode of the system, on each platform ([Dark mode](mobile.md#dark-mode)).
 - The style classes `switch`, `segmented`, and `search`, `-placeholder` on entries, undo in entries, and fractional wheel steps.
 - Text widgets move, delete, and wrap by grapheme cluster (UAX #29), where Tk 8.6 steps by character. The text index unit `graphemes` is a ztk addition.

@@ -164,6 +164,10 @@ fn repaint(w: *Widget) void {
     if (w.alive()) w.toplevel().invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
 
+/// The move of the pointer, in pixels, that ends the guard of the release
+/// after a post (`App.menu_guard`). A finger lands within the slop of a tap.
+const guard_px = 10;
+
 /// Posts a menu as the first menu of the chain. It unposts the old chain.
 pub fn post(w: *Widget) void {
     const app = w.app;
@@ -174,6 +178,12 @@ pub fn post(w: *Widget) void {
     d.cascade = -1;
     app.menu_root = w;
     app.menu_top = w.toplevel();
+    // A press posted the menu at the pointer, as a menubutton, an option
+    // menu over its value, and `tk_popup` from a press do. The release of
+    // that press at the same point is the end of a click or a tap, and no
+    // pick: a finger lifts where it pressed, over the first entry.
+    const p = app.dispatch.pointer;
+    app.menu_guard = if (app.dispatch.grab != null) .{ p.x, p.y } else null;
     app.grab = .{ .widget = w, .global = false };
     repaint(w);
     menupop.sync(app);
@@ -315,6 +325,7 @@ pub fn unpostAll(app: *App) void {
     const r = app.menu_root orelse return;
     app.menu_root = null;
     app.menu_top = null;
+    app.menu_guard = null;
     if (app.menu_button) |b| {
         app.menu_button = null;
         repaint(b);
@@ -839,6 +850,12 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
             const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -1 << 24, 1 << 24));
             const hit = hitTest(app, x, y);
+            // The release of the press of the post, near its point, picks nothing.
+            if (app.menu_guard) |g| {
+                const near = @abs(x - g[0]) <= guard_px and @abs(y - g[1]) <= guard_px;
+                if (!near or act != .motion) app.menu_guard = null;
+                if (near and act == .release) return Value.empty;
+            }
             switch (act) {
                 .motion => {
                     const h = hit orelse return Value.empty;

@@ -13,23 +13,35 @@
 //! `<<TouchMoved>>`, and an item of a canvas with a binding for a press
 //! or a drag of button 1.
 //!
-//! With no such widget, the finger is a mouse at once: a `motion` to the
-//! point and a press of button 1, as on a desktop. With one, the press
-//! waits:
+//! It also looks at the widget under the finger for a binding of a press
+//! of button 3 in its tags (a context menu of `tk_popup`).
 //!
-//! - A move of more than `slop` pixels is a pan: the view follows the
-//!   finger, with no press, and the lift gives the view the speed of the
-//!   last 100 ms of the finger. The view glides on (`fling_tau`) from a
-//!   speed of `fling_min` pixels in each second.
+//! With no view and no such binding, the finger is a mouse at once: a
+//! `motion` to the point and a press of button 1, as on a desktop. Else
+//! the press waits:
+//!
+//! - A move of more than `slop` pixels on a view is a pan: the view
+//!   follows the finger, with no press, and the lift gives the view the
+//!   speed of the last 100 ms of the finger. The view glides on
+//!   (`fling_tau`) from a speed of `fling_min` pixels in each second. With
+//!   no view, the move makes the finger a mouse from its start.
 //! - A lift before that is a tap: the press and the release of button 1
 //!   at that time, so a tap selects a row or sets the insert cursor.
-//! - A finger that stays for `hold_us` is a long press: the press of
-//!   button 1 at its start, so the drag after it selects, as with a mouse.
+//! - A finger that stays for `hold_us` is a long press. With a binding of
+//!   button 3, it is a press of button 3, and the lift is its release.
+//!   With none, it is the press of button 1 at its start, so the drag
+//!   after it selects, as with a mouse.
 //!
 //! A finger on a view that glides stops the glide and gives no click. A
 //! second finger during the wait or the pan ends them with no click. A
 //! cancel (a gesture of the system, a call) ends a press with a release
 //! and a `leave`, so a grab ends.
+//!
+//! Two fingers on the screen give `<<PinchBegan>>`, `<<PinchMoved>>`, and
+//! `<<PinchEnded>>` to the widget under the first one, with `%x` and `%y`
+//! the point between the fingers in that widget and `%d` the distance of
+//! the fingers over their distance at the start (1.0 at the start). A
+//! third finger has no part in it.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -67,6 +79,8 @@ const Mode = enum {
     pan,
     /// The finger is a mouse with button 1 down.
     direct,
+    /// A long press: the finger is a mouse with button 3 down.
+    hold,
     /// The finger gives no more events until it ends.
     dead,
 };
@@ -90,9 +104,19 @@ pub const State = struct {
     samples: [8]Sample = undefined,
     n: usize = 0,
     timer: ?u64 = null,
+    /// The widget under the first finger has a binding of button 3.
+    menu: bool = false,
+    /// The widget under the first finger at its start, for the pinch.
+    under: ?*Widget = null,
+    /// The second finger, its point, and the distance of the two fingers
+    /// at the start of the pinch.
+    second: ?u32 = null,
+    second_pt: [2]f32 = .{ 0, 0 },
+    pinch_d0: f32 = 1,
 
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
+        if (s.under == w) s.under = null;
         if (s.target == w) {
             s.target = null;
             s.views = .{ null, null };
@@ -117,10 +141,57 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
                 cancelTimer(app, s);
                 s.mode = .dead;
             }
+            if (s.second == null) {
+                s.second = t.id;
+                s.second_pt = .{ t.x, t.y };
+                s.pinch_d0 = @max(distance(s), 1);
+                pinch(app, s, "PinchBegan");
+            }
         },
-        .moved => if (s.mode != .none and t.id == s.id) move(app, s, t),
-        .ended, .cancelled => if (s.mode != .none and t.id == s.id) end(app, s, t),
+        .moved => {
+            if (s.mode == .none) return;
+            if (t.id == s.id) {
+                move(app, s, t);
+            } else if (s.second == t.id) {
+                s.second_pt = .{ t.x, t.y };
+            } else return;
+            if (s.second != null) pinch(app, s, "PinchMoved");
+        },
+        .ended, .cancelled => {
+            if (s.mode == .none) return;
+            if (s.second != null and (t.id == s.id or s.second == t.id)) {
+                if (s.second == t.id) s.second_pt = .{ t.x, t.y };
+                pinch(app, s, "PinchEnded");
+                s.second = null;
+            }
+            if (t.id == s.id) end(app, s, t);
+        },
     }
+}
+
+fn distance(s: *const State) f32 {
+    return std.math.hypot(s.second_pt[0] - s.last[0], s.second_pt[1] - s.last[1]);
+}
+
+/// Sends a virtual event of the pinch to the widget under the first finger.
+fn pinch(app: *App, s: *State, name: []const u8) void {
+    const w = s.under orelse return;
+    if (!w.alive()) return;
+    var buf: [32]u8 = undefined;
+    const scale = distance(s) / s.pinch_d0;
+    const data = std.fmt.bufPrint(&buf, "{d:.3}", .{scale}) catch return;
+    const o = dispatch.rootOrigin(w);
+    const num = @import("base/num.zig");
+    const ev: bind.WidgetEvent = .{
+        .type = .virtual,
+        .widget = w,
+        .virtual = name,
+        .data = data,
+        .x = num.pxFloor((s.last[0] + s.second_pt[0]) / 2) - o.x,
+        .y = num.pxFloor((s.last[1] + s.second_pt[1]) / 2) - o.y,
+        .serial = dispatch.nextSerial(app),
+    };
+    bind.deliver(app, &ev);
 }
 
 fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
@@ -130,15 +201,20 @@ fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
     const px = @import("base/num.zig").pxFloor(t.x);
     const py = @import("base/num.zig").pxFloor(t.y);
     const under = dispatch.widgetAt(top, px, py);
+    s.under = under;
     const stopped = stopGlides(under);
     send(app, s, .{ .motion = .{ .window = t.window, .x = t.x, .y = t.y, .mods = .{}, .time_ms = t.time_ms } });
     // A touch that stops a glide is no click.
     if (stopped) return;
-    if (scroller(app, under, px, py)) |p| {
-        s.mode = .wait;
+    s.menu = bindsMenu(app, @import("grab.zig").redirect(app, under));
+    const found = scroller(app, under, px, py);
+    if (found) |p| {
         s.target = p.w;
         s.views = .{ p.pan.x, p.pan.y };
         s.layout = p.pan.layout;
+    }
+    if (found != null or s.menu) {
+        s.mode = .wait;
         s.timer = app.loop.addNative(hold_us, holdFire, app) catch null;
         return;
     }
@@ -153,12 +229,20 @@ fn move(app: *App, s: *State, t: TouchEvent) void {
         .wait => {
             if (std.math.hypot(t.x - s.start[0], t.y - s.start[1]) <= slop) return;
             cancelTimer(app, s);
+            if (s.target == null) {
+                // No view: the drag of a mouse from the start of the finger.
+                s.mode = .direct;
+                press(app, s, s.start, s.start_ms);
+                if (s.mode == .direct) send(app, s, .{ .motion = .{ .window = s.window.?, .x = t.x, .y = t.y, .mods = .{ .button1 = true }, .time_ms = t.time_ms } });
+                return;
+            }
             s.mode = .pan;
             for (s.views, 0..) |v, a| s.base[a] = if (v) |view| view.pos else 0;
             pan(s);
         },
         .pan => pan(s),
         .direct => send(app, s, .{ .motion = .{ .window = s.window.?, .x = t.x, .y = t.y, .mods = .{ .button1 = true }, .time_ms = t.time_ms } }),
+        .hold => send(app, s, .{ .motion = .{ .window = s.window.?, .x = t.x, .y = t.y, .mods = .{ .button3 = true }, .time_ms = t.time_ms } }),
         .dead, .none => {},
     }
 }
@@ -177,23 +261,31 @@ fn end(app: *App, s: *State, t: TouchEvent) void {
             fling(s);
         },
         .direct => release(app, s, t.time_ms),
+        .hold => if (s.window) |win| send(app, s, .{ .button = .{ .window = win, .button = 3, .pressed = false, .x = s.last[0], .y = s.last[1], .mods = .{ .button3 = true }, .time_ms = t.time_ms } }),
         .dead, .none => {},
     }
     if (s.window) |win| send(app, s, .{ .leave = .{ .window = win } });
     s.* = .{};
 }
 
-/// The long press: the press of button 1 at the start of the finger.
+/// The long press: a press of button 3 for a widget with a binding of
+/// it, else the press of button 1 at the start of the finger.
 fn holdFire(ctx: ?*anyopaque) void {
     const app: *App = @ptrCast(@alignCast(ctx.?));
     const s = &app.dispatch.gesture;
     s.timer = null;
     if (s.mode != .wait) return;
-    s.mode = .direct;
+    const win = s.window orelse return;
     const ms = s.start_ms +% @as(u32, @intCast(@divTrunc(hold_us, 1000)));
+    if (s.menu) {
+        s.mode = .hold;
+        send(app, s, .{ .button = .{ .window = win, .button = 3, .pressed = true, .x = s.last[0], .y = s.last[1], .mods = .{}, .time_ms = ms } });
+        return;
+    }
+    s.mode = .direct;
     press(app, s, s.start, ms);
     if (s.mode == .direct and (s.last[0] != s.start[0] or s.last[1] != s.start[1]))
-        send(app, s, .{ .motion = .{ .window = s.window.?, .x = s.last[0], .y = s.last[1], .mods = .{ .button1 = true }, .time_ms = ms } });
+        send(app, s, .{ .motion = .{ .window = win, .x = s.last[0], .y = s.last[1], .mods = .{ .button1 = true }, .time_ms = ms } });
 }
 
 fn cancelTimer(app: *App, s: *State) void {
@@ -209,6 +301,16 @@ fn press(app: *App, s: *State, p: [2]f32, ms: u32) void {
 fn release(app: *App, s: *State, ms: u32) void {
     const win = s.window orelse return;
     send(app, s, .{ .button = .{ .window = win, .button = 1, .pressed = false, .x = s.last[0], .y = s.last[1], .mods = .{ .button1 = true }, .time_ms = ms } });
+}
+
+/// True when a tag of the widget has a binding for a press of button 3.
+fn bindsMenu(app: *App, w: *Widget) bool {
+    var buf: [4][]const u8 = undefined;
+    const ev: bind.WidgetEvent = .{ .type = .button_press, .widget = w, .button = 3 };
+    for (bind.tagsOf(w, &buf)) |tag| {
+        if (app.bindings.match(tag, &ev) != null) return true;
+    }
+    return false;
 }
 
 /// Gives a pointer event to the core, while the toplevel lives.

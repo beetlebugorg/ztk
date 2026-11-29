@@ -236,6 +236,9 @@ pub const App = struct {
     popdown: @import("ttk/combobox.zig").Popdown = .{},
     /// The first menu of the posted chain of drawn menus.
     menu_root: ?*Widget = null,
+    /// The point of the press that posted the chain, while that button is
+    /// down and the pointer stays near it: its release picks no entry.
+    menu_guard: ?[2]i32 = null,
     /// The toplevel that shows the posted chain.
     menu_top: ?*Widget = null,
     /// The menus of the last closed chain during their close move.
@@ -623,6 +626,9 @@ pub const App = struct {
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+        // A script follows the change with `<<SchemeChanged>>` on `.`;
+        // `ztk::style scheme` gives the new scheme.
+        if (app.root) |r| app.virtualEvent(r, "SchemeChanged");
     }
 
     /// Takes the setting of the system for less motion, unless the script
