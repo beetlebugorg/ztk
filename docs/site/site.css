@@ -159,6 +159,39 @@ img, svg { max-width: 100%; }
 .desk-row figcaption { margin-top: 12px; text-align: center; font-size: 14px; color: var(--text-3); }
 @media (max-width: 640px) { .desk-row { gap: 24px; } }
 .hero-shot figcaption { margin-top: 12px; text-align: center; font-size: 14px; color: var(--text-3); }
+/* The live first picture of the home page: the game Lamplighter in a
+   window frame (assets/toys.js), and the two phone screenshots beside it,
+   on the background of tools/hero.py. The spreadsheet of the row "On the
+   desktop" has the same background and window frame. */
+.hl-stage, .desk-stage { --stage-a: #eef1f6; --stage-b: #dfe5ed; --bezel: #202328; background: linear-gradient(var(--stage-a), var(--stage-b)); border-radius: 14px; }
+@media (prefers-color-scheme: dark) { .hl-stage, .desk-stage { --stage-a: #181d25; --stage-b: #0e1116; --bezel: #464a52; } }
+.hl-stage { display: grid; grid-template-columns: minmax(0, 779fr) minmax(0, 721fr); gap: 24px; align-items: center; padding: 28px; }
+.hl-stage .hl-win, .desk-stage .desk-win { width: 100%; }
+.desk-stage .desk-win { max-width: 722px; margin-inline: auto; }
+.hl-win .live-demo.toy { margin: 0; max-width: none; border: 0; border-radius: 0; }
+.hl-win .live-demo.toy:not(:fullscreen, .toy-full) .toy-controls, .hl-win .live-demo.toy .ld-more { display: none; }
+.hl-phones { display: grid; gap: 16px; }
+.hl-phone { padding: 7px; border-radius: 18px; background: var(--bezel); box-shadow: 0 9px 26px -6px rgb(20 30 45 / 30%); }
+.hl-phone img { display: block; width: 100%; height: auto; border-radius: 11px; }
+@media (max-width: 640px) {
+  .hl-stage { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px; }
+  .hl-phones { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; }
+  .hl-phone { padding: 4px; border-radius: 11px; }
+  .hl-phone img { border-radius: 7px; }
+}
+.desk-stage { padding: 28px; }
+.desk-win .frame { position: relative; }
+.desk-win .frame img { display: block; width: 100%; height: auto; }
+/* ztk.js sets the CSS size of the canvas after each frame. The width of
+   the frame wins here, and the window keeps its aspect ratio. */
+.desk-win .live-canvas canvas { display: block; width: 100% !important; height: auto !important; touch-action: none; }
+.desk-run { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 600 15px/1 var(--sans); padding: 11px 20px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; box-shadow: 0 6px 20px rgb(0 0 0 / 30%); }
+.desk-run:hover { background: var(--accent-strong); }
+.desk-run[hidden] { display: none; }
+.desk-live details.source { margin-top: 8px; text-align: left; }
+.desk-live details.source summary { cursor: pointer; color: var(--accent); text-align: center; }
+.desk-live details.source pre { max-height: 320px; overflow: auto; font-size: 12px; background: var(--bg-soft); padding: 10px; border-radius: 8px; }
+@media (max-width: 640px) { .desk-stage { padding: 12px; } }
 .section .feat-group { font: 600 13px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin: 0 0 14px; }
 .section .feats + .feat-group { margin-top: 36px; }
 .card.feat { padding: 20px 22px; }

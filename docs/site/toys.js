@@ -60,8 +60,9 @@ const PAD = { 0: "a", 1: "b", 9: "start", 12: "up", 13: "down", 14: "left", 15: 
 const coarse = matchMedia("(pointer: coarse)").matches;
 const quote = (s) => "{" + String(s).replace(/[{}\\]/g, "") + "}";
 // A game that reads touch on its own canvas sets toy(direct) to 1 in its
-// first `array set toy {...}`.
-const directSource = (src) => /array set toy \{[^}]*\bdirect 1\b/.test(src ?? "");
+// first `array set toy {...}`. A value of the list can be an empty pair
+// of braces, such as `sfx {}`.
+const directSource = (src) => /array set toy \{(?:[^{}]|\{[^{}]*\})*\bdirect 1\b/.test(src ?? "");
 const PAD_KEYS = "The pad under the game moves. A and B act. Pause stops the game.";
 
 class Game {
@@ -167,7 +168,8 @@ class Game {
       Promise.resolve(this.demo?.run(true)).then(() => this.grab());
     });
     this.paint();
-    this.setDirect(directSource(this.fig.querySelector(".ld-code code")?.textContent));
+    // live.js puts an editor in place of the code, so the source is in the Demo.
+    this.setDirect(directSource(this.demo?.original ?? this.fig.querySelector(".ld-code code")?.textContent));
     // The keys reach the game only while its input has the focus. The
     // listener is on the frame in the capture phase, so it runs before
     // the input of the window and keeps the keys from the page.

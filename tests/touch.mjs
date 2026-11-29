@@ -2,8 +2,9 @@
 // Checks the games of the site on a phone, in a headless Chromium with
 // touch emulation and the touch events of the DevTools protocol
 // (Input.dispatchTouchEvent). It opens each game of the Toys page and
-// the game of the landing page at 390x844 (ratio 3) and 412x915 (ratio
-// 2.625), in portrait and then in landscape. For each game it checks:
+// the two games of the landing page (Tin Moon, and Lamplighter in the
+// first picture) at 390x844 (ratio 3) and 412x915 (ratio 2.625), in
+// portrait and then in landscape. For each game it checks:
 // the viewport tag, no horizontal scroll, a tap on the cover starts the
 // game, the page shows no touch buttons (each game reads touch on its
 // own canvas: toy(direct)), each gesture of the game reaches the state
@@ -16,10 +17,11 @@
 // in a game, and the backing store of the canvas has the size of the
 // canvas times devicePixelRatio. Then the button Full screen shows the
 // game on the whole screen, with the Fullscreen API and, for Lamplighter
-// and the landing page, on a page with no Fullscreen API (the fallback
+// and Tin Moon of the landing page, on a page with no Fullscreen API (the fallback
 // for Safari on an iPhone). In portrait and in landscape the frame must
 // be the largest box of 16 by 9 that fits, with no touch buttons, and
-// the game must keep its state. Then a pick of each game of the Toys
+// the game must keep its state. Lamplighter in the first picture of the
+// landing page has no button Full screen. Then a pick of each game of the Toys
 // page must show the count of lines of that game. Last, the sign-in
 // example of the playground gets taps on its entry and a drag in
 // portrait and in landscape, and its window and its editor must fit the
@@ -98,14 +100,20 @@ const GAMES = [
   { name: "lamplighter", url: "toys/?game=lamplighter", widget: ".nb", fallback: true, canvas: ".nb.s0", mid: [236, 120], first: "play" },
   { name: "skatepond", url: "toys/?game=skate-pond", widget: ".side.bag", canvas: ".c", mid: [168, 126], first: "play" },
   { name: "tinmoon", url: "toys/?game=tin-moon", widget: ".side.heat", canvas: ".c", mid: [210, 140], first: "play" },
-  { name: "tinmoon-landing", url: "index.html", widget: ".side.heat", fallback: true, canvas: ".c", mid: [210, 140], first: "play" },
+  { name: "tinmoon-landing", game: "tinmoon", url: "index.html", sel: 'figure.live-demo.toy[data-name="toy-tinmoon"]', widget: ".side.heat", fallback: true, canvas: ".c", mid: [210, 140], first: "play" },
+  // The window of the first picture of the home page. It has no bar under
+  // the frame, so it has no button Full screen.
+  { name: "lamplighter-home", game: "lamplighter", url: "index.html", sel: '.hero-live figure.live-demo.toy[data-name="toy-lamplighter"]', widget: ".nb", canvas: ".nb.s0", mid: [236, 120], first: "play", noFull: true },
 ];
 const DEVICES = [
   { name: "390x844", width: 390, height: 844, ratio: 3 },
   { name: "412x915", width: 412, height: 915, ratio: 2.625 },
 ];
 
-const fig = 'document.querySelector("figure.live-demo.toy")';
+// The figure of the game: the first game of the page, or the figure of
+// `sel` of an entry of GAMES.
+const FIRST = 'document.querySelector("figure.live-demo.toy")';
+let fig = FIRST;
 const rect = (sel) => `(() => { const e = ${sel}; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`;
 const tcl = (script) => `${fig}.ztkDemo.h.eval(${JSON.stringify(script)}).result`;
 const tcl0 = (script) => `ztk.eval(${JSON.stringify(script)}).result`;
@@ -279,7 +287,7 @@ const gestureRun = async (tag, canvas, [x, y]) => {
 // The gestures of each game (docs/toys.md), with the touch events of
 // the protocol on its canvas. The game is on its first level or run.
 const gestures = async (tag, g) => {
-  if (g.name === "lamplighter") {
+  if ((g.game ?? g.name) === "lamplighter") {
     // A tap jumps: the hero leaves the ground.
     await until(`${tcl("set h(ground)")} === "1"`, 3000);
     const y0 = await tclNum("set h(y)");
@@ -312,7 +320,7 @@ const gestures = async (tag, g) => {
     await tapGame(".nb.s0", 300, 120);
     await wait(150);
     check(await value(tcl("set g(paused)")) === "0" && (await running()), `${tag}: a tap plays on (${await runState()})`);
-  } else if (g.name === "skatepond") {
+  } else if ((g.game ?? g.name) === "skatepond") {
     // First Ice: a tap on the flag skates there in two pushes.
     await tapGame(".c", 9.5 * 28, 7.5 * 28);
     check(await until(`${tcl("set g(state)")} === "clear"`, 60000), `${tag}: a tap on the flag skates to it (state ${await state()}, moves ${await value(tcl("set g(moves)"))})`);
@@ -362,6 +370,7 @@ const only = process.env.ZTK_TOUCH_ONLY;
 for (const dev of DEVICES) {
   for (const g of GAMES.filter((x) => !only || only.split(",").includes(x.name))) {
     const tag = `${g.name} ${dev.name}`;
+    fig = g.sel ? `document.querySelector(${JSON.stringify(g.sel)})` : FIRST;
     await open(dev, base + g.url, false, true);
     await until(`Boolean(${fig}) && document.readyState === "complete"`);
     await value(`window.__menus = []; addEventListener("contextmenu", (e) => __menus.push(e.defaultPrevented));`);
@@ -424,9 +433,9 @@ for (const dev of DEVICES) {
     await shot(`${g.name}-${dev.name}-landscape`);
     await view(dev, false);
     await viewChecks(`${tag} portrait again`, g);
-    await fullTest(tag, g, dev, "API");
+    if (!g.noFull) await fullTest(tag, g, dev, "API");
     // The fallback where the Fullscreen API is absent.
-    if (g.fallback) {
+    if (g.fallback && !g.noFull) {
       await open(dev, base + g.url, true, true);
       const ok = await startGame(tag, g);
       check(ok, `${tag}: the game starts on a page with no Fullscreen API`);
@@ -505,6 +514,7 @@ const playChecks = async (tag, dev, landscape) => {
 };
 // The picker of the Toys page: the count of lines under the frame is
 // for the game in the frame.
+fig = FIRST;
 if (!only || only.split(",").includes("picker")) {
   await open(DEVICES[0], base + "toys/?game=lamplighter");
   await until(`Boolean(document.querySelector(".toy-pick button")) && document.readyState === "complete"`);
