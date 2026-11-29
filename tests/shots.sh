@@ -20,7 +20,9 @@ fi
 for file in "$root"/docs/site/shots/*.png; do
     name="$(basename "$file")"
     # The screenshots of the famous apps come from tests/famous-apps.sh.
-    case "$name" in app-*) continue ;; esac
+    # The pictures of the other platforms come from a real window on
+    # each platform (docs/dev/platform-shots.md).
+    case "$name" in app-*|macos-*|windows-*|ios-*|android-*) continue ;; esac
     if cmp -s "$file" "$work/shots/$name"; then
         echo "ok: $name"
     else
