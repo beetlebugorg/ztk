@@ -41,18 +41,19 @@ image create photo dot -width 16 -height 16
 dot put #2c7be5 -to 2 2 14 14
 menu .traymenu -tearoff 0
 .traymenu add command -label "Show" -command {wm deiconify .; raise .}
+.traymenu add checkbutton -label "Pause" -variable paused
+.traymenu add separator
 .traymenu add command -label "Quit" -command exit
 if {[ztk::has tray]} {
-    ztk::tray create -image dot -tooltip "Backup" -command {
-        switch -- %a {
-            click {wm deiconify .; raise .}
-            menu {wm deiconify .; tk_popup .traymenu [winfo rootx .] [winfo rooty .]}
-        }
+    ztk::tray create -image dot -tooltip "Backup" -menu .traymenu -command {
+        if {"%a" eq "click"} {wm deiconify .; raise .}
     }
 }
 ```
 
-`%a` is the action: `click` for the first button, `double` for the action of the second button of most panels (the middle button), and `menu` for the right button. The item has no menu of D-Bus, so `-menu` has no effect on Linux, and the script posts its own menu for `menu`, as above.
+The panel shows `-menu` as its own menu, at the right button. The menu goes to the panel as a `com.canonical.dbusmenu` menu on the session bus, with the labels, the underlined letters, the accelerators, the state of each entry, the indicators of the check and radio entries, the separators, and the cascades. A choice of an entry runs it in the script, as `invoke` does. The `-postcommand` of a menu runs each time the panel opens it. A change of the menu shows the next time the panel opens it.
+
+`%a` is the action: `click` for the first button and `double` for the action of the second button of most panels (the middle button). A tray with no `-menu` gets `menu` for the right button, and the script can post its own menu then.
 
 <!-- figure: linux-tray | The panel of a Linux desktop with the blue icon of a ztk app | A tray icon of ztk in the panel of KDE Plasma. -->
 

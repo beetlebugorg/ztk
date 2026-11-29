@@ -2,7 +2,8 @@
 # Shows a tray icon (StatusNotifierItem) on a private session bus, with
 # ztk on a private headless sway. busctl reads the properties of the
 # icon and calls Activate, SecondaryActivate, and ContextMenu, and
-# dbus-monitor sees the call to the watcher.
+# dbus-monitor sees the call to the watcher. busctl then reads the menu of
+# the second icon (com.canonical.dbusmenu) and clicks its entries.
 # Use: tests/tray-linux.sh [ztk program]
 # Exit status: 0 passed, 1 failed, 77 when a tool is missing.
 set -u
@@ -77,9 +78,26 @@ while [ "$(prop Title)" != 's "second tip"' ] && [ "$n" -lt 30 ]; do sleep 0.1; 
 for m in Activate SecondaryActivate ContextMenu; do
     busctl --user call "$name" "$item" "$iface" "$m" ii 10 20 >/dev/null 2>&1 || echo "FAIL: the call of $m"
 done
+# The menu of the second icon. An item id is the native menu << 10 and
+# the index + 1: .m is menu 1 and .m.more is menu 2.
+name2="org.kde.StatusNotifierItem-$zpid-2"
+dm=com.canonical.dbusmenu
+menu() { busctl --user call -- "$name2" /MenuBar "$dm" "$@" 2>&1; }
+{
+    echo "Menu2 $(busctl --user get-property "$name2" "$item" "$iface" Menu 2>&1)"
+    echo "Version $(busctl --user get-property "$name2" /MenuBar "$dm" Version 2>&1)"
+    echo "Show $(menu AboutToShow i 0)"
+    echo "Layout $(menu GetLayout iias 0 -1 0)"
+    menu Event isvu 1025 clicked s "" 0 >/dev/null
+    menu Event isvu 1026 clicked s "" 0 >/dev/null
+    menu Event isvu 2049 clicked s "" 0 >/dev/null
+    sleep 0.3
+    echo "Check $(menu GetGroupProperties aias 1 1026 1 toggle-state)"
+    echo "Bad $(menu Event isvu 9999 clicked s "" 0)"
+} >"$rt/menu"
 wait "$zpid" 2>/dev/null
 zpid=""
-cat "$rt/props" "$rt/out"
+cat "$rt/props" "$rt/menu" "$rt/out"
 fail=0
 check() { grep -q "$2" "$rt/$1" || { echo "FAIL: $1 has no line with: $2"; fail=1; }; }
 check out '^tray created .* 1$'
@@ -92,6 +110,17 @@ check props '^ToolTip (sa(iiay)ss) "" 0 "second tip" ""$'
 check props '^IconPixmap a(iiay) 1 4 4 64 255 '
 check props '^Menu o "/NO_DBUSMENU"$'
 check mon "RegisterStatusNotifierItem"
+check menu '^Menu2 o "/MenuBar"$'
+check menu '^Version u 3$'
+check menu '^Show b false$'
+check menu '"label" s "_Say__hi" "enabled" b true "shortcut" aas 1 2 "Control" "H"'
+check menu '1026 4 "label" s "Pause" "enabled" b true "toggle-type" s "checkmark" "toggle-state" i 0'
+check menu '"children-display" s "submenu" 1 (ia{sv}av) 2049 2 "label" s "Deep"'
+check menu '^Check a(ia{sv}) 1 1026 1 "toggle-state" i 1$'
+check menu '^Bad .*InvalidArgs\|^Bad .*nvalid'
+check out '^menu post$'
+check out '^menu hi$'
+check out '^menu deep 1$'
 grep -v "CPU renderer" "$rt/err"
 [ "$fail" -eq 0 ] && echo "PASS: a tray icon on the session bus"
 exit "$fail"

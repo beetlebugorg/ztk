@@ -28,6 +28,40 @@ test "tray: create, configure, an action, and destroy" {
     try t.expectEqualStrings("", try h.eval("ztk::tray names"));
 }
 
+test "tray: a backend with tray menus gets the menu of a tray, and its events run the entries" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The Wayland backend: native menus for trays, drawn menus elsewhere.
+    h.app.platform.tray_menus = true;
+    try t.expectEqualStrings("0", try h.eval("ztk::has native-menus"));
+    _ = try h.eval("menu .m -tearoff 1; .m add command -label Quit -command {set ::q 1}; .m add checkbutton -label On -variable ::on");
+    _ = try h.eval("ztk::tray create -menu .m");
+    const id = h.head.tray(1).?.menu;
+    try t.expect(id != 0);
+    try t.expectEqualStrings("set 1 [command Quit] [checkbutton On]\n", h.head.menu_log.items);
+    // The native index leaves out the tearoff entry.
+    h.head.menuEvent(h.win, id, 0, .invoke);
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("set ::q"));
+    // A click on the check entry sets the variable and sends the new indicator.
+    h.head.menu_log.clearRetainingCapacity();
+    h.head.menuEvent(h.win, id, 1, .invoke);
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("set ::on"));
+    try t.expectEqualStrings("set 1 [command Quit] [checkbutton On on]\n", h.head.menu_log.items);
+    // A change of the menu goes to the backend, and `-postcommand` runs at `opening`.
+    h.head.menu_log.clearRetainingCapacity();
+    _ = try h.eval(".m configure -postcommand {.m entryconfigure 1 -label Exit}");
+    h.head.menuEvent(h.win, id, -1, .opening);
+    try h.update();
+    try t.expect(std.mem.endsWith(u8, h.head.menu_log.items, "set 1 [command Exit] [checkbutton On on]\n"));
+    // A post of the menu stays a drawn menu.
+    h.head.menu_log.clearRetainingCapacity();
+    _ = try h.eval(".m post 10 10; .m unpost");
+    try t.expect(std.mem.indexOf(u8, h.head.menu_log.items, "post") == null);
+}
+
 test "tray: the errors of the options and of the names" {
     var h: Harness = undefined;
     try h.init();

@@ -82,6 +82,6 @@ The menu of a `menubutton`, a `ttk::menubutton`, and `tk_optionMenu` is the same
 
 ## The menu of a tray icon
 
-A tray icon on Linux has no menu of its own. The script posts a menu when the user asks for it. [Linux features](features.md#an-icon-in-the-tray) shows the script.
+The `-menu` of `ztk::tray` is a native menu of the panel, as on macOS and Windows. The panel draws it in its own style, and ztk does not draw it. The menu has the labels, the accelerators, the check and radio entries, the separators, and the cascades of the menu widget. It does not show the `-image` of an entry or a `-columnbreak`. [Linux features](features.md#an-icon-in-the-tray) shows the script.
 
 The next page, [Linux features](features.md), shows the parts of a Linux desktop that a script reaches.

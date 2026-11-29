@@ -6,7 +6,6 @@ These parts of Tk and ztk do not work on Linux, or work in a smaller form. Each 
 
 - `ztk::taskbar`, `ztk::recent`, and `ztk::hotkey` give an error on Linux. `ztk::has taskbar` and `ztk::has recent` give 0.
 - The desktop gets no notification from ztk. `ztk::toast` shows a short message at the bottom of the window.
-- A tray icon has no menu of its own: `-menu` has no effect. Post a menu from `-command` ([An icon in the tray](features.md#an-icon-in-the-tray)).
 - `tk_messageBox`, `tk_chooseColor`, and `tk fontchooser` show the dialogs that ztk draws, with the same look on each desktop.
 - `wm attributes -topmost` keeps its value on Wayland and does not change the window.
 
