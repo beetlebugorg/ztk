@@ -105,3 +105,16 @@ test "mobile: the font scale of the system scales the root size and the named fo
     // A size in a -font value stays.
     try t.expectApproxEqAbs(before, fontcmd.parse(h.app, "-size 10", base).?.size, 0.001);
 }
+
+test "mobile: a label grows with the font scale of the system" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("label .l -text Hello; pack .l; update");
+    const before = try std.fmt.parseInt(i32, try h.eval("winfo reqheight .l"), 10);
+    h.head.setAppearance(h.win, .{ .dark = false, .font_scale = 1.5 });
+    try h.update();
+    _ = try h.eval("update");
+    const after = try std.fmt.parseInt(i32, try h.eval("winfo reqheight .l"), 10);
+    try t.expect(after > before);
+}

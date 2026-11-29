@@ -227,6 +227,10 @@ jobs:
         run: |
           export DEVELOPER_DIR=$(xcode-select -p)
           tests/ios-sim.sh "$RUNNER_TEMP/ios-sim.png"
+      - name: Rotation, safe areas, dark mode, Dynamic Type, background, memory warning
+        run: |
+          export DEVELOPER_DIR=$(xcode-select -p)
+          tests/ios-robust.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
