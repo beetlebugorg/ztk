@@ -139,6 +139,15 @@ The pages of `docs/platforms/android/` name `android-gallery-tree`, `android-gal
 |---|---|---|
 | `OS-toy-lamplighter-light.png` | `ztk docs/toys/native/lamplighter.tcl`, then press Right two times | The window with its frame and its shadow, on the title screen with "Endless street", in the light appearance. Take `-dark.png` in the dark appearance. |
 
+The hero of the home page also shows an iPad and an upright phone, from the Simulator:
+
+| File | Simulator | What to capture |
+|---|---|---|
+| `ios-ipad-toy-lamplighter-light.png` | An iPad in landscape, 1200 by 900 | The title screen with "Endless street", in the light mode of the system. Take `-dark.png` in the dark mode. |
+| `ios-toy-lamplighter-portrait-light.png` | An iPhone in portrait, 540 by 1174 | The same screen, upright. Take `-dark.png` in the dark mode. |
+
+The game draws its own colors, so the light and the dark pictures differ only in the status bar. To get the same frame in each picture, make the app from a copy of `docs/toys/native/lamplighter.tcl` that ends with `wm attributes . -orientation landscape` (or `portrait`) and `after 300 {set ::g(pick) run; title; after 100 {foreach id [after info] {after cancel $id}; .nb.s0 itemconfigure blink -state normal}}`: it opens the title with "Endless street" and stops the game, so the hint text shows and the lamplighter stands at the start. Take the screen with `xcrun simctl io DEVICE screenshot FILE`, turn the iPad picture by 270 degrees (`sips -r 270`), and scale each to its size (`sips -z`).
+
 Then run `python3 -I tools/hero.py`.
 
 ## Add a picture to a page
