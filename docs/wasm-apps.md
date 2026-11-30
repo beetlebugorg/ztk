@@ -269,7 +269,7 @@ fn detail(name: &str) {
 
 The full app, with a label and the names of `set-id` for a check script, is in `examples/wasm/native-rust` of the ztk repository, and `native.rs` there is the import layer that `tools/wasm-tk-gen.py` writes. A callback of `native` goes to the export `app_event`, as a callback of `tk` does. `native.event_kind()` gives the kind of the event, and `event_int` and `event_str` give its words, such as the section and the row of a question of a list. The module answers a question before `app_event` returns.
 
-[The interface of native screens](https://github.com/beetlebugorg/ztk/blob/main/docs/wasm/native.md) has each function and the words of each event. A check script drives the views with [`ztk::wasm::view`](commands/wasm/view.md).
+[The interface of native screens](wasm/native.md) has each function and the words of each event. A check script drives the views with [`ztk::wasm::view`](commands/wasm/view.md).
 
 ## From a module to one program file
 
@@ -302,7 +302,7 @@ The Tk API is a WebAssembly interface: an import module with the name `tk`. A mo
 | The canvas | `tk.canvas_rect(canvas, x1, y1, x2, y2)` gives an item handle, and `tk.item_move`, `tk.item_coords_set`, and `tk.item_set_color` change it. |
 | Each other Tk command | `tk.call(words)` with a list of words. A word needs no quoting. |
 
-The interface file is `src/library/wasm/tk.wit` of the ztk repository, and [the ABI](https://github.com/beetlebugorg/ztk/blob/main/docs/wasm/abi.md) has the core signature of each import and the exports of a module. `tools/wasm-tk-gen.py` writes the import layer of each language from that file, so a binding for one more language is that generated layer and a small library over it.
+The interface file is `src/library/wasm/tk.wit` of the ztk repository, and [the ABI](wasm/abi.md) has the core signature of each import and the exports of a module. `tools/wasm-tk-gen.py` writes the import layer of each language from that file, so a binding for one more language is that generated layer and a small library over it.
 
 ## What a module can reach
 
