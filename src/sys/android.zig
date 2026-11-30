@@ -174,7 +174,7 @@ pub const ACONFIGURATION_UI_MODE_NIGHT_YES = 2;
 pub const jobject = ?*anyopaque;
 pub const jmethodID = ?*anyopaque;
 pub const jfieldID = ?*anyopaque;
-pub const jvalue = extern union { i: i32, j: i64, l: jobject };
+pub const jvalue = extern union { i: i32, j: i64, f: f32, l: jobject };
 pub const JNIEnv = *const [232]?*const anyopaque;
 pub const JavaVM = *const [8]?*const anyopaque;
 
@@ -202,6 +202,7 @@ pub const jni = struct {
     pub const NewObjectA = 30;
     pub const IsInstanceOf = 32;
     pub const CallFloatMethodA = 57;
+    pub const CallDoubleMethodA = 60;
     pub const GetObjectField = 95;
     pub const CallStaticObjectMethodA = 116;
     pub const GetStaticFieldID = 144;

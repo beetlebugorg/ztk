@@ -123,6 +123,18 @@ pub const J = struct {
         return !j.failed() and r != 0;
     }
 
+    pub fn float(j: J, obj: Obj, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) f32 {
+        const m = j.method(obj, name, sig) orelse return 0;
+        const r = j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) f32, a.jni.CallFloatMethodA)(j.env, obj, m, args.ptr);
+        return if (j.failed()) 0 else r;
+    }
+
+    pub fn double(j: J, obj: Obj, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) f64 {
+        const m = j.method(obj, name, sig) orelse return 0;
+        const r = j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) f64, a.jni.CallDoubleMethodA)(j.env, obj, m, args.ptr);
+        return if (j.failed()) 0 else r;
+    }
+
     pub fn long(j: J, obj: Obj, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) i64 {
         const m = j.method(obj, name, sig) orelse return 0;
         const r = j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) i64, a.jni.CallLongMethodA)(j.env, obj, m, args.ptr);
@@ -314,7 +326,16 @@ pub const J = struct {
     }
 
     pub fn stringArray(j: J, gpa: std.mem.Allocator, texts: []const []const u8) Obj {
-        const cls = j.class("java/lang/CharSequence");
+        return j.textArray(gpa, "java/lang/CharSequence", texts);
+    }
+
+    /// A `String[]` of the texts, such as the permissions of a request.
+    pub fn strings(j: J, gpa: std.mem.Allocator, texts: []const []const u8) Obj {
+        return j.textArray(gpa, "java/lang/String", texts);
+    }
+
+    fn textArray(j: J, gpa: std.mem.Allocator, cls_name: [*:0]const u8, texts: []const []const u8) Obj {
+        const cls = j.class(cls_name);
         defer j.drop(cls);
         if (cls == null) return null;
         const arr = j.fun(*const fn (*a.JNIEnv, i32, Obj, Obj) callconv(.c) Obj, a.jni.NewObjectArray)(j.env, @intCast(texts.len), cls, null);

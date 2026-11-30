@@ -192,6 +192,7 @@ test {
     _ = @import("platform/android/views/tabs.zig");
     _ = @import("platform/android/views/photos.zig");
     _ = @import("platform/android/motion.zig");
+    _ = @import("platform/android/location.zig");
     _ = @import("bundle/android_run.zig");
     _ = iosrun;
     _ = @import("platform/android_keys.zig");

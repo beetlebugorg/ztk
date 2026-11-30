@@ -53,12 +53,19 @@ pub const What = enum(i16) {
     focus_change,
     date_changed,
     time_changed,
+    /// `LocationListener` (ztcl::location): a fix, and the provider
+    /// methods, which API 29 has with no default.
+    location,
+    provider_on,
+    provider_off,
+    provider_status,
 };
 
 pub const listener = "Lorg/ztk/Listener;";
 pub const adapter = "Lorg/ztk/Adapter;";
 pub const back = "Lorg/ztk/Back;";
 pub const picker = "Lorg/ztk/Picker;";
+pub const permit = "Lorg/ztk/Permit;";
 
 const Obj = "Ljava/lang/Object;";
 
@@ -99,6 +106,10 @@ const hooks = [_]Hook{
     .{ .name = "onFocusChange", .ret = "V", .params = &.{ "Landroid/view/View;", "Z" }, .what = .focus_change },
     .{ .name = "onDateChanged", .ret = "V", .params = &.{ "Landroid/widget/DatePicker;", "I", "I", "I" }, .what = .date_changed },
     .{ .name = "onTimeChanged", .ret = "V", .params = &.{ "Landroid/widget/TimePicker;", "I", "I" }, .what = .time_changed },
+    .{ .name = "onLocationChanged", .ret = "V", .params = &.{"Landroid/location/Location;"}, .what = .location },
+    .{ .name = "onProviderEnabled", .ret = "V", .params = &.{"Ljava/lang/String;"}, .what = .provider_on },
+    .{ .name = "onProviderDisabled", .ret = "V", .params = &.{"Ljava/lang/String;"}, .what = .provider_off },
+    .{ .name = "onStatusChanged", .ret = "V", .params = &.{ "Ljava/lang/String;", "I", "Landroid/os/Bundle;" }, .what = .provider_status },
 };
 
 const interfaces = [_][]const u8{
@@ -121,6 +132,7 @@ const interfaces = [_][]const u8{
     "Landroid/view/View$OnFocusChangeListener;",
     "Landroid/widget/DatePicker$OnDateChangedListener;",
     "Landroid/widget/TimePicker$OnTimeChangedListener;",
+    "Landroid/location/LocationListener;",
 };
 
 /// The parameters of `fire` and `fireZ`: the id, what, an object, and a number.
@@ -268,6 +280,31 @@ const picker_methods = [_]dex.MethodDef{
     } } },
 };
 
+/// The activity of a request of a permission: the system gives the
+/// answer to `onRequestPermissionsResult` of an activity, which
+/// NativeActivity does not give to native code. Permit starts with the
+/// translucent theme, as Picker: `start` asks for the permissions, and
+/// `result` reads them and ends the activity.
+const permit_methods = [_]dex.MethodDef{
+    .{ .name = "<init>", .ret = "V", .flags = dex.acc_public | dex.acc_constructor, .code = .{ .registers = 1, .ins = 1, .outs = 1, .insns = &.{
+        .{ .invoke_direct = .{ .m = .{ .class = "Landroid/app/Activity;", .name = "<init>", .ret = "V" }, .regs = &.{0} } },
+        .return_void,
+    } } },
+    .{ .name = "start", .ret = "V", .params = &.{"Landroid/app/Activity;"}, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    .{ .name = "result", .ret = "V", .params = &.{"Landroid/app/Activity;"}, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    // onCreate: super.onCreate(bundle), then start(this).
+    .{ .name = "onCreate", .ret = "V", .params = &.{"Landroid/os/Bundle;"}, .flags = dex.acc_protected, .code = .{ .registers = 2, .ins = 2, .outs = 2, .insns = &.{
+        .{ .invoke_super = .{ .m = .{ .class = "Landroid/app/Activity;", .name = "onCreate", .ret = "V", .params = &.{"Landroid/os/Bundle;"} }, .regs = &.{ 0, 1 } } },
+        .{ .invoke_static_range = .{ .m = .{ .class = permit, .name = "start", .ret = "V", .params = &.{"Landroid/app/Activity;"} }, .first = 0, .count = 1 } },
+        .return_void,
+    } } },
+    // onRequestPermissionsResult: result(this).
+    .{ .name = "onRequestPermissionsResult", .ret = "V", .params = &.{ "I", "[Ljava/lang/String;", "[I" }, .flags = dex.acc_public, .code = .{ .registers = 4, .ins = 4, .outs = 1, .insns = &.{
+        .{ .invoke_static_range = .{ .m = .{ .class = permit, .name = "result", .ret = "V", .params = &.{"Landroid/app/Activity;"} }, .first = 0, .count = 1 } },
+        .return_void,
+    } } },
+};
+
 const private_final = dex.acc_private | dex.acc_final;
 
 pub const classes = [_]dex.ClassDef{
@@ -275,6 +312,7 @@ pub const classes = [_]dex.ClassDef{
     .{ .name = adapter, .super = "Landroid/widget/BaseAdapter;", .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &adapter_methods },
     .{ .name = back, .interfaces = &.{"Landroid/window/OnBackInvokedCallback;"}, .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &back_methods },
     .{ .name = picker, .super = "Landroid/app/Activity;", .flags = dex.acc_public, .methods = &picker_methods },
+    .{ .name = permit, .super = "Landroid/app/Activity;", .flags = dex.acc_public, .methods = &permit_methods },
 };
 
 /// The bytes of `classes.dex`.
@@ -289,6 +327,6 @@ test "dexztk: the classes make a dex file, the same bytes each time" {
     const y = try bytes(a);
     defer a.free(y);
     try std.testing.expectEqualSlices(u8, x, y);
-    try std.testing.expectEqual(@as(u32, 4), std.mem.readInt(u32, x[96..100], .little));
+    try std.testing.expectEqual(@as(u32, 5), std.mem.readInt(u32, x[96..100], .little));
     try std.testing.expect(x.len < 8192);
 }

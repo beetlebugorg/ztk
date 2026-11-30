@@ -134,7 +134,15 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
         .{ .name = "exported", .value = .{ .boolean = false } },
         .{ .name = "configChanges", .value = .{ .hex = config_changes } },
     } };
-    const activities: []const axml.Node = if (o.dex != null) &.{ activity, picker } else &.{activity};
+    // org.ztk.Permit, which gets the answer of a request of a permission
+    // (ztcl::location).
+    const permit: axml.Node = .{ .name = "activity", .attrs = &.{
+        .{ .name = "theme", .value = .{ .ref = theme_translucent } },
+        .{ .name = "name", .value = .{ .str = "org.ztk.Permit" } },
+        .{ .name = "exported", .value = .{ .boolean = false } },
+        .{ .name = "configChanges", .value = .{ .hex = config_changes } },
+    } };
+    const activities: []const axml.Node = if (o.dex != null) &.{ activity, picker, permit } else &.{activity};
     try children.append(ar, .{ .name = "application", .attrs = app_attrs.items, .children = activities });
     return axml.encode(a, .{ .name = "manifest", .attrs = &.{
         .{ .android = false, .name = "package", .value = .{ .str = o.id } },

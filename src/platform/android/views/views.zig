@@ -1974,6 +1974,13 @@ fn densityOf(j: J, metrics: Obj) f32 {
     return j.floatField(metrics, "density");
 }
 
+/// A new `org.ztk.Listener` with `id`: a handle of a view, or the
+/// negative handle of a fix of ztcl::location (`location.zig`).
+pub fn listenerOf(j: J, id: i64) Obj {
+    if (listener_cls == null) return null;
+    return j.newOf(listener_cls, "(J)V", &.{.{ .j = id }});
+}
+
 /// A new `org.ztk.Listener` with the handle as its id.
 fn listenerFor(j: J, handle: u32) Obj {
     if (listener_cls == null) return null;
@@ -2073,6 +2080,13 @@ pub fn registerNatives(j: J, activity: Obj) bool {
         .{ .name = "result", .sig = "(Landroid/app/Activity;IILandroid/content/Intent;)V", .f = @ptrCast(&pickerResultNative) },
     };
     if (pc != null and j.register(pc, &picker_natives)) picker_cls = pc else j.dropGlobal(pc);
+    const location = @import("../location.zig");
+    const pm = loadClass(j, loader, "org.ztk.Permit");
+    const permit_natives = [_]jni.Native{
+        .{ .name = "start", .sig = "(Landroid/app/Activity;)V", .f = @ptrCast(&location.permitStart) },
+        .{ .name = "result", .sig = "(Landroid/app/Activity;)V", .f = @ptrCast(&location.permitResult) },
+    };
+    if (pm != null and j.register(pm, &permit_natives)) location.permit_cls = pm else j.dropGlobal(pm);
     return true;
 }
 
@@ -2111,8 +2125,13 @@ fn fireZ(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, id: i64, what
 /// navigation stack pop it, and the events of the controls go to the sink
 /// of the views. Gives true when the event is handled here.
 fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
-    const v = active orelse return false;
     const w = std.enums.fromInt(What, what) orelse return false;
+    // A fix of ztcl::location, with no native view.
+    if (id < 0) {
+        if (w == .location) @import("../location.zig").fix(j, id, obj);
+        return false;
+    }
+    const v = active orelse return false;
     // A key of the window of the views: Back (KEYCODE_BACK 4) goes to the
     // root at its release (KeyEvent.ACTION_UP 1), and both of its events stay here.
     if (w == .dialog_key) {
