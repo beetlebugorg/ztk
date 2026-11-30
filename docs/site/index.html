@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ztk · The GUI toolkit AI can see</title>
-<meta name="description" content="ztk is Tk rebuilt in Zig. An agent can build a GUI app with it, see it with ztk::snapshot, read it with ztk::tree, and drive it with ztk::inject, headless and the same on each platform.">
+<title>ztk · Apps for the desktop, phones, and the web from one script</title>
+<meta name="description" content="Write one short script and run it as an app on Windows, macOS, Linux, iPhone, Android, and the web. Make desktop apps, phone apps, kiosk screens, games, and tools.">
 <link rel="canonical" href="https://beetlebug.org/ztk/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
@@ -34,29 +34,105 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <main id="content">
 <section class="hero">
-  <div class="wrap">
+  <div class="wrap one">
     <div>
       <div class="mast">
         <span class="part">ztk</span>
         <dl class="docbox"><dt>Release</dt><dd>1.0.0-beta.5</dd><dt>License</dt><dd>BSD-2-Clause</dd><dt>Language</dt><dd>Zig 0.17</dd></dl>
       </div>
-      <h1>The GUI toolkit AI can see.</h1>
-      <p class="sub">Tk, rebuilt in Zig. An agent can see the window (<code>ztk::snapshot</code>), read each widget (<code>ztk::tree</code>), and click and type in it (<code>ztk::inject</code>). The window on the right is live: edit its code.</p>
+      <h1>Make apps for the desktop, phones, and the web from one script.</h1>
+      <p class="sub">Write a few lines of Tcl, run them on your computer, and ship the same script as an app for Windows, macOS, Linux, iPhone, Android, and the browser. You install one program.</p>
       <div class="actions">
-        <a class="btn primary" href="play/index.html">Open the playground</a>
-        <a class="btn ghost" href="quickstart/">Get started</a>
-        <a class="text-link" href="widgets/">Try each widget live</a>
+        <a class="btn primary" href="#build">Choose what to build</a>
+        <a class="btn ghost" href="play/index.html">Try it in the browser</a>
       </div>
-      <p class="meta">Tk compatible: each example on this page also runs in <code>wish</code> 8.6. No library to install, on the <a href="https://beetlebug.org/ztcl/">ztcl</a> interpreter.</p>
       <p class="ai-note">AI agents write the code, the tests, and the docs of this project, on purpose. A person sets the direction. <a href="#ai-driven">Why</a></p>
     </div>
-    <!-- live: hero -->
+  </div>
+  <div class="wrap one">
+    <figure class="hero-shot hero-live" data-calm="poster">
+      <div class="hl-stage">
+        <div class="ld-win hl-win">
+          <div class="ld-wbar"><span class="ld-wtitle">Lamplighter</span><span class="ld-wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></span></div>
+          <!-- live: toy-lamplighter -->
+        </div>
+        <div class="hl-tablet"><picture><source srcset="assets/shots/ios-ipad-toy-lamplighter-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/shots/ios-ipad-toy-lamplighter-light.png" width="1200" height="900" alt="Lamplighter on an iPad in the iOS Simulator, in landscape, on its title screen." loading="lazy"></picture></div>
+        <div class="hl-phone upright"><picture><source srcset="assets/shots/ios-toy-lamplighter-portrait-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/shots/ios-toy-lamplighter-portrait-light.png" width="540" height="1174" alt="Lamplighter on an iPhone in the iOS Simulator, upright, on its title screen." loading="lazy"></picture></div>
+      </div>
+      <figcaption>One script, three screens: the game Lamplighter, <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/toys/native/lamplighter.tcl"><code>docs/toys/native/lamplighter.tcl</code></a>. The window runs live in this page. The other screens are screenshots of the iOS Simulator.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section" id="build">
+  <div class="wrap">
+    <p class="eyebrow">Start</p>
+    <h2>What do you want to build?</h2>
+    <div class="paths">
+      <article class="path">
+        <figure><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/desk-spreadsheet-dark.png"><img src="assets/shots/desk-spreadsheet-light.png" width="1552" height="1096" alt="A spreadsheet window with a grid of cells, a formula bar, and a toolbar" loading="lazy"></picture></figure>
+        <h3>A desktop app</h3>
+        <p>Make a window with buttons, forms, lists, and charts. Ship it as one program file for Windows, macOS, or Linux.</p>
+        <ol class="steps">
+          <li>Install: <code>brew install beetlebugorg/tap/ztk</code></li>
+          <li>Save <code>pack [ttk::button .b -text Hello -command exit]</code> as <code>hello.tcl</code>, and run <code>ztk hello.tcl</code></li>
+          <li>Ship it: <code>ztk bundle -o Hello.app hello.tcl</code>, or <code>-o hello.exe --target x86_64-windows</code> for Windows (ztk asks to download the Windows runtime)</li>
+        </ol>
+        <p class="path-link"><a href="quickstart/">Make your first app</a></p>
+      </article>
+      <article class="path">
+        <figure><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/ios-native-list-dark.png"><img class="tall" src="assets/shots/ios-native-list-light.png" width="540" height="1174" alt="A list screen of iOS with a navigation bar, made from a Tcl script" loading="lazy"></picture></figure>
+        <h3>A phone app</h3>
+        <p>Build screens from the real lists, buttons, and alerts of iOS and Android. Try each change on your computer first.</p>
+        <ol class="steps">
+          <li>Run the script on your computer: <code>ztk app.tcl</code></li>
+          <li>Run it in the iOS Simulator of a Mac: <code>ztk --ios app.tcl</code>, or on an Android phone or emulator: <code>ztk --android app.tcl</code></li>
+          <li>Use the native screens of <code>ztk::ios</code> and <code>ztk::android</code>, and ship with <code>ztk bundle</code></li>
+        </ol>
+        <p class="path-link"><a href="platforms/phones/">Build a phone app</a></p>
+      </article>
+      <article class="path">
+        <figure><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/dashboard-dark.png"><img src="assets/shots/dashboard-light.png" width="812" height="680" alt="A status board titled Print farm with three colored tiles and a list of jobs with status badges" loading="lazy"></picture></figure>
+        <h3>A kiosk or a device screen</h3>
+        <p>Fill a screen with one app that people use by touch: a status board, a check-in desk, a panel on a machine.</p>
+        <ol class="steps">
+          <li>Make the window fill the screen: <code>wm attributes . -fullscreen 1</code></li>
+          <li>Run it on the device: <code>ztk board.tcl</code>. A tap on the touch screen is a click</li>
+          <li>On a Linux board with no desktop, draw on the framebuffer: <code>ztk --direct --direct-unsafe-test-device --fb /dev/fb0 board.tcl</code> (for a test device for now)</li>
+        </ol>
+        <p class="path-link"><a href="platforms/linux/features/#a-device-with-no-desktop">Run on a device with no desktop</a></p>
+      </article>
+      <article class="path">
+        <figure><img src="assets/shots/game-tinmoon-play.png" width="960" height="540" alt="The game Tin Moon: a balloon over hills, with a burner slider and a fuel gauge" loading="lazy"></figure>
+        <h3>A game or a tool</h3>
+        <p>Draw shapes on a canvas, move them each frame, and read the keys and the mouse. Three games show how, step by step.</p>
+        <ol class="steps">
+          <li>Play a game in the page: <a href="toys/">Games</a></li>
+          <li>Follow its tutorial, which builds the game in short steps</li>
+          <li>Run your copy on your computer: <code>ztk game.tcl</code></li>
+        </ol>
+        <p class="path-link"><a href="toys/">Build a game step by step</a></p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>One script, the same on each screen.</h2>
+    <div class="how">
+      <p>You write Tcl with the commands of Tk, the GUI toolkit of Tcl for more than 30 years. ztk runs that script on each platform and draws it with the graphics hardware of the device.</p>
+      <p>Style it with CSS, lay it out with flex, and test it with no screen: <code>ztk --headless</code> renders the same pixels on each machine.</p>
+      <p>An app from the web runs in a sandbox with no access to your files, and an AI agent can see and click the window it builds. <a href="overview/">Read the overview</a>.</p>
+    </div>
   </div>
 </section>
 
 <section class="section" id="specs" aria-label="Key numbers">
   <div class="wrap">
-    <p class="eyebrow">Specifications</p>
+    <p class="eyebrow">The numbers</p>
+    <h2>Fast, small, and the same on six platforms.</h2>
     <div class="specs">
       <section class="spec-group"><h3>Frame time, 99th percentile</h3>
         <table class="spec"><tbody>
@@ -85,6 +161,20 @@ document.addEventListener("DOMContentLoaded", () => {
         </tbody></table></section>
     </div>
     <p class="spec-note"><code>zig build bench</code>, <code>ReleaseFast</code>, Intel Core i7-6700K. Each number is in the page that its row links.</p>
+  </div>
+</section>
+
+<section class="section appx" id="install">
+  <div class="wrap">
+    <p class="eyebrow">Install</p>
+    <h2>Install ztk, or open it in the browser.</h2>
+    <dl class="install">
+      <dt>macOS and Linux</dt><dd><code>brew install beetlebugorg/tap/ztk</code></dd>
+      <dt>Windows</dt><dd>The <code>.zip</code> of a <a href="https://github.com/beetlebugorg/ztk/releases">release</a></dd>
+      <dt>iOS and Android</dt><dd><code>ztk bundle</code> writes the app from your script: <a href="platforms/phones/">On phones</a></dd>
+      <dt>Web</dt><dd><code>npm install @beetlebug/ztk</code></dd>
+    </dl>
+    <p class="muted small"><a href="install/">Install</a> has the release archives for each desktop and the build from source.</p>
   </div>
 </section>
 
@@ -118,17 +208,6 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
 
     </div>
-    <figure class="hero-shot hero-live" data-calm="poster">
-      <div class="hl-stage">
-        <div class="ld-win hl-win">
-          <div class="ld-wbar"><span class="ld-wtitle">Lamplighter</span><span class="ld-wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></span></div>
-          <!-- live: toy-lamplighter -->
-        </div>
-        <div class="hl-tablet"><picture><source srcset="assets/shots/ios-ipad-toy-lamplighter-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/shots/ios-ipad-toy-lamplighter-light.png" width="1180" height="820" alt="Lamplighter on an iPad in the iOS Simulator, in landscape, on its title screen." loading="lazy"></picture></div>
-        <div class="hl-phone"><img src="assets/shots/ios-toy-lamplighter.png" width="1174" height="540" alt="Lamplighter on an iPhone in the iOS Simulator, in landscape, on its title screen." loading="lazy"></div>
-      </div>
-      <figcaption>One script on each screen: the game Lamplighter, <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/toys/native/lamplighter.tcl"><code>docs/toys/native/lamplighter.tcl</code></a>. The window runs live in this page. The other screens are screenshots of the iOS Simulator.</figcaption>
-    </figure>
   </div>
 </section>
 
@@ -407,20 +486,6 @@ document.addEventListener("DOMContentLoaded", () => {
 }</code></pre>
       </div>
     </div>
-  </div>
-</section>
-
-<section class="section appx" id="install">
-  <div class="wrap">
-    <p class="eyebrow">Install</p>
-    <h2>Install ztk, or open it in the browser.</h2>
-    <dl class="install">
-      <dt>macOS and Linux</dt><dd><code>brew install beetlebugorg/tap/ztk</code></dd>
-      <dt>Windows</dt><dd>The <code>.zip</code> of a <a href="https://github.com/beetlebugorg/ztk/releases">release</a></dd>
-      <dt>iOS and Android</dt><dd><code>ztk bundle</code> writes the app from your script: <a href="platforms/phones/">On phones</a></dd>
-      <dt>Web</dt><dd><code>npm install @beetlebug/ztk</code></dd>
-    </dl>
-    <p class="muted small"><a href="install/">Install</a> has the release archives for each desktop and the build from source.</p>
   </div>
 </section>
 
