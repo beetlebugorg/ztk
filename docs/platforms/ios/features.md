@@ -136,7 +136,7 @@ ztcl::device watch network -command {apply {d {
 
 ## The device APIs in a WebAssembly module
 
-The guides of the commands, with examples: [ztcl::device](https://beetlebug.org/ztcl/modules/device/), [ztcl::location](https://beetlebug.org/ztcl/modules/location/), [ztcl::motion](https://beetlebug.org/ztcl/modules/motion/), and [ztcl::audio](https://beetlebug.org/ztcl/modules/audio/).
+The guides of the commands, with examples: [`ztcl::device`](https://beetlebug.org/ztcl/modules/device/), [`ztcl::location`](https://beetlebug.org/ztcl/modules/location/), [`ztcl::motion`](https://beetlebug.org/ztcl/modules/motion/), and [`ztcl::audio`](https://beetlebug.org/ztcl/modules/audio/).
 
 A WebAssembly module of `ztk::wasm::run` gets the same APIs as imports: the package `ztcl:device`, with the families `info`, `location`, `motion`, and `audio` ([the device APIs for WebAssembly](https://beetlebug.org/ztcl/modules/wasm-device/)). The app gives the module each family that it imports and that the app has the capability of, and the readings come to the export `app_event` with the events of the widgets.
 
