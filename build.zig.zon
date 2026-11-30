@@ -20,6 +20,16 @@
             .url = "git+https://github.com/webmproject/libwebp?ref=v1.6.0#d7bc35d2a5df1e5dac63c07936acce0f8b20079b",
             .hash = "N-V-__8AACtggACEOTQZ5Ze8v5ugJyges1G0kmBJ5nGtFWCu",
         },
+        .libheif = .{
+            .url = "git+https://github.com/strukturag/libheif?ref=v1.23.7#12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+            .hash = "N-V-__8AAAaxlQD2k8WSS4nTD-JDee7bv1H2S58zoio_d0YV",
+            .lazy = true,
+        },
+        .libde265 = .{
+            .url = "git+https://github.com/strukturag/libde265?ref=v1.0.19#824b4138ecd51611d7073f1b50d5d6f982609b06",
+            .hash = "N-V-__8AAM5SIQDIabDBpkB_NTfeDIh1QzputofwDE4hSniL",
+            .lazy = true,
+        },
     },
     .paths = .{
         "build.zig",

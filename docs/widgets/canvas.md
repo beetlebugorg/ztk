@@ -33,7 +33,7 @@ foreach {text color} {"Fix the login bug" #fde68a "Write the release notes" #bfd
 
 - `ztk::animate {.c tagOrId} -coords {...} -fill red -duration 300` moves items. See [Animation](../animation.md).
 - Items that keep the default black of Tk draw with the text color of the theme, so they show in the dark scheme.
-- `image create photo` reads PNG, GIF, PPM, JPEG, and WebP data from `-data` or a file in the folder of the script. It reads HEIC (HEIF), the photos of an iPhone, through the decoder of the system on macOS, iOS, Android 11 and later, and Windows with the HEIF Image Extensions and HEVC Video Extensions of the Microsoft Store, with the rotation of the photo applied. On Linux, and on Windows with no such extensions, a HEIC file is an error for now.
+- `image create photo` reads PNG, GIF, PPM, JPEG, and WebP data from `-data` or a file in the folder of the script. It reads HEIC (HEIF), the photos of an iPhone, through the decoder of the system on macOS, iOS, Android 11 and later, and Windows with the HEIF Image Extensions and HEVC Video Extensions of the Microsoft Store, with the rotation of the photo applied. On Linux, on Windows with no such extensions, and on Android 10, a HEIC file is an error, unless ztk was built with `-Dheif`, which compiles in libheif and libde265 (LGPL-3.0) for these cases ([Dependencies](../references/dependencies.md)).
 
 ## Showcase: the spreadsheet
 

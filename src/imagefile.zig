@@ -9,8 +9,9 @@
 //!   WebP  libwebp, compiled in (base/codecs/decode.c), a still image
 //!   HEIF  the decoder of the system (base/codecs/heif.zig): ImageIO on
 //!         macOS and iOS, AImageDecoder on Android 11 and later, WIC on
-//!         Windows with the HEIF extensions (sys/wic.zig); on another
-//!         system `error.Unsupported`
+//!         Windows with the HEIF extensions (sys/wic.zig); then, in a
+//!         build with -Dheif, libheif with libde265, compiled in
+//!         (base/codecs/heif_lib.c); else `error.Unsupported`
 //!
 //! libjpeg-turbo and libwebp are C and need a C library, so a build with
 //! none (the WebAssembly build for the browser, `image_codecs` off) gives
@@ -38,6 +39,10 @@ const codecs_on = build_options.image_codecs;
 extern fn ztk_jpeg_decode(data: [*]const u8, len: usize, max: c_ulong, out: *?[*]u8, width: *c_uint, height: *c_uint) c_int;
 extern fn ztk_webp_decode(data: [*]const u8, len: usize, max: c_ulong, out: *?[*]u8, width: *c_uint, height: *c_uint) c_int;
 extern fn ztk_image_free(pixels: ?[*]u8) void;
+extern fn ztk_heif_decode(data: [*]const u8, len: usize, max: c_ulong, out: *?[*]u8, width: *c_uint, height: *c_uint) c_int;
+
+/// The build has libheif (-Dheif).
+const heif_lib = build_options.heif;
 
 pub fn isJpeg(bytes: []const u8) bool {
     return bytes.len >= 3 and bytes[0] == 0xff and bytes[1] == 0xd8 and bytes[2] == 0xff;
@@ -53,19 +58,35 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
     if (gif.isPpm(bytes)) return gif.decodePpm(gpa, bytes);
     if (isJpeg(bytes)) return viaC(gpa, bytes, .jpeg);
     if (isWebp(bytes)) return viaC(gpa, bytes, .webp);
-    if (heif.isHeif(bytes)) {
-        const d = if (windows) try wic.decode(gpa, bytes, max_pixels) else try heif.decode(gpa, bytes, max_pixels);
-        return .{ .width = d.width, .height = d.height, .pixels = d.pixels };
-    }
+    if (heif.isHeif(bytes)) return viaHeif(gpa, bytes);
     return png.decode(gpa, bytes);
 }
 
-fn viaC(gpa: std.mem.Allocator, bytes: []const u8, comptime kind: enum { jpeg, webp }) !Image {
+/// HEIF: the decoder of the system, then libheif when the system has none.
+fn viaHeif(gpa: std.mem.Allocator, bytes: []const u8) !Image {
+    if (windows) {
+        if (wic.decode(gpa, bytes, max_pixels)) |d| return .{ .width = d.width, .height = d.height, .pixels = d.pixels } else |e| {
+            if (!(heif_lib and e == error.Unsupported)) return e;
+        }
+    } else if (heif.decode(gpa, bytes, max_pixels)) |d| {
+        return .{ .width = d.width, .height = d.height, .pixels = d.pixels };
+    } else |e| {
+        if (!(heif_lib and e == error.Unsupported)) return e;
+    }
+    return viaC(gpa, bytes, .heif);
+}
+
+fn viaC(gpa: std.mem.Allocator, bytes: []const u8, comptime kind: enum { jpeg, webp, heif }) !Image {
     if (comptime !codecs_on) return error.Unsupported;
+    if (comptime kind == .heif and !heif_lib) return error.Unsupported;
     var out: ?[*]u8 = null;
     var w: c_uint = 0;
     var h: c_uint = 0;
-    const f = if (kind == .jpeg) ztk_jpeg_decode else ztk_webp_decode;
+    const f = switch (kind) {
+        .jpeg => ztk_jpeg_decode,
+        .webp => ztk_webp_decode,
+        .heif => ztk_heif_decode,
+    };
     if (f(bytes.ptr, bytes.len, max_pixels, &out, &w, &h) != 0) return error.BadImage;
     const src = out orelse return error.BadImage;
     defer ztk_image_free(src);
@@ -110,12 +131,12 @@ test "imagefile: HEIC decodes to RGBA with the decoder of the system" {
     // angle of its box irot set to 1.
     const bytes = @embedFile("base/codecs/testdata/red-blue.heic");
     try std.testing.expect(heif.isHeif(bytes));
-    if (!heif.system and !windows) {
+    if (!heif.system and !windows and !heif_lib) {
         try std.testing.expectError(error.Unsupported, decode(gpa, bytes));
         return;
     }
     // Windows reads HEIC only with the HEIF extensions of the Store.
-    const img = decode(gpa, bytes) catch |e| return if (windows and e == error.Unsupported) error.SkipZigTest else e;
+    const img = decode(gpa, bytes) catch |e| return if (windows and !heif_lib and e == error.Unsupported) error.SkipZigTest else e;
     defer gpa.free(img.pixels);
     try std.testing.expectEqual(@as(u32, 16), img.width);
     try std.testing.expectEqual(@as(u32, 8), img.height);
@@ -131,6 +152,23 @@ test "imagefile: HEIC decodes to RGBA with the decoder of the system" {
     try std.testing.expect(near(pixel(rot, 4, 13), .{ 255, 0, 0 }));
     // The first half of the file.
     if (decode(gpa, bytes[0 .. bytes.len / 2])) |bad| gpa.free(bad.pixels) else |_| {}
+}
+
+test "imagefile: libheif of -Dheif decodes HEIC with its rotation" {
+    if (!heif_lib) return error.SkipZigTest;
+    const gpa = std.testing.allocator;
+    const img = try viaC(gpa, @embedFile("base/codecs/testdata/red-blue.heic"), .heif);
+    defer gpa.free(img.pixels);
+    try std.testing.expectEqual(@as(u32, 16), img.width);
+    try std.testing.expectEqual(@as(u32, 8), img.height);
+    try std.testing.expect(near(pixel(img, 2, 2), .{ 255, 0, 0 }));
+    try std.testing.expect(near(pixel(img, 13, 5), .{ 0, 0, 255 }));
+    const rot = try viaC(gpa, @embedFile("base/codecs/testdata/red-blue-rot90.heic"), .heif);
+    defer gpa.free(rot.pixels);
+    try std.testing.expectEqual(@as(u32, 8), rot.width);
+    try std.testing.expectEqual(@as(u32, 16), rot.height);
+    try std.testing.expect(near(pixel(rot, 4, 2), .{ 0, 0, 255 }));
+    try std.testing.expectError(error.BadImage, viaC(gpa, "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic", .heif));
 }
 
 test "imagefile: a bad JPEG or WebP is an error" {
