@@ -23,6 +23,8 @@
 //!   reading (`startUpdatingLocation`). When the user has not answered,
 //!   each asks for the permission first, and starts when the answer is
 //!   yes. A no gives `denied`.
+//! - `heading` asks for each change of the heading of the compass
+//!   (`startUpdatingHeading`), with no permission, for `ztcl::motion`.
 //! - `cancel` stops the request; its sink gets no other event.
 //!
 //! The sink gets each event on the main thread. The `-timeout` of `get`
@@ -59,16 +61,21 @@ pub const Reading = struct {
     time: i64,
 };
 
+/// Degrees from north; `true` is null while CoreLocation knows no
+/// position. `time` is milliseconds of the uptime of the device.
+pub const Heading = struct { magnetic: f64, accuracy: f64, true: ?f64, time: i64 };
+
 pub const Event = union(enum) {
     reading: Reading,
     failed: Failure,
     permission: Permission,
+    heading: Heading,
 };
 
 /// Gets each event of the request `id`, on the main thread.
 pub const Sink = *const fn (ctx: ?*anyopaque, id: u32, ev: Event) void;
 
-const Kind = enum { request, get, watch };
+const Kind = enum { request, get, watch, heading };
 
 const Slot = struct {
     used: bool = false,
@@ -106,6 +113,7 @@ fn makeDelegateClass() bool {
     b.method("locationManager:didUpdateLocations:", &didUpdate, "v@:@@");
     b.method("locationManager:didFailWithError:", &didFail, "v@:@@");
     b.method("locationManagerDidChangeAuthorization:", &didChange, "v@:@");
+    b.method("locationManager:didUpdateHeading:", &didHeading, "v@:@@");
     delegate_class = b.finish();
     return true;
 }
@@ -153,6 +161,18 @@ pub fn watch(id: u32, accuracy: Accuracy, distance: ?f64, sink: Sink, ctx: ?*any
     _ = try start(.{ .used = true, .id = id, .kind = .watch, .accuracy = accuracy, .distance = distance orelse -1, .sink = sink, .ctx = ctx });
 }
 
+/// True when the device has a compass. False in the Simulator.
+pub fn headingAvailable() bool {
+    if (!load()) return false;
+    return objc.call(fn (objc.Class, Sel) callconv(.c) bool, objc.class("CLLocationManager").?, "headingAvailable", .{});
+}
+
+/// Each change of the heading, until `cancel`. It needs no permission.
+pub fn heading(id: u32, sink: Sink, ctx: ?*anyopaque) Error!void {
+    if (!headingAvailable()) return error.Unavailable;
+    _ = try start(.{ .used = true, .id = id, .kind = .heading, .sink = sink, .ctx = ctx });
+}
+
 /// Stops the request `id`. An id that ended is no error.
 pub fn cancel(id: u32) void {
     for (&slots) |*s| if (s.used and s.id == id) end(s);
@@ -172,6 +192,10 @@ fn start(init: Slot) Error!*Slot {
     objc.call(fn (Id, Sel, Id) callconv(.c) void, m, "setDelegate:", .{d});
     objc.call(fn (Id, Sel, f64) callconv(.c) void, m, "setDesiredAccuracy:", .{accuracyValue(s.accuracy)});
     objc.call(fn (Id, Sel, f64) callconv(.c) void, m, "setDistanceFilter:", .{s.distance});
+    if (s.kind == .heading) {
+        begin(s);
+        return s;
+    }
     switch (permissionOf(m)) {
         .undetermined => askPermission(m),
         .granted => if (s.kind == .request) report(s, .{ .permission = .granted }) else begin(s),
@@ -202,6 +226,7 @@ fn begin(s: *Slot) void {
     switch (s.kind) {
         .get => objc.call(fn (Id, Sel) callconv(.c) void, m, "requestLocation", .{}),
         .watch => objc.call(fn (Id, Sel) callconv(.c) void, m, "startUpdatingLocation", .{}),
+        .heading => objc.call(fn (Id, Sel) callconv(.c) void, m, "startUpdatingHeading", .{}),
         .request => {},
     }
 }
@@ -213,6 +238,7 @@ fn report(s: *Slot, ev: Event) void {
         .failed => true,
         .permission => s.kind == .request,
         .reading => s.kind == .get,
+        .heading => false,
     };
     const sink = s.sink;
     const ctx = s.ctx;
@@ -225,6 +251,7 @@ fn end(s: *Slot) void {
     if (!s.used) return;
     if (s.manager) |m| {
         if (s.started and s.kind == .watch) objc.call(fn (Id, Sel) callconv(.c) void, m, "stopUpdatingLocation", .{});
+        if (s.started and s.kind == .heading) objc.call(fn (Id, Sel) callconv(.c) void, m, "stopUpdatingHeading", .{});
         objc.call(fn (Id, Sel, ?Id) callconv(.c) void, m, "setDelegate:", .{null});
         objc.release(m);
     }
@@ -250,6 +277,7 @@ fn didChange(self: Id, _: Sel, manager: Id) callconv(.c) void {
     if (s.manager != manager) return;
     const p = permissionOf(manager);
     switch (s.kind) {
+        .heading => {},
         .request => if (p != .undetermined) report(s, .{ .permission = p }),
         .get, .watch => switch (p) {
             .undetermined => {},
@@ -293,6 +321,23 @@ fn readingOf(loc: Id) Reading {
     };
 }
 
+fn didHeading(self: Id, _: Sel, manager: Id, h: Id) callconv(.c) void {
+    const s = slotOf(self) orelse return;
+    if (s.manager != manager) return;
+    const d = struct {
+        fn get(o: Id, name: [*:0]const u8) f64 {
+            return objc.call(fn (Id, Sel) callconv(.c) f64, o, name, .{});
+        }
+    }.get;
+    // A negative accuracy: the heading is not valid now.
+    const acc = d(h, "headingAccuracy");
+    if (acc < 0) return;
+    const t = d(h, "trueHeading");
+    const info = objc.call(fn (objc.Class, Sel) callconv(.c) Id, objc.class("NSProcessInfo").?, "processInfo", .{});
+    const up = d(info, "systemUptime");
+    report(s, .{ .heading = .{ .magnetic = d(h, "magneticHeading"), .accuracy = acc, .true = if (t >= 0) t else null, .time = @intFromFloat(@round(up * 1000)) } });
+}
+
 /// `kCLErrorLocationUnknown` and `kCLErrorDenied` of `CLError`.
 const cl_error_location_unknown = 0;
 const cl_error_denied = 1;
@@ -301,7 +346,7 @@ fn didFail(self: Id, _: Sel, manager: Id, err: Id) callconv(.c) void {
     const s = slotOf(self) orelse return;
     if (s.manager != manager) return;
     const code = objc.call(fn (Id, Sel) callconv(.c) isize, err, "code", .{});
-    if (code == cl_error_location_unknown and s.kind == .watch) return;
+    if (code == cl_error_location_unknown and (s.kind == .watch or s.kind == .heading)) return;
     report(s, .{ .failed = if (code == cl_error_denied) .denied else .unavailable });
 }
 

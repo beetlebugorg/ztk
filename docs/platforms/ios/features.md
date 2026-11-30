@@ -99,6 +99,25 @@ The copies stay until the script deletes them. `tk_getSaveFile` and `tk_chooseDi
 ztcl::open https://example.com
 ```
 
+## Location and motion
+
+`ztcl::location` gives the position from CoreLocation, and `ztcl::motion` the accelerometer, the gyroscope, and the rotation from CoreMotion, and the heading of the compass from CoreLocation. They need the capabilities `location` and `sensors` of the app (`ztk bundle --allow location,sensors,event`).
+
+- The position needs the permission of the user. iOS shows its dialog at the first `request`, `get`, or `watch`, with the text of the key `NSLocationWhenInUseUsageDescription`, which the app gives with `--ios-plist`. With no permission, the script gets `{error denied}`.
+- A watch of the position stops when the app leaves the foreground: the app has no permission in the background.
+- The motion sensors and the heading need no permission. The Simulator has none of them, so `ztcl::motion has` gives 0 there. `simctl location` sets the position of the Simulator.
+
+```tcl
+ztcl::location get -accuracy balanced -timeout 10000 -command {apply {d {
+    if {![dict exists $d error]} {
+        .where configure -text [format "%.4f, %.4f" [dict get $d latitude] [dict get $d longitude]]
+    }
+}}}
+if {[ztcl::motion has accelerometer]} {
+    ztcl::motion watch accelerometer -interval 50 -command tilt
+}
+```
+
 ## Battery, network, and haptics
 
 `ztcl::device` gives the battery, the network state, haptics, and vibration. It needs the capability `device` of the app (`ztk bundle --allow device`), and a watch needs the event loop too (`--allow device,event`).

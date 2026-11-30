@@ -239,3 +239,7 @@ The green button of the title bar also puts the window in the full screen. The n
 ## The network state
 
 `ztcl::device network` gives the network state from `nw_path_monitor`, and `ztcl::device watch network -command SCRIPT` runs SCRIPT at each change. It needs the capability `device` (`ztk --allow device`, or `--allow device,event` for a watch). The battery, haptics, and vibration of `ztcl::device` give the error `unavailable` on macOS so far.
+
+## The location
+
+`ztcl::location` gives the position from CoreLocation, as on iOS (`ztk --allow location,event`). macOS asks the user for the permission at the first `request`, `get`, or `watch`. A Mac has no motion sensors and no compass, so `ztcl::motion has` gives 0.
