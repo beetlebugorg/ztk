@@ -5,7 +5,8 @@
    `proc ::ztk::NAME` of src/library/, and a class or proc of
    src/native/ios/, also with the namespace ztk::android) has an entry
    in COMMANDS of tools/build-docs.py, and each entry has a page.
-   INTERNAL lists the commands with no page.
+   INTERNAL lists the commands with no page. ALIASES maps a second name
+   of a command to the name of its page.
 2. Each page has these headings in this order: the name of the command
    as the h1, then Synopsis, Arguments, Return value, Errors, Platforms,
    Example, and See also.
@@ -48,6 +49,8 @@ INTERNAL |= {f"ztk::wasm::{n}" for n in ("boot", "Call", "color", "command", "en
 INTERNAL |= {"ztk::android::TabScreen", "ztk::android::TextView", "ztk::android::TextInput", "ztk::android::TkScreen", "ztk::android::DatePicker",
              "ztk::android::photos"}
 # The procs of the program `ztk code claude` (src/library/code_claude.tcl).
+# The second names of a command: the page of the first name covers each.
+ALIASES = {"ztk::flex": "flex"}
 INTERNAL_NS = ("ztk::priv::", "ztk::dialog::", "ztk::claude::", "ztk::wasm::glue::", "ztk::wasm::tk::", "ztk::wasm::native::")
 
 
@@ -64,7 +67,7 @@ def registered():
     # (src/native/command.zig).
     names |= {n.replace("ztk::ios", "ztk::android", 1) for n in names if n.startswith("ztk::ios")}
     internal = INTERNAL | {n.replace("ztk::ios", "ztk::android", 1) for n in INTERNAL}
-    return {n for n in names if n not in internal and not n.startswith(INTERNAL_NS) and "::_" not in n}
+    return {ALIASES.get(n, n) for n in names if n not in internal and not n.startswith(INTERNAL_NS) and "::_" not in n}
 
 
 def main():

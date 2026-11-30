@@ -13,6 +13,16 @@
 //! requested size of an item is its content size for `flex-basis: auto`.
 //! The requested size of the container puts each item on one line, with
 //! the gaps, the margins, the padding, and the insets.
+//!
+//! A resize must be cheap. The container keeps the memory of the solver
+//! and the input of each item, so a relayout allocates nothing. Each
+//! change of the items, of their sizes, or of the options measures the
+//! container again and marks it stale. `arrange` skips the solve when the
+//! container is not stale and has the same size, insets, and map state.
+//! An item outside the box of its container is not mapped, because a
+//! widget is clipped to its parent, so its content gets no layout and no
+//! paint. `layout.setGeom` skips each item whose rectangle is the same,
+//! so such an item gets no paint and no `<Configure>`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -62,6 +72,33 @@ pub const Container = struct {
     gap: ?[2]i32 = null,
     /// Top, right, bottom, left, inside the insets of the style.
     padding: [4]i32 = .{ 0, 0, 0, 0 },
+    /// The memory of the solver, the input of each item, and the result.
+    /// A container keeps them, so a relayout allocates nothing.
+    scratch: solve.Scratch = .{},
+    items: std.ArrayListUnmanaged(solve.Item) = .empty,
+    rects: std.ArrayListUnmanaged(solve.Rect) = .empty,
+    /// The count of solves of `arrange`, for the tests.
+    solves: u64 = 0,
+    /// False when the items, their sizes, and the options are the same
+    /// as at the last solve. Each such change measures the container
+    /// again, and `measure` sets the flag.
+    stale: bool = true,
+    /// The size, the insets, and the map state of the last solve.
+    last: [5]i32 = .{ -1, -1, -1, -1, -1 },
+
+    fn deinit(c: *Container, gpa: std.mem.Allocator) void {
+        c.list.deinit(gpa);
+        c.scratch.deinit(gpa);
+        c.items.deinit(gpa);
+        c.rects.deinit(gpa);
+    }
+
+    /// Fills `items` from the widgets of the list.
+    fn fill(c: *Container, gpa: std.mem.Allocator) ![]solve.Item {
+        try c.items.resize(gpa, c.list.items.len);
+        for (c.list.items, c.items.items) |s, *it| it.* = itemOf(s);
+        return c.items.items;
+    }
 };
 
 fn entryOf(w: *const Widget) ?*Entry {
@@ -198,27 +235,6 @@ fn innerInsets(w: *Widget, c: *const Container) geom.Insets {
     return i;
 }
 
-/// The solver input of each item, in a stack buffer for a short list.
-const Items = struct {
-    buf: [32]solve.Item = undefined,
-    heap: ?[]solve.Item = null,
-    items: []solve.Item = &.{},
-
-    fn fill(x: *Items, gpa: std.mem.Allocator, list: []const *Widget) !void {
-        if (list.len <= x.buf.len) {
-            x.items = x.buf[0..list.len];
-        } else {
-            x.heap = try gpa.alloc(solve.Item, list.len);
-            x.items = x.heap.?;
-        }
-        for (list, x.items) |s, *it| it.* = itemOf(s);
-    }
-
-    fn deinit(x: *Items, gpa: std.mem.Allocator) void {
-        if (x.heap) |h| gpa.free(h);
-    }
-};
-
 fn toPx(v: f64) i32 {
     if (!(v > 0)) return 0;
     if (v > @as(f64, @floatFromInt(num.max_px))) return num.max_px;
@@ -227,11 +243,10 @@ fn toPx(v: f64) i32 {
 
 fn measure(w: *Widget) void {
     const c = containerOf(w) orelse return;
+    c.stale = true;
     if (!c.propagate or c.list.items.len == 0) return;
-    var items: Items = .{};
-    defer items.deinit(w.app.gpa);
-    items.fill(w.app.gpa, c.list.items) catch return;
-    const size = solve.measure(configOf(w, c), items.items);
+    const items = c.fill(w.app.gpa) catch return;
+    const size = solve.measure(configOf(w, c), items);
     const ins = innerInsets(w, c);
     layout.setReq(w, .{ .w = num.add(toPx(size[0]), ins.horizontal()), .h = num.add(toPx(size[1]), ins.vertical()) });
 }
@@ -240,20 +255,31 @@ fn arrange(w: *Widget) void {
     const c = containerOf(w) orelse return;
     if (c.list.items.len == 0) return;
     const gpa = w.app.gpa;
-    var items: Items = .{};
-    defer items.deinit(gpa);
-    items.fill(gpa, c.list.items) catch return;
-    const rects = gpa.alloc(solve.Rect, items.items.len) catch return;
-    defer gpa.free(rects);
+    const ins0 = innerInsets(w, c);
+    const key = [5]i32{ w.geom.w, w.geom.h, ins0.left, ins0.top, @intFromBool(w.mapped) };
+    // The same input gives the same rectangles: no solve, and no change.
+    if (!c.stale and std.mem.eql(i32, &key, &c.last)) return;
+    c.stale = false;
+    c.last = key;
+    const items = c.fill(gpa) catch return;
+    c.rects.resize(gpa, items.len) catch return;
+    const rects = c.rects.items;
     const ins = innerInsets(w, c);
     const avail = [2]f64{ @floatFromInt(@max(w.geom.w - ins.horizontal(), 0)), @floatFromInt(@max(w.geom.h - ins.vertical(), 0)) };
-    solve.arrange(gpa, configOf(w, c), items.items, avail, rects) catch return;
+    solve.arrange(gpa, &c.scratch, configOf(w, c), items, avail, rects) catch return;
+    c.solves += 1;
     for (c.list.items, rects) |s, rr| {
-        if (rr.w <= 0 or rr.h <= 0) {
+        const x = num.add(rr.x, ins.left);
+        const y = num.add(rr.y, ins.top);
+        // A widget is clipped to its parent, so an item outside the box
+        // of its container shows nothing. It is not mapped, and its own
+        // content gets no layout until it is in view again.
+        const outside = x >= w.geom.w or y >= w.geom.h or num.add(x, rr.w) <= 0 or num.add(y, rr.h) <= 0;
+        if (rr.w <= 0 or rr.h <= 0 or outside) {
             layout.setMapped(s, false);
             continue;
         }
-        _ = layout.setGeomIn(w, s, .{ .x = num.add(rr.x, ins.left), .y = num.add(rr.y, ins.top), .w = rr.w, .h = rr.h }, w.mapped);
+        _ = layout.setGeomIn(w, s, .{ .x = x, .y = y, .w = rr.w, .h = rr.h }, w.mapped);
     }
 }
 
@@ -299,7 +325,7 @@ fn release(w: *Widget) void {
         s.manager = null;
         s.mapped = false;
     }
-    c.list.deinit(w.app.gpa);
+    c.deinit(w.app.gpa);
     w.app.gpa.destroy(c);
     w.container_data = null;
     w.container_manager = null;
@@ -594,11 +620,13 @@ fn containerCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
         }
     }
     const c = try ensureContainer(w);
-    const list = c.list;
-    const propagate = c.propagate;
-    c.* = next;
-    c.list = list;
-    c.propagate = propagate;
+    c.direction = next.direction;
+    c.wrap = next.wrap;
+    c.justify = next.justify;
+    c.align_items = next.align_items;
+    c.align_content = next.align_content;
+    c.gap = next.gap;
+    c.padding = next.padding;
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     return Value.empty;
 }

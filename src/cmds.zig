@@ -70,6 +70,8 @@ pub fn register(app: *App) !void {
     try it.register("grid", grid.command);
     try it.register("pack", @import("pack.zig").command);
     try it.register("flex", @import("flex.zig").command);
+    // `ztk::flex` is a second name of the same command.
+    try it.register("ztk::flex", @import("flex.zig").command);
     try it.register("place", @import("place.zig").command);
     try it.register("label", widget.classCommand(&label.class));
     // Tk also has the classic widget as `tk::label`.

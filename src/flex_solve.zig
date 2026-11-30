@@ -228,25 +228,37 @@ fn edge(v: f64) i32 {
     return @intFromFloat(v_r);
 }
 
+/// The memory of a solve. A container keeps one and reuses it, so a
+/// solve of the same items allocates nothing.
+pub const Scratch = struct {
+    works: std.ArrayListUnmanaged(Work) = .empty,
+    lines: std.ArrayListUnmanaged(Line) = .empty,
+
+    pub fn deinit(s: *Scratch, gpa: std.mem.Allocator) void {
+        s.works.deinit(gpa);
+        s.lines.deinit(gpa);
+    }
+};
+
 /// Lays out the items in a content box of `avail` (the width and the
 /// height). `out` has one rectangle for each item, in the order of
 /// `items`.
-pub fn arrange(gpa: std.mem.Allocator, c: Container, items: []const Item, avail: [2]f64, out: []Rect) std.mem.Allocator.Error!void {
+pub fn arrange(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: []const Item, avail: [2]f64, out: []Rect) std.mem.Allocator.Error!void {
     std.debug.assert(out.len == items.len);
     if (items.len == 0) return;
     const m = mainAxis(c.direction);
     const x = 1 - m;
     const g = gaps(c);
-    const ws = try gpa.alloc(Work, items.len);
-    defer gpa.free(ws);
+    try scratch.works.resize(gpa, items.len);
+    const ws = scratch.works.items;
     for (ws, items, 0..) |*w, it, i| {
         w.* = setup(c, it, i);
     }
     std.sort.insertion(Work, ws, items, orderLess);
 
     // Section 9.3: the lines.
-    var lines: std.ArrayListUnmanaged(Line) = .empty;
-    defer lines.deinit(gpa);
+    const lines = &scratch.lines;
+    lines.clearRetainingCapacity();
     var start: usize = 0;
     var used: f64 = 0;
     for (ws, 0..) |*w, i| {
@@ -409,7 +421,9 @@ const cases = [_]Case{
 test "flex_solve: the table of layouts" {
     for (cases) |cs| {
         var out: [8]Rect = undefined;
-        try arrange(t.allocator, cs.c, cs.items, cs.avail, out[0..cs.items.len]);
+        var sc: Scratch = .{};
+        defer sc.deinit(t.allocator);
+        try arrange(t.allocator, &sc, cs.c, cs.items, cs.avail, out[0..cs.items.len]);
         for (cs.want, out[0..cs.items.len], 0..) |want, got, i| {
             if (!std.meta.eql(want, got)) {
                 std.debug.print("case \"{s}\", item {d}: want {any}, got {any}\n", .{ cs.name, i, want, got });
@@ -430,15 +444,30 @@ test "flex_solve: the edges of a fraction meet" {
     var items: [3]Item = undefined;
     for (&items) |*i| i.* = with(sz(0, 10), "grow", 1);
     var out: [3]Rect = undefined;
-    try arrange(t.allocator, .{}, &items, .{ 100, 10 }, &out);
+    var sc: Scratch = .{};
+    defer sc.deinit(t.allocator);
+    try arrange(t.allocator, &sc, .{}, &items, .{ 100, 10 }, &out);
     try t.expectEqual(@as(i32, 0), out[0].x);
     try t.expectEqual(out[0].x + out[0].w, out[1].x);
     try t.expectEqual(out[1].x + out[1].w, out[2].x);
     try t.expectEqual(@as(i32, 100), out[2].x + out[2].w);
 }
 
+test "flex_solve: a second solve of the same items allocates nothing" {
+    var sc: Scratch = .{};
+    defer sc.deinit(t.allocator);
+    const items = [_]Item{ sz(60, 20), sz(60, 20), sz(60, 20) };
+    var out: [3]Rect = undefined;
+    try arrange(t.allocator, &sc, .{ .wrap = .wrap }, &items, .{ 150, 100 }, &out);
+    var failing = std.testing.FailingAllocator.init(t.allocator, .{ .fail_index = 0 });
+    try arrange(failing.allocator(), &sc, .{ .wrap = .wrap }, &items, .{ 130, 90 }, &out);
+    try t.expectEqual(@as(usize, 0), failing.allocations);
+}
+
 test "flex_solve: large and odd numbers stay in range" {
     const items = [_]Item{ with(sz(1e300, 1e300), "grow", 1e300), with(sz(0, 0), "shrink", 0), with(sz(std.math.inf(f64), 5), "margin", [4]f64{ -1e9, 0, 0, 0 }) };
     var out: [3]Rect = undefined;
-    try arrange(t.allocator, .{ .wrap = .wrap, .justify = .space_evenly }, &items, .{ 100, 100 }, &out);
+    var sc: Scratch = .{};
+    defer sc.deinit(t.allocator);
+    try arrange(t.allocator, &sc, .{ .wrap = .wrap, .justify = .space_evenly }, &items, .{ 100, 100 }, &out);
 }

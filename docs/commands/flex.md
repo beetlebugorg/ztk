@@ -1,6 +1,6 @@
 # `flex`
 
-Lays out the children of a container in a row or a column with the flexible box layout of CSS. It is a geometry manager beside `pack`, `grid`, and `place`.
+Lays out the children of a container in a row or a column with the flexible box layout of CSS. It is a geometry manager beside `pack`, `grid`, and `place`. `ztk::flex` is a second name of the same command, for a script that has its own `flex` proc.
 
 ## Synopsis
 

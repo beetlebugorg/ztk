@@ -58,9 +58,66 @@ fn nowNs() i64 {
     return now() * 1000;
 }
 
+/// The median, the 99th percentile, and the largest sample, in ms.
+fn stat3(samples: []i64) [3]f64 {
+    std.mem.sort(i64, samples, {}, std.sort.asc(i64));
+    const n = samples.len;
+    const ms = struct {
+        fn f(v: i64) f64 {
+            return @as(f64, @floatFromInt(v)) / 1e6;
+        }
+    }.f;
+    return .{ ms(samples[n / 2]), ms(samples[@min((n * 99) / 100, n - 1)]), ms(samples[n - 1]) };
+}
+
+const flex_tcl = @embedFile("flex-resize.tcl");
+
+/// flex-resize-N and grid-resize-N: the window of bench/flex-resize.tcl
+/// gets a new size for each of 300 frames. It prints the layout time and
+/// the frame time of each frame (the frame skips the CPU draw).
+fn flexResize(io: std.Io, mode: []const u8, n: u32) !void {
+    var w: World = undefined;
+    try w.init(io);
+    defer w.deinit();
+    w.head.skip_draw = true;
+    w.eval(flex_tcl);
+    var cmd: [96]u8 = undefined;
+    w.eval(try std.fmt.bufPrint(&cmd, "set ::count [flexBench {s} {d}]; wm geometry . 1000x700; update", .{ mode, n }));
+    const cv = w.it.eval("set ::count") catch unreachable;
+    const widgets = std.fmt.parseInt(u32, w.it.str(cv) catch "0", 10) catch 0;
+    const runs = 300;
+    var lay: [runs]i64 = undefined;
+    var tot: [runs]i64 = undefined;
+    const st = &w.app.stats;
+    const li = @intFromEnum(ztk.stats.Stage.layout);
+    for (0..runs) |i| {
+        const text = try std.fmt.bufPrint(&cmd, "wm geometry . {d}x{d}; update", .{ 900 + (i % 60) * 5, 650 + (i % 40) * 4 });
+        const c0 = st.counts[li];
+        const t0 = nowNs();
+        w.eval(text);
+        tot[i] = nowNs() - t0;
+        var sum: i64 = 0;
+        var k = c0;
+        while (k < st.counts[li]) : (k += 1) sum += st.samples[li][@intCast(k % 4096)];
+        lay[i] = sum * 1000;
+    }
+    const l = stat3(&lay);
+    const f = stat3(&tot);
+    std.debug.print("{s}-resize-{d:<5} widgets {d:<5} layout ms p50 {d:.3} p99 {d:.3} max {d:.3}  frame ms p50 {d:.3} p99 {d:.3} max {d:.3}\n", .{ mode, n, widgets, l[0], l[1], l[2], f[0], f[1], f[2] });
+}
+
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     var buf: [400]i64 = undefined;
+
+    // `zig build bench -- flex` runs only the resize cases of flex and grid.
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    const only_flex = args.len > 1 and std.mem.eql(u8, args[1], "flex");
+    for ([_]u32{ 100, 1000, 5000 }) |n| {
+        try flexResize(io, "flex", n);
+        try flexResize(io, "grid", n);
+    }
+    if (only_flex) return;
 
     // build-1000: the script makes 1 000 widgets and the first frame draws.
     {

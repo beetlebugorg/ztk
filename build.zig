@@ -593,6 +593,7 @@ pub fn build(b: *std.Build) void {
         b.step("native-ref", "Render AppKit controls offscreen as the references of the macOS look").dependOn(&ref_run.step);
     }
     const bench_run = b.addRunArtifact(bench);
+    bench_run.addPassthruArgs();
     bench_run.setCwd(b.path("."));
     b.step("bench", "Run the benchmark (ReleaseFast)").dependOn(&bench_run.step);
 
