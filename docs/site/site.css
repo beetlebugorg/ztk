@@ -182,19 +182,23 @@ img, svg { max-width: 100%; }
    desktop" has the same background and window frame. */
 .hl-stage, .desk-stage { --bezel: #2a2721; background: var(--bg-soft); }
 @media (prefers-color-scheme: dark) { .hl-stage, .desk-stage { --bezel: #555046; } }
-.hl-stage { display: grid; grid-template-columns: minmax(0, 779fr) minmax(0, 721fr); gap: 24px; align-items: center; padding: 28px; }
-.hl-stage .hl-win, .desk-stage .desk-win { width: 100%; }
+/* Three devices of different sizes, with their bottoms on one line: the
+   window, the tablet (only when tools/build-docs.py finds its picture),
+   and the phone. */
+.hl-stage { display: flex; gap: 24px; align-items: flex-end; padding: 28px; }
+.hl-stage .hl-win { flex: 64 1 0; min-width: 0; }
+.desk-stage .desk-win { width: 100%; }
 .desk-stage .desk-win { max-width: 722px; margin-inline: auto; }
 .hl-win .live-demo.toy { margin: 0; max-width: none; border: 0; border-radius: 0; }
 .hl-win .live-demo.toy:not(:fullscreen, .toy-full) .toy-controls, .hl-win .live-demo.toy .ld-more { display: none; }
-.hl-phones { display: grid; gap: 16px; }
-.hl-phone { padding: 7px; border-radius: 18px; background: var(--bezel); box-shadow: 0 9px 26px -6px rgb(20 30 45 / 30%); }
-.hl-phone img { display: block; width: 100%; height: auto; border-radius: 11px; }
+.hl-tablet { flex: 30 1 0; min-width: 0; padding: 8px; border-radius: 14px; background: var(--bezel); }
+.hl-phone { flex: 20 1 0; min-width: 0; padding: 6px; border-radius: 16px; background: var(--bezel); box-shadow: 0 9px 26px -6px rgb(20 30 45 / 30%); }
+.hl-tablet img, .hl-phone img { display: block; width: 100%; height: auto; border-radius: 8px; }
 @media (max-width: 640px) {
-  .hl-stage { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px; }
-  .hl-phones { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; }
-  .hl-phone { padding: 4px; border-radius: 11px; }
-  .hl-phone img { border-radius: 7px; }
+  .hl-stage { flex-wrap: wrap; gap: 12px; padding: 12px; }
+  .hl-stage .hl-win { flex-basis: 100%; }
+  .hl-tablet, .hl-phone { padding: 4px; border-radius: 10px; }
+  .hl-tablet img, .hl-phone img { border-radius: 6px; }
 }
 .desk-stage { padding: 28px; }
 .desk-win .frame { position: relative; }

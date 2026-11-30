@@ -1098,6 +1098,12 @@ class Build:
             if anchor not in self.anchors.get(page, set()):
                 raise SystemExit(f"{src}: link to a missing anchor: {page}#{anchor}")
         landing = (SITE_DIR / "index.html").read_text(encoding="utf-8")
+        # The tablet of the hero: only with its picture from the iPad Simulator.
+        tablet = SITE_DIR / "shots" / "ios-ipad-toy-lamplighter"
+        if not tablet.with_name(tablet.name + "-light.png").is_file():
+            landing = re.sub(r'\n *<div class="hl-tablet">.*?</div>', "", landing, flags=re.S)
+        elif not tablet.with_name(tablet.name + "-dark.png").is_file():
+            landing = re.sub(r'<source srcset="assets/shots/ios-ipad-[^"]*"[^>]*>', "", landing)
         # The live snippet of the landing page: docs/site/hero.tcl.
         hero = {"live": True, "name": "hero", "id": "live-hero", "alt": "The window of the snippet: a greeting form, a scale that drives a progress bar, and a switch",
                 "still": True, "shot": (SITE_DIR / "shots" / "widget-hero-light.png").is_file()}

@@ -6,7 +6,7 @@ Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/shots/hero-dark.png">
-  <img src="docs/site/shots/hero-light.png" width="830" alt="One script, three screens: the game Lamplighter on its title screen, in a desktop window, on an iPhone in the iOS Simulator, and on an Android phone, both phones in landscape.">
+  <img src="docs/site/shots/hero-light.png" width="830" alt="One script on each screen: the game Lamplighter on its title screen, in a large desktop window and on a small iPhone in the iOS Simulator, in landscape.">
 </picture>
 
 *One script, three screens: the game Lamplighter, [`docs/toys/native/lamplighter.tcl`](docs/toys/native/lamplighter.tcl), on a desktop, iOS, and Android.*
