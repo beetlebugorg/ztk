@@ -8,8 +8,9 @@
 //!   JPEG  libjpeg-turbo, compiled in (base/codecs/decode.c)
 //!   WebP  libwebp, compiled in (base/codecs/decode.c), a still image
 //!   HEIF  the decoder of the system (base/codecs/heif.zig): ImageIO on
-//!         macOS and iOS, AImageDecoder on Android 11 and later; on
-//!         another system `error.Unsupported`
+//!         macOS and iOS, AImageDecoder on Android 11 and later, WIC on
+//!         Windows with the HEIF extensions (sys/wic.zig); on another
+//!         system `error.Unsupported`
 //!
 //! libjpeg-turbo and libwebp are C and need a C library, so a build with
 //! none (the WebAssembly build for the browser, `image_codecs` off) gives
@@ -24,6 +25,8 @@ const build_options = @import("build_options");
 const png = @import("base/png.zig");
 const gif = @import("base/gif.zig");
 const heif = @import("base/codecs/heif.zig");
+const windows = @import("builtin").os.tag == .windows;
+const wic = if (windows) @import("sys/wic.zig") else struct {};
 const Image = @import("render/renderer.zig").Image;
 
 /// The most pixels of one decoded JPEG or WebP image: 16384 by 16384,
@@ -51,7 +54,7 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
     if (isJpeg(bytes)) return viaC(gpa, bytes, .jpeg);
     if (isWebp(bytes)) return viaC(gpa, bytes, .webp);
     if (heif.isHeif(bytes)) {
-        const d = try heif.decode(gpa, bytes, max_pixels);
+        const d = if (windows) try wic.decode(gpa, bytes, max_pixels) else try heif.decode(gpa, bytes, max_pixels);
         return .{ .width = d.width, .height = d.height, .pixels = d.pixels };
     }
     return png.decode(gpa, bytes);
@@ -107,11 +110,12 @@ test "imagefile: HEIC decodes to RGBA with the decoder of the system" {
     // angle of its box irot set to 1.
     const bytes = @embedFile("base/codecs/testdata/red-blue.heic");
     try std.testing.expect(heif.isHeif(bytes));
-    if (!heif.system) {
+    if (!heif.system and !windows) {
         try std.testing.expectError(error.Unsupported, decode(gpa, bytes));
         return;
     }
-    const img = try decode(gpa, bytes);
+    // Windows reads HEIC only with the HEIF extensions of the Store.
+    const img = decode(gpa, bytes) catch |e| return if (windows and e == error.Unsupported) error.SkipZigTest else e;
     defer gpa.free(img.pixels);
     try std.testing.expectEqual(@as(u32, 16), img.width);
     try std.testing.expectEqual(@as(u32, 8), img.height);
