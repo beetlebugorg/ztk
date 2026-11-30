@@ -47,18 +47,27 @@ def parse(text, mod):
     for m in re.finditer(r"(enum|flags) ([\w-]+) \{([^}]*)\}", body):
         cases = [c.strip() for c in m.group(3).replace("\n", " ").split(",") if c.strip()]
         (enums if m.group(1) == "enum" else flags)[m.group(2)] = cases
-    doc = []
+    doc, errors, example, group = [], "", "", ""
     for line in body.splitlines():
         line = line.strip()
+        if line.startswith("// ----"):
+            group = line.strip("/- ")
+            continue
         if line.startswith("//"):
-            if not line.startswith("// ----"):
-                doc.append(line[2:].strip())
+            text = line[2:].strip()
+            if text.startswith("Errors:"):
+                errors = text[len("Errors:"):].strip()
+            elif text.startswith("Example:"):
+                example = text[len("Example:"):].strip()
+            else:
+                doc.append(text)
             continue
         m = re.match(r"([\w-]+): func\((.*)\)(?: -> ([\w<>-]+))?;", line)
         if m:
             params = [tuple(p.strip().split(": ")) for p in m.group(2).split(",") if p.strip()]
-            funcs.append({"name": m.group(1), "params": params, "ret": m.group(3), "doc": " ".join(doc)})
-        doc = []
+            funcs.append({"name": m.group(1), "params": params, "ret": m.group(3), "doc": " ".join(doc),
+                          "errors": errors, "example": example, "group": group, "wit": line.rstrip(";")})
+        doc, errors, example = [], "", ""
     return types, enums, flags, funcs
 
 
@@ -188,7 +197,7 @@ def gen_host():
         out.append(f"    }} msg]}} {{ {'ztk::wasm' if tk else impl}::fail {name} $msg; {fail} }}")
         out.append("    " + give)
         out.append("}")
-    (ROOT / f"src/library/wasm/{'glue' if tk else MOD + '-glue'}.tcl").write_text("\n".join(out) + "\n")
+    (ROOT / f"src/library/wasm/{'glue' if tk else MOD + '-glue'}.tcl").write_text("\n".join(out) + "\n", newline="\n")
 
 
 # ---- Rust ----
@@ -313,9 +322,9 @@ fn pack_words(words: &[&str]) -> Vec<u8> {
         out.append(f"    {expr}")
         out.append("}\n")
     text = "\n".join(out)
-    (OUT / f"rust/{'raw' if MOD == 'tk' else MOD}.rs").write_text(text)
+    (OUT / f"rust/{'raw' if MOD == 'tk' else MOD}.rs").write_text(text, newline="\n")
     if MOD == "native":
-        (ROOT / "examples/wasm/native-rust/src/native.rs").write_text(text)
+        (ROOT / "examples/wasm/native-rust/src/native.rs").write_text(text, newline="\n")
 
 
 # ---- Go ----
@@ -443,7 +452,7 @@ func b2i(b bool) int32 {
         out.append("\t" + body)
         out.append("}\n")
     go = OUT / f"go/{'raw' if MOD == 'tk' else MOD}.go"
-    go.write_text("\n".join(out))
+    go.write_text("\n".join(out), newline="\n")
     # gofmt gives the file the standard form, when the program is present.
     if shutil.which("gofmt"):
         subprocess.run(["gofmt", "-w", str(go)], check=True)
@@ -594,7 +603,7 @@ static JSValue new_str(JSContext *js, char *buf, int cap, int n) {
         out.append(f'    JS_SetPropertyStr(js, tk, "{name}", JS_NewCFunction(js, js_{name}, "{name}", {len(f["params"])}));')
     out.append('    JS_SetPropertyStr(js, global, "__tk", tk);')
     out.append("    JS_FreeValue(js, global);\n}")
-    (OUT / "js/raw.c").write_text("\n".join(out) + "\n")
+    (OUT / "js/raw.c").write_text("\n".join(out) + "\n", newline="\n")
 
     out = [f"// {NOTE}", "//", "// The enums of tk.wit as objects.", '"use strict";']
     for name, cases in ENUMS.items():
@@ -603,10 +612,41 @@ static JSValue new_str(JSContext *js, char *buf, int cap, int n) {
     for name, cases in FLAGS.items():
         fields = ", ".join(f"{c}: {1 << i}" for i, c in enumerate(cases))
         out.append(f"const {camel(name)} = Object.freeze({{ {fields} }});")
-    (OUT / "js/raw.js").write_text("\n".join(out) + "\n")
+    (OUT / "js/raw.js").write_text("\n".join(out) + "\n", newline="\n")
 
 
 # ---- docs/abi.md ----
+
+def core_sig(f):
+    """The core import of a function, as `name(p: i32, ...) -> i32`."""
+    params, ret = core(f)
+    return f"{snake(f['name'])}({', '.join(f'{p}: {t}' for p, t in params)})" + (f" -> {ret}" if ret else "")
+
+
+def native_reference():
+    """The reference of the page of native: a section for each group of
+    native.wit, and for each function its WIT form, its text, its core
+    import, its errors, and a call in Rust."""
+    out = ["## Reference", "",
+           f"The interface has {len(FUNCS)} functions, in groups by task. Each function has its form in WIT, "
+           "the core import of the module `native`, its errors, and a call in Rust. The Rust names are the core "
+           "names, with the enums as types. Each function of a view also fails with "
+           "`no native screens on this platform` on a desktop and in the browser.", ""]
+    group = None
+    for f in FUNCS:
+        if f["group"] != group:
+            group = f["group"]
+            out += [f"### {group[0].upper()}{group[1:]}", ""]
+        out += [f"#### `{f['name']}`", "", f"`{f['wit']}`", "", f["doc"], "",
+                f"Core import: `{core_sig(f)}`."]
+        out.append("")
+        if f["errors"]:
+            errs = [e.strip() for e in f["errors"].split(";")]
+            errs = [e[:-1] if e.endswith(".") and not e.endswith("...") else e for e in errs]
+            out += ["Errors: " + ", ".join(f"`{e}`" for e in errs) + ".", ""]
+        if f["example"]:
+            out += ["```rust", f["example"], "```", ""]
+    return out[:-1] if out[-1] == "" else out
 
 def gen_doc():
     page = "abi" if MOD == "tk" else MOD
@@ -620,11 +660,12 @@ def gen_doc():
         out.append(f"| `{name}` (bits) | {', '.join(f'`{c}` = {1 << i}' for i, c in enumerate(cases))} |")
     out += ["", f"## Imports of the module `{MOD}`", "", f"The interface has {len(FUNCS)} functions.", "",
             "| Core import | What it does |", "|---|---|"]
-    for f in FUNCS:
-        params, ret = core(f)
-        sig = f"{snake(f['name'])}({', '.join(f'{p}: {t}' for p, t in params)})" + (f" -> {ret}" if ret else "")
-        out.append(f"| `{sig}` | {f['doc']} |")
-    (ROOT / f"docs/wasm/{page}.md").write_text("\n".join(out) + "\n")
+    if MOD == "native":
+        out = out[:out.index(f"## Imports of the module `{MOD}`")] + native_reference()
+    else:
+        for f in FUNCS:
+            out.append(f"| `{core_sig(f)}` | {f['doc']} |")
+    (ROOT / f"docs/wasm/{page}.md").write_text("\n".join(out) + "\n", newline="\n")
 
 
 if __name__ == "__main__":

@@ -153,22 +153,33 @@ mod imp {
         pub fn screen(title_ptr: *const u8, title_len: usize) -> i32;
         pub fn list_screen(title_ptr: *const u8, title_len: usize, style: i32, source: i32) -> i32;
         pub fn tk_screen(title_ptr: *const u8, title_len: usize) -> i32;
-        pub fn navigation(root: i32) -> i32;
         pub fn tabs() -> i32;
         pub fn tab_add(tabs: i32, child: i32, title_ptr: *const u8, title_len: usize, symbol_ptr: *const u8, symbol_len: usize);
         pub fn show(v: i32);
         pub fn show_tk();
+        pub fn destroy(v: i32);
+        pub fn set_id(v: i32, id_ptr: *const u8, id_len: usize);
+        pub fn navigation(root: i32) -> i32;
         pub fn push(nav: i32, screen: i32);
         pub fn pop(nav: i32);
         pub fn add(container: i32, k: i32) -> i32;
-        pub fn destroy(v: i32);
-        pub fn set_id(v: i32, id_ptr: *const u8, id_len: usize);
         pub fn set_str(v: i32, o: i32, value_ptr: *const u8, value_len: usize);
         pub fn set_int(v: i32, o: i32, value: i32);
         pub fn set_bool(v: i32, o: i32, value: i32);
         pub fn get_str(v: i32, o: i32, out_ptr: *mut u8, out_cap: usize) -> i32;
         pub fn get_int(v: i32, o: i32) -> i32;
         pub fn get_bool(v: i32, o: i32) -> i32;
+        pub fn focus(v: i32);
+        pub fn blur(v: i32);
+        pub fn reload(l: i32);
+        pub fn cell_set(l: i32, f: i32, value_ptr: *const u8, value_len: usize);
+        pub fn answer_int(value: i32);
+        pub fn answer_str(value_ptr: *const u8, value_len: usize);
+        pub fn answer_action(label_ptr: *const u8, label_len: usize, destructive: i32);
+        pub fn alert(title_ptr: *const u8, title_len: usize, message_ptr: *const u8, message_len: usize, sheet: i32) -> i32;
+        pub fn alert_button(a: i32, label_ptr: *const u8, label_len: usize, role: i32);
+        pub fn alert_show(a: i32, callback: i32);
+        pub fn photos(limit: i32, filter_ptr: *const u8, filter_len: usize, format_ptr: *const u8, format_len: usize, callback: i32) -> i32;
         pub fn on_command(v: i32, callback: i32);
         pub fn on_change(v: i32, callback: i32);
         pub fn on_close(v: i32, callback: i32);
@@ -177,17 +188,6 @@ mod imp {
         pub fn event_count() -> i32;
         pub fn event_int(index: i32) -> i32;
         pub fn event_str(index: i32, out_ptr: *mut u8, out_cap: usize) -> i32;
-        pub fn reload(l: i32);
-        pub fn cell_set(l: i32, f: i32, value_ptr: *const u8, value_len: usize);
-        pub fn answer_int(value: i32);
-        pub fn answer_str(value_ptr: *const u8, value_len: usize);
-        pub fn answer_action(label_ptr: *const u8, label_len: usize, destructive: i32);
-        pub fn focus(v: i32);
-        pub fn blur(v: i32);
-        pub fn alert(title_ptr: *const u8, title_len: usize, message_ptr: *const u8, message_len: usize, sheet: i32) -> i32;
-        pub fn alert_button(a: i32, label_ptr: *const u8, label_len: usize, role: i32);
-        pub fn alert_show(a: i32, callback: i32);
-        pub fn photos(limit: i32, filter_ptr: *const u8, filter_len: usize, format_ptr: *const u8, format_len: usize, callback: i32) -> i32;
     }
 }
 
@@ -227,55 +227,52 @@ fn pack_words(words: &[&str]) -> Vec<u8> {
     buf
 }
 
+/// The system of the phone: ios or android, or none on a desktop and in the browser.
 pub fn platform() -> Platform {
     Platform::from_i32(unsafe { imp::platform() })
 }
 
-/// True when the platform has the kind of view.
+/// True when the platform has the kind of view. Each kind is false on a desktop, and tk-screen is false on Android.
 pub fn has(k: Kind) -> bool {
     unsafe { imp::has(k as i32) != 0 }
 }
 
-/// The message of the last call that failed, or empty.
+/// The message of the last call that failed, or empty. Each other call clears it.
 pub fn last_error() -> String {
     read_str(|p, cap| unsafe { imp::last_error(p, cap) })
 }
 
-/// The full text of the last string result.
+/// The full text of the last string result, when the buffer of the call was too small. The bindings of Rust and Go call it for you.
 pub fn result() -> String {
     read_str(|p, cap| unsafe { imp::result(p, cap) })
 }
 
-/// A screen with a column of views.
+/// A screen with a column of views. Add views to it with add.
 pub fn screen(title: &str) -> i32 {
     unsafe { imp::screen(title.as_ptr(), title.len()) }
 }
 
-/// A screen of rows in sections. The host asks the callback `source` for the rows.
+/// A screen of rows in sections. The host asks the callback source for the sections, the rows, and the cells.
 pub fn list_screen(title: &str, style: ListStyle, source: i32) -> i32 {
     unsafe { imp::list_screen(title.as_ptr(), title.len(), style as i32, source) }
 }
 
-/// The Tk window of the app as a screen. iOS only.
+/// The Tk window of the app as a screen, to put a part of tk in a navigation stack or a tab. iOS only.
 pub fn tk_screen(title: &str) -> i32 {
     unsafe { imp::tk_screen(title.as_ptr(), title.len()) }
 }
 
-/// A navigation stack with its first screen.
-pub fn navigation(root: i32) -> i32 {
-    unsafe { imp::navigation(root) }
-}
-
+/// A tab screen with no tab. Add the tabs with tab-add.
 pub fn tabs() -> i32 {
     unsafe { imp::tabs() }
 }
 
-/// Adds a screen or a navigation stack as a tab. The symbol is a name of SF Symbols on iOS.
+/// Adds a screen or a navigation stack as a tab. The symbol is a name of SF Symbols, and Android maps the common names to its own icons.
 pub fn tab_add(tabs: i32, child: i32, title: &str, symbol: &str) {
     unsafe { imp::tab_add(tabs, child, title.as_ptr(), title.len(), symbol.as_ptr(), symbol.len()) }
 }
 
-/// Shows a screen, a navigation stack, or a tab screen over the Tk window.
+/// Shows a screen, a navigation stack, or a tab screen in place of the Tk window.
 pub fn show(v: i32) {
     unsafe { imp::show(v) }
 }
@@ -285,10 +282,27 @@ pub fn show_tk() {
     unsafe { imp::show_tk() }
 }
 
+/// Frees a view and the views in it. A screen that leaves its navigation stack, an alert after a tap, and a photo picker after a pick are free already.
+pub fn destroy(v: i32) {
+    unsafe { imp::destroy(v) }
+}
+
+/// Gives a view a name, so a check script finds it with ztk::wasm::view.
+pub fn set_id(v: i32, id: &str) {
+    unsafe { imp::set_id(v, id.as_ptr(), id.len()) }
+}
+
+/// A navigation stack with its first screen.
+pub fn navigation(root: i32) -> i32 {
+    unsafe { imp::navigation(root) }
+}
+
+/// Puts a screen on the top of a navigation stack, with the animation of the platform.
 pub fn push(nav: i32, screen: i32) {
     unsafe { imp::push(nav, screen) }
 }
 
+/// Removes the top screen of a navigation stack. The screen gets the event closed of on-close, and the host frees it.
 pub fn pop(nav: i32) {
     unsafe { imp::pop(nav) }
 }
@@ -298,58 +312,107 @@ pub fn add(container: i32, k: Kind) -> i32 {
     unsafe { imp::add(container, k as i32) }
 }
 
-/// Frees a view and the views in it.
-pub fn destroy(v: i32) {
-    unsafe { imp::destroy(v) }
-}
-
-/// Gives a view a name for check scripts and tools.
-pub fn set_id(v: i32, id: &str) {
-    unsafe { imp::set_id(v, id.as_ptr(), id.len()) }
-}
-
-/// Sets an option. The accessory labels of a text field are one label on each line.
+/// Sets an option to a text. The accessory labels of a text field are one label on each line.
 pub fn set_str(v: i32, o: Opt, value: &str) {
     unsafe { imp::set_str(v, o as i32, value.as_ptr(), value.len()) }
 }
 
+/// Sets an option to a number, such as lines of a label or spacing of a stack.
 pub fn set_int(v: i32, o: Opt, value: i32) {
     unsafe { imp::set_int(v, o as i32, value) }
 }
 
+/// Sets an option to true or false, such as on of a switch or enabled of a button.
 pub fn set_bool(v: i32, o: Opt, value: bool) {
     unsafe { imp::set_bool(v, o as i32, value as i32) }
 }
 
-/// Gives an option. The text of a text field and the state of a switch are the live values.
+/// Gives an option as a text. The text of a text field and the date of a date picker are the live values.
 pub fn get_str(v: i32, o: Opt) -> String {
     read_str(|p, cap| unsafe { imp::get_str(v, o as i32, p, cap) })
 }
 
+/// Gives an option as a number, or 0 for a value that is not a number.
 pub fn get_int(v: i32, o: Opt) -> i32 {
     unsafe { imp::get_int(v, o as i32) }
 }
 
+/// Gives an option as true or false. The state of a switch is the live value.
 pub fn get_bool(v: i32, o: Opt) -> bool {
     unsafe { imp::get_bool(v, o as i32) != 0 }
 }
 
-/// The event `action` of a button, a switch, a date picker, Return in a text field, or a tab.
+/// Gives the focus to a text field or a text view, and shows the keyboard.
+pub fn focus(v: i32) {
+    unsafe { imp::focus(v) }
+}
+
+/// Removes the focus from a text field or a text view, and hides the keyboard.
+pub fn blur(v: i32) {
+    unsafe { imp::blur(v) }
+}
+
+/// Asks the source callback again for each section, row, and cell, after a change of the data.
+pub fn reload(l: i32) {
+    unsafe { imp::reload(l) }
+}
+
+/// Sets a field of the cell in the answer to a question cell. The field accessory is checkmark, detail, disclosure, or none.
+pub fn cell_set(l: i32, f: CellField, value: &str) {
+    unsafe { imp::cell_set(l, f as i32, value.as_ptr(), value.len()) }
+}
+
+/// The answer to a question sections, rows, or movable.
+pub fn answer_int(value: i32) {
+    unsafe { imp::answer_int(value) }
+}
+
+/// The answer to a question title: the title of the section.
+pub fn answer_str(value: &str) {
+    unsafe { imp::answer_str(value.as_ptr(), value.len()) }
+}
+
+/// Adds a swipe action to the answer of a question actions. A destructive action shows in red.
+pub fn answer_action(label: &str, destructive: bool) {
+    unsafe { imp::answer_action(label.as_ptr(), label.len(), destructive as i32) }
+}
+
+/// Makes an alert, or an action sheet with sheet. Add its buttons with alert-button, then show it with alert-show.
+pub fn alert(title: &str, message: &str, sheet: bool) -> i32 {
+    unsafe { imp::alert(title.as_ptr(), title.len(), message.as_ptr(), message.len(), sheet as i32) }
+}
+
+/// Adds a button to an alert before alert-show. A destructive button shows in red, and a cancel button stands apart.
+pub fn alert_button(a: i32, label: &str, role: ButtonRole) {
+    unsafe { imp::alert_button(a, label.as_ptr(), label.len(), role as i32) }
+}
+
+/// Shows the alert. A tap on a button gives the event alert with the index and the label of the button, and the host frees the alert.
+pub fn alert_show(a: i32, callback: i32) {
+    unsafe { imp::alert_show(a, callback) }
+}
+
+/// Shows the photo picker of the system, for at most limit files (0 is no limit). The filter is images, videos, or any, and the format is png or original. The event picked gives the paths of the files, and the host frees the picker.
+pub fn photos(limit: i32, filter: &str, format: &str, callback: i32) -> i32 {
+    unsafe { imp::photos(limit, filter.as_ptr(), filter.len(), format.as_ptr(), format.len(), callback) }
+}
+
+/// Calls back with the event action at a tap on a button, a change of a switch or a date picker, Return in a text field, or a change of tab.
 pub fn on_command(v: i32, callback: i32) {
     unsafe { imp::on_command(v, callback) }
 }
 
-/// The event `changed` at each change of the text of a text field or a text view.
+/// Calls back with the event changed at each change of the text of a text field or a text view.
 pub fn on_change(v: i32, callback: i32) {
     unsafe { imp::on_change(v, callback) }
 }
 
-/// The event `closed` when the screen leaves its navigation stack. The host then frees the screen.
+/// Calls back with the event closed when the screen leaves its navigation stack. The host then frees the screen.
 pub fn on_close(v: i32, callback: i32) {
     unsafe { imp::on_close(v, callback) }
 }
 
-/// The event `accessory` at a tap on a button over the keyboard.
+/// Calls back with the event accessory at a tap on a button over the keyboard of a text field or a text view.
 pub fn on_accessory(v: i32, callback: i32) {
     unsafe { imp::on_accessory(v, callback) }
 }
@@ -364,63 +427,12 @@ pub fn event_count() -> i32 {
     unsafe { imp::event_count() }
 }
 
-/// A word of the event as a number, or 0.
+/// A word of the event as a number, or 0 for a word that is not a number.
 pub fn event_int(index: i32) -> i32 {
     unsafe { imp::event_int(index) }
 }
 
+/// A word of the event as a text, such as the label of a button or the path of a picked file.
 pub fn event_str(index: i32) -> String {
     read_str(|p, cap| unsafe { imp::event_str(index, p, cap) })
-}
-
-/// Asks the source callback again for each row.
-pub fn reload(l: i32) {
-    unsafe { imp::reload(l) }
-}
-
-/// Sets a field of the cell of a question `cell`.
-pub fn cell_set(l: i32, f: CellField, value: &str) {
-    unsafe { imp::cell_set(l, f as i32, value.as_ptr(), value.len()) }
-}
-
-/// The answer of a question sections, rows, or movable.
-pub fn answer_int(value: i32) {
-    unsafe { imp::answer_int(value) }
-}
-
-/// The answer of a question title.
-pub fn answer_str(value: &str) {
-    unsafe { imp::answer_str(value.as_ptr(), value.len()) }
-}
-
-/// Adds a swipe action to the answer of a question actions.
-pub fn answer_action(label: &str, destructive: bool) {
-    unsafe { imp::answer_action(label.as_ptr(), label.len(), destructive as i32) }
-}
-
-pub fn focus(v: i32) {
-    unsafe { imp::focus(v) }
-}
-
-pub fn blur(v: i32) {
-    unsafe { imp::blur(v) }
-}
-
-/// Makes an alert, or an action sheet with `sheet`. alert-show shows it.
-pub fn alert(title: &str, message: &str, sheet: bool) -> i32 {
-    unsafe { imp::alert(title.as_ptr(), title.len(), message.as_ptr(), message.len(), sheet as i32) }
-}
-
-pub fn alert_button(a: i32, label: &str, role: ButtonRole) {
-    unsafe { imp::alert_button(a, label.as_ptr(), label.len(), role as i32) }
-}
-
-/// Shows the alert. A tap on a button gives the event `alert`, and the host frees the alert.
-pub fn alert_show(a: i32, callback: i32) {
-    unsafe { imp::alert_show(a, callback) }
-}
-
-/// Shows the photo picker of iOS or Android. The filter is images, videos, or any, and the format is png or original. The event `picked` gives the files, and the host frees the picker.
-pub fn photos(limit: i32, filter: &str, format: &str, callback: i32) -> i32 {
-    unsafe { imp::photos(limit, filter.as_ptr(), filter.len(), format.as_ptr(), format.len(), callback) }
 }
