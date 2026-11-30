@@ -19,7 +19,8 @@
 # Last, tests/touch.mjs plays the games on two phone sizes with touch
 # events, in portrait, in landscape, and on the whole screen, and checks
 # the picker of the Toys page and the playground on the same phones.
-# The site build also must show no comment of the Markdown as text.
+# The site build also must show no comment of the Markdown as text, and
+# the forced dark theme must give a dark page on a light system.
 # Use: tests/site.sh      (after: zig build wasm)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -173,4 +174,7 @@ timeout 180 node "$root/tests/inspect.mjs" "$browser" "$work/profile-inspect" "h
     --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
 timeout 180 node "$root/tests/debug-form.mjs" "$browser" "$work/profile-form" "http://127.0.0.1:$port/debugging/form/" \
     --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
+# The color theme: the forced theme Dark on a light system gives a dark
+# page and the dark pictures (tests/theme.mjs).
+timeout 90 node "$root/tests/theme.mjs" "$browser" "$work/profile-theme" "http://127.0.0.1:$port/" || fail=1
 exit "$fail"

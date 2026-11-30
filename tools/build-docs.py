@@ -82,6 +82,10 @@ from pathlib import Path
 from markdown_it import MarkdownIt
 
 
+# The script in the head of each page that applies the saved color theme
+# (docs/site/theme.js) before the first paint.
+THEME_HEAD = ('<script>try{var t=localStorage.getItem("beetlebug-theme");'
+              'if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>')
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/beetlebugorg/ztk"
 SITE = "https://beetlebug.org/ztk/"
@@ -983,6 +987,20 @@ class Build:
         if bad:
             raise SystemExit("README links to Markdown pages:\n" + "\n".join(bad))
 
+    @staticmethod
+    def theme(out):
+        """Puts the color theme into each page with a head: a script that
+        sets data-theme on <html> from localStorage before the first paint,
+        and assets/theme.js, which adds the button of the header."""
+        for path in out.rglob("*.html"):
+            text = path.read_text(encoding="utf-8")
+            if "</head>" not in text or "assets/theme.js" in text:
+                continue
+            up = os.path.relpath(out, path.parent).replace(os.sep, "/")
+            root = "" if up == "." else up + "/"
+            head = (THEME_HEAD + f'<script src="{root}assets/theme.js" defer></script>\n')
+            path.write_text(text.replace("</head>", head + "</head>", 1), encoding="utf-8")
+
     def check_site_links(self, out):
         """Checks each link to a URL of the site against the output folder:
         a page with its anchor, or a file."""
@@ -1129,7 +1147,7 @@ class Build:
             (folder / "index.html").write_text(self.document(page, title, body, ref_meta.get(page)), encoding="utf-8")
         (out / "index.html").write_text(landing, encoding="utf-8")
         (out / "assets").mkdir()
-        for name in ("site.css", "reference.css", "favicon.svg", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js"):
+        for name in ("site.css", "reference.css", "favicon.svg", "theme.js", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js"):
             shutil.copy(SITE_DIR / name, out / "assets" / name)
         # The screenshots of the examples (tools/shots.sh).
         shutil.copytree(SITE_DIR / "shots", out / "assets" / "shots")
@@ -1156,6 +1174,7 @@ class Build:
         self.agents(out)
         (out / ".nojekyll").write_text("", encoding="utf-8")
         self.sitemap(out, [""] + [p for p, _, _ in rendered])
+        self.theme(out)
         checked = self.check_pages(out)
         self.check_site_links(out)
         print(f"wrote {len(rendered) + 1} pages to {out}, and checked {checked} pages and sitemap.xml")
