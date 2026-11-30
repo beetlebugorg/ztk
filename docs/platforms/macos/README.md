@@ -20,6 +20,8 @@ The parts of macOS that a Mac user expects are native:
 
 <!-- figure: macos-gallery-menubar | The menu bar of macOS with the File menu of the gallery open: New, Open, and Quit, each with its Command key | The menu bar of the gallery, with the File menu open. -->
 
+The texts of a window in the language of the user, with msgcat: [Translations](../../i18n.md).
+
 ## From a script to an app
 
 These three commands are the whole path. [Install](install.md) gives `ztk`, and [Develop](develop.md) has each step.

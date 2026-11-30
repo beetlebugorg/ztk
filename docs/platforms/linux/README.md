@@ -22,6 +22,8 @@ The desktop gives these parts:
 
 [Linux features](features.md) shows each one with a script.
 
+The texts of a window in the language of the user, with msgcat: [Translations](../../i18n.md).
+
 ## From a script to an app
 
 ```sh

@@ -106,6 +106,7 @@ PAGES = [
     ("docs/styling.md", "styling/", "Build an app", "Styling and themes"),
     ("docs/animation.md", "animation/", "Build an app", "Animation"),
     ("docs/drag-and-drop.md", "drag-and-drop/", "Build an app", "Drag and drop"),
+    ("docs/i18n.md", "i18n/", "Build an app", "Translations"),
     ("SECURITY.md", "security/", "Build an app", "Security model"),
     ("docs/wasm-apps.md", "wasm-apps/", "Build an app", "Rust, Go, or JavaScript"),
     ("docs/python-tkinter.md", "python-tkinter/", "Build an app", "Python tkinter"),

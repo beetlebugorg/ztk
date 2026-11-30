@@ -19,6 +19,8 @@ The parts of Windows that a user expects are native:
 | Drags of files to and from Explorer | [Windows features](features.md#drags-with-explorer) |
 | Screen readers, through UI Automation | [Widgets](widgets.md#screen-readers) |
 
+The texts of a window in the language of the user, with msgcat: [Translations](../../i18n.md).
+
 ## From a script to an app
 
 ```sh
