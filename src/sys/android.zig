@@ -85,6 +85,39 @@ pub extern fn ALooper_pollOnce(timeout_ms: c_int, out_fd: ?*c_int, out_events: ?
 pub extern fn ALooper_addFd(l: *ALooper, fd: c_int, ident: c_int, events: c_int, callback: ?*const anyopaque, data: ?*anyopaque) c_int;
 pub extern fn ALooper_wake(l: *ALooper) void;
 
+// The sensors of the NDK (android/sensor.h).
+pub const ASensorManager = opaque {};
+pub const ASensor = opaque {};
+pub const ASensorEventQueue = opaque {};
+/// An event of a sensor: 104 bytes, with the values in `data`.
+pub const ASensorEvent = extern struct {
+    version: i32,
+    sensor: i32,
+    type: i32,
+    reserved0: i32,
+    /// Nanoseconds of the clock of `elapsedRealtimeNanos`.
+    timestamp: i64,
+    data: [16]f32,
+    flags: u32,
+    reserved1: [3]i32,
+};
+pub const ASENSOR_TYPE_ACCELEROMETER = 1;
+pub const ASENSOR_TYPE_MAGNETIC_FIELD = 2;
+pub const ASENSOR_TYPE_GYROSCOPE = 4;
+pub const ASENSOR_TYPE_ROTATION_VECTOR = 11;
+pub extern fn ASensorManager_getInstanceForPackage(package: ?[*:0]const u8) ?*ASensorManager;
+pub extern fn ASensorManager_getDefaultSensor(m: *ASensorManager, kind: c_int) ?*const ASensor;
+pub extern fn ASensorManager_createEventQueue(m: *ASensorManager, l: *ALooper, ident: c_int, callback: ?*const anyopaque, data: ?*anyopaque) ?*ASensorEventQueue;
+pub extern fn ASensorManager_destroyEventQueue(m: *ASensorManager, q: *ASensorEventQueue) c_int;
+pub extern fn ASensorEventQueue_enableSensor(q: *ASensorEventQueue, s: *const ASensor) c_int;
+pub extern fn ASensorEventQueue_disableSensor(q: *ASensorEventQueue, s: *const ASensor) c_int;
+pub extern fn ASensorEventQueue_setEventRate(q: *ASensorEventQueue, s: *const ASensor, usec: i32) c_int;
+pub extern fn ASensorEventQueue_getEvents(q: *ASensorEventQueue, events: [*]ASensorEvent, count: usize) isize;
+
+comptime {
+    if (@sizeOf(ASensorEvent) != 104) @compileError("ASensorEvent is 104 bytes");
+}
+
 // The input queue and its events.
 pub extern fn AInputQueue_attachLooper(q: *AInputQueue, l: *ALooper, ident: c_int, callback: ?*const anyopaque, data: ?*anyopaque) void;
 pub extern fn AInputQueue_detachLooper(q: *AInputQueue) void;
