@@ -209,6 +209,108 @@ class Demo {
     this.renderer = params.get("renderer") || "auto";
     this.editor();
     this.toolbar();
+    if (fig.dataset.resize) this.resizer();
+  }
+
+  // A window with data-resize="MINxMIN-MAXxMAX" gets a grip in its
+  // corner and the buttons Narrow and Wide. A drag of the grip, by mouse,
+  // pen, or touch, or an arrow key on the focused grip, gives the canvas
+  // and the toplevel of Tk a new logical size between the two sizes. On
+  // a narrow page the grip changes only the width.
+  resizer() {
+    const [lo, hi] = this.fig.dataset.resize.split("-").map((x) => x.split("x").map(Number));
+    this.rmin = lo;
+    this.rmax = hi;
+    const win = this.fig.querySelector(".ld-win");
+    if (!win) return;
+    this.fig.classList.add("resizable");
+    const grip = document.createElement("span");
+    grip.className = "ld-grip";
+    grip.tabIndex = 0;
+    grip.setAttribute("role", "slider");
+    grip.setAttribute("aria-label", "The size of the window: drag the grip, or press the arrow keys");
+    grip.setAttribute("aria-valuemin", String(lo[0]));
+    grip.setAttribute("aria-valuemax", String(hi[0]));
+    win.appendChild(grip);
+    this.grip = grip;
+    const narrowPage = () => matchMedia("(max-width: 640px)").matches;
+    let start = null;
+    grip.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { grip.setPointerCapture(e.pointerId); } catch { /* a synthetic event of a test */ }
+      start = { x: e.clientX, y: e.clientY, w: this.W, h: this.H, k: this.scaleK() };
+      grip.classList.add("active");
+    });
+    grip.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      const w = start.w + (e.clientX - start.x) / start.k;
+      const h = narrowPage() ? start.h : start.h + (e.clientY - start.y) / start.k;
+      this.sizeTo(w, h);
+    });
+    const end = () => { start = null; grip.classList.remove("active"); };
+    grip.addEventListener("pointerup", end);
+    grip.addEventListener("pointercancel", end);
+    grip.addEventListener("keydown", (e) => {
+      const step = e.shiftKey ? 40 : 10;
+      const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      this.sizeTo(this.W + d[0], narrowPage() ? this.H : this.H + d[1]);
+    });
+    const bar = this.fig.querySelector(".ld-bar");
+    const button = (text, title, f) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = text;
+      b.title = title;
+      b.addEventListener("click", f);
+      bar.insertBefore(b, bar.children[1] || null);
+      return b;
+    };
+    button("Wide", `Make the window ${hi[0]} pixels wide`, () => this.sizeTo(hi[0], this.H));
+    button("Narrow", `Make the window ${lo[0]} pixels wide`, () => this.sizeTo(lo[0], this.H));
+    this.showSize();
+  }
+
+  // CSS pixels for one logical pixel of the window.
+  scaleK() {
+    const r = this.fig.querySelector(".ld-frame").getBoundingClientRect();
+    return r.width > 0 ? r.width / this.W : 1;
+  }
+
+  // The window, the frame, and the canvas get the size w by h in logical
+  // pixels, in the bounds of data-resize and of the page, and the Tk
+  // toplevel gets the same size.
+  sizeTo(w, h) {
+    const room = this.fig.querySelector(".ld-view").clientWidth - 24;
+    const maxW = Math.max(this.rmin[0], Math.min(this.rmax[0], room > 0 ? room : this.rmax[0]));
+    w = Math.round(Math.min(Math.max(w, this.rmin[0]), maxW));
+    h = Math.round(Math.min(Math.max(h, this.rmin[1]), this.rmax[1]));
+    if (w === this.W && h === this.H) return;
+    this.W = w;
+    this.H = h;
+    this.showSize();
+    if (this.h) {
+      // A draw sets the CSS size of the canvas from its old scale, so the
+      // size of the frame comes after the draw. The size watch of
+      // web/ztk.js then takes the new scale for the next draws.
+      this.h.resize(w, h);
+      this.h.frame(performance.now());
+      const canvas = this.h.canvas;
+      const r = this.fig.querySelector(".ld-frame").getBoundingClientRect();
+      canvas.style.width = r.width + "px";
+      canvas.style.height = (r.width * h) / w + "px";
+      this.overlay?.();
+    }
+  }
+
+  showSize() {
+    const win = this.fig.querySelector(".ld-win");
+    win.style.width = `${this.W + 2}px`;
+    this.fig.querySelector(".ld-frame").style.aspectRatio = `${this.W} / ${this.H}`;
+    this.grip.setAttribute("aria-valuenow", String(this.W));
+    this.grip.setAttribute("aria-valuetext", `${this.W} by ${this.H} pixels`);
+    this.grip.title = `${this.W} × ${this.H}`;
   }
 
   editor() {
@@ -1058,6 +1160,27 @@ if (params.has("snippettest")) {
     await new Promise((r) => setTimeout(r, 1500));
     for (const d of demos) if (d.h) {
       out.png[d.name] = d.h.snapshot();
+    }
+    // A drag of the grip of each window that the reader can resize: the
+    // canvas and the layout must change. `rows` counts the lines of the
+    // children of .cards, a container that wraps.
+    const shape = (d) => {
+      const geo = d.h.eval("set o {}; set q [winfo children .]; while {[llength $q]} { set q [lassign $q w]; lappend o [winfo geometry $w]; lappend q {*}[winfo children $w] }; set o").result;
+      const rows = d.h.eval("if {![winfo exists .cards]} { return 0 }; set ys {}; foreach w [winfo children .cards] { if {[winfo ismapped $w]} { lappend ys [winfo y $w] } }; llength [lsort -unique $ys]").result;
+      return { css: Math.round(d.h.canvas.getBoundingClientRect().width), tk: d.h.eval("winfo width .").result, geo, rows };
+    };
+    for (const d of demos) if (d.h && d.grip) {
+      const a = shape(d);
+      const r = d.grip.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const k = d.scaleK();
+      const pe = (type, px, py) => d.grip.dispatchEvent(new PointerEvent(type, { clientX: px, clientY: py, pointerId: 1, bubbles: true, isPrimary: true, pointerType: "mouse" }));
+      pe("pointerdown", x, y);
+      pe("pointermove", x - (d.W - d.rmin[0]) * k, y);
+      pe("pointerup", x - (d.W - d.rmin[0]) * k, y);
+      for (let i = 0; i < 3; i++) d.h.frame(performance.now() + i * 16);
+      const b = shape(d);
+      out.checks[`resize:${d.name}`] = `${a.css}->${b.css} ${a.tk}->${b.tk} ${a.rows}->${b.rows} ${a.geo === b.geo ? "same" : "moved"}`;
     }
     const d = demos[0];
     if (d?.h) {

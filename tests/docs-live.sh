@@ -10,7 +10,9 @@
 # value, a new first value in the code wins, and an error keeps the last
 # good window. X-ray then draws boxes, and Inspect sets -cursor on the
 # first widget and writes it into the code. The stress button adds
-# 1,000 labels. The classic theme runs last.
+# 1,000 labels. The classic theme runs last. A drag of the grip of each
+# window with data-resize must change the canvas, the toplevel, and the
+# layout, and give a container .cards that wraps more lines.
 # Use: tests/docs-live.sh [page folder ...]     (after: zig build wasm)
 # The default is each page with a live snippet, for example widgets/menus.
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
@@ -33,7 +35,7 @@ server=$!
 trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
 sleep 1
 pages="$*"
-[ -n "$pages" ] || pages="$(cd "$work/site" && grep -l 'class="live-demo"' -r --include=index.html . | sed 's|^\./||; s|/*index.html$||; s|^$|.|' | sort)"
+[ -n "$pages" ] || pages="$(cd "$work/site" && grep -lE 'class="live-demo( resizable)?"' -r --include=index.html . | sed 's|^\./||; s|/*index.html$||; s|^$|.|' | sort)"
 fail=0
 for page in $pages; do
     for scheme in light dark; do
@@ -82,6 +84,18 @@ for key, want in (("kept", "2"), ("added", "5"), ("changed", "3"), ("error", "in
     ok = got == want
     fail |= not ok
     print(("ok" if ok else "FAIL") + f" {tag}: edit check {key} = {got!r}")
+# A drag of the grip of a window with data-resize changes the canvas, the
+# toplevel, and the layout. A window with .cards that wraps gets more lines.
+for key, got in c.items():
+    if not key.startswith("resize:"):
+        continue
+    css, tk, rows, moved = got.split()
+    pairs = [x.split("->") for x in (css, tk, rows)]
+    ok = pairs[0][0] != pairs[0][1] and pairs[1][0] != pairs[1][1] and moved == "moved"
+    if pairs[2][0] != "0":
+        ok = ok and int(pairs[2][1]) > int(pairs[2][0])
+    fail |= not ok
+    print(("ok" if ok else "FAIL") + f" {tag}: {key}: canvas, toplevel, rows: {got}")
 sys.exit(fail)
 PY
     done
