@@ -53,7 +53,6 @@ pub const targets = [_]Target{
     .{ .name = "x86_64-macos", .file = "ztk", .kind = "macOS" },
     .{ .name = "aarch64-macos", .file = "ztk", .kind = "macOS" },
     .{ .name = "x86_64-windows", .file = "ztk.exe", .kind = "Windows" },
-    .{ .name = "aarch64-windows", .file = "ztk.exe", .kind = "Windows" },
     .{ .name = "aarch64-ios", .file = "ztk", .kind = "iOS" },
     .{ .name = "aarch64-ios-simulator", .file = "ztk", .kind = "iOS Simulator" },
     .{ .name = "x86_64-ios-simulator", .file = "ztk", .kind = "iOS Simulator" },

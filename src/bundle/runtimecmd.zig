@@ -33,7 +33,7 @@ pub const usage =
     \\release and the SHA-256 of the file, and keeps it in the cache of the user.
     \\
     \\Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
-    \\         x86_64-windows aarch64-windows aarch64-ios aarch64-ios-simulator
+    \\         x86_64-windows aarch64-ios aarch64-ios-simulator
     \\         x86_64-ios-simulator aarch64-linux-android x86_64-linux-android
     \\
     \\Environment:

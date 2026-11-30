@@ -408,7 +408,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["x86_64-linux","aarch64-linux","x86_64-macos","aarch64-macos","x86_64-windows","aarch64-windows"]' || '["x86_64-linux","aarch64-macos","x86_64-windows"]') }}
+        target: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["x86_64-linux","aarch64-linux","x86_64-macos","aarch64-macos","x86_64-windows"]' || '["x86_64-linux","aarch64-macos","x86_64-windows"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2

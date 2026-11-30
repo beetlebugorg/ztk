@@ -465,7 +465,8 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
 }
 
 /// The targets of `ztk bundle --target`, and of `zig build runtimes`.
-const runtime_targets = [_][]const u8{ "x86_64-linux", "aarch64-linux", "x86_64-macos", "aarch64-macos", "x86_64-windows", "aarch64-windows" };
+// No aarch64-windows: the file layer of ztcl has Windows for x86-64 only.
+const runtime_targets = [_][]const u8{ "x86_64-linux", "aarch64-linux", "x86_64-macos", "aarch64-macos", "x86_64-windows" };
 /// The iOS targets of `ztk bundle -o Name.app --target T`.
 const ios_runtime_targets = [_][]const u8{ "aarch64-ios", "aarch64-ios-simulator", "x86_64-ios-simulator" };
 

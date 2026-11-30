@@ -26,7 +26,7 @@ const Sha256 = std.crypto.hash.sha2.Sha256;
 const targets = [_][2][]const u8{
     .{ "x86_64-linux", "ztk" },               .{ "aarch64-linux", "ztk" },
     .{ "x86_64-macos", "ztk" },               .{ "aarch64-macos", "ztk" },
-    .{ "x86_64-windows", "ztk.exe" },         .{ "aarch64-windows", "ztk.exe" },
+    .{ "x86_64-windows", "ztk.exe" },
     .{ "aarch64-ios", "ztk" },                .{ "aarch64-ios-simulator", "ztk" },
     .{ "x86_64-ios-simulator", "ztk" },       .{ "aarch64-linux-android", "libztk.so" },
     .{ "x86_64-linux-android", "libztk.so" },
