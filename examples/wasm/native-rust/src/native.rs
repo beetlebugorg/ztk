@@ -420,7 +420,7 @@ pub fn alert_show(a: i32, callback: i32) {
     unsafe { imp::alert_show(a, callback) }
 }
 
-/// Shows the photo picker of iOS. The filter is images, videos, or any, and the format is png or original. The event `picked` gives the files, and the host frees the picker.
+/// Shows the photo picker of iOS or Android. The filter is images, videos, or any, and the format is png or original. The event `picked` gives the files, and the host frees the picker.
 pub fn photos(limit: i32, filter: &str, format: &str, callback: i32) -> i32 {
     unsafe { imp::photos(limit, filter.as_ptr(), filter.len(), format.as_ptr(), format.len(), callback) }
 }
