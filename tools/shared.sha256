@@ -1,6 +1,6 @@
 # The files that ztk shares with ztcl, and their SHA-256. tools/check-shared.sh
 # checks each copy, and with --remote the files of ztcl at this commit.
-# ztcl commit: d72b3d93d4484b2a3d941dc8c8e723a96ad9df6f
+# ztcl commit: 01786eab8e086ba4e6af8e69d1f0ae28c3e2c075
 3ab4d01e1316a6ce4a6c5beb2f28c451dd008ecd29b3b10c5c1add06193ed596  tools/refdoc.tcl
 33935f681991b7b773108b82318ca3d4577e996981094818ba8d6086322ac81d  docs/site/reference.css
 16e65abca99f132179b8c0441f2e0ce9483a1ec39fa4a789cf9af6e163ef9c86  tools/doc-style.py
