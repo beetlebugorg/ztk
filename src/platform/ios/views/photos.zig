@@ -15,8 +15,12 @@
 //! folder:
 //!
 //! - With the format `png`, a photo loads as a `UIImage`
-//!   (`loadObjectOfClass:completionHandler:`), and the handler writes it
-//!   as PNG, which `image create photo` reads.
+//!   (`loadObjectOfClass:completionHandler:`), and the handler draws it
+//!   into a canvas of 8-bit sRGB and writes it as PNG (`pngOf`), which
+//!   `image create photo` reads. A provider with a JPEG gives the JPEG
+//!   (`onJpeg`): the picker makes it from a HEIC photo in its own process,
+//!   and a decode of the HEIC in the app made ImageIO write
+//!   "unrecognised property key" to the output of the app.
 //! - Else `loadFileRepresentationForTypeIdentifier:completionHandler:`
 //!   gives a file that iOS deletes when the handler ends, so the handler
 //!   copies it, with the extension of the file. A photo is JPEG in place
@@ -199,7 +203,7 @@ fn start(p: *Pick, providers: Id) void {
     var made: usize = 0;
     while (made < n) : (made += 1) {
         const provider = objc.call(fn (Id, Sel, usize) callconv(.c) Id, providers, "objectAtIndex:", .{made});
-        const f: *const Handler = if (p.png and isImage(provider)) &onImage else &onLoaded;
+        const f: *const Handler = if (p.png and hasJpeg(provider)) &onJpeg else if (p.png and isImage(provider)) &onImage else &onLoaded;
         p.blocks[made] = LoadBlock.create(gpa, f, &descriptor, .{ .pick = p, .index = made }) catch break;
     }
     if (made < n) {
@@ -212,6 +216,12 @@ fn start(p: *Pick, providers: Id) void {
     var i: usize = 0;
     while (i < n) : (i += 1) {
         const provider = objc.call(fn (Id, Sel, usize) callconv(.c) Id, providers, "objectAtIndex:", .{i});
+        if (p.blocks[i].invoke == &onJpeg) {
+            const t = objc.nsString("public.jpeg");
+            defer objc.release(t);
+            _ = objc.call(fn (Id, Sel, Id, *anyopaque) callconv(.c) ?Id, provider, "loadFileRepresentationForTypeIdentifier:completionHandler:", .{ t, p.blocks[i].id() });
+            continue;
+        }
         if (p.blocks[i].invoke == &onImage) {
             _ = objc.call(fn (Id, Sel, Class, *anyopaque) callconv(.c) ?Id, provider, "loadObjectOfClass:completionHandler:", .{ objc.class("UIImage").?, p.blocks[i].id() });
             continue;
@@ -223,6 +233,31 @@ fn start(p: *Pick, providers: Id) void {
 }
 
 /// True for a provider of a picture that loads as a `UIImage`.
+/// True for a provider with a JPEG: the picker gives a HEIC photo as JPEG
+/// in the mode `compatible`, made in its own process.
+fn hasJpeg(provider: Id) bool {
+    const s = objc.nsString("public.jpeg");
+    defer objc.release(s);
+    return objc.call(fn (Id, Sel, Id) callconv(.c) bool, provider, "hasItemConformingToTypeIdentifier:", .{s});
+}
+
+/// The handler of the load of a JPEG, on a thread of the system: draws
+/// it and writes it as a PNG file, before iOS deletes the JPEG.
+fn onJpeg(blk: *anyopaque, url: ?Id, _: ?Id) callconv(.c) void {
+    const b: *LoadBlock = @ptrCast(@alignCast(blk));
+    const p = b.data.pick;
+    const i = b.data.index;
+    const pool = objc.Pool.push();
+    if (url) |u| {
+        const path = objc.call(fn (Id, Sel) callconv(.c) Id, u, "path", .{});
+        if (objc.call(fn (Class, Sel, Id) callconv(.c) ?Id, objc.class("UIImage").?, "imageWithContentsOfFile:", .{path})) |img| {
+            if (pngOf(img)) |data| p.lens[i] = write(p.views.root, data, &p.slots[i]);
+        }
+    }
+    pool.pop();
+    if (p.pending.fetchSub(1, .acq_rel) == 1) dispatch_async_f(&_dispatch_main_q, p, onAllLoaded);
+}
+
 fn isImage(provider: Id) bool {
     const s = objc.nsString("public.image");
     defer objc.release(s);
@@ -230,7 +265,42 @@ fn isImage(provider: Id) bool {
     return objc.call(fn (Id, Sel, Class) callconv(.c) bool, provider, "canLoadObjectOfClass:", .{objc.class("UIImage").?});
 }
 
-extern "UIKit" fn UIImagePNGRepresentation(image: Id) ?Id;
+const CGSize = extern struct { w: f64, h: f64 };
+const CGRect = extern struct { x: f64, y: f64, w: f64, h: f64 };
+
+/// The data of the block that draws a picture: the image and its size.
+const DrawData = extern struct { image: Id, w: f64, h: f64 };
+const DrawHandler = fn (*anyopaque, Id) callconv(.c) void;
+const DrawBlock = block.Block(DrawData, DrawHandler);
+const draw_descriptor: block.Descriptor = .{ .size = @sizeOf(DrawBlock), .signature = "v@?@" };
+
+/// The PNG data of a picture, or null. The picture is drawn into a canvas
+/// of 8-bit sRGB at the scale 1, so the PNG has the turn of the photo
+/// (`imageOrientation`) and none of the HDR data or the metadata of a
+/// photo: `UIImagePNGRepresentation` kept the pixels as stored, with no
+/// turn.
+fn pngOf(img: Id) ?Id {
+    const size = objc.call(fn (Id, Sel) callconv(.c) CGSize, img, "size", .{});
+    if (!(size.w > 0 and size.h > 0)) return null;
+    const format = objc.new(objc.class("UIGraphicsImageRendererFormat").?);
+    defer objc.release(format);
+    objc.call(fn (Id, Sel, f64) callconv(.c) void, format, "setScale:", .{1});
+    // UIGraphicsImageRendererFormatRangeStandard: 8 bits for each channel.
+    objc.call(fn (Id, Sel, isize) callconv(.c) void, format, "setPreferredRange:", .{2});
+    const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIGraphicsImageRenderer").?, "alloc", .{});
+    const renderer = objc.call(fn (Id, Sel, CGSize, Id) callconv(.c) Id, alloc, "initWithSize:format:", .{ size, format });
+    defer objc.release(renderer);
+    // The renderer runs the block before it returns, so the block lives on
+    // the stack of this call.
+    var blk = DrawBlock.make(&onDraw, &draw_descriptor, .{ .image = img, .w = size.w, .h = size.h });
+    return objc.call(fn (Id, Sel, *anyopaque) callconv(.c) ?Id, renderer, "PNGDataWithActions:", .{blk.id()});
+}
+
+fn onDraw(blk: *anyopaque, _: Id) callconv(.c) void {
+    const b: *DrawBlock = @ptrCast(@alignCast(blk));
+    const r: CGRect = .{ .x = 0, .y = 0, .w = b.data.w, .h = b.data.h };
+    objc.call(fn (Id, Sel, CGRect) callconv(.c) void, b.data.image, "drawInRect:", .{r});
+}
 
 /// The handler of the load of a `UIImage`, on a thread of the system:
 /// writes the picture as a PNG file.
@@ -239,7 +309,7 @@ fn onImage(blk: *anyopaque, image: ?Id, _: ?Id) callconv(.c) void {
     const p = b.data.pick;
     const i = b.data.index;
     const pool = objc.Pool.push();
-    if (image) |img| if (UIImagePNGRepresentation(img)) |data| {
+    if (image) |img| if (pngOf(img)) |data| {
         p.lens[i] = write(p.views.root, data, &p.slots[i]);
     };
     pool.pop();
