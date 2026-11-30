@@ -59,7 +59,10 @@ fn addElfShim(b: *std.Build, m: *std.Build.Module, target: std.Build.ResolvedTar
 fn imageCodecs(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Step.Compile {
     const jpeg = b.dependency("libjpeg_turbo", .{});
     const webp = b.dependency("libwebp", .{});
-    const mod = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
+    // The runtime of Android is a shared library, so its C code is
+    // position-independent: the linker of arm64 refuses the other form.
+    const pic: ?bool = if (target.result.abi.isAndroid()) true else null;
+    const mod = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .pic = pic });
     const lib = b.addLibrary(.{ .name = "ztkimage", .root_module = mod, .linkage = .static });
     // Zig has no C headers of iOS: they come from the SDK of Xcode.
     if (target.result.os.tag == .ios) {
