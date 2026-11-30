@@ -64,6 +64,7 @@ const event = @import("../base/event.zig");
 const plat = @import("platform.zig");
 const loop = @import("../loop.zig");
 const metal = @import("../render/metal.zig");
+const location = @import("apple/location.zig");
 const cpu = @import("../render/cpu.zig");
 const Image = @import("../render/renderer.zig").Image;
 const Event = event.Event;
@@ -470,6 +471,7 @@ pub const UIKit = struct {
             startTestTaps(w);
             startTestA11y(w);
             startTestTurns(w);
+            startTestLocation();
         }
         a.push(.{ .resize = .{ .window = &w.window, .size = size } });
         a.push(.{ .frame = .{ .window = &w.window, .time_us = nowUs() } });
@@ -777,6 +779,36 @@ pub const UIKit = struct {
         test_down = false;
         test_taps = rest[@min(rest.len, it.index)..];
         objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTap"), null, 0.3 });
+    }
+
+    /// `ZTK_TEST_LOCATION` of the environment, `get` or `watch`: a test of
+    /// CoreLocation (tests/ios-location.sh) asks for one reading, or for
+    /// the readings of a watch, and prints each event to stderr as one
+    /// line, `location ...`. The Tcl commands come with `ztcl::location`.
+    fn startTestLocation() void {
+        const v = std.c.getenv("ZTK_TEST_LOCATION") orelse return;
+        const mode = std.mem.span(v);
+        const r = if (std.mem.eql(u8, mode, "watch"))
+            location.watch(1, .best, null, &printLocation, null)
+        else
+            location.get(1, .best, &printLocation, null);
+        r catch |e| testLine("location error {t}\n", .{e});
+    }
+
+    fn printLocation(_: ?*anyopaque, id: u32, ev: location.Event) void {
+        switch (ev) {
+            .reading => |p| testLine("location {d} reading {d:.5} {d:.5} accuracy {d:.0}\n", .{ id, p.latitude, p.longitude, p.accuracy }),
+            .failed => |f| testLine("location {d} error {t}\n", .{ id, f }),
+            .permission => |p| testLine("location {d} permission {t}\n", .{ id, p }),
+        }
+    }
+
+    /// Writes one line of a test hook to stderr with `write`: a callback
+    /// of the run loop has no `Io` for `std.debug.print`.
+    fn testLine(comptime fmt: []const u8, args: anytype) void {
+        var buf: [256]u8 = undefined;
+        const line = std.fmt.bufPrint(&buf, fmt, args) catch return;
+        _ = std.c.write(2, line.ptr, line.len);
     }
 
     /// `ZTK_TEST_TURNS` of the environment, such as `landscapeLeft
