@@ -57,33 +57,67 @@ document.addEventListener("DOMContentLoaded", () => {
 <section class="section" id="specs" aria-label="Key numbers">
   <div class="wrap">
     <p class="eyebrow">Specifications</p>
-    <div class="spec-wrap"><table class="spec">
-      <caption>Measured with <code>zig build bench</code>, ReleaseFast. <a href="performance/">Method and machine</a>.</caption>
-      <thead><tr><th>Parameter</th><th>Test conditions</th><th class="num">Value</th><th>Unit</th></tr></thead>
-      <tbody>
-        <tr><td>CPU time of a frame</td><td>1,000 widgets, 99th percentile</td><td class="num">0.85</td><td>ms</td></tr>
-        <tr><td>CPU time of a scroll frame</td><td>A canvas with 10,000 items, 99th percentile</td><td class="num">1.52</td><td>ms</td></tr>
-        <tr><td>Start to the first frame</td><td>Headless</td><td class="num">1.6</td><td>ms</td></tr>
-        <tr><td>Size of the WebAssembly build</td><td>With gzip, with the fonts</td><td class="num">1.9</td><td>MB</td></tr>
-      </tbody>
-    </table></div>
+    <div class="specs">
+      <section class="spec-group"><h3>Frame time, 99th percentile</h3>
+        <table class="spec"><tbody>
+          <tr><td class="val"><b>0.85 ms</b><span class="meter"><i style="width:21%"></i></span></td><td class="what">A hover of one of 1,000 widgets<small>Budget 4 ms. <a href="performance/">Performance</a></small></td></tr>
+          <tr><td class="val"><b>1.52 ms</b><span class="meter"><i style="width:19%"></i></span></td><td class="what">A scroll of a canvas with 10,000 items<small>Budget 8 ms</small></td></tr>
+          <tr><td class="val"><b>0.72 ms</b><span class="meter"><i style="width:9%"></i></span></td><td class="what">A scroll of a <code>text</code> with 1 MB of text<small>16,384 lines, <code>-wrap word</code></small></td></tr>
+          <tr><td class="val"><b>0.198 ms</b></td><td class="what">A <code>flex</code> layout of 1,003 widgets<small>The layout only, in a resize. <a href="flex/#speed">Flex layout</a></small></td></tr>
+        </tbody></table></section>
+      <section class="spec-group"><h3>Start and size</h3>
+        <table class="spec"><tbody>
+          <tr><td class="val"><b>1.6 ms</b></td><td class="what">Start to the first frame, headless<small>3.0 ms on Wayland</small></td></tr>
+          <tr><td class="val"><b>11.2 MB</b></td><td class="what">Private memory of the demo on Wayland<small></small></td></tr>
+          <tr><td class="val"><b>0</b></td><td class="what">Frames of an idle window in 5,000 ms<small>No frame and no wake-up</small></td></tr>
+          <tr><td class="val"><b>1.0 MB</b></td><td class="what"><code>ztk.wasm</code> with gzip<small>3.0 MB with no compression</small></td></tr>
+        </tbody></table></section>
+      <section class="spec-group"><h3>Platforms</h3>
+        <table class="spec"><tbody>
+          <tr><td class="val"><b>6</b></td><td class="what">Platforms for one script<small>Linux, macOS, Windows, the web, iOS, and Android. <a href="platforms/phones/">On phones</a></small></td></tr>
+          <tr><td class="val"><b>6</b></td><td class="what">Renderers<small>Vulkan, Metal, Direct3D 12, WebGPU, WebGL 2, and the CPU</small></td></tr>
+        </tbody></table></section>
+      <section class="spec-group"><h3>Compatibility and sandbox</h3>
+        <table class="spec"><tbody>
+          <tr><td class="val"><b>8.6</b></td><td class="what">The Tk version of the commands<small>Each example on this page also runs in <code>wish</code> 8.6. <a href="differences/">Differences</a></small></td></tr>
+          <tr><td class="val"><b>0</b></td><td class="what">Capabilities of an app from a URL<small>No file, network, process, or system clipboard. <a href="security/">Security model</a></small></td></tr>
+          <tr><td class="val"><b>1 GiB</b></td><td class="what">Memory limit of an app from a URL<small>For the interpreter and the module</small></td></tr>
+        </tbody></table></section>
+    </div>
+    <p class="spec-note"><code>zig build bench</code>, <code>ReleaseFast</code>, Intel Core i7-6700K. Each number is in the page that its row links.</p>
   </div>
 </section>
 
-<section class="section" id="play">
+<section class="section feature" id="rendering">
   <div class="wrap">
-    <p class="eyebrow">Play</p>
-    <h2>A balloon game, in ztk, in this page.</h2>
-    <p class="lede">Tin Moon is a ztk app that runs in this frame as WebAssembly. Its burner is a <code>ttk::scale</code> and its fuel gauge is a <code>ttk::progressbar</code>. Click the frame to play, and press Escape to give the keys back. <a href="toys/">Two more games</a>, and a tutorial for each game, are on the Games page.</p>
-    <!-- live: toy-tinmoon -->
+    <p class="eyebrow">Tk on the GPU</p>
+    <div class="feat-row">
+      <div class="feat-text">
+        <h2>Tk, drawn by the GPU of each platform.</h2>
+        <p>ztk runs Tk 8.6 scripts. Each platform renders with its own GPU API: Vulkan, Metal, Direct3D 12, WebGPU, or WebGL 2, with no translation layer.</p>
+        <p>A CPU renderer gives the same image on each machine, and the tests compare the GPU output with it.</p>
+        <p>A CSS stylesheet styles each widget, in light and dark. <code>display: flex</code> lays out a container.</p>
+        <p class="feat-links"><a href="widgets/">Widgets</a> · <a href="styling/">Styling and themes</a> · <a href="flex/">Flex layout</a> · <a href="differences/">Differences from Tk</a></p>
+        <p class="xlink">On ztcl: <a href="https://beetlebug.org/ztcl/">the interpreter under ztk</a>.</p>
+      </div>
+      <figure class="feat-pic"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/desk-vector-dashboard-dark.png"><img src="assets/shots/desk-vector-dashboard-light.png" width="2016" height="836" alt="Two windows side by side: the Vector example with a drawing of a sun over two mountains, and a status board" loading="lazy"></picture><figcaption>A vector drawing tool and a status board: <code>examples/vector.tcl</code> and <code>examples/dashboard.tcl</code>.</figcaption></figure>
+    </div>
   </div>
 </section>
 
-<section class="section" id="what">
+<section class="section feature" id="what">
   <div class="wrap">
-    <p class="eyebrow">What it is</p>
-    <h2>One Tk script, on every screen.</h2>
-    <p class="lede">The same script runs as a native app on Linux, macOS, Windows, the web, iOS, and Android.</p>
+    <p class="eyebrow">Phones</p>
+    <div class="feat-row">
+      <div class="feat-text">
+        <h2>One Tk script, on the desktop and on phones.</h2>
+        <p>The same script runs as a native app on Linux, macOS, Windows, the web, iOS, and Android.</p>
+        <p>On a phone the script builds its screens from the native views of the system: lists, alerts, and date pickers.</p>
+        <p><code>ztk bundle</code> writes the app for each desktop and phone platform from any computer.</p>
+        <p class="feat-links"><a href="platforms/phones/">On phones</a> · <a href="platforms/ios/">iOS</a> · <a href="platforms/android/">Android</a> · <a href="install/#an-app-in-one-file">One command to ship</a></p>
+      </div>
+
+    </div>
     <figure class="hero-shot hero-live" data-calm="poster">
       <div class="hl-stage">
         <div class="ld-win hl-win">
@@ -97,29 +131,80 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
       <figcaption>One script, three screens: the game Lamplighter, <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/toys/native/lamplighter.tcl"><code>docs/toys/native/lamplighter.tcl</code></a>. The window runs live in this page. The phones are screenshots of iOS and Android.</figcaption>
     </figure>
-    <h3 class="feat-group">Features</h3>
-    <ul class="feat">
-      <li><b><a href="platforms/phones/">One script, every screen</a>.</b> The same Tk script runs on Linux, macOS, Windows, the web, iOS, and Android. On a phone it builds its screens from the <a href="platforms/ios/">native views of the system</a>, and the Tk widgets work there too.</li>
-      <li><b><a href="styling/">A modern look</a>.</b> A CSS stylesheet styles each widget, in light and dark, and <code>display: flex</code> lays out a container: <a href="flex/">Flex layout</a>.</li>
-      <li><b><a href="performance/">Fast</a>.</b> In <code>zig build bench</code>, a frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile.</li>
-      <li><b><a href="wasm-apps/">Other languages</a>.</b> An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.</li>
-      <li><b><a href="agents/">Made for agents</a>.</b> An agent can see the window, read each widget, and click in it, with no display.</li>
-      <li><b><a href="security/">Safe to run</a>.</b> An app from a URL runs in a sandbox with no file, network, or process access.</li>
-      <li><b><a href="install/#an-app-in-one-file">One command to ship</a>.</b> <code>ztk bundle</code> writes the app for each desktop and phone platform: <a href="cli/">the ztk program</a>.</li>
-      <li><b><a href="references/">No library to install</a>.</b> ztk uses the platform, the ztcl interpreter, and the Zig standard library. The decoders of JPEG and WebP are compiled in.</li>
-    </ul>
-    <h3 class="feat-group" id="install">Install</h3>
-    <dl class="install">
-      <dt>macOS and Linux</dt><dd><code>brew install beetlebugorg/tap/ztk</code></dd>
-      <dt>Windows</dt><dd>The <code>.zip</code> of a <a href="https://github.com/beetlebugorg/ztk/releases">release</a></dd>
-      <dt>iOS and Android</dt><dd><code>ztk bundle</code> writes the app from your script: <a href="platforms/phones/">On phones</a></dd>
-      <dt>Web</dt><dd><code>npm install @beetlebug/ztk</code></dd>
-    </dl>
-    <p class="muted small"><a href="install/">Install</a> has the release archives for each desktop and the build from source.</p>
   </div>
 </section>
 
-<section class="section" id="agents">
+<section class="section feature" id="wasm">
+  <div class="wrap">
+    <p class="eyebrow">Any language</p>
+    <div class="feat-row">
+      <div class="feat-text">
+        <h2>Phone and desktop apps in any language that compiles to WebAssembly.</h2>
+        <p>An app in Rust, Go, or JavaScript compiles to WebAssembly and runs on the language kernel of ztk.</p>
+        <p>The interface <code>tk</code> opens windows and widgets. The interface <code>native</code> opens the native screens of a phone.</p>
+        <p>The same module runs on each platform, in a sandbox.</p>
+        <p class="feat-links"><a href="wasm-apps/">Rust, Go, or JavaScript</a> · <a href="wasm/abi/">The interface tk</a> · <a href="wasm/native/">The interface native</a></p>
+        <p class="xlink">On ztcl: <a href="https://beetlebug.org/ztcl/webassembly/">the WebAssembly engine</a>.</p>
+      </div>
+      <figure class="feat-pic"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/ios-wasm-plants-list-dark.png"><img class="tall" src="assets/shots/ios-wasm-plants-list-light.png" width="540" height="1174" alt="The plants app of the native docs in the iOS Simulator: a list of plants" loading="lazy"></picture><figcaption>The plants app, a WebAssembly module, on iOS.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="section feature" id="security">
+  <div class="wrap">
+    <p class="eyebrow">Security</p>
+    <div class="feat-row">
+      <div class="feat-text">
+        <h2>An app from a URL runs in a sandbox.</h2>
+        <p><code>ztk https://HOST/app.wasm</code> runs the module with no capability: no file, network, process, or system clipboard, and a memory limit of 1 GiB.</p>
+        <p>A script in the <code>ztk</code> program has the files and the clock of the user, as in <code>wish</code>. <code>--allow</code> adds each other capability.</p>
+        <p>A plugin of an app can run in a thread of ztcl in the sandbox of the system or in a Linux microVM.</p>
+        <p class="feat-links"><a href="security/">Security model</a></p>
+        <p class="xlink">On ztcl: <a href="https://beetlebug.org/ztcl/security/">the security model of the interpreter</a> and <a href="https://beetlebug.org/ztcl/isolation/">isolated threads</a>.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section class="section feature" id="performance">
+  <div class="wrap">
+    <p class="eyebrow">Speed</p>
+    <div class="feat-row">
+      <div class="feat-text">
+        <h2>Smooth frames, and a layout that follows a resize.</h2>
+        <p>The script makes a scene of quads, and a render thread draws it. Transitions, sliders, and scrollbars move by the clock of the render thread.</p>
+        <p>A resize lays out only the containers whose size or content changed. The layout of 1,003 widgets takes 0.198 ms at the 99th percentile.</p>
+        <p>An idle window draws no frame and wakes no thread.</p>
+        <p class="feat-links"><a href="performance/">All the numbers</a> · <a href="flex/#speed">Flex layout: speed</a></p>
+      </div>
+    <figure class="chart">
+      <h3>CPU time of one frame, 99th percentile</h3>
+      <p class="how">Milliseconds, <code>zig build bench</code>, <code>ReleaseFast</code>, on an Intel Core i7-6700K with other load, 2026-11-23 to 2026-11-25. The dashed line is the budget of 8 ms. A shorter bar is faster.</p>
+      <dl class="bars">
+        <dt>Hover, 1,000 widgets</dt><dd><span class="track budget"><span class="fill" style="width:10.6%" title="0.85 ms"></span></span><span class="val">0.85 <small>ms</small></span></dd>
+        <dt>ttk hover, 1,000 widgets</dt><dd><span class="track budget"><span class="fill" style="width:13%" title="1.04 ms"></span></span><span class="val">1.04 <small>ms</small></span></dd>
+        <dt>Transition, 1,000 widgets</dt><dd><span class="track budget"><span class="fill" style="width:17%" title="1.36 ms"></span></span><span class="val">1.36 <small>ms</small></span></dd>
+        <dt>Canvas scroll, 10,000 items</dt><dd><span class="track budget"><span class="fill" style="width:19%" title="1.52 ms"></span></span><span class="val">1.52 <small>ms</small></span></dd>
+        <dt>Vector pan, 10,000 shapes</dt><dd><span class="track budget"><span class="fill" style="width:48.3%" title="3.86 ms"></span></span><span class="val">3.86 <small>ms</small></span></dd>
+        <dt>Spreadsheet scroll, 10,000 rows</dt><dd><span class="track budget"><span class="fill" style="width:65%" title="5.20 ms"></span></span><span class="val">5.20 <small>ms</small></span></dd>
+      </dl>
+    </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section appx" id="play">
+  <div class="wrap">
+    <p class="eyebrow">Play</p>
+    <h2>A balloon game, in ztk, in this page.</h2>
+    <p class="lede">Tin Moon is a ztk app that runs in this frame as WebAssembly. Its burner is a <code>ttk::scale</code> and its fuel gauge is a <code>ttk::progressbar</code>. Click the frame to play, and press Escape to give the keys back. <a href="toys/">Two more games</a>, and a tutorial for each game, are on the Games page.</p>
+    <!-- live: toy-tinmoon -->
+  </div>
+</section>
+
+<section class="section appx" id="agents">
   <div class="wrap">
     <p class="eyebrow">For agents</p>
     <h2>Build it, see it, check it, ship it.</h2>
@@ -296,58 +381,11 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
-<section class="section appx" id="performance">
-  <div class="wrap">
-    <p class="eyebrow">Fluid</p>
-    <h2>Smooth frames, even with a busy script.</h2>
-    <p class="lede">The script makes a scene of quads, and a render thread renders it. The render thread also moves transitions, switches, sliders, and scrollbars by its own clock, so they keep moving while your script works.</p>
-    <div class="split">
-      <figure class="chart">
-        <h3>CPU time of one frame, 99th percentile</h3>
-        <p class="how">Milliseconds, <code>zig build bench</code>, <code>ReleaseFast</code>, on an Intel Core i7-6700K with other load, 2026-11-23 to 2026-11-25. The dashed line is the budget of 8 ms. A shorter bar is faster.</p>
-        <dl class="bars">
-          <dt>Hover, 1,000 widgets</dt><dd><span class="track budget"><span class="fill" style="width:10.6%" title="0.85 ms"></span></span><span class="val">0.85 <small>ms</small></span></dd>
-          <dt>ttk hover, 1,000 widgets</dt><dd><span class="track budget"><span class="fill" style="width:13%" title="1.04 ms"></span></span><span class="val">1.04 <small>ms</small></span></dd>
-          <dt>Transition, 1,000 widgets</dt><dd><span class="track budget"><span class="fill" style="width:17%" title="1.36 ms"></span></span><span class="val">1.36 <small>ms</small></span></dd>
-          <dt>Canvas scroll, 10,000 items</dt><dd><span class="track budget"><span class="fill" style="width:19%" title="1.52 ms"></span></span><span class="val">1.52 <small>ms</small></span></dd>
-          <dt>Vector pan, 10,000 shapes</dt><dd><span class="track budget"><span class="fill" style="width:48.3%" title="3.86 ms"></span></span><span class="val">3.86 <small>ms</small></span></dd>
-          <dt>Spreadsheet scroll, 10,000 rows</dt><dd><span class="track budget"><span class="fill" style="width:65%" title="5.20 ms"></span></span><span class="val">5.20 <small>ms</small></span></dd>
-        </dl>
-      </figure>
-      <div>
-        <h3>No frames when idle</h3>
-        <p class="muted">A window with no change renders no frame and wakes no thread.</p>
-        <h3 style="margin-top:28px">Fast to start</h3>
-        <p class="muted">1.6 ms from start to the first frame on the headless backend, and 3.0 ms on Wayland. The demo uses 11.2 MB of private memory.</p>
-        <h3 style="margin-top:28px">Animation in the API</h3>
-        <p class="muted">CSS transitions, <code>@keyframes</code>, springs, and <code>ztk::animate</code> for widget options and canvas items. Reduced motion shows each end state at once.</p>
-        <p style="margin-top:24px"><a class="btn ghost" href="performance/">All the numbers</a></p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section appx" id="rendering">
-  <div class="wrap">
-    <p class="eyebrow">Native GPU rendering</p>
-    <h2>One renderer for each platform API.</h2>
-    <p class="lede">Each platform renders with its own GPU API, with no translation layer between ztk and the driver. ztk does not use MoltenVK, ANGLE, or DXVK. A CPU renderer gives the same image on each machine, and the tests compare the GPU output with it.</p>
-    <div class="grid g3">
-      <div class="card"><span class="tag">Works</span><h3>CPU renderer</h3><p class="muted">The reference renderer. It renders the demo into a Wayland shared memory buffer and into a framebuffer.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Vulkan on Linux</h3><p class="muted">The Vulkan renderer matches the CPU renderer on two GPUs, within 2 levels. On Wayland it renders the window into dma-bufs.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>AppKit and Metal on macOS</h3><p class="muted">Native windows rendered with Metal, the system menu bar with <code>NSMenu</code>, input methods, the clipboard, file dialogs, the Dock, the tray, and dark mode and the accent color.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Win32 and Direct3D 12 on Windows</h3><p class="muted">Native windows with a Direct3D 12 swapchain, text with DirectWrite, native menus, input methods with TSF, the clipboard, file dialogs, the taskbar, the tray, and dark mode.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>WebGPU and WebGL 2 on the web</h3><p class="muted">WebGPU with WGSL shaders where the browser gives an adapter, else WebGL 2, else the CPU renderer into a 2D canvas. No library is in the WebAssembly file.</p></div>
-      <div class="card"><span class="tag">First version</span><h3>X11 on Linux</h3><p class="muted">The X11 client of ztk with the CPU renderer, for a desktop with no Wayland compositor: one window, the keys, and the pointer.</p></div>
-    </div>
-  </div>
-</section>
-
 <section class="section appx" id="style">
   <div class="wrap">
     <div class="split">
       <div>
-        <p class="eyebrow">Modern features</p>
+        <p class="eyebrow">CSS</p>
         <h2>Style Tk widgets with CSS.</h2>
         <p class="lede" style="margin-bottom:24px">A stylesheet in a subset of CSS gives the default look. <a href="styling/">Styling and themes</a> has the details. Your stylesheet changes it, with selectors, states, variables, and transitions.</p>
         <ul class="checks">
@@ -373,9 +411,23 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
+<section class="section appx" id="install">
+  <div class="wrap">
+    <p class="eyebrow">Install</p>
+    <h2>Install ztk, or open it in the browser.</h2>
+    <dl class="install">
+      <dt>macOS and Linux</dt><dd><code>brew install beetlebugorg/tap/ztk</code></dd>
+      <dt>Windows</dt><dd>The <code>.zip</code> of a <a href="https://github.com/beetlebugorg/ztk/releases">release</a></dd>
+      <dt>iOS and Android</dt><dd><code>ztk bundle</code> writes the app from your script: <a href="platforms/phones/">On phones</a></dd>
+      <dt>Web</dt><dd><code>npm install @beetlebug/ztk</code></dd>
+    </dl>
+    <p class="muted small"><a href="install/">Install</a> has the release archives for each desktop and the build from source.</p>
+  </div>
+</section>
+
 <section class="section appx" id="ztcl">
   <div class="wrap">
-    <p class="eyebrow">Built on ztcl. No bloat.</p>
+    <p class="eyebrow">Built on ztcl</p>
     <h2>The sandbox of ztcl, and no library to install.</h2>
     <p class="lede">ztk adds the Tk commands to <a href="https://beetlebug.org/ztcl/">ztcl</a> and uses it as a Zig package. It needs only the interfaces of the platform, ztcl, and the Zig standard library. The build has four dependencies: ztcl, the <a href="https://github.com/KhronosGroup/Vulkan-Headers">Vulkan headers</a> for the types of Vulkan, and the decoders <a href="https://github.com/libjpeg-turbo/libjpeg-turbo">libjpeg-turbo</a> and <a href="https://github.com/webmproject/libwebp">libwebp</a>, compiled from source and linked statically. Through ztcl it also builds libghostty-vt for <code>ztk::terminal</code>. The font reader and rasterizer, the text shaping, the PNG and GIF code, the CSS engine, and the renderers are code of ztk. <code>ztk.wasm</code> on this site is 6,103,995 bytes, and 1,887,009 bytes with gzip -9 (measured 2026-11-26).</p>
     <div class="grid g3">
@@ -407,8 +459,8 @@ document.addEventListener("DOMContentLoaded", () => {
     <h2>AI agents write the code, the tests, and the docs.</h2>
     <div class="why">
       <p>A person sets the direction.</p>
-      <p>It is an experiment in how far a project can go when you let go of how software "should" be developed and move as fast as the agents permit. An optimization that was too much work before is a 15-minute change now, so we try each one.</p>
-      <p>The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. It is for agents.</p>
+      <p>The project tests how far a project can go when its agents move as fast as they can. An optimization that was too much work before is a 15-minute change now, so the project tries each one.</p>
+      <p>Tk was a toolkit for people to learn. ztk is a Tk for agents.</p>
     </div>
   </div>
 </section>
@@ -416,7 +468,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <section class="section appx" id="status">
   <div class="wrap">
     <div class="callout">
-      <p class="eyebrow">Status</p>
+      <p class="kicker">Status</p>
       <p><b>Experimental.</b> ztk is not yet a drop-in Tk. The widgets of Tk 8.6 are in (with <code>text</code>, <code>ttk::treeview</code>, <code>ttk::notebook</code>, and native menus), and AppKit and Win32 backends render native windows. Still to come: the native look of each platform (<a href="https://github.com/beetlebugorg/ztk/issues/154">#154</a>). AI coding agents wrote the code and the docs, under human direction, so review the code before you depend on it. The <a href="security/">security model</a> lists what a script can reach. <a href="differences/">Differences from Tk</a> lists the gaps, and the <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/dev/plan.md#11-stages">plan</a> has the roadmap.</p>
     </div>
   </div>
