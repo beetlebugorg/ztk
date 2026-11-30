@@ -21,7 +21,7 @@ zig build
 | The Simulator on an Intel Mac | `zig build runtimes -Druntime-targets=x86_64-ios-simulator` |
 | An iPhone or an iPad | `zig build runtimes -Druntime-targets=aarch64-ios` |
 
-Each runtime goes in `zig-out/lib/ztk/runtime/TARGET/`, where `zig-out/bin/ztk` finds it. A `ztk` of a release downloads a runtime in place of the build: `ztk runtime install aarch64-ios-simulator`, or the answer y when `ztk --ios` asks ([The runtimes](../../install.md#the-runtimes)).
+Each runtime goes in `zig-out/lib/ztk/runtime/TARGET/`, where `zig-out/bin/ztk` finds it. A `ztk` of a release downloads a runtime in place of the build: `ztk runtime install aarch64-ios-simulator`, or the answer y when `ztk --ios` asks ([Runtimes](../../runtimes.md)).
 
 ## Check the install
 

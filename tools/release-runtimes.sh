@@ -50,7 +50,11 @@ pack)
     fi
     for d in "$rt"/*/; do
         t=$(basename "$d")
-        f=$(ls "$d" | head -n 1)
+        # The runtime of the folder: libztk.so, ztk.exe, or ztk (a folder
+        # of Windows also has ztk.pdb).
+        f=
+        for n in libztk.so ztk.exe ztk; do [ -f "$d$n" ] && { f=$n; break; }; done
+        [ -n "$f" ] || { echo "release-runtimes.sh: no runtime in $d" >&2; exit 1; }
         gzip -9n -c "$d$f" > "$dist/ztk-runtime-$version-$t.gz"
     done
     zig run tools/runtime-sign.zig -- sign "$version" "$rt" "$dist"

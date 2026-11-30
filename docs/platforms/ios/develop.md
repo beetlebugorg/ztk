@@ -28,6 +28,7 @@ ztk: org.ztk.run.main ended
 
 | Option or variable | What it does |
 |---|---|
+| `--yes` | Downloads a missing runtime of the Simulator with no question, as in CI ([Runtimes](../../runtimes.md)). |
 | `--device NAME` | Selects the simulator: a name or a UDID of `xcrun simctl list devices`. With no `--device`: `ZTK_IOS_SIMULATOR`, else a booted iPhone, else the first iPhone of the newest iOS runtime. |
 | `ZTK_IOS_NO_OPEN=1` | Keeps the Simulator app closed. |
 | The words after the script | Files and folders of the app, as for `ztk bundle`. |

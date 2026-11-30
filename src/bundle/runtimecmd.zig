@@ -37,8 +37,11 @@ pub const usage =
     \\         x86_64-ios-simulator aarch64-linux-android x86_64-linux-android
     \\
     \\Environment:
-    \\  ZTK_RUNTIME_DOWNLOAD=1  download a missing runtime in `ztk bundle` with no question
+    \\  ZTK_RUNTIME_DOWNLOAD=1  download a missing runtime in `ztk bundle`, `ztk --ios`,
+    \\                          and `ztk --android` with no question, as --yes does
     \\  ZTK_RUNTIME_URL=URL     the folder of the release, in place of GitHub
+    \\
+    \\More: https://beetlebug.org/ztk/runtimes/
     \\
 ;
 

@@ -28,12 +28,13 @@ ztk: org.ztk.main ended
 
 | Option or variable | What it does |
 |---|---|
+| `--yes` | Downloads a missing runtime of the device with no question, as in CI ([Runtimes](../../runtimes.md)). |
 | `--device SERIAL` | Selects the device. With no `--device`: `ANDROID_SERIAL`, else the one device of `adb devices`. |
 | `ADB` | The path of adb. Else `platform-tools/adb` of `ANDROID_HOME` or `ANDROID_SDK_ROOT`, else the `PATH`. |
 | The words after the script | Files and folders of the app, as for `ztk bundle`. |
 | `--allow`, `--tcl` | Add capabilities to `file`, `channels`, and `clock`, and select the Tcl release. |
 
-The target comes from the ABI of the device (`arm64-v8a` or `x86_64`), and its runtime must be next to the program. With no device, or with a phone that shows the prompt of USB debugging, the command prints the cause and ends with the status 1. The app stays on the device, and `adb uninstall org.ztk.main` removes it.
+The target comes from the ABI of the device (`arm64-v8a` or `x86_64`), and its runtime comes from next to the program or from the cache of `ztk runtime`: on a terminal, `ztk --android` asks before it downloads a missing one ([Runtimes](../../runtimes.md)). With no device, or with a phone that shows the prompt of USB debugging, the command prints the cause and ends with the status 1. The app stays on the device, and `adb uninstall org.ztk.main` removes it.
 
 ## See the log
 
