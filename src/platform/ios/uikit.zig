@@ -255,7 +255,7 @@ pub const UIKit = struct {
             .landscape => 24,
             .portrait => 2,
         };
-        send(w.controller, "setNeedsUpdateOfSupportedInterfaceOrientations", .{});
+        objc.send(w.controller, "setNeedsUpdateOfSupportedInterfaceOrientations", .{});
         const prefs_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIWindowSceneGeometryPreferencesIOS").?, "alloc", .{});
         const prefs = objc.call(fn (Id, Sel, usize) callconv(.c) Id, prefs_alloc, "initWithInterfaceOrientations:", .{orientation_mask});
         defer objc.release(prefs);
@@ -415,31 +415,31 @@ pub const UIKit = struct {
         const controller = objc.new(controllerClass());
         const view_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, a.view_class, "alloc", .{});
         const view = objc.call(fn (Id, Sel, CGRect) callconv(.c) Id, view_alloc, "initWithFrame:", .{bounds});
-        send(view, "setMultipleTouchEnabled:", .{true});
-        send(controller, "setView:", .{view});
+        objc.send(view, "setMultipleTouchEnabled:", .{true});
+        objc.send(controller, "setView:", .{view});
 
         const layer = objc.new(objc.class("CAMetalLayer").?);
-        if (renderer) |m| send(layer, "setDevice:", .{m.device});
-        send(layer, "setPixelFormat:", .{@as(usize, metal.pixel_bgra8)});
-        send(layer, "setFramebufferOnly:", .{true});
-        send(layer, "setOpaque:", .{true});
+        if (renderer) |m| objc.send(layer, "setDevice:", .{m.device});
+        objc.send(layer, "setPixelFormat:", .{@as(usize, metal.pixel_bgra8)});
+        objc.send(layer, "setFramebufferOnly:", .{true});
+        objc.send(layer, "setOpaque:", .{true});
         if (CGColorSpaceCreateWithName(kCGColorSpaceSRGB)) |space| {
-            send(layer, "setColorspace:", .{space});
+            objc.send(layer, "setColorspace:", .{space});
             CGColorSpaceRelease(space);
         }
         const view_layer = objc.call(fn (Id, Sel) callconv(.c) Id, view, "layer", .{});
-        send(view_layer, "addSublayer:", .{layer});
+        objc.send(view_layer, "addSublayer:", .{layer});
         const cpu_layer = objc.new(objc.class("CALayer").?);
-        send(cpu_layer, "setOpaque:", .{true});
-        send(cpu_layer, "setHidden:", .{true});
-        send(view_layer, "addSublayer:", .{cpu_layer});
+        objc.send(cpu_layer, "setOpaque:", .{true});
+        objc.send(cpu_layer, "setHidden:", .{true});
+        objc.send(view_layer, "addSublayer:", .{cpu_layer});
 
         const screen = objc.call(fn (Id, Sel) callconv(.c) Id, scene.?, "screen", .{});
         const scale: f32 = @floatCast(objc.call(fn (Id, Sel) callconv(.c) f64, screen, "scale", .{}));
         const size = sizeOf(bounds);
         const link = objc.call(fn (Class, Sel, Id, Sel) callconv(.c) Id, objc.class("CADisplayLink").?, "displayLinkWithTarget:selector:", .{ view, objc.sel("ztkTick:") });
         _ = objc.call(fn (Id, Sel) callconv(.c) Id, link, "retain", .{});
-        send(link, "setPaused:", .{true});
+        objc.send(link, "setPaused:", .{true});
         const run_loop = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSRunLoop").?, "mainRunLoop", .{});
         objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, link, "addToRunLoop:forMode:", .{ run_loop, NSRunLoopCommonModes });
 
@@ -459,8 +459,8 @@ pub const UIKit = struct {
         w.window.impl = w;
         objc.setData(view, w);
         placeLayer(w, bounds);
-        send(ui_window, "setRootViewController:", .{controller});
-        send(ui_window, "makeKeyAndVisible", .{});
+        objc.send(ui_window, "setRootViewController:", .{controller});
+        objc.send(ui_window, "makeKeyAndVisible", .{});
         a.wins.append(a.gpa, w) catch {};
         const center = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSNotificationCenter").?, "defaultCenter", .{});
         for ([_]Id{ UIKeyboardWillChangeFrameNotification, UIKeyboardWillHideNotification }) |name| {
@@ -486,12 +486,12 @@ pub const UIKit = struct {
         while (i < a.events.items.len) {
             if (a.events.items[i].window() == win) _ = a.events.orderedRemove(i) else i += 1;
         }
-        send(w.link, "invalidate", .{});
+        objc.send(w.link, "invalidate", .{});
         objc.release(w.link);
         const center = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSNotificationCenter").?, "defaultCenter", .{});
         objc.call(fn (Id, Sel, Id) callconv(.c) void, center, "removeObserver:", .{w.view});
         objc.setData(w.view, null);
-        send(w.ui_window, "setHidden:", .{true});
+        objc.send(w.ui_window, "setHidden:", .{true});
         objc.release(w.ui_window);
         objc.release(w.controller);
         objc.release(w.view);
@@ -548,11 +548,11 @@ pub const UIKit = struct {
         const w = winOf(win);
         if (w.frame_wanted) return;
         w.frame_wanted = true;
-        if (!in_background) send(w.link, "setPaused:", .{false});
+        if (!in_background) objc.send(w.link, "setPaused:", .{false});
     }
 
     fn tick(w: *Win) void {
-        send(w.link, "setPaused:", .{true});
+        objc.send(w.link, "setPaused:", .{true});
         if (!w.frame_wanted or in_background) return;
         w.frame_wanted = false;
         w.owner.push(.{ .frame = .{ .window = &w.window, .time_us = nowUs() } });
@@ -660,7 +660,7 @@ pub const UIKit = struct {
         objc.call(fn (Class, Sel) callconv(.c) void, tx, "begin", .{});
         objc.call(fn (Class, Sel, bool) callconv(.c) void, tx, "setDisableActions:", .{true});
         objc.call(fn (Id, Sel, *anyopaque) callconv(.c) void, w.cpu_layer, "setContents:", .{img});
-        send(w.cpu_layer, "setHidden:", .{false});
+        objc.send(w.cpu_layer, "setHidden:", .{false});
         objc.call(fn (Class, Sel) callconv(.c) void, tx, "commit", .{});
     }
 
@@ -692,7 +692,7 @@ pub const UIKit = struct {
         const s: f64 = w.window.scale;
         objc.call(fn (Id, Sel, CGRect) callconv(.c) void, w.layer, "setFrame:", .{bounds});
         objc.call(fn (Id, Sel, CGRect) callconv(.c) void, w.cpu_layer, "setFrame:", .{bounds});
-        send(w.layer, "setContentsScale:", .{s});
+        objc.send(w.layer, "setContentsScale:", .{s});
         objc.call(fn (Id, Sel, CGSize) callconv(.c) void, w.layer, "setDrawableSize:", .{CGSize{ .w = bounds.size.w * s, .h = bounds.size.h * s }});
     }
 
@@ -829,7 +829,7 @@ pub const UIKit = struct {
         const pool = objc.Pool.push();
         defer pool.pop();
         if (std.mem.eql(u8, part, "<BS>")) {
-            send(view, "deleteBackward", .{});
+            objc.send(view, "deleteBackward", .{});
         } else {
             const text = objc.nsString(if (std.mem.eql(u8, part, "<NL>")) "\n" else part);
             objc.call(fn (Id, Sel, Id) callconv(.c) void, view, "insertText:", .{text});
@@ -1094,11 +1094,3 @@ fn onForeground(_: Id, _: Sel, _: Id) callconv(.c) void {
     }
 }
 
-fn send(target: Id, selector: [*:0]const u8, args: anytype) void {
-    const fields = @typeInfo(@TypeOf(args)).@"struct".field_types;
-    switch (fields.len) {
-        0 => objc.call(fn (Id, Sel) callconv(.c) void, target, selector, args),
-        1 => objc.call(fn (Id, Sel, fields[0]) callconv(.c) void, target, selector, args),
-        else => @compileError("send has at most one argument; use objc.call for more"),
-    }
-}
