@@ -184,14 +184,24 @@ proc ::ztk::dialog::Wait {w focus} {
     return $result
 }
 
+# A text of a dialog in the locale of msgcat, from the messages of the
+# namespace ::tk, as in the dialogs of Tk: an app translates "Cancel"
+# with `namespace eval ::tk {msgcat::mcset de Cancel Abbrechen}`. With
+# no msgcat (no capability clock), the text stays as it is.
+proc ::ztk::dialog::Mc {text} {
+    if {[llength [info commands ::msgcat::mc]] == 0} { return $text }
+    return [namespace eval ::tk [list ::msgcat::mc $text]]
+}
+
 # The row of buttons at the bottom right. Each item is {name label}.
-# The default button has the style class primary.
+# The label goes through Mc. The default button has the style class
+# primary.
 proc ::ztk::dialog::Buttons {w items default} {
     frame $w.bot
     ::ztk::class $w.bot add dialog-buttons
     set first ""
     foreach {name text} $items {
-        button $w.bot.$name -text $text -command [list set ::ztk::dialog::answer $name]
+        button $w.bot.$name -text [Mc $text] -command [list set ::ztk::dialog::answer $name]
         if {$name eq $default} { ::ztk::class $w.bot.$name add primary }
         if {$first eq ""} { set first $w.bot.$name }
     }
@@ -297,7 +307,7 @@ proc tk_dialog {w title text bitmap default args} {
 # ---- tk_chooseColor ----
 
 proc tk_chooseColor {args} {
-    set opts [::ztk::dialog::Options {-initialcolor "" -parent . -title "Choose a color"} $args]
+    set opts [::ztk::dialog::Options [list -initialcolor "" -parent . -title [::ztk::dialog::Mc "Choose a color"]] $args]
     dict with opts {}
     set rgb {128 128 128}
     if {${-initialcolor} ne ""} {
@@ -415,9 +425,9 @@ proc ::ztk::dialog::NeedFiles {} {
 
 proc ::ztk::dialog::FileDialog {kind args} {
     switch -- $kind {
-        open { set defaults {-defaultextension "" -filetypes "" -initialdir "" -initialfile "" -multiple 0 -parent . -title "Open" -typevariable ""} }
-        save { set defaults {-confirmoverwrite 1 -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -parent . -title "Save As" -typevariable ""} }
-        dir { set defaults {-initialdir "" -mustexist 0 -parent . -title "Choose Directory"} }
+        open { set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -multiple 0 -parent . -title [Mc Open] -typevariable ""] }
+        save { set defaults [list -confirmoverwrite 1 -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -parent . -title [Mc "Save As"] -typevariable ""] }
+        dir { set defaults [list -initialdir "" -mustexist 0 -parent . -title [Mc "Choose Directory"]] }
     }
     set opts [Options $defaults $args]
     set filters {}

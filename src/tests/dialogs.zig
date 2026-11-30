@@ -69,6 +69,21 @@ test "dialogs: tk_messageBox, tk_dialog, and the messages of wish" {
     });
 }
 
+test "dialogs: the texts of a dialog come from the messages of msgcat in ::tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // msgcat comes with the capability clock.
+    try h.it.allow(@backingInt(ztcl.interp.Capability.clock));
+    try expectEvals(&h, &.{
+        .{ "namespace eval ::tk {::msgcat::mcset de Cancel Abbrechen; ::msgcat::mcset de Open \\u00d6ffnen}; ::msgcat::mclocale de; list", "" },
+        .{ "after 10 {set b [list [.__tk__messagebox.bot.ok cget -text] [.__tk__messagebox.bot.cancel cget -text]]; event generate [focus] <Key-Escape>}; tk_messageBox -message hi -type okcancel", "cancel" },
+        .{ "set b", "OK Abbrechen" },
+        .{ "::ztk::dialog::Mc Open", "\u{d6}ffnen" },
+        .{ "::msgcat::mclocale en; ::ztk::dialog::Mc Cancel", "Cancel" },
+    });
+}
+
 test "dialogs: a dialog in the window of its parent, with its keys and the focus" {
     var h: Harness = undefined;
     try h.init();
