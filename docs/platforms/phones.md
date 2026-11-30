@@ -118,6 +118,10 @@ bind .e <Return> {focus .}
 
 The keys of the keyboard go to the widget as key events, so the bindings of `<Return>`, `<BackSpace>`, and `<KeyPress>` work. The text that each keyboard types is on [On Android](android/widgets.md#the-soft-keyboard) and [On iOS](ios/widgets.md#the-soft-keyboard).
 
+## The language of the phone
+
+A script shows its texts in a language of its choice with msgcat: [Translations](../i18n.md). msgcat reads its first locale from the environment, so a phone app sets the locale with `msgcat::mclocale`, for example from a choice of the user.
+
 ## The screen
 
 The window `.` fills the screen. Sizes are in logical pixels: a point on iOS, and a density-independent pixel (dp) on Android. `winfo width .` and `winfo height .` give the size of the screen in logical pixels. `<Configure>` comes to `.` at each change of the size, such as a turn of the phone.
