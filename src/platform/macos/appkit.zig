@@ -35,25 +35,25 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const objc = @import("../sys/objc.zig");
+const objc = @import("../../sys/objc.zig");
 const coretext = @import("coretext.zig");
-const geom = @import("../base/geom.zig");
-const event = @import("../base/event.zig");
-const plat = @import("platform.zig");
-const loop = @import("../loop.zig");
-const metal = @import("../render/metal.zig");
+const geom = @import("../../base/geom.zig");
+const event = @import("../../base/event.zig");
+const plat = @import("../platform.zig");
+const loop = @import("../../loop.zig");
+const metal = @import("../../render/metal.zig");
 const Event = event.Event;
 const Window = plat.Window;
 const Platform = plat.Platform;
-const Frame = @import("../scene.zig").Frame;
-const Target = @import("../render/thread.zig").Target;
-const Atlas = @import("../text/atlas.zig").Atlas;
+const Frame = @import("../../scene.zig").Frame;
+const Target = @import("../../render/thread.zig").Target;
+const Atlas = @import("../../text/atlas.zig").Atlas;
 const mackeys = @import("mackeys.zig");
 const Pasteboard = @import("pasteboard.zig").Pasteboard;
 const Ime = @import("macime.zig").Ime;
 const nsmenu = @import("nsmenu.zig");
 const macdock = @import("macdock.zig");
-const access = @import("macos/access.zig");
+const access = @import("access.zig");
 const mactray = @import("mactray.zig");
 const macdialog = @import("macdialog.zig");
 const macdrag = @import("macdrag.zig");
@@ -413,7 +413,7 @@ pub const AppKit = struct {
         return macdialog.messageBox(opts, parent);
     }
 
-    fn vColorDialog(_: *anyopaque, _: std.mem.Allocator, opts: *const plat.ColorDialog) ?@import("../base/geom.zig").Color {
+    fn vColorDialog(_: *anyopaque, _: std.mem.Allocator, opts: *const plat.ColorDialog) ?@import("../../base/geom.zig").Color {
         return macdialog.colorDialog(opts);
     }
 
@@ -672,7 +672,7 @@ pub const AppKit = struct {
         return "macos";
     }
 
-    fn vTextSystem(ptr: *anyopaque) ?@import("../text/system.zig").System {
+    fn vTextSystem(ptr: *anyopaque) ?@import("../../text/system.zig").System {
         const a = self(ptr);
         if (a.coretext == null) a.coretext = coretext.CoreText.init(a.gpa);
         const c = a.coretext orelse return null;

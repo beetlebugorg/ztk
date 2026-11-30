@@ -32,7 +32,7 @@ These facts limit the design. Each one comes from the code or from a run on 2026
 
 | Fact | Where |
 |---|---|
-| On iOS the interpreter runs on the main thread. The scene delegate starts the script from the run loop, and the event loop of Tcl runs `CFRunLoopRunInMode`. A call from Tcl to UIKit is a direct call. | `src/platform/uikit.zig` (`run`, `pthread_main_np` check) |
+| On iOS the interpreter runs on the main thread. The scene delegate starts the script from the run loop, and the event loop of Tcl runs `CFRunLoopRunInMode`. A call from Tcl to UIKit is a direct call. | `src/platform/ios/uikit.zig` (`run`, `pthread_main_np` check) |
 | On Android ztk runs on a thread of its own. The callbacks of `NativeActivity` come on the main thread and go to the ztk thread through a pipe. A call to a `View` must go to the main thread. | `src/platform/android.zig` |
 | ztk makes Objective-C classes at run time: `objc_allocateClassPair`, `class_addMethod`, `objc_registerClassPair`. The view of the UIKit backend is such a class, and it adopts `UIKeyInput`. | `src/sys/objc.zig` |
 | ztk has no Objective-C block. An API with a block parameter, such as the handler of `UIAlertAction`, needs one. | |

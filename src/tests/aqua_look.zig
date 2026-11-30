@@ -12,7 +12,7 @@ const png = @import("../base/png.zig");
 
 fn look(dark: bool, path: []const u8) !void {
     if (comptime builtin.os.tag != .macos or !@import("build_options").appkit) return error.SkipZigTest;
-    const ct = @import("../platform/coretext.zig");
+    const ct = @import("../platform/macos/coretext.zig");
     const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
     defer c.deinit();
     var h: Harness = undefined;
@@ -57,7 +57,7 @@ test "aqua look: the platform sheet of macOS" {
     // The sizes of the sheet assume the system font of Core Text (a line
     // of 16 points at 13 points).
     if (comptime builtin.os.tag != .macos or !@import("build_options").appkit) return error.SkipZigTest;
-    const ct = @import("../platform/coretext.zig");
+    const ct = @import("../platform/macos/coretext.zig");
     const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
     defer c.deinit();
     var h: Harness = undefined;

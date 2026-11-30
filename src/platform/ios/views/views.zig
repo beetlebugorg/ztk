@@ -57,7 +57,7 @@
 //! A handle is an index into `entries` plus one, and a freed handle stays
 //! empty, so a handle names one view for the life of the app. Each
 //! request runs on the main thread: the interpreter runs there on iOS
-//! (`platform/uikit.zig`).
+//! (`platform/ios/uikit.zig`).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
