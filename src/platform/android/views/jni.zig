@@ -91,6 +91,25 @@ pub const J = struct {
         _ = j.failed();
     }
 
+    /// As `call`, and false when the method is missing or threw.
+    pub fn tried(j: J, obj: Obj, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) bool {
+        const m = j.method(obj, name, sig) orelse return false;
+        j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) void, a.jni.CallVoidMethodA)(j.env, obj, m, args.ptr);
+        return !j.failed();
+    }
+
+    /// A Java `long[]` of `values`.
+    pub fn longArray(j: J, values: []const i64) Obj {
+        const arr = j.fun(*const fn (*a.JNIEnv, i32) callconv(.c) Obj, a.jni.NewLongArray)(j.env, @intCast(values.len));
+        if (j.failed() or arr == null) return null;
+        j.fun(*const fn (*a.JNIEnv, Obj, i32, i32, [*]const i64) callconv(.c) void, a.jni.SetLongArrayRegion)(j.env, arr, 0, @intCast(values.len), values.ptr);
+        if (j.failed()) {
+            j.drop(arr);
+            return null;
+        }
+        return arr;
+    }
+
     pub fn object(j: J, obj: Obj, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) Obj {
         const m = j.method(obj, name, sig) orelse return null;
         const r = j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) Obj, a.jni.CallObjectMethodA)(j.env, obj, m, args.ptr);

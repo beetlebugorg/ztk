@@ -240,6 +240,8 @@ fn run(s: *Android) !void {
     it.output = .{ .ctx = null, .write = output };
     it.clock_host = .{ .now = hostNow };
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
+    // ztcl::device: the battery, the network, and the vibrator, by JNI.
+    it.device_host = ztk.android_device.host(s);
     try it.allow(conf.allow);
     const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
     // The file commands run inside the root folder of the app, so the

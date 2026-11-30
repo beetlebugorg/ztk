@@ -1202,6 +1202,27 @@ fn debugKeyPath(a: std.mem.Allocator, env: *const std.process.Environ.Map) !?[]c
     return try std.fs.path.join(a, &.{ home, ".config", "ztk", "android-debug.pem" });
 }
 
+/// The permissions of the Android manifest for the capabilities `caps`:
+/// `INTERNET` for `socket`, and for `device` (ztcl::device) `VIBRATE` and
+/// `ACCESS_NETWORK_STATE`. Each one is a normal permission, which Android
+/// grants at the install.
+fn androidPermissions(a: std.mem.Allocator, caps: u32, out: *std.ArrayList([]const u8)) !void {
+    if (caps & @backingInt(Capability.socket) != 0) try out.append(a, "android.permission.INTERNET");
+    if (caps & @backingInt(Capability.device) != 0) try out.appendSlice(a, &.{ "android.permission.VIBRATE", "android.permission.ACCESS_NETWORK_STATE" });
+}
+
+test "the capabilities give the permissions of the Android manifest" {
+    const a = std.testing.allocator;
+    var p: std.ArrayList([]const u8) = .empty;
+    defer p.deinit(a);
+    try androidPermissions(a, Capability.parse("file,channels,clock").?, &p);
+    try std.testing.expectEqual(@as(usize, 0), p.items.len);
+    try androidPermissions(a, Capability.parse("socket,device").?, &p);
+    const all = try std.mem.join(a, " ", p.items);
+    defer a.free(all);
+    try std.testing.expectEqualStrings("android.permission.INTERNET android.permission.VIBRATE android.permission.ACCESS_NETWORK_STATE", all);
+}
+
 /// Writes an Android app (`apk.zig`).
 fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, o: AndroidOptions) !u8 {
     const tg = o.target orelse return usageError(err, "ztk bundle: an .apk needs --target aarch64-linux-android or x86_64-linux-android\n", .{});
@@ -1245,8 +1266,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
 
     // The permissions of the capabilities.
     var permissions: std.ArrayList([]const u8) = .empty;
-    const caps = Capability.parse(o.allow).?;
-    if (caps & @backingInt(Capability.socket) != 0) try permissions.append(a, "android.permission.INTERNET");
+    try androidPermissions(a, Capability.parse(o.allow).?, &permissions);
 
     // The Java classes of the listeners of the native views (`dexztk.zig`).
     const dex_bytes = @import("bundle/dexztk.zig").bytes(a) catch return error.OutOfMemory;
