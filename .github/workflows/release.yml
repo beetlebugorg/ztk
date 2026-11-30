@@ -156,7 +156,9 @@ jobs:
           path: rt
           merge-multiple: true
       - name: Check
-        run: tools/runtimes-check.sh rt | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          tools/runtimes-check.sh rt | tee -a "$GITHUB_STEP_SUMMARY"
 
   publish:
     name: Release
