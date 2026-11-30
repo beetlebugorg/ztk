@@ -85,7 +85,8 @@ The automatic minimum size of CSS (section 4.5) is the min-content size. A widge
 - The requested size of a widget (`winfo reqwidth`) is the content size of `flex-basis: auto`.
 - The requested size of the container is the size of all items on one line, with the gaps, the margins, and the insets, as `pack` gives the size that the list needs. `flex propagate WINDOW 0` keeps the size of the container, and then a `wrap` container wraps at its own width.
 - A resize of the container runs `arrange` again through the layout flag. Each item gets `<Configure>` from `setGeom`, as with `pack`.
-- An item with a width or a height of 0 or less is not mapped, as with `pack`.
+- An item with a width or a height of 0 or less is not mapped, as with `pack`. An item outside the box of its container is not mapped, because a widget is clipped to its parent.
+- A resize solves only the stale containers. Each change of an item, of its size, or of an option measures the container again and marks it stale. A container with the same size, insets, and map state makes no solve. The container keeps the memory of the solver, so a relayout allocates nothing. `docs/flex.md` has the numbers of `zig build bench -- flex` and `tools/flex-resize.sh`.
 - Each length is in logical pixels. The scale factor of the screen applies in the renderer, so a layout is the same at each scale.
 - Right to left is not in this step. A later `direction: rtl` mirrors the main axis of a row, with the same code as `row-reverse`.
 

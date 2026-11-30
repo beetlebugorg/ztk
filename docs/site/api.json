@@ -206,6 +206,7 @@
    "ztk::clock",
    "ztk::debug",
    "ztk::dnd",
+   "ztk::flex",
    "ztk::has",
    "ztk::hotkey",
    "ztk::inject",

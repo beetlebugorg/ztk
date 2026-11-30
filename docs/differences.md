@@ -108,7 +108,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - `ztk::terminal`, a terminal widget on libghostty-vt, with `-shell` for the shell of ztcl ([Terminal](widgets/terminal.md)).
 - `ztk code claude`, a window that runs Claude Code in the harness of ztcl and shows its tool calls, tasks, and tokens ([Claude Code in a window](code-claude.md)).
 - `ztk::style`, `ztk::class`, and `ztk::animate`: CSS styles, style classes, and animation ([Styling and themes](styling.md), [Animation](animation.md)).
-- `flex`, a geometry manager with the flexible box layout of CSS, and `display: flex` with the flex properties in a stylesheet ([Flex layout](flex.md)).
+- `flex` (also `ztk::flex`), a geometry manager with the flexible box layout of CSS, and `display: flex` with the flex properties in a stylesheet ([Flex layout](flex.md)).
 - `ztk::tooltip`, `ztk::limit`, and `ztk::clock` ([ztk::limit](commands/limit.md)).
 - `ztk::snapshot`, `ztk::tree`, and `ztk::inject` for tests and agents ([For agents](agents.md)), and `ztk::debug` with the Inspect panel and its Probe tab on the site ([Debugging](debugging.md)).
 - The platform commands: `ztk::dnd`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::hotkey`, `ztk::win::*`, and `ztk::mac::*`.

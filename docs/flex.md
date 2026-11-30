@@ -34,7 +34,7 @@ flex .bar.space -grow 1
 flex .bar.find -basis 120
 ```
 
-`flex container` sets the options of the container. `flex WINDOW` makes each window an item of its parent, at the end of the list. The space grows and pushes the search field to the right end. [`flex`](commands/flex.md) has each subcommand and option.
+`flex container` sets the options of the container. `flex WINDOW` makes each window an item of its parent, at the end of the list. The space grows and pushes the search field to the right end. [`flex`](commands/flex.md) has each subcommand and option. `ztk::flex` is a second name of the same command.
 
 ## The CSS route
 
@@ -121,6 +121,30 @@ label .page.foot -text Footer
 - A wrapping container gets its lines from its width. `flex propagate WINDOW 0` keeps a size that the script sets, as `pack propagate` does.
 - A resize of the container lays out the items again, and each item gets `<Configure>`.
 - Each length is in logical pixels, so a layout is the same at each scale of the screen.
+
+## Speed
+
+A resize lays out only the containers whose size or content changed. A container with the same size, the same items, and the same options makes no solve, and the solve allocates no memory after the first one. An item whose rectangle is the same gets no paint and no `<Configure>`. An item outside the box of its container is not mapped, because a widget is clipped to its parent.
+
+The benchmark makes the window of `bench/flex-resize.tcl`: rows of a toolbar, a column of links, and cards that wrap, nested three levels deep. Each card is a frame with two labels. The same widgets with `grid` are the comparison. The window gets a new size for each of 300 frames. The times are in ms.
+
+`zig build bench -- flex` (ReleaseFast, headless, no CPU draw), 2026-11-29, Intel Core i7-6700K, load average 2.6 to 4.3 from other jobs:
+
+| Widgets | Layout, flex: p50, p99, max | Layout, grid | Frame, flex | Frame, grid |
+|---|---|---|---|---|
+| 96 | 0.013, 0.020, 0.023 | 0.007, 0.013, 0.013 | 0.18, 0.48, 0.64 | 0.17, 0.44, 0.54 |
+| 1,003 | 0.132, 0.198, 0.228 | 0.087, 0.149, 0.167 | 2.74, 3.71, 3.77 | 3.40, 5.20, 5.65 |
+| 4,994 | 0.662, 1.147, 3.231 | 0.145, 0.287, 0.318 | 36.4, 43.6, 92.2 | 35.0, 41.3, 48.0 |
+
+`tools/flex-resize.sh` (ReleaseFast, a real X11 window on Xvfb with the CPU renderer), the same day and machine, load average 2.6. The frame time is `update` after `wm geometry`. The layout is the stage of `ZTK_FRAME_STATS`, p50 and p99:
+
+| Widgets | Frame, flex: p50, p99, max | Frame, grid | Layout, flex | Layout, grid |
+|---|---|---|---|---|
+| 96 | 8.9, 18.2, 19.8 | 8.8, 13.1, 13.6 | 0.033, 0.078 | 0.018, 0.037 |
+| 1,003 | 23.7, 36.7, 65.7 | 22.3, 40.2, 88.6 | 0.272, 0.567 | 0.206, 0.412 |
+| 4,994, 10 frames | 72.0, 134.6, 134.6 | 67.7, 96.0, 96.0 | 0.871, 9.925 | 0.172, 4.847 |
+
+The layout of 1,000 items is under 0.6 ms at p99 in both runs. The frame of a real window is the CPU draw and the copy to the X server, with the same time for flex and grid. On X11 with 5,000 widgets, the frame time grows during a long run with both managers (`FRAMES=60` gives a p50 near 290 ms), so the table has 10 frames. At 5,000 widgets the layout of flex costs more than the layout of grid. The wrap of the cards changes on most frames, and each stretched label gets a new width. Grid gives a size of 0 to the rows that do not fit, so their cards get no layout.
 
 ## Limits
 

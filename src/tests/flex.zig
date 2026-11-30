@@ -7,6 +7,7 @@
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
+const flex = @import("../flex.zig");
 
 fn setup(h: *Harness) !void {
     try h.init();
@@ -48,6 +49,9 @@ test "flex: info, slaves, forget, container, and propagate" {
     try t.expectEqualStrings("-in . -align auto -basis auto -grow 0 -margin 0 -order 0 -shrink 1", try h.eval("flex info .b"));
     try t.expectEqualStrings(".a .b", try h.eval("flex slaves ."));
     try t.expectEqualStrings(".a .b", try h.eval("flex content ."));
+    // ztk::flex is a second name of the same command.
+    try t.expectEqualStrings(".a .b", try h.eval("ztk::flex slaves ."));
+    try t.expectEqualStrings("-in . -align auto -basis 40 -grow 2 -margin {1 2 3 4} -order -1 -shrink 0.5", try h.eval("ztk::flex info .a"));
     try t.expectEqualStrings("-align stretch -aligncontent stretch -direction row -gap 0 -justify start -padding 0 -wrap nowrap", try h.eval("flex container ."));
     _ = try h.eval("flex container . -justify space-between -wrap wrap -gap {4 8} -aligncontent center -padding {1 2}");
     try t.expectEqualStrings("-align stretch -aligncontent center -direction row -gap {4 8} -justify space-between -padding {1 2 1 2} -wrap wrap", try h.eval("flex container ."));
@@ -198,4 +202,59 @@ test "flex: the CSS values parse and reject" {
     try t.expectEqualStrings("-in .p -align auto -basis 12 -grow 0 -margin 0 -order 0 -shrink 0", try h.eval("flex info .p.b"));
     try t.expectEqualStrings("-in .p -align auto -basis 0 -grow 3 -margin 0 -order 0 -shrink 1", try h.eval("flex info .p.c"));
     try t.expectEqualStrings("-in .p -align auto -basis auto -grow 1 -margin 0 -order 0 -shrink 1", try h.eval("flex info .p.d"));
+}
+
+fn solves(h: *Harness, path: []const u8) u64 {
+    const w = h.app.find(path).?;
+    const c: *flex.Container = @ptrCast(@alignCast(w.container_data.?));
+    return c.solves;
+}
+
+test "flex: a container with the same size makes no solve" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .c; place .c -x 0 -y 0 -width 300 -height 50
+        \\for {set i 0} {$i < 20} {incr i} { frame .c.f$i -width 20 -height 10; flex .c.f$i -grow 1 }
+        \\wm geometry . 400x300; update
+    );
+    const s0 = solves(&h, ".c");
+    // A new size of the toplevel leaves the rectangle of .c the same.
+    _ = try h.eval("wm geometry . 420x320; update");
+    try t.expectEqual(s0, solves(&h, ".c"));
+    _ = try h.eval("place .c -width 300; update");
+    try t.expectEqual(s0, solves(&h, ".c"));
+    _ = try h.eval("place .c -width 310; update");
+    try t.expectEqual(s0 + 1, solves(&h, ".c"));
+    try t.expectEqualStrings("0 0 16 50", try geo(&h, ".c.f0"));
+}
+
+test "flex: a resize of 1,000 items stays under a bound" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .p; pack .p -fill both -expand 1
+        \\flex container .p -wrap wrap -gap 4
+        \\for {set i 0} {$i < 1000} {incr i} { label .p.l$i -text "Item $i"; flex .p.l$i -basis 60 -grow 1 }
+        \\wm geometry . 800x600; update
+    );
+    const st = &h.app.stats;
+    const li = @intFromEnum(@import("../stats.zig").Stage.layout);
+    var worst: i64 = 0;
+    for (0..20) |i| {
+        var buf: [64]u8 = undefined;
+        const c0 = st.counts[li];
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "wm geometry . {d}x{d}; update", .{ 700 + i * 7, 500 + i * 5 }));
+        try t.expect(st.counts[li] > c0);
+        var k = c0;
+        while (k < st.counts[li]) : (k += 1) worst = @max(worst, st.samples[li][@intCast(k % 4096)]);
+    }
+    // The bound is for a Debug build on a loaded machine. ReleaseFast
+    // needs about 0.4 ms (docs/flex.md).
+    if (worst > 8_000) {
+        std.debug.print("flex: the layout of 1,000 items took {d} us\n", .{worst});
+        return error.TestUnexpectedResult;
+    }
 }
