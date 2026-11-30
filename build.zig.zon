@@ -12,6 +12,14 @@
             .url = "git+https://github.com/KhronosGroup/Vulkan-Headers?ref=v1.4.369#d277a0a3cda9c682708c93279f0c72cd6b0ae3f3",
             .hash = "N-V-__8AAB5MiwIHZ-xzOzH98dswZMouQWfEZ1cimKD-hmEt",
         },
+        .libjpeg_turbo = .{
+            .url = "git+https://github.com/libjpeg-turbo/libjpeg-turbo?ref=3.2.1#5b2e0e9269f1fff760d867be97b7ba5f79188227",
+            .hash = "N-V-__8AAMM5jwBpP2IdTANSj6xLbxjv2RKoYIt5a4QaV4wi",
+        },
+        .libwebp = .{
+            .url = "git+https://github.com/webmproject/libwebp?ref=v1.6.0#d7bc35d2a5df1e5dac63c07936acce0f8b20079b",
+            .hash = "N-V-__8AACtggACEOTQZ5Ze8v5ugJyges1G0kmBJ5nGtFWCu",
+        },
     },
     .paths = .{
         "build.zig",

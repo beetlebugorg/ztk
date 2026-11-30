@@ -1,6 +1,6 @@
 # Dependencies
 
-The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. Section 6 of [the plan](../dev/plan.md) has the table for each platform. The license names of the system libraries are from the package data of the development machine on 2026-11-23. A task that first links a library checks the license file and adds its text to `licenses/`.
+The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. Section 6 of [the plan](../dev/plan.md) has the table for each platform. The owner approved one exception on 2026-11-29: the decoders of JPEG and WebP, libjpeg-turbo and libwebp, compiled from source into each native build and linked statically ([Image decoders](#image-decoders-pinned-packages)). A program of ztk opens no library of them at run time. The license names of the system libraries are from the package data of the development machine on 2026-11-23. A task that first links a library checks the license file and adds its text to `licenses/`.
 
 ## Linked into ztk
 
@@ -9,6 +9,8 @@ The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and t
 | ztcl | The Tcl interpreter | BSD-2-Clause | 1 |
 | libghostty-vt 1.0.2, through ztcl | The terminal state of `ztk::terminal` (`ztcl.vt`). The build of ztcl compiles it from source with `-Dsimd=false`, so it has no C code and no libc. The user approved it on 2026-11-26. | MIT | 2 |
 | Zig standard library | All | MIT | 1 |
+| libjpeg-turbo 3.2.1 | The decode of JPEG for `image create photo`, compiled in. The owner approved it on 2026-11-29. | IJG, BSD-3-Clause, and Zlib | 9 |
+| libwebp 1.6.0 | The decode of WebP for `image create photo`, compiled in. The owner approved it on 2026-11-29. | BSD-3-Clause, with a patent grant of Google | 9 |
 | libxcb | X11, only in the X11 backend | X11 license | 2 |
 | `user32`, `kernel32`, `gdi32`, `dwmapi`, `advapi32` | Windows, input, and the clipboard, only in the Windows backend | Parts of Windows | 3 |
 
@@ -49,6 +51,26 @@ The kernel interface headers have a note that permits a program to use the syste
 ## Test tools
 
 `wish` and `tclsh` 8.6.16, `Xvfb`, `weston`, and the Python package `fontTools` run tests. They are not linked.
+
+## Image decoders (pinned packages)
+
+`build.zig.zon` pins both packages by the hash of their content, so a changed source fails the build:
+
+| Package | Source | Tag | Commit | Hash of `build.zig.zon` |
+|---|---|---|---|---|
+| libjpeg-turbo | https://github.com/libjpeg-turbo/libjpeg-turbo | `3.2.1` | `5b2e0e9269f1fff760d867be97b7ba5f79188227` | `N-V-__8AAMM5jwBpP2IdTANSj6xLbxjv2RKoYIt5a4QaV4wi` |
+| libwebp | https://github.com/webmproject/libwebp | `v1.6.0` | `d7bc35d2a5df1e5dac63c07936acce0f8b20079b` | `N-V-__8AACtggACEOTQZ5Ze8v5ugJyges1G0kmBJ5nGtFWCu` |
+
+`imageCodecs` of `build.zig` compiles both with `zig cc` into one static library, with `src/base/codecs/decode.c`, which calls them:
+
+- libjpeg-turbo builds with no SIMD (no assembly), with the arithmetic coding, and with the headers that its CMake writes (`jconfig.h`, `jconfigint.h`, `jversion.h`), made from its templates by `addConfigHeader`. ztk decodes 8-bit JPEG; a JPEG of 12 or 16 bits is an error.
+- libwebp builds its decoder: `src/dec`, the common files of `src/dsp` and `src/utils`, and the SSE2 and NEON files. A SIMD file for another CPU compiles to an empty object. ztk decodes a still image.
+
+Each native target has the C library that they need. The WebAssembly build for the browser (`zig build wasm`) has none, so it has no JPEG and no WebP.
+
+The license texts are in `licenses/`, unchanged from the packages: `libjpeg-turbo-LICENSE.md` and `libjpeg-turbo-README.ijg` (the IJG License), and `libwebp-COPYING` and `libwebp-PATENTS`. The licenses ask that a binary that has the code gives the notices in its documentation: a program of ztk, and each app of `ztk bundle`, has the code of both. The IJG License asks for the line "this software is based in part on the work of the Independent JPEG Group".
+
+The unit tests of `src/imagefile.zig` decode `src/base/codecs/testdata/red-blue.jpg`, which `sips` of macOS made from a PNG of ztk, and `test.webp`, a copy of `examples/test.webp` of libwebp 1.6.0 (BSD-3-Clause).
 
 ## Vulkan-Headers (pinned package)
 

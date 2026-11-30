@@ -69,6 +69,7 @@ src/scroll.zig core
 src/compact.zig core
 src/stats.zig core
 src/image.zig core
+src/imagefile.zig core
 src/animate.zig core
 src/testing.zig tests
 src/style.zig core

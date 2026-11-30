@@ -43,7 +43,7 @@ Tk, rebuilt in Zig. ztk runs one Tk script as a native app on the desktop, on th
 - **[Made for agents.](https://beetlebug.org/ztk/agents/)** An agent can see the window, read each widget, and click in it, with no display.
 - **[Safe to run.](https://beetlebug.org/ztk/security/)** An app from a URL runs in a sandbox with no file, network, or process access.
 - **[One command to ship.](https://beetlebug.org/ztk/install/#an-app-in-one-file)** `ztk bundle` writes the app for each desktop and phone platform.
-- **[No third-party library.](https://beetlebug.org/ztk/references/)** ztk uses the platform, the ztcl interpreter, and the Zig standard library.
+- **[No library to install.](https://beetlebug.org/ztk/references/)** ztk uses the platform, the ztcl interpreter, and the Zig standard library. The decoders of JPEG and WebP are compiled in.
 
 ## Install
 

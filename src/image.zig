@@ -11,6 +11,7 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const png = @import("base/png.zig");
+const imagefile = @import("imagefile.zig");
 const geom = @import("base/geom.zig");
 const App = @import("app.zig").App;
 const Value = ztcl.Value;
@@ -333,8 +334,7 @@ fn changed(app: *App, p: *Photo) void {
 const photo_opts = "-data, -density, -file, -format, -gamma, -height, -palette, or -width";
 
 fn loadPng(app: *App, it: *ztcl.Interp, p: *Photo, bytes: []const u8) ztcl.Error!void {
-    const gif = @import("base/gif.zig");
-    const img = (if (gif.isGif(bytes)) gif.decodeGif(pixelGpa(app), bytes) else if (gif.isPpm(bytes)) gif.decodePpm(pixelGpa(app), bytes) else png.decode(pixelGpa(app), bytes)) catch |e| {
+    const img = imagefile.decode(pixelGpa(app), bytes) catch |e| {
         if (e == error.OutOfMemory) return error.OutOfMemory;
         return it.fail("couldn't recognize image data", .{});
     };
@@ -384,12 +384,11 @@ fn colorRows(it: *ztcl.Interp, rows: []const Value) bool {
 }
 
 /// Decodes image data: base64 text or the bytes of a file, in PNG, GIF,
-/// or PPM. The caller frees `pixels` with the gpa of the App.
+/// PPM, JPEG, or WebP (`imagefile.zig`). The caller frees `pixels`
+/// with the gpa of the App.
 fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!?@import("render/renderer.zig").Image {
-    const gif = @import("base/gif.zig");
     const bytes = (try base64Lenient(it.alloc(), text)) orelse try binaryBytes(it, .{ .str = text });
-    const r = if (gif.isGif(bytes)) gif.decodeGif(pixelGpa(app), bytes) else if (gif.isPpm(bytes)) gif.decodePpm(pixelGpa(app), bytes) else png.decode(pixelGpa(app), bytes);
-    return r catch |e| if (e == error.OutOfMemory) error.OutOfMemory else null;
+    return imagefile.decode(pixelGpa(app), bytes) catch |e| if (e == error.OutOfMemory) error.OutOfMemory else null;
 }
 
 /// The bytes of a binary string of Tcl: each character below 256 is one

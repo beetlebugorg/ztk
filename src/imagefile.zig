@@ -1,0 +1,105 @@
+//! The decode of an image file for the photo images of Tk (`image.zig`):
+//! the format comes from the first bytes of the file, and each decoder
+//! gives 8-bit RGBA.
+//!
+//!   PNG   base/png.zig, the decoder of ztk
+//!   GIF   base/gif.zig, the decoder of ztk (the first image)
+//!   PPM   base/gif.zig, the decoder of ztk (P5 and P6)
+//!   JPEG  libjpeg-turbo, compiled in (base/codecs/decode.c)
+//!   WebP  libwebp, compiled in (base/codecs/decode.c), a still image
+//!
+//! libjpeg-turbo and libwebp are C and need a C library, so a build with
+//! none (the WebAssembly build for the browser, `image_codecs` off) gives
+//! `error.Unsupported` for JPEG and WebP. The C decoders give their pixels
+//! in memory of malloc; `decode` copies them into memory of `gpa`. An
+//! image of more than `max_pixels` pixels is an error before any pixel
+//! memory is taken.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const build_options = @import("build_options");
+const png = @import("base/png.zig");
+const gif = @import("base/gif.zig");
+const Image = @import("render/renderer.zig").Image;
+
+/// The most pixels of one decoded JPEG or WebP image: 16384 by 16384,
+/// 1 GiB of RGBA.
+pub const max_pixels: c_ulong = 16384 * 16384;
+
+const codecs_on = build_options.image_codecs;
+
+extern fn ztk_jpeg_decode(data: [*]const u8, len: usize, max: c_ulong, out: *?[*]u8, width: *c_uint, height: *c_uint) c_int;
+extern fn ztk_webp_decode(data: [*]const u8, len: usize, max: c_ulong, out: *?[*]u8, width: *c_uint, height: *c_uint) c_int;
+extern fn ztk_image_free(pixels: ?[*]u8) void;
+
+pub fn isJpeg(bytes: []const u8) bool {
+    return bytes.len >= 3 and bytes[0] == 0xff and bytes[1] == 0xd8 and bytes[2] == 0xff;
+}
+
+pub fn isWebp(bytes: []const u8) bool {
+    return bytes.len >= 12 and std.mem.eql(u8, bytes[0..4], "RIFF") and std.mem.eql(u8, bytes[8..12], "WEBP");
+}
+
+/// The image of the bytes of a file. The caller frees `pixels` with `gpa`.
+pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
+    if (gif.isGif(bytes)) return gif.decodeGif(gpa, bytes);
+    if (gif.isPpm(bytes)) return gif.decodePpm(gpa, bytes);
+    if (isJpeg(bytes)) return viaC(gpa, bytes, .jpeg);
+    if (isWebp(bytes)) return viaC(gpa, bytes, .webp);
+    return png.decode(gpa, bytes);
+}
+
+fn viaC(gpa: std.mem.Allocator, bytes: []const u8, comptime kind: enum { jpeg, webp }) !Image {
+    if (comptime !codecs_on) return error.Unsupported;
+    var out: ?[*]u8 = null;
+    var w: c_uint = 0;
+    var h: c_uint = 0;
+    const f = if (kind == .jpeg) ztk_jpeg_decode else ztk_webp_decode;
+    if (f(bytes.ptr, bytes.len, max_pixels, &out, &w, &h) != 0) return error.BadImage;
+    const src = out orelse return error.BadImage;
+    defer ztk_image_free(src);
+    const n = @as(usize, w) * @as(usize, h) * 4;
+    const pixels = try gpa.alloc(u8, n);
+    @memcpy(pixels, src[0..n]);
+    return .{ .width = w, .height = h, .pixels = pixels };
+}
+
+fn pixel(img: Image, x: usize, y: usize) [4]u8 {
+    const i = (y * img.width + x) * 4;
+    return img.pixels[i..][0..4].*;
+}
+
+fn near(got: [4]u8, want: [3]u8) bool {
+    for (0..3) |k| if (@abs(@as(i16, got[k]) - want[k]) > 8) return false;
+    return got[3] == 255;
+}
+
+test "imagefile: JPEG and WebP decode to RGBA" {
+    if (!codecs_on) return error.SkipZigTest;
+    const gpa = std.testing.allocator;
+    // 16 by 8: red on the left half, blue on the right (sips, quality 95).
+    const jpg = try decode(gpa, @embedFile("base/codecs/testdata/red-blue.jpg"));
+    defer gpa.free(jpg.pixels);
+    try std.testing.expectEqual(@as(u32, 16), jpg.width);
+    try std.testing.expectEqual(@as(u32, 8), jpg.height);
+    try std.testing.expect(near(pixel(jpg, 2, 2), .{ 255, 0, 0 }));
+    try std.testing.expect(near(pixel(jpg, 13, 5), .{ 0, 0, 255 }));
+    // examples/test.webp of libwebp: 128 by 128, lossy.
+    const webp = try decode(gpa, @embedFile("base/codecs/testdata/test.webp"));
+    defer gpa.free(webp.pixels);
+    try std.testing.expectEqual(@as(u32, 128), webp.width);
+    try std.testing.expectEqual(@as(u32, 128), webp.height);
+    try std.testing.expect(near(pixel(webp, 0, 0), .{ 202, 225, 251 }));
+}
+
+test "imagefile: a bad JPEG or WebP is an error" {
+    if (!codecs_on) return error.SkipZigTest;
+    const gpa = std.testing.allocator;
+    const jpg = @embedFile("base/codecs/testdata/red-blue.jpg");
+    // The first half of the file: the header, and no end of the scan.
+    try std.testing.expectError(error.BadImage, decode(gpa, "\xff\xd8\xff\xe0garbage"));
+    if (decode(gpa, jpg[0 .. jpg.len / 2])) |img| gpa.free(img.pixels) else |_| {}
+    try std.testing.expectError(error.BadImage, decode(gpa, "RIFF\x10\x00\x00\x00WEBPVP8 junk"));
+    const webp = @embedFile("base/codecs/testdata/test.webp");
+    try std.testing.expectError(error.BadImage, decode(gpa, webp[0 .. webp.len / 2]));
+}

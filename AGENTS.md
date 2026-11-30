@@ -94,7 +94,7 @@ Each later task adds its commands to this table.
 
 1. Do one task at a time, in the order of the task index. Do what the task file says and stop at its "Out of scope" list.
 2. Run `zig build test` before each commit. The tests must pass.
-3. Add no dependency that section 6 of the plan does not list. ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. The core, the text code, the headless backend, and the direct backend link no library.
+3. Add no dependency that section 6 of the plan does not list. ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. The one exception is the decoders of JPEG and WebP, libjpeg-turbo and libwebp, compiled from their pinned source and linked statically (`docs/references/dependencies.md`). The core, the text code, the headless backend, and the direct backend link no other library.
 4. Copy no code from Tk, and no code from a project with a GPL, LGPL, or AGPL license. zslice and Printdeck have the AGPL: do not open their source for a ztk task. Follow the manual pages of Tk and the behavior of `wish` 8.6.16. Credit each source in `docs/references/`.
 5. The ztk library turns on no capability of ztcl and reaches the host only through its backend. Only the `ztk` program turns on a capability, from a flag.
 6. ztk keeps its state in its own allocator. It keeps no value of the ztcl arena after a command returns.

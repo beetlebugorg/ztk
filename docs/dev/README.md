@@ -48,7 +48,7 @@ A script that runs in `wish` 8.6 runs in ztk with no change. The test files of T
 - The default look is a modern theme from a stylesheet, with one more stylesheet for each platform. A classic theme has the sizes and the colors of Tk.
 - A GPU draws each frame. The target is 60 frames in each second.
 - ztk runs on Linux, macOS, Windows, and the web. On a Linux device with no display server, it draws directly on the display.
-- ztk needs no third-party library on any platform. It uses the interfaces of the platform, ztcl, and the Zig standard library.
+- ztk needs no library to install on any platform. It uses the interfaces of the platform, ztcl, and the Zig standard library, and it compiles in the decoders of JPEG and WebP (libjpeg-turbo and libwebp, the owner's decision of 2026-11-29).
 
 ## The size of the job
 

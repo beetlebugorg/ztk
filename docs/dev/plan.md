@@ -15,7 +15,7 @@ A script that runs in `wish` 8.6 runs in ztk with no change. That is the long-te
 - A GPU draws each frame. The targets are 60 frames in each second, a fast start, and low memory. Section 7 has the numbers.
 - ztk runs on Linux, macOS, Windows, and the web (WebAssembly).
 - ztk also runs on a Linux device with no display server. It draws directly on the display: with the GPU through Vulkan when the device has it, and on the CPU to the framebuffer, as Printdeck does, when it does not.
-- ztk needs no third-party library on any platform. It uses the interfaces of the platform, ztcl, and the Zig standard library. Section 6 has the rule.
+- ztk needs no library to install on any platform. It uses the interfaces of the platform, ztcl, and the Zig standard library. Section 6 has the rule and its one exception, the decoders of JPEG and WebP.
 
 ## 2. Non-goals
 
@@ -429,7 +429,7 @@ The request of the user: drawing is not on the same thread as the calculations.
 
 ## 6. Dependencies
 
-The rule: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. It needs no third-party library on any platform. Each optional library has a build option and a fallback.
+The rule: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. It needs no library to install on any platform. The one exception, approved by the owner on 2026-11-29: libjpeg-turbo and libwebp, the decoders of JPEG and WebP, compiled from pinned source and linked statically (`docs/references/dependencies.md`). Each optional library has a build option and a fallback.
 
 | Platform | What ztk links or opens | Why |
 |---|---|---|
