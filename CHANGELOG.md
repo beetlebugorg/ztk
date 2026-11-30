@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.0.0-beta.5 (2026-11-30)
+
+Signed runtimes that `ztk` downloads, flex layout, a full set of Linux desktop features, more native screens on phones, and JPEG and WebP. ztk uses ztcl v1.0.0-beta.5.
+
+- **Runtimes:** `ztk runtime list|install|update|remove|path` downloads the runtime of each target from the release, checks the Ed25519 signature of the manifest and the SHA-256 of each file, and keeps it in the cache of the user. `ztk bundle`, `ztk --ios`, and `ztk --android` ask before a download, and take `--yes` or `ZTK_RUNTIME_DOWNLOAD=1` in CI. The Android runtime builds for arm64 and x86_64.
+- **Flex layout:** a new geometry manager `flex` (also `ztk::flex`) and the CSS route `display: flex` follow CSS Flexbox. The docs examples resize by a drag.
+- **Fast resize:** a window with 1,000 widgets resizes in about 1.2 ms with Vulkan and 9.5 ms with the CPU renderer on the test machine, from 13 ms and 24 ms. A window with 5,000 widgets went from about 130 ms to under 10 ms.
+- **Linux:** the dark mode and the accent color of the desktop, one window for each toplevel on Wayland and X11, title bars drawn by ztk where the compositor draws none, a screen reader interface (AT-SPI), system fonts by family name, global hotkeys, a tray menu, the badge and progress of the dock, maximize, the X11 clipboard, and the X11 scale.
+- **iOS:** a Tk window as a screen of a navigation stack, a date picker, a photo picker, the document picker for `tk_getOpenFile`, the alert and the color picker for the dialogs of Tk, the clipboard, `ztcl::open`, VoiceOver for Tk widgets, and the output of an app in the unified log. A layout that changes with the shape of the window no longer stays one turn behind after a rotation.
+- **Android:** native lists with search and reuse of rows, tabs, text views, a date picker, a photo picker, a dark mode switch while native views show, and an app icon. A script error ends the app with status 1 and shows the error.
+- **macOS:** VoiceOver for Tk widgets, and a focus outline on all four sides.
+- **Native screens for WebAssembly apps:** the new interface `native` gives an app in Rust the native screens of iOS and Android: a navigation stack, lists, controls, alerts, and pickers.
+- **Images:** JPEG and WebP decode with libjpeg-turbo and libwebp, compiled from pinned source and linked statically. No library to install. The browser build has no JPEG or WebP.
+- **On the web:** the home page runs the game and the spreadsheet live. A tap on a game no longer pauses it.
+- **The `ztk` program:** `ztk version` prints the version, the Tcl release, the target, the build mode, and the commit. `clock` gives the time in the zone of the system.
+- **Docs:** native controls come first on the phone pages, each wasm interface has a guide and a reference, the menu follows the order that a new user needs, and the plugin host example has a new design.
+
+Not in this release: `ztk init`, CSS grid, a build of aarch64-windows, and tests on a real phone.
+
 ## v1.0.0-beta.4 (2026-11-29)
 
 The phone release: one Tk script runs on Android and iOS, with touch, native screens, and one command from a script to an app. ztk uses ztcl v1.0.0-beta.4 with its fixes on main.
