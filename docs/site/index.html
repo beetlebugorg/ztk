@@ -36,18 +36,46 @@ document.addEventListener("DOMContentLoaded", () => {
 <section class="hero">
   <div class="wrap">
     <div>
-      <span class="pill"><b>1.0.0-beta.5</b> BSD-2-Clause · Zig 0.17</span>
-      <h1>The GUI toolkit <em>AI can see</em>.</h1>
+      <div class="mast">
+        <span class="part">ztk</span>
+        <dl class="docbox"><dt>Release</dt><dd>1.0.0-beta.5</dd><dt>License</dt><dd>BSD-2-Clause</dd><dt>Language</dt><dd>Zig 0.17</dd></dl>
+      </div>
+      <h1>The GUI toolkit AI can see.</h1>
       <p class="sub">Tk, rebuilt in Zig. An agent can see the window (<code>ztk::snapshot</code>), read each widget (<code>ztk::tree</code>), and click and type in it (<code>ztk::inject</code>). The window on the right is live: edit its code.</p>
       <div class="actions">
         <a class="btn primary" href="play/index.html">Open the playground</a>
-        <a class="btn ghost" href="widgets/">Try each widget live</a>
         <a class="btn ghost" href="quickstart/">Get started</a>
+        <a class="text-link" href="widgets/">Try each widget live</a>
       </div>
       <p class="meta">Tk compatible: each example on this page also runs in <code>wish</code> 8.6. No library to install, on the <a href="https://beetlebug.org/ztcl/">ztcl</a> interpreter.</p>
       <p class="ai-note">AI agents write the code, the tests, and the docs of this project, on purpose. A person sets the direction. <a href="#ai-driven">Why</a></p>
     </div>
     <!-- live: hero -->
+  </div>
+</section>
+
+<section class="section" id="specs" aria-label="Key numbers">
+  <div class="wrap">
+    <p class="eyebrow">Specifications</p>
+    <div class="spec-wrap"><table class="spec">
+      <caption>Measured with <code>zig build bench</code>, ReleaseFast. <a href="performance/">Method and machine</a>.</caption>
+      <thead><tr><th>Parameter</th><th>Test conditions</th><th class="num">Value</th><th>Unit</th></tr></thead>
+      <tbody>
+        <tr><td>CPU time of a frame</td><td>1,000 widgets, 99th percentile</td><td class="num">0.85</td><td>ms</td></tr>
+        <tr><td>CPU time of a scroll frame</td><td>A canvas with 10,000 items, 99th percentile</td><td class="num">1.52</td><td>ms</td></tr>
+        <tr><td>Start to the first frame</td><td>Headless</td><td class="num">1.6</td><td>ms</td></tr>
+        <tr><td>Size of the WebAssembly build</td><td>With gzip, with the fonts</td><td class="num">1.9</td><td>MB</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="section" id="play">
+  <div class="wrap">
+    <p class="eyebrow">Play</p>
+    <h2>A balloon game, in ztk, in this page.</h2>
+    <p class="lede">Tin Moon is a ztk app that runs in this frame as WebAssembly. Its burner is a <code>ttk::scale</code> and its fuel gauge is a <code>ttk::progressbar</code>. Click the frame to play, and press Escape to give the keys back. <a href="toys/">Two more games</a>, and a tutorial for each game, are on the Games page.</p>
+    <!-- live: toy-tinmoon -->
   </div>
 </section>
 
@@ -69,7 +97,51 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
       <figcaption>One script, three screens: the game Lamplighter, <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/toys/native/lamplighter.tcl"><code>docs/toys/native/lamplighter.tcl</code></a>. The window runs live in this page. The phones are screenshots of iOS and Android.</figcaption>
     </figure>
-    <h3 class="feat-group">On the desktop</h3>
+    <h3 class="feat-group">Features</h3>
+    <ul class="feat">
+      <li><b><a href="platforms/phones/">One script, every screen</a>.</b> The same Tk script runs on Linux, macOS, Windows, the web, iOS, and Android. On a phone it builds its screens from the <a href="platforms/ios/">native views of the system</a>, and the Tk widgets work there too.</li>
+      <li><b><a href="styling/">A modern look</a>.</b> A CSS stylesheet styles each widget, in light and dark, and <code>display: flex</code> lays out a container: <a href="flex/">Flex layout</a>.</li>
+      <li><b><a href="performance/">Fast</a>.</b> In <code>zig build bench</code>, a frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile.</li>
+      <li><b><a href="wasm-apps/">Other languages</a>.</b> An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.</li>
+      <li><b><a href="agents/">Made for agents</a>.</b> An agent can see the window, read each widget, and click in it, with no display.</li>
+      <li><b><a href="security/">Safe to run</a>.</b> An app from a URL runs in a sandbox with no file, network, or process access.</li>
+      <li><b><a href="install/#an-app-in-one-file">One command to ship</a>.</b> <code>ztk bundle</code> writes the app for each desktop and phone platform: <a href="cli/">the ztk program</a>.</li>
+      <li><b><a href="references/">No library to install</a>.</b> ztk uses the platform, the ztcl interpreter, and the Zig standard library. The decoders of JPEG and WebP are compiled in.</li>
+    </ul>
+    <h3 class="feat-group" id="install">Install</h3>
+    <dl class="install">
+      <dt>macOS and Linux</dt><dd><code>brew install beetlebugorg/tap/ztk</code></dd>
+      <dt>Windows</dt><dd>The <code>.zip</code> of a <a href="https://github.com/beetlebugorg/ztk/releases">release</a></dd>
+      <dt>iOS and Android</dt><dd><code>ztk bundle</code> writes the app from your script: <a href="platforms/phones/">On phones</a></dd>
+      <dt>Web</dt><dd><code>npm install @beetlebug/ztk</code></dd>
+    </dl>
+    <p class="muted small"><a href="install/">Install</a> has the release archives for each desktop and the build from source.</p>
+  </div>
+</section>
+
+<section class="section" id="agents">
+  <div class="wrap">
+    <p class="eyebrow">For agents</p>
+    <h2>Build it, see it, check it, ship it.</h2>
+    <p class="lede">An agent gets the same view of the app as a person. The tools are commands of ztk, so a check is a Tcl script that runs in CI.</p>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Works</span><h3>See</h3><p class="muted"><code>ztk::snapshot .</code> gives a PNG of the window. <code>ztk --headless --screenshot</code> writes one with no display. It renders with the CPU renderer on each platform.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Read and drive</h3><p class="muted"><code>ztk::tree</code> lists each widget with its class and its box. <code>ztk::inject</code> sends a click, a key, or text through the hit test and the focus, as a real backend does.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Trust</h3><p class="muted">A script has the commands of Tk and of the ztcl core. Host access needs <code>--allow</code>. In a browser a script has no file, network, or process access. The code is short, so a person can read it.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Ship</h3><p class="muted"><code>ztk bundle</code> makes one program file for Linux, macOS, or Windows from any computer. It also makes a macOS app, an iOS app, and an Android APK. <a href="install/#an-app-in-one-file">An app in one file</a>. A build from the web page is in progress.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Ask why</h3><p class="muted"><code>ztk::debug why</code> gives the source of each option, <code>geometry</code> the chain of the layout, and <code>trace</code> each event and redraw. The Inspect panel shows the same in the page, and <code>ztk --mcp</code> gives it to an agent. <a href="debugging/">Debugging</a>.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Files for agents</h3><p class="muted"><a href="llms.txt">llms.txt</a>, <a href="llms-full.txt">llms-full.txt</a>, an <a href="api.json">API index</a>, and a <a href="agents/">skill</a> with a check script that CI runs.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Watch it get built</h3><p class="muted">A <a href="replay/">replay</a> of an agent that builds an app, step by step. The app is live at each step, and the check of each step runs in it.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Runs on ztk</h3><p class="muted"><a href="apps/">Well-known Tcl/Tk apps</a> with no change to their code: the widget demo of Tk, tkcon, BWidget, Tablelist, tklib, and gitk. A script drives each app in the CI run.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Learn with games</h3><p class="muted"><a href="toys/">Three games</a>, each one a short Tcl script: a platform game on a <code>ttk::notebook</code>, a puzzle with a <code>listbox</code> bag, and a balloon flight on a <code>ttk::scale</code>. A tutorial for each game builds it step by step.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section appx" id="desktop">
+  <div class="wrap">
+    <p class="eyebrow">On the desktop</p>
+    <h2>Desktop apps, live in this page.</h2>
     <div class="desk-row">
       <figure class="sheet desk-live" data-example="spreadsheet" data-key="desk-spreadsheet" data-calm="poster">
         <div class="desk-stage">
@@ -94,70 +166,10 @@ document.addEventListener("DOMContentLoaded", () => {
         <figcaption>A vector drawing tool and a status board: <a href="https://github.com/beetlebugorg/ztk/blob/main/examples/vector.tcl"><code>examples/vector.tcl</code></a> and <a href="https://github.com/beetlebugorg/ztk/blob/main/examples/dashboard.tcl"><code>examples/dashboard.tcl</code></a>. <a href="#screenshots">Run them live</a> below.</figcaption>
       </figure>
     </div>
-    <h3 class="feat-group">Write it once</h3>
-    <div class="grid g4 feats">
-      <div class="card feat"><h3><a href="platforms/phones/">One script, every screen</a></h3><p>The same Tk script runs on Linux, macOS, Windows, the web, iOS, and Android. On a phone it builds its screens from the <a href="platforms/ios/">native views of the system</a>, and the Tk widgets work there too.</p></div>
-      <div class="card feat"><h3><a href="styling/">A modern look</a></h3><p>A CSS stylesheet styles each widget, in light and dark, and <code>display: flex</code> lays out a container: <a href="flex/">Flex layout</a>.</p></div>
-      <div class="card feat"><h3><a href="performance/">Fast</a></h3><p>In <code>zig build bench</code>, a frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile.</p></div>
-      <div class="card feat"><h3><a href="wasm-apps/">Other languages</a></h3><p>An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.</p></div>
-    </div>
-    <h3 class="feat-group">Check it and ship it</h3>
-    <div class="grid g4 feats">
-      <div class="card feat"><h3><a href="agents/">Made for agents</a></h3><p>An agent can see the window, read each widget, and click in it, with no display.</p></div>
-      <div class="card feat"><h3><a href="security/">Safe to run</a></h3><p>An app from a URL runs in a sandbox with no file, network, or process access.</p></div>
-      <div class="card feat"><h3><a href="install/#an-app-in-one-file">One command to ship</a></h3><p><code>ztk bundle</code> writes the app for each desktop and phone platform: <a href="cli/">the ztk program</a>.</p></div>
-      <div class="card feat"><h3><a href="references/">No library to install</a></h3><p>ztk uses the platform, the ztcl interpreter, and the Zig standard library. The decoders of JPEG and WebP are compiled in.</p></div>
-    </div>
-    <h3 class="feat-group" id="install">Install</h3>
-    <dl class="install">
-      <dt>macOS and Linux</dt><dd><code>brew install beetlebugorg/tap/ztk</code></dd>
-      <dt>Windows</dt><dd>The <code>.zip</code> of a <a href="https://github.com/beetlebugorg/ztk/releases">release</a></dd>
-      <dt>iOS and Android</dt><dd><code>ztk bundle</code> writes the app from your script: <a href="platforms/phones/">On phones</a></dd>
-      <dt>Web</dt><dd><code>npm install @beetlebug/ztk</code></dd>
-    </dl>
-    <p class="muted small"><a href="install/">Install</a> has the release archives for each desktop and the build from source.</p>
   </div>
 </section>
 
-<section class="section" id="play">
-  <div class="wrap">
-    <p class="eyebrow">Play</p>
-    <h2>A balloon game, in ztk, in this page.</h2>
-    <p class="lede">Tin Moon is a ztk app that runs in this frame as WebAssembly. Its burner is a <code>ttk::scale</code> and its fuel gauge is a <code>ttk::progressbar</code>. Click the frame to play, and press Escape to give the keys back. <a href="toys/">Two more games</a>, and a tutorial for each game, are on the Games page.</p>
-    <!-- live: toy-tinmoon -->
-  </div>
-</section>
-
-<section class="stats" aria-label="Key numbers">
-  <div class="wrap">
-    <div class="stat"><b>0.85 ms</b><span>CPU time of a frame with 1,000 widgets, 99th percentile</span></div>
-    <div class="stat"><b>1.52 ms</b><span>CPU time of a scroll frame of a canvas with 10,000 items, 99th percentile</span></div>
-    <div class="stat"><b>1.6 ms</b><span>from start to the first frame, headless</span></div>
-    <div class="stat"><b>1.9 MB</b><span>the WebAssembly build with gzip, with the fonts</span></div>
-  </div>
-</section>
-
-<section class="section" id="agents">
-  <div class="wrap">
-    <p class="eyebrow">For agents</p>
-    <h2>Build it, see it, check it, ship it.</h2>
-    <p class="lede">An agent gets the same view of the app as a person. The tools are commands of ztk, so a check is a Tcl script that runs in CI.</p>
-    <div class="grid g3">
-      <div class="card"><span class="tag">Works</span><h3>See</h3><p class="muted"><code>ztk::snapshot .</code> gives a PNG of the window. <code>ztk --headless --screenshot</code> writes one with no display. It renders with the CPU renderer on each platform.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Read and drive</h3><p class="muted"><code>ztk::tree</code> lists each widget with its class and its box. <code>ztk::inject</code> sends a click, a key, or text through the hit test and the focus, as a real backend does.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Trust</h3><p class="muted">A script has the commands of Tk and of the ztcl core. Host access needs <code>--allow</code>. In a browser a script has no file, network, or process access. The code is short, so a person can read it.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Ship</h3><p class="muted"><code>ztk bundle</code> makes one program file for Linux, macOS, or Windows from any computer. It also makes a macOS app, an iOS app, and an Android APK. <a href="install/#an-app-in-one-file">An app in one file</a>. A build from the web page is in progress.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Ask why</h3><p class="muted"><code>ztk::debug why</code> gives the source of each option, <code>geometry</code> the chain of the layout, and <code>trace</code> each event and redraw. The Inspect panel shows the same in the page, and <code>ztk --mcp</code> gives it to an agent. <a href="debugging/">Debugging</a>.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>See what changed</h3><p class="muted"><code>ztk::debug mark</code> and <code>ztk::debug diff</code> compare the window before and after a change: the changed pixels in red, their box, and each widget that moved. A test can compare the window with a golden picture. <a href="debugging/visual-diff/">Visual diffs</a>.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Files for agents</h3><p class="muted"><a href="llms.txt">llms.txt</a>, <a href="llms-full.txt">llms-full.txt</a>, an <a href="api.json">API index</a>, and a <a href="agents/">skill</a> with a check script that CI runs.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Watch it get built</h3><p class="muted">A <a href="replay/">replay</a> of an agent that builds an app, step by step. The app is live at each step, and the check of each step runs in it.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Runs on ztk</h3><p class="muted"><a href="apps/">Well-known Tcl/Tk apps</a> with no change to their code: the widget demo of Tk, tkcon, BWidget, Tablelist, tklib, and gitk. A script drives each app in the CI run.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Learn with games</h3><p class="muted"><a href="toys/">Three games</a>, each one a short Tcl script: a platform game on a <code>ttk::notebook</code>, a puzzle with a <code>listbox</code> bag, and a balloon flight on a <code>ttk::scale</code>. A tutorial for each game builds it step by step.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="themes">
+<section class="section appx" id="themes">
   <div class="wrap">
     <p class="eyebrow">Themed widgets</p>
     <h2>ttk widgets, modern or classic.</h2>
@@ -201,7 +213,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
-<section class="section alt" id="screenshots">
+<section class="section appx" id="screenshots">
   <div class="wrap">
     <p class="eyebrow">What it renders</p>
     <h2>Tk scripts, rendered by ztk.</h2>
@@ -284,7 +296,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
-<section class="section" id="performance">
+<section class="section appx" id="performance">
   <div class="wrap">
     <p class="eyebrow">Fluid</p>
     <h2>Smooth frames, even with a busy script.</h2>
@@ -315,7 +327,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
-<section class="section alt" id="rendering">
+<section class="section appx" id="rendering">
   <div class="wrap">
     <p class="eyebrow">Native GPU rendering</p>
     <h2>One renderer for each platform API.</h2>
@@ -331,7 +343,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
-<section class="section" id="style">
+<section class="section appx" id="style">
   <div class="wrap">
     <div class="split">
       <div>
@@ -361,7 +373,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
-<section class="section alt" id="ztcl">
+<section class="section appx" id="ztcl">
   <div class="wrap">
     <p class="eyebrow">Built on ztcl. No bloat.</p>
     <h2>The sandbox of ztcl, and no library to install.</h2>
@@ -389,7 +401,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
-<section class="section" id="ai-driven">
+<section class="section appx" id="ai-driven">
   <div class="wrap">
     <p class="eyebrow">100% AI-driven, on purpose</p>
     <h2>AI agents write the code, the tests, and the docs.</h2>
@@ -401,7 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </section>
 
-<section class="section" id="status">
+<section class="section appx" id="status">
   <div class="wrap">
     <div class="callout">
       <p class="eyebrow">Status</p>
@@ -414,7 +426,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <div class="wrap">
     <div class="family">
       <div>
-        <p class="eyebrow" style="color:var(--sib)">The interpreter under ztk</p>
+        <p class="kicker">The interpreter under ztk</p>
         <h3>ztcl: fast, sandboxed Tcl in Zig</h3>
         <p>A Tcl 8.6 interpreter with a bytecode VM, exact step and memory limits, real threads, and an optional JIT up to 28 times as fast as tclsh.</p>
       </div>
