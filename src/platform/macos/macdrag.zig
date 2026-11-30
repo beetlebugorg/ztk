@@ -27,10 +27,6 @@ const NSPoint = extern struct { x: f64, y: f64 };
 const NSSize = extern struct { w: f64, h: f64 };
 const NSRect = extern struct { origin: NSPoint, size: NSSize };
 
-fn temp(text: []const u8) Id {
-    return objc.call(fn (Id, Sel) callconv(.c) Id, objc.nsString(text), "autorelease", .{});
-}
-
 /// The state of a drag that the source updates.
 const Session = struct {
     allow_move: bool,
@@ -62,8 +58,8 @@ fn sourceClass() Class {
 /// `NSString` for the text. Autoreleased objects of the current pool.
 pub fn writers(d: plat.DragData, out: *std.ArrayList(Id), gpa: std.mem.Allocator) !void {
     const url_class = objc.class("NSURL").?;
-    for (d.files) |f| try out.append(gpa, objc.call(fn (Class, Sel, Id) callconv(.c) Id, url_class, "fileURLWithPath:", .{temp(f)}));
-    if (d.text.len > 0) try out.append(gpa, temp(d.text));
+    for (d.files) |f| try out.append(gpa, objc.call(fn (Class, Sel, Id) callconv(.c) Id, url_class, "fileURLWithPath:", .{objc.tempString(f)}));
+    if (d.text.len > 0) try out.append(gpa, objc.tempString(d.text));
 }
 
 /// The action of an operation of the target.
@@ -93,7 +89,7 @@ pub fn run(gpa: std.mem.Allocator, app: Id, view: Id, d: plat.DragData) plat.Dra
         const item = objc.call(fn (Id, Sel, Id) callconv(.c) Id, raw, "initWithPasteboardWriter:", .{w});
         _ = objc.call(fn (Id, Sel) callconv(.c) Id, item, "autorelease", .{});
         // The image of a file is its icon; the text has a small frame.
-        const icon: ?Id = if (i < d.files.len) objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, ws, "iconForFile:", .{temp(d.files[i])}) else null;
+        const icon: ?Id = if (i < d.files.len) objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, ws, "iconForFile:", .{objc.tempString(d.files[i])}) else null;
         const off: f64 = @floatFromInt(i * 4);
         const frame: NSRect = .{ .origin = .{ .x = at.x - 16 + off, .y = at.y - 16 + off }, .size = .{ .w = 32, .h = 32 } };
         objc.call(fn (Id, Sel, NSRect, ?Id) callconv(.c) void, item, "setDraggingFrame:contents:", .{ frame, icon });
@@ -105,7 +101,7 @@ pub fn run(gpa: std.mem.Allocator, app: Id, view: Id, d: plat.DragData) plat.Dra
     objc.setData(src, &session);
     _ = objc.call(fn (Id, Sel, Id, Id, Id) callconv(.c) ?Id, view, "beginDraggingSessionWithItems:event:source:", .{ items, ev, src }) orelse return .none;
     // The session runs in the event loop: turn it until the end.
-    const mode = temp("kCFRunLoopDefaultMode");
+    const mode = objc.tempString("kCFRunLoopDefaultMode");
     const distant = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSDate").?, "distantFuture", .{});
     while (!session.ended) {
         const inner = objc.Pool.push();

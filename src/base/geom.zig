@@ -78,6 +78,17 @@ pub const Color = struct {
     b: u8,
     a: u8 = 255,
 
+    /// The color of sRGB components from 0 to 1, as AppKit and UIKit
+    /// give them, rounded to 8 bits. A component of extended sRGB out of
+    /// the range is clamped.
+    pub fn fromUnit(r: f64, g: f64, b: f64) Color {
+        return .{ .r = unitByte(r), .g = unitByte(g), .b = unitByte(b) };
+    }
+
+    fn unitByte(v: f64) u8 {
+        return @intFromFloat(@round(std.math.clamp(v, 0, 1) * 255));
+    }
+
     const named = [_]struct { []const u8, [3]u8 }{
         .{ "black", .{ 0, 0, 0 } },
         .{ "white", .{ 255, 255, 255 } },
@@ -202,4 +213,15 @@ test "geom: Color.parseTk names" {
 test "geom: Color.formatTk" {
     var buf: [7]u8 = undefined;
     try std.testing.expectEqualStrings("#d9d9d9", Color.parseTk("#D9d9D9").?.formatTk(&buf));
+}
+
+test "geom: a color of components from 0 to 1" {
+    // The blue accent of macOS in sRGB.
+    const c = Color.fromUnit(0.0, 0.478, 1.0);
+    try std.testing.expectEqual(@as(u8, 0), c.r);
+    try std.testing.expectEqual(@as(u8, 122), c.g);
+    try std.testing.expectEqual(@as(u8, 255), c.b);
+    // An extended sRGB component past 1 stays in the range.
+    try std.testing.expectEqual(@as(u8, 255), Color.fromUnit(1.2, -0.1, 0.5).r);
+    try std.testing.expectEqual(@as(u8, 0), Color.fromUnit(1.2, -0.1, 0.5).g);
 }
