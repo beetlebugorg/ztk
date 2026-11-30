@@ -38,7 +38,9 @@ server=$!
 n=0
 until curl -s -o /dev/null "http://127.0.0.1:$port/"; do n=$((n + 1)); [ "$n" -lt 50 ] || { echo "no server"; exit 1; }; sleep 0.1; done
 export ZTK_RUNTIME_URL="http://127.0.0.1:$port"
-export HOME="$tmp/home" XDG_CACHE_HOME="$tmp/home/.cache"
+# The home folder of the test, so the cache of the user stays as it is.
+fake_home=$tmp/user
+export HOME="$fake_home" XDG_CACHE_HOME="$fake_home/.cache"
 mkdir -p "$HOME"
 # 1. install, path, and remove.
 "$ztk" runtime install "$target" > "$tmp/out" 2>&1 && ok install || { bad install; cat "$tmp/out"; }
