@@ -75,10 +75,17 @@ class Game {
     this.active = false;
     this.visible = false;
     this.build();
+    // A turn of the phone resizes the page, and the new layout can move
+    // the frame out of view for a moment. A frame that leaves the view
+    // within a second of a resize pauses only if it is still out of view
+    // three seconds later.
+    let resized = -1e9;
+    addEventListener("resize", () => { resized = performance.now(); });
     new IntersectionObserver((e) => {
       this.visible = e.some((x) => x.isIntersecting);
-      if (!this.visible) this.release(true);
-      else this.loop();
+      if (this.visible) this.loop();
+      else if (performance.now() - resized > 1000) this.release(true);
+      else setTimeout(() => { if (!this.visible) this.release(true); }, 3000);
     }).observe(this.view);
     // A tab in the background pauses the game.
     document.addEventListener("visibilitychange", () => { if (document.hidden) this.release(true); });
