@@ -11,8 +11,11 @@
 // and gives the bytes of the output.
 //
 // available() is the feature check: the panel shows only when the
-// manifest and the build core exist. `?download` in the URL shows the
-// panel without them, for a test, with the buttons off.
+// manifest and the build core exist. A site with the runtimes says so with
+// <meta name="ztk-runtimes"> in the page. A page with no such tag makes no
+// request for the manifest, so a site with no runtimes logs no 404.
+// `?download` in the URL shows the panel without them, for a test, with
+// the buttons off.
 
 export const TARGETS = [
   { id: "x86_64-linux", os: "Linux", arch: "x86-64" },
@@ -72,6 +75,7 @@ export async function buildApp({ base, manifest, core, target, script, name }) {
 // The panel: a button for each target, the reader's target first.
 export async function panel(el, { base, script, name = "app" }) {
   const params = new URLSearchParams(location.search);
+  if (!params.has("download") && !document.querySelector('meta[name="ztk-runtimes"]')) return false;
   const ready = await available(base);
   if (!ready && !params.has("download")) return false;
   const mine = await detect();
