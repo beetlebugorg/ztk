@@ -17,6 +17,7 @@ ztk credits each source of an idea, a table, a method, or a library here. Each p
 | [ELF loader](elf-loader.md) | The specifications that the loader of shared libraries follows |
 | [Printdeck](printdeck.md) | What ztk learned from the UI framework of Printdeck |
 | [Dark menus of Windows](windows-dark-menus.md) | The calls and the messages of the dark menu bar and menus of Windows |
+| [Fonts](fonts.md) | The IBM Plex fonts of the docs site, their release, and their license |
 | [Not used](not-used.md) | Sources that ztk does not use, and why |
 
 Each page states how ztk uses the source. A task that adds code updates its page in the same commit.

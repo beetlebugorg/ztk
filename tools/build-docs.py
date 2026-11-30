@@ -1127,6 +1127,8 @@ class Build:
             shutil.copy(SITE_DIR / name, out / "assets" / name)
         # The screenshots of the examples (tools/shots.sh).
         shutil.copytree(SITE_DIR / "shots", out / "assets" / "shots")
+        # The IBM Plex fonts of site.css, with their license.
+        shutil.copytree(SITE_DIR / "fonts", out / "assets" / "fonts")
         shutil.copytree(SITE_DIR / "replays", out / "assets" / "replays")
         # The live demos and the playground: the files of `zig build wasm`, when they exist.
         if self.live is not None:
