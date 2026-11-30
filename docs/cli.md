@@ -52,7 +52,7 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     aarch64-ios-simulator, or x86_64-ios-simulator); without .app:
                     one program file with the app in it
   --target T        the target of one program file: x86_64-linux, aarch64-linux,
-                    x86_64-macos, aarch64-macos, x86_64-windows, aarch64-windows
+                    x86_64-macos, aarch64-macos, x86_64-windows
                     (default: this computer)
   --name NAME        the name of the app (default: the name of -o)
   --id ID            the bundle identifier (default: org.ztk.NAME)
@@ -114,7 +114,7 @@ the release of this version of ztk on GitHub, checks the signature of the
 release and the SHA-256 of the file, and keeps it in the cache of the user.
 
 Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
-         x86_64-windows aarch64-windows aarch64-ios aarch64-ios-simulator
+         x86_64-windows aarch64-ios aarch64-ios-simulator
          x86_64-ios-simulator aarch64-linux-android x86_64-linux-android
 
 Environment:

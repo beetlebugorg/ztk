@@ -50,7 +50,7 @@ pub const usage =
     \\                    aarch64-ios-simulator, or x86_64-ios-simulator); without .app:
     \\                    one program file with the app in it
     \\  --target T        the target of one program file: x86_64-linux, aarch64-linux,
-    \\                    x86_64-macos, aarch64-macos, x86_64-windows, aarch64-windows
+    \\                    x86_64-macos, aarch64-macos, x86_64-windows
     \\                    (default: this computer)
     \\  --name NAME        the name of the app (default: the name of -o)
     \\  --id ID            the bundle identifier (default: org.ztk.NAME)

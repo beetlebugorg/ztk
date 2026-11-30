@@ -1,6 +1,6 @@
 # Runtimes
 
-A runtime is the `ztk` program of one target, such as an iPhone, the iOS Simulator, an Android phone, or Windows on ARM. `ztk bundle --target`, `ztk --ios`, and `ztk --android` copy the runtime of the target into the app, with your scripts. The `ztk` program that you run is the runtime of your own computer, so an app for the same computer needs no download.
+A runtime is the `ztk` program of one target, such as an iPhone, the iOS Simulator, an Android phone, or Windows. `ztk bundle --target`, `ztk --ios`, and `ztk --android` copy the runtime of the target into the app, with your scripts. The `ztk` program that you run is the runtime of your own computer, so an app for the same computer needs no download.
 
 The release of each version of ztk has the runtime of each target. `ztk runtime` downloads them into a cache of your user, checks each one, and lists them.
 
@@ -10,10 +10,12 @@ The release of each version of ztk has the runtime of each target. `ztk runtime`
 |---|---|---|
 | `x86_64-linux`, `aarch64-linux` | Linux | `ztk` |
 | `x86_64-macos`, `aarch64-macos` | macOS | `ztk` |
-| `x86_64-windows`, `aarch64-windows` | Windows | `ztk.exe` |
+| `x86_64-windows` | Windows | `ztk.exe` |
 | `aarch64-ios` | iPhone and iPad | `ztk` |
 | `aarch64-ios-simulator`, `x86_64-ios-simulator` | The iOS Simulator on Apple silicon and on an Intel Mac | `ztk` |
 | `aarch64-linux-android`, `x86_64-linux-android` | An Android phone, and the emulator on an x86-64 computer | `libztk.so` |
+
+Windows on ARM has no runtime yet: the file commands of ztcl run on Windows for x86-64 only. An ARM computer with Windows runs the program of `x86_64-windows` through its emulation of x86-64.
 
 ## The commands
 
