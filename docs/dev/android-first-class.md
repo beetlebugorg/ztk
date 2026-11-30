@@ -30,7 +30,7 @@ Each statement below must be true, and a test or a shipped sample app proves it:
 | Native views (`ztk::android`, design items 4 and 6) | Not started: the call path to the main thread comes after ztk#491 |
 | App icon | `ztk bundle --icon`: the legacy icon of each density and an adaptive icon, with a resource table of ztk (`bundle/arsc.zig`). No monochrome layer for the themed icons of Android 13 yet |
 | Android App Bundle (`.aab`) | Missing. Play accepts only a bundle for a new app |
-| Permissions | `INTERNET` from `--allow socket`, and `VIBRATE` and `ACCESS_NETWORK_STATE` from `--allow device`. No runtime request |
+| Permissions | `INTERNET` from `--allow socket`, `VIBRATE` and `ACCESS_NETWORK_STATE` from `--allow device`, and the fine and coarse location from `--allow location`, which `ztcl::location` asks for at run time (`org.ztk.Permit`) |
 | Accessibility of Tk widgets | Missing: TalkBack reads no Tk widget |
 | Input methods (composition), corrections, swipe typing | Missing: the keyboard sends key events of Latin letters, digits, Backspace, and Enter |
 | Text of the system | Missing: Tk text uses the TrueType faces that ztk bundles, so the scripts with no face in them show no glyph |

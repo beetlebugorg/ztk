@@ -9,7 +9,8 @@
 //! one. The watch posts the first reading at once. `stop` sets a flag
 //! that the thread reads between its naps, and joins it.
 //!
-//! `ztcl::motion` reads the sensors of the NDK (`motion.zig`).
+//! `ztcl::motion` reads the sensors of the NDK (`motion.zig`), and
+//! `ztcl::location` the LocationManager (`location.zig`).
 //!
 //! The manifest needs `VIBRATE` for vibration and haptics, and
 //! `ACCESS_NETWORK_STATE` for the network; `ztk bundle` writes both for
@@ -26,6 +27,7 @@ const J = @import("views/jni.zig").J;
 const Android = @import("../android.zig").Android;
 const dev = ztcl.device;
 const motion = @import("motion.zig");
+const location = @import("location.zig");
 
 /// The time between two readings of a watch.
 pub const poll_ms = 2000;
@@ -34,7 +36,7 @@ const nap_ms = 50;
 
 /// The table of `Interp.device_host`, with the backend as its context.
 pub fn host(s: *Android) dev.Host {
-    return .{ .ctx = s, .battery = battery, .network = network, .vibrate = vibrate, .haptic = haptic, .watch = watch, .stop = stop, .motion_has = motion.has, .motion = motionStart };
+    return .{ .ctx = s, .battery = battery, .network = network, .vibrate = vibrate, .haptic = haptic, .watch = watch, .stop = stop, .motion_has = motion.has, .motion = motionStart, .location_status = location.status, .locate = location.locate };
 }
 
 /// The JNI env of the ztk thread and the activity, or null between two
@@ -262,6 +264,7 @@ fn motionStart(ctx: ?*anyopaque, sink: *dev.Sink, handle: u32, kind: dev.MotionK
 fn stop(ctx: ?*anyopaque, handle: u32) void {
     const s: *Android = @ptrCast(@alignCast(ctx.?));
     if (motion.stop(s.gpa, handle)) return;
+    if (location.stop(s, handle)) return;
     for (watches.items, 0..) |w, i| {
         if (w.handle != handle) continue;
         w.done.store(true, .release);

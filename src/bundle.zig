@@ -1203,12 +1203,15 @@ fn debugKeyPath(a: std.mem.Allocator, env: *const std.process.Environ.Map) !?[]c
 }
 
 /// The permissions of the Android manifest for the capabilities `caps`:
-/// `INTERNET` for `socket`, and for `device` (ztcl::device) `VIBRATE` and
-/// `ACCESS_NETWORK_STATE`. Each one is a normal permission, which Android
-/// grants at the install.
+/// `INTERNET` for `socket`, for `device` (ztcl::device) `VIBRATE` and
+/// `ACCESS_NETWORK_STATE`, and for `location` `ACCESS_FINE_LOCATION` and
+/// `ACCESS_COARSE_LOCATION`. Android grants the normal permissions at the
+/// install; the user answers the ones of the location in a dialog of the
+/// system (`org.ztk.Permit`).
 fn androidPermissions(a: std.mem.Allocator, caps: u32, out: *std.ArrayList([]const u8)) !void {
     if (caps & @backingInt(Capability.socket) != 0) try out.append(a, "android.permission.INTERNET");
     if (caps & @backingInt(Capability.device) != 0) try out.appendSlice(a, &.{ "android.permission.VIBRATE", "android.permission.ACCESS_NETWORK_STATE" });
+    if (caps & @backingInt(Capability.location) != 0) try out.appendSlice(a, &.{ "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION" });
 }
 
 test "the capabilities give the permissions of the Android manifest" {
@@ -1217,10 +1220,10 @@ test "the capabilities give the permissions of the Android manifest" {
     defer p.deinit(a);
     try androidPermissions(a, Capability.parse("file,channels,clock").?, &p);
     try std.testing.expectEqual(@as(usize, 0), p.items.len);
-    try androidPermissions(a, Capability.parse("socket,device").?, &p);
+    try androidPermissions(a, Capability.parse("socket,device,location").?, &p);
     const all = try std.mem.join(a, " ", p.items);
     defer a.free(all);
-    try std.testing.expectEqualStrings("android.permission.INTERNET android.permission.VIBRATE android.permission.ACCESS_NETWORK_STATE", all);
+    try std.testing.expectEqualStrings("android.permission.INTERNET android.permission.VIBRATE android.permission.ACCESS_NETWORK_STATE android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION", all);
 }
 
 /// Writes an Android app (`apk.zig`).
