@@ -93,7 +93,9 @@ Other apps cannot read it, and the file commands reach no folder out of it. Save
 | The target SDK | 36 (Android 16). On a tablet or an open foldable (a smallest width of 600 dp or more), Android 16 ignores the orientation of `wm attributes -orientation`, so a script lays out its window for each shape. Back goes to the system with no key event, and the app goes to the background. |
 | The activity | Keeps its window at a turn of the screen and at a change of the size, the keyboard, the density, the dark mode, and the font scale, so the script gets each change as an event. |
 
-The app asks for one permission only: with `--allow socket`, the manifest has `android.permission.INTERNET`. With no permission, the app has no network, location, camera, or microphone. `ztk bundle` has no option to add an entry to the manifest.
+The manifest asks only for the permissions of the capabilities of `--allow`: `android.permission.INTERNET` for `socket`, and `android.permission.VIBRATE` and `android.permission.ACCESS_NETWORK_STATE` for `device`. Android grants each of them at the install, with no prompt. With no permission, the app has no network, location, camera, or microphone. `ztk bundle` has no option to add an entry to the manifest.
+
+With `--allow device`, `ztcl::device` gives the battery, the network state, vibration, and haptics (see the page of `ztcl::device` in the docs of ztcl). The battery comes from `BatteryManager`, the network from `ConnectivityManager`, and the vibration from `Vibrator`. A watch reads the battery or the network every 2 seconds and runs its script when the value changes. The haptics are the predefined effects of Android: `light` is a tick, `medium` and `success` a click, `heavy` and `error` a heavy click, and `warning` a double click.
 
 ## The games of the Toys page
 
