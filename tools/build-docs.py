@@ -19,6 +19,9 @@ The build writes a figure with the code and the shot widget-NAME-light.png
 and widget-NAME-dark.png, and the page loads assets/live.js. An image
 paragraph of the same shot just before the marker goes into the figure.
 A marker can have `title: TEXT;` before `shot:`, for the overview grid.
+A marker can have `resize: MINxMIN-MAXxMAX;` before `shot:`: the window
+gets a grip and the buttons Narrow and Wide, and the reader can resize it
+between the two sizes in logical pixels.
 The line `<!-- toy-play: NAME -->` becomes the game docs/toys/NAME.tcl in
 its frame (assets/toys.js), for the first page of its tutorial. The
 steps of a tutorial (toys/GAME/STEP/) show in the sidebar only on the
@@ -159,7 +162,8 @@ PAGES = [
     ("docs/widgets/menus.md", "widgets/menus/", "Widgets", "Menus"),
     ("docs/widgets/terminal.md", "widgets/terminal/", "Widgets", "Terminal"),
     ("docs/widgets/ttk.md", "widgets/ttk/", "Widgets", "Themed widgets (ttk)"),
-    ("docs/widgets/geometry.md", "widgets/geometry/", "Widgets", "pack, grid, and place"),
+    ("docs/widgets/geometry.md", "widgets/geometry/", "Layout", "pack, grid, and place"),
+    ("docs/flex.md", "flex/", "Layout", "Flex layout"),
     ("docs/toys.md", "toys/", "Learn with games", "The games"),
     ("docs/games/skatepond/README.md", "toys/skatepond/", "Learn with games", "Skate Pond"),
     ("docs/games/skatepond/pond.md", "toys/skatepond/pond/", "Learn with games", "1. Draw the pond"),
@@ -184,7 +188,6 @@ PAGES = [
     ("docs/games/tinmoon/bot.md", "toys/tinmoon/bot/", "Learn with games", "4. A bot proves each sky"),
     ("docs/games/tinmoon/yours.md", "toys/tinmoon/yours/", "Learn with games", "5. Make it yours"),
     ("docs/styling.md", "styling/", "Guide", "Styling and themes"),
-    ("docs/flex.md", "flex/", "Guide", "Flex layout"),
     ("docs/animation.md", "animation/", "Guide", "Animation"),
     ("docs/debugging.md", "debugging/", "Guide", "Debugging"),
     ("docs/debug-a-form.md", "debugging/form/", "Guide", "Debug a form"),
@@ -559,6 +562,10 @@ class Build:
                     "still": m.group(1).endswith("shot: update"), "title": title.group(1).strip() if title else None,
                     "window": window.group(1) if window else None,
                     "showcase": re.findall(r"\d+x\d+", m.group(1)) if m.group(1).startswith("showcase: ") else None}
+            # `resize: MINxMIN-MAXxMAX`: the reader can resize the window
+            # between the two sizes (assets/live.js).
+            rs = re.search(r"(?:^|; )resize: (\d+x\d+-\d+x\d+)\s*(?:;|$)", m.group(1))
+            meta["resize"] = rs.group(1) if rs else None
             if meta["title"] is None:
                 heads = [k for k in range(len(out) - 1) if out[k].type == "heading_open"]
                 meta["title"] = inline_text(out[heads[-1] + 1]) if heads else name
@@ -755,7 +762,12 @@ class Build:
         # An example: a window with a title bar, the frame of the
         # canvas, and a border and a shadow of site.css.
         title = window_title(code, meta.get("window"), meta.get("title"), name)
-        return (f'<figure class="live-demo" id="{meta["id"]}"{data}>'
+        cls = "live-demo"
+        if meta.get("resize"):
+            # A window that the reader can resize sits above its code, with the width of the page.
+            data += f' data-resize="{meta["resize"]}"'
+            cls += " resizable"
+        return (f'<figure class="{cls}" id="{meta["id"]}"{data}>'
                 f'{code_html}'
                 f'<div class="ld-view"><div class="ld-win">{title_bar(title)}<div class="ld-frame">{pic}</div></div></div>'
                 f'<figcaption class="ld-bar"><span class="ld-tag">Live</span></figcaption>'

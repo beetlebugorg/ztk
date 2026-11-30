@@ -19,7 +19,7 @@ One container has one manager for its content, as in Tk. Each container in a win
 
 ## The command
 
-<!-- widget: flex-toolbar; shot: update -->
+<!-- widget: flex-toolbar; resize: 240x120-640x240; shot: update -->
 ```tcl
 wm title . "Toolbar"
 frame .bar
@@ -34,13 +34,15 @@ flex .bar.space -grow 1
 flex .bar.find -basis 120
 ```
 
+Drag the grip in the corner of the window, or use Narrow and Wide, to see the layout follow the size. The space grows, and the search field stays at the right end.
+
 `flex container` sets the options of the container. `flex WINDOW` makes each window an item of its parent, at the end of the list. The space grows and pushes the search field to the right end. [`flex`](commands/flex.md) has each subcommand and option. `ztk::flex` is a second name of the same command.
 
 ## The CSS route
 
 A container with `display: flex` in its style manages each child that has no manager. The order is the order of creation.
 
-<!-- widget: flex-cards; shot: update -->
+<!-- widget: flex-cards; resize: 220x160-640x400; shot: update -->
 ```tcl
 wm title . "Cards"
 ztk::style add {
@@ -55,11 +57,11 @@ foreach name {Mercury Venus Earth Mars Jupiter Saturn} {
 }
 ```
 
-Each label has a basis of 100 pixels and grows to fill its line. Three labels fit on one line of this window, so the six labels make two lines.
+Each label has a basis of 100 pixels and grows to fill its line. Three labels fit on one line of this window, so the six labels make two lines. Make the window narrow, and each label gets a line of its own.
 
 A page with a header, a footer, and three columns is two flex containers:
 
-<!-- widget: flex-page; shot: update -->
+<!-- widget: flex-page; resize: 240x180-640x400; shot: update -->
 ```tcl
 wm title . "Page"
 ztk::style add {

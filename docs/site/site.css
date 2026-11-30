@@ -434,6 +434,15 @@ figure.chart { margin: 0; }
 .ld-wctl .close::before, .ld-wctl .close::after { left: 3px; right: 3px; top: 7.25px; height: 1.5px; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
 .ld-wctl .close::after { transform: rotate(-45deg); }
 .live-demo .ld-win .ld-frame { width: 100%; max-width: none; border: 0; border-radius: 0; box-shadow: none; position: relative; top: auto; }
+/* The grip of a window that the reader can resize (data-resize, assets/live.js):
+   three short diagonal lines in the corner, in the color of the window controls. */
+.ld-win { position: relative; }
+.ld-grip { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; z-index: 2;
+  background: linear-gradient(135deg, transparent 0 55%, var(--win-ctl) 55% 60%, transparent 60% 70%, var(--win-ctl) 70% 75%, transparent 75% 85%, var(--win-ctl) 85% 90%, transparent 90%); border-bottom-right-radius: 9px; }
+.ld-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ld-grip.active { background-color: var(--accent-soft); }
+@media (pointer: coarse) { .ld-grip { width: 32px; height: 32px; } }
+@media (max-width: 640px) { .ld-grip { cursor: ew-resize; } }
 /* The screenshot of an example in a page. */
 .prose .ld-shot { display: inline-flex; width: auto; max-width: min(100%, 482px); margin: 8px 0 20px; vertical-align: top; }
 .prose .ld-shot picture { display: block; }
@@ -526,6 +535,14 @@ figure.chart { margin: 0; }
 .live-demo.stack .ld-bar { order: 3; }
 .live-demo.stack .ld-err { order: 4; }
 .live-demo.stack .ld-frame, .live-demo.stack .ld-win { position: relative; top: auto; }
+/* A window that the reader can resize (data-resize): the window above
+   the code, over the width of the page, so it has room to grow. */
+.live-demo.resizable { grid-template-columns: minmax(0, 1fr); }
+.live-demo.resizable .ld-code { border-right: 0; border-top: 1px solid var(--line); order: 2; }
+.live-demo.resizable .ld-view { order: 1; }
+.live-demo.resizable .ld-bar { order: 3; }
+.live-demo.resizable .ld-err { order: 4; }
+.live-demo.resizable .ld-frame, .live-demo.resizable .ld-win { position: relative; top: auto; }
 
 /* The replay player (assets/replay.js). */
 .replay { margin: 8px 0 12px; }

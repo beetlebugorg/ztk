@@ -72,6 +72,7 @@ An option of the command wins over the CSS value of the same property. A contain
 
 ## Example
 
+<!-- live; resize: 220x120-640x240 -->
 ```tcl
 frame .bar
 pack .bar -fill x

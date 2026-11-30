@@ -95,7 +95,8 @@ def main():
         link = posixpath_rel(src)
         if f"]({link})" not in index:
             bad.append(f"docs/commands/README.md: no link to {link}")
-        m = re.search(r"^## Example\n+```tcl\n(.*?)```", text, re.M | re.S)
+        # A live marker such as `<!-- live; resize: ... -->` can come before the block.
+        m = re.search(r"^## Example\n+(?:<!-- [^\n]* -->\n+)?```tcl\n(.*?)```", text, re.M | re.S)
         if not m:
             bad.append(f"{src}: the section Example has no tcl block")
         elif not n.startswith(("ztk::ios", "ztk::android")):
