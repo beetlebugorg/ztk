@@ -30,7 +30,7 @@ On Android 13 and later the picker is the photo picker of the system, so the app
 When the user picks, the picker closes, and the app writes each item into the folder `ztk-photos` of the app data, with a new name, then runs `-command` and destroys the object:
 
 - With `-format png`, a photo is a PNG file. `image create photo` of ztk reads PNG, GIF, and PPM, as Tk does, and no JPEG.
-- With `-format original`, a photo is a copy of its file, with the extension of its type. A HEIC photo stays HEIC.
+- With `-format original`, a photo is a copy of its file, with the extension of its type. A HEIC photo stays HEIC, and `image create photo` reads it on Android 11 and later.
 - A video is a copy of its file.
 
 The paths are paths of the file commands: in an app of `ztk bundle`, `/ztk-photos/NAME.png`. An item that fails to load is not in the list.
