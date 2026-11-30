@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ztk · Apps for the desktop, phones, and the web from one script</title>
-<meta name="description" content="Write one short script and run it as an app on Windows, macOS, Linux, iPhone, Android, and the web. Make desktop apps, phone apps, kiosk screens, games, and tools.">
+<title>ztk · Tk, reborn</title>
+<meta name="description" content="Tk, reborn: the GUI toolkit you know, rebuilt for today's screens. GPU drawing, CSS styling, phones, and the browser. Your Tk scripts still run.">
 <link rel="canonical" href="https://beetlebug.org/ztk/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
@@ -40,13 +40,12 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="part">ztk</span>
         <dl class="docbox"><dt>Release</dt><dd>1.0.0-beta.5</dd><dt>License</dt><dd>BSD-2-Clause</dd><dt>Language</dt><dd>Zig 0.17</dd></dl>
       </div>
-      <h1>Make apps for the desktop, phones, and the web from one script.</h1>
-      <p class="sub">Write a few lines of Tcl, run them on your computer, and ship the same script as an app for Windows, macOS, Linux, iPhone, Android, and the browser. You install one program.</p>
+      <h1>Tk, reborn.</h1>
+      <p class="sub">The GUI toolkit you know, rebuilt for today's screens. It's drawn by the GPU, styled with CSS, and runs on phones and in the browser. Your Tk scripts still run.</p>
       <div class="actions">
-        <a class="btn primary" href="#build">Choose what to build</a>
-        <a class="btn ghost" href="play/index.html">Try it in the browser</a>
+        <a class="btn primary" href="quickstart/">Get started</a>
+        <a class="btn ghost" href="play/index.html">Try it live</a>
       </div>
-      <p class="ai-note">AI agents write the code, the tests, and the docs of this project, on purpose. A person sets the direction. <a href="#ai-driven">Why</a></p>
     </div>
   </div>
   <div class="wrap one">
@@ -67,52 +66,32 @@ document.addEventListener("DOMContentLoaded", () => {
 <section class="section" id="build">
   <div class="wrap">
     <p class="eyebrow">Start</p>
-    <h2>What do you want to build?</h2>
+    <h2>What will you build?</h2>
     <div class="paths">
-      <article class="path">
+      <a class="path" href="quickstart/">
         <figure><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/desk-spreadsheet-dark.png"><img src="assets/shots/desk-spreadsheet-light.png" width="1552" height="1096" alt="A spreadsheet window with a grid of cells, a formula bar, and a toolbar" loading="lazy"></picture></figure>
         <h3>A desktop app</h3>
-        <p>Make a window with buttons, forms, lists, and charts. Ship it as one program file for Windows, macOS, or Linux.</p>
-        <ol class="steps">
-          <li>Install: <code>brew install beetlebugorg/tap/ztk</code></li>
-          <li>Save <code>pack [ttk::button .b -text Hello -command exit]</code> as <code>hello.tcl</code>, and run <code>ztk hello.tcl</code></li>
-          <li>Ship it: <code>ztk bundle -o Hello.app hello.tcl</code>, or <code>-o hello.exe --target x86_64-windows</code> for Windows (ztk asks to download the Windows runtime)</li>
-        </ol>
-        <p class="path-link"><a href="quickstart/">Make your first app</a></p>
-      </article>
-      <article class="path">
+        <p>Windows, macOS, and Linux apps from one script, shipped as a single file.</p>
+        <span class="path-link">Make your first app</span>
+      </a>
+      <a class="path" href="platforms/phones/">
         <figure><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/ios-native-list-dark.png"><img class="tall" src="assets/shots/ios-native-list-light.png" width="540" height="1174" alt="A list screen of iOS with a navigation bar, made from a Tcl script" loading="lazy"></picture></figure>
         <h3>A phone app</h3>
-        <p>Build screens from the real lists, buttons, and alerts of iOS and Android. Try each change on your computer first.</p>
-        <ol class="steps">
-          <li>Run the script on your computer: <code>ztk app.tcl</code></li>
-          <li>Run it in the iOS Simulator of a Mac: <code>ztk --ios app.tcl</code>, or on an Android phone or emulator: <code>ztk --android app.tcl</code></li>
-          <li>Use the native screens of <code>ztk::ios</code> and <code>ztk::android</code>, and ship with <code>ztk bundle</code></li>
-        </ol>
-        <p class="path-link"><a href="platforms/phones/">Build a phone app</a></p>
-      </article>
-      <article class="path">
+        <p>Real native screens on iPhone and Android, in the same Tcl you write for the desktop.</p>
+        <span class="path-link">Build for phones</span>
+      </a>
+      <a class="path" href="platforms/linux/features/#a-device-with-no-desktop">
         <figure><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/dashboard-dark.png"><img src="assets/shots/dashboard-light.png" width="812" height="680" alt="A status board titled Print farm with three colored tiles and a list of jobs with status badges" loading="lazy"></picture></figure>
-        <h3>A kiosk or a device screen</h3>
-        <p>Fill a screen with one app that people use by touch: a status board, a check-in desk, a panel on a machine.</p>
-        <ol class="steps">
-          <li>Make the window fill the screen: <code>wm attributes . -fullscreen 1</code></li>
-          <li>Run it on the device: <code>ztk board.tcl</code>. A tap on the touch screen is a click</li>
-          <li>On a Linux board with no desktop, draw on the framebuffer: <code>ztk --direct --direct-unsafe-test-device --fb /dev/fb0 board.tcl</code> (for a test device for now)</li>
-        </ol>
-        <p class="path-link"><a href="platforms/linux/features/#a-device-with-no-desktop">Run on a device with no desktop</a></p>
-      </article>
-      <article class="path">
+        <h3>A kiosk screen</h3>
+        <p>Full-screen, touch-first apps for status boards, check-in desks, and machine panels.</p>
+        <span class="path-link">Put it on a device</span>
+      </a>
+      <a class="path" href="toys/">
         <figure><img src="assets/shots/game-tinmoon-play.png" width="960" height="540" alt="The game Tin Moon: a balloon over hills, with a burner slider and a fuel gauge" loading="lazy"></figure>
         <h3>A game or a tool</h3>
-        <p>Draw shapes on a canvas, move them each frame, and read the keys and the mouse. Three games show how, step by step.</p>
-        <ol class="steps">
-          <li>Play a game in the page: <a href="toys/">Games</a></li>
-          <li>Follow its tutorial, which builds the game in short steps</li>
-          <li>Run your copy on your computer: <code>ztk game.tcl</code></li>
-        </ol>
-        <p class="path-link"><a href="toys/">Build a game step by step</a></p>
-      </article>
+        <p>Canvas, animation, keys, and the mouse. Three games walk you through it, step by step.</p>
+        <span class="path-link">Build a game</span>
+      </a>
     </div>
   </div>
 </section>
@@ -120,19 +99,20 @@ document.addEventListener("DOMContentLoaded", () => {
 <section class="section" id="how">
   <div class="wrap">
     <p class="eyebrow">How it works</p>
-    <h2>One script, the same on each screen.</h2>
+    <h2>The Tk you know, on a new engine.</h2>
     <div class="how">
-      <p>You write Tcl with the commands of Tk, the GUI toolkit of Tcl for more than 30 years. ztk runs that script on each platform and draws it with the graphics hardware of the device.</p>
-      <p>Style it with CSS, lay it out with flex, and test it with no screen: <code>ztk --headless</code> renders the same pixels on each machine.</p>
-      <p>An app from the web runs in a sandbox with no access to your files, and an AI agent can see and click the window it builds. <a href="overview/">Read the overview</a>.</p>
+      <p>You write the same Tcl and Tk commands as always. ztk runs them on a fresh interpreter written in Zig, with no library to install.</p>
+      <p>Every platform draws with its own graphics hardware, and CSS handles the look, light and dark. One script covers the desktop, phones, and the web.</p>
+      <p>Apps from the web run sandboxed, and AI agents can see and drive the windows they build. <a href="overview/">Take the tour</a>.</p>
     </div>
+    <p class="ai-note">AI agents write the code, the tests, and the docs of this project, on purpose. A person sets the direction. <a href="#ai-driven">Why</a></p>
   </div>
 </section>
 
 <section class="section" id="specs" aria-label="Key numbers">
   <div class="wrap">
     <p class="eyebrow">The numbers</p>
-    <h2>Fast, small, and the same on six platforms.</h2>
+    <h2>Fast, small, and the same everywhere.</h2>
     <div class="specs">
       <section class="spec-group"><h3>Frame time, 99th percentile</h3>
         <table class="spec"><tbody>

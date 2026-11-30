@@ -1,6 +1,6 @@
 # ztk
 
-Make apps for the desktop, phones, and the web from one script. Write a few lines of Tcl, run them on your computer, and ship the same script as an app for Windows, macOS, Linux, iPhone, Android, and the browser.
+**Tk, reborn.** The GUI toolkit you know, rebuilt for today's screens. It's drawn by the GPU, styled with CSS, and runs on phones and in the browser. Your Tk scripts still run.
 
 **Docs and live demos:** https://beetlebug.org/ztk/
 
@@ -14,16 +14,16 @@ Make apps for the desktop, phones, and the web from one script. Write a few line
 > [!NOTE]
 > AI agents write the code, the tests, and the docs of this project, on purpose. A person sets the direction. [Why](#why-ai-driven)
 
-## What do you want to build?
+## What will you build?
 
-- **A desktop app.** Install with `brew install beetlebugorg/tap/ztk`, save `pack [ttk::button .b -text Hello -command exit]` as `hello.tcl`, run `ztk hello.tcl`, and ship it with `ztk bundle -o Hello.app hello.tcl` (or `-o hello.exe --target x86_64-windows`). [Make your first app](https://beetlebug.org/ztk/quickstart/)
-- **A phone app.** Build screens from the real lists, buttons, and alerts of iOS and Android: run the script with `ztk --ios app.tcl` in the iOS Simulator of a Mac, or `ztk --android app.tcl` on a phone or an emulator. [Build a phone app](https://beetlebug.org/ztk/platforms/phones/)
-- **A kiosk or a device screen.** Fill the screen with `wm attributes . -fullscreen 1`; a tap is a click. On a Linux board with no desktop, `ztk --direct --direct-unsafe-test-device --fb /dev/fb0 app.tcl` draws on the framebuffer (for a test device for now). [Run on a device with no desktop](https://beetlebug.org/ztk/platforms/linux/features/#a-device-with-no-desktop)
-- **A game or a tool.** Draw on a canvas, move shapes each frame, and read the keys. Three games each have a tutorial that builds them step by step. [Build a game](https://beetlebug.org/ztk/toys/)
+- **[A desktop app.](https://beetlebug.org/ztk/quickstart/)** Windows, macOS, and Linux apps from one script, shipped as a single file.
+- **[A phone app.](https://beetlebug.org/ztk/platforms/phones/)** Real native screens on iPhone and Android, in the same Tcl you write for the desktop.
+- **[A kiosk screen.](https://beetlebug.org/ztk/platforms/linux/features/#a-device-with-no-desktop)** Full-screen, touch-first apps for status boards, check-in desks, and machine panels.
+- **[A game or a tool.](https://beetlebug.org/ztk/toys/)** Canvas, animation, keys, and the mouse. Three games walk you through it.
 
 ## How it works
 
-You write Tcl with the commands of Tk, and ztk runs that script on each platform and draws it with the graphics hardware of the device. Style it with CSS, test it with no screen (`ztk --headless`), and run an app from the web in a sandbox. An AI agent can see and click the window it builds.
+You write the same Tcl and Tk commands as always. ztk runs them on a fresh interpreter written in Zig, draws them with each platform's graphics hardware, and lets CSS handle the look. One script covers the desktop, phones, and the web.
 
 #### On the desktop
 
