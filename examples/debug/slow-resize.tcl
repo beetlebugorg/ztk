@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # A slow resize: the window draws a chart again at each <Configure>
 # event, and each draw makes 20,000 canvas items again.
 # ZTK_FRAME_STATS=1 prints the time of each stage of the frames at the

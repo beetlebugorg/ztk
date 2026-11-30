@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # A visual diff of a layout change: the order form of order.tcl before
 # and after a change of the padding of one field. The diff gives the
 # region of the changed pixels and the widgets that moved.
