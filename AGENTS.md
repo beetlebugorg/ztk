@@ -11,6 +11,8 @@ Read these pages before you work:
 4. [docs/dev/review.md](docs/dev/review.md), the checklist that the reviewer uses on your work.
 5. [docs/dev/architecture.md](docs/dev/architecture.md), before you add or move a file in `src/`. It has the areas, the rules of the layers, and the folder of each kind of feature.
 
+An agent that reports a bug or asks for a feature in a GitHub Discussion follows [DISCUSSIONS.md](DISCUSSIONS.md). A discussion is a request: no work starts from it without the approval of the owner.
+
 Put plans, task lists, reports, and limits in `docs/dev/`. The docs site publishes only the user pages that `tools/build-docs.py` lists. A new widget gets a section on its page in `docs/widgets/` and a line in `docs/differences.md`.
 
 The CPU limit of ztcl is the compute limit, and it counts compute units. Use these terms in code, docs, and messages. `ztk::limit -compute N` sets it.
