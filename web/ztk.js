@@ -336,6 +336,12 @@ export async function start(firstCanvas, options = {}) {
   // then ends for the page, and its stack in the module stays suspended.
   const destroyed = new Promise((res) => signal.addEventListener("abort", () => res(null), { once: true }));
   const dark = matchMedia("(prefers-color-scheme: dark)");
+  // The scheme of the page: data-theme="light" or "dark" on <html> (the
+  // theme button of the site) wins over the scheme of the system.
+  const pageDark = () => {
+    const t = document.documentElement.dataset.theme;
+    return t === "dark" ? true : t === "light" ? false : dark.matches;
+  };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let forceDark = options.dark;
   // The window of the script starts with the size of the element that
@@ -363,8 +369,9 @@ export async function start(firstCanvas, options = {}) {
   }
   const scaleNow = () => options.scale || devicePixelRatio * k;
   const [w0, h0] = size();
-  if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? dark.matches, reduce.matches)) throw new Error("ztk_init failed");
-  dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(dark.matches), { signal });
+  if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? pageDark(), reduce.matches)) throw new Error("ztk_init failed");
+  dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
+  document.addEventListener("themechange", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   reduce.addEventListener("change", () => ex.ztk_reduce_motion(reduce.matches), { signal });
 
   // Puts a string (as UTF-8) or a Uint8Array into the memory of the module for f.
@@ -792,7 +799,7 @@ export async function start(firstCanvas, options = {}) {
   // "dark", "light", or "auto" (the color scheme of the page).
   const setTheme = (theme) => {
     forceDark = theme === "dark" ? true : theme === "light" ? false : undefined;
-    ex.ztk_dark(forceDark ?? dark.matches);
+    ex.ztk_dark(forceDark ?? pageDark());
   };
   const destroy = () => {
     if (signal.aborted) return;
