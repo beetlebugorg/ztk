@@ -140,6 +140,13 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then ulimit -v 6000000; fi
           zig build install test
+      # HEIC with -Dheif: Linux has no decoder of its own, so the tests
+      # of src/imagefile.zig decode through libheif and libde265.
+      - name: Decode HEIC with -Dheif
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: |
+          ulimit -v 6000000
+          zig build test -Dheif -Dtest-filter=imagefile --summary all
       # The page of the ztk program comes from its help texts.
       - name: Check the page of the ztk program
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'

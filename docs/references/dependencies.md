@@ -1,6 +1,6 @@
 # Dependencies
 
-The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. Section 6 of [the plan](../dev/plan.md) has the table for each platform. The owner approved one exception on 2026-11-29: the decoders of JPEG and WebP, libjpeg-turbo and libwebp, compiled from source into each native build and linked statically ([Image decoders](#image-decoders-pinned-packages)). A program of ztk opens no library of them at run time. The license names of the system libraries are from the package data of the development machine on 2026-11-23. A task that first links a library checks the license file and adds its text to `licenses/`.
+The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. Section 6 of [the plan](../dev/plan.md) has the table for each platform. The owner approved one exception on 2026-11-29: the decoders of JPEG and WebP, libjpeg-turbo and libwebp, compiled from source into each native build and linked statically ([Image decoders](#image-decoders-pinned-packages)). A program of ztk opens no library of them at run time. On 2026-11-29 the owner also allowed libheif and libde265, the decoders of HEIC, as an opt-in that is off by default: only a build with `-Dheif` has them ([HEIC with -Dheif](#heic-with--dheif-pinned-packages-opt-in)). The license names of the system libraries are from the package data of the development machine on 2026-11-23. A task that first links a library checks the license file and adds its text to `licenses/`.
 
 ## Linked into ztk
 
@@ -11,6 +11,7 @@ The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and t
 | Zig standard library | All | MIT | 1 |
 | libjpeg-turbo 3.2.1 | The decode of JPEG for `image create photo`, compiled in. The owner approved it on 2026-11-29. | IJG, BSD-3-Clause, and Zlib | 9 |
 | libwebp 1.6.0 | The decode of WebP for `image create photo`, compiled in. The owner approved it on 2026-11-29. | BSD-3-Clause, with a patent grant of Google | 9 |
+| libheif 1.23.7 and libde265 1.0.19, only with `-Dheif` | The decode of HEIC where the system has no decoder, compiled in. The owner allowed them as an opt-in, off by default, on 2026-11-29. | LGPL-3.0 | 9 |
 | libxcb | X11, only in the X11 backend | X11 license | 2 |
 | `user32`, `kernel32`, `gdi32`, `dwmapi`, `advapi32` | Windows, input, and the clipboard, only in the Windows backend | Parts of Windows | 3 |
 
@@ -71,6 +72,26 @@ Each native target has the C library that they need. The WebAssembly build for t
 The license texts are in `licenses/`, unchanged from the packages: `libjpeg-turbo-LICENSE.md` and `libjpeg-turbo-README.ijg` (the IJG License), and `libwebp-COPYING` and `libwebp-PATENTS`. The licenses ask that a binary that has the code gives the notices in its documentation: a program of ztk, and each app of `ztk bundle`, has the code of both. The IJG License asks for the line "this software is based in part on the work of the Independent JPEG Group".
 
 The unit tests of `src/imagefile.zig` decode `src/base/codecs/testdata/red-blue.jpg`, which `sips` of macOS made from a PNG of ztk, and `test.webp`, a copy of `examples/test.webp` of libwebp 1.6.0 (BSD-3-Clause).
+
+## HEIC with -Dheif (pinned packages, opt-in)
+
+A build of ztk reads HEIC through the decoder of the system: ImageIO on macOS and iOS, AImageDecoder on Android 11 and later, and WIC on Windows with the HEIF extensions of the Microsoft Store (`src/base/codecs/heif.zig`, `src/sys/wic.zig`). These are parts of the system, so ztk links no code of HEVC.
+
+The build option `-Dheif` adds a decoder for the other cases: Linux, Windows with no extensions, and Android 10. When the decoder of the system gives no image for want of a codec, ztk tries libheif. The packages are lazy in `build.zig.zon`, so a build with no `-Dheif` fetches neither:
+
+| Package | Source | Tag | Commit | Hash of `build.zig.zon` |
+|---|---|---|---|---|
+| libheif | https://github.com/strukturag/libheif | `v1.23.7` | `12a259a5882dd99d45ec5fc77e296a3b620d1e2e` | `N-V-__8AAAaxlQD2k8WSS4nTD-JDee7bv1H2S58zoio_d0YV` |
+| libde265 | https://github.com/strukturag/libde265 | `v1.0.19` | `824b4138ecd51611d7073f1b50d5d6f982609b06` | `N-V-__8AAM5SIQDIabDBpkB_NTfeDIh1QzputofwDE4hSniL` |
+
+`heifCodec` of `build.zig` compiles both with `zig c++` into one static library, with `src/base/codecs/heif_lib.c`, which calls the C API of libheif. libheif gets its decoder of libde265 built in, and no other codec, no loading of plugins, no zlib, and no Brotli. libde265 builds with no SIMD of its own. libheif applies the transforms of the file, and its security limits stay at their defaults.
+
+The license of both is LGPL-3.0, and the rules of ztk forbid code of LGPL by default (rule 4 of `AGENTS.md`). The owner chose the opt-in on 2026-11-29 for these reasons:
+
+- The duty of LGPL-3.0 to let the user relink the library falls on each app of `ztk bundle` built with `-Dheif`, and a closed-source app or an app of the App Store can find that duty hard to meet.
+- HEVC has patents. The decoder of the system has its own license for them, and libde265 has none.
+
+So a build with `-Dheif` is a choice of the person who builds it. The license texts are in `licenses/`, unchanged from the packages: `libheif-COPYING` and `libde265-COPYING`.
 
 ## Vulkan-Headers (pinned package)
 

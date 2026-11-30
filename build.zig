@@ -115,6 +115,92 @@ fn imageCodecs(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
     return lib;
 }
 
+/// The decoder of HEIF of `-Dheif`: libheif and libde265 from their pinned
+/// packages (build.zig.zon, lazy, so a build with no -Dheif fetches
+/// neither), compiled from source with no SIMD of their own and linked
+/// statically, with the C file of ztk that calls libheif
+/// (src/base/codecs/heif_lib.c). Both have the license LGPL-3.0, and the
+/// owner of ztk allowed them as an opt-in, off by default
+/// (docs/references/dependencies.md). libheif gets the decoder of
+/// libde265 built in, and no other codec and no loading of plugins.
+fn heifCodec(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) ?*std.Build.Step.Compile {
+    const heif = b.lazyDependency("libheif", .{}) orelse return null;
+    const de265 = b.lazyDependency("libde265", .{}) orelse return null;
+    const pic: ?bool = if (target.result.abi.isAndroid()) true else null;
+    const mod = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true, .pic = pic });
+    const lib = b.addLibrary(.{ .name = "ztkheif", .root_module = mod, .linkage = .static });
+    if (target.result.os.tag == .ios) {
+        const sdk = std.zig.system.darwin.getSdk(b.allocator, b.graph.io, &target.result) orelse
+            @panic("the image decoders of iOS need the iOS SDK of Xcode: set DEVELOPER_DIR to the Developer folder of Xcode");
+        mod.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/include" }) });
+    }
+    if (target.result.abi.isAndroid()) {
+        if (b.graph.environ_map.get("ANDROID_NDK_HOME")) |ndk| if (ndkHost(b)) |host|
+            lib.setLibCFile(androidLibC(b, ndk, host, target.result));
+    }
+    const de265_version = b.addConfigHeader(.{ .style = .{ .cmake = de265.path("libde265/de265-version.h.in") }, .include_path = "libde265/de265-version.h" }, .{
+        .NUMERIC_VERSION = "0x01001300",
+        .PACKAGE_VERSION = "1.0.19",
+    });
+    const heif_version = b.addConfigHeader(.{ .style = .{ .cmake = heif.path("libheif/api/libheif/heif_version.h.in") }, .include_path = "libheif/heif_version.h" }, .{
+        .PROJECT_VERSION_MAJOR = 1,
+        .PROJECT_VERSION_MINOR = 23,
+        .PROJECT_VERSION_PATCH = 7,
+        .PLUGIN_DIRECTORY = "",
+    });
+    mod.addConfigHeader(de265_version);
+    mod.addConfigHeader(heif_version);
+    mod.addIncludePath(de265.path(""));
+    mod.addIncludePath(de265.path("libde265"));
+    mod.addIncludePath(heif.path("libheif"));
+    mod.addIncludePath(heif.path("libheif/api"));
+    const defs = [_][]const u8{ "-DLIBDE265_STATIC_BUILD", "-DLIBHEIF_STATIC_BUILD", "-DHAVE_LIBDE265=1", "-fno-sanitize=undefined" };
+    // posix_memalign is in each C library of a target of ztk but Windows,
+    // which has its own branch in image.cc.
+    const memalign: []const u8 = if (target.result.os.tag == .windows) "-std=c++11" else "-DHAVE_POSIX_MEMALIGN";
+    mod.addCSourceFiles(.{ .root = de265.path("libde265"), .files = &de265_sources, .flags = &(defs ++ [_][]const u8{ "-std=c++11", memalign }) });
+    if (target.result.os.tag == .windows) mod.addCSourceFile(.{ .file = de265.path("extra/win32cond.c"), .flags = &defs });
+    mod.addCSourceFiles(.{ .root = heif.path("libheif"), .files = &heif_sources, .flags = &(defs ++ [_][]const u8{"-std=c++20"}) });
+    mod.addCSourceFile(.{ .file = b.path("src/base/codecs/heif_lib.c"), .flags = &defs });
+    return lib;
+}
+
+const de265_sources = [_][]const u8{
+    "alloc_pool.cc", "bitstream.cc", "cabac.cc",        "contextmodel.cc",    "de265.cc",      "deblock.cc",
+    "decctx.cc",     "dpb.cc",       "fallback-dct.cc", "fallback-motion.cc", "fallback.cc",   "image-io.cc",
+    "image.cc",      "intrapred.cc", "md5.cc",          "motion.cc",          "nal-parser.cc", "nal.cc",
+    "pps.cc",        "quality.cc",   "refpic.cc",       "sao.cc",             "scan.cc",       "sei.cc",
+    "slice.cc",      "sps.cc",       "threads.cc",      "transform.cc",       "util.cc",       "visualize.cc",
+    "vps.cc",        "vui.cc",
+};
+
+const heif_sources = [_][]const u8{
+    "bitstream.cc",                       "box.cc",                            "error.cc",                     "context.cc",
+    "file.cc",                            "file_layout.cc",                    "image/pixelimage.cc",          "image/image_description.cc",
+    "plugin_registry.cc",                 "nclx.cc",                           "security_limits.cc",           "init.cc",
+    "logging.cc",                         "compression.cc",                    "compression_brotli.cc",        "compression_zlib.cc",
+    "common_utils.cc",                    "region.cc",                         "brands.cc",                    "id_creator.cc",
+    "text.cc",                            "mini.cc",                           "omaf_boxes.cc",                "api/libheif/heif.cc",
+    "api/libheif/heif_library.cc",        "api/libheif/heif_image.cc",         "api/libheif/heif_color.cc",    "api/libheif/heif_regions.cc",
+    "api/libheif/heif_plugin.cc",         "api/libheif/heif_properties.cc",    "api/libheif/heif_items.cc",    "api/libheif/heif_sequences.cc",
+    "api/libheif/heif_tai_timestamps.cc", "api/libheif/heif_brands.cc",        "api/libheif/heif_metadata.cc", "api/libheif/heif_aux_images.cc",
+    "api/libheif/heif_entity_groups.cc",  "api/libheif/heif_security.cc",      "api/libheif/heif_encoding.cc", "api/libheif/heif_decoding.cc",
+    "api/libheif/heif_image_handle.cc",   "api/libheif/heif_context.cc",       "api/libheif/heif_tiling.cc",   "api/libheif/heif_components.cc",
+    "api/libheif/heif_uncompressed.cc",   "api/libheif/heif_text.cc",          "api/libheif/heif_omaf.cc",     "codecs/decoder.cc",
+    "codecs/encoder.cc",                  "image-items/hevc.cc",               "codecs/hevc_boxes.cc",         "codecs/hevc_dec.cc",
+    "codecs/hevc_enc.cc",                 "image-items/avif.cc",               "codecs/avif_enc.cc",           "codecs/avif_dec.cc",
+    "codecs/avif_boxes.cc",               "image-items/jpeg.cc",               "codecs/jpeg_boxes.cc",         "codecs/jpeg_dec.cc",
+    "codecs/jpeg_enc.cc",                 "image-items/jpeg2000.cc",           "codecs/jpeg2000_dec.cc",       "codecs/jpeg2000_enc.cc",
+    "codecs/jpeg2000_boxes.cc",           "image-items/vvc.cc",                "codecs/vvc_dec.cc",            "codecs/vvc_enc.cc",
+    "codecs/vvc_boxes.cc",                "image-items/avc.cc",                "codecs/avc_boxes.cc",          "codecs/avc_dec.cc",
+    "codecs/avc_enc.cc",                  "image-items/mask_image.cc",         "image-items/image_item.cc",    "image-items/grid.cc",
+    "image-items/overlay.cc",             "image-items/iden.cc",               "image-items/tiled.cc",         "color-conversion/colorconversion.cc",
+    "color-conversion/rgb2yuv.cc",        "color-conversion/rgb2yuv_sharp.cc", "color-conversion/yuv2rgb.cc",  "color-conversion/rgb2rgb.cc",
+    "color-conversion/monochrome.cc",     "color-conversion/hdr_sdr.cc",       "color-conversion/alpha.cc",    "color-conversion/chroma_sampling.cc",
+    "color-conversion/bayer_bilinear.cc", "sequences/seq_boxes.cc",            "sequences/chunk.cc",           "sequences/track.cc",
+    "sequences/track_visual.cc",          "sequences/track_metadata.cc",       "plugins/decoder_libde265.cc",  "plugins/encoder_mask.cc",
+};
+
 const jpeg_sources = [_][]const u8{
     "jcapimin.c",            "wrapper/jcapistd-8.c",  "wrapper/jcapistd-12.c", "wrapper/jcapistd-16.c",
     "wrapper/jccoefct-8.c",  "wrapper/jccoefct-12.c", "wrapper/jccolor-8.c",   "wrapper/jccolor-12.c",
@@ -191,7 +277,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 
 /// The backends of one build of the ztk module, and the Vulkan renderer.
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
-const Config = struct { backends: []const u8, vulkan: bool, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false };
+const Config = struct { backends: []const u8, vulkan: bool, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -249,6 +335,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     // has one.
     const codecs_on = target.result.os.tag != .freestanding;
     opts.addOption(bool, "image_codecs", codecs_on);
+    const heif_on = codecs_on and cfg.heif;
+    opts.addOption(bool, "heif", heif_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
     opts.addOption([]const u8, "commit", commitOption(b));
     // The public key of the signature of the manifests of the runtimes
@@ -306,6 +394,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     if (codecs_on) {
         ztk.link_libc = true;
         ztk.linkLibrary(imageCodecs(b, target, optimize));
+        if (heif_on) if (heifCodec(b, target, optimize)) |lib| ztk.linkLibrary(lib);
     }
     // HEIC goes through ImageIO on macOS (src/base/codecs/heif_apple.zig),
     // linked through the stubs, so a build with no AppKit has it too.
@@ -489,7 +578,10 @@ pub fn build(b: *std.Build) void {
     // src/features_table.zig, and the features of ztcl, which go to the
     // ztcl dependency. It is the build of `ztk bundle --strip`.
     const drop = splitDrop(b, b.option([]const u8, "drop", "The features of ztk and ztcl to leave out, separated by commas (docs/strip.md)") orelse "");
-    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl };
+    // `-Dheif` compiles in libheif and libde265 (LGPL-3.0) for HEIC where
+    // the system has no decoder: off by default (heifCodec).
+    const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
+    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on };
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
         .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),
@@ -558,6 +650,7 @@ pub fn build(b: *std.Build) void {
         var rcfg = fullConfig(rt.result);
         rcfg.drop = drop.ztk;
         rcfg.ztcl_drop = drop.ztcl;
+        rcfg.heif = heif_on;
         const rexe = addProgram(b, rt, .ReleaseFast, rcfg, true, shaders);
         const inst = b.addInstallArtifact(rexe, .{ .dest_dir = .{ .override = .{ .custom = b.fmt("lib/ztk/runtime/{s}", .{name}) } } });
         runtimes.dependOn(&inst.step);
@@ -571,6 +664,7 @@ pub fn build(b: *std.Build) void {
         wasm_opts.addOption(bool, "vulkan", false);
         wasm_opts.addOption(bool, "wayland", false);
         wasm_opts.addOption(bool, "image_codecs", false);
+        wasm_opts.addOption(bool, "heif", false);
         wasm_opts.addOption([]const u8, "drop", drop.ztk);
         wasm_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
         wasm_opts.addOption([]const u8, "commit", "");
