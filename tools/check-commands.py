@@ -42,7 +42,7 @@ HEADINGS = ["Synopsis", "Arguments", "Return value", "Errors", "Platforms", "Exa
 INTERNAL = {"ztk::ios::_view", "ztk::wasm::utf8", "ztk::ios::Object", "ztk::ios::Container",
             "ztk::ios::Navigable", "ztk::ios::Alert", "ztk::ios::PhotoPicker", "ztk::ios::Cell", "ztk::ios::TextInput"}
 # The steps of ztk::wasm::run in src/library/wasm/host.tcl.
-INTERNAL |= {f"ztk::wasm::{n}" for n in ("boot", "Call", "color", "command", "enum", "event", "f64s", "fail",
+INTERNAL |= {f"ztk::wasm::{n}" for n in ("boot", "Call", "color", "command", "device_event", "device_grant", "enum", "event", "f64s", "fail",
                                          "put_f64s", "put_str", "start", "str", "words")}
 # The classes that the Android backend lacks: they give `bad kind`, and
 # the page of ztk::android says so.
@@ -105,7 +105,9 @@ def main():
         with tempfile.TemporaryDirectory() as work:
             for src, code in examples:
                 f = Path(work) / "example.tcl"
-                f.write_text(code + "\nupdate\nexit 0\n", encoding="utf-8")
+                # LF on each system: a CR after a backslash at the end of a
+                # line would end the line on Windows.
+                f.write_text(code + "\nupdate\nexit 0\n", encoding="utf-8", newline="\n")
                 # The examples of ztk::wasm:: run the module tests/wasm/hello.wasm.
                 cwd = ROOT / "tests" / "wasm" if src.startswith("docs/commands/wasm/") else work
                 r = subprocess.run([ztk, "--headless", str(f)], cwd=cwd, capture_output=True, text=True, timeout=60)
