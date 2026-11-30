@@ -1073,6 +1073,26 @@ pub const App = struct {
     /// Runs the stages that the dirty flags ask for, for one toplevel:
     /// style, measure and layout, the window size, paint, and draw. It
     /// returns true when it drew. With no dirty flag it does nothing.
+    /// A toplevel with no `wm geometry` gets the size that its content
+    /// requests, within its `wm minsize` and `wm maxsize`, after a layout.
+    fn fitTop(app: *App, top: *widget.Widget, wms: anytype) void {
+        if (wms.geometry != null or !layout.propagates(top)) return;
+        const m = wms.minsize;
+        const x = wms.maxsize;
+        const want: geom.Size = .{
+            .w = std.math.clamp(top.req.w, @max(m.w, 1), @max(x.w, m.w, 1)),
+            .h = std.math.clamp(top.req.h, @max(m.h, 1), @max(x.h, m.h, 1)),
+        };
+        if (want.w == wms.last_req.w and want.h == wms.last_req.h) return;
+        wms.last_req = want;
+        app.setTopSize(top, want);
+        _ = layout.run(top);
+    }
+
+    /// The most layouts in one frame for the changes of Configure and Map
+    /// bindings (`frame`).
+    const max_relayouts = 4;
+
     pub fn frame(app: *App, top: *widget.Widget) !bool {
         app.enter();
         defer app.leave();
@@ -1094,21 +1114,25 @@ pub const App = struct {
         app.stats.begin(.layout, wall.*());
         _ = layout.run(top);
         app.stats.end(.layout, wall.*());
-        if (wms.geometry == null and layout.propagates(top)) {
-            const m = wms.minsize;
-            const x = wms.maxsize;
-            const want: geom.Size = .{
-                .w = std.math.clamp(top.req.w, @max(m.w, 1), @max(x.w, m.w, 1)),
-                .h = std.math.clamp(top.req.h, @max(m.h, 1), @max(x.h, m.h, 1)),
-            };
-            if (want.w != wms.last_req.w or want.h != wms.last_req.h) {
-                wms.last_req = want;
-                app.setTopSize(top, want);
-                _ = layout.run(top);
-            }
-        }
+        app.fitTop(top, wms);
         top.dirty.style = false;
+        top.dirty.measure = false;
+        top.dirty.layout = false;
         app.reportGeometry(top);
+        // A Configure or Map binding can change the geometry, as a game
+        // that packs its panel beside or under its canvas by the shape of
+        // the window. Its change gets a layout and its own Configure in
+        // this frame; the end of the frame clears the flags, so a change
+        // left for later stays undone until another change. A binding that
+        // changes the geometry at each layout stops after a few passes.
+        var passes: u8 = 0;
+        while (top.alive() and (top.dirty.measure or top.dirty.layout) and passes < max_relayouts) : (passes += 1) {
+            _ = layout.run(top);
+            app.fitTop(top, wms);
+            top.dirty.measure = false;
+            top.dirty.layout = false;
+            app.reportGeometry(top);
+        }
         // A Configure or Map binding can delete the toplevel.
         if (!top.alive()) return false;
         if (wms.withdrawn or !top.dirty.paint) {
