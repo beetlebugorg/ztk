@@ -51,6 +51,112 @@ fn addElfShim(b: *std.Build, m: *std.Build.Module, target: std.Build.ResolvedTar
 
 /// The module `vulkan_c`: the translation of `src/render/vulkan_c.h` with the
 /// pinned Vulkan headers.
+/// The decoders of JPEG and WebP: libjpeg-turbo and libwebp from their pinned
+/// packages (build.zig.zon), compiled from source with no SIMD of their own
+/// assembly and linked statically, with the C file of ztk that calls them
+/// (src/base/codecs/decode.c). docs/references/dependencies.md has the
+/// versions and the licenses.
+fn imageCodecs(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Step.Compile {
+    const jpeg = b.dependency("libjpeg_turbo", .{});
+    const webp = b.dependency("libwebp", .{});
+    const mod = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
+    const lib = b.addLibrary(.{ .name = "ztkimage", .root_module = mod, .linkage = .static });
+    // Zig has no C headers of iOS: they come from the SDK of Xcode.
+    if (target.result.os.tag == .ios) {
+        const sdk = std.zig.system.darwin.getSdk(b.allocator, b.graph.io, &target.result) orelse
+            @panic("the image decoders of iOS need the iOS SDK of Xcode: set DEVELOPER_DIR to the Developer folder of Xcode");
+        mod.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/include" }) });
+    }
+    // Nor of Android: they come from the bionic of the NDK. With no NDK,
+    // `androidLink` fails the build with the reason.
+    if (target.result.abi.isAndroid()) {
+        if (b.graph.environ_map.get("ANDROID_NDK_HOME")) |ndk| if (ndkHost(b)) |host|
+            lib.setLibCFile(androidLibC(b, ndk, host, target.result));
+    }
+    const jconfig = b.addConfigHeader(.{ .style = .{ .cmake = jpeg.path("src/jconfig.h.in") }, .include_path = "jconfig.h" }, .{
+        .JPEG_LIB_VERSION = 62,
+        .VERSION = "3.2.1",
+        .LIBJPEG_TURBO_VERSION_NUMBER = 3002001,
+        .C_ARITH_CODING_SUPPORTED = true,
+        .D_ARITH_CODING_SUPPORTED = true,
+        .WITH_SIMD = null,
+        .RIGHT_SHIFT_IS_UNSIGNED = null,
+    });
+    const jconfigint = b.addConfigHeader(.{ .style = .{ .cmake = jpeg.path("src/jconfigint.h.in") }, .include_path = "jconfigint.h" }, .{
+        .BUILD = "ztk",
+        .HIDDEN = "__attribute__((visibility(\"hidden\")))",
+        .INLINE = "inline __attribute__((always_inline))",
+        .THREAD_LOCAL = "_Thread_local",
+        .CMAKE_PROJECT_NAME = "libjpeg-turbo",
+        .VERSION = "3.2.1",
+        .SIZE_T = target.result.ptrBitWidth() / 8,
+        .HAVE_BUILTIN_CTZL = true,
+        .HAVE_INTRIN_H = null,
+        .C_ARITH_CODING_SUPPORTED = true,
+        .D_ARITH_CODING_SUPPORTED = true,
+        .WITH_SIMD = null,
+        .SIMD_ARCHITECTURE = "NONE",
+        .WITH_SIMDE = null,
+        .WITH_PROFILE = null,
+    });
+    const jversion = b.addConfigHeader(.{ .style = .{ .cmake = jpeg.path("src/jversion.h.in") }, .include_path = "jversion.h" }, .{
+        .COPYRIGHT_YEAR = "1991-2025",
+    });
+    for ([_]*std.Build.Step.ConfigHeader{ jconfig, jconfigint, jversion }) |h| mod.addConfigHeader(h);
+    mod.addIncludePath(jpeg.path("src"));
+    mod.addCSourceFiles(.{ .root = jpeg.path("src"), .files = &jpeg_sources, .flags = &.{"-fno-sanitize=undefined"} });
+    mod.addIncludePath(webp.path(""));
+    mod.addIncludePath(webp.path("src"));
+    mod.addCSourceFiles(.{ .root = webp.path("src"), .files = &webp_sources, .flags = &.{"-fno-sanitize=undefined"} });
+    mod.addCSourceFile(.{ .file = b.path("src/base/codecs/decode.c"), .flags = &.{} });
+    return lib;
+}
+
+const jpeg_sources = [_][]const u8{
+    "jcapimin.c",            "wrapper/jcapistd-8.c",  "wrapper/jcapistd-12.c", "wrapper/jcapistd-16.c",
+    "wrapper/jccoefct-8.c",  "wrapper/jccoefct-12.c", "wrapper/jccolor-8.c",   "wrapper/jccolor-12.c",
+    "wrapper/jccolor-16.c",  "wrapper/jcdctmgr-8.c",  "wrapper/jcdctmgr-12.c", "wrapper/jcdiffct-8.c",
+    "wrapper/jcdiffct-12.c", "wrapper/jcdiffct-16.c", "jchuff.c",              "jcicc.c",
+    "jcinit.c",              "jclhuff.c",             "wrapper/jclossls-8.c",  "wrapper/jclossls-12.c",
+    "wrapper/jclossls-16.c", "wrapper/jcmainct-8.c",  "wrapper/jcmainct-12.c", "wrapper/jcmainct-16.c",
+    "jcmarker.c",            "jcmaster.c",            "jcomapi.c",             "jcparam.c",
+    "jcphuff.c",             "wrapper/jcprepct-8.c",  "wrapper/jcprepct-12.c", "wrapper/jcprepct-16.c",
+    "wrapper/jcsample-8.c",  "wrapper/jcsample-12.c", "wrapper/jcsample-16.c", "jctrans.c",
+    "jdapimin.c",            "wrapper/jdapistd-8.c",  "wrapper/jdapistd-12.c", "wrapper/jdapistd-16.c",
+    "jdatadst.c",            "jdatasrc.c",            "wrapper/jdcoefct-8.c",  "wrapper/jdcoefct-12.c",
+    "wrapper/jdcolor-8.c",   "wrapper/jdcolor-12.c",  "wrapper/jdcolor-16.c",  "wrapper/jddctmgr-8.c",
+    "wrapper/jddctmgr-12.c", "wrapper/jddiffct-8.c",  "wrapper/jddiffct-12.c", "wrapper/jddiffct-16.c",
+    "jdhuff.c",              "jdicc.c",               "jdinput.c",             "jdlhuff.c",
+    "wrapper/jdlossls-8.c",  "wrapper/jdlossls-12.c", "wrapper/jdlossls-16.c", "wrapper/jdmainct-8.c",
+    "wrapper/jdmainct-12.c", "wrapper/jdmainct-16.c", "jdmarker.c",            "jdmaster.c",
+    "wrapper/jdmerge-8.c",   "wrapper/jdmerge-12.c",  "jdphuff.c",             "wrapper/jdpostct-8.c",
+    "wrapper/jdpostct-12.c", "wrapper/jdpostct-16.c", "wrapper/jdsample-8.c",  "wrapper/jdsample-12.c",
+    "wrapper/jdsample-16.c", "jdtrans.c",             "jerror.c",              "jfdctflt.c",
+    "wrapper/jfdctfst-8.c",  "wrapper/jfdctfst-12.c", "wrapper/jfdctint-8.c",  "wrapper/jfdctint-12.c",
+    "wrapper/jidctflt-8.c",  "wrapper/jidctflt-12.c", "wrapper/jidctfst-8.c",  "wrapper/jidctfst-12.c",
+    "wrapper/jidctint-8.c",  "wrapper/jidctint-12.c", "wrapper/jidctred-8.c",  "wrapper/jidctred-12.c",
+    "jmemmgr.c",             "jmemnobs.c",            "jpeg_nbits.c",          "wrapper/jquant1-8.c",
+    "wrapper/jquant1-12.c",  "wrapper/jquant2-8.c",   "wrapper/jquant2-12.c",  "wrapper/jutils-8.c",
+    "wrapper/jutils-12.c",   "wrapper/jutils-16.c",   "jaricom.c",             "jcarith.c",
+    "jdarith.c",
+};
+
+/// The decoder of libwebp, with the SIMD files of each CPU. A SIMD file
+/// for another CPU compiles to an empty object.
+const webp_sources = [_][]const u8{
+    "dec/alpha_dec.c",       "dec/buffer_dec.c",         "dec/frame_dec.c",                "dec/idec_dec.c",
+    "dec/io_dec.c",          "dec/quant_dec.c",          "dec/tree_dec.c",                 "dec/vp8_dec.c",
+    "dec/vp8l_dec.c",        "dec/webp_dec.c",           "dsp/alpha_processing.c",         "dsp/cpu.c",
+    "dsp/dec.c",             "dsp/dec_clip_tables.c",    "dsp/filters.c",                  "dsp/lossless.c",
+    "dsp/rescaler.c",        "dsp/upsampling.c",         "dsp/yuv.c",                      "dsp/alpha_processing_sse2.c",
+    "dsp/dec_sse2.c",        "dsp/filters_sse2.c",       "dsp/lossless_sse2.c",            "dsp/rescaler_sse2.c",
+    "dsp/upsampling_sse2.c", "dsp/yuv_sse2.c",           "dsp/alpha_processing_neon.c",    "dsp/dec_neon.c",
+    "dsp/filters_neon.c",    "dsp/lossless_neon.c",      "dsp/rescaler_neon.c",            "dsp/upsampling_neon.c",
+    "dsp/yuv_neon.c",        "utils/bit_reader_utils.c", "utils/color_cache_utils.c",      "utils/filters_utils.c",
+    "utils/huffman_utils.c", "utils/palette.c",          "utils/quant_levels_dec_utils.c", "utils/rescaler_utils.c",
+    "utils/random_utils.c",  "utils/thread_utils.c",     "utils/utils.c",
+};
+
 fn vulkanC(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     const tc = b.addTranslateC(.{ .root_source_file = b.path("src/render/vulkan_c.h"), .target = target, .optimize = optimize });
     tc.addIncludePath(b.dependency("vulkan_headers", .{}).path("include"));
@@ -113,6 +219,10 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     opts.addOption(bool, "uikit", uikit_on);
     const android_on = target.result.abi.isAndroid() and std.mem.indexOf(u8, cfg.backends, "android") != null;
     opts.addOption(bool, "android", android_on);
+    // The decoders of JPEG and WebP need a C library: each native target
+    // has one.
+    const codecs_on = target.result.os.tag != .freestanding;
+    opts.addOption(bool, "image_codecs", codecs_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
     opts.addOption([]const u8, "commit", commitOption(b));
 
@@ -162,6 +272,10 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         ztk.link_libc = true;
         ztk.linkSystemLibrary("objc", .{});
         for ([_][]const u8{ "Foundation", "CoreFoundation", "UIKit", "PhotosUI", "UniformTypeIdentifiers", "Metal", "QuartzCore", "CoreGraphics" }) |f| ztk.linkFramework(f, .{});
+    }
+    if (codecs_on) {
+        ztk.link_libc = true;
+        ztk.linkLibrary(imageCodecs(b, target, optimize));
     }
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
@@ -418,6 +532,7 @@ pub fn build(b: *std.Build) void {
         wasm_opts.addOption([]const u8, "repo_root", ".");
         wasm_opts.addOption(bool, "vulkan", false);
         wasm_opts.addOption(bool, "wayland", false);
+        wasm_opts.addOption(bool, "image_codecs", false);
         wasm_opts.addOption([]const u8, "drop", drop.ztk);
         wasm_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
         wasm_opts.addOption([]const u8, "commit", "");
@@ -516,9 +631,27 @@ fn androidLink(b: *std.Build, c: *std.Build.Step.Compile) void {
         c.step.dependOn(&b.addFail("the NDK has no toolchain for this host").step);
         return;
     };
+    const crt = androidCrt(b, ndk, host, t);
+    c.setLibCFile(androidLibC(b, ndk, host, t));
+    // libandroid.so and liblog.so of the system, as inputs of the link:
+    // LLD on Windows finds no `-l:` with a full path.
+    c.root_module.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ crt, "libandroid.so" }) });
+    c.root_module.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ crt, "liblog.so" }) });
+}
+
+/// The folder of the C runtime of the NDK for the target and its API level.
+fn androidCrt(b: *std.Build, ndk: []const u8, host: []const u8, t: std.Target) []const u8 {
     const triple = b.fmt("{s}-linux-android", .{@tagName(t.cpu.arch)});
     const sysroot = b.pathJoin(&.{ ndk, "toolchains", "llvm", "prebuilt", host, "sysroot" });
-    const crt = b.pathJoin(&.{ sysroot, "usr", "lib", triple, b.fmt("{d}", .{t.os.version_range.linux.android}) });
+    return b.pathJoin(&.{ sysroot, "usr", "lib", triple, b.fmt("{d}", .{t.os.version_range.linux.android}) });
+}
+
+/// The libc file of the bionic of the NDK for the target: the headers and
+/// the C runtime of the sysroot.
+fn androidLibC(b: *std.Build, ndk: []const u8, host: []const u8, t: std.Target) std.Build.LazyPath {
+    const triple = b.fmt("{s}-linux-android", .{@tagName(t.cpu.arch)});
+    const sysroot = b.pathJoin(&.{ ndk, "toolchains", "llvm", "prebuilt", host, "sysroot" });
+    const crt = androidCrt(b, ndk, host, t);
     // Zig 0.17 wants each key in the file, and a cc_dir for Linux.
     const text = b.fmt(
         \\include_dir={s}
@@ -530,11 +663,7 @@ fn androidLink(b: *std.Build, c: *std.Build.Step.Compile) void {
         \\darwin_sdk_dir=
         \\
     , .{ b.pathJoin(&.{ sysroot, "usr", "include" }), b.pathJoin(&.{ sysroot, "usr", "include", triple }), crt, crt });
-    c.setLibCFile(b.addWriteFiles().add("android-libc.txt", text));
-    // libandroid.so and liblog.so of the system, as inputs of the link:
-    // LLD on Windows finds no `-l:` with a full path.
-    c.root_module.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ crt, "libandroid.so" }) });
-    c.root_module.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ crt, "liblog.so" }) });
+    return b.addWriteFiles().add("android-libc.txt", text);
 }
 
 /// The value of `-Dcommit`. The build declares the option one time, and

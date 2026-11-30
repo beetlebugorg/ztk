@@ -20,7 +20,7 @@ ztk::ios::photos ?-limit COUNT? ?-filter images|videos|any? ?-format png|origina
 |---|---|---|---|
 | `-limit` | count | `1` | The most items that the user can pick. `0` is no limit. |
 | `-filter` | `images`, `videos`, `any` | `images` | The kind of items that the picker shows. |
-| `-format` | `png`, `original` | `png` | The files of the photos. `png` writes each photo as PNG, which `image create photo` reads. `original` copies the file of iOS, such as a JPEG, for an upload or a copy with no change. |
+| `-format` | `png`, `original` | `png` | The files of the photos. `png` writes each photo as PNG. `original` copies the file of iOS, a JPEG in place of a HEIC photo: a smaller file with the data of the camera. `image create photo` reads both. |
 | `-command` | script | empty | Runs at the global level when the picker closes, with the list of the paths of the picked files appended. The list is empty when the user cancels. |
 | `invoke ?PATH ...?` | method | | Closes the picker as a pick of the files `PATH` does, or as Cancel does with no path. The files go through the same copy. |
 | `destroy` | method | | Closes the picker. `-command` does not run. |
@@ -29,7 +29,7 @@ The picker runs in a process of iOS and shows the whole photo library, so the ap
 
 When the user picks, the picker closes, and iOS gives the data of each item. The app writes each item into the folder `ztk-photos` of the app data, with a new name, then runs `-command` and destroys the object:
 
-- With `-format png`, a photo is a PNG file. `image create photo` of ztk reads PNG, GIF, and PPM, as Tk does, and no JPEG.
+- With `-format png`, a photo is a PNG file.
 - With `-format original`, a photo is a copy of its file, with its extension. The picker asks iOS for JPEG in place of HEIC.
 - A video is a copy of its file.
 
