@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const objc = @import("../sys/objc.zig");
+const nsapp = @import("macos/nsapp.zig");
 const plat = @import("platform.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
@@ -26,14 +27,6 @@ const NSRect = extern struct { origin: NSPoint, size: NSSize };
 const request_critical: isize = 0;
 const request_informational: isize = 10;
 
-fn call(comptime Fn: type, target: anytype, selector: [*:0]const u8, args: anytype) @typeInfo(Fn).@"fn".return_type.? {
-    return objc.call(Fn, target, selector, args);
-}
-
-fn nsApp() Id {
-    return call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication").?, "sharedApplication", .{});
-}
-
 pub const Dock = struct {
     /// The content view of the tile while a progress bar shows, and its bar.
     view: ?Id = null,
@@ -42,7 +35,7 @@ pub const Dock = struct {
     request: ?isize = null,
 
     fn tile() Id {
-        return call(fn (Id, Sel) callconv(.c) Id, nsApp(), "dockTile", .{});
+        return objc.call(fn (Id, Sel) callconv(.c) Id, nsapp.get(), "dockTile", .{});
     }
 
     pub fn deinit(d: *Dock) void {
@@ -55,11 +48,11 @@ pub const Dock = struct {
         defer pool.pop();
         const s = objc.nsString(text);
         defer objc.release(s);
-        call(fn (Id, Sel, ?Id) callconv(.c) void, tile(), "setBadgeLabel:", .{if (text.len > 0) s else null});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, tile(), "setBadgeLabel:", .{if (text.len > 0) s else null});
     }
 
     pub fn badge(_: *Dock) []const u8 {
-        const s = call(fn (Id, Sel) callconv(.c) ?Id, tile(), "badgeLabel", .{}) orelse return "";
+        const s = objc.call(fn (Id, Sel) callconv(.c) ?Id, tile(), "badgeLabel", .{}) orelse return "";
         return objc.utf8(s);
     }
 
@@ -69,40 +62,40 @@ pub const Dock = struct {
         const t = tile();
         const v = value orelse {
             if (d.view) |view| {
-                call(fn (Id, Sel, ?Id) callconv(.c) void, t, "setContentView:", .{null});
+                objc.call(fn (Id, Sel, ?Id) callconv(.c) void, t, "setContentView:", .{null});
                 objc.release(view);
                 objc.release(d.bar.?);
                 d.view = null;
                 d.bar = null;
-                call(fn (Id, Sel) callconv(.c) void, t, "display", .{});
+                objc.call(fn (Id, Sel) callconv(.c) void, t, "display", .{});
             }
             return;
         };
         if (d.view == null) d.makeView(t);
-        call(fn (Id, Sel, bool) callconv(.c) void, d.bar.?, "setIndeterminate:", .{indeterminate});
-        call(fn (Id, Sel, f64) callconv(.c) void, d.bar.?, "setDoubleValue:", .{@as(f64, v)});
-        call(fn (Id, Sel) callconv(.c) void, t, "display", .{});
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, d.bar.?, "setIndeterminate:", .{indeterminate});
+        objc.call(fn (Id, Sel, f64) callconv(.c) void, d.bar.?, "setDoubleValue:", .{@as(f64, v)});
+        objc.call(fn (Id, Sel) callconv(.c) void, t, "display", .{});
     }
 
     fn makeView(d: *Dock, t: Id) void {
-        const size = call(fn (Id, Sel) callconv(.c) NSSize, t, "size", .{});
+        const size = objc.call(fn (Id, Sel) callconv(.c) NSSize, t, "size", .{});
         const frame: NSRect = .{ .origin = .{ .x = 0, .y = 0 }, .size = size };
-        const image_view0 = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSImageView").?, "alloc", .{});
-        const view = call(fn (Id, Sel, NSRect) callconv(.c) Id, image_view0, "initWithFrame:", .{frame});
-        if (call(fn (Id, Sel) callconv(.c) ?Id, nsApp(), "applicationIconImage", .{})) |icon|
-            call(fn (Id, Sel, Id) callconv(.c) void, view, "setImage:", .{icon});
+        const image_view0 = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSImageView").?, "alloc", .{});
+        const view = objc.call(fn (Id, Sel, NSRect) callconv(.c) Id, image_view0, "initWithFrame:", .{frame});
+        if (objc.call(fn (Id, Sel) callconv(.c) ?Id, nsapp.get(), "applicationIconImage", .{})) |icon|
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, view, "setImage:", .{icon});
         // A bar along the bottom of the tile, a sixth of its height.
         const h = size.h / 6;
         const bar_frame: NSRect = .{ .origin = .{ .x = size.w * 0.1, .y = h * 0.5 }, .size = .{ .w = size.w * 0.8, .h = h } };
-        const bar0 = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSProgressIndicator").?, "alloc", .{});
-        const bar = call(fn (Id, Sel, NSRect) callconv(.c) Id, bar0, "initWithFrame:", .{bar_frame});
+        const bar0 = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSProgressIndicator").?, "alloc", .{});
+        const bar = objc.call(fn (Id, Sel, NSRect) callconv(.c) Id, bar0, "initWithFrame:", .{bar_frame});
         // NSProgressIndicatorStyleBar is 0.
-        call(fn (Id, Sel, usize) callconv(.c) void, bar, "setStyle:", .{0});
-        call(fn (Id, Sel, bool) callconv(.c) void, bar, "setIndeterminate:", .{false});
-        call(fn (Id, Sel, f64) callconv(.c) void, bar, "setMinValue:", .{0});
-        call(fn (Id, Sel, f64) callconv(.c) void, bar, "setMaxValue:", .{1});
-        call(fn (Id, Sel, Id) callconv(.c) void, view, "addSubview:", .{bar});
-        call(fn (Id, Sel, ?Id) callconv(.c) void, t, "setContentView:", .{view});
+        objc.call(fn (Id, Sel, usize) callconv(.c) void, bar, "setStyle:", .{0});
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, bar, "setIndeterminate:", .{false});
+        objc.call(fn (Id, Sel, f64) callconv(.c) void, bar, "setMinValue:", .{0});
+        objc.call(fn (Id, Sel, f64) callconv(.c) void, bar, "setMaxValue:", .{1});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, view, "addSubview:", .{bar});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, t, "setContentView:", .{view});
         d.view = view;
         d.bar = bar;
     }
@@ -120,17 +113,17 @@ pub const Dock = struct {
 
     fn cancel(d: *Dock) void {
         if (d.request) |r| {
-            call(fn (Id, Sel, isize) callconv(.c) void, nsApp(), "cancelUserAttentionRequest:", .{r});
+            objc.call(fn (Id, Sel, isize) callconv(.c) void, nsapp.get(), "cancelUserAttentionRequest:", .{r});
             d.request = null;
         }
     }
 
     pub fn setAttention(d: *Dock, critical: bool) void {
-        const app = nsApp();
+        const app = nsapp.get();
         d.cancel();
         const kind: isize = if (critical) request_critical else request_informational;
         // The answer is 0 while the app is active: macOS makes no request then.
-        const r = call(fn (Id, Sel, isize) callconv(.c) isize, app, "requestUserAttention:", .{kind});
+        const r = objc.call(fn (Id, Sel, isize) callconv(.c) isize, app, "requestUserAttention:", .{kind});
         if (r != 0) d.request = r;
     }
 };

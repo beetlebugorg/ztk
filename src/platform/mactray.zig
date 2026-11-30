@@ -59,24 +59,24 @@ pub const Trays = struct {
     pub fn create(tr: *Trays, owner: *anyopaque, icon: plat.TrayIcon, template: bool, tooltip: []const u8) plat.TrayId {
         const pool = objc.Pool.push();
         defer pool.pop();
-        const bar = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSStatusBar").?, "systemStatusBar", .{});
+        const bar = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSStatusBar").?, "systemStatusBar", .{});
         // NSVariableStatusItemLength is -1.
-        const item = call(fn (Id, Sel, f64) callconv(.c) Id, bar, "statusItemWithLength:", .{-1});
-        _ = call(fn (Id, Sel) callconv(.c) Id, item, "retain", .{});
+        const item = objc.call(fn (Id, Sel, f64) callconv(.c) Id, bar, "statusItemWithLength:", .{-1});
+        _ = objc.call(fn (Id, Sel) callconv(.c) Id, item, "retain", .{});
         const id = tr.next;
         tr.recs.append(tr.gpa, .{ .id = id, .item = item, .owner = owner }) catch {
-            call(fn (Id, Sel, Id) callconv(.c) void, bar, "removeStatusItem:", .{item});
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, bar, "removeStatusItem:", .{item});
             objc.release(item);
             return 0;
         };
         tr.next +%= 1;
         if (tr.next == 0) tr.next = 1;
         const button = buttonOf(item);
-        call(fn (Id, Sel, ?Id) callconv(.c) void, button, "setTarget:", .{tr.target});
-        call(fn (Id, Sel, ?Sel) callconv(.c) void, button, "setAction:", .{objc.sel("ztkTray:")});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, button, "setTarget:", .{tr.target});
+        objc.call(fn (Id, Sel, ?Sel) callconv(.c) void, button, "setAction:", .{objc.sel("ztkTray:")});
         // NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp.
-        _ = call(fn (Id, Sel, u64) callconv(.c) isize, button, "sendActionOn:", .{(1 << 2) | (1 << 4)});
-        call(fn (Id, Sel, isize) callconv(.c) void, button, "setTag:", .{@as(isize, id)});
+        _ = objc.call(fn (Id, Sel, u64) callconv(.c) isize, button, "sendActionOn:", .{(1 << 2) | (1 << 4)});
+        objc.call(fn (Id, Sel, isize) callconv(.c) void, button, "setTag:", .{@as(isize, id)});
         tr.set(id, icon, template, tooltip, null);
         return id;
     }
@@ -90,19 +90,19 @@ pub const Trays = struct {
         const button = buttonOf(rec.item);
         const image = imageOf(icon);
         defer if (image) |x| objc.release(x);
-        if (image) |x| call(fn (Id, Sel, bool) callconv(.c) void, x, "setTemplate:", .{template});
-        call(fn (Id, Sel, ?Id) callconv(.c) void, button, "setImage:", .{image orelse appIcon()});
+        if (image) |x| objc.call(fn (Id, Sel, bool) callconv(.c) void, x, "setTemplate:", .{template});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, button, "setImage:", .{image orelse appIcon()});
         const tip = objc.nsString(tooltip);
         defer objc.release(tip);
-        call(fn (Id, Sel, ?Id) callconv(.c) void, button, "setToolTip:", .{if (tooltip.len > 0) tip else null});
-        call(fn (Id, Sel, ?Id) callconv(.c) void, rec.item, "setMenu:", .{menu});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, button, "setToolTip:", .{if (tooltip.len > 0) tip else null});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, rec.item, "setMenu:", .{menu});
     }
 
     pub fn drop(tr: *Trays, id: plat.TrayId) void {
         for (tr.recs.items, 0..) |r, i| if (r.id == id) {
-            const bar = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSStatusBar").?, "systemStatusBar", .{});
-            call(fn (Id, Sel, ?Id) callconv(.c) void, r.item, "setMenu:", .{null});
-            call(fn (Id, Sel, Id) callconv(.c) void, bar, "removeStatusItem:", .{r.item});
+            const bar = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSStatusBar").?, "systemStatusBar", .{});
+            objc.call(fn (Id, Sel, ?Id) callconv(.c) void, r.item, "setMenu:", .{null});
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, bar, "removeStatusItem:", .{r.item});
             objc.release(r.item);
             _ = tr.recs.orderedRemove(i);
             return;
@@ -124,7 +124,7 @@ pub const Trays = struct {
 
     fn onClick(target: Id, _: Sel, button: Id) callconv(.c) void {
         const tr: *Trays = @ptrCast(@alignCast(objc.getData(target) orelse return));
-        const id: plat.TrayId = @intCast(call(fn (Id, Sel) callconv(.c) isize, button, "tag", .{}));
+        const id: plat.TrayId = @intCast(objc.call(fn (Id, Sel) callconv(.c) isize, button, "tag", .{}));
         const rec = tr.find(id) orelse return;
         tr.sink.action(tr.sink.ctx, rec.owner, id, actionOf(currentEvent()));
     }
@@ -141,37 +141,33 @@ pub const Trays = struct {
 /// Control, `double` for a second click, else `click`.
 fn actionOf(ev: ?Id) event.TrayAction {
     const e = ev orelse return .click;
-    const typ = call(fn (Id, Sel) callconv(.c) usize, e, "type", .{});
+    const typ = objc.call(fn (Id, Sel) callconv(.c) usize, e, "type", .{});
     // NSEventTypeRightMouseDown and Up are 3 and 4.
     if (typ == 3 or typ == 4) return .menu;
-    const flags = call(fn (Id, Sel) callconv(.c) u64, e, "modifierFlags", .{});
+    const flags = objc.call(fn (Id, Sel) callconv(.c) u64, e, "modifierFlags", .{});
     if (flags & (1 << 18) != 0) return .menu;
     // A mouse event: NSEventTypeLeftMouseDown and Up are 1 and 2.
     if (typ == 1 or typ == 2) {
-        if (call(fn (Id, Sel) callconv(.c) isize, e, "clickCount", .{}) == 2) return .double;
+        if (objc.call(fn (Id, Sel) callconv(.c) isize, e, "clickCount", .{}) == 2) return .double;
     }
     return .click;
 }
 
-fn call(comptime Fn: type, target: anytype, selector: [*:0]const u8, args: anytype) @typeInfo(Fn).@"fn".return_type.? {
-    return objc.call(Fn, target, selector, args);
-}
-
 fn currentEvent() ?Id {
-    const app = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication").?, "sharedApplication", .{});
-    return call(fn (Id, Sel) callconv(.c) ?Id, app, "currentEvent", .{});
+    const app = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication").?, "sharedApplication", .{});
+    return objc.call(fn (Id, Sel) callconv(.c) ?Id, app, "currentEvent", .{});
 }
 
 fn buttonOf(item: Id) Id {
-    return call(fn (Id, Sel) callconv(.c) Id, item, "button", .{});
+    return objc.call(fn (Id, Sel) callconv(.c) Id, item, "button", .{});
 }
 
 fn appIcon() ?Id {
-    const app = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication").?, "sharedApplication", .{});
-    const src = call(fn (Id, Sel) callconv(.c) ?Id, app, "applicationIconImage", .{}) orelse return null;
-    const copy = call(fn (Id, Sel) callconv(.c) Id, src, "copy", .{});
-    const autoreleased = call(fn (Id, Sel) callconv(.c) Id, copy, "autorelease", .{});
-    call(fn (Id, Sel, NSSize) callconv(.c) void, autoreleased, "setSize:", .{NSSize{ .w = icon_points, .h = icon_points }});
+    const app = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication").?, "sharedApplication", .{});
+    const src = objc.call(fn (Id, Sel) callconv(.c) ?Id, app, "applicationIconImage", .{}) orelse return null;
+    const copy = objc.call(fn (Id, Sel) callconv(.c) Id, src, "copy", .{});
+    const autoreleased = objc.call(fn (Id, Sel) callconv(.c) Id, copy, "autorelease", .{});
+    objc.call(fn (Id, Sel, NSSize) callconv(.c) void, autoreleased, "setSize:", .{NSSize{ .w = icon_points, .h = icon_points }});
     return autoreleased;
 }
 
@@ -186,9 +182,9 @@ pub fn pointSize(width: u32, height: u32) NSSize {
 fn imageOf(icon: plat.TrayIcon) ?Id {
     const rep = repOf(icon) orelse return null;
     defer objc.release(rep);
-    const img0 = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSImage").?, "alloc", .{});
-    const img = call(fn (Id, Sel, NSSize) callconv(.c) Id, img0, "initWithSize:", .{pointSize(icon.width, icon.height)});
-    call(fn (Id, Sel, Id) callconv(.c) void, img, "addRepresentation:", .{rep});
+    const img0 = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSImage").?, "alloc", .{});
+    const img = objc.call(fn (Id, Sel, NSSize) callconv(.c) Id, img0, "initWithSize:", .{pointSize(icon.width, icon.height)});
+    objc.call(fn (Id, Sel, Id) callconv(.c) void, img, "addRepresentation:", .{rep});
     return img;
 }
 
@@ -198,14 +194,14 @@ pub fn dockImageOf(icons: []const plat.TrayIcon) ?Id {
     var side: u32 = 0;
     for (icons) |i| side = @max(side, @max(i.width, i.height));
     if (side == 0) return null;
-    const img0 = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSImage").?, "alloc", .{});
+    const img0 = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSImage").?, "alloc", .{});
     const s: f64 = @floatFromInt(side);
-    const img = call(fn (Id, Sel, NSSize) callconv(.c) Id, img0, "initWithSize:", .{NSSize{ .w = s, .h = s }});
+    const img = objc.call(fn (Id, Sel, NSSize) callconv(.c) Id, img0, "initWithSize:", .{NSSize{ .w = s, .h = s }});
     var any = false;
     for (icons) |icon| {
         const rep = repOf(icon) orelse continue;
         defer objc.release(rep);
-        call(fn (Id, Sel, Id) callconv(.c) void, img, "addRepresentation:", .{rep});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, img, "addRepresentation:", .{rep});
         any = true;
     }
     if (!any) {
@@ -220,19 +216,19 @@ fn repOf(icon: plat.TrayIcon) ?Id {
     if (icon.width == 0 or icon.height == 0 or icon.pixels.len < @as(usize, icon.width) * icon.height * 4) return null;
     const NSDeviceRGBColorSpace = objc.nsString("NSDeviceRGBColorSpace");
     defer objc.release(NSDeviceRGBColorSpace);
-    const rep0 = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSBitmapImageRep").?, "alloc", .{});
+    const rep0 = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSBitmapImageRep").?, "alloc", .{});
     // NSBitmapFormatAlphaNonpremultiplied is 1 << 1.
-    const rep = call(
+    const rep = objc.call(
         fn (Id, Sel, ?*anyopaque, isize, isize, isize, isize, bool, bool, Id, usize, isize, isize) callconv(.c) ?Id,
         rep0,
         "initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:",
         .{ null, @as(isize, icon.width), @as(isize, icon.height), 8, 4, true, false, NSDeviceRGBColorSpace, 1 << 1, @as(isize, icon.width) * 4, 32 },
     ) orelse return null;
     defer objc.release(rep);
-    const data = call(fn (Id, Sel) callconv(.c) ?[*]u8, rep, "bitmapData", .{}) orelse return null;
+    const data = objc.call(fn (Id, Sel) callconv(.c) ?[*]u8, rep, "bitmapData", .{}) orelse return null;
     const n = @as(usize, icon.width) * icon.height * 4;
     @memcpy(data[0..n], icon.pixels[0..n]);
-    return call(fn (Id, Sel) callconv(.c) Id, rep, "retain", .{});
+    return objc.call(fn (Id, Sel) callconv(.c) Id, rep, "retain", .{});
 }
 
 const t = std.testing;
@@ -261,8 +257,8 @@ test "mactray: the Dock image has a representation for each photo" {
     var small: [16 * 16 * 4]u8 = @splat(255);
     const img = dockImageOf(&.{ .{ .width = 16, .height = 16, .pixels = &small }, .{ .width = 32, .height = 32, .pixels = &big } }).?;
     defer objc.release(img);
-    const reps = call(fn (Id, Sel) callconv(.c) Id, img, "representations", .{});
-    try t.expectEqual(@as(usize, 2), call(fn (Id, Sel) callconv(.c) usize, reps, "count", .{}));
-    try t.expectEqual(@as(f64, 32), call(fn (Id, Sel) callconv(.c) NSSize, img, "size", .{}).w);
+    const reps = objc.call(fn (Id, Sel) callconv(.c) Id, img, "representations", .{});
+    try t.expectEqual(@as(usize, 2), objc.call(fn (Id, Sel) callconv(.c) usize, reps, "count", .{}));
+    try t.expectEqual(@as(f64, 32), objc.call(fn (Id, Sel) callconv(.c) NSSize, img, "size", .{}).w);
     try t.expect(dockImageOf(&.{.{ .width = 0, .height = 0, .pixels = "" }}) == null);
 }

@@ -70,18 +70,6 @@ var blocks_made = false;
 /// The wait of the message box that shows.
 var current: ?*Wait = null;
 
-fn label(b: Button) []const u8 {
-    return switch (b) {
-        .abort => "Abort",
-        .retry => "Retry",
-        .ignore => "Ignore",
-        .ok => "OK",
-        .cancel => "Cancel",
-        .no => "No",
-        .yes => "Yes",
-    };
-}
-
 fn buttonsOf(b: plat.MessageBox.Buttons) []const Button {
     return switch (b) {
         .ok => &.{.ok},
@@ -115,7 +103,7 @@ pub fn messageBox(window: Id, opts: *const plat.MessageBox) ?Button {
     defer current = outer;
     const buttons = buttonsOf(opts.buttons);
     for (buttons) |b| {
-        const name = objc.nsString(label(b));
+        const name = objc.nsString(b.label());
         defer objc.release(name);
         // UIAlertActionStyle: default 0, cancel 1.
         const style: isize = if (b == .cancel) 1 else 0;

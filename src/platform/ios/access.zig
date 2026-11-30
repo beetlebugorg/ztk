@@ -29,6 +29,7 @@
 const std = @import("std");
 const objc = @import("../../sys/objc.zig");
 const plat = @import("../platform.zig");
+const shared = @import("../apple/access.zig");
 
 const Id = objc.Id;
 const Class = objc.Class;
@@ -64,10 +65,6 @@ const CGRect = extern struct { x: f64, y: f64, w: f64, h: f64 };
 /// view into the id.
 var cache: std.AutoHashMapUnmanaged(u64, Id) = .empty;
 
-fn keyOf(view: Id, id: u64) u64 {
-    return id ^ (@as(u64, @intFromPtr(view)) *% 0x9e3779b97f4a7c15);
-}
-
 /// The traits of UIKit for a role of `a11y.zig`.
 fn traits(n: plat.AccessNode) u64 {
     var t: u64 = 0;
@@ -81,14 +78,6 @@ fn traits(n: plat.AccessNode) u64 {
     if (eql(r, "tab") and n.selected) t |= UIAccessibilityTraitSelected;
     if (n.disabled) t |= UIAccessibilityTraitNotEnabled;
     return t;
-}
-
-/// True for a node that is an element: no window, and no group with no
-/// name.
-fn isElement(n: plat.AccessNode) bool {
-    if (n.parent == null) return false;
-    if (eql(n.role, "group") or eql(n.role, "window")) return n.name.len > 0;
-    return true;
 }
 
 fn eql(a: []const u8, b: []const u8) bool {
@@ -113,8 +102,8 @@ pub fn elements(view: Id) ?Id {
     var live: std.AutoHashMapUnmanaged(u64, void) = .empty;
     defer live.deinit(c.gpa);
     for (nodes.items) |n| {
-        if (!isElement(n)) continue;
-        const key = keyOf(view, n.id);
+        if (!shared.isElement(n)) continue;
+        const key = shared.keyOf(view, n.id);
         live.put(c.gpa, key, {}) catch {};
         const e = element(view, key, n.id, c.gpa) orelse continue;
         update(e, c, n);
@@ -209,7 +198,7 @@ fn activate(view: Id, id: usize) bool {
 /// VoiceOver follows the keyboard focus to the node `id`.
 pub fn focus(view: Id, id: u64) void {
     if (!UIAccessibilityIsVoiceOverRunning()) return;
-    const e = cache.get(keyOf(view, id)) orelse return;
+    const e = cache.get(shared.keyOf(view, id)) orelse return;
     UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, e);
 }
 

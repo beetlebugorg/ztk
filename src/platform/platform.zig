@@ -244,7 +244,29 @@ pub const MessageBox = struct {
 
     pub const Icon = enum { @"error", info, question, warning };
     pub const Buttons = enum { abortretryignore, ok, okcancel, retrycancel, yesno, yesnocancel };
-    pub const Button = enum { abort, retry, ignore, ok, cancel, no, yes };
+    pub const Button = enum {
+        abort,
+        retry,
+        ignore,
+        ok,
+        cancel,
+        no,
+        yes,
+
+        /// The title of the button in English, for the message boxes
+        /// of macOS and iOS.
+        pub fn label(b: Button) []const u8 {
+            return switch (b) {
+                .abort => "Abort",
+                .retry => "Retry",
+                .ignore => "Ignore",
+                .ok => "OK",
+                .cancel => "Cancel",
+                .no => "No",
+                .yes => "Yes",
+            };
+        }
+    };
 };
 
 /// A task of the jump list of the app on Windows (`ztk::win::jumplist`):
