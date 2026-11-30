@@ -38,7 +38,7 @@ The target comes from the ABI of the device (`arm64-v8a` or `x86_64`), and its r
 
 ## See the log
 
-`puts` and the errors of the script go to the log of the system with the tag `ztk`. `ztk --android` shows it. For an app that you installed with `adb install`:
+`puts` and the errors of the script go to the log of the system with the tag `ztk`. `ztk --android` shows it. An error of the script ends the app, as `exit 1` does, and `ztk --android` then prints the log and ends with the status 1. For an app that you installed with `adb install`:
 
 ```sh
 adb logcat -s ztk

@@ -208,7 +208,15 @@ fn appThread(s: *Android) void {
         s.detach();
         if (s.activity) |act| a.ANativeActivity_finish(act);
     }
-    run(s) catch |e| logText(a.ANDROID_LOG_ERROR, @errorName(e));
+    run(s) catch |e| {
+        // An error of the script, or of the start of the app, ends the
+        // process as `exit 1` of the script does: after the error in the
+        // log, the activity finishes and `_exit` skips the destructors of
+        // libc that abort on a destroyed mutex (`onExit`).
+        if (e != error.Reported) logText(a.ANDROID_LOG_ERROR, @errorName(e));
+        s.detach();
+        onExit(1);
+    };
 }
 
 fn run(s: *Android) !void {
@@ -255,7 +263,10 @@ fn run(s: *Android) !void {
     app.run() catch |e| return report(&it, e);
 }
 
-fn report(it: *ztcl.Interp, e: anyerror) void {
+/// Writes the error of the script to the log, and gives `error.Reported`
+/// so the app ends with the status 1.
+fn report(it: *ztcl.Interp, e: anyerror) error{Reported} {
     const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
     logText(a.ANDROID_LOG_ERROR, msg);
+    return error.Reported;
 }
