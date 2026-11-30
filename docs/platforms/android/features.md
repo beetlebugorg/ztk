@@ -101,6 +101,8 @@ With `--allow sensors`, `ztcl::motion` reads the sensors of the NDK, which need 
 
 With `--allow location`, `ztcl::location` reads the `LocationManager`. `request`, and a `get` or a `watch` before the first answer, show the dialog of the system through `org.ztk.Permit`, a translucent activity of the APK. Android does not say whether the user answered before, so the app keeps that in its preferences: `status` gives `undetermined` until the first request, and `denied` after a no. `-accuracy best` reads the GPS first, `balanced` the fused provider, and `low` the network, and each falls back to another provider that is on.
 
+With `--allow audio`, `ztcl::audio` plays sounds with a `MediaPlayer`, which decodes WAV, MP3, AAC, Ogg, and the other formats of Android. It needs no permission. The session `solo` holds the audio focus, so other apps stop or lower their audio; `ambient` and `playback` give it back, since an app on Android has no silent switch to follow.
+
 ## The games of the Toys page
 
 The three games of the [Games](../../toys.md) page run on a phone through a host script ([An example: the games](../phones.md#an-example-the-games-of-the-toys-page)):
