@@ -20,7 +20,10 @@
 # events, in portrait, in landscape, and on the whole screen, and checks
 # the picker of the Toys page and the playground on the same phones.
 # The site build also must show no comment of the Markdown as text, and
-# the forced dark theme must give a dark page on a light system.
+# the forced dark theme must give a dark page on a light system. Each page
+# must use the font Inter with no failed request to the site, and the
+# preview of the playground must show the whole window of each example
+# (tests/pages.mjs).
 # Use: tests/site.sh      (after: zig build wasm)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -177,4 +180,15 @@ timeout 180 node "$root/tests/debug-form.mjs" "$browser" "$work/profile-form" "h
 # The color theme: the forced theme Dark on a light system gives a dark
 # page and the dark pictures (tests/theme.mjs).
 timeout 90 node "$root/tests/theme.mjs" "$browser" "$work/profile-theme" "http://127.0.0.1:$port/" || fail=1
+# The fonts: each page of the site, the playground too, uses Inter as the
+# font of the body, and no request to the site fails (tests/pages.mjs).
+# A redirect page has no body, and aspect.html is the page of a test.
+pages="$(cd "$work/site" && find . -name '*.html' ! -name aspect.html | sed 's|^\./||' | sort | while read -r p; do grep -q 'http-equiv="refresh"' "$p" || echo "$p"; done)"
+# shellcheck disable=SC2086
+timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fonts" "http://127.0.0.1:$port/" fonts $pages > "$work/fonts.txt" || { grep -v '^ok' "$work/fonts.txt"; fail=1; }
+echo "fonts: $(grep -c '^ok' "$work/fonts.txt") pages use Inter and have no failed request"
+# The fit of the playground: the whole window of each example shows in
+# the preview at 1280x800, 1024x700, and 390x844.
+timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fit" "http://127.0.0.1:$port/" fit 1280x800,1024x700,390x844 > "$work/fit.txt" || { grep -v '^ok' "$work/fit.txt"; fail=1; }
+echo "fit: $(grep -c '^ok' "$work/fit.txt") examples show their whole window in the preview"
 exit "$fail"

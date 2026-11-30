@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ztk playground</title>
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
   /* The colors, the fonts, and the header of the ztk site: a copy of
      docs/site/site.css, which this page does not load, since its rules
@@ -63,13 +62,24 @@
   .bar button { font: 600 14px/1 var(--head); text-transform: uppercase; letter-spacing: .06em; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 0; padding: 8px 18px; cursor: pointer; }
   .bar button:hover { background: var(--accent-strong); }
   .bar .note { color: var(--text-3); font-size: 13px; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 0 24px 24px; }
-  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  /* The code, a splitter, and the preview. The splitter sets --code-w. */
+  main { display: grid; grid-template-columns: var(--code-w, minmax(0, 1fr)) 8px minmax(0, 1fr); gap: 4px; padding: 0 24px 24px; }
+  .split { cursor: col-resize; touch-action: none; background: var(--line); }
+  .split:hover, .split:focus-visible { background: var(--accent); outline: none; }
+  /* A narrow screen: the preview on top at the width of the page, and the code below it. */
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; gap: 16px; }
+    .split { display: none; }
+    .stage { order: -1; }
+    textarea.code { height: 50vh; }
+  }
   textarea.code { width: 100%; height: 72vh; font: 13px/1.5 var(--mono); background: var(--code-bg); color: inherit; border: 1px solid var(--line); border-radius: 0; padding: 14px; resize: vertical; }
   textarea.code:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  .stage { position: relative; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 0; overflow: auto; height: 72vh; }
-  /* ztk.js gives the canvas the CSS size of the window of the script. */
+  .stage { position: relative; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 0; overflow: hidden; height: 72vh; }
+  /* ztk.js gives the canvas the CSS size of the window of the script.
+     fit() scales a window larger than the pane down and centers it. */
   canvas { display: block; touch-action: none; }
+  .stage > canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   .download { margin: 0 24px 24px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 0; }
   .download div { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
   .download button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 0; padding: 6px 12px; cursor: pointer; }
@@ -92,15 +102,8 @@
   @media (max-width: 420px) { .toplinks a[aria-current] { display: none; } }
   /* Safari on a phone zooms the page at the focus of a field with a font
      under 16 px. */
-  /* On a touch screen a drag on the window goes to the window, so the
-     stage cannot scroll it. A window wider than the stage shows at the
-     width of the stage, and ztk.js maps the input and the menus through
-     the CSS box of the canvas. A window taller than the stage makes the
-     stage taller, for a phone held sideways. */
   @media (pointer: coarse) {
     textarea.code, .bar select { font-size: 16px; }
-    .stage { height: auto; min-height: 72vh; }
-    .stage canvas { max-width: 100%; height: auto !important; }
   }
 </style>
 </head>
@@ -124,6 +127,7 @@
 </div>
 <main>
   <textarea class="code" id="code" spellcheck="false" aria-label="Tcl script"></textarea>
+  <div class="split" role="separator" aria-orientation="vertical" aria-label="The width of the code" tabindex="0"></div>
   <div class="stage"><canvas id="screen" aria-label="The window of the script"></canvas></div>
 </main>
 <section id="download" hidden></section>
@@ -145,6 +149,7 @@ if (params.get("size")) {
   st.style.cssText = `width:${w}px;height:${h}px;border:0;border-radius:0;`;
   document.querySelector("main").style.gridTemplateColumns = "1fr";
   document.querySelector("textarea.code").style.display = "none";
+  document.querySelector(".split").style.display = "none";
   // The window of the script starts at the top of the page, so each
   // point of it is in the window of the browser.
   document.querySelector(".top").style.display = "none";
@@ -152,6 +157,53 @@ if (params.get("size")) {
   document.querySelector("main").style.padding = "0";
 }
 const log = (t) => { logEl.textContent += t + "\n"; };
+// The preview shows the whole window of the script. A window larger than
+// the pane shows at a smaller scale (a CSS transform), centered. ztk.js
+// maps the input and the menus through the CSS box of the canvas, so the
+// input stays correct at each scale. In one column (a narrow screen) the
+// pane takes the height of the window at the width of the page. The
+// check runs at each display frame and writes only a change.
+const stage = document.querySelector(".stage");
+const mainEl = document.querySelector("main");
+const fixedStage = Boolean(params.get("size"));
+function fit() {
+  const c = ztk?.canvas;
+  if (c && c.parentElement === stage && c.offsetWidth > 0 && c.offsetHeight > 0) {
+    const w = c.offsetWidth, h = c.offsetHeight;
+    const one = !fixedStage && getComputedStyle(mainEl).gridTemplateColumns.split(" ").length === 1;
+    const pw = stage.clientWidth;
+    const s = Math.min(1, pw / w, one ? 1 : stage.clientHeight / h);
+    if (one) {
+      const sh = `${Math.ceil(h * s) + stage.offsetHeight - stage.clientHeight}px`;
+      if (stage.style.height !== sh) stage.style.height = sh;
+    } else if (!fixedStage && stage.style.height) stage.style.height = "";
+    const left = `${Math.max(0, Math.floor((pw - w * s) / 2))}px`;
+    const top = `${Math.max(0, Math.floor((stage.clientHeight - h * s) / 2))}px`;
+    const tf = s < 1 ? `scale(${s})` : "";
+    if (c.style.transform !== tf) c.style.transform = tf;
+    if (c.style.left !== left) c.style.left = left;
+    if (c.style.top !== top) c.style.top = top;
+  }
+  requestAnimationFrame(fit);
+}
+requestAnimationFrame(fit);
+// The splitter: a drag, or the Left and Right keys, sets the width of the code.
+const split = document.querySelector(".split");
+const setSplit = (x) => {
+  const total = mainEl.clientWidth - 48 - 16;
+  mainEl.style.setProperty("--code-w", `${Math.round(Math.min(Math.max(x, 160), total - 160))}px`);
+};
+split.addEventListener("pointerdown", (e) => {
+  split.setPointerCapture(e.pointerId);
+  const left = code.getBoundingClientRect().left;
+  const move = (ev) => setSplit(ev.clientX - left);
+  split.addEventListener("pointermove", move);
+  split.addEventListener("pointerup", () => split.removeEventListener("pointermove", move), { once: true });
+});
+split.addEventListener("keydown", (e) => {
+  const d = e.key === "ArrowLeft" ? -32 : e.key === "ArrowRight" ? 32 : 0;
+  if (d) { e.preventDefault(); setSplit(code.offsetWidth + d); }
+});
 let ztk = null;
 // A link with #code=TEXT (base64url of UTF-8) opens that code, for the
 // live snippets of the docs site.
@@ -169,7 +221,9 @@ async function run() {
   logEl.textContent = "";
   ztk = await start(canvas, { log, loop: !params.has("test"), colorSpace: params.get("colorspace") || undefined, dark: params.has("dark") ? true : (params.has("light") ? false : undefined) });
   window.ztk = ztk;
+  // The style sheets that the script names, such as demo.css.
   for (const name of examples) {
+    if (!code.value.includes(name + ".css")) continue;
     const css = await fetch(`examples/${name}.css`);
     if (css.ok) ztk.addFile(name + ".css", await css.text());
   }

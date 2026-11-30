@@ -44,7 +44,7 @@ The build of a native binary runs in the page, with no server. It uses the build
 - The runtime of a ztk app is the `ztk` program of each target, with the same slot (`src/appbin.zig`). `web/ztcl-build.js` runs the build in a second instance of `ztk.wasm`. The panel stays hidden until a job builds the `ztk` program of each target for the site. The site serves the runtimes from its own origin, in `play/runtimes/`, with a file `play/runtimes/manifest.json` that lists each target, its file, its size, and its SHA-256 hash.
 - The panel of the playground shows the six targets. The page reads the platform from `navigator.userAgentData` or from the user agent, and selects that target first.
 - A click loads the runtime of the target, checks its hash, calls the build of the wasm module with the runtime, the code, and the target, and gives the reader the output file.
-- The panel shows only when the manifest exists and the module has the build. Until then, `?download` in the URL shows the panel for a test, with a note that the build is not on the site yet.
+- The panel shows only when the page has `<meta name="ztk-runtimes">`, the manifest exists, and the module has the build. A page with no such tag makes no request for the manifest. The job that adds the runtimes also adds the tag. Until then, `?download` in the URL shows the panel for a test, with a note that the build is not on the site yet.
 
 The page calls the build through one function. When the build of ztcl lands, the function calls it, and the panel needs no other change. The API that the page expects goes into `docs/dev/static-build.md` of ztcl as a request.
 

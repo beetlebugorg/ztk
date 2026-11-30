@@ -988,6 +988,19 @@ class Build:
             raise SystemExit("README links to Markdown pages:\n" + "\n".join(bad))
 
     @staticmethod
+    def play_icon(out):
+        """Gives the pages of the web build (play/) the icon of the site,
+        assets/favicon.svg. The web build alone has no icon file, so its
+        pages name none."""
+        for path in (out / "play").rglob("*.html"):
+            text = path.read_text(encoding="utf-8")
+            if "</head>" not in text or 'rel="icon"' in text:
+                continue
+            up = os.path.relpath(out, path.parent).replace(os.sep, "/")
+            icon = f'<link rel="icon" href="{up}/assets/favicon.svg" type="image/svg+xml">\n'
+            path.write_text(text.replace("</head>", icon + "</head>", 1), encoding="utf-8")
+
+    @staticmethod
     def theme(out):
         """Puts the color theme into each page with a head: a script that
         sets data-theme on <html> from localStorage before the first paint,
@@ -1158,6 +1171,7 @@ class Build:
         if self.live is not None:
             shutil.copytree(self.live, out / "play")
             print(f"copied the web build from {self.live} to {out / 'play'}")
+            self.play_icon(out)
         for old, new in REDIRECTS.items():
             if not new.startswith("https:"):
                 page, _, frag = new.partition("#")
