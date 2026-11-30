@@ -99,6 +99,22 @@ The copies stay until the script deletes them. `tk_getSaveFile` and `tk_chooseDi
 ztcl::open https://example.com
 ```
 
+## Battery, network, and haptics
+
+`ztcl::device` gives the battery, the network state, haptics, and vibration. It needs the capability `device` of the app (`ztk bundle --allow device`), and a watch needs the event loop too (`--allow device,event`).
+
+- `ztcl::device battery` gives the level in steps of 5%, as iOS has it. The Simulator has no battery, so it gives `level -1 state unknown`.
+- `ztcl::device network` comes from `nw_path_monitor`: `metered` is a network that costs, such as cellular or a personal hotspot, and `constrained` is Low Data Mode.
+- `ztcl::device haptic` plays the feedback of UIKit. The Simulator gives no error and plays no feedback.
+- `ztcl::device vibrate` plays a pattern of Core Haptics. A device with no haptic hardware, such as an iPad, and the Simulator give the error `unavailable`.
+
+```tcl
+ztcl::device haptic success
+ztcl::device watch network -command {apply {d {
+    .status configure -text [expr {[dict get $d connected] ? "online" : "offline"}]
+}}}
+```
+
 ## VoiceOver
 
 VoiceOver reads the Tk widgets of an app, and a double tap does the action of a widget:

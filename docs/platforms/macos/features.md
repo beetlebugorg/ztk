@@ -235,3 +235,7 @@ VoiceOver goes through the widgets in the order of the widget tree, follows the 
 <!-- figure: macos-fullscreen | A ztk window in the full screen of macOS, with no title bar | A window after `wm attributes . -fullscreen 1`. -->
 
 The green button of the title bar also puts the window in the full screen. The next page, [Limits](limits.md), lists what does not work on macOS.
+
+## The network state
+
+`ztcl::device network` gives the network state from `nw_path_monitor`, and `ztcl::device watch network -command SCRIPT` runs SCRIPT at each change. It needs the capability `device` (`ztk --allow device`, or `--allow device,event` for a watch). The battery, haptics, and vibration of `ztcl::device` give the error `unavailable` on macOS so far.

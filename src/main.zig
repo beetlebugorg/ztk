@@ -586,6 +586,8 @@ fn mainHost(init: std.process.Init) !void {
     it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
     // iOS has no program that opens a URL: UIKit opens it for ztcl::open.
     if (comptime ztk.uikit_enabled) it.launch_host = .{ .open = ztk.ios_open.open };
+    // The battery, the network state, and haptics for ztcl::device.
+    if (comptime ztk.uikit_enabled or ztk.appkit_enabled) it.device_host = ztk.apple_device.host();
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl has no file layer for iOS yet (ztcl#541), so there the
     // default grant has no files and no file channels.

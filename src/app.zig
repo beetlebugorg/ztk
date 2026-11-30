@@ -1270,7 +1270,7 @@ pub const App = struct {
     /// the thread (the capabilities `thread` and `event`), which has the
     /// results of `thread::send -async`.
     fn ztclSource(it: *ztcl.Interp) bool {
-        if (ztcl.event.hasWatches(it)) return true;
+        if (ztcl.event.hasWatches(it) or ztcl.device.active(it)) return true;
         if (comptime !ztcl.thread.supported) return false;
         return ztcl.thread.canWake(it);
     }
@@ -1400,6 +1400,9 @@ pub const App = struct {
         if (ztcl.event.hasWatches(app.it)) {
             if (try ztcl.event.doOne(app.it, false, false)) ran = true;
         }
+        // The readings of the watches of ztcl::device, which the host
+        // posts from its own threads.
+        if (try ztcl.device.serve(app.it, app.it)) ran = true;
         // The messages of other threads to the main thread, such as the
         // result of `thread::send -async`, are in the queue of the worker
         // of the interpreter: the loop of ztcl serves it, so this loop
@@ -1425,6 +1428,9 @@ pub const App = struct {
         // A channel with a handler can become ready at any time: the wait
         // ends after 5 ms to look at it again.
         if (ztcl.event.hasWatches(app.it)) timeout = @min(timeout orelse 5000, 5000);
+        // A host thread cannot wake the wait to give a reading of
+        // ztcl::device, so the wait ends after poll_us to look again.
+        if (ztcl.device.active(app.it)) timeout = @min(timeout orelse ztcl.device.poll_us, ztcl.device.poll_us);
         // Another thread can send to this one at any time: the wait ends
         // after 5 ms to look at the queue again.
         if (comptime ztcl.thread.supported) {
