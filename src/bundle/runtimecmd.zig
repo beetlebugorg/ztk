@@ -11,7 +11,9 @@
 //!
 //! `all` names each target for `install` and `remove`. Only `install` and
 //! `update` reach the network, and each one is a command of the user, so
-//! they ask no question.
+//! they ask no question. They accept `--yes` before or after the targets,
+//! as `ztk bundle` does, so one command line serves both; it has no
+//! effect for them. Another word with `-` first is an error.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -22,8 +24,8 @@ const Io = std.Io;
 
 pub const usage =
     \\usage: ztk runtime list
-    \\       ztk runtime install TARGET...|all
-    \\       ztk runtime update
+    \\       ztk runtime install [--yes] TARGET...|all
+    \\       ztk runtime update [--yes]
     \\       ztk runtime remove TARGET...|all
     \\       ztk runtime path TARGET
     \\
@@ -31,6 +33,8 @@ pub const usage =
     \\`ztk --ios`, and `ztk --android` put in an app. `install` downloads it from
     \\the release of this version of ztk on GitHub, checks the signature of the
     \\release and the SHA-256 of the file, and keeps it in the cache of the user.
+    \\`install` and `update` ask no question, so --yes has no effect for them:
+    \\they accept it for scripts that give it to each command of ztk.
     \\
     \\Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
     \\         x86_64-windows aarch64-ios aarch64-ios-simulator
@@ -51,7 +55,10 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         return 2;
     }
     const sub = args[0];
-    const rest = args[1..];
+    const rest = (try wordsOf(a, args[1..], err)) orelse {
+        try err.writeAll(usage);
+        return 2;
+    };
     if (std.mem.eql(u8, sub, "list") and rest.len == 0) return list(io, a, env, out);
     if (std.mem.eql(u8, sub, "install") and rest.len > 0) return install(io, a, env, rest, out, err);
     if (std.mem.eql(u8, sub, "update") and rest.len == 0) return update(io, a, env, out, err);
@@ -60,6 +67,35 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     try err.print("ztk runtime: bad command \"{s}\"\n", .{sub});
     try err.writeAll(usage);
     return 2;
+}
+
+/// The words after the subcommand with each `--yes` taken out, or null
+/// after a message for another flag.
+fn wordsOf(a: std.mem.Allocator, args: []const [:0]const u8, err: *Io.Writer) !?[]const [:0]const u8 {
+    var out: std.ArrayList([:0]const u8) = .empty;
+    for (args) |w| {
+        if (std.mem.eql(u8, w, "--yes")) continue;
+        if (w.len > 1 and w[0] == '-') {
+            try err.print("ztk runtime: unknown option \"{s}\"\n", .{w});
+            return null;
+        }
+        try out.append(a, w);
+    }
+    return out.items;
+}
+
+test "runtimecmd: --yes before or after the targets" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var buf: [256]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    const words = (try wordsOf(a, &.{ "x86_64-windows", "--yes", "aarch64-ios" }, &w)).?;
+    try std.testing.expectEqual(@as(usize, 2), words.len);
+    try std.testing.expectEqualStrings("aarch64-ios", words[1]);
+    try std.testing.expectEqual(@as(usize, 0), (try wordsOf(a, &.{"--yes"}, &w)).?.len);
+    try std.testing.expect((try wordsOf(a, &.{ "x86_64-windows", "-y" }, &w)) == null);
+    try std.testing.expectEqualStrings("ztk runtime: unknown option \"-y\"\n", w.buffered());
 }
 
 /// Where the runtime of `t` is: next to this program, this program, the

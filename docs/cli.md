@@ -103,8 +103,8 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
 
 ```text
 usage: ztk runtime list
-       ztk runtime install TARGET...|all
-       ztk runtime update
+       ztk runtime install [--yes] TARGET...|all
+       ztk runtime update [--yes]
        ztk runtime remove TARGET...|all
        ztk runtime path TARGET
 
@@ -112,6 +112,8 @@ The runtime of a target is the program of ztk that `ztk bundle --target`,
 `ztk --ios`, and `ztk --android` put in an app. `install` downloads it from
 the release of this version of ztk on GitHub, checks the signature of the
 release and the SHA-256 of the file, and keeps it in the cache of the user.
+`install` and `update` ask no question, so --yes has no effect for them:
+they accept it for scripts that give it to each command of ztk.
 
 Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
          x86_64-windows aarch64-ios aarch64-ios-simulator

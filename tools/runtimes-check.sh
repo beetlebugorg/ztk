@@ -38,7 +38,7 @@ for d in "$rt"/*/; do
     [ -n "$f" ] || { echo "FAIL $t: no runtime in $d"; fail=1; continue; }
     count=$((count + 1))
     if ! HOME="$user" XDG_CACHE_HOME="$user/.cache" LOCALAPPDATA="$user" ZTK_RUNTIME_URL="http://127.0.0.1:$port" \
-        "$tmp/ztk/bin/ztk" runtime install "$t" > "$tmp/out" 2>&1; then
+        "$tmp/ztk/bin/ztk" runtime install "$t" --yes > "$tmp/out" 2>&1; then
         echo "FAIL $t: install"; cat "$tmp/out"; fail=1; continue
     fi
     # The file of the cache, from the line "TARGET: installed PATH". Not

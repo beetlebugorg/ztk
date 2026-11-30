@@ -42,7 +42,7 @@ The runtimes of ztk 1.0.0-beta.5:
 - **in the cache:** a runtime that `ztk runtime install` downloaded.
 - **missing:** no runtime of the target is on the computer.
 
-`update` installs the runtimes of the version of the `ztk` that runs it, for each target with a runtime of another version in the cache, then removes the runtimes of the other versions. Run it after an upgrade of ztk. `remove` removes runtimes from the cache only.
+`update` installs the runtimes of the version of the `ztk` that runs it, for each target with a runtime of another version in the cache, then removes the runtimes of the other versions. Run it after an upgrade of ztk. `remove` removes runtimes from the cache only. `install` and `update` ask no question, and they accept `--yes` before or after the targets, so a script can give `--yes` to each command of ztk.
 
 ## Where they go
 
