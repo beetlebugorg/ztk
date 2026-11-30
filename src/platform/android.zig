@@ -190,7 +190,7 @@ pub const Android = struct {
         // The thread of ztk calls Java for the insets.
         if (s.vm) |p| {
             const vm: *a.JavaVM = @ptrCast(@alignCast(p));
-            const f: *const fn (*a.JavaVM, *?*a.JNIEnv, ?*anyopaque) callconv(.c) i32 = @ptrCast(vm.*[a.jni.AttachCurrentThread].?);
+            const f: *const fn (*a.JavaVM, *?*a.JNIEnv, ?*anyopaque) callconv(.c) i32 = @ptrCast(@alignCast(vm.*[a.jni.AttachCurrentThread].?));
             var env: ?*a.JNIEnv = null;
             if (f(vm, &env, null) == 0) s.env = env;
             // The font scale needs Java.
@@ -211,7 +211,7 @@ pub const Android = struct {
     pub fn detach(s: *Android) void {
         if (s.env != null) if (s.vm) |p| {
             const vm: *a.JavaVM = @ptrCast(@alignCast(p));
-            const f: *const fn (*a.JavaVM) callconv(.c) i32 = @ptrCast(vm.*[a.jni.DetachCurrentThread].?);
+            const f: *const fn (*a.JavaVM) callconv(.c) i32 = @ptrCast(@alignCast(vm.*[a.jni.DetachCurrentThread].?));
             _ = f(vm);
             s.env = null;
         };
@@ -352,7 +352,7 @@ pub const Android = struct {
     // ---- JNI ----
 
     fn jfn(s: *const Android, comptime T: type, comptime index: usize) T {
-        return @ptrCast(s.env.?.*[index].?);
+        return @ptrCast(@alignCast(s.env.?.*[index].?));
     }
 
     /// True after a Java exception, which it clears.
@@ -1265,7 +1265,7 @@ pub const Android = struct {
         env: *a.JNIEnv,
 
         fn fun(j: MainJni, comptime T: type, comptime index: usize) T {
-            return @ptrCast(j.env.*[index].?);
+            return @ptrCast(@alignCast(j.env.*[index].?));
         }
         fn failed(j: MainJni) bool {
             if (j.fun(*const fn (*a.JNIEnv) callconv(.c) u8, a.jni.ExceptionCheck)(j.env) == 0) return false;

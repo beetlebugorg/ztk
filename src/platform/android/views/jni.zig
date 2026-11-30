@@ -15,7 +15,7 @@ pub const J = struct {
     env: *a.JNIEnv,
 
     fn fun(j: J, comptime T: type, comptime index: usize) T {
-        return @ptrCast(j.env.*[index].?);
+        return @ptrCast(@alignCast(j.env.*[index].?));
     }
 
     /// True when the last call threw; the exception is cleared.
