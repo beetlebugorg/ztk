@@ -170,7 +170,12 @@ fn vulkanC(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
     const ndk_inc: ?[2][]const u8 = if (target.result.abi.isAndroid()) ndkIncludes(b, target.result) else null;
     const tc = b.addTranslateC(.{ .root_source_file = b.path("src/render/vulkan_c.h"), .target = target, .optimize = optimize, .link_libc = ndk_inc == null });
     tc.addIncludePath(b.dependency("vulkan_headers", .{}).path("include"));
-    if (ndk_inc) |dirs| for (dirs) |d| tc.addSystemIncludePath(.{ .cwd_relative = d });
+    if (ndk_inc) |dirs| {
+        for (dirs) |d| tc.addSystemIncludePath(.{ .cwd_relative = d });
+        // Bionic wants the API level, which the triple of translate-c
+        // lacks: clang defines this macro from a versioned triple.
+        tc.defineCMacro("__ANDROID_MIN_SDK_VERSION__", b.fmt("{d}", .{target.result.os.version_range.linux.android}));
+    }
     return tc.createModule();
 }
 
