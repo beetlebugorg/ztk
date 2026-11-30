@@ -1,6 +1,6 @@
 # The ztk program
 
-This page has each form of the command line of `ztk`: the flags of a run, and `ztk bundle`. It comes from the help texts of the program (`ztk --help` and `ztk bundle --help`), through `tools/cli-doc.sh`.
+This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, and `ztk runtime`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, and `ztk runtime --help`), through `tools/cli-doc.sh`.
 
 `ztk script.tcl` runs a Tk script in a window. The flags of the interpreter, such as `--allow`, `--root`, and `--tcl`, are those of ztcl: see [the ztcl program](https://beetlebug.org/ztcl/cli/).
 
@@ -12,8 +12,8 @@ usage: ztk [flags] script.tcl [arguments]
        ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
        ztk runtime list|install|update|remove|path         the runtimes of ztk bundle (ztk runtime --help)
-       ztk --android [--device SERIAL] main.tcl [files]   run as an app on an Android emulator or device, with its log here
-       ztk --ios [--device NAME] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
+       ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
+       ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
        ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
   --headless               use the headless backend and the CPU renderer
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
@@ -68,6 +68,8 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     program file of another target lib/ztk/runtime/T/ next to it)
   --desktop          with one program file of a Linux target: also write NAME.desktop
                     and NAME.png (from --icon, 256 pixels) next to it
+  --yes              download a missing runtime of the target with no question
+                     (`ztk runtime`; ZTK_RUNTIME_DOWNLOAD=1 does the same)
   --no-sign          leave the app folder unsigned (default: an ad hoc signature
                     with the JIT entitlement, from codesign on macOS)
   --console          a Windows program with a console window (default: the GUI
@@ -93,4 +95,32 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     signed with --sign-cert and --sign-key, or with the
                     debug key of this computer (made at the first use)
   --version-code N   the version code of an Android app (default: 1)
+```
+
+## ztk runtime
+
+`ztk runtime` downloads, checks, and lists the runtimes that `ztk bundle --target`, `ztk --ios`, and `ztk --android` put in an app: the cache, the check of the signature, and the flags for CI are in [Runtimes](runtimes.md).
+
+```text
+usage: ztk runtime list
+       ztk runtime install TARGET...|all
+       ztk runtime update
+       ztk runtime remove TARGET...|all
+       ztk runtime path TARGET
+
+The runtime of a target is the program of ztk that `ztk bundle --target`,
+`ztk --ios`, and `ztk --android` put in an app. `install` downloads it from
+the release of this version of ztk on GitHub, checks the signature of the
+release and the SHA-256 of the file, and keeps it in the cache of the user.
+
+Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
+         x86_64-windows aarch64-windows aarch64-ios aarch64-ios-simulator
+         x86_64-ios-simulator aarch64-linux-android x86_64-linux-android
+
+Environment:
+  ZTK_RUNTIME_DOWNLOAD=1  download a missing runtime in `ztk bundle`, `ztk --ios`,
+                          and `ztk --android` with no question, as --yes does
+  ZTK_RUNTIME_URL=URL     the folder of the release, in place of GitHub
+
+More: https://beetlebug.org/ztk/runtimes/
 ```

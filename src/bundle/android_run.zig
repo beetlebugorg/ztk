@@ -26,6 +26,8 @@ pub const Options = struct {
     allow: ?[]const u8 = null,
     /// The Tcl release (--tcl).
     tcl: ?[]const u8 = null,
+    /// A missing runtime downloads with no question (--yes).
+    yes: bool = false,
 };
 
 /// The target of the runtime for an ABI of Android.
@@ -133,6 +135,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, o:
     try args.appendSlice(a, &.{ "-o", try a.dupeSentinel(u8, apk, 0), "--target", try a.dupeSentinel(u8, target, 0), "--name", try a.dupeSentinel(u8, name, 0) });
     if (o.allow) |v| try args.appendSlice(a, &.{ "--allow", try std.fmt.allocPrintSentinel(a, "file,channels,clock,{s}", .{v}, 0) });
     if (o.tcl) |v| try args.appendSlice(a, &.{ "--tcl", try a.dupeSentinel(u8, v, 0) });
+    if (o.yes) try args.append(a, "--yes");
     try args.append(a, try a.dupeSentinel(u8, o.script, 0));
     try args.appendSlice(a, o.files);
     const code = try bundle.run(io, a, env, args.items, err);

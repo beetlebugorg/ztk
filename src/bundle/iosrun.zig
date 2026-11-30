@@ -30,6 +30,8 @@ pub const Options = struct {
     allow: ?[]const u8 = null,
     /// The Tcl release (--tcl).
     tcl: ?[]const u8 = null,
+    /// A missing runtime downloads with no question (--yes).
+    yes: bool = false,
 };
 
 const xcode_developer = "/Applications/Xcode.app/Contents/Developer";
@@ -57,6 +59,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, o:
     for ([_][]const u8{ "-o", app_path, "--target", target, "--id", id, "--name", stem }) |w| try bargs.append(a, try a.dupeSentinel(u8, w, 0));
     if (o.allow) |v| try bargs.appendSlice(a, &.{ "--allow", try std.fmt.allocPrintSentinel(a, "file,channels,clock,{s}", .{v}, 0) });
     if (o.tcl) |v| try bargs.appendSlice(a, &.{ "--tcl", try a.dupeSentinel(u8, v, 0) });
+    if (o.yes) try bargs.append(a, "--yes");
     try bargs.append(a, try a.dupeSentinel(u8, script, 0));
     try bargs.appendSlice(a, o.files);
     const made = try bundle.run(io, a, env, bargs.items, err);
