@@ -32,6 +32,7 @@ const plistxml = @import("bundle/plist.zig");
 const peres = @import("peres.zig");
 const Image = @import("render/renderer.zig").Image;
 const ztcl = @import("ztcl");
+const runtimes = @import("bundle/runtimes.zig");
 const Capability = ztcl.interp.Capability;
 const TclVersion = ztcl.interp.TclVersion;
 const appbin = @import("appbin.zig");
@@ -249,7 +250,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     const cwd = Io.Dir.cwd();
     const runner_path = try runtimePath(io, a, target, "ztk", runner);
     const exe = cwd.readFileAlloc(io, runner_path, a, .limited(512 << 20)) catch |e| {
-        try err.print("ztk bundle: {s}: {s}. Build it with zig build runtimes -Druntime-targets={s}, or give it with --runner.\n", .{ runner_path, @errorName(e), target });
+        try err.print("ztk bundle: {s}: {s}. Install it with `ztk runtime install {s}`, build it with zig build runtimes -Druntime-targets={s}, or give it with --runner.\n", .{ runner_path, @errorName(e), target, target });
         return 1;
     };
     if (!isMachO(exe)) {
@@ -628,6 +629,7 @@ fn commonDir(x: []const u8, y: []const u8) []const u8 {
 
 /// Runs `ztk bundle`. `args` are the words after `bundle`. Gives the exit code.
 pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, args: []const [:0]const u8, err: *Io.Writer) !u8 {
+    rt = .{ .env = env, .err = err, .consent = runtimes.consentOf(env, false) };
     var strip: ztcl.stripbuild.Flags = .{};
     var output: ?[]const u8 = null;
     var name: ?[]const u8 = null;
@@ -669,6 +671,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             i += 1;
         } else if (std.mem.eql(u8, arg, "--menu-bar-only")) {
             menu_bar_only = true;
+        } else if (std.mem.eql(u8, arg, "--yes")) {
+            rt.consent = .yes;
         } else if (std.mem.eql(u8, arg, "--no-sign")) {
             sign = false;
         } else if (std.mem.eql(u8, arg, "--console")) {
@@ -948,14 +952,32 @@ fn stripRuntime(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Ma
     return r.runtime;
 }
 
+/// The context of `runtimePath` for one `run`: the environment, the
+/// output of the messages, and the consent to a download
+/// (`runtimes.zig`).
+const RuntimeCtx = struct {
+    env: ?*const std.process.Environ.Map = null,
+    err: ?*Io.Writer = null,
+    consent: runtimes.Consent = .ask,
+};
+var rt: RuntimeCtx = .{};
+
 /// The ztk program of `target`: `runner`, else
 /// `lib/ztk/runtime/TARGET/FILE` next to this program, else this program
-/// for the target of this computer.
+/// for the target of this computer, else the runtime of the cache of the
+/// user, downloaded first with the consent of the user
+/// (`runtimes.obtain`). With none, the path next to this program, and its
+/// error names the ways to get the runtime.
 fn runtimePath(io: Io, a: std.mem.Allocator, target: []const u8, file: []const u8, runner: ?[]const u8) ![]const u8 {
     if (runner) |r| return r;
     const shipped = try std.fs.path.join(a, &.{ try std.process.executableDirPathAlloc(io, a), "..", "lib", "ztk", "runtime", target, file });
     if (Io.Dir.cwd().access(io, shipped, .{})) |_| return shipped else |_| {}
     if (std.mem.eql(u8, target, ztcl.buildnative.hostTarget())) return std.process.executablePathAlloc(io, a);
+    if (rt.env) |env| if (runtimes.find(target)) |rtt| if (std.mem.eql(u8, rtt.file, file)) {
+        const cached = try runtimes.cachedPath(a, env, rtt);
+        if (runtimes.exists(io, cached)) return cached;
+        if (rt.err) |w| if (runtimes.obtain(io, a, env, target, rt.consent, w)) |p| return p;
+    };
     return shipped;
 }
 
@@ -1188,7 +1210,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     const runner = try runtimePath(io, a, tg, "libztk.so", o.runner);
     const cwd = Io.Dir.cwd();
     const lib = cwd.readFileAlloc(io, runner, a, .limited(512 << 20)) catch |e| {
-        try err.print("ztk bundle: {s}: {s}: build the runtime with `zig build android -Dtarget={s}`, or give --runner\n", .{ runner, @errorName(e), tg });
+        try err.print("ztk bundle: {s}: {s}: install the runtime with `ztk runtime install {s}`, build it with `zig build android -Dtarget={s}`, or give --runner\n", .{ runner, @errorName(e), tg, tg });
         return 1;
     };
     if (!isElfLib(lib, abi)) {

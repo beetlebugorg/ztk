@@ -90,6 +90,24 @@ With `--target` and an output name that ends in `.app`, the target is `aarch64-m
 
 The default target is the computer that runs `ztk bundle`, with the `ztk` program itself as the copy. For another target, give the `ztk` program of that target with `--runner`, or put it in `lib/ztk/runtime/TARGET/` next to the folder of `ztk`. `zig build runtimes` builds the program of each target into `zig-out/lib/ztk/runtime/`, so `zig-out/bin/ztk bundle --target T` finds it. Each one has the full GUI backend of its platform: Wayland, X11, the direct backend, and Vulkan on Linux (a static program), AppKit and Metal on macOS, and Win32 and Direct3D 12 on Windows. `-Druntime-targets=x86_64-linux,aarch64-macos` builds a part of them. The targets are `x86_64-linux`, `aarch64-linux`, `x86_64-macos`, `aarch64-macos`, `x86_64-windows`, and `aarch64-windows`. A macOS file gets an ad hoc signature. The form of the file is the form of `ztcl build` of ztcl.
 
+## The runtimes
+
+The runtime of a target is the `ztk` program of that target, which `ztk bundle --target`, `ztk --ios`, and `ztk --android` put in an app. `ztk runtime` keeps the runtimes in the cache of the user:
+
+```sh
+ztk runtime list                          # each target, and where its runtime is
+ztk runtime install aarch64-ios-simulator # download one, or `all`
+ztk runtime update                        # the runtimes of a new version of ztk
+ztk runtime remove aarch64-ios-simulator
+ztk runtime path aarch64-ios-simulator    # the file of a runtime
+```
+
+`install` downloads each runtime from the release of the same version of ztk on GitHub. It checks the Ed25519 signature of the list of the release, which has the SHA-256 of each runtime, with the public key in the `ztk` program, then the SHA-256 of the file. A runtime of another version or with another SHA-256 does not install. The cache is `~/Library/Caches/ztk/runtime/VERSION/` on macOS, `%LOCALAPPDATA%\ztk\runtime\VERSION\` on Windows, and `~/.cache/ztk/runtime/VERSION/` on Linux (or `$XDG_CACHE_HOME`).
+
+When `ztk bundle` needs a runtime that the computer does not have, it asks on a terminal before it downloads one. With no terminal, it downloads only with `--yes` or `ZTK_RUNTIME_DOWNLOAD=1`, as for CI. With no network, or with no answer, the message names `ztk runtime install` and the build from source. A runtime of `zig build runtimes` next to `ztk`, and `--runner`, come before the cache.
+
+`ZTK_RUNTIME_URL` gives another folder of the release, such as a mirror. The signature checks the same way.
+
 ## A smaller app
 
 `ztk bundle --strip` writes one program file with a ztk program that has only the parts the scripts use. It is the strip mode of `ztcl build` ([Strip a program](https://github.com/beetlebugorg/ztcl/blob/main/docs/strip.md)) with the widget classes of ztk as features too: `text`, `terminal`, `canvas`, `treeview`, and `notebook`. The build scans the scripts, maps each command and `package require` to a feature, and runs `zig build runtimes -Ddrop=...` in the source folder of ztk, into a cache folder.

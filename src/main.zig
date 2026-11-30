@@ -30,6 +30,7 @@ const usage =
     \\       ztk [flags] app.wasm                                a WebAssembly app with the interface tk
     \\       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
+    \\       ztk runtime list|install|update|remove|path         the runtimes of ztk bundle (ztk runtime --help)
     \\       ztk --android [--device SERIAL] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\       ztk --ios [--device NAME] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
@@ -327,6 +328,17 @@ fn mainHost(init: std.process.Init) !void {
     // the app, reads no flag, and gives each word to the script.
     const own_app = ztk.appbin.own(io, arena) catch |e| fail(err, "ztk: cannot read the app in this program: {s}\n", .{@errorName(e)});
     if (own_app != null) rest = args[1..];
+    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "runtime")) {
+        for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
+            try out.writeAll(ztk.runtimecmd.usage);
+            try out.flush();
+            std.process.exit(0);
+        };
+        const code = ztk.runtimecmd.run(io, arena, init.environ_map, args[2..], out, err) catch |e| fail(err, "ztk runtime: {s}\n", .{@errorName(e)});
+        out.flush() catch {};
+        err.flush() catch {};
+        std.process.exit(code);
+    }
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "bundle")) {
         // `ztk bundle --help` and `-h`: the options of bundle, with the
         // exit code 0.
