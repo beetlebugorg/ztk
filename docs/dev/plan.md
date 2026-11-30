@@ -429,7 +429,7 @@ The request of the user: drawing is not on the same thread as the calculations.
 
 ## 6. Dependencies
 
-The rule: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. It needs no library to install on any platform. The one exception, approved by the owner on 2026-11-29: libjpeg-turbo and libwebp, the decoders of JPEG and WebP, compiled from pinned source and linked statically (`docs/references/dependencies.md`). Each optional library has a build option and a fallback.
+The rule: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. It needs no library to install on any platform. The one exception, approved by the owner on 2026-11-29: libjpeg-turbo and libwebp, the decoders of JPEG and WebP, compiled from pinned source and linked statically (`docs/references/dependencies.md`). The owner also allowed libheif and libde265 (LGPL-3.0), the decoders of HEIC, on 2026-11-29, only as an opt-in behind `-Dheif` that is off by default. Each optional library has a build option and a fallback.
 
 | Platform | What ztk links or opens | Why |
 |---|---|---|
