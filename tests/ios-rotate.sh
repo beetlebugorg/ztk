@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tests a turn of the device in the iOS Simulator: tests/ios/rotate.tcl
 # turns to landscape, portrait, and the other landscape (ZTK_TEST_TURNS of
-# src/platform/uikit.zig), and after each turn a tap lands at a known
+# src/platform/ios/uikit.zig), and after each turn a tap lands at a known
 # point (ZTK_TEST_TAPS). After each turn the window must have the size of
 # the screen, the side panel of its <Configure> binding must be beside the
 # canvas in landscape and under it in portrait, and the tap must reach the

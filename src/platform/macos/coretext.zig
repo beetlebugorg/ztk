@@ -13,10 +13,10 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
-const objc = @import("../sys/objc.zig");
-const system = @import("../text/system.zig");
-const FontDesc = @import("../text/font.zig").FontDesc;
-const Bitmap = @import("../text/raster.zig").Bitmap;
+const objc = @import("../../sys/objc.zig");
+const system = @import("../../text/system.zig");
+const FontDesc = @import("../../text/font.zig").FontDesc;
+const Bitmap = @import("../../text/raster.zig").Bitmap;
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;

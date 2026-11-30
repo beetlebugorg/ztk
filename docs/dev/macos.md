@@ -77,7 +77,7 @@ The backend calls the Objective-C runtime with `objc_msgSend` through typed func
 
 ## Menus
 
-- `src/platform/nsmenu.zig` keeps one `NSMenu` for each menu of the core and fills it again at each `menuSet`. The tag of an item has the menu id and the index of the entry.
+- `src/platform/macos/nsmenu.zig` keeps one `NSMenu` for each menu of the core and fills it again at each `menuSet`. The tag of an item has the menu id and the index of the entry.
 - The system menu bar shows the bar of the key window, or a default bar with the application menu alone. The application menu has About, Settings, Services, Hide, Hide Others, Show All, and Quit. About, Settings, and Quit give the `app_command` event. Services, Hide, Hide Others, and Show All stay in AppKit.
 - The cascade `.apple` of a bar stays hidden, and its entries go at the top of the application menu in place of About. `.help` and `.window` become the Help menu and the Window menu of the system.
 - An accelerator such as `Command-O`, `Cmd+Shift+S`, or `F5` shows as the key equivalent of its item. When the key chooses the item, the key goes to the core as a `key` event and the entry is not invoked, so the binding of the script runs, as in Tk. An accelerator that names no key of macOS shows no key.

@@ -14,10 +14,10 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
-const objc = @import("../sys/objc.zig");
-const nsapp = @import("macos/nsapp.zig");
-const plat = @import("platform.zig");
-const geom = @import("../base/geom.zig");
+const objc = @import("../../sys/objc.zig");
+const nsapp = @import("nsapp.zig");
+const plat = @import("../platform.zig");
+const geom = @import("../../base/geom.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;

@@ -5,7 +5,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
-const appkit = @import("../platform/appkit.zig");
+const appkit = @import("../platform/macos/appkit.zig");
 const objc = @import("../sys/objc.zig");
 const event = @import("../base/event.zig");
 const plat = @import("../platform/platform.zig");
@@ -441,6 +441,6 @@ test "appkit: the menu of the Dock icon and the tabs of a window" {
 }
 
 test {
-    _ = @import("../platform/macdrag.zig");
-    _ = @import("../platform/macdialog.zig");
+    _ = @import("../platform/macos/macdrag.zig");
+    _ = @import("../platform/macos/macdialog.zig");
 }

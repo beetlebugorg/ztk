@@ -13,8 +13,8 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
-const objc = @import("../sys/objc.zig");
-const plat = @import("platform.zig");
+const objc = @import("../../sys/objc.zig");
+const plat = @import("../platform.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;

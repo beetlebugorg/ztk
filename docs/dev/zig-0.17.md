@@ -13,7 +13,7 @@ ztk builds with Zig 0.17.0 and with a ztcl that builds with Zig 0.17.0. The chan
 ## Code
 
 - `std.builtin.Type.Fn.Param.Attributes` is `std.builtin.Type.Fn.ParamAttributes` (`src/sys/com.zig`). The parameters of a function type are in `param_types` (`src/sys/objc.zig`).
-- The `objc` call helpers of `src/platform/appkit.zig` and `src/render/metal.zig` read `field_types` of `@typeInfo`.
+- The `objc` call helpers of `src/platform/macos/appkit.zig` and `src/render/metal.zig` read `field_types` of `@typeInfo`.
 
 ## Checks
 
