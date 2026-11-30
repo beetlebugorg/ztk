@@ -24,7 +24,7 @@ The app of the pictures is [examples/wasm/native-rust](../../examples/wasm/nativ
 2. Bundle it. A phone app starts with a Tcl script, so the app has a `main.tcl` of one line that runs the module from the folder of the app:
 
    ```tcl
-   ztk::wasm::run [file join [file dirname [info script]] plants.wasm]
+   `ztk::wasm::run` [file join [file dirname [info script]] plants.wasm]
    ```
 
    `ztk bundle` makes the app for a store from the two files ([iOS](../platforms/ios/README.md), [Android](../platforms/android/README.md)):

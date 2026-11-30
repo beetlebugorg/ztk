@@ -180,8 +180,8 @@ PAGES = [
     ("docs/code-claude.md", "code-claude/", "Tools", "Claude Code in a window"),
     ("docs/replay.md", "replay/", "Tools", "Watch it get built"),
     ("docs/commands/README.md", "commands/", "Commands", "All commands"),
-    ("docs/wasm/abi.md", "wasm/abi/", "Commands/WebAssembly", "The interface tk"),
-    ("docs/wasm/native.md", "wasm/native/", "Commands/WebAssembly", "The interface native"),
+    ("docs/wasm/abi.md", "wasm/abi/", "Commands/WebAssembly", "tk interface"),
+    ("docs/wasm/native.md", "wasm/native/", "Commands/WebAssembly", "native interface"),
     ("docs/usecases/README.md", "usecases/", "Use cases", "All use cases"),
     ("docs/usecases/outliner.md", "usecases/outliner/", "Use cases", "A large desktop app"),
     ("docs/usecases/everywhere.md", "usecases/everywhere/", "Use cases", "Desktop, web, and phones"),
@@ -333,6 +333,47 @@ def title_bar(title):
             '<span class="ld-wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></span></div>')
 
 
+# The forms of command text (WRITING.md#commands-in-the-docs).
+# A capital word of a synopsis is a placeholder.
+CAPS = re.compile(r"\b[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*\b")
+
+
+def synopsis_html(text):
+    out, pos = [], 0
+    for m in CAPS.finditer(text):
+        out += [html.escape(text[pos:m.start()]), f"<var>{html.escape(m.group(0))}</var>"]
+        pos = m.end()
+    return "".join(out) + html.escape(text[pos:])
+
+
+def command_block(tokens, idx):
+    """The HTML of a block with a form of its own, or None.
+
+    The `tcl` block after the heading Synopsis is a synopsis, as on a page
+    of the reference. A `console` block is a session of the shell: each
+    line that starts with `$ ` is a command, and the other lines are its
+    output. The prompt is not part of a copy of the text."""
+    t = tokens[idx]
+    lang = t.info.strip().split(" ")[0]
+    if lang == "tcl" and idx >= 2 and tokens[idx - 1].type == "heading_close" and tokens[idx - 2].content == "Synopsis":
+        return f'<pre class="ref-syn"><code>{synopsis_html(t.content.rstrip(chr(10)))}</code></pre>\n'
+    if lang == "console":
+        lines = []
+        for line in t.content.rstrip("\n").split("\n"):
+            if line.startswith("$ "):
+                lines.append(f'<span class="ref-p">$ </span>{html.escape(line[2:])}')
+            else:
+                lines.append(html.escape(line))
+        return f'<pre class="ref-ex session"><code>{chr(10).join(lines)}</code></pre>\n'
+    return None
+
+
+def heading_vars(body):
+    """Marks the placeholders of a heading that is one synopsis in code."""
+    return re.sub(r"(<h3[^>]*><code>)([^<]*)(</code></h3>)",
+                  lambda m: m.group(1) + synopsis_html(html.unescape(m.group(2))) + m.group(3), body)
+
+
 class Build:
     live = None
 
@@ -341,7 +382,9 @@ class Build:
         plain = self.md.renderer.rules.get("fence")
         def fence(tokens, idx, options, env):
             t = tokens[idx]
-            return self.live_figure(t.meta, t.content, env["root"]) if t.meta.get("live") else plain(tokens, idx, options, env)
+            if t.meta.get("live"):
+                return self.live_figure(t.meta, t.content, env["root"])
+            return command_block(tokens, idx) or plain(tokens, idx, options, env)
         self.md.renderer.rules["fence"] = fence
         self.anchors = {}
         self.tab_groups = 0
@@ -505,7 +548,7 @@ class Build:
         body = self.example_shots(body)
         body = self.more(src, body)
         body = self.tabs(src, body)
-        return title or src, self.alerts(body)
+        return title or src, heading_vars(self.alerts(body))
 
     def tabs(self, src, body):
         """`<!-- tabs -->`, a `<!-- tab: NAME -->` line before the content
@@ -861,7 +904,7 @@ class Build:
 <title>{name}</title><meta name="description" content="{desc}">
 <link rel="canonical" href="{SITE}{page}">
 <link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{root}assets/site.css">{f'<link rel="stylesheet" href="{root}assets/reference.css">' if meta.get("head") else ""}{script}{meta.get("head", "")}</head>
+<link rel="stylesheet" href="{root}assets/site.css"><link rel="stylesheet" href="{root}assets/reference.css">{script}{meta.get("head", "")}</head>
 <body><a class="skip" href="#content">Skip to the content</a>
 <header class="top"><div class="wrap"><a class="back" href="https://beetlebug.org/" title="Back to beetlebug.org"><svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg><span>beetlebug</span></a><a class="logo" href="{root}"><span class="glyph" aria-hidden="true">tk</span>ztk</a>
 <nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}toys/">Games</a><a class="sib" href="https://beetlebug.org/ztcl/">ztcl</a><a href="{REPO}">GitHub</a></nav></div></header>

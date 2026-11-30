@@ -45,7 +45,7 @@ Read the answer from the widgets to the pixels:
 
 `box` is in logical pixels. `size` and `pixels` count device pixels, so at `--scale 2` they are twice the logical size.
 
-## The answer of ztk::debug diff
+## The answer of `ztk::debug` diff
 
 | Key | What it has |
 |---|---|

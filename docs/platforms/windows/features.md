@@ -83,7 +83,7 @@ if {[ztk::has tray]} {
 
 <!-- figure: windows-tray | The notification area of Windows with the icon of a ztk app and its menu | A tray icon with its menu. -->
 
-The icon comes back when Explorer starts again. [ztk::tray](../../commands/tray.md) has each option.
+The icon comes back when Explorer starts again. [`ztk::tray`](../../commands/tray.md) has each option.
 
 ## The dialogs of Windows
 
@@ -123,7 +123,7 @@ tkdnd::drop_target register .drop {DND_Files DND_Text}
 bind .drop <<Drop>> {.drop configure -text "[llength %D] items"}
 ```
 
-`ztk::dnd drag .w -files [list $path]` (or `-text`) in a binding of `<B1-Motion>` drags out of a window. It gives `copy`, `move`, or `none`. [ztk::dnd](../../commands/dnd.md) has each option and event.
+`ztk::dnd drag .w -files [list $path]` (or `-text`) in a binding of `<B1-Motion>` drags out of a window. It gives `copy`, `move`, or `none`. [`ztk::dnd`](../../commands/dnd.md) has each option and event.
 
 ## The backdrop of a window
 
@@ -149,7 +149,7 @@ if {[ztk::has win]} {
 }
 ```
 
-The keys name the path of the program, so call `add` again after the program moves. `ztk::win::fileassoc remove .note` removes the handler. [ztk::win::fileassoc](../../commands/win/fileassoc.md) has each option.
+The keys name the path of the program, so call `add` again after the program moves. `ztk::win::fileassoc remove .note` removes the handler. [`ztk::win::fileassoc`](../../commands/win/fileassoc.md) has each option.
 
 ## Global shortcuts
 

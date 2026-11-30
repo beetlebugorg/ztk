@@ -10,7 +10,7 @@ ztk::tree ?PATHNAME?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `PATHNAME` | widget path | `.` | The first widget of the list. |
 

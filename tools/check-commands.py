@@ -11,6 +11,10 @@
    as the h1, then Synopsis, Arguments, Return value, Errors, Platforms,
    Example, and See also.
 3. docs/commands/README.md links to each page.
+3a. The section Synopsis is one `tcl` block, with each placeholder in
+   capitals and each optional part in `?...?`: no `<name>` and no
+   `[-option]`. The first table of the section Arguments has the columns Name,
+   Type, Default, and Description (WRITING.md, "Commands in the docs").
 4. With a ztk program, the block of the section Example of each page
    runs in `ztk --headless` with no error, in a new folder, or in
    tests/wasm for the pages of ztk::wasm::, which run hello.wasm. The
@@ -92,6 +96,16 @@ def main():
         found = re.findall(r"^## (.*)$", prose, re.M)
         if found != HEADINGS:
             bad.append(f"{src}: the headings are {found}, and must be {HEADINGS}")
+        syn = re.search(r"^## Synopsis\n+(.*?)(?=^## )", text, re.M | re.S)
+        if syn and not re.fullmatch(r"```tcl\n.*?\n```\s*", syn.group(1), re.S):
+            bad.append(f"{src}: the section Synopsis must be one tcl block")
+        elif syn and re.search(r"<[a-z][\w-]*>|\[-", syn.group(1)):
+            bad.append(f"{src}: a synopsis has a placeholder in <> or an option in []: use capitals and ?-option VALUE?")
+        args = re.search(r"^## Arguments\n(.*?)(?=^## )", prose, re.M | re.S)
+        # The first table of the section; a later table, such as one of events, has its own columns.
+        for head in re.findall(r"^(\|.*\|)\n\|[-:| ]+\|$", args.group(1) if args else "", re.M)[:1]:
+            if [c.strip() for c in head.strip("|").split("|")] != ["Name", "Type", "Default", "Description"]:
+                bad.append(f"{src}: the table of Arguments must have the columns Name, Type, Default, and Description")
         link = posixpath_rel(src)
         if f"]({link})" not in index:
             bad.append(f"docs/commands/README.md: no link to {link}")

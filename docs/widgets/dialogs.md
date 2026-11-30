@@ -2,7 +2,7 @@
 
 **Live:** the [playground](https://beetlebug.org/ztk/play/index.html) runs the example below.
 
-## The dialogs and ztk::toast
+## The dialogs and `ztk::toast`
 
 ![A blue banner with the text Your changes are not saved, a blue Close button, and a Banner color button](../site/shots/widget-dialogs-light.png)
 

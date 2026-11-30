@@ -83,12 +83,12 @@ TButton.Accent:hover { background-color: #1d4ed8; }
 
 | Command | What it does in ztk |
 |---|---|
-| `configure style ?-option value ...?` | Adds a rule. `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-font`, and `-indicatorcolor` change the look. Other options are stored for `lookup`. |
-| `map style -option {states value ...}` | Adds one rule for each pair. The first pair that matches wins, as in Tk. |
-| `lookup style -option ?state? ?default?` | Gives the value, as `wish` gives it. |
-| `layout style ?spec?` | Gives the layout of `wish`. A new layout is stored and has no effect on the look. |
+| `configure STYLE ?-option VALUE ...?` | Adds a rule. `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-font`, and `-indicatorcolor` change the look. Other options are stored for `lookup`. |
+| `map STYLE -option {STATES VALUE ...}` | Adds one rule for each pair. The first pair that matches wins, as in Tk. |
+| `lookup STYLE -option ?STATE? ?DEFAULT?` | Gives the value, as `wish` gives it. |
+| `layout STYLE ?SPEC?` | Gives the layout of `wish`. A new layout is stored and has no effect on the look. |
 | `element create`, `element names`, `element options` | As in `wish`. A new element has no effect on the look. |
-| `theme create name ?-parent p? ?-settings script?` | Makes a theme with the look of its parent. |
-| `theme names`, `theme use ?name?`, `theme settings name script` | List, select, and set up themes: `clam`, `alt`, `default`, `classic`, and yours. |
+| `theme create NAME ?-parent P? ?-settings SCRIPT?` | Makes a theme with the look of its parent. |
+| `theme names`, `theme use ?NAME?`, `theme settings NAME SCRIPT` | List, select, and set up themes: `clam`, `alt`, `default`, `classic`, and yours. |
 
 The style `.` is the root: `ttk::style configure . -font {Inter 12}` applies to each `ttk` widget. [Differences from Tk](differences.md#styles-and-themes) has the rules that differ from `wish`.

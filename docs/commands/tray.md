@@ -13,7 +13,7 @@ ztk::tray names
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `create` | subcommand | | Makes a tray icon with the options and gives its name. |
 | `configure NAME` | subcommand | | Sets the options of the icon `NAME`. The pixels of `-image` go to the system again. |

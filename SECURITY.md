@@ -49,7 +49,7 @@ With no `--root`, the file commands use the real paths of the host, with symlink
 
 ### Limits
 
-The `ztk` program has no `--compute` flag and no `--mem` flag, so a script has no compute limit and no memory limit. `ztk::limit -compute UNITS -memory BYTES script` runs one script with lower limits, for example a script of a user in a child interpreter. See [ztk::limit](docs/commands/limit.md).
+The `ztk` program has no `--compute` flag and no `--mem` flag, so a script has no compute limit and no memory limit. `ztk::limit -compute UNITS -memory BYTES script` runs one script with lower limits, for example a script of a user in a child interpreter. See [`ztk::limit`](docs/commands/limit.md).
 
 The JIT of ztcl is on. A macOS app of `ztk bundle` has the entitlement `com.apple.security.cs.allow-jit` for it.
 
@@ -87,7 +87,7 @@ A script in the `ztk` program reaches parts of the desktop through the backend o
 | Part | What a script can do | Notes |
 |---|---|---|
 | The clipboard | Read and write the text of the clipboard of the system with `clipboard`. | Windows, macOS, and Wayland. On X11 and in the browser, the clipboard is local to the app. |
-| Drag and drop | Get the paths of the files and the text that the user drops on a window of `ztk::dnd`. Start a drag out of a window. | [ztk::dnd](docs/commands/dnd.md) |
+| Drag and drop | Get the paths of the files and the text that the user drops on a window of `ztk::dnd`. Start a drag out of a window. | [`ztk::dnd`](docs/commands/dnd.md) |
 | File dialogs | Show the dialog of the system and get the path that the user picks. | They need `file`. On Linux they go through the `FileChooser` portal when the session bus has one. |
 | Global shortcuts | Get a key of the desktop with `ztk::hotkey`. | Only with `--allow hotkey`. |
 | The tray, the taskbar, recent documents, and notifications | `ztk::tray`, `ztk::taskbar`, `ztk::recent`, and `ztk::toast`. | [The ztk:: commands](docs/commands/README.md) |

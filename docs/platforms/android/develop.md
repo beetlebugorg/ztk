@@ -51,7 +51,7 @@ zig-out/bin/ztk bundle -o Hello.apk --target aarch64-linux-android \
     --id org.example.hello main.tcl images/
 ```
 
-| Option | What it does |
+| Option | Description |
 |---|---|
 | `-o Name.apk` | Writes an APK. |
 | `--target T` | `aarch64-linux-android` for a phone or a tablet, and `x86_64-linux-android` for the emulator on an x86-64 computer. An APK has the runtime of one target. |

@@ -10,7 +10,7 @@ ztk::mac::dockmenu ?MENU?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `MENU` | menu widget | empty | The menu. The system shows its entries above the items of macOS. An empty string, or no argument, removes the menu. |
 

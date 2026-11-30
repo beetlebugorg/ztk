@@ -11,7 +11,7 @@ $screen add stack ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-axis` | `vertical`, `horizontal` | `vertical` | A column or a row. |
 | `-spacing` | number | 8 | The points between views. |

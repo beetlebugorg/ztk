@@ -10,7 +10,7 @@ ztk::wasm::view ID
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `ID` | text | | The name that the app gave the view with `set-id`. |
 

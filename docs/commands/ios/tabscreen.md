@@ -15,7 +15,7 @@ $TABS add CHILD ?-title TEXT? ?-symbol NAME?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-selected` | integer | 0 | The index of the tab that shows. `cget -selected` gives the tab after the taps of the user. |
 | `-command` | script | empty | Runs at the global level at a tap on a tab, with the tab screen appended. A change of `-selected` by the script does not run it. |

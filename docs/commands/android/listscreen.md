@@ -15,7 +15,7 @@ $CELL configure ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-title` | text | empty | The title in the toolbar. |
 | `-style` | `insetGrouped`, `grouped`, `plain` | `insetGrouped` | The look of the sections on iOS. A list of Android has one look for each value. Only `new` sets it. |

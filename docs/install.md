@@ -47,7 +47,7 @@ ztk --headless --scale 2 --exit-after-frames 1 --screenshot gallery.png examples
 ztk [flags] script.tcl [arguments]
 ```
 
-| Flag | Use |
+| Option | Description |
 |---|---|
 | `--headless` | Draws with the CPU renderer and no window. |
 | `--screenshot FILE.png` | With `--headless`: writes the last frame at the exit. |

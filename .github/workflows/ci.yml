@@ -47,7 +47,7 @@ jobs:
           fi
           files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
           printf '%s\n' "$files"
-          docs_re='^(docs/|README\.md|CHANGELOG\.md|WRITING\.md|AGENTS\.md|tools/build-docs\.py|tools/check-commands\.py|tools/shots\.sh|licenses/)'
+          docs_re='^(docs/|README\.md|CHANGELOG\.md|WRITING\.md|AGENTS\.md|tools/build-docs\.py|tools/check-commands\.py|tools/doc-style\.py|tools/shots\.sh|licenses/)'
           if printf '%s\n' "$files" | grep -qvE "$docs_re"; then code=true; else code=false; fi
           if printf '%s\n' "$files" | grep -qE "$docs_re"; then docs=true; else docs=false; fi
           echo "For QA: code=$code docs=$docs"
@@ -63,6 +63,8 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: sh tools/check-repo.sh
+      # The forms of command text: WRITING.md#commands-in-the-docs.
+      - run: python3 -I tools/doc-style.py
 
   # The module map of src/ (docs/dev/architecture.md): a report of the
   # imports, the cycles, and the layering breaks. The job is a report:

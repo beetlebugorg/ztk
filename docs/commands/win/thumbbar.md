@@ -10,7 +10,7 @@ ztk::win::thumbbar WINDOW ?BUTTON ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `WINDOW` | toplevel | | The toplevel, such as `.`. |
 | `BUTTON` | dict | | One button, at most 7. With no button, the thumbnail has no buttons. |

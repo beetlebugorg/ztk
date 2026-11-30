@@ -27,7 +27,7 @@ While they are off, their cost is one test of a flag ([Cost](debug/sources.md#co
 
 `ztk --headless app.tcl` runs a script with the headless backend and the CPU renderer. The picture of a window is the same on each platform. These flags help with a bug:
 
-| Flag | What it does |
+| Option | Description |
 |---|---|
 | `--screenshot FILE.png` | Writes the last frame at the exit. |
 | `--scale N` | The scale of the window, for example 2 for a sharp picture. |

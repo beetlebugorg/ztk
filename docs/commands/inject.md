@@ -15,7 +15,7 @@ ztk::inject PATHNAME text STRING ?-state MODS?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `PATHNAME` | widget path | | A widget. The event goes to the window of its toplevel. |
 | `motion X Y` | form | | Moves the pointer. `X` and `Y` are logical pixels in the toplevel. |

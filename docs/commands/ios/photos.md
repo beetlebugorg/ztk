@@ -16,7 +16,7 @@ ztk::ios::photos ?-limit COUNT? ?-filter images|videos|any? ?-format png|origina
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-limit` | count | `1` | The most items that the user can pick. `0` is no limit. |
 | `-filter` | `images`, `videos`, `any` | `images` | The kind of items that the picker shows. |

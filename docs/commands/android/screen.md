@@ -14,7 +14,7 @@ ztk::android::Screen new ?-title TEXT?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-title` | text | empty | The title in the toolbar of the navigation stack. |
 | `add KIND ?OPTION VALUE ...?` | method | | Makes a control of `KIND` with the options, puts it at the end of the column, and gives the object. `KIND` is `label`, `button`, `switch`, `datepicker`, `textfield`, `textview`, or `stack`. |

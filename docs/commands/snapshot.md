@@ -10,7 +10,7 @@ ztk::snapshot PATHNAME
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `PATHNAME` | widget path | | The widget. The image is the rectangle of the widget in the last frame of its toplevel, in device pixels. |
 

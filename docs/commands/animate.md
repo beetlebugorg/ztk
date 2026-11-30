@@ -13,7 +13,7 @@ ztk::animate reduce ?BOOLEAN?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `TARGET` | widget path, or `{CANVAS TAGORID}` | | The widget, or the items of a canvas. |
 | `-OPTION VALUE` | option of the target | | An end value. A color moves in sRGB, a distance or an integer moves as a rounded number, and another option with a number value moves as a number. |

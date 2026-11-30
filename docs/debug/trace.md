@@ -44,13 +44,13 @@ The other keys depend on the kind:
 
 The subcommands:
 
-| Command | What it does |
+| Command | Description |
 |---|---|
-| `ztk::debug trace start ?-kinds list? ?-size n?` | Starts the trace. `-kinds` is a list of kinds, or `all`. The default is each kind except `motion`. `-size` is the count of records that the ring keeps (default 10,000). A new record replaces the oldest one. |
+| `ztk::debug trace start ?-kinds LIST? ?-size N?` | Starts the trace. `-kinds` is a list of kinds, or `all`. The default is each kind except `motion`. `-size` is the count of records that the ring keeps (default 10,000). A new record replaces the oldest one. |
 | `ztk::debug trace stop` | Stops the trace and keeps the records. |
 | `ztk::debug trace clear` | Removes the records. |
 | `ztk::debug trace status` | Gives `on`, `kinds`, `count`, `size`, and `dropped` (the count of records that the ring replaced). |
-| `ztk::debug trace records ?filter ...?` | Gives the records that pass each filter. |
+| `ztk::debug trace records ?FILTER ...?` | Gives the records that pass each filter. |
 
 The filters of `records`:
 
@@ -80,9 +80,9 @@ These subcommands give lines of text for a person or an agent. Each answer has a
 
 | Command | The question that it answers |
 |---|---|
-| `ztk::debug explain path ?option?` | "Why is `.f.ok` disabled?" With an option: the value, the call that set it with its line and stack, the value before, and the style. With no option: the box, the geometry notes, and each option that a call set. |
-| `ztk::debug click path ?button?` | "What ran when I clicked Save?" It clicks the center of the widget through the hit test and gives each event with its bindings, commands, option changes, and dirty widgets, then the geometry passes and the frames. |
-| `ztk::debug type text ?path?` | The same for text: into the widget with the focus, or into `path` after a click on it. |
+| `ztk::debug explain PATH ?OPTION?` | "Why is `.f.ok` disabled?" With an option: the value, the call that set it with its line and stack, the value before, and the style. With no option: the box, the geometry notes, and each option that a call set. |
+| `ztk::debug click PATH ?BUTTON?` | "What ran when I clicked Save?" It clicks the center of the widget through the hit test and gives each event with its bindings, commands, option changes, and dirty widgets, then the geometry passes and the frames. |
+| `ztk::debug type TEXT ?PATH?` | The same for text: into the widget with the focus, or into `path` after a click on it. |
 | `ztk::debug ran ?seq?` | What ran for the last event that ran a binding, or for the event with the number `seq`. It needs the trace. |
 | `ztk::debug changes name` | "Diff the UI before and after": the answer of `ztk::debug diff` as lines. |
 | `ztk::debug tree ?path?` | One line for each widget: the path, the class, the box, and the map state. |

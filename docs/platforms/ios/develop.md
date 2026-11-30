@@ -68,7 +68,7 @@ zig-out/bin/ztk bundle -o Hello.app --target aarch64-ios \
     --id org.example.hello main.tcl images/
 ```
 
-| Option | What it does |
+| Option | Description |
 |---|---|
 | `-o Name.app` | Writes an app folder. |
 | `-o Name.ipa` | Writes a zip of `Payload/Name.app` for the target `aarch64-ios`. It needs the identity and the profile. |

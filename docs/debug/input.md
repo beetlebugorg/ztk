@@ -63,7 +63,7 @@ at 45,72: .add Button 20 57 51 31
 
 ## The commands
 
-| Command | What it does |
+| Command | Description |
 |---|---|
 | `ztk::tree ?path?` | A list with one item for each widget: `{PATH CLASS X Y WIDTH HEIGHT MAPPED}`, in logical pixels of the toplevel ([reference](../commands/tree.md)). |
 | `ztk::inject . motion X Y`, `press B X Y`, `release B X Y` | A pointer event at a point of the toplevel ([reference](../commands/inject.md)). |

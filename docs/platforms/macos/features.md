@@ -114,7 +114,7 @@ An app that runs only in its menu bar icon has no Dock icon and no menu bar. Mak
 ztk bundle -o Sync.app --menu-bar-only sync.tcl
 ```
 
-[ztk::tray](../../commands/tray.md) has each option.
+[`ztk::tray`](../../commands/tray.md) has each option.
 
 ## The dialogs of macOS
 
@@ -179,7 +179,7 @@ bind .file <B1-Motion> {
 }
 ```
 
-macOS shows the icon of each file under the pointer while the drag runs. [ztk::dnd](../../commands/dnd.md) has each option and event.
+macOS shows the icon of each file under the pointer while the drag runs. [`ztk::dnd`](../../commands/dnd.md) has each option and event.
 
 ## Window tabs
 

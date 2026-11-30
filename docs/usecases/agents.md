@@ -49,6 +49,6 @@ The commands, the MCP server, and the files for agents are part of ztk. The chec
 
 - [For agents](../agents.md): the files, the skill, and the check script.
 - [Debugging](../debugging.md): `ztk::debug` and its answers.
-- [ztk::inject](../commands/inject.md), [ztk::tree](../commands/tree.md), and [ztk::snapshot](../commands/snapshot.md).
+- [`ztk::inject`](../commands/inject.md), [`ztk::tree`](../commands/tree.md), and [`ztk::snapshot`](../commands/snapshot.md).
 - [Claude Code in a window](../code-claude.md): `ztk code claude`.
 - [Agents](https://beetlebug.org/ztcl/usecases/agents/) on the ztcl site: `ztcl code` and the MCP server of ztcl.

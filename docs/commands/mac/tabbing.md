@@ -10,7 +10,7 @@ ztk::mac::tabbing WINDOW ?-mode MODE? ?-group NAME?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `WINDOW` | toplevel | | The toplevel, such as `.`. |
 | `-mode` | `automatic`, `preferred`, `disallowed` | `automatic` | The `tabbingMode` of the window: `automatic` follows the setting of the user, `preferred` opens the window as a tab, and `disallowed` keeps it out of tabs. |

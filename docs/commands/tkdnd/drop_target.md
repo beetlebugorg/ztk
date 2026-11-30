@@ -11,7 +11,7 @@ tkdnd::drop_target unregister WINDOW
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `register WINDOW` | subcommand | | Puts the widget on the list of drop targets, or changes its types. |
 | `TYPES` | list | `*` | The kinds of data that the widget accepts: `DND_Files`, `DND_Text`, or `*` for both. |

@@ -14,7 +14,7 @@ ztk::android::alert ?-title TEXT? ?-message TEXT? ?-style alert|sheet? ?-buttons
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-title` | text | empty | The title. |
 | `-message` | text | empty | The text under the title. A sheet, and an alert of more than two buttons besides cancel, show their buttons as a list in place of the message. |

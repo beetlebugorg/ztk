@@ -108,7 +108,7 @@ The parts for CSS: `TCombobox::arrow`, `::popdown`, `::item`, and `::item-active
 
 A `ttk` widget gets its colors, fonts, and reliefs from its style. It has no `-background`, `-foreground`, `-font`, or `-relief`. A script that names one gets `unknown option`, as in `wish`. Change the look with `ttk::style` or CSS.
 
-| Option | Widgets | Use |
+| Option | Widgets | Description |
 |---|---|---|
 | `-style` | all | The style name, for example `Accent.TButton`. |
 | `-class` | all | The class for the option database and for CSS. |

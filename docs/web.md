@@ -30,7 +30,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 
 `mount(el, options)` adds a canvas to `el` (or uses `el` when it is a canvas), runs the script, draws the first frame, and returns the app. A script error destroys the app and rejects with the error text.
 
-| Option | Use |
+| Option | Description |
 |---|---|
 | `script` | Tcl text with Tk commands. |
 | `files` | Files by name for `ztk::style load`. |

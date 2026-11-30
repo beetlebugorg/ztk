@@ -10,7 +10,7 @@ ztk::ios::NavigationStack new ROOT ?-largeTitles BOOLEAN?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `ROOT` | screen | | The screen at the bottom of the stack: a `Screen` or a `ListScreen`. |
 | `-largeTitles` | boolean | 1 | 1 shows the title of a screen in large type under the bar while the screen is at its top. 0 shows it small, in the bar. |

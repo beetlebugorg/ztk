@@ -11,7 +11,7 @@ $stack add switch ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-on` | boolean | 0 | The state. `cget -on` gives the state after the taps of the user. A change with `configure` runs no `-command`. |
 | `-enabled` | boolean | 1 | 0 dims the switch, and it ignores taps. |

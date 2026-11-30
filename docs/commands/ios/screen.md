@@ -14,7 +14,7 @@ ztk::ios::Screen new ?-title TEXT?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-title` | text | empty | The title in the navigation bar, and the text of the back button of the screen above it. |
 | `add KIND ?OPTION VALUE ...?` | method | | Makes a control of `KIND` with the options and puts it at the end of the column. `KIND` is `label`, `button`, `switch`, `textfield`, or `stack`. |

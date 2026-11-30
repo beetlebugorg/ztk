@@ -17,7 +17,7 @@ flex propagate WINDOW ?BOOLEAN?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `WINDOW` | widget path | | `configure` makes each window an item of its parent, at the end of the list. A window that is an item keeps its place in the list. |
 | `-grow` | number | `0` | The share of the free space that the item gets. |

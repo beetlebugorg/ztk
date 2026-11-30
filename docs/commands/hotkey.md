@@ -12,7 +12,7 @@ ztk::hotkey names
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `add SEQUENCE SCRIPT` | subcommand | | Registers the shortcut and gives its name. `SCRIPT` runs at the global level when the keys go down. |
 | `remove NAME` | subcommand | | Removes the shortcut. |

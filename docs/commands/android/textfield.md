@@ -11,7 +11,7 @@ $screen add textfield ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-text` | text | empty | The text. `cget -text` gives the text that the user typed. |
 | `-placeholder` | text | empty | The gray text of an empty field: its hint. TalkBack reads it. |

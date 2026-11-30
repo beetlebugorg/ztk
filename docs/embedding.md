@@ -54,7 +54,7 @@ pub fn main(init: std.process.Init) !void {
 
 ## App options
 
-| Option | Use |
+| Option | Description |
 |---|---|
 | `platform` | The backend: `ztk.headless.Headless`, `ztk.wayland.Wayland`, or `ztk.direct.Direct`. |
 | `dark` | True for the dark scheme. |
