@@ -25,7 +25,7 @@ ztk::debug tree ?PATHNAME?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `sources ?BOOLEAN?` | subcommand | 0 | 1 records the call that sets each option. With no value, gives the current state. |
 | `why PATHNAME ?OPTION?` | subcommand | | Gives a dict of the source of the option. With no option, gives a list of dicts: one for each option that a call, a style, or a variable set. `-all` gives each option. |

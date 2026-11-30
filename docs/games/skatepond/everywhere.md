@@ -6,7 +6,7 @@ In this step the game keeps your stars between visits, and the same script runs 
 
 The game script does not know where it runs. A host runs it: the web page of the site (`assets/toys.js`), or [toyhost.tcl](../../toys/native/toyhost.tcl) on a desktop or a phone. The two talk through one proc and one array:
 
-| Name | From | What it does |
+| Name | From | Description |
 |---|---|---|
 | `toy_input KEY STATE` | host to game | A key, a button of a gamepad, or a touch button: `left`, `right`, `up`, `down`, `a`, `b`, or `start`, and `press` or `release`. |
 | `toy_restore DATA` | host to game | Gives back the saved string of the last visit. |

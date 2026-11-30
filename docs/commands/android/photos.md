@@ -16,7 +16,7 @@ ztk::android::photos ?-limit COUNT? ?-filter images|videos|any? ?-format png|ori
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-limit` | count | `1` | The most items that the user can pick. `0` is the most that the picker of the system allows. |
 | `-filter` | `images`, `videos`, `any` | `images` | The kind of items that the picker shows. |

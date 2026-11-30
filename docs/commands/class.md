@@ -13,7 +13,7 @@ ztk::class PATH set ?NAME ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `PATH` | widget path | | The widget. With no other word, the command gives its classes. |
 | `add NAME ...` | subcommand | | Adds each class that the widget does not have, at the end. |

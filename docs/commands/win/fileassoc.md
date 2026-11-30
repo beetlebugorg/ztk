@@ -11,7 +11,7 @@ ztk::win::fileassoc remove EXTENSION
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `add EXTENSION` | subcommand | | Puts this program in the "Open with" list of the extension. The shell starts the program with the words of `-args` and then the path of the file. The default program that the user chose stays. |
 | `remove EXTENSION` | subcommand | | Removes the handler of this program. |

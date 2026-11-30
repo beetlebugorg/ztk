@@ -10,7 +10,7 @@ ztk::has FEATURE
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `drag-out` | feature | | [`ztk::dnd drag`](dnd.md) starts a drag of the system, so a drag can go to other apps. |
 | `tray` | feature | | [`ztk::tray create`](tray.md) can show an icon. |

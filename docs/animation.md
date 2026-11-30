@@ -27,7 +27,7 @@ label .badge -text "Live"
 pack .badge -padx 20 -pady 20
 ```
 
-## ztk::animate
+## `ztk::animate`
 
 `ztk::animate` moves widget options of the types color, distance, and number from their current values to new values.
 

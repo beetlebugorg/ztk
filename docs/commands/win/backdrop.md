@@ -10,7 +10,7 @@ ztk::win::backdrop WINDOW ?TYPE?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `WINDOW` | toplevel | | The toplevel, such as `.`. |
 | `TYPE` | `auto`, `none`, `mica`, `acrylic`, `tabbed` | `auto` | The value of `DWMWA_SYSTEMBACKDROP_TYPE`. `auto` lets the system choose. The client area of ztk is opaque, so the backdrop shows in the title bar. |

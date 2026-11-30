@@ -14,7 +14,7 @@ ztk::ios::alert ?-title TEXT? ?-message TEXT? ?-style alert|sheet? ?-buttons LIS
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-title` | text | empty | The title in bold. |
 | `-message` | text | empty | The text under the title. |

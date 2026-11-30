@@ -10,7 +10,7 @@ ztk::wasm::item CANVAS ID
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `CANVAS` | text | | The name that the app gave the canvas with `set-id`. |
 | `ID` | text | | The name that the app gave the item with `item-set-id`. |

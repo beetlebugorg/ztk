@@ -18,7 +18,7 @@ The program runs until the last window closes or the script calls `exit`. After 
 
 The words after the script name go to `$argv`. The flags before it change the program:
 
-| Flag | What it does |
+| Option | Description |
 |---|---|
 | `--dark` | Uses the dark scheme. With no flag, the window follows the appearance of macOS. |
 | `--allow a,b` | Turns on more capabilities of the script, such as `exec` or `socket`. The file commands, the file channels, and the clock are on with no flag. |
@@ -85,7 +85,7 @@ The app folder has these parts:
 
 The words of the command line of the app go to `$argv`, so a flag cannot add a capability. The options of `ztk bundle` for a Mac app:
 
-| Option | What it does |
+| Option | Description |
 |---|---|
 | `-o Name.app` | The app to write. The name of the app comes from it. |
 | `--name NAME` | Another name for the app. |

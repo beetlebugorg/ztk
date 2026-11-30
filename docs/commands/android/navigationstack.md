@@ -10,7 +10,7 @@ ztk::android::NavigationStack new ROOT ?-largeTitles BOOLEAN?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `ROOT` | screen | | The screen at the bottom of the stack. |
 | `-largeTitles` | boolean | 1 | Android has no large title: the option keeps its value and has no effect. |

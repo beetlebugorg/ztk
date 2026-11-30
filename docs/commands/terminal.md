@@ -26,7 +26,7 @@ PATHNAME configure ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-width` | integer | 80 | The count of columns. |
 | `-height` | integer | 24 | The count of rows. |

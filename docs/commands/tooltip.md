@@ -10,7 +10,7 @@ ztk::tooltip PATH ?TEXT?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `PATH` | widget path | | The widget. |
 | `TEXT` | text | | The text of the tooltip. An empty text removes the tooltip. With no text, the command gives the current text. |

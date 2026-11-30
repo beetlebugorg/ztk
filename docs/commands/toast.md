@@ -10,7 +10,7 @@ ztk::toast TEXT ?-duration MS?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `TEXT` | text | | The message. |
 | `-duration` | milliseconds | 2500 | The time that the message stays, after it slides in and before it slides out. |
@@ -53,4 +53,4 @@ pack .save -padx 20 -pady 20
 ## See also
 
 - [`ztk::tooltip`](tooltip.md)
-- [Dialogs: the dialogs and ztk::toast](../widgets/dialogs.md#the-dialogs-and-ztktoast)
+- [Dialogs: the dialogs and `ztk::toast`](../widgets/dialogs.md#the-dialogs-and-ztktoast)

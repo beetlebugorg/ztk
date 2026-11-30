@@ -1,6 +1,6 @@
 # Terminal
 
-## ztk::terminal
+## `ztk::terminal`
 
 `ztk::terminal` is a terminal emulator widget. This one runs the shell of ztcl: click it, type `pu`, and press Tab. Up and Down go through the history.
 

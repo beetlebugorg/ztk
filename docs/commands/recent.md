@@ -11,7 +11,7 @@ ztk::recent clear
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `add PATH` | subcommand | | Puts the file at `PATH` in the recent documents of the system and in the jump list of the app. `PATH` is a path of the host. |
 | `clear` | subcommand | | Empties the list of recent documents of the app. |

@@ -22,7 +22,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 | The web | WebGPU, WebGL 2, or a 2D canvas, in WebAssembly | One window (`.`) on a canvas, and drops of files and text from the desktop. A second `toplevel` has no canvas | [On the web](web.md) |
 | No display | The headless backend with the CPU renderer | Screenshots and input for tests and agents | [For agents](agents.md) |
 
-`ztk::has` tells a script which platform features this program has ([ztk::has](commands/has.md)).
+`ztk::has` tells a script which platform features this program has ([`ztk::has`](commands/has.md)).
 
 ## Missing today
 
@@ -109,7 +109,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - `ztk code claude`, a window that runs Claude Code in the harness of ztcl and shows its tool calls, tasks, and tokens ([Claude Code in a window](code-claude.md)).
 - `ztk::style`, `ztk::class`, and `ztk::animate`: CSS styles, style classes, and animation ([Styling and themes](styling.md), [Animation](animation.md)).
 - `flex` (also `ztk::flex`), a geometry manager with the flexible box layout of CSS, and `display: flex` with the flex properties in a stylesheet ([Flex layout](flex.md)).
-- `ztk::tooltip`, `ztk::limit`, and `ztk::clock` ([ztk::limit](commands/limit.md)).
+- `ztk::tooltip`, `ztk::limit`, and `ztk::clock` ([`ztk::limit`](commands/limit.md)).
 - `ztk::snapshot`, `ztk::tree`, and `ztk::inject` for tests and agents ([For agents](agents.md)), and `ztk::debug` with the Inspect panel and its Probe tab on the site ([Debugging](debugging.md)).
 - The platform commands: `ztk::dnd`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::hotkey`, `ztk::win::*`, and `ztk::mac::*`.
 - `image create photo -density 2`: a photo made for a screen of scale 2. A widget lays it out at its logical size and renders its pixels 1:1 on such a screen. An image item of a canvas has the same size and the same pixels.

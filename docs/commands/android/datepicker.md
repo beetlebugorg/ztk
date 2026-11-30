@@ -17,7 +17,7 @@ $screen add datepicker ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-date` | integer | the current time | The date and time, in seconds since 1970, as `clock seconds` gives. `cget -date` gives the date that the user picked. |
 | `-mode` | `date`, `time`, `dateAndTime` | `date` | What the picker shows. |

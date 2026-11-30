@@ -126,7 +126,7 @@ A script shows its texts in a language of its choice with msgcat: [Translations]
 
 The window `.` fills the screen. Sizes are in logical pixels: a point on iOS, and a density-independent pixel (dp) on Android. `winfo width .` and `winfo height .` give the size of the screen in logical pixels. `<Configure>` comes to `.` at each change of the size, such as a turn of the phone.
 
-| Command | What it does |
+| Command | Description |
 |---|---|
 | `tk touchscreen` | Gives 1 on a phone or a tablet, and 0 on a desktop. |
 | `wm attributes . -orientation landscape` | Keeps the screen in landscape. The values are `any` (the default), `landscape`, and `portrait`. |

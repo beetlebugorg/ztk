@@ -11,7 +11,7 @@ $screen add label ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-text` | text | empty | The text. |
 | `-font` | text style | `body` | The size in sp, so it follows the font size of the system: `largeTitle` 32, `title` 28, `title2` 24, `title3` 22, `headline` 16 medium, `body` 16, `callout` 15, `subheadline` 14, `footnote` 13, `caption` 12, `caption2` 11 medium. |

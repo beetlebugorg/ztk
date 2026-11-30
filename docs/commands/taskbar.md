@@ -12,7 +12,7 @@ ztk::taskbar attention ?-critical?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `progress` | subcommand | | With no argument, gives the current value. `VALUE` from 0 to 1 shows a progress bar, `indeterminate` shows a progress with no value, and `none` removes the bar. |
 | `-state` | `normal`, `paused`, `error` | `normal` | The colors of the system for a running, a paused, or a failed job. It needs a `VALUE`. |

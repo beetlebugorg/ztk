@@ -11,7 +11,7 @@ ztk::dnd read PATH
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `drag WINDOW` | subcommand | | Starts a drag from the widget `WINDOW`, from a binding of `<B1-Motion>`. The drag ends when the user releases the button over a target, or cancels the drag. |
 | `-files` | list of paths | empty | Full host paths of files to drag. |

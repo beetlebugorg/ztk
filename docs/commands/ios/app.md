@@ -10,7 +10,7 @@ ztk::ios::app root ?OBJECT?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `root` | subcommand | | Sets the root of the window. |
 | `OBJECT` | screen, navigation stack, or tab screen | none | The object to show. With no object, the Tk window shows again. The Tk widgets keep their state while a native root shows. |

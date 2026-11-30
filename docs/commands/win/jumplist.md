@@ -10,7 +10,7 @@ ztk::win::jumplist ?TASK ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `TASK` | dict | | One task. A task starts this program again with its `args`. With no task, the command removes the list of the app. |
 | `title` | key of a task | | The text of the item. Each task needs it. |

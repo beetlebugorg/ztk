@@ -10,7 +10,7 @@ ztk::limit ?-compute UNITS? ?-memory BYTES? SCRIPT
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-compute` | count | the limit of the caller | The most compute units that `SCRIPT` can use. The units that the script uses also count against the limit of the caller. |
 | `-memory` | count of bytes | the limit of the caller | The most bytes that `SCRIPT` can allocate above the memory in use when it starts. The old memory limit comes back at the end. |

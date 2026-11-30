@@ -11,7 +11,7 @@ $screen add button ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-text` | text | empty | The title. |
 | `-style` | `filled`, `tinted`, `gray`, `plain`, `bordered` | `filled` | `filled` is the accent color with the color of the window as text. `tinted` is a light accent with text in the accent. `gray` and `bordered` are the button of the theme. `plain` is text in the accent with no background. |

@@ -15,7 +15,7 @@ ztk::style scheme
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `add CSS` | subcommand | | Adds a stylesheet from the text `CSS`. |
 | `load FILE` | subcommand | | Adds the stylesheet of a file in the folder of the main script. `FILE` is a relative path with no `..`. |

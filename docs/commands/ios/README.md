@@ -14,7 +14,7 @@ $OBJECT METHOD ?ARG ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | [`ztk::ios::app`](app.md) | command | | Shows a screen, a navigation stack, or a tab screen in place of the Tk window. |
 | [`ztk::ios::alert`](alert.md) | command | | Shows an alert or an action sheet, and gives its object. |

@@ -15,7 +15,7 @@ $OBJECT METHOD ?ARG ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | [`ztk::android::app`](app.md) | command | | Shows a screen, a navigation stack, or a tab screen over the Tk window. |
 | [`ztk::android::alert`](alert.md) | command | | Shows an alert or a list of choices (`AlertDialog`), and gives its object. |

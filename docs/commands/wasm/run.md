@@ -11,7 +11,7 @@ ztk::wasm::run -remote
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `FILE` | file name | | The module. The command reads it through a channel, so a file in the mount of a bundled app or below the root folder works. It gives the module the imports of `tk`, and the WASI imports with no folder, no clock, and no arguments when the module needs them. Then it calls the export `app_init`. |
 | `-remote` | flag | | Runs the module that `ztk https://HOST/FILE.wasm` downloaded, in the sandbox. |

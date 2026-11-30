@@ -11,7 +11,7 @@ $screen add label ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-text` | text | empty | The text. |
 | `-font` | text style | `body` | The text style of Dynamic Type: `largeTitle`, `title`, `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`, `footnote`, `caption`, or `caption2`. The size follows the setting of the system. |

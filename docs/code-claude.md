@@ -10,7 +10,7 @@ ztk code claude -isolation interp -- --continue
 
 The words before `--` are options of the harness. The words after `--` go to Claude Code. The flags of `ztk`, such as `--dark`, go before `code`.
 
-| Option | What it does |
+| Option | Description |
 |---|---|
 | `-isolation process` | The default. Claude Code runs in a child process in the sandbox of the system. It can change only the project, its state folders, and the temporary folder. |
 | `-isolation interp` | Claude Code runs as a program of this process, with the full power of the user. The panel shows `no sandbox: full user access` in red. |

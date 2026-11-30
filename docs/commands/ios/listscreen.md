@@ -15,7 +15,7 @@ $CELL configure ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-title` | text | empty | The title in the navigation bar. |
 | `-style` | `insetGrouped`, `grouped`, `plain` | `insetGrouped` | The look of the sections. Only `new` sets it. |

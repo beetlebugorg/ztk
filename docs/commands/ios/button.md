@@ -11,7 +11,7 @@ $screen add button ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-text` | text | empty | The title. |
 | `-style` | `filled`, `tinted`, `gray`, `plain`, `bordered` | `filled` | The look of the button. |

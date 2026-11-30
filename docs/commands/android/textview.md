@@ -17,7 +17,7 @@ $screen add textview ?OPTION VALUE ...?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-text` | text | empty | The text. `cget -text` gives the text that the user typed. |
 | `-font` | text style | `body` | The text style, as for a [label](label.md). |

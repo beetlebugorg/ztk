@@ -12,7 +12,7 @@ if {[namespace exists ztk::android]} {
 }
 ```
 
-[ztk::android](../../commands/android/README.md) has each class, with pictures.
+[`ztk::android`](../../commands/android/README.md) has each class, with pictures.
 
 ### A list with search
 
@@ -54,7 +54,7 @@ I ztk     : renderer cpu: Vulkan: NoSwapchain: the window has no R8G8B8A8_UNORM 
 
 A system property selects the renderer at the next start of the app, with no new APK:
 
-| Command | What it does |
+| Command | Description |
 |---|---|
 | `adb shell setprop debug.ztk.renderer cpu` | The CPU renderer. The values are `cpu`, `vulkan`, and `auto` (the default). |
 | `adb shell setprop debug.ztk.stats 1` | The time of the draw in the log, for each 120 frames. |

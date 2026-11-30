@@ -16,7 +16,7 @@ ztk::ios::TkScreen new ?-title TEXT?
 
 ## Arguments
 
-| Name | Type | Default | Meaning |
+| Name | Type | Default | Description |
 |---|---|---|---|
 | `-title` | text | empty | The title in the navigation bar, and the text of the back button of the screen above it. |
 | `push SCREEN` | method | | Shows a native screen over the Tk window, on the navigation stack of the Tk screen. |

@@ -47,7 +47,7 @@ after 3000 {ztk::taskbar progress none; ztk::taskbar attention}
 
 The dock finds the button from the desktop entry of the app, `APP_ID.desktop`, where `APP_ID` is the app id of the window: `ztk`, or the name of a bundled app ([Make an app](develop.md#make-an-app)). The bar has no colors for `-state paused` and `-state error`. A request for attention marks the button until the window gets the keyboard.
 
-[ztk::taskbar](../../commands/taskbar.md) has each subcommand.
+[`ztk::taskbar`](../../commands/taskbar.md) has each subcommand.
 
 ## The title bar on GNOME and weston
 
@@ -128,7 +128,7 @@ bind .file <B1-Motion> {
 }
 ```
 
-[ztk::dnd](../../commands/dnd.md) has each option and event.
+[`ztk::dnd`](../../commands/dnd.md) has each option and event.
 
 ## The icon of a window
 
@@ -219,7 +219,7 @@ The direct backend draws on the framebuffer of the kernel, with no Wayland or X 
 ztk --direct --direct-unsafe-test-device --fb /dev/fb0 --rotate 90 app.tcl
 ```
 
-| Flag | What it does |
+| Option | Description |
 |---|---|
 | `--fb DEVICE` | The framebuffer. The default is `/dev/fb0`. |
 | `--rotate 0\|90\|180\|270` | The rotation of the panel. |
