@@ -97,6 +97,8 @@ The manifest asks only for the permissions of the capabilities of `--allow`: `an
 
 With `--allow device`, `ztcl::device` gives the battery, the network state, vibration, and haptics (see the page of `ztcl::device` in the docs of ztcl). The battery comes from `BatteryManager`, the network from `ConnectivityManager`, and the vibration from `Vibrator`. A watch reads the battery or the network every 2 seconds and runs its script when the value changes. The haptics are the predefined effects of Android: `light` is a tick, `medium` and `success` a click, `heavy` and `error` a heavy click, and `warning` a double click.
 
+With `--allow sensors`, `ztcl::motion` reads the sensors of the NDK, which need no permission: the accelerometer, the gyroscope, and the rotation vector, in the units of ztcl. The heading is the azimuth of the rotation vector from magnetic north, as `SensorManager.getOrientation` gives it, and its key `true` is absent, since it needs a location. Android 12 and later give an app at most 200 readings a second without the permission `HIGH_SAMPLING_RATE_SENSORS`, which `ztk bundle` does not ask for.
+
 ## The games of the Toys page
 
 The three games of the [Games](../../toys.md) page run on a phone through a host script ([An example: the games](../phones.md#an-example-the-games-of-the-toys-page)):
