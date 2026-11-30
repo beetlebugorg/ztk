@@ -16,7 +16,7 @@
 //! - `select`, `swipe`, `press`, `pick`, `search`, and `move` ask the
 //!   question of the request, as a tap does.
 //!
-//! The fake does not draw. Android has no `tkscreen` and no `photos`.
+//! The fake does not draw. Android has no `tkscreen`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -138,7 +138,7 @@ pub const Fake = struct {
             const kind = for (kinds) |k| {
                 if (eql(u8, k, args[1])) break k;
             } else return fail(gpa, out, "bad kind \"{s}\"", .{args[1]});
-            if (eql(u8, f.ns, "android") and (eql(u8, kind, "tkscreen") or eql(u8, kind, "photos")))
+            if (eql(u8, f.ns, "android") and eql(u8, kind, "tkscreen"))
                 return fail(gpa, out, "bad kind \"{s}\"", .{kind});
             var v: View = .{ .kind = kind };
             if (eql(u8, kind, "navigation")) {

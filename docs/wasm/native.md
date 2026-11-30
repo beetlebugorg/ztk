@@ -9,7 +9,7 @@ Each function goes to a class of `ztk::ios` or `ztk::android` ([the command refe
 ## Rules
 
 1. `platform` gives `none` on a desktop and in the browser. Each function of a view then fails with the error `no native screens on this platform`, and the app builds its window with `tk`.
-2. `has` tells if the platform has a kind of view. Android has no `tk-screen` and no `photos`.
+2. `has` tells if the platform has a kind of view. Android has no `tk-screen`.
 3. A handle is a number from the host. 0 is no view. `destroy` frees a view and the views in it. A screen that leaves its navigation stack, an alert after a tap, and a photo picker after a pick are free.
 4. A function that fails gives 0, false, or an empty value, and writes a line to the standard error of the host. `last_error` gives its message, and each other call clears the message.
 5. A callback goes to the export `app_event` of the app, as in `tk`. `event_kind` gives the kind of the event, and `event_count`, `event_int`, and `event_str` give its words.
@@ -96,4 +96,4 @@ The interface has 42 functions.
 | `alert(title_ptr: i32, title_len: i32, message_ptr: i32, message_len: i32, sheet: i32) -> i32` | Makes an alert, or an action sheet with `sheet`. alert-show shows it. |
 | `alert_button(a: i32, label_ptr: i32, label_len: i32, role: i32)` |  |
 | `alert_show(a: i32, callback: i32)` | Shows the alert. A tap on a button gives the event `alert`, and the host frees the alert. |
-| `photos(limit: i32, filter_ptr: i32, filter_len: i32, format_ptr: i32, format_len: i32, callback: i32) -> i32` | Shows the photo picker of iOS. The filter is images, videos, or any, and the format is png or original. The event `picked` gives the files, and the host frees the picker. |
+| `photos(limit: i32, filter_ptr: i32, filter_len: i32, format_ptr: i32, format_len: i32, callback: i32) -> i32` | Shows the photo picker of iOS or Android. The filter is images, videos, or any, and the format is png or original. The event `picked` gives the files, and the host frees the picker. |

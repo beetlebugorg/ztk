@@ -7,7 +7,7 @@ Each function goes to a class of `ztk::ios` or `ztk::android` ([the command refe
 ## Rules
 
 1. `platform` gives `none` on a desktop and in the browser. Each function of a view then fails with the error `no native screens on this platform`, and the app builds its window with `tk`.
-2. `has` tells if the platform has a kind of view. Android has no `tk-screen` and no `photos`.
+2. `has` tells if the platform has a kind of view. Android has no `tk-screen`.
 3. A handle is a number from the host. 0 is no view. `destroy` frees a view and the views in it. A screen that leaves its navigation stack, an alert after a tap, and a photo picker after a pick are free.
 4. A function that fails gives 0, false, or an empty value, and writes a line to the standard error of the host. `last_error` gives its message, and each other call clears the message.
 5. A callback goes to the export `app_event` of the app, as in `tk`. `event_kind` gives the kind of the event, and `event_count`, `event_int`, and `event_str` give its words.
