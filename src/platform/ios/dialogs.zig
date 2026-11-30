@@ -167,12 +167,7 @@ pub fn colorDialog(window: Id, opts: *const plat.ColorDialog) ?geom.Color {
     var b: f64 = 0;
     var a: f64 = 0;
     if (!objc.call(fn (Id, Sel, *f64, *f64, *f64, *f64) callconv(.c) bool, chosen, "getRed:green:blue:alpha:", .{ &r, &g, &b, &a })) return null;
-    return .{ .r = channel(r), .g = channel(g), .b = channel(b) };
-}
-
-/// A component of an extended sRGB color of UIKit as a byte.
-fn channel(v: f64) u8 {
-    return @intFromFloat(@round(std.math.clamp(v, 0, 1) * 255));
+    return geom.Color.fromUnit(r, g, b);
 }
 
 fn parseHex(s: []const u8) ?geom.Color {

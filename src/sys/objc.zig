@@ -135,6 +135,23 @@ pub fn nsString(text: []const u8) Id {
     return call(fn (Id, Sel, [*]const u8, usize, usize) callconv(.c) Id, obj, "initWithBytes:length:encoding:", .{ text.ptr, text.len, 4 });
 }
 
+/// An `NSString` of `text` that the autorelease pool around the call
+/// frees.
+pub fn tempString(text: []const u8) Id {
+    return call(fn (Id, Sel) callconv(.c) Id, nsString(text), "autorelease", .{});
+}
+
+/// Sends `selector` with no argument or one, for a method with no
+/// result.
+pub fn send(target: Id, selector: [*:0]const u8, args: anytype) void {
+    const fields = @typeInfo(@TypeOf(args)).@"struct".field_types;
+    switch (fields.len) {
+        0 => call(fn (Id, Sel) callconv(.c) void, target, selector, args),
+        1 => call(fn (Id, Sel, fields[0]) callconv(.c) void, target, selector, args),
+        else => @compileError("send has at most one argument; use objc.call for more"),
+    }
+}
+
 /// The UTF-8 bytes of an `NSString`. The memory belongs to the string and
 /// to the autorelease pool around the call.
 pub fn utf8(str: Id) []const u8 {

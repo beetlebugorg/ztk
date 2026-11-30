@@ -184,7 +184,7 @@ pub const AppKit = struct {
             const key = objc.nsString("effectiveAppearance");
             defer objc.release(key);
             objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, a.app, "removeObserver:forKeyPath:", .{ o, key });
-            send(notificationCenter(), "removeObserver:", .{o});
+            objc.send(notificationCenter(), "removeObserver:", .{o});
             objc.setData(o, null);
             objc.release(o);
         }
@@ -192,7 +192,7 @@ pub const AppKit = struct {
         a.trays.deinit();
         a.dock.deinit();
         if (a.app_delegate) |d| {
-            send(a.app, "setDelegate:", .{@as(?Id, null)});
+            objc.send(a.app, "setDelegate:", .{@as(?Id, null)});
             objc.setData(d, null);
             objc.release(d);
         }
@@ -312,7 +312,7 @@ pub const AppKit = struct {
             const d = objc.new(appDelegateClass());
             objc.setData(d, a);
             a.app_delegate = d;
-            send(a.app, "setDelegate:", .{d});
+            objc.send(a.app, "setDelegate:", .{d});
         }
     }
 
@@ -333,10 +333,10 @@ pub const AppKit = struct {
     /// NSWindowTabbingModeAutomatic, Preferred, and Disallowed are 0, 1, and 2.
     fn vTabbing(_: *anyopaque, win: *Window, mode: plat.Tabbing, group: []const u8) void {
         const w = winOf(win);
-        send(w.ns_window, "setTabbingMode:", .{@as(isize, @backingInt(mode))});
+        objc.send(w.ns_window, "setTabbingMode:", .{@as(isize, @backingInt(mode))});
         const g = objc.nsString(group);
         defer objc.release(g);
-        send(w.ns_window, "setTabbingIdentifier:", .{g});
+        objc.send(w.ns_window, "setTabbingIdentifier:", .{g});
     }
 
     // ---- The native menus ----
@@ -395,7 +395,7 @@ pub const AppKit = struct {
     /// a key that no menu took.
     fn menuKey(ctx: *anyopaque, ev: Id) void {
         const w = self(ctx).key_win orelse return;
-        send(w.view, "keyDown:", .{ev});
+        objc.send(w.view, "keyDown:", .{ev});
     }
 
     fn vDragStart(ptr: *anyopaque, win: *Window, d: plat.DragData) plat.DragAction {
@@ -478,34 +478,34 @@ pub const AppKit = struct {
         const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSWindow").?, "alloc", .{});
         const ns_window = objc.call(fn (Id, Sel, NSRect, usize, usize, bool) callconv(.c) Id, alloc, "initWithContentRect:styleMask:backing:defer:", .{ rect, style_mask, backing_buffered, false });
         // The backend releases the window itself, in destroyWindow.
-        send(ns_window, "setReleasedWhenClosed:", .{false});
+        objc.send(ns_window, "setReleasedWhenClosed:", .{false});
         if (opts.dark) setDark(ns_window, true);
 
         const view_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, a.view_class, "alloc", .{});
         const view = objc.call(fn (Id, Sel, NSRect) callconv(.c) Id, view_alloc, "initWithFrame:", .{rect});
         const layer = objc.new(objc.class("CAMetalLayer").?);
-        send(layer, "setDevice:", .{renderer.device});
-        send(layer, "setPixelFormat:", .{@as(usize, metal.pixel_bgra8)});
-        send(layer, "setFramebufferOnly:", .{true});
-        send(layer, "setOpaque:", .{true});
+        objc.send(layer, "setDevice:", .{renderer.device});
+        objc.send(layer, "setPixelFormat:", .{@as(usize, metal.pixel_bgra8)});
+        objc.send(layer, "setFramebufferOnly:", .{true});
+        objc.send(layer, "setOpaque:", .{true});
         if (CGColorSpaceCreateWithName(kCGColorSpaceSRGB)) |space| {
-            send(layer, "setColorspace:", .{space});
+            objc.send(layer, "setColorspace:", .{space});
             CGColorSpaceRelease(space);
         }
         // During a live resize the old image stays at the top left until a
         // new frame arrives, and is not stretched.
         const gravity = objc.nsString("topLeft");
         defer objc.release(gravity);
-        send(layer, "setContentsGravity:", .{gravity});
+        objc.send(layer, "setContentsGravity:", .{gravity});
         // A layer-hosting view: the layer first, then wantsLayer.
-        send(view, "setLayer:", .{layer});
-        send(view, "setWantsLayer:", .{true});
-        send(ns_window, "setContentView:", .{view});
+        objc.send(view, "setLayer:", .{layer});
+        objc.send(view, "setWantsLayer:", .{true});
+        objc.send(ns_window, "setContentView:", .{view});
         _ = objc.call(fn (Id, Sel, Id) callconv(.c) bool, ns_window, "makeFirstResponder:", .{view});
         addTracking(view);
 
         const delegate = objc.new(a.delegate_class);
-        send(ns_window, "setDelegate:", .{delegate});
+        objc.send(ns_window, "setDelegate:", .{delegate});
 
         w.* = .{
             .owner = a,
@@ -521,13 +521,13 @@ pub const AppKit = struct {
         objc.setData(view, w);
         objc.setData(delegate, w);
         w.window.scale = @floatCast(objc.call(fn (Id, Sel) callconv(.c) f64, ns_window, "backingScaleFactor", .{}));
-        send(layer, "setContentsScale:", .{@as(f64, w.window.scale)});
+        objc.send(layer, "setContentsScale:", .{@as(f64, w.window.scale)});
         startClock(w);
 
         vSetTitle(ptr, &w.window, if (opts.title.len > 0) opts.title else "ztk");
-        send(ns_window, "center", .{});
-        send(ns_window, "makeKeyAndOrderFront:", .{@as(?Id, null)});
-        send(a.app, "activateIgnoringOtherApps:", .{true});
+        objc.send(ns_window, "center", .{});
+        objc.send(ns_window, "makeKeyAndOrderFront:", .{@as(?Id, null)});
+        objc.send(a.app, "activateIgnoringOtherApps:", .{true});
         a.windows += 1;
         a.wins.append(a.gpa, w) catch {};
         // The first frame needs no clock tick.
@@ -553,17 +553,17 @@ pub const AppKit = struct {
         if (a.post_win == w) a.post_win = null;
         a.trays.dropOwner(w);
         if (w.link) |l| {
-            send(l, "invalidate", .{});
+            objc.send(l, "invalidate", .{});
             objc.release(l);
         }
         if (w.timer) |t| {
-            send(t, "invalidate", .{});
+            objc.send(t, "invalidate", .{});
             objc.release(t);
         }
         objc.setData(w.view, null);
         objc.setData(w.delegate, null);
-        send(w.ns_window, "setDelegate:", .{@as(?Id, null)});
-        send(w.ns_window, "close", .{});
+        objc.send(w.ns_window, "setDelegate:", .{@as(?Id, null)});
+        objc.send(w.ns_window, "close", .{});
         objc.release(w.ns_window);
         objc.release(w.delegate);
         objc.release(w.view);
@@ -587,18 +587,18 @@ pub const AppKit = struct {
         const w = winOf(win);
         const s = objc.nsString(title);
         defer objc.release(s);
-        send(w.ns_window, "setTitle:", .{s});
+        objc.send(w.ns_window, "setTitle:", .{s});
     }
 
     fn vRequestSize(_: *anyopaque, win: *Window, size: geom.Size) void {
         const w = winOf(win);
         // The window delegate answers with windowDidResize: and a resize event.
-        send(w.ns_window, "setContentSize:", .{NSSize{ .w = @floatFromInt(size.w), .h = @floatFromInt(size.h) }});
+        objc.send(w.ns_window, "setContentSize:", .{NSSize{ .w = @floatFromInt(size.w), .h = @floatFromInt(size.h) }});
     }
 
     fn vSetMinSize(_: *anyopaque, win: *Window, size: geom.Size) void {
         const w = winOf(win);
-        send(w.ns_window, "setContentMinSize:", .{NSSize{ .w = @floatFromInt(size.w), .h = @floatFromInt(size.h) }});
+        objc.send(w.ns_window, "setContentMinSize:", .{NSSize{ .w = @floatFromInt(size.w), .h = @floatFromInt(size.h) }});
     }
 
     fn vNowUs(_: *anyopaque) i64 {
@@ -615,7 +615,7 @@ pub const AppKit = struct {
         if (objc.call(fn (Id, Sel, Sel) callconv(.c) bool, w.view, "respondsToSelector:", .{objc.sel("displayLinkWithTarget:selector:")})) {
             const link = objc.call(fn (Id, Sel, Id, Sel) callconv(.c) Id, w.view, "displayLinkWithTarget:selector:", .{ w.view, objc.sel("ztkTick:") });
             _ = objc.call(fn (Id, Sel) callconv(.c) Id, link, "retain", .{});
-            send(link, "setPaused:", .{true});
+            objc.send(link, "setPaused:", .{true});
             const run_loop = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSRunLoop").?, "mainRunLoop", .{});
             objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, link, "addToRunLoop:forMode:", .{ run_loop, NSRunLoopCommonModes });
             w.link = link;
@@ -627,7 +627,7 @@ pub const AppKit = struct {
         if (w.frame_wanted) return;
         w.frame_wanted = true;
         if (w.link) |l| {
-            send(l, "setPaused:", .{false});
+            objc.send(l, "setPaused:", .{false});
         } else if (w.timer == null) {
             const t = objc.call(fn (Class, Sel, f64, Id, Sel, ?Id, bool) callconv(.c) Id, objc.class("NSTimer").?, "scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:", .{ 1.0 / 60.0, w.view, objc.sel("ztkTick:"), null, false });
             w.timer = objc.call(fn (Id, Sel) callconv(.c) Id, t, "retain", .{});
@@ -641,7 +641,7 @@ pub const AppKit = struct {
         }
         if (!w.frame_wanted) return;
         w.frame_wanted = false;
-        if (w.link) |l| send(l, "setPaused:", .{true});
+        if (w.link) |l| objc.send(l, "setPaused:", .{true});
         w.owner.push(.{ .frame = .{ .window = &w.window, .time_us = nowUs() } });
     }
 
@@ -709,7 +709,7 @@ pub const AppKit = struct {
             a.woken = false;
             return;
         }
-        send(a.app, "sendEvent:", .{ev});
+        objc.send(a.app, "sendEvent:", .{ev});
     }
 
     fn postWake(app: Id) void {
@@ -741,7 +741,7 @@ pub const AppKit = struct {
         const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSTrackingArea").?, "alloc", .{});
         const zero = NSRect{ .origin = .{ .x = 0, .y = 0 }, .size = .{ .w = 0, .h = 0 } };
         const area = objc.call(fn (Id, Sel, NSRect, usize, Id, ?Id) callconv(.c) Id, alloc, "initWithRect:options:owner:userInfo:", .{ zero, options, view, null });
-        send(view, "addTrackingArea:", .{area});
+        objc.send(view, "addTrackingArea:", .{area});
         objc.release(area);
     }
 
@@ -855,7 +855,7 @@ pub const AppKit = struct {
         const p = objc.call(fn (Id, Sel) callconv(.c) NSPoint, w.ns_window, "mouseLocationOutsideOfEventStream", .{});
         const v = objc.call(fn (Id, Sel, NSPoint, ?Id) callconv(.c) NSPoint, w.view, "convertPoint:fromView:", .{ p, null });
         const b = objc.callStruct(NSRect, w.view, "bounds");
-        if (v.x >= 0 and v.y >= 0 and v.x < b.size.w and v.y < b.size.h) send(nsCursor(shape), "set", .{});
+        if (v.x >= 0 and v.y >= 0 and v.x < b.size.w and v.y < b.size.h) objc.send(nsCursor(shape), "set", .{});
     }
 
     /// The `NSCursor` of a shape. AppKit has no wait, progress, move, or
@@ -922,12 +922,12 @@ pub const AppKit = struct {
         const w = winOf(win);
         w.ime_rect = rect;
         if (on == w.ime_on) {
-            if (on) if (inputContext(w.view)) |ctx| send(ctx, "invalidateCharacterCoordinates", .{});
+            if (on) if (inputContext(w.view)) |ctx| objc.send(ctx, "invalidateCharacterCoordinates", .{});
             return;
         }
         w.ime_on = on;
         if (!on) {
-            if (inputContext(w.view)) |ctx| send(ctx, "discardMarkedText", .{});
+            if (inputContext(w.view)) |ctx| objc.send(ctx, "discardMarkedText", .{});
             apply(w, w.ime.discard());
         }
     }
@@ -1074,16 +1074,12 @@ pub const AppKit = struct {
         w.drop_types = types;
         const pool = objc.Pool.push();
         defer pool.pop();
-        send(w.view, "unregisterDraggedTypes", .{});
+        objc.send(w.view, "unregisterDraggedTypes", .{});
         if (!types.any()) return;
         const arr = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableArray").?, "array", .{});
-        if (types.files) objc.call(fn (Id, Sel, Id) callconv(.c) void, arr, "addObject:", .{nsTemp(type_file_url)});
-        if (types.text) objc.call(fn (Id, Sel, Id) callconv(.c) void, arr, "addObject:", .{nsTemp(type_text)});
+        if (types.files) objc.call(fn (Id, Sel, Id) callconv(.c) void, arr, "addObject:", .{objc.tempString(type_file_url)});
+        if (types.text) objc.call(fn (Id, Sel, Id) callconv(.c) void, arr, "addObject:", .{objc.tempString(type_text)});
         objc.call(fn (Id, Sel, Id) callconv(.c) void, w.view, "registerForDraggedTypes:", .{arr});
-    }
-
-    fn nsTemp(text: []const u8) Id {
-        return objc.call(fn (Id, Sel) callconv(.c) Id, objc.nsString(text), "autorelease", .{});
     }
 
     /// The point of a drag in the view, in logical pixels from the top left.
@@ -1098,7 +1094,7 @@ pub const AppKit = struct {
         const types = objc.call(fn (Id, Sel) callconv(.c) ?Id, pb, "types", .{}) orelse return false;
         const has = struct {
             fn of(list: Id, name: []const u8) bool {
-                return objc.call(fn (Id, Sel, Id) callconv(.c) bool, list, "containsObject:", .{nsTemp(name)});
+                return objc.call(fn (Id, Sel, Id) callconv(.c) bool, list, "containsObject:", .{objc.tempString(name)});
             }
         };
         return (w.drop_types.files and has.of(types, type_file_url)) or (w.drop_types.text and has.of(types, type_text));
@@ -1146,7 +1142,7 @@ pub const AppKit = struct {
             const classes = [1]Id{@ptrCast(objc.class("NSURL").?)};
             const arr = objc.call(fn (Class, Sel, [*]const Id, usize) callconv(.c) Id, objc.class("NSArray").?, "arrayWithObjects:count:", .{ &classes, 1 });
             const yes_num = objc.call(fn (Class, Sel, bool) callconv(.c) Id, objc.class("NSNumber").?, "numberWithBool:", .{true});
-            const keys = [1]Id{nsTemp("NSPasteboardURLReadingFileURLsOnlyKey")};
+            const keys = [1]Id{objc.tempString("NSPasteboardURLReadingFileURLsOnlyKey")};
             const vals = [1]Id{yes_num};
             const dict = objc.call(fn (Class, Sel, [*]const Id, [*]const Id, usize) callconv(.c) Id, objc.class("NSDictionary").?, "dictionaryWithObjects:forKeys:count:", .{ &vals, &keys, 1 });
             if (objc.call(fn (Id, Sel, Id, Id) callconv(.c) ?Id, pb, "readObjectsForClasses:options:", .{ arr, dict })) |urls| {
@@ -1162,7 +1158,7 @@ pub const AppKit = struct {
         }
         var text: []const u8 = "";
         if (files.items.len == 0 and w.drop_types.text) {
-            if (objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, pb, "stringForType:", .{nsTemp(type_text)})) |str| text = objc.utf8(str);
+            if (objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, pb, "stringForType:", .{objc.tempString(type_text)})) |str| text = objc.utf8(str);
         }
         if (files.items.len == 0 and text.len == 0) return false;
         const f = if (files.items.len > 0) a.keepText(files.items) orelse return false else "";
@@ -1202,7 +1198,7 @@ pub const AppKit = struct {
         var b: f64 = 0;
         var al: f64 = 0;
         objc.call(fn (Id, Sel, *f64, *f64, *f64, *f64) callconv(.c) void, c, "getRed:green:blue:alpha:", .{ &r, &g, &b, &al });
-        return colorOf(r, g, b);
+        return geom.Color.fromUnit(r, g, b);
     }
 
     fn onAppearance(obj: Id, _: Sel, _: ?Id, _: ?Id, _: ?Id, _: ?*anyopaque) callconv(.c) void {
@@ -1302,7 +1298,7 @@ pub const AppKit = struct {
         if (!w.ime_on or flagsOf(ev) & (mackeys.flag_command | mackeys.flag_control) != 0) return keyEvent(w, ev, true);
         w.ime.beginKey();
         const list = objc.call(fn (Class, Sel, Id) callconv(.c) Id, objc.class("NSArray").?, "arrayWithObject:", .{ev});
-        send(view, "interpretKeyEvents:", .{list});
+        objc.send(view, "interpretKeyEvents:", .{list});
         if (w.ime.endKey()) keyEvent(w, ev, true);
     }
 
@@ -1335,7 +1331,7 @@ pub const AppKit = struct {
     }
 
     fn onCursorUpdate(view: Id, _: Sel, _: Id) callconv(.c) void {
-        if (dataOf(view)) |w| send(nsCursor(w.cursor), "set", .{});
+        if (dataOf(view)) |w| objc.send(nsCursor(w.cursor), "set", .{});
     }
 
     fn onTick(view: Id, _: Sel, _: Id) callconv(.c) void {
@@ -1381,7 +1377,7 @@ pub const AppKit = struct {
         const scale: f32 = @floatCast(objc.call(fn (Id, Sel) callconv(.c) f64, w.ns_window, "backingScaleFactor", .{}));
         if (scale == w.window.scale) return;
         w.window.scale = scale;
-        send(w.layer, "setContentsScale:", .{@as(f64, scale)});
+        objc.send(w.layer, "setContentsScale:", .{@as(f64, scale)});
         w.owner.push(.{ .scale = .{ .window = &w.window, .scale = scale } });
     }
 };
@@ -1393,38 +1389,9 @@ pub const AppKit = struct {
 fn setDark(ns_window: Id, dark: bool) void {
     const name = if (dark) NSAppearanceNameDarkAqua else NSAppearanceNameAqua;
     const appearance = objc.call(fn (Class, Sel, Id) callconv(.c) ?Id, objc.class("NSAppearance").?, "appearanceNamed:", .{name});
-    send(ns_window, "setAppearance:", .{appearance});
+    objc.send(ns_window, "setAppearance:", .{appearance});
 }
 
 fn vSetWindowDark(_: *anyopaque, w: *Window, dark: bool) void {
     setDark(AppKit.winOf(w).ns_window, dark);
-}
-
-fn send(target: Id, selector: [*:0]const u8, args: anytype) void {
-    const fields = @typeInfo(@TypeOf(args)).@"struct".field_types;
-    switch (fields.len) {
-        0 => objc.call(fn (Id, Sel) callconv(.c) void, target, selector, args),
-        1 => objc.call(fn (Id, Sel, fields[0]) callconv(.c) void, target, selector, args),
-        else => @compileError("send has at most one argument; use objc.call for more"),
-    }
-}
-
-/// An sRGB color from components from 0 to 1, rounded to 8 bits.
-fn colorOf(r: f64, g: f64, b: f64) geom.Color {
-    return .{ .r = channel(r), .g = channel(g), .b = channel(b) };
-}
-
-fn channel(v: f64) u8 {
-    return @intFromFloat(@round(std.math.clamp(v, 0, 1) * 255));
-}
-
-test "appkit: the components of an NSColor become an 8-bit color" {
-    // The blue accent of macOS in sRGB.
-    const c = colorOf(0.0, 0.478, 1.0);
-    try std.testing.expectEqual(@as(u8, 0), c.r);
-    try std.testing.expectEqual(@as(u8, 122), c.g);
-    try std.testing.expectEqual(@as(u8, 255), c.b);
-    // An extended sRGB component past 1 stays in the range.
-    try std.testing.expectEqual(@as(u8, 255), colorOf(1.2, -0.1, 0.5).r);
-    try std.testing.expectEqual(@as(u8, 0), colorOf(1.2, -0.1, 0.5).g);
 }
