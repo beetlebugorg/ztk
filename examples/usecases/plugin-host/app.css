@@ -1,0 +1,120 @@
+/* The look of the Plugin Host (app.tcl). The colors are variables, with
+   a light and a dark set. The layout is flex: the frames with a class
+   below lay out their children with no pack or grid. The spacing is a
+   multiple of 4 px, mostly 8 and 16, and the type has four sizes:
+   11, 12, 13, and 18 px. */
+:root {
+  --side: #f5f6f8;
+  --card: #ffffff;
+  --sel: #e8eefc;
+  --track: #e6e8ec;
+  --ok: #15803d;
+  --ok-bg: #dcfce7;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
+  --bad: #b91c1c;
+  --bad-bg: #fee2e2;
+  --block: #6d28d9;
+  --block-bg: #ede9fe;
+  --run: #1d4ed8;
+  --run-bg: #dbeafe;
+  --idle: #9aa1ad;
+  --icon-1: #2563eb;
+  --icon-2: #0d9488;
+  --icon-3: #d97706;
+  --icon-4: #db2777;
+  --icon-5: #7c3aed;
+  --icon-6: #475569;
+  --icon-fg: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --side: #15171b;
+    --card: #1c1f25;
+    --sel: #1f2a44;
+    --track: #2c313a;
+    --ok: #86efac;
+    --ok-bg: #14532d;
+    --warn: #fcd34d;
+    --warn-bg: #713f12;
+    --bad: #fca5a5;
+    --bad-bg: #7f1d1d;
+    --block: #c4b5fd;
+    --block-bg: #3b2a6b;
+    --run: #93c5fd;
+    --run-bg: #1e3a8a;
+    --idle: #6b7280;
+  }
+}
+
+/* The frames of the layout. */
+Frame.app { display: flex; flex-direction: column; }
+Frame.toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-width: 0 0 1px 0; border-color: var(--border); }
+Frame.toolbar > .grow, Frame.row > .grow { flex: 1; }
+Frame.body { display: flex; flex: 1 1 auto; }
+Frame.sidebar { display: flex; flex-direction: column; gap: 4px; padding: 16px 8px; width: 216px; flex-shrink: 0; background-color: var(--side); border-width: 0 1px 0 0; border-color: var(--border); }
+Frame.main { display: flex; flex-direction: column; gap: 16px; padding: 16px; flex: 1 1 auto; }
+Frame.inspector { display: flex; flex-direction: column; gap: 8px; padding: 16px; width: 232px; flex-shrink: 0; background-color: var(--side); border-width: 0 0 0 1px; border-color: var(--border); }
+Frame.row { display: flex; align-items: center; gap: 8px; }
+Frame.column { display: flex; flex-direction: column; gap: 2px; }
+Frame.card { display: flex; flex-direction: column; gap: 8px; padding: 12px; background-color: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+Frame.runs { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; }
+Frame.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+Frame.row, Frame.column, Frame.chips, Frame.grow, Frame.runs { background-color: transparent; }
+/* A card keeps its size: the list of runs shows the newest cards, and
+   the cards that do not fit go out of the bottom. */
+Frame.main > Frame.card, Frame.main > Frame.row, Frame.runs > Frame.card { flex-shrink: 0; }
+Frame.sidebar > .grow { flex: 1; }
+
+/* The type scale. */
+Label { background-color: transparent; }
+Label.logo { background-color: var(--accent); color: var(--accent-fg); font-weight: bold; font-size: 12px; border-radius: 8px; padding: 4px 6px; }
+Label.app-title { font-size: 13px; font-weight: bold; }
+Label.h1 { font-size: 18px; font-weight: bold; }
+Label.strong { font-size: 13px; font-weight: bold; }
+Label.muted { color: var(--muted); font-size: 12px; }
+Label.section { color: var(--muted); font-size: 11px; font-weight: bold; padding: 8px 0 0 0; }
+Label.mono { font-family: monospace; font-size: 11px; color: var(--muted); }
+Label.detail { font-family: monospace; font-size: 12px; }
+
+/* The plugins of the sidebar: an icon, the name, the id, and a dot. */
+Frame.plugin { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; background-color: transparent; }
+Frame.plugin:hover { background-color: var(--sel); }
+Frame.plugin.selected { background-color: var(--sel); }
+Frame.plugin > .grow { flex: 1; }
+Label.icon { color: var(--icon-fg); font-size: 12px; font-weight: bold; border-radius: 8px; padding: 6px 0; min-width: 32px; }
+Label.icon.small { font-size: 11px; border-radius: 6px; padding: 2px 0; min-width: 24px; }
+Label.icon-1 { background-color: var(--icon-1); }
+Label.icon-2 { background-color: var(--icon-2); }
+Label.icon-3 { background-color: var(--icon-3); }
+Label.icon-4 { background-color: var(--icon-4); }
+Label.icon-5 { background-color: var(--icon-5); }
+Label.icon-6 { background-color: var(--icon-6); }
+Frame.dot { border-radius: 4px; background-color: var(--idle); }
+Frame.dot.queued, Frame.dot.running { background-color: var(--run); }
+Frame.dot.ok { background-color: var(--ok); }
+Frame.dot.compute, Frame.dot.memory { background-color: var(--warn); }
+Frame.dot.blocked { background-color: var(--block); }
+Frame.dot.error { background-color: var(--bad); }
+
+/* The status of a run: a pill with a soft color. */
+Label.pill { font-size: 11px; font-weight: bold; border-radius: 9px; padding: 2px 8px; color: var(--muted); background-color: var(--track); }
+Label.pill.ok { color: var(--ok); background-color: var(--ok-bg); }
+Label.pill.compute, Label.pill.memory { color: var(--warn); background-color: var(--warn-bg); }
+Label.pill.blocked { color: var(--block); background-color: var(--block-bg); }
+Label.pill.error { color: var(--bad); background-color: var(--bad-bg); }
+Label.pill.running, Label.pill.queued { color: var(--run); background-color: var(--run-bg); }
+Frame.card.compute, Frame.card.memory { border-color: var(--warn); }
+Frame.card.error { border-color: var(--bad); }
+
+/* A capability, and the meters of the inspector. */
+Label.chip { font-family: monospace; font-size: 11px; border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; background-color: var(--card); }
+Label.chip.none { color: var(--muted); }
+Frame.meter { background-color: var(--track); border-radius: 3px; }
+Frame.fill { background-color: var(--accent); border-radius: 3px; }
+Frame.fill.warn { background-color: var(--warn); }
+Frame.fill.bad { background-color: var(--bad); }
+
+/* The empty state of the runs. */
+Frame.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: 1 1 auto; border: 1px solid var(--border); border-radius: 10px; }

@@ -2,9 +2,9 @@
 
 Build an app that runs the plugins of other people with no trust in their code. Each plugin runs in its own child process with a compute limit, a memory limit, and only the capabilities that the app gives it.
 
-This page shows a prototype: a text tool with six demo plugins. Two plugins do useful work, and four plugins try to do harm.
+This page shows a prototype: a text tool with six demo plugins. Two plugins do useful work, and four plugins try to do harm. The window has a sidebar of the plugins, a card for each run, and an inspector with the capabilities and the limits of a plugin. The stylesheet `app.css` lays it out with `display: flex` and gives the colors of the light and the dark scheme.
 
-<!-- figure: usecase-plugin-host | The Plugin Host window: six plugins, each with its status, and a table of events with the compute units of each run | The Plugin Host after a run of each plugin. -->
+<!-- figure: usecase-plugin-host | The Plugin Host window: a sidebar of six plugins with a status dot each, a card for each run with its status and its compute units, and an inspector with the capabilities and the meters of the limits of the plugin Smart Reflow | The Plugin Host after a run of each plugin. The inspector shows the plugin that met its compute limit. -->
 
 ## What the plugins do
 
@@ -27,7 +27,7 @@ set t [thread::create -joinable -isolation process -caps [dict get $spec caps] \
     -compute [dict get $spec compute] -meter run]
 thread::send $t [readfile [file join $::here plugins $name.tcl]]
 ...
-thread::send -async $t [list run [.pw.left.text get 1.0 end-1c]] ::result
+thread::send -async $t [list run [.app.body.main.input.text get 1.0 end-1c]] ::result
 ```
 
 The result goes into `::result`. A compute limit or a memory limit ends the script of the thread with an error, and `thread::errorproc` gives the error to the window. The meter of `ztcl::meter` counts the compute units of each run.
