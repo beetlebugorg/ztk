@@ -164,9 +164,24 @@ const webp_sources = [_][]const u8{
 };
 
 fn vulkanC(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
-    const tc = b.addTranslateC(.{ .root_source_file = b.path("src/render/vulkan_c.h"), .target = target, .optimize = optimize });
+    // Android: the C headers come from the bionic of the NDK. With the
+    // libc of Zig, translate-c of a Linux host reads the headers of glibc
+    // of the host and fails (`gnu/stubs-32.h`).
+    const ndk_inc: ?[2][]const u8 = if (target.result.abi.isAndroid()) ndkIncludes(b, target.result) else null;
+    const tc = b.addTranslateC(.{ .root_source_file = b.path("src/render/vulkan_c.h"), .target = target, .optimize = optimize, .link_libc = ndk_inc == null });
     tc.addIncludePath(b.dependency("vulkan_headers", .{}).path("include"));
+    if (ndk_inc) |dirs| for (dirs) |d| tc.addSystemIncludePath(.{ .cwd_relative = d });
     return tc.createModule();
+}
+
+/// The folders of the C headers of the bionic of the NDK for `t`: the
+/// common one and the one of the triple. Null with no NDK: `androidLink`
+/// fails the build with the reason.
+fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
+    const ndk = b.graph.environ_map.get("ANDROID_NDK_HOME") orelse return null;
+    const host = ndkHost(b) orelse return null;
+    const inc = b.pathJoin(&.{ ndk, "toolchains", "llvm", "prebuilt", host, "sysroot", "usr", "include" });
+    return .{ inc, b.pathJoin(&.{ inc, b.fmt("{s}-linux-android", .{@tagName(t.cpu.arch)}) }) };
 }
 
 /// The backends of one build of the ztk module, and the Vulkan renderer.
