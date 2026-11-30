@@ -12,6 +12,15 @@
 //! `ztcl::motion` reads the sensors of the NDK (`motion.zig`), and
 //! `ztcl::location` the LocationManager (`location.zig`).
 //!
+//! `ztcl::audio` plays a sound with a `MediaPlayer`. The player reads a
+//! path, so the host writes the bytes to a file of the cache folder of
+//! the app, and deletes it after `prepare`, while the player keeps it
+//! open. A thread asks the player each `tick_ms` whether it plays: at
+//! the end of a play it starts the next one of `-loop`, or posts `done`.
+//! `stop` and the next `play` free the players that ended. The session
+//! `solo` holds the audio focus (`AudioFocusRequest`), and `ambient` and
+//! `playback` give it back: Android has no silent switch for an app.
+//!
 //! The manifest needs `VIBRATE` for vibration and haptics, and
 //! `ACCESS_NETWORK_STATE` for the network; `ztk bundle` writes both for
 //! the capability `device`. Without one of them, the subcommand is
@@ -36,7 +45,7 @@ const nap_ms = 50;
 
 /// The table of `Interp.device_host`, with the backend as its context.
 pub fn host(s: *Android) dev.Host {
-    return .{ .ctx = s, .battery = battery, .network = network, .vibrate = vibrate, .haptic = haptic, .watch = watch, .stop = stop, .motion_has = motion.has, .motion = motionStart, .location_status = location.status, .locate = location.locate };
+    return .{ .ctx = s, .battery = battery, .network = network, .vibrate = vibrate, .haptic = haptic, .watch = watch, .stop = stop, .motion_has = motion.has, .motion = motionStart, .location_status = location.status, .locate = location.locate, .session = session, .play = play, .volume = volume };
 }
 
 /// The JNI env of the ztk thread and the activity, or null between two
@@ -135,7 +144,7 @@ fn vibrator(h: Here) a.jobject {
     return vib;
 }
 
-fn play(h: Here, vib: a.jobject, effect: a.jobject) bool {
+fn buzz(h: Here, vib: a.jobject, effect: a.jobject) bool {
     defer h.j.drop(effect);
     if (effect == null) return false;
     return h.j.tried(vib, "vibrate", "(Landroid/os/VibrationEffect;)V", &.{.{ .l = effect }});
@@ -158,7 +167,7 @@ fn vibrate(ctx: ?*anyopaque, pattern: []const u32) bool {
     const cls = "android/os/VibrationEffect";
     if (pattern.len == 1) {
         // DEFAULT_AMPLITUDE is -1.
-        return play(h, vib, h.j.staticObject(cls, "createOneShot", "(JI)Landroid/os/VibrationEffect;", &.{ .{ .j = pattern[0] }, .{ .i = -1 } }));
+        return buzz(h, vib, h.j.staticObject(cls, "createOneShot", "(JI)Landroid/os/VibrationEffect;", &.{ .{ .j = pattern[0] }, .{ .i = -1 } }));
     }
     var times: [dev.max_pattern + 1]i64 = undefined;
     times[0] = 0;
@@ -166,7 +175,7 @@ fn vibrate(ctx: ?*anyopaque, pattern: []const u32) bool {
     const arr = h.j.longArray(times[0 .. pattern.len + 1]);
     defer h.j.drop(arr);
     if (arr == null) return false;
-    return play(h, vib, h.j.staticObject(cls, "createWaveform", "([JI)Landroid/os/VibrationEffect;", &.{ .{ .l = arr }, .{ .i = -1 } }));
+    return buzz(h, vib, h.j.staticObject(cls, "createWaveform", "([JI)Landroid/os/VibrationEffect;", &.{ .{ .l = arr }, .{ .i = -1 } }));
 }
 
 /// EFFECT_CLICK (0), EFFECT_DOUBLE_CLICK (1), EFFECT_TICK (2), and
@@ -182,7 +191,7 @@ fn haptic(ctx: ?*anyopaque, kind: dev.Haptic) bool {
         .heavy, .@"error" => 5,
         .warning => 1,
     };
-    return play(h, vib, h.j.staticObject("android/os/VibrationEffect", "createPredefined", "(I)Landroid/os/VibrationEffect;", &.{.{ .i = id }}));
+    return buzz(h, vib, h.j.staticObject("android/os/VibrationEffect", "createPredefined", "(I)Landroid/os/VibrationEffect;", &.{.{ .i = id }}));
 }
 
 /// A watch and its thread. Only the ztk thread changes the list.
@@ -263,6 +272,13 @@ fn motionStart(ctx: ?*anyopaque, sink: *dev.Sink, handle: u32, kind: dev.MotionK
 
 fn stop(ctx: ?*anyopaque, handle: u32) void {
     const s: *Android = @ptrCast(@alignCast(ctx.?));
+    reap(s);
+    for (players.items, 0..) |p, i| {
+        if (p.handle != handle) continue;
+        _ = players.swapRemove(i);
+        free(s, p);
+        return;
+    }
     if (motion.stop(s.gpa, handle)) return;
     if (location.stop(s, handle)) return;
     for (watches.items, 0..) |w, i| {
@@ -274,4 +290,207 @@ fn stop(ctx: ?*anyopaque, handle: u32) void {
         w.gpa.destroy(w);
         return;
     }
+}
+
+// ---- ztcl::audio ----
+
+/// The time between two questions of a sound thread to its player.
+const tick_ms = 50;
+
+/// A sound and its thread. Only the ztk thread changes the list.
+const Player = struct {
+    handle: u32,
+    sink: *dev.Sink,
+    vm: *a.JavaVM,
+    /// A global reference to the MediaPlayer.
+    mp: a.jobject,
+    plays: u32,
+    io: std.Io,
+    done: std.atomic.Value(bool) = .init(false),
+    /// The thread ended: the sound ended, and `reap` frees it.
+    ended: std.atomic.Value(bool) = .init(false),
+    thread: std.Thread = undefined,
+};
+
+var players: std.ArrayList(*Player) = .empty;
+/// The AudioFocusRequest of the session `solo`, while the app holds it.
+var focus: a.jobject = null;
+
+/// Stops the thread and the player of `p`, and frees it.
+fn free(s: *Android, p: *Player) void {
+    p.done.store(true, .release);
+    p.thread.join();
+    if (s.env) |env| {
+        const j: J = .{ .env = @ptrCast(@alignCast(env)) };
+        j.call(p.mp, "stop", "()V", &.{});
+        j.call(p.mp, "release", "()V", &.{});
+        j.dropGlobal(p.mp);
+    }
+    s.gpa.destroy(p);
+}
+
+/// Frees the players whose sound ended.
+fn reap(s: *Android) void {
+    var i: usize = 0;
+    while (i < players.items.len) {
+        const p = players.items[i];
+        if (!p.ended.load(.acquire)) {
+            i += 1;
+            continue;
+        }
+        _ = players.swapRemove(i);
+        free(s, p);
+    }
+}
+
+/// AUDIOFOCUS_GAIN (1) for `solo`; the other sessions give the focus
+/// back.
+fn session(ctx: ?*anyopaque, kind: dev.Session) bool {
+    const h = here(ctx) orelse return false;
+    const am = service(h.j, h.s.gpa, h.cx, "audio");
+    defer h.j.drop(am);
+    if (am == null) return false;
+    if (kind != .solo) {
+        if (focus != null) {
+            _ = h.j.int(am, "abandonAudioFocusRequest", "(Landroid/media/AudioFocusRequest;)I", &.{.{ .l = focus }});
+            h.j.dropGlobal(focus);
+            focus = null;
+        }
+        return true;
+    }
+    if (focus != null) return true;
+    const b = h.j.new("android/media/AudioFocusRequest$Builder", "(I)V", &.{.{ .i = 1 }});
+    defer h.j.drop(b);
+    const req = h.j.keep(h.j.object(b, "build", "()Landroid/media/AudioFocusRequest;", &.{}));
+    if (req == null) return false;
+    // AUDIOFOCUS_REQUEST_GRANTED is 1.
+    if (h.j.int(am, "requestAudioFocus", "(Landroid/media/AudioFocusRequest;)I", &.{.{ .l = req }}) != 1) {
+        h.j.dropGlobal(req);
+        return false;
+    }
+    focus = req;
+    return true;
+}
+
+/// Writes the bytes to a file of the cache folder, and gives its path.
+fn soundFile(h: Here, handle: u32, bytes: []const u8) ?[]u8 {
+    const dir = h.j.object(h.cx, "getCacheDir", "()Ljava/io/File;", &.{});
+    defer h.j.drop(dir);
+    var text: std.ArrayListUnmanaged(u8) = .empty;
+    h.j.utf8(h.s.gpa, dir, &text) catch {
+        text.deinit(h.s.gpa);
+        return null;
+    };
+    defer text.deinit(h.s.gpa);
+    if (text.items.len == 0) return null;
+    const path = std.fmt.allocPrint(h.s.gpa, "{s}/ztcl-sound-{d}", .{ text.items, handle }) catch return null;
+    std.Io.Dir.cwd().writeFile(h.s.io, .{ .sub_path = path, .data = bytes }) catch {
+        h.s.gpa.free(path);
+        return null;
+    };
+    return path;
+}
+
+/// A MediaPlayer of the file, prepared, with USAGE_GAME (14) and
+/// CONTENT_TYPE_SONIFICATION (4).
+fn player(h: Here, path: []const u8) a.jobject {
+    const mp = h.j.new("android/media/MediaPlayer", "()V", &.{});
+    if (mp == null) return null;
+    const b = h.j.new("android/media/AudioAttributes$Builder", "()V", &.{});
+    defer h.j.drop(b);
+    const b1 = h.j.object(b, "setUsage", "(I)Landroid/media/AudioAttributes$Builder;", &.{.{ .i = 14 }});
+    h.j.drop(b1);
+    const b2 = h.j.object(b, "setContentType", "(I)Landroid/media/AudioAttributes$Builder;", &.{.{ .i = 4 }});
+    h.j.drop(b2);
+    const attrs = h.j.object(b, "build", "()Landroid/media/AudioAttributes;", &.{});
+    defer h.j.drop(attrs);
+    const p = h.j.string(h.s.gpa, path);
+    defer h.j.drop(p);
+    const ok = attrs != null and p != null and
+        h.j.tried(mp, "setAudioAttributes", "(Landroid/media/AudioAttributes;)V", &.{.{ .l = attrs }}) and
+        h.j.tried(mp, "setDataSource", "(Ljava/lang/String;)V", &.{.{ .l = p }}) and
+        h.j.tried(mp, "prepare", "()V", &.{});
+    if (!ok) {
+        h.j.call(mp, "release", "()V", &.{});
+        h.j.drop(mp);
+        return null;
+    }
+    return mp;
+}
+
+fn play(ctx: ?*anyopaque, sink: *dev.Sink, handle: u32, sound: *const dev.Sound) bool {
+    const h = here(ctx) orelse return false;
+    reap(h.s);
+    const vm: *a.JavaVM = @ptrCast(@alignCast(h.s.vm orelse return false));
+    const path = soundFile(h, handle, sound.bytes) orelse return false;
+    defer h.s.gpa.free(path);
+    const mp = player(h, path);
+    // The player keeps the file open, and a failed one has no use of it.
+    std.Io.Dir.cwd().deleteFile(h.s.io, path) catch {};
+    if (mp == null) return false;
+    h.j.call(mp, "setVolume", "(FF)V", &.{ .{ .f = sound.volume }, .{ .f = sound.volume } });
+    if (sound.plays == 0) h.j.call(mp, "setLooping", "(Z)V", &.{.{ .i = 1 }});
+    const g = h.j.keep(mp);
+    if (g == null or !h.j.tried(g, "start", "()V", &.{})) {
+        if (g != null) {
+            h.j.call(g, "release", "()V", &.{});
+            h.j.dropGlobal(g);
+        }
+        return false;
+    }
+    const p = h.s.gpa.create(Player) catch return halt(h, g);
+    p.* = .{ .handle = handle, .sink = sink, .vm = vm, .mp = g, .plays = sound.plays, .io = h.s.io };
+    players.append(h.s.gpa, p) catch {
+        h.s.gpa.destroy(p);
+        return halt(h, g);
+    };
+    p.thread = std.Thread.spawn(.{}, follow, .{p}) catch {
+        _ = players.pop();
+        h.s.gpa.destroy(p);
+        return halt(h, g);
+    };
+    return true;
+}
+
+fn halt(h: Here, mp: a.jobject) bool {
+    h.j.call(mp, "stop", "()V", &.{});
+    h.j.call(mp, "release", "()V", &.{});
+    h.j.dropGlobal(mp);
+    return false;
+}
+
+/// The thread of a sound: at the end of each play, the next one, and at
+/// the end of the last, `done`.
+fn follow(p: *Player) void {
+    defer p.ended.store(true, .release);
+    const attach: *const fn (*a.JavaVM, *?*a.JNIEnv, ?*anyopaque) callconv(.c) i32 = @ptrCast(@alignCast(p.vm.*[a.jni.AttachCurrentThread].?));
+    const detach: *const fn (*a.JavaVM) callconv(.c) i32 = @ptrCast(@alignCast(p.vm.*[a.jni.DetachCurrentThread].?));
+    var env: ?*a.JNIEnv = null;
+    if (attach(p.vm, &env, null) != 0 or env == null) return;
+    defer _ = detach(p.vm);
+    const j: J = .{ .env = env.? };
+    var played: u32 = 0;
+    while (!p.done.load(.acquire)) {
+        std.Io.sleep(p.io, .fromMilliseconds(tick_ms), .awake) catch {};
+        if (p.done.load(.acquire)) return;
+        if (j.boolean(p.mp, "isPlaying", "()Z", &.{})) continue;
+        played += 1;
+        if (p.plays == 0 or played < p.plays) {
+            j.call(p.mp, "seekTo", "(I)V", &.{.{ .i = 0 }});
+            if (j.tried(p.mp, "start", "()V", &.{})) continue;
+            p.sink.post(p.handle, .{ .sound = .@"error" });
+            return;
+        }
+        p.sink.post(p.handle, .{ .sound = .done });
+        return;
+    }
+}
+
+fn volume(ctx: ?*anyopaque, handle: u32, level: f32) bool {
+    const h = here(ctx) orelse return false;
+    for (players.items) |p| {
+        if (p.handle != handle) continue;
+        return h.j.tried(p.mp, "setVolume", "(FF)V", &.{ .{ .f = level }, .{ .f = level } });
+    }
+    return false;
 }
