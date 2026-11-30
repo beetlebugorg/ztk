@@ -279,8 +279,8 @@ REDIRECTS = {
 for folder in ("tasks", "stage2-tasks"):
     for task in sorted((ROOT / "docs/dev" / folder).glob("[0-9]*.md")):
         REDIRECTS[f"{folder}/{task.stem}/"] = f"{REPO}/blob/main/docs/dev/{folder}/{task.name}"
-# The sidebar shows these groups closed, except on a page of the group.
-FOLDED = {"References"}
+# The sidebar shows each group closed, except the group of the page.
+FOLDED = {section for _, _, section, _ in PAGES if "/" not in section}
 PAGE_OF = {src: page for src, page, _, _ in PAGES}
 
 SITE_DIR = ROOT / "docs" / "site"
