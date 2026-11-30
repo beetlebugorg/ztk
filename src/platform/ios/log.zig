@@ -13,27 +13,50 @@
 //! and a line of the standard error with the level error; the unified log
 //! of iOS 27 shows both as Default. A line longer than the buffer goes to
 //! the log in parts.
+//!
+//! At the exit of the process (`atexit`), `drain` puts the old files back
+//! in place of the pipes, so each pipe has no writer, and waits for each
+//! thread to copy what is left and end. Without it, the last lines of a
+//! script that ends with `exit` can be lost.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 
 extern "c" fn syslog(priority: c_int, fmt: [*:0]const u8, ...) void;
+extern "c" fn atexit(f: *const fn () callconv(.c) void) c_int;
 
 const log_err: c_int = 3;
 const log_notice: c_int = 5;
 
 var started = false;
 
+/// A file in place of which a pipe is: the old file, and the thread that
+/// copies the pipe to it.
+const Tee = struct { fd: c_int, old: c_int, thread: std.Thread };
+var tees: [2]?Tee = .{ null, null };
+
 /// Copies the standard output and the standard error to the unified log.
 /// It runs once; an error leaves the output as it was.
 pub fn start() void {
     if (started) return;
     started = true;
-    tee(1, log_notice);
-    tee(2, log_err);
+    tee(0, 1, log_notice);
+    tee(1, 2, log_err);
+    _ = atexit(drain);
 }
 
-fn tee(fd: c_int, level: c_int) void {
+/// Puts the old files back and waits for the threads to copy the rest.
+fn drain() callconv(.c) void {
+    for (&tees) |*slot| {
+        const t = slot.* orelse continue;
+        slot.* = null;
+        // The pipe loses its last writer, so the thread reads to the end.
+        _ = std.c.dup2(t.old, t.fd);
+        t.thread.join();
+    }
+}
+
+fn tee(i: usize, fd: c_int, level: c_int) void {
     var p: [2]c_int = undefined;
     if (std.c.pipe(&p) != 0) return;
     const old = std.c.dup(fd);
@@ -51,7 +74,7 @@ fn tee(fd: c_int, level: c_int) void {
         _ = std.c.close(p[0]);
         return;
     };
-    t.detach();
+    tees[i] = .{ .fd = fd, .old = old, .thread = t };
 }
 
 fn copy(from: c_int, to: c_int, level: c_int) void {
