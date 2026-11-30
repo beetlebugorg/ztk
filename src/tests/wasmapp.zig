@@ -1,6 +1,8 @@
 //! Tests of `ztk::wasm::run`: a WebAssembly module with the interface
 //! `tk` runs as an app, its widgets are widgets of Tk, and an event of a
-//! widget calls the module.
+//! widget calls the module. A module that imports a family of the device
+//! APIs gets it with the capability of the app, and its readings call
+//! app_event.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -207,5 +209,30 @@ test "wasm app: the native module on Android has the photo picker and no Tk scre
     try t.expect((try h.eval("ztk::wasm::native::photos 1 images png 9")).len > 0);
     // The classes of ztk::android make the views of the module.
     try t.expectEqualStrings("1", try h.eval("info object isa typeof [ztk::wasm::view plants] ztk::android::ListScreen"));
+    try t.expectEqualStrings("", h.err.items);
+}
+
+test "wasm app: a module gets the device APIs of the app, and their events" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const ztcl = @import("ztcl");
+    const Cap = ztcl.interp.Capability;
+    try h.it.allow(@backingInt(Cap.file) | @backingInt(Cap.channels) | @backingInt(Cap.device) | @backingInt(Cap.location));
+    try ztcl.fsroot.setRoot(&h.it, ".");
+    h.it.device_host = ztcl.device_fake.host;
+    // The loop of ztcl serves the readings, and it needs a clock, as the
+    // runner and the apps of ztk give.
+    const clock = struct {
+        fn now(_: ?*anyopaque) i64 {
+            return 0;
+        }
+        fn sleep(_: ?*anyopaque, _: i64) void {}
+    };
+    h.it.event_host = .{ .now = clock.now, .sleep = clock.sleep };
+    // app_init watches the battery (three readings) and asks for one
+    // position: four events reach app_event.
+    _ = try h.eval("ztk::wasm::run tests/wasm/device.wasm; update");
+    try t.expectEqualStrings("4 82.0 42.3314", try h.eval("set w $ztk::wasm::inst; list [ztcl::wasm call $w count] [ztcl::wasm call $w last_level] [ztcl::wasm call $w last_lat]"));
     try t.expectEqualStrings("", h.err.items);
 }
