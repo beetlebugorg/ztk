@@ -1044,3 +1044,22 @@ a.path:hover .path-link { text-decoration: underline; }
   .path figure img, .path figure img.tall { max-height: 180px; }
 }
 #how .ai-note { margin-top: 24px; }
+
+/* The release facts of the hero: one quiet line under the buttons. */
+.hero .facts { margin: 14px 0 0; font: 12.5px/1.4 var(--mono); color: var(--text-3); }
+.hero .mast { justify-content: flex-start; }
+
+/* The switch between the two sites, next to the logo of each page:
+   ztcl | ztk, with the current site marked. It stays on a phone, where
+   it names the site, so the logo and GitHub go. */
+.sites { display: inline-flex; flex: none; border: 1px solid var(--line-strong); margin-left: -8px; }
+.sites a { font: 600 13px/1 var(--mono); padding: 5px 8px; color: var(--text-3); text-decoration: none; }
+.sites a + a { border-left: 1px solid var(--line-strong); }
+.sites a[aria-current] { background: var(--text); color: var(--bg); }
+.sites a:not([aria-current]):hover { color: var(--text); background: var(--bg-soft); }
+@media (max-width: 480px) {
+  .sites { margin-left: 0; }
+  .sites a { padding: 4px 6px; font-size: 12px; }
+  .top .logo { display: none; }
+  .toplinks a[href^="https://github.com"] { display: none; }
+}
