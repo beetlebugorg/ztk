@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # A button that does nothing: a click on Add does not count.
 # ztk::tree shows the widgets at the place of the click, and
 # ztk::debug click shows where the click went.

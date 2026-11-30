@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # An order form: the window of the examples of the visual diff.
 wm title . Order
 frame .f -padx 12 -pady 10

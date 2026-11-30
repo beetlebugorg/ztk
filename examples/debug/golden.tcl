@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # A test that compares a window with a golden picture, with a tolerance
 # for small changes of color, such as the edges of text.
 # Use: ztk --headless golden.tcl ?update|bug?
