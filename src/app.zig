@@ -237,6 +237,8 @@ pub const App = struct {
     compact_base: usize = 0,
     /// Counts the arrange calls of the layout pass, for the tests.
     arrange_count: u64 = 0,
+    /// The count of widgets that the paint visited, for the tests.
+    paint_count: u64 = 0,
     /// True when a widget has the style flag. `restyle` clears it.
     style_pending: bool = true,
     /// True from a request for a frame until the frame event arrives.
@@ -791,6 +793,14 @@ pub const App = struct {
         const ov = paint.overflow(&w.style);
         b.pushClip(.{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
         defer b.popClip();
+        // A widget outside the clip draws no pixel, and its children are
+        // inside it, so the paint skips it. A child that reaches out of
+        // its parent (a shadow or a focus outline) gets its own wider clip
+        // below, so the check uses the reach of the subtree.
+        if (b.clip[2] <= 0 or b.clip[3] <= 0) {
+            if (reach(w) <= ov) return;
+        }
+        app.paint_count += 1;
         if (w.class.paint) |f| try app.paintOwn(w, b, f);
         b.pushClip(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
         defer b.popClip();

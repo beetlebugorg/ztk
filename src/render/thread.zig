@@ -73,6 +73,10 @@ pub const RenderThread = struct {
     /// True while the thread draws the held frame again.
     held_drawing: bool = false,
     last_draw_us: i64 = 0,
+    /// The time of each draw in microseconds, in a ring that only the
+    /// render thread writes. Read it after `flush`.
+    draw_us: [4096]i64 = @splat(0),
+    draw_count: u32 = 0,
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, mode: Mode, target: Target) !*RenderThread {
         const r = try gpa.create(RenderThread);
@@ -248,9 +252,12 @@ pub const RenderThread = struct {
     }
 
     fn draw(r: *RenderThread, f: *Frame) void {
+        const t0 = host.nowUs();
         r.target.draw(r.target.ctx, f) catch {
             _ = r.errors.fetchAdd(1, .monotonic);
         };
+        r.draw_us[r.draw_count % r.draw_us.len] = host.nowUs() - t0;
+        r.draw_count +%= 1;
         _ = r.drawn.fetchAdd(1, .monotonic);
     }
 

@@ -30,6 +30,21 @@ CPU milliseconds for one frame. Lower is faster.
 | `text-1mb-type`: one key in the middle of the same text, through the class bindings | 0.51 | 0.78 | 2026-11-25 |
 | `tab-change`: a notebook of 3 tabs with 300 labels on each page changes its tab each 10 frames, with the slide and the fade | 0.29 | 0.56 | 2026-11-25 |
 
+## Resize
+
+`tools/resize-frame.sh` makes the window of `bench/resize.tcl` with N widgets (rows of a toolbar, a column of links, and cards in a grid, nested three levels deep), and gives the window a new size for each of 300 frames. The time is `update` after `wm geometry`, in ms: the layout, the paint, the draw, and the copy or the present. The servers are private: Xvfb for X11, and a headless sway on the RTX 4070 for Wayland. ReleaseFast, 2026-11-29, Intel Core i7-6700K, load average 4 to 6 from other jobs. Each cell is grid, then pack.
+
+| Widgets | Backend | p50 before | p99 before | p50 after | p99 after |
+|---|---|---|---|---|---|
+| 1,003 | Wayland, Vulkan | 13.4, 14.8 | 23.5, 27.2 | 1.20, 1.15 | 1.88, 1.70 |
+| 1,003 | Wayland, CPU renderer | 22.8, 25.9 | 42.2, 46.5 | 9.39, 9.90 | 17.0, 12.3 |
+| 1,003 | X11, CPU renderer | 24.2, 25.9 | 38.0, 46.3 | 9.50, 9.93 | 14.3, 12.9 |
+| 4,994 | Wayland, Vulkan | 123, 134 (30 frames) | 210, 222 | 1.39, 1.51 | 2.05, 2.36 |
+| 4,994 | Wayland, CPU renderer | 140, 146 (30 frames) | 213, 228 | 8.88, 9.45 | 10.8, 11.5 |
+| 4,994 | X11, CPU renderer | 130, 136 (30 frames) | 247, 233 | 8.71, 9.94 | 10.8, 15.4 |
+
+Before, 300 frames with 5,000 widgets on X11 did not end in 600 seconds. The cost was `wm geometry`. It looked for a text or a listbox with `-setgrid` with a walk of the tree in Tcl that took the rest of the list with `lrange` for each widget. That walk is quadratic: `perf record -e cycles:u` gave 85 % of the time to `memmove` under `wm`. The walk is now in Zig, and it runs a script only for each text and listbox. The paint also skips a widget outside the clip, with its children, and the X11 backend keeps its two images between frames. The draw of the CPU renderer is 7 to 9 ms of each frame with the CPU renderer: it draws the full window.
+
 ## Start, memory, and idle
 
 | Measure | Result |

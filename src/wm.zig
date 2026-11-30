@@ -114,12 +114,31 @@ fn parseGeometry(text: []const u8) ?geom.Size {
 /// The grid of a toplevel: the base counts and the increments. The
 /// value of `wm grid` has priority, and then the grid of a text or a
 /// listbox with -setgrid 1. Null when the toplevel has no grid.
+/// The grid of the first text or listbox of the toplevel with
+/// `-setgrid 1`, in the order of a walk by levels of the tree, as
+/// `::ztk::priv::wmgrid` gives it. The walk is in Zig, so a `wm` call on a
+/// window with many widgets runs a script only for each text and listbox.
+fn setGridOf(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!Value {
+    var todo: std.ArrayListUnmanaged(*Widget) = .empty;
+    defer todo.deinit(app.gpa);
+    todo.appendSlice(app.gpa, top.children.items) catch return Value.empty;
+    var i: usize = 0;
+    while (i < todo.items.len) : (i += 1) {
+        const w = todo.items[i];
+        if (w.isToplevel()) continue;
+        todo.appendSlice(app.gpa, w.children.items) catch return Value.empty;
+        const cls = w.tk_class;
+        if (!std.mem.eql(u8, cls, "Text") and !std.mem.eql(u8, cls, "Listbox")) continue;
+        const words = [_]Value{ .{ .str = "::ztk::priv::wmgrid" }, .{ .str = w.path } };
+        const v = try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
+        if ((try it.str(v)).len > 0) return v;
+    }
+    return Value.empty;
+}
+
 fn gridOf(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!?[4]i32 {
     var v: Value = .{ .str = app.wmOf(top).prop("grid") };
-    if (v.str.len == 0) {
-        const words = [_]Value{ .{ .str = "::ztk::priv::wmgrid" }, .{ .str = top.path } };
-        v = try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
-    }
+    if (v.str.len == 0) v = try setGridOf(app, it, top);
     const parts = try it.list(v);
     if (parts.len != 4) return null;
     var g: [4]i32 = undefined;

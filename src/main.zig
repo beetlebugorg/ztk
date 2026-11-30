@@ -783,6 +783,10 @@ fn mainHost(init: std.process.Init) !void {
     if (own_app == null) try err.print("frames: {d}\n", .{app.frames});
     if (want_stats) {
         app.stats.report(err) catch {};
+        const rt = app.render;
+        const ds = rt.draw_us[0..@min(rt.draw_count, rt.draw_us.len)];
+        const pc = ztk.stats.percentileOf;
+        err.print("draw: count {d}, replaced {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ rt.draw_count, rt.replaced.load(.monotonic), pc(ds, 50), pc(ds, 99), pc(ds, 100) }) catch {};
         if (direct_be) |dbe| err.print("output: {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
     }
     if (screenshot) |file| {
