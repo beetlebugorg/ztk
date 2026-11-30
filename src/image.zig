@@ -333,8 +333,35 @@ fn changed(app: *App, p: *Photo) void {
 
 const photo_opts = "-data, -density, -file, -format, -gamma, -height, -palette, or -width";
 
-fn loadPng(app: *App, it: *ztcl.Interp, p: *Photo, bytes: []const u8) ztcl.Error!void {
-    const img = imagefile.decode(pixelGpa(app), bytes) catch |e| {
+/// The options of `-format {svg -scale S ...}`, as Tk 9 has them. Another
+/// format name gives the default options: the decoder finds the format
+/// from the data.
+fn svgOptions(it: *ztcl.Interp, format: []const u8) ztcl.Error!imagefile.svg.Options {
+    var o: imagefile.svg.Options = .{};
+    const words = try it.list(.{ .str = format });
+    if (words.len == 0 or !std.ascii.eqlIgnoreCase(try it.str(words[0]), "svg")) return o;
+    var k: usize = 1;
+    while (k < words.len) : (k += 2) {
+        const name = try it.str(words[k]);
+        if (k + 1 >= words.len) return it.fail("value for \"{s}\" missing", .{name});
+        const v = words[k + 1];
+        const eql = std.mem.eql;
+        if (eql(u8, name, "-dpi") or eql(u8, name, "-scale")) {
+            const num = v.asNumber() orelse return it.fail("expected floating-point number but got \"{s}\"", .{try it.str(v)});
+            const x: f64 = if (num == .int) @floatFromInt(num.int) else num.double;
+            if (!(x > 0)) return it.fail("bad value \"{s}\" for {s}: must be more than 0", .{ try it.str(v), name });
+            if (name[1] == 'd') o.dpi = @floatCast(x) else o.scale = @floatCast(x);
+        } else if (eql(u8, name, "-scaletowidth") or eql(u8, name, "-scaletoheight")) {
+            const n = try it.int(v);
+            if (n < 1 or n > imagefile.svg.max_side) return it.fail("bad value \"{d}\" for {s}: must be 1 to {d}", .{ n, name, imagefile.svg.max_side });
+            if (name[8] == 'w') o.scale_to_width = @intCast(n) else o.scale_to_height = @intCast(n);
+        } else return it.fail("bad option \"{s}\": must be -dpi, -scale, -scaletoheight, or -scaletowidth", .{name});
+    }
+    return o;
+}
+
+fn loadPng(app: *App, it: *ztcl.Interp, p: *Photo, bytes: []const u8, svg_opts: imagefile.svg.Options) ztcl.Error!void {
+    const img = imagefile.decodeWith(pixelGpa(app), bytes, svg_opts) catch |e| {
         if (e == error.OutOfMemory) return error.OutOfMemory;
         return it.fail("couldn't recognize image data", .{});
     };
@@ -386,9 +413,9 @@ fn colorRows(it: *ztcl.Interp, rows: []const Value) bool {
 /// Decodes image data: base64 text or the bytes of a file, in PNG, GIF,
 /// PPM, JPEG, or WebP (`imagefile.zig`). The caller frees `pixels`
 /// with the gpa of the App.
-fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!?@import("render/renderer.zig").Image {
+fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8, svg_opts: imagefile.svg.Options) ztcl.Error!?@import("render/renderer.zig").Image {
     const bytes = (try base64Lenient(it.alloc(), text)) orelse try binaryBytes(it, .{ .str = text });
-    return imagefile.decode(pixelGpa(app), bytes) catch |e| if (e == error.OutOfMemory) error.OutOfMemory else null;
+    return imagefile.decodeWith(pixelGpa(app), bytes, svg_opts) catch |e| if (e == error.OutOfMemory) error.OutOfMemory else null;
 }
 
 /// The bytes of a binary string of Tcl: each character below 256 is one
@@ -410,6 +437,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     const gpa = app.gpa;
     var k: usize = 0;
     var load: enum { none, file, data } = .none;
+    var format: []const u8 = "";
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);
         if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
@@ -430,10 +458,15 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             const n = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{v});
             if (n < 1 or n > 4) return it.fail("bad density \"{s}\": must be 1 to 4", .{v});
             p.density = @intCast(n);
-        } else if (std.mem.eql(u8, name, "-format") or std.mem.eql(u8, name, "-gamma") or std.mem.eql(u8, name, "-palette")) {
-            // Accepted and ignored: the decoder finds the format from the data.
+        } else if (std.mem.eql(u8, name, "-format")) {
+            // The decoder finds the format from the data; the options of
+            // svg set the size of an SVG image.
+            format = v;
+        } else if (std.mem.eql(u8, name, "-gamma") or std.mem.eql(u8, name, "-palette")) {
+            // Accepted and ignored.
         } else return it.fail("bad option \"{s}\": must be {s}", .{ name, photo_opts });
     }
+    const svg_opts = try svgOptions(it, format);
     switch (load) {
         .none => {},
         .file => {
@@ -441,13 +474,13 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             // --root of the program apply, as for any file of the script.
             const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = p.file } };
             const v = try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
-            try loadPng(app, it, p, try binaryBytes(it, v));
+            try loadPng(app, it, p, try binaryBytes(it, v), svg_opts);
         },
         .data => {
             // -data is base64 text, or the bytes of the file as a binary
             // string, as in Tk 8.6.
             const bytes = (try base64Lenient(it.alloc(), p.data)) orelse try binaryBytes(it, .{ .str = p.data });
-            try loadPng(app, it, p, bytes);
+            try loadPng(app, it, p, bytes, svg_opts);
         },
     }
     const w = if (p.set_w > 0) p.set_w else p.width;
@@ -481,11 +514,13 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         // goes at -to, and the photo grows to hold it.
         if (argv.len < 3) return it.fail("wrong # args: should be \"{s} read fileName ?-option value ...?\"", .{name});
         var to: [2]i64 = .{ 0, 0 };
+        var format: []const u8 = "";
         var k: usize = 3;
         while (k < argv.len) : (k += 1) {
             const o = try it.str(argv[k]);
             if (std.mem.eql(u8, o, "-format")) {
                 k += 1;
+                if (k < argv.len) format = try it.str(argv[k]);
             } else if (std.mem.eql(u8, o, "-to")) {
                 if (k + 2 >= argv.len) return it.fail("the \"-to\" option requires two values", .{});
                 to = .{ try it.int(argv[k + 1]), try it.int(argv[k + 2]) };
@@ -494,8 +529,7 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         }
         const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, argv[2] };
         const bytes = try binaryBytes(it, try it.eval(try it.str(try ztcl.value.newList(a, &words))));
-        const gif = @import("base/gif.zig");
-        const img = (if (gif.isGif(bytes)) gif.decodeGif(pixelGpa(app), bytes) else if (gif.isPpm(bytes)) gif.decodePpm(pixelGpa(app), bytes) else png.decode(pixelGpa(app), bytes)) catch |e| {
+        const img = imagefile.decodeWith(pixelGpa(app), bytes, try svgOptions(it, format)) catch |e| {
             if (e == error.OutOfMemory) return error.OutOfMemory;
             return it.fail("couldn't recognize data in image file \"{s}\"", .{try it.str(argv[2])});
         };
@@ -560,7 +594,7 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         const as_list = it.list(argv[2]) catch null;
         const is_colors = format == null and as_list != null and colorRows(it, as_list.?);
         if (!is_colors) {
-            const img = (try decodeData(app, it, try it.str(argv[2]))) orelse return it.fail("couldn't recognize image data", .{});
+            const img = (try decodeData(app, it, try it.str(argv[2]), try svgOptions(it, format orelse ""))) orelse return it.fail("couldn't recognize image data", .{});
             defer pixelGpa(app).free(img.pixels);
             try growTo(app, p, to[0] +| img.width, to[1] +| img.height);
             for (0..img.height) |yy| for (0..img.width) |xx| {
