@@ -6,53 +6,61 @@
 <title>ztk playground</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
-  /* The colors, the header, and the buttons of the ztk site (docs/site/site.css). */
+  /* The colors, the fonts, and the header of the ztk site: a copy of
+     docs/site/site.css, which this page does not load, since its rules
+     for .stage are those of another page. Keep the two the same. */
+  @font-face { font-family: "Inter"; font-weight: 400 500; font-style: normal; font-display: swap; src: local("Inter"), local("Inter Regular"), url("../assets/fonts/Inter-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 600 800; font-style: normal; font-display: swap; src: local("Inter Bold"), local("Inter-Bold"), url("../assets/fonts/Inter-Bold.ttf") format("truetype"); }
   :root {
     color-scheme: light dark;
     --accent: #1f3a6e; --accent-strong: #152a52; --accent-ink: #f8f4ea; --sib: #5c574d;
     --bg: #f8f4ea; --bg-soft: #efe9da; --surface: #fbf8f1; --code-bg: #efe9da;
-    --text: #1d1b16; --text-2: #45413a; --text-3: #5c574d; --line: #d8d0bf; --line-strong: #b5ab96;
-    --cond: "IBM Plex Sans Condensed", "Nimbus Sans Narrow", "Arial Narrow", "Roboto Condensed", sans-serif;
-    --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+    --text: #2a2721; --text-2: #45413a; --text-3: #5c574d; --line: #e2dacb; --line-strong: #cbc1ac;
+    --head: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", "DejaVu Sans Mono", Menlo, Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --accent: #a9c1ee; --accent-strong: #c9d8f5; --accent-ink: #14161b; --sib: #9d9687;
       --bg: #1a1915; --bg-soft: #23211b; --surface: #1f1d18; --code-bg: #23211b;
-      --text: #ece6d8; --text-2: #c6bfb0; --text-3: #9d9687; --line: #3a362e; --line-strong: #555046;
+      --text: #e4ddcd; --text-2: #c6bfb0; --text-3: #9d9687; --line: #332f28; --line-strong: #555046;
     }
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --accent: #a9c1ee; --accent-strong: #c9d8f5; --accent-ink: #14161b; --sib: #9d9687;
     --bg: #1a1915; --bg-soft: #23211b; --surface: #1f1d18; --code-bg: #23211b;
-    --text: #ece6d8; --text-2: #c6bfb0; --text-3: #9d9687; --line: #3a362e; --line-strong: #555046;
+    --text: #e4ddcd; --text-2: #c6bfb0; --text-3: #9d9687; --line: #332f28; --line-strong: #555046;
   }
   :root[data-theme="light"] { color-scheme: light; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
   a { color: inherit; }
-  .top { border-bottom: 3px solid var(--text); background: var(--bg); }
+  .top { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line-strong); }
   .top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; padding: 0 24px; }
-  .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 700 22px/1 var(--cond); }
-  .logo .glyph { width: 34px; height: 26px; border-radius: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 14px; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 700 22px/1 var(--head); letter-spacing: 0; }
+  .logo:hover { color: var(--text); }
+  .logo .glyph { width: 34px; height: 26px; border-radius: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font: 600 13px/1 var(--mono); }
   .back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-size: 13px; font-weight: 600; margin-right: -12px; }
   .back::after { content: "/"; margin-left: 6px; color: var(--text-3); font-weight: 400; }
   .back:hover { color: var(--text); }
   .toplinks { margin-left: auto; display: flex; gap: 4px; align-items: center; }
-  .toplinks a { color: var(--text-2); text-decoration: none; font: 600 17px/1 var(--cond); font-variant-caps: all-small-caps; letter-spacing: .06em; padding: 8px 9px; border-radius: 0; }
-  .toplinks a:hover, .toplinks a[aria-current] { color: var(--text); background: var(--bg-soft); }
+  .toplinks a { color: var(--text-2); text-decoration: none; border-radius: 0; font: 600 17px/1 var(--head); font-variant-caps: all-small-caps; letter-spacing: .06em; padding: 8px 9px; }
+  .toplinks a:hover { color: var(--text); background: var(--bg-soft); }
+  .toplinks a[aria-current] { background: none; color: var(--text); box-shadow: inset 0 -2px var(--text); }
   .toplinks .sib { display: inline-flex; gap: 6px; align-items: center; }
-  .theme-toggle { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: 8px; min-width: 5.2em; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--surface); color: var(--text-2); font: 600 15px/1 var(--cond); font-variant-caps: all-small-caps; letter-spacing: .06em; cursor: pointer; }
-  @media (max-width: 640px) { .theme-toggle { min-width: 0; margin-left: 4px; padding: 5px 7px; } .theme-toggle .tt-text { display: none; } }
   .toplinks .sib::before { content: ""; width: 7px; height: 7px; background: currentColor; }
-  @media (max-width: 640px) { .back { display: none; } .toplinks a { padding: 6px 5px; font-size: 14px; } }
+  .theme-toggle { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: 8px; min-width: 5.2em; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--surface); color: var(--text-2); font: 600 15px/1 var(--head); font-variant-caps: all-small-caps; letter-spacing: .06em; cursor: pointer; }
+  .theme-toggle:hover { color: var(--text); background: var(--bg-soft); }
+  @media (max-width: 640px) { .theme-toggle { min-width: 0; margin-left: 4px; padding: 5px 7px; } .theme-toggle .tt-text { display: none; } }
+  @media (max-width: 640px) { .back { display: none; } .toplinks a { font-size: 15px; padding: 6px 5px; letter-spacing: .03em; } }
+  @media (max-width: 480px) { .toplinks a { font-size: 14px; padding: 6px 3px; letter-spacing: 0; } .logo .glyph { display: none; } }
   .bar { display: flex; gap: 12px; align-items: center; padding: 14px 24px; flex-wrap: wrap; }
   .bar h1 { font-size: 17px; margin: 0 8px 0 0; letter-spacing: -.01em; }
   .bar label { display: inline-flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 14px; }
   .bar select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 0; padding: 6px 10px; }
-  .bar button { font: 600 14px var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 0; padding: 8px 18px; cursor: pointer; }
+  .bar button { font: 600 14px/1 var(--head); text-transform: uppercase; letter-spacing: .06em; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 0; padding: 8px 18px; cursor: pointer; }
   .bar button:hover { background: var(--accent-strong); }
   .bar .note { color: var(--text-3); font-size: 13px; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 0 24px 24px; }
@@ -102,7 +110,7 @@
   <nav class="toplinks" aria-label="Site">
     <a href="../overview/">Docs</a>
     <a href="../widgets/">Widgets</a>
-    <a href="../toys/">Toys</a>
+    <a href="../toys/">Games</a>
     <a href="./" aria-current="page">Playground</a>
     <a class="sib" href="https://beetlebug.org/ztcl/">ztcl</a>
     <a href="https://github.com/beetlebugorg/ztk">GitHub</a>
