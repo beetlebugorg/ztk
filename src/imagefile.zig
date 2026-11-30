@@ -81,9 +81,20 @@ fn pixel(img: Image, x: usize, y: usize) [4]u8 {
 }
 
 fn near(got: [4]u8, want: [3]u8) bool {
-    for (0..3) |k| if (@abs(@as(i16, got[k]) - want[k]) > 8) return false;
+    return within(got, want, 8);
+}
+
+/// True when each channel of `got` is within `tol` of `want`, with no
+/// transparency.
+fn within(got: [4]u8, want: [3]u8, tol: i16) bool {
+    for (0..3) |k| if (@abs(@as(i16, got[k]) - want[k]) > tol) return false;
     return got[3] == 255;
 }
+
+/// The HEVC decoders differ in the chroma of the 4:2:0 blocks of a small
+/// image: the decoder of Windows gives 255 24 0 for the red of
+/// red-blue.heic, and 0 15 255 for its blue.
+const heic_tol = 40;
 
 test "imagefile: JPEG and WebP decode to RGBA" {
     if (!codecs_on) return error.SkipZigTest;
@@ -119,16 +130,19 @@ test "imagefile: HEIC decodes to RGBA with the decoder of the system" {
     defer gpa.free(img.pixels);
     try std.testing.expectEqual(@as(u32, 16), img.width);
     try std.testing.expectEqual(@as(u32, 8), img.height);
-    try std.testing.expect(near(pixel(img, 2, 2), .{ 255, 0, 0 }));
-    try std.testing.expect(near(pixel(img, 13, 5), .{ 0, 0, 255 }));
+    // The pixels, for a failure on a platform that CI has no decoder for.
+    errdefer std.debug.print("heic pixels: (2,2) {any} (13,5) {any}\n", .{ pixel(img, 2, 2), pixel(img, 13, 5) });
+    try std.testing.expect(within(pixel(img, 2, 2), .{ 255, 0, 0 }, heic_tol));
+    try std.testing.expect(within(pixel(img, 13, 5), .{ 0, 0, 255 }, heic_tol));
     // The same file with the box irot at 90 degrees, counterclockwise:
     // 8 by 16, blue on top and red at the bottom.
     const rot = try decode(gpa, @embedFile("base/codecs/testdata/red-blue-rot90.heic"));
     defer gpa.free(rot.pixels);
     try std.testing.expectEqual(@as(u32, 8), rot.width);
     try std.testing.expectEqual(@as(u32, 16), rot.height);
-    try std.testing.expect(near(pixel(rot, 4, 2), .{ 0, 0, 255 }));
-    try std.testing.expect(near(pixel(rot, 4, 13), .{ 255, 0, 0 }));
+    errdefer std.debug.print("heic pixels of rot90: (4,2) {any} (4,13) {any}\n", .{ pixel(rot, 4, 2), pixel(rot, 4, 13) });
+    try std.testing.expect(within(pixel(rot, 4, 2), .{ 0, 0, 255 }, heic_tol));
+    try std.testing.expect(within(pixel(rot, 4, 13), .{ 255, 0, 0 }, heic_tol));
     // The first half of the file.
     if (decode(gpa, bytes[0 .. bytes.len / 2])) |bad| gpa.free(bad.pixels) else |_| {}
 }
