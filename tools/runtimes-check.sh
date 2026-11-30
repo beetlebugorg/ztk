@@ -41,7 +41,10 @@ for d in "$rt"/*/; do
         "$tmp/ztk/bin/ztk" runtime install "$t" > "$tmp/out" 2>&1; then
         echo "FAIL $t: install"; cat "$tmp/out"; fail=1; continue
     fi
-    got=$(HOME="$user" XDG_CACHE_HOME="$user/.cache" LOCALAPPDATA="$user" "$tmp/ztk/bin/ztk" runtime path "$t")
+    # The file of the cache, from the line "TARGET: installed PATH". Not
+    # `ztk runtime path`: for the target of this computer it gives the
+    # running ztk.
+    got=$(sed -n "s/^$t: installed //p" "$tmp/out")
     if [ "$(basename "$got")" != "$f" ] || ! cmp -s "$got" "$d$f"; then
         echo "FAIL $t: the installed file $got is not $d$f"; fail=1; continue
     fi
