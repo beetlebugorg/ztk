@@ -21,6 +21,7 @@
 
 const std = @import("std");
 const objc = @import("../sys/objc.zig");
+const nsapp = @import("macos/nsapp.zig");
 const plat = @import("platform.zig");
 const event = @import("../base/event.zig");
 const Id = objc.Id;
@@ -81,9 +82,9 @@ pub const Menus = struct {
         objc.setData(target, m);
         const app_menu = newMenu("");
         const app_item = newItem("", null, "");
-        call(fn (Id, Sel, Id) callconv(.c) void, app_item, "setSubmenu:", .{app_menu});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, app_item, "setSubmenu:", .{app_menu});
         const default_bar = newMenu("");
-        call(fn (Id, Sel, Id) callconv(.c) void, default_bar, "addItem:", .{app_item});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, default_bar, "addItem:", .{app_item});
         m.* = .{
             .gpa = gpa,
             .sink = sink,
@@ -101,7 +102,7 @@ pub const Menus = struct {
         var it = m.menus.valueIterator();
         while (it.next()) |info| {
             clear(m, info.ns);
-            call(fn (Id, Sel, ?Id) callconv(.c) void, info.ns, "setDelegate:", .{null});
+            objc.call(fn (Id, Sel, ?Id) callconv(.c) void, info.ns, "setDelegate:", .{null});
             objc.release(info.ns);
         }
         m.menus.deinit(m.gpa);
@@ -123,12 +124,12 @@ pub const Menus = struct {
         if (menu.title.len > 0) {
             const text = objc.nsString(menu.title);
             defer objc.release(text);
-            call(fn (Id, Sel, Id) callconv(.c) void, info.ns, "setTitle:", .{text});
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, info.ns, "setTitle:", .{text});
         }
         m.clear(info.ns);
         for (menu.entries, 0..) |*e, i| {
             const item = m.makeItem(menu.id, @intCast(i), e);
-            call(fn (Id, Sel, Id) callconv(.c) void, info.ns, "addItem:", .{item});
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, info.ns, "addItem:", .{item});
             objc.release(item);
         }
         if (menu.id == m.bar) m.decorate() else if (info.role == .app and m.inBar(info.ns)) m.copyAppItems();
@@ -143,9 +144,9 @@ pub const Menus = struct {
         const old = itemAt(info.ns, index);
         if (old == m.app_item) return;
         detachItem(old);
-        call(fn (Id, Sel, isize) callconv(.c) void, info.ns, "removeItemAtIndex:", .{@as(isize, @intCast(index))});
+        objc.call(fn (Id, Sel, isize) callconv(.c) void, info.ns, "removeItemAtIndex:", .{@as(isize, @intCast(index))});
         const item = m.makeItem(id, index, e);
-        call(fn (Id, Sel, Id, isize) callconv(.c) void, info.ns, "insertItem:atIndex:", .{ item, @as(isize, @intCast(index)) });
+        objc.call(fn (Id, Sel, Id, isize) callconv(.c) void, info.ns, "insertItem:atIndex:", .{ item, @as(isize, @intCast(index)) });
         objc.release(item);
         if (id == m.bar) m.decorate() else if (info.role == .app and m.inBar(info.ns)) m.copyAppItems();
     }
@@ -159,7 +160,7 @@ pub const Menus = struct {
         _ = m.ids.remove(@intFromPtr(kv.value.ns));
         detachMenu(kv.value.ns);
         m.clear(kv.value.ns);
-        call(fn (Id, Sel, ?Id) callconv(.c) void, kv.value.ns, "setDelegate:", .{null});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, kv.value.ns, "setDelegate:", .{null});
         objc.release(kv.value.ns);
     }
 
@@ -170,7 +171,7 @@ pub const Menus = struct {
         defer pool.pop();
         m.bar = if (m.menus.contains(id)) id else 0;
         m.decorate();
-        call(fn (Id, Sel, Id) callconv(.c) void, nsApp(), "setMainMenu:", .{m.barMenu()});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, nsapp.get(), "setMainMenu:", .{m.barMenu()});
     }
 
     /// Shows a menu as a popup at `at` in the view, with the entry `entry`
@@ -180,12 +181,12 @@ pub const Menus = struct {
         const item: ?Id = if (entry >= 0 and entry < count(info.ns)) itemAt(info.ns, @intCast(entry)) else null;
         m.posted = info.ns;
         defer m.posted = null;
-        _ = call(fn (Id, Sel, ?Id, NSPoint, Id) callconv(.c) bool, info.ns, "popUpMenuPositioningItem:atLocation:inView:", .{ item, at, view });
+        _ = objc.call(fn (Id, Sel, ?Id, NSPoint, Id) callconv(.c) bool, info.ns, "popUpMenuPositioningItem:atLocation:inView:", .{ item, at, view });
     }
 
     pub fn unpost(m: *Menus, id: MenuId) void {
         const info = m.menus.get(id) orelse return;
-        if (m.posted == info.ns) call(fn (Id, Sel) callconv(.c) void, info.ns, "cancelTracking", .{});
+        if (m.posted == info.ns) objc.call(fn (Id, Sel) callconv(.c) void, info.ns, "cancelTracking", .{});
     }
 
     // ---- The menus and the items ----
@@ -193,7 +194,7 @@ pub const Menus = struct {
     fn infoOf(m: *Menus, id: MenuId) ?*Info {
         if (m.menus.getPtr(id)) |i| return i;
         const ns = newMenu("");
-        call(fn (Id, Sel, Id) callconv(.c) void, ns, "setDelegate:", .{m.target});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, ns, "setDelegate:", .{m.target});
         m.ids.put(m.gpa, @intFromPtr(ns), id) catch {
             objc.release(ns);
             return null;
@@ -208,20 +209,20 @@ pub const Menus = struct {
 
     fn makeItem(m: *Menus, id: MenuId, index: u32, e: *const plat.MenuEntry) Id {
         if (e.kind == .separator) {
-            const sep = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenuItem").?, "separatorItem", .{});
-            return call(fn (Id, Sel) callconv(.c) Id, sep, "retain", .{});
+            const sep = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenuItem").?, "separatorItem", .{});
+            return objc.call(fn (Id, Sel) callconv(.c) Id, sep, "retain", .{});
         }
         const key = keyOf(e.accelerator);
         const item = newItem(e.label, objc.sel("ztkMenuItem:"), if (key) |k| k.slice() else "");
-        call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setTarget:", .{m.target});
-        call(fn (Id, Sel, isize) callconv(.c) void, item, "setTag:", .{tagOf(id, index)});
-        if (key) |k| call(fn (Id, Sel, usize) callconv(.c) void, item, "setKeyEquivalentModifierMask:", .{k.mask});
-        call(fn (Id, Sel, bool) callconv(.c) void, item, "setEnabled:", .{e.enabled});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setTarget:", .{m.target});
+        objc.call(fn (Id, Sel, isize) callconv(.c) void, item, "setTag:", .{tagOf(id, index)});
+        if (key) |k| objc.call(fn (Id, Sel, usize) callconv(.c) void, item, "setKeyEquivalentModifierMask:", .{k.mask});
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, item, "setEnabled:", .{e.enabled});
         if (e.kind == .checkbutton or e.kind == .radiobutton)
-            call(fn (Id, Sel, isize) callconv(.c) void, item, "setState:", .{@as(isize, @intFromBool(e.selected))});
+            objc.call(fn (Id, Sel, isize) callconv(.c) void, item, "setState:", .{@as(isize, @intFromBool(e.selected))});
         if (e.kind == .cascade) if (m.menus.get(e.submenu)) |sub| {
             detachMenu(sub.ns);
-            call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setSubmenu:", .{sub.ns});
+            objc.call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setSubmenu:", .{sub.ns});
         };
         return item;
     }
@@ -236,7 +237,7 @@ pub const Menus = struct {
             const item = itemAt(ns, i);
             if (item != m.app_item) detachItem(item);
         }
-        call(fn (Id, Sel) callconv(.c) void, ns, "removeAllItems", .{});
+        objc.call(fn (Id, Sel) callconv(.c) void, ns, "removeAllItems", .{});
     }
 
     fn barMenu(m: *Menus) Id {
@@ -245,7 +246,7 @@ pub const Menus = struct {
     }
 
     fn inBar(m: *Menus, ns: Id) bool {
-        const sup = call(fn (Id, Sel) callconv(.c) ?Id, ns, "supermenu", .{}) orelse return false;
+        const sup = objc.call(fn (Id, Sel) callconv(.c) ?Id, ns, "supermenu", .{}) orelse return false;
         return sup == m.barMenu();
     }
 
@@ -254,28 +255,28 @@ pub const Menus = struct {
     /// to `NSApp`.
     fn decorate(m: *Menus) void {
         const bar = m.barMenu();
-        const holder = call(fn (Id, Sel) callconv(.c) ?Id, m.app_item, "menu", .{});
+        const holder = objc.call(fn (Id, Sel) callconv(.c) ?Id, m.app_item, "menu", .{});
         if (holder != bar or itemAt(bar, 0) != m.app_item) {
-            if (holder) |h| call(fn (Id, Sel, Id) callconv(.c) void, h, "removeItem:", .{m.app_item});
-            call(fn (Id, Sel, Id, isize) callconv(.c) void, bar, "insertItem:atIndex:", .{ m.app_item, 0 });
+            if (holder) |h| objc.call(fn (Id, Sel, Id) callconv(.c) void, h, "removeItem:", .{m.app_item});
+            objc.call(fn (Id, Sel, Id, isize) callconv(.c) void, bar, "insertItem:atIndex:", .{ m.app_item, 0 });
         }
         var help: ?Id = null;
         var window: ?Id = null;
         var i: usize = 1;
         while (i < count(bar)) : (i += 1) {
             const item = itemAt(bar, i);
-            const sub = call(fn (Id, Sel) callconv(.c) ?Id, item, "submenu", .{}) orelse continue;
+            const sub = objc.call(fn (Id, Sel) callconv(.c) ?Id, item, "submenu", .{}) orelse continue;
             const sid = m.ids.get(@intFromPtr(sub)) orelse continue;
             switch (m.menus.get(sid).?.role) {
-                .app => call(fn (Id, Sel, bool) callconv(.c) void, item, "setHidden:", .{true}),
+                .app => objc.call(fn (Id, Sel, bool) callconv(.c) void, item, "setHidden:", .{true}),
                 .help => help = sub,
                 .window => window = sub,
                 .none => {},
             }
         }
-        const app = nsApp();
-        call(fn (Id, Sel, ?Id) callconv(.c) void, app, "setHelpMenu:", .{help});
-        call(fn (Id, Sel, ?Id) callconv(.c) void, app, "setWindowsMenu:", .{window});
+        const app = nsapp.get();
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, app, "setHelpMenu:", .{help});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, app, "setWindowsMenu:", .{window});
         m.copyAppItems();
     }
 
@@ -284,7 +285,7 @@ pub const Menus = struct {
         const bar = m.barMenu();
         var i: usize = 1;
         while (i < count(bar)) : (i += 1) {
-            const sub = call(fn (Id, Sel) callconv(.c) ?Id, itemAt(bar, i), "submenu", .{}) orelse continue;
+            const sub = objc.call(fn (Id, Sel) callconv(.c) ?Id, itemAt(bar, i), "submenu", .{}) orelse continue;
             const sid = m.ids.get(@intFromPtr(sub)) orelse continue;
             if (m.menus.get(sid).?.role == .app) return sub;
         }
@@ -295,24 +296,24 @@ pub const Menus = struct {
     /// menu, with a separator after them, in place of About.
     fn copyAppItems(m: *Menus) void {
         while (m.app_prefix > 0) : (m.app_prefix -= 1)
-            call(fn (Id, Sel, isize) callconv(.c) void, m.app_menu, "removeItemAtIndex:", .{0});
+            objc.call(fn (Id, Sel, isize) callconv(.c) void, m.app_menu, "removeItemAtIndex:", .{0});
         var n: usize = 0;
         if (m.appCascade()) |src| {
             var i: usize = 0;
             while (i < count(src)) : (i += 1) {
-                const copy = call(fn (Id, Sel) callconv(.c) Id, itemAt(src, i), "copy", .{});
-                call(fn (Id, Sel, Id, isize) callconv(.c) void, m.app_menu, "insertItem:atIndex:", .{ copy, @as(isize, @intCast(n)) });
+                const copy = objc.call(fn (Id, Sel) callconv(.c) Id, itemAt(src, i), "copy", .{});
+                objc.call(fn (Id, Sel, Id, isize) callconv(.c) void, m.app_menu, "insertItem:atIndex:", .{ copy, @as(isize, @intCast(n)) });
                 objc.release(copy);
                 n += 1;
             }
             if (n > 0) {
-                const sep = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenuItem").?, "separatorItem", .{});
-                call(fn (Id, Sel, Id, isize) callconv(.c) void, m.app_menu, "insertItem:atIndex:", .{ sep, @as(isize, @intCast(n)) });
+                const sep = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenuItem").?, "separatorItem", .{});
+                objc.call(fn (Id, Sel, Id, isize) callconv(.c) void, m.app_menu, "insertItem:atIndex:", .{ sep, @as(isize, @intCast(n)) });
                 n += 1;
             }
         }
         m.app_prefix = n;
-        for (m.about) |x| call(fn (Id, Sel, bool) callconv(.c) void, x, "setHidden:", .{n > 0});
+        for (m.about) |x| objc.call(fn (Id, Sel, bool) callconv(.c) void, x, "setHidden:", .{n > 0});
     }
 
     /// The application menu of macOS: About, Settings, Services, Hide,
@@ -320,8 +321,8 @@ pub const Menus = struct {
     fn fillAppMenu(m: *Menus) void {
         const pool = objc.Pool.push();
         defer pool.pop();
-        const info = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSProcessInfo").?, "processInfo", .{});
-        const name = objc.utf8(call(fn (Id, Sel) callconv(.c) Id, info, "processName", .{}));
+        const info = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSProcessInfo").?, "processInfo", .{});
+        const name = objc.utf8(objc.call(fn (Id, Sel) callconv(.c) Id, info, "processName", .{}));
         var buf: [256]u8 = undefined;
         const cmd: usize = mask_command;
         m.about[0] = m.addCommand(std.fmt.bufPrint(&buf, "About {s}", .{name}) catch "About", .about, "", 0);
@@ -331,8 +332,8 @@ pub const Menus = struct {
         const services = newMenu("Services");
         defer objc.release(services);
         const s_item = m.addSystem("Services", null, "", 0);
-        call(fn (Id, Sel, Id) callconv(.c) void, s_item, "setSubmenu:", .{services});
-        call(fn (Id, Sel, Id) callconv(.c) void, nsApp(), "setServicesMenu:", .{services});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, s_item, "setSubmenu:", .{services});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, nsapp.get(), "setServicesMenu:", .{services});
         _ = m.addSeparator();
         _ = m.addSystem(std.fmt.bufPrint(&buf, "Hide {s}", .{name}) catch "Hide", objc.sel("hide:"), "h", cmd);
         _ = m.addSystem("Hide Others", objc.sel("hideOtherApplications:"), "h", cmd | mask_option);
@@ -343,23 +344,23 @@ pub const Menus = struct {
 
     fn addCommand(m: *Menus, title: []const u8, command: event.AppCommand, key: []const u8, mask: usize) Id {
         const item = m.addSystem(title, objc.sel("ztkAppCommand:"), key, mask);
-        call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setTarget:", .{m.target});
-        call(fn (Id, Sel, isize) callconv(.c) void, item, "setTag:", .{@as(isize, @intFromEnum(command))});
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setTarget:", .{m.target});
+        objc.call(fn (Id, Sel, isize) callconv(.c) void, item, "setTag:", .{@as(isize, @intFromEnum(command))});
         return item;
     }
 
     /// An item with an action of `NSApp`, such as `hide:`.
     fn addSystem(m: *Menus, title: []const u8, action: ?Sel, key: []const u8, mask: usize) Id {
         const item = newItem(title, action, key);
-        if (key.len > 0) call(fn (Id, Sel, usize) callconv(.c) void, item, "setKeyEquivalentModifierMask:", .{mask});
-        call(fn (Id, Sel, Id) callconv(.c) void, m.app_menu, "addItem:", .{item});
+        if (key.len > 0) objc.call(fn (Id, Sel, usize) callconv(.c) void, item, "setKeyEquivalentModifierMask:", .{mask});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, m.app_menu, "addItem:", .{item});
         objc.release(item);
         return item;
     }
 
     fn addSeparator(m: *Menus) Id {
-        const sep = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenuItem").?, "separatorItem", .{});
-        call(fn (Id, Sel, Id) callconv(.c) void, m.app_menu, "addItem:", .{sep});
+        const sep = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenuItem").?, "separatorItem", .{});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, m.app_menu, "addItem:", .{sep});
         return sep;
     }
 
@@ -370,21 +371,21 @@ pub const Menus = struct {
     }
 
     fn fromKey() ?Id {
-        const ev = call(fn (Id, Sel) callconv(.c) ?Id, nsApp(), "currentEvent", .{}) orelse return null;
-        const typ = call(fn (Id, Sel) callconv(.c) usize, ev, "type", .{});
+        const ev = objc.call(fn (Id, Sel) callconv(.c) ?Id, nsapp.get(), "currentEvent", .{}) orelse return null;
+        const typ = objc.call(fn (Id, Sel) callconv(.c) usize, ev, "type", .{});
         return if (typ == event_key_down) ev else null;
     }
 
     fn onItem(target: Id, _: Sel, item: Id) callconv(.c) void {
         const m = of(target) orelse return;
         if (fromKey()) |ev| return m.sink.key(m.sink.ctx, ev);
-        const tag: u64 = @bitCast(call(fn (Id, Sel) callconv(.c) isize, item, "tag", .{}));
+        const tag: u64 = @bitCast(objc.call(fn (Id, Sel) callconv(.c) isize, item, "tag", .{}));
         m.sink.menu(m.sink.ctx, @intCast(tag >> 32), @intCast(tag & 0xffff_ffff), .invoke);
     }
 
     fn onCommand(target: Id, _: Sel, item: Id) callconv(.c) void {
         const m = of(target) orelse return;
-        const tag = call(fn (Id, Sel) callconv(.c) isize, item, "tag", .{});
+        const tag = objc.call(fn (Id, Sel) callconv(.c) isize, item, "tag", .{});
         const command = std.enums.fromInt(event.AppCommand, tag) orelse return;
         m.sink.command(m.sink.ctx, command);
     }
@@ -407,7 +408,7 @@ pub const Menus = struct {
         const id = m.ids.get(@intFromPtr(menu)) orelse return;
         var entry: i32 = -1;
         if (item) |x| {
-            const tag: u64 = @bitCast(call(fn (Id, Sel) callconv(.c) isize, x, "tag", .{}));
+            const tag: u64 = @bitCast(objc.call(fn (Id, Sel) callconv(.c) isize, x, "tag", .{}));
             if (tag >> 32 == id) entry = @intCast(tag & 0xffff_ffff);
         }
         m.report(id, entry, .select);
@@ -434,21 +435,13 @@ pub const Menus = struct {
 
 // ---- Small helpers ----
 
-fn call(comptime Fn: type, target: anytype, selector: [*:0]const u8, args: anytype) @typeInfo(Fn).@"fn".return_type.? {
-    return objc.call(Fn, target, selector, args);
-}
-
-fn nsApp() Id {
-    return call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication").?, "sharedApplication", .{});
-}
-
 fn newMenu(title: []const u8) Id {
     const text = objc.nsString(title);
     defer objc.release(text);
-    const obj = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenu").?, "alloc", .{});
-    const menu = call(fn (Id, Sel, Id) callconv(.c) Id, obj, "initWithTitle:", .{text});
+    const obj = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenu").?, "alloc", .{});
+    const menu = objc.call(fn (Id, Sel, Id) callconv(.c) Id, obj, "initWithTitle:", .{text});
     // The core says which entries are enabled.
-    call(fn (Id, Sel, bool) callconv(.c) void, menu, "setAutoenablesItems:", .{false});
+    objc.call(fn (Id, Sel, bool) callconv(.c) void, menu, "setAutoenablesItems:", .{false});
     return menu;
 }
 
@@ -457,28 +450,28 @@ fn newItem(title: []const u8, action: ?Sel, key: []const u8) Id {
     defer objc.release(text);
     const k = objc.nsString(key);
     defer objc.release(k);
-    const obj = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenuItem").?, "alloc", .{});
-    return call(fn (Id, Sel, Id, ?Sel, Id) callconv(.c) Id, obj, "initWithTitle:action:keyEquivalent:", .{ text, action, k });
+    const obj = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMenuItem").?, "alloc", .{});
+    return objc.call(fn (Id, Sel, Id, ?Sel, Id) callconv(.c) Id, obj, "initWithTitle:action:keyEquivalent:", .{ text, action, k });
 }
 
 fn count(menu: Id) usize {
-    return @intCast(call(fn (Id, Sel) callconv(.c) isize, menu, "numberOfItems", .{}));
+    return @intCast(objc.call(fn (Id, Sel) callconv(.c) isize, menu, "numberOfItems", .{}));
 }
 
 fn itemAt(menu: Id, i: usize) Id {
-    return call(fn (Id, Sel, isize) callconv(.c) Id, menu, "itemAtIndex:", .{@as(isize, @intCast(i))});
+    return objc.call(fn (Id, Sel, isize) callconv(.c) Id, menu, "itemAtIndex:", .{@as(isize, @intCast(i))});
 }
 
 fn detachItem(item: Id) void {
-    if (call(fn (Id, Sel) callconv(.c) ?Id, item, "submenu", .{}) != null)
-        call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setSubmenu:", .{null});
+    if (objc.call(fn (Id, Sel) callconv(.c) ?Id, item, "submenu", .{}) != null)
+        objc.call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setSubmenu:", .{null});
 }
 
 /// Takes a menu out of the item that has it as its submenu. An `NSMenu`
 /// can be the submenu of one item at a time.
 fn detachMenu(menu: Id) void {
-    const sup = call(fn (Id, Sel) callconv(.c) ?Id, menu, "supermenu", .{}) orelse return;
-    const i = call(fn (Id, Sel, Id) callconv(.c) isize, sup, "indexOfItemWithSubmenu:", .{menu});
+    const sup = objc.call(fn (Id, Sel) callconv(.c) ?Id, menu, "supermenu", .{}) orelse return;
+    const i = objc.call(fn (Id, Sel, Id) callconv(.c) isize, sup, "indexOfItemWithSubmenu:", .{menu});
     if (i >= 0) detachItem(itemAt(sup, @intCast(i)));
 }
 
@@ -603,11 +596,11 @@ const Record = struct {
 };
 
 fn titleOf(item: Id) []const u8 {
-    return objc.utf8(call(fn (Id, Sel) callconv(.c) Id, item, "title", .{}));
+    return objc.utf8(objc.call(fn (Id, Sel) callconv(.c) Id, item, "title", .{}));
 }
 
 fn isHidden(item: Id) bool {
-    return call(fn (Id, Sel) callconv(.c) bool, item, "isHidden", .{});
+    return objc.call(fn (Id, Sel) callconv(.c) bool, item, "isHidden", .{});
 }
 
 test "nsmenu: entries, cascades, and the application menu" {
@@ -633,12 +626,12 @@ test "nsmenu: entries, cascades, and the application menu" {
     const file = m.menus.get(2).?.ns;
     try t.expectEqual(@as(usize, 4), count(file));
     try t.expectEqualStrings("Open…", titleOf(itemAt(file, 0)));
-    const key = objc.utf8(call(fn (Id, Sel) callconv(.c) Id, itemAt(file, 0), "keyEquivalent", .{}));
+    const key = objc.utf8(objc.call(fn (Id, Sel) callconv(.c) Id, itemAt(file, 0), "keyEquivalent", .{}));
     try t.expectEqualStrings("o", key);
-    try t.expect(call(fn (Id, Sel) callconv(.c) bool, itemAt(file, 1), "isSeparatorItem", .{}));
-    try t.expectEqual(@as(isize, 1), call(fn (Id, Sel) callconv(.c) isize, itemAt(file, 2), "state", .{}));
-    try t.expect(!call(fn (Id, Sel) callconv(.c) bool, itemAt(file, 3), "isEnabled", .{}));
-    try t.expectEqual(tagOf(2, 3), call(fn (Id, Sel) callconv(.c) isize, itemAt(file, 3), "tag", .{}));
+    try t.expect(objc.call(fn (Id, Sel) callconv(.c) bool, itemAt(file, 1), "isSeparatorItem", .{}));
+    try t.expectEqual(@as(isize, 1), objc.call(fn (Id, Sel) callconv(.c) isize, itemAt(file, 2), "state", .{}));
+    try t.expect(!objc.call(fn (Id, Sel) callconv(.c) bool, itemAt(file, 3), "isEnabled", .{}));
+    try t.expectEqual(tagOf(2, 3), objc.call(fn (Id, Sel) callconv(.c) isize, itemAt(file, 3), "tag", .{}));
 
     // The bar shows: the application menu first, the `app` cascade hidden,
     // and its item at the top of the application menu, in place of About.
@@ -655,7 +648,7 @@ test "nsmenu: entries, cascades, and the application menu" {
     // A later set with no role keeps the role, and its new items are copied.
     m.set(&.{ .id = 3, .entries = &.{ .{ .label = "About Demo" }, .{ .label = "Check for Updates" } } });
     try t.expectEqualStrings("Check for Updates", titleOf(itemAt(m.app_menu, 1)));
-    try t.expect(call(fn (Id, Sel) callconv(.c) bool, itemAt(m.app_menu, 2), "isSeparatorItem", .{}));
+    try t.expect(objc.call(fn (Id, Sel) callconv(.c) bool, itemAt(m.app_menu, 2), "isSeparatorItem", .{}));
     try t.expectEqual(@as(usize, 3), m.app_prefix);
 
     // A new set of the bar keeps the application menu at the front.
@@ -679,10 +672,10 @@ test "nsmenu: entries, cascades, and the application menu" {
 
     // One entry changes, and the drop of a submenu removes it from its item.
     m.entrySet(2, 2, &.{ .label = "Wrap", .kind = .checkbutton, .selected = false });
-    try t.expectEqual(@as(isize, 0), call(fn (Id, Sel) callconv(.c) isize, itemAt(file, 2), "state", .{}));
+    try t.expectEqual(@as(isize, 0), objc.call(fn (Id, Sel) callconv(.c) isize, itemAt(file, 2), "state", .{}));
     m.bar = 0;
     m.drop(2);
-    try t.expect(call(fn (Id, Sel) callconv(.c) ?Id, itemAt(bar, 1), "submenu", .{}) == null);
+    try t.expect(objc.call(fn (Id, Sel) callconv(.c) ?Id, itemAt(bar, 1), "submenu", .{}) == null);
 }
 
 test "nsmenu: a click on an item through AppKit gives an invoke" {
@@ -694,7 +687,7 @@ test "nsmenu: a click on an item through AppKit gives an invoke" {
     defer m.deinit();
     m.set(&.{ .id = 7, .entries = &.{ .{ .label = "One" }, .{ .label = "Two" } } });
     const ns = m.menus.get(7).?.ns;
-    call(fn (Id, Sel, isize) callconv(.c) void, ns, "performActionForItemAtIndex:", .{1});
+    objc.call(fn (Id, Sel, isize) callconv(.c) void, ns, "performActionForItemAtIndex:", .{1});
     var invoked = false;
     for (rec.menus.items) |r| if (r[2] == .invoke and r[0] == 7 and r[1] == 1) {
         invoked = true;

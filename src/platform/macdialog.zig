@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const objc = @import("../sys/objc.zig");
+const nsapp = @import("macos/nsapp.zig");
 const plat = @import("platform.zig");
 const geom = @import("../base/geom.zig");
 const Id = objc.Id;
@@ -23,14 +24,6 @@ const Class = objc.Class;
 
 /// NSModalResponseOK.
 const response_ok: isize = 1;
-
-fn call(comptime Fn: type, target: anytype, selector: [*:0]const u8, args: anytype) @typeInfo(Fn).@"fn".return_type.? {
-    return objc.call(Fn, target, selector, args);
-}
-
-fn nsApp() Id {
-    return call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication").?, "sharedApplication", .{});
-}
 
 // ---- The block of the completion handler ----
 
@@ -49,7 +42,7 @@ const Block = extern struct {
 const block_is_global: c_int = 1 << 28;
 
 fn onEnd(_: *const Block, response: isize) callconv(.c) void {
-    call(fn (Id, Sel, isize) callconv(.c) void, nsApp(), "stopModalWithCode:", .{response});
+    objc.call(fn (Id, Sel, isize) callconv(.c) void, nsapp.get(), "stopModalWithCode:", .{response});
 }
 
 const end_descriptor: BlockDescriptor = .{ .reserved = 0, .size = @sizeOf(Block) };
@@ -102,7 +95,7 @@ pub fn extensions(gpa: std.mem.Allocator, opts: *const plat.FileDialog) !?[][]co
 
 fn str(text: []const u8) Id {
     const s = objc.nsString(text);
-    return call(fn (Id, Sel) callconv(.c) Id, s, "autorelease", .{});
+    return objc.call(fn (Id, Sel) callconv(.c) Id, s, "autorelease", .{});
 }
 
 /// Runs the dialog. `parent` is the `NSWindow` of the parent, or null.
@@ -110,44 +103,44 @@ pub fn run(gpa: std.mem.Allocator, opts: *const plat.FileDialog, parent: ?Id) ?p
     const pool = objc.Pool.push();
     defer pool.pop();
     const panel = switch (opts.kind) {
-        .save => call(fn (Class, Sel) callconv(.c) Id, objc.class("NSSavePanel").?, "savePanel", .{}),
-        .open, .folder => call(fn (Class, Sel) callconv(.c) Id, objc.class("NSOpenPanel").?, "openPanel", .{}),
+        .save => objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSSavePanel").?, "savePanel", .{}),
+        .open, .folder => objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSOpenPanel").?, "openPanel", .{}),
     };
     if (opts.kind != .save) {
-        call(fn (Id, Sel, bool) callconv(.c) void, panel, "setCanChooseFiles:", .{opts.kind == .open});
-        call(fn (Id, Sel, bool) callconv(.c) void, panel, "setCanChooseDirectories:", .{opts.kind == .folder});
-        call(fn (Id, Sel, bool) callconv(.c) void, panel, "setAllowsMultipleSelection:", .{opts.multiple and opts.kind == .open});
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, panel, "setCanChooseFiles:", .{opts.kind == .open});
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, panel, "setCanChooseDirectories:", .{opts.kind == .folder});
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, panel, "setAllowsMultipleSelection:", .{opts.multiple and opts.kind == .open});
     }
-    call(fn (Id, Sel, bool) callconv(.c) void, panel, "setCanCreateDirectories:", .{true});
+    objc.call(fn (Id, Sel, bool) callconv(.c) void, panel, "setCanCreateDirectories:", .{true});
     if (opts.title.len > 0) {
-        call(fn (Id, Sel, Id) callconv(.c) void, panel, "setTitle:", .{str(opts.title)});
-        call(fn (Id, Sel, Id) callconv(.c) void, panel, "setMessage:", .{str(opts.title)});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, panel, "setTitle:", .{str(opts.title)});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, panel, "setMessage:", .{str(opts.title)});
     }
     if (opts.initial_dir.len > 0) {
-        const url = call(fn (Class, Sel, Id, bool) callconv(.c) Id, objc.class("NSURL").?, "fileURLWithPath:isDirectory:", .{ str(opts.initial_dir), true });
-        call(fn (Id, Sel, Id) callconv(.c) void, panel, "setDirectoryURL:", .{url});
+        const url = objc.call(fn (Class, Sel, Id, bool) callconv(.c) Id, objc.class("NSURL").?, "fileURLWithPath:isDirectory:", .{ str(opts.initial_dir), true });
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, panel, "setDirectoryURL:", .{url});
     }
     if (opts.kind == .save and opts.initial_file.len > 0)
-        call(fn (Id, Sel, Id) callconv(.c) void, panel, "setNameFieldStringValue:", .{str(opts.initial_file)});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, panel, "setNameFieldStringValue:", .{str(opts.initial_file)});
     if (extensions(gpa, opts) catch null) |exts| {
         defer gpa.free(exts);
-        const arr = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableArray").?, "array", .{});
-        for (exts) |e| call(fn (Id, Sel, Id) callconv(.c) void, arr, "addObject:", .{str(e)});
+        const arr = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableArray").?, "array", .{});
+        for (exts) |e| objc.call(fn (Id, Sel, Id) callconv(.c) void, arr, "addObject:", .{str(e)});
         // The list of extensions works on each macOS of the plan, with no
         // UniformTypeIdentifiers framework.
-        call(fn (Id, Sel, Id) callconv(.c) void, panel, "setAllowedFileTypes:", .{arr});
-        call(fn (Id, Sel, bool) callconv(.c) void, panel, "setAllowsOtherFileTypes:", .{opts.kind == .save});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, panel, "setAllowedFileTypes:", .{arr});
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, panel, "setAllowsOtherFileTypes:", .{opts.kind == .save});
     }
 
-    const app = nsApp();
+    const app = nsapp.get();
     const response: isize = if (parent) |win| blk: {
-        call(fn (Id, Sel, Id, *const Block) callconv(.c) void, panel, "beginSheetModalForWindow:completionHandler:", .{ win, endBlock() });
-        const r = call(fn (Id, Sel, Id) callconv(.c) isize, app, "runModalForWindow:", .{panel});
+        objc.call(fn (Id, Sel, Id, *const Block) callconv(.c) void, panel, "beginSheetModalForWindow:completionHandler:", .{ win, endBlock() });
+        const r = objc.call(fn (Id, Sel, Id) callconv(.c) isize, app, "runModalForWindow:", .{panel});
         // An abort of the modal loop leaves the sheet open.
-        if (call(fn (Id, Sel) callconv(.c) ?Id, win, "attachedSheet", .{}) == panel)
-            call(fn (Id, Sel, Id) callconv(.c) void, win, "endSheet:", .{panel});
+        if (objc.call(fn (Id, Sel) callconv(.c) ?Id, win, "attachedSheet", .{}) == panel)
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, win, "endSheet:", .{panel});
         break :blk r;
-    } else call(fn (Id, Sel) callconv(.c) isize, panel, "runModal", .{});
+    } else objc.call(fn (Id, Sel) callconv(.c) isize, panel, "runModal", .{});
     if (response != response_ok) return null;
 
     var paths: std.ArrayList([]u8) = .empty;
@@ -156,14 +149,14 @@ pub fn run(gpa: std.mem.Allocator, opts: *const plat.FileDialog, parent: ?Id) ?p
         paths.deinit(gpa);
     }
     if (opts.kind == .save) {
-        const url = call(fn (Id, Sel) callconv(.c) ?Id, panel, "URL", .{}) orelse return null;
+        const url = objc.call(fn (Id, Sel) callconv(.c) ?Id, panel, "URL", .{}) orelse return null;
         paths.append(gpa, pathOf(gpa, url) orelse return null) catch return null;
     } else {
-        const urls = call(fn (Id, Sel) callconv(.c) Id, panel, "URLs", .{});
-        const n = call(fn (Id, Sel) callconv(.c) usize, urls, "count", .{});
+        const urls = objc.call(fn (Id, Sel) callconv(.c) Id, panel, "URLs", .{});
+        const n = objc.call(fn (Id, Sel) callconv(.c) usize, urls, "count", .{});
         var i: usize = 0;
         while (i < n) : (i += 1) {
-            const url = call(fn (Id, Sel, usize) callconv(.c) Id, urls, "objectAtIndex:", .{i});
+            const url = objc.call(fn (Id, Sel, usize) callconv(.c) Id, urls, "objectAtIndex:", .{i});
             const p = pathOf(gpa, url) orelse continue;
             paths.append(gpa, p) catch {
                 gpa.free(p);
@@ -207,18 +200,6 @@ pub fn buttonOrder(opts: *const plat.MessageBox, out: *[3]Button) []const Button
     return out[0..n];
 }
 
-fn label(b: Button) []const u8 {
-    return switch (b) {
-        .abort => "Abort",
-        .retry => "Retry",
-        .ignore => "Ignore",
-        .ok => "OK",
-        .cancel => "Cancel",
-        .no => "No",
-        .yes => "Yes",
-    };
-}
-
 /// NSAlertFirstButtonReturn.
 const first_button: isize = 1000;
 
@@ -227,29 +208,29 @@ const first_button: isize = 1000;
 pub fn messageBox(opts: *const plat.MessageBox, parent: ?Id) ?Button {
     const pool = objc.Pool.push();
     defer pool.pop();
-    const alert = call(fn (Id, Sel) callconv(.c) Id, call(fn (Class, Sel) callconv(.c) Id, objc.class("NSAlert").?, "alloc", .{}), "init", .{});
-    defer call(fn (Id, Sel) callconv(.c) void, alert, "release", .{});
+    const alert = objc.call(fn (Id, Sel) callconv(.c) Id, objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSAlert").?, "alloc", .{}), "init", .{});
+    defer objc.call(fn (Id, Sel) callconv(.c) void, alert, "release", .{});
     // NSAlertStyleWarning 0, Informational 1, Critical 2.
     const style: usize = switch (opts.icon) {
         .@"error" => 2,
         .warning => 0,
         .info, .question => 1,
     };
-    call(fn (Id, Sel, usize) callconv(.c) void, alert, "setAlertStyle:", .{style});
-    call(fn (Id, Sel, Id) callconv(.c) void, alert, "setMessageText:", .{str(if (opts.message.len > 0) opts.message else opts.title)});
-    if (opts.detail.len > 0) call(fn (Id, Sel, Id) callconv(.c) void, alert, "setInformativeText:", .{str(opts.detail)});
+    objc.call(fn (Id, Sel, usize) callconv(.c) void, alert, "setAlertStyle:", .{style});
+    objc.call(fn (Id, Sel, Id) callconv(.c) void, alert, "setMessageText:", .{str(if (opts.message.len > 0) opts.message else opts.title)});
+    if (opts.detail.len > 0) objc.call(fn (Id, Sel, Id) callconv(.c) void, alert, "setInformativeText:", .{str(opts.detail)});
     var buf: [3]Button = undefined;
     const order = buttonOrder(opts, &buf);
-    for (order) |b| _ = call(fn (Id, Sel, Id) callconv(.c) Id, alert, "addButtonWithTitle:", .{str(label(b))});
-    const window = call(fn (Id, Sel) callconv(.c) Id, alert, "window", .{});
-    if (opts.title.len > 0) call(fn (Id, Sel, Id) callconv(.c) void, window, "setTitle:", .{str(opts.title)});
+    for (order) |b| _ = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alert, "addButtonWithTitle:", .{str(b.label())});
+    const window = objc.call(fn (Id, Sel) callconv(.c) Id, alert, "window", .{});
+    if (opts.title.len > 0) objc.call(fn (Id, Sel, Id) callconv(.c) void, window, "setTitle:", .{str(opts.title)});
     const response: isize = if (parent) |win| blk: {
-        call(fn (Id, Sel, Id, *const Block) callconv(.c) void, alert, "beginSheetModalForWindow:completionHandler:", .{ win, endBlock() });
-        const r = call(fn (Id, Sel, Id) callconv(.c) isize, nsApp(), "runModalForWindow:", .{window});
-        if (call(fn (Id, Sel) callconv(.c) ?Id, win, "attachedSheet", .{}) == window)
-            call(fn (Id, Sel, Id) callconv(.c) void, win, "endSheet:", .{window});
+        objc.call(fn (Id, Sel, Id, *const Block) callconv(.c) void, alert, "beginSheetModalForWindow:completionHandler:", .{ win, endBlock() });
+        const r = objc.call(fn (Id, Sel, Id) callconv(.c) isize, nsapp.get(), "runModalForWindow:", .{window});
+        if (objc.call(fn (Id, Sel) callconv(.c) ?Id, win, "attachedSheet", .{}) == window)
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, win, "endSheet:", .{window});
         break :blk r;
-    } else call(fn (Id, Sel) callconv(.c) isize, alert, "runModal", .{});
+    } else objc.call(fn (Id, Sel) callconv(.c) isize, alert, "runModal", .{});
     const i = response - first_button;
     if (i < 0 or i >= @as(isize, @intCast(order.len))) return null;
     return order[@intCast(i)];
@@ -266,7 +247,7 @@ const NoteBlock = extern struct {
 };
 
 fn onClose(_: *const NoteBlock, _: Id) callconv(.c) void {
-    call(fn (Id, Sel) callconv(.c) void, nsApp(), "stopModal", .{});
+    objc.call(fn (Id, Sel) callconv(.c) void, nsapp.get(), "stopModal", .{});
 }
 
 const note_descriptor: BlockDescriptor = .{ .reserved = 0, .size = @sizeOf(NoteBlock) };
@@ -278,26 +259,26 @@ var close_block: NoteBlock = undefined;
 pub fn colorDialog(opts: *const plat.ColorDialog) ?geom.Color {
     const pool = objc.Pool.push();
     defer pool.pop();
-    const panel = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSColorPanel").?, "sharedColorPanel", .{});
+    const panel = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSColorPanel").?, "sharedColorPanel", .{});
     const c = opts.initial;
-    const first = call(fn (Class, Sel, f64, f64, f64, f64) callconv(.c) Id, objc.class("NSColor").?, "colorWithSRGBRed:green:blue:alpha:", .{
+    const first = objc.call(fn (Class, Sel, f64, f64, f64, f64) callconv(.c) Id, objc.class("NSColor").?, "colorWithSRGBRed:green:blue:alpha:", .{
         @as(f64, @floatFromInt(c.r)) / 255.0, @as(f64, @floatFromInt(c.g)) / 255.0, @as(f64, @floatFromInt(c.b)) / 255.0, 1.0,
     });
-    call(fn (Id, Sel, bool) callconv(.c) void, panel, "setShowsAlpha:", .{false});
-    call(fn (Id, Sel, Id) callconv(.c) void, panel, "setColor:", .{first});
-    if (opts.title.len > 0) call(fn (Id, Sel, Id) callconv(.c) void, panel, "setTitle:", .{str(opts.title)});
+    objc.call(fn (Id, Sel, bool) callconv(.c) void, panel, "setShowsAlpha:", .{false});
+    objc.call(fn (Id, Sel, Id) callconv(.c) void, panel, "setColor:", .{first});
+    if (opts.title.len > 0) objc.call(fn (Id, Sel, Id) callconv(.c) void, panel, "setTitle:", .{str(opts.title)});
     close_block = .{ .isa = &_NSConcreteGlobalBlock, .flags = block_is_global, .reserved = 0, .invoke = onClose, .descriptor = &note_descriptor };
-    const center = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSNotificationCenter").?, "defaultCenter", .{});
-    const observer = call(fn (Id, Sel, Id, Id, ?Id, *const NoteBlock) callconv(.c) Id, center, "addObserverForName:object:queue:usingBlock:", .{ str("NSWindowWillCloseNotification"), panel, null, &close_block });
-    defer call(fn (Id, Sel, Id) callconv(.c) void, center, "removeObserver:", .{observer});
-    call(fn (Id, Sel, ?Id) callconv(.c) void, panel, "makeKeyAndOrderFront:", .{null});
-    _ = call(fn (Id, Sel, Id) callconv(.c) isize, nsApp(), "runModalForWindow:", .{panel});
-    const chosen = call(fn (Id, Sel) callconv(.c) Id, panel, "color", .{});
-    const srgb = call(fn (Class, Sel) callconv(.c) Id, objc.class("NSColorSpace").?, "sRGBColorSpace", .{});
-    const rgb = call(fn (Id, Sel, Id) callconv(.c) ?Id, chosen, "colorUsingColorSpace:", .{srgb}) orelse return null;
+    const center = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSNotificationCenter").?, "defaultCenter", .{});
+    const observer = objc.call(fn (Id, Sel, Id, Id, ?Id, *const NoteBlock) callconv(.c) Id, center, "addObserverForName:object:queue:usingBlock:", .{ str("NSWindowWillCloseNotification"), panel, null, &close_block });
+    defer objc.call(fn (Id, Sel, Id) callconv(.c) void, center, "removeObserver:", .{observer});
+    objc.call(fn (Id, Sel, ?Id) callconv(.c) void, panel, "makeKeyAndOrderFront:", .{null});
+    _ = objc.call(fn (Id, Sel, Id) callconv(.c) isize, nsapp.get(), "runModalForWindow:", .{panel});
+    const chosen = objc.call(fn (Id, Sel) callconv(.c) Id, panel, "color", .{});
+    const srgb = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSColorSpace").?, "sRGBColorSpace", .{});
+    const rgb = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, chosen, "colorUsingColorSpace:", .{srgb}) orelse return null;
     const comp = struct {
         fn of(col: Id, sel: [*:0]const u8) u8 {
-            const v = call(fn (Id, Sel) callconv(.c) f64, col, sel, .{});
+            const v = objc.call(fn (Id, Sel) callconv(.c) f64, col, sel, .{});
             return @intFromFloat(@round(std.math.clamp(v, 0, 1) * 255.0));
         }
     };
@@ -305,7 +286,7 @@ pub fn colorDialog(opts: *const plat.ColorDialog) ?geom.Color {
 }
 
 fn pathOf(gpa: std.mem.Allocator, url: Id) ?[]u8 {
-    const p = call(fn (Id, Sel) callconv(.c) ?Id, url, "path", .{}) orelse return null;
+    const p = objc.call(fn (Id, Sel) callconv(.c) ?Id, url, "path", .{}) orelse return null;
     return gpa.dupe(u8, objc.utf8(p)) catch null;
 }
 

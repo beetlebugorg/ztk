@@ -28,6 +28,7 @@
 const std = @import("std");
 const objc = @import("../../sys/objc.zig");
 const plat = @import("../platform.zig");
+const shared = @import("../apple/access.zig");
 
 const Id = objc.Id;
 const Class = objc.Class;
@@ -71,18 +72,8 @@ fn role(r: []const u8) [*:0]const u8 {
     return "AXUnknown";
 }
 
-fn isElement(n: plat.AccessNode) bool {
-    if (n.parent == null) return false;
-    if (eql(n.role, "group") or eql(n.role, "window")) return n.name.len > 0;
-    return true;
-}
-
 fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
-}
-
-fn keyOf(view: Id, id: u64) u64 {
-    return id ^ (@as(u64, @intFromPtr(view)) *% 0x9e3779b97f4a7c15);
 }
 
 fn elementClass() Class {
@@ -103,8 +94,8 @@ pub fn children(view: Id) ?Id {
     var live: std.AutoHashMapUnmanaged(u64, void) = .empty;
     defer live.deinit(c.gpa);
     for (nodes.items) |n| {
-        if (!isElement(n)) continue;
-        const key = keyOf(view, n.id);
+        if (!shared.isElement(n)) continue;
+        const key = shared.keyOf(view, n.id);
         live.put(c.gpa, key, {}) catch {};
         const e = element(view, key, n.id, c.gpa) orelse continue;
         update(view, e, c, n);
@@ -180,7 +171,7 @@ fn voiceOver() bool {
 /// VoiceOver follows the keyboard focus to the node `id`.
 pub fn focus(view: Id, id: u64) void {
     if (!voiceOver()) return;
-    const e = cache.get(keyOf(view, id)) orelse return;
+    const e = cache.get(shared.keyOf(view, id)) orelse return;
     NSAccessibilityPostNotification(e, NSAccessibilityFocusedUIElementChangedNotification);
 }
 
