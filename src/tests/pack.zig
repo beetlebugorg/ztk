@@ -181,3 +181,37 @@ test "pack: a container with propagation off keeps its last requested size, as i
         };
     }
 }
+
+test "pack: a pack in a Configure binding of the toplevel works in the same frame" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // A game packs its side panel beside or under its canvas by the shape
+    // of the window, in a binding of <Configure> of `.`. The change of the
+    // binding came only with the frame after the next change, so after a
+    // turn of a phone the layout was one turn behind.
+    _ = try h.eval(
+        \\frame .c -width 200 -height 150
+        \\frame .side -width 100 -height 100
+        \\proc layout {} {
+        \\    set tall [expr {[winfo height .] > [winfo width .] * 1.15}]
+        \\    if {[info exists ::tall] && $::tall == $tall} return
+        \\    set ::tall $tall
+        \\    if {$tall} {
+        \\        pack .c -side top; pack .side -side top -fill both -expand 1
+        \\    } else {
+        \\        pack .c -side left; pack .side -side left -fill both -expand 1
+        \\    }
+        \\}
+        \\wm geometry . 400x800
+        \\update
+        \\layout
+        \\bind . <Configure> {+if {"%W" eq "."} layout}
+        \\update
+    );
+    try t.expectEqualStrings("0 150", try h.eval("list [winfo x .side] [winfo y .side]"));
+    _ = try h.eval("wm geometry . 800x400; update");
+    try t.expectEqualStrings("0 200 0", try h.eval("list $::tall [winfo x .side] [winfo y .side]"));
+    _ = try h.eval("wm geometry . 400x800; update");
+    try t.expectEqualStrings("1 0 150", try h.eval("list $::tall [winfo x .side] [winfo y .side]"));
+}

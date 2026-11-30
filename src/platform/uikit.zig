@@ -469,6 +469,7 @@ pub const UIKit = struct {
         if (a.wins.items.len == 1) {
             startTestTaps(w);
             startTestA11y(w);
+            startTestTurns(w);
         }
         a.push(.{ .resize = .{ .window = &w.window, .size = size } });
         a.push(.{ .frame = .{ .window = &w.window, .time_us = nowUs() } });
@@ -725,7 +726,9 @@ pub const UIKit = struct {
     /// test of the app (tests/ios-sim.sh) taps these points (UIKit points
     /// of the view) of the first window, one every 400 ms, from one second after the start. Each tap
     /// is a `touch` with `began` and, 100 ms later, `ended`, through the
-    /// path of a finger of UIKit. `simctl` has no command for a touch.
+    /// path of a finger of UIKit. `simctl` has no command for a touch. A
+    /// word `@MS`, such as `@3000`, waits MS milliseconds before the next
+    /// tap, so a tap can come after a turn of `ZTK_TEST_TURNS`.
     var test_taps: ?[]const u8 = null;
     var test_down = false;
 
@@ -753,6 +756,12 @@ pub const UIKit = struct {
             if (test_text != null) objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestText"), null, 1.0 });
             return;
         };
+        if (point.len > 1 and point[0] == '@' and !test_down) {
+            const ms = std.fmt.parseFloat(f64, point[1..]) catch return;
+            test_taps = rest[@min(rest.len, it.index)..];
+            objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTap"), null, ms / 1000.0 });
+            return;
+        }
         const comma = std.mem.indexOfScalar(u8, point, ',') orelse return;
         // The points of UIKit, as a finger gives them, over the zoom.
         const x = (std.fmt.parseFloat(f32, point[0..comma]) catch return) / w.zoom;
@@ -768,6 +777,40 @@ pub const UIKit = struct {
         test_down = false;
         test_taps = rest[@min(rest.len, it.index)..];
         objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTap"), null, 0.3 });
+    }
+
+    /// `ZTK_TEST_TURNS` of the environment, such as `landscapeLeft
+    /// landscapeRight`: a test of the rotation (tests/ios-rotate.sh) turns
+    /// the screen to each interface orientation, the first one 2 s after
+    /// the start and then one every 3 s, as a turn of the device does. A
+    /// turn is a geometry update of the scene to that one orientation;
+    /// `simctl` has no command to turn the device. The names are the ones
+    /// of UIInterfaceOrientation: `portrait`, `portraitUpsideDown`,
+    /// `landscapeLeft`, and `landscapeRight`.
+    var test_turns: ?[]const u8 = null;
+
+    fn startTestTurns(w: *Win) void {
+        const v = std.c.getenv("ZTK_TEST_TURNS") orelse return;
+        test_turns = std.mem.span(v);
+        objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, w.view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTurn"), null, 2.0 });
+    }
+
+    fn onTestTurn(view: Id, _: Sel) callconv(.c) void {
+        const rest = test_turns orelse return;
+        var it = std.mem.tokenizeScalar(u8, rest, ' ');
+        const name = it.next() orelse return;
+        test_turns = rest[@min(rest.len, it.index)..];
+        // UIInterfaceOrientationMask of the one orientation.
+        const mask: usize = if (std.mem.eql(u8, name, "portrait")) 2 else if (std.mem.eql(u8, name, "portraitUpsideDown")) 4 else if (std.mem.eql(u8, name, "landscapeRight")) 8 else if (std.mem.eql(u8, name, "landscapeLeft")) 16 else 0;
+        if (mask != 0) if (scene) |sc| {
+            const line = std.fmt.allocPrint(std.heap.c_allocator, "ztk: test turn {s}\n", .{name}) catch "";
+            _ = std.c.write(2, line.ptr, line.len);
+            const prefs_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIWindowSceneGeometryPreferencesIOS").?, "alloc", .{});
+            const prefs = objc.call(fn (Id, Sel, usize) callconv(.c) Id, prefs_alloc, "initWithInterfaceOrientations:", .{mask});
+            defer objc.release(prefs);
+            objc.call(fn (Id, Sel, Id, ?*anyopaque) callconv(.c) void, sc, "requestGeometryUpdateWithPreferences:errorHandler:", .{ prefs, null });
+        };
+        objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, view, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkTestTurn"), null, 3.0 });
     }
 
     /// The text of `ZTK_TEST_TEXT`, a hook of the tests: the parts between
@@ -839,6 +882,7 @@ pub const UIKit = struct {
         b.method("safeAreaInsetsDidChange", @ptrCast(&onSafeArea), "v@:");
         b.method("traitCollectionDidChange:", @ptrCast(&onTraits), "v@:@");
         b.method("ztkTestTap", @ptrCast(&onTestTap), "v@:");
+        b.method("ztkTestTurn", @ptrCast(&onTestTurn), "v@:");
         b.method("accessibilityElements", @ptrCast(&onAccessElements), "@@:");
         b.method("ztkTestA11y", @ptrCast(&onTestA11y), "v@:");
         b.method("ztkTestText", @ptrCast(&onTestText), "v@:");
