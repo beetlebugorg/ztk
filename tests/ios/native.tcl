@@ -262,6 +262,11 @@ check photos-objects-freed {llength [info class instances ztk::ios::PhotoPicker]
 set f [open /photo-test.png wb]
 puts -nonewline $f [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==]
 close $f
+# A JPEG of 16 by 8 with the EXIF orientation 6: the photo turns by a
+# quarter, so its PNG is 8 by 16.
+set f [open /photo-turn.jpg wb]
+puts -nonewline $f [binary decode base64 /9j/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAEKADAAQAAAABAAAACAAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgACAAQAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwQDAwMEBQQEBAQFBwUFBQUFBwgHBwcHBwcICAgICAgICAoKCgoKCgsLCwsLDQ0NDQ0NDQ0NDf/bAEMBAgICAwMDBgMDBg0JBwkNDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDf/dAAQAAf/aAAwDAQACEQMRAD8A+L6+Q6+vK+Q6/qj9mX/zUn/cp/7sn9qftDP+ZB/3Nf8Auuf/2Q==]
+close $f
 set closedLog {}
 
 # Search and reorder: a list of five names.
@@ -395,6 +400,8 @@ after 1500 {
             set ::photosCancel none
             set ::picker [ztk::ios::photos -limit 2 -command {apply {{files} {set ::photosPicked $files}}}]
             $::picker invoke /photo-test.png /photo-test.png
+            set ::photosTurn none
+            [ztk::ios::photos -command {apply {{files} {set ::photosTurn $files}}}] invoke /photo-turn.jpg
             set ::photosOriginal none
             set original [ztk::ios::photos -format original -command {apply {{files} {set ::photosOriginal $files}}}]
             $original invoke /photo-test.png
@@ -415,6 +422,8 @@ after 1500 {
                 # The format png writes the picture again; original copies the file.
                 check photos-original {file size [lindex $::photosOriginal 0]} 70
                 check photos-image {image width [image create photo -file [lindex $::photosPicked 1]]} 1
+                set turned [image create photo -file [lindex $::photosTurn 0]]
+                check photos-turn {list [image width $turned] [image height $turned]} {8 16}
                 check photos-destroyed {info object isa object $::picker} 0
                 check photos-cancel {set ::photosCancel} {}
                 foreach p [info class instances ztk::ios::PhotoPicker] { $p destroy }
