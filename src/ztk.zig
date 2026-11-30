@@ -132,6 +132,7 @@ test {
     _ = widget;
     _ = @import("cmds.zig");
     _ = @import("base/gif.zig");
+    _ = @import("base/svg.zig");
     _ = @import("base/tkcolors.zig");
     _ = @import("optiondb.zig");
     _ = @import("fontcmd.zig");
@@ -159,6 +160,7 @@ test {
     _ = @import("tests/dnd.zig");
     _ = @import("tests/aqua_look.zig");
     _ = @import("tests/density.zig");
+    _ = @import("tests/svgphoto.zig");
     _ = @import("tests/wasmapp.zig");
     _ = @import("wasmapp.zig");
     _ = @import("tests/iconphoto.zig");

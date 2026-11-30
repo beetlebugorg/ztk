@@ -7,6 +7,8 @@
 //!   PPM   base/gif.zig, the decoder of ztk (P5 and P6)
 //!   JPEG  libjpeg-turbo, compiled in (base/codecs/decode.c)
 //!   WebP  libwebp, compiled in (base/codecs/decode.c), a still image
+//!   SVG   base/svg.zig, the reader of ztk (the subset of icons), at the
+//!         size of the options of `-format {svg ...}`
 //!   HEIF  the decoder of the system (base/codecs/heif.zig): ImageIO on
 //!         macOS and iOS, AImageDecoder on Android 11 and later, WIC on
 //!         Windows with the HEIF extensions (sys/wic.zig); on another
@@ -25,6 +27,7 @@ const build_options = @import("build_options");
 const png = @import("base/png.zig");
 const gif = @import("base/gif.zig");
 const heif = @import("base/codecs/heif.zig");
+pub const svg = @import("base/svg.zig");
 const windows = @import("builtin").os.tag == .windows;
 const wic = if (windows) @import("sys/wic.zig") else struct {};
 const Image = @import("render/renderer.zig").Image;
@@ -49,6 +52,12 @@ pub fn isWebp(bytes: []const u8) bool {
 
 /// The image of the bytes of a file. The caller frees `pixels` with `gpa`.
 pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
+    return decodeWith(gpa, bytes, .{});
+}
+
+/// As `decode`, with the options of an SVG image.
+pub fn decodeWith(gpa: std.mem.Allocator, bytes: []const u8, svg_opts: svg.Options) !Image {
+    if (svg.isSvg(bytes)) return svg.decode(gpa, bytes, svg_opts);
     if (gif.isGif(bytes)) return gif.decodeGif(gpa, bytes);
     if (gif.isPpm(bytes)) return gif.decodePpm(gpa, bytes);
     if (isJpeg(bytes)) return viaC(gpa, bytes, .jpeg);
