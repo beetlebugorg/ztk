@@ -22,22 +22,33 @@ set ztk::wasm::native_imports {
     screen ztk::wasm::native::glue::screen
     list_screen ztk::wasm::native::glue::list_screen
     tk_screen ztk::wasm::native::glue::tk_screen
-    navigation ztk::wasm::native::glue::navigation
     tabs ztk::wasm::native::glue::tabs
     tab_add ztk::wasm::native::glue::tab_add
     show ztk::wasm::native::glue::show
     show_tk ztk::wasm::native::glue::show_tk
+    destroy ztk::wasm::native::glue::destroy
+    set_id ztk::wasm::native::glue::set_id
+    navigation ztk::wasm::native::glue::navigation
     push ztk::wasm::native::glue::push
     pop ztk::wasm::native::glue::pop
     add ztk::wasm::native::glue::add
-    destroy ztk::wasm::native::glue::destroy
-    set_id ztk::wasm::native::glue::set_id
     set_str ztk::wasm::native::glue::set_str
     set_int ztk::wasm::native::glue::set_int
     set_bool ztk::wasm::native::glue::set_bool
     get_str ztk::wasm::native::glue::get_str
     get_int ztk::wasm::native::glue::get_int
     get_bool ztk::wasm::native::glue::get_bool
+    focus ztk::wasm::native::glue::focus
+    blur ztk::wasm::native::glue::blur
+    reload ztk::wasm::native::glue::reload
+    cell_set ztk::wasm::native::glue::cell_set
+    answer_int ztk::wasm::native::glue::answer_int
+    answer_str ztk::wasm::native::glue::answer_str
+    answer_action ztk::wasm::native::glue::answer_action
+    alert ztk::wasm::native::glue::alert
+    alert_button ztk::wasm::native::glue::alert_button
+    alert_show ztk::wasm::native::glue::alert_show
+    photos ztk::wasm::native::glue::photos
     on_command ztk::wasm::native::glue::on_command
     on_change ztk::wasm::native::glue::on_change
     on_close ztk::wasm::native::glue::on_close
@@ -46,17 +57,6 @@ set ztk::wasm::native_imports {
     event_count ztk::wasm::native::glue::event_count
     event_int ztk::wasm::native::glue::event_int
     event_str ztk::wasm::native::glue::event_str
-    reload ztk::wasm::native::glue::reload
-    cell_set ztk::wasm::native::glue::cell_set
-    answer_int ztk::wasm::native::glue::answer_int
-    answer_str ztk::wasm::native::glue::answer_str
-    answer_action ztk::wasm::native::glue::answer_action
-    focus ztk::wasm::native::glue::focus
-    blur ztk::wasm::native::glue::blur
-    alert ztk::wasm::native::glue::alert
-    alert_button ztk::wasm::native::glue::alert_button
-    alert_show ztk::wasm::native::glue::alert_show
-    photos ztk::wasm::native::glue::photos
 }
 
 proc ztk::wasm::native::glue::platform {} {
@@ -125,15 +125,6 @@ proc ztk::wasm::native::glue::tk_screen {title_ptr title_len} {
     return $r
 }
 
-proc ztk::wasm::native::glue::navigation {root} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set r [ztk::wasm::native::navigation $root]
-    } msg]} { ztk::wasm::native::fail navigation $msg; return 0 }
-    return $r
-}
-
 proc ztk::wasm::native::glue::tabs {} {
     incr ::ztk::wasm::calls
     set ::ztk::wasm::native::err ""
@@ -172,6 +163,34 @@ proc ztk::wasm::native::glue::show_tk {} {
     return
 }
 
+proc ztk::wasm::native::glue::destroy {v} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set r [ztk::wasm::native::destroy $v]
+    } msg]} { ztk::wasm::native::fail destroy $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::set_id {v id_ptr id_len} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set id [ztk::wasm::str $id_ptr $id_len]
+        set r [ztk::wasm::native::set_id $v $id]
+    } msg]} { ztk::wasm::native::fail set_id $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::navigation {root} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set r [ztk::wasm::native::navigation $root]
+    } msg]} { ztk::wasm::native::fail navigation $msg; return 0 }
+    return $r
+}
+
 proc ztk::wasm::native::glue::push {nav screen} {
     incr ::ztk::wasm::calls
     set ::ztk::wasm::native::err ""
@@ -198,25 +217,6 @@ proc ztk::wasm::native::glue::add {container k} {
         set r [ztk::wasm::native::add $container $k]
     } msg]} { ztk::wasm::native::fail add $msg; return 0 }
     return $r
-}
-
-proc ztk::wasm::native::glue::destroy {v} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set r [ztk::wasm::native::destroy $v]
-    } msg]} { ztk::wasm::native::fail destroy $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::set_id {v id_ptr id_len} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set id [ztk::wasm::str $id_ptr $id_len]
-        set r [ztk::wasm::native::set_id $v $id]
-    } msg]} { ztk::wasm::native::fail set_id $msg; return }
-    return
 }
 
 proc ztk::wasm::native::glue::set_str {v o value_ptr value_len} {
@@ -278,6 +278,115 @@ proc ztk::wasm::native::glue::get_bool {v o} {
         set r [ztk::wasm::native::get_bool $v $o]
     } msg]} { ztk::wasm::native::fail get_bool $msg; return 0 }
     return [expr {$r ? 1 : 0}]
+}
+
+proc ztk::wasm::native::glue::focus {v} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set r [ztk::wasm::native::focus $v]
+    } msg]} { ztk::wasm::native::fail focus $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::blur {v} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set r [ztk::wasm::native::blur $v]
+    } msg]} { ztk::wasm::native::fail blur $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::reload {l} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set r [ztk::wasm::native::reload $l]
+    } msg]} { ztk::wasm::native::fail reload $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::cell_set {l f value_ptr value_len} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set f [ztk::wasm::enum native_cell_field $f]
+        set value [ztk::wasm::str $value_ptr $value_len]
+        set r [ztk::wasm::native::cell_set $l $f $value]
+    } msg]} { ztk::wasm::native::fail cell_set $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::answer_int {value} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set r [ztk::wasm::native::answer_int $value]
+    } msg]} { ztk::wasm::native::fail answer_int $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::answer_str {value_ptr value_len} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set value [ztk::wasm::str $value_ptr $value_len]
+        set r [ztk::wasm::native::answer_str $value]
+    } msg]} { ztk::wasm::native::fail answer_str $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::answer_action {label_ptr label_len destructive} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set label [ztk::wasm::str $label_ptr $label_len]
+        set r [ztk::wasm::native::answer_action $label $destructive]
+    } msg]} { ztk::wasm::native::fail answer_action $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::alert {title_ptr title_len message_ptr message_len sheet} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set title [ztk::wasm::str $title_ptr $title_len]
+        set message [ztk::wasm::str $message_ptr $message_len]
+        set r [ztk::wasm::native::alert $title $message $sheet]
+    } msg]} { ztk::wasm::native::fail alert $msg; return 0 }
+    return $r
+}
+
+proc ztk::wasm::native::glue::alert_button {a label_ptr label_len role} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set label [ztk::wasm::str $label_ptr $label_len]
+        set role [ztk::wasm::enum native_button_role $role]
+        set r [ztk::wasm::native::alert_button $a $label $role]
+    } msg]} { ztk::wasm::native::fail alert_button $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::alert_show {a callback} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set r [ztk::wasm::native::alert_show $a $callback]
+    } msg]} { ztk::wasm::native::fail alert_show $msg; return }
+    return
+}
+
+proc ztk::wasm::native::glue::photos {limit filter_ptr filter_len format_ptr format_len callback} {
+    incr ::ztk::wasm::calls
+    set ::ztk::wasm::native::err ""
+    if {[catch {
+        set filter [ztk::wasm::str $filter_ptr $filter_len]
+        set format [ztk::wasm::str $format_ptr $format_len]
+        set r [ztk::wasm::native::photos $limit $filter $format $callback]
+    } msg]} { ztk::wasm::native::fail photos $msg; return 0 }
+    return $r
 }
 
 proc ztk::wasm::native::glue::on_command {v callback} {
@@ -350,113 +459,4 @@ proc ztk::wasm::native::glue::event_str {index out_ptr out_cap} {
         set r [ztk::wasm::native::event_str $index]
     } msg]} { ztk::wasm::native::fail event_str $msg; return [ztk::wasm::put_str "" $out_ptr $out_cap] }
     return [ztk::wasm::put_str $r $out_ptr $out_cap]
-}
-
-proc ztk::wasm::native::glue::reload {l} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set r [ztk::wasm::native::reload $l]
-    } msg]} { ztk::wasm::native::fail reload $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::cell_set {l f value_ptr value_len} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set f [ztk::wasm::enum native_cell_field $f]
-        set value [ztk::wasm::str $value_ptr $value_len]
-        set r [ztk::wasm::native::cell_set $l $f $value]
-    } msg]} { ztk::wasm::native::fail cell_set $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::answer_int {value} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set r [ztk::wasm::native::answer_int $value]
-    } msg]} { ztk::wasm::native::fail answer_int $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::answer_str {value_ptr value_len} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set value [ztk::wasm::str $value_ptr $value_len]
-        set r [ztk::wasm::native::answer_str $value]
-    } msg]} { ztk::wasm::native::fail answer_str $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::answer_action {label_ptr label_len destructive} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set label [ztk::wasm::str $label_ptr $label_len]
-        set r [ztk::wasm::native::answer_action $label $destructive]
-    } msg]} { ztk::wasm::native::fail answer_action $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::focus {v} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set r [ztk::wasm::native::focus $v]
-    } msg]} { ztk::wasm::native::fail focus $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::blur {v} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set r [ztk::wasm::native::blur $v]
-    } msg]} { ztk::wasm::native::fail blur $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::alert {title_ptr title_len message_ptr message_len sheet} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set title [ztk::wasm::str $title_ptr $title_len]
-        set message [ztk::wasm::str $message_ptr $message_len]
-        set r [ztk::wasm::native::alert $title $message $sheet]
-    } msg]} { ztk::wasm::native::fail alert $msg; return 0 }
-    return $r
-}
-
-proc ztk::wasm::native::glue::alert_button {a label_ptr label_len role} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set label [ztk::wasm::str $label_ptr $label_len]
-        set role [ztk::wasm::enum native_button_role $role]
-        set r [ztk::wasm::native::alert_button $a $label $role]
-    } msg]} { ztk::wasm::native::fail alert_button $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::alert_show {a callback} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set r [ztk::wasm::native::alert_show $a $callback]
-    } msg]} { ztk::wasm::native::fail alert_show $msg; return }
-    return
-}
-
-proc ztk::wasm::native::glue::photos {limit filter_ptr filter_len format_ptr format_len callback} {
-    incr ::ztk::wasm::calls
-    set ::ztk::wasm::native::err ""
-    if {[catch {
-        set filter [ztk::wasm::str $filter_ptr $filter_len]
-        set format [ztk::wasm::str $format_ptr $format_len]
-        set r [ztk::wasm::native::photos $limit $filter $format $callback]
-    } msg]} { ztk::wasm::native::fail photos $msg; return 0 }
-    return $r
 }

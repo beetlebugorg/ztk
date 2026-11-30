@@ -53,4 +53,4 @@ if {[namespace exists ztk::ios]} {
 ## See also
 
 - [`ztk::wasm::run`](run.md), [`ztk::wasm::widget`](widget.md)
-- [Apps in Rust, Go, or JavaScript](../../wasm-apps.md#native-screens-on-a-phone)
+- [Native screens of a phone](../../wasm/native.md)

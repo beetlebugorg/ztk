@@ -8,6 +8,12 @@
 // the views of a Tcl script and no more. docs/dev/wasm-native-ui.md is
 // the design.
 //
+// The page docs/wasm/native.md comes from this file: the text above the
+// tables is docs/wasm/native-intro.md, and the reference has a section
+// for each group `// ---- NAME ----` below, in this order. The comment
+// above a function is its text. A line `Errors:` gives the errors of the
+// function, and a line `Example:` gives a call in Rust.
+//
 // `platform` gives the system of the phone. On a desktop and in the
 // browser it gives `none`, and each function of a view fails with the
 // error "no native screens on this platform": a module then builds its
@@ -81,94 +87,181 @@ interface native {
 
     // ---- The platform ----
 
+    // The system of the phone: ios or android, or none on a desktop and in the browser.
+    // Example: if platform() == Platform::None { return; }
     platform: func() -> platform;
-    // True when the platform has the kind of view.
+    // True when the platform has the kind of view. Each kind is false on a desktop, and tk-screen is false on Android.
+    // Example: if has(Kind::TkScreen) { show(tk_screen("Map")); }
     has: func(k: kind) -> bool;
-    // The message of the last call that failed, or empty.
+    // The message of the last call that failed, or empty. Each other call clears it.
+    // Example: if v == 0 { eprintln!("{}", last_error()); }
     last-error: func() -> string;
-    // The full text of the last string result.
+    // The full text of the last string result, when the buffer of the call was too small. The bindings of Rust and Go call it for you.
     result: func() -> string;
 
     // ---- Screens ----
 
-    // A screen with a column of views.
+    // A screen with a column of views. Add views to it with add.
+    // Errors: no native screens on this platform.
+    // Example: let s = screen("Basil");
     screen: func(title: string) -> view;
-    // A screen of rows in sections. The host asks the callback `source` for the rows.
+    // A screen of rows in sections. The host asks the callback source for the sections, the rows, and the cells.
+    // Errors: no native screens on this platform.
+    // Example: let list = list_screen("Plants", ListStyle::InsetGrouped, LIST);
     list-screen: func(title: string, style: list-style, source: s32) -> view;
-    // The Tk window of the app as a screen. iOS only.
+    // The Tk window of the app as a screen, to put a part of tk in a navigation stack or a tab. iOS only.
+    // Errors: android has no view of the kind tk-screen.
+    // Example: let map = tk_screen("Map");
     tk-screen: func(title: string) -> view;
-    // A navigation stack with its first screen.
-    navigation: func(root: view) -> view;
+    // A tab screen with no tab. Add the tabs with tab-add.
+    // Errors: no native screens on this platform.
+    // Example: let tabs = tabs();
     tabs: func() -> view;
-    // Adds a screen or a navigation stack as a tab. The symbol is a name of SF Symbols on iOS.
+    // Adds a screen or a navigation stack as a tab. The symbol is a name of SF Symbols, and Android maps the common names to its own icons.
+    // Errors: no view with the handle N; "OBJECT" is not a screen or a navigation stack.
+    // Example: tab_add(tabs, nav, "Plants", "leaf");
     tab-add: func(tabs: view, child: view, title: string, symbol: string);
-    // Shows a screen, a navigation stack, or a tab screen over the Tk window.
+    // Shows a screen, a navigation stack, or a tab screen in place of the Tk window.
+    // Errors: no view with the handle N; "OBJECT" is not a screen, a navigation stack, or a tab screen.
+    // Example: show(nav);
     show: func(v: view);
     // Shows the Tk window again.
+    // Errors: no native screens on this platform.
+    // Example: show_tk();
     show-tk: func();
-    push: func(nav: view, screen: view);
-    pop: func(nav: view);
-    // Makes a view of a kind from label to stack at the end of a screen or a stack.
-    add: func(container: view, k: kind) -> view;
-    // Frees a view and the views in it.
+    // Frees a view and the views in it. A screen that leaves its navigation stack, an alert after a tap, and a photo picker after a pick are free already.
+    // Errors: no view with the handle N.
+    // Example: destroy(screen);
     destroy: func(v: view);
-    // Gives a view a name for check scripts and tools.
+    // Gives a view a name, so a check script finds it with ztk::wasm::view.
+    // Errors: no view with the handle N.
+    // Example: set_id(list, "plants");
     set-id: func(v: view, id: string);
 
-    // ---- Options ----
+    // ---- Navigation ----
 
-    // Sets an option. The accessory labels of a text field are one label on each line.
+    // A navigation stack with its first screen.
+    // Errors: no view with the handle N; "OBJECT" is not a screen.
+    // Example: let nav = navigation(list);
+    navigation: func(root: view) -> view;
+    // Puts a screen on the top of a navigation stack, with the animation of the platform.
+    // Errors: no view with the handle N; "OBJECT" is not a screen.
+    // Example: push(nav, detail);
+    push: func(nav: view, screen: view);
+    // Removes the top screen of a navigation stack. The screen gets the event closed of on-close, and the host frees it.
+    // Errors: no view with the handle N.
+    // Example: pop(nav);
+    pop: func(nav: view);
+
+    // ---- Controls ----
+
+    // Makes a view of a kind from label to stack at the end of a screen or a stack.
+    // Errors: no view with the handle N; bad kind "K" for add: must be label, button, switch, text-field, text-view, date-picker, or stack.
+    // Example: let save = add(screen, Kind::Button);
+    add: func(container: view, k: kind) -> view;
+    // Sets an option to a text. The accessory labels of a text field are one label on each line.
+    // Errors: no view with the handle N; unknown option "-NAME": must be ...
+    // Example: set_str(save, Opt::Text, "Save");
     set-str: func(v: view, o: opt, value: string);
+    // Sets an option to a number, such as lines of a label or spacing of a stack.
+    // Errors: no view with the handle N; unknown option "-NAME": must be ...
+    // Example: set_int(label, Opt::Lines, 2);
     set-int: func(v: view, o: opt, value: s32);
+    // Sets an option to true or false, such as on of a switch or enabled of a button.
+    // Errors: no view with the handle N; unknown option "-NAME": must be ...
+    // Example: set_bool(water, Opt::On, true);
     set-bool: func(v: view, o: opt, value: bool);
-    // Gives an option. The text of a text field and the state of a switch are the live values.
+    // Gives an option as a text. The text of a text field and the date of a date picker are the live values.
+    // Errors: no view with the handle N; unknown option "-NAME": must be ...
+    // Example: let name = get_str(field, Opt::Text);
     get-str: func(v: view, o: opt) -> string;
+    // Gives an option as a number, or 0 for a value that is not a number.
+    // Errors: no view with the handle N; unknown option "-NAME": must be ...
+    // Example: let tab = get_int(tabs, Opt::Selected);
     get-int: func(v: view, o: opt) -> s32;
+    // Gives an option as true or false. The state of a switch is the live value.
+    // Errors: no view with the handle N; unknown option "-NAME": must be ...
+    // Example: let on = get_bool(water, Opt::On);
     get-bool: func(v: view, o: opt) -> bool;
-
-    // ---- Callbacks ----
-
-    // The event `action` of a button, a switch, a date picker, Return in a text field, or a tab.
-    on-command: func(v: view, callback: s32);
-    // The event `changed` at each change of the text of a text field or a text view.
-    on-change: func(v: view, callback: s32);
-    // The event `closed` when the screen leaves its navigation stack. The host then frees the screen.
-    on-close: func(v: view, callback: s32);
-    // The event `accessory` at a tap on a button over the keyboard.
-    on-accessory: func(v: view, callback: s32);
-    // The kind of the event of the callback that runs.
-    event-kind: func() -> event-kind;
-    // The count of the words of the event.
-    event-count: func() -> s32;
-    // A word of the event as a number, or 0.
-    event-int: func(index: s32) -> s32;
-    event-str: func(index: s32) -> string;
+    // Gives the focus to a text field or a text view, and shows the keyboard.
+    // Errors: no view with the handle N.
+    // Example: focus(field);
+    focus: func(v: view);
+    // Removes the focus from a text field or a text view, and hides the keyboard.
+    // Errors: no view with the handle N.
+    // Example: blur(field);
+    blur: func(v: view);
 
     // ---- Lists ----
 
-    // Asks the source callback again for each row.
+    // Asks the source callback again for each section, row, and cell, after a change of the data.
+    // Errors: no view with the handle N.
+    // Example: reload(list);
     reload: func(l: view);
-    // Sets a field of the cell of a question `cell`.
+    // Sets a field of the cell in the answer to a question cell. The field accessory is checkmark, detail, disclosure, or none.
+    // Errors: no view with the handle N; cell-set is only for the answer of a question cell.
+    // Example: cell_set(list, CellField::Text, "Basil");
     cell-set: func(l: view, f: cell-field, value: string);
-    // The answer of a question sections, rows, or movable.
+    // The answer to a question sections, rows, or movable.
+    // Example: answer_int(3);
     answer-int: func(value: s32);
-    // The answer of a question title.
+    // The answer to a question title: the title of the section.
+    // Example: answer_str("Herbs");
     answer-str: func(value: string);
-    // Adds a swipe action to the answer of a question actions.
+    // Adds a swipe action to the answer of a question actions. A destructive action shows in red.
+    // Example: answer_action("Delete", true);
     answer-action: func(label: string, destructive: bool);
 
-    // ---- Text input ----
+    // ---- Alerts ----
 
-    focus: func(v: view);
-    blur: func(v: view);
-
-    // ---- Alerts and photos ----
-
-    // Makes an alert, or an action sheet with `sheet`. alert-show shows it.
+    // Makes an alert, or an action sheet with sheet. Add its buttons with alert-button, then show it with alert-show.
+    // Errors: no native screens on this platform.
+    // Example: let a = alert("Saved", "The plant is saved.", false);
     alert: func(title: string, message: string, sheet: bool) -> view;
+    // Adds a button to an alert before alert-show. A destructive button shows in red, and a cancel button stands apart.
+    // Errors: no alert with the handle N before alert-show.
+    // Example: alert_button(a, "OK", ButtonRole::Default);
     alert-button: func(a: view, label: string, role: button-role);
-    // Shows the alert. A tap on a button gives the event `alert`, and the host frees the alert.
+    // Shows the alert. A tap on a button gives the event alert with the index and the label of the button, and the host frees the alert.
+    // Errors: no alert with the handle N before alert-show.
+    // Example: alert_show(a, DONE);
     alert-show: func(a: view, callback: s32);
-    // Shows the photo picker of iOS or Android. The filter is images, videos, or any, and the format is png or original. The event `picked` gives the files, and the host frees the picker.
+
+    // ---- Pickers ----
+
+    // Shows the photo picker of the system, for at most limit files (0 is no limit). The filter is images, videos, or any, and the format is png or original. The event picked gives the paths of the files, and the host frees the picker.
+    // Errors: no native screens on this platform; bad filter "F": must be any, images, or videos; bad format "F": must be original or png; expected a count but got "N".
+    // Example: photos(3, "images", "png", PICKED);
     photos: func(limit: s32, filter: string, format: string, callback: s32) -> view;
+
+    // ---- Events ----
+
+    // Calls back with the event action at a tap on a button, a change of a switch or a date picker, Return in a text field, or a change of tab.
+    // Errors: no view with the handle N.
+    // Example: on_command(save, SAVE);
+    on-command: func(v: view, callback: s32);
+    // Calls back with the event changed at each change of the text of a text field or a text view.
+    // Errors: no view with the handle N.
+    // Example: on_change(field, TYPED);
+    on-change: func(v: view, callback: s32);
+    // Calls back with the event closed when the screen leaves its navigation stack. The host then frees the screen.
+    // Errors: no view with the handle N; view N is not a screen.
+    // Example: on_close(detail, CLOSED);
+    on-close: func(v: view, callback: s32);
+    // Calls back with the event accessory at a tap on a button over the keyboard of a text field or a text view.
+    // Errors: no view with the handle N.
+    // Example: on_accessory(field, KEY);
+    on-accessory: func(v: view, callback: s32);
+    // The kind of the event of the callback that runs.
+    // Example: match event_kind() { EventKind::Rows => answer_int(3), _ => {} }
+    event-kind: func() -> event-kind;
+    // The count of the words of the event.
+    // Example: let n = event_count();
+    event-count: func() -> s32;
+    // A word of the event as a number, or 0 for a word that is not a number.
+    // Example: let row = event_int(1);
+    event-int: func(index: s32) -> s32;
+    // A word of the event as a text, such as the label of a button or the path of a picked file.
+    // Example: let path = event_str(0);
+    event-str: func(index: s32) -> string;
 }

@@ -204,72 +204,13 @@ The run needs no display. The binding repositories test each example this way: `
 
 ## Native screens on a phone
 
-On iOS and Android a module can show the native screens of the phone in place of a Tk window: a navigation stack, screens of labels, buttons, switches, and text fields, list screens, tabs, and alerts. The import module `native` has these views. Each function goes to a class of [`ztk::ios`](commands/ios/README.md) or [`ztk::android`](commands/android/README.md), so a module gets the views of a Tcl script, with the same sandbox.
+On iOS and Android a module can show the screens of the system in place of a Tk window: a navigation stack, screens of labels, buttons, switches, and text fields, list screens, tabs, alerts, and the photo picker. The import module `native` has these views. Each function goes to a class of [`ztk::ios`](commands/ios/README.md) or [`ztk::android`](commands/android/README.md), so a module gets the views of a Tcl script, with the same sandbox.
 
 `native.platform()` gives `ios`, `android`, or `none`. On a desktop and in the browser it gives `none`, and the module builds its window with `tk`. `native.has(kind)` tells if the platform has a kind of view: Android has no Tk screen.
 
-This app in Rust has a list of three plants in a navigation stack. A tap on a row pushes a screen with a switch and a button, and the button shows an alert:
+A callback of `native` goes to the export `app_event`, as a callback of `tk` does. A list screen asks its callback for its rows and cells, and the module answers before `app_event` returns.
 
-```rust
-mod native;
-use native::*;
-use std::cell::Cell;
-
-const LIST: i32 = 1;
-const SAVE: i32 = 2;
-const DONE: i32 = 3;
-const PLANTS: [&str; 3] = ["Basil", "Fern", "Mint"];
-
-thread_local! {
-    static NAV: Cell<i32> = const { Cell::new(0) };
-    static LIST_VIEW: Cell<i32> = const { Cell::new(0) };
-}
-
-#[no_mangle]
-pub extern "C" fn app_init() {
-    if platform() == Platform::None {
-        return; // build the window with tk here
-    }
-    let list = list_screen("Plants", ListStyle::InsetGrouped, LIST);
-    let nav = navigation(list);
-    LIST_VIEW.set(list);
-    NAV.set(nav);
-    show(nav);
-}
-
-#[no_mangle]
-pub extern "C" fn app_event(callback: i32) {
-    match (callback, event_kind()) {
-        // The list asks its source callback for the rows and the cells.
-        (LIST, EventKind::Rows) => answer_int(3),
-        (LIST, EventKind::Cell) => {
-            let name = PLANTS[event_int(1) as usize];
-            cell_set(LIST_VIEW.get(), CellField::Text, name);
-        }
-        (LIST, EventKind::Select) => detail(PLANTS[event_int(1) as usize]),
-        (SAVE, _) => {
-            let a = alert("Saved", "The plant is saved.", false);
-            alert_button(a, "OK", ButtonRole::Default);
-            alert_show(a, DONE);
-        }
-        (DONE, _) => pop(NAV.get()),
-        _ => {}
-    }
-}
-
-fn detail(name: &str) {
-    let screen = screen(name);
-    add(screen, Kind::Switch);
-    let save = add(screen, Kind::Button);
-    set_str(save, Opt::Text, "Save");
-    on_command(save, SAVE);
-    push(NAV.get(), screen);
-}
-```
-
-The full app, with a label and the names of `set-id` for a check script, is in `examples/wasm/native-rust` of the ztk repository, and `native.rs` there is the import layer that `tools/wasm-tk-gen.py` writes. A callback of `native` goes to the export `app_event`, as a callback of `tk` does. `native.event_kind()` gives the kind of the event, and `event_int` and `event_str` give its words, such as the section and the row of a question of a list. The module answers a question before `app_event` returns.
-
-[The interface of native screens](wasm/native.md) has each function and the words of each event. A check script drives the views with [`ztk::wasm::view`](commands/wasm/view.md).
+[Native screens of a phone](wasm/native.md) has a full app in Rust, its build, the run with `ztk --ios` and `ztk --android`, the model of the events, and the reference of each function. A check script drives the views with [`ztk::wasm::view`](commands/wasm/view.md).
 
 ## From a module to one program file
 
