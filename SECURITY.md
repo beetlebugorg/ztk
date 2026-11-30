@@ -100,7 +100,7 @@ These tools act on the widgets of the app with no person at the keyboard:
 - `ztk::debug` gives the state of each widget, the trace of each event, and images of the window.
 - `ztk --mcp app.tcl` runs the app on the headless backend and serves the MCP tools of `ztk::debug` on stdin and stdout. The tool `tcl_eval` runs each script that the client sends, with the capabilities of the program. Treat the MCP client as trusted.
 
-Each script has `ztk::inject` and `ztk::debug`. They act only on the windows of the app. An app from a URL has neither of them. See [Debugging](docs/debugging.md#mcp-tools).
+Each script has `ztk::inject` and `ztk::debug`. They act only on the windows of the app. An app from a URL has neither of them. See [MCP tools](docs/debug/mcp.md).
 
 ## Report a vulnerability
 

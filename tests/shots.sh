@@ -27,7 +27,8 @@ for file in "$root"/docs/site/shots/*.png; do
     # tests/usecases.sh makes the pictures of the use-case pages
     # (usecase-*), and the picture of the outliner is from its repository.
     # tests/wayland-csd.sh makes the pictures of the drawn title bar on weston (linux-csd-*).
-    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*|desk-*|usecase-*|linux-fonts-*|linux-csd-*) continue ;; esac
+    # tests/debug-examples.sh makes the pictures of the debugging pages (debug-*).
+    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*|desk-*|usecase-*|linux-fonts-*|linux-csd-*|debug-*) continue ;; esac
     if cmp -s "$file" "$work/shots/$name"; then
         echo "ok: $name"
     else

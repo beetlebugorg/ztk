@@ -91,5 +91,5 @@ dict get [ztk::debug why .save -state] source
 ## See also
 
 - [`ztk::tree`](tree.md), [`ztk::snapshot`](snapshot.md), [`ztk::inject`](inject.md)
-- [Debugging](../debugging.md)
+- [Debugging](../debugging.md), [Visual diffs](../debug/visual-diff.md), [Traces](../debug/trace.md)
 - [Debug a form](../debug-a-form.md)

@@ -83,7 +83,7 @@ ztk hello.tcl
 - [Touch and the screen](https://beetlebug.org/ztk/platforms/phones/), [On iOS](https://beetlebug.org/ztk/platforms/ios/), and [On Android](https://beetlebug.org/ztk/platforms/android/)
 - [For agents](https://beetlebug.org/ztk/agents/): the tools that see, read, and drive a window
 - [Tk apps on ztk](https://beetlebug.org/ztk/apps/) and [the games](https://beetlebug.org/ztk/toys/)
-- [The ztk:: commands](https://beetlebug.org/ztk/commands/) and [debugging](https://beetlebug.org/ztk/debugging/)
+- [The ztk:: commands](https://beetlebug.org/ztk/commands/) and [debugging](https://beetlebug.org/ztk/debugging/): [visual diffs](https://beetlebug.org/ztk/debugging/visual-diff/), traces, slow frames, and the MCP tools
 - [Performance](https://beetlebug.org/ztk/performance/) and [differences from Tk](https://beetlebug.org/ztk/differences/)
 - For contributors: [docs/dev/](docs/dev/README.md) has the plan, the task lists, and the reports.
 
