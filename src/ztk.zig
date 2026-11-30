@@ -30,6 +30,7 @@ pub const objc = if (appkit_enabled or uikit_enabled) @import("sys/objc.zig") el
 pub const timezone = @import("sys/timezone.zig");
 /// `ztcl::open` on iOS (`platform/ios/openurl.zig`).
 pub const ios_open = if (uikit_enabled) @import("platform/ios/openurl.zig") else struct {};
+pub const apple_device = if (uikit_enabled or appkit_enabled) @import("platform/apple/device.zig") else struct {};
 pub const metal = if (appkit_enabled or uikit_enabled) @import("render/metal.zig") else @import("render/metal_off.zig");
 pub const appkit = if (appkit_enabled) @import("platform/appkit.zig") else struct {};
 pub const uikit = if (uikit_enabled) @import("platform/uikit.zig") else struct {};
