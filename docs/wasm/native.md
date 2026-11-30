@@ -135,6 +135,13 @@ ztk --ios main.tcl plants.wasm
 ztk --android main.tcl plants.wasm
 ```
 
+In the iOS Simulator, the list of plants, the screen of a plant after a tap on Basil, and the alert of the button Save:
+
+| | The list | A plant | The alert |
+|---|---|---|---|
+| Light | ![A list screen Plants with the rows Basil, Fern, and Mint](../site/shots/ios-wasm-plants-list-light.png) | ![The screen Basil with the label Water this plant each day, a switch, and the button Save](../site/shots/ios-wasm-plants-detail-light.png) | ![An alert Saved with the text No water and the button OK, over the screen Basil](../site/shots/ios-wasm-plants-alert-light.png) |
+| Dark | ![The same list in the dark mode of iOS](../site/shots/ios-wasm-plants-list-dark.png) | ![The same screen in the dark mode](../site/shots/ios-wasm-plants-detail-dark.png) | ![The same alert in the dark mode](../site/shots/ios-wasm-plants-alert-dark.png) |
+
 `ztk bundle` makes the app for a store from the same two files ([iOS](../platforms/ios/README.md), [Android](../platforms/android/README.md)). On a desktop, `platform()` gives `none`: an app builds its window with `tk` there, and this example has no such part.
 
 ## How events work
