@@ -9,6 +9,11 @@
 # first call reads this file, glue.tcl, and tk.tcl, and then calls
 # ztk::wasm::start.
 #
+# A module that imports a family of the device APIs (ztcl:device: info,
+# location, motion, audio) gets it through ztcl::wasm::host when the app
+# has its capability. Its readings call app_event too, through the queue
+# of the events (device_event).
+#
 # The imports have two layers. glue.tcl has one proc for each import: it
 # reads the core arguments and writes the result. tools/wasm-tk-gen.py
 # writes that file from tk.wit. tk.tcl has the proc ztk::wasm::tk::NAME
@@ -113,6 +118,8 @@ proc ztk::wasm::Call {name args} {
         set queue [lassign $queue next]
         if {[lindex $next 0] eq "-native"} {
             ztk::wasm::native::fire {*}[lrange $next 1 end]
+        } elseif {[lindex $next 0] eq "-device"} {
+            device_event {*}[lrange $next 1 end]
         } else {
             event {*}$next
         }
@@ -134,6 +141,36 @@ proc ztk::wasm::event {cb args} {
     set ev $args
     Call app_event $cb
     return
+}
+
+# A reading of the device APIs (the families of ztcl:device): the
+# `deliver` prefix of ztcl::wasm::host. A reading that comes while the
+# module runs waits in the queue, with the other events.
+proc ztk::wasm::device_event {ctx cb d} {
+    variable depth; variable queue
+    if {$depth > 0} {
+        lappend queue [list -device $ctx $cb $d]
+        return
+    }
+    ::ztcl::wasm::host::device::Deliver $ctx $cb $d [list ztk::wasm::Call app_event]
+}
+
+# The families of the device APIs that the module imports and the app
+# has: the grant of ztcl::wasm::host. A family needs the capability of
+# its command (`ztk bundle --allow`), and a module that imports a family
+# that the app lacks fails at the instantiation.
+proc ztk::wasm::device_grant {m} {
+    set grant {}
+    foreach {family cmd} {info ::ztcl::device location ::ztcl::location motion ::ztcl::motion audio ::ztcl::audio} {
+        if {[info commands $cmd] eq ""} continue
+        foreach {mod name kind type} [ztcl::wasm imports $m] {
+            if {$mod eq $family} {
+                dict set grant $family {}
+                break
+            }
+        }
+    }
+    return $grant
 }
 
 # The command of a widget. A scale adds its value, which the app reads
@@ -177,7 +214,14 @@ proc ztk::wasm::boot {bytes} {
         if {$mod eq "wasi_snapshot_preview1"} { set wasi 1 }
     }
     if {$wasi} { lappend opts -wasi {} }
-    set inst [ztcl::wasm instantiate $m {*}$opts]
+    set grant [device_grant $m]
+    if {[dict size $grant]} {
+        package require ztcl::wasm::host
+        set ::ztcl::wasm::host::device::deliver ztk::wasm::device_event
+        set inst [ztcl::wasm::host instantiate $m -grant $grant {*}$opts]
+    } else {
+        set inst [ztcl::wasm instantiate $m {*}$opts]
+    }
     # The engine calls _initialize of a WASI module. A module with no WASI
     # import can also have it, for the setup of its runtime.
     if {!$wasi} {
