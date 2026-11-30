@@ -1,6 +1,6 @@
 # ztk
 
-**Tk, reborn.** The GUI toolkit you know, rebuilt for today's screens. It's drawn by the GPU, styled with CSS, and runs on phones and in the browser. Your Tk scripts still run.
+**Modern Tk for every screen.** Write one script. Get a fast, smooth app for desktop, phone, and the web.
 
 **Docs and live demos:** https://beetlebug.org/ztk/
 
