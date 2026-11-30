@@ -7,6 +7,9 @@
 //!   PPM   base/gif.zig, the decoder of ztk (P5 and P6)
 //!   JPEG  libjpeg-turbo, compiled in (base/codecs/decode.c)
 //!   WebP  libwebp, compiled in (base/codecs/decode.c), a still image
+//!   HEIF  the decoder of the system (base/codecs/heif.zig): ImageIO on
+//!         macOS and iOS, AImageDecoder on Android 11 and later; on
+//!         another system `error.Unsupported`
 //!
 //! libjpeg-turbo and libwebp are C and need a C library, so a build with
 //! none (the WebAssembly build for the browser, `image_codecs` off) gives
@@ -20,6 +23,7 @@ const std = @import("std");
 const build_options = @import("build_options");
 const png = @import("base/png.zig");
 const gif = @import("base/gif.zig");
+const heif = @import("base/codecs/heif.zig");
 const Image = @import("render/renderer.zig").Image;
 
 /// The most pixels of one decoded JPEG or WebP image: 16384 by 16384,
@@ -46,6 +50,10 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
     if (gif.isPpm(bytes)) return gif.decodePpm(gpa, bytes);
     if (isJpeg(bytes)) return viaC(gpa, bytes, .jpeg);
     if (isWebp(bytes)) return viaC(gpa, bytes, .webp);
+    if (heif.isHeif(bytes)) {
+        const d = try heif.decode(gpa, bytes, max_pixels);
+        return .{ .width = d.width, .height = d.height, .pixels = d.pixels };
+    }
     return png.decode(gpa, bytes);
 }
 
@@ -90,6 +98,35 @@ test "imagefile: JPEG and WebP decode to RGBA" {
     try std.testing.expectEqual(@as(u32, 128), webp.width);
     try std.testing.expectEqual(@as(u32, 128), webp.height);
     try std.testing.expect(near(pixel(webp, 0, 0), .{ 202, 225, 251 }));
+}
+
+test "imagefile: HEIC decodes to RGBA with the decoder of the system" {
+    const gpa = std.testing.allocator;
+    // 16 by 8, red on the left half and blue on the right: sips made it
+    // from red-blue.jpg. red-blue-rot90.heic is the same file with the
+    // angle of its box irot set to 1.
+    const bytes = @embedFile("base/codecs/testdata/red-blue.heic");
+    try std.testing.expect(heif.isHeif(bytes));
+    if (!heif.system) {
+        try std.testing.expectError(error.Unsupported, decode(gpa, bytes));
+        return;
+    }
+    const img = try decode(gpa, bytes);
+    defer gpa.free(img.pixels);
+    try std.testing.expectEqual(@as(u32, 16), img.width);
+    try std.testing.expectEqual(@as(u32, 8), img.height);
+    try std.testing.expect(near(pixel(img, 2, 2), .{ 255, 0, 0 }));
+    try std.testing.expect(near(pixel(img, 13, 5), .{ 0, 0, 255 }));
+    // The same file with the box irot at 90 degrees, counterclockwise:
+    // 8 by 16, blue on top and red at the bottom.
+    const rot = try decode(gpa, @embedFile("base/codecs/testdata/red-blue-rot90.heic"));
+    defer gpa.free(rot.pixels);
+    try std.testing.expectEqual(@as(u32, 8), rot.width);
+    try std.testing.expectEqual(@as(u32, 16), rot.height);
+    try std.testing.expect(near(pixel(rot, 4, 2), .{ 0, 0, 255 }));
+    try std.testing.expect(near(pixel(rot, 4, 13), .{ 255, 0, 0 }));
+    // The first half of the file.
+    if (decode(gpa, bytes[0 .. bytes.len / 2])) |bad| gpa.free(bad.pixels) else |_| {}
 }
 
 test "imagefile: a bad JPEG or WebP is an error" {
