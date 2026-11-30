@@ -36,8 +36,11 @@ apps="$root/tests/apps"
 run "Tk widget demo" "$apps/tk-widget.tcl" "$src/tk/tk8.6.16" "$shots"
 run "tkcon" "$apps/tkcon.tcl" "$src/tkcon/tkcon-2.5" "$shots"
 run "BWidget demo" "$apps/bwidget.tcl" "$src/bwidget/bwidget-1.10.1" "$shots"
+# Tablelist 7.12 takes SVG images for a Tk of 8.7 or later, and ztk has
+# no SVG format of photo images yet, so its demos run on Tcl and Tk 8.6,
+# where Tablelist takes its PNG and GIF images.
 for demo in dirViewer styles embeddedWindows config browse browseTree; do
-    run "Tablelist $demo" "$apps/tablelist.tcl" "$src/tablelist/tablelist7.12" "$demo" "$shots"
+    run "Tablelist $demo" --tcl 8.6 "$apps/tablelist.tcl" "$src/tablelist/tablelist7.12" "$demo" "$shots"
 done
 run "tklib widgets" "$apps/tklib.tcl" "$src/tklib/tklib-0.9" widgets "$shots"
 for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do
