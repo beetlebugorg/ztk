@@ -133,6 +133,11 @@ const XWin = struct {
     shown: []u8 = &.{},
     shown_w: u32 = 0,
     shown_h: u32 = 0,
+    shown_buf: std.ArrayListUnmanaged(u8) = .empty,
+    /// The image of the CPU renderer and the next `shown`, kept between
+    /// frames, so a frame allocates nothing when the size stays.
+    img: std.ArrayListUnmanaged(u8) = .empty,
+    spare: std.ArrayListUnmanaged(u8) = .empty,
 };
 
 /// The window field of an event of the wire, or null for an event with none.
@@ -607,7 +612,9 @@ pub const X11 = struct {
 
     fn freeWin(x: *X11, xw: *XWin) void {
         xw.atlas.deinit();
-        x.gpa.free(xw.shown);
+        xw.shown_buf.deinit(x.gpa);
+        xw.img.deinit(x.gpa);
+        xw.spare.deinit(x.gpa);
         x.gpa.destroy(xw.win);
         x.gpa.destroy(xw);
     }
@@ -1049,11 +1056,12 @@ pub const X11 = struct {
         for (frame.patches.items) |p| try xw.atlas.applyPatch(p);
         const scene = &frame.scene;
         const need = @as(usize, scene.width) * scene.height * 4;
-        const img = try x.gpa.alloc(u8, need);
-        defer x.gpa.free(img);
+        try xw.img.resize(x.gpa, need);
+        const img = xw.img.items;
         var cur: Image = .{ .width = scene.width, .height = scene.height, .pixels = img };
         cpu.render(scene, &xw.atlas, &cur);
-        const out = try x.gpa.alloc(u8, need);
+        try xw.spare.resize(x.gpa, need);
+        const out = xw.spare.items;
         // RGBA to the bytes B, G, R, X of a little-endian TrueColor visual.
         var i: usize = 0;
         while (i < need) : (i += 4) {
@@ -1062,9 +1070,10 @@ pub const X11 = struct {
             out[i + 2] = img[i];
             out[i + 3] = 255;
         }
+        // The old image of `shown` is the next spare.
         x.lock.lock();
-        x.gpa.free(xw.shown);
-        xw.shown = out;
+        std.mem.swap(std.ArrayListUnmanaged(u8), &xw.spare, &xw.shown_buf);
+        xw.shown = xw.shown_buf.items;
         xw.shown_w = scene.width;
         xw.shown_h = scene.height;
         x.lock.unlock();

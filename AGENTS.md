@@ -64,6 +64,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `ZTK_WAYLAND_DEBUG=1 zig-out/bin/ztk script.tcl` | Prints each Wayland event to stderr: the interface number, the object, and the opcode. |
 | `python3 -I tools/gen-keysyms.py /usr/include/X11/keysymdef.h > src/platform/wl/keysyms.zig` | Makes the key symbol table of the Wayland backend again. |
 | `tools/flex-resize.sh [ztk] [N ...]` | Times 300 resizes of a real X11 window on a private Xvfb with N widgets under `flex` and under `grid` (`bench/flex-resize.tcl`). `zig build bench -- flex` runs the same window headless. |
+| `tools/resize-frame.sh BACKEND [ztk] [N ...]` | Times 300 resizes of the window of `bench/resize.tcl` with N widgets under `grid` and `pack`, on a private Xvfb (`x11`) or a private headless sway (`wayland-cpu`, `wayland-vulkan`). It prints the time of `update` and each stage of `ZTK_FRAME_STATS`, with the draw of the render thread. `PERF=1` records `perf record -e cycles:u`. |
 | `tools/shots.sh [folder]` | Draws the screenshots of the examples into `docs/site/shots`, in light and dark at scale 2. |
 | `zig build libztk` | Builds `zig-out/lib/libtcl8.6.so` and `libtk8.6.so` for Python's tkinter and other programs of Tk 8.6, and `zig-out/include/tk.h` (docs/python-tkinter.md). |
 | `tests/libztk.sh [libdir]` | Runs the Python programs of `tests/libztk/` on libztk with the headless backend and compares their output. |

@@ -19,6 +19,8 @@ pub const Stats = struct {
     samples: [stage_count][ring_size]i64 = @splat(@splat(0)),
     counts: [stage_count]u64 = @splat(0),
     started: [stage_count]i64 = @splat(0),
+    /// The sum of the stage times of each frame, in a ring.
+    totals: [ring_size]i64 = @splat(0),
     /// The sum of the stage times of the frame in progress.
     frame_total: i64 = 0,
     frame_stage: [stage_count]i64 = @splat(0),
@@ -53,6 +55,7 @@ pub const Stats = struct {
     }
 
     pub fn frameDone(s: *Stats, now_us: i64) void {
+        s.totals[@intCast(s.frames % ring_size)] = s.frame_total;
         s.frames += 1;
         if (s.frame_total > late_us) s.late += 1;
         if (s.frame_total > slow_us and now_us - s.last_slow_us >= 1_000_000) {
@@ -68,23 +71,30 @@ pub const Stats = struct {
     }
 
     fn percentile(s: *const Stats, stage: usize, p: u32) i64 {
-        const n: usize = @intCast(@min(s.counts[stage], ring_size));
-        if (n == 0) return 0;
-        var buf: [ring_size]i64 = undefined;
-        @memcpy(buf[0..n], s.samples[stage][0..n]);
-        std.mem.sort(i64, buf[0..n], {}, std.sort.asc(i64));
-        return buf[@min((n * p) / 100, n - 1)];
+        return percentileOf(s.samples[stage][0..@intCast(@min(s.counts[stage], ring_size))], p);
     }
 
     /// Prints the counts and the 50th and 99th percentile of each stage.
     pub fn report(s: *const Stats, w: *std.Io.Writer) !void {
         try w.print("frames: {d}\nlate: {d}\nfirst frame: {d} us\n", .{ s.frames, s.late, s.first_frame_us });
         inline for (@typeInfo(Stage).@"enum".field_names, 0..) |f_name, i| {
-            try w.print("{s}: count {d}, p50 {d} us, p99 {d} us\n", .{ f_name, s.counts[i], s.percentile(i, 50), s.percentile(i, 99) });
+            try w.print("{s}: count {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ f_name, s.counts[i], s.percentile(i, 50), s.percentile(i, 99), s.percentile(i, 100) });
         }
+        const t = s.totals[0..@intCast(@min(s.frames, ring_size))];
+        try w.print("frame: p50 {d} us, p99 {d} us, max {d} us\n", .{ percentileOf(t, 50), percentileOf(t, 99), percentileOf(t, 100) });
         if (s.rows_frames > 0) try w.print("rows written: mean {d}\n", .{s.rows_sum / s.rows_frames});
     }
 };
+
+/// The `p` percentile of the samples; 100 is the largest.
+pub fn percentileOf(samples: []const i64, p: u32) i64 {
+    const n = samples.len;
+    if (n == 0) return 0;
+    var buf: [ring_size]i64 = undefined;
+    @memcpy(buf[0..n], samples);
+    std.mem.sort(i64, buf[0..n], {}, std.sort.asc(i64));
+    return buf[@min((n * p) / 100, n - 1)];
+}
 
 const testing = std.testing;
 
