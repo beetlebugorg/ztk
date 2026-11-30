@@ -107,6 +107,8 @@ src/snapshot.zig debug
 
 # bundle: `ztk bundle` and the formats of program files.
 src/bundle.zig bundle
+src/bundle/runtimes.zig bundle
+src/bundle/runtimecmd.zig bundle
 src/features.zig bundle
 src/features_table.zig bundle
 src/appbin.zig bundle

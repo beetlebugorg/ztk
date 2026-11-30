@@ -228,6 +228,10 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     opts.addOption(bool, "image_codecs", codecs_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
     opts.addOption([]const u8, "commit", commitOption(b));
+    // The public key of the signature of the manifests of the runtimes
+    // (`ztk runtime`, src/bundle/runtimes.zig): -Druntime-key=HEX, else
+    // src/bundle/runtime-key.txt. With no key, ztk installs no runtime.
+    opts.addOption([]const u8, "runtime_key", runtimeKey(b));
 
     const mod_opts: std.Build.Module.CreateOptions = .{
         .root_source_file = b.path("src/ztk.zig"),
@@ -668,6 +672,19 @@ fn androidLibC(b: *std.Build, ndk: []const u8, host: []const u8, t: std.Target) 
         \\
     , .{ b.pathJoin(&.{ sysroot, "usr", "include" }), b.pathJoin(&.{ sysroot, "usr", "include", triple }), crt, crt });
     return b.addWriteFiles().add("android-libc.txt", text);
+}
+
+/// The value of `-Druntime-key`, else the key of src/bundle/runtime-key.txt
+/// (64 hex digits, or empty). The build declares the option one time.
+fn runtimeKey(b: *std.Build) []const u8 {
+    const State = struct {
+        var value: ?[]const u8 = null;
+    };
+    if (State.value) |v| return v;
+    const v = b.option([]const u8, "runtime-key", "The Ed25519 public key in hex of the manifests of the runtimes (default: src/bundle/runtime-key.txt)") orelse
+        std.mem.trim(u8, @embedFile("src/bundle/runtime-key.txt"), " \t\r\n");
+    State.value = v;
+    return v;
 }
 
 /// The value of `-Dcommit`. The build declares the option one time, and

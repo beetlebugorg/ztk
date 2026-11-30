@@ -82,7 +82,7 @@ Each area is one folder. Phase 2 of #304 makes each move in a move-only PR.
 | `src/terminal/` | terminal | `term/` |
 | `src/cmds/` | cmds | `cmds.zig`, `wm.zig`, `fontcmd.zig`, `clipboard.zig`, `dnd.zig`, `filedialog.zig`, `dialogs.zig`, `wasmapp.zig`, `hotkey.zig`, `tray.zig`, `taskbar.zig`, `recent.zig`, `scriptpaths.zig`, `macapi.zig`, `winapi.zig` |
 | `src/debug/` | debug | `debug.zig`, `debugdiff.zig`, `debugtrace.zig`, `checks.zig`, `inject.zig`, `snapshot.zig` |
-| `src/bundle/` | bundle | `bundle.zig`, `appbin.zig`, `machosign.zig`, `peres.zig`, `android_run.zig`, `apk.zig`, `dex.zig`, `dexztk.zig` |
+| `src/bundle/` | bundle | `bundle.zig`, `appbin.zig`, `machosign.zig`, `peres.zig`, `android_run.zig`, `apk.zig`, `dex.zig`, `dexztk.zig`, `runtimes.zig`, `runtimecmd.zig` |
 | `src/tests/` | tests | `testing.zig`, and the tests of two or more modules (`review*.zig`, `stress.zig`, `demo.zig`, `lifetime.zig`) |
 
 A test file of `src/tests/` with the tests of one module moves beside that module in the last batch of phase 2, for example `tests/grid.zig` to `core/layout/grid_tests.zig`.
