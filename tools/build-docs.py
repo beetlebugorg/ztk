@@ -457,6 +457,13 @@ class Build:
                 tokens[i - 1].type = tokens[i + 1].type = "html_block"
                 tokens[i - 1].content, tokens[i + 1].content = "", ""
                 t.type, t.content, t.children = "html_block", self.grid(page), None
+                continue
+            if t.type == "inline" and re.fullmatch(r"<!--.*?-->", t.content.strip(), re.S):
+                # Another comment of the Markdown, such as the note of a
+                # generator at the top of a page: no text on the page.
+                tokens[i - 1].type = tokens[i + 1].type = "html_block"
+                tokens[i - 1].content, tokens[i + 1].content = "", ""
+                t.type, t.content, t.children = "html_block", "", None
         ids, seen, title = set(), {}, None
         for i, token in enumerate(tokens):
             if token.type == "heading_open":

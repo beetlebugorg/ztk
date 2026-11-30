@@ -42,7 +42,8 @@ pub extern "C" fn app_event(callback: i32) {
         LIST => list_question(),
         SAVE => {
             let on = get_bool(WATER.get(), Opt::On);
-            let a = alert("Saved", if on { "Water each day." } else { "No water." }, false);
+            let text = if on { "Water each day." } else { "No water." };
+            let a = alert("Saved", text, false);
             alert_button(a, "OK", ButtonRole::Default);
             alert_show(a, DONE);
         }

@@ -4,33 +4,55 @@
 
 The import module `native` gives a WebAssembly app the screens of iOS and Android: a navigation stack, screens of labels, buttons, switches, and text fields, list screens, tabs, alerts, and the photo picker. Each function goes to a class of [`ztk::ios`](../commands/ios/README.md) or [`ztk::android`](../commands/android/README.md), so a module gets the views of a Tcl script, in the same sandbox.
 
+<!-- figure: ios-wasm-plants-list | A list screen Plants with the rows Basil, Fern, and Mint, on iOS | The example on iOS -->
+<!-- figure: android-wasm-plants-list | The same list screen Plants on Android | The same module on Android -->
+
 Use `native` for the screens of a phone app: lists, forms, and settings that look and feel as the system does. Use [`tk`](abi.md) for a window that is the same on each platform, such as a canvas, a game, or an app for a desktop. One module can use both: it asks `platform()` at the start, and builds its window with `tk` when the answer is `none`.
 
 [native.wit](../../src/library/wasm/native.wit) defines the interface, with the core form of each type of [tk.wit](../../src/library/wasm/tk.wit) ([the ABI of tk](abi.md)). `tools/wasm-tk-gen.py` writes this page, the glue of the host, and the import layer of Rust from that file.
 
-## A first app
+## Build and run the example
 
-This app has a list of three plants in a navigation stack. A tap on a row pushes a screen with a switch and a button, and the button shows an alert. It is `examples/wasm/native-rust` of the ztk repository, where `src/native.rs` is the import layer from `tools/wasm-tk-gen.py`.
+The app of the pictures is [examples/wasm/native-rust](../../examples/wasm/native-rust/src/lib.rs) of the ztk repository: a list of three plants in a navigation stack. A tap on a row pushes a screen with a switch and a button, and the button shows an alert. `src/native.rs` there is the import layer from `tools/wasm-tk-gen.py`.
 
-`Cargo.toml`:
+1. Build the module in that folder:
 
-```toml
-[package]
-name = "plants"
-version = "0.1.0"
-edition = "2021"
+   ```sh
+   rustup target add wasm32-unknown-unknown
+   cargo build --release --target wasm32-unknown-unknown
+   cp target/wasm32-unknown-unknown/release/plants.wasm .
+   ```
 
-[lib]
-crate-type = ["cdylib"]
+2. Bundle it. A phone app starts with a Tcl script, so the app has a `main.tcl` of one line that runs the module from the folder of the app:
 
-[profile.release]
-opt-level = "s"
-lto = true
-panic = "abort"
-strip = true
-```
+   ```tcl
+   ztk::wasm::run [file join [file dirname [info script]] plants.wasm]
+   ```
 
-`src/lib.rs`:
+   `ztk bundle` makes the app for a store from the two files ([iOS](../platforms/ios/README.md), [Android](../platforms/android/README.md)):
+
+   ```sh
+   ztk bundle -o Plants.apk --target aarch64-linux-android main.tcl plants.wasm
+   ztk bundle -o Plants.app --target aarch64-ios main.tcl plants.wasm
+   ```
+
+3. Run it in the iOS Simulator on a Mac, or on an Android emulator or device, with the log of the app in the terminal:
+
+   ```sh
+   ztk --ios main.tcl plants.wasm
+   ztk --android main.tcl plants.wasm
+   ```
+
+A tap on Basil and then on Save shows the alert:
+
+<!-- figure: ios-wasm-plants-alert | An alert Saved with the text No water and the button OK, over the screen Basil, on iOS | iOS -->
+<!-- figure: android-wasm-plants-alert | The same alert on Android | Android -->
+
+On a desktop, `platform()` gives `none`: an app builds its window with `tk` there, and this example has no such part.
+
+## The code
+
+The module exports `app_init`, which builds the first screen, and `app_event`, which gets each callback. This is the start of `src/lib.rs`; [the whole file](../../examples/wasm/native-rust/src/lib.rs) has the answers of the list and the screen of a plant.
 
 ```rust
 mod native;
@@ -43,12 +65,9 @@ const LIST: i32 = 1;
 const SAVE: i32 = 2;
 const DONE: i32 = 3;
 
-const PLANTS: [&str; 3] = ["Basil", "Fern", "Mint"];
-
 thread_local! {
     static NAV: Cell<i32> = const { Cell::new(0) };
     static LIST_VIEW: Cell<i32> = const { Cell::new(0) };
-    static WATER: Cell<i32> = const { Cell::new(0) };
 }
 
 #[no_mangle]
@@ -64,85 +83,9 @@ pub extern "C" fn app_init() {
     NAV.set(nav);
     show(nav);
 }
-
-#[no_mangle]
-pub extern "C" fn app_event(callback: i32) {
-    match callback {
-        LIST => list_question(),
-        SAVE => {
-            let on = get_bool(WATER.get(), Opt::On);
-            let a = alert("Saved", if on { "Water each day." } else { "No water." }, false);
-            alert_button(a, "OK", ButtonRole::Default);
-            alert_show(a, DONE);
-        }
-        DONE => pop(NAV.get()),
-        _ => {}
-    }
-}
-
-// Answers a question of the list screen.
-fn list_question() {
-    match event_kind() {
-        EventKind::Rows => answer_int(PLANTS.len() as i32),
-        EventKind::Cell => {
-            let name = PLANTS[event_int(1) as usize];
-            cell_set(LIST_VIEW.get(), CellField::Text, name);
-            cell_set(LIST_VIEW.get(), CellField::Accessory, "disclosure");
-        }
-        EventKind::Select => detail(PLANTS[event_int(1) as usize]),
-        _ => {}
-    }
-}
-
-// Pushes the screen of a plant.
-fn detail(name: &str) {
-    let screen = screen(name);
-    let label = add(screen, Kind::Label);
-    set_str(label, Opt::Text, "Water this plant each day");
-    let water = add(screen, Kind::Switch);
-    set_id(water, "water");
-    WATER.set(water);
-    let save = add(screen, Kind::Button);
-    set_str(save, Opt::Text, "Save");
-    set_id(save, "save");
-    on_command(save, SAVE);
-    push(NAV.get(), screen);
-}
 ```
 
 The bindings of Go and JavaScript have no layer for `native` yet. A module in another language calls the core imports of [the reference](#reference) directly, with the rules of [the ABI of tk](abi.md).
-
-## Build and run
-
-Build the module:
-
-```sh
-rustup target add wasm32-unknown-unknown
-cargo build --release --target wasm32-unknown-unknown
-cp target/wasm32-unknown-unknown/release/plants.wasm .
-```
-
-A phone app starts with a Tcl script, so the app has a `main.tcl` of one line that runs the module from the folder of the app:
-
-```tcl
-ztk::wasm::run [file join [file dirname [info script]] plants.wasm]
-```
-
-Run it in the iOS Simulator on a Mac, or on an Android emulator or device, with the log of the app in the terminal:
-
-```sh
-ztk --ios main.tcl plants.wasm
-ztk --android main.tcl plants.wasm
-```
-
-In the iOS Simulator, the list of plants, the screen of a plant after a tap on Basil, and the alert of the button Save:
-
-| | The list | A plant | The alert |
-|---|---|---|---|
-| Light | ![A list screen Plants with the rows Basil, Fern, and Mint](../site/shots/ios-wasm-plants-list-light.png) | ![The screen Basil with the label Water this plant each day, a switch, and the button Save](../site/shots/ios-wasm-plants-detail-light.png) | ![An alert Saved with the text No water and the button OK, over the screen Basil](../site/shots/ios-wasm-plants-alert-light.png) |
-| Dark | ![The same list in the dark mode of iOS](../site/shots/ios-wasm-plants-list-dark.png) | ![The same screen in the dark mode](../site/shots/ios-wasm-plants-detail-dark.png) | ![The same alert in the dark mode](../site/shots/ios-wasm-plants-alert-dark.png) |
-
-`ztk bundle` makes the app for a store from the same two files ([iOS](../platforms/ios/README.md), [Android](../platforms/android/README.md)). On a desktop, `platform()` gives `none`: an app builds its window with `tk` there, and this example has no such part.
 
 ## How events work
 
