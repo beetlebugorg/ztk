@@ -34,7 +34,7 @@ namespace eval ztk::wasm::native {
     array set alerts {}
     variable ids {}        ;# the name of set-id -> the handle
     # The kinds that each platform does not have.
-    variable lacks {ios {} android {tk_screen photos}}
+    variable lacks {ios {} android {tk_screen}}
 }
 
 # Writes the error of an import to the standard error and keeps it.

@@ -206,7 +206,7 @@ The run needs no display. The binding repositories test each example this way: `
 
 On iOS and Android a module can show the native screens of the phone in place of a Tk window: a navigation stack, screens of labels, buttons, switches, and text fields, list screens, tabs, and alerts. The import module `native` has these views. Each function goes to a class of [`ztk::ios`](commands/ios/README.md) or [`ztk::android`](commands/android/README.md), so a module gets the views of a Tcl script, with the same sandbox.
 
-`native.platform()` gives `ios`, `android`, or `none`. On a desktop and in the browser it gives `none`, and the module builds its window with `tk`. `native.has(kind)` tells if the platform has a kind of view: Android has no Tk screen and no photo picker.
+`native.platform()` gives `ios`, `android`, or `none`. On a desktop and in the browser it gives `none`, and the module builds its window with `tk`. `native.has(kind)` tells if the platform has a kind of view: Android has no Tk screen.
 
 This app in Rust has a list of three plants in a navigation stack. A tap on a row pushes a screen with a switch and a button, and the button shows an alert:
 

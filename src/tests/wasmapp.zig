@@ -192,7 +192,7 @@ test "wasm app: a question of a list while the module runs gets the default, and
     try t.expect(std.mem.startsWith(u8, log.items, "reload 1\ncell 1 text Basil\n"));
 }
 
-test "wasm app: the native module on Android has no Tk screen and no photo picker" {
+test "wasm app: the native module on Android has the photo picker and no Tk screen" {
     var h: Harness = undefined;
     try h.initNative("android");
     defer h.deinit();
@@ -201,9 +201,10 @@ test "wasm app: the native module on Android has no Tk screen and no photo picke
     try ztcl.fsroot.setRoot(&h.it, ".");
     _ = try h.eval("ztk::wasm::run tests/wasm/native.wasm; update");
     try t.expectEqualStrings("android 2", try h.eval("list [ztk::wasm::native::platform] [ztk::wasm::native::glue::platform]"));
-    try t.expectEqualStrings("0 0 1 1", try h.eval("lmap k {tk_screen photos list switch} {ztk::wasm::native::has $k}"));
+    try t.expectEqualStrings("0 1 1 1", try h.eval("lmap k {tk_screen photos list switch} {ztk::wasm::native::has $k}"));
     try t.expectEqualStrings("android has no view of the kind tk-screen", try h.evalError("ztk::wasm::native::tk_screen T"));
-    try t.expectEqualStrings("android has no view of the kind photos", try h.evalError("ztk::wasm::native::photos 1 images png 9"));
+    // The picker of Android (#559) is a view of the module, as on iOS.
+    try t.expect((try h.eval("ztk::wasm::native::photos 1 images png 9")).len > 0);
     // The classes of ztk::android make the views of the module.
     try t.expectEqualStrings("1", try h.eval("info object isa typeof [ztk::wasm::view plants] ztk::android::ListScreen"));
     try t.expectEqualStrings("", h.err.items);
