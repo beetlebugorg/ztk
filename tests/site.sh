@@ -19,6 +19,7 @@
 # Last, tests/touch.mjs plays the games on two phone sizes with touch
 # events, in portrait, in landscape, and on the whole screen, and checks
 # the picker of the Toys page and the playground on the same phones.
+# The site build also must show no comment of the Markdown as text.
 # Use: tests/site.sh      (after: zig build wasm)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -34,6 +35,10 @@ py="${PYTHON:-python3}"
 "$py" -c 'import PIL, markdown_it' 2>/dev/null || { echo "SKIP: python needs PIL and markdown-it-py (PYTHON=...)"; exit 77; }
 work="$(mktemp -d)"
 "$py" "$root/tools/build-docs.py" "$work/site" --live "$root/zig-out/web" >/dev/null || { echo "FAIL: the site build"; exit 1; }
+# No page shows a comment of the Markdown as text (`&lt;!--`), as the note
+# of tools/wasm-tk-gen.py at the top of docs/wasm/native.md once did.
+hits="$(grep -rl --include=index.html '&lt;!--' "$work/site" || true)"
+[ -z "$hits" ] || { echo "FAIL: a comment of the Markdown shows as text on these pages:"; echo "$hits" | sed "s|^$work/site/||"; exit 1; }
 port=$("$py" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 "$py" -m http.server "$port" --bind 127.0.0.1 --directory "$work/site" >/dev/null 2>&1 &
 server=$!

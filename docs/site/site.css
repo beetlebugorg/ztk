@@ -402,6 +402,9 @@ figure.chart { margin: 0; }
 .prose .pfig-row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin: 16px 0 28px; }
 .prose .pfig-row .pfig { margin: 0; flex: 0 1 auto; max-width: 260px; }
 .prose .pfig-row .pfig.tall img { max-height: 520px; }
+/* Two pictures, such as one app on iOS and on Android, stay side by side on a phone: each one shrinks to half the row. */
+.prose .pfig-row:has(> .pfig:nth-child(2):last-child) { flex-wrap: nowrap; }
+.prose .pfig-row:has(> .pfig:nth-child(2):last-child) .pfig { flex: 1 1 0; min-width: 0; max-width: 200px; }
 .prose .pfig figcaption { margin-top: 8px; font-size: 14px; color: var(--text-2); line-height: 1.5; }
 .prose td img { max-height: 480px; width: auto; margin: 4px 0; }
 .prose .hero-pic img { max-width: 100%; border: 0; border-radius: 14px; margin: 28px 0 32px; }
