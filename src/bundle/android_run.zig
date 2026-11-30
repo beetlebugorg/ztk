@@ -157,7 +157,22 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, o:
         if (pid.len == 0) io.sleep(.fromMilliseconds(250), .awake) catch {};
     }
     if (pid.len == 0) {
-        try err.print("ztk: {s} did not start; the log of the system: adb logcat\n", .{id});
+        // An app that ends at its start, as after an error of its script,
+        // is gone before `pidof` finds it. The log was empty before the
+        // start, so the lines of the tag ztk are the lines of this app.
+        var lines: std.ArrayList(u8) = .empty;
+        if (d.run(&.{ "logcat", "-d", "-v", "raw", "-s", "ztk:V" })) |l| {
+            var it = std.mem.splitScalar(u8, l.stdout, '\n');
+            while (it.next()) |line| {
+                const s = std.mem.trimEnd(u8, line, "\r");
+                if (s.len == 0 or std.mem.startsWith(u8, s, "--------- ")) continue;
+                try lines.appendSlice(a, s);
+                try lines.append(a, '\n');
+            }
+        }
+        if (lines.items.len > 0) {
+            try err.print("ztk: {s} ended at its start; its log:\n{s}", .{ id, lines.items });
+        } else try err.print("ztk: {s} did not start; the log of the system: adb logcat\n", .{id});
         return 1;
     }
     try err.print("ztk: {s} runs on Android {s} ({s}); its log follows. Ctrl-C stops the log, and the app goes on.\n", .{ id, version, abi });
