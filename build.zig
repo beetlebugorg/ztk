@@ -141,20 +141,23 @@ const jpeg_sources = [_][]const u8{
     "jdarith.c",
 };
 
-/// The decoder of libwebp, with the SIMD files of each CPU. A SIMD file
-/// for another CPU compiles to an empty object.
+/// The decoder of libwebp, with the SIMD files of each CPU: SSE2, SSE4.1,
+/// AVX2, and NEON. A SIMD file for a CPU that the target lacks compiles to
+/// an empty object, and dsp/cpu.c picks the others at run time.
 const webp_sources = [_][]const u8{
-    "dec/alpha_dec.c",       "dec/buffer_dec.c",         "dec/frame_dec.c",                "dec/idec_dec.c",
-    "dec/io_dec.c",          "dec/quant_dec.c",          "dec/tree_dec.c",                 "dec/vp8_dec.c",
-    "dec/vp8l_dec.c",        "dec/webp_dec.c",           "dsp/alpha_processing.c",         "dsp/cpu.c",
-    "dsp/dec.c",             "dsp/dec_clip_tables.c",    "dsp/filters.c",                  "dsp/lossless.c",
-    "dsp/rescaler.c",        "dsp/upsampling.c",         "dsp/yuv.c",                      "dsp/alpha_processing_sse2.c",
-    "dsp/dec_sse2.c",        "dsp/filters_sse2.c",       "dsp/lossless_sse2.c",            "dsp/rescaler_sse2.c",
-    "dsp/upsampling_sse2.c", "dsp/yuv_sse2.c",           "dsp/alpha_processing_neon.c",    "dsp/dec_neon.c",
-    "dsp/filters_neon.c",    "dsp/lossless_neon.c",      "dsp/rescaler_neon.c",            "dsp/upsampling_neon.c",
-    "dsp/yuv_neon.c",        "utils/bit_reader_utils.c", "utils/color_cache_utils.c",      "utils/filters_utils.c",
-    "utils/huffman_utils.c", "utils/palette.c",          "utils/quant_levels_dec_utils.c", "utils/rescaler_utils.c",
-    "utils/random_utils.c",  "utils/thread_utils.c",     "utils/utils.c",
+    "dec/alpha_dec.c",                "dec/buffer_dec.c",             "dec/frame_dec.c",             "dec/idec_dec.c",
+    "dec/io_dec.c",                   "dec/quant_dec.c",              "dec/tree_dec.c",              "dec/vp8_dec.c",
+    "dec/vp8l_dec.c",                 "dec/webp_dec.c",               "dsp/alpha_processing.c",      "dsp/cpu.c",
+    "dsp/dec.c",                      "dsp/dec_clip_tables.c",        "dsp/filters.c",               "dsp/lossless.c",
+    "dsp/rescaler.c",                 "dsp/upsampling.c",             "dsp/yuv.c",                   "dsp/alpha_processing_sse2.c",
+    "dsp/dec_sse2.c",                 "dsp/filters_sse2.c",           "dsp/lossless_sse2.c",         "dsp/rescaler_sse2.c",
+    "dsp/upsampling_sse2.c",          "dsp/yuv_sse2.c",               "dsp/alpha_processing_neon.c", "dsp/dec_neon.c",
+    "dsp/filters_neon.c",             "dsp/lossless_neon.c",          "dsp/rescaler_neon.c",         "dsp/upsampling_neon.c",
+    "dsp/yuv_neon.c",                 "dsp/alpha_processing_sse41.c", "dsp/dec_sse41.c",             "dsp/lossless_sse41.c",
+    "dsp/upsampling_sse41.c",         "dsp/yuv_sse41.c",              "dsp/lossless_avx2.c",         "utils/bit_reader_utils.c",
+    "utils/color_cache_utils.c",      "utils/filters_utils.c",        "utils/huffman_utils.c",       "utils/palette.c",
+    "utils/quant_levels_dec_utils.c", "utils/rescaler_utils.c",       "utils/random_utils.c",        "utils/thread_utils.c",
+    "utils/utils.c",
 };
 
 fn vulkanC(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
