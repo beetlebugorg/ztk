@@ -66,6 +66,8 @@ pub const usage =
     \\                    program file of another target lib/ztk/runtime/T/ next to it)
     \\  --desktop          with one program file of a Linux target: also write NAME.desktop
     \\                    and NAME.png (from --icon, 256 pixels) next to it
+    \\  --yes              download a missing runtime of the target with no question
+    \\                     (`ztk runtime`; ZTK_RUNTIME_DOWNLOAD=1 does the same)
     \\  --no-sign          leave the app folder unsigned (default: an ad hoc signature
     \\                    with the JIT entitlement, from codesign on macOS)
     \\  --console          a Windows program with a console window (default: the GUI

@@ -92,21 +92,7 @@ The default target is the computer that runs `ztk bundle`, with the `ztk` progra
 
 ## The runtimes
 
-The runtime of a target is the `ztk` program of that target, which `ztk bundle --target`, `ztk --ios`, and `ztk --android` put in an app. `ztk runtime` keeps the runtimes in the cache of the user:
-
-```sh
-ztk runtime list                          # each target, and where its runtime is
-ztk runtime install aarch64-ios-simulator # download one, or `all`
-ztk runtime update                        # the runtimes of a new version of ztk
-ztk runtime remove aarch64-ios-simulator
-ztk runtime path aarch64-ios-simulator    # the file of a runtime
-```
-
-`install` downloads each runtime from the release of the same version of ztk on GitHub. It checks the Ed25519 signature of the list of the release, which has the SHA-256 of each runtime, with the public key in the `ztk` program, then the SHA-256 of the file. A runtime of another version or with another SHA-256 does not install. The cache is `~/Library/Caches/ztk/runtime/VERSION/` on macOS, `%LOCALAPPDATA%\ztk\runtime\VERSION\` on Windows, and `~/.cache/ztk/runtime/VERSION/` on Linux (or `$XDG_CACHE_HOME`).
-
-When `ztk bundle` needs a runtime that the computer does not have, it asks on a terminal before it downloads one. With no terminal, it downloads only with `--yes` or `ZTK_RUNTIME_DOWNLOAD=1`, as for CI. With no network, or with no answer, the message names `ztk runtime install` and the build from source. A runtime of `zig build runtimes` next to `ztk`, and `--runner`, come before the cache.
-
-`ZTK_RUNTIME_URL` gives another folder of the release, such as a mirror. The signature checks the same way.
+The runtime of a target is the `ztk` program of that target, the one that `ztk bundle --target`, `ztk --ios`, and `ztk --android` put in an app. `ztk runtime install TARGET` downloads it from the release of the same version of ztk, checks its signature and its SHA-256, and keeps it in the cache of the user. `ztk bundle` asks before it downloads a missing runtime, and downloads with no question in CI with `--yes` or `ZTK_RUNTIME_DOWNLOAD=1`. [Runtimes](runtimes.md) has the commands, the cache, the checks, and the build from source.
 
 ## A smaller app
 

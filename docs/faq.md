@@ -16,6 +16,10 @@ Yes. `ztk::style theme classic` or `ttk::style theme use classic` gives the reli
 
 Linux with Wayland, Windows with Win32 and Direct3D 12 ([Windows](platforms/windows/README.md)), the browser, and a headless backend on Linux, macOS, and Windows. macOS has AppKit and Metal ([macOS](platforms/macos/README.md)).
 
+## Why does `ztk bundle` ask to download a runtime?
+
+An app for another platform, such as an iPhone, an Android phone, or Windows, has the `ztk` program of that platform in it: its runtime. Your `ztk` has only the runtime of your own computer, so it asks before it downloads another one from the release of its version on GitHub, and it checks the signature of the project and the SHA-256 of each file. `ztk runtime install TARGET` downloads one ahead of time, `--yes` or `ZTK_RUNTIME_DOWNLOAD=1` allows the download in CI, and `zig build runtimes` builds them from source. See [Runtimes](runtimes.md).
+
 ## Why does my script fail with `invalid command name "open"`?
 
 The `ztk` program gives a script `file`, `channels`, and `clock` by default, so `open` works there. A program that embeds the ztk library gives a script only the capabilities that it turns on, and a script in the browser has no file access. An app from a URL has no capability. [Security](../SECURITY.md) has each default.

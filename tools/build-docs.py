@@ -102,6 +102,7 @@ PAGES = [
     ("docs/apps.md", "apps/", "Start", "Runs on ztk"),
     ("docs/differences.md", "differences/", "Start", "Differences from Tk"),
     ("docs/cli.md", "cli/", "Build an app", "Run and bundle"),
+    ("docs/runtimes.md", "runtimes/", "Build an app", "Runtimes"),
     ("docs/styling.md", "styling/", "Build an app", "Styling and themes"),
     ("docs/animation.md", "animation/", "Build an app", "Animation"),
     ("docs/drag-and-drop.md", "drag-and-drop/", "Build an app", "Drag and drop"),
