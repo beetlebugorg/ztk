@@ -301,11 +301,18 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         ztk.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/lib" }) });
         ztk.link_libc = true;
         ztk.linkSystemLibrary("objc", .{});
-        for ([_][]const u8{ "Foundation", "CoreFoundation", "UIKit", "PhotosUI", "UniformTypeIdentifiers", "Metal", "QuartzCore", "CoreGraphics" }) |f| ztk.linkFramework(f, .{});
+        for ([_][]const u8{ "Foundation", "CoreFoundation", "UIKit", "PhotosUI", "UniformTypeIdentifiers", "Metal", "QuartzCore", "CoreGraphics", "ImageIO" }) |f| ztk.linkFramework(f, .{});
     }
     if (codecs_on) {
         ztk.link_libc = true;
         ztk.linkLibrary(imageCodecs(b, target, optimize));
+    }
+    // HEIC goes through ImageIO on macOS (src/base/codecs/heif_apple.zig),
+    // linked through the stubs, so a build with no AppKit has it too.
+    if (is_macos) {
+        ztk.link_libc = true;
+        if (!appkit_on) ztk.addFrameworkPath(b.path("src/sys/macos-stubs/Frameworks"));
+        for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "ImageIO" }) |f| ztk.linkFramework(f, .{});
     }
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
