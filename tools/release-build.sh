@@ -99,6 +99,8 @@ for t in x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos x86_64-
     mkdir -p "$sym"
     case "$t" in
         *windows*)
+            # Each DLL that loads at the start is in each Windows.
+            python3 -I tools/pe-imports.py "$work/out/$t/bin/ztk.exe"
             cp "$work/out/$t/bin/ztk.exe" "$pkg/"
             if [ -f "$work/out/$t/bin/ztk.pdb" ]; then
                 cp "$work/out/$t/bin/ztk.pdb" "$sym/"

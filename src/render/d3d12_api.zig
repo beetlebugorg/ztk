@@ -6,9 +6,9 @@
 //! A method that returns a structure has a pointer to the result as
 //! its second argument in the C form, and is declared so.
 //!
-//! The DLLs open at run time with `LoadLibraryW`, so a machine without
-//! Direct3D 12 gives an error from `load` and the program uses the CPU
-//! renderer.
+//! The DLLs open at run time with `LoadLibraryExW` from the folder of the
+//! system, so a machine without Direct3D 12 gives an error from `load`
+//! and the program uses the CPU renderer.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -22,7 +22,6 @@ pub const release = com.release;
 pub const BOOL = c_int;
 pub const UINT = u32;
 pub const HANDLE = *anyopaque;
-
 
 pub const IID_ID3D12Device = GUID.parse("189819f1-1db6-4b57-be54-1821339b85f7");
 pub const IID_ID3D12CommandQueue = GUID.parse("0ec870a6-5d7e-4c22-8cfc-5baae07616ed");
@@ -215,7 +214,6 @@ pub const ADAPTER_DESC1 = extern struct {
     Flags: u32,
 };
 
-
 pub fn check(hr: HRESULT) !void {
     if (hr < 0) return error.D3D12Call;
 }
@@ -295,14 +293,16 @@ pub const Lib = struct {
 };
 
 const HMODULE = *opaque {};
-extern "kernel32" fn LoadLibraryW(name: [*:0]const u16) callconv(.winapi) ?HMODULE;
+extern "kernel32" fn LoadLibraryExW(name: [*:0]const u16, file: ?*anyopaque, flags: u32) callconv(.winapi) ?HMODULE;
 extern "kernel32" fn GetProcAddress(module: HMODULE, name: [*:0]const u8) callconv(.winapi) ?*const anyopaque;
 pub extern "kernel32" fn CreateEventW(attrs: ?*anyopaque, manual: BOOL, initial: BOOL, name: ?[*:0]const u16) callconv(.winapi) ?HANDLE;
 pub extern "kernel32" fn WaitForSingleObject(h: HANDLE, ms: u32) callconv(.winapi) u32;
 pub extern "kernel32" fn CloseHandle(h: HANDLE) callconv(.winapi) BOOL;
 
+/// A DLL of the folder of the system (LOAD_LIBRARY_SEARCH_SYSTEM32), never
+/// one of the current folder, the folder of the program, or PATH.
 fn open(comptime name: []const u8) !HMODULE {
-    return LoadLibraryW(std.unicode.utf8ToUtf16LeStringLiteral(name)) orelse error.NoD3D12;
+    return LoadLibraryExW(std.unicode.utf8ToUtf16LeStringLiteral(name), null, 0x800) orelse error.NoD3D12;
 }
 
 fn get(comptime T: type, module: HMODULE, name: [*:0]const u8) !T {
@@ -339,4 +339,3 @@ test "d3d12 api: the structures have the sizes of the C headers" {
     try std.testing.expectEqual(@as(usize, 20), @sizeOf(HEAP_PROPERTIES));
     try std.testing.expectEqual(@as(usize, 48), @sizeOf(SWAP_CHAIN_DESC1));
 }
-
