@@ -135,7 +135,10 @@ test "terminal: -shell runs the shell of ztcl" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    _ = try h.eval("ztk::terminal .t -shell 1 -width 40 -height 6; pack .t; update");
+    // The shell of ztcl keeps rows under the prompt for its region (the
+    // usage line and the menu), so the terminal has room for them and the
+    // lines of the commands do not scroll.
+    _ = try h.eval("ztk::terminal .t -shell 1 -width 40 -height 12; pack .t; update");
     _ = try h.eval(".t send \"set x 4\\r\"");
     try t.expectEqualStrings("% set x 4\n4\n%", try h.eval(".t get 0 2"));
     // Tab completes a command and a subcommand.
