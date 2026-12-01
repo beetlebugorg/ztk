@@ -216,8 +216,8 @@ fn serveMcp(io: Io, it: *ztcl.Interp, app: *ztk.App, out: *Io.Writer) !void {
     }
 }
 
-/// What the MCP client of `--mcp-window` (Claude Code in `ztk code
-/// claude`) learns of the window at the start.
+/// What the MCP client of `--mcp-window` learns of the window at the
+/// start. The client is Claude Code in `ztk code claude`.
 const mcp_window_instructions =
     \\This server is a live ztk window on the screen of the person, empty at the start. Build the user interface that the person asks for in it: run Tcl and Tk code with tcl_eval (widgets, pack, grid, bindings, ttk and the styles of ztk); what it makes stays in the window until it closes, and the person sees each change at once. Look at the result with ui_snapshot and ui_tree, explain a layout with ui_explain and ui_geometry, and try the app with ui_click and ui_type. Keep the code that you run in a file of the project too, so the person can run the app again with `ztk FILE`.
 ;
