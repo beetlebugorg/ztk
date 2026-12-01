@@ -115,6 +115,7 @@ pub const anim = @import("anim.zig");
 pub const checks = @import("checks.zig");
 pub const stats = @import("stats.zig");
 pub const observe = @import("observe.zig");
+pub const runproject = @import("runproject.zig");
 pub const observedata = @import("observedata.zig");
 pub const topclient = @import("topclient.zig");
 pub const layout = @import("layout.zig");

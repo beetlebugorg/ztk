@@ -8,10 +8,10 @@ Run it from its folder. The example needs `thread`, `meter`, and `event`, and th
 
 ```sh
 cd examples/usecases/plugin-host
-ztk --allow thread,meter,event --root . app.tcl
+ztk run --root .
 ```
 
-The file `ztcl.project` of the folder lists these capabilities.
+`ztk run` gives the app the capabilities of the file `ztcl.project` of the folder ([Run a project](../projects.md)).
 
 <!-- figure: usecase-plugin-host | The Plugin Host window: a sidebar of six plugins with a status dot each, a card for each run with its status and its compute units, and an inspector with the capabilities and the meters of the limits of the plugin Smart Reflow | The Plugin Host after a run of each plugin. The inspector shows the plugin that met its compute limit. -->
 

@@ -7,13 +7,13 @@ This page shows two prototypes. Each one is one script in this repository. Run e
 ```sh
 cd examples/usecases/log-dashboard
 ztk --headless --root . gen-log.tcl app.log -burst 2400
-ztk --root . app.tcl app.log
+ztk run --root . app.log
 
 cd examples/usecases/csv-window
-ztk csv-window.tcl sample/bank.csv
+ztk run sample/bank.csv
 ```
 
-The file `ztcl.project` of each folder lists the capabilities of the example.
+`ztk run` starts the project of the folder with the capabilities of its file `ztcl.project` ([Run a project](../projects.md)).
 
 ## A live log dashboard
 
