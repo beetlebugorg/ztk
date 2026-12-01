@@ -377,6 +377,10 @@ proc top::render_bar {s} {
     if {$paused} {
         .app.bar.status configure -text "‖ Paused"
         ztk::class .app.bar.status set pill paused
+    } elseif {$::top::target eq ""} {
+        # Snapshots from a file, with -fixture.
+        .app.bar.status configure -text "● Recorded"
+        ztk::class .app.bar.status set pill info
     } elseif {$state eq "live"} {
         .app.bar.status configure -text "● Live"
         ztk::class .app.bar.status set pill live
