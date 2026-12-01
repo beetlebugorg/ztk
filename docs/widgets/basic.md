@@ -32,7 +32,7 @@ pack .bar.start .bar.stop -side left -padx 4
 ```
 
 
-The [reference of button](../reference/button.tcl) has each option and each widget command of `button`, with examples.
+The references of [button](../reference/button.tcl) and [label](../reference/label.tcl) have each option and each widget command of the widget, with examples.
 
 <!-- more: The details of button -->
 
