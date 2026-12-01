@@ -900,6 +900,9 @@ fn mainHost(init: std.process.Init) !void {
     if (top_mode) {
         try it.setVar("::ztk::priv::top_css", .{ .str = top_css });
         try it.register("ztk::priv::observe::parse", ztk.observedata.cmdParse);
+        try it.register("ztk::priv::observe::snapshot", ztk.topclient.cmdSnapshot);
+        env_map = init.environ_map;
+        ztk.topclient.env = envGet;
     }
     // The observe service starts before the script, so the panel sees
     // the interpreters that the script makes.
