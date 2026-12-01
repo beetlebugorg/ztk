@@ -9,6 +9,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::has`](has.md): gives 1 when the program has a platform feature on this backend, and 0 when it does not.
 - [`ztk::limit`](limit.md): runs one script with a lower compute limit, a lower memory limit, or both.
 - [`ztk::clock`](clock.md): reads the clock of the animations, and sets it in the headless backend.
+- [`ztk::game`](game.md): runs the loop of a 2D game at a fixed step, reads its input as actions, and keeps its random numbers, its fit, and its saves.
 - [`ztk::animate`](animate.md): moves options of a widget or of canvas items from their current values to new values, with easing.
 - [`ztk::style`](style.md): adds and removes the stylesheets of the app, and reads or sets the theme and the color scheme.
 - [`ztk::class`](class.md): reads and changes the style classes of a widget, for the selectors of a stylesheet.

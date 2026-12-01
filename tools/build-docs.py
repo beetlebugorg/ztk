@@ -109,6 +109,7 @@ PAGES = [
     ("docs/runtimes.md", "runtimes/", "Build an app", "Runtimes"),
     ("docs/styling.md", "styling/", "Build an app", "Styling and themes"),
     ("docs/animation.md", "animation/", "Build an app", "Animation"),
+    ("docs/game-loop.md", "game-loop/", "Build an app", "Games: the loop and actions"),
     ("docs/drag-and-drop.md", "drag-and-drop/", "Build an app", "Drag and drop"),
     ("docs/i18n.md", "i18n/", "Build an app", "Translations"),
     ("SECURITY.md", "security/", "Build an app", "Security model"),
@@ -222,7 +223,7 @@ PAGES = [
 # sections of the sidebar. tools/check-commands.py checks that each
 # registered command has a page and that each page has the same headings.
 COMMANDS = [
-    ("Each platform", ["ztk::has", "ztk::limit", "ztk::clock", "ztk::animate", "ztk::style", "ztk::class", "flex",
+    ("Each platform", ["ztk::has", "ztk::limit", "ztk::clock", "ztk::game", "ztk::animate", "ztk::style", "ztk::class", "flex",
                        "ztk::tooltip", "ztk::toast", "ztk::terminal", "ztk::dnd", "tkdnd::drop_target",
                        "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::inject", "ztk::wasm::run",
                        "ztk::wasm::widget", "ztk::wasm::item", "ztk::wasm::view"]),

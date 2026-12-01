@@ -193,6 +193,9 @@ jobs:
       - name: Run the platform gallery in each state of its pictures
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/gallery.sh
+      - name: Run the game of the page of ztk::game
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: sh tests/game.sh
       - name: Run the examples of the debugging pages
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/debug-examples.sh
