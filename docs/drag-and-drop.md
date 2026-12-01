@@ -55,16 +55,21 @@ event generate .any <<Drop:DND_Files>> -data [list /tmp/a.txt /tmp/b.png]
 
 ## Show where a drop goes
 
-A target gets `<<DropEnter>>` when a drag comes over it, `<<DropPosition>>` as the drag moves over it, and `<<DropLeave>>` when the drag goes off it, the user cancels the drag, or the user drops. Use them to mark the target:
+A target gets `<<DropEnter>>` when a drag comes over it, `<<DropPosition>>` as the drag moves over it, and `<<DropLeave>>` when the drag goes off it, the user cancels the drag, or the user drops. Use them to mark the target. A style class with the colors of the theme ([`ztk::class`](commands/class.md)) keeps the target readable in the light and the dark scheme:
 
 ```tcl
-label .bin -text "Drop here" -width 30 -height 6 -relief groove -background white
+ztk::style add {
+    .drop { background-color: var(--ring-soft); border: 2px solid var(--accent); }
+}
+label .bin -text "Drop here" -width 30 -height 6
 pack .bin -padx 20 -pady 20
 tkdnd::drop_target register .bin
-bind .bin <<DropEnter>> {.bin configure -background lightyellow -relief sunken}
-bind .bin <<DropLeave>> {.bin configure -background white -relief groove}
+bind .bin <<DropEnter>> {ztk::class .bin add drop}
+bind .bin <<DropLeave>> {ztk::class .bin remove drop}
 bind .bin <<Drop>> {.bin configure -text "Got it"}
 ```
+
+A fixed color such as `-background white` stays white in the dark scheme, where the text of the theme is light.
 
 At a drop, `<<DropLeave>>` comes first, so the look is back before `<<Drop>>` runs.
 
@@ -111,9 +116,12 @@ bind .quote <Alt-B1-Motion> {ztk::dnd drag .quote -text [.quote get]}
 
 ## Drag between widgets of one app
 
-A drop target of the app gets a drag of `ztk::dnd drag` from another widget of the app. The events and the data are the same as for a drop from another app. This pair of lists moves a task from one list to the other. The list under the pointer changes its color during the drag:
+A drop target of the app gets a drag of `ztk::dnd drag` from another widget of the app. The events and the data are the same as for a drop from another app. This pair of lists moves a task from one list to the other. The list under the pointer has the class `drop` during the drag:
 
 ```tcl
+ztk::style add {
+    .drop { background-color: var(--ring-soft); border: 2px solid var(--accent); }
+}
 listbox .todo -height 6 -exportselection 0
 listbox .done -height 6 -exportselection 0
 .todo insert end "Write the report" "Call the bank" "Water the plants"
@@ -123,8 +131,8 @@ foreach lb {.todo .done} {
     tkdnd::drop_target register $lb DND_Text
     bind $lb <ButtonPress-1> {set ::from [list %W [%W nearest %y]]}
     bind $lb <B1-Motion> {startDrag}
-    bind $lb <<DropEnter>> {%W configure -background lightyellow}
-    bind $lb <<DropLeave>> {%W configure -background white}
+    bind $lb <<DropEnter>> {ztk::class %W add drop}
+    bind $lb <<DropLeave>> {ztk::class %W remove drop}
     bind $lb <<Drop:DND_Text>> {
         if {"%W" ne [lindex $::from 0]} { %W insert end %D; set ::moved 1 }
     }

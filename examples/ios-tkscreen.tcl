@@ -6,7 +6,7 @@
 
 # The Tk part: a frame inside the insets, with a canvas and a button.
 ttk::frame .main -padding 16
-canvas .main.chart -height 220 -highlightthickness 0 -background white
+canvas .main.chart -height 220 -highlightthickness 0
 ttk::button .main.details -text "Show the numbers" -command showNumbers
 pack .main.chart -fill x
 pack .main.details -pady 16

@@ -23,8 +23,14 @@ ttk::label .top.title -text "CSV Report" -font {TkHeadingFont 14 bold}
 ttk::label .top.file -textvariable ::file_text
 pack .top.title -side left
 pack .top.file -side right
-label .drop -text "Drop a CSV file here" -relief groove -height 2 -background #eef3fb
-canvas .bars -width 520 -height 220 -background white -highlightthickness 0
+# The colors come from the theme, so the window follows the light and
+# the dark scheme.
+ztk::style add {
+    .dropbox { background-color: var(--field-bg); border: 1px solid var(--border); border-radius: var(--radius); }
+}
+label .drop -text "Drop a CSV file here" -height 2
+ztk::class .drop add dropbox
+canvas .bars -width 520 -height 220 -highlightthickness 0
 ttk::treeview .months -columns {month sum} -show headings -height 5
 .months heading month -text Month
 .months heading sum -text Sum

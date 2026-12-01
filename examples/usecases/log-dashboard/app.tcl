@@ -63,7 +63,7 @@ foreach lv $levels {
 ttk::label .stats.rate -textvariable ::rate_text
 pack .stats.rate -side right
 
-canvas .chart -width 760 -height 170 -background #fbfcfe -highlightthickness 0
+canvas .chart -width 760 -height 170 -highlightthickness 0
 
 ttk::frame .filters -padding {8 4}
 foreach lv $levels {
@@ -78,7 +78,7 @@ pack .filters.l .filters.re -side left
 pack .filters.pause -side right
 bind .filters.re <KeyRelease> refilter
 
-text .lines -height 12 -width 100 -font TkFixedFont -wrap none -background #ffffff
+text .lines -height 12 -width 100 -font TkFixedFont -wrap none
 foreach lv $levels { .lines tag configure $lv -foreground $color($lv) }
 
 pack .top -fill x
