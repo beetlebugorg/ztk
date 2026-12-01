@@ -29,13 +29,13 @@ ok both [expr {[.any cget -text] eq "2 files"}]
 fresh; source $dir/s4.tcl; label .src -text src; pack .src; update
 bind .src <B1-Motion> {ztk::dnd drag .src -text hi}
 drag [at .src 5 5] [at .bin 20 20]
-ok highlight [expr {[.bin cget -background] eq "lightyellow"}]
+ok highlight [expr {"drop" in [ztk::class .bin]}]
 bind .bin <<DropPosition>> {puts "over .bin at %x,%y"}
 bind .bin <<DropPosition>> {}
 lassign [at .bin 20 20] bx by
 ztk::inject . motion [expr {$bx+1}] $by -state 256
 ztk::inject . release 1 $bx $by; update
-ok dropped [expr {[.bin cget -text] eq "Got it" && [.bin cget -background] eq "white"}]
+ok dropped [expr {[.bin cget -text] eq "Got it" && "drop" ni [ztk::class .bin]}]
 # drag a file to a target of the app
 fresh; source $dir/s5.tcl; label .t -text target; pack .t; update
 tkdnd::drop_target register .t DND_Files
@@ -47,7 +47,7 @@ fresh; source $dir/s6.tcl; update
 ok entry 1
 fresh; source $dir/s7.tcl; update
 drag [at .todo 20 8] [at .done 30 30]
-ok list-lit [expr {[.done cget -background] eq "lightyellow"}]
+ok list-lit [expr {"drop" in [ztk::class .done]}]
 lassign [at .done 30 30] bx by; ztk::inject . release 1 $bx $by; update
 ok list-move [expr {[.done get 0 end] eq {{Write the report}} && [.todo size] == 2}]
 fresh; source $dir/s8.tcl; update

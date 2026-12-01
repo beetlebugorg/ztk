@@ -6,7 +6,7 @@
 # Use: ZTK_FRAME_STATS=1 ztk --headless --exit-after-frames 1 slow-resize.tcl ?bug|fix? ?STEPS?
 # STEPS is the count of steps of the curve (default 20,000).
 wm title . Chart
-canvas .c -width 400 -height 240 -background white
+canvas .c -width 400 -height 240
 pack .c -fill both -expand 1
 set n [expr {[llength $argv] > 1 ? [lindex $argv 1] : 20000}]
 # The points of the chart: COUNT steps across the width of the canvas.

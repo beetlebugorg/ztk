@@ -11,16 +11,23 @@ grid .lists.l1 .lists.l2 -sticky w -padx 6
 grid .lists.todo .lists.done -padx 6 -pady 4
 pack .lists -fill x
 
-label .box -text "Drop files or text here" -height 4 -relief groove -background white -justify left
-pack .box -fill x -padx 18 -pady 12
+# The colors come from the theme, so the window follows the light and
+# the dark scheme. The class drop marks a target while a drag is over it.
+ztk::style add {
+    .dropbox { background-color: var(--field-bg); border: 1px solid var(--border); border-radius: var(--radius); }
+    .drop { background-color: var(--ring-soft); border: 2px solid var(--accent); }
+}
+label .box -text "Drop files or text here" -height 4 -justify left
+ztk::class .box add dropbox
+pack .box -fill both -expand 1 -padx 18 -pady 12
 
 set ::from {}
 foreach lb {.lists.todo .lists.done} {
     tkdnd::drop_target register $lb DND_Text
     bind $lb <ButtonPress-1> {set ::from [list %W [%W nearest %y]]}
     bind $lb <B1-Motion> {startDrag}
-    bind $lb <<DropEnter>> {%W configure -background lightyellow}
-    bind $lb <<DropLeave>> {%W configure -background white}
+    bind $lb <<DropEnter>> {ztk::class %W add drop}
+    bind $lb <<DropLeave>> {ztk::class %W remove drop}
     bind $lb <<Drop:DND_Text>> {
         if {"%W" ne [lindex $::from 0]} { %W insert end %D; set ::moved 1 }
     }
@@ -40,8 +47,8 @@ proc endDrag {lb index action} {
 }
 
 tkdnd::drop_target register .box
-bind .box <<DropEnter>> {.box configure -background lightyellow}
-bind .box <<DropLeave>> {.box configure -background white}
+bind .box <<DropEnter>> {ztk::class .box add drop}
+bind .box <<DropLeave>> {ztk::class .box remove drop}
 bind .box <<Drop:DND_Text>> {.box configure -text "Text: [string range %D 0 60]"}
 bind .box <<Drop:DND_Files>> {
     set lines {}

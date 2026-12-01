@@ -192,6 +192,9 @@ jobs:
       - name: Run the examples of the debugging pages
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/debug-examples.sh
+      - name: Run the drag and drop example in the light and the dark scheme
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: sh tests/dnd-example.sh
       # The process level of an isolated thread needs unprivileged user
       # namespaces with mounts, which the AppArmor of Ubuntu limits.
       - name: Start an isolated thread
