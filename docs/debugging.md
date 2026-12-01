@@ -35,3 +35,25 @@ While they are off, their cost is one test of a flag ([Cost](debug/sources.md#co
 | `--time MS` | Draws the first frame, then moves the clock to MS, for a picture of an animation. |
 
 The examples of these pages are in `examples/debug/` of the repository. `tests/debug-examples.sh` runs each one and checks the lines that the pages show.
+
+## Observe a running app
+
+`ztk --observe app.tcl` starts the observe service of ztcl in the app, with the same rules as `ztcl --observe`: a local socket that only the user can open, a token in a file of the user next to it, and no service without the flag. The program prints the address on stderr:
+
+```
+ztk: observe at /tmp/ztcl-501/observe-4242.sock
+```
+
+`--observe=PATH` gives the socket another path. The socket and the token file go away when the app ends.
+
+`ztcl top PID` reads the service: the interpreters and the threads of the app, with their compute units and memory. A snapshot of a ztk app also has the section `ztk`, at most ten times a second:
+
+| Field | Meaning |
+|---|---|
+| `frames`, `late`, `slow` | The frames drawn, the frames over 16.7 ms, and the frames over 100 ms |
+| `widgets` | The count of widgets |
+| `first_frame_us` | The time from the start of the process to the end of the first frame |
+| `frame` | The 50th and 99th percentile of the time of a frame over the last 256 frames, in microseconds |
+| `stages` | The same for each stage of a frame: `events`, `style`, `layout`, `paint`, `render` |
+
+`ztcl top --json PID` prints the snapshot with the section. The panel of ztk in a window, `ztk top`, follows.
