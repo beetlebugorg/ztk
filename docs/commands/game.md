@@ -41,7 +41,7 @@ ztk::game load NAME ?DEFAULT?
 | `pause`, `resume` | subcommand | | Pauses and resumes the loop. The time of a pause does not count. |
 | `step ?COUNT?` | subcommand | | Runs COUNT steps now (1 by default, at most 100,000), and then `-draw` once. It works while the loop is paused, for a test. |
 | `time` | subcommand | | Gives the count of steps since the start of the loop. |
-| `info` | subcommand | | Gives a dict: `running`, `paused`, `rate`, `time`, `dropped`, `frames`, `seed`, and `pads`, `sound`, `tilt`, and `haptics` (0 in this stage). |
+| `info` | subcommand | | Gives a dict: `running`, `paused`, `rate`, `time`, `dropped`, `frames`, `seed`, `store` (`files` or `memory`), and `pads`, `sound`, `tilt`, and `haptics` (0 in this stage). |
 | `random ?MIN MAX?` | subcommand | | Gives a number of the generator of the game: a float from 0 to 1 with no argument, an integer from MIN to MAX for two integers, or a float from MIN to MAX for two numbers. |
 | `random -seed N` | subcommand | | Starts the generator again from the integer N. The seed at the start is 0. |
 | `action NAME ?OPTION VALUE ...?` | subcommand | | Names an action and its sources: `-keys` is a list of key names as `bind` names them, `-touch` is a list of zones, and `-pad` is kept for a later stage. With NAME alone, gives the options. With no argument, gives the names. |
@@ -50,7 +50,7 @@ ztk::game load NAME ?DEFAULT?
 | `pointers` | subcommand | | Gives a list of dicts `{id ID x X y Y state STATE}` in logical pixels of the view. The id 0 is the mouse, and a finger has the id 1 or more. STATE is `pressed`, `held`, or `released`. |
 | `pad list` | subcommand | | Gives the controllers: an empty list in this stage. |
 | `view ?PATH? ?OPTION VALUE ...?` | subcommand | | Fits the game into the toplevel PATH (`.` by default) with its zoom. `-size` is the logical size of the game, or the requested size of the content when it is empty. With no option, gives the options. |
-| `save NAME DICT` | subcommand | | Writes DICT as the save NAME. NAME has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, and a save has at most 1,048,576 bytes. |
+| `save NAME DICT` | subcommand | | Writes DICT as the save NAME. NAME has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, and a save has at most 1,048,576 bytes. The file goes to `game-saves` of `tk appdata`. With no folder of `tk appdata`, it goes to `game-saves` of the current folder only with the capability `file`. Else the saves stay in memory for the run. |
 | `load NAME ?DEFAULT?` | subcommand | | Gives the dict DEFAULT with the keys of the save NAME over it, or DEFAULT when the save does not exist. |
 
 A zone of `-touch` is `tap` (the whole view), `left-half`, `right-half`, `left-third`, `middle-third`, `right-third`, a box `{X0 Y0 X1 Y1}` in logical pixels of the view, or `swipe-up`, `swipe-down`, `swipe-left`, or `swipe-right`.

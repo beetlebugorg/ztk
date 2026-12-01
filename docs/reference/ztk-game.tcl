@@ -210,7 +210,7 @@ command ztk::game {
         synopsis {ztk::game info}
         summary {Gives the state of the loop as a dict.}
         description {
-            The keys are `running`, `paused`, `rate`, `time`, `dropped` (the steps that late frames dropped), `frames` (the runs of the draw), `seed`, and `pads`, `sound`, `tilt`, and `haptics`. The last four are 0 in this stage: the game has no controller, sound, tilt, or haptics.
+            The keys are `running`, `paused`, `rate`, `time`, `dropped` (the steps that late frames dropped), `frames` (the runs of the draw), `seed`, `store` (`files` when `ztk::game save` writes files, or `memory` when the saves stay in memory for the run), and `pads`, `sound`, `tilt`, and `haptics`. The last four are 0 in this stage: the game has no controller, sound, tilt, or haptics.
         }
         returns {A dict.}
         example {
@@ -448,7 +448,9 @@ command ztk::game {
         synopsis {ztk::game save NAME DICT}
         summary {Writes a dict as the save of a name.}
         description {
-            NAME has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, so a name cannot leave the folder of the saves. A save needs no capability. It goes to the folder `game-saves` of `tk appdata`, or of the current folder when `tk appdata` is empty, as on a desktop. The write goes to a temporary file and then a rename, so a crash leaves the old save. A save has at most 1,048,576 bytes, and the folder at most 64 saves. On the web and in a program with no file system, the saves stay in memory for the run.
+            NAME has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, so a name cannot leave the folder of the saves. The write goes to a temporary file and then a rename, so a crash leaves the old save. A save has at most 1,048,576 bytes, and the folder at most 64 saves.
+
+            The saves go to the folder `game-saves` of the folder of `tk appdata`, the data folder of the app. That needs no capability. When `tk appdata` gives no folder, as on a desktop, a save goes to a file only with the capability `file`, which the `ztk` program has by default: to `game-saves` of the current folder of the file commands, or of the root folder of `--root`. With no folder of `tk appdata` and no capability `file`, `ztk::game save` writes no file, and the saves stay in memory for the run, as on the web. The key `store` of `ztk::game info` gives `files` or `memory`.
         }
         returns {An empty string.}
         see {{ztk::game load}}

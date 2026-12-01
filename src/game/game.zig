@@ -380,7 +380,7 @@ pub fn cmdGame(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
     if (eq(sub, "info")) {
         if (args.len != 0) return it.wrongArgs("ztk::game info");
-        return info(it, g);
+        return info(app, it, g);
     }
     if (eq(sub, "random")) return cmdRandom(g, it, args);
     if (eq(sub, "action")) return cmdAction(app, g, it, args);
@@ -495,7 +495,7 @@ fn cmdLoop(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     return Value.empty;
 }
 
-fn info(it: *ztcl.Interp, g: *Game) ztcl.Error!Value {
+fn info(app: *App, it: *ztcl.Interp, g: *Game) ztcl.Error!Value {
     return ztcl.value.newList(it.alloc(), &.{
         .{ .str = "running" }, .{ .int = @intFromBool(g.running) },
         .{ .str = "paused" },  .{ .int = @intFromBool(g.paused) },
@@ -504,6 +504,7 @@ fn info(it: *ztcl.Interp, g: *Game) ztcl.Error!Value {
         .{ .str = "dropped" }, .{ .int = @intCast(g.dropped) },
         .{ .str = "frames" },  .{ .int = @intCast(g.frames) },
         .{ .str = "seed" },    .{ .int = g.seed },
+        .{ .str = "store" },   .{ .str = if (storeAt(app).io != null) "files" else "memory" },
         .{ .str = "pads" },    .{ .int = 0 },
         .{ .str = "sound" },   .{ .int = 0 },
         .{ .str = "tilt" },    .{ .int = 0 },
@@ -725,6 +726,27 @@ fn pointers(it: *ztcl.Interp, g: *Game) ztcl.Error!Value {
 
 // ---- Saves ----
 
+/// The place of the saves: a folder of the host with the `io` of the
+/// app, or no `io` for the saves in memory. The folder of `tk appdata`
+/// needs no capability: it is the data folder of the app. With no such
+/// folder, a save goes to a file only with the capability `file`: to
+/// the current folder of the file commands in host mode, or to the root
+/// folder of the file commands in a jail. With no `file`, no file is
+/// written, and the saves stay in memory for the run.
+const StoreAt = struct { io: ?std.Io, dir: []const u8 };
+
+fn storeAt(app: *App) StoreAt {
+    const memory: StoreAt = .{ .io = null, .dir = "" };
+    if (comptime !store.has_fs) return memory;
+    const io = app.io orelse return memory;
+    if (app.platform.app_data.len > 0) return .{ .io = io, .dir = app.platform.app_data };
+    const it = app.it;
+    if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0) return memory;
+    if (it.fs.host and it.fs.cwd.len > 0) return .{ .io = io, .dir = it.fs.cwd };
+    if (!it.fs.host and it.fs.path.len > 0) return .{ .io = io, .dir = it.fs.path };
+    return memory;
+}
+
 fn saveName(it: *ztcl.Interp, v: Value) ztcl.Error![]const u8 {
     const name = try it.str(v);
     if (!store.validName(name)) return it.failWords(&.{ "ZTK", "GAME", "SAVE", "NAME" }, "bad save name \"{s}\": must be 1 to 64 characters of a-z, 0-9, _, and -", .{name});
@@ -742,7 +764,8 @@ fn cmdSave(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     const name = try saveName(it, args[0]);
     const items = try dictItems(it, args[1]);
     const text = try it.str(try ztcl.value.newList(it.alloc(), items));
-    g.saves.write(app.gpa, app.io, app.platform.app_data, name, text) catch |e| return switch (e) {
+    const at = storeAt(app);
+    g.saves.write(app.gpa, at.io, at.dir, name, text) catch |e| return switch (e) {
         error.BadName => unreachable,
         error.TooLarge => it.failWords(&.{ "ZTK", "GAME", "SAVE", "SIZE" }, "the save \"{s}\" has more than {d} bytes", .{ name, store.max_bytes }),
         error.TooMany => it.failWords(&.{ "ZTK", "GAME", "SAVE", "COUNT" }, "too many saves: at most {d}", .{store.max_saves}),
@@ -759,7 +782,8 @@ fn cmdLoad(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     const a = it.alloc();
     var out: std.ArrayListUnmanaged(Value) = .empty;
     try out.appendSlice(a, defaults);
-    const text = g.saves.read(app.gpa, app.io, app.platform.app_data, name) catch |e| switch (e) {
+    const at = storeAt(app);
+    const text = g.saves.read(app.gpa, at.io, at.dir, name) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => null,
     };

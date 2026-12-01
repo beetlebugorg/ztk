@@ -1,21 +1,22 @@
 //! The store of `game save` and `game load`. A save is one file in the
-//! folder `game-saves` of `tk appdata`, or of the current folder when the
-//! backend gives no folder, as `tk appdata` does on a desktop. The name of
-//! a save is 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, so a name
-//! cannot leave the folder. The code checks the name before it builds a
-//! path. A save has at most 1 MiB, and the folder at most 64 saves.
+//! folder `game-saves` of a folder that `game.zig` gives: the folder of
+//! `tk appdata`, or with the capability `file` the current folder of the
+//! file commands. The name of a save is 1 to 64 characters of `a-z`,
+//! `0-9`, `_`, and `-`, so a name cannot leave the folder. The code checks
+//! the name before it builds a path. A save has at most 1 MiB, and the
+//! folder at most 64 saves.
 //!
 //! A write goes to `NAME.tmp` and then a rename puts it at `NAME.save`,
 //! so a crash during the write leaves the old save. The file has the line
-//! `ztk-game-save 1` and then the text of the dict. A program with no
-//! file system (the web build, and an app with no `io`) keeps the saves
-//! in memory for the run.
+//! `ztk-game-save 1` and then the text of the dict. With no `io` (the web
+//! build, an app with no file system, and an app with no folder of its
+//! own and no capability `file`), the saves stay in memory for the run.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const Io = std.Io;
 /// A target with no file system, such as the web build, keeps the saves in memory.
-const has_fs = @import("builtin").os.tag != .freestanding;
+pub const has_fs = @import("builtin").os.tag != .freestanding;
 
 pub const max_bytes = 1 << 20;
 pub const max_saves = 64;

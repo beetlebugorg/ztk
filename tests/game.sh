@@ -5,6 +5,8 @@
 # - a press of Space in the first step makes a jump, and the ball goes up;
 # - 600 steps take the ball past the right edge, and the save of the best
 #   count comes back from `game load` in a second run;
+# - the program has the capability file and no folder of tk appdata, so
+#   the save is the file game-saves/jumper.save of the current folder;
 # - the two runs give the same place of the ball after the same steps.
 #
 #   tests/game.sh [ztk]
@@ -29,6 +31,7 @@ game step 10
 puts "check: jump $jumps [expr {[lindex [.c coords ball] 1] < $y0}]"
 game step 600
 puts "check: best $best saved [dict get [game load jumper {best 0}] best]"
+puts "check: store [dict get [game info] store] [file exists game-saves/jumper.save]"
 puts "check: place [.c coords ball]"
 puts "check: errors [llength $::errors]"
 exit
@@ -37,7 +40,8 @@ run() { (cd "$work" && timeout 60 "$ztk" --headless game.tcl) 2>&1 | grep '^chec
 first="$(run)"
 second="$(run)"
 want="check: jump 1 1
-check: best 1 saved 1"
+check: best 1 saved 1
+check: store files 1"
 fail=0
 case "$first" in
 "$want"*) ;;
