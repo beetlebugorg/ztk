@@ -114,6 +114,7 @@ pub const widget = @import("widget.zig");
 pub const anim = @import("anim.zig");
 pub const checks = @import("checks.zig");
 pub const stats = @import("stats.zig");
+pub const observe = @import("observe.zig");
 pub const layout = @import("layout.zig");
 pub const grid = @import("grid.zig");
 pub const paint = @import("paint.zig");
@@ -265,6 +266,7 @@ test {
     _ = checks;
     _ = @import("tests/demo.zig");
     _ = stats;
+    _ = observe;
     _ = @import("tests/anim.zig");
     _ = wm;
     _ = @import("tests/bind.zig");

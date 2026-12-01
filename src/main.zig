@@ -38,6 +38,7 @@ const usage =
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
+    \\  --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
     \\  --cpu                    use the CPU renderer on Wayland
     \\  --exit-after-frames N    exit with status 0 after N frames
     \\  --screenshot FILE.png    with --headless: write the last frame at the exit
@@ -309,7 +310,17 @@ fn flushOutput() void {
     if (exit_out) |o| o.flush() catch {};
 }
 
+/// The environment of the process, for the address and the token of
+/// --observe.
+var env_map: ?*const std.process.Environ.Map = null;
+
+fn envGet(name: []const u8) ?[]const u8 {
+    const m = env_map orelse return null;
+    return m.get(name);
+}
+
 fn exitNow(code: u8) noreturn {
+    ztk.observe.stop();
     if (exit_out) |o| o.flush() catch {};
     if (exit_err) |e| e.flush() catch {};
     // `exit` skips the defers of main, so the console goes back here.
@@ -405,6 +416,8 @@ fn mainHost(init: std.process.Init) !void {
     var headless = false;
     var mcp = false;
     var mcp_window = false;
+    // The address of --observe=ADDRESS, empty for the default, or null.
+    var observe_flag: ?[]const u8 = null;
     var dark = false;
     var windowing: ?[]const u8 = null;
     // The file commands and the file channels (open, read, puts to a file)
@@ -491,6 +504,10 @@ fn mainHost(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--mcp-window") and script == null) {
             mcp = true;
             mcp_window = true;
+        } else if (std.mem.eql(u8, a, "--observe") or std.mem.startsWith(u8, a, "--observe=")) {
+            if (comptime !ztk.observe.supported) fail(err, "ztk: --observe is not in this build\n", .{});
+            observe_flag = a["--observe".len..];
+            if (observe_flag.?.len > 0) observe_flag = observe_flag.?[1..];
         } else if (std.mem.eql(u8, a, "--ios")) {
             ios_sim = true;
         } else if (std.mem.eql(u8, a, "--yes") and (ios_sim or android)) {
@@ -864,6 +881,18 @@ fn mainHost(init: std.process.Init) !void {
     // `tk windowingsystem` gives the name of --windowingsystem, for a Tk
     // app that tests for x11, win32, or aqua.
     if (windowing) |v| try it.setVar("::ztk::priv::windowingsystem", .{ .str = v });
+
+    // The observe service starts before the script, so the panel sees
+    // the interpreters that the script makes.
+    if (observe_flag) |flag| {
+        env_map = init.environ_map;
+        const at = ztk.observe.start(&it, app, flag, std.fs.path.basename(if (path.len == 0) "ztk" else path), envGet, arena) catch |e|
+            fail(err, "ztk: --observe: no service: {s}\n", .{@errorName(e)});
+        // At once, so a person or a tool can open the panel now.
+        err.print("ztk: observe at {s}\n", .{at}) catch {};
+        err.flush() catch {};
+    }
+    defer ztk.observe.stop();
 
     var status: u8 = 0;
     if (app.runScript(text)) |_| {
