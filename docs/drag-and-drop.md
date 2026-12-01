@@ -86,6 +86,8 @@ At a drop, `<<DropLeave>>` comes first, so the look is back before `<<Drop>>` ru
 
 On Windows, macOS, and Wayland, the drag is a drag of the system, and it can go to other apps. `ztk::dnd drag` then runs until the drag ends, and it also gives the action as its result. On the other platforms, the drag goes only to the targets of the app. `ztk::dnd drag` then returns at once with an empty result, and the drag follows the pointer until the release. Escape cancels it. `ztk::has drag-out` is 1 when a drag can go to other apps. Use `-command` for the action, so that one script works on each platform.
 
+A drag that starts in an event of `ztk::inject` stays in the app on each platform, as on the other platforms above. The drag of the system follows the real mouse, and a test that drives the app has no button of it down. `tests/dnd-inject.tcl` is an example of such a test.
+
 This label drags a file to a file manager. The drag starts after the pointer moves 6 pixels with the button down, so a click stays a click:
 
 ```tcl

@@ -19,7 +19,10 @@
 //!
 //! `ztk::dnd drag` on a backend with `dragStart` runs the drag of the
 //! system, which also reaches the targets of the same app. A backend
-//! with no `dragStart` (the web, X11, headless) gets an in-app drag:
+//! with no `dragStart` (the web, X11, headless) gets an in-app drag, and
+//! so does a drag that starts in an event of `ztk::inject`: the drag of
+//! the system waits for the real mouse, and no button of it is down.
+//! An in-app drag works as follows:
 //! the command keeps the data in `State.session` and returns. While the
 //! session is open, `pointer` sees each motion, release, and key of the
 //! App before the dispatcher: a motion moves the drag over the targets
@@ -72,6 +75,8 @@ pub const State = struct {
     /// The path of the target under the drag, or empty.
     over: []u8 = &.{},
     session: ?Session = null,
+    /// More than 0 while `ztk::inject` delivers an event.
+    injecting: u32 = 0,
     /// The mounts of `mountFiles`, the oldest first.
     mounts: std.ArrayListUnmanaged(Mount) = .empty,
     /// The number of the last drop of `mountFiles`.
@@ -323,12 +328,12 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     if (d.files.len == 0 and d.text.len == 0) return it.fail("a drag needs -files or -text", .{});
     const top = w.toplevel();
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
-    if (app.platform.vtable.dragStart) |f| {
+    if (app.platform.vtable.dragStart) |f| if (app.dnd.injecting == 0) {
         const action = f(app.platform.ptr, win, d);
         deliverDrops(app);
         finish(app, command, action);
         return .{ .str = @tagName(action) };
-    }
+    };
     // An in-app drag. Each motion of the source calls the command again,
     // so a drag that is open stays as it is.
     if (app.dnd.session != null) return .{ .str = "" };
