@@ -27,6 +27,8 @@ pub const Stats = struct {
     frames: u64 = 0,
     /// Frames whose stages needed more than 16 666 us.
     late: u64 = 0,
+    /// Frames whose stages needed more than 100 ms.
+    slow: u64 = 0,
     /// From the process start to the end of the first draw.
     first_frame_us: i64 = 0,
     last_slow_us: i64 = std.math.minInt(i64) / 2,
@@ -58,6 +60,7 @@ pub const Stats = struct {
         s.totals[@intCast(s.frames % ring_size)] = s.frame_total;
         s.frames += 1;
         if (s.frame_total > late_us) s.late += 1;
+        if (s.frame_total > slow_us) s.slow += 1;
         if (s.frame_total > slow_us and now_us - s.last_slow_us >= 1_000_000) {
             s.last_slow_us = now_us;
             if (s.slow_out) |w| {
@@ -68,6 +71,16 @@ pub const Stats = struct {
         }
         s.frame_total = 0;
         s.frame_stage = @splat(0);
+    }
+
+    /// The last `out.len` or fewer samples of `stage`, oldest first.
+    pub fn recent(s: *const Stats, stage: usize, out: []i64) []i64 {
+        return lastOf(&s.samples[stage], s.counts[stage], out);
+    }
+
+    /// The last `out.len` or fewer frame times, oldest first.
+    pub fn recentTotals(s: *const Stats, out: []i64) []i64 {
+        return lastOf(&s.totals, s.frames, out);
     }
 
     fn percentile(s: *const Stats, stage: usize, p: u32) i64 {
@@ -85,6 +98,13 @@ pub const Stats = struct {
         if (s.rows_frames > 0) try w.print("rows written: mean {d}\n", .{s.rows_sum / s.rows_frames});
     }
 };
+
+/// The last `out.len` or fewer of the `count` samples written into `ring`.
+fn lastOf(ring: []const i64, count: u64, out: []i64) []i64 {
+    const n: usize = @intCast(@min(count, out.len, ring.len));
+    for (out[0..n], 0..) |*o, k| o.* = ring[@intCast((count - n + k) % ring.len)];
+    return out[0..n];
+}
 
 /// The `p` percentile of the samples; 100 is the largest.
 pub fn percentileOf(samples: []const i64, p: u32) i64 {

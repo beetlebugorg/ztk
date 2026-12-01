@@ -167,6 +167,9 @@ pub const App = struct {
     /// Writes the output of `puts` that waits in a buffer, at the start of
     /// each pass, so that a pipe or a file gets it while the app runs.
     flush_output: ?*const fn () void = null,
+    /// Called at the end of each frame with the time, when set: the
+    /// section of `ztk --observe` (`observe.zig`).
+    frame_hook: ?*const fn (app: *App, now_us: i64) void = null,
     /// The wall clock for the statistics, in microseconds.
     wall: *const fn () i64 = wallNow,
     animations: bool = true,
@@ -1175,6 +1178,7 @@ pub const App = struct {
         if (app.dbg.trace.mask != 0) @import("debug.zig").frame(app, top, wall.*() - wall0);
         if (app.frames == 1) app.stats.first_frame_us = wall.*() - app.start_us;
         app.stats.frameDone(wall.*());
+        if (app.frame_hook) |f| f(app, wall.*());
         // An animation asks for the next frame.
         // The time must move on, so a frame at the same time (a manual clock) does not loop.
         if ((animating or app.anim_more) and now != app.anim_requested_us) {
