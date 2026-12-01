@@ -183,6 +183,10 @@ jobs:
       - name: The shell of ztk
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: python3 -I tests/shell.py zig-out/bin/ztk
+      # The window of `ztk code claude`: the MCP tools of ztk::debug on stdio, live.
+      - name: The MCP window of ztk
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: ZTK_HEADLESS=1 python3 -I tests/mcp-window.py zig-out/bin/ztk
       - name: Run a bundled app headless
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/bundle-headless.sh
