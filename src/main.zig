@@ -35,6 +35,7 @@ const usage =
     \\       ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\       ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
+    \\       ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
@@ -90,6 +91,11 @@ const claude_net = "allow=127.0.0.0/8,::1,api.anthropic.com:443,*.anthropic.com:
 
 /// The script of the window of `ztk code claude`.
 const claude_script = @embedFile("library/code_claude.tcl");
+
+/// The script of `ztk top`: the charts, then the panel. main sets the
+/// stylesheet in `::ztk::priv::top_css` first.
+const top_script = @embedFile("library/top/charts.tcl") ++ "\n" ++ @embedFile("library/top/top.tcl");
+const top_css = @embedFile("library/top/top.css");
 
 /// Gives the built-in text path a fallback face with color emoji: the
 /// file of `ZTK_EMOJI_FONT`, or the emoji font of the system. An empty
@@ -439,6 +445,7 @@ fn mainHost(init: std.process.Init) !void {
     var script: ?[]const u8 = null;
     var rest: []const [:0]const u8 = &.{};
     var harness = false;
+    var top_mode = false;
     // A program with an app in its slot (`ztk bundle` with a target) runs
     // the app, reads no flag, and gives each word to the script.
     const own_app = ztk.appbin.own(io, arena) catch |e| fail(err, "ztk: cannot read the app in this program: {s}\n", .{@errorName(e)});
@@ -606,6 +613,12 @@ fn mainHost(init: std.process.Init) !void {
             script = "code_claude.tcl";
             rest = args[i + 2 ..];
             break;
+        } else if (std.mem.eql(u8, a, "top") and script == null) {
+            // `ztk top PID|ADDRESS`: the observe panel (library/top/).
+            top_mode = true;
+            script = "ztk-top.tcl";
+            rest = args[i + 1 ..];
+            break;
         } else if (a.len > 1 and a[0] == '-' and script == null) {
             // A usage error has the exit code 2.
             err.print("ztk: unknown flag {s}\n{s}", .{ a, usage }) catch {};
@@ -689,6 +702,8 @@ fn mainHost(init: std.process.Init) !void {
         ""
     else if (harness)
         claude_script
+    else if (top_mode)
+        top_script
     else if (own_app != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
     else if (from_url)
@@ -882,6 +897,10 @@ fn mainHost(init: std.process.Init) !void {
     // app that tests for x11, win32, or aqua.
     if (windowing) |v| try it.setVar("::ztk::priv::windowingsystem", .{ .str = v });
 
+    if (top_mode) {
+        try it.setVar("::ztk::priv::top_css", .{ .str = top_css });
+        try it.register("ztk::priv::observe::parse", ztk.observedata.cmdParse);
+    }
     // The observe service starts before the script, so the panel sees
     // the interpreters that the script makes.
     if (observe_flag) |flag| {
