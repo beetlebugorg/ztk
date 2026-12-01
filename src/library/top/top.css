@@ -1,0 +1,298 @@
+/* The look of the observe mock-up (main.tcl). The tokens follow the docs
+   site: warm paper and ink blue in light, warm dark and pale ink in dark.
+   The layout is flex: each frame with a class below lays out its children
+   with no pack or grid. The spacing is a multiple of 4 px, and the type
+   has five sizes: 10, 11, 12, 13, and 20 px.
+
+   The two :root blocks are the only place of the colors. main.tcl reads
+   them for the canvas charts, and adds one of them again as a forced
+   scheme when the theme button selects Light or Dark. */
+:root {
+  --bg: #f8f4ea;
+  --fg: #2a2721;
+  --muted: #6b6559;
+  --faint: #a39a86;
+  --accent: #1f3a6e;
+  --accent-hover: #152a52;
+  --accent-fg: #f8f4ea;
+  --accent-soft: #e2e6ee;
+  --border: #e2dacb;
+  --border-strong: #cbc1ac;
+  --field-bg: #fbf8f1;
+  --focus-ring: #4a6aa8;
+  --tip-bg: #2a2721;
+  --tip-fg: #f8f4ea;
+  --shadow: rgba(42, 39, 33, 0.18);
+  --chrome: #efe9da;
+  --card: #fbf8f1;
+  --side: #f2ecdf;
+  --sel: #e2e6ee;
+  --hover: #efe9da;
+  --track: #e9e2d2;
+  --grid: #e7e0d0;
+  --cursor: #a32a1f;
+  --text: #2a2721;
+  --ok: #2e6b4f;
+  --ok-soft: #dcebdf;
+  --warn: #8a4600;
+  --warn-soft: #f6e6c8;
+  --bad: #a32a1f;
+  --bad-soft: #f5ddd5;
+  --run: #1f3a6e;
+  --run-soft: #e2e6ee;
+  --block: #6a4b8c;
+  --block-soft: #ebe3f2;
+  --idle: #a39a86;
+  --s1: #1f3a6e;
+  --s1-soft: #dfe4ee;
+  --s2: #b0702a;
+  --s2-soft: #f3e3cd;
+  --s3: #2e7d6b;
+  --s3-soft: #d9ebe5;
+  --s4: #8a5a9e;
+  --s4-soft: #ece0f1;
+  --s5: #c0563f;
+  --s5-soft: #f4dcd5;
+  --s6: #6b7f99;
+  --s6-soft: #e1e6ec;
+  --s7: #b8ae99;
+  --s7-soft: #ece6d9;
+  --scrim: rgba(42, 39, 33, 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1915;
+    --fg: #e4ddcd;
+    --muted: #9d9687;
+    --faint: #6b6558;
+    --accent: #a9c1ee;
+    --accent-hover: #c9d8f5;
+    --accent-fg: #14161b;
+    --accent-soft: #252e40;
+    --border: #332f28;
+    --border-strong: #555046;
+    --field-bg: #23211b;
+    --focus-ring: #a9c1ee;
+    --tip-bg: #ece6d8;
+    --tip-fg: #1a1915;
+    --shadow: rgba(0, 0, 0, 0.55);
+    --chrome: #23211b;
+    --card: #201e19;
+    --side: #161511;
+    --sel: #252e40;
+    --hover: #26241e;
+    --track: #2d2a23;
+    --grid: #2a2721;
+    --cursor: #f08a78;
+    --text: #e4ddcd;
+    --ok: #7fc29b;
+    --ok-soft: #1d3327;
+    --warn: #f0b867;
+    --warn-soft: #3a2c15;
+    --bad: #f08a78;
+    --bad-soft: #3d1f19;
+    --run: #a9c1ee;
+    --run-soft: #252e40;
+    --block: #c3a6e0;
+    --block-soft: #2f2639;
+    --idle: #6b6558;
+    --s1: #a9c1ee;
+    --s1-soft: #26304a;
+    --s2: #e0a868;
+    --s2-soft: #3b2d1b;
+    --s3: #6cc2ad;
+    --s3-soft: #1b3530;
+    --s4: #c8a2dc;
+    --s4-soft: #33263b;
+    --s5: #ee8f78;
+    --s5-soft: #3d241e;
+    --s6: #9fb0c8;
+    --s6-soft: #2a3038;
+    --s7: #6b6558;
+    --s7-soft: #2a2721;
+    --scrim: rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* ---- the base ---- */
+Frame, Label { background-color: transparent; }
+Frame.app { display: flex; flex-direction: column; background-color: var(--bg); }
+Label { color: var(--fg); font-family: Inter; font-size: 12px; }
+Label.grow, Frame.grow { flex: 1; }
+Frame.row { display: flex; align-items: center; gap: 8px; }
+Frame.col { display: flex; flex-direction: column; gap: 2px; }
+Frame.chips { display: flex; gap: 4px; align-items: center; }
+Canvas { background-color: transparent; }
+
+/* The type scale. */
+Label.h1 { font-size: 20px; font-weight: bold; }
+Label.h2 { font-size: 13px; font-weight: bold; }
+Label.strong { font-size: 12px; font-weight: bold; }
+Label.muted { color: var(--muted); font-size: 12px; }
+Label.faint { color: var(--faint); font-size: 11px; }
+Label.section { color: var(--muted); font-size: 10px; font-weight: bold; }
+Label.mono { font-family: "JetBrains Mono"; font-size: 11px; }
+Label.mono.muted { color: var(--muted); }
+Label.num { font-family: "JetBrains Mono"; font-size: 11px; text-align: right; }
+Label.big { font-family: "JetBrains Mono"; font-size: 15px; font-weight: bold; }
+Label.key { font-family: "JetBrains Mono"; font-size: 10px; color: var(--muted); border: 1px solid var(--border-strong); border-radius: 4px; padding: 0 4px; background-color: var(--card); }
+
+/* ---- the toolbar ---- */
+Frame.toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background-color: var(--chrome); border-width: 0 0 1px 0; border-color: var(--border); }
+Label.logo { background-color: var(--accent); color: var(--accent-fg); font-family: "JetBrains Mono"; font-weight: bold; font-size: 12px; border-radius: 6px; padding: 4px 6px; }
+Label.app-title { font-size: 13px; font-weight: bold; }
+Button { font-family: Inter; font-size: 12px; background-color: var(--card); border-color: var(--border-strong); padding: 4px 10px; }
+Button:hover { background-color: var(--hover); border-color: var(--accent); }
+Button:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+Button.search { color: var(--muted); padding: 5px 12px; border-radius: 999px; min-width: 280px; text-align: left; }
+Button.icon { padding: 4px 8px; min-width: 28px; }
+Button.primary { color: var(--accent-fg); background-color: var(--accent); border-color: var(--accent); }
+Button.primary:hover { background-color: var(--accent-hover); border-color: var(--accent-hover); }
+Button.ghost { background-color: transparent; border-color: transparent; color: var(--muted); }
+Button.ghost:hover { background-color: var(--hover); color: var(--fg); border-color: var(--border); }
+Button.paused { color: var(--warn); border-color: var(--warn); background-color: var(--warn-soft); }
+Menubutton { font-family: Inter; font-size: 12px; }
+
+/* The status pill: a shape and a word with each color. */
+Label.pill { font-size: 11px; font-weight: bold; border-radius: 9px; padding: 2px 8px; color: var(--muted); background-color: var(--track); }
+Label.pill.live { color: var(--ok); background-color: var(--ok-soft); }
+Label.pill.paused { color: var(--warn); background-color: var(--warn-soft); }
+Label.pill.disconnected { color: var(--bad); background-color: var(--bad-soft); }
+Label.pill.busy, Label.pill.run { color: var(--run); background-color: var(--run-soft); }
+Label.pill.wait { color: var(--block); background-color: var(--block-soft); }
+Label.pill.warn { color: var(--warn); background-color: var(--warn-soft); }
+Label.pill.info { color: var(--muted); background-color: var(--track); }
+Label.pill.error, Label.pill.denied { color: var(--bad); background-color: var(--bad-soft); }
+
+/* ---- the summary tiles ---- */
+Frame.summary { flex-shrink: 0; display: flex; gap: 8px; padding: 12px 16px 4px 16px; }
+Frame.tile { display: flex; flex-direction: column; gap: 0px; padding: 6px 12px; flex: 1 1 0; min-width: 120px; background-color: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+Frame.tile:hover { border-color: var(--border-strong); }
+
+/* ---- the body: the views, the main pane, and the detail pane ---- */
+Frame.body { display: flex; flex: 1 1 0; padding: 8px 16px 0 16px; gap: 12px; }
+Frame.nav { display: flex; flex-direction: column; gap: 2px; width: 172px; flex-shrink: 0; }
+Frame.nav.compact { width: 52px; }
+Frame.navitem { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; }
+Frame.navitem:hover { background-color: var(--hover); }
+Frame.navitem.selected { background-color: var(--sel); }
+Frame.navitem.selected > Label.navname { color: var(--accent); font-weight: bold; }
+Label.navglyph { font-family: "JetBrains Mono"; font-size: 12px; color: var(--muted); min-width: 16px; }
+Label.navname { font-size: 12px; }
+Label.count { font-family: "JetBrains Mono"; font-size: 10px; color: var(--muted); background-color: var(--track); border-radius: 7px; padding: 0 6px; }
+Frame.navfoot { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-width: 1px 0 0 0; border-color: var(--border); }
+Frame.nav > .grow { flex: 1; }
+
+TPanedwindow { background-color: var(--bg); }
+TPanedwindow.grow { flex: 1 1 0; }
+TPanedwindow::sash { background-color: var(--border); }
+TPanedwindow::sash-active { background-color: var(--accent); }
+Frame.main { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 0 0; background-color: var(--bg); }
+Frame.side { padding: 0 0 0 12px; background-color: var(--bg); }
+Frame.crumbs { display: flex; align-items: center; gap: 4px; min-height: 26px; flex-shrink: 0; }
+Frame.crumbs > Frame.row { flex-shrink: 0; gap: 2px; }
+Label.crumb { font-size: 12px; color: var(--muted); padding: 2px 6px; border-radius: 5px; }
+Label.crumb:hover { background-color: var(--hover); color: var(--fg); }
+Label.crumb.last { color: var(--fg); font-weight: bold; font-size: 14px; }
+Label.sep { color: var(--faint); font-size: 12px; }
+Frame.head { display: flex; align-items: center; gap: 12px; }
+Entry.filter { font-family: Inter; font-size: 12px; flex: 0 1 220px; min-width: 110px; background-color: var(--field-bg); border-color: var(--border-strong); }
+Frame.content { flex: 1 1 0; }
+Frame.screen { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; }
+
+/* A card: a box with a title row. */
+Frame.card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background-color: var(--card); border: 1px solid var(--border); border-radius: 8px; flex-shrink: 0; }
+Frame.card.grow { flex: 1 1 auto; }
+Frame.cards { display: flex; gap: 12px; flex-shrink: 0; }
+Frame.cards > Frame.card { flex: 1 1 0; }
+
+/* A list: a header row and rows. A focused list has a ring. */
+Frame.list { display: flex; flex-direction: column; background-color: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px; flex-shrink: 0; }
+Frame.list:focus { border-color: var(--focus-ring); outline: 2px solid var(--focus-ring); outline-offset: 0px; }
+Frame.list.grow { flex: 1 1 auto; min-height: 116px; }
+Frame.list > Frame, Frame.list > Label { flex-shrink: 0; }
+Frame.thead { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-width: 0 0 1px 0; border-color: var(--border); }
+Frame.thead > Label { color: var(--muted); font-size: 10px; font-weight: bold; }
+Frame.tr { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 5px; min-height: 24px; }
+Frame.tr:hover { background-color: var(--hover); }
+Frame.tr.selected { background-color: var(--sel); }
+Frame.tr.dim > Label { color: var(--faint); }
+Frame.tr.warnrow { background-color: var(--warn-soft); }
+Frame.tr.selected.warnrow { background-color: var(--sel); }
+
+/* The state of a node: a dot with a shape glyph next to it. */
+Label.state { font-family: "JetBrains Mono"; font-size: 11px; font-weight: bold; }
+Label.state.busy, Label.state.run { color: var(--run); }
+Label.state.idle { color: var(--idle); }
+Label.state.wait { color: var(--block); }
+Label.state.closed { color: var(--faint); }
+Label.state.open { color: var(--ok); }
+Label.state.denied { color: var(--bad); }
+Label.kind { font-family: "JetBrains Mono"; font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+Label.chip { font-family: "JetBrains Mono"; font-size: 10px; border: 1px solid var(--border-strong); border-radius: 4px; padding: 0 4px; background-color: var(--bg); }
+Label.chip.none { color: var(--faint); border-color: var(--border); }
+Label.chip.tls { color: var(--ok); border-color: var(--ok); }
+Label.chip.rule { color: var(--accent); border-color: var(--accent-soft); background-color: var(--accent-soft); }
+Label.chip.warn { color: var(--warn); border-color: var(--warn); background-color: var(--warn-soft); }
+Label.tier { font-family: "JetBrains Mono"; font-size: 10px; border-radius: 4px; padding: 0 4px; color: var(--muted); background-color: var(--track); }
+Label.tier.jit1 { color: var(--s3); background-color: var(--s3-soft); }
+Label.tier.jit2 { color: var(--s1); background-color: var(--s1-soft); }
+
+/* The legend of a chart. */
+Frame.legend { display: flex; flex-wrap: wrap; gap: 12px; }
+Frame.lg { display: flex; align-items: center; gap: 4px; }
+Frame.swatch { border-radius: 2px; }
+Frame.swatch.s1 { background-color: var(--s1); }
+Frame.swatch.s2 { background-color: var(--s2); }
+Frame.swatch.s3 { background-color: var(--s3); }
+Frame.swatch.s4 { background-color: var(--s4); }
+Frame.swatch.s5 { background-color: var(--s5); }
+Frame.swatch.s6 { background-color: var(--s6); }
+Frame.swatch.s7 { background-color: var(--s7); }
+
+/* The script of a proc, with the running line. */
+Text.source { font-family: "JetBrains Mono"; font-size: 11px; background-color: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 4px; }
+Text.headers { font-family: "JetBrains Mono"; font-size: 11px; background-color: var(--card); color: var(--fg); border: 0px solid var(--border); padding: 4px; }
+TNotebook { background-color: var(--bg); }
+Treeview { font-family: "JetBrains Mono"; font-size: 11px; background-color: var(--card); }
+
+/* The detail pane. */
+Frame.panehead { display: flex; align-items: center; gap: 8px; }
+Frame.stats { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+Frame.stat { display: flex; flex-direction: column; gap: 0px; padding: 6px 10px; flex: 1 1 72px; background-color: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+Label.statv { font-family: "JetBrains Mono"; font-size: 13px; font-weight: bold; }
+
+/* ---- the timeline and the log ---- */
+Frame.timeline { display: flex; flex-direction: column; gap: 4px; padding: 8px 16px 10px 16px; margin: 8px 0 0 0; background-color: var(--chrome); border-width: 1px 0 0 0; border-color: var(--border); flex-shrink: 0; }
+Frame.timeline.paused { border-color: var(--warn); }
+Frame.logrow { display: flex; align-items: center; gap: 8px; padding: 1px 4px; border-radius: 4px; }
+Frame.logrow.future > Label { color: var(--faint); }
+Label.loglevel { font-family: "JetBrains Mono"; font-size: 10px; font-weight: bold; min-width: 40px; }
+Label.loglevel.warn { color: var(--warn); }
+Label.loglevel.info { color: var(--muted); }
+Label.loglevel.error { color: var(--bad); }
+
+/* ---- the palette ---- */
+Frame.scrim { background-color: var(--scrim); }
+Frame.palette { display: flex; flex-direction: column; gap: 0px; width: 560px; background-color: var(--card); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 12px 40px var(--shadow); padding: 0; }
+Frame.palhead { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-width: 0 0 1px 0; border-color: var(--border); }
+Entry.palentry { font-family: Inter; font-size: 14px; border-width: 0; background-color: var(--card); outline: 0px solid transparent; }
+Entry.palentry:focus { outline: 0px solid transparent; }
+Frame.palitems { padding: 6px; }
+Frame.pitem { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; }
+Frame.pitem:hover { background-color: var(--hover); }
+Frame.pitem.selected { background-color: var(--accent); }
+Frame.pitem.selected > Label { color: var(--accent-fg); }
+Frame.pitem.selected > Label.pkind { color: var(--accent-fg); border-color: var(--accent-fg); }
+Label.pkind { font-family: "JetBrains Mono"; font-size: 10px; color: var(--muted); border: 1px solid var(--border-strong); border-radius: 4px; padding: 0 4px; min-width: 52px; }
+Label.pname { font-family: "JetBrains Mono"; font-size: 12px; }
+Frame.palfoot { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-width: 1px 0 0 0; border-color: var(--border); }
+
+/* ---- the designed states ---- */
+Frame.empty { background-color: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1 1 auto; padding: 24px; border: 1px dashed var(--border-strong); border-radius: 10px; }
+Label.emptyglyph { font-size: 20px; color: var(--faint); }
+Frame.banner { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; width: 420px; background-color: var(--card); border: 1px solid var(--bad); border-radius: 12px; box-shadow: 0 12px 40px var(--shadow); }
+
+/* The tokens that main.tcl reads for the canvas charts. */
+Label.tok { color: var(--fg); }
