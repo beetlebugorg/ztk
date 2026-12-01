@@ -2,7 +2,7 @@
 
 ## v1.0.0-beta.6 (2026-12-01)
 
-The device APIs of a phone, a shell with a window, HEIC and SVG images, and a safer start on Windows. ztk uses ztcl v1.0.0-beta.6.
+The device APIs of a phone, a shell with a window, HEIC and SVG images, and a safer start on Windows. ztk uses ztcl v1.0.0-beta.6 with two later fixes: a Debug build is fast again, and `ztcl build` with no arguments builds the project of the folder.
 
 - **The `ztk` program:** `ztk` with no script on a terminal opens a window and the shell of ztcl. `ztk runtime install` and `ztk runtime update` accept `--yes`.
 - **Device APIs:** `ztcl::device`, `ztcl::location`, `ztcl::motion`, and `ztcl::audio` have a host on iOS, macOS, and Android. The device host also gives the network state, the battery, and the haptics.
