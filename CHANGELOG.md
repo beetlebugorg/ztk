@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.0.0-beta.6 (2026-12-01)
+
+The device APIs of a phone, a shell with a window, HEIC and SVG images, and a safer start on Windows. ztk uses ztcl v1.0.0-beta.6.
+
+- **The `ztk` program:** `ztk` with no script on a terminal opens a window and the shell of ztcl. `ztk runtime install` and `ztk runtime update` accept `--yes`.
+- **Device APIs:** `ztcl::device`, `ztcl::location`, `ztcl::motion`, and `ztcl::audio` have a host on iOS, macOS, and Android. The device host also gives the network state, the battery, and the haptics.
+- **WebAssembly apps:** `ztk::wasm::run` gives a module each family of the package `ztcl:device` that the module imports and that the app has the capability of.
+- **Images:** `image create photo` reads HEIC photos with the decoder of the system on macOS, iOS, and Android 11 and later, and with WIC on Windows. A build with `-Dheif` adds a decoder where the system has none; it is off by default. A new SVG format reads the subset of SVG that icons use.
+- **Translations:** the texts of the dialogs come from `msgcat` in the namespace `::tk`, as in Tk, so an app translates them with `mcset`.
+- **Windows:** ztk loads each DLL of the system from the folder of the system. Update from an earlier beta.
+- **iOS:** an app copies its last lines to the console before it exits. A game keeps its state through a turn of the phone.
+- **Docs and site:** a new home page with a switch between ztcl and ztk, a button for the color theme, a page for each debugging tool with worked examples, and the page Translations. The demos of Tablelist run on Tcl 8.6 and 9.1 in the tests of known apps.
+
+Not in this release: `ztk init`, `ztk run`, `ztk dev`, `ztk top`, CSS grid, a build of aarch64-windows, and tests on a real phone.
+
 ## v1.0.0-beta.5 (2026-11-30)
 
 Signed runtimes that `ztk` downloads, flex layout, a full set of Linux desktop features, more native screens on phones, and JPEG and WebP. ztk uses ztcl v1.0.0-beta.5.
