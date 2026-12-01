@@ -18,7 +18,7 @@ command label {
     }
     returns {PATHNAME.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
-    see {button message ttk::label {label configure}}
+    see {button {label configure}}
     example {
         label .name -text Name
         .name cget -text
