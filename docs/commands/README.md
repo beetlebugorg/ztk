@@ -2,7 +2,7 @@
 
 ztk has the commands of Tk, and the commands below. Each one has a page of reference: the synopsis, the arguments, the result, the errors, and the platforms where it works.
 
-## Each platform
+## All platforms
 
 These commands exist on each backend. The table Platforms of each page gives the parts that work.
 
