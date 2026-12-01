@@ -6,9 +6,9 @@ ztk has no release yet. The first release needs a `build.zig` on `main`.
 
 | Tag | GitHub release | Homebrew tap |
 |---|---|---|
-| `vX.Y.Z` | Release | Updated |
-| `vX.Y.Z-beta` | Prerelease | Updated |
-| `vX.Y.Z-alpha` | Prerelease | Updated |
+| `vX.Y.Z` | Release, marked as the latest | Updated |
+| `vX.Y.Z-beta` | Release, marked as the latest | Updated |
+| `vX.Y.Z-alpha` | Release, marked as the latest | Updated |
 
 ## Steps
 
