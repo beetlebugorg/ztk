@@ -37,6 +37,7 @@ const usage =
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
+    \\  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
     \\  --cpu                    use the CPU renderer on Wayland
     \\  --exit-after-frames N    exit with status 0 after N frames
     \\  --screenshot FILE.png    with --headless: write the last frame at the exit
@@ -215,6 +216,58 @@ fn serveMcp(io: Io, it: *ztcl.Interp, app: *ztk.App, out: *Io.Writer) !void {
     }
 }
 
+/// What the MCP client of `--mcp-window` (Claude Code in `ztk code
+/// claude`) learns of the window at the start.
+const mcp_window_instructions =
+    \\This server is a live ztk window on the screen of the person, empty at the start. Build the user interface that the person asks for in it: run Tcl and Tk code with tcl_eval (widgets, pack, grid, bindings, ttk and the styles of ztk); what it makes stays in the window until it closes, and the person sees each change at once. Look at the result with ui_snapshot and ui_tree, explain a layout with ui_explain and ui_geometry, and try the app with ui_click and ui_type. Keep the code that you run in a file of the project too, so the person can run the app again with `ztk FILE`.
+;
+
+/// The MCP server of `--mcp-window`: the same calls as `serveMcp`, with
+/// the window live. Between the lines of stdin the event loop runs, so
+/// the window draws and its callbacks run while the client thinks; a
+/// line runs when it is whole. Ends at the end of stdin, or when the
+/// window closes.
+fn serveMcpLive(it: *ztcl.Interp, app: *ztk.App, out: *Io.Writer) !void {
+    if (comptime @import("builtin").os.tag == .windows) return error.NotOnWindowsYet;
+    _ = it.eval("ztk::debug trace start") catch {};
+    var buf: std.ArrayList(u8) = .empty;
+    defer buf.deinit(std.heap.smp_allocator);
+    var chunk: [65536]u8 = undefined;
+    while (app.root != null) {
+        var n_events: usize = 0;
+        while (n_events < 64 and try app.doOneEvent(false)) n_events += 1;
+        if (app.root == null) return;
+        var fds = [_]std.posix.pollfd{.{ .fd = 0, .events = std.posix.POLL.IN, .revents = 0 }};
+        if (try std.posix.poll(&fds, 16) == 0) continue;
+        const n = std.posix.read(0, &chunk) catch return;
+        if (n == 0) return;
+        try buf.appendSlice(std.heap.smp_allocator, chunk[0..n]);
+        if (buf.items.len > 64 << 20) return error.LineTooLong;
+        while (std.mem.indexOfScalar(u8, buf.items, '\n')) |nl| {
+            const line = std.mem.trimEnd(u8, buf.items[0..nl], "\r");
+            if (line.len > 0) {
+                const call = try ztcl.value.newList(it.alloc(), &.{ .{ .str = "::ztk::priv::dbg::mcp" }, .{ .str = try it.alloc().dupe(u8, line) } });
+                if (it.eval(try it.str(call))) |answer| {
+                    const text = try it.str(answer);
+                    if (text.len > 0) {
+                        try out.writeAll(text);
+                        try out.writeAll("\n");
+                        try out.flush();
+                    }
+                } else |e| {
+                    const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
+                    std.debug.print("ztk: --mcp-window: {s}\n", .{msg});
+                }
+            }
+            const rest = buf.items.len - nl - 1;
+            std.mem.copyForwards(u8, buf.items[0..rest], buf.items[nl + 1 ..]);
+            buf.shrinkRetainingCapacity(rest);
+            _ = app.maybeCompact();
+            if (app.root == null) return;
+        }
+    }
+}
+
 pub const panic = std.debug.FullPanic(onPanic);
 
 fn onPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
@@ -351,6 +404,7 @@ fn mainHost(init: std.process.Init) !void {
 
     var headless = false;
     var mcp = false;
+    var mcp_window = false;
     var dark = false;
     var windowing: ?[]const u8 = null;
     // The file commands and the file channels (open, read, puts to a file)
@@ -434,6 +488,9 @@ fn mainHost(init: std.process.Init) !void {
             device = args[i];
         } else if (std.mem.eql(u8, a, "--mcp")) {
             mcp = true;
+        } else if (std.mem.eql(u8, a, "--mcp-window") and script == null) {
+            mcp = true;
+            mcp_window = true;
         } else if (std.mem.eql(u8, a, "--ios")) {
             ios_sim = true;
         } else if (std.mem.eql(u8, a, "--yes") and (ios_sim or android)) {
@@ -572,7 +629,7 @@ fn mainHost(init: std.process.Init) !void {
         allow_bits = app.allow;
         root_dir = app.root;
     }
-    if (mcp) headless = true;
+    if (mcp and !mcp_window) headless = true;
     // ZTK_HEADLESS=1 is the headless switch of a bundled app, which reads
     // no flag. It works for each run of ztk.
     if (init.environ_map.get("ZTK_HEADLESS")) |v| {
@@ -581,14 +638,14 @@ fn mainHost(init: std.process.Init) !void {
     // No script on a terminal: an empty window and the shell.
     if (script == null and !mcp and !harness and own_app == null and in_bundle == null and
         ztcl.shell_term.interactive(io, init.environ_map.get("TERM"))) shell_mode = true;
-    const path = script orelse if (shell_mode) "" else {
+    const path = script orelse if (shell_mode or mcp_window) "" else {
         try err.writeAll(usage);
         err.flush() catch {};
         std.process.exit(2);
     };
     // An app from a URL is the code of a stranger. It gets no capability
     // and no folder, and the module runs in the sandbox of wasmapp.zig.
-    const from_url = !shell_mode and own_app == null and in_bundle == null and ztk.wasmapp.isUrl(path);
+    const from_url = !shell_mode and !mcp_window and own_app == null and in_bundle == null and ztk.wasmapp.isUrl(path);
     if (from_url) {
         if (grant_given) fail(err, "ztk: an app from a URL runs with no capability: --allow and --root do not apply\n", .{});
         const url = try ztk.wasmapp.rawUrl(arena, path);
@@ -611,7 +668,7 @@ fn mainHost(init: std.process.Init) !void {
     // lines of the stack.
     if (@import("builtin").mode != .debug) ztk.crash.install(ztk.version, path);
     // The script of an app comes from its mount through `source`.
-    const text = if (shell_mode)
+    const text = if (shell_mode or (mcp_window and script == null))
         ""
     else if (harness)
         claude_script
@@ -619,7 +676,7 @@ fn mainHost(init: std.process.Init) !void {
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
     else if (from_url)
         ztk.wasmapp.launch_remote
-    else if (!shell_mode and ztk.wasmapp.isModule(path))
+    else if (!shell_mode and path.len > 0 and ztk.wasmapp.isModule(path))
         // A WebAssembly app: the module is the app, with the interface tk.
         ztk.wasmapp.launch_script
     else
@@ -657,6 +714,9 @@ fn mainHost(init: std.process.Init) !void {
             it.setVar(name, .{ .str = e.value_ptr.* }) catch {};
         }
     }
+    // `info nameofexecutable` gives the path of this program, as in wish;
+    // `ztk code claude` starts its window with it.
+    it.exe_name = std.process.executablePathAlloc(io, arena) catch "";
     if (harness) try setupClaude(&it, arena, init.environ_map);
     // With `thread`, `thread::create -isolation process` starts this
     // program as the child (`--iso-fd`).
@@ -698,7 +758,7 @@ fn mainHost(init: std.process.Init) !void {
         head = try ztk.headless.Headless.init(init.gpa);
         // A thread works in real time, as the program of the harness of
         // `ztk code claude` does, so the timers follow the real clock.
-        if (thread_on or shell_mode) head.?.real_clock = true;
+        if (thread_on or shell_mode or mcp_window) head.?.real_clock = true;
         platform = head.?.platform();
     } else if (ztk.uikit_enabled) {
         const ui = ztk.uikit.UIKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
@@ -764,7 +824,7 @@ fn mainHost(init: std.process.Init) !void {
     };
 
     // The folder of the script is the root of `ztk::style load`.
-    const style_root = if (shell_mode) "." else std.fs.path.dirname(path) orelse ".";
+    const style_root = if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
     const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
     loadEmojiFont(io, app, init.environ_map.get("ZTK_EMOJI_FONT"));
     // On Linux with a window, a family name of a script selects an
@@ -820,6 +880,12 @@ fn mainHost(init: std.process.Init) !void {
                 err.print("ztk: the shell: {s}\n", .{@errorName(e)}) catch {};
                 status = 1;
             };
+        } else if (mcp_window) {
+            try it.setVar("::ztk::priv::dbg::instructions", .{ .str = mcp_window_instructions });
+            serveMcpLive(&it, app, out) catch |e| {
+                err.print("ztk: --mcp-window: {s}\n", .{@errorName(e)}) catch {};
+                status = 1;
+            };
         } else if (mcp) {
             serveMcp(io, &it, app, out) catch |e| {
                 err.print("ztk: --mcp: {s}\n", .{@errorName(e)}) catch {};
@@ -845,7 +911,7 @@ fn mainHost(init: std.process.Init) !void {
     // the image of the window. The screenshot reads that image, so the
     // draws stop first: a copy during a draw has a part of the old image.
     if (screenshot != null) app.stopRenders();
-    if (own_app == null and !shell_mode) try err.print("frames: {d}\n", .{app.frames});
+    if (own_app == null and !shell_mode and !mcp_window) try err.print("frames: {d}\n", .{app.frames});
     if (want_stats) {
         app.stats.report(err) catch {};
         const rt = app.render;

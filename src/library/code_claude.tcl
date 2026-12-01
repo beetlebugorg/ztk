@@ -141,6 +141,10 @@ proc ::ztk::claude::took {r} {
     if {$changed} show
     if {$status in {running starting}} {
         ::ztcl::code::claude::take $h ::ztk::claude::took
+    } elseif {[dict exists $h mcp_file] && [dict get $h mcp_file] ne ""} {
+        # Claude Code ended: the MCP file of the session goes now, and
+        # the window keeps its output until it closes.
+        catch {file delete [dict get $h mcp_file]}
     }
 }
 
@@ -218,6 +222,30 @@ proc ::ztk::claude::main {args} {
     update idletasks
     set size [.term size]
     set state [::ztcl::code::claude::panelNew]
+    # The window where Claude Code builds: a second ztk, `ztk
+    # --mcp-window`, that Claude Code starts as an MCP server and talks to
+    # on stdin and stdout. It has the tools of ztk::debug (tcl_eval,
+    # ui_tree, ui_snapshot, ui_click, ...), so Claude Code makes widgets
+    # in it and looks at them, and the user sees them live. Its file
+    # commands stay in the project folder (--root). `-window 0` leaves it
+    # out; the level vm has none yet, as a guest cannot start a program
+    # of the host.
+    set window 1
+    set rest {}
+    for {set i 0} {$i < [llength $args]} {incr i} {
+        set w [lindex $args $i]
+        if {$w eq "--"} {lappend rest {*}[lrange $args $i end]; break}
+        if {$w eq "-window" && $i + 1 < [llength $args]} {
+            set window [expr {!![lindex $args [incr i]]}]
+            continue
+        }
+        if {$w eq "-isolation" && [lindex $args $i+1] eq "vm"} {set window 0}
+        lappend rest $w
+    }
+    set args $rest
+    if {$window} {
+        set args [linsert $args 0 -mcp-server [list window [info nameofexecutable] [list --mcp-window --root [pwd]]]]
+    }
     if {[catch {::ztcl::code::claude::start -size $size {*}$args} r]} {
         .term write "\x1b\[31mztk code claude: $r\x1b\[0m\r\n"
         .status configure -text "error: $r"
