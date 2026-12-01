@@ -4,6 +4,15 @@ Build an app that runs the plugins of other people with no trust in their code. 
 
 This page shows a prototype: a text tool with six demo plugins. Two plugins do useful work, and four plugins try to do harm. The window has a sidebar of the plugins, a card for each run, and an inspector with the capabilities and the limits of a plugin. The stylesheet `app.css` lays it out with `display: flex` and gives the colors of the light and the dark scheme.
 
+Run it from its folder. The example needs `thread`, `meter`, and `event`, and the folder is the root folder of the file commands:
+
+```sh
+cd examples/usecases/plugin-host
+ztk --allow thread,meter,event --root . app.tcl
+```
+
+The file `ztcl.project` of the folder lists these capabilities.
+
 <!-- figure: usecase-plugin-host | The Plugin Host window: a sidebar of six plugins with a status dot each, a card for each run with its status and its compute units, and an inspector with the capabilities and the meters of the limits of the plugin Smart Reflow | The Plugin Host after a run of each plugin. The inspector shows the plugin that met its compute limit. -->
 
 ## What the plugins do

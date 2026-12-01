@@ -751,7 +751,7 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
             'A' => if (is_key) try appendQuoted(gpa, &out, ev.text) else try out.appendSlice(gpa, "??"),
             's' => if (has_state) try out.print(gpa, "{d}", .{@as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
             't' => if (has_state) try out.print(gpa, "{d}", .{ev.time_ms}) else try out.appendSlice(gpa, "??"),
-            'T' => try out.print(gpa, "{d}", .{@intFromEnum(ev.type)}),
+            'T' => try out.print(gpa, "{d}", .{@backingInt(ev.type)}),
             'h' => if (ev.type == .configure) try out.print(gpa, "{d}", .{ev.height}) else try out.appendSlice(gpa, "??"),
             'w' => if (ev.type == .configure) try out.print(gpa, "{d}", .{ev.width}) else try out.appendSlice(gpa, "??"),
             '#' => try out.print(gpa, "{d}", .{ev.serial}),

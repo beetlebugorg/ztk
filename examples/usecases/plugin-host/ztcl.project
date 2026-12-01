@@ -1,0 +1,12 @@
+# The project of the example Plugin Host (docs/usecases/plugins.md).
+# Run it from this folder:
+#   ztk --allow thread,meter,event --root . app.tcl
+format   1
+kind     app
+name     plugin-host
+version  0.1.0
+tcl      9.1
+main     app.tcl
+files    {app.css plugins}
+data     {notes.txt}
+allow    {file channels clock thread meter event}
