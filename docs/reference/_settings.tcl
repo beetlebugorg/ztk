@@ -11,7 +11,7 @@ setting prefix reference/
 # The first link of the breadcrumb.
 setting index widgets/
 setting index_label Widgets
-setting areas widgets
+setting areas {widgets games}
 # The checks run each example with `ztk --headless`, and `exit` ends the
 # event loop after the examples.
 setting flags --headless
