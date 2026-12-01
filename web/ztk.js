@@ -373,6 +373,8 @@ export async function start(firstCanvas, options = {}) {
   dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   document.addEventListener("themechange", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   reduce.addEventListener("change", () => ex.ztk_reduce_motion(reduce.matches), { signal });
+  // A hidden page pauses the loop of ztk::game, as an app in the background does.
+  document.addEventListener("visibilitychange", () => ex.ztk_visible?.(!document.hidden), { signal });
 
   // Puts a string (as UTF-8) or a Uint8Array into the memory of the module for f.
   const withBytes = (text, f) => {

@@ -88,6 +88,19 @@ pub const Top = struct {
     atlas_seen: u32 = atlas_mod.Atlas.seen_none,
 };
 
+/// The calls of the core into `ztk::game` (`game/game.zig`).
+pub const GameHooks = struct {
+    /// A frame of a toplevel at the time of the backend, before its draw.
+    frame: *const fn (app: *App, top: *Widget, time_us: i64) void,
+    /// A toplevel got or lost the focus.
+    focus: *const fn (app: *App, top: *Widget, focused: bool) void,
+    /// A step of the life of the app, such as `background`.
+    lifecycle: *const fn (app: *App, state: event.Lifecycle) void,
+    /// An event that `bind.deliver` gives to a widget, before its bindings.
+    see: *const fn (app: *App, ev: *const bind.WidgetEvent) void,
+    deinit: *const fn (app: *App) void,
+};
+
 pub const App = struct {
     gpa: std.mem.Allocator,
     it: *ztcl.Interp,
@@ -220,6 +233,11 @@ pub const App = struct {
     /// Runs an event of a native view: set by `native/command.zig` when
     /// the backend has native views, so the core imports no command file.
     on_native: ?*const fn (app: *App, handle: u32, kind: event.NativeEvent) void = null,
+    /// The hooks of `ztk::game`: set by `game/game.zig` at the first call
+    /// of the command, so the core imports no command file.
+    game: ?*const GameHooks = null,
+    /// The state of `ztk::game`, owned by `game/game.zig`.
+    game_ctx: ?*anyopaque = null,
     /// The namespace of the native views, `ios` or `android`: set by
     /// `native/command.zig`. Empty with no native views.
     native_ns: []const u8 = "",
@@ -515,6 +533,7 @@ pub const App = struct {
         app.virtual_events.deinit(app.gpa);
         app.text_input.deinit(app.gpa);
         app.trays.deinit(app);
+        if (app.game) |g| g.deinit(app);
         app.hotkeys.deinit(app);
         app.dnd.deinit(app);
         while (app.handles) |h| {
@@ -1296,11 +1315,19 @@ pub const App = struct {
                 @import("titlebar.zig").sync(app, top);
             },
             .close => app.closeTop(top),
-            .frame => {
+            .frame => |fr| {
                 if (app.topOf(top)) |d| d.frame_requested = false else app.frame_requested = false;
+                // The steps of the game loop run before the frame, so the frame shows them.
+                if (app.game) |g| {
+                    g.frame(app, top, fr.time_us);
+                    if (!top.alive()) return;
+                }
                 _ = app.frame(top) catch |e| app.frameError(e);
             },
-            .focus => |f| focus_mod.windowFocus(app, top, f.focused),
+            .focus => |f| {
+                if (app.game) |g| g.focus(app, top, f.focused);
+                if (top.alive()) focus_mod.windowFocus(app, top, f.focused);
+            },
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {
                 // An in-app drag sees the event first (dnd.zig).
@@ -1342,6 +1369,7 @@ pub const App = struct {
     /// A step of the life of a mobile app: a virtual event on `.`, and a
     /// full draw of each window when the system gives a new surface.
     pub fn lifecycle(app: *App, state: event.Lifecycle) void {
+        if (app.game) |g| g.lifecycle(app, state);
         const name: ?[]const u8 = switch (state) {
             .foreground => "AppForeground",
             .background => "AppBackground",

@@ -156,6 +156,10 @@ test {
     _ = @import("tests/sysclip.zig");
     _ = @import("tests/ime.zig");
     _ = @import("tests/mobile.zig");
+    _ = @import("game/game.zig");
+    _ = @import("game/input.zig");
+    _ = @import("game/store.zig");
+    _ = @import("game/game_tests.zig");
     _ = @import("tests/gesture.zig");
     _ = @import("tests/phone.zig");
     _ = @import("tests/appearance.zig");

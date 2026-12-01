@@ -843,6 +843,8 @@ pub fn tagsOf(w: *const Widget, buf: *[4][]const u8) []const []const u8 {
 /// Runs the bindings of an event for each tag of the widget.
 pub fn deliver(app: *App, ev: *const WidgetEvent) void {
     if (app.closing) return;
+    // The actions of `ztk::game` see each key and pointer event first.
+    if (app.game) |g| g.see(app, ev);
     app.enter();
     defer app.leave();
     const w = ev.widget;
