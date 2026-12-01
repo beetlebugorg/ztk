@@ -207,3 +207,21 @@ for page in "$root"/docs/widgets/*.md "$root"/docs/toys.md "$root"/docs/flex.md 
         done
     done
 done
+
+# The observe panel (ztk top) with the recorded snapshots of
+# tests/top/fixture.jsonl, as observe-VIEW-light.png and -dark.png.
+for view in overview frames; do
+    for scheme in light dark; do
+        flag=""
+        [ "$scheme" = dark ] && flag="--dark"
+        file="$out/observe-$view-$scheme.png"
+        if ! ZTK_NO_ANIMATION=1 timeout 60 "$ztk" --headless $flag --scale 2 \
+            --exit-after-frames 4 --screenshot "$file" top -fixture "$root/tests/top/fixture.jsonl" -freeze 60 -view "$view" >/dev/null 2>"$log" \
+            || grep -v -e '^frames: ' -e '^ztk: slow frame ' "$log" | grep -q .; then
+            echo "error: ztk top -view $view failed:" >&2
+            cat "$log" >&2
+            exit 1
+        fi
+        echo "wrote $file ($(wc -c <"$file") bytes)"
+    done
+done

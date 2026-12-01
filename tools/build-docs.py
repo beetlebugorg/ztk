@@ -170,6 +170,7 @@ PAGES = [
     ("docs/platforms/windows/limits.md", "platforms/windows/limits/", "Platforms/Windows", "Limits"),
     ("docs/agents.md", "agents/", "Tools", "For agents"),
     ("docs/debugging.md", "debugging/", "Tools", "Debugging"),
+    ("docs/observe.md", "observe/", "Tools", "Watch a running app"),
     ("docs/debug/visual-diff.md", "debugging/visual-diff/", "Tools", "Visual diffs"),
     ("docs/debug/input.md", "debugging/input/", "Tools", "Drive a window"),
     ("docs/debug/sources.md", "debugging/sources/", "Tools", "Option sources and geometry"),
