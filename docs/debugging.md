@@ -56,4 +56,4 @@ ztk: observe at /tmp/ztcl-501/observe-4242.sock
 | `frame` | The 50th and 99th percentile of the time of a frame over the last 256 frames, in microseconds |
 | `stages` | The same for each stage of a frame: `events`, `style`, `layout`, `paint`, `render` |
 
-`ztcl top --json PID` prints the snapshot with the section. The panel of ztk in a window, `ztk top`, follows.
+`ztcl top --json PID` prints the snapshot with the section. `ztk top PID` shows it in a window: see [Watch a running app](observe.md).
