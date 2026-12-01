@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
-# Checks the observe panel (ztk top) in ztk --headless with no service:
+# Checks the observe panel (ztk top) in ztk --headless:
 # the snapshots of tests/top/fixture.jsonl (recorded from a ztk app with
 # --observe) in each view and scheme, and hostile snapshots: bad JSON,
 # wrong types, numbers out of range, a line over the limit, and escape
@@ -28,7 +28,7 @@ done
 
 got=$("$ztk" --headless top -fixture "$fixture" -freeze 60 -check 1 2>/dev/null)
 case "$got" in
-    "labels "*" control 0") echo "ok: fixture: $got" ;;
+    "labels "*" control 0 samples 60") echo "ok: fixture: $got" ;;
     *) echo "FAIL: fixture: $got"; fail=1 ;;
 esac
 
@@ -46,8 +46,30 @@ h="$out/hostile.jsonl"
 for view in overview frames; do
     got=$("$ztk" --headless top -fixture "$h" -freeze 60 -view "$view" -check 1 2>/dev/null)
     case "$got" in
-        "labels "*" control 0") echo "ok: hostile $view: $got" ;;
+        "labels "*" control 0 samples 4") echo "ok: hostile $view: $got" ;;
         *) echo "FAIL: hostile $view: $got"; fail=1 ;;
     esac
 done
+
+# A fake service sends the hostile lines through the client of ztk top,
+# then a good snapshot. The panel keeps running and shows no control
+# character.
+if command -v python3 >/dev/null; then
+    # A short path: a socket path has at most about 100 bytes.
+    sockdir=$(mktemp -d /tmp/ztktop.XXXXXX)
+    sock="$sockdir/fake.sock"
+    python3 -I "$root/tests/top/fake-service.py" "$sock" 5 "$fixture" > "$out/fake.log" 2>&1 &
+    fake=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$sock" ] && break; sleep 0.2; done
+    got=$("$ztk" --headless top "$sock" -freeze 5 -check 1 2>/dev/null)
+    wait $fake || true
+    rm -rf "$sockdir"
+    case "$got" in
+        # Two lines of the five are snapshots: the wrong types and the good one.
+        "labels "*" control 0 samples 2") echo "ok: fake service: $got" ;;
+        *) echo "FAIL: fake service: $got"; cat "$out/fake.log"; fail=1 ;;
+    esac
+else
+    echo "SKIP: fake service: no python3"
+fi
 exit $fail
