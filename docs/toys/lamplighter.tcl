@@ -66,8 +66,8 @@ set levels {
         {Granary {{0 196 120} {120 150 240} {240 196 472}} {} {{180 120} {360 166}} {} {} {} {}}
     }}
     {"The Ford" {
-        {Bank {{0 196 110} {390 196 472}} {} {{60 166} {430 166}} {} {{140 190 196 120 110}} {} {{110 390}}}
-        {Shallows {{0 196 80} {420 196 472}} {{196 150 276}} {{236 120}} {} {{90 190 146 90 90} {300 190 356 -80 100}} {} {{80 420}}}
+        {Bank {{0 196 110} {340 196 472}} {} {{60 166} {410 166}} {} {{126 190 226 80 180}} {} {{110 340}}}
+        {Shallows {{0 196 80} {400 196 472}} {{196 150 276}} {{236 120}} {} {{90 190 166 70 150} {296 190 366 -60 150}} {} {{80 400}}}
         {"Far Bank" {{0 196 472}} {{160 160 230} {270 128 340}} {{300 98} {440 166}} {} {} {} {}}
     }}
     {"Bell Tower" {
@@ -77,7 +77,7 @@ set levels {
     }}
     {"Hilltop" {
         {Orchard {{0 196 130} {210 176 300} {380 196 472}} {} {{255 146} {430 166}} {{100 196}} {} {} {{130 210} {300 380}}}
-        {Ridge {{0 196 70} {410 196 472}} {} {{240 60}} {} {{80 186 160 100 120} {250 160 330 -110 140}} {{190 120 240}} {{70 410}}}
+        {Ridge {{0 196 70} {400 196 472}} {} {{250 84}} {} {{80 186 170 90 200} {250 160 340 -100 200}} {{180 120 270}} {{70 400}}}
         {Summit {{0 196 472}} {{110 166 180} {220 136 290} {330 106 400}} {{365 76} {150 136} {40 166}} {{40 196}} {} {} {}}
     }}
 }
@@ -385,6 +385,18 @@ proc floors {} {
     return $out
 }
 
+# The auto mode waits on a boat, and where the next step is over the
+# water with no floor under it.
+proc waits {} {
+    global h
+    if {$h(ride) >= 0} { return 1 }
+    set ax [expr {$h(x) + $h(face) * 9}]
+    foreach wt [data water] { lassign $wt x0 x1; if {$ax > $x0 && $ax < $x1} { set wet 1 } }
+    if {![info exists wet]} { return 0 }
+    foreach f [floors] { lassign $f x0 y x1; if {abs($h(y) + 7 - $y) < 0.01 && $ax > $x0 && $ax < $x1} { return 0 } }
+    return 1
+}
+
 proc tick {} {
     global g
     after 16 tick
@@ -402,6 +414,9 @@ proc step {} {
     # The auto mode: the hero walks the way it faces, and a jump is
     # always full.
     if {$g(auto)} { set hold(left) [expr {$h(face) < 0}]; set hold(right) [expr {$h(face) > 0}]; if {$h(ground) && $h(buffer) == 0} { set hold(jump) 0 } }
+    # On a boat, and at the edge of the water, the hero of the auto mode
+    # stops and waits for a tap.
+    if {$g(auto) && $h(ground) && $h(buffer) == 0 && [waits]} { set hold(left) 0; set hold(right) 0 }
     set c .nb.s$g(scene)
     # The night comes in about 100 seconds; each lamp holds it back.
     set g(dark) [expr {min(1.0, $g(dark) + 1.0 / 6000)}]
@@ -425,6 +440,7 @@ proc step {} {
     if {$h(buffer) > 0} { incr h(buffer) -1 }
     if {$h(ground)} { set h(coyote) 6 } elseif {$h(coyote) > 0} { incr h(coyote) -1 }
     if {$h(buffer) > 0 && $h(coyote) > 0} {
+        if {$g(auto)} { set h(vx) [expr {$h(face) * 2.7}] }
         set h(vy) -6.3; set h(buffer) 0; set h(coyote) 0; set h(ground) 0; set h(ride) -1
         set h(sx) 0.7; set h(sy) 1.35; sfx jump
         burst $h(x) [expr {$h(y) + 7}] 4 #c8b8e0
