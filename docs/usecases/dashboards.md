@@ -2,7 +2,18 @@
 
 Build a window for a job that you do each day: follow a log, sum a CSV file, watch a value. One script of a few hundred lines gives a native window with charts, tables, and filters.
 
-This page shows two prototypes. Each one is one script in this repository.
+This page shows two prototypes. Each one is one script in this repository. Run each one from its folder:
+
+```sh
+cd examples/usecases/log-dashboard
+ztk --headless --root . gen-log.tcl app.log -burst 2400
+ztk --root . app.tcl app.log
+
+cd examples/usecases/csv-window
+ztk csv-window.tcl sample/bank.csv
+```
+
+The file `ztcl.project` of each folder lists the capabilities of the example.
 
 ## A live log dashboard
 
