@@ -27,6 +27,7 @@ const ztk = @import("ztk");
 
 const usage =
     \\usage: ztk [flags] script.tcl [arguments]
+    \\       ztk [flags]                                         on a terminal: an empty window and the shell of ztcl, with Tk
     \\       ztk [flags] app.wasm                                a WebAssembly app with the interface tk
     \\       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
@@ -135,6 +136,43 @@ fn mapEmojiFont(io: Io, app: *ztk.App, path: []const u8) bool {
 fn write(ctx: ?*anyopaque, bytes: []const u8) void {
     const w: *Io.Writer = @ptrCast(@alignCast(ctx.?));
     w.writeAll(bytes) catch {};
+    // In the shell, the output of `puts` shows at once.
+    if (shell_mode) w.flush() catch {};
+}
+
+/// True when ztk runs the shell: no script, and a terminal.
+var shell_mode = false;
+
+/// The shell of ztcl with the window: the keys go to the line editor of
+/// the shell, and between them the event loop of ztk runs, so the window
+/// draws and its callbacks run while the prompt waits. Ends at Ctrl-D on
+/// an empty line, at `exit`, at the end of the input, or when the window
+/// closes.
+fn runShell(app: *ztk.App, it: *ztcl.Interp, io: Io, env: *const std.process.Environ.Map, out: *Io.Writer) !void {
+    var sh = ztcl.shell.Shell.init(std.heap.smp_allocator, it, .{
+        .io = io,
+        .home = env.get("HOME") orelse env.get("USERPROFILE"),
+        .no_color = env.get("NO_COLOR") != null,
+        .editor_cmd = env.get("VISUAL") orelse env.get("EDITOR"),
+    });
+    defer sh.deinit();
+    if (!sh.term.enableRaw()) return error.NoTerminal;
+    defer sh.term.restore();
+    try sh.begin();
+    defer sh.term.write("\x1b[?2004l\x1b[0 q");
+    var buf: [4096]u8 = undefined;
+    while (app.root != null) {
+        // The events that wait, with no block: the window stays live.
+        var n_events: usize = 0;
+        while (n_events < 64 and try app.doOneEvent(false)) n_events += 1;
+        out.flush() catch {};
+        if (app.root == null) break;
+        // A key, or 16 ms, a frame of 60 Hz.
+        const n = sh.term.read(&buf, if (sh.decoder.pending()) 30 else 16) orelse break;
+        if (n == 0 and !sh.decoder.pending()) continue;
+        if (!try sh.feed(buf[0..n], n == 0)) break;
+    }
+    if (app.root == null) sh.term.write("\r\nztk: the window closed\r\n");
 }
 
 fn fail(err: *Io.Writer, comptime fmt: []const u8, args: anytype) noreturn {
@@ -540,14 +578,17 @@ fn mainHost(init: std.process.Init) !void {
     if (init.environ_map.get("ZTK_HEADLESS")) |v| {
         if (std.mem.eql(u8, v, "1")) headless = true;
     }
-    const path = script orelse {
+    // No script on a terminal: an empty window and the shell.
+    if (script == null and !mcp and !harness and own_app == null and in_bundle == null and
+        ztcl.shell_term.interactive(io, init.environ_map.get("TERM"))) shell_mode = true;
+    const path = script orelse if (shell_mode) "" else {
         try err.writeAll(usage);
         err.flush() catch {};
         std.process.exit(2);
     };
     // An app from a URL is the code of a stranger. It gets no capability
     // and no folder, and the module runs in the sandbox of wasmapp.zig.
-    const from_url = own_app == null and in_bundle == null and ztk.wasmapp.isUrl(path);
+    const from_url = !shell_mode and own_app == null and in_bundle == null and ztk.wasmapp.isUrl(path);
     if (from_url) {
         if (grant_given) fail(err, "ztk: an app from a URL runs with no capability: --allow and --root do not apply\n", .{});
         const url = try ztk.wasmapp.rawUrl(arena, path);
@@ -570,13 +611,15 @@ fn mainHost(init: std.process.Init) !void {
     // lines of the stack.
     if (@import("builtin").mode != .debug) ztk.crash.install(ztk.version, path);
     // The script of an app comes from its mount through `source`.
-    const text = if (harness)
+    const text = if (shell_mode)
+        ""
+    else if (harness)
         claude_script
     else if (own_app != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
     else if (from_url)
         ztk.wasmapp.launch_remote
-    else if (ztk.wasmapp.isModule(path))
+    else if (!shell_mode and ztk.wasmapp.isModule(path))
         // A WebAssembly app: the module is the app, with the interface tk.
         ztk.wasmapp.launch_script
     else
@@ -655,7 +698,7 @@ fn mainHost(init: std.process.Init) !void {
         head = try ztk.headless.Headless.init(init.gpa);
         // A thread works in real time, as the program of the harness of
         // `ztk code claude` does, so the timers follow the real clock.
-        if (thread_on) head.?.real_clock = true;
+        if (thread_on or shell_mode) head.?.real_clock = true;
         platform = head.?.platform();
     } else if (ztk.uikit_enabled) {
         const ui = ztk.uikit.UIKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
@@ -721,7 +764,7 @@ fn mainHost(init: std.process.Init) !void {
     };
 
     // The folder of the script is the root of `ztk::style load`.
-    const style_root = std.fs.path.dirname(path) orelse ".";
+    const style_root = if (shell_mode) "." else std.fs.path.dirname(path) orelse ".";
     const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
     loadEmojiFont(io, app, init.environ_map.get("ZTK_EMOJI_FONT"));
     // On Linux with a window, a family name of a script selects an
@@ -772,7 +815,12 @@ fn mainHost(init: std.process.Init) !void {
             if (app.root) |r| r.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
             if (app.max_frames) |m| app.max_frames = m + app.frames;
         };
-        if (mcp) {
+        if (shell_mode) {
+            runShell(app, &it, io, init.environ_map, out) catch |e| {
+                err.print("ztk: the shell: {s}\n", .{@errorName(e)}) catch {};
+                status = 1;
+            };
+        } else if (mcp) {
             serveMcp(io, &it, app, out) catch |e| {
                 err.print("ztk: --mcp: {s}\n", .{@errorName(e)}) catch {};
                 status = 1;
@@ -797,7 +845,7 @@ fn mainHost(init: std.process.Init) !void {
     // the image of the window. The screenshot reads that image, so the
     // draws stop first: a copy during a draw has a part of the old image.
     if (screenshot != null) app.stopRenders();
-    if (own_app == null) try err.print("frames: {d}\n", .{app.frames});
+    if (own_app == null and !shell_mode) try err.print("frames: {d}\n", .{app.frames});
     if (want_stats) {
         app.stats.report(err) catch {};
         const rt = app.render;

@@ -8,6 +8,7 @@ This page has each form of the command line of `ztk`: the flags of a run, `ztk b
 
 ```text
 usage: ztk [flags] script.tcl [arguments]
+       ztk [flags]                                         on a terminal: an empty window and the shell of ztcl, with Tk
        ztk [flags] app.wasm                                a WebAssembly app with the interface tk
        ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
