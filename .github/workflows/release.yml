@@ -22,10 +22,10 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "The tag to release (it must exist), or a branch for a dry run"
+        description: "The tag to release (it must exist)"
         required: true
       dry_run:
-        description: "Build and check the runtimes with a key of the check, with no release"
+        description: "Build and check each file and the runtimes with a key of the check, with no release"
         type: boolean
         default: false
 
@@ -36,10 +36,21 @@ env:
   ZIG_VERSION: "0.17.0"
   TAG: ${{ inputs.tag || github.ref_name }}
 
+# The jobs run at the same time: the tests, one job for each target of the
+# program and of the runtimes, and the runtimes of iOS. Each uploads its
+# files as an artifact. The check of the Linux program reads the archive
+# of x86_64-linux-musl. publish needs each job, so a failure in any of
+# them stops the release.
 jobs:
-  build:
-    name: Build
-    if: ${{ !inputs.dry_run }}
+  tag:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.[0-9]+)?)?$'
+
+  test:
+    name: Test
+    needs: tag
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -48,9 +59,31 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
-      - name: Check the tag
+      - name: Install the Linux build dependencies
         run: |
-          echo "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.[0-9]+)?)?$'
+          if grep -qE 'glslc' build.zig; then
+            sudo apt-get update
+            sudo apt-get install -y glslc
+          fi
+      - run: |
+          ulimit -v 6000000
+          zig build test
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: tag
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        target: [x86_64-linux-musl, aarch64-linux-musl, x86_64-macos, aarch64-macos, x86_64-windows]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
       - name: Install the Linux build dependencies
         run: |
           if grep -qE 'glslc' build.zig; then
@@ -62,30 +95,41 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y llvm
           fi
-      - name: Test
-        run: |
-          ulimit -v 6000000
-          zig build test
       - name: Build
-        run: tools/release-build.sh "${TAG#v}" dist
-      - name: Check the Linux binary
-        run: |
+        run: tools/release-build.sh "${TAG#v}" dist "${{ matrix.target }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  check-linux:
+    name: Check the Linux program
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-x86_64-linux-musl
+          path: dist
+      - run: |
           set -eu
           name="ztk-${TAG#v}-x86_64-linux-musl"
           tar -xzf "dist/$name.tar.gz" -C "$RUNNER_TEMP"
           printf 'puts [expr {6 * 7}]\n' > "$RUNNER_TEMP/t.tcl"
           test "$("$RUNNER_TEMP/$name/ztk" --headless "$RUNNER_TEMP/t.tcl")" = 42
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dist
-          path: dist/*
 
   # The runtimes of `ztk runtime` and `ztk bundle --target`
-  # (src/bundle/runtimes.zig): one file for each target. The targets of
-  # Linux, macOS, Windows, and Android build here; iOS needs Xcode.
-  runtimes-linux:
-    name: Runtimes (Linux, macOS, Windows, Android)
+  # (src/bundle/runtimes.zig): one file for each target, one job for each
+  # target. iOS needs Xcode, so its three targets build in one job on macOS.
+  runtimes:
+    name: Runtime ${{ matrix.target }}
+    needs: tag
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        target: [x86_64-linux, aarch64-linux, x86_64-macos, aarch64-macos, x86_64-windows, aarch64-linux-android, x86_64-linux-android]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -98,25 +142,31 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y glslc
       - name: Build
+        env:
+          T: ${{ matrix.target }}
         run: |
           set -eu
-          targets="x86_64-linux aarch64-linux x86_64-macos aarch64-macos x86_64-windows"
-          # The NDK of the runner, for the runtimes of Android.
-          ndk=${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}
-          if [ -n "$ndk" ] && [ -d "$ndk" ]; then
-            export ANDROID_NDK_HOME="$ndk"
-            targets="$targets aarch64-linux-android x86_64-linux-android"
-          else
-            echo "::warning::no NDK on the runner: the release has no runtime of Android"
-          fi
-          tools/release-runtimes.sh build rt $targets
+          case "$T" in
+            *android*)
+              # The NDK of the runner, for the runtimes of Android.
+              ndk=${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}
+              if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+                echo "::warning::no NDK on the runner: the release has no runtime $T"
+                exit 0
+              fi
+              export ANDROID_NDK_HOME="$ndk"
+              ;;
+          esac
+          tools/release-runtimes.sh build rt "$T"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: runtimes-linux
+          name: runtimes-${{ matrix.target }}
           path: rt/
+          if-no-files-found: warn
 
   runtimes-ios:
     name: Runtimes (iOS)
+    needs: tag
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -134,14 +184,14 @@ jobs:
           name: runtimes-ios
           path: rt/
 
-  # A dry run (workflow_dispatch with dry_run): the runtimes of the two
-  # jobs above, signed with a new key of the check, must install with
+  # A dry run (workflow_dispatch with dry_run): the runtimes of the jobs
+  # above, signed with a new key of the check, must install with
   # `ztk runtime install` (tools/runtimes-check.sh). It uses no secret and
   # makes no release.
   runtimes-check:
     name: Check the runtimes
     if: ${{ inputs.dry_run }}
-    needs: [runtimes-linux, runtimes-ios]
+    needs: [runtimes, runtimes-ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -160,10 +210,12 @@ jobs:
           set -o pipefail
           tools/runtimes-check.sh rt | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # A run by hand from a branch never publishes, so a test of this file
+  # on a branch cannot change a release.
   publish:
     name: Release
-    if: ${{ !inputs.dry_run }}
-    needs: [build, runtimes-linux, runtimes-ios]
+    if: ${{ !inputs.dry_run && (github.event_name == 'push' || github.ref == 'refs/heads/main') }}
+    needs: [test, build, check-linux, runtimes, runtimes-ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -173,13 +225,22 @@ jobs:
           ref: ${{ env.TAG }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist
+          pattern: dist-*
           path: dist
+          merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: runtimes-*
           path: rt
           merge-multiple: true
+      - name: Check the archives
+        run: |
+          set -eu
+          v="${TAG#v}"
+          for t in x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos; do
+            test -f "dist/ztk-$v-$t.tar.gz"
+          done
+          test -f "dist/ztk-$v-x86_64-windows.zip"
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
@@ -206,6 +267,10 @@ jobs:
           else
             gh release create "$TAG" dist/* --verify-tag --title "ztk $TAG" --generate-notes $pre
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/*
 
   # Without the token, the release stays and the tap keeps its version.
   homebrew:
@@ -219,8 +284,8 @@ jobs:
           ref: ${{ env.TAG }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: dist
           path: dist
-          merge-multiple: true
       - name: Update the tap
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -253,8 +318,8 @@ jobs:
           ref: ${{ env.TAG }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: dist
           path: dist
-          merge-multiple: true
       - name: Update the bucket
         env:
           BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
@@ -288,8 +353,8 @@ jobs:
           ref: ${{ env.TAG }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: dist
           path: dist
-          merge-multiple: true
       - name: Write the manifests
         run: |
           set -eu

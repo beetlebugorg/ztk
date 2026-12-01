@@ -1,8 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
 # Builds the release archives of ztk into a folder.
-# Use: tools/release-build.sh <version> <dist folder>
-# The version is the tag with no v (0.1.0-alpha).
+# Use: tools/release-build.sh <version> <dist folder> [target ...]
+# The version is the tag with no v (0.1.0-alpha). With no target, the
+# script builds each target of the release, one after the other. The
+# release workflow gives one target to each job.
 #
 # Each program is built with its symbols. The script writes the symbols
 # of each target to a file of their own (NAME.symbols.tar.gz), then
@@ -17,8 +19,10 @@
 # llvm-strip-18). The program of Windows has its symbols in ztk.pdb,
 # which the build writes next to it, and is not stripped.
 set -eu
-version=${1:?usage: release-build.sh <version> <dist>}
-dist=${2:?usage: release-build.sh <version> <dist>}
+version=${1:?usage: release-build.sh <version> <dist> [target ...]}
+dist=${2:?usage: release-build.sh <version> <dist> [target ...]}
+shift 2
+targets=${*:-x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos x86_64-windows}
 cd "$(dirname "$0")/.."
 
 if [ ! -f build.zig ]; then
@@ -75,7 +79,7 @@ fi
 # The commit that `ztk version` prints.
 commit=$(git rev-parse --short=7 HEAD 2>/dev/null || true)
 
-for t in x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos x86_64-windows; do
+for t in $targets; do
     # shellcheck disable=SC2046
     zig build -Dtarget="$t" -Doptimize=ReleaseFast -Dcommit="$commit" --prefix "$work/out/$t" $(flags "$t")
     name="ztk-$version-$t"

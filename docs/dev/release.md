@@ -19,6 +19,16 @@ ztk has no release yet. The first release needs a `build.zig` on `main`.
 
 The workflow runs `tools/release-build.sh`. The script builds `ztk` for Linux (x86_64, aarch64), macOS (x86_64, aarch64), and Windows (x86_64). The workflow publishes the archives and `SHA256SUMS`, then writes `Formula/ztk.rb` in `beetlebugorg/homebrew-tap`.
 
+The jobs run at the same time: the tests, one job for each target of the program (`tools/release-build.sh VERSION dist TARGET`), one job for each runtime of `ztk runtime`, and the runtimes of iOS on macOS. A check of the Linux program reads its archive. The job Release needs each of them, so a failure in one stops the release, and it checks that it has the five archives. Only the job Release can write to the repository.
+
+A dry run builds and checks each archive and each runtime, signs the runtimes with a key of the check (`tools/runtimes-check.sh`), and makes no release. Start it by hand with the tag of a release:
+
+```sh
+gh workflow run release.yml -f tag=v1.0.0-beta.5 -f dry_run=true
+```
+
+A run by hand from a branch never publishes.
+
 Each archive has the program, `LICENSE`, `README.md`, and the license files of ztcl and of the bundled font.
 
 ## Symbol files
