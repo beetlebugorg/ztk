@@ -36,6 +36,7 @@ const usage =
     \\       ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
     \\       ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
+    \\       ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
@@ -450,6 +451,15 @@ fn mainHost(init: std.process.Init) !void {
     // the app, reads no flag, and gives each word to the script.
     const own_app = ztk.appbin.own(io, arena) catch |e| fail(err, "ztk: cannot read the app in this program: {s}\n", .{@errorName(e)});
     if (own_app != null) rest = args[1..];
+    // `ztk run [flags] [ARG...]`: the project of this folder, as the
+    // payload of a bundled app (runproject.zig).
+    var run_payload: ?[]u8 = null;
+    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "run")) {
+        run_payload = (ztk.runproject.prepare(io, arena, Io.Dir.cwd(), err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
+            err.flush() catch {};
+            std.process.exit(1);
+        };
+    }
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "runtime")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(ztk.runtimecmd.usage);
@@ -495,9 +505,15 @@ fn mainHost(init: std.process.Init) !void {
     var allow_text: ?[]const u8 = null;
     var tcl_text: ?[]const u8 = null;
     var run_yes = false;
-    var i: usize = 1;
+    var i: usize = if (run_payload != null) 2 else 1;
     while (in_bundle == null and own_app == null and i < args.len) : (i += 1) {
         const a: []const u8 = args[i];
+        // After `run`, the first word that is no flag starts the words
+        // of the script.
+        if (run_payload != null and (a.len == 0 or a[0] != '-')) {
+            rest = args[i..];
+            break;
+        }
         if (std.mem.eql(u8, a, "--headless")) {
             headless = true;
         } else if (std.mem.eql(u8, a, "--android")) {
@@ -619,6 +635,11 @@ fn mainHost(init: std.process.Init) !void {
             script = "ztk-top.tcl";
             rest = args[i + 1 ..];
             break;
+        } else if (a.len > 1 and a[0] == '-' and script == null and run_payload != null) {
+            // After `run`, a flag that ztk does not know is the first word
+            // of the script, such as -demo.
+            rest = args[i..];
+            break;
         } else if (a.len > 1 and a[0] == '-' and script == null) {
             // A usage error has the exit code 2.
             err.print("ztk: unknown flag {s}\n{s}", .{ a, usage }) catch {};
@@ -658,6 +679,14 @@ fn mainHost(init: std.process.Init) !void {
         script = app.main;
         allow_bits = app.allow;
         root_dir = app.root;
+    }
+    if (run_payload) |bytes| {
+        // The capabilities are the `allow` of the project file, and no other.
+        if (allow_text != null) fail(err, "ztk run: the capabilities come from allow of ztcl.project: give no --allow\n", .{});
+        const app = ztk.appbin.mount(&it, arena, bytes) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)});
+        script = app.main;
+        allow_bits = app.allow;
+        if (app.root) |r| root_dir = r;
     }
     if (mcp and !mcp_window) headless = true;
     // ZTK_HEADLESS=1 is the headless switch of a bundled app, which reads
@@ -704,7 +733,7 @@ fn mainHost(init: std.process.Init) !void {
         claude_script
     else if (top_mode)
         top_script
-    else if (own_app != null)
+    else if (own_app != null or run_payload != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
     else if (from_url)
         ztk.wasmapp.launch_remote

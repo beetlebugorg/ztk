@@ -1,6 +1,6 @@
 # The project of the example Plugin Host (docs/usecases/plugins.md).
 # Run it from this folder:
-#   ztk --allow thread,meter,event --root . app.tcl
+#   ztk run --root .
 format   1
 kind     app
 name     plugin-host

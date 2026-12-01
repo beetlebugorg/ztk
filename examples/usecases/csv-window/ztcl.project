@@ -1,6 +1,6 @@
 # The project of the example CSV Report (docs/usecases/dashboards.md).
 # Run it from this folder:
-#   ztk csv-window.tcl sample/bank.csv
+#   ztk run sample/bank.csv
 format   1
 kind     app
 name     csv-window

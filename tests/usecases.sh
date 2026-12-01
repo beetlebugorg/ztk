@@ -94,6 +94,23 @@ shot usecase-log-dashboard one "$ld" --root . app.tcl app.log -shot
 cw="$root/examples/usecases/csv-window"
 c=$(cd "$cw" && timeout 60 $cap "$ztk" --headless --root . csv-window.tcl -drop sample/bank.csv -shot 2>&1)
 check "CSV window: a drop of bank.csv gives the summary" 'echo "$c" | grep -q "15 rows, 1 skipped. Income 7200.00, net 6484.56"'
+
+# ---- ztk run: each example from its project file ----
+r=$(cd "$root/examples/usecases/csv-window" && timeout 120 $cap "$ztk" run --headless --exit-after-frames 5 sample/bank.csv -shot 2>&1)
+check "ztk run: the CSV window from its project file" 'echo "$r" | grep -q "15 rows, 1 skipped. Income 7200.00, net 6484.56"'
+r=$(cd "$root/examples/usecases/log-dashboard" && timeout 120 $cap "$ztk" run --headless --exit-after-frames 5 "$ld/app.log" -shot 2>&1)
+check "ztk run: the log dashboard from its project file" 'echo "$r" | grep -qx "buckets: 120"'
+r=$(cd "$root/examples/usecases/csv-window" && "$ztk" run --allow thread 2>&1)
+check "ztk run: --allow is an error" 'echo "$r" | grep -q "give no --allow"'
+r=$(cd "$work" && "$ztk" run 2>&1)
+check "ztk run: a folder with no project file is an error" 'echo "$r" | grep -q "no ztcl.project in this folder"'
+# A file that the project file does not list is not in the payload.
+mkdir -p "$work/proj"
+printf 'format 1\nkind app\nname p\nversion 0.1.0\nmain main.tcl\nallow {}\n' >"$work/proj/ztcl.project"
+printf 'puts [file exists [file join [file dirname [info script]] extra.tcl]]\nputs [catch {open /etc/hosts}]\nexit 0\n' >"$work/proj/main.tcl"
+echo 'set x 1' >"$work/proj/extra.tcl"
+r=$(cd "$work/proj" && "$ztk" run --headless 2>/dev/null)
+check "ztk run: only the listed files, and no capability past allow" '[ "$r" = "$(printf "0\n1")" ]'
 shot usecase-csv-window one "$cw" --root . csv-window.tcl -drop sample/bank.csv -shot
 
 # ---- the pictures of the other pages ----
