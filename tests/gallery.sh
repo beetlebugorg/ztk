@@ -26,7 +26,9 @@ check() {
     want="$1"
     shift
     got="$(timeout 60 "$@" 2>"$work/err" | tr -d '\r')"
-    if [ "$got" = "$want" ] && ! grep -qv '^frames: ' "$work/err"; then
+    # stderr may have the frame count and the warning of a slow frame
+    # (src/stats.zig), which a busy runner prints. Any other line fails.
+    if [ "$got" = "$want" ] && ! grep -vE '^(frames: |ztk: slow frame )' "$work/err" | grep -q .; then
         echo "ok: $want"
     else
         echo "FAIL: want $want, got $got"
