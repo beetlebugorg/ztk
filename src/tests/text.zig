@@ -40,7 +40,7 @@ test "ttf: head and hhea numbers of both fonts" {
 test "ttf: glyph ids and advances of AVa.1 é€" {
     const f = try ttf.Face.init(regular);
     const want = [_][3]u32{
-        .{ 65, 2, 1413 },  .{ 86, 456, 1413 }, .{ 97, 507, 1150 }, .{ 46, 1502, 590 },
+        .{ 65, 2, 1413 },   .{ 86, 456, 1413 }, .{ 97, 507, 1150 },  .{ 46, 1502, 590 },
         .{ 49, 1342, 833 }, .{ 32, 1777, 576 }, .{ 233, 618, 1194 }, .{ 8364, 1316, 1365 },
     };
     for (want) |w| {

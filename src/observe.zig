@@ -98,9 +98,9 @@ test "observe: the section of ztk is one JSON object with each stage" {
     var now: i64 = 0;
     for (0..3) |k| {
         inline for (@typeInfo(stats.Stage).@"enum".field_values) |v| {
-            st.begin(@enumFromInt(v), now);
+            st.begin(@fromBackingInt(@intCast(v)), now);
             now += if (k == 2) 30_000 else 100;
-            st.end(@enumFromInt(v), now);
+            st.end(@fromBackingInt(@intCast(v)), now);
         }
         st.frameDone(now);
     }

@@ -118,7 +118,7 @@ fn kindSpecs(comptime k: Kind) []const Spec {
     const list = comptime kindOpts(k);
     const out = comptime blk: {
         var a: [list.len]Spec = undefined;
-        for (list, 0..) |o, i| a[i] = opt_specs[@intFromEnum(o)];
+        for (list, 0..) |o, i| a[i] = opt_specs[@backingInt(o)];
         break :blk a;
     };
     return &out;
@@ -137,9 +137,9 @@ pub const Entry = struct {
     /// The value of an option: the set value or the default. The radio
     /// entry has the variable `selectedButton` by default.
     pub fn get(en: *const Entry, o: Opt) []const u8 {
-        if (en.vals[@intFromEnum(o)]) |v| return v;
+        if (en.vals[@backingInt(o)]) |v| return v;
         if (o == .variable and en.kind == .radiobutton) return "selectedButton";
-        return opt_specs[@intFromEnum(o)].default;
+        return opt_specs[@backingInt(o)].default;
     }
 
     fn has(en: *const Entry, o: Opt) bool {
@@ -148,8 +148,8 @@ pub const Entry = struct {
 
     fn set(en: *Entry, gpa: std.mem.Allocator, o: Opt, v: []const u8) !void {
         const copy = try gpa.dupe(u8, v);
-        if (en.vals[@intFromEnum(o)]) |old| gpa.free(old);
-        en.vals[@intFromEnum(o)] = copy;
+        if (en.vals[@backingInt(o)]) |old| gpa.free(old);
+        en.vals[@backingInt(o)] = copy;
     }
 
     fn free(en: *Entry, gpa: std.mem.Allocator) void {
@@ -423,8 +423,8 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
     errdefer en.free(gpa);
     try configureEntry(w, it, &en, -1, pairs);
     // A check entry without a variable uses its label, and a radio entry without a value uses its label.
-    if (kind == .checkbutton and en.vals[@intFromEnum(Opt.variable)] == null) en.set(gpa, .variable, en.get(.label)) catch return error.OutOfMemory;
-    if (kind == .radiobutton and en.vals[@intFromEnum(Opt.value)] == null) en.set(gpa, .value, en.get(.label)) catch return error.OutOfMemory;
+    if (kind == .checkbutton and en.vals[@backingInt(Opt.variable)] == null) en.set(gpa, .variable, en.get(.label)) catch return error.OutOfMemory;
+    if (kind == .radiobutton and en.vals[@backingInt(Opt.value)] == null) en.set(gpa, .value, en.get(.label)) catch return error.OutOfMemory;
     const d = data(w);
     d.entries.insert(gpa, at, en) catch return error.OutOfMemory;
     if (d.active >= @as(i64, @intCast(at))) d.active += 1;

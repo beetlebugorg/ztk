@@ -1350,7 +1350,6 @@ test "elf: a recursive mutex from the glibc initializer locks twice" {
     try t.expectEqual(@as(c_int, 0), unlock_fn(&m));
 }
 
-
 test "elf: the TLS of a test library is per thread (libztktls.so.1)" {
     if (!supported) return error.SkipZigTest;
     // tests/elf-tls.sh builds the library from tests/elf/tls.c and puts its folder in LD_LIBRARY_PATH.

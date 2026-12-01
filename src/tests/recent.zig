@@ -16,7 +16,7 @@ test "recent: add gives the full host path to the backend, and clear empties it"
     try t.expectEqualStrings("ztk::recent add needs the file commands with the real paths of the host", try h.evalError("ztk::recent add a.txt"));
     _ = try h.eval("ztk::recent clear");
     try t.expectEqual(@as(u32, 1), h.head.recent_clears);
-    try h.it.allow(@intFromEnum(ztcl.interp.Capability.file));
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
     try ztcl.fsroot.setHost(&h.it);
     _ = try h.eval("ztk::recent add docs/../a.txt");
     try t.expectEqual(@as(usize, 1), h.head.recent.items.len);

@@ -27,7 +27,6 @@ const ios = if (is_ios) struct {
 const dev = ztcl.device;
 const is_ios = builtin.os.tag == .ios;
 
-
 /// The table for `Interp.device_host`.
 pub fn host() dev.Host {
     return .{

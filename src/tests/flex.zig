@@ -241,7 +241,7 @@ test "flex: a resize of 1,000 items stays under a bound" {
         \\wm geometry . 800x600; update
     );
     const st = &h.app.stats;
-    const li = @intFromEnum(@import("../stats.zig").Stage.layout);
+    const li = @backingInt(@import("../stats.zig").Stage.layout);
     var worst: i64 = 0;
     for (0..20) |i| {
         var buf: [64]u8 = undefined;

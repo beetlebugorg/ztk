@@ -451,8 +451,8 @@ pub const Conn = struct {
                 try c.server_objects.put(c.gpa, nid, .{ .iface = obj.creates_iface, .queue = obj.queue, .used = true });
             }
             e.data = try c.gpa.dupe(u8, body);
-            try c.queues[@intFromEnum(obj.queue)].append(c.gpa, e);
-            got |= @as(u2, 1) << @intFromEnum(obj.queue);
+            try c.queues[@backingInt(obj.queue)].append(c.gpa, e);
+            got |= @as(u2, 1) << @backingInt(obj.queue);
         }
         if (pos > 0) {
             std.mem.copyForwards(u8, c.in.items[0 .. c.in.items.len - pos], c.in.items[pos..]);
@@ -488,8 +488,8 @@ pub const Conn = struct {
     pub fn next(c: *Conn, queue: Queue) ?Event {
         c.mutex.lock();
         defer c.mutex.unlock();
-        const q = &c.queues[@intFromEnum(queue)];
-        const h = &c.heads[@intFromEnum(queue)];
+        const q = &c.queues[@backingInt(queue)];
+        const h = &c.heads[@backingInt(queue)];
         while (h.* < q.items.len) {
             const e = q.items[h.*];
             h.* += 1;
@@ -520,7 +520,7 @@ pub const Conn = struct {
     pub fn pending(c: *Conn, queue: Queue) bool {
         c.mutex.lock();
         defer c.mutex.unlock();
-        return c.heads[@intFromEnum(queue)] < c.queues[@intFromEnum(queue)].items.len;
+        return c.heads[@backingInt(queue)] < c.queues[@backingInt(queue)].items.len;
     }
 };
 

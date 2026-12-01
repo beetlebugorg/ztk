@@ -479,10 +479,10 @@ pub const Store = struct {
     }
 
     const acp_table = [28]*const anyopaque{
-        @ptrCast(&acpQuery),               @ptrCast(&acpAddRef),              @ptrCast(&acpRelease),
-        @ptrCast(&adviseSink),             @ptrCast(&unadviseSink),           @ptrCast(&requestLock),
-        @ptrCast(&getStatus),              @ptrCast(&queryInsert),            @ptrCast(&getSelection),
-        @ptrCast(&setSelection),           @ptrCast(&getText),                @ptrCast(&setText),
+        @ptrCast(&acpQuery),     @ptrCast(&acpAddRef),    @ptrCast(&acpRelease),
+        @ptrCast(&adviseSink),   @ptrCast(&unadviseSink), @ptrCast(&requestLock),
+        @ptrCast(&getStatus),    @ptrCast(&queryInsert),  @ptrCast(&getSelection),
+        @ptrCast(&setSelection), @ptrCast(&getText),      @ptrCast(&setText),
         @ptrCast(&notImpl), // GetFormattedText
         @ptrCast(&notImpl), // GetEmbedded
         @ptrCast(&queryInsertEmbedded),
@@ -492,10 +492,13 @@ pub const Store = struct {
         @ptrCast(&okNoAttrs), // RequestSupportedAttrs
         @ptrCast(&okNoAttrs), // RequestAttrsAtPosition
         @ptrCast(&okNoAttrs), // RequestAttrsTransitioningAtPosition
-        @ptrCast(&findNextAttrTransition), @ptrCast(&retrieveRequestedAttrs), @ptrCast(&getEndAcp),
+        @ptrCast(&findNextAttrTransition),
+        @ptrCast(&retrieveRequestedAttrs),
+        @ptrCast(&getEndAcp),
         @ptrCast(&getActiveView),
         @ptrCast(&notImpl), // GetACPFromPoint
-        @ptrCast(&getTextExt),             @ptrCast(&getScreenExt),
+        @ptrCast(&getTextExt),
+        @ptrCast(&getScreenExt),
     };
 
     const comp_table = [6]*const anyopaque{

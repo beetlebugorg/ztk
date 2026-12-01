@@ -55,7 +55,7 @@ pub const Trace = struct {
     reason: u64 = 0,
 
     pub inline fn on(t: *const Trace, k: Kind) bool {
-        return t.mask & (@as(u16, 1) << @intFromEnum(k)) != 0;
+        return t.mask & (@as(u16, 1) << @backingInt(k)) != 0;
     }
 
     pub fn start(t: *Trace, gpa: std.mem.Allocator, mask: u16, size: usize) !void {
@@ -117,7 +117,7 @@ pub fn maskOf(names: []const []const u8) ?u16 {
             continue;
         }
         const k = std.meta.stringToEnum(Kind, n) orelse return null;
-        m |= @as(u16, 1) << @intFromEnum(k);
+        m |= @as(u16, 1) << @backingInt(k);
     }
     return m;
 }

@@ -90,7 +90,7 @@ pub const Error = error{ Unavailable, TooMany };
 /// Starts the watch `id` of `kind`, about each `interval` milliseconds.
 pub fn watch(id: u32, kind: Kind, interval: u32, sink: Sink, ctx: ?*anyopaque) Error!void {
     if (!has(kind)) return error.Unavailable;
-    const s = &sensors[@intFromEnum(kind)];
+    const s = &sensors[@backingInt(kind)];
     if (s.count == max_watches) return error.TooMany;
     s.watches[s.count] = .{ .id = id, .interval = interval, .sink = sink, .ctx = ctx };
     s.count += 1;
@@ -105,7 +105,7 @@ pub fn cancel(id: u32) void {
             if (w.id != id) continue;
             s.count -= 1;
             s.watches[i] = s.watches[s.count];
-            const kind: Kind = @enumFromInt(k);
+            const kind: Kind = @fromBackingInt(@intCast(k));
             if (s.count == 0) stopUpdates(kind) else setInterval(kind);
             return;
         }
@@ -113,7 +113,7 @@ pub fn cancel(id: u32) void {
 }
 
 fn setInterval(kind: Kind) void {
-    const s = &sensors[@intFromEnum(kind)];
+    const s = &sensors[@backingInt(kind)];
     var ms: u32 = std.math.maxInt(u32);
     for (s.watches[0..s.count]) |w| ms = @min(ms, w.interval);
     const secs = @as(f64, @floatFromInt(ms)) / 1000;
@@ -134,7 +134,7 @@ var blocks: [3]HandlerBlock = undefined;
 fn startUpdates(kind: Kind) void {
     const m = manager.?;
     const q = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSOperationQueue").?, "mainQueue", .{});
-    const b = &blocks[@intFromEnum(kind)];
+    const b = &blocks[@backingInt(kind)];
     switch (kind) {
         .accelerometer => {
             b.* = HandlerBlock.make(onAccel, &descriptor, {});
@@ -163,7 +163,7 @@ fn stopUpdates(kind: Kind) void {
 fn post(kind: Kind, data: Id, value: Value) void {
     const secs = objc.call(fn (Id, Sel) callconv(.c) f64, data, "timestamp", .{});
     const r: Reading = .{ .time = @intFromFloat(@round(secs * 1000)), .value = value };
-    const s = &sensors[@intFromEnum(kind)];
+    const s = &sensors[@backingInt(kind)];
     // A sink can cancel its own watch: walk a copy.
     var copy: [max_watches]Watch = undefined;
     const n = s.count;

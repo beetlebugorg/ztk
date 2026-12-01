@@ -140,7 +140,7 @@ fn onSignal(sig: linux.SIG) callconv(.c) void {
     // NODEFER does not block the signal, so the old action runs at once on this thread.
     _ = linux.tkill(linux.gettid(), sig);
     // An old handler returned. The console is in text mode, so no more drawing can happen.
-    linux.exit_group(@intCast(128 + @intFromEnum(sig)));
+    linux.exit_group(@intCast(128 + @backingInt(sig)));
 }
 
 pub const Console = struct {

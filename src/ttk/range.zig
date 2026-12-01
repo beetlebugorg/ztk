@@ -85,7 +85,7 @@ fn spinPick(comptime name: []const u8) Spec {
 }
 
 const spinbox_specs = options.withHidden(&([_]Spec{
-    spinPick("-values"), spinPick("-from"),    spinPick("-to"), spinPick("-increment"),
+    spinPick("-values"), spinPick("-from"),    spinPick("-to"),   spinPick("-increment"),
     spinPick("-format"), spinPick("-command"), spinPick("-wrap"),
 } ++ ttk.entry_common ++ entry.addition_specs), &spinbox.specs);
 

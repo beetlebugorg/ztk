@@ -39,11 +39,11 @@ pub const Stats = struct {
     slow_out: ?*std.Io.Writer = null,
 
     pub fn begin(s: *Stats, stage: Stage, now_us: i64) void {
-        s.started[@intFromEnum(stage)] = now_us;
+        s.started[@backingInt(stage)] = now_us;
     }
 
     pub fn end(s: *Stats, stage: Stage, now_us: i64) void {
-        const i = @intFromEnum(stage);
+        const i = @backingInt(stage);
         const d = @max(now_us - s.started[i], 0);
         s.samples[i][@intCast(s.counts[i] % ring_size)] = d;
         s.counts[i] += 1;
@@ -123,7 +123,7 @@ test "stats: report of three frames" {
     var now: i64 = 0;
     for (0..3) |_| {
         inline for (@typeInfo(Stage).@"enum".field_values) |f_value| {
-            const st: Stage = @enumFromInt(f_value);
+            const st: Stage = @fromBackingInt(@intCast(f_value));
             s.begin(st, now);
             now += 100;
             s.end(st, now);

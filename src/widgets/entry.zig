@@ -339,7 +339,7 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
             }
             if (!isNormal(w)) cancelTimer(w, d);
         } else if (std.mem.eql(u8, name, "-validate")) {
-            d.mode = if (w.opts[i].value == .word) @enumFromInt(w.opts[i].value.word) else .none;
+            d.mode = if (w.opts[i].value == .word) @fromBackingInt(@intCast(w.opts[i].value.word)) else .none;
         } else if (std.mem.eql(u8, name, "-placeholder")) {
             syncPlaceholder(w);
         } else if (std.mem.eql(u8, name, "-textvariable")) {
@@ -726,7 +726,7 @@ fn validateOff(w: *Widget) void {
     const d = dataOf(w);
     d.mode = .none;
     const i = specIndex(w, "-validate") orelse return;
-    if (w.opts[i].value == .word and w.opts[i].value.word == @intFromEnum(Mode.none)) return;
+    if (w.opts[i].value == .word and w.opts[i].value.word == @backingInt(Mode.none)) return;
     options.setOne(w, w.app.it, i, "none", widget.Dirty.none) catch {};
 }
 
@@ -786,7 +786,7 @@ pub fn expand(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []co
             'P' => new,
             's' => d.edit.text(),
             'S' => change,
-            'v' => validate_words[@intFromEnum(d.mode)],
+            'v' => validate_words[@backingInt(d.mode)],
             'V' => switch (r) {
                 .insert, .delete => "key",
                 .focusin => "focusin",

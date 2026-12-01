@@ -219,7 +219,7 @@ pub fn flexWord(comptime E: type, word: []const u8) ?E {
     if (std.mem.startsWith(u8, n, "flex_") and !std.mem.eql(u8, n, "flex_")) n = n[5..];
     if (std.mem.startsWith(u8, n, "self_")) n = n[5..];
     if (std.mem.eql(u8, n, "normal")) n = if (@hasField(E, "stretch")) "stretch" else "start";
-    inline for (@typeInfo(E).@"enum".field_names, 0..) |fd, i| if (std.mem.eql(u8, n, fd)) return @enumFromInt(i);
+    inline for (@typeInfo(E).@"enum".field_names, 0..) |fd, i| if (std.mem.eql(u8, n, fd)) return @fromBackingInt(@intCast(i));
     return null;
 }
 
@@ -506,7 +506,7 @@ pub const StyleSet = struct {
                 const sp = spec orelse continue;
                 for (rule.decls, 0..) |d, di| {
                     if (std.mem.indexOfScalar(css_parse.Prop, props, d.prop) == null) continue;
-                    const key: Match = .{ .origin = @intFromEnum(sh.origin), .specificity = sp, .sheet_index = @intCast(si), .order = rule.order, .decl_index = @intCast(di), .decls = &.{} };
+                    const key: Match = .{ .origin = @backingInt(sh.origin), .specificity = sp, .sheet_index = @intCast(si), .order = rule.order, .decl_index = @intCast(di), .decls = &.{} };
                     if (best == null or !matchLess({}, key, best_key)) {
                         best = .{ .sheet = sh.name, .origin = sh.origin, .decl = d };
                         best_key = key;
@@ -562,7 +562,7 @@ pub const StyleSet = struct {
                         }
                     }
                     if (best) |spec| matches.append(a, .{
-                        .origin = @intFromEnum(sh.origin),
+                        .origin = @backingInt(sh.origin),
                         .specificity = spec,
                         .sheet_index = @intCast(si),
                         .order = rule.order,
@@ -755,7 +755,6 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
         }
     }
 }
-
 
 const Ctx = struct {
     s: *StyleSet,
@@ -1391,10 +1390,9 @@ const Ctx = struct {
         switch (tk) {
             .ident => |n| {
                 const named = [_]struct { []const u8, easing.Timing }{
-                    .{ "linear", .linear },             .{ "ease", easing.Timing.ease },
-                    .{ "ease-in", easing.Timing.ease_in }, .{ "ease-out", easing.Timing.ease_out },
-                    .{ "ease-in-out", easing.Timing.ease_in_out },
-                    .{ "step-start", .{ .steps = .{ .n = 1, .pos = .jump_start } } },
+                    .{ "linear", .linear },                                       .{ "ease", easing.Timing.ease },
+                    .{ "ease-in", easing.Timing.ease_in },                        .{ "ease-out", easing.Timing.ease_out },
+                    .{ "ease-in-out", easing.Timing.ease_in_out },                .{ "step-start", .{ .steps = .{ .n = 1, .pos = .jump_start } } },
                     .{ "step-end", .{ .steps = .{ .n = 1, .pos = .jump_end } } },
                 };
                 for (named) |e| if (std.ascii.eqlIgnoreCase(n, e[0])) return e[1];
@@ -1437,7 +1435,7 @@ const Ctx = struct {
     fn propMask(name: []const u8) ?u16 {
         const one = struct {
             fn b(p: AnimProp) u16 {
-                return @as(u16, 1) << @intFromEnum(p);
+                return @as(u16, 1) << @backingInt(p);
             }
         }.b;
         const table = [_]struct { []const u8, u16 }{

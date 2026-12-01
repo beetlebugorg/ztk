@@ -83,7 +83,7 @@ pub const Layout = struct {
         const order = [_]Button{ .close, .maximize, .minimize };
         for (order) |b| {
             if (b == .maximize and !maximize) continue;
-            l.buttons[@intFromEnum(b)] = .{ .x = x, .y = y, .w = side, .h = side };
+            l.buttons[@backingInt(b)] = .{ .x = x, .y = y, .w = side, .h = side };
             left = x;
             x -= side + button_gap;
         }
@@ -114,7 +114,7 @@ pub fn hit(l: Layout, window_h: i32, edges: bool, x: i32, y: i32) Hit {
     }
     if (y >= l.height) return .none;
     for (l.buttons, 0..) |r, i| if (r) |b| {
-        if (x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h) return .{ .button = @enumFromInt(i) };
+        if (x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h) return .{ .button = @fromBackingInt(@intCast(i)) };
     };
     return .title;
 }
@@ -337,7 +337,7 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
     try paint.label(top, b, l.title, title, &text, if (tw > l.title.w) .w else .center, .left);
     b.popClip();
     for (l.buttons, 0..) |r, i| if (r) |box| {
-        const which: Button = @enumFromInt(i);
+        const which: Button = @fromBackingInt(@intCast(i));
         const on = st.hover == which or st.pressed == which;
         var bs = if (!on) ps.button else if (which == .close) ps.close_hover else ps.hover;
         if (!lo.d.active and !on) bs.color.a = text.color.a;
@@ -374,9 +374,9 @@ fn glyph(app: *App, b: *scene.Builder, r: geom.Rect, which: Button, maximized: b
 test "titlebar: hit finds the bar, the buttons, and the edges" {
     const t = std.testing;
     const l = Layout.of(400, 36, true);
-    const close = l.buttons[@intFromEnum(Button.close)].?;
-    const max = l.buttons[@intFromEnum(Button.maximize)].?;
-    const min = l.buttons[@intFromEnum(Button.minimize)].?;
+    const close = l.buttons[@backingInt(Button.close)].?;
+    const max = l.buttons[@backingInt(Button.maximize)].?;
+    const min = l.buttons[@backingInt(Button.minimize)].?;
     // The buttons go from the right: close, maximize, minimize.
     try t.expect(close.x > max.x and max.x > min.x);
     try t.expectEqual(@as(i32, 400), close.x + close.w + @divTrunc(36 - close.h, 2));
@@ -401,8 +401,8 @@ test "titlebar: hit finds the bar, the buttons, and the edges" {
     try t.expectEqual(Hit.none, hit(l, 300, false, 0, 150));
     // A window that is not resizable has no maximize button.
     const fixed = Layout.of(400, 36, false);
-    try t.expect(fixed.buttons[@intFromEnum(Button.maximize)] == null);
-    try t.expect(fixed.buttons[@intFromEnum(Button.minimize)] != null);
+    try t.expect(fixed.buttons[@backingInt(Button.maximize)] == null);
+    try t.expect(fixed.buttons[@backingInt(Button.minimize)] != null);
 }
 
 test "titlebar: the cursor of each edge" {

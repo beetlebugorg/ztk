@@ -108,10 +108,10 @@ fn onPath(_: *anyopaque, path: *anyopaque) callconv(.c) void {
     if (n.status(path) == nw_satisfied) {
         w |= 2;
         const kind: dev.NetKind = if (n.uses(path, nw_wifi)) .wifi else if (n.uses(path, nw_cellular)) .cellular else if (n.uses(path, nw_wired)) .ethernet else .none;
-        w |= @as(u32, @intFromEnum(kind)) << 2;
+        w |= @as(u32, @backingInt(kind)) << 2;
         if (n.expensive(path)) w |= 1 << 4;
         if (n.constrained(path)) w |= 1 << 5;
-    } else w |= @as(u32, @intFromEnum(dev.NetKind.none)) << 2;
+    } else w |= @as(u32, @backingInt(dev.NetKind.none)) << 2;
     const old = word.swap(w, .acq_rel);
     if (old == 0) _ = dispatch_semaphore_signal(first.?);
     if (old == w) return;
@@ -121,7 +121,7 @@ fn onPath(_: *anyopaque, path: *anyopaque) callconv(.c) void {
 fn decode(w: u32) dev.Network {
     return .{
         .connected = w & 2 != 0,
-        .kind = @enumFromInt((w >> 2) & 3),
+        .kind = @fromBackingInt(@intCast((w >> 2) & 3)),
         .metered = w & (1 << 4) != 0,
         .constrained = w & (1 << 5) != 0,
     };
@@ -172,7 +172,7 @@ pub fn stop(handle: u32) bool {
 }
 
 test "network: the word of the network state" {
-    const w: u32 = valid | 2 | (@as(u32, @intFromEnum(dev.NetKind.cellular)) << 2) | (1 << 4);
+    const w: u32 = valid | 2 | (@as(u32, @backingInt(dev.NetKind.cellular)) << 2) | (1 << 4);
     const n = decode(w);
     try std.testing.expect(n.connected and n.metered and !n.constrained);
     try std.testing.expectEqual(dev.NetKind.cellular, n.kind);

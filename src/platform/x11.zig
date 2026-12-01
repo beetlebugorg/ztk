@@ -566,11 +566,11 @@ pub const X11 = struct {
         win.impl = xw;
         // Value mask: the background pixel (0x2) and the event mask (0x800).
         _ = try x.send(Op.create_window, x.root_depth, &.{
-            xw.xid,                                        x.root,
-            0,                                             x.device(opts.size.w) | (x.device(opts.size.h) << 16),
+            xw.xid,      x.root,
+            0,           x.device(opts.size.w) | (x.device(opts.size.h) << 16),
             // Border 0, class InputOutput (1).
-            1 << 16,                                       x.root_visual,
-            0x2 | 0x800,                                   0xffffff,
+            1 << 16,     x.root_visual,
+            0x2 | 0x800, 0xffffff,
             event_mask,
         }, "");
         _ = try x.send(Op.create_gc, 0, &.{ xw.gc, xw.xid, 0 }, "");

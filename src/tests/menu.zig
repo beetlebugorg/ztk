@@ -40,16 +40,13 @@ test "menu: the indexes give the values of wish" {
     defer h.deinit();
     _ = try h.eval(setup);
     const cases = [_][2][]const u8{
-        .{ ".m index end", "6" },        .{ ".m index last", "6" },  .{ ".m index active", "none" },
-        .{ ".m index none", "none" },    .{ ".m index 0", "0" },     .{ ".m index Bold", "3" },
-        .{ ".m index B*", "3" },         .{ ".m index 99", "6" },    .{ ".m index {}", "none" },
-        .{ ".m index @1000000", "none" },
-        .{ ".m type 0", "tearoff" },     .{ ".m type 1", "command" }, .{ ".m type end", "cascade" },
-        .{ ".m type none", "" },         .{ ".m entrycget 99 -label", "More" },
-        .{ ".m entrycget 3 -variable", "Bold" }, .{ ".m entrycget 5 -variable", "selectedButton" },
-        .{ ".m entrycget 5 -value", "B" }, .{ ".m entrycget 4 -value", "a" },
-        .{ ".m entryconfigure 1 -label", "-label {} {} {} Open" },
-        .{ ".m entryconfigure 2", "{-background {} {} {} {}}" },
+        .{ ".m index end", "6" },                .{ ".m index last", "6" },                                 .{ ".m index active", "none" },
+        .{ ".m index none", "none" },            .{ ".m index 0", "0" },                                    .{ ".m index Bold", "3" },
+        .{ ".m index B*", "3" },                 .{ ".m index 99", "6" },                                   .{ ".m index {}", "none" },
+        .{ ".m index @1000000", "none" },        .{ ".m type 0", "tearoff" },                               .{ ".m type 1", "command" },
+        .{ ".m type end", "cascade" },           .{ ".m type none", "" },                                   .{ ".m entrycget 99 -label", "More" },
+        .{ ".m entrycget 3 -variable", "Bold" }, .{ ".m entrycget 5 -variable", "selectedButton" },         .{ ".m entrycget 5 -value", "B" },
+        .{ ".m entrycget 4 -value", "a" },       .{ ".m entryconfigure 1 -label", "-label {} {} {} Open" }, .{ ".m entryconfigure 2", "{-background {} {} {} {}}" },
     };
     for (cases) |c| try expectEval(&h, c[0], c[1]);
 }

@@ -83,7 +83,7 @@ fn lerpOptColor(a: ?geom.Color, b: ?geom.Color, t: f32) ?geom.Color {
 }
 
 fn at(v: [n_props]f32, k: AnimProp) f32 {
-    return v[@intFromEnum(k)];
+    return v[@backingInt(k)];
 }
 
 /// The style between two styles, with one progress for each property.
@@ -129,8 +129,8 @@ fn otherLayout(a: *const Style, b: *const Style) bool {
 }
 
 fn layoutMoves(a: *const Style, b: *const Style, spec: *const style_mod.Transition) bool {
-    const pad = !std.meta.eql(a.padding, b.padding) and spec.props[@intFromEnum(AnimProp.padding)].active();
-    const min = (a.min_width != b.min_width or a.min_height != b.min_height) and spec.props[@intFromEnum(AnimProp.min_size)].active();
+    const pad = !std.meta.eql(a.padding, b.padding) and spec.props[@backingInt(AnimProp.padding)].active();
+    const min = (a.min_width != b.min_width or a.min_height != b.min_height) and spec.props[@backingInt(AnimProp.min_size)].active();
     return pad or min;
 }
 
