@@ -93,7 +93,7 @@ Each game has its levels made by hand first, then levels from a generator. The t
 
 ## Play outside the page
 
-Each game runs as an app on a desktop, Android, or iOS, with no change: `docs/toys/native/NAME.tcl` sources the game and then `docs/toys/native/toyhost.tcl`, a host of the keys, of the screen, and of the saved state that uses only public commands of ztk ([Skate Pond 8: Save and run everywhere](games/skatepond/everywhere.md)).
+Each game runs as an app on a desktop, Android, or iOS, with no change: `docs/toys/native/NAME.tcl` sources the game and then `docs/toys/native/toyhost.tcl`, a host of the keys, of the screen, and of the saved state that uses only public commands of ztk. Skate Pond needs no host: it runs on [`ztk::game`](commands/game.md) ([Skate Pond 8: Save and run everywhere](games/skatepond/everywhere.md)).
 
 ```sh
 ztk docs/toys/native/lamplighter.tcl

@@ -29,7 +29,7 @@ Play it here. Click the frame to give it the keys, or tap it on a phone.
 | [5. Screens](screens.md) | The title, the picker, and the play | A state machine, text and polygons on a canvas |
 | [6. Levels from a seed](levels.md) | A generator and a solver | A random generator of your own, and a search by breadth |
 | [7. Themes](themes.md) | A color theme for each level | Colors from a hue, and a contrast rule |
-| [8. Save and run everywhere](everywhere.md) | Saved progress, the web, and phones | `toy(save)`, `tk appdata`, `tk touchscreen`, and the zoom of the window |
+| [8. Save and run everywhere](everywhere.md) | Saved progress, the web, and phones | `ztk::game save`, `tk appdata`, `tk touchscreen`, and the zoom of the window |
 | [9. Make it yours](yours.md) | Your own pond and your own feel | Small changes to the game |
 
 ## Before you start

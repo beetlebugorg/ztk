@@ -4,7 +4,7 @@ In this step you make ponds with a generator, and prove each one with a solver. 
 
 ## A generator of your own
 
-The game needs the same pond from the same seed on each computer and in each browser. The game also calls `rand()` for its particles, and each call moves the stream of `rand()`. So the generator has its own random numbers: a linear congruential generator, with its state in one variable ([the code](../../toys/skatepond.tcl#L915-L924)).
+The game needs the same pond from the same seed on each computer and in each browser. The game also calls `ztk::game random` for its particles, and each call moves the stream of that generator. So the generator has its own random numbers: a linear congruential generator, with its state in one variable ([the code](../../toys/skatepond.tcl#L915-L924)).
 
 ```tcl
 proc gen::seed {n} { variable rs; set rs [expr {($n * 2654435761 + 12345) % 2147483648}]; if {$rs == 0} { set rs 1 } }

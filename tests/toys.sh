@@ -1,9 +1,11 @@
 #!/bin/sh
-# Runs each game of docs/toys/ with its native host, docs/toys/native/toyhost.tcl,
-# in `ztk --headless`, as an app of the game does: the game script with
-# no change, then the host. The host gets the touch layout
-# (::toyhost::touch). Each game reads touch on its own canvas
-# (toy(direct)), so the test checks that:
+# Runs each game of docs/toys/ in `ztk --headless`, as an app of the game
+# does: the game script with no change, then its native host,
+# docs/toys/native/toyhost.tcl. Skate Pond runs on ztk::game and has no
+# host: its loop, its keys, its saves, and its fit come from ztk::game.
+# Each game gets the touch layout (::toyhost::touch, or toy(touch) for
+# Skate Pond). Each game reads touch on its own canvas (toy(direct)), so
+# the test checks that:
 #
 # - in a window of a phone in landscape (914x411 logical pixels, the
 #   emulator of Android at 2400x1080 and a density of 2.625) and of
@@ -14,7 +16,8 @@
 # - Skate Pond, the game that plays upright, also fills a phone and a
 #   tablet in portrait (411x914 and 800x1280) with its side panel under
 #   the pond;
-# - a key reaches `toy_input` with a press and a release;
+# - a key reaches `toy_input` with a press and a release (for Skate Pond,
+#   through its action of ztk::game in the next step);
 # - each gesture of each game, sent with `event generate` of the pointer
 #   events on its canvas, reaches the state of the game that it is for
 #   (docs/toys.md has the table of the gestures);
@@ -28,7 +31,8 @@
 #   of the picker plays its level;
 # - no background error happened;
 # - the main script of the app of the game (docs/toys/native/NAME.tcl)
-#   runs, with the keys only on a desktop.
+#   runs, with the keys only on a desktop, and the main script of Skate
+#   Pond runs the loop of ztk::game with no host.
 #
 #   tests/toys.sh [ztk]
 #
@@ -42,8 +46,9 @@ trap 'rm -rf "$work"' EXIT
 # A Windows ztk reads Windows paths: cygpath gives them under Git Bash.
 native() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 host="$(native "$root/docs/toys/native/toyhost.tcl")"
-# Each run starts with no saved state (toy.save in the current folder).
-run() { rm -f "$work/toy.save"; (cd "$work" && timeout "${LONG:+1800}${LONG:-300}" "$ztk" --headless "$(native "$1")") 2>&1 | grep '^check: ' | tr -d '\r'; }
+# Each run starts with no saved state (toy.save and the folder of the
+# saves of ztk::game in the current folder).
+run() { rm -rf "$work/toy.save" "$work/game-saves"; (cd "$work" && timeout "${LONG:+1800}${LONG:-300}" "$ztk" --headless "$(native "$1")") 2>&1 | grep '^check: ' | tr -d '\r'; }
 fail=0
 
 # A tap and a drag on the canvas c, in its own pixels.
@@ -61,7 +66,7 @@ proc dragAt {c x0 y0 x1 y1} {
     }
     event generate $c <ButtonRelease-1> -x $x1 -y $y1
 }
-proc stop {} { foreach id [after info] { after cancel $id } }
+proc stop {} { foreach id [after info] { after cancel $id }; catch {ztk::game pause} }
 '
 # The gestures of each game, as Tcl that prints "check: SIZE NAME VALUE"
 # lines, and the lines that the test wants.
@@ -288,6 +293,16 @@ for game in "$root"/docs/toys/*.tcl; do
     [ "$name" = skatepond ] && sizes="$sizes 411x914 800x1280"
     eval "gest=\$gestures_$name"
     eval "gwant=\$want_$name"
+    # Skate Pond has no host: the test gives it toy(touch), and a step of
+    # its loop reads the key.
+    pre="namespace eval ::toyhost { variable touch 1 }"
+    hostsrc="source {$host}"
+    gstep=""
+    if [ "$name" = skatepond ]; then
+        pre="set ::toy(touch) 1"
+        hostsrc=""
+        gstep="ztk::game step"
+    fi
     for size in $sizes; do
         w=${size%x*}; h=${size#*x}
         tall=0; [ "$h" -gt "$w" ] && tall=1
@@ -296,12 +311,12 @@ wm geometry . $size
 update
 set ::errors {}
 proc bgerror {msg} { lappend ::errors \$msg }
-namespace eval ::toyhost { variable touch 1 }
+$pre
 source {$(native "$game")}
 # Each input of the host, before the game gets it.
 rename toy_input ::game_input
 proc toy_input {key state} { lappend ::log "\$key \$state"; ::game_input \$key \$state }
-source {$host}
+$hostsrc
 update
 after 200 {set ::settled 1}
 vwait ::settled
@@ -316,6 +331,7 @@ focus -force .
 event generate . <KeyPress-x>
 event generate . <KeyRelease-x>
 update
+$gstep
 puts "check: $size input \$::log"
 $common
 $gest
@@ -361,11 +377,15 @@ check: levels-errors 0
     cat > "$work/$name-main.tcl" <<EOF
 source {$(native "$root/docs/toys/native/$name.tcl")}
 update
-puts "check: main [llength [info commands ::toyhost::start]] [winfo exists .toyhost_pad] \$toy(touch)"
+puts "check: main [llength [info commands ::toyhost::start]] [winfo exists .toyhost_pad] \$toy(touch) [dict get [ztk::game info] running]"
 exit
 EOF
     got="$got$(run "$work/$name-main.tcl")"
-    want="${want}check: main 1 0 0"
+    if [ "$name" = skatepond ]; then
+        want="${want}check: main 0 0 0 1"
+    else
+        want="${want}check: main 1 0 0 0"
+    fi
     if [ "$got" = "$want" ]; then
         echo "ok: $name"
     else
