@@ -1,0 +1,97 @@
+//! Tests of `ztk::game` on the headless backend: the steps of the loop
+//! on a clock that moves by hand, the cap of catch-up steps, the budget
+//! of a step, the pause of the background, the actions of keys and of
+//! fingers, and the fit of the view. The saves have their tests in
+//! `store.zig`, so no test writes a file here.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Harness = @import("../testing.zig").Harness;
+const t = std.testing;
+
+test "game: a late frame runs at most -maxsteps steps and counts the rest" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::n 0; proc tick {dt} { incr ::n }; ztk::game loop -update tick -rate 60; update");
+    _ = try h.eval("ztk::clock set [expr {[ztk::clock get] + 1000}]; update");
+    try t.expectEqualStrings("5 5 55", try h.eval("list $::n [ztk::game time] [dict get [ztk::game info] dropped]"));
+    // The step in seconds is appended to the script.
+    _ = try h.eval("ztk::game loop -update {set ::dt}; ztk::game step");
+    try t.expectEqualStrings("0.016666666666666666", try h.eval("set ::dt"));
+}
+
+test "game: each step of the clock of a headless run runs one step" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::n 0; proc tick {dt} { incr ::n }; ztk::game loop -update tick -rate 50; update");
+    _ = try h.eval("after 210 {set ::done 1}; vwait ::done");
+    // 210 ms at 50 steps a second: 10 steps, as the native wake of the loop moves the clock.
+    try t.expectEqualStrings("10", try h.eval("set ::n"));
+    _ = try h.eval("ztk::game pause; after 200 {set ::done 2}; vwait ::done");
+    try t.expectEqualStrings("10 1", try h.eval("list $::n [dict get [ztk::game info] paused]"));
+    _ = try h.eval("ztk::game resume; after 110 {set ::done 3}; vwait ::done");
+    try t.expectEqualStrings("15", try h.eval("set ::n"));
+}
+
+test "game: a step over its budget stops the loop with ZTK GAME BUDGET" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("proc bgerror {m} { set ::err [list $m $::errorCode] }; proc spin {dt} { while 1 {} }; ztk::game loop -update spin -budget 1000; ztk::game step");
+    try t.expectEqualStrings("{the update step used its budget of 1000 compute units} {ZTK GAME BUDGET} 0", try h.eval("list {*}$::err [dict get [ztk::game info] running]"));
+    // The interpreter has its compute units back.
+    try t.expectEqualStrings("3", try h.eval("expr {1 + 2}"));
+}
+
+test "game: the background pauses the loop, and the return keeps the pause" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ev {}; bind . <<GamePause>> {lappend ::ev pause}; bind . <<GameResume>> {lappend ::ev resume}; ztk::game loop -update {}; update");
+    h.head.lifecycle(.background);
+    try h.update();
+    try t.expectEqualStrings("pause 1", try h.eval("list {*}$::ev [dict get [ztk::game info] paused]"));
+    h.head.lifecycle(.foreground);
+    try h.update();
+    try t.expectEqualStrings("pause resume 1", try h.eval("list {*}$::ev [dict get [ztk::game info] paused]"));
+    _ = try h.eval("ztk::game resume");
+    try t.expectEqualStrings("0", try h.eval("dict get [ztk::game info] paused"));
+}
+
+test "game: a key and a finger give one press, read at the next step" {
+    var h: Harness = undefined;
+    try h.initTouch();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 200x100; update; ztk::game action jump -keys {space} -touch left-half; ztk::game action fire -touch {{150 0 200 100}}");
+    _ = try h.eval("event generate . <KeyPress-space>");
+    h.head.touch(h.win, 5, .began, 10, 10);
+    try h.update();
+    try t.expectEqualStrings("0", try h.eval("ztk::game pressed jump"));
+    _ = try h.eval("ztk::game step");
+    try t.expectEqualStrings("1 1 0", try h.eval("list [ztk::game pressed jump] [ztk::game held jump] [ztk::game released jump]"));
+    try t.expectEqualStrings("{id 6 x 10.0 y 10.0 state pressed}", try h.eval("ztk::game pointers"));
+    _ = try h.eval("event generate . <KeyRelease-space>; ztk::game step");
+    try t.expectEqualStrings("0 1 0", try h.eval("list [ztk::game pressed jump] [ztk::game held jump] [ztk::game released jump]"));
+    // The finger slides to the box of fire.
+    h.head.touch(h.win, 5, .moved, 160, 50);
+    try h.update();
+    _ = try h.eval("ztk::game step");
+    try t.expectEqualStrings("0 0 1 1", try h.eval("list [ztk::game pressed jump] [ztk::game held jump] [ztk::game released jump] [ztk::game pressed fire]"));
+    try t.expectEqualStrings("1 {no action \"nosuch\"} {ZTK GAME ACTION nosuch}", try h.eval("list [catch {ztk::game pressed nosuch} m] $m $::errorCode"));
+    try t.expectEqualStrings("bad key \"Nokey\"", try h.evalError("ztk::game action x -keys Nokey"));
+}
+
+test "game: the fit zooms the window to the game inside the insets" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300; canvas .c -width 200 -height 100 -highlightthickness 0; pack .c; update");
+    _ = try h.eval("ztk::game view . -fit letterbox; update");
+    try t.expectEqualStrings("2.0 0 25", try h.eval("list [wm attributes . -zoom] [. cget -padx] [. cget -pady]"));
+    _ = try h.eval("ztk::game view . -fit integer -size {150 100}; update");
+    try t.expectEqualStrings("2.0", try h.eval("wm attributes . -zoom"));
+    try t.expectEqualStrings("-size {150 100} -fit integer -orientation {} -fullscreen 0", try h.eval("ztk::game view"));
+    try t.expectEqualStrings("bad fit \"wide\": must be letterbox, fill, integer, or none", try h.evalError("ztk::game view . -fit wide"));
+}

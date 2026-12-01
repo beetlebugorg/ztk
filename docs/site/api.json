@@ -207,6 +207,7 @@
    "ztk::debug",
    "ztk::dnd",
    "ztk::flex",
+   "ztk::game",
    "ztk::has",
    "ztk::hotkey",
    "ztk::inject",

@@ -294,6 +294,13 @@ export fn ztk_reduce_motion(on: bool) void {
 
 /// Turns the CPU renderer on or off. With it on, each frame also draws
 /// the scene to an RGBA image, for a page that has no GPU renderer.
+/// The page is shown or hidden: the lifecycle of an app in the
+/// foreground or the background, which pauses the loop of `ztk::game`.
+export fn ztk_visible(on: bool) void {
+    if (!ready) return;
+    head.lifecycle(if (on) .foreground else .background);
+}
+
 export fn ztk_cpu(on: bool) void {
     head.skip_draw = !on;
 }
