@@ -6,4 +6,4 @@ A window that sums a CSV file of a bank: the spending of each category as bars, 
 ztk csv-window.tcl sample/bank.csv
 ```
 
-ztk has the capabilities that it needs by default: `file`, `channels`, and `clock` (`ztcl.project`). The page [Dashboards and small tools](../../../docs/usecases/dashboards.md) explains the code.
+ztk has the capabilities that it needs by default: `file`, `channels`, and `clock` (`ztcl.project`). The page [Dashboards and small tools](https://beetlebug.org/ztk/usecases/dashboards/) explains the code.
