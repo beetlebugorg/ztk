@@ -3,6 +3,7 @@
 #! `ztk top -fixture FILE` for the tests and the pictures of the docs.
 #!
 #! The panel reads one snapshot of the service at each tick (5 a second)
+#! with `::ztk::priv::observe::snapshot` (src/topclient.zig)
 #! and keeps the last 60 in a ring. `::ztk::priv::observe::parse` turns
 #! the line of the service into a dict of fixed fields, with each number
 #! checked and each text cleaned (src/observedata.zig). The panel shows
@@ -32,6 +33,8 @@ namespace eval top {
     variable paused 0
     variable state live
     variable rows 0
+    # The text of the last error of the connection: a text of ztk.
+    variable reason ""
 }
 
 proc top::opt {name default} {
@@ -328,6 +331,7 @@ proc top::tick {} {
     if {!$paused} {
         if {[catch {fetch} line]} {
             set state disconnected
+            set ::top::reason $line
         } elseif {$line ne ""} {
             if {[catch {::ztk::priv::observe::parse $line} s]} {
                 set state disconnected
@@ -349,7 +353,13 @@ proc top::render {} {
     set s [snap]
     if {$s eq ""} {
         .app.bar.t.title configure -text "ztk top"
-        .app.bar.t.sub configure -text "waiting for the first snapshot"
+        if {$::top::state eq "disconnected"} {
+            .app.bar.t.sub configure -text $::top::reason
+            .app.bar.status configure -text "○ Disconnected"
+            ztk::class .app.bar.status set pill disconnected
+        } else {
+            .app.bar.t.sub configure -text "waiting for the first snapshot"
+        }
         return
     }
     render_bar $s
@@ -587,10 +597,6 @@ proc top::main {} {
             puts stderr "usage: ztk top PID|ADDRESS"
             exit 2
         }
-        if {[info commands ::ztk::priv::observe::snapshot] eq ""} {
-            puts stderr "ztk top: this build reads no program yet; use -fixture FILE"
-            exit 2
-        }
     }
     apply_theme
     go_view [opt -view overview]
@@ -600,7 +606,8 @@ proc top::main {} {
     set freeze [opt -freeze ""]
     if {$freeze ne ""} {
         for {set i 0} {$i < $freeze} {incr i} {
-            set line [fetch]
+            # A failed fetch counts as a sample with no snapshot.
+            if {[catch {fetch} line]} { set ::top::state disconnected; set ::top::reason $line; continue }
             if {$line eq ""} break
             # A line that is no snapshot is skipped, as in tick.
             if {![catch {::ztk::priv::observe::parse $line} snap]} { lappend ::top::ring $snap }
@@ -613,8 +620,9 @@ proc top::main {} {
     tick
 }
 
-# Prints "labels N control K": K counts the labels whose text has a
-# control character (C0, DEL, C1). Then the program ends.
+# Prints "labels N control K samples S": K counts the labels whose text
+# has a control character (C0, DEL, C1), and S the snapshots in the ring.
+# Then the program ends.
 proc top::check {} {
     set n 0
     set bad 0
@@ -623,7 +631,7 @@ proc top::check {} {
         incr n
         if {[regexp {[\x00-\x1f\x7f-\x9f]} [$c cget -text]]} { incr bad }
     }
-    puts "labels $n control $bad"
+    puts "labels $n control $bad samples [llength $::top::ring]"
     exit 0
 }
 
