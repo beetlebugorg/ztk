@@ -23,7 +23,8 @@
 # the forced dark theme must give a dark page on a light system. Each page
 # must use the font Inter with no failed request to the site, and the
 # preview of the playground must show the whole window of each example
-# (tests/pages.mjs).
+# (tests/pages.mjs). The Output panel of the playground must show the
+# lines of puts (tests/playground-output.mjs).
 # Use: tests/site.sh      (after: zig build wasm)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -176,6 +177,11 @@ timeout 2400 node "$root/tests/touch.mjs" "$browser" "$work/profile-touch" "http
 timeout 180 node "$root/tests/inspect.mjs" "$browser" "$work/profile-inspect" "http://127.0.0.1:$port/widgets/basic/" \
     --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
 timeout 180 node "$root/tests/debug-form.mjs" "$browser" "$work/profile-form" "http://127.0.0.1:$port/debugging/form/" \
+    --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
+# The Output panel of the playground: the lines of puts, an error line,
+# Clear, a new run, the cap, and no line of a script in the console
+# (tests/playground-output.mjs).
+timeout 180 node "$root/tests/playground-output.mjs" "$browser" "$work/profile-output" "http://127.0.0.1:$port/play/" \
     --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
 # The color theme: the forced theme Dark on a light system gives a dark
 # page and the dark pictures (tests/theme.mjs).
