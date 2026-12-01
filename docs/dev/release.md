@@ -27,7 +27,7 @@ A dry run builds and checks each archive and each runtime, signs the runtimes wi
 gh workflow run release.yml -f tag=v1.0.0-beta.5 -f dry_run=true
 ```
 
-A run by hand from a branch never publishes.
+A dry run can also take a branch in place of a tag (`-f tag=BRANCH`). The version of its files is then the version of `build.zig.zon`. The scripts of the run are the ones of the tag or of the branch, so a dry run on an older tag runs the older scripts. A run by hand from a branch never publishes.
 
 Each archive has the program, `LICENSE`, `README.md`, and the license files of ztcl and of the bundled font.
 
