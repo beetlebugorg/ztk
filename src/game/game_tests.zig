@@ -95,3 +95,53 @@ test "game: the fit zooms the window to the game inside the insets" {
     try t.expectEqualStrings("-size {150 100} -fit integer -orientation {} -fullscreen 0", try h.eval("ztk::game view"));
     try t.expectEqualStrings("bad fit \"wide\": must be letterbox, fill, integer, or none", try h.evalError("ztk::game view . -fit wide"));
 }
+
+test "game: with no folder of the app and no capability file, the saves stay in memory" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const io = std.testing.io;
+    const before = if (std.Io.Dir.cwd().access(io, "game-saves", .{})) |_| true else |_| false;
+    try t.expectEqualStrings("0", try h.eval("expr {\"file\" in [info commands file]}"));
+    _ = try h.eval("ztk::game save best {score 3}");
+    try t.expectEqualStrings("score 3 lives 1", try h.eval("ztk::game load best {score 0 lives 1}"));
+    try t.expectEqualStrings("memory", try h.eval("dict get [ztk::game info] store"));
+    // No folder and no file appear in the current folder.
+    const after = if (std.Io.Dir.cwd().access(io, "game-saves", .{})) |_| true else |_| false;
+    try t.expectEqual(before, after);
+    try t.expectError(error.FileNotFound, std.Io.Dir.cwd().access(io, "game-saves/best.save", .{}));
+}
+
+test "game: the folder of tk appdata needs no capability" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const io = std.testing.io;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = try tmp.dir.realPathFileAlloc(io, ".", t.allocator);
+    defer t.allocator.free(dir);
+    h.app.platform.app_data = dir;
+    _ = try h.eval("ztk::game save best {score 3}");
+    try t.expectEqualStrings("files", try h.eval("dict get [ztk::game info] store"));
+    try tmp.dir.access(io, "game-saves/best.save", .{});
+    try t.expectEqualStrings("score 3", try h.eval("ztk::game load best"));
+}
+
+test "game: with the capability file and a root folder, the saves go to the root" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const io = std.testing.io;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = try tmp.dir.realPathFileAlloc(io, ".", t.allocator);
+    defer t.allocator.free(dir);
+    const ztcl = @import("ztcl");
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try ztcl.fsroot.setRoot(&h.it, dir);
+    _ = try h.eval("ztk::game save best {score 4}");
+    try t.expectEqualStrings("files", try h.eval("dict get [ztk::game info] store"));
+    try tmp.dir.access(io, "game-saves/best.save", .{});
+    try t.expectEqualStrings("1", try h.eval("file exists /game-saves/best.save"));
+}
