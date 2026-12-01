@@ -43,6 +43,9 @@ pub fn register(it: *ztcl.Interp) !void {
 fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len < 3) return it.wrongArgs(usage);
     const app = App.of(it);
+    // A drag from a binding of this event is an in-app drag (dnd.zig).
+    app.dnd.injecting += 1;
+    defer app.dnd.injecting -= 1;
     const path = try it.str(argv[1]);
     const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     const top = w.toplevel();

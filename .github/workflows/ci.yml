@@ -301,6 +301,9 @@ jobs:
       - name: Run the demo in a window
         # The first frame ends the run. The alarm stops a run that hangs.
         run: perl -e 'alarm 120; exec @ARGV' zig-out/bin/ztk --exit-after-frames 1 examples/demo.tcl
+      - name: Drag by ztk::inject in a window
+        # Issue 643: the drag of the system waited for the real mouse.
+        run: test "$(perl -e 'alarm 120; exec @ARGV' zig-out/bin/ztk tests/dnd-inject.tcl)" = ok
       - name: Run a bundled app
         # The app runs its main script, and a flag is an argument of the
         # script, so it adds no capability.
