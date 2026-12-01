@@ -1,9 +1,10 @@
 #!/bin/sh
 # Bundles each game of docs/toys/ into an APK with `ztk bundle`, from its
 # native main (docs/toys/native/NAME.tcl), the game with no change, and
-# the host, and plays it on the running emulator or device through
-# tests/android-device.sh: a screenshot of the title, A to start, the
-# right arrow held for 2 seconds, and a screenshot of the play.
+# the host of a game that needs it, and plays it on the running emulator
+# or device through tests/android-device.sh: a screenshot of the title, A
+# to start, the right arrow held for 2 seconds, and a screenshot of the
+# play.
 #
 #   tests/android-games.sh [-s SERIAL] [ztk] [target]
 #
@@ -25,8 +26,11 @@ fail=0
 for game in docs/toys/*.tcl; do
     name=$(basename "$game" .tcl)
     pkg=org.ztk.toy.$name
+    # A game on ztk::game has no host (docs/toys/native/NAME.tcl).
+    host=""
+    grep -q toyhost.tcl "docs/toys/native/$name.tcl" && host=docs/toys/native/toyhost.tcl
     "$ztk" bundle -o "$out/$name.apk" --target "$target" --id "$pkg" --name "$name" \
-        "docs/toys/native/$name.tcl" "$game" docs/toys/native/toyhost.tcl
+        "docs/toys/native/$name.tcl" "$game" $host
     echo "== $name"
     if ! sh tests/android-device.sh ${serial:+-s "$serial"} -o "$out" "$out/$name.apk" "$pkg" \
         wait 1500 shot "$name-title" tap a wait 1500 hold right 2000 shot "$name-play"; then

@@ -4,12 +4,12 @@ In this step the skater slides over the pond when you press an arrow key. You le
 
 ## The game loop
 
-A game draws a new frame about 60 times a second. In Tk, `after 16 tick` runs the proc `tick` again after 16 milliseconds. The first thing that `tick` does is to schedule the next call, so the loop goes on ([the code](../../toys/skatepond.tcl#L490-L516)):
+A game draws a new frame about 60 times a second. In plain Tk, `after 16 tick` as the first line of the proc `tick` runs `tick` again after 16 milliseconds, so the loop goes on. The snippets of this page use that loop. The game itself runs on [`ztk::game loop`](../../commands/game.md): the loop calls `tick` 60 times in each second of the game, at a fixed step, from the frames of the display ([the code](../../toys/skatepond.tcl#L490-L516), and [the loop](../../toys/skatepond.tcl#L1387-L1410)):
 
 ```tcl
 proc tick {} {
     global g sk T
-    after 16 tick
+    # The loop of ztk::game calls tick at each step (the end of the file).
     incr g(frames)
 ```
 
@@ -128,7 +128,7 @@ Change `pow(1 - $t, 3)` to `pow(1 - $t, 1)`, and the slide has the same speed fr
 
 `bind . <KeyPress> {...}` runs the script for each key that the window gets. `%K` in the script is the name of the key, such as `Left` or `space`. The binding is on `.`, the main window, so the keys work when the window has the focus. That is why you click the window first.
 
-The game itself has no key binding. Its one entry for input is the proc `toy_input KEY STATE`, with KEY one of `left`, `right`, `up`, `down`, `a`, `b`, and `start` ([the code](../../toys/skatepond.tcl#L189-L226)). A host binds the keys and calls `toy_input`: the web page for the site, and `toyhost.tcl` for a desktop or a phone ([8. Save and run everywhere](everywhere.md)). So the same game runs with a keyboard, a gamepad, or touch buttons.
+The game itself has no key binding. Its one entry for input is the proc `toy_input KEY STATE`, with KEY one of `left`, `right`, `up`, `down`, `a`, `b`, and `start` ([the code](../../toys/skatepond.tcl#L189-L226)). The actions of [`ztk::game`](../../commands/game.md) map the keys to these names, and each step calls `toy_input` for each action that the player pressed ([the code](../../toys/skatepond.tcl#L1387-L1400)). The web page of the site calls `toy_input` too, for its keys and a gamepad ([8. Save and run everywhere](everywhere.md)). So the same game runs with a keyboard, a gamepad, or touch.
 
 ## A press during a slide waits
 

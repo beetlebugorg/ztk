@@ -29,7 +29,7 @@
 # opens when one of the three ponds before it is done.
 
 array set toy {sfx {} music title save {} calm 0 direct 1 orient any}
-if {![info exists toy(touch)]} { set toy(touch) 0 }
+if {![info exists toy(touch)]} { set toy(touch) [expr {[catch {tk touchscreen} t] ? 0 : $t}] }
 set toy(help) "Swipe to push. Tap a square to skate there."
 proc sfx {name} { lappend ::toy(sfx) $name }
 set T 28; set COLS 12; set ROWS 9
@@ -181,7 +181,7 @@ proc toy_restore {data} {
     if {![catch {dict get $data next} e] && [string is integer -strict $e]} { set ::nextSeed $e }
     title
 }
-proc save {} { set ::toy(save) [list unlocked $::g(unlocked) stars [array get ::stars] extra $::extra next $::nextSeed] }
+proc save {} { set ::toy(save) [list unlocked $::g(unlocked) stars [array get ::stars] extra $::extra next $::nextSeed]; ztk::game save skatepond $::toy(save) }
 
 proc tile {x y} { lindex $::grid $y $x }
 proc setTile {x y c} { lset ::grid $y $x $c }
@@ -481,15 +481,15 @@ proc back {} {
 proc burst {x y n color} {
     global parts
     for {set k 0} {$k < $n} {incr k} {
-        set a [expr {rand() * 6.283}]; set s [expr {0.5 + rand() * 1.6}]
-        lappend parts [list $x $y [expr {cos($a) * $s}] [expr {sin($a) * $s}] [expr {18 + int(rand() * 14)}] $color]
+        set a [expr {[ztk::game random] * 6.283}]; set s [expr {0.5 + [ztk::game random] * 1.6}]
+        lappend parts [list $x $y [expr {cos($a) * $s}] [expr {sin($a) * $s}] [expr {18 + int([ztk::game random] * 14)}] $color]
     }
     set parts [lrange $parts end-15 end]
 }
 
 proc tick {} {
     global g sk T
-    after 16 tick
+    # The loop of ztk::game calls tick at each step (the end of the file).
     incr g(frames)
     if {$g(state) eq "title"} { titleTick; draw; return }
     if {$sk(t) < 1} {
@@ -563,7 +563,7 @@ proc draw {} {
     global sk g T parts
     set e [easeOut $sk(t)]
     set ox 0; set oy 0
-    if {$g(shake) > 0} { if {!$::toy(calm)} { set ox [expr {(rand() - 0.5) * $g(shake)}]; set oy [expr {(rand() - 0.5) * $g(shake)}] }; incr g(shake) -1 }
+    if {$g(shake) > 0} { if {!$::toy(calm)} { set ox [expr {([ztk::game random] - 0.5) * $g(shake)}]; set oy [expr {([ztk::game random] - 0.5) * $g(shake)}] }; incr g(shake) -1 }
     set x [expr {($sk(fx) + ($sk(x) - $sk(fx)) * $e) * $T + 14 + $ox}]
     set y [expr {($sk(fy) + ($sk(y) - $sk(fy)) * $e) * $T + 25 + $oy}]
     if {$g(state) eq "dead"} { set y [expr {$y + min(10, $g(dead) / 3)}] }
@@ -1384,4 +1384,27 @@ proc themeOk {seed} {
 }
 
 title
-tick
+# The loop and the actions of ztk::game (docs/game-loop.md). The keys:
+# the arrows or W, A, S, and D move, Space or Z is A, X is B, and Enter
+# is Start. Each action of a step goes to toy_input, as the keys and the
+# gamepad of the web page of the site do (docs/site/toys.js).
+foreach {name keys} {left {Left a} right {Right d} up {Up w} down {Down s} a {space z} b x start {Return KP_Enter}} {
+    ztk::game action $name -keys $keys
+}
+proc step {dt} {
+    foreach name {left right up down a b start} {
+        if {[ztk::game pressed $name]} { toy_input $name press }
+        if {[ztk::game released $name]} { toy_input $name release }
+    }
+    tick
+}
+# The saved state of the last run. The web page of the site gives the
+# state of localStorage to toy_restore after the start.
+toy_restore [ztk::game load skatepond {}]
+# On a touch screen the game fills the screen inside the insets, in
+# either orientation.
+if {$toy(touch)} { ztk::game view . -fit letterbox -orientation any }
+# A hidden window, or an app in the background, pauses the loop. The
+# game has no pause screen of its own, so it plays on at the return.
+bind . <<GameResume>> { ztk::game resume }
+ztk::game loop -update step -rate 60
