@@ -261,7 +261,17 @@ fn iosBody() u8 {
     return 0;
 }
 
+/// The folders where a later load of a DLL looks, on Windows: only the
+/// folder of the system. A DLL that ztk or ztcl loads at its first use
+/// (Direct3D 12, the hypervisor of `ztcl::vm`) and each DLL that a library
+/// of the system loads by name then never come from the current folder,
+/// the folder of the program, or PATH. The DLLs of the import table load
+/// before `main`, and each one is in each Windows (tools/pe-imports.py of
+/// ztcl checks the list in CI).
+extern "kernel32" fn SetDefaultDllDirectories(flags: u32) callconv(.winapi) i32;
+
 fn mainHost(init: std.process.Init) !void {
+    if (comptime builtin.os.tag == .windows) _ = SetDefaultDllDirectories(0x800);
     // The first thing: the start time, for the time to the first frame.
     const start_us = ztk.loop.system_clock.now(null);
     const arena = init.arena.allocator();

@@ -439,6 +439,11 @@ jobs:
       - name: Check the backends of the bundles
         if: hashFiles('build.zig') != ''
         run: sh tests/bundle-backends.sh zig-out/bin/ztk ${{ matrix.target }}
+      # Each DLL that the runtime of Windows loads at its start is in each
+      # Windows (ci/windows-imports.txt).
+      - name: Check the DLLs of the Windows runtime
+        if: hashFiles('build.zig') != '' && matrix.target == 'x86_64-windows'
+        run: python3 -I tools/pe-imports.py zig-out/lib/ztk/runtime/x86_64-windows/ztk.exe
 
   wasm:
     name: WebAssembly
