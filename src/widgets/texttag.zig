@@ -98,7 +98,7 @@ pub fn checkTabs(w: *const Widget, it: *ztcl.Interp, s: []const u8) ztcl.Error!v
 pub fn setOption(w: *Widget, it: *ztcl.Interp, tag: *Tag, i: usize, s: []const u8) ztcl.Error!void {
     var norm: []const u8 = s;
     const parsed = try options.parseValue(w, it, specs[i], s, &norm);
-    if (i == @intFromEnum(tags_mod.Opt.tabs) and s.len > 0) try checkTabs(w, it, s);
+    if (i == @backingInt(tags_mod.Opt.tabs) and s.len > 0) try checkTabs(w, it, s);
     const gpa = w.app.gpa;
     const copy = try gpa.dupe(u8, s);
     gpa.free(tag.text[i]);
@@ -108,8 +108,8 @@ pub fn setOption(w: *Widget, it: *ztcl.Interp, tag: *Tag, i: usize, s: []const u
         .pixels => |p| .{ .pixels = p },
         .boolean => |b| .{ .boolean = b },
         .word => |x| .{ .word = x },
-        .justify => |j| .{ .word = @intFromEnum(j) },
-        .relief => |r| .{ .word = @intFromEnum(r) },
+        .justify => |j| .{ .word = @backingInt(j) },
+        .relief => |r| .{ .word = @backingInt(r) },
         else => .text,
     };
 }
@@ -118,7 +118,7 @@ pub fn setOption(w: *Widget, it: *ztcl.Interp, tag: *Tag, i: usize, s: []const u
 /// paint still uses the colors of the theme.
 pub fn showOnly(w: *Widget, tag: *Tag, o: tags_mod.Opt, s: []const u8) !void {
     const gpa = w.app.gpa;
-    const i = @intFromEnum(o);
+    const i = @backingInt(o);
     const copy = try gpa.dupe(u8, s);
     gpa.free(tag.text[i]);
     tag.text[i] = copy;

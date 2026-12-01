@@ -445,16 +445,16 @@ fn why(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!Value {
         try d.appendSlice(a, &.{ .{ .str = "source" }, .{ .str = "variable" }, .{ .str = "variable" }, .{ .str = try a.dupe(u8, v) } });
     } else if (slot.src) |s| {
         try d.appendSlice(a, &.{
-            .{ .str = "source" }, .{ .str = @tagName(s.kind) },
-            .{ .str = "code" },   .{ .str = try a.dupe(u8, s.code) },
-            .{ .str = "call" },   .{ .str = try a.dupe(u8, s.call) },
-            .{ .str = "file" },   .{ .str = try a.dupe(u8, s.file) },
-            .{ .str = "line" },   .{ .int = s.line },
+            .{ .str = "source" },   .{ .str = @tagName(s.kind) },
+            .{ .str = "code" },     .{ .str = try a.dupe(u8, s.code) },
+            .{ .str = "call" },     .{ .str = try a.dupe(u8, s.call) },
+            .{ .str = "file" },     .{ .str = try a.dupe(u8, s.file) },
+            .{ .str = "line" },     .{ .int = s.line },
             .{ .str = "fileline" }, .{ .int = s.file_line },
-            .{ .str = "proc" },   .{ .str = if (s.stack.len > 0) try a.dupe(u8, firstWord(s.stack[0])) else "" },
-            .{ .str = "prev" },   .{ .str = try a.dupe(u8, s.prev) },
-            .{ .str = "count" },  .{ .int = s.count },
-            .{ .str = "seq" },    .{ .int = @intCast(s.seq) },
+            .{ .str = "proc" },     .{ .str = if (s.stack.len > 0) try a.dupe(u8, firstWord(s.stack[0])) else "" },
+            .{ .str = "prev" },     .{ .str = try a.dupe(u8, s.prev) },
+            .{ .str = "count" },    .{ .int = s.count },
+            .{ .str = "seq" },      .{ .int = @intCast(s.seq) },
         });
         const st = try a.alloc(Value, s.stack.len);
         for (s.stack, st) |x, *o| o.* = .{ .str = try a.dupe(u8, x) };
@@ -735,7 +735,7 @@ fn cmdTrace(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "start")) {
         var mask: u16 = (1 << trace_mod.n_kinds) - 1;
-        mask &= ~(@as(u16, 1) << @intFromEnum(trace_mod.Kind.motion));
+        mask &= ~(@as(u16, 1) << @backingInt(trace_mod.Kind.motion));
         var size: usize = trace_mod.default_size;
         var k: usize = 1;
         while (k < args.len) : (k += 2) {
@@ -792,7 +792,7 @@ pub const Filter = struct {
     last: ?usize = null,
 
     pub fn keep(f: Filter, r: *const trace_mod.Record) bool {
-        if (f.kinds & (@as(u16, 1) << @intFromEnum(r.kind)) == 0) return false;
+        if (f.kinds & (@as(u16, 1) << @backingInt(r.kind)) == 0) return false;
         if (r.seq <= f.since) return false;
         if (f.cause) |c| if (r.cause != c and r.seq != c) return false;
         if (f.widget) |g| if (!trace_mod.glob(g, r.widget)) return false;

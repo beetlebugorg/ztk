@@ -23,7 +23,7 @@ pub fn cmdRecent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     if (std.mem.eql(u8, sub, "add")) {
         if (argv.len != 3) return it.wrongArgs("ztk::recent add path");
         if (!app.platform.hasRecent()) return it.fail("this platform has no list of recent documents", .{});
-        if (it.capabilities & @intFromEnum(ztcl.interp.Capability.file) == 0 or !it.fs.host)
+        if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0 or !it.fs.host)
             return it.fail("ztk::recent add needs the file commands with the real paths of the host", .{});
         const path = try ztcl.fsroot.need(it, try it.str(argv[2]));
         if (!app.platform.recentAdd(path)) return it.fail("the system did not add \"{s}\" to the recent documents", .{path});

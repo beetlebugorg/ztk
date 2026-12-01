@@ -330,14 +330,14 @@ fn info(it: *ztcl.Interp, e: *const Entry) ztcl.Error!Value {
     const fill = if (e.fill.x and e.fill.y) "both" else if (e.fill.x) "x" else if (e.fill.y) "y" else "none";
     const items = [_]Value{
         .{ .str = "-in" },     .{ .str = try a.dupe(u8, e.in.path) },
-        .{ .str = "-anchor" }, .{ .str = anchor_words[@intFromEnum(e.anchor)] },
+        .{ .str = "-anchor" }, .{ .str = anchor_words[@backingInt(e.anchor)] },
         .{ .str = "-expand" }, .{ .int = @intFromBool(e.expand) },
         .{ .str = "-fill" },   .{ .str = fill },
         .{ .str = "-ipadx" },  .{ .int = e.ipadx },
         .{ .str = "-ipady" },  .{ .int = e.ipady },
         .{ .str = "-padx" },   try grid.padValue(a, e.padx),
         .{ .str = "-pady" },   try grid.padValue(a, e.pady),
-        .{ .str = "-side" },   .{ .str = side_words[@intFromEnum(e.side)] },
+        .{ .str = "-side" },   .{ .str = side_words[@backingInt(e.side)] },
     };
     return ztcl.value.newList(a, &items);
 }
@@ -382,7 +382,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
             },
             1 => {
                 const k = options.anchorIndex(text) orelse return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
-                o.anchor = @enumFromInt(k);
+                o.anchor = @fromBackingInt(@intCast(k));
             },
             3 => o.expand = try grid.boolArg(it, v),
             4 => {
@@ -398,7 +398,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
                 const k = for (side_words, 0..) |wd, k| {
                     if (std.mem.eql(u8, wd, text)) break k;
                 } else return it.fail("bad side \"{s}\": must be top, bottom, left, or right", .{text});
-                o.side = @enumFromInt(k);
+                o.side = @fromBackingInt(@intCast(k));
             },
             else => unreachable,
         }

@@ -22,11 +22,11 @@ pub const Range = struct { a: Pos, z: Pos };
 
 /// The names of the tag options of `wish` 8.6.16, in its order.
 pub const option_names = [_][]const u8{
-    "-background",   "-bgstipple",        "-borderwidth",      "-elide",        "-fgstipple",
-    "-font",         "-foreground",       "-justify",          "-lmargin1",     "-lmargin2",
-    "-lmargincolor", "-offset",           "-overstrike",       "-overstrikefg", "-relief",
-    "-rmargin",      "-rmargincolor",     "-selectbackground", "-selectforeground", "-spacing1",
-    "-spacing2",     "-spacing3",         "-tabs",             "-tabstyle",     "-underline",
+    "-background",   "-bgstipple",    "-borderwidth",      "-elide",            "-fgstipple",
+    "-font",         "-foreground",   "-justify",          "-lmargin1",         "-lmargin2",
+    "-lmargincolor", "-offset",       "-overstrike",       "-overstrikefg",     "-relief",
+    "-rmargin",      "-rmargincolor", "-selectbackground", "-selectforeground", "-spacing1",
+    "-spacing2",     "-spacing3",     "-tabs",             "-tabstyle",         "-underline",
     "-underlinefg",  "-wrap",
 };
 
@@ -70,7 +70,7 @@ const layout_opts = [_]Opt{ .elide, .font, .lmargin1, .lmargin2, .offset, .rmarg
 
 /// True when option `i` of `option_names` can change the height of a line.
 pub fn isLayoutOpt(i: usize) bool {
-    for (layout_opts) |o| if (@intFromEnum(o) == i) return true;
+    for (layout_opts) |o| if (@backingInt(o) == i) return true;
     return false;
 }
 
@@ -100,11 +100,11 @@ pub const Tag = struct {
     }
 
     pub fn isSet(t: *const Tag, o: Opt) bool {
-        return t.value[@intFromEnum(o)] != .none;
+        return t.value[@backingInt(o)] != .none;
     }
 
     pub fn get(t: *const Tag, o: Opt) Value {
-        return t.value[@intFromEnum(o)];
+        return t.value[@backingInt(o)];
     }
 
     /// The index of the first range that ends after `p`.

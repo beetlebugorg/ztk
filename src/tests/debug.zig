@@ -18,8 +18,7 @@ test "debug: the source of a configure call in a proc" {
         \\proc init {} { lock .b }
         \\init
     );
-    try t.expectEqualStrings("configure {$w configure -state disabled} {.b configure -state disabled} 2 lock normal {{lock .b} init}",
-        try h.eval("set d [ztk::debug why .b -state]; dict with d {list $source $code $call $line $proc $prev $stack}"));
+    try t.expectEqualStrings("configure {$w configure -state disabled} {.b configure -state disabled} 2 lock normal {{lock .b} init}", try h.eval("set d [ztk::debug why .b -state]; dict with d {list $source $code $call $line $proc $prev $stack}"));
     try t.expectEqualStrings("create 1", try h.eval("set d [ztk::debug why .b -text]; dict with d {list $source $count}"));
     // A second write replaces the record and counts up.
     _ = try h.eval(".b configure -state normal");
@@ -46,8 +45,7 @@ test "debug: the line in the file of a configure call in a proc" {
         \\ui::lock .b
     );
     try t.expectEqualStrings("6 app.tcl 2", try h.eval("set d [ztk::debug why .b -state]; dict with d {list $fileline $file $line}"));
-    try t.expectEqualStrings(".b -state is \"disabled\": set by $w configure -state disabled at line 6 in app.tcl, in proc ui::lock.",
-        try h.eval("lindex [split [ztk::debug explain .b -state] \\n] 0"));
+    try t.expectEqualStrings(".b -state is \"disabled\": set by $w configure -state disabled at line 6 in app.tcl, in proc ui::lock.", try h.eval("lindex [split [ztk::debug explain .b -state] \\n] 0"));
     // A call from a string that ztk did not keep has no line in the file.
     _ = try h.eval(".b configure -text Open");
     try t.expectEqualStrings("0", try h.eval("dict get [ztk::debug why .b -text] fileline"));

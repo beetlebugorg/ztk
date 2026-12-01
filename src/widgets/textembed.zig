@@ -100,7 +100,7 @@ fn optDefault(o: Opt) []const u8 {
 
 fn optValue(a: std.mem.Allocator, e: *const Embed, o: Opt) ![]const u8 {
     return switch (o) {
-        .valign => align_words[@intFromEnum(e.valign)],
+        .valign => align_words[@backingInt(e.valign)],
         .create => e.create,
         .padx => try std.fmt.allocPrint(a, "{d}", .{e.padx}),
         .pady => try std.fmt.allocPrint(a, "{d}", .{e.pady}),
@@ -327,7 +327,7 @@ fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Er
         if (i + 1 >= pairs.len) return it.fail("value for \"{s}\" missing", .{name});
         const v = try it.str(pairs[i + 1]);
         switch (o) {
-            .valign => p.valign = @enumFromInt(text.unique(&align_words, v) orelse return it.fail("bad align \"{s}\": must be baseline, bottom, center, or top", .{v})),
+            .valign => p.valign = @fromBackingInt(@intCast(text.unique(&align_words, v) orelse return it.fail("bad align \"{s}\": must be baseline, bottom, center, or top", .{v}))),
             .padx, .pady => {
                 const px = options.parsePixels(v, w.app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{v});
                 if (o == .padx) p.padx = px else p.pady = px;

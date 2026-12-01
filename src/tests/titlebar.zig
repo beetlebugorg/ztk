@@ -115,7 +115,7 @@ test "titlebar: a press on each part sends its request" {
     try h.update();
     try t.expectEqual(plat.WindowAction{ .menu = .{ .x = 200, .y = 15 } }, lastAction(&h).?);
     // The buttons act at the release.
-    const min = l.buttons[@intFromEnum(titlebar.Button.minimize)].?;
+    const min = l.buttons[@backingInt(titlebar.Button.minimize)].?;
     const n = h.head.actions.items.len;
     h.head.pointerMove(h.win, @floatFromInt(min.x + 4), @floatFromInt(min.y + 4));
     h.head.pointerButton(h.win, 1, true);
@@ -124,7 +124,7 @@ test "titlebar: a press on each part sends its request" {
     h.head.pointerButton(h.win, 1, false);
     try h.update();
     try t.expectEqual(plat.WindowAction.minimize, lastAction(&h).?);
-    const max = l.buttons[@intFromEnum(titlebar.Button.maximize)].?;
+    const max = l.buttons[@backingInt(titlebar.Button.maximize)].?;
     h.head.click(h.win, @floatFromInt(max.x + 4), @floatFromInt(max.y + 4));
     try h.update();
     try t.expectEqual(plat.WindowAction.maximize, lastAction(&h).?);
@@ -173,7 +173,7 @@ test "titlebar: the close button runs WM_DELETE_WINDOW" {
     defer h.deinit();
     _ = try h.eval("set closed 0; wm protocol . WM_DELETE_WINDOW {set closed 1}");
     const l = titlebar.Layout.of(400, barH(&h), true);
-    const close = l.buttons[@intFromEnum(titlebar.Button.close)].?;
+    const close = l.buttons[@backingInt(titlebar.Button.close)].?;
     h.head.click(h.win, @floatFromInt(close.x + 12), @floatFromInt(close.y + 12));
     try h.update();
     try t.expectEqualStrings("1", try h.eval("set closed"));

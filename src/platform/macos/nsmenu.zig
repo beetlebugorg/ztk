@@ -345,7 +345,7 @@ pub const Menus = struct {
     fn addCommand(m: *Menus, title: []const u8, command: event.AppCommand, key: []const u8, mask: usize) Id {
         const item = m.addSystem(title, objc.sel("ztkAppCommand:"), key, mask);
         objc.call(fn (Id, Sel, ?Id) callconv(.c) void, item, "setTarget:", .{m.target});
-        objc.call(fn (Id, Sel, isize) callconv(.c) void, item, "setTag:", .{@as(isize, @intFromEnum(command))});
+        objc.call(fn (Id, Sel, isize) callconv(.c) void, item, "setTag:", .{@as(isize, @backingInt(command))});
         return item;
     }
 

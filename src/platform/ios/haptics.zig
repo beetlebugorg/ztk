@@ -31,7 +31,7 @@ pub fn haptic(kind: dev.Haptic) bool {
             // `UIImpactFeedbackStyle`: light 0, medium 1, heavy 2.
             const cls = objc.class("UIImpactFeedbackGenerator") orelse return false;
             const a = objc.call(fn (Class, Sel) callconv(.c) Id, cls, "alloc", .{});
-            const g = objc.call(fn (Id, Sel, isize) callconv(.c) Id, a, "initWithStyle:", .{@as(isize, @intFromEnum(kind))});
+            const g = objc.call(fn (Id, Sel, isize) callconv(.c) Id, a, "initWithStyle:", .{@as(isize, @backingInt(kind))});
             defer objc.release(g);
             objc.call(fn (Id, Sel) callconv(.c) void, g, "impactOccurred", .{});
         },
@@ -39,7 +39,7 @@ pub fn haptic(kind: dev.Haptic) bool {
             // `UINotificationFeedbackType`: success 0, warning 1, error 2.
             const g = objc.new(objc.class("UINotificationFeedbackGenerator") orelse return false);
             defer objc.release(g);
-            const t: isize = @intFromEnum(kind) - @intFromEnum(dev.Haptic.success);
+            const t: isize = @backingInt(kind) - @backingInt(dev.Haptic.success);
             objc.call(fn (Id, Sel, isize) callconv(.c) void, g, "notificationOccurred:", .{t});
         },
     }

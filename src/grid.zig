@@ -593,7 +593,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const found = findPrefix(Sub, &subcommands, first) orelse
         return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
     if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
-    const sub: Sub = @enumFromInt(found.idx);
+    const sub: Sub = @fromBackingInt(@intCast(found.idx));
     const rest = argv[2..];
     return switch (sub) {
         .configure => configure(it, app, rest),
@@ -998,8 +998,8 @@ fn anchorCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         return .{ .str = @tagName(an) };
     }
     const text = try strOf(it, args[1]);
-    const an: options.Anchor = @enumFromInt(options.anchorIndex(text) orelse
-        return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text}));
+    const an: options.Anchor = @fromBackingInt(@intCast(options.anchorIndex(text) orelse
+        return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text})));
     const c = try ensureContainer(w);
     if (c.anchor != an) {
         c.anchor = an;

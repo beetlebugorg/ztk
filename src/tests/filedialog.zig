@@ -9,7 +9,7 @@ const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 
 fn allowFiles(h: *Harness) !void {
-    try h.it.allow(@intFromEnum(ztcl.interp.Capability.file));
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
 }
 
 test "filedialog: an open with filters, a type variable, and the paths" {

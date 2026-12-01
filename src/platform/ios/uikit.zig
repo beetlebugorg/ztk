@@ -1093,4 +1093,3 @@ fn onForeground(_: Id, _: Sel, _: Id) callconv(.c) void {
         UIKit.vRequestFrame(a, &w.window);
     }
 }
-

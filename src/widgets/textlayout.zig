@@ -92,7 +92,7 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
         .sp3 = text.int(w, "-spacing3"),
     };
     const wv = options.get(w, "-wrap").value;
-    if (wv == .word) o.wrap = @enumFromInt(wv.word);
+    if (wv == .word) o.wrap = @fromBackingInt(@intCast(wv.word));
     const tabs = options.get(w, "-tabs");
     if (tabs.set) o.tabs = tabs.text;
     const start: Pos = .{ .line = line, .ch = 0 };
@@ -106,8 +106,8 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
         if (pixelsOf(tag.get(T.spacing3))) |v| o.sp3 = v;
         if (tag.get(T.justify) == .word) o.justify = tag.get(T.justify).word;
         // The words of the tag option `-wrap` are char, none, word, and "".
-        if (tag.get(T.wrap) == .word and tag.get(T.wrap).word < 3) o.wrap = @enumFromInt(tag.get(T.wrap).word);
-        if (tag.isSet(T.tabs)) o.tabs = tag.text[@intFromEnum(T.tabs)];
+        if (tag.get(T.wrap) == .word and tag.get(T.wrap).word < 3) o.wrap = @fromBackingInt(@intCast(tag.get(T.wrap).word));
+        if (tag.isSet(T.tabs)) o.tabs = tag.text[@backingInt(T.tabs)];
     }
     return o;
 }
@@ -138,7 +138,7 @@ fn applyTag(w: *Widget, at: *Attrs, tag: *const tags_mod.Tag, sel_colors: [2]?ge
         },
     }
     if (tag.isSet(T.font)) {
-        if (@import("../fontcmd.zig").parse(w.app, tag.text[@intFromEnum(T.font)], w.style.font)) |f| at.font = f;
+        if (@import("../fontcmd.zig").parse(w.app, tag.text[@backingInt(T.font)], w.style.font)) |f| at.font = f;
     }
     if (tag.get(T.underline) == .boolean) at.underline = tag.get(T.underline).boolean;
     if (tag.get(T.overstrike) == .boolean) at.overstrike = tag.get(T.overstrike).boolean;

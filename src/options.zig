@@ -263,17 +263,17 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         .anchor => {
             const i = anchorIndex(text) orelse
                 return failCode(it, "TCL LOOKUP INDEX anchor", text, "{s} anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{ badWord(text, &.{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" }), text });
-            return .{ .anchor = @enumFromInt(i) };
+            return .{ .anchor = @fromBackingInt(@intCast(i)) };
         },
         .relief => {
             const i = matchWord(text, &relief_words) orelse
                 return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, or sunken", .{ badWord(text, &relief_words), text });
-            return .{ .relief = @enumFromInt(i) };
+            return .{ .relief = @fromBackingInt(@intCast(i)) };
         },
         .justify => {
             const i = matchWord(text, &justify_words) orelse
                 return failCode(it, "TCL LOOKUP INDEX justification", text, "{s} justification \"{s}\": must be left, right, or center", .{ badWord(text, &justify_words), text });
-            return .{ .justify = @enumFromInt(if (i == 1) 2 else if (i == 2) 1 else i) };
+            return .{ .justify = @fromBackingInt(@intCast(if (i == 1) 2 else if (i == 2) 1 else i)) };
         },
         .word => {
             const i = matchWord(text, spec.words) orelse {

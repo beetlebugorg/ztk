@@ -306,7 +306,7 @@ pub const Message = struct {
     /// Parses a complete message. The message keeps `raw`.
     pub fn parse(raw: []u8) Error!Message {
         if (raw.len < 16 or raw[0] != 'l' or raw[3] != 1) return error.BadMessage;
-        var m: Message = .{ .raw = raw, .type = @enumFromInt(raw[1]), .serial = std.mem.readInt(u32, raw[8..12], .little) };
+        var m: Message = .{ .raw = raw, .type = @fromBackingInt(@intCast(raw[1])), .serial = std.mem.readInt(u32, raw[8..12], .little) };
         const body_len = std.mem.readInt(u32, raw[4..8], .little);
         var r: Reader = .{ .data = raw, .pos = 12 };
         const end = try r.beginArray(8);
@@ -382,7 +382,7 @@ pub fn encode(gpa: std.mem.Allocator, serial: u32, c: Call) Error![]u8 {
     var w: Writer = .{ .gpa = gpa };
     errdefer w.deinit();
     w.byte('l');
-    w.byte(@intFromEnum(c.type));
+    w.byte(@backingInt(c.type));
     w.byte(if (c.no_reply) 1 else 0);
     w.byte(1);
     w.uint(@intCast(c.body.len));

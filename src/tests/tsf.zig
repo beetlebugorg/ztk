@@ -49,11 +49,13 @@ const Sink = struct {
         return 0;
     }
     const table = [11]*const anyopaque{
-        @ptrCast(&query),       @ptrCast(&ref), @ptrCast(&ref),
-        @ptrCast(&textChange),  @ptrCast(&ok), // OnSelectionChange
+        @ptrCast(&query), @ptrCast(&ref), @ptrCast(&ref),
+        @ptrCast(&textChange), @ptrCast(&ok), // OnSelectionChange
         @ptrCast(&layoutChange), @ptrCast(&ok), // OnStatusChange
         @ptrCast(&ok), // OnAttrsChange
-        @ptrCast(&lockGranted), @ptrCast(&ok), @ptrCast(&ok),
+        @ptrCast(&lockGranted),
+        @ptrCast(&ok),
+        @ptrCast(&ok),
     };
 };
 

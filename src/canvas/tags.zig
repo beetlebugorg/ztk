@@ -207,8 +207,8 @@ test "canvas tags: expressions" {
     const a = arena.allocator();
     const item: []const []const u8 = &.{ "foo", "bar" };
     const cases = [_]struct { []const u8, bool }{
-        .{ "foo&&bar", true },  .{ "foo&&!bar", false }, .{ "foo^bar", false },
-        .{ "foo^baz", true },   .{ "!(foo||baz)", false }, .{ "baz||bar", true },
+        .{ "foo&&bar", true },        .{ "foo&&!bar", false },          .{ "foo^bar", false },
+        .{ "foo^baz", true },         .{ "!(foo||baz)", false },        .{ "baz||bar", true },
         .{ "(baz||foo)&&bar", true }, .{ "baz || bar && !foo", false }, .{ "\"foo\"&&bar", true },
     };
     for (cases) |c| {

@@ -230,17 +230,17 @@ fn optI(v: ?i32) Value {
 fn info(it: *ztcl.Interp, e: *const Entry) ztcl.Error!Value {
     const a = it.alloc();
     const items = [_]Value{
-        .{ .str = "-in" },        .{ .str = try a.dupe(u8, e.in.path) },
-        .{ .str = "-x" },         .{ .int = e.x },
-        .{ .str = "-relx" },      try fmtF(a, e.relx),
-        .{ .str = "-y" },         .{ .int = e.y },
-        .{ .str = "-rely" },      try fmtF(a, e.rely),
-        .{ .str = "-width" },     optI(e.width),
-        .{ .str = "-relwidth" },  try optF(a, e.relwidth),
-        .{ .str = "-height" },    optI(e.height),
-        .{ .str = "-relheight" }, try optF(a, e.relheight),
-        .{ .str = "-anchor" },    .{ .str = anchor_words[@intFromEnum(e.anchor)] },
-        .{ .str = "-bordermode" }, .{ .str = mode_words[@intFromEnum(e.border_mode)] },
+        .{ .str = "-in" },         .{ .str = try a.dupe(u8, e.in.path) },
+        .{ .str = "-x" },          .{ .int = e.x },
+        .{ .str = "-relx" },       try fmtF(a, e.relx),
+        .{ .str = "-y" },          .{ .int = e.y },
+        .{ .str = "-rely" },       try fmtF(a, e.rely),
+        .{ .str = "-width" },      optI(e.width),
+        .{ .str = "-relwidth" },   try optF(a, e.relwidth),
+        .{ .str = "-height" },     optI(e.height),
+        .{ .str = "-relheight" },  try optF(a, e.relheight),
+        .{ .str = "-anchor" },     .{ .str = anchor_words[@backingInt(e.anchor)] },
+        .{ .str = "-bordermode" }, .{ .str = mode_words[@backingInt(e.border_mode)] },
     };
     return ztcl.value.newList(a, &items);
 }
@@ -253,8 +253,8 @@ fn describe(it: *ztcl.Interp, e: *const Entry, one: ?[]const u8) ztcl.Error!Valu
     for (opt_names, 0..) |n, i| {
         if (one) |o| if (!std.mem.eql(u8, o, n)) continue;
         const cur: Value = switch (i) {
-            0 => .{ .str = anchor_words[@intFromEnum(e.anchor)] },
-            1 => .{ .str = mode_words[@intFromEnum(e.border_mode)] },
+            0 => .{ .str = anchor_words[@backingInt(e.anchor)] },
+            1 => .{ .str = mode_words[@backingInt(e.border_mode)] },
             2 => optI(e.height),
             3 => .{ .str = try a.dupe(u8, e.in.path) },
             4 => try optF(a, e.relheight),
@@ -295,13 +295,13 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
         switch (found.?.idx) {
             0 => {
                 const k = options.anchorIndex(text) orelse return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
-                e.anchor = @enumFromInt(k);
+                e.anchor = @fromBackingInt(@intCast(k));
             },
             1 => {
                 const k = for (mode_words, 0..) |wd, k| {
                     if (std.mem.startsWith(u8, wd, text) and text.len > 0) break k;
                 } else return it.fail("bad bordermode \"{s}\": must be inside, outside, or ignore", .{text});
-                e.border_mode = @enumFromInt(k);
+                e.border_mode = @fromBackingInt(@intCast(k));
             },
             2, 8 => {
                 const v: ?i32 = if (text.len == 0) null else options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});

@@ -30,19 +30,53 @@ pub const Dash = struct {
 };
 
 pub const Field = enum {
-    dash, active_dash, disabled_dash, dash_offset,
-    fill, active_fill, disabled_fill,
-    outline, active_outline, disabled_outline,
-    width, active_width, disabled_width,
-    state, tags, ignore,
-    arrow, arrow_shape, cap, join, smooth, spline_steps,
-    start, extent, arc_style,
-    anchor, justify, angle, font, text, underline, text_width,
-    image, active_image, disabled_image,
-    bitmap, active_bitmap, disabled_bitmap,
-    foreground, active_foreground, disabled_foreground,
-    background, active_background, disabled_background,
-    window, win_width, win_height,
+    dash,
+    active_dash,
+    disabled_dash,
+    dash_offset,
+    fill,
+    active_fill,
+    disabled_fill,
+    outline,
+    active_outline,
+    disabled_outline,
+    width,
+    active_width,
+    disabled_width,
+    state,
+    tags,
+    ignore,
+    arrow,
+    arrow_shape,
+    cap,
+    join,
+    smooth,
+    spline_steps,
+    start,
+    extent,
+    arc_style,
+    anchor,
+    justify,
+    angle,
+    font,
+    text,
+    underline,
+    text_width,
+    image,
+    active_image,
+    disabled_image,
+    bitmap,
+    active_bitmap,
+    disabled_bitmap,
+    foreground,
+    active_foreground,
+    disabled_foreground,
+    background,
+    active_background,
+    disabled_background,
+    window,
+    win_width,
+    win_height,
 };
 
 pub const Opt = struct { name: []const u8, default: []const u8, field: Field };
@@ -52,39 +86,39 @@ fn o(name: []const u8, default: []const u8, field: Field) Opt {
 }
 
 const shape_common = [_]Opt{
-    o("-activedash", "", .active_dash),             o("-activefill", "", .active_fill),
-    o("-activeoutline", "", .active_outline),       o("-activeoutlinestipple", "", .ignore),
-    o("-activestipple", "", .ignore),               o("-activewidth", "0.0", .active_width),
-    o("-dash", "", .dash),                          o("-dashoffset", "0", .dash_offset),
-    o("-disableddash", "", .disabled_dash),         o("-disabledfill", "", .disabled_fill),
-    o("-disabledoutline", "", .disabled_outline),   o("-disabledoutlinestipple", "", .ignore),
-    o("-disabledstipple", "", .ignore),             o("-disabledwidth", "0.0", .disabled_width),
+    o("-activedash", "", .active_dash),           o("-activefill", "", .active_fill),
+    o("-activeoutline", "", .active_outline),     o("-activeoutlinestipple", "", .ignore),
+    o("-activestipple", "", .ignore),             o("-activewidth", "0.0", .active_width),
+    o("-dash", "", .dash),                        o("-dashoffset", "0", .dash_offset),
+    o("-disableddash", "", .disabled_dash),       o("-disabledfill", "", .disabled_fill),
+    o("-disabledoutline", "", .disabled_outline), o("-disabledoutlinestipple", "", .ignore),
+    o("-disabledstipple", "", .ignore),           o("-disabledwidth", "0.0", .disabled_width),
 };
 
 const rect_opts = shape_common ++ [_]Opt{
-    o("-fill", "", .fill),                  o("-offset", "0,0", .ignore),
-    o("-outline", "#000000", .outline),     o("-outlineoffset", "0,0", .ignore),
-    o("-outlinestipple", "", .ignore),      o("-state", "", .state),
-    o("-stipple", "", .ignore),             o("-tags", "", .tags),
+    o("-fill", "", .fill),              o("-offset", "0,0", .ignore),
+    o("-outline", "#000000", .outline), o("-outlineoffset", "0,0", .ignore),
+    o("-outlinestipple", "", .ignore),  o("-state", "", .state),
+    o("-stipple", "", .ignore),         o("-tags", "", .tags),
     o("-width", "1.0", .width),
 };
 
 const arc_opts = shape_common ++ [_]Opt{
-    o("-extent", "90", .extent),            o("-fill", "", .fill),
-    o("-offset", "0,0", .ignore),           o("-outline", "#000000", .outline),
-    o("-outlineoffset", "0,0", .ignore),    o("-outlinestipple", "", .ignore),
-    o("-start", "0", .start),               o("-state", "", .state),
-    o("-stipple", "", .ignore),             o("-style", "", .arc_style),
-    o("-tags", "", .tags),                  o("-width", "1.0", .width),
+    o("-extent", "90", .extent),         o("-fill", "", .fill),
+    o("-offset", "0,0", .ignore),        o("-outline", "#000000", .outline),
+    o("-outlineoffset", "0,0", .ignore), o("-outlinestipple", "", .ignore),
+    o("-start", "0", .start),            o("-state", "", .state),
+    o("-stipple", "", .ignore),          o("-style", "", .arc_style),
+    o("-tags", "", .tags),               o("-width", "1.0", .width),
 };
 
 const polygon_opts = shape_common ++ [_]Opt{
-    o("-fill", "#000000", .fill),           o("-joinstyle", "round", .join),
-    o("-offset", "0,0", .ignore),           o("-outline", "", .outline),
-    o("-outlineoffset", "0,0", .ignore),    o("-outlinestipple", "", .ignore),
-    o("-smooth", "0", .smooth),             o("-splinesteps", "12", .spline_steps),
-    o("-state", "", .state),                o("-stipple", "", .ignore),
-    o("-tags", "", .tags),                  o("-width", "1.0", .width),
+    o("-fill", "#000000", .fill),        o("-joinstyle", "round", .join),
+    o("-offset", "0,0", .ignore),        o("-outline", "", .outline),
+    o("-outlineoffset", "0,0", .ignore), o("-outlinestipple", "", .ignore),
+    o("-smooth", "0", .smooth),          o("-splinesteps", "12", .spline_steps),
+    o("-state", "", .state),             o("-stipple", "", .ignore),
+    o("-tags", "", .tags),               o("-width", "1.0", .width),
 };
 
 const line_opts = [_]Opt{
@@ -113,18 +147,18 @@ const text_opts = [_]Opt{
 };
 
 const image_opts = [_]Opt{
-    o("-activeimage", "", .active_image),   o("-anchor", "center", .anchor),
+    o("-activeimage", "", .active_image),     o("-anchor", "center", .anchor),
     o("-disabledimage", "", .disabled_image), o("-image", "", .image),
-    o("-state", "", .state),                o("-tags", "", .tags),
+    o("-state", "", .state),                  o("-tags", "", .tags),
 };
 
 const bitmap_opts = [_]Opt{
-    o("-activebackground", "", .active_background), o("-activebitmap", "", .active_bitmap),
-    o("-activeforeground", "", .active_foreground), o("-anchor", "center", .anchor),
-    o("-background", "", .background),               o("-bitmap", "", .bitmap),
+    o("-activebackground", "", .active_background),     o("-activebitmap", "", .active_bitmap),
+    o("-activeforeground", "", .active_foreground),     o("-anchor", "center", .anchor),
+    o("-background", "", .background),                  o("-bitmap", "", .bitmap),
     o("-disabledbackground", "", .disabled_background), o("-disabledbitmap", "", .disabled_bitmap),
     o("-disabledforeground", "", .disabled_foreground), o("-foreground", "#000000", .foreground),
-    o("-state", "", .state),                         o("-tags", "", .tags),
+    o("-state", "", .state),                            o("-tags", "", .tags),
 };
 
 const window_opts = [_]Opt{
@@ -278,7 +312,7 @@ pub fn parseDash(text: []const u8, d: *Dash) bool {
 
 fn word(comptime E: type, text: []const u8, words: []const []const u8) ?E {
     if (text.len == 0) return null;
-    for (words, 0..) |w, i| if (std.mem.startsWith(u8, w, text)) return @enumFromInt(i);
+    for (words, 0..) |w, i| if (std.mem.startsWith(u8, w, text)) return @fromBackingInt(@intCast(i));
     return null;
 }
 
@@ -396,7 +430,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             const words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
             _ = words;
             const found = @import("../options.zig").anchorIndex(text);
-            a.anchor = @enumFromInt(found orelse return std.fmt.bufPrint(buf, "bad anchor position \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text}) catch "bad");
+            a.anchor = @fromBackingInt(@intCast(found orelse return std.fmt.bufPrint(buf, "bad anchor position \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text}) catch "bad"));
         },
         .justify => {
             const j = word(options.Justify, text, &.{ "left", "center", "right" }) orelse

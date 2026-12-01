@@ -20,7 +20,6 @@ fn initThreaded(h: *Harness) !void {
     try h.initWith(null);
 }
 
-
 /// A pixel of the last image. The render thread writes the image during a
 /// draw, and a read during a draw can see the clear color. The headless
 /// backend counts the draws that started and the draws that ended, so the
