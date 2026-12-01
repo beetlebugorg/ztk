@@ -18,6 +18,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
   --headless               use the headless backend and the CPU renderer
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
+  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
   --cpu                    use the CPU renderer on Wayland
   --exit-after-frames N    exit with status 0 after N frames
   --screenshot FILE.png    with --headless: write the last frame at the exit

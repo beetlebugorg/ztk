@@ -2,6 +2,8 @@
 
 `ztk code claude` runs Claude Code in the harness of ztcl and shows what it does in a window. The terminal of Claude Code is on the left. A panel on the right shows the model, the tokens, the tasks, the changed files, and each tool call. It is the window form of `ztcl code claude`, which draws the same panel in a terminal.
 
+Claude Code also gets a second window, where it builds: an empty ztk window that opens with the session. Ask for an app, and Claude Code makes its widgets in that window while you watch, looks at them, and clicks through them. See [The build window](#the-build-window).
+
 ```sh
 ztk code claude
 ztk code claude -- --resume
@@ -20,6 +22,7 @@ The words before `--` are options of the harness. The words after `--` go to Cla
 | `-mcp 0\|1` | Gives Claude Code the MCP server of ztcl (`ztcl debug --mcp`). The default is 1. It needs `ztcl` on PATH. |
 | `-skills 0\|1` | Gives Claude Code the skills and the prompt of the harness. The default is 1. |
 | `-kernel F`, `-initrd F`, `-memory MB` | The guest of the level `vm`. |
+| `-window 0\|1` | The build window. The default is 1; the level `vm` has none yet. |
 
 ## The window
 
@@ -34,6 +37,24 @@ The words before `--` are options of the harness. The words after `--` go to Cla
 - Ctrl-] shows or hides the panel.
 
 The window stays open after Claude Code ends, so the panel and the status stay on the screen. Close the window to end the session.
+
+## The build window
+
+The harness gives Claude Code one more MCP server, `window`: the program `ztk --mcp-window --root PROJECT`. Claude Code starts it with the session and talks to it on stdin and stdout, so it has no network port. It shows an empty window and has the tools of `ztk::debug`:
+
+| Tool | What Claude Code does with it |
+|---|---|
+| `tcl_eval` | Runs Tcl and Tk code in the window: widgets, `pack` and `grid`, bindings, ttk and styles. What it makes stays until the window closes. |
+| `ui_snapshot` | Gets a picture of the window or of one widget. |
+| `ui_tree`, `ui_explain`, `ui_geometry` | Reads the widgets, why a widget looks as it does, and its layout. |
+| `ui_click`, `ui_type` | Tries the app, and gets what ran. |
+
+The server tells Claude Code that the window is live on your screen, and to keep the code it runs in a file of the project, so you can run the app again with `ztk FILE`.
+
+- The window runs in its own process with the capabilities of a plain `ztk` and its file commands in the project folder (`--root`). It has no `exec`. At the level `process` it also runs in the sandbox of Claude Code.
+- The window ends with the session. Closing it ends only the window: the next call of a tool tells Claude Code that the server ended.
+- `-window 0` leaves it out. The level `vm` has no window yet: a guest cannot start a program of the host.
+- The list of the MCP servers is a file of the session, only for the user, that the harness removes at the end.
 
 ## The capabilities
 

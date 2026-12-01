@@ -474,9 +474,14 @@ proc ::ztk::priv::dbg::mcp {line} {
     set code [catch {
         switch -- $method {
             initialize {
-                ztcl::json object protocolVersion [ztcl::json string 2025-06-18] \
+                set r [list protocolVersion [ztcl::json string 2025-06-18] \
                     capabilities [ztcl::json object tools [ztcl::json object]] \
-                    serverInfo [ztcl::json object name [ztcl::json string ztk] version [ztcl::json string [info patchlevel]]]
+                    serverInfo [ztcl::json object name [ztcl::json string ztk] version [ztcl::json string [info patchlevel]]]]
+                # `ztk --mcp-window` sets the instructions for the client.
+                if {[info exists ::ztk::priv::dbg::instructions] && $::ztk::priv::dbg::instructions ne ""} {
+                    lappend r instructions [ztcl::json string $::ztk::priv::dbg::instructions]
+                }
+                ztcl::json object {*}$r
             }
             ping { ztcl::json object }
             tools/list { toolList }
