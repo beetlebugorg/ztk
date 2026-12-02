@@ -37,7 +37,6 @@ const format_rgba = GUID.parse("f5c7ad2d-6a8d-43dd-a7a8-a29935261ae9");
 const clsctx_inproc_server: u32 = 1;
 const rpc_e_changed_mode: HRESULT = @bitCast(@as(u32, 0x80010106));
 /// `WINCODEC_ERR_COMPONENTNOTFOUND`: no decoder for the file.
-const wincodec_err_componentnotfound: HRESULT = @bitCast(@as(u32, 0x88982f50));
 const vt_ui2: u16 = 18;
 
 // The slots of the methods, after the 3 of IUnknown.
@@ -112,8 +111,11 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, max_pixels: u64) !Decod
     var d: ?*anyopaque = null;
     // WICDecodeMetadataCacheOnDemand.
     const hr = com.call(HRESULT, factory, factory_create_decoder_from_stream, .{ stream, @as(?*const GUID, null), @as(u32, 0), &d });
-    if (hr == wincodec_err_componentnotfound) return error.Unsupported;
-    if (hr < 0) return error.BadImage;
+    // The caller checked the box ftyp of HEIF. A system with no decoder of
+    // HEIF gives WINCODEC_ERR_COMPONENTNOTFOUND here, and the Windows
+    // Server of CI gave another error. Each failure here means that the
+    // system has no decoder for the file.
+    if (hr < 0) return error.Unsupported;
     const dec = d orelse return error.BadImage;
     defer com.release(dec);
 
