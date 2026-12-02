@@ -47,6 +47,7 @@ command message {
         error {message .anchor2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -aspect {
+        look {50 150 400} -with {-text {A note that is long enough to wrap}}
         value PERCENT
         type integer
         default 150
@@ -64,6 +65,7 @@ command message {
         error {message .aspect2 -aspect x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-text Note}
         value COLOR
         type color
         default {#d9d9d9}
@@ -80,6 +82,7 @@ command message {
         error {message .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -borderwidth {
+        look {0 1 4} -with {-text Note -relief solid}
         value DISTANCE
         type {screen distance}
         default 0
@@ -112,6 +115,7 @@ command message {
         error {message .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-text Note}
         value FONT
         type font
         default TkDefaultFont
@@ -128,6 +132,7 @@ command message {
         error {message .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-text Note}
         value COLOR
         type color
         default {#000000}
@@ -192,6 +197,7 @@ command message {
         error {message .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -justify {
+        look {left center right} -with {-text "Short\nA longer line"}
         value SIDE
         type justification
         default left
@@ -209,6 +215,7 @@ command message {
         error {message .justify2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
     }
     option -padx {
+        look {1 4 16} -with {-text Note}
         value DISTANCE
         type {screen distance}
         default -1
@@ -225,6 +232,7 @@ command message {
         error {message .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -pady {
+        look {1 2 10} -with {-text Note}
         value DISTANCE
         type {screen distance}
         default -1
@@ -241,6 +249,7 @@ command message {
         error {message .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-text Note -borderwidth 2}
         value RELIEF
         type relief
         default flat
@@ -274,6 +283,7 @@ command message {
         noerrors {ztk stores each value of the option with no check.}
     }
     option -text {
+        look {Note {A longer note}}
         value TEXT
         type string
         default {}
@@ -306,6 +316,7 @@ command message {
         noerrors {Each name is a valid variable name.}
     }
     option -width {
+        look {0 60 120} -with {-text {A note that is long enough to wrap}}
         value DISTANCE
         type {screen distance}
         default 0

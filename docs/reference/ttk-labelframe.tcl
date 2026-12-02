@@ -93,6 +93,7 @@ command ttk::labelframe {
         } hand2
     }
     option -height {
+        look {30 60} -with {-text Name -width 120}
         value DISTANCE
         type {screen distance}
         default 0
@@ -109,6 +110,7 @@ command ttk::labelframe {
         error {ttk::labelframe .tlfhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -labelanchor {
+        look {nw n ne sw s se} -with {-text Name -width 120 -height 50}
         value ANCHOR
         type {label anchor}
         default nw
@@ -164,6 +166,7 @@ command ttk::labelframe {
         } 1
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 2 -width 120 -height 50}
         value RELIEF
         type relief
         default {}
@@ -214,6 +217,7 @@ command ttk::labelframe {
         } 1
     }
     option -text {
+        look {Name {Full name}} -with {-width 120 -height 50}
         value TEXT
         type string
         default {}
@@ -245,6 +249,7 @@ command ttk::labelframe {
         error {ttk::labelframe .tlfun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {60 120} -with {-text Name -height 50}
         value DISTANCE
         type {screen distance}
         default 0

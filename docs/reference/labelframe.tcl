@@ -41,6 +41,7 @@ command labelframe {
     error {labelframe .no.b} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {labelframe} {wrong # args: should be "labelframe pathName ?-option value ...?"} {TCL WRONGARGS}
     option -borderwidth {
+        look {0 1 4} -with {-text Name -width 120 -height 50}
         value DISTANCE
         type {screen distance}
         default 0
@@ -73,6 +74,7 @@ command labelframe {
         error {labelframe .class2; .class2 configure -class Other} {can't modify -class option after widget is created} {NONE}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-text Name -width 120 -height 50}
         value FONT
         type font
         default TkDefaultFont
@@ -89,6 +91,7 @@ command labelframe {
         error {labelframe .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-text Name -width 120 -height 50}
         value COLOR
         type color
         default {#000000}
@@ -105,6 +108,7 @@ command labelframe {
         error {labelframe .foreground2 -foreground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -labelanchor {
+        look {nw n ne sw s se} -with {-text Name -width 120 -height 50}
         value WORD
         type labelanchor
         default nw
@@ -139,6 +143,7 @@ command labelframe {
         noerrors {ztk stores each value with no check. Tk 8.6.16 gives an error for a widget that does not exist.}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 2 -width 120 -height 50}
         value RELIEF
         type relief
         default groove
@@ -156,6 +161,7 @@ command labelframe {
         error {labelframe .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -text {
+        look {Name {Full name}} -with {-width 120 -height 50}
         value TEXT
         type string
         default {}
@@ -172,6 +178,7 @@ command labelframe {
         noerrors {Each string is a valid text.}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-text Name -width 120 -height 50}
         value COLOR
         type color
         default {#d9d9d9}
@@ -237,6 +244,7 @@ command labelframe {
         error {labelframe .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
     }
     option -height {
+        look {30 60} -with {-text Name -width 120}
         value DISTANCE
         type {screen distance}
         default 0
@@ -365,6 +373,7 @@ command labelframe {
         error {labelframe .visual2; .visual2 configure -visual best} {can't modify -visual option after widget is created} {NONE}
     }
     option -width {
+        look {60 120} -with {-text Name -height 50}
         value DISTANCE
         type {screen distance}
         default 0

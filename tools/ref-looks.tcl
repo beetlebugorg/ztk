@@ -57,6 +57,18 @@ foreach item $items {
         after 400 {set ::ref::shown 1}
         vwait ::ref::shown
     }
+    # A separator gets a length of 120 along its -orient: its request is
+    # a line with no length.
+    if {[winfo class .f.w] eq "TSeparator"} {
+        pack propagate .f 0
+        if {[.f.w cget -orient] eq "vertical"} {
+            pack .f.w -fill y -expand 1
+            .f configure -width 24 -height 136
+        } else {
+            pack .f.w -fill x -expand 1
+            .f configure -width 136 -height 24
+        }
+    }
     set fh [open $path wb]
     puts -nonewline $fh [binary decode base64 [ztk::snapshot .f]]
     close $fh

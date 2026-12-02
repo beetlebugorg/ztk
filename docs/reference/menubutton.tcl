@@ -19,6 +19,11 @@ command menubutton {
     difference {The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. In Tk 8.6.16 the defaults are 1, `4p`, and `3p`.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
     see {button label {menubutton configure}}
+    binding <Button-1> {A press gives the button the focus and posts its `-menu` next to it, on the side of `-direction`. A disabled button posts no menu.}
+    binding <B1-Motion> {With button 1 down, the entry of the posted menu under the pointer becomes active.}
+    binding <ButtonRelease-1> {The release over an entry of the menu invokes the entry. A release near the point of the press keeps the menu posted, so a click opens the menu and a second click picks an entry.}
+    binding <Key-space> {Posts the menu and makes its first entry active, for the arrow keys.}
+    binding <Key-Return> {The same as the space key.}
     example {
         menubutton .file -text File -menu .file.menu
         menu .file.menu
@@ -34,6 +39,7 @@ command menubutton {
     error {menubutton .no.b} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {menubutton} {wrong # args: should be "menubutton pathName ?-option value ...?"} {TCL WRONGARGS}
     option -activebackground {
+        look {#fde68a #bfdbfe} -with {-text File -state active}
         value COLOR
         type color
         default {#ececec}
@@ -50,6 +56,7 @@ command menubutton {
         error {menubutton .activebackground2 -activebackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -activeforeground {
+        look {#b91c1c #2563eb} -with {-text File -state active}
         value COLOR
         type color
         default {#000000}
@@ -66,6 +73,7 @@ command menubutton {
         error {menubutton .activeforeground2 -activeforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -anchor {
+        look {w center e} -with {-text File -width 14}
         value ANCHOR
         type anchor
         default center
@@ -83,6 +91,7 @@ command menubutton {
         error {menubutton .anchor2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-text File}
         value COLOR
         type color
         default {#d9d9d9}
@@ -115,6 +124,7 @@ command menubutton {
         error {menubutton .bitmap2 -bitmap nobitmap} {bitmap "nobitmap" not defined} {TK LOOKUP BITMAP nobitmap}
     }
     option -borderwidth {
+        look {0 1 4} -with {-text File -relief solid}
         value DISTANCE
         type {screen distance}
         default 0
@@ -164,6 +174,7 @@ command menubutton {
         error {menubutton .direction2 -direction bogus} {bad direction "bogus": must be above, below, flush, left, or right} {TCL LOOKUP INDEX direction bogus}
     }
     option -disabledforeground {
+        look {#888888 #b91c1c} -with {-text File -state disabled}
         value COLOR
         type color
         default {#a3a3a3}
@@ -180,6 +191,7 @@ command menubutton {
         error {menubutton .disabledforeground2 -disabledforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-text File}
         value FONT
         type font
         default TkDefaultFont
@@ -196,6 +208,7 @@ command menubutton {
         error {menubutton .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-text File}
         value COLOR
         type color
         default {#000000}
@@ -276,6 +289,7 @@ command menubutton {
         error {menubutton .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -image {
+        look {{} ::ref::icon} -with {-text File -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
         value IMAGE
         type {image name}
         default {}
@@ -309,6 +323,7 @@ command menubutton {
         error {menubutton .indicatoron2 -indicatoron maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -justify {
+        look {left center right} -with {-text "Short\nA longer line"}
         value SIDE
         type justification
         default center
@@ -344,6 +359,7 @@ command menubutton {
         noerrors {ztk stores each value with no check, as Tk 8.6.16 does.}
     }
     option -padx {
+        look {1 4 16} -with {-text File}
         value DISTANCE
         type {screen distance}
         default 0
@@ -360,6 +376,7 @@ command menubutton {
         error {menubutton .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -pady {
+        look {1 2 10} -with {-text File}
         value DISTANCE
         type {screen distance}
         default 0
@@ -376,6 +393,7 @@ command menubutton {
         error {menubutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-text File -borderwidth 2}
         value RELIEF
         type relief
         default flat
@@ -393,6 +411,7 @@ command menubutton {
         error {menubutton .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -compound {
+        look {none center top bottom left right} -with {-text File -image ::ref::icon}
         value WORD
         type compound
         default none
@@ -410,6 +429,7 @@ command menubutton {
         error {menubutton .compound2 -compound bogus} {bad compound "bogus": must be bottom, center, left, none, right, or top} {TCL LOOKUP INDEX compound bogus}
     }
     option -state {
+        look {normal active disabled} -with {-text File}
         value STATE
         type state
         default normal
@@ -443,6 +463,7 @@ command menubutton {
         noerrors {ztk stores each value of the option with no check.}
     }
     option -text {
+        look {File {Recent files}}
         value TEXT
         type string
         default {}
@@ -491,6 +512,7 @@ command menubutton {
         error {menubutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {0 8 14} -with {-text File}
         value CHARS
         type integer
         default 0
@@ -507,6 +529,7 @@ command menubutton {
         error {menubutton .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -wraplength {
+        look {0 60} -with {-text {A text that is long enough to wrap}}
         value DISTANCE
         type {screen distance}
         default 0
