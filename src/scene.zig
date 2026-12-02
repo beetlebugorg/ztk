@@ -146,6 +146,10 @@ pub const Builder = struct {
     n_clips: usize = 0,
     /// Set when a stack is too deep.
     failed: bool = false,
+    /// False while the sets of an animation paint (`App.paintStops`): a
+    /// quad outside the clip stays, so each set has the same quads in the
+    /// same order. The clip of each quad still hides it.
+    cull: bool = true,
 
     pub fn init(gpa: std.mem.Allocator, scene: *Scene, scale: f32) Builder {
         return .{
@@ -238,7 +242,7 @@ pub const Builder = struct {
         if (b.failed) return error.NestingTooDeep;
         const rect = b.deviceRect(r);
         if (rect[2] <= 0 or rect[3] <= 0) return;
-        if (intersect(rect, b.clip)[2] <= 0 or intersect(rect, b.clip)[3] <= 0) return;
+        if (b.cull and (intersect(rect, b.clip)[2] <= 0 or intersect(rect, b.clip)[3] <= 0)) return;
         var q = b.base(.box, rect);
         var has_border = false;
         for (style.border, 0..) |w, i| {
@@ -267,7 +271,7 @@ pub const Builder = struct {
         const rect = b.deviceRect(r);
         if (rect[2] <= 0 or rect[3] <= 0 or uv[2] <= 0 or uv[3] <= 0) return;
         const vis = intersect(rect, b.clip);
-        if (vis[2] <= 0 or vis[3] <= 0) return;
+        if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
         var q = b.base(.image, rect);
         q.uv = uv;
         q.params[3] = opacity;
@@ -290,7 +294,7 @@ pub const Builder = struct {
         };
         const rect = [4]f32{ @round(ox + g.x + p.x), @round(baseline + g.y + p.y), @round(p.w), @round(p.h) };
         const vis = intersect(rect, b.clip);
-        if (vis[2] <= 0 or vis[3] <= 0) return;
+        if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
         var q = b.base(.image, rect);
         q.uv = uv;
         q.params[3] = @as(f32, @floatFromInt(alpha)) / 255;
@@ -344,7 +348,7 @@ pub const Builder = struct {
             if (ag.w == 0 or ag.h == 0) continue;
             const rect = [4]f32{ @as(f32, @floatFromInt(whole)) + ag.left, baseline + g.y + ag.top, ag.w, ag.h };
             const vis = intersect(rect, b.clip);
-            if (vis[2] <= 0 or vis[3] <= 0) continue;
+            if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) continue;
             var q = b.base(.glyph, rect);
             q.fill = colorF(color);
             q.fill2 = q.fill;
