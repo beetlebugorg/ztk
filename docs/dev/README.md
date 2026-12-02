@@ -18,6 +18,7 @@ These files are the plan, the task lists, the reviews, and the reports of ztk. T
 | [android.md](android.md), [ios.md](ios.md) | The state, the tests, the measures, and the check list for a device of the Android and iOS backends. |
 | [android-first-class.md](android-first-class.md) | The plan to make Android a first-class platform: what first-class means, the state, the changes of Android 16, and the work in six phases. |
 | [android-selection.md](android-selection.md) | The native menubutton, option menu, combobox, and spinbox of Android (ztk#720): how they draw today, the native parts, `postList`, the styles shared with iOS, the fallbacks, and the PRs. |
+| [native-apis.md](native-apis.md) | The survey of the native services of each platform for apps (#730): games, purchases, sign-in, sharing, sensors, media, cloud, and the desktop, with the form, the command, the capability, the reach from Objective-C, and the priority of each. |
 | [wasm-apps.md](wasm-apps.md) | The runs behind the page of WebAssembly apps. |
 | [widget-pages.md](widget-pages.md) | The shape of a widget page: the fixed size of its screenshot and its live snippet. |
 | [menus.md](menus.md) | The design of the menus: the native menus of macOS and Windows, and the drawn menus of Linux and the web. |
