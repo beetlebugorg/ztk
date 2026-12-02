@@ -20,6 +20,17 @@ command ttk::button {
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
     difference {The theme of ztk gives a button no minimum width, so a button with a short text is narrower than in Tk 8.6.16.}
     see {button label {ttk::button invoke} {ttk::button state}}
+    binding <Enter> {The pointer is over the button: the theme draws the hover look. A button that a press armed, and that the pointer left, arms again.}
+    binding <Leave> {The pointer leaves the button: a release then runs no script.}
+    binding <Button-1> {A press arms the button and gives it the focus. A press on a disabled button does not arm it or give it the focus.}
+    binding <ButtonRelease-1> {The release runs the `-command` script, when the press armed the button and the pointer is still over it.}
+    binding <Key-space> {Runs the `-command` script at once, as `invoke` does.}
+    event <<Invoke>> {Runs the `-command` script at once, as the space key does. `event generate .b <<Invoke>>` sends it.}
+    state active {The pointer is over the button. `hover` is the same flag in ztk.}
+    state pressed {The button is pressed.}
+    state focus {The button has the keyboard focus.}
+    state disabled {The button runs no script, and the theme draws it grayed.}
+    look {{} active pressed focus disabled} -with {-text Save}
     example {
         ttk::button .save -text Save -command {set ::saved 1}
         .save invoke
@@ -77,6 +88,7 @@ command ttk::button {
         } boom NONE
     }
     option -compound {
+        look {none text image center top bottom left right} -with {-text Save -image ::ref::icon}
         value PLACE
         type compound
         default {}
@@ -130,6 +142,7 @@ command ttk::button {
         error {ttk::button .tbde3 -default maybe} {bad default "maybe": must be normal, active, or disabled} {TCL LOOKUP INDEX default maybe}
     }
     option -image {
+        look {{} ::ref::icon} -with {-text Save -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
         value IMAGESPEC
         type {image list}
         default {}
@@ -148,6 +161,7 @@ command ttk::button {
         error {ttk::button .tbim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -padding {
+        look {{} 2 {16 4} {24 12}} -with {-text Save}
         value PADDING
         type {list of distances}
         default {}
@@ -165,6 +179,7 @@ command ttk::button {
         } 1
     }
     option -state {
+        look {normal disabled} -with {-text Save}
         value STATE
         type string
         default normal
@@ -186,6 +201,7 @@ command ttk::button {
         } normal -note {The `state` command does not change the option.}
     }
     option -style {
+        look {TButton Primary.TButton} -with {-text Save}
         value STYLE
         type {style name}
         default {}
@@ -219,6 +235,7 @@ command ttk::button {
         } 0
     }
     option -text {
+        look {Save {Save all files}}
         value TEXT
         type string
         default {}
@@ -272,6 +289,7 @@ command ttk::button {
         error {ttk::button .tbun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {{} 4 12} -with {-text Save}
         value CHARS
         type integer
         default {}

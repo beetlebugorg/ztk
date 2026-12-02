@@ -1204,6 +1204,46 @@ class Build:
         finally:
             os.unlink(path)
 
+    def refdoc_looks(self):
+        """The pictures of the widget reference (`look` in docs/reference):
+        tools/refdoc.tcl lists them, and tools/ref-looks.tcl draws each with
+        ztk::snapshot, at a scale of 2, light and dark, in a temporary
+        folder. Gives the folder."""
+        exe = next(ROOT / "zig-out" / "bin" / n for n in ("ztk", "ztk.exe") if (ROOT / "zig-out" / "bin" / n).exists())
+        folder = Path(tempfile.mkdtemp(prefix="ztk-looks-"))
+        listing = folder / "looks.txt"
+        steps = [[str(exe), "--headless", "--allow", "interp,exec", str(ROOT / "tools" / "refdoc.tcl"), "looks", str(listing)]]
+        for scheme in ("light", "dark"):
+            steps.append([str(exe), "--headless", "--scale", "2", *(["--dark"] if scheme == "dark" else []),
+                          "--allow", "file,channels", str(ROOT / "tools" / "ref-looks.tcl"), str(listing), str(folder / "png"), scheme])
+        for cmd in steps:
+            r = subprocess.run(cmd, capture_output=True, timeout=600, cwd=ROOT)
+            if r.returncode != 0:
+                raise SystemExit(f"{' '.join(cmd[-4:])}: {r.stdout.decode('utf-8', 'replace')}{r.stderr.decode('utf-8', 'replace')}")
+        return folder / "png"
+
+    @staticmethod
+    def png_size(path):
+        """The width and the height of a PNG file, from its IHDR chunk."""
+        head = path.read_bytes()[:24]
+        return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+    def look_links(self, body, page):
+        """Each refdoc-look: link of a reference page as the path of its
+        picture, and each <img> of a look with its width and height in
+        CSS pixels (half the pixels of the picture), so the page keeps its
+        size while the pictures load."""
+        root = rel(page, "") + "assets/looks/"
+        def img(m):
+            name = html.unescape(m.group(1))
+            path = self.looks / name
+            if not path.is_file() or not path.with_name(path.name.replace("-light.png", "-dark.png")).is_file():
+                raise SystemExit(f"reference {page}: no picture {name}")
+            w, h = self.png_size(path)
+            return f'<img src="{html.escape(root + name)}" width="{w // 2}" height="{h // 2}" loading="lazy" '
+        body = re.sub(r'<img src="refdoc-look:([^"]*)" ', img, body)
+        return body.replace('srcset="refdoc-look:', f'srcset="{html.escape(root)}')
+
     def run(self, out):
         self.check_capabilities()
         self.check_readmes()
@@ -1211,10 +1251,12 @@ class Build:
         # The pages of the Tcl entries of the reference (tools/refdoc.tcl),
         # with each refdoc: link resolved.
         pages = self.refdoc_pages()
+        self.looks = self.refdoc_looks()
         self.ref_pages = {p["title"]: p["page"] for p in pages}
         ref_meta = {}
         for p in pages:
             body = re.sub(r'href="refdoc:([^"]*)"', lambda m, at=p["page"]: f'href="{html.escape(self.ref_link(html.unescape(m.group(1)), at))}"', p["body"])
+            body = self.look_links(body, p["page"])
             self.anchors[p["page"]] = set(re.findall(r'id="([^"]+)"', body))
             ref_meta[p["page"]] = {"description": p["description"], "head": p["head"]}
             rendered.append((p["page"], p["title"], body))
@@ -1257,6 +1299,9 @@ class Build:
             shutil.copy(SITE_DIR / name, out / "assets" / name)
         # The screenshots of the examples (tools/shots.sh).
         shutil.copytree(SITE_DIR / "shots", out / "assets" / "shots")
+        # The pictures of the widget reference (refdoc_looks).
+        shutil.copytree(self.looks, out / "assets" / "looks")
+        shutil.rmtree(self.looks.parent)
         # The IBM Plex fonts of site.css, with their license.
         shutil.copytree(SITE_DIR / "fonts", out / "assets" / "fonts")
         shutil.copytree(SITE_DIR / "replays", out / "assets" / "replays")

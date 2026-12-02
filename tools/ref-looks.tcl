@@ -1,0 +1,39 @@
+# Draws the pictures of the widget reference: the `look` items of
+# docs/reference/NAME.tcl, as `tools/refdoc.tcl looks` lists them. Each
+# picture is the widget with its options in a ttk::frame with a padding
+# of 8, drawn with ztk::snapshot, in the file FILE-SCHEME.png under OUT.
+#
+#   ztk --headless --scale 2 ?--dark? --allow file,channels tools/ref-looks.tcl LOOKS OUT SCHEME
+#
+# tools/build-docs.py runs it two times, for light and for dark.
+# SPDX-License-Identifier: BSD-2-Clause
+
+lassign $argv looks out scheme
+set fh [open $looks r]
+fconfigure $fh -encoding utf-8
+set items [split [string trim [read $fh]] "\n"]
+close $fh
+
+# The image of the pictures with -image: a blue square with a white center.
+image create photo ::ref::icon -width 16 -height 16
+::ref::icon put #2563eb -to 2 2 14 14
+::ref::icon put #ffffff -to 6 6 10 10
+
+foreach item $items {
+    set path [file join $out "[dict get $item file]-$scheme.png"]
+    file mkdir [file dirname $path]
+    destroy .f
+    ttk::frame .f -padding 8
+    pack .f
+    set opts [dict get $item with]
+    set option [dict get $item option]
+    if {$option ne ""} { lappend opts $option [dict get $item value] }
+    [dict get $item widget] .f.w {*}$opts
+    # A look of the widget with no option: the value is a state.
+    if {$option eq "" && [dict get $item value] ne ""} { .f.w state [dict get $item value] }
+    pack .f.w
+    set fh [open $path wb]
+    puts -nonewline $fh [binary decode base64 [ztk::snapshot .f]]
+    close $fh
+}
+exit
