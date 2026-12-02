@@ -1297,4 +1297,5 @@ test "atlas: text draws all its glyphs after many sizes fill the glyph page" {
         \\update
     );
     try t.expectEqual(before, glyphQuads(&h));
+    try t.expectEqual(@as(u32, 0), h.app.atlas.dropped);
 }

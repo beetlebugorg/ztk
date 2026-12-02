@@ -342,7 +342,11 @@ pub const Builder = struct {
             const sub: u2 = @intCast(@mod(q4, 4));
             // A glyph that does not fit in the atlas is left out of the frame.
             const ag = atlas.get(font, g.id, sub) catch |e| switch (e) {
-                error.GlyphTooLarge, error.AtlasFull => continue,
+                error.GlyphTooLarge => continue,
+                error.AtlasFull => {
+                    atlas.dropped +%= 1;
+                    continue;
+                },
                 else => return e,
             };
             if (ag.w == 0 or ag.h == 0) continue;
