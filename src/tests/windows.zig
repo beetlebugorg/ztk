@@ -1243,6 +1243,9 @@ test "windows: an OLE drop of files on a window is a drop event" {
     const p = o.b.platform();
     p.dropTypes(o.w, .{ .files = true });
     const target = o.b.recOf(o.w).?.drop orelse return error.NoTarget;
+    // The helper of the shell draws the drag image of the source app; the
+    // calls below also go to it, with a data object that has no image.
+    try t.expect(target.helper != null);
     const stub: *const anyopaque = @ptrCast(&fakeStub);
     const table = [12]*const anyopaque{ stub, @ptrCast(&fakeRef), @ptrCast(&fakeRef), @ptrCast(&fakeGet), stub, @ptrCast(&fakeQuery), stub, stub, stub, stub, stub, stub };
     var data: FakeData = .{ .vtbl = &table };
