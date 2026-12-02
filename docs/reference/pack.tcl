@@ -15,7 +15,7 @@ command pack {
 
         A toplevel cannot be packed. A widget has one geometry manager at a time. `pack` on a widget of `grid` or `place` makes `pack` its manager. A destroyed widget leaves the list.
     }
-    see {{pack configure} {pack forget} {pack info} {pack propagate} grid place label button}
+    see {{pack configure} {pack forget} {pack info} {pack propagate} grid place winfo label button}
     difference {The errors of `pack` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PACK NOT_PACKED` or `TK GEOMETRY TOPLEVEL`.}
     difference {A widget that `pack forget` removed from its list keeps its old options in ztk. When it is packed again, each option that the call does not give has its old value. In Tk 8.6.16 the options go back to their defaults.}
     difference {`pack forget` with a name of a widget that does not exist gives an error in ztk. Tk 8.6.16 gives no error.}

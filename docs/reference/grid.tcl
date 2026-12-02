@@ -19,7 +19,7 @@ command grid {
 
         By default the container changes its requested size to the size of the table. `grid propagate` turns this off. A toplevel cannot be in a grid. A widget has one geometry manager at a time. A container with widgets of `pack` cannot also have widgets of `grid`.
     }
-    see {{grid configure} {grid columnconfigure} {grid info} pack place label button}
+    see {{grid configure} {grid columnconfigure} {grid info} pack place winfo label button}
     difference {Most errors of `grid` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK VALUE STICKY` or `TK GEOMETRY TOPLEVEL`.}
     difference {A `^` before the first WINDOW of a call gives the error `can't use '^', cant find master` in ztk. In Tk 8.6.16 it extends the widget above, as a `^` after a WINDOW does.}
     difference {A word that is not a widget, an option, `-`, `x`, or `^` gives the error `unexpected parameter "WORD" in configure list: should be window name or option` in ztk. Tk 8.6.16 gives `invalid window shortcut, "WORD" should be '-', 'x', or '^'`.}
