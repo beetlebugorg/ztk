@@ -232,7 +232,7 @@ pub const Android = struct {
 
     pub fn platform(s: *Android) Platform {
         // The menus are native when the listeners of classes.dex loaded.
-        return .{ .ptr = s, .vtable = &vtable, .live = true, .touch = true, .app_data = s.app_data, .native_menus = android_views.ready() };
+        return .{ .ptr = s, .vtable = &vtable, .live = true, .touch = true, .app_data = s.app_data, .native_menus = android_views.ready(), .native_lists = android_views.ready() };
     }
 
     fn self(ptr: *anyopaque) *Android {

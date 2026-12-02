@@ -668,3 +668,37 @@ test "menu: the text color of the entries follows the highlight in its move" {
     try h.update();
     try t.expect(popupHas(&h, .{ 0, 0, 255 }));
 }
+
+test "menu: with native lists, a combobox posts a native menu of its values" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.native_menus = true;
+    h.app.platform.native_menus = true;
+    h.app.platform.native_lists = true;
+    try t.expect(h.app.platform.hasNativeLists());
+    _ = try h.eval("wm geometry . 400x300; ttk::combobox .c -state readonly -values {Apples Pears Plums} -postcommand {lappend ::log post}; .c current 1; pack .c -fill x; set log {}; bind .c <<ComboboxSelected>> {lappend ::log [.c get]}");
+    try h.update();
+    h.head.menu_log.clearRetainingCapacity();
+    h.head.click(h.win, 200, 8);
+    try h.update();
+    try expectEval(&h, "set log", "post");
+    const line = h.head.menu_log.items;
+    // A radio entry for each value, with the current value selected.
+    try t.expect(std.mem.indexOf(u8, line, "[radiobutton Apples] [radiobutton Pears on] [radiobutton Plums]") != null);
+    const at = std.mem.indexOf(u8, line, "post 0 ") orelse return error.TestUnexpectedResult;
+    var parts = std.mem.tokenizeAny(u8, line[at..], " \n");
+    _ = parts.next();
+    _ = parts.next();
+    const id = try std.fmt.parseInt(u32, parts.next().?, 10);
+    // The menu opens below the combobox.
+    _ = try std.fmt.parseInt(i32, parts.next().?, 10);
+    const y = try std.fmt.parseInt(i32, parts.next().?, 10);
+    var buf: [16]u8 = undefined;
+    try expectEval(&h, "winfo height .c", try std.fmt.bufPrint(&buf, "{d}", .{y}));
+    // The drawn list stays closed.
+    try t.expect(h.app.popdown.widget == null);
+    h.head.menuEvent(h.win, id, 2, .invoke);
+    try h.update();
+    try expectEval(&h, "list $log [.c get] [.c current]", "{post Plums} Plums 2");
+}

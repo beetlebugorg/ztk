@@ -508,6 +508,10 @@ pub const Platform = struct {
     /// True when the backend shows native menus: the menu functions of
     /// the table. Else the core draws each menu as Tk does on X11.
     native_menus: bool = false,
+    /// True when the list of a ttk::combobox is a native menu (Android):
+    /// the core posts a menu of radio entries, one for each value, in
+    /// place of its drawn list. Only with native menus.
+    native_lists: bool = false,
     /// The namespace of the native views of the fake backend of a test
     /// (`headless_native.zig`): `ios` or `android`. Empty on a phone,
     /// whose target gives the namespace, and on a desktop.
@@ -752,6 +756,10 @@ pub const Platform = struct {
 
     pub fn hasNativeMenus(p: Platform) bool {
         return p.native_menus and p.vtable.menuSet != null and p.vtable.postMenu != null;
+    }
+    /// True when a ttk::combobox shows its list as a native menu.
+    pub fn hasNativeLists(p: Platform) bool {
+        return p.native_lists and p.hasNativeMenus();
     }
     /// True when the backend shows the menu bar of a window (`setMenuBar`).
     /// A backend with native menus and no `setMenuBar` (Android) gets the

@@ -101,12 +101,12 @@ No case loses data in silence. Each case below is in the docs of the widget on A
 ## The PRs
 
 1. The native menus of the Android backend (`menuSet` and the rest, with `PopupMenu`). This makes `menubutton`, `ttk::menubutton`, `tk_popup`, and the context menus native. Test: `tests/android-menus.sh` opens the menu of the gallery, checks the `PopupMenu` with `uiautomator dump`, taps an item, and checks the variable.
-2. `postList` and the combobox and option menu with `ListPopupWindow` and the dialog of a long list.
+2. The list of a `ttk::combobox` as a native menu (`Platform.native_lists`): a `PopupMenu` with a radio item for each value, through the native menus of PR 1, in place of `postList` with `ListPopupWindow`. The `PopupMenu` scrolls a long list, so the dialog of a long list waits for a list that the menu does not fit. `tk_optionMenu` is a menu button, so PR 1 already made it native. Test: `tests/android-lists.sh`.
 3. The spinbox: the buttons of 48 dp, then the number keyboard after plan item 14.
 4. The wheel styles with `NumberPicker`.
 5. The pictures of each widget in light and dark for the docs, and the rows of the feature table of Android.
 
-The headless backend gets `postList` with a record, as it has the native menus, so the core tests of each PR run on each desktop.
+The headless backend records the native menus, so the core tests of each PR run on each desktop.
 
 ## Questions
 

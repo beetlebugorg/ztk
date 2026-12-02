@@ -14,6 +14,12 @@
 //! to the render thread as a frame animation. A close keeps the list in
 //! the frame until the end of its move, and a native timer removes it.
 //! Only one list is open in the program at a time.
+//!
+//! With `Platform.hasNativeLists` (Android) the list is a native menu in
+//! place of the popover: `::ztk::priv::combo_list` makes the menu
+//! `.ztk_combo_list` with a radio entry for each value, the current one
+//! selected, and posts it below the combobox with `tk_popup`. A tap on an
+//! entry selects its row as a click on a drawn row does.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -241,6 +247,12 @@ fn post(w: *Widget) ztcl.Error!void {
     if (!w.alive()) return;
     const count = (try values(w)).len;
     if (count == 0) return;
+    if (app.platform.hasNativeLists()) {
+        const script = try std.fmt.allocPrint(app.gpa, "::ztk::priv::combo_list {s}", .{w.path});
+        defer app.gpa.free(script);
+        app.callback(script);
+        return;
+    }
     const pd = &app.popdown;
     const now = app.platform.nowUs();
     // An open during a close of the same list starts from the shown point.
@@ -387,7 +399,7 @@ pub fn paintPopdown(app: *App, top: *Widget, b: *scene.Builder) !void {
 
 // ---- Input ----
 
-const Action = enum { press, motion, release, wheel, down, up, @"return", escape };
+const Action = enum { press, motion, release, wheel, down, up, @"return", escape, pick };
 
 /// `::ztk::priv::combo action path ?X Y?`. It gives 1 when the list
 /// used the event, so the binding of the entry does not run.
@@ -403,6 +415,13 @@ fn cmdCombo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     const open = pd.widget == w and !pd.closing;
     const count = if (open or act == .press or act == .down) (try values(w)).len else 0;
     switch (act) {
+        // An entry of the native list: `pick PATH ROW`.
+        .pick => {
+            if (argv.len < 4) return it.wrongArgs("::ztk::priv::combo pick window row");
+            const row: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1, 1 << 24));
+            try select(w, row);
+            return .{ .int = 1 };
+        },
         .press, .motion, .release => {
             if (argv.len < 5) return .{ .int = 0 };
             const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
@@ -500,5 +519,16 @@ pub fn register(app: *App) !void {
         \\bind TCombobox <Key-Up> {::ztk::priv::combo up %W}
         \\bind TCombobox <Key-Return> {::ztk::priv::combo return %W}
         \\bind TCombobox <Key-Escape> {::ztk::priv::combo escape %W}
+        \\proc ::ztk::priv::combo_list {w} {
+        \\    ::destroy .ztk_combo_list
+        \\    ::menu .ztk_combo_list -tearoff 0
+        \\    set ::ztk::priv::combo_row [$w current]
+        \\    set row 0
+        \\    foreach v [$w cget -values] {
+        \\        .ztk_combo_list add radiobutton -label $v -variable ::ztk::priv::combo_row -value $row -command [list ::ztk::priv::combo pick $w $row]
+        \\        incr row
+        \\    }
+        \\    ::tk_popup .ztk_combo_list [::winfo rootx $w] [expr {[::winfo rooty $w] + [::winfo height $w]}]
+        \\}
     );
 }
