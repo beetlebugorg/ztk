@@ -271,7 +271,7 @@ pub fn changed(w: *Widget) void {
     const d = data(w);
     if (d.native_id != 0) syncNative(w, 0) catch {};
     // A drawn bar: each toplevel lays out and paints again, because the row can change its height.
-    if (d.is_bar and !w.app.platform.hasNativeMenus()) {
+    if (d.is_bar and !w.app.platform.hasNativeMenuBar()) {
         const all: widget.Dirty = .{ .style = false, .measure = true, .layout = true, .paint = true };
         if (w.app.root) |r| r.invalidate(all);
         for (w.app.tops.items) |t| if (t.alive()) t.invalidate(all);
@@ -675,7 +675,7 @@ fn handlerCall(ctx: ?*anyopaque, id: plat.MenuId, entry: i32, action: event.Menu
 /// Sets the native menu bar of a toplevel from its `-menu`. An empty name removes it.
 pub fn setBar(top: *Widget, name: []const u8) ztcl.Error!void {
     const app = top.app;
-    if (!app.platform.hasNativeMenus()) return;
+    if (!app.platform.hasNativeMenuBar()) return;
     const win = app.winOf(top) orelse return;
     const m = app.find(name) orelse {
         app.platform.setMenuBar(win, 0);

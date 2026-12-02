@@ -59,6 +59,8 @@ pub const What = enum(i16) {
     provider_on,
     provider_off,
     provider_status,
+    /// `PopupMenu.OnDismissListener`: a native menu closed.
+    popup_dismiss,
 };
 
 pub const listener = "Lorg/ztk/Listener;";
@@ -110,6 +112,7 @@ const hooks = [_]Hook{
     .{ .name = "onProviderEnabled", .ret = "V", .params = &.{"Ljava/lang/String;"}, .what = .provider_on },
     .{ .name = "onProviderDisabled", .ret = "V", .params = &.{"Ljava/lang/String;"}, .what = .provider_off },
     .{ .name = "onStatusChanged", .ret = "V", .params = &.{ "Ljava/lang/String;", "I", "Landroid/os/Bundle;" }, .what = .provider_status },
+    .{ .name = "onDismiss", .ret = "V", .params = &.{"Landroid/widget/PopupMenu;"}, .what = .popup_dismiss },
 };
 
 const interfaces = [_][]const u8{
@@ -133,6 +136,9 @@ const interfaces = [_][]const u8{
     "Landroid/widget/DatePicker$OnDateChangedListener;",
     "Landroid/widget/TimePicker$OnTimeChangedListener;",
     "Landroid/location/LocationListener;",
+    // The native menus: `onMenuItemClick` of the other menus serves both.
+    "Landroid/widget/PopupMenu$OnMenuItemClickListener;",
+    "Landroid/widget/PopupMenu$OnDismissListener;",
 };
 
 /// The parameters of `fire` and `fireZ`: the id, what, an object, and a number.

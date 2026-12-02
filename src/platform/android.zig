@@ -41,6 +41,7 @@ const std = @import("std");
 const a = @import("../sys/android.zig");
 const plat = @import("platform.zig");
 const android_views = @import("android/views/views.zig");
+const android_menus = @import("android/menus.zig");
 const views_jni = @import("android/views/jni.zig");
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
@@ -155,6 +156,13 @@ pub const Android = struct {
     native_events: std.ArrayListUnmanaged(NativeEv) = .empty,
     /// The soft keyboard that the core wants: shown or hidden. Under `mutex`.
     keyboard_on: bool = false,
+    /// The menus of `menuSet`, on the ztk thread.
+    menu_store: android_menus.Store = undefined,
+    /// The menu to show and the menu to close, for the main thread. Under `mutex`.
+    menu_post: ?*android_menus.Post = null,
+    menu_unpost: plat.MenuId = 0,
+    /// The events of the menus from the main thread, under `mutex`.
+    menu_events: std.ArrayListUnmanaged(android_menus.Ev) = .empty,
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, activity: *a.ANativeActivity) !*Android {
         const s = try gpa.create(Android);
@@ -163,6 +171,7 @@ pub const Android = struct {
         if (std.c.pipe(&fds) != 0) return error.NoPipe;
         s.* = .{ .gpa = gpa, .io = io, .activity = activity, .vm = activity.vm, .pipe = fds, .atlas = Atlas.init(gpa) };
         s.views = .{ .gpa = gpa, .sink = .{ .f = viewEvent, .ctx = s } };
+        s.menu_store = .{ .gpa = gpa };
         s.views.init();
         // The root folder of the file commands, as android_main.zig makes
         // it: the photo picker writes its files there.
@@ -222,7 +231,8 @@ pub const Android = struct {
     }
 
     pub fn platform(s: *Android) Platform {
-        return .{ .ptr = s, .vtable = &vtable, .live = true, .touch = true, .app_data = s.app_data };
+        // The menus are native when the listeners of classes.dex loaded.
+        return .{ .ptr = s, .vtable = &vtable, .live = true, .touch = true, .app_data = s.app_data, .native_menus = android_views.ready() };
     }
 
     fn self(ptr: *anyopaque) *Android {
@@ -570,6 +580,11 @@ pub const Android = struct {
                 s.mutex.unlock(s.io);
                 defer s.gpa.free(evs);
                 for (evs) |e| s.push(.{ .native = .{ .handle = e.handle, .kind = e.kind } });
+                s.mutex.lockUncancelable(s.io);
+                const mevs = s.menu_events.toOwnedSlice(s.gpa) catch &.{};
+                s.mutex.unlock(s.io);
+                defer s.gpa.free(mevs);
+                for (mevs) |e| s.push(.{ .menu = .{ .window = e.window, .menu = e.menu, .entry = e.entry, .action = e.action } });
             },
         }
     }
@@ -671,6 +686,11 @@ pub const Android = struct {
         .nativeQuery = vNativeQuery,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
+        .menuSet = vMenuSet,
+        .menuEntrySet = vMenuEntrySet,
+        .menuDrop = vMenuDrop,
+        .postMenu = vPostMenu,
+        .unpostMenu = vUnpostMenu,
     };
 
     fn vDeinit(ptr: *anyopaque) void {
@@ -680,6 +700,7 @@ pub const Android = struct {
         if (s.image) |im| s.gpa.free(im.pixels);
         s.atlas.deinit();
         s.queue.deinit(s.gpa);
+        s.menu_store.deinit();
         if (s.native) |n| a.ANativeWindow_release(n);
     }
 
@@ -960,6 +981,7 @@ pub const Android = struct {
     const ui_keyboard: u8 = 1;
     const ui_bars: u8 = 2;
     const ui_views: u8 = 4;
+    const ui_menu: u8 = 8;
 
     /// A request of `ztk::android::_view` from the ztk thread to the main
     /// thread. The main thread fills `out` and `ok` and sets `done`.
@@ -1208,6 +1230,7 @@ pub const Android = struct {
         s.mutex.unlock(s.io);
         if (want & ui_views != 0) s.runViewRequest();
         const x = act orelse return 1;
+        if (want & ui_menu != 0) s.runMenus(x);
         if (want & ui_keyboard != 0) showKeyboard(x, on);
         if (want & ui_bars != 0) applyBars(x, dark);
         return 1;
@@ -1326,5 +1349,79 @@ pub const Android = struct {
 
     fn vAppearance(ptr: *anyopaque) plat.Appearance {
         return .{ .dark = self(ptr).dark, .font_scale = self(ptr).font_scale };
+    }
+
+    // ---- The native menus (`android/menus.zig`) ----
+
+    fn vMenuSet(ptr: *anyopaque, menu: *const plat.Menu) void {
+        self(ptr).menu_store.set(menu);
+    }
+
+    fn vMenuEntrySet(ptr: *anyopaque, id: plat.MenuId, index: u32, entry: *const plat.MenuEntry) void {
+        self(ptr).menu_store.setEntry(id, index, entry);
+    }
+
+    fn vMenuDrop(ptr: *anyopaque, id: plat.MenuId) void {
+        self(ptr).menu_store.drop(id);
+    }
+
+    /// The entry hint is ignored, as on Windows: `PopupMenu` puts its
+    /// first item at the point.
+    fn vPostMenu(ptr: *anyopaque, w: *Window, id: plat.MenuId, at: geom.Point, _: i32) void {
+        const s = self(ptr);
+        const x = @as(f32, @floatFromInt(at.x)) * s.scale;
+        const y = @as(f32, @floatFromInt(at.y)) * s.scale;
+        const p = s.menu_store.post(w, id, x, y) orelse return;
+        s.mutex.lockUncancelable(s.io);
+        const old = s.menu_post;
+        s.menu_post = p;
+        if (s.menu_unpost == id) s.menu_unpost = 0;
+        s.mutex.unlock(s.io);
+        if (old) |o| o.deinit();
+        s.requestUi(ui_menu);
+    }
+
+    fn vUnpostMenu(ptr: *anyopaque, id: plat.MenuId) void {
+        const s = self(ptr);
+        s.mutex.lockUncancelable(s.io);
+        // A post that the main thread has not shown yet goes away.
+        var gone: ?*android_menus.Post = null;
+        if (s.menu_post) |p| if (p.root == id) {
+            gone = p;
+            s.menu_post = null;
+        };
+        if (gone == null) s.menu_unpost = id;
+        s.mutex.unlock(s.io);
+        if (gone) |p| p.deinit() else s.requestUi(ui_menu);
+    }
+
+    /// The main thread: closes and shows the menus that the ztk thread asked for.
+    fn runMenus(s: *Android, act: *a.ANativeActivity) void {
+        s.mutex.lockUncancelable(s.io);
+        const p = s.menu_post;
+        const gone = s.menu_unpost;
+        s.menu_post = null;
+        s.menu_unpost = 0;
+        s.mutex.unlock(s.io);
+        const env = act.env orelse {
+            if (p) |x| x.deinit();
+            return;
+        };
+        const j: views_jni.J = .{ .env = @ptrCast(@alignCast(env)) };
+        if (gone != 0) android_menus.hide(j, gone);
+        if (p) |x| android_menus.show(j, act.clazz, x, .{ .ctx = s, .f = menuEvent });
+    }
+
+    /// The sink of the menus, on the main thread.
+    fn menuEvent(ctx: *anyopaque, ev: android_menus.Ev) void {
+        const s: *Android = @ptrCast(@alignCast(ctx));
+        s.mutex.lockUncancelable(s.io);
+        s.menu_events.append(s.gpa, ev) catch {};
+        const running = s.running;
+        s.mutex.unlock(s.io);
+        if (running) {
+            const b = [1]u8{@backingInt(Cmd.native)};
+            _ = std.c.write(s.pipe[1], &b, 1);
+        }
     }
 };

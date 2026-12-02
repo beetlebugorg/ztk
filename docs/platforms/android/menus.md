@@ -4,7 +4,15 @@ A phone has no menu bar and no right button. This page shows the Tk menus that w
 
 ## Menus by touch
 
-A tap on a `menubutton`, a `ttk::menubutton`, or a `ttk::combobox` opens its menu or its list. A tap on an entry of the menu chooses it. ztk draws the menu in the window, with the look of the theme.
+A tap on a `menubutton` or a `ttk::menubutton` opens its menu as a menu of Android (`PopupMenu`), with the look and the font size of the system. A tap on an item chooses it, and Back or a tap out of the menu closes it. In the menu:
+
+- A check entry has a check box, and the radio entries of a group have radio buttons, with the value of the variable checked.
+- A separator is a line between two groups of items.
+- A cascade opens its submenu in place of the menu, and runs its `-postcommand` first.
+- A tap on a disabled entry runs no command.
+- The accelerator, the underline, the column break, and the colors and the font of an entry do not show.
+
+A `ttk::combobox` opens its list in the window, drawn by ztk with the look of the theme.
 
 ```tcl
 ttk::menubutton .fruit -text "Fruit: Plums" -menu .fruit.m
@@ -17,11 +25,11 @@ pack .fruit -padx 20 -pady 20
 
 <!-- figure: android-gallery-menu | The gallery after a tap on its menubutton: the menu of fruit opens below the button | The menu of a ttk::menubutton on an Android phone. -->
 
-An option menu of `tk_optionMenu` opens over its button, with the current value under the finger. Slide the finger to an entry and lift it.
+An option menu of `tk_optionMenu` opens the same menu at its button, with the current value checked.
 
 ## In place of a menu bar
 
-`-menu` gives a toplevel a menu bar as a row at the top of the window, as on Linux. A phone has little room, so put the commands of an app in a `ttk::menubutton` or in buttons. One script can do both:
+`-menu` gives a toplevel a menu bar as a row at the top of the window, as on Linux, and a tap on an entry of the bar opens its cascade as a menu of Android. The status bar covers the row for now (ztk#726). A phone has little room, so put the commands of an app in a `ttk::menubutton` or in buttons. One script can do both:
 
 ```tcl
 if {[tk touchscreen]} {

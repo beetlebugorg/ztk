@@ -61,6 +61,7 @@ const What = @import("../../../bundle/dexztk.zig").What;
 const lists = @import("list.zig");
 const photos = @import("photos.zig");
 const tabs = @import("tabs.zig");
+const menus = @import("../menus.zig");
 
 const J = jni.J;
 const Obj = jni.Obj;
@@ -1976,6 +1977,11 @@ fn densityOf(j: J, metrics: Obj) f32 {
 
 /// A new `org.ztk.Listener` with `id`: a handle of a view, or the
 /// negative handle of a fix of ztcl::location (`location.zig`).
+/// True when the classes of classes.dex loaded: the listeners work.
+pub fn ready() bool {
+    return listener_cls != null;
+}
+
 pub fn listenerOf(j: J, id: i64) Obj {
     if (listener_cls == null) return null;
     return j.newOf(listener_cls, "(J)V", &.{.{ .j = id }});
@@ -2126,6 +2132,8 @@ fn fireZ(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, id: i64, what
 /// of the views. Gives true when the event is handled here.
 fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
     const w = std.enums.fromInt(What, what) orelse return false;
+    // A tap or the dismiss of a native menu (`menus.zig`).
+    if (id == menus.listener_id) return menus.fire(j, w, obj);
     // A fix of ztcl::location, with no native view.
     if (id < 0) {
         if (w == .location) @import("../location.zig").fix(j, id, obj);

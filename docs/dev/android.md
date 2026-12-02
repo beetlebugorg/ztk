@@ -27,6 +27,7 @@ Each test gets the `ztk` program and the target as arguments, and runs on the ru
 | `tests/android-touch.sh` | The place of taps and drags on a canvas under the zoom and a turn, and a write and a read in `tk appdata`. |
 | `tests/android-games.sh` | The games of the Toys page through `tests/android-device.sh`, with the renderer of each. |
 | `tests/android-life.sh` | Home, Back, a turn, the soft keyboard, the font scale, the dark mode, a kill and a launch, and no ANR. It changes settings of the system, so it runs only on an emulator. |
+| `tests/android-menus.sh` | The native menus: the `PopupMenu` of a `ttk::menubutton` with a check entry, a radio group, a cascade, and a disabled entry, a tap on each, Back, and a cascade of the drawn menu bar. |
 | `tests/android-dex.sh` | The classes of `classes.dex` in a native activity in C: they load, their native methods register, a `Button`, a `Switch`, and a `ListView` call back, and native code draws in a `SurfaceView` among the views. |
 | `tests/android-native.sh` | The native views of `ztk::android` with `tests/android/native.tcl`, the script of `tests/ios/native.tcl` with the names of Android: 57 checks of the classes, the options, the events, the lists, the alerts, and the errors, and a picture of the action sheet. |
 
