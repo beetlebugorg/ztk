@@ -1,0 +1,483 @@
+# The reference of the command image, its two image types, and the
+# command of an image. The format is the format of ztcl
+# (docs/dev/reference-format.md in the ztcl repository).
+
+command image {
+    area widgets
+    kind command
+    since 1.0.0-beta.1
+    synopsis {image SUBCOMMAND ?ARG ...?}
+    synopsis {IMAGENAME SUBCOMMAND ?ARG ...?}
+    summary {Makes images, gives their size and type, and deletes them.}
+    description {
+        An image is a picture that a widget can show, such as in the `-image` option of a [`button`](cmd:button) or a [`label`](cmd:label). `image create` makes an image and a command with the name of the image. The subcommands of that command read and change the image.
+
+        ztk has two types of image:
+
+        - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `get`, `put`, and `read`.
+        - `bitmap`: a picture of two colors from the data of an XBM file. Its command has `cget` and `configure`.
+
+        A photo reads the formats PNG, GIF (the first image), PPM, JPEG, WebP, and SVG. The format comes from the first bytes of the data. In the web build JPEG and WebP are not available. HEIF images need the decoder of the system on macOS, iOS, Android, and Windows, or a build with `-Dheif`.
+
+        A widget that shows an image draws again when the pixels change. The sizes of an image are in logical pixels.
+    }
+    difference {The photo commands `copy`, `data`, `redither`, `transparency`, and `write` do not exist. The message of a bad subcommand of a photo lists them, but a call of them gives the same error.}
+    difference {`image inuse` gives 0, also when a widget shows the image. Tk 8.6.16 gives 1 for an image that a widget shows.}
+    difference {`image names` does not give the icons `::tk::icons::error`, `::tk::icons::information`, `::tk::icons::question`, and `::tk::icons::warning` of Tk 8.6.16.}
+    difference {The `-foreground` of a bitmap is an empty string by default. Tk 8.6.16 gives `#000000`. A bitmap file that does not open gives the message of `open`, `couldn't open "FILE"`. Tk 8.6.16 gives `couldn't read bitmap file "FILE"`.}
+    difference {`-density` and the SVG options of `-format` are part of ztk. Tk 8.6.16 has no `-density` and no SVG format.}
+    difference {A subcommand needs its full name: `image c` is an error. Tk 8.6.16 accepts a unique short form.}
+    difference {The errors have the `-errorcode` `NONE`, except some wrong counts of arguments. Tk 8.6.16 gives codes such as `TK LOOKUP IMAGE` and `TK IMAGE PHOTO BAD_OPTION`.}
+    see {{image create} {image put} {image get} button label}
+    example {
+        image create photo dot -width 2 -height 2
+        dot put red -to 0 0 2 2
+        dot get 1 1
+    } {255 0 0}
+    example {
+        image create photo icon -width 16 -height 16
+        button .b -image icon
+        .b cget -image
+    } icon
+    error {image} {wrong # args: should be "image option ?args?"} {TCL WRONGARGS}
+    error {image copy a b} {bad option "copy": must be create, delete, height, inuse, names, type, types, or width} NONE
+
+    subcommand create {
+        synopsis {image create photo ?NAME? ?-option VALUE ...?}
+        synopsis {image create bitmap ?NAME? ?-option VALUE ...?}
+        summary {Makes a photo image or a bitmap image and its command.}
+        description {
+            Makes an image of the type with the options, and a command with the name NAME. With no NAME, the name is `image1`, `image2`, and so on. An image with the name of an image that exists replaces it.
+
+            A photo with no `-data`, `-file`, `-width`, or `-height` is empty, 0 by 0 pixels, until `put` or `read` fills it. A photo has the options `-data`, `-file`, `-format`, `-width`, `-height`, `-density`, `-gamma`, and `-palette`. A bitmap has `-data`, `-file`, `-foreground`, `-background`, `-maskdata`, and `-maskfile`.
+        }
+        returns {The name of the image.}
+        see {{image delete} {image configure}}
+        example {image create photo logo} logo
+        example {
+            image create photo
+        } image1
+        example {
+            image create photo pic -width 40 -height 30
+            list [image width pic] [image height pic]
+        } {40 30}
+        error {image create vector} {image type "vector" doesn't exist} NONE
+        error {image create} {wrong # args: should be "image create type ?name? ?-option value ...?"} {TCL WRONGARGS}
+        error {image create photo p -size 3} {bad option "-size": must be -data, -density, -file, -format, -gamma, -height, -palette, or -width} NONE
+        option -data {
+            value DATA
+            type string
+            summary {The data of the image: for a photo, base64 text or the bytes of a file; for a bitmap, the text of an XBM file.}
+            description {
+                A photo decodes the base64 text, or the bytes as a binary string, as in Tk 8.6. The format comes from the first bytes. `cget -data` gives the text of the option.
+
+                A bitmap reads the text of an XBM file: the `#define` lines of the width and the height, and the bytes of the bits. A set bit has the foreground color.
+            }
+            example {
+                set png iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==
+                image create photo one -data $png
+                list [image width one] [one get 0 0]
+            } {1 {255 0 0}}
+            example {
+                image create bitmap check -data "#define c_width 3\n#define c_height 2\nstatic char c_bits\[\] = {0x05, 0x02};"
+                list [image width check] [image height check]
+            } {3 2}
+            error {image create photo bad -data notanimage} {couldn't recognize image data} NONE
+            error {image create bitmap bad2 -data junk} {format error in bitmap data} NONE
+        }
+        option -file {
+            value FILENAME
+            type path
+            summary {The file of the image data.}
+            description {
+                The file opens through the file commands of the script, so it needs the file capability, and in the jail of a root folder the path is from the root. A photo reads the formats of the command. A bitmap reads an XBM file.
+            }
+            example {
+                set png iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==
+                set f [open red.png wb]
+                puts -nonewline $f [binary decode base64 $png]
+                close $f
+                image create photo fromfile -file red.png
+                file delete red.png
+                image width fromfile
+            } 1
+            error {image create photo nofile -file /nonexistent/a.png} {couldn't open "/nonexistent/a.png": no such file or directory} {POSIX ENOENT {no such file or directory}}
+        }
+        option -format {
+            value FORMAT
+            type list
+            summary {The format of the data, and the options of an SVG image.}
+            description {
+                The decoder finds the format from the data, so a name of a format has no effect. For an SVG image, the list `svg` with options sets the size: `-scale S` multiplies the size of the SVG, `-scaletowidth W` and `-scaletoheight H` set one side and keep the shape, and `-dpi D` is accepted.
+            }
+            example {
+                image create photo vec -format {svg -scale 2} -data {<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"/>}
+                list [image width vec] [image height vec]
+            } {20 10}
+            example {
+                image create photo vec2 -format {svg -scaletowidth 40} -data {<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"/>}
+                list [image width vec2] [image height vec2]
+            } {40 20}
+            error {image create photo vec3 -format {svg -scale 0}} {bad value "0" for -scale: must be more than 0} NONE
+            error {image create photo vec4 -format {svg -size 2}} {bad option "-size": must be -dpi, -scale, -scaletoheight, or -scaletowidth} NONE
+        }
+        option -width {
+            value PIXELS
+            type integer
+            default 0
+            summary {The width of a photo in pixels, or 0 for the width of its data.}
+            description {
+                A width above 0 fixes the width: data that is wider is cut, and a `put` outside the width does not make the photo wider. The largest width is 8,192.
+            }
+            example {
+                image create photo wide -width 64
+                image width wide
+            } 64
+            error {image create photo w2 -width x} {expected integer but got "x"} NONE
+        }
+        option -height {
+            value PIXELS
+            type integer
+            default 0
+            summary {The height of a photo in pixels, or 0 for the height of its data.}
+            description {
+                A height above 0 fixes the height, as `-width` does for the width. The largest height is 8,192.
+            }
+            example {
+                image create photo tall -height 48
+                image height tall
+            } 48
+            error {image create photo h2 -height x} {expected integer but got "x"} NONE
+        }
+        option -density {
+            value N
+            type integer
+            default 1
+            summary {The count of pixels of the data for each logical pixel, from 1 to 4.}
+            description {
+                An image for a screen with a high density has 2 or 3 pixels for each logical pixel. With `-density 2`, a photo of 64 by 64 pixels has the size 32 by 32 in the layout, and the screen shows each pixel of the data. This option is part of ztk and is not in Tk.
+            }
+            example {
+                image create photo sharp -density 2 -width 64 -height 64
+                list [image width sharp] [image height sharp]
+            } {32 32}
+            error {image create photo d2 -density 5} {bad density "5": must be 1 to 4} NONE
+        }
+        option -gamma {
+            value VALUE
+            type double
+            default 1.0
+            summary {The gamma correction of a photo in Tk, stored with no effect.}
+            description {
+                ztk accepts the option, and `cget -gamma` gives 1.0.
+            }
+            example {
+                image create photo g -gamma 2.2
+                g cget -gamma
+            } 1.0
+            noerrors {ztk accepts any value.}
+        }
+        option -palette {
+            value PALETTE
+            type string
+            summary {The palette of colors for a display with few colors, stored with no effect.}
+            description {
+                ztk accepts the option, and `cget -palette` gives an empty string.
+            }
+            example {
+                image create photo pal -palette 8
+                pal cget -palette
+            } {}
+            noerrors {ztk accepts any value.}
+        }
+        option -foreground {
+            value COLOR
+            type color
+            summary {The color of the set bits of a bitmap.}
+            description {
+                The default is an empty string, and the set bits are black.
+            }
+            example {
+                image create bitmap fg -foreground red
+                fg cget -foreground
+            } red
+            error {image create bitmap fg2 -foreground} {value for "-foreground" missing} NONE
+        }
+        option -background {
+            value COLOR
+            type color
+            summary {The color of the bits that are not set, or an empty string for no color.}
+            description {
+                With no background, the bits that are not set show what is under the image.
+            }
+            example {
+                image create bitmap bg -background yellow
+                bg cget -background
+            } yellow
+            error {image create bitmap bg2 -background} {value for "-background" missing} NONE
+        }
+        option -maskdata {
+            value DATA
+            type string
+            summary {The text of an XBM file whose set bits mark the bits of the bitmap to draw.}
+            description {
+                A bit that is not set in the mask is not drawn, also with a background. The mask must have the size of the bitmap.
+            }
+            example {
+                set xbm "#define m_width 2\n#define m_height 1\nstatic char m_bits\[\] = {0x01};"
+                image create bitmap masked -data $xbm -maskdata $xbm
+                image width masked
+            } 2
+            error {
+                image create bitmap mm -data "#define a_width 2\n#define a_height 1\nstatic char a_bits\[\] = {0x01};" -maskdata "#define b_width 1\n#define b_height 1\nstatic char b_bits\[\] = {0x01};"
+            } {bitmap and mask have different sizes} NONE
+        }
+        option -maskfile {
+            value FILENAME
+            type path
+            summary {The XBM file of the mask of a bitmap.}
+            description {
+                The same as `-maskdata`, with the text from a file.
+            }
+            example {
+                image create bitmap mf
+                mf cget -maskfile
+            } {}
+            error {image create bitmap mf2 -maskfile /nonexistent/m.xbm} {couldn't open "/nonexistent/m.xbm": no such file or directory} {POSIX ENOENT {no such file or directory}}
+        }
+    }
+
+    subcommand delete {
+        synopsis {image delete ?NAME ...?}
+        summary {Deletes images and their commands.}
+        description {
+            Deletes each image NAME and its command. A widget that shows the image keeps the name in its option. With no NAME, the command deletes no image.
+        }
+        returns {An empty string.}
+        see {{image create}}
+        example {
+            image create photo gone
+            image delete gone
+            info commands gone
+        } {}
+        error {image delete nope} {image "nope" doesn't exist} NONE
+    }
+
+    subcommand width {
+        synopsis {image width NAME}
+        summary {Gives the width of an image in logical pixels.}
+        description {
+            A photo with `-density` gives the width of its data divided by the density.
+        }
+        returns {A count of pixels.}
+        see {{image height}}
+        example {
+            image create photo w -width 20 -height 10
+            image width w
+        } 20
+        error {image width nope} {image "nope" doesn't exist} NONE
+        error {image width} {wrong # args: should be "image width name"} NONE
+    }
+
+    subcommand height {
+        synopsis {image height NAME}
+        summary {Gives the height of an image in logical pixels.}
+        description {
+            A photo with `-density` gives the height of its data divided by the density.
+        }
+        returns {A count of pixels.}
+        see {{image width}}
+        example {
+            image create photo h -width 20 -height 10
+            image height h
+        } 10
+        error {image height nope} {image "nope" doesn't exist} NONE
+    }
+
+    subcommand type {
+        synopsis {image type NAME}
+        summary {Gives the type of an image: `photo` or `bitmap`.}
+        description {
+            Gives the type of `image create` for the image.
+        }
+        returns {`photo` or `bitmap`.}
+        see {{image types}}
+        example {
+            image create bitmap b
+            image type b
+        } bitmap
+        error {image type nope} {image "nope" doesn't exist} NONE
+    }
+
+    subcommand types {
+        synopsis {image types}
+        summary {Gives the types of image.}
+        description {
+            Gives the types of `image create`.
+        }
+        returns {The list `bitmap photo`.}
+        see {{image create}}
+        example {image types} {bitmap photo}
+        error {image types x} {wrong # args: should be "image types"} {TCL WRONGARGS}
+    }
+
+    subcommand names {
+        synopsis {image names}
+        summary {Gives the names of the images.}
+        description {
+            Gives the name of each image, in the order of creation.
+        }
+        returns {A list of image names.}
+        see {{image create}}
+        example {
+            image create photo n1
+            image create photo n2
+            image names
+        } {n1 n2}
+        error {image names x} {wrong # args: should be "image names"} {TCL WRONGARGS}
+    }
+
+    subcommand inuse {
+        synopsis {image inuse NAME}
+        summary {Tells if a widget shows the image: in ztk, always 0.}
+        description {
+            In ztk the result is 0 for each image.
+        }
+        returns {0.}
+        see {{image delete}}
+        example {
+            image create photo u
+            label .l -image u
+            image inuse u
+        } 0
+        error {image inuse nope} {image "nope" doesn't exist} NONE
+    }
+
+    subcommand put {
+        synopsis {IMAGENAME put COLORS ?-to X Y?}
+        synopsis {IMAGENAME put COLOR -to X1 Y1 ?X2 Y2?}
+        synopsis {IMAGENAME put DATA ?-format FORMAT? ?-to X Y?}
+        summary {A command of a photo: puts colors or image data into the photo.}
+        description {
+            COLORS is a list of rows, and each row is a list of colors. The first color goes at X Y, 0 0 by default. One COLOR with `-to X1 Y1 X2 Y2` fills the rectangle from X1 Y1 to X2 Y2. The column X2 and the row Y2 are outside the rectangle. With only X1 Y1, the color fills one pixel.
+
+            A value that is not a list of colors is image data, as for `-data`, and it goes at X Y. A photo with no `-width` or `-height` grows to hold the new pixels.
+        }
+        returns {An empty string.}
+        see {{image get} {image read}}
+        example {
+            image create photo p -width 3 -height 2
+            p put {{red green blue} {white black yellow}}
+            p get 2 0
+        } {0 0 255}
+        example {
+            image create photo p2
+            p2 put #ff00ff -to 0 0 4 2
+            list [image width p2] [image height p2] [p2 get 3 1]
+        } {4 2 {255 0 255}}
+        error {image create photo p3; p3 put red -at 0 0} {bad option "-at": must be -format or -to} NONE
+        error {image create photo p4; p4 put {{red nocolor}}} {can't parse color "nocolor"} NONE
+        error {image create photo p5; p5 put} {wrong # args: should be "p5 put data ?-option value ...?"} NONE
+    }
+
+    subcommand get {
+        synopsis {IMAGENAME get X Y}
+        summary {A command of a photo: gives the color of one pixel.}
+        description {
+            Gives the red, the green, and the blue of the pixel at X Y, each from 0 to 255. The pixel 0 0 is at the top left. A pixel with no color gives `0 0 0`.
+        }
+        returns {A list of three integers.}
+        see {{image put}}
+        example {
+            image create photo g -width 2 -height 2
+            g put #123456 -to 1 1
+            g get 1 1
+        } {18 52 86}
+        error {image create photo g2 -width 2 -height 2; g2 get 5 5} {g2 get: coordinates out of range} NONE
+        error {image create photo g3; g3 get 0} {wrong # args: should be "g3 get x y"} NONE
+    }
+
+    subcommand blank {
+        synopsis {IMAGENAME blank}
+        summary {A command of a photo: makes each pixel transparent.}
+        description {
+            Each pixel gets no color, and the size stays.
+        }
+        returns {An empty string.}
+        see {{image put}}
+        example {
+            image create photo bl -width 2 -height 2
+            bl put red -to 0 0 2 2
+            bl blank
+            list [bl get 0 0] [image width bl]
+        } {{0 0 0} 2}
+        noerrors {ztk does not check the count of arguments of `blank`. Tk 8.6.16 gives a wrong # args error for an extra word.}
+    }
+
+    subcommand read {
+        synopsis {IMAGENAME read FILENAME ?-format FORMAT? ?-to X Y? ?-shrink?}
+        summary {A command of a photo: reads an image file into the photo.}
+        description {
+            Decodes the file and puts its pixels at X Y, 0 0 by default. A photo with no `-width` or `-height` grows to hold them. The file opens through the file commands of the script, as for `-file`. `-format` and `-shrink` are accepted, and the decoder finds the format from the data.
+        }
+        returns {An empty string.}
+        difference {`-from` is an error, although the message of a bad option lists it. Tk 8.6.16 reads the part of the file in `-from X1 Y1 X2 Y2`.}
+        see {{image put} {image create}}
+        example {
+            set png iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==
+            set f [open dot.png wb]
+            puts -nonewline $f [binary decode base64 $png]
+            close $f
+            image create photo r
+            r read dot.png -to 2 1
+            file delete dot.png
+            list [image width r] [image height r] [r get 2 1]
+        } {3 2 {255 0 0}}
+        error {image create photo r2; r2 read /nonexistent/a.png} {couldn't open "/nonexistent/a.png": no such file or directory} {POSIX ENOENT {no such file or directory}}
+        error {image create photo r3; r3 read a.png -from 0 0 1 1} {bad option "-from": must be -format, -from, -shrink, or -to} NONE
+        error {image create photo r4; r4 read} {wrong # args: should be "r4 read fileName ?-option value ...?"} NONE
+    }
+
+    subcommand cget {
+        synopsis {IMAGENAME cget OPTION}
+        summary {A command of a photo or a bitmap: gives the value of an option.}
+        description {
+            Gives the value of an option of `image create` for the type of the image.
+        }
+        returns {The value of the option.}
+        see {{image configure}}
+        example {
+            image create photo c -width 8
+            c cget -width
+        } 8
+        example {
+            image create bitmap cb -foreground blue
+            cb cget -foreground
+        } blue
+        error {image create photo c2; c2 cget -size} {unknown option "-size"} NONE
+        error {image create photo c3; c3 cget} {wrong # args: should be "c3 cget option"} NONE
+    }
+
+    subcommand configure {
+        synopsis {IMAGENAME configure ?OPTION? ?VALUE OPTION VALUE ...?}
+        summary {A command of a photo or a bitmap: gives or sets the options of the image.}
+        description {
+            With one OPTION, gives its entry: the option, two empty strings, the default, and the value. With pairs of options and values, sets them, and a widget that shows the image draws again. With no option, a bitmap gives an entry for each option.
+        }
+        returns {An entry, a list of entries, or an empty string.}
+        difference {A photo with no option gives an empty string. Tk 8.6.16 gives an entry for each option.}
+        difference {The entry of a photo has an empty default, such as `{-width {} {} {} 5}`. Tk 8.6.16 gives `{-width {} {} 0 5}`.}
+        difference {A bitmap with one OPTION gives the error `value for "-foreground" missing`. Tk 8.6.16 gives the entry of the option.}
+        see {{image cget}}
+        example {
+            image create photo cf
+            cf configure -width 5
+            list [image width cf] [cf configure -width]
+        } {5 {-width {} {} {} 5}}
+        example {
+            image create bitmap cfb -foreground red
+            llength [cfb configure]
+        } 6
+        error {image create photo cf2; cf2 configure -size 1} {bad option "-size": must be -data, -density, -file, -format, -gamma, -height, -palette, or -width} NONE
+    }
+}
