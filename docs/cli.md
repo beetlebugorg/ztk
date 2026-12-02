@@ -58,7 +58,8 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     one program file with the app in it
   --target T        the target of one program file: x86_64-linux, aarch64-linux,
                     x86_64-macos, aarch64-macos, x86_64-windows
-                    (default: this computer)
+                    (default: this computer), or wasm: one ztk.wasm for the
+                    web with the app inside (-o app.wasm)
   --name NAME        the name of the app (default: the name of -o)
   --id ID            the bundle identifier (default: org.ztk.NAME)
   --version V        the version (default: 1.0)

@@ -1,0 +1,79 @@
+// Checks one ztk.wasm with the app inside (`ztk bundle --target wasm`):
+// the app of the bundle, mounted at //zipfs:/app and sourced after a
+// prefix script, draws the same frame with the CPU renderer as the same
+// script through ztk_eval of the plain ztk.wasm. Also checks that the
+// prefix script runs first and that the plain module has no app.
+// Use: node tests/web-bundle.mjs PLAIN.wasm BUNDLE.wasm SCRIPT.tcl
+//      node tests/web-bundle.mjs --app BUNDLE.wasm EXPECTED-OUTPUT
+// The second form runs an app of several files (a sourced file and a
+// style sheet of the bundle) and checks its output.
+// SPDX-License-Identifier: BSD-2-Clause
+import fs from "node:fs";
+
+const args = process.argv.slice(2);
+const dec = new TextDecoder();
+const enc = new TextEncoder();
+let failed = 0;
+const check = (ok, what) => {
+  console.log(`${ok ? "ok" : "FAIL"}: ${what}`);
+  if (!ok) failed++;
+};
+
+async function open(path) {
+  let printed = "";
+  let ex;
+  const { instance } = await WebAssembly.instantiate(fs.readFileSync(path), {
+    env: { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
+  });
+  ex = instance.exports;
+  const result = () => dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()));
+  const evalText = (text) => {
+    const b = enc.encode(text);
+    const p = ex.ztk_alloc(Math.max(1, b.length));
+    new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+    const code = ex.ztk_eval(p, b.length);
+    ex.ztk_free(p, Math.max(1, b.length));
+    return { ok: code === 0, result: result() };
+  };
+  if (!ex.ztk_init(320, 200, 1, false, false)) throw new Error("ztk_init");
+  ex.ztk_cpu(true);
+  const frame = () => {
+    ex.ztk_frame(16);
+    const w = ex.ztk_scene_width();
+    const h = ex.ztk_scene_height();
+    return { w, h, px: Buffer.from(new Uint8Array(ex.memory.buffer, ex.ztk_image(), w * h * 4)) };
+  };
+  return { ex, evalText, result, frame, printed: () => printed };
+}
+
+if (args[0] === "--app") {
+  const app = await open(args[1]);
+  check(app.ex.ztk_bundle_mount() === 0, `ztk_bundle_mount: ${app.result()}`);
+  const r = app.evalText(`source ${app.result()}`);
+  check(r.ok, `the app of several files runs: ${r.result}`);
+  check(app.printed() === args[2] + "\n", `its output: ${JSON.stringify(app.printed())}`);
+  const f = app.frame();
+  check(f.w > 0 && f.h > 0, `a frame of ${f.w}x${f.h}`);
+  process.exit(failed ? 1 : 0);
+}
+const [plainPath, bundlePath, scriptPath] = args;
+const script = fs.readFileSync(scriptPath, "utf8");
+const plain = await open(plainPath);
+check(plain.ex.ztk_bundle_has() === 0, "the plain ztk.wasm has no app");
+check(plain.ex.ztk_bundle_mount() === 1 && plain.result() === "the module has no app", "mount of the plain module is an error");
+check(plain.evalText(script).ok, "the script runs through ztk_eval");
+const a = plain.frame();
+
+const bundle = await open(bundlePath);
+check(bundle.ex.ztk_bundle_has() === 1, "the bundle has an app");
+check(bundle.ex.ztk_bundle_mount() === 0, `ztk_bundle_mount: ${bundle.result()}`);
+const main = bundle.result();
+check(main.startsWith("//zipfs:/app/"), `the main script is in the bundle: ${main}`);
+check(bundle.evalText("set ::prefix 1").ok, "a prefix script runs before the app");
+const r = bundle.evalText(`source ${main}`);
+check(r.ok, `the app runs: ${r.result}`);
+check(bundle.evalText("set ::prefix").result === "1", "the variable of the prefix script stays");
+check(bundle.printed() === plain.printed() && bundle.printed().length > 0, `the same output: ${JSON.stringify(bundle.printed())}`);
+const b = bundle.frame();
+check(a.w === b.w && a.h === b.h && a.px.equals(b.px), `the same frame (${a.w}x${a.h})`);
+process.exit(failed ? 1 : 0);

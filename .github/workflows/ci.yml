@@ -487,6 +487,11 @@ jobs:
           else
             echo "::notice::The build has no wasm step. The wasm build is skipped."
           fi
+      - name: One ztk.wasm with the app inside
+        if: hashFiles('tests/web-bundle.sh') != ''
+        run: |
+          zig build
+          sh tests/web-bundle.sh
 
   famous-apps:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real
