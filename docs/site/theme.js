@@ -19,6 +19,8 @@ const root = document.documentElement;
 const NEXT = { auto: "light", light: "dark", dark: "auto" };
 const NAME = { auto: "Auto", light: "Light", dark: "Dark" };
 // The icon of each value: a half circle, an empty circle, a full circle.
+// The script after the button in the page writes the same, before the
+// first paint (tools/build-docs.py).
 const ICON = { auto: "\u25D0", light: "\u25CB", dark: "\u25CF" };
 const current = () => root.dataset.theme || "auto";
 
@@ -65,13 +67,19 @@ function start() {
       else sources(n.querySelectorAll(selector));
     }
   }).observe(document.body, { childList: true, subtree: true });
-  const bar = document.querySelector("header.top .wrap");
-  if (!bar) return;
-  button = document.createElement("button");
-  button.type = "button";
-  button.className = "theme-toggle";
+  // The button is in the header of the page (tools/build-docs.py), so
+  // the header does not move when this script runs. A page with no
+  // button gets one at the end of its header.
+  button = document.querySelector("header.top .theme-toggle");
+  if (!button) {
+    const bar = document.querySelector("header.top .wrap");
+    if (!bar) return;
+    button = document.createElement("button");
+    button.type = "button";
+    button.className = "theme-toggle";
+    bar.appendChild(button);
+  }
   button.addEventListener("click", () => set(NEXT[current()]));
-  bar.appendChild(button);
   label();
 }
 
