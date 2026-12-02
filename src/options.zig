@@ -208,6 +208,19 @@ fn joinWords(it: *ztcl.Interp, words: []const []const u8) ![]const u8 {
     return out.items;
 }
 
+/// The values of an option with a fixed set of them, for the completion
+/// of the shell (#783), or none.
+pub fn valueWords(s: *const Spec) []const []const u8 {
+    return switch (s.type) {
+        .relief => &relief_words,
+        .anchor => &anchor_words,
+        .justify => &justify_words,
+        .word, .state => s.words,
+        .boolean => &.{ "0", "1" },
+        else => &.{},
+    };
+}
+
 const relief_words = [_][]const u8{ "flat", "groove", "raised", "ridge", "solid", "sunken" };
 const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
 const justify_words = [_][]const u8{ "left", "right", "center" };

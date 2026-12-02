@@ -243,7 +243,7 @@ fn startShell(w: *Widget) ztcl.Error!void {
     if (d.chan.len > 0) return w.app.it.fail("ztk::terminal: -shell and -command cannot run together", .{});
     const gpa = w.app.gpa;
     const box = gpa.create(ShellBox) catch return error.OutOfMemory;
-    box.* = .{ .w = w, .sh = ztcl.shell.Shell.init(gpa, w.app.it, .{ .io = std.Io.failing, .puts_to_term = true }) };
+    box.* = .{ .w = w, .sh = ztcl.shell.Shell.init(gpa, w.app.it, .{ .io = std.Io.failing, .puts_to_term = true, .provider = @import("../complete.zig").provider }) };
     box.sh.term.out = .{ .ctx = box, .write = shellOut };
     box.sh.term.cols = d.screen.cols;
     box.sh.term.rows = d.screen.rows;
