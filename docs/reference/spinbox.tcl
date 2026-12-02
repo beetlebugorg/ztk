@@ -21,6 +21,43 @@ command spinbox {
     difference {The selection of a spinbox is not the `PRIMARY` selection, so `selection get` gives an error.}
     difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 has no such options.}
     see {entry scale scrollbar {spinbox invoke} {spinbox configure}}
+    difference {`-justify`, `-highlightthickness`, `-highlightbackground`, `-buttonbackground`, `-buttonuprelief`, and `-buttondownrelief` have no visible effect yet, and the reliefs other than `flat` draw the same border (ztk#763).}
+    binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
+    binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
+    binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}
+    binding <Key-Left> {Moves the insert cursor one character to the left and clears the selection. With Shift, the selection grows or shrinks to the new place.}
+    binding <Key-Right> {Moves the insert cursor one character to the right and clears the selection. With Shift, the selection grows or shrinks to the new place.}
+    binding <Control-Key-Left> {Moves the insert cursor to the start of the word before it.}
+    binding <Control-Key-Right> {Moves the insert cursor to the end of the word after it.}
+    binding <Key-Home> {Moves the insert cursor to the start of the text. With Shift, the selection grows to the start. Control-a does the same as Home.}
+    binding <Key-End> {Moves the insert cursor to the end of the text. With Shift, the selection grows to the end. Control-e does the same as End.}
+    binding <Button-1> {Places the insert cursor at the pointer, clears the selection, and gives the widget the focus.}
+    binding <B1-Motion> {Selects the text from the place of the press to the pointer, and scrolls the text when the pointer is past an end.}
+    binding <Shift-Button-1> {The selection grows or shrinks to the pointer.}
+    binding <Double-Button-1> {Selects the word under the pointer.}
+    binding <Triple-Button-1> {Selects all of the text.}
+    binding <Shift-MouseWheel> {Scrolls the text to the left or to the right.}
+    binding <FocusIn> {The insert cursor shows and blinks.}
+    binding <FocusOut> {The insert cursor goes.}
+    binding <Control-Key-c> {Sends `<<Copy>>`.}
+    binding <Control-Key-x> {Sends `<<Cut>>`.}
+    binding <Control-Key-v> {Sends `<<Paste>>`.}
+    binding <Control-Key-z> {Sends `<<Undo>>`.}
+    binding <Control-Key-y> {Sends `<<Redo>>`. Control-Shift-z does the same.}
+    binding <Control-Key-slash> {Sends `<<SelectAll>>`.}
+    binding <Control-Key-backslash> {Sends `<<SelectNone>>`.}
+    event <<Copy>> {Puts the selected text on the clipboard. With `-show`, the clipboard gets no text.}
+    event <<Cut>> {Puts the selected text on the clipboard and deletes it.}
+    event <<Paste>> {Inserts the text of the clipboard at the insert cursor, in place of the selection.}
+    event <<Clear>> {Deletes the selected text.}
+    event <<Undo>> {Undoes the last edit.}
+    event <<Redo>> {Makes the last edit that `<<Undo>>` undid again.}
+    event <<SelectAll>> {Selects all of the text. `event generate .s <<SelectAll>>` sends it.}
+    event <<SelectNone>> {Clears the selection.}
+    binding <Key-Up> {Runs `invoke buttonup`: the next value of `-values`, or the value plus `-increment`, and then the `-command` script.}
+    binding <Key-Down> {Runs `invoke buttondown`: the value before in `-values`, or the value minus `-increment`, and then the `-command` script.}
+    event <<PrevLine>> {The same as the Up key.}
+    event <<NextLine>> {The same as the Down key.}
     example {
         spinbox .copies -from 1 -to 99
         .copies invoke buttonup
@@ -56,6 +93,7 @@ command spinbox {
         error {spinbox .activebackground2 -activebackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-textvariable ::ref::name}
         value COLOR
         type color
         default {#ffffff}
@@ -72,6 +110,7 @@ command spinbox {
         error {spinbox .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -borderwidth {
+        look {0 1 4} -with {-textvariable ::ref::name -relief solid}
         value DISTANCE
         type {screen distance}
         default 1
@@ -187,6 +226,7 @@ command spinbox {
         error {spinbox .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
     }
     option -disabledbackground {
+        look {#fde68a} -with {-textvariable ::ref::name -state disabled}
         value COLOR
         type color
         default {#d9d9d9}
@@ -203,6 +243,7 @@ command spinbox {
         error {spinbox .disabledbackground2 -disabledbackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -disabledforeground {
+        look {#b91c1c} -with {-textvariable ::ref::name -state disabled}
         value COLOR
         type color
         default {#a3a3a3}
@@ -235,6 +276,7 @@ command spinbox {
         error {spinbox .exportselection2 -exportselection maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-textvariable ::ref::name}
         value FONT
         type font
         default TkTextFont
@@ -251,6 +293,7 @@ command spinbox {
         error {spinbox .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-textvariable ::ref::name}
         value COLOR
         type color
         default {#000000}
@@ -284,6 +327,7 @@ command spinbox {
         error {spinbox .format2 -format %q} {bad spinbox format specifier "%q"} {NONE}
     }
     option -from {
+        look {0 10} -with {-to 100}
         value NUMBER
         type number
         default 0
@@ -495,6 +539,7 @@ command spinbox {
         error {spinbox .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -readonlybackground {
+        look {#fde68a} -with {-textvariable ::ref::name -state readonly}
         value COLOR
         type color
         default {#d9d9d9}
@@ -591,6 +636,7 @@ command spinbox {
         error {spinbox .selectforeground2 -selectforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -state {
+        look {normal disabled} -with {-textvariable ::ref::name}
         value STATE
         type state
         default normal
@@ -696,6 +742,7 @@ command spinbox {
         noerrors {ztk stores each script with no check. An error of the script sets `-validate` to `none`.}
     }
     option -values {
+        look {{} {Small Medium Large}}
         value LIST
         type string
         default {}
@@ -713,6 +760,7 @@ command spinbox {
         error {spinbox .values2 -values {a {b}c}} {list element in braces followed by "c" instead of space} {TCL VALUE LIST JUNK}
     }
     option -width {
+        look {8 20 30} -with {-textvariable ::ref::name}
         value CHARS
         type integer
         default 20
@@ -762,6 +810,7 @@ command spinbox {
         noerrors {ztk stores each script with no check. An error of the script shows at the time of the call.}
     }
     option -placeholder {
+        look {{} {Your name}} -with {-textvariable ::ref::empty}
         value TEXT
         type string
         default {}
@@ -778,6 +827,7 @@ command spinbox {
         noerrors {Each string is a valid hint.}
     }
     option -placeholderforeground {
+        look {#b91c1c} -with {-textvariable ::ref::empty -placeholder {Your name}}
         value COLOR
         type color
         default {#b3b3b3}

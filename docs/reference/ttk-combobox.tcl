@@ -25,6 +25,54 @@ command ttk::combobox {
     difference {ztk draws the list in the window of the combobox. No toplevel `$cb.popdown` and no listbox exist, and the procedures of Tk such as `ttk::combobox::Post` do not exist. A combobox with no values does not open its list.}
     difference {The requested width differs from Tk 8.6.16 by the width of the arrow and the padding of the theme.}
     see {ttk::entry ttk::label {ttk::combobox current} {ttk::combobox set}}
+    difference {`-justify` has no visible effect yet: the text is at the left (ztk#763).}
+    binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
+    binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
+    binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}
+    binding <Key-Left> {Moves the insert cursor one character to the left and clears the selection. With Shift, the selection grows or shrinks to the new place.}
+    binding <Key-Right> {Moves the insert cursor one character to the right and clears the selection. With Shift, the selection grows or shrinks to the new place.}
+    binding <Control-Key-Left> {Moves the insert cursor to the start of the word before it.}
+    binding <Control-Key-Right> {Moves the insert cursor to the end of the word after it.}
+    binding <Key-Home> {Moves the insert cursor to the start of the text. With Shift, the selection grows to the start. Control-a does the same as Home.}
+    binding <Key-End> {Moves the insert cursor to the end of the text. With Shift, the selection grows to the end. Control-e does the same as End.}
+    binding <Button-1> {Places the insert cursor at the pointer, clears the selection, and gives the widget the focus.}
+    binding <B1-Motion> {Selects the text from the place of the press to the pointer, and scrolls the text when the pointer is past an end.}
+    binding <Shift-Button-1> {The selection grows or shrinks to the pointer.}
+    binding <Double-Button-1> {Selects the word under the pointer.}
+    binding <Triple-Button-1> {Selects all of the text.}
+    binding <Shift-MouseWheel> {Scrolls the text to the left or to the right.}
+    binding <FocusIn> {The insert cursor shows and blinks.}
+    binding <FocusOut> {The insert cursor goes.}
+    binding <Control-Key-c> {Sends `<<Copy>>`.}
+    binding <Control-Key-x> {Sends `<<Cut>>`.}
+    binding <Control-Key-v> {Sends `<<Paste>>`.}
+    binding <Control-Key-z> {Sends `<<Undo>>`.}
+    binding <Control-Key-y> {Sends `<<Redo>>`. Control-Shift-z does the same.}
+    binding <Control-Key-slash> {Sends `<<SelectAll>>`.}
+    binding <Control-Key-backslash> {Sends `<<SelectNone>>`.}
+    event <<Copy>> {Puts the selected text on the clipboard. With `-show`, the clipboard gets no text.}
+    event <<Cut>> {Puts the selected text on the clipboard and deletes it.}
+    event <<Paste>> {Inserts the text of the clipboard at the insert cursor, in place of the selection.}
+    event <<Clear>> {Deletes the selected text.}
+    event <<Undo>> {Undoes the last edit.}
+    event <<Redo>> {Makes the last edit that `<<Undo>>` undid again.}
+    event <<SelectAll>> {Selects all of the text. `event generate .c <<SelectAll>>` sends it.}
+    event <<SelectNone>> {Clears the selection.}
+    binding <Button-1> {A press on the arrow, or on a combobox with the state `readonly`, opens the list of `-values`. With the list open, a press on a row selects the row, and a press away from the list closes it.}
+    binding <ButtonRelease-1> {After a press that opened the list, a release on a row selects the row.}
+    binding <Motion> {With the list open, the row under the pointer is the active row.}
+    binding <MouseWheel> {With the list open, scrolls the list.}
+    binding <Key-Down> {Opens the list, or with the list open, makes the next row the active row.}
+    binding <Key-Up> {With the list open, makes the row before the active row.}
+    binding <Key-Return> {With the list open, selects the active row.}
+    binding <Key-Escape> {Closes the list with no change of the value.}
+    event <<ComboboxSelected>> {The combobox sends it after a row of the list sets the value. The text is then all selected.}
+    state focus {The widget has the keyboard focus: the insert cursor shows, and the theme draws the focus ring.}
+    state disabled {The widget ignores the keyboard and the pointer, and the theme draws it grayed.}
+    state readonly {The text can be selected and copied, and no key changes it.}
+    state invalid {A script turns it on with `state invalid`, as the result of a check of the value.}
+    state hover {The pointer is over the widget.}
+    look {{} focus disabled} -with {-textvariable ::ref::name}
     example {
         ttk::combobox .color -values {red green blue}
         .color current 1
@@ -44,6 +92,7 @@ command ttk::combobox {
     error {ttk::combobox .no.c} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {ttk::combobox} {wrong # args: should be "ttk::combobox pathName ?-option value ...?"} {TCL WRONGARGS}
     option -background {
+        look {{} #fde68a} -with {-textvariable ::ref::name}
         value COLOR
         type color
         default {}
@@ -113,6 +162,7 @@ command ttk::combobox {
         error {ttk::combobox .tcbex2 -exportselection x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-textvariable ::ref::name}
         value FONT
         type font
         default TkTextFont
@@ -130,6 +180,7 @@ command ttk::combobox {
         error {ttk::combobox .tcbfo3 -font {Helvetica 12 weird}} {unknown font style "weird"} {TK LOOKUP FONT_STYLE weird}
     }
     option -foreground {
+        look {{} #b91c1c #2563eb} -with {-textvariable ::ref::name}
         value COLOR
         type color
         default {}
@@ -190,6 +241,7 @@ command ttk::combobox {
         error {ttk::combobox .tcbju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
     }
     option -placeholder {
+        look {{} {Your name}} -with {-textvariable ::ref::empty}
         value TEXT
         type string
         default {}
@@ -206,6 +258,7 @@ command ttk::combobox {
         } {{} Name}
     }
     option -placeholderforeground {
+        look {#b91c1c} -with {-textvariable ::ref::empty -placeholder {Your name}}
         value COLOR
         type color
         default {#b3b3b3}
@@ -240,6 +293,7 @@ command ttk::combobox {
         } {a b c}
     }
     option -show {
+        look {{} *} -with {-textvariable ::ref::name}
         value CHAR
         type string
         default {}
@@ -257,6 +311,7 @@ command ttk::combobox {
         } secret
     }
     option -state {
+        look {normal disabled} -with {-textvariable ::ref::name}
         value STATE
         type string
         default normal
@@ -384,6 +439,7 @@ command ttk::combobox {
         } {b c}
     }
     option -width {
+        look {8 20 30} -with {-textvariable ::ref::name}
         value CHARS
         type integer
         default 20
