@@ -18,6 +18,15 @@ command ttk::menubutton {
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
     difference {The error of a bad `-direction` lists the values in the order `above, below, flush, left, or right`. Tk 8.6.16 gives `above, below, left, right, or flush`.}
     see {ttk::button ttk::combobox {ttk::menubutton configure}}
+    binding <Button-1> {A press gives the button the focus and posts its `-menu` next to it, on the side of `-direction`. A disabled button posts no menu.}
+    binding <B1-Motion> {With button 1 down, the entry of the posted menu under the pointer becomes active.}
+    binding <ButtonRelease-1> {The release over an entry of the menu invokes the entry. A release near the point of the press keeps the menu posted, so a click opens the menu and a second click picks an entry.}
+    binding <Key-space> {Posts the menu and makes its first entry active, for the arrow keys.}
+    binding <Key-Return> {The same as the space key.}
+    state active {The pointer is over the button. `hover` is the same flag in ztk.}
+    state focus {The button has the keyboard focus.}
+    state disabled {The button posts no menu, and the theme draws it grayed.}
+    look {{} active focus disabled} -with {-text File}
     example {
         ttk::menubutton .file -text File -menu .file.menu
         menu .file.menu -postcommand {set ::posted 1}
@@ -58,6 +67,7 @@ command ttk::menubutton {
         } {attempt to change read-only option} NONE
     }
     option -compound {
+        look {none text image center top bottom left right} -with {-text File -image ::ref::icon}
         value PLACE
         type compound
         default {}
@@ -112,6 +122,7 @@ command ttk::menubutton {
         error {ttk::menubutton .tmbdi2 -direction bogus} {bad direction "bogus": must be above, below, flush, left, or right} {TCL LOOKUP INDEX direction bogus}
     }
     option -image {
+        look {{} ::ref::icon} -with {-text File -compound left}
         value IMAGESPEC
         type {image list}
         default {}
@@ -146,6 +157,7 @@ command ttk::menubutton {
         } .tmbme.m
     }
     option -padding {
+        look {{} 2 {16 4}} -with {-text File}
         value PADDING
         type {list of distances}
         default {}
@@ -163,6 +175,7 @@ command ttk::menubutton {
         } 1
     }
     option -state {
+        look {normal disabled} -with {-text File}
         value STATE
         type string
         default normal
@@ -217,6 +230,7 @@ command ttk::menubutton {
         } 0
     }
     option -text {
+        look {File {Recent files}}
         value TEXT
         type string
         default {}
@@ -270,6 +284,7 @@ command ttk::menubutton {
         error {ttk::menubutton .tmbun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {{} 4 14} -with {-text File}
         value CHARS
         type integer
         default {}

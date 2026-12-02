@@ -32,6 +32,7 @@ command ttk::frame {
     error {ttk::frame .no.f} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {ttk::frame} {wrong # args: should be "ttk::frame pathName ?-option value ...?"} {TCL WRONGARGS}
     option -borderwidth {
+        look {0 1 4} -with {-relief solid -width 60 -height 30}
         value DISTANCE
         type {screen distance}
         default {}
@@ -88,6 +89,7 @@ command ttk::frame {
         } hand2
     }
     option -height {
+        look {10 24 40} -with {-width 60 -relief solid -borderwidth 1}
         value DISTANCE
         type {screen distance}
         default 0
@@ -123,6 +125,7 @@ command ttk::frame {
         } 20
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-borderwidth 2 -width 60 -height 30}
         value RELIEF
         type relief
         default {}
@@ -173,6 +176,7 @@ command ttk::frame {
         } 1
     }
     option -width {
+        look {20 60 100} -with {-height 24 -relief solid -borderwidth 1}
         value DISTANCE
         type {screen distance}
         default 0

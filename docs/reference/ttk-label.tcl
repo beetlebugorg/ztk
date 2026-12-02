@@ -19,6 +19,8 @@ command ttk::label {
     difference {The errors of `state`, `instate`, `identify`, and of an unknown widget command have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL LOOKUP INDEX`. The error of `-underline` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     difference {The states `active` and `hover` are one flag, so `-state active` turns on both.}
     see {label ttk::button {ttk::label state} {ttk::label configure}}
+    state disabled {The theme draws the text grayed.}
+    look {{} disabled} -with {-text Name}
     example {
         ttk::label .name -text Name
         .name cget -text
@@ -32,6 +34,7 @@ command ttk::label {
     error {ttk::label .no.l} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {ttk::label} {wrong # args: should be "ttk::label pathName ?-option value ...?"} {TCL WRONGARGS}
     option -anchor {
+        look {w center e} -with {-text Name -width 14 -relief solid -borderwidth 1}
         value ANCHOR
         type anchor
         default w
@@ -49,6 +52,7 @@ command ttk::label {
         error {ttk::label .tlan2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -background {
+        look {{} #fde68a #bfdbfe} -with {-text Name}
         value COLOR
         type color
         default {}
@@ -65,6 +69,7 @@ command ttk::label {
         error {ttk::label .tlbg2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -borderwidth {
+        look {0 1 3} -with {-text Name -relief solid}
         value DISTANCE
         type {screen distance}
         default {}
@@ -103,6 +108,7 @@ command ttk::label {
         } {attempt to change read-only option} NONE
     }
     option -compound {
+        look {none text image center top bottom left right} -with {-text Name -image ::ref::icon}
         value PLACE
         type compound
         default {}
@@ -138,6 +144,7 @@ command ttk::label {
         } hand2
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-text Name}
         value FONT
         type font
         default {}
@@ -155,6 +162,7 @@ command ttk::label {
         error {ttk::label .tlfo3 -font {Helvetica 12 weird}} {unknown font style "weird"} {TK LOOKUP FONT_STYLE weird}
     }
     option -foreground {
+        look {{} #b91c1c #2563eb} -with {-text Name}
         value COLOR
         type color
         default {}
@@ -169,6 +177,7 @@ command ttk::label {
         error {ttk::label .tlfg2 -foreground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -image {
+        look {{} ::ref::icon} -with {-text Name -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
         value IMAGESPEC
         type {image list}
         default {}
@@ -187,6 +196,7 @@ command ttk::label {
         error {ttk::label .tlim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -justify {
+        look {left center right} -with {-text "Short\nA longer line"}
         value SIDE
         type justification
         default left
@@ -204,6 +214,7 @@ command ttk::label {
         error {ttk::label .tlju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
     }
     option -padding {
+        look {{} 4 {16 4}} -with {-text Name -relief solid -borderwidth 1}
         value PADDING
         type {list of distances}
         default {}
@@ -221,6 +232,7 @@ command ttk::label {
         } 1
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 2 -padding 4}
         value RELIEF
         type relief
         default {}
@@ -238,6 +250,7 @@ command ttk::label {
         error {ttk::label .tlre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -state {
+        look {normal disabled} -with {-text Name}
         value STATE
         type string
         default normal
@@ -292,6 +305,7 @@ command ttk::label {
         } 1
     }
     option -text {
+        look {Name {Full name}}
         value TEXT
         type string
         default {}
@@ -345,6 +359,7 @@ command ttk::label {
         error {ttk::label .tlun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {{} 8 16} -with {-text Name -relief solid -borderwidth 1}
         value CHARS
         type integer
         default {}
@@ -362,6 +377,7 @@ command ttk::label {
         } 1
     }
     option -wraplength {
+        look {{} 60 120} -with {-text {A label with a long text that wraps}}
         value DISTANCE
         type {screen distance}
         default {}

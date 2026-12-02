@@ -22,6 +22,21 @@ command ttk::checkbutton {
     difference {A button with `-image`, `-text`, and `-compound none` is wider than the same button with no text. In Tk 8.6.16 the two have the same size.}
     difference {The error of a wrong count of arguments of `invoke` has the error code `NONE`. Tk 8.6.16 gives `TCL WRONGARGS`.}
     see {ttk::button ttk::label {ttk::checkbutton invoke}}
+    difference {The button draws no `-image` yet: it keeps room for the image (ztk#741).}
+    difference {A press of button 1 changes the value. In Tk 8.6.16 the release changes it, and a release away from the button changes no value.}
+    binding <Enter> {The pointer is over the button: the theme draws the hover look (the state `active`).}
+    binding <Leave> {The pointer leaves the button, and the hover look goes.}
+    binding <Button-1> {A press switches the variable between `-onvalue` and `-offvalue` and runs the `-command` script at once, as `invoke` does. A press on a disabled button changes no value.}
+    binding <Key-space> {Switches the variable and runs the `-command` script, as `invoke` does.}
+    binding <Key-Return> {The same as the space key.}
+    event <<Invoke>> {The same as the space key. `event generate .c <<Invoke>>` sends it.}
+    state selected {The variable holds the `-onvalue`: the theme draws a check mark.}
+    state alternate {The variable does not exist, or holds an empty string: the theme draws a dash, the mixed state.}
+    state active {The pointer is over the button. `hover` is the same flag in ztk.}
+    state pressed {Button 1 is down on the button.}
+    state focus {The button has the keyboard focus.}
+    state disabled {The button changes no value, and the theme draws it grayed.}
+    look {{} selected alternate active focus disabled {selected disabled}} -with {-text Agree -variable ::ref::off} -note {`::ref::off` holds 0, the `-offvalue`, so the button with no flag is clear.}
     example {
         ttk::checkbutton .wifi -text "Wi-Fi" -variable wifi
         .wifi invoke
@@ -161,6 +176,7 @@ command ttk::checkbutton {
         } 1
     }
     option -padding {
+        look {{} 4 {16 4}} -with {-text Agree -variable ::ref::off}
         value PADDING
         type {list of distances}
         default {}
@@ -178,6 +194,7 @@ command ttk::checkbutton {
         } 1
     }
     option -state {
+        look {normal disabled} -with {-text Agree -variable ::ref::off}
         value STATE
         type string
         default normal
@@ -199,6 +216,7 @@ command ttk::checkbutton {
         } normal -note {The `state` command does not change the option.}
     }
     option -style {
+        look {TCheckbutton Switch.TCheckbutton} -with {-text Agree -variable ::ref::off}
         value STYLE
         type {style name}
         default {}
@@ -232,6 +250,7 @@ command ttk::checkbutton {
         } 0
     }
     option -text {
+        look {Agree {Send me the news}} -with {-variable ::ref::off}
         value TEXT
         type string
         default {}

@@ -21,6 +21,21 @@ command ttk::radiobutton {
     difference {A button with `-image`, `-text`, and `-compound none` is wider than the same button with no text. In Tk 8.6.16 the two have the same size.}
     difference {The error of a wrong count of arguments of `invoke` has the error code `NONE`. Tk 8.6.16 gives `TCL WRONGARGS`.}
     see {ttk::checkbutton ttk::button {ttk::radiobutton invoke}}
+    difference {The button draws no `-image` yet: it keeps room for the image (ztk#741).}
+    difference {A press of button 1 changes the value. In Tk 8.6.16 the release changes it, and a release away from the button changes no value.}
+    binding <Enter> {The pointer is over the button: the theme draws the hover look (the state `active`).}
+    binding <Leave> {The pointer leaves the button, and the hover look goes.}
+    binding <Button-1> {A press sets the variable to the `-value` of the button and runs the `-command` script at once, as `invoke` does. A press on a disabled button changes no value.}
+    binding <Key-space> {Sets the variable to the `-value` of the button and runs the `-command` script, as `invoke` does.}
+    binding <Key-Return> {The same as the space key.}
+    event <<Invoke>> {The same as the space key. `event generate .r <<Invoke>>` sends it.}
+    state selected {The variable holds the `-value` of the button: the theme draws a dot.}
+    state alternate {The variable does not exist, or holds an empty string. The modern theme draws the button clear, as with no flag.}
+    state active {The pointer is over the button. `hover` is the same flag in ztk.}
+    state pressed {Button 1 is down on the button.}
+    state focus {The button has the keyboard focus.}
+    state disabled {The button changes no value, and the theme draws it grayed.}
+    look {{} selected active focus disabled {selected disabled}} -with {-text Small -variable ::ref::off -value 1} -note {`::ref::off` holds 0, so the button with the value 1 is clear.}
     example {
         ttk::radiobutton .small -text Small -variable size -value s
         ttk::radiobutton .large -text Large -variable size -value l
@@ -129,6 +144,7 @@ command ttk::radiobutton {
         error {ttk::radiobutton .trim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -padding {
+        look {{} 4 {16 4}} -with {-text Small -variable ::ref::off -value 1}
         value PADDING
         type {list of distances}
         default {}
@@ -146,6 +162,7 @@ command ttk::radiobutton {
         } 1
     }
     option -state {
+        look {normal disabled} -with {-text Small -variable ::ref::off -value 1}
         value STATE
         type string
         default normal
@@ -200,6 +217,7 @@ command ttk::radiobutton {
         } 0
     }
     option -text {
+        look {Small {Extra large}} -with {-variable ::ref::off -value 1}
         value TEXT
         type string
         default {}
