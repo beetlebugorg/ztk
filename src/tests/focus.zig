@@ -131,6 +131,38 @@ fn num(h: *Harness, script: []const u8) !i32 {
     return std.fmt.parseInt(i32, try h.eval(script), 10);
 }
 
+test "focus: a label made after its entry, flush in a grid row, leaves the outline of the entry visible" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The rows of the helper of the sites (ztk#737): the entry exists
+    // before its label, so the label paints after it, and the two cells
+    // touch with no -padx.
+    _ = try h.eval(
+        \\wm geometry . 300x80
+        \\ttk::frame .f -padding 10
+        \\pack .f -fill both -expand 1
+        \\ttk::entry .f.t
+        \\ttk::label .f.l -text Target -width 8
+        \\grid .f.l .f.t -sticky ew
+        \\grid columnconfigure .f 1 -weight 1
+        \\update
+    );
+    try h.update();
+    const x = try num(&h, "winfo rootx .f.t");
+    const mid = try num(&h, "winfo rooty .f.t") + @divTrunc(try num(&h, "winfo height .f.t"), 2);
+    const lx = try num(&h, "winfo rootx .f.l");
+    // The label meets the entry, and its background is the pixel left of
+    // the entry with no focus.
+    try t.expectEqual(x, lx + try num(&h, "winfo width .f.l"));
+    const plain = rgb(&h, x - 1, mid);
+    _ = try h.eval("focus -force .f.t; update");
+    try h.update();
+    // The outline left of the entry shows over the label.
+    try t.expect(!std.mem.eql(u8, &rgb(&h, x - 1, mid), &plain));
+    try t.expectEqualSlices(u8, &rgb(&h, x + try num(&h, "winfo width .f.t"), mid), &rgb(&h, x - 1, mid));
+}
+
 test "focus: the outline of an entry flush with its frames shows on each side" {
     var h: Harness = undefined;
     try h.init();
