@@ -837,7 +837,32 @@ pub const App = struct {
             defer b.popClip();
             try app.paintNode(c, b);
         };
+        if (!w.class.clips_children) try app.raiseOutlines(w, b, outer);
         if (w.class.overlay) |f| try f(w, b);
+    }
+
+    /// The focus outline of a child goes outside its box, and a sibling
+    /// painted after the child can cover it: the label of a grid row
+    /// flush with its entry (ztk#737). The outline of such a child is
+    /// painted again after its siblings, so no neighbor covers it.
+    fn raiseOutlines(app: *App, w: *widget.Widget, b: *scene_mod.Builder, outer: [4]f32) !void {
+        const kids = w.children.items;
+        for (kids, 0..) |c, i| {
+            if (!c.mapped or c.isToplevel()) continue;
+            const s = anim.shown(app, c);
+            if (!paint.hasOutline(s)) continue;
+            const ov = paint.overflow(s);
+            const ring: geom.Rect = .{ .x = c.geom.x - ov, .y = c.geom.y - ov, .w = c.geom.w + 2 * ov, .h = c.geom.h + 2 * ov };
+            const covered = for (kids[i + 1 ..]) |n| {
+                if (n.mapped and !n.isToplevel() and !ring.intersect(n.geom).isEmpty()) break true;
+            } else false;
+            if (!covered) continue;
+            b.pushClipIn(outer, .{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
+            defer b.popClip();
+            b.pushOffset(c.geom.x, c.geom.y);
+            defer b.popOffset();
+            try paint.outline(c, b, s);
+        }
     }
 
     /// How far the focus outline or the shadow of a widget or of one of its

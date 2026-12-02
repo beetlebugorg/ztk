@@ -128,19 +128,31 @@ pub fn box(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
     const rad = radii(w, style);
     if (style.shadow) |sh| try b.shadow(r, rad, sh);
     try fillAndBorder(b, r, style, rad);
-    if (style.outline_width > 0 and style.outline_color.a > 0) {
-        const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
-        const orad = @as(f32, @floatFromInt(grow));
-        var rr: [4]f32 = undefined;
-        for (rad, 0..) |v, i| rr[i] = v + orad;
-        const ow = style.outline_width;
-        try b.box(.{ .x = -grow, .y = -grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{
-            .border = .{ ow, ow, ow, ow },
-            .border_color = style.outline_color,
-            .radii = rr,
-            .opacity = style.opacity,
-        });
-    }
+    try outline(w, b, style);
+}
+
+/// True when the style draws a focus outline.
+pub fn hasOutline(style: *const Style) bool {
+    return style.outline_width > 0 and style.outline_color.a > 0;
+}
+
+/// Adds the focus outline of the widget, around its box, at the offset
+/// of the builder.
+pub fn outline(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
+    if (!hasOutline(style)) return;
+    const r: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
+    const rad = radii(w, style);
+    const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
+    const orad = @as(f32, @floatFromInt(grow));
+    var rr: [4]f32 = undefined;
+    for (rad, 0..) |v, i| rr[i] = v + orad;
+    const ow = style.outline_width;
+    try b.box(.{ .x = -grow, .y = -grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{
+        .border = .{ ow, ow, ow, ow },
+        .border_color = style.outline_color,
+        .radii = rr,
+        .opacity = style.opacity,
+    });
 }
 
 /// The font at the scale 1, for measures that do not depend on the window.
