@@ -336,7 +336,25 @@ export async function start(firstCanvas, options = {}) {
   // A page with several demos compiles the module one time and gives it as options.module.
   const module = options.module || await compileModule(options.wasm);
   const instance = await WebAssembly.instantiate(module, imports);
-  ex = instance.exports;
+  // The calls that give the module no input: the frames, the reads of
+  // the scene, the memory, and the two exports of WebAssembly.promising,
+  // which need the function of the module itself. Each other call can
+  // bring work, so it wakes the frame loop, which rests while the module
+  // needs no frame (`ztk_next_ms`).
+  const quiet = new Set(["memory", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
+    "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
+    "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
+    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock"]);
+  let wake = () => {};
+  // While the loop rests, the clock of the module stays at the last
+  // frame: a call first sets it to now. A page that calls frame() itself
+  // (loop false) keeps its own times.
+  const raw = instance.exports;
+  const clock = options.loop === false || !raw.ztk_clock ? () => {} : () => raw.ztk_clock(performance.now());
+  // The exports object of the instance is frozen, so the page gets a
+  // plain object with the same names.
+  ex = Object.fromEntries(Object.entries(raw).map(([k, v]) =>
+    [k, typeof v !== "function" || quiet.has(k) ? v : (...a) => { clock(); const r = v(...a); wake(); return r; }]));
 
   // Each listener of the page and of the canvas goes away with destroy().
   const life = new AbortController();
@@ -413,6 +431,7 @@ export async function start(firstCanvas, options = {}) {
     let code;
     try { code = await Promise.race([evalAsyncExport(p, b.length, main), destroyed]); } finally { busy--; }
     if (signal.aborted) return { ok: false, result: "the app was destroyed" };
+    wake();
     ex.ztk_free(p, Math.max(b.length, 1));
     const r = result();
     if (code !== 0) log("error: " + r);
@@ -792,9 +811,26 @@ export async function start(firstCanvas, options = {}) {
     return n;
   };
   const loop = (t) => {
-    raf = requestAnimationFrame(loop);
-    frameAsync(t);
+    raf = 0;
+    frameAsync(t).then(plan);
   };
+  // The next frame: at the next display frame, after the time of the
+  // next timer, or at the next call that wakes the loop. A page with no
+  // change and no timer gets no call of the module.
+  let rest = 0;
+  const schedule = () => {
+    if (raf || signal.aborted || options.loop === false) return;
+    clearTimeout(rest);
+    rest = 0;
+    raf = requestAnimationFrame(loop);
+  };
+  const plan = () => {
+    if (raf || signal.aborted) return;
+    const ms = ex.ztk_next_ms ? ex.ztk_next_ms() : 0;
+    if (ms === 0 || busy > 0) schedule();
+    else if (ms > 0) rest = setTimeout(schedule, Math.max(1, ms - 8));
+  };
+  wake = schedule;
   // options.loop false leaves the frames to the page, for a test.
   if (options.loop !== false) raf = requestAnimationFrame(loop);
   const addFile = (name, text) => withBytes(name, (pn, nn) => withBytes(text, (pt, nt) => ex.ztk_add_file(pn, nn, pt, nt)));
@@ -817,6 +853,7 @@ export async function start(firstCanvas, options = {}) {
     if (signal.aborted) return;
     life.abort();
     cancelAnimationFrame(raf);
+    clearTimeout(rest);
     renderer?.destroy();
     input.remove();
     tree.remove();

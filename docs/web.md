@@ -45,6 +45,10 @@ The output of `puts` goes to the Output panel under the preview in the playgroun
 
 The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
 
+## The frame loop
+
+A page with no change calls no code of ztk. After each frame, `ztk.js` asks the module when it needs the next one: at the next display frame while a change, an animation, or a game loop goes on, after the time of the next `after` timer, or only at the next input. Each input of the page (the pointer, the keys, a resize, `eval`) wakes the loop at once. A page that calls `frame()` itself (`loop: false`) keeps its own times.
+
 ## Dialogs and waits
 
 A page cannot block in a `vwait` or a `tkwait`, so ztk suspends the module in a wait with the JavaScript Promise Integration (JSPI) of WebAssembly. The frame loop of `mount` and `start` calls `frameAsync`, and `mount` runs the script with `evalAsync`. In a wait, ztk draws a frame at each animation frame of the page and gets the input as at other times, and `waiting` is true. When the wait ends, the script goes on, and the promise of `evalAsync` resolves when the script ends. So `tk_messageBox` gives the name of its button, as on a desktop, in a binding and at the top of the script.

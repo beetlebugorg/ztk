@@ -492,6 +492,9 @@ jobs:
         run: |
           zig build
           sh tests/web-bundle.sh
+      - name: The rest of the frame loop of the web build
+        if: hashFiles('tests/web-next.mjs') != ''
+        run: node tests/web-next.mjs zig-out/web/ztk.wasm
 
   famous-apps:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real
