@@ -11,6 +11,8 @@ The request of the owner: an app on ztk has complete access to the native featur
 - [The rules](#the-rules)
 - [How ztk reaches the frameworks of Apple](#how-ztk-reaches-the-frameworks-of-apple)
 - [Swift-only APIs, extensions, and the watch](#swift-only-apis-extensions-and-the-watch)
+- [The tree of names](#the-tree-of-names)
+- [Device APIs on each platform](#device-apis-on-each-platform)
 - [The survey](#the-survey)
 - [Games and purchases first](#games-and-purchases-first)
 - [Tests](#tests)
@@ -67,7 +69,7 @@ ztk calls UIKit and AppKit through the Objective-C runtime (`objc_msgSend`), wit
 
 The two that matter most:
 
-- **StoreKit.** StoreKit 2 (`Product`, `Transaction`, `AppStore`) is Swift only. StoreKit 1 (`SKProductsRequest`, `SKPaymentQueue`, `SKPaymentTransactionObserver`, the receipt in `appStoreReceiptURL`) is Objective-C, and Apple marked its main classes deprecated in iOS 18 and macOS 15. It still sells products and subscriptions and restores them. So `ztk::purchase` can be built on StoreKit 1 today. The risk is a future iOS that removes it. See the decisions.
+- **StoreKit.** StoreKit 2 (`Product`, `Transaction`, `AppStore`) is Swift only. StoreKit 1 (`SKProductsRequest`, `SKPaymentQueue`, `SKPaymentTransactionObserver`, the receipt in `appStoreReceiptURL`) is Objective-C, and Apple marked its main classes deprecated in iOS 18 and macOS 15. It still sells products and subscriptions and restores them. So `ztk::store::` can be built on StoreKit 1 today. The risk is a future iOS that removes it. See the decisions.
 - **Widgets of the home screen, Live Activities, App Intents, and the apps of the watch** (WidgetKit, ActivityKit, App Intents, SwiftUI on watchOS) are Swift only, and each runs in a binary of its own in the bundle: an app extension, or the watch app. They are in scope, with the plan of the next section. Home screen quick actions (`UIApplicationShortcutItem`) and the link to the watch (WatchConnectivity `WCSession`) are Objective-C.
 
 ## Swift-only APIs, extensions, and the watch
@@ -82,7 +84,7 @@ The owner put these in scope: widgets of the home screen, Live Activities, App I
 **The data path.** An extension runs in its own process, with no Tcl and no ztk. So the script describes the content, and the generic extension shows it:
 
 - The app and its extensions share an App Group container (the entitlement `com.apple.security.application-groups`).
-- `ztk::widget set KIND DATA` writes a small description of the widget there (rows of text, a gauge, a picture that ztk draws with `ztk snapshot`, a link back into the app), and calls `reloadTimelines`. The generic widget reads it and draws it with SwiftUI. A timeline is a list of such descriptions with their times.
+- `ztk::app::widget set KIND DATA` writes a small description of the widget there (rows of text, a gauge, a picture that ztk draws with `ztk snapshot`, a link back into the app), and calls `reloadTimelines`. The generic widget reads it and draws it with SwiftUI. A timeline is a list of such descriptions with their times.
 - A Live Activity uses the same description for the Lock Screen and the Dynamic Island, through the library.
 - A tap on a widget or an activity opens the app with a URL, which comes to the script as the event `<<OpenURL>>`.
 
@@ -97,6 +99,112 @@ The owner put these in scope: widgets of the home screen, Live Activities, App I
 **The bundle.** `ztk bundle` then writes a bundle with `PlugIns/` (the widget extension) and `Watch/` (the watch app). Each part has its own bundle identifier, its own provisioning profile, and its own entitlements, so the signing step takes one profile for each part.
 
 The Android columns have the same split. Widgets of the home screen there (`AppWidgetProvider`, `RemoteViews`) are Java, which the dex of ztk can reach, and Wear OS is a separate app.
+
+## The tree of names
+
+The owner decided on 2026-12-02 to put native services in groups ("we will be adding more APIs pretty much forever"). This section gives the tree, the rule for a new API, and the check that keeps the top level small.
+
+### One tree in two prefixes
+
+ztk and ztcl share one tree of group names. The prefix says whether a command needs a window:
+
+- `ztk::GROUP::` holds the commands that show a view, a sheet, or a dialog of the system, or that need the event loop of ztk.
+- `ztcl::GROUP::` holds the commands that need no window, so a script with no ztk can use them, as the existing rule of [platform-features.md](platform-features.md) says.
+
+A script in ztk sees both prefixes. One group name means the same area in both, so `ztk::media::camera` (with a preview view) and `ztcl::media::microphone` (no view) are in the same group.
+
+### The groups
+
+| Group | Purpose, in one sentence |
+|---|---|
+| `games` | The services of a game: the loop, the controllers, the players, the leaderboards, the achievements, the saves, and the haptics of a controller. |
+| `store` | Selling in the store of the platform: products, purchases, subscriptions, receipts, the review prompt, and the page of the app. |
+| `notify` | Messages to the user outside the window: local and push notifications and the badge of the app. |
+| `share` | Data that goes between the app and other apps by a choice of the user: the share sheet, open-in, and the pickers of contacts and documents. |
+| `auth` | Who the user is: sign-in with a platform or web account, passkeys, biometrics, and the keychain. |
+| `media` | Pictures and sound in and out: the camera, the microphone, speech, text to speech, now playing, and video. |
+| `sensors` | What the device measures about the world: location, motion, heading, and light. |
+| `device` | Hardware that the app talks to: Bluetooth, USB, serial, HID, MIDI, NFC, printers, the network services, the battery, and haptics of the device. |
+| `cloud` | Data of the user that the platform syncs: key-value storage and documents. |
+| `app` | The presence of the app in the system: widgets of the home screen, intents and shortcuts, links into the app, and background tasks. |
+| `desktop` | The desktop shell: the tray, the taskbar and the Dock, global shortcuts, and recent documents. |
+| `wear` | The watch: the link to the watch app and the watch app itself. |
+| `dev` | Tools for the developer and for tests: the debug panel, input injection, the widget tree, snapshots, and the test clock. |
+| `ios`, `android`, `macos`, `windows`, `linux` | What exists on one platform only. |
+
+A group does not become a second top level: a new group needs the decision of the owner and a row in this table. Inside a group, each service is one ensemble.
+
+### The rule for a new API
+
+A contributor places a new API with these questions, in order:
+
+1. **Is it a control or a view that a Tk widget already is, such as a picker or a selection list?** Then it is an option or a style of that widget (form 1), as #719 and #720 do. No new command.
+2. **Do two or more platforms have it?** Then it is a generic command in the group of its purpose (form 2). Pick the group from the table above by its purpose. If no group fits, ask the owner for a new group; do not add a top-level name.
+3. **Does one platform only have it?** Then it goes in that platform's group (form 3): `ztk::ios::`, `ztk::macos::`, and so on.
+4. **Does it need a window?** Then the prefix is `ztk::`, else `ztcl::`.
+
+The generic and platform commands have a fixed relation: the generic command covers what two or more platforms share. The platform group holds only the rest, as extra commands or extra options, never a second way to do what the generic command does. When a third platform gains a platform-only API, it moves to the generic group in the next beta.
+
+### Names
+
+- **One pattern:** `PREFIX::GROUP::SERVICE VERB ?ARG ...? ?-OPTION VALUE ...?`. The service is a noun in the singular (`leaderboard`, `purchase`, `camera`), and the verb is a subcommand.
+- **The same verbs across groups:** `list`, `get`, `set`, `show`, `request` (asks the user or the system, with `-command`), `watch` and `unwatch` (events over time), `open` and `close` (a connection or a session), `send` (data out), and `has` (a test).
+- **The same results:** a result that comes later goes to `-command` as a dict. An error has the code `ZTK GROUP SERVICE REASON`, such as `ZTK STORE PURCHASE CANCELLED`.
+- **The same commands as `web::`:** a device service that has a Web API uses the subcommands and the dict keys of the `web::` group of ztcl, so one script runs on the web and on native (see the next section).
+
+### Capabilities
+
+The capability of a service follows from its group and service: `GROUP` for a small group, or `GROUP.SERVICE` where a group has services of different risk. For example `store`, `games`, `device.bluetooth`, `device.usb`, `media.camera`, `media.microphone`, `sensors.location`. `ztk::has GROUP::SERVICE` tests a service.
+
+The capabilities of today (`location`, `sensors`, `audio`, `device`, `notify`, `keychain`) keep their names, and each one maps to its group in the table of today below.
+
+### The top level of today
+
+The audit of each name at the top level of `ztk::` today:
+
+| Today | Proposed | Reason |
+|---|---|---|
+| `ztk::style`, `ztk::class`, `ztk::animate`, `ztk::flex`, `ztk::tooltip`, `ztk::toast`, `ztk::terminal`, `ztk::dnd` | stay | The toolkit itself: styles, layout, motion, and widgets that every app uses. These are the allowed top-level names. |
+| `ztk::has` | stays | The test for every group. |
+| `ztk::limit`, `ztk::wasm` | stay | They extend the interpreter of the app, not a platform service. |
+| `ztk::game` | `ztk::games::loop` | Decided by the owner: the loop goes in the games group. |
+| `ztk::tray`, `ztk::taskbar`, `ztk::hotkey`, `ztk::recent` | `ztk::desktop::tray`, `::taskbar`, `::hotkey`, `::recent` | The desktop shell. |
+| `ztk::debug`, `ztk::inject`, `ztk::tree`, `ztk::snapshot`, `ztk::clock` | `ztk::dev::debug`, `::inject`, `::tree`, `::snapshot`, `::clock` | Tools for the developer and tests, not for an app's users. |
+| `ztk::mac`, `ztk::win` | `ztk::macos::`, `ztk::windows::` | The names of the platform groups, as `ios` and `android`. |
+| `ztk::ios`, `ztk::android` | stay | Platform groups. |
+| `ztk::priv` | stays | Internal; no page, and the check allows it. |
+
+The moves go in during the beta, with no alias and one line in the changelog, as the owner decided. Each move is one PR with its pages, its reference entries, the examples, the site, and the tests.
+
+### The check in CI
+
+`tools/check-toplevel.tcl` lists each command and namespace right under `ztk::` in a `ztk --headless` run and compares the list with `tools/toplevel-allowed.txt`: the stay names of the table above and the group names. A new name fails CI with a message that points to the rule for a new API. A new group is a new line in that file, in the PR that the owner approves.
+
+The check is cheap (one run of the program, a sorted list) and it is the only thing that keeps the top level from growing again, so the recommendation is to add it with the first move.
+
+## Device APIs on each platform
+
+The owner decided on 2026-12-02 that the device APIs are generic groups with a backend on each native platform, and that Linux is a full target. One row for each service, one column for each platform. The commands are the same on each platform, and where a Web API exists they are the commands of the `web::` group of ztcl (`web::bluetooth`, `web::usb`, `web::serial`, `web::hid`, `web::midi`, `web::gamepad`), so one script runs on the web and on native. Each service is a capability that is off by default. Rule 7 applies: a backend talks to the platform API or the kernel directly, or through D-Bus, and a new library needs the approval of the owner.
+
+| Service | Command | Capability | Linux | macOS | Windows | iOS | Android | Web |
+|---|---|---|---|---|---|---|---|---|
+| Bluetooth LE | `ztcl::device::bluetooth` | `device.bluetooth` | BlueZ over D-Bus (`org.bluez`, GATT) | CoreBluetooth | WinRT `Windows.Devices.Bluetooth` | CoreBluetooth | `android.bluetooth.le` | Web Bluetooth |
+| Bluetooth classic (serial port profile) | `ztcl::device::bluetooth` with `-classic` | `device.bluetooth` | BlueZ `Profile1` and RFCOMM sockets | IOBluetooth | WinRT `RfcommDeviceService` | none: iOS gives classic only to MFi accessories | `BluetoothSocket` | none |
+| USB | `ztcl::device::usb` | `device.usb` | usbfs (`/dev/bus/usb`) | IOKit `IOUSBHost` | WinUSB | none: no general USB access for apps | `android.hardware.usb` | WebUSB |
+| Serial | `ztcl::device::serial` | `device.serial` | termios on `/dev/tty*` | termios on `/dev/cu.*` | COM ports (`CreateFile`, `SetCommState`) | none | USB CDC-ACM through `android.hardware.usb` | Web Serial |
+| HID | `ztcl::device::hid` | `device.hid` | hidraw | IOKit `IOHIDManager` | `hid.dll` and SetupAPI | none | USB HID through `android.hardware.usb` | WebHID |
+| MIDI | `ztcl::device::midi` | `device.midi` | ALSA sequencer (`/dev/snd/seq`) | CoreMIDI | Windows MIDI Services, else WinMM | CoreMIDI | `android.media.midi` | Web MIDI |
+| NFC | `ztk::device::nfc` | `device.nfc` | neard over D-Bus | none: no NFC reader API | WinRT `Windows.Devices.SmartCards` for readers | CoreNFC (a sheet of the system) | `android.nfc` | Web NFC (Chrome on Android) |
+| Game controllers | `ztk::games::controller` | `games` | evdev (`/dev/input/event*`) | GameController | `Windows.Gaming.Input` | GameController | `InputDevice` events | Gamepad API |
+| Camera | `ztk::media::camera` | `media.camera` | V4L2, or the camera portal of PipeWire | AVFoundation | Media Foundation | AVFoundation | Camera2 | `getUserMedia` |
+| Microphone | `ztcl::media::microphone` | `media.microphone` | PipeWire, else ALSA | Core Audio | WASAPI | AVAudioEngine | AAudio | `getUserMedia` |
+| Location | `ztcl::sensors::location` (today `ztcl::location`) | `location` | GeoClue over D-Bus | CoreLocation (has) | `Windows.Devices.Geolocation` | CoreLocation (has) | `LocationManager` | Geolocation |
+| Motion and other sensors | `ztcl::sensors::motion` (today `ztcl::motion`) | `sensors` | iio-sensor-proxy over D-Bus | none for most Macs | `Windows.Devices.Sensors` | CoreMotion (has) | `SensorManager` | DeviceMotion, Generic Sensor |
+| Printers | `ztk::device::printer` | `device.print` | IPP to CUPS over its socket | the print panel of AppKit | the print dialog and spooler of Win32 | `UIPrintInteractionController` | `PrintManager` | `window.print` |
+| Network services (mDNS, DNS-SD) | `ztcl::device::services` | `device.services` | Avahi over D-Bus | `dns_sd` | `DnsServiceBrowse` | `dns_sd` (needs `NSBonjourServices`) | `NsdManager` | none |
+| Wi-Fi state | `ztcl::device::wifi` | `device` | NetworkManager over D-Bus | CoreWLAN | WLAN API | the name of the network only, with location | `WifiManager` | Network Information (partial) |
+
+"none" means the platform gives an app no API for it. `ztk::has` gives 0 there, and the command gives the error of the rules above.
 
 ## The survey
 
@@ -114,61 +222,61 @@ The columns:
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Player sign-in | G | `ztk::players login` | `players` | GameKit `GKLocalPlayer.authenticateHandler`, which can give a view controller to show (ObjC) | GameKit, the same, with an `NSViewController` (ObjC) | the entitlement `com.apple.developer.game-center`; the app in App Store Connect | P1 | | | |
-| Leaderboards | G | `ztk::players score`, `ztk::players scores` | `players` | `GKLeaderboard` `submitScore:…`, `loadEntriesForPlayerScope:…` (ObjC) | the same (ObjC) | the leaderboards in App Store Connect | P1 | | | |
-| Achievements | G | `ztk::players achieve` | `players` | `GKAchievement` `reportAchievements:…` (ObjC) | the same (ObjC) | the achievements in App Store Connect | P1 | | | |
-| The Game Center views | G | `ztk::players show leaderboards\|achievements\|dashboard` | `players` | `GKGameCenterViewController` (ObjC); the access point `GKAccessPoint` (ObjC) | the same (ObjC) | | P1 | | | |
-| Saved games | G | `ztk::players save`, `ztk::players load` | `players` | `GKSavedGame`, `GKLocalPlayer` `saveGameData:…` (ObjC) | the same (ObjC) | iCloud on for the app | P2 | | | |
-| Game controllers | G, and Tk events | `ztk::controller`, and the events `<<ControllerButton>>`, `<<ControllerAxis>>` | — | GameController `GCController`, `GCExtendedGamepad` (ObjC) | the same (ObjC) | | P1 | | | |
-| Controller haptics, lights | G | `ztk::controller rumble`, `ztk::controller light` | — | `GCController.haptics` with Core Haptics, `GCDeviceLight` (ObjC) | the same (ObjC) | | P3 | | | |
+| Player sign-in | G | `ztk::games::players request` | `games` | GameKit `GKLocalPlayer.authenticateHandler`, which can give a view controller to show (ObjC) | GameKit, the same, with an `NSViewController` (ObjC) | the entitlement `com.apple.developer.game-center`; the app in App Store Connect | P1 | | | |
+| Leaderboards | G | `ztk::games::leaderboard send`, `ztk::games::leaderboard get` | `games` | `GKLeaderboard` `submitScore:…`, `loadEntriesForPlayerScope:…` (ObjC) | the same (ObjC) | the leaderboards in App Store Connect | P1 | | | |
+| Achievements | G | `ztk::games::achievement send` | `games` | `GKAchievement` `reportAchievements:…` (ObjC) | the same (ObjC) | the achievements in App Store Connect | P1 | | | |
+| The Game Center views | G | `ztk::games::players show leaderboards\|achievements\|dashboard` | `games` | `GKGameCenterViewController` (ObjC); the access point `GKAccessPoint` (ObjC) | the same (ObjC) | | P1 | | | |
+| Saved games | G | `ztk::games::save set`, `ztk::games::save get` | `games` | `GKSavedGame`, `GKLocalPlayer` `saveGameData:…` (ObjC) | the same (ObjC) | iCloud on for the app | P2 | | | |
+| Game controllers | G, and Tk events | `ztk::games::controller`, and the events `<<ControllerButton>>`, `<<ControllerAxis>>` | — | GameController `GCController`, `GCExtendedGamepad` (ObjC) | the same (ObjC) | | P1 | | | |
+| Controller haptics, lights | G | `ztk::games::haptic send`, `ztk::games::controller set -light` | — | `GCController.haptics` with Core Haptics, `GCDeviceLight` (ObjC) | the same (ObjC) | | P3 | | | |
 | Haptics of the device | G | `ztcl::device haptic` (has on iOS) | `device` | has | `NSHapticFeedbackManager` of a Force Touch trackpad (ObjC) | | P3 | | | |
 
-`ztk::game` already names the ensemble of 2D games ([game-apis.md](game-apis.md)): the loop, the sprites, and the input actions. The game services need another name, so the design proposes `ztk::players`: the player, the scores, the achievements, and the saves, on Game Center and on Play Games. The controller is input, so it comes as Tk events and maps to the input actions of `ztk::game`.
+The owner decided the games group on 2026-12-02: `ztk::games::loop` (today `ztk::game`, the ensemble of 2D games of [game-apis.md](game-apis.md): the loop, the sprites, and the input actions), `ztk::games::controller`, `ztk::games::players`, `ztk::games::leaderboard`, `ztk::games::achievement`, `ztk::games::save`, and `ztk::games::haptic`, on Game Center and on Play Games. The controller is input, so it comes as Tk events and maps to the input actions of `ztk::games::loop`.
 
 ### Purchases and the store
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Products | G | `ztk::purchase products IDS -command` | `purchase` | StoreKit 1 `SKProductsRequest` (ObjC, deprecated); StoreKit 2 `Product.products(for:)` (Swift only) | the same | the products in App Store Connect; a paid apps agreement | P1 | | | |
-| Buy | G | `ztk::purchase buy ID -command` | `purchase` | `SKPaymentQueue addPayment:` and an observer of the transactions (ObjC, deprecated) | the same | the same | P1 | | | |
-| Subscriptions | G | `ztk::purchase buy`, and the state in `ztk::purchase owned` | `purchase` | StoreKit 1, the same classes (ObjC, deprecated) | the same | the subscription groups in App Store Connect | P1 | | | |
-| Restore | G | `ztk::purchase restore -command` | `purchase` | `SKPaymentQueue restoreCompletedTransactions` (ObjC, deprecated) | the same | | P1 | | | |
-| Receipt | G | `ztk::purchase receipt` | `purchase` | `NSBundle.appStoreReceiptURL` (ObjC, deprecated); the signed transactions of StoreKit 2 (Swift only) | the same | a server to check it, or a check on the device | P2 | | | |
-| Review prompt | G | `ztk::store review` | `purchase` | `SKStoreReviewController requestReviewInScene:` (ObjC, deprecated in iOS 18); `AppStore.requestReview` (Swift only) | `SKStoreReviewController requestReview` (ObjC) | | P2 | | | |
-| The page of the app in the store | G | `ztk::store show ID` | `purchase` | `SKStoreProductViewController` (ObjC) | — (open the URL with `ztcl::open`) | | P3 | | | |
+| Products | G | `ztk::store::product get IDS -command` | `store` | StoreKit 1 `SKProductsRequest` (ObjC, deprecated); StoreKit 2 `Product.products(for:)` (Swift only) | the same | the products in App Store Connect; a paid apps agreement | P1 | | | |
+| Buy | G | `ztk::store::purchase request ID -command` | `store` | `SKPaymentQueue addPayment:` and an observer of the transactions (ObjC, deprecated) | the same | the same | P1 | | | |
+| Subscriptions | G | `ztk::store::purchase request`, and the state in `ztk::store::purchase list` | `store` | StoreKit 1, the same classes (ObjC, deprecated) | the same | the subscription groups in App Store Connect | P1 | | | |
+| Restore | G | `ztk::store::purchase restore -command` | `store` | `SKPaymentQueue restoreCompletedTransactions` (ObjC, deprecated) | the same | | P1 | | | |
+| Receipt | G | `ztk::store::receipt get` | `store` | `NSBundle.appStoreReceiptURL` (ObjC, deprecated); the signed transactions of StoreKit 2 (Swift only) | the same | a server to check it, or a check on the device | P2 | | | |
+| Review prompt | G | `ztk::store::review request` | `store` | `SKStoreReviewController requestReviewInScene:` (ObjC, deprecated in iOS 18); `AppStore.requestReview` (Swift only) | `SKStoreReviewController requestReview` (ObjC) | | P2 | | | |
+| The page of the app in the store | G | `ztk::store::page show ID` | `store` | `SKStoreProductViewController` (ObjC) | — (open the URL with `ztcl::open`) | | P3 | | | |
 
 ### Notifications and the background
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Local notifications | G | `ztcl::notify` (has on macOS) | `notify` | `UNUserNotificationCenter` (ObjC): the iOS host of `notify_host` | has | the permission of the user | P2 | | | |
-| Push notifications | G | `ztk::push register -command`, the event `<<Push>>` | `push` | `UIApplication registerForRemoteNotifications` and the delegate methods (ObjC) | `NSApplication registerForRemoteNotifications` (ObjC) | the entitlement `aps-environment`; a push server and an APNs key | P2 | | | |
-| Badge of the app | G | `ztk::taskbar badge` (has on macOS) | `notify` | `UNUserNotificationCenter setBadgeCount:` (ObjC) | has | the permission of notifications on iOS | P2 | | | |
-| Background tasks | G | `ztk::background schedule refresh\|processing -command` | `background` | BackgroundTasks `BGTaskScheduler` (ObjC) | — (an app keeps running; `NSBackgroundActivityScheduler` for a timer) | `BGTaskSchedulerPermittedIdentifiers` and `UIBackgroundModes` in `Info.plist` | P3 | | | |
+| Push notifications | G | `ztk::notify::push request -command`, the event `<<Push>>` | `push` | `UIApplication registerForRemoteNotifications` and the delegate methods (ObjC) | `NSApplication registerForRemoteNotifications` (ObjC) | the entitlement `aps-environment`; a push server and an APNs key | P2 | | | |
+| Badge of the app | G | `ztk::notify::badge set` (today `ztk::taskbar badge` on macOS) | `notify` | `UNUserNotificationCenter setBadgeCount:` (ObjC) | has | the permission of notifications on iOS | P2 | | | |
+| Background tasks | G | `ztk::app::background request refresh\|processing -command` | `background` | BackgroundTasks `BGTaskScheduler` (ObjC) | — (an app keeps running; `NSBackgroundActivityScheduler` for a timer) | `BGTaskSchedulerPermittedIdentifiers` and `UIBackgroundModes` in `Info.plist` | P3 | | | |
 | Audio in the background | — | `ztcl::audio` with `allow audio` | `audio` | the key `UIBackgroundModes audio` (#1141) | — | | P1 (#1141) | | | |
 
 ### Sign-in, secrets, and biometrics
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Sign in with Apple | P | `ztk::ios::signin apple -command` (and `ztk::mac::` on macOS) | `signin` | AuthenticationServices `ASAuthorizationAppleIDProvider`, `ASAuthorizationController` (ObjC) | the same (ObjC) | the entitlement `com.apple.developer.applesignin` | P2 | | | |
-| Sign in with a web account (OAuth) | G | `ztk::signin web URL -scheme NAME -command` | `signin` | `ASWebAuthenticationSession` (ObjC) | the same (ObjC) | the URL scheme of the app | P2 | | | |
-| Passkeys | G | `ztk::signin passkey` | `signin` | `ASAuthorizationPlatformPublicKeyCredentialProvider` (ObjC) | the same (ObjC) | the entitlement of associated domains; a file on the web server | P3 | | | |
-| Keychain | G | `ztcl::mac::keychain` on macOS; a generic `ztcl::keychain` | `keychain` | Security `SecItemAdd` and the others (C) | has | | P2 | | | |
-| Biometrics | G | `ztk::biometric check REASON -command` | `biometric` | LocalAuthentication `LAContext evaluatePolicy:…` (ObjC) | the same (ObjC) | `NSFaceIDUsageDescription` in `Info.plist` | P2 | | | |
+| Sign in with Apple | P | `ztk::auth::signin request -provider apple -command` | `signin` | AuthenticationServices `ASAuthorizationAppleIDProvider`, `ASAuthorizationController` (ObjC) | the same (ObjC) | the entitlement `com.apple.developer.applesignin` | P2 | | | |
+| Sign in with a web account (OAuth) | G | `ztk::auth::signin request -provider web -url URL -scheme NAME -command` | `signin` | `ASWebAuthenticationSession` (ObjC) | the same (ObjC) | the URL scheme of the app | P2 | | | |
+| Passkeys | G | `ztk::auth::passkey request` | `signin` | `ASAuthorizationPlatformPublicKeyCredentialProvider` (ObjC) | the same (ObjC) | the entitlement of associated domains; a file on the web server | P3 | | | |
+| Keychain | G | `ztcl::auth::keychain` (today `ztcl::mac::keychain` on macOS) | `keychain` | Security `SecItemAdd` and the others (C) | has | | P2 | | | |
+| Biometrics | G | `ztk::auth::biometric request REASON -command` | `biometric` | LocalAuthentication `LAContext evaluatePolicy:…` (ObjC) | the same (ObjC) | `NSFaceIDUsageDescription` in `Info.plist` | P2 | | | |
 
 ### Sharing, files, and personal data
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Share sheet | G | `ztk::share -text -url -file -command` | `share` | `UIActivityViewController` (ObjC) | `NSSharingServicePicker` (ObjC) | | P2 | | | |
-| Open a file in another app | G | `ztk::share open FILE` | `share` | `UIDocumentInteractionController` (ObjC) | `ztcl::open` (has) | | P3 | | | |
+| Share sheet | G | `ztk::share::sheet show -text -url -file -command` | `share` | `UIActivityViewController` (ObjC) | `NSSharingServicePicker` (ObjC) | | P2 | | | |
+| Open a file in another app | G | `ztk::share::file open FILE` | `share` | `UIDocumentInteractionController` (ObjC) | `ztcl::open` (has) | | P3 | | | |
 | Document picker | W | `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | `file` | `UIDocumentPickerViewController` (ObjC); has for open | `NSOpenPanel` (has) | | P2: save and folders on iOS | | | |
 | Photo picker | P | `ztk::ios::photos` (has) | — | has | `PHPickerViewController` on macOS 13 (ObjC) | | P3 | | | |
-| Camera | G | `ztk::camera photo\|video -command` | `camera` | `UIImagePickerController` with the source camera (ObjC); AVFoundation `AVCaptureSession` for a live view (ObjC) | `AVCaptureSession` (ObjC) | `NSCameraUsageDescription`, and `NSMicrophoneUsageDescription` for video | P2 | | | |
-| Contacts picker | G | `ztk::contacts pick -command` | — | ContactsUI `CNContactPickerViewController` (ObjC) | `CNContactPicker` (ObjC) | | P3 | | | |
-| Contacts store | G | `ztcl::contacts` | `contacts` | Contacts `CNContactStore` (ObjC) | the same (ObjC) | `NSContactsUsageDescription` | P3 | | | |
-| Calendar and reminders | G | `ztcl::calendar` | `calendar` | EventKit `EKEventStore` (ObjC); EventKitUI for the editor (ObjC) | EventKit (ObjC) | `NSCalendarsFullAccessUsageDescription`, `NSRemindersFullAccessUsageDescription` | P3 | | | |
+| Camera | G | `ztk::media::camera request photo\|video -command` | `camera` | `UIImagePickerController` with the source camera (ObjC); AVFoundation `AVCaptureSession` for a live view (ObjC) | `AVCaptureSession` (ObjC) | `NSCameraUsageDescription`, and `NSMicrophoneUsageDescription` for video | P2 | | | |
+| Contacts picker | G | `ztk::share::contact request -command` | — | ContactsUI `CNContactPickerViewController` (ObjC) | `CNContactPicker` (ObjC) | | P3 | | | |
+| Contacts store | G | `ztcl::share::contacts` | `contacts` | Contacts `CNContactStore` (ObjC) | the same (ObjC) | `NSContactsUsageDescription` | P3 | | | |
+| Calendar and reminders | G | `ztcl::share::calendar` | `calendar` | EventKit `EKEventStore` (ObjC); EventKitUI for the editor (ObjC) | EventKit (ObjC) | `NSCalendarsFullAccessUsageDescription`, `NSRemindersFullAccessUsageDescription` | P3 | | | |
 
 ### Sensors, radios, and place
 
@@ -176,66 +284,67 @@ The columns:
 |---|---|---|---|---|---|---|---|---|---|---|
 | Location | G | `ztcl::location` (has) | `location` | has | has (mostly from Wi-Fi) | | — | | | |
 | Motion | G | `ztcl::motion` (has) | `sensors` | has | — | | — | | | |
-| Bluetooth LE | G | `ztcl::bluetooth` | `bluetooth` | CoreBluetooth `CBCentralManager` (ObjC) | the same (ObjC) | `NSBluetoothAlwaysUsageDescription` | P2 | | | |
-| NFC | G | `ztk::nfc read -command` | `nfc` | CoreNFC `NFCNDEFReaderSession` (ObjC); no NFC on an iPad | — | the entitlement `com.apple.developer.nfc.readersession.formats`; `NFCReaderUsageDescription` | P3 | | | |
-| Maps | W | a map view: an option of a Tk widget or `ztk::ios::map` | — | MapKit `MKMapView` (ObjC) | the same (ObjC) | | P3 | | | |
+| Bluetooth LE | G | `ztcl::device::bluetooth` | `bluetooth` | CoreBluetooth `CBCentralManager` (ObjC) | the same (ObjC) | `NSBluetoothAlwaysUsageDescription` | P2 | | | |
+| NFC | G | `ztk::device::nfc request -command` | `nfc` | CoreNFC `NFCNDEFReaderSession` (ObjC); no NFC on an iPad | — | the entitlement `com.apple.developer.nfc.readersession.formats`; `NFCReaderUsageDescription` | P3 | | | |
+| Maps | W | a map view: a widget (form 1) | — | MapKit `MKMapView` (ObjC) | the same (ObjC) | | P3 | | | |
 
 ### Media and speech
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Audio, audio session, interruptions | G | `ztcl::audio` (#1141) | `audio` | `AVAudioSession`, Core Audio (ObjC, C) | Core Audio (C) | | P1 (#1141) | | | |
-| Now playing, remote commands | G | `ztcl::audio nowplaying`, the events of the lock screen | `audio` | MediaPlayer `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter` (ObjC) | the same (ObjC) | `UIBackgroundModes audio` | P2 | | | |
-| Text to speech | G | `ztcl::speech say TEXT` | `audio` | AVFoundation `AVSpeechSynthesizer` (ObjC) | the same (ObjC) | | P2 | | | |
-| Speech to text | G | `ztk::speech listen -command` | `speech` | Speech `SFSpeechRecognizer` (ObjC) | the same (ObjC) | `NSSpeechRecognitionUsageDescription`, `NSMicrophoneUsageDescription` | P3 | | | |
+| Now playing, remote commands | G | `ztcl::media::nowplaying set`, the events of the lock screen | `audio` | MediaPlayer `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter` (ObjC) | the same (ObjC) | `UIBackgroundModes audio` | P2 | | | |
+| Text to speech | G | `ztcl::media::speech send TEXT` | `audio` | AVFoundation `AVSpeechSynthesizer` (ObjC) | the same (ObjC) | | P2 | | | |
+| Speech to text | G | `ztk::media::speech request -command` | `speech` | Speech `SFSpeechRecognizer` (ObjC) | the same (ObjC) | `NSSpeechRecognitionUsageDescription`, `NSMicrophoneUsageDescription` | P3 | | | |
 | Video playback | W | a video player view | `audio` | AVKit `AVPlayerViewController` (ObjC) | `AVPlayerView` (ObjC) | | P3 | | | |
 
 ### Cloud and app links
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cloud key-value store | G | `ztcl::cloud get\|set\|watch` | `cloud` | `NSUbiquitousKeyValueStore` (ObjC) | the same (ObjC) | the iCloud entitlement with key-value storage | P2 | | | |
+| Cloud key-value store | G | `ztcl::cloud::store get\|set\|watch` | `cloud` | `NSUbiquitousKeyValueStore` (ObjC) | the same (ObjC) | the iCloud entitlement with key-value storage | P2 | | | |
 | Cloud documents | G | a folder for `file` | `cloud`, `file` | `NSFileManager URLForUbiquityContainerIdentifier:` (ObjC) | the same (ObjC) | the iCloud entitlement with a container | P3 | | | |
-| Universal links, URL schemes | G | the event `<<OpenURL>>` with the URL | — | the delegate of the scene, `NSUserActivity` (ObjC) | `application:openURLs:` (ObjC) | the entitlement of associated domains, or `CFBundleURLTypes` | P2 | | | |
-| Quick actions of the icon | P | `ztk::ios::shortcuts` | — | `UIApplicationShortcutItem` (ObjC) | the Dock menu (has) | | P3 | | | |
-| Widgets of the home screen | G | `ztk::widget set\|reload` | `widgets` | WidgetKit (Swift only): the generic widget extension | WidgetKit on macOS 14 (Swift only) | an App Group | P2 | | | |
-| Live Activities | P | `ztk::ios::activity start\|update\|end` | `widgets` | ActivityKit (Swift only): the Swift library | — | `NSSupportsLiveActivities` | P2 | | | |
-| App Intents, Siri, Shortcuts, the action button | G | `ztk::intents actions LIST`, the event `<<Intent>>` | — | App Intents (Swift only): the generic intents of the Swift library | the same on macOS 13 | | P2 | | | |
-| The link to the watch | G | `ztk::wear send\|context\|file`, the event `<<WearMessage>>` | `wear` | WatchConnectivity `WCSession` (ObjC) | — | a watch app in the bundle | P2 | | | |
+| Universal links, URL schemes | G | `ztk::app::links`, and the event `<<OpenURL>>` with the URL | — | the delegate of the scene, `NSUserActivity` (ObjC) | `application:openURLs:` (ObjC) | the entitlement of associated domains, or `CFBundleURLTypes` | P2 | | | |
+| Quick actions of the icon | P | `ztk::app::shortcuts set` | — | `UIApplicationShortcutItem` (ObjC) | the Dock menu (has) | | P3 | | | |
+| Widgets of the home screen | G | `ztk::app::widget set\|reload` | `widgets` | WidgetKit (Swift only): the generic widget extension | WidgetKit on macOS 14 (Swift only) | an App Group | P2 | | | |
+| Live Activities | P | `ztk::ios::activity open\|set\|close` | `widgets` | ActivityKit (Swift only): the Swift library | — | `NSSupportsLiveActivities` | P2 | | | |
+| App Intents, Siri, Shortcuts, the action button | G | `ztk::app::intents set LIST`, the event `<<Intent>>` | — | App Intents (Swift only): the generic intents of the Swift library | the same on macOS 13 | | P2 | | | |
+| The link to the watch | G | `ztk::wear::link send\|set`, the event `<<WearMessage>>` | `wear` | WatchConnectivity `WCSession` (ObjC) | — | a watch app in the bundle | P2 | | | |
 | A watch app and its complications | G | `ztk bundle --watch`, the descriptions of `ztk::widget` | `wear` | SwiftUI and WidgetKit on watchOS (Swift only): the generic watch app | — | its own identifier and profile | P2 | | | |
-| Spotlight | P | `ztk::ios::spotlight index` | — | CoreSpotlight `CSSearchableIndex` (ObjC) | the same (ObjC) | | P3 | | | |
+| Spotlight | P | `ztk::app::spotlight set` | — | CoreSpotlight `CSSearchableIndex` (ObjC) | the same (ObjC) | | P3 | | | |
 
 ### The desktop
 
 | Service | Form | Command | Capability | macOS | Needs | P | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|
-| Menu bar extra, tray | G | `ztk::tray` (has) | — | has | | — | | |
+| Menu bar extra, tray | G | `ztk::desktop::tray` (has as `ztk::tray`) | — | has | | — | | |
 | Notifications | G | `ztcl::notify` (has) | `notify` | has: `UNUserNotificationCenter` in an app bundle, else `osascript` | | — | | |
 | The system dialogs | W | the dialogs of Tk (has) | `file` | has | | — | | |
-| The store of the platform | G | `ztk::purchase` | `purchase` | StoreKit, as on iOS; needs an app of the Mac App Store with the App Sandbox | the App Sandbox entitlement | P2 | | |
-| Launch at login | P | `ztcl::mac::login` | `launch` | ServiceManagement `SMAppService mainAppService` (ObjC) | | P3 | | |
-| Services menu | P | `ztk::mac::services` | — | `NSApplication.servicesProvider` (ObjC) | `NSServices` in `Info.plist` | P3 | | |
+| The store of the platform | G | `ztk::store::` | `store` | StoreKit, as on iOS; needs an app of the Mac App Store with the App Sandbox | the App Sandbox entitlement | P2 | | |
+| Launch at login | P | `ztcl::macos::login` | `launch` | ServiceManagement `SMAppService mainAppService` (ObjC) | | P3 | | |
+| Services menu | P | `ztk::macos::services` | — | `NSApplication.servicesProvider` (ObjC) | `NSServices` in `Info.plist` | P3 | | |
 
 ## Games and purchases first
 
 #730 asks for games and purchases first. The plan of the P1 issues:
 
-1. **`ztk::players` on Game Center** (iOS and macOS): `login`, `score`, `scores`, `achieve`, `show`. `ztk bundle --allow players` writes the Game Center entitlement. The first issue includes the login flow: GameKit gives a view controller to show when the player has to sign in, and ztk shows it over the Tk window.
-2. **`ztk::controller`**: the controllers of GameController as Tk events, and their map to the input actions of `ztk::game`. It needs no capability and no entitlement, so it can go first if the owner wants a result to try at once.
-3. **`ztk::purchase` on StoreKit 1** (iOS and macOS): `products`, `buy`, `owned`, `restore`. One observer of the payment queue lives as long as the app, from the start, as Apple asks, so a purchase that ended while the app was closed comes to the script at the next start, as an event `<<Purchase>>`.
+0. **The move of `ztk::game` to `ztk::games::loop`**, with the CI check of the top level (see [The tree of names](#the-tree-of-names)).
+1. **`ztk::games::players`, `::leaderboard`, and `::achievement` on Game Center** (iOS and macOS). `ztk bundle --allow games` writes the Game Center entitlement. The first issue includes the login flow: GameKit gives a view controller to show when the player has to sign in, and ztk shows it over the Tk window.
+2. **`ztk::games::controller`**: the controllers of GameController as Tk events, and their map to the input actions of `ztk::games::loop`. It needs no capability and no entitlement, so it can go first if the owner wants a result to try at once.
+3. **`ztk::store::` on StoreKit 1** (iOS and macOS): `product get`, `purchase request`, `purchase list`, `purchase restore`. One observer of the payment queue lives as long as the app, from the start, as Apple asks, so a purchase that ended while the app was closed comes to the script at the next start, as an event `<<Purchase>>`.
 4. The Android columns of the same commands (Play Games Services, Play Billing), from the Windows session.
 
 ## Tests
 
-- **Simulator.** Game Center works on the Simulator with a sandbox account. StoreKit on the Simulator needs a StoreKit configuration file, which Xcode attaches to a scheme; `ztk` runs an app with no Xcode scheme. The way that needs no Xcode is a sandbox account of App Store Connect on a device. So the tests of `ztk::purchase` are: the commands, the errors, and the observer with a fake queue in CI, and a check on a device with a sandbox account before each release. See the decisions.
+- **Simulator.** Game Center works on the Simulator with a sandbox account. StoreKit on the Simulator needs a StoreKit configuration file, which Xcode attaches to a scheme; `ztk` runs an app with no Xcode scheme. The way that needs no Xcode is a sandbox account of App Store Connect on a device. So the tests of `ztk::store::` are: the commands, the errors, and the observer with a fake queue in CI, and a check on a device with a sandbox account before each release. See the decisions.
 - **No capability.** A test proves that each new command is absent with no capability, as ztcl does for its capabilities.
 - **`ztk::has`.** A test of each name on each platform.
 
 ## Decisions for the owner
 
-1. **The name of the game services.** `ztk::game` is taken by the 2D games ensemble. The proposal is `ztk::players`. Other names: `ztk::gamecenter` (an Apple name), or subcommands of `ztk::game` (one ensemble for two different things).
+1. **The tree of names.** Decided: groups. Open: the `app`, `desktop`, and `dev` groups, which the owner's list did not have, and the moves of the audit table (`ztk::tray` and the others to `desktop`, `ztk::debug` and the others to `dev`, `ztk::mac` and `ztk::win` to `macos` and `windows`). The recommendation is all the moves in one beta, with the CI check.
 2. **StoreKit 1 or a Swift file.** StoreKit 2 is Swift only. The proposal is StoreKit 1 now, in Objective-C through the runtime, with no Swift and no Xcode. The risk: Apple deprecated it in iOS 18, and a later iOS can remove it. The other way: a small Swift file for StoreKit 2, which needs `swiftc` from Xcode at the bundle step, a new kind of build input.
 3. **The test of purchases.** A sandbox account on a device, by hand before each release, plus the fake queue in CI. Or: a StoreKit configuration file, which needs a way to run an app from an Xcode scheme in CI.
 4. **`ztk::has`, not `ztk::have`.** `ztk::has` exists, so the proposal keeps it.
-5. **The Swift layer.** Widgets, Live Activities, App Intents, and the watch are in scope (the owner, 2026-12-02). The proposal is a Swift library and generic extensions that ztk builds in its release CI, so users need no Xcode. The other way is `swiftc` at the bundle step, which needs Xcode on the host of each user. If the library comes, StoreKit 2 can go in it too, which changes decision 2. The name of the watch commands: `ztk::wear`, because `ztcl::watch` is taken.
-6. **The capability names**: `players`, `purchase`, `push`, `background`, `signin`, `biometric`, `share`, `camera`, `contacts`, `calendar`, `bluetooth`, `nfc`, `speech`, `cloud`, `widgets`, `wear`. Each is one bit of `Capability` in ztcl (`src/caps.zig`), so each needs a ztcl PR too.
+5. **The Swift layer.** Widgets, Live Activities, App Intents, and the watch are in scope (the owner, 2026-12-02). The proposal is a Swift library and generic extensions that ztk builds in its release CI, so users need no Xcode. The other way is `swiftc` at the bundle step, which needs Xcode on the host of each user. If the library comes, StoreKit 2 can go in it too, which changes decision 2. The watch group is `wear`, because `ztcl::watch` is taken.
+6. **The capability names** follow the groups (see [Capabilities](#capabilities)): `games`, `store`, `notify`, `auth`, `share`, `media.camera`, `media.microphone`, `media.speech`, `device.bluetooth`, `device.usb`, `device.serial`, `device.hid`, `device.midi`, `device.nfc`, `cloud`, `app`, `wear`. Each is one bit of `Capability` in ztcl (`src/caps.zig`), so each needs a ztcl PR too.
