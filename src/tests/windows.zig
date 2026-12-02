@@ -664,6 +664,38 @@ test "windows: a drag out gives the files and the text, and a cancel ends DoDrag
     try t.expectEqual(@import("../platform/platform.zig").DragAction.none, drag.runWith(&gpa, .{ .text = "x" }, &src));
 }
 
+test "windows: a drag picture goes to the helper of the shell, which stores it on the data object" {
+    if (!enabled()) return;
+    const drag = @import("../platform/windrag.zig");
+    const drop = @import("../platform/windrop.zig");
+    const Fmt = struct {
+        extern "user32" fn RegisterClipboardFormatW(name: [*:0]const u16) callconv(.winapi) u32;
+        extern "ole32" fn OleInitialize(reserved: ?*anyopaque) callconv(.winapi) i32;
+    };
+    _ = Fmt.OleInitialize(null);
+    const gpa = t.allocator;
+    const o = try drag.DataObject.create(&gpa, .{ .text = "hi" });
+    defer _ = o.vtbl.Release(o);
+    // A picture of 8 by 4 device pixels, half opaque blue.
+    var px: [8 * 4 * 4]u8 = undefined;
+    var i: usize = 0;
+    while (i < px.len) : (i += 4) px[i..][0..4].* = .{ 0x80, 0x10, 0x10, 0x80 };
+    const helper = drag.setImage(o, .{ .width = 8, .height = 4, .pixels = &px, .hot_x = 2, .hot_y = 1, .scale = 1 }) orelse return error.NoHelper;
+    defer @import("../sys/com.zig").release(helper);
+    // The helper keeps the picture in the format DragImageBits.
+    const cf: u16 = @intCast(Fmt.RegisterClipboardFormatW(std.unicode.utf8ToUtf16LeStringLiteral("DragImageBits")));
+    try t.expect(cf != 0);
+    const bits = (try drag.readFormat(gpa, o, cf)) orelse return error.NoImage;
+    defer gpa.free(bits);
+    try t.expect(bits.len > 0);
+    // The formats of the drag stay.
+    const text = (try drag.readFormat(gpa, o, drop.CF_UNICODETEXT)).?;
+    defer gpa.free(text);
+    try t.expectEqualSlices(u8, std.mem.sliceAsBytes(std.unicode.utf8ToUtf16LeStringLiteral("hi\x00")), text);
+    // A picture with too few pixels is no picture.
+    try t.expect(drag.setImage(o, .{ .width = 8, .height = 4, .pixels = px[0..8], .hot_x = 0, .hot_y = 0, .scale = 1 }) == null);
+}
+
 test "windows: a file association writes its values under a key of the test, and the test deletes the key" {
     if (!enabled()) return;
     const assoc = @import("../platform/winassoc.zig");

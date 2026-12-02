@@ -12,10 +12,22 @@
 //! cancel at Escape. The answer of the target gives the action: copy,
 //! move, or none.
 //!
+//! A drag with a picture (`DragData.image`, ztk#736) gives the picture to
+//! the drag and drop helper of the shell (`IDragSourceHelper`) as a
+//! 32-bit bitmap with its hot spot, before `DoDragDrop`. The helper
+//! stores the picture in formats of its own on the data object
+//! (`SetData`), and each target that calls `IDropTargetHelper`, Explorer
+//! and the windows of ztk among them, draws it under the pointer. The
+//! data object keeps a copy of each format that `SetData` gives it, up
+//! to `max_stored`, and gives it back in `GetData`: an `HGLOBAL` as a
+//! new `HGLOBAL`, and a stream (`TYMED_ISTREAM`, read into memory at
+//! `SetData`) as a new stream over a copy of the bytes.
+//!
 //! Each object is a COM object of this file: a table of methods and a
 //! count of references, and the last `Release` frees it. The slots of
 //! `IDataObject` and `IDropSource` are from `objidl.h` and `oleidl.h` of
-//! the Windows SDK 10.0.26100.0.
+//! the Windows SDK 10.0.26100.0, and the slots of `IDragSourceHelper`
+//! and `SHDRAGIMAGE` from `ShObjIdl_core.h`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -35,10 +47,24 @@ extern "kernel32" fn GlobalAlloc(flags: u32, size: usize) callconv(.winapi) ?*an
 extern "kernel32" fn GlobalLock(h: *anyopaque) callconv(.winapi) ?*anyopaque;
 extern "kernel32" fn GlobalUnlock(h: *anyopaque) callconv(.winapi) i32;
 extern "kernel32" fn GlobalFree(h: *anyopaque) callconv(.winapi) ?*anyopaque;
+extern "ole32" fn CoCreateInstance(clsid: *const GUID, outer: ?*anyopaque, ctx: u32, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT;
+extern "ole32" fn ReleaseStgMedium(m: *STGMEDIUM) callconv(.winapi) void;
+extern "ole32" fn CreateStreamOnHGlobal(h: ?*anyopaque, delete_on_release: i32, out: *?*anyopaque) callconv(.winapi) HRESULT;
 
 const IID_IUnknown = GUID.parse("00000000-0000-0000-c000-000000000046");
 const IID_IDataObject = GUID.parse("0000010e-0000-0000-c000-000000000046");
 const IID_IDropSource = GUID.parse("00000121-0000-0000-c000-000000000046");
+const CLSID_DragDropHelper = GUID.parse("4657278a-411b-11d2-839a-00c04fd918d0");
+const IID_IDragSourceHelper = GUID.parse("de5bf786-477a-11d2-839d-00c04fd918d0");
+const helper_from_bitmap = 3;
+
+const SIZE = extern struct { cx: i32, cy: i32 };
+const SHDRAGIMAGE = extern struct {
+    size: SIZE,
+    offset: windrop.POINTL,
+    bitmap: ?*anyopaque,
+    color_key: u32 = 0xffffffff, // CLR_NONE: the alpha of the bitmap
+};
 
 const S_OK: HRESULT = 0;
 const E_NOTIMPL: HRESULT = @bitCast(@as(u32, 0x80004001));
@@ -52,6 +78,9 @@ const DRAGDROP_S_USEDEFAULTCURSORS: HRESULT = 0x40102;
 const DROPEFFECT_COPY: u32 = 1;
 const DROPEFFECT_MOVE: u32 = 2;
 const TYMED_HGLOBAL: u32 = 1;
+const TYMED_ISTREAM: u32 = 4;
+const stream_read = 3;
+const stream_seek = 5;
 const GMEM_MOVEABLE: u32 = 0x2;
 const MK_LBUTTON: u32 = 0x1;
 const MK_RBUTTON: u32 = 0x2;
@@ -99,6 +128,8 @@ pub const DataObject = extern struct {
     /// The text in UTF-16 with its 0, or empty.
     text: [*]const u16,
     text_len: usize,
+    /// The formats of `SetData`: the drag image of the shell.
+    stored: [max_stored]Stored = @splat(.{}),
 
     pub fn create(gpa: *const std.mem.Allocator, d: plat.DragData) !*DataObject {
         const o = try gpa.create(DataObject);
@@ -131,7 +162,63 @@ pub const DataObject = extern struct {
         if (cf == windrop.CF_UNICODETEXT and o.text_len > 0) return std.mem.sliceAsBytes(o.text[0 .. o.text_len + 1]);
         return null;
     }
+
+    fn storedOf(o: *DataObject, cf: u16) ?*Stored {
+        for (&o.stored) |*x| if (x.h != null and x.cf == cf) return x;
+        return null;
+    }
 };
+
+/// The number of formats that `SetData` keeps. The helper of the shell
+/// sets five for a drag image.
+pub const max_stored = 12;
+
+/// A format of `SetData`: a copy of its bytes in an `HGLOBAL`, and the
+/// medium it came in.
+const Stored = extern struct {
+    cf: u16 = 0,
+    tymed: u32 = 0,
+    h: ?*anyopaque = null,
+};
+
+/// The bytes of a stream from its start, in a new `HGLOBAL`, or null.
+fn readStream(gpa: std.mem.Allocator, stm: *anyopaque) ?*anyopaque {
+    if (com.call(HRESULT, stm, stream_seek, .{ @as(i64, 0), @as(u32, 0), @as(?*u64, null) }) < 0) return null;
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    var buf: [4096]u8 = undefined;
+    while (true) {
+        var got: u32 = 0;
+        const hr = com.call(HRESULT, stm, stream_read, .{ @as(*anyopaque, &buf), @as(u32, buf.len), &got });
+        if (hr < 0) return null;
+        if (got == 0) break;
+        out.appendSlice(gpa, buf[0..got]) catch return null;
+        if (out.items.len > 64 << 20) return null;
+    }
+    const h = GlobalAlloc(GMEM_MOVEABLE, @max(out.items.len, 1)) orelse return null;
+    const p = GlobalLock(h) orelse {
+        _ = GlobalFree(h);
+        return null;
+    };
+    @memcpy(@as([*]u8, @ptrCast(p))[0..out.items.len], out.items);
+    _ = GlobalUnlock(h);
+    return h;
+}
+
+/// A new `HGLOBAL` with a copy of the bytes of `h`, or null.
+fn copyGlobal(h: *anyopaque) ?*anyopaque {
+    const n = GlobalSize(h);
+    const from = GlobalLock(h) orelse return null;
+    defer _ = GlobalUnlock(h);
+    const to_h = GlobalAlloc(GMEM_MOVEABLE, @max(n, 1)) orelse return null;
+    const to = GlobalLock(to_h) orelse {
+        _ = GlobalFree(to_h);
+        return null;
+    };
+    @memcpy(@as([*]u8, @ptrCast(to))[0..n], @as([*]const u8, @ptrCast(from))[0..n]);
+    _ = GlobalUnlock(to_h);
+    return to_h;
+}
 
 /// A `DROPFILES` of 20 bytes, then each path in UTF-16 with `\` and a
 /// 0, then one more 0.
@@ -177,17 +264,36 @@ fn dataRelease(o: *DataObject) callconv(.winapi) u32 {
         const gpa = o.gpa.*;
         if (o.hdrop_len > 0) gpa.free(o.hdrop[0..o.hdrop_len]);
         if (o.text_len > 0) gpa.free(o.text[0 .. o.text_len + 1]);
+        for (o.stored) |x| if (x.h) |h| {
+            _ = GlobalFree(h);
+        };
         gpa.destroy(o);
     }
     return n;
 }
 
 fn queryGetData(o: *DataObject, f: *const FORMATETC) callconv(.winapi) HRESULT {
+    if (o.storedOf(f.cfFormat)) |x| return if (f.tymed & x.tymed != 0) S_OK else DV_E_FORMATETC;
     if (f.tymed & TYMED_HGLOBAL == 0 or o.bytesOf(f.cfFormat) == null) return DV_E_FORMATETC;
     return S_OK;
 }
 
 fn getData(o: *DataObject, f: *const FORMATETC, m: *STGMEDIUM) callconv(.winapi) HRESULT {
+    if (o.storedOf(f.cfFormat)) |x| {
+        if (f.tymed & x.tymed == 0) return DV_E_FORMATETC;
+        const h = copyGlobal(x.h.?) orelse return E_OUTOFMEMORY;
+        if (x.tymed == TYMED_ISTREAM) {
+            var stm: ?*anyopaque = null;
+            if (CreateStreamOnHGlobal(h, 1, &stm) < 0) {
+                _ = GlobalFree(h);
+                return E_OUTOFMEMORY;
+            }
+            m.* = .{ .tymed = TYMED_ISTREAM, .data = stm, .release = null };
+            return S_OK;
+        }
+        m.* = .{ .tymed = TYMED_HGLOBAL, .data = h, .release = null };
+        return S_OK;
+    }
     if (f.tymed & TYMED_HGLOBAL == 0) return DV_E_FORMATETC;
     const bytes = o.bytesOf(f.cfFormat) orelse return DV_E_FORMATETC;
     const h = GlobalAlloc(GMEM_MOVEABLE, bytes.len) orelse return E_OUTOFMEMORY;
@@ -210,8 +316,21 @@ fn canonical(_: *DataObject, _: *const FORMATETC, out: *FORMATETC) callconv(.win
     return E_NOTIMPL;
 }
 
-fn setData(_: *DataObject, _: *const FORMATETC, _: *STGMEDIUM, _: i32) callconv(.winapi) HRESULT {
-    return E_NOTIMPL;
+/// Keeps a copy of an `HGLOBAL` or stream format, and frees the medium of the
+/// caller when `release` is set, as the OLE contract has it. The formats of the drag
+/// itself stay as they are.
+fn setData(o: *DataObject, f: *const FORMATETC, m: *STGMEDIUM, release: i32) callconv(.winapi) HRESULT {
+    if (m.tymed != TYMED_HGLOBAL and m.tymed != TYMED_ISTREAM) return E_NOTIMPL;
+    const src = m.data orelse return E_NOTIMPL;
+    if (o.bytesOf(f.cfFormat) != null) return DV_E_FORMATETC;
+    const slot = o.storedOf(f.cfFormat) orelse for (&o.stored) |*x| {
+        if (x.h == null) break x;
+    } else return E_OUTOFMEMORY;
+    const h = (if (m.tymed == TYMED_ISTREAM) readStream(o.gpa.*, src) else copyGlobal(src)) orelse return E_OUTOFMEMORY;
+    if (slot.h) |old| _ = GlobalFree(old);
+    slot.* = .{ .cf = f.cfFormat, .tymed = m.tymed, .h = h };
+    if (release != 0) ReleaseStgMedium(m);
+    return S_OK;
 }
 
 fn enumFormatEtc(o: *DataObject, dir: u32, out: *?*anyopaque) callconv(.winapi) HRESULT {
@@ -322,12 +441,52 @@ pub fn runWith(gpa: *const std.mem.Allocator, d: plat.DragData, src: *DropSource
     }
     const o = DataObject.create(gpa, d) catch return .none;
     defer _ = dataRelease(o);
+    const helper = if (d.image) |img| setImage(o, img) else null;
+    defer if (helper) |x| com.release(x);
     var effect: u32 = 0;
     const ok: u32 = DROPEFFECT_COPY | if (d.allow_move) DROPEFFECT_MOVE else 0;
     if (DoDragDrop(o, src, ok, &effect) != DRAGDROP_S_DROP) return .none;
     if (effect & DROPEFFECT_MOVE != 0) return .move;
     if (effect & DROPEFFECT_COPY != 0) return .copy;
     return .none;
+}
+
+/// Gives the picture of the drag to the helper of the shell, which keeps
+/// it on the data object. Gives the helper, for a release after the
+/// drag, or null when the shell has no helper or fails on the bitmap: the
+/// drag then goes on with the cursor only.
+pub fn setImage(o: *DataObject, img: plat.DragImage) ?*anyopaque {
+    if (img.width == 0 or img.height == 0 or img.pixels.len < @as(usize, img.width) * img.height * 4) return null;
+    var h: ?*anyopaque = null;
+    if (CoCreateInstance(&CLSID_DragDropHelper, null, 0x1, &IID_IDragSourceHelper, &h) < 0) return null;
+    const helper = h.?;
+    const bmp = bitmapOf(img) orelse {
+        com.release(helper);
+        return null;
+    };
+    var di: SHDRAGIMAGE = .{
+        .size = .{ .cx = @intCast(img.width), .cy = @intCast(img.height) },
+        .offset = .{ .x = std.math.clamp(img.hot_x, 0, @as(i32, @intCast(img.width))), .y = std.math.clamp(img.hot_y, 0, @as(i32, @intCast(img.height))) },
+        .bitmap = bmp,
+    };
+    // The helper owns the bitmap after a success.
+    if (com.call(HRESULT, helper, helper_from_bitmap, .{ &di, o }) < 0) {
+        _ = w32.DeleteObject(bmp);
+        com.release(helper);
+        return null;
+    }
+    return helper;
+}
+
+/// A top-down 32-bit DIB section with the premultiplied BGRA pixels of
+/// the picture, the form that `InitializeFromBitmap` reads.
+fn bitmapOf(img: plat.DragImage) ?*anyopaque {
+    const info: w32.BITMAPINFOHEADER = .{ .biWidth = @intCast(img.width), .biHeight = -@as(i32, @intCast(img.height)) };
+    var bits: ?*anyopaque = null;
+    const bmp = w32.CreateDIBSection(null, &info, 0, &bits, null, 0) orelse return null;
+    const n = @as(usize, img.width) * img.height * 4;
+    @memcpy(@as([*]u8, @ptrCast(bits.?))[0..n], img.pixels[0..n]);
+    return bmp;
 }
 
 pub fn run(gpa: *const std.mem.Allocator, d: plat.DragData) plat.DragAction {
