@@ -1218,7 +1218,7 @@ class Build:
         steps = [[str(exe), "--headless", "--allow", "interp,exec", str(ROOT / "tools" / "refdoc.tcl"), "looks", str(listing)]]
         for scheme in ("light", "dark"):
             steps.append([str(exe), "--headless", "--scale", "2", *(["--dark"] if scheme == "dark" else []),
-                          "--allow", "file,channels", str(ROOT / "tools" / "ref-looks.tcl"), str(listing), str(folder / "png"), scheme])
+                          "--allow", "file,channels,event", str(ROOT / "tools" / "ref-looks.tcl"), str(listing), str(folder / "png"), scheme])
         for cmd in steps:
             r = subprocess.run(cmd, capture_output=True, timeout=600, cwd=ROOT)
             if r.returncode != 0:

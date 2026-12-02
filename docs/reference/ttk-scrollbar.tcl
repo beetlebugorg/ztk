@@ -21,6 +21,16 @@ command ttk::scrollbar {
     difference {The errors of `set`, `get`, `delta`, and `fraction` have the error code `NONE`, and the error of a bad pixel of `delta` is `expected integer`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`, and `expected floating-point number`.}
     difference {The modern theme draws no arrows, so `identify` gives `trough` or `thumb`, and the pixels of `delta` and `fraction` differ from Tk 8.6.16. The theme `classic` has the look of Tk on X11.}
     see {ttk::scale ttk::entry {ttk::scrollbar set} {ttk::scrollbar get}}
+    binding <Button-1> {A press on the thumb starts a drag. A press on an arrow scrolls one unit, and a press on the trough scrolls one page, toward the press.}
+    binding <B1-Motion> {During a drag, the thumb follows the pointer, and the scrollbar runs `-command` with `moveto`.}
+    binding <ButtonRelease-1> {Ends the drag.}
+    binding <Button-2> {Moves the center of the thumb to the pointer.}
+    binding <MouseWheel> {Scrolls a vertical scrollbar, 4 units for each step of the wheel. With Shift, the wheel scrolls a horizontal scrollbar.}
+    binding <Key-Up> {Scrolls a vertical scrollbar one unit up. Down scrolls one unit down, and Left and Right do the same for a horizontal scrollbar.}
+    binding <Control-Key-Up> {Scrolls a vertical scrollbar one page up. Control-Down, Control-Left, and Control-Right scroll one page.}
+    binding <Key-Prior> {Scrolls one page back. Next scrolls one page forward.}
+    binding <Key-Home> {Runs `-command` with `moveto 0`.}
+    binding <Key-End> {Runs `-command` with `moveto 1`.}
     example {
         listbox .items -yscrollcommand {.sb set}
         ttk::scrollbar .sb -command {.items yview}
@@ -91,6 +101,7 @@ command ttk::scrollbar {
         } hand2
     }
     option -orient {
+        look {vertical horizontal}
         value ORIENT
         type orientation
         default vertical

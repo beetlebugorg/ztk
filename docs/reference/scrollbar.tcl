@@ -24,6 +24,16 @@ command scrollbar {
     difference {An error of a widget command has the `-errorcode` `NONE`, and the error of a bad value of `-orient`, `-relief`, `-activerelief`, `-jump`, or a distance has another code than in Tk 8.6.16, such as `TCL LOOKUP INDEX orientation bogus` for `TK VALUE ORIENTATION`.}
     difference {`-activerelief`, `-elementborderwidth`, `-troughcolor`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     see {listbox entry scale {scrollbar set} {scrollbar configure}}
+    binding <Button-1> {A press on the thumb starts a drag. A press on an arrow scrolls one unit, and a press on the trough scrolls one page, toward the press.}
+    binding <B1-Motion> {During a drag, the thumb follows the pointer, and the scrollbar runs `-command` with `moveto`.}
+    binding <ButtonRelease-1> {Ends the drag.}
+    binding <Button-2> {Moves the center of the thumb to the pointer.}
+    binding <MouseWheel> {Scrolls a vertical scrollbar, 4 units for each step of the wheel. With Shift, the wheel scrolls a horizontal scrollbar.}
+    binding <Key-Up> {Scrolls a vertical scrollbar one unit up. Down scrolls one unit down, and Left and Right do the same for a horizontal scrollbar.}
+    binding <Control-Key-Up> {Scrolls a vertical scrollbar one page up. Control-Down, Control-Left, and Control-Right scroll one page.}
+    binding <Key-Prior> {Scrolls one page back. Next scrolls one page forward.}
+    binding <Key-Home> {Runs `-command` with `moveto 0`.}
+    binding <Key-End> {Runs `-command` with `moveto 1`.}
     example {
         listbox .files -yscrollcommand {.vbar set}
         scrollbar .vbar -command {.files yview}
@@ -75,6 +85,7 @@ command scrollbar {
         error {scrollbar .activerelief2 -activerelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-orient horizontal}
         value COLOR
         type color
         default {#d9d9d9}
@@ -91,6 +102,7 @@ command scrollbar {
         error {scrollbar .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -borderwidth {
+        look {0 1 4} -with {-orient horizontal -relief solid}
         value DISTANCE
         type {screen distance}
         default 1
@@ -219,6 +231,7 @@ command scrollbar {
         error {scrollbar .jump2 -jump maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -orient {
+        look {vertical horizontal}
         value WORD
         type orientation
         default vertical
@@ -236,6 +249,7 @@ command scrollbar {
         error {scrollbar .orient2 -orient bogus} {bad orientation "bogus": must be vertical or horizontal} {TCL LOOKUP INDEX orientation bogus}
     }
     option -relief {
+        look {flat raised sunken solid} -with {-orient horizontal -borderwidth 2}
         value RELIEF
         type relief
         default sunken
@@ -317,6 +331,7 @@ command scrollbar {
         error {scrollbar .troughcolor2 -troughcolor nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -width {
+        look {8 15 30} -with {-orient horizontal}
         value DISTANCE
         type {screen distance}
         default 11
