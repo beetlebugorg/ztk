@@ -1,0 +1,150 @@
+# The reference of the command ttk::style. The format is the format of
+# ztcl (docs/dev/reference-format.md in the ztcl repository).
+
+command ttk::style {
+    area widgets
+    kind command
+    since 1.0.0-beta.1
+    synopsis {ttk::style SUBCOMMAND ?ARG ...?}
+    summary {Gives and sets the options of the styles and the themes of the themed widgets.}
+    description {
+        A style is a named set of options for the look of a themed widget, such as `TButton`. A style name of the script adds a prefix and a dot to a base style, such as `Accent.TButton`, and a widget uses it with `-style`. A style with no value of an option gets the value from its base style, and the root style `.` is the base of each style.
+
+        `configure` sets the default value of an option, and `map` sets values for some states, such as `active` or `disabled`. `lookup` gives the value that applies. A theme is a named set of styles, and `theme use` changes the theme of each themed widget.
+
+        In ztk, CSS draws each widget. `configure` and `map` change the look through CSS for the options `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-font`, and `-indicatorcolor`. ztk stores the other options for `lookup`. `layout` and `element create` store their data with no effect on the look. [Styling and themes](styling/) has the CSS of ztk.
+    }
+    difference {`configure`, `map`, and `lookup` change the look only for the options of the list above, through CSS. `layout` and `element create` have no effect on the look.}
+    difference {In `map`, a pair with more states wins over an earlier pair with fewer states. Tk 8.6.16 uses the first pair that matches.}
+    difference {The themes `default`, `clam`, and `alt` have the modern look of ztk. The theme `classic` has the look of Tk on X11.}
+    difference {The errors of `ttk::style` have the error code `NONE`, except the errors of a wrong count of arguments of `ttk::style`, `lookup`, `layout`, `theme`, and `element`. Tk 8.6.16 gives a code such as `TTK LOOKUP THEME` or `TCL WRONGARGS`.}
+    difference {`configure STYLE` gives the options in the order of the script. Tk 8.6.16 gives them in another order.}
+    difference {`layout` accepts each option of an element with no check. `element create` accepts an image spec with no image and a theme that does not exist. Tk 8.6.16 gives an error for each one.}
+    difference {`theme names` gives a new theme at the end of the list, and `element names` gives a sorted list that starts with an empty name. Tk 8.6.16 gives a new theme at the start, and has no empty name.}
+    see {ttk::button ttk::label ttk::checkbutton {ttk::style configure} {ttk::style map} {ttk::style theme}}
+    example {
+        ttk::style configure Accent.TButton -foreground white -background #2563eb
+        ttk::button .ok -text OK -style Accent.TButton
+        ttk::style lookup Accent.TButton -foreground
+    } white
+    error {ttk::style} {wrong # args: should be "ttk::style option ?arg ...?"} {TCL WRONGARGS}
+    error {ttk::style bogus} {bad command "bogus": must be configure, map, lookup, layout, theme, or element} NONE
+
+    subcommand configure {
+        synopsis {ttk::style configure STYLE}
+        synopsis {ttk::style configure STYLE OPTION}
+        synopsis {ttk::style configure STYLE OPTION VALUE ?OPTION VALUE ...?}
+        summary {Gives or sets the default values of the options of a style.}
+        description {
+            With no OPTION, gives a list of the options that the script set on STYLE and their values. With one OPTION, gives its value, or an empty string. With pairs, sets the values. The style `.` is the base of each style, so a value on `.` applies to each widget with no value of its own. An option name can be each name: ztk stores an unknown name for `lookup`.
+        }
+        returns {A list of options and values, a value, or an empty string.}
+        see {{ttk::style lookup} {ttk::style map}}
+        example {
+            ttk::style configure Big.TLabel -font {Helvetica 18} -padding 4
+            ttk::style configure Big.TLabel -padding
+        } 4
+        example {
+            ttk::style configure . -foreground navy
+            ttk::style lookup TLabel -foreground
+        } navy
+        error {ttk::style configure} {wrong # args: should be "ttk::style configure style ?-option ?value...??"} NONE
+    }
+    subcommand map {
+        synopsis {ttk::style map STYLE}
+        synopsis {ttk::style map STYLE OPTION}
+        synopsis {ttk::style map STYLE OPTION STATEMAP ?OPTION STATEMAP ...?}
+        summary {Gives or sets the values of the options of a style for some states.}
+        description {
+            A STATEMAP is a list of pairs: a state spec and a value. A state spec is a list of state flags, each with an optional `!`, such as `active` or `{pressed !disabled}`. A widget in a state that matches a spec uses the value of that pair in place of the value of `configure`.
+
+            With no OPTION, gives each option of the map and its state map. With one OPTION, gives its state map. With pairs, sets the state maps.
+        }
+        returns {A list, a state map, or an empty string.}
+        see {{ttk::style configure} {ttk::style lookup}}
+        example {
+            ttk::style map Link.TButton -foreground {active blue disabled gray}
+            list [ttk::style map Link.TButton -foreground] [ttk::style lookup Link.TButton -foreground disabled]
+        } {{active blue disabled gray} gray}
+        error {ttk::style map Bad.TButton -foreground {bogus blue}} {Invalid state name bogus} NONE
+        error {ttk::style map Bad.TButton -foreground {active}} {State map must have an even number of elements} NONE
+    }
+    subcommand lookup {
+        synopsis {ttk::style lookup STYLE OPTION ?STATE? ?DEFAULT?}
+        summary {Gives the value of an option of a style that applies in a state.}
+        description {
+            Gives the value of OPTION for a widget of STYLE with the state flags of STATE, a list of flags. The value comes from `map` first, then from `configure`, then from the base styles. With no value, gives DEFAULT, or an empty string.
+        }
+        returns {A value.}
+        see {{ttk::style configure} {ttk::style map}}
+        example {
+            ttk::style configure Warn.TLabel -foreground orange
+            ttk::style map Warn.TLabel -foreground {disabled gray}
+            list [ttk::style lookup Warn.TLabel -foreground] [ttk::style lookup Warn.TLabel -foreground disabled]
+        } {orange gray}
+        example {ttk::style lookup Nosuch.TLabel -nosuch {} none} none
+        error {ttk::style lookup} {wrong # args: should be "ttk::style lookup style -option ?state? ?default?"} {TCL WRONGARGS}
+    }
+    subcommand layout {
+        synopsis {ttk::style layout STYLE ?LAYOUT?}
+        summary {Gives or sets the layout of the elements of a style.}
+        description {
+            A layout is a list of element names, each with options such as `-sticky`, `-side`, `-border`, and `-children`. With no LAYOUT, gives the layout of STYLE. With LAYOUT, stores it. In ztk, CSS draws each part of a widget, so a layout has no effect on the look. A script of Tk that reads or sets a layout runs.
+        }
+        returns {A layout, or an empty string.}
+        see {{ttk::style element}}
+        example {
+            ttk::style layout Plain.TButton {Button.label -sticky nswe}
+            ttk::style layout Plain.TButton
+        } {Button.label -sticky nswe}
+        error {ttk::style layout Nosuch} {Layout Nosuch not found} NONE
+        error {ttk::style layout} {wrong # args: should be "ttk::style layout name ?spec?"} {TCL WRONGARGS}
+    }
+    subcommand theme {
+        synopsis {ttk::style theme names}
+        synopsis {ttk::style theme use ?THEME?}
+        synopsis {ttk::style theme create THEME ?-parent PARENT? ?-settings SCRIPT?}
+        summary {Lists, changes, and makes the themes.}
+        description {
+            `names` gives the name of each theme: `clam`, `alt`, `default`, and `classic`, and the themes of the script. `use` with no THEME gives the current theme. With THEME, it makes THEME the theme of each themed widget.
+
+            `create` makes a new theme with the styles of PARENT, or of the theme `default` with no PARENT. `settings THEME SCRIPT` runs SCRIPT with THEME as the current theme of the `ttk::style` commands, so a `configure` in it changes the styles of THEME.
+        }
+        returns {A list of names, a name, or an empty string.}
+        see {{ttk::style configure}}
+        example {ttk::style theme use} default
+        example {
+            ttk::style theme create mine -parent default
+            ttk::style theme settings mine {ttk::style configure TLabel -foreground green}
+            ttk::style theme use mine
+            set fg [ttk::style lookup TLabel -foreground]
+            ttk::style theme use default
+            set fg
+        } green
+        error {ttk::style theme use nosuch} {theme "nosuch" doesn't exist} NONE
+        error {ttk::style theme create default} {Theme default already exists} NONE
+        error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, or use} NONE
+    }
+    subcommand element {
+        synopsis {ttk::style element names}
+        synopsis {ttk::style element options ELEMENT}
+        synopsis {ttk::style element create NAME TYPE ?ARG ...?}
+        summary {Lists the elements, gives their options, and makes new elements.}
+        description {
+            An element is a part of the layout of a widget, such as `label`, `border`, or `Checkbutton.indicator`. `names` gives the elements of the current theme. `options` gives the options of an element, or an empty list for an element that does not exist.
+
+            `create` makes an element of TYPE `image` or `from`, as in Tk. In ztk, CSS draws each part of a widget, so a new element has no effect on the look. A script of Tk that makes elements runs.
+        }
+        returns {A list, or an empty string.}
+        see {{ttk::style layout}}
+        example {
+            ttk::style element options Button.label
+        } {-compound -space -text -font -foreground -underline -width -anchor -justify -wraplength -embossed -image -stipple -background}
+        example {
+            ttk::style element create My.field from default
+            expr {"My.field" in [ttk::style element names]}
+        } 1
+        error {ttk::style element create My.x bogus} {No such element type bogus} NONE
+        error {ttk::style element bogus} {bad command "bogus": must be create, names, or options} NONE
+    }
+}
