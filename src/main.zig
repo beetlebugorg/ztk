@@ -100,14 +100,16 @@ const top_css = @embedFile("library/top/top.css");
 
 /// Gives the built-in text path a fallback face with color emoji: the
 /// file of `ZTK_EMOJI_FONT`, or the emoji font of the system. An empty
-/// `ZTK_EMOJI_FONT` turns it off. A text engine of the system (Core Text,
-/// DirectWrite) has its own emoji, so the program then loads no file.
+/// `ZTK_EMOJI_FONT` turns it off. With a text engine of the system (Core
+/// Text in a window of macOS), a font of the system gets its emoji from
+/// the system, but the faces of the package (Inter, JetBrains Mono) draw
+/// on the built-in path, so they need this face too: without it, an emoji
+/// in Inter drew as a box in a window and in color headless (ztk#773).
 /// The file is mapped, and the map stays until the program ends: the
 /// emoji font of macOS has 190 MB, and a run reads only the pages of the
 /// glyphs that it draws. A file that the font parser does not read is
 /// left out with no message.
 fn loadEmojiFont(io: Io, app: *ztk.App, from_env: ?[]const u8) void {
-    if (app.fonts.system != null) return;
     // The file of Noto Color Emoji in the packages of Debian and Ubuntu,
     // Arch, and Fedora.
     const linux_files = [_][]const u8{
