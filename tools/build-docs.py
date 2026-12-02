@@ -68,6 +68,7 @@ The rows "On" of the table of capabilities of SECURITY.md must be the
 capabilities that src/main.zig turns on with no flag.
 """
 
+import hashlib
 import html
 import json
 import os
@@ -77,6 +78,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from markdown_it import MarkdownIt
@@ -119,6 +121,7 @@ PAGES = [
     ("README.md", "overview/", "Start", "Overview"),
     ("docs/install.md", "install/", "Start", "Install"),
     ("docs/quickstart.md", "quickstart/", "Start", "Quick start"),
+    ("docs/why-ztk.md", "why/", "Start", "Why ztk?"),
     ("docs/apps.md", "apps/", "Start", "Runs on ztk"),
     ("docs/differences.md", "differences/", "Start", "Differences from Tk"),
     ("docs/cli.md", "cli/", "Build an app", "Run and bundle"),
@@ -1222,6 +1225,65 @@ class Build:
                 raise SystemExit(f"{' '.join(cmd[-4:])}: {r.stdout.decode('utf-8', 'replace')}{r.stderr.decode('utf-8', 'replace')}")
         return folder / "png"
 
+    def why_values(self):
+        """The numbers, the outputs, and the pictures of docs/why-ztk.md,
+        made at each build so the page cannot go out of date:
+        docs/why/measure.tcl in ztk --headless, plus the start time and a
+        compare of two runs measured here. A release build in
+        zig-out/release is used when it exists (the docs workflow makes
+        one); the page names the build. Gives the values and the folder of
+        the pictures."""
+        bins = [ROOT / "zig-out" / "release" / "bin", ROOT / "zig-out" / "bin"]
+        exe = next((d / n for d in bins for n in ("ztk", "ztk.exe") if (d / n).exists()), None)
+        if exe is None:
+            raise SystemExit("zig-out/bin/ztk is missing: run `zig build` first")
+        folder = Path(tempfile.mkdtemp(prefix="ztk-why-"))
+        r = subprocess.run([str(exe), "--headless", "--scale", "2", "--allow", "file,channels",
+                            str(ROOT / "docs" / "why" / "measure.tcl"), str(folder)], capture_output=True, timeout=600, cwd=ROOT)
+        if r.returncode != 0:
+            raise SystemExit(f"docs/why/measure.tcl: {r.stdout.decode('utf-8', 'replace')}{r.stderr.decode('utf-8', 'replace')}")
+        values = {}
+        for line in (folder / "values.tsv").read_text(encoding="utf-8").splitlines():
+            name, _, v = line.partition("\t")
+            values[name] = re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), v)
+        version = subprocess.run([str(exe), "--version"], capture_output=True, timeout=60).stdout.decode("utf-8", "replace").split()
+        mode = {"fast": "ReleaseFast", "safe": "ReleaseSafe", "small": "ReleaseSmall", "debug": "Debug"}.get(version[-1], version[-1]) if version else "?"
+        values["build"] = f"{mode}, {version[3] if len(version) > 3 else '?'}"
+        # The start time: a process that starts, draws the form, writes
+        # its picture, and ends. The median of 7 runs.
+        times, pictures = [], []
+        for k in range(7):
+            shot = folder / f"start{k}.png"
+            t0 = time.perf_counter()
+            subprocess.run([str(exe), "--headless", "--scale", "2", "--exit-after-frames", "1", "--screenshot", str(shot),
+                            str(ROOT / "docs" / "why" / "form.tcl")], capture_output=True, timeout=60, cwd=ROOT)
+            times.append(time.perf_counter() - t0)
+            pictures.append(hashlib.sha256(shot.read_bytes()).hexdigest() if shot.is_file() else "")
+        values["start_ms"] = f"{sorted(times)[len(times) // 2] * 1000:.0f}"
+        values["same_pixels"] = "yes" if pictures[0] and len(set(pictures)) == 1 else "no"
+        values["runs"] = str(len(pictures))
+        values["sha"] = pictures[0][:16]
+        return values, folder
+
+    def why_fill(self, body, page):
+        """Each {{why.NAME}} of a page as its value, and each why:NAME.png
+        image as the picture in assets/why/."""
+        if "{{why." not in body and '"why:' not in body:
+            return body
+        def value(m):
+            if m.group(1) not in self.why:
+                raise SystemExit(f"{page}: no value why.{m.group(1)} from docs/why/measure.tcl")
+            return html.escape(self.why[m.group(1)])
+        body = re.sub(r"\{\{why\.([a-z_]+)\}\}", value, body)
+        root = rel(page, "") + "assets/why/"
+        def img(m):
+            path = self.why_dir / m.group(1)
+            if not path.is_file():
+                raise SystemExit(f"{page}: no picture {m.group(1)} from docs/why/measure.tcl")
+            w, h = self.png_size(path)
+            return f'<img src="{html.escape(root + m.group(1))}" width="{w // 2}" height="{h // 2}" '
+        return re.sub(r'<img src="why:([a-z0-9-]+\.png)" ', img, body)
+
     @staticmethod
     def png_size(path):
         """The width and the height of a PNG file, from its IHDR chunk."""
@@ -1248,6 +1310,8 @@ class Build:
         self.check_capabilities()
         self.check_readmes()
         rendered = [(page, *self.render(src, page)) for src, page, _, _ in PAGES]
+        self.why, self.why_dir = self.why_values()
+        rendered = [(page, title, self.why_fill(body, page)) for page, title, body in rendered]
         # The pages of the Tcl entries of the reference (tools/refdoc.tcl),
         # with each refdoc: link resolved.
         pages = self.refdoc_pages()
@@ -1301,6 +1365,7 @@ class Build:
         shutil.copytree(SITE_DIR / "shots", out / "assets" / "shots")
         # The pictures of the widget reference (refdoc_looks).
         shutil.copytree(self.looks, out / "assets" / "looks")
+        shutil.copytree(self.why_dir, out / "assets" / "why", ignore=shutil.ignore_patterns("*.tsv", "start*.png"))
         shutil.rmtree(self.looks.parent)
         # The IBM Plex fonts of site.css, with their license.
         shutil.copytree(SITE_DIR / "fonts", out / "assets" / "fonts")
