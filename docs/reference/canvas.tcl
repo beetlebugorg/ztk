@@ -50,6 +50,7 @@ command canvas {
     error {canvas .no.b} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {canvas} {wrong # args: should be "canvas pathName ?-option value ...?"} {TCL WRONGARGS}
     option -background {
+        look {#fde68a #bfdbfe} -with {-width 120 -height 60}
         value COLOR
         type color
         default {#d9d9d9}
@@ -66,6 +67,7 @@ command canvas {
         error {canvas .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -borderwidth {
+        look {0 1 4} -with {-width 120 -height 60 -relief solid}
         value DISTANCE
         type {screen distance}
         default 0
@@ -130,6 +132,7 @@ command canvas {
         error {canvas .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
     }
     option -height {
+        look {40 60} -with {-width 120}
         value DISTANCE
         type {screen distance}
         default 7c
@@ -290,6 +293,7 @@ command canvas {
         noerrors {ztk stores each value with no check. Tk 8.6.16 gives the error `bad offset` for a value of another form.}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-width 120 -height 60 -borderwidth 2}
         value RELIEF
         type relief
         default flat
@@ -404,6 +408,7 @@ command canvas {
         noerrors {ztk stores each value of the option with no check.}
     }
     option -width {
+        look {80 120} -with {-height 60}
         value DISTANCE
         type {screen distance}
         default 10c
