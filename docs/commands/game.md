@@ -7,7 +7,7 @@ This is stage 1 of the design in `docs/dev/game-apis.md`. The sprite layer, cont
 ## Synopsis
 
 ```tcl
-ztk::game loop ?-update SCRIPT? ?-draw SCRIPT? ?-rate N? ?-budget UNITS? ?-maxsteps N? ?-pauseonblur BOOLEAN?
+ztk::game loop ?-update SCRIPT? ?-draw SCRIPT? ?-rate N? ?-budget UNITS? ?-maxsteps N? ?-pauseonblur BOOLEAN? ?-scale F? ?-time N?
 ztk::game stop
 ztk::game pause
 ztk::game resume

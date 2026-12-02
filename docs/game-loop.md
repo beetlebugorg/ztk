@@ -42,6 +42,10 @@ game loop -update step -rate 60
 
 The loop runs from the frames of the display, and it uses no `after` timer. Each frame adds the time since the last frame, and runs a step for each whole step of that time. When a frame comes late, the loop runs at most `-maxsteps` steps (5 by default) and drops the rest, so a long pause does not start a run of catch-up steps. `game info` counts the dropped steps.
 
+`game loop -scale 0.5` runs the game at half speed, and `-scale 2` at twice the speed. The step that the update script gets stays the same, so the game gives the same result for the same input at each speed: the scale changes how many steps run in a second. `-scale 0` runs no step and keeps the draw script, for a frozen frame that still draws.
+
+`game time` counts the steps of the game. It goes on over `game stop` and a new `game loop`, so a page that runs the loop only while something moves keeps one clock; `game loop -time 0` starts it again. `dict get [game info] seconds` gives the time of the game in seconds, with the part of a step.
+
 `-draw SCRIPT` runs once for each frame, after the steps, with the fraction of a step that is left. A game that moves its items in `-update` needs no `-draw`.
 
 `game pause` and `game resume` stop and start the steps. The app in the background on a phone, or a hidden page on the web, pauses the loop and sends `<<GamePause>>` to the window. The return sends `<<GameResume>>`, and the game shows its own pause screen until the script calls `game resume`. With `-pauseonblur 1`, a window that loses the focus pauses the loop too.

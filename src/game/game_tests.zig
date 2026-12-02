@@ -145,3 +145,36 @@ test "game: with the capability file and a root folder, the saves go to the root
     try tmp.dir.access(io, "game-saves/best.save", .{});
     try t.expectEqualStrings("1", try h.eval("file exists /game-saves/best.save"));
 }
+
+test "game: -scale runs the steps of the game time, and the time goes on over stop and loop" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Moves the clock in frames of 10 ms for MS ms.
+    _ = try h.eval(
+        \\proc run {ms} { for {set i 0} {$i < $ms / 10} {incr i} { ztk::clock set [expr {[ztk::clock get] + 10}]; update } }
+        \\set ::n 0
+        \\proc tick {dt} { incr ::n; set ::dt $dt }
+        \\ztk::game loop -update tick -rate 100
+        \\update
+    );
+    _ = try h.eval("run 1000");
+    try t.expectEqualStrings("100", try h.eval("ztk::game time"));
+    // Half speed: 50 steps in a second of the clock, each one of 0.01 s.
+    _ = try h.eval("ztk::game loop -scale 0.5; run 1000");
+    try t.expectEqualStrings("150 0.01", try h.eval("list [ztk::game time] $::dt"));
+    // Double speed, and the info of the game time.
+    _ = try h.eval("ztk::game loop -scale 2; run 500");
+    try t.expectEqualStrings("250 2.0", try h.eval("list [ztk::game time] [dict get [ztk::game info] scale]"));
+    try t.expectEqualStrings("2.5", try h.eval("dict get [ztk::game info] seconds"));
+    // Scale 0: no step, and the time stays.
+    _ = try h.eval("ztk::game loop -scale 0; run 300");
+    try t.expectEqualStrings("250", try h.eval("ztk::game time"));
+    // The time goes on over a stop and a new loop, and -time sets it.
+    _ = try h.eval("ztk::game stop; ztk::game loop -update tick -scale 1; run 100");
+    try t.expectEqualStrings("260", try h.eval("ztk::game time"));
+    _ = try h.eval("ztk::game loop -time 0; run 100");
+    try t.expectEqualStrings("10", try h.eval("ztk::game time"));
+    try t.expectEqualStrings("expected a scale from 0 to 16 but got \"-1\"", try h.evalError("ztk::game loop -scale -1"));
+    try t.expectEqualStrings("expected a count of 0 or more but got \"-5\"", try h.evalError("ztk::game loop -time -5"));
+}
