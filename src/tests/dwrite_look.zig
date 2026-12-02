@@ -64,3 +64,25 @@ test "dwrite look: the type ramp of Fluent" {
     defer t.allocator.free(png);
     try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = ".zig-cache/dwrite-look.png", .data = png });
 }
+
+test "dwrite: the names of the faces of the package keep those faces" {
+    const d = dwrite.DWrite.init(t.allocator) orelse return error.SkipZigTest;
+    defer d.deinit();
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    fonts.system = d.backend();
+    // Inter and JetBrains Mono are faces of the package. A system without
+    // them gives its default face, with no ◆ and no fixed width.
+    for ([_][]const u8{ "JetBrains Mono", "jetbrains mono", "Inter" }) |family| {
+        const font = try fonts.get(.{ .family = family, .size = 12 }, 1);
+        try t.expect(font.system == null);
+    }
+    const mono = try fonts.get(.{ .family = "JetBrains Mono", .size = 12 }, 1);
+    try t.expect(mono.face.glyphIndex(0x25C6) != 0);
+    // The generic names and a family of the system keep the faces of the
+    // system.
+    for ([_][]const u8{ "system-ui", "monospace", "Consolas" }) |family| {
+        const font = try fonts.get(.{ .family = family, .size = 12 }, 1);
+        try t.expect(font.system != null);
+    }
+}
