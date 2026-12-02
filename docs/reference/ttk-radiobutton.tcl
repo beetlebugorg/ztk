@@ -1,0 +1,431 @@
+# The widget reference: ttk::radiobutton. The format is the format of ztcl
+# (docs/dev/reference-format.md in the ztcl repository).
+
+command ttk::radiobutton {
+    area widgets
+    kind widget
+    since 1.0.0-beta.1
+    synopsis {ttk::radiobutton PATHNAME ?OPTION VALUE ...?}
+    summary {Makes a themed radio button: one button of a group that shares a variable, with one button on at a time.}
+    description {
+        Makes a themed radio button with the name PATHNAME and the options of the call, and makes the command PATHNAME for the widget commands below. The buttons of a group share one `-variable`, and each one has its own `-value`. A click sets the variable to the `-value` of the button, and then runs `-command`.
+
+        The button follows its variable: it has the state flag `selected` while the variable has the value of `-value`. While the variable does not exist, it has the flag `alternate`.
+
+        The parent of PATHNAME must exist, and PATHNAME must not. The class of the button is `TRadiobutton`, the name of its style. In ztk the button uses the code and the CSS rules of the classic `radiobutton`.
+    }
+    returns {PATHNAME.}
+    difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
+    difference {The errors of `state`, `instate`, `identify`, and of an unknown widget command have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL LOOKUP INDEX`. The error of `-underline` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
+    difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
+    difference {A button with `-image`, `-text`, and `-compound none` is wider than the same button with no text. In Tk 8.6.16 the two have the same size.}
+    difference {The error of a wrong count of arguments of `invoke` has the error code `NONE`. Tk 8.6.16 gives `TCL WRONGARGS`.}
+    see {ttk::checkbutton ttk::button {ttk::radiobutton invoke}}
+    example {
+        ttk::radiobutton .small -text Small -variable size -value s
+        ttk::radiobutton .large -text Large -variable size -value l
+        .large invoke
+        list $size [.small instate selected] [.large instate selected]
+    } {l 0 1}
+    example {winfo class [ttk::radiobutton .medium -text Medium]} TRadiobutton
+    error {ttk::radiobutton .x -foo b} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
+    error {
+        ttk::radiobutton .twice
+        ttk::radiobutton .twice
+    } {window name "twice" already exists in parent} {TK VALUE WINDOW EXISTS}
+    error {ttk::radiobutton .no.c} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
+    error {ttk::radiobutton} {wrong # args: should be "ttk::radiobutton pathName ?-option value ...?"} {TCL WRONGARGS}
+    option -class {
+        value CLASS
+        type {class name}
+        default {}
+        summary {The class of the widget for the option database and for the bindings, set only at creation.}
+        description {
+            The class name replaces the class of the style, such as `TRadiobutton`, in `winfo class` and in the bind tags of the widget. Give it in the call that makes the widget. A later `configure` of the option gives an error.
+        }
+        example {
+            ttk::radiobutton .trcl -class Fancy
+            winfo class .trcl
+        } Fancy
+        example {
+            ttk::radiobutton .trcl3
+            winfo class .trcl3
+        } TRadiobutton
+        error {
+            ttk::radiobutton .trcl2
+            .trcl2 configure -class Other
+        } {attempt to change read-only option} NONE
+    }
+    option -command {
+        value SCRIPT
+        type script
+        default {}
+        dbname command
+        dbclass Command
+        summary {The script that runs after a click or `invoke` sets the variable.}
+        description {
+            The script runs at the global level after the button sets its variable. Its result is the result of `invoke`, and an error of the script is the error of `invoke`.
+        }
+        example {
+            ttk::radiobutton .trcm -variable trcm -value a -command {set ::trgot $::trcm}
+            .trcm invoke
+            set ::trgot
+        } a
+        error {
+            ttk::radiobutton .trcm2 -variable trcm2 -command {error boom}
+            .trcm2 invoke
+        } boom NONE
+    }
+    option -compound {
+        value PLACE
+        type compound
+        default {}
+        dbname compound
+        dbclass Compound
+        summary {Which of the text and the image show, and the place of the image.}
+        description {
+            An empty value or `none` shows the image when there is one, else the text. `text` shows only the text, and `image` shows only the image. `center`, `top`, `bottom`, `left`, and `right` show the two together, with the image at that side of the text, or under it with `center`.
+        }
+        values {none text image center top bottom left right}
+        example {
+            image create photo trpic -width 40 -height 20
+            ttk::radiobutton .trcpi -image trpic -text Save
+            ttk::radiobutton .trcpl -image trpic -text Save -compound left
+            expr {[winfo reqwidth .trcpl] > [winfo reqwidth .trcpi]}
+        } 1
+        error {ttk::radiobutton .trco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways}
+    }
+    option -cursor {
+        value CURSOR
+        type {cursor name}
+        default {}
+        dbname cursor
+        dbclass Cursor
+        summary {The shape of the pointer over the widget.}
+        description {
+            A cursor name of Tk, such as `hand2` or `xterm`. An empty value uses the cursor of the parent.
+        }
+        noerrors {ztk stores each value of the option with no check.}
+        example {
+            ttk::radiobutton .trcu -cursor hand2
+            .trcu cget -cursor
+        } hand2
+    }
+    option -image {
+        value IMAGESPEC
+        type {image list}
+        default {}
+        dbname image
+        dbclass Image
+        summary {An image to show, with other images for some states.}
+        description {
+            The first word is the name of an image of `image create`. More words are pairs of a state spec and an image, such as `{pic disabled pic2}`. With an image and `-compound none`, the widget shows the image and no text. The image must exist when the option is set.
+        }
+        example {
+            image create photo tricon -width 40 -height 20
+            ttk::radiobutton .trim -image tricon
+            expr {[winfo reqheight .trim] >= 20}
+        } 1
+        error {ttk::radiobutton .trim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+    }
+    option -padding {
+        value PADDING
+        type {list of distances}
+        default {}
+        dbname padding
+        dbclass Pad
+        summary {The space between the border and the content, in place of the padding of the style.}
+        description {
+            A list of 1 to 4 distances: left, top, right, and bottom. One value is the space at each side. Two values are the left and right space and the top and bottom space. A missing third value is the first, and a missing fourth value is the second. An empty value uses the padding of the style.
+        }
+        noerrors {ztk stores each value at `configure`, as Tk 8.6.16 does.}
+        example {
+            ttk::radiobutton .trpa -text Hi
+            ttk::radiobutton .trpa30 -text Hi -padding 30
+            expr {[winfo reqwidth .trpa30] > [winfo reqwidth .trpa]}
+        } 1
+    }
+    option -state {
+        value STATE
+        type string
+        default normal
+        dbname state
+        dbclass State
+        summary {A state for compatibility with the classic widgets: `normal` or `disabled`.}
+        description {
+            `disabled` sets the state flag `disabled` of the widget, and `normal` clears it. The `state` command changes the flags with no change of this option. ztk stores each other value with no check.
+        }
+        noerrors {ztk stores each value of the option with no check, as Tk 8.6.16 does.}
+        example {
+            ttk::radiobutton .trst -state disabled
+            .trst instate disabled
+        } 1
+        example {
+            ttk::radiobutton .trst2
+            .trst2 state disabled
+            .trst2 cget -state
+        } normal -note {The `state` command does not change the option.}
+    }
+    option -style {
+        value STYLE
+        type {style name}
+        default {}
+        dbname style
+        dbclass Style
+        summary {The style of the widget, such as `TRadiobutton` or a style of the script such as `Accent.TRadiobutton`.}
+        description {
+            An empty value uses the style `TRadiobutton`. A style name of the script ends with the name of the base style, such as `Accent.TRadiobutton`, and `ttk::style configure` and `ttk::style map` give it its options. A style with no settings looks like its base style.
+        }
+        noerrors {ztk stores each value of the option with no check, as Tk 8.6.16 does at creation.}
+        example {
+            ttk::style configure Accent.TRadiobutton -foreground white
+            ttk::radiobutton .trsy -style Accent.TRadiobutton
+            .trsy cget -style
+        } Accent.TRadiobutton
+    }
+    option -takefocus {
+        value VALUE
+        type {boolean, empty, or script}
+        default ttk::takefocus
+        dbname takeFocus
+        dbclass TakeFocus
+        summary {Whether the Tab key can move the focus to the widget.}
+        description {
+            `1` puts the widget in the order of the Tab key, and `0` leaves it out. An empty value uses the default rule of Tk. A script, such as the default `ttk::takefocus`, runs with the path of the widget appended, and its result is the answer. `ttk::takefocus` gives 1 when the widget is not disabled and is viewable.
+        }
+        noerrors {ztk stores each value of the option with no check.}
+        example {
+            ttk::radiobutton .trtf -takefocus 0
+            .trtf cget -takefocus
+        } 0
+    }
+    option -text {
+        value TEXT
+        type string
+        default {}
+        dbname text
+        dbclass Text
+        summary {The text of the widget.}
+        description {
+            The text that the widget shows. A newline starts a new line. A longer text makes a wider widget, unless `-width` sets the width. With `-textvariable`, the variable sets the text.
+        }
+        noerrors {Each string is a valid text.}
+        example {
+            ttk::radiobutton .trtx -text Save
+            set w [winfo reqwidth .trtx]
+            .trtx configure -text "Save as"
+            expr {[winfo reqwidth .trtx] > $w}
+        } 1
+    }
+    option -textvariable {
+        value VAR
+        type {variable name}
+        default {}
+        dbname textVariable
+        dbclass Variable
+        summary {A global variable whose value is the text of the widget.}
+        description {
+            The widget shows the value of the global variable VAR in place of `-text`, and changes its text when the variable changes. The variable stays after the widget is destroyed.
+        }
+        noerrors {Each name is a valid variable name.}
+        example {
+            set trtitle Open
+            ttk::radiobutton .trtv -textvariable trtitle
+            set w [winfo reqwidth .trtv]
+            set trtitle "Open a file"
+            expr {[winfo reqwidth .trtv] > $w}
+        } 1
+    }
+    option -underline {
+        value INDEX
+        type integer
+        default -1
+        dbname underline
+        dbclass Underline
+        summary {The index of a character of the text to underline, for a keyboard shortcut.}
+        description {
+            The index from 0 of the character of `-text` to underline. -1 underlines no character. The underline is a hint for a shortcut key, and the script binds the key itself.
+        }
+        example {
+            ttk::radiobutton .trun -text Save -underline 0
+            .trun cget -underline
+        } 0
+        error {ttk::radiobutton .trun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+    }
+    option -value {
+        value VALUE
+        type string
+        default 1
+        dbname Value
+        dbclass Value
+        summary {The value that the button puts in the variable.}
+        description {A click sets the variable to this value. The button has the flag `selected` while the variable has this value. Each button of a group needs its own value.}
+        noerrors {Each string is a valid value.}
+        example {
+            ttk::radiobutton .trva -variable trva -value red
+            set trva red
+            .trva instate selected
+        } 1
+    }
+    option -variable {
+        value VAR
+        type {variable name}
+        default ::selectedButton
+        dbname variable
+        dbclass Variable
+        summary {The global variable that the buttons of a group share.}
+        description {
+            The button sets the variable to its `-value`, and shows whether the variable has that value. The button does not set the variable before the first click.
+        }
+        noerrors {Each name is a valid variable name.}
+        example {
+            ttk::radiobutton .trvb
+            .trvb cget -variable
+        } ::selectedButton
+        example {
+            ttk::radiobutton .trvb2 -variable trvb -value a
+            ttk::radiobutton .trvb3 -variable trvb -value b
+            set trvb b
+            list [.trvb2 state] [.trvb3 state]
+        } {{} selected}
+    }
+    option -width {
+        value CHARS
+        type integer
+        default {}
+        dbname width
+        dbclass Width
+        summary {The width of the text area in average characters of the font.}
+        description {
+            A positive value sets the width of the text area. A negative value sets a minimum width, and a longer text makes the widget wider. An empty value makes the widget as wide as its content.
+        }
+        noerrors {ztk stores each value at `configure`, as Tk 8.6.16 does.}
+        example {
+            ttk::radiobutton .trwi -text Hi
+            ttk::radiobutton .trwi10 -text Hi -width 10
+            expr {[winfo reqwidth .trwi10] > [winfo reqwidth .trwi]}
+        } 1
+    }
+
+    subcommand invoke {
+        synopsis {PATHNAME invoke}
+        summary {Selects the button, as a click does, and runs its command.}
+        description {
+            Sets the variable to the `-value` of the button, then runs `-command` at the global level and gives its result. A button with the state flag `disabled` makes no change, runs no script, and gives an empty string.
+        }
+        returns {The result of the `-command` script, or an empty string.}
+        see {{ttk::radiobutton configure}}
+        example {
+            ttk::radiobutton .triv -variable triv -value x
+            .triv invoke
+            list $triv [.triv state]
+        } {x selected}
+        example {
+            ttk::radiobutton .triv2 -variable triv2 -value x -state disabled
+            .triv2 invoke
+            info exists triv2
+        } 0
+        error {ttk::radiobutton .triv3; .triv3 invoke x} {wrong # args: should be ".triv3 invoke"} NONE
+    }
+    subcommand state {
+        synopsis {PATHNAME state ?STATESPEC?}
+        summary {Gives the state flags of the widget, or turns flags on and off.}
+        description {
+            With no argument, gives the list of the flags that are on. The flags are `active`, `disabled`, `focus`, `pressed`, `selected`, `background`, `alternate`, `invalid`, `readonly`, `hover`, and the user flags `user1` to `user6`.
+
+            STATESPEC is a list of flags. A flag turns on, and a flag with a `!` before it turns off. The result is a spec that undoes the change: the flags that changed, each with the opposite form. A script can give that result to `state` to restore the old flags.
+        }
+        returns {The flags that are on, or a spec that undoes the change.}
+        see {{ttk::radiobutton instate}}
+        example {
+            ttk::radiobutton .trsx
+            .trsx state {disabled}
+        } !disabled
+        example {
+            ttk::radiobutton .trsx2
+            .trsx2 state {disabled invalid}
+            .trsx2 instate {disabled invalid}
+        } 1
+        example {
+            ttk::radiobutton .trsx3
+            set undo [.trsx3 state readonly]
+            .trsx3 state $undo
+            .trsx3 instate readonly
+        } 0
+        error {ttk::radiobutton .trsx4; .trsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::radiobutton .trsx5; .trsx5 state a b} {wrong # args: should be ".trsx5 state state-spec"} NONE
+    }
+    subcommand instate {
+        synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
+        summary {Tests the state flags of the widget, and runs a script when they match.}
+        description {
+            STATESPEC is a list of flags, each with an optional `!` before it. The spec matches when each plain flag is on and each flag with `!` is off. With no SCRIPT, gives 1 for a match and 0 for no match. With SCRIPT, runs it at the global level on a match and gives its result, else gives an empty string.
+        }
+        returns {1 or 0, or the result of SCRIPT.}
+        see {{ttk::radiobutton state}}
+        example {
+            ttk::radiobutton .tris
+            .tris state disabled
+            list [.tris instate disabled] [.tris instate !disabled]
+        } {1 0}
+        example {
+            ttk::radiobutton .tris2
+            .tris2 instate !disabled {list ok}
+        } ok
+        error {ttk::radiobutton .tris3; .tris3 instate} {wrong # args: should be ".tris3 instate state-spec ?script?"} NONE
+        error {ttk::radiobutton .tris4; .tris4 instate bogus} {Invalid state name bogus} NONE
+    }
+    subcommand identify {
+        synopsis {PATHNAME identify ?element? X Y}
+        summary {Gives the name of the element of the widget at a point.}
+        description {
+            X and Y are pixels from the top left corner of the widget. The result is the name of the element at that point, such as `label`. A point outside the widget, or a widget that is not on the screen, gives an empty string. The word `element` before X and Y gives the same result.
+        }
+        returns {The name of an element, or an empty string.}
+        see {{ttk::radiobutton state}}
+        example {
+            ttk::radiobutton .trid
+            .trid identify 5 5
+        } {} -note {The widget is not on the screen yet.}
+        error {ttk::radiobutton .trid2; .trid2 identify foo 1 1} {bad option "foo": must be element} NONE
+        error {ttk::radiobutton .trid3; .trid3 identify 1} {wrong # args: should be ".trid3 identify ?what? x y"} NONE
+    }
+    subcommand cget {
+        synopsis {PATHNAME cget OPTION}
+        summary {Gives the value of an option of the widget.}
+        description {
+            Gives the value of OPTION. With no value from the script, the value is the default of the option. The option needs its full name.
+        }
+        returns {The value of the option.}
+        see {{ttk::radiobutton configure}}
+        example {
+            ttk::radiobutton .trcg -cursor hand2
+            .trcg cget -cursor
+        } hand2
+        error {ttk::radiobutton .trcg3; .trcg3 cget -bogus} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
+        error {ttk::radiobutton .trcg4; .trcg4 cget} {wrong # args: should be ".trcg4 cget option"} {TCL WRONGARGS}
+    }
+    subcommand configure {
+        synopsis {PATHNAME configure}
+        synopsis {PATHNAME configure OPTION}
+        synopsis {PATHNAME configure OPTION VALUE ?OPTION VALUE ...?}
+        summary {Gives or sets the options of the widget.}
+        description {
+            With no argument, gives a list with an entry for each option. With one OPTION, gives its entry: the option, its database name, its database class, the default, and the value.
+
+            With pairs of options and values, sets each option in order and gives an empty string. A bad value stops at that option with an error.
+        }
+        returns {An entry, a list of entries, or an empty string.}
+        see {{ttk::radiobutton cget}}
+        example {
+            ttk::radiobutton .trcf -cursor hand2
+            .trcf configure -cursor
+        } {-cursor cursor Cursor {} hand2}
+        example {
+            ttk::radiobutton .trcf3
+            llength [.trcf3 configure]
+        } 15
+        error {ttk::radiobutton .trcf4; .trcf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
+        error {ttk::radiobutton .trcf5; .trcf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
+    }
+}
