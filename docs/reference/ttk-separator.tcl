@@ -70,6 +70,7 @@ command ttk::separator {
         } hand2
     }
     option -orient {
+        look {horizontal vertical}
         value ORIENT
         type orientation
         default horizontal
