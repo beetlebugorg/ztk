@@ -25,5 +25,15 @@ if git ls-files | tr '[:upper:]' '[:lower:]' | sed -E "s#$allowed##g" | grep -iE
     echo "error: a file name has an AI model or vendor" >&2
     rc=1
 fi
-[ "$rc" -eq 0 ] && echo "check-repo: no local path and no restricted name"
+# The version is the same in three places: build.zig.zon, the newest
+# entry of CHANGELOG.md, and the home page. A release builds from the
+# first one, so a stale value there stops the release after its tag.
+zon=$(sed -n 's/^    \.version = "\(.*\)",$/\1/p' build.zig.zon | head -1)
+log=$(sed -n 's/^## v\([0-9][^ ]*\).*/\1/p' CHANGELOG.md | head -1)
+home=$(sed -n 's/.*<p class="facts">\([0-9][^ ]*\) .*/\1/p' docs/site/index.html | head -1)
+if [ -z "$zon" ] || [ "$zon" != "$log" ] || [ "$zon" != "$home" ]; then
+    echo "error: the versions differ: build.zig.zon \"$zon\", CHANGELOG.md \"$log\", the home page \"$home\"" >&2
+    rc=1
+fi
+[ "$rc" -eq 0 ] && echo "check-repo: no local path, no restricted name, and one version ($zon)"
 exit "$rc"
