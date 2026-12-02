@@ -22,7 +22,10 @@ test "scrollbar: options and the messages of wish" {
     try t.expectEqualStrings("-elementborderwidth elementBorderWidth BorderWidth -1 -1", try h.eval(".s configure -elementborderwidth"));
     try t.expectEqualStrings("-highlightthickness highlightThickness HighlightThickness 0 0", try h.eval(".s configure -highlightthickness"));
     try t.expectEqualStrings("0.0 1.0", try h.eval(".s get"));
-    try t.expectEqualStrings("13 4", try h.eval("update; list [winfo reqwidth .s] [winfo reqheight .s]"));
+    // Three times the width along -orient, as Tk requests (#775).
+    try t.expectEqualStrings("13 39", try h.eval("update; list [winfo reqwidth .s] [winfo reqheight .s]"));
+    try t.expectEqualStrings("39 13", try h.eval("scrollbar .sh -orient horizontal; update; list [winfo reqwidth .sh] [winfo reqheight .sh]"));
+    try t.expectEqualStrings("13 39 39 13", try h.eval("ttk::scrollbar .tv; ttk::scrollbar .th -orient horizontal; update; list [winfo reqwidth .tv] [winfo reqheight .tv] [winfo reqwidth .th] [winfo reqheight .th]"));
     const cases = [_][2][]const u8{
         .{ ".s bogus", "bad option \"bogus\": must be activate, cget, configure, delta, fraction, get, identify, or set" },
         .{ ".s set 1", "wrong # args: should be \".s set firstFraction lastFraction\" or \".s set totalUnits windowUnits firstUnit lastUnit\"" },
