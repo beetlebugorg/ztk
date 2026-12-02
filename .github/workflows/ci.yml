@@ -495,6 +495,9 @@ jobs:
       - name: The rest of the frame loop of the web build
         if: hashFiles('tests/web-next.mjs') != ''
         run: node tests/web-next.mjs zig-out/web/ztk.wasm
+      - name: The time command of the web build
+        if: hashFiles('tests/web-time.mjs') != ''
+        run: node tests/web-time.mjs zig-out/web/ztk.wasm
 
   famous-apps:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real

@@ -104,6 +104,9 @@ await mount(document.getElementById("status"), {
 ```
 
 `tests/web-bundle.sh` checks that an app of a bundle draws the same frame as the same script through `mount`.
+## Measure a script
+
+`time SCRIPT ?COUNT?` gives the mean time of an iteration, as in Tcl, on the clock of the page (`performance.now()`), so its precision is that of the browser: often 0.1 ms, or 5 microseconds on a page that is isolated from other origins. The web build has no `clock` command, since the page gives the module no date. `ztk::clock get` gives the time of the frame in milliseconds.
 
 ## The size of the build
 
