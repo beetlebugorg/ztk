@@ -30,6 +30,9 @@
 # names of the failed tests. Only a failed site build stops it, because
 # the other tests need the site.
 # Use: tests/site.sh      (after: zig build wasm)
+# A failed poster prints the box of the pixels that differ, and with
+# ZTK_SITE_KEEP=DIR the script keeps the live picture and a map of those
+# pixels in DIR.
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -69,8 +72,8 @@ for scheme in light dark; do
         "http://127.0.0.1:$port/index.html?livetest&livescale=2" --use-angle=swiftshader --enable-unsafe-swiftshader $flag \
         > "$work/$scheme.json"
     "$py" - "$work/$scheme.json" "$root/docs/site/shots" "$scheme" <<'PY' || failed_test "posters-$scheme"
-import json, sys, base64, io
-from PIL import Image
+import json, os, sys, base64, io
+from PIL import Image, ImageChops
 r = json.load(open(sys.argv[1]))
 shots, scheme = sys.argv[2], sys.argv[3]
 fail = 0
@@ -87,15 +90,28 @@ for item in live:
         print(f"FAIL ({scheme}): {name}: the size {web.size} is not the poster size {ref.size}"); fail = 1; continue
     a, b = web.load(), ref.load()
     bad = worst = 0
+    box = [web.size[0], web.size[1], -1, -1]
     for y in range(web.size[1]):
         for x in range(web.size[0]):
             d = max(abs(p - q) for p, q in zip(a[x, y], b[x, y]))
             worst = max(worst, d)
-            bad += d > 2
+            if d > 2:
+                bad += 1
+                box = [min(box[0], x), min(box[1], y), max(box[2], x), max(box[3], y)]
     share = bad / (web.size[0] * web.size[1])
     ok = share <= 0.005
     fail |= not ok
-    print(("ok" if ok else "FAIL") + f" ({scheme}): {name} is live and equals its poster: {share*100:.3f} % of the pixels differ by more than 2 levels, worst {worst}")
+    # The box of the pixels that differ, in the pixels of the window (the
+    # poster is at scale 2), says which part of the window changed.
+    where = f", in the box {box[0] // 2},{box[1] // 2} to {box[2] // 2},{box[3] // 2} of the window" if bad else ""
+    print(("ok" if ok else "FAIL") + f" ({scheme}): {name} is live and equals its poster: {share*100:.3f} % of the pixels differ by more than 2 levels, worst {worst}{where}")
+    # ZTK_SITE_KEEP=DIR keeps the live picture and a map of the pixels
+    # that differ (white) of each failed card.
+    keep = os.environ.get("ZTK_SITE_KEEP")
+    if keep and not ok:
+        os.makedirs(keep, exist_ok=True)
+        web.save(f"{keep}/{name}-{scheme}-live.png")
+        Image.eval(ImageChops.difference(web, ref).convert("L"), lambda v: 255 if v > 2 else 0).save(f"{keep}/{name}-{scheme}-diff.png")
 c = r.get("checks", {})
 for key, want in (("count", "1"), ("name", None), ("notify", "1"), ("sheet", "500 =B2*2 1000")):
     got = c.get(key)
