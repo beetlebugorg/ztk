@@ -179,7 +179,9 @@ proc ::tk::unsupported::ExposePrivateCommand {args} {}
 # scaling and windowingsystem, and it gives the message for a bad name.
 namespace eval ::ztk::priv {
     variable tkstate
-    array set tkstate {appname ztk useinputmethods 0}
+    # The name of the app starts as the name of ".": the name of the
+    # script, as in wish.
+    array set tkstate [list appname [winfo name .] useinputmethods 0]
     variable busy {}
     variable fontchooser
     array set fontchooser {-parent . -title {} -font {} -command {} -visible 0}
