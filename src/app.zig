@@ -1608,3 +1608,22 @@ pub const App = struct {
         }
     }
 };
+
+/// The name of the app of the script `path`, as wish gives it: the last
+/// name of the path, and on Windows that name with no extension. With no
+/// script, `ztk`. It is `tk appname` and the title of a window with no
+/// `wm title`.
+pub fn nameOf(path: []const u8) []const u8 {
+    const tail = std.fs.path.basename(path);
+    if (tail.len == 0) return "ztk";
+    if (@import("builtin").os.tag != .windows) return tail;
+    const stem = tail[0 .. tail.len - std.fs.path.extension(tail).len];
+    return if (stem.len == 0) tail else stem;
+}
+
+test "app: nameOf gives the name of an app of wish" {
+    try std.testing.expectEqualStrings("ztk", nameOf(""));
+    const want = if (@import("builtin").os.tag == .windows) "titlecheck" else "titlecheck.tcl";
+    try std.testing.expectEqualStrings(want, nameOf("/tmp/titlecheck.tcl"));
+    try std.testing.expectEqualStrings("tool", nameOf("bin/tool"));
+}

@@ -79,7 +79,8 @@ fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
 /// Makes the window and the render thread of a toplevel other than ".".
 fn init(w: *widget.Widget) anyerror!void {
     const app = w.app;
-    const win = try app.platform.createWindow(.{ .size = .{ .w = 200, .h = 200 }, .dark = app.env.dark });
+    // The title of a toplevel with no `wm title` is its name, as in wish.
+    const win = try app.platform.createWindow(.{ .size = .{ .w = 200, .h = 200 }, .dark = app.env.dark, .title = w.name() });
     errdefer app.platform.destroyWindow(win);
     win.user = w;
     if (app.window) |main| win.scale = main.scale;

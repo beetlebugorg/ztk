@@ -114,7 +114,9 @@ pub fn register(app: *App) !void {
     try it.register("tk", wm.cmdTk);
     app.root = try widget.makeNode(app, &toplevel.root_class, ".", null);
     try toplevel.register(app);
-    const win = try app.platform.createWindow(.{ .dark = app.env.dark });
+    // The title of a window with no `wm title` is the name of the app, as
+    // in wish.
+    const win = try app.platform.createWindow(.{ .dark = app.env.dark, .title = app.app_name });
     win.user = app.root;
     app.window = win;
     app.root.?.data = win;
