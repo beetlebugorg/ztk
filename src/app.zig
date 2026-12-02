@@ -981,6 +981,14 @@ pub const App = struct {
         const dmark = fr.drags.items.len;
         const rmark = fr.drag_rects.items.len;
         defer stage.set(app, stage.ctx, null);
+        // Each set keeps the quads outside the clip, so quad k is the same
+        // glyph in each set. With the culling, text that moves under its
+        // clip, such as the text of a scrolled entry, kept other glyphs in
+        // each set with the same count, and the animation drew the glyph
+        // images of one set at the places of another.
+        const cull = b.cull;
+        b.cull = false;
+        defer b.cull = cull;
         var count: ?usize = null;
         var k: usize = 0;
         while (k < sets) : (k += 1) {

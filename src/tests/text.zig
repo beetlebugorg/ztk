@@ -1227,3 +1227,38 @@ test "shape: the ligatures of a color face make an emoji sequence one glyph" {
         try t.expectApproxEqAbs(@as(f32, @floatFromInt(c.ids.len * 16)), run.end_x, 0.01);
     }
 }
+
+test "text: with no culling, a run under a clip gives the same glyphs at each offset" {
+    var s: Setup = undefined;
+    try s.init();
+    defer s.deinit();
+    s.scene.width = 120;
+    s.scene.height = 40;
+    var b = scene_mod.Builder.init(t.allocator, &s.scene, 1);
+    // The text moves under a narrow clip, as the text of a scrolled entry
+    // does between the sets of an animation.
+    b.pushClip(.{ .x = 10, .y = 0, .w = 40, .h = 40 });
+    const desc: font_mod.FontDesc = .{ .family = "Inter", .size = 14 };
+    const black: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
+    const Set = struct { n: usize, uvs: [64][4]f32 = undefined };
+    var sets: [2][2]Set = undefined;
+    for ([_]bool{ true, false }, 0..) |cull, ci| {
+        b.cull = cull;
+        for ([_]i32{ 0, -60 }, 0..) |x, xi| {
+            const first = s.scene.quads.items.len;
+            try s.line(&b, desc, 1, "the scrollbar under it moves", x, 20, black);
+            const got = s.scene.quads.items[first..];
+            var set: Set = .{ .n = got.len };
+            for (got, 0..) |q, k| set.uvs[k] = q.uv;
+            sets[ci][xi] = set;
+        }
+    }
+    // With culling, each offset keeps other glyphs.
+    try t.expect(sets[0][0].n != sets[0][1].n or !std.mem.eql(u8, std.mem.sliceAsBytes(sets[0][0].uvs[0..sets[0][0].n]), std.mem.sliceAsBytes(sets[0][1].uvs[0..sets[0][1].n])));
+    // With no culling, quad k is the same glyph at each offset.
+    try t.expectEqual(sets[1][0].n, sets[1][1].n);
+    for (0..sets[1][0].n) |k| {
+        try t.expectEqual(sets[1][0].uvs[k][2], sets[1][1].uvs[k][2]);
+        try t.expectEqual(sets[1][0].uvs[k][3], sets[1][1].uvs[k][3]);
+    }
+}
