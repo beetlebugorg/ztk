@@ -73,6 +73,9 @@ await s("Page.addScriptToEvaluateOnNewDocument", { source: `
   window.__shifts = [];
   window.__loads = [];
   window.__live = {};
+  // The end of the parse of the page, on the clock of the screencast.
+  window.__parsed = 0;
+  document.addEventListener("DOMContentLoaded", () => { window.__parsed = Date.now() / 1000; });
   new MutationObserver((rs) => {
     for (const r of rs) if (r.target.dataset && r.target.dataset.live === "1" && !window.__live[r.target.id]) window.__live[r.target.id] = Date.now() / 1000;
   }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-live"] });
@@ -141,6 +144,6 @@ const facts = await s("Runtime.evaluate", { returnByValue: true, expression: `((
   }
   const demos = [...document.querySelectorAll(".live-demo")].filter((f) => { const r = f.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })
     .map((f) => ({ id: f.id, live: f.dataset.live || "", error: f.querySelector(".ld-err").hidden ? "" : f.querySelector(".ld-err").textContent.split("\\n")[0] }));
-  return { boxes, demos, shifts: window.__shifts, loads: window.__loads, theme: document.documentElement.dataset.theme || "auto" };
+  return { boxes, demos, shifts: window.__shifts, loads: window.__loads, parsed: window.__parsed, theme: document.documentElement.dataset.theme || "auto" };
 })()` });
 finish(JSON.stringify({ url, scheme, theme, frames, final: shot.result.data, ...facts.result.result.value }));

@@ -6,7 +6,10 @@
 # the final one, is a flicker that a person sees. A live demo has the same
 # rule with its poster in place of the final frame, until its canvas runs.
 # Two frames are equal when at most 1 % of the pixels differ by more than
-# 24 levels in a channel.
+# 24 levels in a channel. The frames before the end of the parse of the
+# page do not count for a box: on a slow network the page draws the part
+# of the HTML that has come, and the box of a picture can hold the edge of
+# its card for a frame. The layout shift counts those frames too.
 # Use: python3 tests/flicker.py FILE.json NAME
 # Exit status: 0 pass, 1 fail.
 import base64, io, json, sys
@@ -50,6 +53,7 @@ if shift > 0:
 final = png(r["final"])
 frames = [png(f["png"]) for f in r["frames"]]
 times = [f["t"] for f in r["frames"]]
+parsed = r.get("parsed") or 0
 
 
 def check(area, frames, final):
@@ -90,7 +94,7 @@ def why(box, area, k):
 for box in r["boxes"]:
     x, y = round(box["x"]), round(box["y"])
     area = (x, y, x + round(box["w"]), y + round(box["h"]))
-    seq = [(k, f) for k, f in enumerate(frames) if f.size == final.size]
+    seq = [(k, f) for k, f in enumerate(frames) if f.size == final.size and times[k] >= parsed]
     if box["kind"].startswith("demo"):
         # A live demo: before it goes live, each frame is empty or the
         # poster (the last frame before it went live); in the first 0.3 s
