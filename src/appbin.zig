@@ -25,6 +25,10 @@ const TclVersion = ztcl.interp.TclVersion;
 
 pub const File = struct { name: []const u8, data: []const u8 };
 
+/// The name of the payload of the app in the bundle slot of a ztk.wasm
+/// (`ztk bundle --target wasm`, src/web.zig).
+pub const wasm_entry = "ztk-app.zip";
+
 pub const Error = error{ NoFiles, Duplicate, BadName, BadCapability } || ztcl.zipwrite.Error;
 
 /// True for a name of the app that stays in the app: relative, with no

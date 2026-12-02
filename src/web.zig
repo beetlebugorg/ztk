@@ -373,7 +373,10 @@ export fn ztk_a11y_ptr() [*]const u8 {
 var files: std.StringHashMapUnmanaged([]u8) = .empty;
 
 fn virtualFile(name: []const u8) ?[]const u8 {
-    return files.get(name);
+    if (files.get(name)) |f| return f;
+    // A style sheet of the app of a bundle, such as app.css.
+    if (bundle_mounted) return bundleRead(name) catch null;
+    return null;
 }
 
 /// Gives the module a file, for example "gallery.css", that `ztk::style load` reads.
@@ -570,4 +573,135 @@ export fn ztk_build_reset() void {
     build_files = .empty;
     build_out = "";
     _ = build_arena.reset(.free_all);
+}
+
+// One wasm file with the app inside (`ztk bundle --target wasm`). The
+// bundle slot has the form of ztcl (`ztcl.wasmbundle`): the patch of the
+// bundle writes the address and the length of a payload of the form
+// ZTB1 into the last two words. The payload has one file entry,
+// `appbin.wasm_entry`: the zip and the manifest of the app, as in a program
+// of `ztk bundle` (`appbin.zig`). `ztk_bundle_mount` mounts it at
+// `//zipfs:/app`, turns on the capabilities of its manifest, and gives
+// the path of the main script, which the page sources after its prefix
+// script (web/ztk.js).
+
+/// The slot of a bundle. See `ztcl.wasmbundle`.
+export var ztcl_bundle_slot: [4]u32 = ztcl.wasmbundle.slot_words;
+
+
+/// The zip of the app in the bundle, or null with no bundle.
+fn bundleZip() ?[]const u8 {
+    const slot: *volatile [4]u32 = &ztcl_bundle_slot;
+    const ptr = slot[2];
+    if (ptr == 0xffffffff) return null;
+    const bytes = @as([*]const u8, @ptrFromInt(ptr))[0..slot[3]];
+    var r: ztcl.wasmbundle.Reader = .init(bytes);
+    while (r.next()) |e| {
+        if (e.kind == .file and std.mem.eql(u8, e.name, appbin.wasm_entry)) return e.data;
+    }
+    return null;
+}
+
+/// 1 when the module has the app of a bundle, else 0.
+export fn ztk_bundle_has() i32 {
+    return @intFromBool(bundleZip() != null);
+}
+
+/// Mounts the app of the bundle and turns on the capabilities of its
+/// manifest. Gives 0 with the path of the main script in `ztk_result`,
+/// or 1 with the error text.
+export fn ztk_bundle_mount() i32 {
+    result_buf.clearRetainingCapacity();
+    const zip = bundleZip() orelse {
+        result_buf.appendSlice(gpa, "the module has no app") catch {};
+        return 1;
+    };
+    if (!ready) return 1;
+    const a = it.alloc();
+    const m = appbin.mount(&it, a, zip) catch |e| {
+        result_buf.appendSlice(gpa, @errorName(e)) catch {};
+        return 1;
+    };
+    it.allow(m.allow) catch |e| {
+        result_buf.appendSlice(gpa, @errorName(e)) catch {};
+        return 1;
+    };
+    // The web build has no file commands: `source` reads the files of
+    // the app from the mount, and `file` has the path forms and the
+    // tests of a file of the app.
+    if (it.findCommand("source") == null) it.register("source", cmdBundleSource) catch return 1;
+    if (it.findCommand("file") == null) it.register("file", cmdBundleFile) catch return 1;
+    bundle_mounted = true;
+    result_buf.appendSlice(gpa, m.main) catch return 1;
+    return 0;
+}
+
+var bundle_mounted = false;
+const app_dir = "//zipfs:/app/";
+
+/// The bytes of the file `name` of the app: a path of the mount, or a
+/// name relative to the folder of the app.
+fn bundleRead(name: []const u8) ztcl.Error![]const u8 {
+    const path = if (ztcl.vfs.isOurs(name)) name else try std.mem.concat(it.alloc(), u8, &.{ app_dir, name });
+    const hit = (try ztcl.vfs.find(&it, path)) orelse
+        return it.failCode("POSIX ENOENT {no such file or directory}", "couldn't read file \"{s}\": no such file or directory", .{name});
+    return ztcl.vfs.read(&it, hit, "read", path);
+}
+
+/// `source ?-encoding NAME? PATH` for the app of a bundle: the files of
+/// the app only. `info script` gives the path while the file runs.
+fn cmdBundleSource(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const usage = "source ?-encoding name? fileName";
+    const name = switch (argv.len) {
+        2 => try i.str(argv[1]),
+        4 => if (std.mem.eql(u8, try i.str(argv[1]), "-encoding")) try i.str(argv[3]) else return i.wrongArgs(usage),
+        else => return i.wrongArgs(usage),
+    };
+    const text = try bundleRead(name);
+    const path = if (ztcl.vfs.isOurs(name)) name else try std.mem.concat(i.alloc(), u8, &.{ app_dir, name });
+    const saved = i.script_name;
+    i.script_name = path;
+    defer i.script_name = saved;
+    return i.eval(text);
+}
+
+/// `file` for the app of a bundle: `dirname`, `tail`, `join`, `split`,
+/// `extension`, `rootname`, and `exists` and `isfile` on the files of
+/// the app. The paths use `/` only.
+fn cmdBundleFile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const path = std.fs.path;
+    const usage = "file subcommand ?arg ...?";
+    if (argv.len < 3) return i.wrongArgs(usage);
+    const sub = try i.str(argv[1]);
+    const a = i.alloc();
+    const p = try i.str(argv[2]);
+    if (std.mem.eql(u8, sub, "join")) {
+        var out: []const u8 = "";
+        for (argv[2..]) |v| {
+            const part = try i.str(v);
+            out = if (out.len == 0 or (part.len > 0 and (part[0] == '/' or ztcl.vfs.isOurs(part)))) part else try std.mem.concat(a, u8, &.{ std.mem.trimEnd(u8, out, "/"), "/", part });
+        }
+        return .{ .str = out };
+    }
+    if (argv.len != 3) return i.wrongArgs(usage);
+    if (std.mem.eql(u8, sub, "dirname")) {
+        const d = path.dirnamePosix(p) orelse return .{ .str = if (p.len > 0 and p[0] == '/') "/" else "." };
+        // The folder of //zipfs:/app/x is //zipfs:/app.
+        return .{ .str = if (std.mem.eql(u8, d, "//zipfs:")) "//zipfs:/" else d };
+    }
+    if (std.mem.eql(u8, sub, "tail")) return .{ .str = path.basenamePosix(p) };
+    if (std.mem.eql(u8, sub, "extension")) return .{ .str = path.extension(path.basenamePosix(p)) };
+    if (std.mem.eql(u8, sub, "rootname")) return .{ .str = p[0 .. p.len - path.extension(path.basenamePosix(p)).len] };
+    if (std.mem.eql(u8, sub, "split")) {
+        var parts: std.ArrayList(ztcl.Value) = .empty;
+        var itp = std.mem.tokenizeScalar(u8, p, '/');
+        if (p.len > 0 and p[0] == '/') try parts.append(a, .{ .str = "/" });
+        while (itp.next()) |x| try parts.append(a, .{ .str = x });
+        return ztcl.value.wrapList(a, parts.items);
+    }
+    if (std.mem.eql(u8, sub, "exists") or std.mem.eql(u8, sub, "isfile")) {
+        _ = bundleRead(p) catch return .{ .int = 0 };
+        return .{ .int = 1 };
+    }
+    return i.fail("bad option \"{s}\": in an app of the web, file has dirname, exists, extension, isfile, join, rootname, split, and tail", .{sub});
 }

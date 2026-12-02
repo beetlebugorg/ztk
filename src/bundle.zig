@@ -51,7 +51,8 @@ pub const usage =
     \\                    one program file with the app in it
     \\  --target T        the target of one program file: x86_64-linux, aarch64-linux,
     \\                    x86_64-macos, aarch64-macos, x86_64-windows
-    \\                    (default: this computer)
+    \\                    (default: this computer), or wasm: one ztk.wasm for the
+    \\                    web with the app inside (-o app.wasm)
     \\  --name NAME        the name of the app (default: the name of -o)
     \\  --id ID            the bundle identifier (default: org.ztk.NAME)
     \\  --version V        the version (default: 1.0)
@@ -730,6 +731,10 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     }
     if ((ios_plist != null or ios_privacy != null) and !(if (target) |tg| isIosTarget(tg) else false))
         return usageError(err, "ztk bundle: --ios-plist and --ios-privacy are for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
+    if (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false) {
+        if (strip.on) return usageError(err, "ztk bundle: --strip has no wasm target yet\n", .{});
+        return wasmBundle(io, a, err, out_path, runner, allow, tcl, files.items);
+    }
     const is_app = std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app");
     if (!is_app) {
         const tg = target orelse ztcl.buildnative.hostTarget();
@@ -1448,4 +1453,42 @@ test "bundle: each file keeps its path relative to the main script" {
 
 test {
     _ = machosign;
+}
+
+/// `ztk bundle --target wasm -o app.wasm main.tcl [files]`: a copy of the
+/// ztk web build (`ztk.wasm`) with the app in its bundle slot. The
+/// payload of the slot (the form of `ztcl.wasmbundle`) has one file, the
+/// zip and the manifest of the app as in a program of `ztk bundle`; the
+/// page mounts it at `//zipfs:/app` (src/web.zig, web/ztk.js). The base
+/// is `--runner`, or `../web/ztk.wasm` next to this program, as `zig
+/// build wasm` writes it.
+fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, paths: []const []const u8) !u8 {
+    const wb = ztcl.wasmbundle;
+    const base_path = runner orelse blk: {
+        const exe = try std.process.executablePathAlloc(io, a);
+        const dir = std.fs.path.dirname(std.fs.path.dirname(exe) orelse ".") orelse ".";
+        break :blk try std.fs.path.join(a, &.{ dir, "web", "ztk.wasm" });
+    };
+    const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
+        try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of `zig build wasm` with --runner\n", .{ base_path, @errorName(e) });
+        return 1;
+    };
+    const files = try collect(io, a, paths);
+    const zip = appbin.payloadFor(a, files, allow, null, tcl) catch |e| {
+        try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
+        return 1;
+    };
+    const payload = try wb.encode(a, &.{.{ .kind = .file, .name = appbin.wasm_entry, .data = zip }});
+    const module = wb.patch(a, base, payload) catch |e| {
+        try err.print("ztk bundle: {s}: {s}\n", .{ base_path, switch (e) {
+            error.NotWasm, error.BadModule => "not a ztk.wasm module",
+            error.NoSlot => "no bundle slot: use the ztk.wasm of `zig build wasm` of this version of ztk",
+            error.AlreadyBundle => "the module is a bundle already",
+            error.TooLarge => "the bundle is too large",
+            error.OutOfMemory => "out of memory",
+        } });
+        return 1;
+    };
+    try Io.Dir.cwd().writeFile(io, .{ .sub_path = out_path, .data = module });
+    return 0;
 }

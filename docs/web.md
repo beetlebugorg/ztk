@@ -78,6 +78,29 @@ The backing store of the canvas is the scene in device pixels, and the CSS size 
 
 `tests/web.sh` compares the WebGPU, WebGL 2, and 2D canvas images with the CPU image of the same script.
 
+## One file with the app inside
+
+`ztk bundle --target wasm` writes a copy of `ztk.wasm` with the app inside, so a page ships one file and no Tcl source:
+
+```sh
+zig build wasm
+ztk bundle --target wasm --runner zig-out/web/ztk.wasm -o app.wasm main.tcl lib/data.tcl app.css
+```
+
+The first file is the main script. With no `--runner`, ztk uses `../web/ztk.wasm` next to the `ztk` program, where `zig build wasm` writes it. The files of the app are at `//zipfs:/app/`, read-only, so `source lib/data.tcl`, `[file dirname [info script]]`, and `ztk::style load app.css` find them. The web build has no file system: `file` has the path forms (`dirname`, `tail`, `join`, `split`, `extension`, `rootname`) and `exists` and `isfile` for the files of the app, and `source` reads only the files of the app.
+
+`mount` starts the app when the module has one. The option `script` then runs first, so a page can give the app its data:
+
+```js
+import { mount } from "./ztk.js";
+await mount(document.getElementById("status"), {
+  wasm: "app.wasm",
+  script: `set ::rows {${rows}}`,
+});
+```
+
+`tests/web-bundle.sh` checks that an app of a bundle draws the same frame as the same script through `mount`.
+
 ## The size of the build
 
 `ztk.wasm` builds in ReleaseFast: 3.0 MB, or 1.0 MB with `gzip -9`. A ReleaseSmall build is 2.2 MB, or 0.82 MB with gzip. In Node.js, the median time of a frame of the gallery at scale 2 was 5.1 ms with ReleaseFast and 6.6 ms with ReleaseSmall. The build stays in ReleaseFast for the frame time.

@@ -828,12 +828,23 @@ export async function start(firstCanvas, options = {}) {
   const snapshot = (type = "image/png") => { redraw(); return canvas.toDataURL(type); };
   // A test: the GPU device is lost, and the renderer draws on a new one.
   const loseDevice = async () => (renderer?.lose ? renderer.lose() : false);
-  return { eval: evalScript, evalAsync, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
+  // The app of a bundle (`ztk bundle --target wasm`): null for a module
+  // with no app, else the path of its main script after the mount.
+  const bundle = () => {
+    if (!ex.ztk_bundle_has || ex.ztk_bundle_has() !== 1) return null;
+    const code = ex.ztk_bundle_mount();
+    const r = result();
+    if (code !== 0) throw new Error(`ztk: the app of the bundle: ${r}`);
+    return r;
+  };
+  return { eval: evalScript, evalAsync, bundle, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
 /// gets a new canvas. Options:
-///   script    Tcl text to run, after the files.
+///   script    Tcl text to run, after the files. With a ztk.wasm that has
+///             an app inside (`ztk bundle --target wasm`), the app starts
+///             after this script, so the script can set its data.
 ///   files     { name: text } for `ztk::style load`, for example a style sheet.
 ///   theme     "auto" (the default: the color scheme of the page), "light", or "dark".
 ///   size      "auto" (the default: the size of the element at the start,
@@ -881,8 +892,16 @@ export async function mount(el, options = {}) {
     if (own) app.canvas.remove();
   };
   for (const [name, text] of Object.entries(options.files || {})) app.addFile(name, text);
-  if (options.script != null) {
-    const r = await app.evalAsync(options.script);
+  let main;
+  try {
+    main = app.bundle();
+  } catch (e) {
+    app.destroy();
+    throw e;
+  }
+  const scripts = [options.script, main != null ? `source {${main}}` : null].filter((s) => s != null);
+  for (const text of scripts) {
+    const r = await app.evalAsync(text);
     if (!r.ok) {
       app.destroy();
       const err = new Error(r.result);
