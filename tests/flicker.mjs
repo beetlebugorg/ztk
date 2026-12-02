@@ -85,7 +85,8 @@ await s("Page.addScriptToEvaluateOnNewDocument", { source: `
   } catch (e) {}
   document.addEventListener("load", (e) => {
     const t = e.target;
-    if (t && t.tagName === "IMG") window.__loads.push({ src: t.currentSrc, t: performance.now() });
+    // \`at\`: the time of the screencast (seconds since 1970).
+    if (t && t.tagName === "IMG") window.__loads.push({ src: t.currentSrc, t: performance.now(), at: Date.now() / 1000 });
   }, true);
 ` });
 

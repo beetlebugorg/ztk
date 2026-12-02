@@ -89,7 +89,8 @@ from markdown_it import MarkdownIt
 # <source> of a dark or light picture as the parser adds it, so a picture
 # loads its source of that theme first (assets/theme.js does this
 # at DOMContentLoaded); and the class "ready" on each picture when it has
-# loaded, so site.css shows a picture whole and never in parts.
+# loaded and decoded, so site.css shows a picture whole and never in
+# parts: a picture that is not decoded yet can draw tile by tile.
 THEME_HEAD = ('<script>(function(){var d=document.documentElement,t=null;d.classList.add("js");'
               'try{t=localStorage.getItem("beetlebug-theme")}catch(e){}'
               'if(t=="light"||t=="dark"){d.dataset.theme=t;'
@@ -98,7 +99,8 @@ THEME_HEAD = ('<script>(function(){var d=document.documentElement,t=null;d.class
               'n.media=/dark/.test(n.media)==(t=="dark")?"all":"not all"}})})});'
               'o.observe(d,{childList:true,subtree:true});'
               'document.addEventListener("DOMContentLoaded",function(){o.disconnect()})}'
-              'function f(e){var i=e.target;if(i.tagName=="IMG")i.classList.add("ready")}'
+              'function f(e){var i=e.target;if(i.tagName!="IMG")return;var g=function(){i.classList.add("ready")};'
+              'e.type=="load"&&i.decode?i.decode().then(g,g):g()}'
               'document.addEventListener("load",f,true);document.addEventListener("error",f,true)})()</script>')
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/beetlebugorg/ztk"
