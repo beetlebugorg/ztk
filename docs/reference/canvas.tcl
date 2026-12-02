@@ -1,0 +1,1132 @@
+# The widget reference: canvas. The format is the format of ztcl
+# (docs/dev/reference-format.md in the ztcl repository).
+
+command canvas {
+    area widgets
+    kind widget
+    since 1.0.0-beta.1
+    synopsis {canvas PATHNAME ?OPTION VALUE ...?}
+    summary {Makes a canvas: an area for shapes, text, images, and widgets that a script draws and moves.}
+    description {
+        Makes a canvas widget with the name PATHNAME and the options of the call, and makes the command PATHNAME for the widget commands below. A script draws on a canvas with items. `create` makes an item, and gives its ID, an integer that no other item of the canvas has. Later items show above earlier items, and `raise` and `lower` change the order.
+
+        The coordinates of the items are distances in the space of the canvas, with x to the right and y down. A scroll changes the part of that space in view, and `canvasx` and `canvasy` change a point of the window to a point of the canvas.
+
+        Many widget commands take a TAGORID: an item ID, a tag, or an expression of tags. A tag is a name that a script gives to items with `-tags` or `addtag`. Each item has the tag `all`, and the item under the pointer has the tag `current`. An expression joins tags with `&&`, `||`, `^`, `!`, and parentheses, such as `{box && !round}`.
+
+        The item types are `arc`, `bitmap`, `image`, `line`, `oval`, `polygon`, `rectangle`, `text`, and `window`. The `create` command lists the options of each type.
+
+        The parent of PATHNAME must exist, and PATHNAME must not. A canvas is a `Canvas` in CSS and for the option database.
+    }
+    returns {PATHNAME.}
+    difference {`postscript` gives the error `postscript is not supported in this stage`.}
+    difference {The stipple options of the items and `-offset` are stored with no effect. The `-angle` of a text item is stored, and the text renders level.}
+    difference {Items that keep the default black of Tk render with the text color of the theme, so they stay visible in the dark scheme. `itemcget` still gives `#000000`.}
+    difference {A `create` that fails uses no ID. In Tk 8.6.16 the next item gets a higher ID.}
+    difference {`find enclosed` leaves out an item that touches the edge of the area. For example, `find enclosed 0 0 55 35` does not find the polygon `0 0 10 0 5 10`, and Tk 8.6.16 finds it.}
+    difference {A tag expression has at most 256 levels of `!` and of parentheses. More give the error `too many nested levels in tag search expression`.}
+    difference {`-offset` accepts each value. Tk 8.6.16 gives the error `bad offset` for a value that is not `X,Y`, `#X,Y`, or an anchor.}
+    difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK LOOKUP CANVAS_ITEM_TYPE`, `TK VALUE PIXELS`, or `TCL WRONGARGS`.}
+    difference {`-confine`, `-insertborderwidth`, `-selectborderwidth`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
+    see {scrollbar frame {canvas create} {canvas itemconfigure} {canvas bind}}
+    example {
+        canvas .draw -width 200 -height 100
+        .draw create rectangle 10 10 60 40 -fill red -tags box
+        .draw create oval 70 10 120 60 -tags {box round}
+        .draw find withtag box
+    } {1 2}
+    example {
+        canvas .move
+        .move create line 0 0 50 50 -width 2
+        .move move 1 10 0
+        .move coords 1
+    } {10.0 0.0 60.0 50.0}
+    example {winfo class [canvas .go]} Canvas
+    error {canvas .x -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
+    error {
+        canvas .twice
+        canvas .twice
+    } {window name "twice" already exists in parent} {TK VALUE WINDOW EXISTS}
+    error {canvas .no.b} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
+    error {canvas} {wrong # args: should be "canvas pathName ?-option value ...?"} {TCL WRONGARGS}
+    option -background {
+        value COLOR
+        type color
+        default {#d9d9d9}
+        dbname background
+        dbclass Background
+        summary {The background color of the canvas.}
+        description {
+            The color behind the content. `-bg` is the same option. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`.
+        }
+        example {
+            canvas .background -background {#336699}
+            .background cget -background
+        } {#336699}
+        error {canvas .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
+    option -borderwidth {
+        value DISTANCE
+        type {screen distance}
+        default 0
+        dbname borderWidth
+        dbclass BorderWidth
+        summary {The width of the border of the canvas.}
+        description {
+            The width of the border around the canvas. `-bd` is the same option. A distance is a count of pixels, or a number with `c`, `i`, `m`, or `p` for centimeters, inches, millimeters, or points.
+        }
+        example {
+            canvas .borderwidth -borderwidth 4
+            .borderwidth cget -borderwidth
+        } 4
+        error {canvas .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+    option -closeenough {
+        value DISTANCE
+        type number
+        default 1
+        dbname closeEnough
+        dbclass CloseEnough
+        summary {How near the pointer must be to an item to be over it.}
+        description {
+            The pointer is over an item, for the `current` tag and the bindings of items, when it is at most this many pixels from the item.
+        }
+        example {
+            canvas .closeenough -closeenough 2.5
+            .closeenough cget -closeenough
+        } 2.5
+        error {canvas .closeenough2 -closeenough x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
+    }
+    option -confine {
+        value BOOLEAN
+        type boolean
+        default 1
+        dbname confine
+        dbclass Confine
+        summary {Whether the view stays inside the scroll region.}
+        description {
+            In Tk, a true value keeps the view of `xview` and `yview` inside `-scrollregion`. ztk stores the value with no effect.
+        }
+        example {
+            canvas .confine -confine 0
+            .confine cget -confine
+        } 0
+        error {canvas .confine2 -confine maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
+    }
+    option -cursor {
+        value CURSOR
+        type {cursor name}
+        default {}
+        dbname cursor
+        dbclass Cursor
+        summary {The shape of the pointer over the canvas.}
+        description {
+            A cursor name of Tk, such as `hand2` or `xterm`. A value that starts with `@` names a file. An empty value uses the cursor of the parent.
+        }
+        example {
+            canvas .cursor -cursor hand2
+            .cursor cget -cursor
+        } hand2
+        error {canvas .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
+    }
+    option -height {
+        value DISTANCE
+        type {screen distance}
+        default 7c
+        dbname height
+        dbclass Height
+        summary {The height that the canvas asks for.}
+        description {
+            The height of the area of the items, with no border. The default is 7 centimeters.
+        }
+        example {
+            canvas .height -height 4
+            .height cget -height
+        } 4
+        error {canvas .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+    option -highlightbackground {
+        value COLOR
+        type color
+        default {#d9d9d9}
+        dbname highlightBackground
+        dbclass HighlightBackground
+        summary {The color of the focus ring while the canvas has no focus, in the look of Tk on X11.}
+        description {
+            The color of the highlight ring of `-highlightthickness` while the canvas does not have the focus. ztk stores the value with no effect.
+        }
+        example {
+            canvas .highlightbackground -highlightbackground {#336699}
+            .highlightbackground cget -highlightbackground
+        } {#336699}
+        error {canvas .highlightbackground2 -highlightbackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
+    option -highlightcolor {
+        value COLOR
+        type color
+        default {#000000}
+        dbname highlightColor
+        dbclass HighlightColor
+        summary {The color of the focus ring while the canvas has the focus, in the look of Tk on X11.}
+        description {
+            The color of the highlight ring of `-highlightthickness` while the canvas has the focus. ztk stores the value with no effect.
+        }
+        example {
+            canvas .highlightcolor -highlightcolor {#336699}
+            .highlightcolor cget -highlightcolor
+        } {#336699}
+        error {canvas .highlightcolor2 -highlightcolor nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
+    option -highlightthickness {
+        value DISTANCE
+        type {screen distance}
+        default 1
+        dbname highlightThickness
+        dbclass HighlightThickness
+        summary {The width of the focus ring, in the look of Tk on X11.}
+        description {
+            The width of the ring around the canvas that shows the focus. The modern theme draws the focus with the stylesheet.
+        }
+        example {
+            canvas .highlightthickness -highlightthickness 4
+            .highlightthickness cget -highlightthickness
+        } 4
+        error {canvas .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+    option -insertbackground {
+        value COLOR
+        type color
+        default {#000000}
+        dbname insertBackground
+        dbclass Foreground
+        summary {The color of the insertion cursor of a text item.}
+        description {
+            The color of the bar that marks the place of the next typed character.
+        }
+        example {
+            canvas .insertbackground -insertbackground {#336699}
+            .insertbackground cget -insertbackground
+        } {#336699}
+        error {canvas .insertbackground2 -insertbackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
+    option -insertborderwidth {
+        value DISTANCE
+        type {screen distance}
+        default 0
+        dbname insertBorderWidth
+        dbclass BorderWidth
+        summary {The width of the border of the insertion cursor.}
+        description {
+            In Tk, the insertion cursor can have a 3-D border of this width. ztk stores the value with no effect.
+        }
+        example {
+            canvas .insertborderwidth -insertborderwidth 4
+            .insertborderwidth cget -insertborderwidth
+        } 4
+        error {canvas .insertborderwidth2 -insertborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+    option -insertofftime {
+        value N
+        type integer
+        default 300
+        dbname insertOffTime
+        dbclass OffTime
+        summary {The time in milliseconds that the insertion cursor of a text item is hidden in each blink.}
+        description {
+            0 stops the blink, and the cursor stays on.
+        }
+        example {
+            canvas .insertofftime -insertofftime 5
+            .insertofftime cget -insertofftime
+        } 5
+        error {canvas .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+    }
+    option -insertontime {
+        value N
+        type integer
+        default 600
+        dbname insertOnTime
+        dbclass OnTime
+        summary {The time in milliseconds that the insertion cursor of a text item shows in each blink.}
+        description {
+            The cursor blinks only while the canvas has the focus and `-insertofftime` is more than 0.
+        }
+        example {
+            canvas .insertontime -insertontime 5
+            .insertontime cget -insertontime
+        } 5
+        error {canvas .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+    }
+    option -insertwidth {
+        value DISTANCE
+        type {screen distance}
+        default 2
+        dbname insertWidth
+        dbclass InsertWidth
+        summary {The width of the insertion cursor of a text item.}
+        description {
+            A distance is a count of pixels, or a number with `c`, `i`, `m`, or `p` for centimeters, inches, millimeters, or points.
+        }
+        example {
+            canvas .insertwidth -insertwidth 4
+            .insertwidth cget -insertwidth
+        } 4
+        error {canvas .insertwidth2 -insertwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+    option -offset {
+        value OFFSET
+        type string
+        default {0,0}
+        dbname offset
+        dbclass Offset
+        summary {The origin of the stipple patterns of the items.}
+        description {
+            In Tk, the value is `X,Y`, `#X,Y`, or an anchor such as `nw`. ztk stores the value with no effect, because it draws no stipple.
+        }
+        example {
+            canvas .offset -offset {4,4}
+            .offset cget -offset
+        } {4,4}
+        noerrors {ztk stores each value with no check. Tk 8.6.16 gives the error `bad offset` for a value of another form.}
+    }
+    option -relief {
+        value RELIEF
+        type relief
+        default flat
+        dbname relief
+        dbclass Relief
+        summary {The 3-D look of the border.}
+        description {
+            The style of the border: `raised` and `sunken` look 3-D, and `groove` and `ridge` are lines. The theme draws the border, and the CSS of the theme can give a relief its own look with `border-style`.
+        }
+        values {flat groove raised ridge solid sunken}
+        example {
+            canvas .relief -relief groove
+            .relief cget -relief
+        } groove
+        error {canvas .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+    }
+    option -scrollregion {
+        value LIST
+        type string
+        default {}
+        dbname scrollRegion
+        dbclass ScrollRegion
+        summary {The area of the canvas that the scrollbars can reach.}
+        description {
+            A list of four distances: the left, the top, the right, and the bottom of the area. `xview` and `yview` give fractions of this area. An empty value uses no scroll region.
+        }
+        example {
+            canvas .scrollregion -scrollregion {0 0 1000 800}
+            .scrollregion cget -scrollregion
+        } {0 0 1000 800}
+        error {canvas .scrollregion2 -scrollregion {1 2}} {bad scrollRegion "1 2"} {NONE}
+    }
+    option -selectbackground {
+        value COLOR
+        type color
+        default {#c3c3c3}
+        dbname selectBackground
+        dbclass Foreground
+        summary {The background color of the selected text of a text item.}
+        description {
+            The color behind the characters of the selection. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`.
+        }
+        example {
+            canvas .selectbackground -selectbackground {#336699}
+            .selectbackground cget -selectbackground
+        } {#336699}
+        error {canvas .selectbackground2 -selectbackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
+    option -selectborderwidth {
+        value DISTANCE
+        type {screen distance}
+        default 1
+        dbname selectBorderWidth
+        dbclass BorderWidth
+        summary {The width of the border around the selected text of a text item.}
+        description {
+            In Tk, the selection can have a 3-D border of this width. ztk stores the value with no effect.
+        }
+        example {
+            canvas .selectborderwidth -selectborderwidth 4
+            .selectborderwidth cget -selectborderwidth
+        } 4
+        error {canvas .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+    option -selectforeground {
+        value COLOR
+        type color
+        default {#000000}
+        dbname selectForeground
+        dbclass Background
+        summary {The color of the selected text of a text item.}
+        description {
+            The color of the characters of the selection.
+        }
+        example {
+            canvas .selectforeground -selectforeground {#336699}
+            .selectforeground cget -selectforeground
+        } {#336699}
+        error {canvas .selectforeground2 -selectforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
+    option -state {
+        value WORD
+        type state
+        default normal
+        dbname state
+        dbclass State
+        summary {The default state of the items.}
+        description {
+            `disabled` makes each item with no state of its own use its disabled options and ignore the events of the pointer. An item can set its own `-state`.
+        }
+        values {normal disabled}
+        example {
+            canvas .state -state disabled
+            .state cget -state
+        } disabled
+        error {canvas .state2 -state bogus} {bad state value "bogus": must be normal or disabled} {TCL LOOKUP INDEX state value bogus}
+    }
+    option -takefocus {
+        value TEXT
+        type string
+        default {}
+        dbname takeFocus
+        dbclass TakeFocus
+        summary {Whether the Tab key can move the focus to the canvas.}
+        description {
+            `1` puts the canvas in the order of the Tab key, and `0` leaves it out. An empty value uses the default rule of Tk for the widget. In Tk the value can also be a script, and its result is the answer. ztk stores each value with no check.
+        }
+        example {
+            canvas .takefocus -takefocus 1
+            .takefocus cget -takefocus
+        } 1
+        noerrors {ztk stores each value of the option with no check.}
+    }
+    option -width {
+        value DISTANCE
+        type {screen distance}
+        default 10c
+        dbname width
+        dbclass Width
+        summary {The width that the canvas asks for.}
+        description {
+            The width of the area of the items, with no border. The default is 10 centimeters.
+        }
+        example {
+            canvas .width -width 4
+            .width cget -width
+        } 4
+        error {canvas .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+    option -xscrollcommand {
+        value SCRIPT
+        type script
+        default {}
+        dbname xScrollCommand
+        dbclass ScrollCommand
+        summary {A command prefix that the canvas calls when its horizontal view changes.}
+        description {
+            The canvas calls the prefix with two fractions, the first and the last visible part of the content, from 0 to 1. The usual value is `{.sb set}` for a scrollbar `.sb`.
+        }
+        example {
+            canvas .xscrollcommand -xscrollcommand {set ::done 1}
+            .xscrollcommand cget -xscrollcommand
+        } {set ::done 1}
+        noerrors {ztk stores each value of the option with no check.}
+    }
+    option -xscrollincrement {
+        value DISTANCE
+        type {screen distance}
+        default 0
+        dbname xScrollIncrement
+        dbclass ScrollIncrement
+        summary {The step of a horizontal scroll by units.}
+        description {
+            `xview scroll N units` moves the view by N times this distance. 0 or less makes the step a tenth of the width of the canvas.
+        }
+        example {
+            canvas .xscrollincrement -xscrollincrement 4
+            .xscrollincrement cget -xscrollincrement
+        } 4
+        error {canvas .xscrollincrement2 -xscrollincrement x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+    option -yscrollcommand {
+        value SCRIPT
+        type script
+        default {}
+        dbname yScrollCommand
+        dbclass ScrollCommand
+        summary {A command prefix that the canvas calls when its vertical view changes.}
+        description {
+            The canvas calls the prefix with two fractions, the first and the last visible part of the content, from 0 to 1. The usual value is `{.sb set}` for a scrollbar `.sb`.
+        }
+        example {
+            canvas .yscrollcommand -yscrollcommand {set ::done 1}
+            .yscrollcommand cget -yscrollcommand
+        } {set ::done 1}
+        noerrors {ztk stores each value of the option with no check.}
+    }
+    option -yscrollincrement {
+        value DISTANCE
+        type {screen distance}
+        default 0
+        dbname yScrollIncrement
+        dbclass ScrollIncrement
+        summary {The step of a vertical scroll by units.}
+        description {
+            `yview scroll N units` moves the view by N times this distance. 0 or less makes the step a tenth of the height of the canvas.
+        }
+        example {
+            canvas .yscrollincrement -yscrollincrement 4
+            .yscrollincrement cget -yscrollincrement
+        } 4
+        error {canvas .yscrollincrement2 -yscrollincrement x} {bad screen distance "x"} {TK VALUE PIXELS}
+    }
+
+    subcommand addtag {
+        synopsis {PATHNAME addtag TAG SEARCH ?ARG ...?}
+        summary {Adds TAG to each item that a search finds.}
+        description {
+            SEARCH and its arguments are the forms of `find`: `above`, `all`, `below`, `closest`, `enclosed`, `overlapping`, and `withtag`. Each item that the search finds gets the tag TAG.
+        }
+        returns {An empty string.}
+        see {{canvas find} {canvas dtag} {canvas gettags}}
+        example {
+            canvas .at
+            .at create rectangle 0 0 10 10
+            .at addtag shape all
+            .at gettags 1
+        } shape
+        error {canvas .at2; .at2 addtag x bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag} {NONE}
+        error {canvas .at3; .at3 addtag} {wrong # args: should be ".at3 addtag tag searchCommand ?arg ...?"} {NONE}
+    }
+
+    subcommand bbox {
+        synopsis {PATHNAME bbox TAGORID ?TAGORID ...?}
+        summary {Gives the box around the items.}
+        description {
+            Gives the left, the top, the right, and the bottom of a box that holds each item of each TAGORID, in integer canvas coordinates. The box can be a little larger than the items. With no item, gives an empty string.
+        }
+        returns {A list of four integers, or an empty string.}
+        see {{canvas coords}}
+        example {
+            canvas .bb
+            .bb create rectangle 10 10 50 30
+            .bb bbox 1
+        } {9 9 51 31}
+        example {
+            canvas .bb2
+            .bb2 bbox all
+        } {}
+        error {canvas .bb3; .bb3 bbox} {wrong # args: should be ".bb3 bbox tagOrId ?tagOrId ...?"} {NONE}
+    }
+
+    subcommand bind {
+        synopsis {PATHNAME bind TAGORID ?SEQUENCE? ?SCRIPT?}
+        summary {Binds a script to an event on the items of a tag or an ID.}
+        description {
+            With SEQUENCE and SCRIPT, runs SCRIPT when the event of SEQUENCE happens on an item of TAGORID, as `bind` does for a widget. A SCRIPT that starts with `+` adds to the old script, and an empty SCRIPT removes the binding. With SEQUENCE only, gives its script. With no SEQUENCE, gives the sequences that TAGORID has.
+
+            The events of the pointer go to the item under the pointer, with the tag `current`. The events of the keys go to the item of `focus`.
+        }
+        returns {A script, a list of sequences, or an empty string.}
+        see {{canvas focus}}
+        example {
+            canvas .bi
+            .bi create rectangle 0 0 10 10 -tags box
+            .bi bind box <Button-1> {set ::clicked 1}
+            .bi bind box
+        } <Button-1>
+        error {canvas .bi2; .bi2 bind} {wrong # args: should be ".bi2 bind tagOrId ?sequence? ?command?"} {NONE}
+    }
+
+    subcommand canvasx {
+        synopsis {PATHNAME canvasx SCREENX ?GRID?}
+        summary {Changes an x of the window to an x of the canvas.}
+        description {
+            Gives the x coordinate of the canvas at the x SCREENX of the window, with the scroll of the view. With GRID, rounds the result to a multiple of GRID.
+        }
+        returns {A number.}
+        see {{canvas canvasy}}
+        example {
+            canvas .cx
+            .cx canvasx 13 5
+        } 15.0
+        error {canvas .cx2; .cx2 canvasx x} {bad screen distance "x"} {NONE}
+        error {canvas .cx3; .cx3 canvasx} {wrong # args: should be ".cx3 canvasx screenx ?gridspacing?"} {NONE}
+    }
+
+    subcommand canvasy {
+        synopsis {PATHNAME canvasy SCREENY ?GRID?}
+        summary {Changes a y of the window to a y of the canvas.}
+        description {
+            Gives the y coordinate of the canvas at the y SCREENY of the window, with the scroll of the view. With GRID, rounds the result to a multiple of GRID.
+        }
+        returns {A number.}
+        see {{canvas canvasx}}
+        example {
+            canvas .cy -scrollregion {0 0 1000 1000}
+            .cy yview moveto 0.5
+            expr {[.cy canvasy 0] > 0}
+        } 1
+        error {canvas .cy2; .cy2 canvasy} {wrong # args: should be ".cy2 canvasy screeny ?gridspacing?"} {NONE}
+    }
+
+    subcommand coords {
+        synopsis {PATHNAME coords TAGORID ?X Y ...?}
+        synopsis {PATHNAME coords TAGORID {X Y ...}}
+        summary {Gives or sets the coordinates of an item.}
+        description {
+            With no coordinates, gives the coordinates of the first item of TAGORID. With coordinates, as words or as one list, replaces the coordinates of the item. The count of the numbers must suit the type of the item.
+        }
+        returns {A list of numbers, or an empty string.}
+        see {{canvas move} {canvas create}}
+        example {
+            canvas .co
+            .co create rectangle 10 10 50 30
+            .co coords 1 0 0 20 20
+            .co coords 1
+        } {0.0 0.0 20.0 20.0}
+        example {
+            canvas .co2
+            .co2 coords 99
+        } {} -note {No item has the ID 99.}
+        error {canvas .co3; .co3 coords} {wrong # args: should be ".co3 coords tagOrId ?x y x y ...?"} {NONE}
+    }
+
+    subcommand create {
+        synopsis {PATHNAME create TYPE X Y ?X Y ...? ?OPTION VALUE ...?}
+        summary {Makes an item of TYPE and gives its ID.}
+        description {
+            Makes a new item above the other items. The coordinates can be words or one list. Each type has its count of coordinates and its options:
+
+            - `line`: two or more points. `-fill`, `-width`, `-dash`, `-arrow` (`none`, `first`, `last`, or `both`), `-arrowshape`, `-capstyle`, `-joinstyle`, `-smooth`, and `-splinesteps`.
+            - `rectangle` and `oval`: two corners. `-fill`, `-outline`, `-width`, and `-dash`.
+            - `polygon`: three or more points. `-fill`, `-outline`, `-width`, `-joinstyle`, `-smooth`, and `-splinesteps`.
+            - `arc`: two corners of the oval of the arc. `-start` and `-extent` in degrees, `-style` (`pieslice`, `chord`, or `arc`), and the options of an oval.
+            - `text`: one point. `-text`, `-font`, `-fill`, `-anchor`, `-justify`, `-width` for the wrap length, `-underline`, and `-angle`.
+            - `image`: one point. `-image` and `-anchor`.
+            - `bitmap`: one point. `-bitmap`, `-foreground`, `-background`, and `-anchor`.
+            - `window`: one point. `-window` for a child widget of the canvas, `-width`, `-height`, and `-anchor`.
+
+            Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
+        }
+        returns {The ID of the new item.}
+        see {{canvas itemconfigure} {canvas delete} {canvas coords}}
+        example {
+            canvas .cr
+            .cr create line 0 0 100 100 -arrow last -width 2
+        } 1
+        example {
+            canvas .cr2
+            .cr2 create text 20 20 -text Hello -anchor nw
+            .cr2 type 1
+        } text
+        error {canvas .cr3; .cr3 create bogus 1 2} {unknown or ambiguous item type "bogus"} {NONE}
+        error {canvas .cr4; .cr4 create rectangle 1 2} {wrong # coordinates: expected 0 or 4, got 2} {NONE}
+        error {canvas .cr5; .cr5 create line 0 0 10 10 -arrow sideways} {bad arrow spec "sideways": must be none, first, last, or both} {NONE}
+        error {canvas .cr6; .cr6 create line 1 2 3 4 -foo 1} {unknown option "-foo"} {NONE}
+    }
+
+    subcommand dchars {
+        synopsis {PATHNAME dchars TAGORID FIRST ?LAST?}
+        summary {Deletes characters of a text item, or points of a line or a polygon.}
+        description {
+            For a text item, deletes the characters from the index FIRST to the index LAST, both included. For a line or a polygon, deletes the coordinates from FIRST to LAST, where each number is one coordinate. With no LAST, deletes one character or one coordinate.
+        }
+        returns {An empty string.}
+        see {{canvas insert} {canvas index}}
+        example {
+            canvas .dc
+            .dc create text 10 10 -text abcdef
+            .dc dchars 1 1 2
+            .dc itemcget 1 -text
+        } adef
+        error {canvas .dc2; .dc2 dchars} {wrong # args: should be ".dc2 dchars tagOrId first ?last?"} {NONE}
+    }
+
+    subcommand delete {
+        synopsis {PATHNAME delete ?TAGORID ...?}
+        summary {Deletes the items of each TAGORID.}
+        description {
+            Deletes each item of each TAGORID, with its bindings. A TAGORID with no item is not an error.
+        }
+        returns {An empty string.}
+        see {{canvas create}}
+        example {
+            canvas .de
+            .de create rectangle 0 0 10 10
+            .de create oval 0 0 10 10
+            .de delete 1
+            .de find all
+        } 2
+        noerrors {`delete` gives no error for a TAGORID with no item.}
+    }
+
+    subcommand dtag {
+        synopsis {PATHNAME dtag TAGORID ?TAG?}
+        summary {Removes a tag from the items of TAGORID.}
+        description {
+            Removes TAG from each item of TAGORID. With no TAG, removes the tag TAGORID itself.
+        }
+        returns {An empty string.}
+        see {{canvas addtag} {canvas gettags}}
+        example {
+            canvas .dt
+            .dt create oval 0 0 10 10 -tags {a b}
+            .dt dtag 1 a
+            .dt gettags 1
+        } b
+        error {canvas .dt2; .dt2 dtag} {wrong # args: should be ".dt2 dtag tagOrId ?tagToDelete?"} {NONE}
+    }
+
+    subcommand find {
+        synopsis {PATHNAME find above TAGORID}
+        synopsis {PATHNAME find all}
+        synopsis {PATHNAME find below TAGORID}
+        synopsis {PATHNAME find closest X Y ?HALO? ?START?}
+        synopsis {PATHNAME find enclosed X1 Y1 X2 Y2}
+        synopsis {PATHNAME find overlapping X1 Y1 X2 Y2}
+        synopsis {PATHNAME find withtag TAGORID}
+        summary {Gives the IDs of the items that a search finds.}
+        description {
+            Gives the IDs in the order of the display, from the lowest item to the highest:
+
+            - `above` and `below`: the item just above or below the highest item of TAGORID.
+            - `all`: each item.
+            - `closest`: the item nearest to the point X,Y. Items within HALO count as at the point. With START, the search goes on from below that item.
+            - `enclosed`: the items fully inside the rectangle.
+            - `overlapping`: the items that touch the rectangle.
+            - `withtag`: the items of TAGORID.
+        }
+        returns {A list of item IDs.}
+        see {{canvas addtag}}
+        example {
+            canvas .fi
+            .fi create rectangle 10 10 50 30 -tags box
+            .fi create oval 60 10 90 40 -tags {round box}
+            .fi find withtag {box && !round}
+        } 1
+        example {
+            canvas .fi2
+            .fi2 create rectangle 10 10 50 30
+            .fi2 create rectangle 100 100 120 120
+            .fi2 find overlapping 0 0 20 20
+        } 1
+        error {canvas .fi3; .fi3 find bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag} {NONE}
+        error {canvas .fi4; .fi4 find closest 0} {wrong # args: should be ".fi4 find closest x y ?halo? ?start?"} {NONE}
+    }
+
+    subcommand focus {
+        synopsis {PATHNAME focus ?TAGORID?}
+        summary {Gives or sets the item that gets the keys.}
+        description {
+            With TAGORID, gives the focus of the canvas to the first item of TAGORID that has text, and an empty TAGORID removes it. With no argument, gives the ID of the item with the focus, or an empty string. The canvas itself needs the focus of `focus` to get keys.
+        }
+        returns {An item ID or an empty string with no argument, else an empty string.}
+        see {{canvas icursor} {canvas bind}}
+        example {
+            canvas .fo
+            .fo create text 10 10 -text Name
+            .fo focus 1
+            .fo focus
+        } 1
+        example {
+            canvas .fo2
+            .fo2 create rectangle 0 0 10 10
+            .fo2 focus 1
+            .fo2 focus
+        } {} -note {A rectangle has no text, so it cannot get the focus.}
+        error {canvas .fo3; .fo3 focus a b} {wrong # args: should be ".fo3 focus ?tagOrId?"} {NONE}
+    }
+
+    subcommand gettags {
+        synopsis {PATHNAME gettags TAGORID}
+        summary {Gives the tags of an item.}
+        description {
+            Gives the tags of the first item of TAGORID, in the order of their addition. An ID with no item gives an empty list.
+        }
+        returns {A list of tags.}
+        see {{canvas addtag} {canvas dtag}}
+        example {
+            canvas .gt
+            .gt create oval 0 0 10 10 -tags {round shape}
+            .gt gettags 1
+        } {round shape}
+        error {canvas .gt2; .gt2 gettags} {wrong # args: should be ".gt2 gettags tagOrId"} {NONE}
+    }
+
+    subcommand icursor {
+        synopsis {PATHNAME icursor TAGORID INDEX}
+        summary {Moves the insertion cursor of a text item.}
+        description {
+            Puts the insertion cursor of each text item of TAGORID before the character at INDEX. The cursor shows while the item has the focus.
+        }
+        returns {An empty string.}
+        see {{canvas index} {canvas focus}}
+        example {
+            canvas .ic
+            .ic create text 0 0 -text hello
+            .ic icursor 1 end
+            .ic index 1 insert
+        } 5
+        error {canvas .ic2; .ic2 create text 0 0 -text abc; .ic2 icursor 1 bogus} {bad index "bogus"} {NONE}
+        error {canvas .ic3; .ic3 icursor} {wrong # args: should be ".ic3 icursor tagOrId index"} {NONE}
+    }
+
+    subcommand imove {
+        synopsis {PATHNAME imove TAGORID INDEX X Y}
+        summary {Moves one point of a line or a polygon.}
+        description {
+            Moves one point of each item of TAGORID to X,Y. INDEX counts the coordinates, as in `index`, and the point that holds the coordinate at INDEX moves. The other points stay.
+        }
+        returns {An empty string.}
+        see {{canvas coords} {canvas move}}
+        example {
+            canvas .im
+            .im create line 0 0 10 10 20 0
+            .im imove 1 2 7 7
+            .im coords 1
+        } {0.0 0.0 7.0 7.0 20.0 0.0}
+        error {canvas .im2; .im2 imove} {wrong # args: should be ".im2 imove tagOrId index x y"} {NONE}
+    }
+
+    subcommand index {
+        synopsis {PATHNAME index TAGORID INDEX}
+        summary {Gives the number of a place in a text item, or of a coordinate of a line or a polygon.}
+        description {
+            For a text item, INDEX is a number, `end`, `insert`, `sel.first`, `sel.last`, or `@X,Y`. For a line or a polygon, the index counts the coordinates, and `end` is the count of the coordinates.
+        }
+        returns {An integer.}
+        see {{canvas icursor} {canvas dchars}}
+        example {
+            canvas .ix
+            .ix create text 0 0 -text abc
+            .ix index 1 end
+        } 3
+        error {canvas .ix2; .ix2 index 1 end} {can't find an indexable item "1"} {NONE}
+        error {canvas .ix3; .ix3 create text 0 0 -text abc; .ix3 index 1 bogus} {bad index "bogus"} {NONE}
+    }
+
+    subcommand insert {
+        synopsis {PATHNAME insert TAGORID INDEX TEXT}
+        summary {Inserts text into a text item, or points into a line or a polygon.}
+        description {
+            For a text item, puts TEXT before the character at INDEX. For a line or a polygon, TEXT is a list of coordinates, and the coordinates go before the coordinate at INDEX.
+        }
+        returns {An empty string.}
+        see {{canvas dchars} {canvas rchars}}
+        example {
+            canvas .in
+            .in create text 0 0 -text world
+            .in insert 1 0 "hello "
+            .in itemcget 1 -text
+        } {hello world}
+        example {
+            canvas .in2
+            .in2 create line 0 0 10 10
+            .in2 insert 1 end {20 0}
+            .in2 coords 1
+        } {0.0 0.0 10.0 10.0 20.0 0.0}
+        error {canvas .in3; .in3 insert} {wrong # args: should be ".in3 insert tagOrId beforeThis string"} {NONE}
+    }
+
+    subcommand itemcget {
+        synopsis {PATHNAME itemcget TAGORID OPTION}
+        summary {Gives the value of an option of an item.}
+        description {
+            Gives the value of OPTION of the first item of TAGORID. An ID with no item gives an empty string.
+        }
+        returns {The value of the option.}
+        see {{canvas itemconfigure}}
+        example {
+            canvas .ig
+            .ig create rectangle 0 0 10 10 -fill red
+            .ig itemcget 1 -fill
+        } red
+        error {canvas .ig2; .ig2 itemcget} {wrong # args: should be ".ig2 itemcget tagOrId option"} {NONE}
+    }
+
+    subcommand itemconfigure {
+        synopsis {PATHNAME itemconfigure TAGORID ?OPTION? ?VALUE? ?OPTION VALUE ...?}
+        summary {Gives or sets the options of the items.}
+        description {
+            With no OPTION, gives a list with an entry for each option of the first item of TAGORID. With one OPTION, gives its entry: the option, two empty strings, the default, and the value. With pairs of options and values, sets the options of each item of TAGORID. The `create` command lists the options of each type.
+        }
+        returns {An entry, a list of entries, or an empty string.}
+        see {{canvas itemcget} {canvas create}}
+        example {
+            canvas .ifc
+            .ifc create rectangle 0 0 10 10 -tags box
+            .ifc create oval 0 0 10 10 -tags box
+            .ifc itemconfigure box -fill blue
+            .ifc itemcget 2 -fill
+        } blue
+        example {
+            canvas .ifc2
+            .ifc2 create rectangle 0 0 10 10
+            llength [.ifc2 itemconfigure 1]
+        } 23
+        error {canvas .ifc3; .ifc3 create rectangle 0 0 1 1; .ifc3 itemconfigure 1 -foo 1} {unknown option "-foo"} {NONE}
+    }
+
+    subcommand lower {
+        synopsis {PATHNAME lower TAGORID ?BELOW?}
+        summary {Moves items lower in the order of the display.}
+        description {
+            Moves the items of TAGORID below the lowest item of BELOW, or below each other item with no BELOW. The items keep their order among themselves.
+        }
+        returns {An empty string.}
+        see {{canvas raise}}
+        example {
+            canvas .lo
+            .lo create rectangle 0 0 10 10
+            .lo create oval 0 0 10 10
+            .lo lower 2
+            .lo find all
+        } {2 1}
+        error {canvas .lo2; .lo2 create oval 0 0 1 1; .lo2 lower 1 99} {tagOrId "99" doesn't match any items} {NONE}
+        error {canvas .lo3; .lo3 lower} {wrong # args: should be ".lo3 lower tagOrId ?belowThis?"} {NONE}
+    }
+
+    subcommand move {
+        synopsis {PATHNAME move TAGORID DX DY}
+        summary {Moves the items by a distance.}
+        description {
+            Adds DX to each x coordinate and DY to each y coordinate of each item of TAGORID.
+        }
+        returns {An empty string.}
+        see {{canvas moveto} {canvas coords}}
+        example {
+            canvas .mv
+            .mv create rectangle 0 0 10 10
+            .mv move 1 5 5
+            .mv coords 1
+        } {5.0 5.0 15.0 15.0}
+        error {canvas .mv2; .mv2 move 1 x 0} {bad screen distance "x"} {NONE}
+        error {canvas .mv3; .mv3 move} {wrong # args: should be ".mv3 move tagOrId xAmount yAmount"} {NONE}
+    }
+
+    subcommand moveto {
+        synopsis {PATHNAME moveto TAGORID X Y}
+        summary {Moves the items so that their box starts at a point.}
+        description {
+            Moves the items of TAGORID so that the top left corner of the box of their first item, as `bbox` gives it, is at X,Y. An empty X or Y keeps that coordinate.
+        }
+        returns {An empty string.}
+        see {{canvas move} {canvas bbox}}
+        example {
+            canvas .mt
+            .mt create rectangle 0 0 10 10
+            .mt moveto 1 50 50
+            .mt bbox 1
+        } {50 50 62 62}
+        error {canvas .mt2; .mt2 moveto} {wrong # args: should be ".mt2 moveto tagOrId x y"} {NONE}
+    }
+
+    subcommand postscript {
+        synopsis {PATHNAME postscript ?OPTION VALUE ...?}
+        summary {Gives the items as PostScript, in Tk.}
+        description {
+            In Tk, `postscript` gives or writes a PostScript text of the items. ztk has no PostScript output, and the command gives an error.
+        }
+        returns {An error in ztk.}
+        see {{canvas create}}
+        example {
+            canvas .ps
+            catch {.ps postscript}
+        } 1
+        error {canvas .ps2; .ps2 postscript} {postscript is not supported in this stage} {NONE}
+    }
+
+    subcommand raise {
+        synopsis {PATHNAME raise TAGORID ?ABOVE?}
+        summary {Moves items higher in the order of the display.}
+        description {
+            Moves the items of TAGORID above the highest item of ABOVE, or above each other item with no ABOVE. The items keep their order among themselves.
+        }
+        returns {An empty string.}
+        see {{canvas lower}}
+        example {
+            canvas .ra
+            .ra create rectangle 0 0 10 10
+            .ra create oval 0 0 10 10
+            .ra raise 1
+            .ra find all
+        } {2 1}
+        error {canvas .ra2; .ra2 create oval 0 0 1 1; .ra2 raise 1 99} {tagOrId "99" doesn't match any items} {NONE}
+        error {canvas .ra3; .ra3 raise} {wrong # args: should be ".ra3 raise tagOrId ?aboveThis?"} {NONE}
+    }
+
+    subcommand rchars {
+        synopsis {PATHNAME rchars TAGORID FIRST LAST TEXT}
+        summary {Replaces characters of a text item, or coordinates of a line or a polygon.}
+        description {
+            Replaces the characters or the coordinates from FIRST to LAST, both included, with TEXT. For a line or a polygon, TEXT is a list of coordinates.
+        }
+        returns {An empty string.}
+        see {{canvas dchars} {canvas insert}}
+        example {
+            canvas .rc
+            .rc create text 0 0 -text abcdef
+            .rc rchars 1 0 1 YZ
+            .rc itemcget 1 -text
+        } YZcdef
+        error {canvas .rc2; .rc2 rchars} {wrong # args: should be ".rc2 rchars tagOrId first last string"} {NONE}
+    }
+
+    subcommand scale {
+        synopsis {PATHNAME scale TAGORID X0 Y0 SX SY}
+        summary {Scales the coordinates of the items about a point.}
+        description {
+            Changes each coordinate of each item of TAGORID: the distance from X0 is multiplied by SX, and the distance from Y0 by SY. The width of a line and the size of a text stay the same.
+        }
+        returns {An empty string.}
+        see {{canvas move}}
+        example {
+            canvas .sc
+            .sc create rectangle 10 10 20 20
+            .sc scale 1 0 0 2 2
+            .sc coords 1
+        } {20.0 20.0 40.0 40.0}
+        error {canvas .sc2; .sc2 scale} {wrong # args: should be ".sc2 scale tagOrId xOrigin yOrigin xScale yScale"} {NONE}
+    }
+
+    subcommand scan {
+        synopsis {PATHNAME scan mark X Y}
+        synopsis {PATHNAME scan dragto X Y ?GAIN?}
+        summary {Scrolls the canvas by a drag of the mouse.}
+        description {
+            `scan mark` keeps the point X,Y and the current view. `scan dragto` then scrolls the view by GAIN times the distance from that mark to X,Y. The default GAIN is 10.
+        }
+        returns {An empty string.}
+        see {{canvas xview}}
+        example {
+            canvas .sn
+            .sn scan mark 0 0
+            .sn scan dragto 10 10 1
+        } {}
+        error {canvas .sn2; .sn2 scan bogus 1 1} {bad scan option "bogus": must be mark or dragto} {NONE}
+    }
+
+    subcommand select {
+        synopsis {PATHNAME select adjust TAGORID INDEX}
+        synopsis {PATHNAME select clear}
+        synopsis {PATHNAME select from TAGORID INDEX}
+        synopsis {PATHNAME select item}
+        synopsis {PATHNAME select to TAGORID INDEX}
+        summary {Reads or changes the selected text of a text item.}
+        description {
+            A canvas has at most one selection, in one text item:
+
+            - `adjust`: moves the end of the selection that is nearer to INDEX to INDEX.
+            - `clear`: removes the selection.
+            - `from`: sets the anchor of the selection at INDEX of the item.
+            - `item`: gives the ID of the item with the selection, or an empty string.
+            - `to`: selects the characters between the anchor and INDEX.
+        }
+        returns {An item ID for `item`, else an empty string.}
+        see {{canvas index}}
+        example {
+            canvas .sl
+            .sl create text 10 10 -text abcdef
+            .sl select from 1 1
+            .sl select to 1 3
+            list [.sl select item] [.sl index 1 sel.first] [.sl index 1 sel.last]
+        } {1 1 3}
+        error {canvas .sl2; .sl2 select bogus} {bad select option "bogus": must be adjust, clear, from, item, or to} {NONE}
+    }
+
+    subcommand type {
+        synopsis {PATHNAME type TAGORID}
+        summary {Gives the type of an item.}
+        description {
+            Gives the type of the first item of TAGORID, such as `rectangle` or `text`. An ID with no item gives an empty string.
+        }
+        returns {An item type, or an empty string.}
+        see {{canvas create}}
+        example {
+            canvas .ty
+            .ty create oval 0 0 10 10
+            .ty type 1
+        } oval
+        error {canvas .ty2; .ty2 type} {wrong # args: should be ".ty2 type tag"} {NONE}
+    }
+
+    subcommand xview {
+        synopsis {PATHNAME xview}
+        synopsis {PATHNAME xview moveto FRACTION}
+        synopsis {PATHNAME xview scroll N WHAT}
+        summary {Reads or changes the horizontal view of the canvas.}
+        description {
+            With no argument, gives two fractions: the first and the last visible part of the width of `-scrollregion`, from 0 to 1. `moveto` shows the region from FRACTION. `scroll` moves the view by N `units` (of `-xscrollincrement`) or N `pages`. With no `-scrollregion`, the fractions are 0 and 1, and a scroll moves the view with no limit.
+        }
+        returns {Two fractions with no argument, else an empty string.}
+        see {{canvas yview} scrollbar}
+        example {
+            canvas .xv
+            .xv xview
+        } {0.0 1.0}
+        error {canvas .xv2; .xv2 xview bogus} {unknown option "bogus": must be moveto or scroll} {NONE}
+    }
+
+    subcommand yview {
+        synopsis {PATHNAME yview}
+        synopsis {PATHNAME yview moveto FRACTION}
+        synopsis {PATHNAME yview scroll N WHAT}
+        summary {Reads or changes the vertical view of the canvas.}
+        description {
+            With no argument, gives two fractions: the first and the last visible part of the height of `-scrollregion`, from 0 to 1. `moveto` shows the region from FRACTION. `scroll` moves the view by N `units` (of `-yscrollincrement`) or N `pages`.
+        }
+        returns {Two fractions with no argument, else an empty string.}
+        see {{canvas xview} scrollbar}
+        example {
+            canvas .yv -scrollregion {0 0 100 2000}
+            pack .yv
+            update
+            llength [.yv yview]
+        } 2
+        error {canvas .yv2; .yv2 yview moveto} {wrong # args: should be ".yv2 yview moveto fraction"} {NONE}
+    }
+
+    subcommand cget {
+        synopsis {PATHNAME cget OPTION}
+        summary {Gives the value of an option of the canvas.}
+        description {
+            Gives the value of OPTION, with its full name or a short form such as `-bg`.
+        }
+        returns {The value of the option.}
+        see {{canvas configure}}
+        example {
+            canvas .cg -width 300
+            .cg cget -width
+        } 300
+        error {canvas .cg2; .cg2 cget -foo} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
+        error {canvas .cg3; .cg3 cget} {wrong # args: should be ".cg3 cget option"} {TCL WRONGARGS}
+    }
+
+    subcommand configure {
+        synopsis {PATHNAME configure}
+        synopsis {PATHNAME configure OPTION}
+        synopsis {PATHNAME configure OPTION VALUE ?OPTION VALUE ...?}
+        summary {Gives or sets the options of the canvas.}
+        description {
+            With no argument, gives a list with an entry for each option. With one OPTION, gives its entry: the option, its database name, its database class, the default, and the value. A short form such as `-bd` has the entry `{-bd -borderwidth}`.
+
+            With pairs of options and values, sets each option in order and gives an empty string. A bad value stops at that option with an error.
+        }
+        returns {An entry, a list of entries, or an empty string.}
+        see {{canvas cget}}
+        example {
+            canvas .cf -width 300
+            .cf configure -width
+        } {-width width Width 10c 300}
+        example {
+            canvas .cf2
+            llength [.cf2 configure]
+        } 29
+        error {canvas .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
+        error {canvas .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
+    }
+}
