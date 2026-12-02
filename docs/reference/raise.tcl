@@ -13,7 +13,7 @@ command raise {
         With no ABOVETHIS, WINDOW goes to the top of the order of its siblings. With ABOVETHIS, WINDOW goes just above it. ABOVETHIS is a sibling of WINDOW or a descendant of a sibling. For a toplevel, `raise` moves its platform window above the other windows of the application.
     }
     returns {An empty string.}
-    see {place}
+    see {lower place}
     difference {The errors of `raise` have the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
     example {
         frame .r1
