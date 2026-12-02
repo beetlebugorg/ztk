@@ -186,6 +186,10 @@ timeout 180 node "$root/tests/playground-output.mjs" "$browser" "$work/profile-o
 # The color theme: the forced theme Dark on a light system gives a dark
 # page and the dark pictures (tests/theme.mjs).
 timeout 90 node "$root/tests/theme.mjs" "$browser" "$work/profile-theme" "http://127.0.0.1:$port/" || fail=1
+# The contrast of a code word, a link, and bold text in the head of a
+# table, in the theme light and the theme dark (tests/contrast.mjs), on
+# the Windows page, whose table head has the code word ZTK_RENDERER.
+timeout 90 node "$root/tests/contrast.mjs" "$browser" "$work/profile-contrast" "http://127.0.0.1:$port/platforms/windows/" || fail=1
 # The fonts: each page of the site, the playground too, uses Inter as the
 # font of the body, and no request to the site fails (tests/pages.mjs).
 # A redirect page has no body, and aspect.html is the page of a test.
