@@ -195,7 +195,10 @@ class Demo {
     // The replay player (assets/replay.js) drives the snippet through this.
     fig.ztkDemo = this;
     this.name = fig.dataset.name || fig.id;
-    this.original = fig.querySelector(".ld-code code").textContent;
+    // The code of the page ends with a newline that its <pre> does not
+    // show. The editor drops it, so its copy has the same lines and the
+    // box keeps its height when the editor replaces the <pre>.
+    this.original = fig.querySelector(".ld-code code").textContent.replace(/\n$/, "");
     this.h = null;
     // The probes of the Probe tab by "proc line kind", the breakpoints
     // by probe id, and the record of the breakpoint that stopped the
@@ -258,17 +261,21 @@ class Demo {
       this.sizeTo(this.W + d[0], narrowPage() ? this.H : this.H + d[1]);
     });
     const bar = this.fig.querySelector(".ld-bar");
-    const button = (text, title, f) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = text;
-      b.title = title;
+    const button = (act, text, title, f) => {
+      let b = bar.querySelector(`[data-act="${act}"]`);
+      if (!b) {
+        b = document.createElement("button");
+        b.type = "button";
+        b.dataset.act = act;
+        b.textContent = text;
+        b.title = title;
+        bar.insertBefore(b, bar.children[1] || null);
+      }
       b.addEventListener("click", f);
-      bar.insertBefore(b, bar.children[1] || null);
       return b;
     };
-    button("Wide", `Make the window ${hi[0]} pixels wide`, () => this.sizeTo(hi[0], this.H));
-    button("Narrow", `Make the window ${lo[0]} pixels wide`, () => this.sizeTo(lo[0], this.H));
+    button("wide", "Wide", `Make the window ${hi[0]} pixels wide`, () => this.sizeTo(hi[0], this.H));
+    button("narrow", "Narrow", `Make the window ${lo[0]} pixels wide`, () => this.sizeTo(lo[0], this.H));
     this.showSize();
   }
 
@@ -349,31 +356,47 @@ class Demo {
     this.hl.innerHTML = highlight(this.ta.value) + " ";
   }
 
+  // The controls of the bar are in the page (tools/build-docs.py, with
+  // data-act), so the bar has its final size from the first paint. A page
+  // with no such control gets a new one at the end of the bar.
   toolbar() {
     const bar = this.fig.querySelector(".ld-bar");
-    const button = (text, title, f) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = text;
-      b.title = title;
+    const own = (act, make) => {
+      let el = bar.querySelector(`[data-act="${act}"]`);
+      if (!el) {
+        el = make();
+        el.dataset.act = act;
+        bar.appendChild(el);
+      }
+      return el;
+    };
+    const button = (act, text, title, f) => {
+      const b = own(act, () => {
+        const n = document.createElement("button");
+        n.type = "button";
+        n.textContent = text;
+        n.title = title;
+        return n;
+      });
       b.addEventListener("click", f);
-      bar.appendChild(b);
       return b;
     };
-    button("Reset", "Put back the code of the page", () => {
+    button("reset", "Reset", "Put back the code of the page", () => {
       this.ta.value = this.original;
       this.paint();
       this.first = null;
       this.run();
     });
-    const play = document.createElement("a");
-    play.textContent = "Playground";
-    play.title = "Open this code in the playground";
+    const play = own("play", () => {
+      const a = document.createElement("a");
+      a.textContent = "Playground";
+      a.title = "Open this code in the playground";
+      return a;
+    });
     play.addEventListener("pointerdown", () => { play.href = this.link(); });
     play.addEventListener("focus", () => { play.href = this.link(); });
     play.href = this.link();
-    bar.appendChild(play);
-    const share = button("Copy link", "Copy a link to this code in the playground", async () => {
+    const share = button("share", "Copy link", "Copy a link to this code in the playground", async () => {
       try {
         await navigator.clipboard.writeText(this.link());
         share.textContent = "Copied";
@@ -382,25 +405,29 @@ class Demo {
       }
       setTimeout(() => { share.textContent = "Copy link"; }, 1500);
     });
-    const pick = document.createElement("select");
-    pick.title = "The renderer of the window";
-    pick.setAttribute("aria-label", "Renderer");
-    for (const v of ["auto", "webgpu", "webgl2", "cpu"]) pick.add(new Option(v === "auto" ? "Auto" : NAMES[v], v));
+    const pick = own("renderer", () => {
+      const p = document.createElement("select");
+      p.title = "The renderer of the window";
+      p.setAttribute("aria-label", "Renderer");
+      for (const v of ["auto", "webgpu", "webgl2", "cpu"]) p.add(new Option(v === "auto" ? "Auto" : NAMES[v], v));
+      return p;
+    });
     pick.value = this.renderer;
     pick.addEventListener("change", () => { this.renderer = pick.value; this.run(true); });
-    bar.appendChild(pick);
     // The theme: the ztk look, or the sizes and colors of Tk on X11.
-    const look = document.createElement("select");
-    look.title = "The theme of the window";
-    look.setAttribute("aria-label", "Theme");
-    look.add(new Option("Modern", "modern"));
-    look.add(new Option("Classic Tk", "classic"));
+    const look = own("theme", () => {
+      const l = document.createElement("select");
+      l.title = "The theme of the window";
+      l.setAttribute("aria-label", "Theme");
+      l.add(new Option("Modern", "modern"));
+      l.add(new Option("Classic Tk", "classic"));
+      return l;
+    });
     this.theme = params.get("theme") === "classic" ? "classic" : "modern";
     look.value = this.theme;
     look.addEventListener("change", () => { this.theme = look.value; this.run(); });
-    bar.appendChild(look);
-    const toggle = (text, title, key) => {
-      const b = button(text, title, () => {
+    const toggle = (act, text, title, key) => {
+      const b = button(act, text, title, () => {
         this[key] = !this[key];
         b.setAttribute("aria-pressed", String(this[key]));
         if (key === "inspecting" && !this.inspecting) this.pick(null);
@@ -414,7 +441,7 @@ class Demo {
     // Stress: 1,000 more labels over the window, and one of them changes
     // in each frame, so each frame draws them all. The line under the
     // window gives the frame time.
-    const stress = button("Stress", "Add 1,000 labels that change in each frame, and watch the frame time", () => {
+    const stress = button("stress", "Stress", "Add 1,000 labels that change in each frame, and watch the frame time", () => {
       if (!this.h) return;
       const on = this.h.eval("winfo exists .ztk_stress").result === "1";
       this.h.eval(on ? STRESS_OFF : STRESS_ON);
@@ -422,18 +449,20 @@ class Demo {
       this.times = [];
     });
     stress.setAttribute("aria-pressed", "false");
-    toggle("X-ray", "Show the box of each widget and the cells of each grid", "xray");
-    toggle("Inspect", "Point at a widget to see its options; click it to edit them", "inspecting");
+    toggle("xray", "X-ray", "Show the box of each widget and the cells of each grid", "xray");
+    toggle("inspect", "Inspect", "Point at a widget to see its options; click it to edit them", "inspecting");
     // The console: Tcl commands in the running window, for ztk::debug.
-    const con = button("Console", "Type Tcl commands, such as ztk::debug explain, into the running window", () => {
+    const con = button("console", "Console", "Type Tcl commands, such as ztk::debug explain, into the running window", () => {
       this.consoleBox.hidden = !this.consoleBox.hidden;
       con.setAttribute("aria-pressed", String(!this.consoleBox.hidden));
       if (!this.consoleBox.hidden) this.consoleInput.focus();
     });
-    this.hud = document.createElement("span");
-    this.hud.className = "ld-hud";
-    this.hud.setAttribute("aria-live", "off");
-    bar.appendChild(this.hud);
+    this.hud = own("hud", () => {
+      const h = document.createElement("span");
+      h.className = "ld-hud";
+      h.setAttribute("aria-live", "off");
+      return h;
+    });
     this.err = this.fig.querySelector(".ld-err");
     this.consoleBox = document.createElement("div");
     this.consoleBox.className = "ld-console";

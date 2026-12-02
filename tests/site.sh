@@ -201,4 +201,19 @@ echo "fonts: $(grep -c '^ok' "$work/fonts.txt") pages use Inter and have no fail
 # the preview at 1280x800, 1024x700, and 390x844.
 timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fit" "http://127.0.0.1:$port/" fit 1280x800,1024x700,390x844 > "$work/fit.txt" || { grep -v '^ok' "$work/fit.txt"; fail=1; }
 echo "fit: $(grep -c '^ok' "$work/fit.txt") examples show their whole window in the preview"
+# No flicker and no shift (ztk#715): the widget grid and two widget pages
+# load on a slow network, with the system scheme light and the theme of
+# the button Auto, and with a dark system and the theme Light. The layout
+# shift must be 0. In the box of each picture a frame may be empty or the
+# final picture, and the poster of a live demo stays until the canvas
+# replaces it with the same picture (tests/flicker.mjs, flicker.py).
+for page in widgets/ widgets/basic/ widgets/entry/; do
+    for pair in light:auto dark:light; do
+        ZTK_FLICKER_SCHEME="${pair%:*}" ZTK_FLICKER_THEME="${pair#*:}" ZTK_BROWSER_TIMEOUT_MS=170000 \
+            timeout 180 node "$root/tests/flicker.mjs" "$browser" "$work/profile-flicker" "http://127.0.0.1:$port/${page}index.html" \
+            --use-angle=swiftshader --enable-unsafe-swiftshader > "$work/flicker.json"
+        "$py" "$root/tests/flicker.py" "$work/flicker.json" "$page $pair" || fail=1
+        rm -rf "$work/profile-flicker"
+    done
+done
 exit "$fail"

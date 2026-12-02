@@ -84,8 +84,22 @@ from markdown_it import MarkdownIt
 
 # The script in the head of each page that applies the saved color theme
 # (docs/site/theme.js) before the first paint.
-THEME_HEAD = ('<script>try{var t=localStorage.getItem("beetlebug-theme");'
-              'if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>')
+# The script of the head, before the first paint (ztk#715): the theme of
+# the button from localStorage; with a forced theme, the media of each
+# <source> of a dark or light picture as the parser adds it, so a picture
+# loads its source of that theme first (assets/theme.js does this
+# at DOMContentLoaded); and the class "ready" on each picture when it has
+# loaded, so site.css shows a picture whole and never in parts.
+THEME_HEAD = ('<script>(function(){var d=document.documentElement,t=null;d.classList.add("js");'
+              'try{t=localStorage.getItem("beetlebug-theme")}catch(e){}'
+              'if(t=="light"||t=="dark"){d.dataset.theme=t;'
+              'var o=new MutationObserver(function(rs){rs.forEach(function(r){r.addedNodes.forEach(function(n){'
+              'if(n.tagName=="SOURCE"&&/prefers-color-scheme/.test(n.media)){n.dataset.media=n.media;'
+              'n.media=/dark/.test(n.media)==(t=="dark")?"all":"not all"}})})});'
+              'o.observe(d,{childList:true,subtree:true});'
+              'document.addEventListener("DOMContentLoaded",function(){o.disconnect()})}'
+              'function f(e){var i=e.target;if(i.tagName=="IMG")i.classList.add("ready")}'
+              'document.addEventListener("load",f,true);document.addEventListener("error",f,true)})()</script>')
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/beetlebugorg/ztk"
 SITE = "https://beetlebug.org/ztk/"
@@ -327,6 +341,36 @@ def window_title(code, *fallbacks):
     if m:
         return next(g for g in m.groups() if g is not None)
     return next((f for f in fallbacks if f), "ztk")
+
+
+def demo_bar(resize):
+    """The bar under a live example: its tag and the controls that
+    assets/live.js wires up by data-act. They are in the page, with the
+    texts of live.js, so the bar has its final size from the first paint
+    (ztk#715). Narrow and Wide are for a window with data-resize."""
+    lo, hi = (resize.split("-") + [""])[:2] if resize else ("", "")
+    b = lambda act, text, title, extra="": (f'<button type="button" data-act="{act}" title="{html.escape(title, quote=True)}"{extra}>'
+                                           f'{text}</button>')
+    out = ['<span class="ld-tag">Live</span>']
+    if resize:
+        out.append(b("narrow", "Narrow", f"Make the window {lo.split('x')[0]} pixels wide"))
+        out.append(b("wide", "Wide", f"Make the window {hi.split('x')[0]} pixels wide"))
+    out += [
+        b("reset", "Reset", "Put back the code of the page"),
+        '<a data-act="play" title="Open this code in the playground">Playground</a>',
+        b("share", "Copy link", "Copy a link to this code in the playground"),
+        '<select data-act="renderer" title="The renderer of the window" aria-label="Renderer">'
+        '<option value="auto">Auto</option><option value="webgpu">WebGPU</option>'
+        '<option value="webgl2">WebGL 2</option><option value="cpu">CPU</option></select>',
+        '<select data-act="theme" title="The theme of the window" aria-label="Theme">'
+        '<option value="modern">Modern</option><option value="classic">Classic Tk</option></select>',
+        b("stress", "Stress", "Add 1,000 labels that change in each frame, and watch the frame time", ' aria-pressed="false"'),
+        b("xray", "X-ray", "Show the box of each widget and the cells of each grid", ' aria-pressed="false"'),
+        b("inspect", "Inspect", "Point at a widget to see its options; click it to edit them", ' aria-pressed="false"'),
+        b("console", "Console", "Type Tcl commands, such as ztk::debug explain, into the running window", ' aria-pressed="false"'),
+        '<span class="ld-hud" data-act="hud" aria-live="off"></span>',
+    ]
+    return f'<figcaption class="ld-bar">{"".join(out)}</figcaption>'
 
 
 def title_bar(title):
@@ -837,7 +881,7 @@ class Build:
         return (f'<figure class="{cls}" id="{meta["id"]}"{data}>'
                 f'{code_html}'
                 f'<div class="ld-view"><div class="ld-win">{title_bar(title)}<div class="ld-frame">{pic}</div></div></div>'
-                f'<figcaption class="ld-bar"><span class="ld-tag">Live</span></figcaption>'
+                f'{demo_bar(meta.get("resize"))}'
                 f'<div class="ld-err" role="status" hidden></div></figure>\n')
 
     def nav(self, page):
@@ -910,7 +954,7 @@ class Build:
 <link rel="stylesheet" href="{root}assets/site.css"><link rel="stylesheet" href="{root}assets/reference.css">{script}{meta.get("head", "")}</head>
 <body><a class="skip" href="#content">Skip to the content</a>
 <header class="top"><div class="wrap"><details class="bb-switch"><summary aria-label="beetlebug projects"><svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg><span>beetlebug</span><span class="bb-caret">▾</span></summary><div class="bb-menu" role="menu"><a class="bb-home" href="https://beetlebug.org/"><span class="bb-glyph"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg></span><span class="bb-name">beetlebug.org</span><small>All projects and builds</small></a><p>Toolkit</p><a href="https://beetlebug.org/ztcl/"><span class="bb-glyph">tcl</span><span class="bb-name">ztcl</span><small>Tcl in Zig</small></a><a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a><p>Desktop</p><a href="https://beetlebug.org/boxedin/"><span class="bb-glyph">bx</span><span class="bb-name">BoxedIn</span><small>Tiling for macOS</small></a><p>Printing</p><a href="https://zslice.beetlebug.org/docs.html"><span class="bb-glyph">zs</span><span class="bb-name">zslice</span><small>FDM slicer in Zig</small></a><a href="https://beetlebug.org/printdeck/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck</span><small>Klipper touch deck</small></a><a href="https://printdeck.beetlebug.org/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck cloud</span><small>Prints from anywhere</small></a><p>Marine</p><a href="https://beetlebug.org/lookout-marine/"><span class="bb-glyph">lm</span><span class="bb-name">lookout marine</span><small>ENC chartplotter</small></a></div></details><span class="bb-sep">/</span><a class="logo" href="{root}"><span class="glyph" aria-hidden="true">tk</span>ztk</a><nav class="sites" aria-label="Sites"><a href="https://beetlebug.org/ztcl/">ztcl</a><a href="{root}" aria-current="true">ztk</a></nav>
-<nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}toys/">Games</a><a href="{REPO}">GitHub</a></nav></div></header>
+<nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}toys/">Games</a><a href="{REPO}">GitHub</a></nav><button type="button" class="theme-toggle" aria-label="Color theme"></button><script>var ttI=["auto","light","dark"].indexOf(document.documentElement.dataset.theme||"auto");document.currentScript.previousElementSibling.innerHTML='<span class="tt-icon" aria-hidden="true">'+"\u25D0\u25CB\u25CF"[ttI]+'</span><span class="tt-text">'+["Auto","Light","Dark"][ttI]+'</span>'</script></div></header>
 <div class="docs"><input class="toc-toggle" type="checkbox" id="toc"><label class="toc-button" for="toc">Contents</label>
 <aside class="sidebar"><nav aria-label="Documentation">{self.nav(page)}</nav></aside>
 <script>
