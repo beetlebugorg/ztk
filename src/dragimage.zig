@@ -6,7 +6,8 @@
 //! frame of an in-app drag (`dnd.paintDrag`) paints the widget itself
 //! clipped to each box, so the picture is the real item, drawn by the
 //! widget at the scale of the screen: the row of a listbox or a tree,
-//! the selected lines of a text, the item of a canvas.
+//! the selected lines of a text, the selected text of an entry, the
+//! item of a canvas.
 //!
 //! The hooks ask the widget through its own subcommands (`bbox`,
 //! `curselection`, `selection`, `identify`, `tag ranges`, `find`), so
@@ -223,6 +224,27 @@ fn lines(w: *Widget, first: []const u8, last: []const u8, out: *Items) void {
         const next = std.fmt.bufPrint(&nb, "{s} +1 display lines linestart", .{cur}) catch return;
         cur = copy(&cur_buf, ask(w, &.{ "index", next }) orelse return);
     }
+}
+
+/// The selected text of an entry, a `ttk::entry`, a combobox, or a
+/// spinbox, when the point is on it; else nothing, for a picture of the
+/// whole widget.
+pub fn entry(w: *Widget, x: i32, y: i32, out: *Items) void {
+    _ = y;
+    const present = ask(w, &.{ "selection", "present" }) orelse return;
+    if (!std.mem.eql(u8, present, "1")) return;
+    const a = (ints(ask(w, &.{ "index", "sel.first" }) orelse return, 1) orelse return)[0];
+    const z = (ints(ask(w, &.{ "index", "sel.last" }) orelse return, 1) orelse return)[0];
+    var pb: [24]u8 = undefined;
+    const p = std.fmt.bufPrint(&pb, "@{d}", .{x}) catch return;
+    const at = (ints(ask(w, &.{ "index", p }) orelse return, 1) orelse return)[0];
+    if (at < a or at >= z) return;
+    var ab: [16]u8 = undefined;
+    var zb: [16]u8 = undefined;
+    const b0 = ints(ask(w, &.{ "bbox", fmtInt(&ab, a) }) orelse return, 4) orelse return;
+    const b1 = ints(ask(w, &.{ "bbox", fmtInt(&zb, z - 1) }) orelse return, 4) orelse return;
+    out.count = 1;
+    out.add(0, .{ .x = b0[0], .y = b0[1], .w = @max(b1[0] + b1[2] - b0[0], 2), .h = b0[3] });
 }
 
 /// The item of a canvas under the point (`current`, else the topmost item

@@ -231,6 +231,96 @@ fn paintPicture(app: *App, top: *Widget, b: *scene.Builder, s: Session, px: f32,
     for (b.scene.quads.items[n0..]) |*q| q.params[3] *= image_opacity;
 }
 
+/// The room around the widget for the shadow, the stack, and the badge.
+const picture_pad = 48;
+/// The largest side of a picture of the system, in logical pixels.
+const picture_max = 1024;
+
+/// The picture of a drag of the system: the picture of the in-app drag,
+/// with the lift done, drawn by the CPU renderer on a clear background
+/// at the scale of the window and cut to its pixels. The pixels belong
+/// to the App allocator.
+pub fn systemPicture(app: *App, w: *Widget, items: dragimage.Items, gx: i32, gy: i32, image: []const u8, scale: f32) !?plat.DragImage {
+    if (!w.mapped or scale <= 0) return null;
+    var cw: i32 = w.geom.w;
+    var ch: i32 = w.geom.h;
+    var hx: i32 = gx;
+    var hy: i32 = gy;
+    if (image.len > 0) {
+        const ph = app.images.find(image) orelse return null;
+        cw = @intCast(ph.logicalWidth());
+        ch = @intCast(ph.logicalHeight());
+        hx = @divTrunc(cw, 2);
+        hy = @divTrunc(ch, 2);
+    }
+    cw = @min(cw + 2 * picture_pad, picture_max);
+    ch = @min(ch + 2 * picture_pad, picture_max);
+    hx += picture_pad;
+    hy += picture_pad;
+    const wpx: u32 = @intFromFloat(@ceil(@as(f32, @floatFromInt(cw)) * scale));
+    const hpx: u32 = @intFromFloat(@ceil(@as(f32, @floatFromInt(ch)) * scale));
+    if (wpx == 0 or hpx == 0) return null;
+    var sc: scene.Scene = .{};
+    defer sc.deinit(app.gpa);
+    sc.reset(wpx, hpx);
+    sc.clear = .{ 0, 0, 0, 0 };
+    var b = scene.Builder.init(app.gpa, &sc, scale);
+    const now = app.platform.nowUs();
+    const s: Session = .{
+        .files = &.{},
+        .text = &.{},
+        .allow_move = false,
+        .command = &.{},
+        .source = @constCast(w.path),
+        .image = @constCast(image),
+        .items = items,
+        .grab_x = gx,
+        .grab_y = gy,
+        .start_us = now - lift_us,
+        .x = 0,
+        .y = 0,
+    };
+    try paintPicture(app, w.toplevel(), &b, s, @floatFromInt(hx), @floatFromInt(hy), now);
+    if (sc.quads.items.len == 0) return null;
+    const full = try app.gpa.alloc(u8, @as(usize, wpx) * hpx * 4);
+    defer app.gpa.free(full);
+    var img: @import("render/renderer.zig").Image = .{ .width = wpx, .height = hpx, .pixels = full };
+    @import("render/cpu.zig").render(&sc, &app.atlas, &img);
+    // The box of the pixels that are not clear.
+    var x0: u32 = wpx;
+    var y0: u32 = hpx;
+    var x1: u32 = 0;
+    var y1: u32 = 0;
+    for (0..hpx) |y| for (0..wpx) |x| {
+        if (full[(y * wpx + x) * 4 + 3] == 0) continue;
+        x0 = @min(x0, @as(u32, @intCast(x)));
+        y0 = @min(y0, @as(u32, @intCast(y)));
+        x1 = @max(x1, @as(u32, @intCast(x + 1)));
+        y1 = @max(y1, @as(u32, @intCast(y + 1)));
+    };
+    if (x1 <= x0 or y1 <= y0) return null;
+    const ow = x1 - x0;
+    const oh = y1 - y0;
+    const out = try app.gpa.alloc(u8, @as(usize, ow) * oh * 4);
+    for (0..oh) |y| for (0..ow) |x| {
+        const i = ((y0 + y) * wpx + x0 + x) * 4;
+        const o = (y * ow + x) * 4;
+        // RGBA to BGRA; both are premultiplied.
+        out[o] = full[i + 2];
+        out[o + 1] = full[i + 1];
+        out[o + 2] = full[i];
+        out[o + 3] = full[i + 3];
+    };
+    return .{
+        .width = ow,
+        .height = oh,
+        .pixels = out,
+        .hot_x = @as(i32, @intFromFloat(@round(@as(f32, @floatFromInt(hx)) * scale))) - @as(i32, @intCast(x0)),
+        .hot_y = @as(i32, @intFromFloat(@round(@as(f32, @floatFromInt(hy)) * scale))) - @as(i32, @intCast(y0)),
+        .scale = scale,
+    };
+}
+
 fn pieceBounds(items: *const dragimage.Items, k: usize) geom.Rect {
     var one: dragimage.Items = .{};
     for (items.boxes[0..items.n], items.piece[0..items.n]) |r, p| if (p == k) {
@@ -551,7 +641,15 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     if (d.files.len == 0 and d.text.len == 0) return it.fail("a drag needs -files or -text", .{});
     const top = w.toplevel();
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
+    const p = app.dispatch.pointer;
+    const at = inTop(w);
+    const gx = std.math.clamp(p.x - at.x, 0, @max(w.geom.w, 0));
+    const gy = std.math.clamp(p.y - at.y, 0, @max(w.geom.h, 0));
+    var items: dragimage.Items = .{};
+    if (w.class.drag_items) |hook| hook(w, gx, gy, &items);
     if (app.platform.vtable.dragStart) |f| if (app.dnd.injecting == 0) {
+        d.image = systemPicture(app, w, items, gx, gy, image, @floatCast(win.scale)) catch null;
+        defer if (d.image) |im| app.gpa.free(im.pixels);
         const action = f(app.platform.ptr, win, d);
         deliverDrops(app);
         finish(app, command, action);
@@ -563,9 +661,9 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     const g = app.gpa;
     var files: std.ArrayListUnmanaged(u8) = .empty;
     errdefer files.deinit(g);
-    for (d.files, 0..) |p, k| {
+    for (d.files, 0..) |f, k| {
         if (k > 0) try files.append(g, 0);
-        try files.appendSlice(g, p);
+        try files.appendSlice(g, f);
     }
     const text = try g.dupe(u8, d.text);
     errdefer g.free(text);
@@ -575,14 +673,8 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     errdefer g.free(source);
     const img = try g.dupe(u8, image);
     errdefer g.free(img);
-    const p = app.dispatch.pointer;
-    const at = inTop(w);
     const px: f32 = @floatFromInt(p.x);
     const py: f32 = @floatFromInt(p.y);
-    const gx = std.math.clamp(p.x - at.x, 0, @max(w.geom.w, 0));
-    const gy = std.math.clamp(p.y - at.y, 0, @max(w.geom.h, 0));
-    var items: dragimage.Items = .{};
-    if (w.class.drag_items) |hook| hook(w, gx, gy, &items);
     if (app.dnd.back) |old| {
         app.dnd.back = null;
         old.deinit(app);

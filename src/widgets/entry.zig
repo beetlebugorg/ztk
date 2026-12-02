@@ -108,6 +108,7 @@ pub const class: widget.Class = .{
     .paint = paintEntry,
     .subcommand = subcommand,
     .bad_option_list = subcommand_list,
+    .drag_items = @import("../dragimage.zig").entry,
 };
 
 /// A snapshot of the text for undo.
