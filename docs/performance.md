@@ -62,6 +62,8 @@ The script runs on one thread and makes a scene: a list of quads. A render threa
 
 `ztk.wasm` is 3.0 MB, or 1.0 MB with gzip. It loads when the first live demo scrolls into view. In Node.js, a frame of the gallery at scale 2 had a median of 5.1 ms.
 
+A canvas keeps the quads of each rectangle, oval, polygon, line, and arc from its last paint, with a key of its coordinates, its options, its colors, and the view. An item with the same key at the next frame adds the same quads with no new raster of its fill. A filled shape costs in proportion to its area, so this is the gain for a scene that mostly rests. In Node.js with no CPU renderer, a canvas of 1,224 items (17 large polygons, 67 small ones, 161 ovals, and 978 rectangles, 104,566 quads) where one small item moves at each frame took a median of 37.9 ms for a frame before the cache and 1.2 ms with it, on an M1 Mac (2026-12-02). A scroll or a zoom of the canvas changes the view, so it paints each shape again.
+
 ## Not measured yet
 
 The frame rate on a real display, and the GPU path on a window. On Wayland the Vulkan renderer draws the window into dma-bufs.
