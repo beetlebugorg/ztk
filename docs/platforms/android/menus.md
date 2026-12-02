@@ -42,6 +42,19 @@ if {[tk touchscreen]} {
 
 `.m` and `.bar` are menus of the script.
 
+## Lists
+
+The list of a `ttk::combobox` is a menu of Android too: a radio item for each value, with the current value checked, below the combobox. A tap on a read-only combobox opens it, and so does a tap on the arrow of an editable one. A tap on an item sets the text and sends `<<ComboboxSelected>>`, as a click on a row of the drawn list does, and Back closes the list with no change. A long list scrolls. A `tk_optionMenu` is a menu button, so its menu is native as in [Menus by touch](#menus-by-touch).
+
+```tcl
+ttk::combobox .size -state readonly -values {Small Medium Large}
+.size current 1
+bind .size <<ComboboxSelected>> {puts "size: [.size get]"}
+pack .size -padx 20 -pady 20 -fill x
+```
+
+The script needs no change: the same combobox draws its own list on a desktop. The menu is `.ztk_combo_list`, a child of `.` that ztk makes again at each open.
+
 ## Context menus
 
 A long press is button 3 on a widget with a binding of button 3. So the context menu of a desktop app opens on a phone with no change:
