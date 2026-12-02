@@ -10,7 +10,7 @@ The request of the owner: an app on ztk has complete access to the native featur
 - [What exists today](#what-exists-today)
 - [The rules](#the-rules)
 - [How ztk reaches the frameworks of Apple](#how-ztk-reaches-the-frameworks-of-apple)
-- [Swift-only APIs, extensions, and the watch](#swift-only-apis-extensions-and-the-watch)
+- [Stage 2: Swift-only APIs, extensions, and the watch](#stage-2-swift-only-apis-extensions-and-the-watch)
 - [The tree of names](#the-tree-of-names)
 - [Device APIs on each platform](#device-apis-on-each-platform)
 - [The survey](#the-survey)
@@ -65,20 +65,20 @@ ztk calls UIKit and AppKit through the Objective-C runtime (`objc_msgSend`), wit
 
 - **ObjC**: an Objective-C class or C function. In reach.
 - **ObjC, deprecated**: in reach, but Apple marks it deprecated in favor of a Swift API. It still works on the current systems.
-- **Swift only**: out of reach with `objc_msgSend`. It needs Swift code: see [Swift-only APIs, extensions, and the watch](#swift-only-apis-extensions-and-the-watch).
+- **Swift only**: out of reach with `objc_msgSend`. It needs Swift code: see [Stage 2](#stage-2-swift-only-apis-extensions-and-the-watch).
 
 The two that matter most:
 
 - **StoreKit.** StoreKit 2 (`Product`, `Transaction`, `AppStore`) is Swift only. StoreKit 1 (`SKProductsRequest`, `SKPaymentQueue`, `SKPaymentTransactionObserver`, the receipt in `appStoreReceiptURL`) is Objective-C, and Apple marked its main classes deprecated in iOS 18 and macOS 15. It still sells products and subscriptions and restores them. So `ztk::store::` can be built on StoreKit 1 today. The risk is a future iOS that removes it. See the decisions.
 - **Widgets of the home screen, Live Activities, App Intents, and the apps of the watch** (WidgetKit, ActivityKit, App Intents, SwiftUI on watchOS) are Swift only, and each runs in a binary of its own in the bundle: an app extension, or the watch app. They are in scope, with the plan of the next section. Home screen quick actions (`UIApplicationShortcutItem`) and the link to the watch (WatchConnectivity `WCSession`) are Objective-C.
 
-## Swift-only APIs, extensions, and the watch
+## Stage 2: Swift-only APIs, extensions, and the watch
 
-The owner put these in scope: widgets of the home screen, Live Activities, App Intents, and the APIs of the watch. They need two things that ztk does not have yet: Swift code, and more than one binary in a bundle.
+The owner put these in scope, as a later stage (2026-12-02): widgets of the home screen, Live Activities, App Intents, and the APIs of the watch. Stage 1 has no Swift: each API of stage 1 goes through the Objective-C runtime, and purchases use StoreKit 1. They need two things that ztk does not have yet: Swift code, and more than one binary in a bundle.
 
 **Swift code with no Xcode for the user.** The proposal is a Swift layer that ztk builds once, in its own release CI on the macOS runners, which have Xcode. The user of `ztk bundle` needs no Xcode:
 
-- **A static library** (`libztkswift.a`, one for the device and one for the Simulator) with C entry points (`@_cdecl`) for the Swift-only APIs that the app calls: ActivityKit (start, update, and end a Live Activity), `WidgetCenter.reloadTimelines`, and StoreKit 2 if decision 2 takes it. ztk links it like any static library. The Swift runtime is part of iOS, so the app carries no runtime.
+- **A static library** (`libztkswift.a`, one for the device and one for the Simulator) with C entry points (`@_cdecl`) for the Swift-only APIs that the app calls: ActivityKit (start, update, and end a Live Activity), `WidgetCenter.reloadTimelines`, and StoreKit 2 in place of StoreKit 1 when stage 2 comes. ztk links it like any static library. The Swift runtime is part of iOS, so the app carries no runtime.
 - **Generic extensions**, built and kept as binaries in the release: a widget extension and a watch app. `ztk bundle` copies each one into the bundle, writes its `Info.plist` with the identifiers of the app, and signs it with the entitlements of the app.
 
 **The data path.** An extension runs in its own process, with no Tcl and no ztk. So the script describes the content, and the generic extension shows it:
@@ -342,9 +342,9 @@ The owner decided the games group on 2026-12-02: `ztk::games::loop` (today `ztk:
 
 ## Decisions for the owner
 
-1. **The tree of names.** Decided: groups. Open: the `app`, `desktop`, and `dev` groups, which the owner's list did not have, and the moves of the audit table (`ztk::tray` and the others to `desktop`, `ztk::debug` and the others to `dev`, `ztk::mac` and `ztk::win` to `macos` and `windows`). The recommendation is all the moves in one beta, with the CI check.
-2. **StoreKit 1 or a Swift file.** StoreKit 2 is Swift only. The proposal is StoreKit 1 now, in Objective-C through the runtime, with no Swift and no Xcode. The risk: Apple deprecated it in iOS 18, and a later iOS can remove it. The other way: a small Swift file for StoreKit 2, which needs `swiftc` from Xcode at the bundle step, a new kind of build input.
+1. **The tree of names.** Decided (2026-12-02): the groups of [The tree of names](#the-tree-of-names), with `app`, `desktop`, and `dev`, and all the moves of the audit table in one beta, with the CI check.
+2. **StoreKit 1 or StoreKit 2.** Decided (2026-12-02): StoreKit 1 now, in Objective-C through the runtime, with no Swift and no Xcode. The risk stays: Apple deprecated it in iOS 18, and a later iOS can remove it. StoreKit 2 comes with the Swift layer of stage 2.
 3. **The test of purchases.** A sandbox account on a device, by hand before each release, plus the fake queue in CI. Or: a StoreKit configuration file, which needs a way to run an app from an Xcode scheme in CI.
 4. **`ztk::has`, not `ztk::have`.** `ztk::has` exists, so the proposal keeps it.
-5. **The Swift layer.** Widgets, Live Activities, App Intents, and the watch are in scope (the owner, 2026-12-02). The proposal is a Swift library and generic extensions that ztk builds in its release CI, so users need no Xcode. The other way is `swiftc` at the bundle step, which needs Xcode on the host of each user. If the library comes, StoreKit 2 can go in it too, which changes decision 2. The watch group is `wear`, because `ztcl::watch` is taken.
+5. **The Swift layer.** Decided (2026-12-02): in scope as stage 2, after the APIs of stage 1. Open for stage 2: a Swift library and generic extensions that ztk builds in its release CI, so users need no Xcode (the proposal), or `swiftc` at the bundle step, which needs Xcode on the host of each user. The watch group is `wear`, because `ztcl::watch` is taken.
 6. **The capability names** follow the groups (see [Capabilities](#capabilities)): `games`, `store`, `notify`, `auth`, `share`, `media.camera`, `media.microphone`, `media.speech`, `device.bluetooth`, `device.usb`, `device.serial`, `device.hid`, `device.midi`, `device.nfc`, `cloud`, `app`, `wear`. Each is one bit of `Capability` in ztcl (`src/caps.zig`), so each needs a ztcl PR too.
