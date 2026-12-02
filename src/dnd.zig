@@ -31,6 +31,20 @@
 //! event, so the source keeps its grab and its bindings. At the end,
 //! `-command` runs with the action appended: `copy`, `move` (with
 //! `-move 1`), or `none` when no target accepts the data.
+//!
+//! The drag picture of an in-app drag (ztk#736): while the session is
+//! open, the frame of the toplevel paints the dragged items over the
+//! other widgets (`paintDrag`). The widget gives the boxes of its items
+//! through `Class.drag_items` (`dragimage.zig`), and the picture paints
+//! the widget itself clipped to each box, so it is the real item at the
+//! scale of the screen. More items than one make a stack of up to three
+//! with a badge of the count. The picture has a soft shadow that grows
+//! in the first 120 ms (the lift), 85 % opacity, and the hot spot at the
+//! point of the grab. A refused or cancelled drag moves the picture back
+//! to the source in 180 ms (none with reduced motion). `-image photo`
+//! paints the photo in place of the items. The source has the class
+//! `dnd-source` until the end, and the pointer has the shape `grabbing`
+//! over a target that accepts the data and `not-allowed` elsewhere.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -42,6 +56,11 @@ const event = @import("base/event.zig");
 const bind = @import("bind.zig");
 const dispatch = @import("dispatch.zig");
 const num = @import("base/num.zig");
+const scene = @import("scene.zig");
+const geom = @import("base/geom.zig");
+const paint = @import("paint.zig");
+const anim = @import("anim.zig");
+const dragimage = @import("dragimage.zig");
 const Value = ztcl.Value;
 
 const Entry = struct { path: []u8, types: plat.DropTypes };
@@ -55,17 +74,206 @@ const Session = struct {
     allow_move: bool,
     /// The script of `-command`, or empty.
     command: []u8,
+    /// The path of the source widget.
+    source: []u8,
+    /// The photo of `-image`, or empty for a picture of the items.
+    image: []u8,
+    /// The boxes of the items, in the coordinates of the source; none
+    /// for a picture of the whole source.
+    items: dragimage.Items,
+    /// The point of the source where the drag took it.
+    grab_x: i32,
+    grab_y: i32,
+    /// The time of the start, for the lift.
+    start_us: i64,
+    /// The pointer in the toplevel.
+    x: f32,
+    y: f32,
 
     fn deinit(s: Session, app: *App) void {
+        if (app.find(s.source)) |w| if (w.alive()) {
+            removeClass(app, w, source_class);
+            w.toplevel().invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        };
+        s.free(app);
+    }
+
+    /// Frees the strings only, at the end of the App, when the widgets
+    /// are gone.
+    fn free(s: Session, app: *App) void {
         app.gpa.free(s.files);
         app.gpa.free(s.text);
         app.gpa.free(s.command);
+        app.gpa.free(s.source);
+        app.gpa.free(s.image);
     }
 
     fn offers(s: Session) plat.DropTypes {
         return .{ .files = s.files.len > 0, .text = s.text.len > 0 };
     }
 };
+
+/// The class of the source widget during an in-app drag.
+const source_class = "dnd-source";
+
+/// The opacity of the drag image.
+const image_opacity: f32 = 0.85;
+
+fn addClass(app: *App, w: *Widget, name: []const u8) void {
+    for (w.classes.items) |cl| if (std.mem.eql(u8, cl, name)) return;
+    const owned = app.gpa.dupe(u8, name) catch return;
+    w.classes.append(app.gpa, owned) catch {
+        app.gpa.free(owned);
+        return;
+    };
+    w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+}
+
+fn removeClass(app: *App, w: *Widget, name: []const u8) void {
+    for (w.classes.items, 0..) |cl, i| if (std.mem.eql(u8, cl, name)) {
+        app.gpa.free(w.classes.orderedRemove(i));
+        w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+        return;
+    };
+}
+
+/// The place of a widget in its toplevel.
+fn inTop(w: *Widget) struct { x: i32, y: i32 } {
+    var x: i32 = 0;
+    var y: i32 = 0;
+    var p: ?*Widget = w;
+    while (p) |n| : (p = n.parent) {
+        if (n.isToplevel()) break;
+        x +|= n.geom.x;
+        y +|= n.geom.y;
+    }
+    return .{ .x = x, .y = y };
+}
+
+/// The time of the lift and of the way back.
+const lift_us = 120_000;
+const back_len_us = 180_000;
+/// The offset of each piece of a stack below the first.
+const stack_step = 6;
+
+/// Paints the drag picture of an open in-app drag, or of a drag on its
+/// way back, over the widgets of `top`.
+pub fn paintDrag(app: *App, top: *Widget, b: *scene.Builder) !void {
+    const now = app.platform.nowUs();
+    if (app.dnd.session) |s| return paintPicture(app, top, b, s, s.x, s.y, now);
+    const s = app.dnd.back orelse return;
+    const w = app.find(s.source) orelse return endBack(app);
+    const t = @as(f32, @floatFromInt(now - app.dnd.back_us)) / back_len_us;
+    if (t >= 1 or !w.alive() or anim.reduced(app)) return endBack(app);
+    const at = inTop(w);
+    const hx: f32 = @floatFromInt(at.x + s.grab_x);
+    const hy: f32 = @floatFromInt(at.y + s.grab_y);
+    const e = 1 - (1 - t) * (1 - t) * (1 - t);
+    app.anim_more = true;
+    try paintPicture(app, top, b, s, s.x + (hx - s.x) * e, s.y + (hy - s.y) * e, now);
+}
+
+fn endBack(app: *App) void {
+    const s = app.dnd.back orelse return;
+    app.dnd.back = null;
+    s.deinit(app);
+}
+
+/// Ends a session: a drag that went to no target goes back to its source.
+fn endSession(app: *App, s: Session, dropped: bool) void {
+    if (dropped or anim.reduced(app)) return s.deinit(app);
+    if (app.dnd.back) |old| old.deinit(app);
+    app.dnd.back = s;
+    app.dnd.back_us = app.platform.nowUs();
+    if (app.find(s.source)) |w| w.toplevel().invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+}
+
+fn paintPicture(app: *App, top: *Widget, b: *scene.Builder, s: Session, px: f32, py: f32, now: i64) !void {
+    const w = app.find(s.source) orelse return;
+    if (!w.alive() or !w.mapped or w.toplevel() != top) return;
+    const n0 = b.scene.quads.items.len;
+    const lift = @min(@as(f32, @floatFromInt(@max(now - s.start_us, 0))) / lift_us, 1);
+    if (lift < 1) app.anim_more = true;
+    const ox = num.pxFloor(px);
+    const oy = num.pxFloor(py);
+    if (s.image.len > 0) {
+        const ph = app.images.find(s.image) orelse return;
+        const x = ox - @as(i32, @intCast(ph.logicalWidth() / 2));
+        const y = oy - @as(i32, @intCast(ph.logicalHeight() / 2));
+        try shadowOf(b, .{ .x = x, .y = y, .w = @intCast(ph.logicalWidth()), .h = @intCast(ph.logicalHeight()) }, lift);
+        try @import("widgets/label.zig").drawPhoto(b, &app.atlas, ph, x, y, 1);
+    } else if (s.items.n == 0) {
+        const r: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
+        try paintPiece(app, b, w, &.{r}, r, ox - s.grab_x, oy - s.grab_y, lift);
+    } else {
+        // The first piece has the hot spot; the others go below it, the
+        // last first.
+        const first = pieceBounds(&s.items, 0);
+        var k: usize = dragimage.max_pieces;
+        while (k > 0) {
+            k -= 1;
+            var boxes: [dragimage.max_boxes]geom.Rect = undefined;
+            var n: usize = 0;
+            for (s.items.boxes[0..s.items.n], s.items.piece[0..s.items.n]) |r, p| if (p == k) {
+                boxes[n] = r;
+                n += 1;
+            };
+            if (n == 0) continue;
+            const pb = pieceBounds(&s.items, k);
+            const step: i32 = @intCast(k * stack_step);
+            // Each piece of the stack lies at the place of the first.
+            const x = ox - (s.grab_x - first.x) + step - pb.x;
+            const y = oy - (s.grab_y - first.y) + step - pb.y;
+            try paintPiece(app, b, w, boxes[0..n], pb, x, y, lift);
+        }
+        if (s.items.count > 1) try paintBadge(app, top, b, s.items.count, ox - (s.grab_x - first.x) + first.w, oy - (s.grab_y - first.y));
+    }
+    for (b.scene.quads.items[n0..]) |*q| q.params[3] *= image_opacity;
+}
+
+fn pieceBounds(items: *const dragimage.Items, k: usize) geom.Rect {
+    var one: dragimage.Items = .{};
+    for (items.boxes[0..items.n], items.piece[0..items.n]) |r, p| if (p == k) {
+        one.boxes[one.n] = r;
+        one.piece[one.n] = 0;
+        one.n += 1;
+    };
+    return one.bounds();
+}
+
+fn shadowOf(b: *scene.Builder, r: geom.Rect, lift: f32) !void {
+    try b.shadow(r, .{ 4, 4, 4, 4 }, .{ .dy = 2 + 4 * lift, .blur = 4 + 12 * lift, .color = .{ .r = 0, .g = 0, .b = 0, .a = @intFromFloat(40 + 50 * lift) } });
+}
+
+/// Paints the widget clipped to the boxes of one piece, with the widget
+/// origin at `x`, `y` of the toplevel, over a shadow of the piece.
+fn paintPiece(app: *App, b: *scene.Builder, w: *Widget, boxes: []const geom.Rect, bounds: geom.Rect, x: i32, y: i32, lift: f32) !void {
+    for (boxes) |r| try shadowOf(b, .{ .x = x + r.x, .y = y + r.y, .w = r.w, .h = r.h }, lift);
+    _ = bounds;
+    // paintNode adds the place of the widget in its parent.
+    b.pushOffset(x - w.geom.x, y - w.geom.y);
+    defer b.popOffset();
+    for (boxes) |r| {
+        b.pushClip(.{ .x = w.geom.x + r.x, .y = w.geom.y + r.y, .w = r.w, .h = r.h });
+        defer b.popClip();
+        try app.paintNode(w, b);
+    }
+}
+
+/// The count of the items of a stack, in a badge at the top right corner
+/// of the first piece.
+fn paintBadge(app: *App, top: *Widget, b: *scene.Builder, count: usize, right: i32, y: i32) !void {
+    var buf: [16]u8 = undefined;
+    const text = std.fmt.bufPrint(&buf, "{d}", .{count}) catch return;
+    var st = app.styles.compute(top, "dnd-badge", &top.style, app.env);
+    const size = paint.textSize(app, text, st.font);
+    const h = size.h + 4;
+    const wd = @max(size.w + 10, h);
+    st.radius = .{ @floatFromInt(@divTrunc(h, 2)), @floatFromInt(@divTrunc(h, 2)), @floatFromInt(@divTrunc(h, 2)), @floatFromInt(@divTrunc(h, 2)) };
+    const r: geom.Rect = .{ .x = right - @divTrunc(wd, 2), .y = y - @divTrunc(h, 2), .w = wd, .h = h };
+    try paint.styledBox(b, r, &st);
+    try paint.label(top, b, r, text, &st, .center, .center);
+}
 
 /// A mount of the files of one drop of the web page.
 const Mount = struct { point: []u8, bytes: []u8 };
@@ -75,6 +283,10 @@ pub const State = struct {
     /// The path of the target under the drag, or empty.
     over: []u8 = &.{},
     session: ?Session = null,
+    /// A refused or cancelled drag on its way back to the source, from
+    /// the pointer at `back_x`, `back_y` since `back_us`.
+    back: ?Session = null,
+    back_us: i64 = 0,
     /// More than 0 while `ztk::inject` delivers an event.
     injecting: u32 = 0,
     /// The mounts of `mountFiles`, the oldest first.
@@ -86,8 +298,10 @@ pub const State = struct {
         for (s.targets.items) |e| app.gpa.free(e.path);
         s.targets.deinit(app.gpa);
         app.gpa.free(s.over);
-        if (s.session) |x| x.deinit(app);
+        if (s.session) |x| x.free(app);
         s.session = null;
+        if (s.back) |x| x.free(app);
+        s.back = null;
         for (s.mounts.items) |m| {
             unmount(app, m.point);
             app.gpa.free(m.point);
@@ -245,11 +459,16 @@ pub fn handleEvent(app: *App, d: anytype, top: *Widget) void {
 pub fn pointer(app: *App, ev: event.Event, top: *Widget) void {
     const s = app.dnd.session orelse return;
     switch (ev) {
-        .motion => |m| moveTo(app, top, m.x, m.y, s.offers()),
+        .motion => |m| {
+            app.dnd.session.?.x = m.x;
+            app.dnd.session.?.y = m.y;
+            top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+            moveTo(app, top, m.x, m.y, s.offers());
+        },
         .button => |b| if (b.button == 1 and !b.pressed) {
             app.dnd.session = null;
-            defer s.deinit(app);
             const dropped = dropAt(app, top, b.x, b.y, s.files, s.text);
+            defer endSession(app, s, dropped);
             finish(app, s.command, if (!dropped) .none else if (s.allow_move) .move else .copy);
         },
         .key => |k| if (k.pressed and k.keysym == 0xff1b) cancel(app),
@@ -261,7 +480,7 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) void {
 fn cancel(app: *App) void {
     const s = app.dnd.session orelse return;
     app.dnd.session = null;
-    defer s.deinit(app);
+    defer endSession(app, s, false);
     setOver(app, null, 0, 0);
     finish(app, s.command, .none);
 }
@@ -299,7 +518,7 @@ fn finish(app: *App, command: []const u8, action: plat.DragAction) void {
 /// open an in-app drag and give an empty result.
 pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
-    const usage = "ztk::dnd drag window ?-files list? ?-text string? ?-move bool? ?-command script?";
+    const usage = "ztk::dnd drag window ?-files list? ?-text string? ?-move bool? ?-image photo? ?-command script?";
     if (argv.len == 3 and std.mem.eql(u8, try it.str(argv[1]), "read")) return cmdRead(it, try it.str(argv[2]));
     if (argv.len < 3 or !std.mem.eql(u8, try it.str(argv[1]), "drag")) return it.wrongArgs("ztk::dnd drag window ?-option value ...?\" or \"ztk::dnd read path");
     if (argv.len % 2 != 1) return it.wrongArgs(usage);
@@ -307,6 +526,7 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     var d: plat.DragData = .{};
     var command: []const u8 = "";
+    var image: []const u8 = "";
     var i: usize = 3;
     while (i < argv.len) : (i += 2) {
         const opt = try it.str(argv[i]);
@@ -323,7 +543,10 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
             d.allow_move = @import("options.zig").parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
         } else if (std.mem.eql(u8, opt, "-command")) {
             command = try it.str(v);
-        } else return it.fail("bad option \"{s}\": must be -command, -files, -move, or -text", .{opt});
+        } else if (std.mem.eql(u8, opt, "-image")) {
+            image = try it.str(v);
+            if (image.len > 0 and app.images.find(image) == null) return it.fail("image \"{s}\" doesn't exist", .{image});
+        } else return it.fail("bad option \"{s}\": must be -command, -files, -image, -move, or -text", .{opt});
     }
     if (d.files.len == 0 and d.text.len == 0) return it.fail("a drag needs -files or -text", .{});
     const top = w.toplevel();
@@ -348,9 +571,39 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     errdefer g.free(text);
     const cmd = try g.dupe(u8, command);
     errdefer g.free(cmd);
-    app.dnd.session = .{ .files = try files.toOwnedSlice(g), .text = text, .allow_move = d.allow_move, .command = cmd };
+    const source = try g.dupe(u8, path);
+    errdefer g.free(source);
+    const img = try g.dupe(u8, image);
+    errdefer g.free(img);
     const p = app.dispatch.pointer;
-    moveTo(app, top, @floatFromInt(p.x), @floatFromInt(p.y), app.dnd.session.?.offers());
+    const at = inTop(w);
+    const px: f32 = @floatFromInt(p.x);
+    const py: f32 = @floatFromInt(p.y);
+    const gx = std.math.clamp(p.x - at.x, 0, @max(w.geom.w, 0));
+    const gy = std.math.clamp(p.y - at.y, 0, @max(w.geom.h, 0));
+    var items: dragimage.Items = .{};
+    if (w.class.drag_items) |hook| hook(w, gx, gy, &items);
+    if (app.dnd.back) |old| {
+        app.dnd.back = null;
+        old.deinit(app);
+    }
+    app.dnd.session = .{
+        .files = try files.toOwnedSlice(g),
+        .text = text,
+        .allow_move = d.allow_move,
+        .command = cmd,
+        .source = source,
+        .image = img,
+        .items = items,
+        .grab_x = gx,
+        .grab_y = gy,
+        .start_us = app.platform.nowUs(),
+        .x = px,
+        .y = py,
+    };
+    addClass(app, w, source_class);
+    top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+    moveTo(app, top, px, py, app.dnd.session.?.offers());
     return .{ .str = "" };
 }
 

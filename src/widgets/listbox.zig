@@ -90,6 +90,7 @@ pub const specs = [_]Spec{
 pub const trace_command = "::ztk::priv::listboxvar";
 
 pub const class: widget.Class = .{
+    .drag_items = @import("../dragimage.zig").listbox,
     .command = "listbox",
     .tk_class = "Listbox",
     .role = "listbox",

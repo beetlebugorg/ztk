@@ -187,6 +187,28 @@ pub const DragData = struct {
     text: []const u8 = "",
     /// The target may move the files as well as copy them.
     allow_move: bool = false,
+    /// The drag picture for the drag of the system, or null for the
+    /// picture of the platform (ztk#736).
+    image: ?DragImage = null,
+};
+
+/// The picture of a drag of the system: the dragged items as the core
+/// draws them (`dnd.zig`), at the scale of the screen. A backend gives it
+/// to the drag API of the platform: `NSDraggingItem` on macOS,
+/// `IDragSourceHelper` on Windows, `View.DragShadowBuilder` on Android.
+pub const DragImage = struct {
+    /// In device pixels.
+    width: u32,
+    height: u32,
+    /// Premultiplied BGRA, 8 bits each, rows from the top, `width * 4`
+    /// bytes a row. The memory belongs to the caller for the time of
+    /// `dragStart`.
+    pixels: []const u8,
+    /// The point of the picture under the pointer, in device pixels.
+    hot_x: i32,
+    hot_y: i32,
+    /// Device pixels for one logical pixel.
+    scale: f32,
 };
 
 /// The answer of the target of a drag.

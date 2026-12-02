@@ -807,7 +807,7 @@ pub const App = struct {
     /// with the edge of its frame shows on each side, also when that frame
     /// is flush with its own parent. A class whose children scroll with its
     /// content (`clips_children`) keeps each child inside its box.
-    fn paintNode(app: *App, w: *widget.Widget, b: *scene_mod.Builder) anyerror!void {
+    pub fn paintNode(app: *App, w: *widget.Widget, b: *scene_mod.Builder) anyerror!void {
         if (!w.mapped) return;
         b.pushOffset(w.geom.x, w.geom.y);
         defer b.popOffset();
@@ -1192,6 +1192,7 @@ pub const App = struct {
         try @import("ttk/combobox.zig").paintPopdown(app, top, &b);
         try @import("widgets/menudraw.zig").paintPosted(app, top, &b);
         try @import("grab.zig").paintTip(app, top, &b);
+        try @import("dnd.zig").paintDrag(app, top, &b);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
         app.stats.end(.paint, wall.*());

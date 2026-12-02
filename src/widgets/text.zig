@@ -95,6 +95,7 @@ pub const specs = [_]Spec{
 };
 
 pub const class: widget.Class = .{
+    .drag_items = @import("../dragimage.zig").text,
     .command = "text",
     .tk_class = "Text",
     .clips_children = true,

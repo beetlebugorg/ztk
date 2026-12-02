@@ -5,7 +5,7 @@ Drags files or text from a widget to a drop target, and reads the bytes of a dro
 ## Synopsis
 
 ```tcl
-ztk::dnd drag WINDOW ?-files LIST? ?-text STRING? ?-move BOOLEAN? ?-command SCRIPT?
+ztk::dnd drag WINDOW ?-files LIST? ?-text STRING? ?-move BOOLEAN? ?-image PHOTO? ?-command SCRIPT?
 ztk::dnd read PATH
 ```
 
@@ -17,6 +17,7 @@ ztk::dnd read PATH
 | `-files` | list of paths | empty | Full host paths of files to drag. |
 | `-text` | text | empty | Text to drag. |
 | `-move` | boolean | 0 | 1 offers a move to the target as well as a copy. |
+| `-image` | photo | empty | A photo to show under the pointer in place of the picture of the dragged items. |
 | `-command` | script | empty | Runs at the end of the drag, with the action of the target appended: `copy`, `move`, or `none`. |
 | `read PATH` | subcommand | | Gives the bytes of a dropped file as a binary string. A file of a drop on the web page comes from the memory of the drop. Another path goes through `open`, with the file capability and `--root` of the program. |
 
@@ -33,7 +34,8 @@ A drag needs `-files` or `-text`. A drag of the system runs until the drag ends.
 | `a drag needs -files or -text` | `drag` with no data. |
 | `bad window path name "W"` | No widget has the name. |
 | `"W" has no window` | The toplevel of the widget has no platform window. |
-| `bad option "X": must be -command, -files, -move, or -text` | An unknown option. |
+| `bad option "X": must be -command, -files, -image, -move, or -text` | An unknown option. |
+| `image "X" doesn't exist` | `-image` names no photo. |
 | `expected boolean value but got "X"` | A bad value of `-move`. |
 | `couldn't open "PATH": no such file or directory` | `read` of a file that is gone, or of a file of the web page that no drop has. |
 | `wrong # args: should be "ztk::dnd drag window ?-option value ...?" or "ztk::dnd read path"` | Another subcommand, or no window. |
@@ -45,10 +47,12 @@ A drag needs `-files` or `-text`. A drag of the system runs until the drag ends.
 | Windows | Yes: a drag of the system through OLE, to the app and to other apps. |
 | macOS | Yes: a drag of the system, with the icon of each file. |
 | Linux, Wayland | Yes: a drag of the system through the data device of the compositor. |
-| Linux, X11 | Yes: an in-app drag only. |
-| Web | Yes: an in-app drag by mouse and by touch. `read` gives the files of the last 4 drops on the page. |
-| iOS, Android | Yes: an in-app drag. |
-| Headless | Yes: an in-app drag. |
+| Linux, X11 | Yes: an in-app drag only, with the drag picture. |
+| Web | Yes: an in-app drag by mouse and by touch, with the drag picture. `read` gives the files of the last 4 drops on the page. |
+| iOS, Android | Yes: an in-app drag, with the drag picture. |
+| Headless | Yes: an in-app drag, with the drag picture. |
+
+The drag of the system on Windows, macOS, and Wayland shows the picture of the platform in this version; the drag picture of ztk comes to it later (ztk#736).
 
 `ztk::has drag-out` gives 1 where a drag can go to other apps.
 
