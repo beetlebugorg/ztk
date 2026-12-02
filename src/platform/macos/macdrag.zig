@@ -10,6 +10,11 @@
 //! end (`draggingSession:endedAtPoint:operation:`), and gives the action
 //! of the target, as `dragStart` asks. The source offers a copy, and a
 //! move too with `allow_move`.
+//!
+//! With `DragData.image` (the picture of the dragged items that the core
+//! draws, ztk#736), the first item shows that picture with its hot spot
+//! under the pointer, and the other items show nothing. Without it, the
+//! image of a file is its icon.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -26,6 +31,38 @@ const op_move: usize = 16;
 const NSPoint = extern struct { x: f64, y: f64 };
 const NSSize = extern struct { w: f64, h: f64 };
 const NSRect = extern struct { origin: NSPoint, size: NSSize };
+
+extern "CoreGraphics" const kCGColorSpaceSRGB: *const anyopaque;
+extern "CoreGraphics" fn CGColorSpaceCreateWithName(name: *const anyopaque) ?*anyopaque;
+extern "CoreGraphics" fn CGColorSpaceRelease(space: *anyopaque) void;
+extern "CoreFoundation" fn CFDataCreate(alloc: ?*anyopaque, bytes: [*]const u8, len: isize) ?*anyopaque;
+extern "CoreFoundation" fn CFRelease(obj: *anyopaque) void;
+extern "CoreGraphics" fn CGDataProviderCreateWithCFData(data: *anyopaque) ?*anyopaque;
+extern "CoreGraphics" fn CGDataProviderRelease(p: *anyopaque) void;
+extern "CoreGraphics" fn CGImageCreate(w: usize, h: usize, bits: usize, bpp: usize, row: usize, space: *anyopaque, info: u32, provider: *anyopaque, decode: ?*const f64, interpolate: bool, intent: i32) ?*anyopaque;
+extern "CoreGraphics" fn CGImageRelease(img: *anyopaque) void;
+
+/// kCGImageAlphaPremultipliedFirst with kCGBitmapByteOrder32Little: BGRA
+/// in memory, premultiplied.
+const bgra_premul: u32 = 2 | (2 << 12);
+
+/// An autoreleased `NSImage` of the picture, at its size in points.
+fn imageOf(p: plat.DragImage) ?Id {
+    if (p.width == 0 or p.height == 0 or p.pixels.len < @as(usize, p.width) * p.height * 4) return null;
+    const space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) orelse return null;
+    defer CGColorSpaceRelease(space);
+    // A copy, so the image does not need the pixels of the caller.
+    const data = CFDataCreate(null, p.pixels.ptr, @intCast(@as(usize, p.width) * p.height * 4)) orelse return null;
+    defer CFRelease(data);
+    const provider = CGDataProviderCreateWithCFData(data) orelse return null;
+    defer CGDataProviderRelease(provider);
+    const cg = CGImageCreate(p.width, p.height, 8, 32, @as(usize, p.width) * 4, space, bgra_premul, provider, null, false, 0) orelse return null;
+    defer CGImageRelease(cg);
+    const size: NSSize = .{ .w = @as(f64, @floatFromInt(p.width)) / p.scale, .h = @as(f64, @floatFromInt(p.height)) / p.scale };
+    const raw = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSImage").?, "alloc", .{});
+    const img = objc.call(fn (Id, Sel, *anyopaque, NSSize) callconv(.c) Id, raw, "initWithCGImage:size:", .{ cg, size });
+    return objc.call(fn (Id, Sel) callconv(.c) Id, img, "autorelease", .{});
+}
 
 /// The state of a drag that the source updates.
 const Session = struct {
@@ -84,15 +121,26 @@ pub fn run(gpa: std.mem.Allocator, app: Id, view: Id, d: plat.DragData) plat.Dra
     const items = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableArray").?, "array", .{});
     const item_class = objc.class("NSDraggingItem").?;
     const ws = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSWorkspace").?, "sharedWorkspace", .{});
+    const picture: ?Id = if (d.image) |p| imageOf(p) else null;
     for (list.items, 0..) |w, i| {
         const raw = objc.call(fn (Class, Sel) callconv(.c) Id, item_class, "alloc", .{});
         const item = objc.call(fn (Id, Sel, Id) callconv(.c) Id, raw, "initWithPasteboardWriter:", .{w});
         _ = objc.call(fn (Id, Sel) callconv(.c) Id, item, "autorelease", .{});
-        // The image of a file is its icon; the text has a small frame.
-        const icon: ?Id = if (i < d.files.len) objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, ws, "iconForFile:", .{objc.tempString(d.files[i])}) else null;
-        const off: f64 = @floatFromInt(i * 4);
-        const frame: NSRect = .{ .origin = .{ .x = at.x - 16 + off, .y = at.y - 16 + off }, .size = .{ .w = 32, .h = 32 } };
-        objc.call(fn (Id, Sel, NSRect, ?Id) callconv(.c) void, item, "setDraggingFrame:contents:", .{ frame, icon });
+        if (picture) |pic| {
+            // The view is flipped: y goes down, as in the picture.
+            const p = d.image.?;
+            const frame: NSRect = .{
+                .origin = .{ .x = at.x - @as(f64, @floatFromInt(p.hot_x)) / p.scale, .y = at.y - @as(f64, @floatFromInt(p.hot_y)) / p.scale },
+                .size = .{ .w = @as(f64, @floatFromInt(p.width)) / p.scale, .h = @as(f64, @floatFromInt(p.height)) / p.scale },
+            };
+            objc.call(fn (Id, Sel, NSRect, ?Id) callconv(.c) void, item, "setDraggingFrame:contents:", .{ frame, if (i == 0) pic else null });
+        } else {
+            // The image of a file is its icon; the text has a small frame.
+            const icon: ?Id = if (i < d.files.len) objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, ws, "iconForFile:", .{objc.tempString(d.files[i])}) else null;
+            const off: f64 = @floatFromInt(i * 4);
+            const frame: NSRect = .{ .origin = .{ .x = at.x - 16 + off, .y = at.y - 16 + off }, .size = .{ .w = 32, .h = 32 } };
+            objc.call(fn (Id, Sel, NSRect, ?Id) callconv(.c) void, item, "setDraggingFrame:contents:", .{ frame, icon });
+        }
         objc.call(fn (Id, Sel, Id) callconv(.c) void, items, "addObject:", .{item});
     }
     var session: Session = .{ .allow_move = d.allow_move };
@@ -129,4 +177,17 @@ test "macdrag: the writers of files and text, and the actions" {
     try t.expectEqual(plat.DragAction.none, actionOf(0));
     try t.expectEqual(plat.DragAction.copy, actionOf(op_copy));
     try t.expectEqual(plat.DragAction.move, actionOf(op_copy | op_move));
+}
+
+test "macdrag: the drag picture becomes an NSImage of its size in points" {
+    const pool = objc.Pool.push();
+    defer pool.pop();
+    var px: [6 * 4 * 4]u8 = undefined;
+    for (0..px.len / 4) |i| px[i * 4 ..][0..4].* = .{ 0, 0, 200, 200 };
+    const img = imageOf(.{ .width = 6, .height = 4, .pixels = &px, .hot_x = 3, .hot_y = 2, .scale = 2 }).?;
+    const size = objc.call(fn (Id, Sel) callconv(.c) NSSize, img, "size", .{});
+    try t.expectEqual(@as(f64, 3), size.w);
+    try t.expectEqual(@as(f64, 2), size.h);
+    // Too few pixels for the size: no image.
+    try t.expect(imageOf(.{ .width = 6, .height = 4, .pixels = px[0..8], .hot_x = 0, .hot_y = 0, .scale = 1 }) == null);
 }

@@ -45,14 +45,14 @@ A drag needs `-files` or `-text`. A drag of the system runs until the drag ends.
 | Platform | Works |
 |---|---|
 | Windows | Yes: a drag of the system through OLE, to the app and to other apps. |
-| macOS | Yes: a drag of the system, with the icon of each file. |
+| macOS | Yes: a drag of the system, with the drag picture of ztk. |
 | Linux, Wayland | Yes: a drag of the system through the data device of the compositor. |
 | Linux, X11 | Yes: an in-app drag only, with the drag picture. |
 | Web | Yes: an in-app drag by mouse and by touch, with the drag picture. `read` gives the files of the last 4 drops on the page. |
 | iOS, Android | Yes: an in-app drag, with the drag picture. |
 | Headless | Yes: an in-app drag, with the drag picture. |
 
-The drag of the system on Windows, macOS, and Wayland shows the picture of the platform in this version; the drag picture of ztk comes to it later (ztk#736).
+The drag of the system on Windows and Wayland shows the picture of the platform in this version; the drag picture of ztk comes to them later (ztk#736).
 
 `ztk::has drag-out` gives 1 where a drag can go to other apps.
 

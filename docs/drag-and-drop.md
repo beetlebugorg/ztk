@@ -177,8 +177,9 @@ bind .list <B1-Motion> {
 
 ## The drag picture
 
-During an in-app drag, a picture of the dragged items follows the pointer. A list, a tree, a text, and a canvas draw the real item: the row of a listbox or of a `ttk::treeview` with its text, the selected lines of a text with their fonts, or the item of a canvas. The widget draws it at the scale of the screen, so it is sharp on a high-density display. Another widget gives a picture of the whole widget.
+During a drag, a picture of the dragged items follows the pointer. A list, a tree, a text, an entry, and a canvas draw the real item: the row of a listbox or of a `ttk::treeview` with its text, the selected lines of a text with their fonts, the selected text of an entry, a `ttk::entry`, a combobox, or a spinbox, or the item of a canvas. The widget draws it at the scale of the screen, so it is sharp on a high-density display. Another widget gives a picture of the whole widget.
 
+- On macOS the drag of the system to other apps shows the same picture; on Windows and Wayland it shows the picture of the platform for now.
 - The drag takes the selection when the press is on a selected row, and else the row under the press. More than one item makes a stack of up to three, with a badge of the count.
 - The picture has a soft shadow that grows at the start, a little transparency so the target stays visible, and the point of the grab under the pointer.
 - When no target takes the drop, or Escape ends the drag, the picture moves back to the source. With reduced motion it goes at once.

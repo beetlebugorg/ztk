@@ -13,5 +13,6 @@ exports:
                    _CGContextSetGrayFillColor, _CGContextTranslateCTM, _CGContextScaleCTM,
                    _CGContextSetShouldSmoothFonts, _CGContextSetAllowsFontSubpixelPositioning,
                    _CGContextSetShouldSubpixelPositionFonts, _CGContextSetShouldSubpixelQuantizeFonts,
-                   _CGImageGetWidth, _CGImageGetHeight, _CGImageRelease, _CGContextDrawImage ]
+                   _CGImageGetWidth, _CGImageGetHeight, _CGImageRelease, _CGContextDrawImage,
+                   _CGDataProviderCreateWithCFData, _CGDataProviderRelease, _CGImageCreate ]
 ...

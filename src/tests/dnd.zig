@@ -232,7 +232,7 @@ test "dnd: the frame in the middle of a drag shows the dragged rows of a list at
     try t.expectEqual(@as(usize, 0), darkIn(h.head.image(h.win).?, 180, 120, 120, 60));
 }
 
-test "dnd: a tree, a text, and a canvas give the boxes of the dragged items" {
+test "dnd: a tree, a text, a canvas, and entries give the boxes of the dragged items" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
@@ -251,6 +251,10 @@ test "dnd: a tree, a text, and a canvas give the boxes of the dragged items" {
         \\place .tv -x 0 -y 0 -width 150 -height 100
         \\place .tx -x 0 -y 120 -width 200 -height 80
         \\place .cv -x 250 -y 0
+        \\entry .en; .en insert end "hello world"; .en selection range 6 11
+        \\ttk::entry .te; .te insert end "hello world"; .te selection range 6 11
+        \\place .en -x 0 -y 220 -width 150
+        \\place .te -x 200 -y 220 -width 150
         \\update
     );
     try h.update();
@@ -258,6 +262,8 @@ test "dnd: a tree, a text, and a canvas give the boxes of the dragged items" {
     // The tree: the selected item under the point and the other selected
     // item. The text: the two lines of the selection, one piece. The
     // canvas: the rectangle under the point, with its outline (bbox).
+    const ent_x = try std.fmt.parseInt(i32, try h.eval("expr {[lindex [.en bbox 7] 0] + 1}"), 10);
+    const tent_x = try std.fmt.parseInt(i32, try h.eval("expr {[lindex [.te bbox 7] 0] + 1}"), 10);
     const tv_y = try std.fmt.parseInt(i32, try h.eval("expr {[lindex [.tv bbox a] 1] + 4}"), 10);
     const tx = try h.eval("lassign [.tx bbox 1.6] x y; list [expr {$x + 2}] [expr {$y + 4}]");
     var it = std.mem.tokenizeScalar(u8, tx, ' ');
@@ -267,6 +273,8 @@ test "dnd: a tree, a text, and a canvas give the boxes of the dragged items" {
         .{ .path = ".tv", .x = 20, .y = tv_y, .pieces = 2, .count = 2 },
         .{ .path = ".tx", .x = tx_x, .y = tx_y, .pieces = 1, .count = 1 },
         .{ .path = ".cv", .x = 30, .y = 30, .pieces = 1, .count = 1 },
+        .{ .path = ".en", .x = ent_x, .y = 8, .pieces = 1, .count = 1 },
+        .{ .path = ".te", .x = tent_x, .y = 8, .pieces = 1, .count = 1 },
     };
     for (cases) |c| {
         const w = h.app.find(c.path).?;
@@ -279,4 +287,64 @@ test "dnd: a tree, a text, and a canvas give the boxes of the dragged items" {
         if (std.mem.eql(u8, c.path, ".tx")) try t.expectEqual(@as(usize, 2), items.n);
         if (std.mem.eql(u8, c.path, ".cv")) try t.expectEqual(@as(i32, 42), items.boxes[0].w);
     }
+    // An entry: the selection "world" only, and nothing off the selection.
+    const en = h.app.find(".en").?;
+    var sel: @import("../dragimage.zig").Items = .{};
+    en.class.drag_items.?(en, ent_x, 8, &sel);
+    const w0 = try std.fmt.parseInt(i32, try h.eval("lindex [.en bbox 6] 0"), 10);
+    try t.expectEqual(w0, sel.boxes[0].x);
+    var off: @import("../dragimage.zig").Items = .{};
+    en.class.drag_items.?(en, 2, 8, &off);
+    try t.expectEqual(@as(usize, 0), off.n);
+}
+
+test "dnd: the picture of a drag of the system is the picture of the items in premultiplied BGRA" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 320x200
+        \\listbox .lb -height 6 -exportselection 0
+        \\.lb insert end Apples Bread Cheese Dates
+        \\place .lb -x 0 -y 0 -width 120 -height 120
+        \\.lb selection set 0
+        \\.lb selection set 2
+        \\image create photo red -width 10 -height 10
+        \\red put #ff0000 -to 0 0 10 10
+        \\update
+    );
+    try h.update();
+    const dnd = @import("../dnd.zig");
+    const w = h.app.find(".lb").?;
+    var items: @import("../dragimage.zig").Items = .{};
+    w.class.drag_items.?(w, 20, 12, &items);
+    try t.expectEqual(@as(usize, 2), items.count);
+
+    // Two rows in a stack, with the shadow and the badge, at scale 2.
+    const p = (try dnd.systemPicture(h.app, w, items, 20, 12, "", 2)).?;
+    defer h.app.gpa.free(p.pixels);
+    try t.expectEqual(@as(f32, 2), p.scale);
+    try t.expectEqual(@as(usize, p.width) * p.height * 4, p.pixels.len);
+    // The row is about 100 logical pixels wide; the picture holds it at
+    // scale 2, and not the whole room around it.
+    try t.expect(p.width >= 200 and p.width < 2 * (120 + 2 * 48));
+    try t.expect(p.hot_x >= 0 and p.hot_x < p.width and p.hot_y >= 0 and p.hot_y < p.height);
+    // The pixel under the pointer is the row: covered, at the opacity of
+    // the picture.
+    const at = (@as(usize, @intCast(p.hot_y)) * p.width + @as(usize, @intCast(p.hot_x))) * 4;
+    try t.expect(p.pixels[at + 3] > 150);
+    // Premultiplied: no channel is above the alpha.
+    var i: usize = 0;
+    while (i < p.pixels.len) : (i += 4) {
+        const a = p.pixels[i + 3];
+        try t.expect(p.pixels[i] <= a and p.pixels[i + 1] <= a and p.pixels[i + 2] <= a);
+    }
+
+    // A photo: red at the hot spot, in the order B, G, R, A.
+    const q = (try dnd.systemPicture(h.app, w, items, 20, 12, "red", 2)).?;
+    defer h.app.gpa.free(q.pixels);
+    const c = (@as(usize, @intCast(q.hot_y)) * q.width + @as(usize, @intCast(q.hot_x))) * 4;
+    try t.expect(q.pixels[c + 2] > 180 and q.pixels[c] < 30 and q.pixels[c + 1] < 30);
+    try t.expect(q.pixels[c + 3] > 180);
+    try t.expect(q.width >= 20 and q.width < 20 + 2 * 2 * 48);
 }
