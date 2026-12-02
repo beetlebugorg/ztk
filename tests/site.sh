@@ -25,6 +25,10 @@
 # preview of the playground must show the whole window of each example
 # (tests/pages.mjs). The Output panel of the playground must show the
 # lines of puts (tests/playground-output.mjs).
+# Each test runs, and a failed test does not stop the tests after it:
+# the script prints the FAIL lines of each test and, at the end, the
+# names of the failed tests. Only a failed site build stops it, because
+# the other tests need the site.
 # Use: tests/site.sh      (after: zig build wasm)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -39,11 +43,18 @@ command -v node >/dev/null 2>&1 || { echo "SKIP: node is not on the path (tests/
 py="${PYTHON:-python3}"
 "$py" -c 'import PIL, markdown_it' 2>/dev/null || { echo "SKIP: python needs PIL and markdown-it-py (PYTHON=...)"; exit 77; }
 work="$(mktemp -d)"
+# The names of the failed tests, for the line at the end.
+fail=0
+failed=""
+failed_test() {
+    fail=1
+    failed="$failed $1"
+}
 "$py" "$root/tools/build-docs.py" "$work/site" --live "$root/zig-out/web" >/dev/null || { echo "FAIL: the site build"; exit 1; }
 # No page shows a comment of the Markdown as text (`&lt;!--`), as the note
 # of tools/wasm-tk-gen.py at the top of docs/wasm/native.md once did.
 hits="$(grep -rl --include=index.html '&lt;!--' "$work/site" || true)"
-[ -z "$hits" ] || { echo "FAIL: a comment of the Markdown shows as text on these pages:"; echo "$hits" | sed "s|^$work/site/||"; exit 1; }
+[ -z "$hits" ] || { echo "FAIL: a comment of the Markdown shows as text on these pages:"; echo "$hits" | sed "s|^$work/site/||"; failed_test comments; }
 port=$("$py" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 "$py" -m http.server "$port" --bind 127.0.0.1 --directory "$work/site" >/dev/null 2>&1 &
 server=$!
@@ -57,7 +68,7 @@ for scheme in light dark; do
     ZTK_BROWSER_VIEWPORT=1400x3000x1 ZTK_BROWSER_TIMEOUT_MS=170000 timeout 180 node "$root/tests/browser.mjs" "$browser" "$work/profile-$scheme" \
         "http://127.0.0.1:$port/index.html?livetest&livescale=2" --use-angle=swiftshader --enable-unsafe-swiftshader $flag \
         > "$work/$scheme.json"
-    "$py" - "$work/$scheme.json" "$root/docs/site/shots" "$scheme" <<'PY' || exit 1
+    "$py" - "$work/$scheme.json" "$root/docs/site/shots" "$scheme" <<'PY' || failed_test "posters-$scheme"
 import json, sys, base64, io
 from PIL import Image
 r = json.load(open(sys.argv[1]))
@@ -96,7 +107,6 @@ PY
 done
 # The size check.
 cp "$root/tests/aspect.html" "$work/site/aspect.html"
-fail=0
 for scheme in light dark; do
     flag=""
     [ "$scheme" = dark ] && flag="--force-dark-mode --blink-settings=preferredColorScheme=0"
@@ -107,7 +117,7 @@ for scheme in light dark; do
             ZTK_BROWSER_VIEWPORT="$(echo "$win" | tr , x)x$dpr" ZTK_BROWSER_TIMEOUT_MS=290000 timeout 300 node "$root/tests/browser.mjs" "$browser" "$work/profile-$scheme-$win-$dpr" "http://127.0.0.1:$port/aspect.html" \
                 --use-angle=swiftshader --enable-unsafe-swiftshader --window-size="$win" $flag \
                 > "$work/size.json"
-            "$py" - "$work/size.json" "$root/docs/site/shots" "$scheme" "$win" "$dpr" <<'PY' || fail=1
+            "$py" - "$work/size.json" "$root/docs/site/shots" "$scheme" "$win" "$dpr" <<'PY' || failed_test "size-$scheme-$(echo "$win" | tr , x)-$dpr"
 import json, sys, base64, io
 from PIL import Image
 r = json.load(open(sys.argv[1]))
@@ -168,38 +178,38 @@ done
 # the window stays inside its frame.
 timeout 900 node "$root/tests/toy-keys.mjs" "$browser" "$work/profile-keys" "http://127.0.0.1:$port/toys/" \
     --enable-unsafe-webgpu --use-angle=vulkan --enable-features=Vulkan --use-vulkan=swiftshader \
-    --disable-gpu-vsync --disable-frame-rate-limit || fail=1
+    --disable-gpu-vsync --disable-frame-rate-limit || failed_test toy-keys
 # The games on a phone, with the touch events of the DevTools protocol,
 # in portrait, in landscape, and on the whole screen.
 timeout 2400 node "$root/tests/touch.mjs" "$browser" "$work/profile-touch" "http://127.0.0.1:$port/" \
-    --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
+    --use-angle=swiftshader --enable-unsafe-swiftshader || failed_test touch
 # The panel of Inspect: in view and off its widget, at three widths.
 timeout 180 node "$root/tests/inspect.mjs" "$browser" "$work/profile-inspect" "http://127.0.0.1:$port/widgets/basic/" \
-    --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
+    --use-angle=swiftshader --enable-unsafe-swiftshader || failed_test inspect
 timeout 180 node "$root/tests/debug-form.mjs" "$browser" "$work/profile-form" "http://127.0.0.1:$port/debugging/form/" \
-    --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
+    --use-angle=swiftshader --enable-unsafe-swiftshader || failed_test debug-form
 # The Output panel of the playground: the lines of puts, an error line,
 # Clear, a new run, the cap, and no line of a script in the console
 # (tests/playground-output.mjs).
 timeout 180 node "$root/tests/playground-output.mjs" "$browser" "$work/profile-output" "http://127.0.0.1:$port/play/" \
-    --use-angle=swiftshader --enable-unsafe-swiftshader || fail=1
+    --use-angle=swiftshader --enable-unsafe-swiftshader || failed_test playground-output
 # The color theme: the forced theme Dark on a light system gives a dark
 # page and the dark pictures (tests/theme.mjs).
-timeout 90 node "$root/tests/theme.mjs" "$browser" "$work/profile-theme" "http://127.0.0.1:$port/" || fail=1
+timeout 90 node "$root/tests/theme.mjs" "$browser" "$work/profile-theme" "http://127.0.0.1:$port/" || failed_test theme
 # The contrast of a code word, a link, and bold text in the head of a
 # table, in the theme light and the theme dark (tests/contrast.mjs), on
 # the Windows page, whose table head has the code word ZTK_RENDERER.
-timeout 90 node "$root/tests/contrast.mjs" "$browser" "$work/profile-contrast" "http://127.0.0.1:$port/platforms/windows/" || fail=1
+timeout 90 node "$root/tests/contrast.mjs" "$browser" "$work/profile-contrast" "http://127.0.0.1:$port/platforms/windows/" || failed_test contrast
 # The fonts: each page of the site, the playground too, uses Inter as the
 # font of the body, and no request to the site fails (tests/pages.mjs).
 # A redirect page has no body, and aspect.html is the page of a test.
 pages="$(cd "$work/site" && find . -name '*.html' ! -name aspect.html | sed 's|^\./||' | sort | while read -r p; do grep -q 'http-equiv="refresh"' "$p" || echo "$p"; done)"
 # shellcheck disable=SC2086
-timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fonts" "http://127.0.0.1:$port/" fonts $pages > "$work/fonts.txt" || { grep -v '^ok' "$work/fonts.txt"; fail=1; }
+timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fonts" "http://127.0.0.1:$port/" fonts $pages > "$work/fonts.txt" || { grep -v '^ok' "$work/fonts.txt"; failed_test fonts; }
 echo "fonts: $(grep -c '^ok' "$work/fonts.txt") pages use Inter and have no failed request"
 # The fit of the playground: the whole window of each example shows in
 # the preview at 1280x800, 1024x700, and 390x844.
-timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fit" "http://127.0.0.1:$port/" fit 1280x800,1024x700,390x844 > "$work/fit.txt" || { grep -v '^ok' "$work/fit.txt"; fail=1; }
+timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fit" "http://127.0.0.1:$port/" fit 1280x800,1024x700,390x844 > "$work/fit.txt" || { grep -v '^ok' "$work/fit.txt"; failed_test fit; }
 echo "fit: $(grep -c '^ok' "$work/fit.txt") examples show their whole window in the preview"
 # No flicker and no shift (ztk#715): the widget grid and two widget pages
 # load on a slow network, with the system scheme light and the theme of
@@ -212,8 +222,9 @@ for page in widgets/ widgets/basic/ widgets/entry/; do
         ZTK_FLICKER_SCHEME="${pair%:*}" ZTK_FLICKER_THEME="${pair#*:}" ZTK_BROWSER_TIMEOUT_MS=170000 \
             timeout 180 node "$root/tests/flicker.mjs" "$browser" "$work/profile-flicker" "http://127.0.0.1:$port/${page}index.html" \
             --use-angle=swiftshader --enable-unsafe-swiftshader > "$work/flicker.json"
-        "$py" "$root/tests/flicker.py" "$work/flicker.json" "$page $pair" || fail=1
+        "$py" "$root/tests/flicker.py" "$work/flicker.json" "$page $pair" || failed_test "flicker-${page%/}-${pair%:*}"
         rm -rf "$work/profile-flicker"
     done
 done
+[ "$fail" = 0 ] || echo "FAIL: these tests failed:$failed"
 exit "$fail"
