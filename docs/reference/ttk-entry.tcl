@@ -23,6 +23,45 @@ command ttk::entry {
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of the widget commands, such as a bad index or a wrong count of arguments, have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK ENTRY INDEX` or `TCL WRONGARGS`. The error of `-width` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     see {ttk::button ttk::label {ttk::entry insert} {ttk::entry get}}
+    difference {`-justify` has no visible effect yet: the text is at the left (ztk#763).}
+    binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
+    binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
+    binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}
+    binding <Key-Left> {Moves the insert cursor one character to the left and clears the selection. With Shift, the selection grows or shrinks to the new place.}
+    binding <Key-Right> {Moves the insert cursor one character to the right and clears the selection. With Shift, the selection grows or shrinks to the new place.}
+    binding <Control-Key-Left> {Moves the insert cursor to the start of the word before it.}
+    binding <Control-Key-Right> {Moves the insert cursor to the end of the word after it.}
+    binding <Key-Home> {Moves the insert cursor to the start of the text. With Shift, the selection grows to the start. Control-a does the same as Home.}
+    binding <Key-End> {Moves the insert cursor to the end of the text. With Shift, the selection grows to the end. Control-e does the same as End.}
+    binding <Button-1> {Places the insert cursor at the pointer, clears the selection, and gives the widget the focus.}
+    binding <B1-Motion> {Selects the text from the place of the press to the pointer, and scrolls the text when the pointer is past an end.}
+    binding <Shift-Button-1> {The selection grows or shrinks to the pointer.}
+    binding <Double-Button-1> {Selects the word under the pointer.}
+    binding <Triple-Button-1> {Selects all of the text.}
+    binding <Shift-MouseWheel> {Scrolls the text to the left or to the right.}
+    binding <FocusIn> {The insert cursor shows and blinks.}
+    binding <FocusOut> {The insert cursor goes.}
+    binding <Control-Key-c> {Sends `<<Copy>>`.}
+    binding <Control-Key-x> {Sends `<<Cut>>`.}
+    binding <Control-Key-v> {Sends `<<Paste>>`.}
+    binding <Control-Key-z> {Sends `<<Undo>>`.}
+    binding <Control-Key-y> {Sends `<<Redo>>`. Control-Shift-z does the same.}
+    binding <Control-Key-slash> {Sends `<<SelectAll>>`.}
+    binding <Control-Key-backslash> {Sends `<<SelectNone>>`.}
+    event <<Copy>> {Puts the selected text on the clipboard. With `-show`, the clipboard gets no text.}
+    event <<Cut>> {Puts the selected text on the clipboard and deletes it.}
+    event <<Paste>> {Inserts the text of the clipboard at the insert cursor, in place of the selection.}
+    event <<Clear>> {Deletes the selected text.}
+    event <<Undo>> {Undoes the last edit.}
+    event <<Redo>> {Makes the last edit that `<<Undo>>` undid again.}
+    event <<SelectAll>> {Selects all of the text. `event generate .e <<SelectAll>>` sends it.}
+    event <<SelectNone>> {Clears the selection.}
+    state focus {The widget has the keyboard focus: the insert cursor shows, and the theme draws the focus ring.}
+    state disabled {The widget ignores the keyboard and the pointer, and the theme draws it grayed.}
+    state readonly {The text can be selected and copied, and no key changes it.}
+    state invalid {A script turns it on with `state invalid`, as the result of a check of the value.}
+    state hover {The pointer is over the widget.}
+    look {{} focus disabled} -with {-textvariable ::ref::name}
     example {
         ttk::entry .name
         .name insert 0 Ada
@@ -37,6 +76,7 @@ command ttk::entry {
     error {ttk::entry .no.e} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {ttk::entry} {wrong # args: should be "ttk::entry pathName ?-option value ...?"} {TCL WRONGARGS}
     option -background {
+        look {{} #fde68a} -with {-textvariable ::ref::name}
         value COLOR
         type color
         default {}
@@ -106,6 +146,7 @@ command ttk::entry {
         error {ttk::entry .teex2 -exportselection x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-textvariable ::ref::name}
         value FONT
         type font
         default TkTextFont
@@ -123,6 +164,7 @@ command ttk::entry {
         error {ttk::entry .tefo3 -font {Helvetica 12 weird}} {unknown font style "weird"} {TK LOOKUP FONT_STYLE weird}
     }
     option -foreground {
+        look {{} #b91c1c #2563eb} -with {-textvariable ::ref::name}
         value COLOR
         type color
         default {}
@@ -169,6 +211,7 @@ command ttk::entry {
         error {ttk::entry .teju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
     }
     option -placeholder {
+        look {{} {Your name}} -with {-textvariable ::ref::empty}
         value TEXT
         type string
         default {}
@@ -185,6 +228,7 @@ command ttk::entry {
         } {{} Name}
     }
     option -placeholderforeground {
+        look {#b91c1c} -with {-textvariable ::ref::empty -placeholder {Your name}}
         value COLOR
         type color
         default {#b3b3b3}
@@ -199,6 +243,7 @@ command ttk::entry {
         error {ttk::entry .tepf2 -placeholderforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -show {
+        look {{} *} -with {-textvariable ::ref::name}
         value CHAR
         type string
         default {}
@@ -216,6 +261,7 @@ command ttk::entry {
         } secret
     }
     option -state {
+        look {normal disabled} -with {-textvariable ::ref::name}
         value STATE
         type string
         default normal
@@ -328,6 +374,7 @@ command ttk::entry {
         } {1 0 ab {} ab key}
     }
     option -width {
+        look {8 20 30} -with {-textvariable ::ref::name}
         value CHARS
         type integer
         default 20

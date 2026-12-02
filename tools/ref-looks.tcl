@@ -21,7 +21,8 @@ image create photo ::ref::icon -width 16 -height 16
 # The variables of the check and radio buttons of the pictures: off is 0,
 # the -offvalue of a checkbutton, so a button with no state flag is clear,
 # and on is 1, so a button is set.
-namespace eval ::ref { variable off 0; variable on 1 }
+# The text of the entries is name, and empty shows the -placeholder.
+namespace eval ::ref { variable off 0; variable on 1; variable name {Ada Lovelace}; variable empty {} }
 
 foreach item $items {
     set path [file join $out "[dict get $item file]-$scheme.png"]
