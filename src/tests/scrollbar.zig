@@ -230,3 +230,21 @@ test "scrollbar: the render thread moves the thumb and the entry with the pointe
     try t.expect(h.app.scroll_link == null);
     _ = scene;
 }
+
+test "scrollbar: a scroll shows the thumb, and a change of the size of the view does not" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("scrollbar .s -orient vertical; pack .s -fill y; update");
+    const w = h.app.find(".s").?;
+    // A new scrollbar shows its thumb for a moment; this test starts after.
+    w.state.scrolling = false;
+    // The first fractions and a resize of the view: no thumb (ztk#714).
+    _ = try h.eval(".s set 0 0.4");
+    try t.expect(!w.state.scrolling);
+    _ = try h.eval(".s set 0 0.6");
+    try t.expect(!w.state.scrolling);
+    // A scroll: the view moves with the same size.
+    _ = try h.eval(".s set 0.2 0.8");
+    try t.expect(w.state.scrolling);
+}
