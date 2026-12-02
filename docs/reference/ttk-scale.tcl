@@ -21,6 +21,22 @@ command ttk::scale {
     difference {After a change of the variable, `get` gives the string of the variable, such as `7`. Tk 8.6.16 gives a floating-point number, such as `7.0`.}
     difference {The requested length is 4 pixels more than `-length`, and the pixels of `coords` and `get X Y` differ from Tk 8.6.16 by the size of the slider of the theme.}
     see {ttk::spinbox ttk::entry {ttk::scale set} {ttk::scale get}}
+    binding <Button-1> {A press on the slider starts a drag, and gives the widget the focus. A press on the trough moves the value one step toward the pointer.}
+    binding <B1-Motion> {During a drag, the slider follows the pointer, and the value changes.}
+    binding <ButtonRelease-1> {Ends the drag.}
+    binding <Control-Button-1> {A press on the trough sets the value to the end of the scale on the side of the pointer: `-from` or `-to`.}
+    binding <Button-2> {Sets the value at the pointer.}
+    binding <Key-Left> {Moves the value one step toward `-from`. Up does the same.}
+    binding <Key-Right> {Moves the value one step toward `-to`. Down does the same.}
+    binding <Control-Key-Left> {Moves the value one big step toward `-from`: a tenth of the range. Control-Up does the same.}
+    binding <Control-Key-Right> {Moves the value one big step toward `-to`. Control-Down does the same.}
+    binding <Key-Home> {Sets the value to `-from`.}
+    binding <Key-End> {Sets the value to `-to`.}
+    state active {The pointer is over the slider. `hover` is the same flag in ztk.}
+    state pressed {Button 1 is down on the slider.}
+    state focus {The scale has the keyboard focus.}
+    state disabled {The scale ignores the keyboard and the pointer, and the theme draws it grayed.}
+    look {{} active pressed focus} -with {-variable ::ref::level -to 100}
     example {
         ttk::scale .volume -from 0 -to 100
         .volume set 40
@@ -105,6 +121,7 @@ command ttk::scale {
         error {ttk::scale .tscfr2 -from x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -length {
+        look {60 100 200} -with {-variable ::ref::level -to 100}
         value DISTANCE
         type {screen distance}
         default 100
@@ -120,6 +137,7 @@ command ttk::scale {
         error {ttk::scale .tscle2 -length x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -orient {
+        look {horizontal vertical} -with {-variable ::ref::level -to 100}
         value ORIENT
         type orientation
         default horizontal
@@ -200,6 +218,7 @@ command ttk::scale {
         error {ttk::scale .tscto2 -to x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -value {
+        look {0 40 100} -with {-to 100}
         value NUMBER
         type double
         default 0

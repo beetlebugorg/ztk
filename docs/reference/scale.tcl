@@ -19,6 +19,17 @@ command scale {
     difference {An error of a wrong count of arguments of a widget command, or of a bad number in `set`, has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`.}
     difference {`-sliderlength`, `-sliderrelief`, `-troughcolor`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. The theme gives the look of the trough and the slider.}
     see {scrollbar entry {scale set} {scale configure}}
+    binding <Button-1> {A press on the slider starts a drag, and gives the widget the focus. A press on the trough moves the value one step of `-resolution` toward the pointer.}
+    binding <B1-Motion> {During a drag, the slider follows the pointer, and the value changes.}
+    binding <ButtonRelease-1> {Ends the drag.}
+    binding <Control-Button-1> {A press on the trough sets the value to the end of the scale on the side of the pointer: `-from` or `-to`.}
+    binding <Button-2> {Sets the value at the pointer.}
+    binding <Key-Left> {Moves the value one step of `-resolution` toward `-from`. Up does the same.}
+    binding <Key-Right> {Moves the value one step of `-resolution` toward `-to`. Down does the same.}
+    binding <Control-Key-Left> {Moves the value one big step toward `-from`: `-bigincrement`, or a tenth of the range when it is 0. Control-Up does the same.}
+    binding <Control-Key-Right> {Moves the value one big step toward `-to`. Control-Down does the same.}
+    binding <Key-Home> {Sets the value to `-from`.}
+    binding <Key-End> {Sets the value to `-to`.}
     example {
         scale .volume -from 0 -to 10 -orient horizontal
         .volume set 7
@@ -54,6 +65,7 @@ command scale {
         error {scale .activebackground2 -activebackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-variable ::ref::level -to 100}
         value COLOR
         type color
         default {#d9d9d9}
@@ -86,6 +98,7 @@ command scale {
         error {scale .bigincrement2 -bigincrement x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -borderwidth {
+        look {0 1 4} -with {-variable ::ref::level -to 100 -relief solid}
         value DISTANCE
         type {screen distance}
         default 0
@@ -150,6 +163,7 @@ command scale {
         error {scale .digits2 -digits x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -font {
+        look {TkDefaultFont {Helvetica 16 bold}} -with {-variable ::ref::level -to 100}
         value FONT
         type font
         default TkDefaultFont
@@ -247,6 +261,7 @@ command scale {
         error {scale .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -label {
+        look {{} Volume} -with {-variable ::ref::level -to 100 -orient horizontal}
         value TEXT
         type string
         default {}
@@ -263,6 +278,7 @@ command scale {
         noerrors {Each string is a valid label.}
     }
     option -length {
+        look {60 100 200} -with {-variable ::ref::level -to 100 -orient horizontal}
         value DISTANCE
         type {screen distance}
         default 100
@@ -279,6 +295,7 @@ command scale {
         error {scale .length2 -length x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -orient {
+        look {vertical horizontal} -with {-variable ::ref::level -to 100}
         value WORD
         type orient
         default vertical
@@ -362,6 +379,7 @@ command scale {
         error {scale .resolution2 -resolution x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -showvalue {
+        look {1 0} -with {-variable ::ref::level -to 100 -orient horizontal}
         value BOOLEAN
         type boolean
         default 1
@@ -445,6 +463,7 @@ command scale {
         noerrors {ztk stores each value of the option with no check.}
     }
     option -tickinterval {
+        look {0 25 50} -with {-variable ::ref::level -to 100 -orient horizontal -length 200}
         value NUMBER
         type number
         default 0

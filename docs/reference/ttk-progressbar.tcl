@@ -73,6 +73,7 @@ command ttk::progressbar {
         } hand2
     }
     option -length {
+        look {60 100 200} -with {-value 40}
         value DISTANCE
         type {screen distance}
         default 100
@@ -87,6 +88,7 @@ command ttk::progressbar {
         error {ttk::progressbar .tpble2 -length x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -maximum {
+        look {100 50} -with {-value 40}
         value NUMBER
         type double
         default 100
@@ -102,6 +104,7 @@ command ttk::progressbar {
         error {ttk::progressbar .tpbma2 -maximum x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -mode {
+        look {determinate indeterminate} -with {-value 40}
         value MODE
         type mode
         default determinate
@@ -118,6 +121,7 @@ command ttk::progressbar {
         error {ttk::progressbar .tpbmo2 -mode bogus} {bad mode "bogus": must be determinate or indeterminate} {TCL LOOKUP INDEX mode bogus}
     }
     option -orient {
+        look {horizontal vertical} -with {-value 40}
         value ORIENT
         type orientation
         default horizontal
@@ -181,6 +185,7 @@ command ttk::progressbar {
         } 1
     }
     option -value {
+        look {0 40 100}
         value NUMBER
         type double
         default 0.0

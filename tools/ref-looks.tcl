@@ -3,7 +3,7 @@
 # picture is the widget with its options in a ttk::frame with a padding
 # of 8, drawn with ztk::snapshot, in the file FILE-SCHEME.png under OUT.
 #
-#   ztk --headless --scale 2 ?--dark? --allow file,channels tools/ref-looks.tcl LOOKS OUT SCHEME
+#   ztk --headless --scale 2 ?--dark? --allow file,channels,event tools/ref-looks.tcl LOOKS OUT SCHEME
 #
 # tools/build-docs.py runs it two times, for light and for dark.
 # SPDX-License-Identifier: BSD-2-Clause
@@ -22,7 +22,8 @@ image create photo ::ref::icon -width 16 -height 16
 # the -offvalue of a checkbutton, so a button with no state flag is clear,
 # and on is 1, so a button is set.
 # The text of the entries is name, and empty shows the -placeholder.
-namespace eval ::ref { variable off 0; variable on 1; variable name {Ada Lovelace}; variable empty {} }
+# The value of the scales is level.
+namespace eval ::ref { variable off 0; variable on 1; variable name {Ada Lovelace}; variable empty {}; variable level 40 }
 
 foreach item $items {
     set path [file join $out "[dict get $item file]-$scheme.png"]
@@ -37,6 +38,25 @@ foreach item $items {
     # A look of the widget with no option: the value is a state.
     if {$option eq "" && [dict get $item value] ne ""} { .f.w state [dict get $item value] }
     pack .f.w
+    # A scrollbar shows its thumb from 0.2 to 0.6 of the view. The thumb
+    # of the modern theme shows for a time after a scroll and fades in, so
+    # the picture waits 400 ms.
+    if {[winfo class .f.w] in {Scrollbar TScrollbar}} {
+        # A scrollbar gets a length of 120 along its -orient: ztk requests
+        # a length of 4 (#775).
+        update idletasks
+        pack .f.w -fill both -expand 1
+        pack propagate .f 0
+        if {[.f.w cget -orient] eq "vertical"} {
+            .f configure -width [expr {[winfo reqwidth .f.w] + 16}] -height 136
+        } else {
+            .f configure -width 136 -height [expr {[winfo reqheight .f.w] + 16}]
+        }
+        .f.w set 0.2 0.6
+        set ::ref::shown 0
+        after 400 {set ::ref::shown 1}
+        vwait ::ref::shown
+    }
     set fh [open $path wb]
     puts -nonewline $fh [binary decode base64 [ztk::snapshot .f]]
     close $fh
