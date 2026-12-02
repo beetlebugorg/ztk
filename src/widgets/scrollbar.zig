@@ -265,12 +265,16 @@ fn paintScrollbar(w: *Widget, b: *scene.Builder) anyerror!void {
 
 // ---- The fractions ----
 
-/// Sets the fractions. A change shows the thumb for a moment and eases it.
+/// Sets the fractions. A change eases the thumb. A scroll (the view moves
+/// and keeps its size) also shows the thumb for a moment; a change of the
+/// size of the view (the first `set`, a resize, more content) does not,
+/// so a window that opens shows no thumb until it scrolls (ztk#714).
 fn setFractions(w: *Widget, first: f64, last: f64, ease: bool) void {
     const d = data(w);
     const a = std.math.clamp(first, 0, 1);
     const z = std.math.clamp(last, a, 1);
     if (a == d.first and z == d.last) return;
+    const moved = @abs((z - a) - (d.last - d.first)) < 1e-9;
     if (ease and !d.dragging and !anim.reduced(w.app)) {
         d.from = shownFractions(w);
         d.start_us = w.app.platform.nowUs();
@@ -279,7 +283,7 @@ fn setFractions(w: *Widget, first: f64, last: f64, ease: bool) void {
     d.first = a;
     d.last = z;
     w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
-    flash(w);
+    if (moved) flash(w);
 }
 
 /// Sets `:scrolling` and ends it after `show_us`.

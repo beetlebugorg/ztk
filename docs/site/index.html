@@ -637,6 +637,12 @@ if (params.has("livetest")) {
   // The test of tests/site.sh: each card goes live, then gets a click, typed text, or a toggle.
   window.ztkLive = Promise.all(cards.map(live)).then(async () => {
     const out = { live: cards.map((c) => key(c) + ":" + c.dataset.live), png: {}, checks: {} };
+    // A new scrollbar shows its thumb for 900 ms and then fades it, and
+    // the poster is the first frame, before the thumb shows. The snapshots
+    // wait until the thumbs are gone and draw a frame at that time, so the
+    // result does not depend on the speed of the machine (ztk#714).
+    await new Promise((r) => setTimeout(r, 1500));
+    for (const h of Object.values(handles)) h.frame(performance.now());
     out.geom = {};
     for (const [name, h] of Object.entries(handles)) {
       out.png[name] = h.snapshot();
