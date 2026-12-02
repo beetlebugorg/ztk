@@ -353,13 +353,10 @@ button .props.grp.g -text Group -command vec::group
 button .props.grp.u -text Ungroup -command vec::ungroup
 pack .props.grp.g .props.grp.u -side left -fill x -expand 1 -padx 1
 checkbutton .props.snap -text "Snap to grid" -variable vec::snap -anchor w
-frame .props.file
-button .props.file.svg -text "Export SVG" -command vec::exportsvg
-button .props.file.save -text Save -command vec::save
-button .props.file.load -text Load -command vec::load
-pack .props.file.svg -fill x -pady 1
-pack .props.file.save .props.file.load -side left -fill x -expand 1 -padx 1
-pack .props.order .props.grp .props.snap .props.file -fill x -pady {6 0}
+# Save, Load, and Export SVG are in the File menu. The panel has no room
+# for their buttons at the size of the window (ztk::tree showed Save and
+# Load at 1x1).
+pack .props.order .props.grp .props.snap -fill x -pady {6 0}
 
 # The console: an output area (a text widget that scrolls back over the
 # last 200 lines) and an entry with a history.
