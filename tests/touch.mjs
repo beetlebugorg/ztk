@@ -302,15 +302,21 @@ const gestures = async (tag, g) => {
     const x1 = await tclNum("set h(x)"), f1 = await tclNum("set g(frames)"), t1 = Date.now();
     check(f1 > f0 && x1 - x0 >= 1.6 * (f1 - f0), `${tag}: the street goes on with no input (x ${x0.toFixed(0)} to ${x1.toFixed(0)} in ${f1 - f0} frames, ${t1 - t0} ms)`);
     // Each tap of a row is one jump, and no tap pauses the game.
+    // A missed jump records the state of the game and of the page at the
+    // tap, so a failure on a loaded host names its cause (ztk#785).
     let jumps = 0, still = true;
+    const missed = [];
+    const why = `[${tcl("set g(state)")}, "ground " + ${tcl("set h(ground)")}, "buffer " + ${tcl("set h(buffer)")}, "paused " + ${tcl("set g(paused)")}, "active " + ${fig}.classList.contains("toy-active"), "focus " + (document.activeElement?.tagName ?? "none")].join(" ")`;
     for (let i = 0; i < 6; i++) {
       await until(`${tcl("set h(ground)")} === "1"`, 5000);
       const j0 = await tclNum("set h(y)");
+      const before = await value(why);
       await tapGame(".nb.s0", 120 + i * 40, 130, 40);
       if (await until(`${tcl("set h(y)")} < ${j0 - 4}`, 5000)) jumps++;
+      else missed.push(`tap ${i + 1}: before ${before}; after ${await value(why)}`);
       if (!(await running())) still = false;
     }
-    check(jumps === 6, `${tag}: six taps give six jumps (${jumps})`);
+    check(jumps === 6, `${tag}: six taps give six jumps (${jumps}${missed.length ? "; " + missed.join("; ") : ""})`);
     check(still && (await running()), `${tag}: no tap pauses the game (${await runState()})`);
     await gestureRun(tag, ".nb.s0", [236, 130]);
     await tapGame(".nb.s0", 458, 14);
@@ -398,7 +404,11 @@ for (const dev of DEVICES) {
     check(await value(tcl("set g(level)")) === "0", `${tag}: Continue starts the first level (level ${await value(tcl("set g(level)"))})`);
     // The keyboard of the screen stays closed in a game.
     const ta = `${fig}.querySelector(".ld-frame textarea")`;
-    check(await value(`document.activeElement === ${ta}`), `${tag}: the game has the focus`);
+    // A tap can move the focus to the body for a moment (PHONE_BLUR), and
+    // the page gives it back to the game at the next animation frame. A
+    // loaded host draws that frame late, so the check waits for it (ztk#785).
+    await until(`document.activeElement === ${ta}`, 3000);
+    check(await value(`document.activeElement === ${ta}`), `${tag}: the game has the focus (focus ${await value("document.activeElement?.tagName ?? 'none'")})`);
     check(await value(`${ta}.inputMode === "none"`), `${tag}: the keyboard of the screen stays closed (inputmode ${await value(`${ta}.inputMode || "unset"`)})`);
     check(parseFloat(await value(`getComputedStyle(${ta}).fontSize`)) >= 16, `${tag}: the focus of the input does not zoom the page (font size ${await value(`getComputedStyle(${ta}).fontSize`)})`);
     await gestures(tag, g);
