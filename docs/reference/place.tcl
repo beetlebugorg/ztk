@@ -13,7 +13,7 @@ command place {
 
         A first word that starts with a dot is the same as `place configure`. The container is the parent of the widget, or the value of `-in`. `place` does not change the requested size of the container. A toplevel cannot be placed.
     }
-    see {{place configure} {place info} {place forget} pack grid}
+    see {{place configure} {place info} {place forget} pack grid winfo}
     difference {The errors of `place` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK GEOMETRY LOOP` or `TK VALUE PIXELS`.}
     difference {A widget that `place forget` removed keeps its old options in ztk. When it is placed again, each option that the call does not give has its old value. In Tk 8.6.16 the options go back to their defaults.}
     difference {`place configure WINDOW` gives the value of `-relx` and `-rely` as `0` for zero. Tk 8.6.16 gives `0.0`.}
