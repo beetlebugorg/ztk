@@ -178,6 +178,7 @@ fn runShell(app: *ztk.App, it: *ztcl.Interp, io: Io, env: *const std.process.Env
         .home = env.get("HOME") orelse env.get("USERPROFILE"),
         .no_color = env.get("NO_COLOR") != null,
         .editor_cmd = env.get("VISUAL") orelse env.get("EDITOR"),
+        .provider = ztk.complete.provider,
     });
     defer sh.deinit();
     if (!sh.term.enableRaw()) return error.NoTerminal;

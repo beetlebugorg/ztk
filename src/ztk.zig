@@ -7,6 +7,7 @@ pub const version: []const u8 = @import("build_options").version;
 pub const commit: []const u8 = @import("build_options").commit;
 pub const geom = @import("base/geom.zig");
 pub const app = @import("app.zig");
+pub const complete = @import("complete.zig");
 pub const options = @import("options.zig");
 pub const loop = @import("loop.zig");
 pub const event = @import("base/event.zig");
@@ -318,6 +319,7 @@ test {
     _ = @import("tests/notebook.zig");
     _ = @import("tests/treeview.zig");
     _ = @import("tests/scrollbar.zig");
+    _ = @import("tests/complete.zig");
     _ = @import("tests/listbox.zig");
     _ = @import("text_widget/buffer.zig");
     _ = @import("text_widget/index.zig");

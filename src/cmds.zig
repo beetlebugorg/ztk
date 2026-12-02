@@ -85,6 +85,7 @@ pub fn register(app: *App) !void {
     try it.register("bindtags", bind.cmdBindtags);
     try it.register("event", dispatch.cmdEvent);
     try focus.register(app);
+    try @import("complete.zig").register(app);
     try button.register(app);
     try @import("widgets/check.zig").register(app);
     try @import("widgets/labelframe.zig").register(app);
