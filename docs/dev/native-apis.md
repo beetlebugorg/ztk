@@ -1,6 +1,6 @@
 # Native platform APIs: the design and the survey
 
-This page is step 1 of #730: the survey of the native services of each platform, with the form, the command, the capability, and the priority of each service. The owner reads it before any code. The Mac session wrote the iOS and macOS columns. The Windows session adds Android and Windows, and the Linux column comes after.
+This page is step 1 of #730: the survey of the native services of each platform, with the form, the command, the capability, and the priority of each service. The owner reads it before any code. The Mac session wrote the iOS and macOS columns, and the Windows session the Android and Windows columns. The Linux column comes after.
 
 The request of the owner: an app on ztk has complete access to the native features of each platform, "integrated into Tk widgets where it makes sense, a generic api where it makes sense, and platform specific apis otherwise."
 
@@ -30,21 +30,21 @@ The request of the owner: an app on ztk has complete access to the native featur
 
 Many services of the list of #730 already have a command. The survey marks them **has**, and the work for them is the missing platforms only.
 
-| Service | Command | Capability | iOS | macOS |
-|---|---|---|---|---|
-| Notifications (local) | `ztcl::notify` | `notify` | none | has (`UNUserNotificationCenter` in an app bundle) |
-| Haptics, vibration, battery, network | `ztcl::device` | `device` | has | the network state only |
-| Location, heading | `ztcl::location` | `location` | has | has |
-| Motion sensors | `ztcl::motion` | `sensors` | has | none (no sensors) |
-| Audio, audio session | `ztcl::audio` | `audio` | none: the ztk part of #1141 adds it | none: #1141 |
-| Keychain | `ztcl::mac::keychain` | `keychain` | none | has |
-| Preferences | `ztcl::mac::defaults` | `defaults` | none | has |
-| Open a link | `ztcl::open` | `launch` | has | has |
-| Photo picker | `ztk::ios::photos` | none: the picker runs in a process of iOS | has | — |
-| Native views of UIKit | `ztk::ios::*` ([native-mobile-ui.md](native-mobile-ui.md)) | none | has | — |
-| Tray, Dock badge, Dock menu | `ztk::tray`, `ztk::taskbar`, `ztk::mac::dockmenu` | none | — | has |
-| File dialogs | `tk_getOpenFile` and the others | `file` | has | has |
-| A test for a feature | `ztk::has NAME`, `ztcl::has NAME` | none | has | has |
+| Service | Command | Capability | iOS | macOS | Android | Windows |
+|---|---|---|---|---|---|---|
+| Notifications (local) | `ztcl::notify` | `notify` | none | has (`UNUserNotificationCenter` in an app bundle) | none | has (a toast of WinRT) |
+| Haptics, vibration, battery, network | `ztcl::device` | `device` | has | the network state only | has | none |
+| Location, heading | `ztcl::location` | `location` | has | has | has | none |
+| Motion sensors | `ztcl::motion` | `sensors` | has | none (no sensors) | has | none |
+| Audio, audio session | `ztcl::audio` | `audio` | none: the ztk part of #1141 adds it | none: #1141 | none | has (WASAPI) |
+| Keychain | `ztcl::mac::keychain` | `keychain` | none | has | none | `ztcl::win::credential` |
+| Preferences | `ztcl::mac::defaults` | `defaults` | none | has | none | `ztcl::win::registry` |
+| Open a link | `ztcl::open` | `launch` | has | has | none | has |
+| Photo picker | `ztk::ios::photos` | none: the picker runs in a process of iOS | has | — | none | — |
+| Native views of UIKit | `ztk::ios::*` ([native-mobile-ui.md](native-mobile-ui.md)) | none | has | — | has as `ztk::android::*` | — |
+| Tray, Dock badge, Dock menu | `ztk::tray`, `ztk::taskbar`, `ztk::mac::dockmenu` | none | — | has | — | has: the tray and the taskbar (progress, badge, flash) |
+| File dialogs | `tk_getOpenFile` and the others | `file` | has | has | none | has |
+| A test for a feature | `ztk::has NAME`, `ztcl::has NAME` | none | has | has | has | has |
 
 The test for a feature already exists as `ztk::has`. #730 writes `ztk::have`. This design keeps `ztk::has`, with a new name for each new service.
 
@@ -216,20 +216,20 @@ The columns:
 - **iOS**, **macOS**: the framework and the class, and the reach (ObjC, deprecated, Swift only).
 - **Needs**: an entitlement, a key of `Info.plist`, or a setup outside the app.
 - **P**: the priority. P1 is the first issues (games and purchases, as #730 asks). P2 is the next. P3 is later or on request.
-- **Android**, **Windows**, **Linux**: for the Windows session and the Linux column.
+- **Android**, **Windows**, **Linux**: the API and its reach, as for iOS and macOS: Java (through JNI from the dex of ztk), C (the NDK), Win32, COM, or WinRT. A library outside the system (Play services, Firebase, the GDK, the Windows App SDK) is named as a dependency: rule 7 needs the approval of the owner for it. The Linux column comes later.
 
 ### Games
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Player sign-in | G | `ztk::games::players request` | `games` | GameKit `GKLocalPlayer.authenticateHandler`, which can give a view controller to show (ObjC) | GameKit, the same, with an `NSViewController` (ObjC) | the entitlement `com.apple.developer.game-center`; the app in App Store Connect | P1 | | | |
-| Leaderboards | G | `ztk::games::leaderboard send`, `ztk::games::leaderboard get` | `games` | `GKLeaderboard` `submitScore:…`, `loadEntriesForPlayerScope:…` (ObjC) | the same (ObjC) | the leaderboards in App Store Connect | P1 | | | |
-| Achievements | G | `ztk::games::achievement send` | `games` | `GKAchievement` `reportAchievements:…` (ObjC) | the same (ObjC) | the achievements in App Store Connect | P1 | | | |
-| The Game Center views | G | `ztk::games::players show leaderboards\|achievements\|dashboard` | `games` | `GKGameCenterViewController` (ObjC); the access point `GKAccessPoint` (ObjC) | the same (ObjC) | | P1 | | | |
-| Saved games | G | `ztk::games::save set`, `ztk::games::save get` | `games` | `GKSavedGame`, `GKLocalPlayer` `saveGameData:…` (ObjC) | the same (ObjC) | iCloud on for the app | P2 | | | |
-| Game controllers | G, and Tk events | `ztk::games::controller`, and the events `<<ControllerButton>>`, `<<ControllerAxis>>` | — | GameController `GCController`, `GCExtendedGamepad` (ObjC) | the same (ObjC) | | P1 | | | |
-| Controller haptics, lights | G | `ztk::games::haptic send`, `ztk::games::controller set -light` | — | `GCController.haptics` with Core Haptics, `GCDeviceLight` (ObjC) | the same (ObjC) | | P3 | | | |
-| Haptics of the device | G | `ztcl::device haptic` (has on iOS) | `device` | has | `NSHapticFeedbackManager` of a Force Touch trackpad (ObjC) | | P3 | | | |
+| Player sign-in | G | `ztk::games::players request` | `games` | GameKit `GKLocalPlayer.authenticateHandler`, which can give a view controller to show (ObjC) | GameKit, the same, with an `NSViewController` (ObjC) | the entitlement `com.apple.developer.game-center`; the app in App Store Connect | P1 | Play Games Services v2 `GamesSignInClient` `isAuthenticated`, `signIn` (Java; the library `play-services-games-v2`, a dependency for the owner); the game in the Play Console | Xbox services: `XUserAddAsync` of the GDK (a library outside the SDK); a title in Partner Center | |
+| Leaderboards | G | `ztk::games::leaderboard send`, `ztk::games::leaderboard get` | `games` | `GKLeaderboard` `submitScore:…`, `loadEntriesForPlayerScope:…` (ObjC) | the same (ObjC) | the leaderboards in App Store Connect | P1 | `LeaderboardsClient` `submitScore`, `loadPlayerCenteredScores` (Java, Play Games) | Xbox services leaderboards and stats (GDK) | |
+| Achievements | G | `ztk::games::achievement send` | `games` | `GKAchievement` `reportAchievements:…` (ObjC) | the same (ObjC) | the achievements in App Store Connect | P1 | `AchievementsClient` `unlock`, `increment` (Java, Play Games) | Xbox services achievements (GDK) | |
+| The Game Center views | G | `ztk::games::players show leaderboards\|achievements\|dashboard` | `games` | `GKGameCenterViewController` (ObjC); the access point `GKAccessPoint` (ObjC) | the same (ObjC) | | P1 | `getAllLeaderboardsIntent`, `getAchievementsIntent`: an Intent to start (Java, Play Games) | the title-callable UI `XGameUi` of the GDK | |
+| Saved games | G | `ztk::games::save set`, `ztk::games::save get` | `games` | `GKSavedGame`, `GKLocalPlayer` `saveGameData:…` (ObjC) | the same (ObjC) | iCloud on for the app | P2 | `SnapshotsClient` (Java, Play Games) | connected storage `XGameSave` of the GDK | |
+| Game controllers | G, and Tk events | `ztk::games::controller`, and the events `<<ControllerButton>>`, `<<ControllerAxis>>` | — | GameController `GCController`, `GCExtendedGamepad` (ObjC) | the same (ObjC) | | P1 | the gamepad events of the native activity (`AInputEvent` of `SOURCE_GAMEPAD`, C); `InputDevice` for the names (Java) | `Windows.Gaming.Input.Gamepad` (WinRT), else XInput (Win32) | |
+| Controller haptics, lights | G | `ztk::games::haptic send`, `ztk::games::controller set -light` | — | `GCController.haptics` with Core Haptics, `GCDeviceLight` (ObjC) | the same (ObjC) | | P3 | `InputDevice.getVibratorManager`, `getLightsManager`, API 31 (Java) | `Gamepad.Vibration` with the trigger motors (WinRT); no lights | |
+| Haptics of the device | G | `ztcl::device haptic` (has on iOS) | `device` | has | `NSHapticFeedbackManager` of a Force Touch trackpad (ObjC) | | P3 | has (`Vibrator`) | none on most PCs | |
 
 The owner decided the games group on 2026-12-02: `ztk::games::loop` (today `ztk::game`, the ensemble of 2D games of [game-apis.md](game-apis.md): the loop, the sprites, and the input actions), `ztk::games::controller`, `ztk::games::players`, `ztk::games::leaderboard`, `ztk::games::achievement`, `ztk::games::save`, and `ztk::games::haptic`, on Game Center and on Play Games. The controller is input, so it comes as Tk events and maps to the input actions of `ztk::games::loop`.
 
@@ -237,92 +237,92 @@ The owner decided the games group on 2026-12-02: `ztk::games::loop` (today `ztk:
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Products | G | `ztk::store::product get IDS -command` | `store` | StoreKit 1 `SKProductsRequest` (ObjC, deprecated); StoreKit 2 `Product.products(for:)` (Swift only) | the same | the products in App Store Connect; a paid apps agreement | P1 | | | |
-| Buy | G | `ztk::store::purchase request ID -command` | `store` | `SKPaymentQueue addPayment:` and an observer of the transactions (ObjC, deprecated) | the same | the same | P1 | | | |
-| Subscriptions | G | `ztk::store::purchase request`, and the state in `ztk::store::purchase list` | `store` | StoreKit 1, the same classes (ObjC, deprecated) | the same | the subscription groups in App Store Connect | P1 | | | |
-| Restore | G | `ztk::store::purchase restore -command` | `store` | `SKPaymentQueue restoreCompletedTransactions` (ObjC, deprecated) | the same | | P1 | | | |
-| Receipt | G | `ztk::store::receipt get` | `store` | `NSBundle.appStoreReceiptURL` (ObjC, deprecated); the signed transactions of StoreKit 2 (Swift only) | the same | a server to check it, or a check on the device | P2 | | | |
-| Review prompt | G | `ztk::store::review request` | `store` | `SKStoreReviewController requestReviewInScene:` (ObjC, deprecated in iOS 18); `AppStore.requestReview` (Swift only) | `SKStoreReviewController requestReview` (ObjC) | | P2 | | | |
-| The page of the app in the store | G | `ztk::store::page show ID` | `store` | `SKStoreProductViewController` (ObjC) | — (open the URL with `ztcl::open`) | | P3 | | | |
+| Products | G | `ztk::store::product get IDS -command` | `store` | StoreKit 1 `SKProductsRequest` (ObjC, deprecated); StoreKit 2 `Product.products(for:)` (Swift only) | the same | the products in App Store Connect; a paid apps agreement | P1 | Play Billing `BillingClient.queryProductDetailsAsync` (Java; the Play Billing Library, a dependency for the owner); the products in the Play Console | `Windows.Services.Store.StoreContext.GetStoreProductsAsync` (WinRT); a package of the Microsoft Store | |
+| Buy | G | `ztk::store::purchase request ID -command` | `store` | `SKPaymentQueue addPayment:` and an observer of the transactions (ObjC, deprecated) | the same | the same | P1 | `BillingClient.launchBillingFlow`, a `PurchasesUpdatedListener`, and `acknowledgePurchase` within 3 days (Java) | `StoreContext.RequestPurchaseAsync` (WinRT), with the window through `IInitializeWithWindow` | |
+| Subscriptions | G | `ztk::store::purchase request`, and the state in `ztk::store::purchase list` | `store` | StoreKit 1, the same classes (ObjC, deprecated) | the same | the subscription groups in App Store Connect | P1 | Play Billing, the same, with products of the type `subs` and their offers (Java) | `StoreContext`, with add-ons of the type subscription (WinRT) | |
+| Restore | G | `ztk::store::purchase restore -command` | `store` | `SKPaymentQueue restoreCompletedTransactions` (ObjC, deprecated) | the same | | P1 | `BillingClient.queryPurchasesAsync` (Java): Play has no restore step, the list is the state | `StoreContext.GetUserCollectionAsync`, `GetAppLicenseAsync` (WinRT) | |
+| Receipt | G | `ztk::store::receipt get` | `store` | `NSBundle.appStoreReceiptURL` (ObjC, deprecated); the signed transactions of StoreKit 2 (Swift only) | the same | a server to check it, or a check on the device | P2 | the purchase token and the signed JSON of `Purchase` (Java); a server checks it with the Play Developer API | `StoreContext.GetCustomerPurchaseIdAsync` (WinRT) for the Store collection API of a server | |
+| Review prompt | G | `ztk::store::review request` | `store` | `SKStoreReviewController requestReviewInScene:` (ObjC, deprecated in iOS 18); `AppStore.requestReview` (Swift only) | `SKStoreReviewController requestReview` (ObjC) | | P2 | Play In-App Review `ReviewManager.requestReviewFlow` (Java; the Play Core library, a dependency) | `StoreContext.RequestRateAndReviewAppAsync` (WinRT) | |
+| The page of the app in the store | G | `ztk::store::page show ID` | `store` | `SKStoreProductViewController` (ObjC) | — (open the URL with `ztcl::open`) | | P3 | — (open `market://details?id=` with `ztcl::open`) | — (open `ms-windows-store://pdp/?ProductId=` with `ztcl::open`) | |
 
 ### Notifications and the background
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Local notifications | G | `ztcl::notify` (has on macOS) | `notify` | `UNUserNotificationCenter` (ObjC): the iOS host of `notify_host` | has | the permission of the user | P2 | | | |
-| Push notifications | G | `ztk::notify::push request -command`, the event `<<Push>>` | `push` | `UIApplication registerForRemoteNotifications` and the delegate methods (ObjC) | `NSApplication registerForRemoteNotifications` (ObjC) | the entitlement `aps-environment`; a push server and an APNs key | P2 | | | |
-| Badge of the app | G | `ztk::notify::badge set` (today `ztk::taskbar badge` on macOS) | `notify` | `UNUserNotificationCenter setBadgeCount:` (ObjC) | has | the permission of notifications on iOS | P2 | | | |
-| Background tasks | G | `ztk::app::background request refresh\|processing -command` | `background` | BackgroundTasks `BGTaskScheduler` (ObjC) | — (an app keeps running; `NSBackgroundActivityScheduler` for a timer) | `BGTaskSchedulerPermittedIdentifiers` and `UIBackgroundModes` in `Info.plist` | P3 | | | |
-| Audio in the background | — | `ztcl::audio` with `allow audio` | `audio` | the key `UIBackgroundModes audio` (#1141) | — | | P1 (#1141) | | | |
+| Local notifications | G | `ztcl::notify` (has on macOS) | `notify` | `UNUserNotificationCenter` (ObjC): the iOS host of `notify_host` | has | the permission of the user | P2 | `NotificationManager` with a channel (Java); the permission `POST_NOTIFICATIONS` from API 33 | has (a toast of WinRT) | |
+| Push notifications | G | `ztk::notify::push request -command`, the event `<<Push>>` | `push` | `UIApplication registerForRemoteNotifications` and the delegate methods (ObjC) | `NSApplication registerForRemoteNotifications` (ObjC) | the entitlement `aps-environment`; a push server and an APNs key | P2 | Firebase Cloud Messaging (a library of Google, a dependency for the owner): Android has no push API without it | WNS `PushNotificationChannelManager` (WinRT); a packaged app with an identity of Partner Center | |
+| Badge of the app | G | `ztk::notify::badge set` (today `ztk::taskbar badge` on macOS) | `notify` | `UNUserNotificationCenter setBadgeCount:` (ObjC) | has | the permission of notifications on iOS | P2 | the dot of a notification channel, `setShowBadge` (Java); most launchers show no count | has as the overlay icon of `ztk::taskbar badge`; `BadgeUpdateManager` (WinRT) for the tile of a packaged app | |
+| Background tasks | G | `ztk::app::background request refresh\|processing -command` | `background` | BackgroundTasks `BGTaskScheduler` (ObjC) | — (an app keeps running; `NSBackgroundActivityScheduler` for a timer) | `BGTaskSchedulerPermittedIdentifiers` and `UIBackgroundModes` in `Info.plist` | P3 | `JobScheduler` (Java) | — (an app keeps running; `BackgroundTaskBuilder` for a packaged app) | |
+| Audio in the background | — | `ztcl::audio` with `allow audio` | `audio` | the key `UIBackgroundModes audio` (#1141) | — | | P1 (#1141) | a foreground service of the type `mediaPlayback` (Java), with `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | — | |
 
 ### Sign-in, secrets, and biometrics
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Sign in with Apple | P | `ztk::auth::signin request -provider apple -command` | `signin` | AuthenticationServices `ASAuthorizationAppleIDProvider`, `ASAuthorizationController` (ObjC) | the same (ObjC) | the entitlement `com.apple.developer.applesignin` | P2 | | | |
-| Sign in with a web account (OAuth) | G | `ztk::auth::signin request -provider web -url URL -scheme NAME -command` | `signin` | `ASWebAuthenticationSession` (ObjC) | the same (ObjC) | the URL scheme of the app | P2 | | | |
-| Passkeys | G | `ztk::auth::passkey request` | `signin` | `ASAuthorizationPlatformPublicKeyCredentialProvider` (ObjC) | the same (ObjC) | the entitlement of associated domains; a file on the web server | P3 | | | |
-| Keychain | G | `ztcl::auth::keychain` (today `ztcl::mac::keychain` on macOS) | `keychain` | Security `SecItemAdd` and the others (C) | has | | P2 | | | |
-| Biometrics | G | `ztk::auth::biometric request REASON -command` | `biometric` | LocalAuthentication `LAContext evaluatePolicy:…` (ObjC) | the same (ObjC) | `NSFaceIDUsageDescription` in `Info.plist` | P2 | | | |
+| Sign in with Apple | P | `ztk::auth::signin request -provider apple -command` | `signin` | AuthenticationServices `ASAuthorizationAppleIDProvider`, `ASAuthorizationController` (ObjC) | the same (ObjC) | the entitlement `com.apple.developer.applesignin` | P2 | — (the web flow of Apple, through the OAuth row) | — (the same) | |
+| Sign in with a web account (OAuth) | G | `ztk::auth::signin request -provider web -url URL -scheme NAME -command` | `signin` | `ASWebAuthenticationSession` (ObjC) | the same (ObjC) | the URL scheme of the app | P2 | the browser through an `ACTION_VIEW` Intent, and an intent filter of the redirect scheme (Java); Custom Tabs need the library androidx.browser | `WebAuthenticationBroker` for a packaged app (WinRT); else the browser with a loopback redirect (RFC 8252) | |
+| Passkeys | G | `ztk::auth::passkey request` | `signin` | `ASAuthorizationPlatformPublicKeyCredentialProvider` (ObjC) | the same (ObjC) | the entitlement of associated domains; a file on the web server | P3 | Credential Manager `androidx.credentials` (Java; a Jetpack library, a dependency); a Digital Asset Links file on the web server | `webauthn.dll` `WebAuthNAuthenticatorGetAssertion` (Win32) | |
+| Keychain | G | `ztcl::auth::keychain` (today `ztcl::mac::keychain` on macOS) | `keychain` | Security `SecItemAdd` and the others (C) | has | | P2 | Android Keystore (`KeyStore` `AndroidKeyStore`) for a key that encrypts a file (Java) | has as `ztcl::win::credential` (Credential Manager) | |
+| Biometrics | G | `ztk::auth::biometric request REASON -command` | `biometric` | LocalAuthentication `LAContext evaluatePolicy:…` (ObjC) | the same (ObjC) | `NSFaceIDUsageDescription` in `Info.plist` | P2 | `BiometricPrompt` of `android.hardware.biometrics`, API 28 (Java) | Windows Hello `UserConsentVerifier` (WinRT), with the window through `IUserConsentVerifierInterop` | |
 
 ### Sharing, files, and personal data
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Share sheet | G | `ztk::share::sheet show -text -url -file -command` | `share` | `UIActivityViewController` (ObjC) | `NSSharingServicePicker` (ObjC) | | P2 | | | |
-| Open a file in another app | G | `ztk::share::file open FILE` | `share` | `UIDocumentInteractionController` (ObjC) | `ztcl::open` (has) | | P3 | | | |
-| Document picker | W | `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | `file` | `UIDocumentPickerViewController` (ObjC); has for open | `NSOpenPanel` (has) | | P2: save and folders on iOS | | | |
-| Photo picker | P | `ztk::ios::photos` (has) | — | has | `PHPickerViewController` on macOS 13 (ObjC) | | P3 | | | |
-| Camera | G | `ztk::media::camera request photo\|video -command` | `camera` | `UIImagePickerController` with the source camera (ObjC); AVFoundation `AVCaptureSession` for a live view (ObjC) | `AVCaptureSession` (ObjC) | `NSCameraUsageDescription`, and `NSMicrophoneUsageDescription` for video | P2 | | | |
-| Contacts picker | G | `ztk::share::contact request -command` | — | ContactsUI `CNContactPickerViewController` (ObjC) | `CNContactPicker` (ObjC) | | P3 | | | |
-| Contacts store | G | `ztcl::share::contacts` | `contacts` | Contacts `CNContactStore` (ObjC) | the same (ObjC) | `NSContactsUsageDescription` | P3 | | | |
-| Calendar and reminders | G | `ztcl::share::calendar` | `calendar` | EventKit `EKEventStore` (ObjC); EventKitUI for the editor (ObjC) | EventKit (ObjC) | `NSCalendarsFullAccessUsageDescription`, `NSRemindersFullAccessUsageDescription` | P3 | | | |
+| Share sheet | G | `ztk::share::sheet show -text -url -file -command` | `share` | `UIActivityViewController` (ObjC) | `NSSharingServicePicker` (ObjC) | | P2 | `ACTION_SEND` with `Intent.createChooser` (Java); a file goes as a content URI of a `FileProvider` | `DataTransferManager` through `IDataTransferManagerInterop.ShowShareUIForWindow` (WinRT) | |
+| Open a file in another app | G | `ztk::share::file open FILE` | `share` | `UIDocumentInteractionController` (ObjC) | `ztcl::open` (has) | | P3 | `ACTION_VIEW` with a content URI of a `FileProvider` (Java) | has as `ztcl::open` (`ShellExecuteExW`); `SHOpenWithDialog` for the choice of the app (Win32) | |
+| Document picker | W | `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | `file` | `UIDocumentPickerViewController` (ObjC); has for open | `NSOpenPanel` (has) | | P2: save and folders on iOS | the Storage Access Framework: `ACTION_OPEN_DOCUMENT`, `ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT_TREE` (Java) | has (`IFileOpenDialog`, `IFileSaveDialog`) | |
+| Photo picker | P | `ztk::ios::photos` (has) | — | has | `PHPickerViewController` on macOS 13 (ObjC) | | P3 | the Photo Picker `ACTION_PICK_IMAGES`, API 33 and the backport of Play services (Java): `ztk::android::photos` | — (the file dialog) | |
+| Camera | G | `ztk::media::camera request photo\|video -command` | `camera` | `UIImagePickerController` with the source camera (ObjC); AVFoundation `AVCaptureSession` for a live view (ObjC) | `AVCaptureSession` (ObjC) | `NSCameraUsageDescription`, and `NSMicrophoneUsageDescription` for video | P2 | `ACTION_IMAGE_CAPTURE`, `ACTION_VIDEO_CAPTURE` (Java); `ACameraManager` of the NDK for a live view (C); the permission `CAMERA` | `CameraCaptureUI` (WinRT); Media Foundation `IMFCaptureEngine` for a live view (COM) | |
+| Contacts picker | G | `ztk::share::contact request -command` | — | ContactsUI `CNContactPickerViewController` (ObjC) | `CNContactPicker` (ObjC) | | P3 | `ACTION_PICK` with `ContactsContract.Contacts.CONTENT_URI` (Java) | `Windows.ApplicationModel.Contacts.ContactPicker` (WinRT; a packaged app) | |
+| Contacts store | G | `ztcl::share::contacts` | `contacts` | Contacts `CNContactStore` (ObjC) | the same (ObjC) | `NSContactsUsageDescription` | P3 | the provider `ContactsContract` (Java); `READ_CONTACTS` | `ContactManager.RequestStoreAsync` (WinRT; a packaged app with the capability contacts) | |
+| Calendar and reminders | G | `ztcl::share::calendar` | `calendar` | EventKit `EKEventStore` (ObjC); EventKitUI for the editor (ObjC) | EventKit (ObjC) | `NSCalendarsFullAccessUsageDescription`, `NSRemindersFullAccessUsageDescription` | P3 | the provider `CalendarContract` (Java); `READ_CALENDAR`, `WRITE_CALENDAR` | `AppointmentManager` (WinRT; a packaged app) | |
 
 ### Sensors, radios, and place
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Location | G | `ztcl::location` (has) | `location` | has | has (mostly from Wi-Fi) | | — | | | |
-| Motion | G | `ztcl::motion` (has) | `sensors` | has | — | | — | | | |
-| Bluetooth LE | G | `ztcl::device::bluetooth` | `bluetooth` | CoreBluetooth `CBCentralManager` (ObjC) | the same (ObjC) | `NSBluetoothAlwaysUsageDescription` | P2 | | | |
-| NFC | G | `ztk::device::nfc request -command` | `nfc` | CoreNFC `NFCNDEFReaderSession` (ObjC); no NFC on an iPad | — | the entitlement `com.apple.developer.nfc.readersession.formats`; `NFCReaderUsageDescription` | P3 | | | |
-| Maps | W | a map view: a widget (form 1) | — | MapKit `MKMapView` (ObjC) | the same (ObjC) | | P3 | | | |
+| Location | G | `ztcl::location` (has) | `location` | has | has (mostly from Wi-Fi) | | — | has | `Windows.Devices.Geolocation.Geolocator` (WinRT); the location switch of Settings | |
+| Motion | G | `ztcl::motion` (has) | `sensors` | has | — | | — | has | `Windows.Devices.Sensors` (WinRT): tablets only | |
+| Bluetooth LE | G | `ztcl::device::bluetooth` | `bluetooth` | CoreBluetooth `CBCentralManager` (ObjC) | the same (ObjC) | `NSBluetoothAlwaysUsageDescription` | P2 | `BluetoothLeScanner`, `BluetoothGatt` (Java); `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` | `Windows.Devices.Bluetooth` (WinRT) | |
+| NFC | G | `ztk::device::nfc request -command` | `nfc` | CoreNFC `NFCNDEFReaderSession` (ObjC); no NFC on an iPad | — | the entitlement `com.apple.developer.nfc.readersession.formats`; `NFCReaderUsageDescription` | P3 | `NfcAdapter.enableReaderMode` (Java); the permission `NFC` | PC/SC readers: `winscard.dll` (Win32) or `Windows.Devices.SmartCards` (WinRT) | |
+| Maps | W | a map view: a widget (form 1) | — | MapKit `MKMapView` (ObjC) | the same (ObjC) | | P3 | the Maps SDK of Google (a library with an API key, a dependency for the owner) | none: the map control of UWP is retired | |
 
 ### Media and speech
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Audio, audio session, interruptions | G | `ztcl::audio` (#1141) | `audio` | `AVAudioSession`, Core Audio (ObjC, C) | Core Audio (C) | | P1 (#1141) | | | |
-| Now playing, remote commands | G | `ztcl::media::nowplaying set`, the events of the lock screen | `audio` | MediaPlayer `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter` (ObjC) | the same (ObjC) | `UIBackgroundModes audio` | P2 | | | |
-| Text to speech | G | `ztcl::media::speech send TEXT` | `audio` | AVFoundation `AVSpeechSynthesizer` (ObjC) | the same (ObjC) | | P2 | | | |
-| Speech to text | G | `ztk::media::speech request -command` | `speech` | Speech `SFSpeechRecognizer` (ObjC) | the same (ObjC) | `NSSpeechRecognitionUsageDescription`, `NSMicrophoneUsageDescription` | P3 | | | |
-| Video playback | W | a video player view | `audio` | AVKit `AVPlayerViewController` (ObjC) | `AVPlayerView` (ObjC) | | P3 | | | |
+| Audio, audio session, interruptions | G | `ztcl::audio` (#1141) | `audio` | `AVAudioSession`, Core Audio (ObjC, C) | Core Audio (C) | | P1 (#1141) | AAudio of the NDK (C); the audio focus of `AudioManager` for interruptions (Java) | has (WASAPI) | |
+| Now playing, remote commands | G | `ztcl::media::nowplaying set`, the events of the lock screen | `audio` | MediaPlayer `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter` (ObjC) | the same (ObjC) | `UIBackgroundModes audio` | P2 | `MediaSession` with a notification of the media style (Java) | `SystemMediaTransportControls` through `ISystemMediaTransportControlsInterop` (WinRT) | |
+| Text to speech | G | `ztcl::media::speech send TEXT` | `audio` | AVFoundation `AVSpeechSynthesizer` (ObjC) | the same (ObjC) | | P2 | `android.speech.tts.TextToSpeech` (Java) | `Windows.Media.SpeechSynthesis` (WinRT), or SAPI `ISpVoice` (COM) | |
+| Speech to text | G | `ztk::media::speech request -command` | `speech` | Speech `SFSpeechRecognizer` (ObjC) | the same (ObjC) | `NSSpeechRecognitionUsageDescription`, `NSMicrophoneUsageDescription` | P3 | `SpeechRecognizer` (Java); `RECORD_AUDIO` | `Windows.Media.SpeechRecognition` (WinRT), or SAPI (COM) | |
+| Video playback | W | a video player view | `audio` | AVKit `AVPlayerViewController` (ObjC) | `AVPlayerView` (ObjC) | | P3 | `MediaPlayer` on a `SurfaceView` (Java), or `AMediaCodec` of the NDK (C) | Media Foundation `IMFMediaEngine` (COM) | |
 
 ### Cloud and app links
 
 | Service | Form | Command | Capability | iOS | macOS | Needs | P | Android | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cloud key-value store | G | `ztcl::cloud::store get\|set\|watch` | `cloud` | `NSUbiquitousKeyValueStore` (ObjC) | the same (ObjC) | the iCloud entitlement with key-value storage | P2 | | | |
-| Cloud documents | G | a folder for `file` | `cloud`, `file` | `NSFileManager URLForUbiquityContainerIdentifier:` (ObjC) | the same (ObjC) | the iCloud entitlement with a container | P3 | | | |
-| Universal links, URL schemes | G | `ztk::app::links`, and the event `<<OpenURL>>` with the URL | — | the delegate of the scene, `NSUserActivity` (ObjC) | `application:openURLs:` (ObjC) | the entitlement of associated domains, or `CFBundleURLTypes` | P2 | | | |
-| Quick actions of the icon | P | `ztk::app::shortcuts set` | — | `UIApplicationShortcutItem` (ObjC) | the Dock menu (has) | | P3 | | | |
-| Widgets of the home screen | G | `ztk::app::widget set\|reload` | `widgets` | WidgetKit (Swift only): the generic widget extension | WidgetKit on macOS 14 (Swift only) | an App Group | P2 | | | |
-| Live Activities | P | `ztk::ios::activity open\|set\|close` | `widgets` | ActivityKit (Swift only): the Swift library | — | `NSSupportsLiveActivities` | P2 | | | |
-| App Intents, Siri, Shortcuts, the action button | G | `ztk::app::intents set LIST`, the event `<<Intent>>` | — | App Intents (Swift only): the generic intents of the Swift library | the same on macOS 13 | | P2 | | | |
-| The link to the watch | G | `ztk::wear::link send\|set`, the event `<<WearMessage>>` | `wear` | WatchConnectivity `WCSession` (ObjC) | — | a watch app in the bundle | P2 | | | |
-| A watch app and its complications | G | `ztk bundle --watch`, the descriptions of `ztk::widget` | `wear` | SwiftUI and WidgetKit on watchOS (Swift only): the generic watch app | — | its own identifier and profile | P2 | | | |
-| Spotlight | P | `ztk::app::spotlight set` | — | CoreSpotlight `CSSearchableIndex` (ObjC) | the same (ObjC) | | P3 | | | |
+| Cloud key-value store | G | `ztcl::cloud::store get\|set\|watch` | `cloud` | `NSUbiquitousKeyValueStore` (ObjC) | the same (ObjC) | the iCloud entitlement with key-value storage | P2 | none with live sync: the key-value backup of `BackupAgent` (Java) | none: Windows 11 has no roaming of `ApplicationData` | |
+| Cloud documents | G | a folder for `file` | `cloud`, `file` | `NSFileManager URLForUbiquityContainerIdentifier:` (ObjC) | the same (ObjC) | the iCloud entitlement with a container | P3 | the providers of the Storage Access Framework (Drive and others), through the picker | the folder of OneDrive, a folder for `file` | |
+| Universal links, URL schemes | G | `ztk::app::links`, and the event `<<OpenURL>>` with the URL | — | the delegate of the scene, `NSUserActivity` (ObjC) | `application:openURLs:` (ObjC) | the entitlement of associated domains, or `CFBundleURLTypes` | P2 | App Links: an intent filter with `autoVerify`, and `assetlinks.json` on the web server; the Intent of the activity (Java) | a URL scheme under `HKCU\Software\Classes` (Win32), or the protocol of the manifest of a packaged app | |
+| Quick actions of the icon | P | `ztk::app::shortcuts set` | — | `UIApplicationShortcutItem` (ObjC) | the Dock menu (has) | | P3 | `ShortcutManager`, API 25 (Java) | the jump list `ICustomDestinationList` (COM) | |
+| Widgets of the home screen | G | `ztk::app::widget set\|reload` | `widgets` | WidgetKit (Swift only): the generic widget extension | WidgetKit on macOS 14 (Swift only) | an App Group | P2 | `AppWidgetProvider` with `RemoteViews` (Java, in the dex of ztk) | the widget board of Windows 11 (the Windows App SDK, a dependency; a packaged app) | |
+| Live Activities | P | `ztk::ios::activity open\|set\|close` | `widgets` | ActivityKit (Swift only): the Swift library | — | `NSSupportsLiveActivities` | P2 | an ongoing notification with progress (`Notification.ProgressStyle`, API 36, Java) | — | |
+| App Intents, Siri, Shortcuts, the action button | G | `ztk::app::intents set LIST`, the event `<<Intent>>` | — | App Intents (Swift only): the generic intents of the Swift library | the same on macOS 13 | | P2 | App Actions: the capabilities of `shortcuts.xml` (Java) | — | |
+| The link to the watch | G | `ztk::wear::link send\|set`, the event `<<WearMessage>>` | `wear` | WatchConnectivity `WCSession` (ObjC) | — | a watch app in the bundle | P2 | the Data Layer of Wear OS: `MessageClient`, `DataClient` (Play services, a dependency) | — | |
+| A watch app and its complications | G | `ztk bundle --watch`, the descriptions of `ztk::widget` | `wear` | SwiftUI and WidgetKit on watchOS (Swift only): the generic watch app | — | its own identifier and profile | P2 | a Wear OS app: its own APK | — | |
+| Spotlight | P | `ztk::app::spotlight set` | — | CoreSpotlight `CSSearchableIndex` (ObjC) | the same (ObjC) | | P3 | `AppSearchManager`, API 31 (Java) | — (Windows Search indexes files) | |
 
 ### The desktop
 
 | Service | Form | Command | Capability | macOS | Needs | P | Windows | Linux |
 |---|---|---|---|---|---|---|---|---|
-| Menu bar extra, tray | G | `ztk::desktop::tray` (has as `ztk::tray`) | — | has | | — | | |
-| Notifications | G | `ztcl::notify` (has) | `notify` | has: `UNUserNotificationCenter` in an app bundle, else `osascript` | | — | | |
-| The system dialogs | W | the dialogs of Tk (has) | `file` | has | | — | | |
-| The store of the platform | G | `ztk::store::` | `store` | StoreKit, as on iOS; needs an app of the Mac App Store with the App Sandbox | the App Sandbox entitlement | P2 | | |
-| Launch at login | P | `ztcl::macos::login` | `launch` | ServiceManagement `SMAppService mainAppService` (ObjC) | | P3 | | |
-| Services menu | P | `ztk::macos::services` | — | `NSApplication.servicesProvider` (ObjC) | `NSServices` in `Info.plist` | P3 | | |
+| Menu bar extra, tray | G | `ztk::desktop::tray` (has as `ztk::tray`) | — | has | | — | has (`Shell_NotifyIcon`) | |
+| Notifications | G | `ztcl::notify` (has) | `notify` | has: `UNUserNotificationCenter` in an app bundle, else `osascript` | | — | has (a toast of WinRT) | |
+| The system dialogs | W | the dialogs of Tk (has) | `file` | has | | — | has (`IFileOpenDialog` and the others) | |
+| The store of the platform | G | `ztk::store::` | `store` | StoreKit, as on iOS; needs an app of the Mac App Store with the App Sandbox | the App Sandbox entitlement | P2 | `Windows.Services.Store` (WinRT), as in the purchases table; a package of the Microsoft Store | |
+| Launch at login | P | `ztcl::macos::login` | `launch` | ServiceManagement `SMAppService mainAppService` (ObjC) | | P3 | the key `Run` under `HKCU\Software\Microsoft\Windows\CurrentVersion` (Win32), or `StartupTask` for a packaged app (WinRT) | |
+| Services menu | P | `ztk::macos::services` | — | `NSApplication.servicesProvider` (ObjC) | `NSServices` in `Info.plist` | P3 | — (a verb of the context menu of Explorer) | |
 
 ## Games and purchases first
 
