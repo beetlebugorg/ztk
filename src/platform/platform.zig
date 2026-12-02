@@ -623,7 +623,8 @@ pub const Platform = struct {
         menuDrop: ?*const fn (ptr: *anyopaque, id: MenuId) void = null,
         /// Sets the menu bar of a window (`toplevel -menu`). The cascades of
         /// the menu are the menus of the bar. 0 removes the bar. On macOS
-        /// the system menu bar shows the bar of the key window.
+        /// the system menu bar shows the bar of the key window. With no
+        /// `setMenuBar`, the core draws the bar.
         setMenuBar: ?*const fn (ptr: *anyopaque, w: *Window, id: MenuId) void = null,
         /// Shows a menu as a popup at a point of a window, in logical pixels
         /// (`post` and `tk_popup`). When `entry` is 0 or more, that entry
@@ -751,6 +752,12 @@ pub const Platform = struct {
 
     pub fn hasNativeMenus(p: Platform) bool {
         return p.native_menus and p.vtable.menuSet != null and p.vtable.postMenu != null;
+    }
+    /// True when the backend shows the menu bar of a window (`setMenuBar`).
+    /// A backend with native menus and no `setMenuBar` (Android) gets the
+    /// bar drawn by the core, and each cascade of the bar opens as a native menu.
+    pub fn hasNativeMenuBar(p: Platform) bool {
+        return p.hasNativeMenus() and p.vtable.setMenuBar != null;
     }
     /// True when the core sends the entries of a menu to the backend: a
     /// backend with native menus, or with native menus for trays only.

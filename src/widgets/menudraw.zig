@@ -368,7 +368,7 @@ pub fn forget(w: *Widget) void {
 /// The drawn menu bar of a toplevel: the menu of its `-menu`, or null.
 pub fn barOf(top: *Widget) ?*Widget {
     const app = top.app;
-    if (app.platform.hasNativeMenus() or !top.class.is_toplevel) return null;
+    if (app.platform.hasNativeMenuBar() or !top.class.is_toplevel) return null;
     const name = options.get(top, "-menu").text;
     if (name.len == 0) return null;
     const m = app.find(name) orelse return null;
@@ -486,6 +486,7 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
 /// cascade of the entry opens.
 fn startBar(w: *Widget, top: *Widget, index: i64) ztcl.Error!void {
     const app = w.app;
+    if (app.platform.hasNativeMenus()) return barNative(w, index);
     if (app.menu_root) |r| if (r != w) unpostAll(app);
     const d = menu.data(w);
     d.posted = true;
@@ -494,6 +495,20 @@ fn startBar(w: *Widget, top: *Widget, index: i64) ztcl.Error!void {
     app.menu_top = top;
     app.grab = .{ .widget = w, .global = false };
     try barSelect(w, index);
+}
+
+/// A drawn bar with native menus (Android): the cascade of the entry
+/// opens as a native menu below the entry. The native menu has its own
+/// keys, so the bar has no traversal then.
+fn barNative(w: *Widget, index: i64) ztcl.Error!void {
+    const d = menu.data(w);
+    if (index < 0 or index >= d.entries.items.len) return;
+    const en = &d.entries.items[@intCast(index)];
+    if (en.kind != .cascade or !en.usable()) return;
+    const sub = w.app.find(en.get(.menu)) orelse return;
+    if (sub.class != &menu.class or sub == w) return;
+    const r = barEntryRect(w, index);
+    try menu.post(sub, .{ .x = r.x, .y = r.y + r.h }, -1);
 }
 
 /// Activates an entry of the bar of the chain and opens its cascade with its first entry active.

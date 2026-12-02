@@ -172,6 +172,45 @@ test "menu: the native menus get the entries, the posts, and the events" {
     try t.expect(std.mem.indexOf(u8, h.head.menu_log.items, "drop 1") != null);
 }
 
+test "menu: with native menus and no native bar, the bar is drawn and opens a native cascade" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.native_menus = true;
+    h.app.platform.native_menus = true;
+    // The table of Android: the native menus with no setMenuBar.
+    var vt = h.app.platform.vtable.*;
+    vt.setMenuBar = null;
+    h.app.platform.vtable = &vt;
+    try t.expect(h.app.platform.hasNativeMenus() and !h.app.platform.hasNativeMenuBar());
+    _ = try h.eval("wm geometry . 400x300; menu .bar -tearoff 0; .bar add cascade -label File -menu .bar.file; menu .bar.file -tearoff 0 -postcommand {lappend ::log post}; .bar.file add command -label Quit -command {lappend ::log quit}; frame .f; pack .f -fill both -expand 1; set log {}");
+    _ = try h.eval(". configure -menu .bar");
+    try h.update();
+    try t.expect(std.mem.indexOf(u8, h.head.menu_log.items, "bar ") == null);
+    // The drawn bar is at the top of the window.
+    try expectEval(&h, "expr {[winfo y .f] > 0}", "1");
+    h.head.menu_log.clearRetainingCapacity();
+    h.head.click(h.win, 12, 6);
+    try h.update();
+    try expectEval(&h, "set log", "post");
+    const line = h.head.menu_log.items;
+    try t.expect(std.mem.startsWith(u8, line, "set "));
+    const at = std.mem.indexOf(u8, line, "post 0 ") orelse return error.TestUnexpectedResult;
+    var parts = std.mem.tokenizeAny(u8, line[at..], " \n");
+    _ = parts.next();
+    _ = parts.next();
+    const id = try std.fmt.parseInt(u32, parts.next().?, 10);
+    // The cascade opens below its entry, at the left of the bar.
+    _ = try std.fmt.parseInt(i32, parts.next().?, 10);
+    const y = try std.fmt.parseInt(i32, parts.next().?, 10);
+    var buf: [16]u8 = undefined;
+    try expectEval(&h, "winfo y .f", try std.fmt.bufPrint(&buf, "{d}", .{y}));
+    h.head.menuEvent(h.win, id, 0, .invoke);
+    try h.update();
+    try expectEval(&h, "set log", "post quit");
+    try t.expect(h.app.menu_root == null);
+}
+
 test "menu: a drawn menu posts, follows the pointer, and invokes on a release" {
     var h: Harness = undefined;
     try h.init();
