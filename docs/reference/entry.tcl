@@ -808,7 +808,7 @@ command entry {
             With no argument, gives two fractions: the first and the last visible part of the text, from 0 to 1. With INDEX, shows that character at the left side. `moveto` shows the text from FRACTION. `scroll` moves the view by N `units` (characters) or N `pages` (widths of the entry). A scrollbar calls these forms with its `-command`.
         }
         returns {Two fractions with no argument, else an empty string.}
-        see {{entry scan} {entry configure}}
+        see {scrollbar {entry scan}}
         example {
             entry .xv
             .xv xview

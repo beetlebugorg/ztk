@@ -29,7 +29,7 @@ command listbox {
     difference {`-exportselection`, `-setgrid`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     difference {`-emptytext` is an addition of ztk. Tk 8.6.16 has no such option.}
     difference {The rows have the height of the theme, so `bbox` and `nearest` give other values than Tk.}
-    see {entry label frame {listbox insert} {listbox curselection} {listbox configure}}
+    see {scrollbar entry label frame {listbox insert} {listbox curselection} {listbox configure}}
     example {
         listbox .fruits
         .fruits insert end apple pear plum
