@@ -18,9 +18,10 @@ close $fh
 image create photo ::ref::icon -width 16 -height 16
 ::ref::icon put #2563eb -to 2 2 14 14
 ::ref::icon put #ffffff -to 6 6 10 10
-# The variable of the check and radio buttons of the pictures: 0, the
-# -offvalue of a checkbutton, so a button with no state flag is clear.
-namespace eval ::ref { variable off 0 }
+# The variables of the check and radio buttons of the pictures: off is 0,
+# the -offvalue of a checkbutton, so a button with no state flag is clear,
+# and on is 1, so a button is set.
+namespace eval ::ref { variable off 0; variable on 1 }
 
 foreach item $items {
     set path [file join $out "[dict get $item file]-$scheme.png"]

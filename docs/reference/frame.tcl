@@ -39,6 +39,7 @@ command frame {
     error {frame .no.b} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {frame} {wrong # args: should be "frame pathName ?-option value ...?"} {TCL WRONGARGS}
     option -borderwidth {
+        look {0 1 4} -with {-relief solid -width 60 -height 30}
         value DISTANCE
         type {screen distance}
         default 0
@@ -74,6 +75,7 @@ command frame {
         error {frame .class2; .class2 configure -class Other} {can't modify -class option after widget is created} {NONE}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-borderwidth 2 -width 60 -height 30}
         value RELIEF
         type relief
         default flat
@@ -91,6 +93,7 @@ command frame {
         error {frame .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-width 60 -height 30}
         value COLOR
         type color
         default {#d9d9d9}
@@ -156,6 +159,7 @@ command frame {
         error {frame .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
     }
     option -height {
+        look {10 24 40} -with {-width 60 -relief solid -borderwidth 1}
         value DISTANCE
         type {screen distance}
         default 0
@@ -287,6 +291,7 @@ command frame {
         error {frame .visual2; .visual2 configure -visual best} {can't modify -visual option after widget is created} {NONE}
     }
     option -width {
+        look {20 60 100} -with {-height 24 -relief solid -borderwidth 1}
         value DISTANCE
         type {screen distance}
         default 0

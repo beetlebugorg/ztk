@@ -19,7 +19,14 @@ command button {
     returns {PATHNAME.}
     difference {`flash` gives an empty result and shows no change in ztk. In Tk 8.6.16 it shows the active and the normal colors in turn before it returns.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
+    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet, and `-underline` draws no line (ztk#744).}
     see {label checkbutton radiobutton ttk::button {button invoke} {button configure}}
+    binding <Enter> {The pointer is over the button: it shows the active colors. A button that a press armed, and that the pointer left, arms again.}
+    binding <Leave> {The pointer leaves the button: a release then runs no script.}
+    binding <Button-1> {A press arms the button and gives it the focus. A press on a disabled button does not arm it or give it the focus.}
+    binding <ButtonRelease-1> {The release runs the `-command` script, when the press armed the button and the pointer is still over it.}
+    binding <Key-space> {Runs the `-command` script at once, as `invoke` does.}
+    event <<Invoke>> {Runs the `-command` script at once, as the space key does. `event generate .b <<Invoke>>` sends it.}
     example {
         button .save -text Save -command {set ::saved 1}
         .save invoke
@@ -34,6 +41,7 @@ command button {
     error {button .no.b} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {button} {wrong # args: should be "button pathName ?-option value ...?"} {TCL WRONGARGS}
     option -activebackground {
+        look {#ececec #fde68a} -with {-text Save -state active}
         value COLOR
         type color
         default {#ececec}
@@ -50,6 +58,7 @@ command button {
         error {button .ab2 -activebackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -activeforeground {
+        look {#888888 #b91c1c} -with {-text Save -state active}
         value COLOR
         type color
         default {#000000}
@@ -66,6 +75,7 @@ command button {
         error {button .af2 -activeforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -anchor {
+        look {w center e} -with {-text Save -width 14}
         value ANCHOR
         type anchor
         default center
@@ -83,6 +93,7 @@ command button {
         error {button .an2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-text Save}
         value COLOR
         type color
         default {#d9d9d9}
@@ -119,6 +130,7 @@ command button {
         } error
     }
     option -borderwidth {
+        look {0 1 4} -with {-text Save -relief solid}
         value DISTANCE
         type {screen distance}
         default 0
@@ -166,6 +178,7 @@ command button {
         } boom NONE
     }
     option -compound {
+        look {none center top bottom left right} -with {-text Save -image ::ref::icon}
         value PLACE
         type compound
         default none
@@ -223,6 +236,7 @@ command button {
         error {button .de4 -default maybe} {bad default "maybe": must be active, disabled, or normal} {TCL LOOKUP INDEX default maybe}
     }
     option -disabledforeground {
+        look {#888888 #b91c1c} -with {-text Save -state disabled}
         value COLOR
         type color
         default {#a3a3a3}
@@ -237,6 +251,7 @@ command button {
         error {button .df2 -disabledforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-text Save}
         value FONT
         type font
         default TkDefaultFont
@@ -261,6 +276,7 @@ command button {
         } {Helvetica 12 bold}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-text Save}
         value COLOR
         type color
         default {#000000}
@@ -275,6 +291,7 @@ command button {
         error {button .fg2 -foreground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -height {
+        look {0 2 3} -with {-text Save}
         value LINES
         type integer
         default 0
@@ -337,6 +354,7 @@ command button {
         error {button .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -image {
+        look {{} ::ref::icon} -with {-text Save -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
         value IMAGE
         type {image name}
         default {}
@@ -355,6 +373,7 @@ command button {
         error {button .im3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -justify {
+        look {left center right} -with {-text "Short\nA longer line"}
         value SIDE
         type justification
         default center
@@ -388,6 +407,7 @@ command button {
         } raised
     }
     option -padx {
+        look {1 4 16} -with {-text Save}
         value DISTANCE
         type {screen distance}
         default 0
@@ -405,6 +425,7 @@ command button {
         error {button .px2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -pady {
+        look {1 2 10} -with {-text Save}
         value DISTANCE
         type {screen distance}
         default 0
@@ -422,6 +443,7 @@ command button {
         error {button .py2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-text Save -borderwidth 2} -note {The modern theme draws each relief but `flat` with the same border.}
         value RELIEF
         type relief
         default flat
@@ -471,6 +493,7 @@ command button {
         error {button .ri2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -state {
+        look {normal active disabled} -with {-text Save}
         value STATE
         type state
         default normal
@@ -511,6 +534,7 @@ command button {
         } 0
     }
     option -text {
+        look {Save {Save and more}}
         value TEXT
         type string
         default {}
@@ -566,6 +590,7 @@ command button {
         error {button .un2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {0 8 14} -with {-text Save}
         value CHARS
         type integer
         default 0
@@ -583,6 +608,7 @@ command button {
         error {button .wi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -wraplength {
+        look {0 60} -with {-text {A text that is long enough to wrap}}
         value DISTANCE
         type {screen distance}
         default 0
