@@ -22,7 +22,16 @@ command radiobutton {
     difference {`-highlightbackground`, `-highlightcolor`, `-offrelief`, `-overrelief`, `-selectcolor`, `-selectimage`, and `-tristateimage` are stored with no effect. The theme gives the look of the indicator.}
     difference {`flash` gives an empty result and shows no change in ztk.}
     difference {The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. In Tk 8.6.16 the defaults are 1.}
+    difference {`-wraplength` does not wrap the text yet: the text shows on one line, cut at both sides (ztk#744).}
     see {checkbutton button label {radiobutton invoke} {radiobutton configure}}
+    binding <Enter> {The pointer is over the button: it shows the active colors.}
+    binding <Leave> {The pointer leaves the button, and the active colors go.}
+    binding <Button-1> {A press sets the variable to the `-value` of the button and runs the `-command` script at once, as `invoke` does. A press on a disabled button changes no value.}
+    binding <Key-space> {Sets the variable to the `-value` of the button and runs the `-command` script, as `invoke` does.}
+    binding <Key-Return> {The same as the space key.}
+    event <<Invoke>> {The same as the space key. `event generate .r <<Invoke>>` sends it.}
+    difference {The button draws no `-image`, `-selectimage`, or `-tristateimage` yet: it keeps room for the image (ztk#741).}
+    difference {A press of button 1 changes the value. In Tk 8.6.16 the release changes it, and a release away from the button changes no value.}
     example {
         radiobutton .small -text Small -variable size -value small
         radiobutton .large -text Large -variable size -value large
@@ -43,6 +52,7 @@ command radiobutton {
     error {radiobutton .no.b} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {radiobutton} {wrong # args: should be "radiobutton pathName ?-option value ...?"} {TCL WRONGARGS}
     option -activebackground {
+        look {#ececec #fde68a} -with {-text Small -variable ::ref::off -value 1 -state active}
         value COLOR
         type color
         default {#ececec}
@@ -59,6 +69,7 @@ command radiobutton {
         error {radiobutton .activebackground2 -activebackground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -activeforeground {
+        look {#888888 #b91c1c} -with {-text Small -variable ::ref::off -value 1 -state active}
         value COLOR
         type color
         default {#000000}
@@ -75,6 +86,7 @@ command radiobutton {
         error {radiobutton .activeforeground2 -activeforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -anchor {
+        look {w center e} -with {-text Small -variable ::ref::off -value 1 -width 14}
         value ANCHOR
         type anchor
         default center
@@ -92,6 +104,7 @@ command radiobutton {
         error {radiobutton .anchor2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-text Small -variable ::ref::off -value 1}
         value COLOR
         type color
         default {#d9d9d9}
@@ -124,6 +137,7 @@ command radiobutton {
         error {radiobutton .bitmap2 -bitmap nobitmap} {bitmap "nobitmap" not defined} {TK LOOKUP BITMAP nobitmap}
     }
     option -borderwidth {
+        look {0 1 4} -with {-text Small -variable ::ref::off -value 1 -relief solid}
         value DISTANCE
         type {screen distance}
         default 0
@@ -189,6 +203,7 @@ command radiobutton {
         error {radiobutton .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
     }
     option -disabledforeground {
+        look {#888888 #b91c1c} -with {-text Small -variable ::ref::off -value 1 -state disabled}
         value COLOR
         type color
         default {#a3a3a3}
@@ -205,6 +220,7 @@ command radiobutton {
         error {radiobutton .disabledforeground2 -disabledforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-text Small -variable ::ref::off -value 1}
         value FONT
         type font
         default TkDefaultFont
@@ -221,6 +237,7 @@ command radiobutton {
         error {radiobutton .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-text Small -variable ::ref::off -value 1}
         value COLOR
         type color
         default {#000000}
@@ -237,6 +254,7 @@ command radiobutton {
         error {radiobutton .foreground2 -foreground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -height {
+        look {0 2 3} -with {-text Small -variable ::ref::off -value 1}
         value LINES
         type integer
         default 0
@@ -317,6 +335,7 @@ command radiobutton {
         noerrors {ztk stores each name with no check. Tk 8.6.16 gives an error for an image that does not exist.}
     }
     option -indicatoron {
+        look {1 0} -with {-text Small -variable ::ref::off -value 1}
         value BOOLEAN
         type boolean
         default 1
@@ -333,6 +352,7 @@ command radiobutton {
         error {radiobutton .indicatoron2 -indicatoron maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -justify {
+        look {left center right} -with {-text "Short\nA longer line" -variable ::ref::off -value 1}
         value SIDE
         type justification
         default center
@@ -384,6 +404,7 @@ command radiobutton {
         error {radiobutton .overrelief2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -padx {
+        look {1 4 16} -with {-text Small -variable ::ref::off -value 1}
         value DISTANCE
         type {screen distance}
         default 0
@@ -400,6 +421,7 @@ command radiobutton {
         error {radiobutton .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -pady {
+        look {1 2 10} -with {-text Small -variable ::ref::off -value 1}
         value DISTANCE
         type {screen distance}
         default 0
@@ -416,6 +438,7 @@ command radiobutton {
         error {radiobutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-text Small -variable ::ref::off -value 1 -borderwidth 2} -note {The modern theme draws each relief but `flat` with the same border.}
         value RELIEF
         type relief
         default flat
@@ -465,6 +488,7 @@ command radiobutton {
         noerrors {ztk stores each name with no check. Tk 8.6.16 gives an error for an image that does not exist.}
     }
     option -state {
+        look {normal active disabled} -with {-text Small -variable ::ref::off -value 1}
         value STATE
         type state
         default normal
@@ -498,6 +522,7 @@ command radiobutton {
         noerrors {ztk stores each value of the option with no check.}
     }
     option -text {
+        look {Small {Small and more}} -with {-variable ::ref::off -value 1}
         value TEXT
         type string
         default {}
@@ -617,6 +642,7 @@ command radiobutton {
         noerrors {Each name is a valid variable name.}
     }
     option -width {
+        look {0 8 14} -with {-text Small -variable ::ref::off -value 1}
         value CHARS
         type integer
         default 0

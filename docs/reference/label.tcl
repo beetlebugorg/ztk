@@ -18,6 +18,7 @@ command label {
     }
     returns {PATHNAME.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
+    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet, and `-underline` draws no line (ztk#744).}
     see {button {label configure}}
     example {
         label .name -text Name
@@ -65,6 +66,7 @@ command label {
         error {label .af2 -activeforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -anchor {
+        look {w center e} -with {-text Name -width 14}
         value ANCHOR
         type anchor
         default center
@@ -82,6 +84,7 @@ command label {
         error {label .an2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-text Name}
         value COLOR
         type color
         default {#d9d9d9}
@@ -118,6 +121,7 @@ command label {
         } error
     }
     option -borderwidth {
+        look {0 1 4} -with {-text Name -relief solid}
         value DISTANCE
         type {screen distance}
         default 0
@@ -139,6 +143,7 @@ command label {
         error {label .bw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -compound {
+        look {none center top bottom left right} -with {-text Name -image ::ref::icon}
         value PLACE
         type compound
         default none
@@ -174,6 +179,7 @@ command label {
         } hand2
     }
     option -disabledforeground {
+        look {#888888 #b91c1c} -with {-text Name -state disabled}
         value COLOR
         type color
         default {#a3a3a3}
@@ -188,6 +194,7 @@ command label {
         error {label .df2 -disabledforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-text Name}
         value FONT
         type font
         default TkDefaultFont
@@ -212,6 +219,7 @@ command label {
         } {Helvetica 12 bold}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-text Name}
         value COLOR
         type color
         default {#000000}
@@ -226,6 +234,7 @@ command label {
         error {label .fg2 -foreground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -height {
+        look {0 2 3} -with {-text Name}
         value LINES
         type integer
         default 0
@@ -288,6 +297,7 @@ command label {
         error {label .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -image {
+        look {{} ::ref::icon} -with {-text Name -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
         value IMAGE
         type {image name}
         default {}
@@ -306,6 +316,7 @@ command label {
         error {label .im3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -justify {
+        look {left center right} -with {-text "Short\nA longer line"}
         value SIDE
         type justification
         default center
@@ -323,6 +334,7 @@ command label {
         error {label .ju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
     }
     option -padx {
+        look {1 4 16} -with {-text Name}
         value DISTANCE
         type {screen distance}
         default 0
@@ -340,6 +352,7 @@ command label {
         error {label .px2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -pady {
+        look {1 2 10} -with {-text Name}
         value DISTANCE
         type {screen distance}
         default 0
@@ -357,6 +370,7 @@ command label {
         error {label .py2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 2}
         value RELIEF
         type relief
         default flat
@@ -374,6 +388,7 @@ command label {
         error {label .re2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -state {
+        look {normal disabled} -with {-text Name}
         value STATE
         type state
         default normal
@@ -409,6 +424,7 @@ command label {
         } 1
     }
     option -text {
+        look {Name {Name and more}}
         value TEXT
         type string
         default {}
@@ -464,6 +480,7 @@ command label {
         error {label .un2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {0 8 14} -with {-text Name}
         value CHARS
         type integer
         default 0
@@ -481,6 +498,7 @@ command label {
         error {label .wi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -wraplength {
+        look {0 60} -with {-text {A text that is long enough to wrap}}
         value DISTANCE
         type {screen distance}
         default 0
