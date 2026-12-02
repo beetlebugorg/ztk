@@ -18,7 +18,7 @@ command ztk::game {
     error {ztk::game bogus} {unknown or ambiguous subcommand "bogus": must be action, axis, held, info, load, loop, pad, pause, pointers, pressed, random, released, resume, save, step, stop, time, or view} {TCL LOOKUP SUBCOMMAND bogus}
 
     subcommand loop {
-        synopsis {ztk::game loop ?-update SCRIPT? ?-draw SCRIPT? ?-rate N? ?-budget UNITS? ?-maxsteps N? ?-pauseonblur BOOLEAN?}
+        synopsis {ztk::game loop ?-update SCRIPT? ?-draw SCRIPT? ?-rate N? ?-budget UNITS? ?-maxsteps N? ?-pauseonblur BOOLEAN? ?-scale F? ?-time N?}
         summary {Starts the loop of the game at a fixed step, or changes its options.}
         description {
             With options, sets them and starts the loop when it does not run. The steps start at the time 0. With no option, gives the options as a dict.
@@ -96,7 +96,7 @@ command ztk::game {
                 A frame that comes late runs this many steps and drops the rest, so a long pause starts no run of catch-up steps. `ztk::game info` counts the dropped steps.
             }
             example {
-                ztk::game loop -update {} -rate 60 -maxsteps 2
+                ztk::game loop -update {} -rate 60 -maxsteps 2 -time 0
                 ztk::clock set [expr {[ztk::clock get] + 1000}]
                 update
                 list [ztk::game time] [dict get [ztk::game info] dropped]
@@ -116,11 +116,44 @@ command ztk::game {
             } 1
             error {ztk::game loop -pauseonblur maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
         }
+        option -scale {
+            type double
+            default 1.0
+            summary {The seconds of the game in each second of the clock, from 0 to 16.}
+            description {
+                With 0.5 the game runs at half speed, and with 2 at twice the speed. The step that the update script gets stays 1/rate, so the game gives the same result for the same input at each scale: the scale changes how many steps run in a second. With 0, no step runs and the draw script runs at each frame, so a game can freeze its time and still draw.
+            }
+            example {
+                ztk::game loop -update {} -rate 100 -scale 0.5 -time 0
+                ztk::clock set [expr {[ztk::clock get] + 40}]
+                update
+                list [ztk::game time] [dict get [ztk::game info] scale]
+            } {2 0.5}
+            error {ztk::game loop -scale 17} {expected a scale from 0 to 16 but got "17"} {ZTK GAME SCALE}
+        }
+        option -time {
+            type integer
+            summary {Sets the count of steps of `ztk::game time`.}
+            description {
+                The count goes on over `ztk::game stop` and a new `ztk::game loop`, so a page that runs the loop only around a motion keeps one clock. `-time 0` starts it again.
+            }
+            example {
+                ztk::game loop -update {} -scale 1 -time 0
+                ztk::game step 3
+                ztk::game stop
+                ztk::game loop -update {}
+                ztk::game step 2
+                set a [ztk::game time]
+                ztk::game loop -time 0
+                list $a [ztk::game time]
+            } {5 0}
+            error {ztk::game loop -time -1} {expected a count of 0 or more but got "-1"} {ZTK GAME TIME}
+        }
         example {
             ztk::game loop -update {} -rate 50
             ztk::game loop
-        } {-update {} -draw {} -rate 50 -budget 0 -maxsteps 5 -pauseonblur 0}
-        error {ztk::game loop -speed 2} {bad option "-speed": must be -budget, -draw, -maxsteps, -pauseonblur, -rate, or -update} {TCL LOOKUP OPTION -speed}
+        } {-update {} -draw {} -rate 50 -budget 0 -maxsteps 5 -pauseonblur 0 -scale 1.0}
+        error {ztk::game loop -speed 2} {bad option "-speed": must be -budget, -draw, -maxsteps, -pauseonblur, -rate, -scale, -time, or -update} {TCL LOOKUP OPTION -speed}
         error {ztk::game loop -rate} {wrong # args: should be "ztk::game loop ?-option value ...?"} {TCL WRONGARGS}
     }
 
@@ -193,9 +226,9 @@ command ztk::game {
 
     subcommand time {
         synopsis {ztk::game time}
-        summary {Gives the count of steps since the start of the loop.}
+        summary {Gives the count of steps of the game.}
         description {
-            The count includes the steps of `ztk::game step`. A game uses it as its clock, so a replay with the same input gives the same times.
+            The count includes the steps of `ztk::game step`. It goes on over `ztk::game stop` and a new `ztk::game loop`, and `ztk::game loop -time N` sets it. A game uses it as its clock, so a replay with the same input gives the same times. `dict get [ztk::game info] seconds` gives the time in seconds with the part of a step.
         }
         returns {An integer.}
         example {
@@ -210,7 +243,7 @@ command ztk::game {
         synopsis {ztk::game info}
         summary {Gives the state of the loop as a dict.}
         description {
-            The keys are `running`, `paused`, `rate`, `time`, `dropped` (the steps that late frames dropped), `frames` (the runs of the draw), `seed`, `store` (`files` when `ztk::game save` writes files, or `memory` when the saves stay in memory for the run), and `pads`, `sound`, `tilt`, and `haptics`. The last four are 0 in this stage: the game has no controller, sound, tilt, or haptics.
+            The keys are `running`, `paused`, `rate`, `time`, `seconds` (the time of the game in seconds, with the part of a step), `scale` (the scale of `-scale`), `dropped` (the steps that late frames dropped), `frames` (the runs of the draw), `seed`, `store` (`files` when `ztk::game save` writes files, or `memory` when the saves stay in memory for the run), and `pads`, `sound`, `tilt`, and `haptics`. The last four are 0 in this stage: the game has no controller, sound, tilt, or haptics.
         }
         returns {A dict.}
         example {

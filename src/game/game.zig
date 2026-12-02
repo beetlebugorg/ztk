@@ -11,6 +11,15 @@
 //! that is left (0 to 1). The steps run before the paint of the frame,
 //! so the frame shows them.
 //!
+//! `-scale` gives the seconds of the game in each second of the clock,
+//! in thousandths: the accumulator gets the gap times the rate times
+//! the scale, and the part below one unit stays in `acc_milli`, so a
+//! scale has no drift. The step of the update script stays 1/rate: the
+//! scale changes how many steps run in a second, and a game gives the
+//! same result for the same input at each scale. Scale 0 runs no step
+//! and keeps the draw script. `game time` counts the steps; it goes on
+//! over `game stop` and a new `game loop`, and `-time` sets it.
+//!
 //! The time comes from the frame events of the backend. After a frame,
 //! the loop asks for the next frame when the clock moved since the last
 //! request. When the clock did not move (the headless backend, whose
@@ -69,6 +78,10 @@ pub const Game = struct {
     in_step: bool = false,
     last_us: i64 = 0,
     acc: u64 = 0,
+    /// The part of the accumulator below one unit, in thousandths.
+    acc_milli: u64 = 0,
+    /// The seconds of the game in each second of the clock, in thousandths.
+    scale_milli: u64 = 1000,
     time: u64 = 0,
     dropped: u64 = 0,
     frames: u64 = 0,
@@ -135,7 +148,9 @@ fn onFrame(app: *App, top: *Widget, _: i64) void {
     const moved = now != g.last_us;
     if (now > g.last_us) {
         const gap: u64 = @min(@as(u64, @intCast(now - g.last_us)), max_gap_us);
-        g.acc += gap * g.rate;
+        g.acc_milli += gap * g.rate * g.scale_milli;
+        g.acc += g.acc_milli / 1000;
+        g.acc_milli %= 1000;
     }
     g.last_us = now;
     var n = g.acc / unit;
@@ -171,8 +186,11 @@ fn schedule(app: *App, g: *Game, now: i64) void {
         app.requestFrame();
         return;
     }
+    // Scale 0 runs no step: the next frame comes from the next change.
+    if (g.scale_milli == 0) return;
     const left = unit - g.acc;
-    const us: i64 = @intCast((left + g.rate - 1) / g.rate);
+    const per = g.rate * g.scale_milli;
+    const us: i64 = @intCast((left * 1000 + per - 1) / per);
     g.wake = app.loop.addNative(us, wakeUp, app) catch null;
 }
 
@@ -430,6 +448,7 @@ fn cmdLoop(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
             .{ .str = "-budget" },      .{ .int = @intCast(g.budget) },
             .{ .str = "-maxsteps" },    .{ .int = g.maxsteps },
             .{ .str = "-pauseonblur" }, .{ .int = @intFromBool(g.pause_on_blur) },
+            .{ .str = "-scale" },       .{ .double = @as(f64, @floatFromInt(g.scale_milli)) / 1000 },
         });
     }
     if (args.len % 2 != 0) return it.wrongArgs("ztk::game loop ?-option value ...?");
@@ -441,6 +460,8 @@ fn cmdLoop(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     var budget = g.budget;
     var maxsteps = g.maxsteps;
     var blur = g.pause_on_blur;
+    var scale = g.scale_milli;
+    var time: ?u64 = null;
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const o = try it.str(args[i]);
@@ -457,13 +478,21 @@ fn cmdLoop(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
             const n = try it.int(v);
             if (n < 0) return it.failWords(&.{ "ZTK", "GAME", "BUDGET" }, "expected a count of 0 or more but got \"{d}\"", .{n});
             budget = @intCast(n);
+        } else if (eq(o, "-scale")) {
+            const f = try it.real(v);
+            if (!(f >= 0 and f <= 16)) return it.failWords(&.{ "ZTK", "GAME", "SCALE" }, "expected a scale from 0 to 16 but got \"{s}\"", .{try it.str(v)});
+            scale = @intFromFloat(@round(f * 1000));
+        } else if (eq(o, "-time")) {
+            const n = try it.int(v);
+            if (n < 0) return it.failWords(&.{ "ZTK", "GAME", "TIME" }, "expected a count of 0 or more but got \"{d}\"", .{n});
+            time = @intCast(n);
         } else if (eq(o, "-maxsteps")) {
             const n = try it.int(v);
             if (n < 1 or n > 100) return it.failWords(&.{ "ZTK", "GAME", "MAXSTEPS" }, "expected a count from 1 to 100 but got \"{d}\"", .{n});
             maxsteps = @intCast(n);
         } else if (eq(o, "-pauseonblur")) {
             blur = try parseBool(it, v);
-        } else return it.failWords(&.{ "TCL", "LOOKUP", "OPTION", o }, "bad option \"{s}\": must be -budget, -draw, -maxsteps, -pauseonblur, -rate, or -update", .{o});
+        } else return it.failWords(&.{ "TCL", "LOOKUP", "OPTION", o }, "bad option \"{s}\": must be -budget, -draw, -maxsteps, -pauseonblur, -rate, -scale, -time, or -update", .{o});
     }
     const gpa = app.gpa;
     if (update) |u| {
@@ -480,14 +509,16 @@ fn cmdLoop(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     g.budget = budget;
     g.maxsteps = maxsteps;
     g.pause_on_blur = blur;
+    g.scale_milli = scale;
+    if (time) |n| g.time = n;
     if (!g.running) {
         g.running = true;
         g.paused = false;
         g.auto = false;
-        g.time = 0;
         g.dropped = 0;
         g.frames = 0;
         g.acc = 0;
+        g.acc_milli = 0;
         g.last_us = app.platform.nowUs();
         g.requested_us = -1;
         schedule(app, g, g.last_us);
@@ -501,6 +532,9 @@ fn info(app: *App, it: *ztcl.Interp, g: *Game) ztcl.Error!Value {
         .{ .str = "paused" },  .{ .int = @intFromBool(g.paused) },
         .{ .str = "rate" },    .{ .int = g.rate },
         .{ .str = "time" },    .{ .int = @intCast(g.time) },
+        // The time of the game in seconds, with the part of a step.
+        .{ .str = "seconds" }, .{ .double = (@as(f64, @floatFromInt(g.time)) + @as(f64, @floatFromInt(g.acc)) / unit) / @as(f64, @floatFromInt(g.rate)) },
+        .{ .str = "scale" },   .{ .double = @as(f64, @floatFromInt(g.scale_milli)) / 1000 },
         .{ .str = "dropped" }, .{ .int = @intCast(g.dropped) },
         .{ .str = "frames" },  .{ .int = @intCast(g.frames) },
         .{ .str = "seed" },    .{ .int = g.seed },
