@@ -190,8 +190,21 @@ export fn ztk_frame_async(time_ms: f64) i32 {
 
 fn frameAt(time_ms: f64) i32 {
     if (!ready) return -1;
-    head.now_us = @intFromFloat(time_ms * 1000);
+    setClock(time_ms);
     return step();
+}
+
+/// Moves the clock of the module to `time_ms`, never back: the time of a
+/// display frame can be a little before a time that the page set.
+fn setClock(time_ms: f64) void {
+    head.now_us = @max(head.now_us, @as(i64, @intFromFloat(time_ms * 1000)));
+}
+
+/// Sets the clock with no frame. The page calls it before each input
+/// while its frame loop rests, so the time of an event or of a new
+/// animation is the time of now and not the time of the last frame.
+export fn ztk_clock(time_ms: f64) void {
+    if (ready) setClock(time_ms);
 }
 
 /// Runs the waiting events, the timers, and one frame at the time of the
@@ -206,6 +219,29 @@ fn step() i32 {
         if (!app.render.advance(head.now_us)) return -1;
     }
     return @intCast(app.lastScene().quads.items.len);
+}
+
+/// The time until the module needs the next `ztk_frame`, in ms: 0 for
+/// the next display frame (a requested frame, an animation, also one
+/// that waits for its start, or an idle callback), the time to the next timer,
+/// or -1 when only an event of the page can bring work. The page rests
+/// its loop until then (web/ztk.js); each call of the page that gives
+/// the module input wakes it.
+export fn ztk_next_ms() f64 {
+    if (!ready) return -1;
+    if (app.frame_requested or app.render.held_running) return 0;
+    // An animation of a widget, a keyframe, an option, or a canvas item,
+    // also one that waits for its start time, moves with the frames.
+    if (app.anims.items.len > 0 or app.key_anims.items.len > 0 or app.anim_more) return 0;
+    if (app.opt_anims.list.items.len > 0 or app.opt_anims.items.items.len > 0) return 0;
+    for (app.tops.items) |t| if (app.topOf(t)) |d| {
+        if (d.frame_requested) return 0;
+    };
+    const ps = &app.menu_pops;
+    for (ps.live[0..ps.n]) |p| if (p.render.held_running) return 0;
+    for (ps.ghosts[0..ps.ng]) |p| if (p.render.held_running) return 0;
+    const us = app.loop.nextTimeoutUs() orelse return -1;
+    return @as(f64, @floatFromInt(us)) / 1000;
 }
 
 export fn ztk_quads() [*]const scene.Quad {
