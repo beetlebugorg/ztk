@@ -43,6 +43,9 @@ jobs:
           version: "0.17.0"
       # tools/refdoc.tcl renders the reference pages on the ztk program.
       - run: zig build install wasm -Dbackends=headless -Dvulkan=false
+      # The numbers of the page "Why ztk?" (docs/why/measure.tcl) come from a
+      # release build, which the page names.
+      - run: zig build -Doptimize=ReleaseFast -Dbackends=headless -Dvulkan=false -p zig-out/release
       - run: python tools/build-docs.py site --live zig-out/web
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
