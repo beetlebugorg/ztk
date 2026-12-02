@@ -1262,3 +1262,39 @@ test "text: with no culling, a run under a clip gives the same glyphs at each of
         try t.expectEqual(sets[1][0].uvs[k][3], sets[1][1].uvs[k][3]);
     }
 }
+
+fn glyphQuads(h: *@import("../testing.zig").Harness) usize {
+    const f = h.app.render.last orelse return 0;
+    var n: usize = 0;
+    for (f.scene.quads.items) |q| {
+        if (q.kind == @intFromEnum(@import("../scene.zig").Kind.glyph)) n += 1;
+    }
+    return n;
+}
+
+test "atlas: text draws all its glyphs after many sizes fill the glyph page" {
+    // ztk#779: a full screen of the web build drew the glyphs at a new
+    // scale until the page was full, and then left out each new glyph.
+    var h: @import("../testing.zig").Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\label .l -text "Endless street, the flame went out" -font {Inter 20}
+        \\pack .l
+        \\update
+    );
+    const before = glyphQuads(&h);
+    try t.expect(before > 20);
+    _ = try h.eval(
+        \\label .big
+        \\pack .big
+        \\for {set s 8} {$s < 90} {incr s} {
+        \\    .big configure -font [list Inter $s] -text "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz"
+        \\    update
+        \\}
+        \\destroy .big
+        \\.l configure -font {Inter 21}
+        \\update
+    );
+    try t.expectEqual(before, glyphQuads(&h));
+}
