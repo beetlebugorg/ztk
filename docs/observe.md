@@ -47,7 +47,7 @@ Press 2, or click Frames, for the time of each frame of the window.
 
 <!-- figure: observe-frames | The frames view of ztk top: stacked columns of the time of each stage, a table of the 50th and 99th percentile of each stage, and the counts of frames, late frames, and slow frames | The time of each stage of a frame -->
 
-A frame has five stages: events, style, layout, paint, and render. The chart has the median time of each stage for each sample. The table has the 50th and 99th percentile of each stage over the last 256 frames. A late frame took more than 16.7 ms, the time of one frame at 60 Hz. A slow frame took more than 100 ms. [Slow frames](debug/frames.md) explains how to find the cause of one.
+A frame has five stages: events, style, layout, paint, and render. The chart has the median time of each stage for each sample. The table has the 50th and 99th percentile of each stage over the last 256 frames. A late frame needed more than 16.7 ms of work in its stages, the time of one frame at 60 Hz, and a slow frame more than 100 ms. A Debug build of ztk has many late frames: Skate Pond on Windows gave 99 late frames of 469 in a Debug build, and none in a ReleaseFast build. [Slow frames](debug/frames.md) explains how to find the cause of one.
 
 ## Keys
 

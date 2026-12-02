@@ -9,7 +9,8 @@
 //! family, and the face goes into `faces`. With a text engine of the
 //! system (`system.zig`, DirectWrite on Windows), `get` opens a face of
 //! the system for the description, and the methods of `Font` ask the
-//! system for its glyphs and metrics.
+//! system for its glyphs and metrics. The names Inter and JetBrains Mono
+//! keep the faces of the package there too.
 //! `parseTk` reads the font values of Tk.
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -214,7 +215,10 @@ pub const Fonts = struct {
         const size = num.clampF(desc.size, 0, num.max_font_size);
         const safe_scale = if (std.math.isNan(scale)) 1 else std.math.clamp(scale, 0.25, 16);
         // A face of the system, when the system has one for the description.
-        const sys_face: ?u32 = if (f.system) |s| s.open(.{ .family = desc.family, .size = size, .weight = desc.weight, .italic = desc.italic }) else null;
+        // The names of the faces of the package keep those faces: a system
+        // without the family gives its default face for it, which can
+        // lack the glyphs and the fixed width of the family of the script.
+        const sys_face: ?u32 = if (f.system) |s| (if (isPackaged(desc.family)) null else s.open(.{ .family = desc.family, .size = size, .weight = desc.weight, .italic = desc.italic })) else null;
         const key: FontKey = if (sys_face) |id| .{ .face = 255, .size = @bitCast(size), .scale = @bitCast(safe_scale), .sys = id } else .{ .face = @intCast(idx), .size = @bitCast(size), .scale = @bitCast(safe_scale) };
         if (f.cache.get(key)) |font| return font;
         const font = try f.gpa.create(Font);
@@ -223,6 +227,13 @@ pub const Fonts = struct {
         try f.cache.put(f.gpa, key, font);
         if (sys_face == null) try f.link(font);
         return font;
+    }
+
+    /// The family names of the faces of the package, Inter and JetBrains
+    /// Mono. With a text engine of the system these names keep the faces
+    /// of the package.
+    pub fn isPackaged(family: []const u8) bool {
+        return std.ascii.eqlIgnoreCase(family, "inter") or std.ascii.eqlIgnoreCase(family, "jetbrains mono");
     }
 
     /// The family names of the built-in faces. These names keep the

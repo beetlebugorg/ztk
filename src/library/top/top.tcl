@@ -170,7 +170,7 @@ proc top::build {} {
     clickable .app.sum.fr {top::go_view frames}
     clickable .app.sum.wd {top::go_view frames}
     ztk::tooltip .app.sum.cu "Compute units each second of the whole program. The line is the last 60 samples."
-    ztk::tooltip .app.sum.fr "The 99th percentile of the frame time of the ztk window, last 256 frames."
+    ztk::tooltip .app.sum.fr "The 99th percentile of the frame time of the ztk window, last 256 frames. A late frame needed more than 16.7 ms of work (one refresh at 60 Hz), and a slow frame more than 100 ms. A Debug build of ztk has many late frames."
 
     w frame .app.body body
     w frame .app.body.nav nav
