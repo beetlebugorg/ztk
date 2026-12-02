@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.0.0-beta.7 (2026-12-02)
+
+A panel that watches a running app, the first stage of the game APIs, `ztk run`, and a playground that shows the output of a script. ztk uses ztcl v1.0.0-beta.7.
+
+- **Watch a running app:** `ztk --observe` serves the observe service of ztcl in an app, and `ztk top PID` opens a panel in a window: the interpreters and threads with their compute units and memory, the stages of a frame, the count of widgets, and slow frames. See the page "Watch a running app". The panel in the browser build follows later.
+- **`ztk::game`, stage 1:** a game loop with a fixed step and one draw for each frame, actions for keys, the pointer, and touch, a seeded random generator, saves, `game view -fit`, and a pause of a hidden app. Skate Pond runs on it. See the page "The game loop".
+- **`ztk run`** starts the project of the current folder with the capabilities and the root folder of its project file. Each use-case example has a project file and a README with its command.
+- **The playground** shows the output of `puts` in an Output panel under the preview, with a script error in a distinct color and a Clear button. In a page of your own, `mount` with no `log` option sends each line to `console.log`.
+- **Safari** starts with the WebGL 2 renderer. With WebGPU, its first frame drew a label as a black box; `?renderer=webgpu` still selects WebGPU there.
+- **`ztk code claude`** opens a live window that the agent builds in. The window talks on its standard input and output and has no network port.
+- **Drag and drop:** the example and the guide work in dark mode, and a drag from an event of `ztk::inject` is an in-app drag.
+- **From ztcl v1.0.0-beta.7:** the new shell in `ztk` with no script (the completion menu, the usage line, the help view), the capability lines of a script, and the hint for a capability that is off.
+- **Docs:** the first group of the command reference is "All platforms", and `label` has a reference page.
+- **Releases** build their targets in parallel, and each tag is a full release, marked as the latest.
+
+Not in this release: `ztk init`, `ztk dev`, the observe panel in the browser build, the later stages of the game APIs (sprites, controllers, sound, physics), boot images, CSS grid, a build of aarch64-windows, and tests on a real phone.
+
 ## v1.0.0-beta.6 (2026-12-01)
 
 The device APIs of a phone, a shell with a window, HEIC and SVG images, and a safer start on Windows. ztk uses ztcl v1.0.0-beta.6 with two later fixes: a Debug build is fast again, and `ztcl build` with no arguments builds the project of the folder.
