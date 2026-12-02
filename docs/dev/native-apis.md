@@ -10,6 +10,7 @@ The request of the owner: an app on ztk has complete access to the native featur
 - [What exists today](#what-exists-today)
 - [The rules](#the-rules)
 - [How ztk reaches the frameworks of Apple](#how-ztk-reaches-the-frameworks-of-apple)
+- [Swift-only APIs, extensions, and the watch](#swift-only-apis-extensions-and-the-watch)
 - [The survey](#the-survey)
 - [Games and purchases first](#games-and-purchases-first)
 - [Tests](#tests)
@@ -62,12 +63,40 @@ ztk calls UIKit and AppKit through the Objective-C runtime (`objc_msgSend`), wit
 
 - **ObjC**: an Objective-C class or C function. In reach.
 - **ObjC, deprecated**: in reach, but Apple marks it deprecated in favor of a Swift API. It still works on the current systems.
-- **Swift only**: out of reach with `objc_msgSend`. It needs a small Swift file in the app, which `ztk bundle` cannot compile with no Xcode, or it stays out.
+- **Swift only**: out of reach with `objc_msgSend`. It needs Swift code: see [Swift-only APIs, extensions, and the watch](#swift-only-apis-extensions-and-the-watch).
 
 The two that matter most:
 
 - **StoreKit.** StoreKit 2 (`Product`, `Transaction`, `AppStore`) is Swift only. StoreKit 1 (`SKProductsRequest`, `SKPaymentQueue`, `SKPaymentTransactionObserver`, the receipt in `appStoreReceiptURL`) is Objective-C, and Apple marked its main classes deprecated in iOS 18 and macOS 15. It still sells products and subscriptions and restores them. So `ztk::purchase` can be built on StoreKit 1 today. The risk is a future iOS that removes it. See the decisions.
-- **Widgets of the home screen, Live Activities, and App Intents** (WidgetKit, ActivityKit, App Intents) are Swift only, and a widget runs as an app extension: a second binary in the bundle. They stay out of this design. Home screen quick actions (`UIApplicationShortcutItem`) are Objective-C and stay in.
+- **Widgets of the home screen, Live Activities, App Intents, and the apps of the watch** (WidgetKit, ActivityKit, App Intents, SwiftUI on watchOS) are Swift only, and each runs in a binary of its own in the bundle: an app extension, or the watch app. They are in scope, with the plan of the next section. Home screen quick actions (`UIApplicationShortcutItem`) and the link to the watch (WatchConnectivity `WCSession`) are Objective-C.
+
+## Swift-only APIs, extensions, and the watch
+
+The owner put these in scope: widgets of the home screen, Live Activities, App Intents, and the APIs of the watch. They need two things that ztk does not have yet: Swift code, and more than one binary in a bundle.
+
+**Swift code with no Xcode for the user.** The proposal is a Swift layer that ztk builds once, in its own release CI on the macOS runners, which have Xcode. The user of `ztk bundle` needs no Xcode:
+
+- **A static library** (`libztkswift.a`, one for the device and one for the Simulator) with C entry points (`@_cdecl`) for the Swift-only APIs that the app calls: ActivityKit (start, update, and end a Live Activity), `WidgetCenter.reloadTimelines`, and StoreKit 2 if decision 2 takes it. ztk links it like any static library. The Swift runtime is part of iOS, so the app carries no runtime.
+- **Generic extensions**, built and kept as binaries in the release: a widget extension and a watch app. `ztk bundle` copies each one into the bundle, writes its `Info.plist` with the identifiers of the app, and signs it with the entitlements of the app.
+
+**The data path.** An extension runs in its own process, with no Tcl and no ztk. So the script describes the content, and the generic extension shows it:
+
+- The app and its extensions share an App Group container (the entitlement `com.apple.security.application-groups`).
+- `ztk::widget set KIND DATA` writes a small description of the widget there (rows of text, a gauge, a picture that ztk draws with `ztk snapshot`, a link back into the app), and calls `reloadTimelines`. The generic widget reads it and draws it with SwiftUI. A timeline is a list of such descriptions with their times.
+- A Live Activity uses the same description for the Lock Screen and the Dynamic Island, through the library.
+- A tap on a widget or an activity opens the app with a URL, which comes to the script as the event `<<OpenURL>>`.
+
+**App Intents.** The compiler extracts the metadata of App Intents at build time, so a script cannot add a new intent type at run time. The library has a fixed set of generic intents: "open the app at a place" and "run an action", with the name of the action as an entity whose list of values the script gives (an `AppEntity` with a query). Siri, Shortcuts, Spotlight, and the action button then reach the actions of the script. The phrases of App Shortcuts are also fixed at build time, so they use the generic names, with the name of the app.
+
+**The watch.** Three levels, in order of cost:
+
+1. **The link** from the phone app to the watch: WatchConnectivity `WCSession` (Objective-C, in reach now): send a dict, the application context, and files. `ztcl::watch` is taken by a module of ztcl, so the name is `ztk::wear` (open, see the decisions).
+2. **A generic watch app**, built in the release as the widget is: it shows the descriptions that the phone app sends (the same format as a widget), has buttons that send an action back to the script, and has complications from the same descriptions through WidgetKit on watchOS.
+3. **ztk on the watch**: Tcl and the Tk widgets in the watch app itself, with the CPU renderer drawing into an image of the SwiftUI view. This needs a watchOS target in the build, and a check of the memory and the power of a watch first. It comes after 1 and 2.
+
+**The bundle.** `ztk bundle` then writes a bundle with `PlugIns/` (the widget extension) and `Watch/` (the watch app). Each part has its own bundle identifier, its own provisioning profile, and its own entitlements, so the signing step takes one profile for each part.
+
+The Android columns have the same split. Widgets of the home screen there (`AppWidgetProvider`, `RemoteViews`) are Java, which the dex of ztk can reach, and Wear OS is a separate app.
 
 ## The survey
 
@@ -169,7 +198,11 @@ The columns:
 | Cloud documents | G | a folder for `file` | `cloud`, `file` | `NSFileManager URLForUbiquityContainerIdentifier:` (ObjC) | the same (ObjC) | the iCloud entitlement with a container | P3 | | | |
 | Universal links, URL schemes | G | the event `<<OpenURL>>` with the URL | — | the delegate of the scene, `NSUserActivity` (ObjC) | `application:openURLs:` (ObjC) | the entitlement of associated domains, or `CFBundleURLTypes` | P2 | | | |
 | Quick actions of the icon | P | `ztk::ios::shortcuts` | — | `UIApplicationShortcutItem` (ObjC) | the Dock menu (has) | | P3 | | | |
-| Widgets of the home screen, Live Activities, App Intents | — | out | — | Swift only; an app extension | Swift only | | out | | | |
+| Widgets of the home screen | G | `ztk::widget set\|reload` | `widgets` | WidgetKit (Swift only): the generic widget extension | WidgetKit on macOS 14 (Swift only) | an App Group | P2 | | | |
+| Live Activities | P | `ztk::ios::activity start\|update\|end` | `widgets` | ActivityKit (Swift only): the Swift library | — | `NSSupportsLiveActivities` | P2 | | | |
+| App Intents, Siri, Shortcuts, the action button | G | `ztk::intents actions LIST`, the event `<<Intent>>` | — | App Intents (Swift only): the generic intents of the Swift library | the same on macOS 13 | | P2 | | | |
+| The link to the watch | G | `ztk::wear send\|context\|file`, the event `<<WearMessage>>` | `wear` | WatchConnectivity `WCSession` (ObjC) | — | a watch app in the bundle | P2 | | | |
+| A watch app and its complications | G | `ztk bundle --watch`, the descriptions of `ztk::widget` | `wear` | SwiftUI and WidgetKit on watchOS (Swift only): the generic watch app | — | its own identifier and profile | P2 | | | |
 | Spotlight | P | `ztk::ios::spotlight index` | — | CoreSpotlight `CSSearchableIndex` (ObjC) | the same (ObjC) | | P3 | | | |
 
 ### The desktop
@@ -204,5 +237,5 @@ The columns:
 2. **StoreKit 1 or a Swift file.** StoreKit 2 is Swift only. The proposal is StoreKit 1 now, in Objective-C through the runtime, with no Swift and no Xcode. The risk: Apple deprecated it in iOS 18, and a later iOS can remove it. The other way: a small Swift file for StoreKit 2, which needs `swiftc` from Xcode at the bundle step, a new kind of build input.
 3. **The test of purchases.** A sandbox account on a device, by hand before each release, plus the fake queue in CI. Or: a StoreKit configuration file, which needs a way to run an app from an Xcode scheme in CI.
 4. **`ztk::has`, not `ztk::have`.** `ztk::has` exists, so the proposal keeps it.
-5. **Widgets, Live Activities, and App Intents** stay out, because they are Swift only and run as app extensions. Is that right, or do you want a plan for extensions?
-6. **The capability names**: `players`, `purchase`, `push`, `background`, `signin`, `biometric`, `share`, `camera`, `contacts`, `calendar`, `bluetooth`, `nfc`, `speech`, `cloud`. Each is one bit of `Capability` in ztcl (`src/caps.zig`), so each needs a ztcl PR too.
+5. **The Swift layer.** Widgets, Live Activities, App Intents, and the watch are in scope (the owner, 2026-12-02). The proposal is a Swift library and generic extensions that ztk builds in its release CI, so users need no Xcode. The other way is `swiftc` at the bundle step, which needs Xcode on the host of each user. If the library comes, StoreKit 2 can go in it too, which changes decision 2. The name of the watch commands: `ztk::wear`, because `ztcl::watch` is taken.
+6. **The capability names**: `players`, `purchase`, `push`, `background`, `signin`, `biometric`, `share`, `camera`, `contacts`, `calendar`, `bluetooth`, `nfc`, `speech`, `cloud`, `widgets`, `wear`. Each is one bit of `Capability` in ztcl (`src/caps.zig`), so each needs a ztcl PR too.
