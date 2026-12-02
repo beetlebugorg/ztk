@@ -302,6 +302,10 @@ pub const Class = struct {
     /// The views that a finger on the point `x`, `y` of the widget drags,
     /// with their sizes up to date, or null when the widget has none now.
     pan: ?*const fn (w: *Widget, x: i32, y: i32) ?@import("scroll.zig").Pan = null,
+    /// The boxes of the items that a drag takes at the point `x`, `y` of
+    /// the widget, for the drag picture (`dragimage.zig`), or null for a
+    /// picture of the whole widget.
+    drag_items: ?@import("dragimage.zig").Hook = null,
 };
 
 /// The name of a variable in the global namespace, as `-textvariable` reads it.

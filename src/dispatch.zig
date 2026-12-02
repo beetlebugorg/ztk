@@ -237,7 +237,10 @@ pub fn cursorOf(w: *const Widget) Cursor {
 /// Gives the backend the shape of the widget that holds or has the pointer, when it changed.
 fn syncCursor(app: *App, root: *Widget) void {
     const d = &app.dispatch;
-    const shape: Cursor = if (d.grab orelse d.hover) |w| (if (w.alive()) cursorOf(w) else .default) else .default;
+    // An in-app drag shows whether the target under the pointer takes it.
+    const shape: Cursor = if (app.dnd.session != null)
+        (if (app.dnd.over.len > 0) .grabbing else .not_allowed)
+    else if (d.grab orelse d.hover) |w| (if (w.alive()) cursorOf(w) else .default) else .default;
     const win = app.winOf(root) orelse return;
     if (d.cursor) |c| if (c == shape and d.cursor_win == @as(*const anyopaque, win)) return;
     d.cursor = shape;

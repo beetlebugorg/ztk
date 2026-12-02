@@ -175,6 +175,25 @@ bind .list <B1-Motion> {
 }
 ```
 
+## The drag picture
+
+During an in-app drag, a picture of the dragged items follows the pointer. A list, a tree, a text, and a canvas draw the real item: the row of a listbox or of a `ttk::treeview` with its text, the selected lines of a text with their fonts, or the item of a canvas. The widget draws it at the scale of the screen, so it is sharp on a high-density display. Another widget gives a picture of the whole widget.
+
+- The drag takes the selection when the press is on a selected row, and else the row under the press. More than one item makes a stack of up to three, with a badge of the count.
+- The picture has a soft shadow that grows at the start, a little transparency so the target stays visible, and the point of the grab under the pointer.
+- When no target takes the drop, or Escape ends the drag, the picture moves back to the source. With reduced motion it goes at once.
+- The source widget has the class `dnd-source` during the drag, so a style sheet can show it, for example `.dnd-source { opacity: 0.5; }`.
+- The pointer shows `grabbing` over a target that accepts the data and `not-allowed` elsewhere.
+- `-image PHOTO` shows a photo in place of the items, centered on the pointer.
+
+```tcl
+image create photo note -width 24 -height 24
+note put #3b82f6 -to 0 0 24 24
+label .card -text "Drag me" -relief raised -padx 8 -pady 4
+pack .card -padx 20 -pady 20
+bind .card <B1-Motion> {ztk::dnd drag .card -text "a card" -image note}
+```
+
 ## In a browser
 
 In the web build, the canvas of the app accepts drops of files and text from the desktop and from other pages, when a widget of the app is a drop target.

@@ -87,6 +87,7 @@ pub const specs = [_]Spec{
 const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";
 
 pub const class: widget.Class = .{
+    .drag_items = @import("../dragimage.zig").canvas,
     .command = "canvas",
     .tk_class = "Canvas",
     .clips_children = true,
