@@ -356,6 +356,12 @@ export fn ztk_frames() u64 {
     return app.frames;
 }
 
+/// The count of the glyphs that frames left out because the glyph page
+/// was full (ztk#779). The tests of the site check that it stays 0.
+export fn ztk_glyphs_dropped() u32 {
+    return app.atlas.dropped;
+}
+
 export fn ztk_atlas_version() u32 {
     return head.patches_applied;
 }

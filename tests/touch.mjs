@@ -206,6 +206,9 @@ const fullTest = async (tag, g, dev, mode) => {
   if (!(await value(`Boolean(${fig}.querySelector(".toy-full-b"))`))) { check(false, `${t}: the frame has a button Full screen`); return; }
   await value(tcl("set ::touchmark 42"));
   const level = await value(tcl("set g(level)"));
+  // A full screen draws the text at a new scale; no glyph may be left
+  // out because the glyph page is full (ztk#779).
+  const dropped = `${fig}.ztkDemo.h.exports.ztk_glyphs_dropped?.() ?? 0`;
   await value(`${fig}.querySelector(".toy-full-b").scrollIntoView({ block: "center", behavior: "instant" })`);
   await wait(200);
   const b = await value(rect(`${fig}.querySelector(".toy-full-b")`));
@@ -236,6 +239,7 @@ const fullTest = async (tag, g, dev, mode) => {
   await tap(b2.x + b2.w / 2, b2.y + b2.h / 2);
   await wait(900);
   check(!(await value(`Boolean(document.fullscreenElement) || ${fig}.classList.contains("toy-full")`)), `${t}: the button ends the full screen`);
+  check(await value(dropped) === 0, `${t}: each glyph draws in the full screen and after it (${await value(dropped)} left out)`);
 };
 
 // Starts a game: a tap on the cover and a tap on A.

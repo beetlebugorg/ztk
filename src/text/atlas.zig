@@ -52,6 +52,9 @@ pub const Atlas = struct {
     /// Set when the page started again empty; the painter clears it
     /// before a frame and paints the frame again when it is set after.
     restarted: bool = false,
+    /// Counts the glyphs that a frame left out because the page was full.
+    /// The web build gives it to its tests (`ztk_glyphs_dropped`).
+    dropped: u32 = 0,
     images: ImagePage = .{},
 
     pub fn init(gpa: std.mem.Allocator) Atlas {
