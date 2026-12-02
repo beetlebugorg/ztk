@@ -14,10 +14,16 @@
 //! the drop as a whole, because the answer of `DragOver` comes before
 //! the app sees the event; the app finds the widget at the point.
 //!
+//! Each call also goes to the drag and drop helper of the shell
+//! (`IDropTargetHelper`), which draws the drag image of the source app
+//! over the window, as Explorer does for its own windows. With no helper
+//! the drag goes on with the cursor only.
+//!
 //! The target is a COM object of this file: a table of seven methods
 //! and a count of references. `RegisterDragDrop` holds a reference, and
 //! `RevokeDragDrop` drops it, so the last `Release` frees the target.
-//! The slots of `IDataObject` are from `objidl.h` of the Windows SDK.
+//! The slots of `IDataObject` are from `objidl.h` of the Windows SDK,
+//! and the slots of `IDropTargetHelper` from `ShObjIdl_core.h`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -36,6 +42,7 @@ extern "shell32" fn DragQueryFileW(h: *anyopaque, i: u32, buf: ?[*]u16, len: u32
 extern "kernel32" fn GlobalLock(h: *anyopaque) callconv(.winapi) ?*anyopaque;
 extern "kernel32" fn GlobalUnlock(h: *anyopaque) callconv(.winapi) i32;
 extern "user32" fn ScreenToClient(hwnd: w32.HWND, pt: *POINTL) callconv(.winapi) i32;
+extern "ole32" fn CoCreateInstance(clsid: *const GUID, outer: ?*anyopaque, ctx: u32, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT;
 
 pub const CF_UNICODETEXT: u16 = 13;
 pub const CF_HDROP: u16 = 15;
@@ -60,6 +67,12 @@ pub const STGMEDIUM = extern struct {
 
 const IID_IUnknown = GUID.parse("00000000-0000-0000-c000-000000000046");
 const IID_IDropTarget = GUID.parse("00000122-0000-0000-c000-000000000046");
+const CLSID_DragDropHelper = GUID.parse("4657278a-411b-11d2-839a-00c04fd918d0");
+const IID_IDropTargetHelper = GUID.parse("4657278b-411b-11d2-839a-00c04fd918d0");
+const helper_enter = 3;
+const helper_leave = 4;
+const helper_over = 5;
+const helper_drop = 6;
 
 /// What the target gives the backend: the phase, the point, the files
 /// (separated by 0), and the text. The strings live during the call.
@@ -96,6 +109,8 @@ pub const Target = extern struct {
     accept: bool = false,
     ctx: *anyopaque,
     sink: Sink,
+    /// The `IDropTargetHelper` of the shell, or null.
+    helper: ?*anyopaque = null,
 };
 
 var ole_done = false;
@@ -108,7 +123,10 @@ pub fn enable(gpa: *const std.mem.Allocator, hwnd: w32.HWND, scale: *const f32, 
     }
     const t = gpa.create(Target) catch return null;
     t.* = .{ .gpa = gpa, .hwnd = hwnd, .scale = scale, .types = types, .ctx = ctx, .sink = sink };
+    var h: ?*anyopaque = null;
+    if (CoCreateInstance(&CLSID_DragDropHelper, null, 0x1, &IID_IDropTargetHelper, &h) >= 0) t.helper = h;
     if (RegisterDragDrop(hwnd, t) < 0) {
+        if (t.helper) |x| com.release(x);
         gpa.destroy(t);
         return null;
     }
@@ -139,7 +157,10 @@ fn addRef(t: *Target) callconv(.winapi) u32 {
 fn release(t: *Target) callconv(.winapi) u32 {
     t.refs -= 1;
     const n = t.refs;
-    if (n == 0) t.gpa.destroy(t);
+    if (n == 0) {
+        if (t.helper) |x| com.release(x);
+        t.gpa.destroy(t);
+    }
     return n;
 }
 
@@ -166,6 +187,10 @@ fn answer(t: *Target, effect: *u32) void {
 fn dragEnter(t: *Target, data: ?*anyopaque, _: u32, pt: POINTL, effect: *u32) callconv(.winapi) HRESULT {
     t.accept = if (data) |d| accepts(t.types, d) else false;
     answer(t, effect);
+    if (t.helper) |x| if (data) |d| {
+        var p = pt;
+        _ = com.call(HRESULT, x, helper_enter, .{ t.hwnd, d, &p, effect.* });
+    };
     if (t.accept) {
         const p = point(t, pt);
         t.sink(t.ctx, .enter, p[0], p[1], "", 0, "", 0);
@@ -175,6 +200,10 @@ fn dragEnter(t: *Target, data: ?*anyopaque, _: u32, pt: POINTL, effect: *u32) ca
 
 fn dragOver(t: *Target, _: u32, pt: POINTL, effect: *u32) callconv(.winapi) HRESULT {
     answer(t, effect);
+    if (t.helper) |x| {
+        var p = pt;
+        _ = com.call(HRESULT, x, helper_over, .{ &p, effect.* });
+    }
     if (t.accept) {
         const p = point(t, pt);
         t.sink(t.ctx, .over, p[0], p[1], "", 0, "", 0);
@@ -183,6 +212,7 @@ fn dragOver(t: *Target, _: u32, pt: POINTL, effect: *u32) callconv(.winapi) HRES
 }
 
 fn dragLeave(t: *Target) callconv(.winapi) HRESULT {
+    if (t.helper) |x| _ = com.call(HRESULT, x, helper_leave, .{});
     if (t.accept) t.sink(t.ctx, .leave, 0, 0, "", 0, "", 0);
     t.accept = false;
     return 0;
@@ -190,6 +220,10 @@ fn dragLeave(t: *Target) callconv(.winapi) HRESULT {
 
 fn drop(t: *Target, data: ?*anyopaque, _: u32, pt: POINTL, effect: *u32) callconv(.winapi) HRESULT {
     answer(t, effect);
+    if (t.helper) |x| if (data) |d| {
+        var p = pt;
+        _ = com.call(HRESULT, x, helper_drop, .{ d, &p, effect.* });
+    };
     const d = data orelse return 0;
     if (!t.accept) return 0;
     t.accept = false;
