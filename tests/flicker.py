@@ -65,6 +65,28 @@ def check(area, frames, final):
     return None
 
 
+def why(box, area, k):
+    """The facts of a wrong frame, to tell a partial paint from a wrong
+    picture: its time from the load of the picture, and the rows of the
+    box that equal the final frame, that are empty, and that are neither."""
+    got, want = frames[k].crop(area), final.crop(area)
+    w, h = got.size
+    kinds = []
+    for y in range(h):
+        g, f = got.crop((0, y, w, y + 1)), want.crop((0, y, w, y + 1))
+        kinds.append("=" if not differs(g, f) else "_" if flat(g) else "x")
+    runs = []
+    for y, c in enumerate(kinds):
+        if runs and runs[-1][0] == c:
+            runs[-1][2] = y
+        else:
+            runs.append([c, y, y])
+    rows = " ".join(f"{c}{a}-{b}" for c, a, b in runs[:12])
+    loads = [l for l in r["loads"] if l["src"] == box["src"] and "at" in l]
+    when = f"{(times[k] - loads[0]['at']) * 1000:+.0f} ms from its load" if loads else "no load seen"
+    return f"frame {k} at {(times[k] - times[0]) * 1000:.0f} ms, {when}; rows (= final, _ empty, x other): {rows}"
+
+
 for box in r["boxes"]:
     x, y = round(box["x"]), round(box["y"])
     area = (x, y, x + round(box["w"]), y + round(box["h"]))
@@ -91,6 +113,7 @@ for box in r["boxes"]:
         bad = check(area, seq, final.crop(area))
     if bad:
         print(f"FAIL ({name}): frame {bad[0]} of {len(frames)} differs in the box {box['kind']} at {area} {bad[1]} ({box['src'].rsplit('/', 1)[-1]})")
+        print(f"     {why(box, area, bad[0])}")
         fail = 1
 srcs = {}
 for l in r["loads"]:
