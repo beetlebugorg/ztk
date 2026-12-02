@@ -34,7 +34,7 @@ command bind {
         A field that the event does not have gives `??`. The script runs at the global level. `break` in a script stops the bindings of the later tags for this event, and `continue` stops only the script of this tag. An error of the script goes to `bgerror`.
     }
     returns {A list of sequences, a script, or an empty string.}
-    see {bindtags focus destroy button}
+    see {bindtags event focus destroy button}
     difference {The errors of `bind` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
     difference {A query of a SEQUENCE that is not valid gives an error in ztk. Tk 8.6.16 gives an empty string.}
     difference {A TAG that starts with a dot and is not a widget is a valid tag in ztk. Tk 8.6.16 gives the error `bad window path name`.}
