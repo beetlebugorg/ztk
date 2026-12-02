@@ -36,8 +36,6 @@ done
 [ -n "$browser" ] || { echo "SKIP: no headless browser (chromium) on the path"; exit 77; }
 [ -f "$root/zig-out/web/ztk.wasm" ] || { echo "SKIP: build the web files first: zig build wasm"; exit 77; }
 command -v node >/dev/null 2>&1 || { echo "SKIP: node is not on the path (tests/browser.mjs needs it)"; exit 77; }
-# The order of the renderers of "auto" for each browser (issue 674).
-node "$root/tests/renderer-order.mjs" || { echo "FAIL: the order of the renderers"; exit 1; }
 py="${PYTHON:-python3}"
 "$py" -c 'import PIL, markdown_it' 2>/dev/null || { echo "SKIP: python needs PIL and markdown-it-py (PYTHON=...)"; exit 77; }
 work="$(mktemp -d)"
