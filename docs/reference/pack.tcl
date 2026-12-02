@@ -1,0 +1,445 @@
+# The reference of the geometry manager pack. The format is the format
+# of ztcl (docs/dev/reference-format.md in the ztcl repository).
+
+command pack {
+    area widgets
+    kind command
+    since 1.0.0-beta.1
+    synopsis {pack WINDOW ?WINDOW ...? ?OPTION VALUE ...?}
+    synopsis {pack SUBCOMMAND ?ARG ...?}
+    summary {Puts widgets in a container in order, each one against a side of the space that is left.}
+    description {
+        The geometry manager `pack` keeps a list of widgets for each container. The layout goes through the list in order. Each widget gets a parcel at one side of the free space of the container, and the free space gets smaller. A widget at the top or the bottom gets the full width of the free space. A widget at the left or the right gets the full height.
+
+        A first word that starts with a dot is the same as `pack configure`. The container is the parent of the widget, or the value of `-in`. By default the container changes its requested size to the size that its list needs. `pack propagate` turns this off.
+
+        A toplevel cannot be packed. A widget has one geometry manager at a time. `pack` on a widget of `grid` or `place` makes `pack` its manager. A destroyed widget leaves the list.
+    }
+    see {{pack configure} {pack forget} {pack info} {pack propagate} label button}
+    difference {The errors of `pack` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PACK NOT_PACKED` or `TK GEOMETRY TOPLEVEL`.}
+    difference {A widget that `pack forget` removed from its list keeps its old options in ztk. When it is packed again, each option that the call does not give has its old value. In Tk 8.6.16 the options go back to their defaults.}
+    difference {`pack forget` with a name of a widget that does not exist gives an error in ztk. Tk 8.6.16 gives no error.}
+    difference {A distance such as `1c` can give a pixel count that differs by one from Tk, because the count of pixels for each centimeter differs.}
+    example {
+        frame .row
+        frame .row.a -width 30 -height 20
+        frame .row.b -width 30 -height 20
+        pack .row.a .row.b -side left
+        pack .row
+        update
+        list [winfo x .row.b] [winfo reqwidth .row] [winfo reqheight .row]
+    } {30 60 20} -note {The second frame is at the right of the first, and the container is as large as its list.}
+    example {
+        frame .col
+        button .col.ok -text OK
+        pack .col.ok
+        winfo manager .col.ok
+    } pack
+    error {pack} {wrong # args: should be "pack option arg ?arg ...?"} {TCL WRONGARGS}
+    error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, propagate, or slaves} NONE
+    error {pack .} {can't pack ".": it's a top-level window} NONE
+    error {
+        frame .p1
+        frame .p2
+        pack .p1 -in .p2.no
+    } {bad window path name ".p2.no"} NONE
+
+    option -after {
+        value WINDOW
+        type {window name}
+        default {}
+        summary {Puts the widgets after WINDOW in the list of its container.}
+        description {
+            WINDOW must be packed. The widgets go into the list of the container of WINDOW, after it, in the order of the call. The container of WINDOW is the container of the widgets, unless `-in` names another one.
+        }
+        example {
+            frame .af
+            frame .af.a
+            frame .af.b
+            frame .af.c
+            pack .af.a .af.b
+            pack .af.c -after .af.a
+            pack slaves .af
+        } {.af.a .af.c .af.b}
+        error {
+            frame .af2
+            frame .af3
+            pack .af2 -after .af3
+        } {window ".af3" isn't packed} NONE
+    }
+    option -anchor {
+        value ANCHOR
+        type anchor
+        default center
+        summary {The place of a widget in a parcel larger than the widget.}
+        description {
+            When the parcel is larger than the widget and `-fill` does not stretch the widget, the anchor puts the widget at that side or corner of the parcel. `center` puts it in the middle.
+        }
+        values {n ne e se s sw w nw center}
+        example {
+            frame .an -width 200 -height 100
+            pack propagate .an 0
+            pack .an
+            frame .an.a -width 20 -height 20
+            pack .an.a -anchor w
+            update
+            list [winfo x .an.a] [winfo y .an.a]
+        } {0 0} -note {The parcel of a widget at the top is as wide as the container, so `w` moves the widget to the left edge.}
+        error {
+            frame .an2
+            pack .an2 -anchor middle
+        } {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} NONE
+    }
+    option -before {
+        value WINDOW
+        type {window name}
+        default {}
+        summary {Puts the widgets before WINDOW in the list of its container.}
+        description {
+            WINDOW must be packed. The widgets go into the list of the container of WINDOW, before it, in the order of the call.
+        }
+        example {
+            frame .bf
+            frame .bf.a
+            frame .bf.b
+            pack .bf.a
+            pack .bf.b -before .bf.a
+            pack slaves .bf
+        } {.bf.b .bf.a}
+        error {
+            frame .bf2
+            pack .bf2 -before .bf.none
+        } {bad window path name ".bf.none"} NONE
+    }
+    option -expand {
+        value BOOLEAN
+        type boolean
+        default 0
+        summary {Gives the parcel of the widget a share of the extra space of the container.}
+        description {
+            When the container is larger than its list needs, each widget with `-expand 1` gets an equal share of the extra space in its parcel. The widget itself stays at its size, unless `-fill` stretches it.
+        }
+        example {
+            frame .ex -width 200 -height 100
+            pack propagate .ex 0
+            pack .ex
+            frame .ex.a -width 20 -height 20
+            pack .ex.a -expand 1
+            update
+            list [winfo x .ex.a] [winfo y .ex.a]
+        } {90 40} -note {The parcel has all the space of the container, and the widget is at its center.}
+        error {
+            frame .ex2
+            pack .ex2 -expand maybe
+        } {expected boolean value but got "maybe"} NONE
+    }
+    option -fill {
+        value STYLE
+        type {fill style}
+        default none
+        summary {Stretches the widget to the width, the height, or both of its parcel.}
+        description {
+            `x` makes the widget as wide as its parcel, `y` makes it as tall, and `both` does the two. `none` keeps the requested size of the widget. The internal padding `-ipadx` and `-ipady` is part of the requested size, and the external padding stays free.
+        }
+        values {none x y both}
+        example {
+            frame .fi -width 200 -height 100
+            pack propagate .fi 0
+            pack .fi
+            frame .fi.a -width 20 -height 10
+            pack .fi.a -fill x
+            update
+            winfo width .fi.a
+        } 200
+        error {
+            frame .fi2
+            pack .fi2 -fill all
+        } {bad fill style "all": must be none, x, y, or both} NONE
+    }
+    option -in {
+        value CONTAINER
+        type {window name}
+        default {}
+        summary {The container of the widgets, in place of their parent.}
+        description {
+            CONTAINER must be the parent of the widget or a descendant of that parent. It cannot be the widget itself, or a widget inside the widget.
+        }
+        example {
+            frame .in1
+            frame .in2
+            pack .in2 -in .in1
+            pack slaves .in1
+        } .in2
+        error {
+            frame .in3
+            pack .in3 -in .in3
+        } {can't pack .in3 inside itself} NONE
+        error {
+            frame .in4
+            frame .in5
+            frame .in5.x
+            pack .in4.no -in .in5.x
+        } {bad window path name ".in4.no"} NONE
+        error {
+            frame .in6
+            frame .in7
+            button .in7.b
+            pack .in7.b -in .in6
+        } {can't pack .in7.b inside .in6} NONE
+    }
+    option -ipadx {
+        value DISTANCE
+        type {screen distance}
+        default 0
+        summary {Space added inside the widget at the left and the right.}
+        description {
+            The widget gets a width of its requested width plus two times DISTANCE. The value must not be negative.
+        }
+        example {
+            frame .ip
+            button .ip.b -text Hi
+            pack .ip.b
+            pack .ip
+            update
+            set w [winfo width .ip.b]
+            pack .ip.b -ipadx 10
+            update
+            expr {[winfo width .ip.b] - $w}
+        } 20
+        error {
+            frame .ip2
+            pack .ip2 -ipadx -1
+        } {bad ipadx value "-1": must be positive screen distance} NONE
+    }
+    option -ipady {
+        value DISTANCE
+        type {screen distance}
+        default 0
+        summary {Space added inside the widget above and below.}
+        description {
+            The widget gets a height of its requested height plus two times DISTANCE. The value must not be negative.
+        }
+        example {
+            frame .iy
+            button .iy.b -text Hi
+            pack .iy.b -ipady 4
+            lindex [pack info .iy.b] 11
+        } 4
+        error {
+            frame .iy2
+            pack .iy2 -ipady x
+        } {bad ipady value "x": must be positive screen distance} NONE
+    }
+    option -padx {
+        value PAD
+        type {one or two screen distances}
+        default 0
+        summary {Free space outside the widget at the left and the right.}
+        description {
+            One distance puts the same space at the two sides. A list of two distances puts the first at the left and the second at the right. The space is part of the parcel and stays empty. The values must not be negative.
+        }
+        example {
+            frame .px
+            frame .px.a -width 20 -height 20
+            pack .px.a -padx 5
+            pack .px
+            update
+            list [winfo reqwidth .px] [winfo x .px.a]
+        } {30 5}
+        example {
+            frame .px2
+            pack .px2 -padx {2 4}
+            lindex [pack info .px2] 13
+        } {2 4}
+        error {
+            frame .px3
+            pack .px3 -padx -1
+        } {bad pad value "-1": must be positive screen distance} NONE
+        error {
+            frame .px4
+            pack .px4 -padx {1 2 3}
+        } {wrong number of parts to pad specification} NONE
+    }
+    option -pady {
+        value PAD
+        type {one or two screen distances}
+        default 0
+        summary {Free space outside the widget above and below.}
+        description {
+            One distance puts the same space above and below. A list of two distances puts the first above and the second below. The values must not be negative.
+        }
+        example {
+            frame .py
+            frame .py.a -width 20 -height 20
+            pack .py.a -pady {1 3}
+            pack .py
+            update
+            list [winfo reqheight .py] [winfo y .py.a]
+        } {24 1}
+        error {
+            frame .py2
+            pack .py2 -pady x
+        } {bad pad value "x": must be positive screen distance} NONE
+    }
+    option -side {
+        value SIDE
+        type side
+        default top
+        summary {The side of the free space where the parcel of the widget goes.}
+        description {
+            `top` and `bottom` give a parcel with the full width of the free space and the height of the widget. `left` and `right` give a parcel with the full height of the free space and the width of the widget.
+        }
+        values {top bottom left right}
+        example {
+            frame .sd
+            frame .sd.a -width 30 -height 20
+            frame .sd.b -width 30 -height 20
+            pack .sd.a .sd.b -side left
+            pack .sd
+            update
+            list [winfo x .sd.a] [winfo x .sd.b]
+        } {0 30}
+        error {
+            frame .sd2
+            pack .sd2 -side middle
+        } {bad side "middle": must be top, bottom, left, or right} NONE
+    }
+
+    subcommand configure {
+        synopsis {pack configure WINDOW ?WINDOW ...? ?OPTION VALUE ...?}
+        summary {Packs the widgets with the options, or changes the options of packed widgets.}
+        description {
+            Each WINDOW goes into the list of its container, at the end or at the place of `-after` or `-before`. A widget that is already packed keeps its place, unless an option of the call moves it, and keeps each option that the call does not give. An option name can be a unique short form, such as `-sid`.
+        }
+        returns {An empty string.}
+        see {pack {pack info}}
+        example {
+            frame .cf
+            pack configure .cf -side left
+            pack configure .cf -fill y
+            lrange [pack info .cf] 6 7
+        } {-fill y}
+        example {
+            frame .cf2
+            pack .cf2 -sid right
+            lindex [pack info .cf2] end
+        } right
+        error {pack configure} {wrong # args: should be "pack option arg ?arg ...?"} {TCL WRONGARGS}
+        error {
+            frame .cf3
+            pack .cf3 -side
+        } {extra option "-side" (option with no value?)} NONE
+        error {
+            frame .cf4
+            pack .cf4 -bogus 1
+        } {bad option "-bogus": must be -after, -anchor, -before, -expand, -fill, -in, -ipadx, -ipady, -padx, -pady, or -side} NONE
+    }
+
+    subcommand forget {
+        synopsis {pack forget WINDOW ?WINDOW ...?}
+        summary {Takes widgets out of the list of their container and off the screen.}
+        description {
+            Each WINDOW leaves the list of its container and is not shown. The widget still exists, and a new `pack` call shows it again. A WINDOW that is not packed is left as it is.
+        }
+        returns {An empty string.}
+        see {pack {pack configure}}
+        example {
+            frame .fg
+            frame .fg.a
+            frame .fg.b
+            pack .fg.a .fg.b
+            pack forget .fg.a
+            list [pack slaves .fg] [winfo exists .fg.a] [winfo manager .fg.a]
+        } {.fg.b 1 {}}
+        example {
+            frame .fg2
+            pack forget .fg2
+        } {} -note {A widget that is not packed gives no error.}
+        error {pack forget .fg.none} {bad window path name ".fg.none"} NONE
+    }
+
+    subcommand info {
+        synopsis {pack info WINDOW}
+        summary {Gives the options of a packed widget.}
+        description {
+            Gives a list of option and value pairs: `-in`, `-anchor`, `-expand`, `-fill`, `-ipadx`, `-ipady`, `-padx`, `-pady`, and `-side`, in that order. `-padx` and `-pady` are one value when the two sides are equal, and a list of two values when they differ.
+        }
+        returns {A list of options and values.}
+        see {pack {pack configure}}
+        example {
+            frame .if
+            frame .if.a
+            pack .if.a -side left -fill y -padx {2 4}
+            pack info .if.a
+        } {-in .if -anchor center -expand 0 -fill y -ipadx 0 -ipady 0 -padx {2 4} -pady 0 -side left}
+        error {
+            frame .if2
+            pack info .if2
+        } {window ".if2" isn't packed} NONE
+        error {pack info .if3 x} {wrong # args: should be "pack info window"} {TCL WRONGARGS}
+    }
+
+    subcommand propagate {
+        synopsis {pack propagate CONTAINER ?BOOLEAN?}
+        summary {Gives or sets whether a container gets the size that its list needs.}
+        description {
+            With BOOLEAN 1, the default, the container sets its requested size to the size that its packed widgets need. With 0, the container keeps the requested size of its own options, such as `-width` and `-height` of a frame. With no BOOLEAN, gives the current value.
+        }
+        returns {The current value, 0 or 1, or an empty string when BOOLEAN is given.}
+        see {pack}
+        example {
+            frame .pr
+            pack propagate .pr
+        } 1
+        example {
+            frame .pr2 -width 50 -height 30
+            pack propagate .pr2 0
+            frame .pr2.big -width 80 -height 80
+            pack .pr2.big
+            update
+            list [winfo reqwidth .pr2] [winfo reqheight .pr2]
+        } {50 30}
+        error {pack propagate . x} {expected boolean value but got "x"} NONE
+        error {pack propagate . 0 1} {wrong # args: should be "pack propagate window ?boolean?"} {TCL WRONGARGS}
+    }
+
+    subcommand slaves {
+        synopsis {pack slaves CONTAINER}
+        summary {Gives the packed widgets of a container, in the order of its list.}
+        description {
+            Gives the names of the widgets in the list of CONTAINER, from the first to the last. A container with no packed widget gives an empty list. `pack content` is the same command.
+        }
+        returns {A list of widget names.}
+        see {{pack content} pack}
+        example {
+            frame .sl
+            frame .sl.a
+            frame .sl.b
+            pack .sl.b .sl.a
+            pack slaves .sl
+        } {.sl.b .sl.a}
+        example {
+            frame .sl2
+            pack slaves .sl2
+        } {}
+        error {pack slaves .sl.none} {bad window path name ".sl.none"} NONE
+        error {pack slaves .sl x} {wrong # args: should be "pack slaves window"} NONE
+    }
+
+    subcommand content {
+        synopsis {pack content CONTAINER}
+        summary {Gives the packed widgets of a container, in the order of its list.}
+        description {
+            The same command as `pack slaves`, with the name of Tk 8.7 and later.
+        }
+        returns {A list of widget names.}
+        see {{pack slaves}}
+        example {
+            frame .ct
+            frame .ct.a
+            pack .ct.a
+            pack content .ct
+        } .ct.a
+        error {pack content .ct x} {wrong # args: should be "pack content window"} NONE
+    }
+}
