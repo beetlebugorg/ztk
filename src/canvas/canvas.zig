@@ -124,6 +124,21 @@ const TextCache = struct {
     }
 };
 
+/// The quads of the last paint of a rectangle, oval, polygon, line, or
+/// arc, and the key of that paint. A paint with the same key appends the
+/// same quads with no new spans of `path.fill` (issue 689): a filled
+/// shape costs in proportion to its area, and most items of a canvas
+/// rest from one frame to the next.
+const ShapeCache = struct {
+    key: u64 = 0,
+    quads: []scene.Quad = &.{},
+
+    fn free(c: *ShapeCache, gpa: std.mem.Allocator) void {
+        gpa.free(c.quads);
+        c.* = .{};
+    }
+};
+
 pub const ItemT = struct {
     id: u32,
     type: items.Type,
@@ -143,6 +158,7 @@ pub const ItemT = struct {
     /// The extent of a text, image, bitmap, or window item: x1, y1, x2, y2.
     extent: [4]f64 = .{ 0, 0, 0, 0 },
     text_cache: TextCache = .{},
+    shape_cache: ShapeCache = .{},
     /// The insert cursor of a text item, as a character index.
     insert: usize = 0,
     /// The window of a window item.
@@ -156,6 +172,7 @@ pub const ItemT = struct {
         for (it.vals) |v| if (v) |s| gpa.free(s);
         gpa.free(it.vals);
         it.text_cache.free(gpa);
+        it.shape_cache.free(gpa);
         gpa.destroy(it);
     }
 
@@ -2129,6 +2146,50 @@ const Painter = struct {
     }
 
     fn item(p: *Painter, it: *ItemT) !void {
+        switch (it.type) {
+            .rectangle, .oval, .polygon, .line, .arc => {},
+            else => return p.itemPaint(it),
+        }
+        const quads = &p.b.scene.quads;
+        const key = shapeKey(p, it);
+        const c = &it.shape_cache;
+        if (key == c.key and c.key != 0) {
+            try quads.appendSlice(p.gpa, c.quads);
+            return;
+        }
+        const at = quads.items.len;
+        try p.itemPaint(it);
+        const gpa = p.w.app.gpa;
+        c.free(gpa);
+        c.quads = try gpa.dupe(scene.Quad, quads.items[at..]);
+        c.key = key;
+    }
+
+    /// The key of the paint of a shape: each input of `itemPaint` for the
+    /// type, the colors after the state and the theme, and the transform.
+    fn shapeKey(p: *Painter, it: *const ItemT) u64 {
+        var h = std.hash.Wyhash.init(0x689);
+        h.update(std.mem.asBytes(&it.type));
+        h.update(std.mem.sliceAsBytes(it.coords.items));
+        for (it.vals) |v| {
+            if (v) |s| h.update(s);
+            h.update(&.{0xff});
+        }
+        // Each field apart: the bytes of a struct can have padding.
+        const col = colorsOf(p.w, it, p.fg);
+        for ([_]?geom.Color{ col.fill, col.outline }) |c| {
+            if (c) |x| h.update(&.{ 1, x.r, x.g, x.b, x.a }) else h.update(&.{0});
+        }
+        h.update(std.mem.asBytes(&col.width));
+        h.update(&.{ col.dash.n, @intFromBool(col.dash.chars) });
+        h.update(std.mem.sliceAsBytes(col.dash.v[0..col.dash.n]));
+        for ([_]f64{ p.xf.ox, p.xf.oy, p.xf.s }) |v| h.update(std.mem.asBytes(&v));
+        h.update(std.mem.sliceAsBytes(&p.xf.clip));
+        const k = h.final();
+        return if (k == 0) 1 else k;
+    }
+
+    fn itemPaint(p: *Painter, it: *ItemT) !void {
         const w = p.w;
         const c = it.coords.items;
         const col = colorsOf(w, it, p.fg);

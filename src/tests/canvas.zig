@@ -614,3 +614,69 @@ test "canvas: raise and lower of one item by its ID give the order of the tag fo
         \\set r
     ));
 }
+
+/// The bytes of the quads of the last scene, owned by the caller.
+fn sceneBytes(h: *Harness) ![]u8 {
+    return t.allocator.dupe(u8, std.mem.sliceAsBytes(h.app.lastScene().quads.items));
+}
+
+fn hasFill(h: *Harness, rgb: [3]f32) bool {
+    for (h.app.lastScene().quads.items) |q| {
+        if (@abs(q.fill[0] - rgb[0]) < 0.01 and @abs(q.fill[1] - rgb[1]) < 0.01 and @abs(q.fill[2] - rgb[2]) < 0.01 and q.fill[3] > 0) return true;
+    }
+    return false;
+}
+
+test "canvas: the cache of a shape gives the same quads, and a change paints it again" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -highlightthickness 0 -background #ffffff
+        \\pack .c
+        \\.c create polygon 20 10 120 20 60 100 -fill #ff0000 -outline {} -activefill #00ff00 -tags poly
+        \\.c create oval 130 20 190 60 -fill #0000ff -tags ov
+        \\.c create rectangle 2 2 6 6 -fill #000000 -tags m
+        \\update
+    );
+    const first = try sceneBytes(&h);
+    defer t.allocator.free(first);
+    try t.expect(hasFill(&h, .{ 1, 0, 0 }));
+
+    // Another item moves and comes back: the shapes come from the cache,
+    // and the scene is the same as the first paint.
+    _ = try h.eval(".c move m 50 0; update; .c move m -50 0; update");
+    const back = try sceneBytes(&h);
+    defer t.allocator.free(back);
+    try t.expectEqualSlices(u8, first, back);
+
+    // A new fill paints the polygon again, and the old fill comes back.
+    _ = try h.eval(".c itemconfigure poly -fill #ffff00; update");
+    try t.expect(hasFill(&h, .{ 1, 1, 0 }) and !hasFill(&h, .{ 1, 0, 0 }));
+    _ = try h.eval(".c itemconfigure poly -fill #ff0000; update");
+    const refill = try sceneBytes(&h);
+    defer t.allocator.free(refill);
+    try t.expectEqualSlices(u8, first, refill);
+
+    // New coordinates paint it again.
+    _ = try h.eval(".c move poly 7 0; update");
+    const moved = try sceneBytes(&h);
+    defer t.allocator.free(moved);
+    try t.expect(!std.mem.eql(u8, first, moved));
+    _ = try h.eval(".c move poly -7 0; update");
+    const unmoved = try sceneBytes(&h);
+    defer t.allocator.free(unmoved);
+    try t.expectEqualSlices(u8, first, unmoved);
+
+    // The pointer over the polygon: the active fill.
+    _ = try h.eval("ztk::inject . motion 60 40; update");
+    try t.expect(hasFill(&h, .{ 0, 1, 0 }));
+    _ = try h.eval("ztk::inject . motion 195 115; update");
+    try t.expect(!hasFill(&h, .{ 0, 1, 0 }) and hasFill(&h, .{ 1, 0, 0 }));
+
+    // A scroll moves each item: the shapes are painted again.
+    _ = try h.eval(".c configure -scrollregion {0 0 400 400}; .c xview moveto 0.1; update");
+    const scrolled = try sceneBytes(&h);
+    defer t.allocator.free(scrolled);
+    try t.expect(!std.mem.eql(u8, first, scrolled));
+}
