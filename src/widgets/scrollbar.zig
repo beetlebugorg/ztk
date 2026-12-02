@@ -153,7 +153,10 @@ fn inset(w: *const Widget) i32 {
 fn measure(w: *Widget) geom.Size {
     const i = inset(w);
     const across = num.add(@max(pixels(w, "-width"), 0), 2 * i);
-    const along = 2 * (i + @max(pixels(w, "-borderwidth"), 0));
+    // The length is three times the width, as Tk 8.6 requests (26 by 78
+    // on Windows at a scale of 2): room for the shortest thumb, two
+    // widths long, and its trough (#775).
+    const along = across *| 3;
     return if (horizontal(w)) .{ .w = along, .h = across } else .{ .w = across, .h = along };
 }
 
