@@ -114,6 +114,9 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
     app.style_root = gpa.dupe(u8, "web") catch null;
     app.wait_step = waitStep;
     _ = it.eval("set ::ztk::priv::dialogs_in_window 1") catch return false;
+    // The library has no clock in a browser; `time` measures with the
+    // clock of the page, so a page can time its own code.
+    if (it.findCommand("time") == null) it.register("time", cmdTime) catch return false;
     const win = app.window orelse return false;
     win.scale = scale;
     head.resize(win, .{ .w = w, .h = h });
@@ -740,4 +743,22 @@ fn cmdBundleFile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return .{ .int = 1 };
     }
     return i.fail("bad option \"{s}\": in an app of the web, file has dirname, exists, extension, isfile, join, rootname, split, and tail", .{sub});
+}
+
+/// `time script ?count?` on the clock of the page (`performance.now`):
+/// the mean time of an iteration, as in Tcl. The page gives the clock,
+/// so the precision is that of the browser, often 0.1 ms or 5 us.
+fn cmdTime(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2 or argv.len > 3) return i.wrongArgs("time command ?count?");
+    const count: i64 = if (argv.len == 3) try i.int(argv[2]) else 1;
+    const host = @import("sys/host.zig");
+    const t0 = host.nowUs();
+    var k: i64 = 0;
+    while (k < count) : (k += 1) _ = try i.eval(try i.str(argv[1]));
+    const us = host.nowUs() - t0;
+    const a = i.alloc();
+    if (count <= 0) return .{ .str = "0 microseconds per iteration" };
+    if (@mod(us, count) == 0) return .{ .str = try std.fmt.allocPrint(a, "{d} microseconds per iteration", .{@divExact(us, count)}) };
+    const per = @as(f64, @floatFromInt(us)) / @as(f64, @floatFromInt(count));
+    return .{ .str = try std.fmt.allocPrint(a, "{d} microseconds per iteration", .{per}) };
 }
