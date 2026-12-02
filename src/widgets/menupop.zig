@@ -257,10 +257,6 @@ fn paintPop(app: *App, p: *Pop, org: geom.Point, ghost: bool) !void {
     const dw: u32 = @intCast(std.math.clamp(num.pxRound(@as(f64, @floatFromInt(win.size.w)) * scale), 1, max_side));
     const dh: u32 = @intCast(std.math.clamp(num.pxRound(@as(f64, @floatFromInt(win.size.h)) * scale), 1, max_side));
     const fr = p.render.back();
-    fr.reset(app.gpa);
-    fr.scene.reset(dw, dh);
-    fr.scene.clear = .{ 0, 0, 0, 0 };
-    var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
     fr.time_us = app.platform.nowUs();
     const saved_frame = app.anim_frame;
     const saved_more = app.anim_more;
@@ -272,9 +268,20 @@ fn paintPop(app: *App, p: *Pop, org: geom.Point, ghost: bool) !void {
         app.anim_frame = saved_frame;
         app.anim_more = saved_more or app.anim_more;
     }
-    b.pushOffset(-org.x, -org.y);
-    if (ghost) try md.paintGhost(app, p.spec.menu, &b) else try md.paintLive(app, p.spec.menu, &b);
-    b.popOffset();
+    // As in the frame of a toplevel: a glyph page that starts again
+    // paints the popup again (ztk#779).
+    app.atlas.restarted = false;
+    var tries: u32 = 0;
+    while (true) : (tries += 1) {
+        fr.reset(app.gpa);
+        fr.scene.reset(dw, dh);
+        fr.scene.clear = .{ 0, 0, 0, 0 };
+        var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
+        b.pushOffset(-org.x, -org.y);
+        if (ghost) try md.paintGhost(app, p.spec.menu, &b) else try md.paintLive(app, p.spec.menu, &b);
+        b.popOffset();
+        if (!app.atlas.restarted or tries > 0) break;
+    }
     try app.atlas.takePatchesFor(app.gpa, &fr.patches, &p.atlas_seen);
     p.render.submit();
     p.painted = true;

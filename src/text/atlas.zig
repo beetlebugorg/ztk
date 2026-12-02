@@ -1,7 +1,10 @@
 //! The glyph atlas: one page of 1024 by 1024 coverage bytes. A shelf
 //! packer puts the glyph images in rows with one texel of space between
 //! images. The key of an image is the font, the glyph, and the
-//! quarter-pixel x offset. A full page gives `error.AtlasFull`. The
+//! quarter-pixel x offset. A full page starts again empty one time and
+//! sets `restarted`: the glyphs that a frame drew before it point to
+//! places that new glyphs take, so the frame paints again (ztk#779). A
+//! frame that fills the page again gives `error.AtlasFull`. The
 //! `generation` counts up at each change of the page, so a GPU renderer
 //! knows when to upload it again.
 //!
@@ -46,6 +49,9 @@ pub const Atlas = struct {
     /// Counts the takes that gave patches. `takePatchesFor` compares it
     /// with the count of a surface to find the takes of other surfaces.
     takes: u32 = 0,
+    /// Set when the page started again empty; the painter clears it
+    /// before a frame and paints the frame again when it is set after.
+    restarted: bool = false,
     images: ImagePage = .{},
 
     pub fn init(gpa: std.mem.Allocator) Atlas {
@@ -100,7 +106,14 @@ pub const Atlas = struct {
                 a.shelf_h = 0;
                 a.cursor_x = 1;
             }
-            if (bm.width + 2 > page_size or a.shelf_y + bm.height + 1 > page_size) return error.AtlasFull;
+            if (bm.width + 2 > page_size) return error.AtlasFull;
+            if (a.shelf_y + bm.height + 1 > page_size) {
+                // Glyphs of sizes and scales that are no longer in use
+                // fill the page, for example after a full screen.
+                if (a.restarted or a.shelf_y == 1) return error.AtlasFull;
+                a.empty();
+                a.restarted = true;
+            }
             var y: u32 = 0;
             while (y < bm.height) : (y += 1) {
                 const dst = (a.shelf_y + y) * page_size + a.cursor_x;
@@ -116,6 +129,16 @@ pub const Atlas = struct {
         }
         try a.map.put(a.gpa, key, entry);
         return entry;
+    }
+
+    /// Starts the page again with no glyph. The bytes stay; no glyph
+    /// points to them.
+    fn empty(a: *Atlas) void {
+        a.map.clearRetainingCapacity();
+        a.pending.clearRetainingCapacity();
+        a.shelf_y = 1;
+        a.shelf_h = 0;
+        a.cursor_x = 1;
     }
 
     /// Moves the changed regions into `out`, each with a copy of its bytes.

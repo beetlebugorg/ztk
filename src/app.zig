@@ -1202,22 +1202,29 @@ pub const App = struct {
         const dh = @min(dh0, max_frame);
         app.stats.begin(.paint, wall.*());
         const fr = rend.back();
-        fr.reset(app.gpa);
-        fr.scene.reset(@max(dw, 1), @max(dh, 1));
-        fr.scene.clear = colorF(top.style.background);
         if (app.platform.touch) app.barsFollow(top, win, wms);
-        var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
         fr.time_us = now;
-        app.anim_more = false;
         app.anim_frame = fr;
         defer app.anim_frame = null;
-        try app.paintNode(top, &b);
-        try @import("titlebar.zig").paintBar(app, top, &b);
-        try @import("widgets/menudraw.zig").paintBar(app, top, &b);
-        try @import("ttk/combobox.zig").paintPopdown(app, top, &b);
-        try @import("widgets/menudraw.zig").paintPosted(app, top, &b);
-        try @import("grab.zig").paintTip(app, top, &b);
-        try @import("dnd.zig").paintDrag(app, top, &b);
+        // A glyph page that starts again in the frame moves the glyphs
+        // that the frame drew before, so the frame paints again (ztk#779).
+        app.atlas.restarted = false;
+        var tries: u32 = 0;
+        while (true) : (tries += 1) {
+            fr.reset(app.gpa);
+            fr.scene.reset(@max(dw, 1), @max(dh, 1));
+            fr.scene.clear = colorF(top.style.background);
+            var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
+            app.anim_more = false;
+            try app.paintNode(top, &b);
+            try @import("titlebar.zig").paintBar(app, top, &b);
+            try @import("widgets/menudraw.zig").paintBar(app, top, &b);
+            try @import("ttk/combobox.zig").paintPopdown(app, top, &b);
+            try @import("widgets/menudraw.zig").paintPosted(app, top, &b);
+            try @import("grab.zig").paintTip(app, top, &b);
+            try @import("dnd.zig").paintDrag(app, top, &b);
+            if (!app.atlas.restarted or tries > 0) break;
+        }
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
         app.stats.end(.paint, wall.*());
