@@ -68,6 +68,7 @@ command listbox {
         error {listbox .activestyle2 -activestyle bogus} {bad activestyle "bogus": must be dotbox, none, or underline} {TCL LOOKUP INDEX activestyle bogus}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-height 4 -width 12}
         value COLOR
         type color
         default {#ffffff}
@@ -84,6 +85,7 @@ command listbox {
         error {listbox .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -borderwidth {
+        look {0 1 4} -with {-height 4 -width 12 -relief solid}
         value DISTANCE
         type {screen distance}
         default 1
@@ -116,6 +118,7 @@ command listbox {
         error {listbox .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
     }
     option -disabledforeground {
+        look {#888888 #b91c1c} -with {-height 4 -width 12 -state disabled}
         value COLOR
         type color
         default {#a3a3a3}
@@ -148,6 +151,7 @@ command listbox {
         error {listbox .exportselection2 -exportselection maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-height 4 -width 12}
         value FONT
         type font
         default TkDefaultFont
@@ -164,6 +168,7 @@ command listbox {
         error {listbox .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-height 4 -width 12}
         value COLOR
         type color
         default {#000000}
@@ -180,6 +185,7 @@ command listbox {
         error {listbox .foreground2 -foreground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -height {
+        look {2 4} -with {-width 12}
         value LINES
         type integer
         default 10
@@ -244,6 +250,7 @@ command listbox {
         error {listbox .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -justify {
+        look {left center right} -with {-height 4 -width 12}
         value SIDE
         type justification
         default left
@@ -261,6 +268,7 @@ command listbox {
         error {listbox .justify2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-height 4 -width 12 -borderwidth 2}
         value RELIEF
         type relief
         default sunken
@@ -278,6 +286,7 @@ command listbox {
         error {listbox .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -selectbackground {
+        look {#fde68a #bfdbfe} -with {-height 4 -width 12}
         value COLOR
         type color
         default {#c3c3c3}
@@ -310,6 +319,7 @@ command listbox {
         error {listbox .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -selectforeground {
+        look {#b91c1c #2563eb} -with {-height 4 -width 12}
         value COLOR
         type color
         default {#000000}
@@ -358,6 +368,7 @@ command listbox {
         error {listbox .setgrid2 -setgrid maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -state {
+        look {normal disabled} -with {-height 4 -width 12}
         value STATE
         type state
         default normal
@@ -391,6 +402,7 @@ command listbox {
         noerrors {ztk stores each value of the option with no check.}
     }
     option -width {
+        look {6 12 20} -with {-height 4}
         value CHARS
         type integer
         default 20

@@ -64,6 +64,7 @@ command ttk::treeview {
         } {attempt to change read-only option} NONE
     }
     option -columns {
+        look {{} size} -with {-height 4}
         value LIST
         type {list of column IDs}
         default {}
@@ -127,6 +128,7 @@ command ttk::treeview {
         } {No files}
     }
     option -height {
+        look {2 4} -with {-columns size}
         value ROWS
         type integer
         default 10
@@ -142,6 +144,7 @@ command ttk::treeview {
         error {ttk::treeview .ttvhe3 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -padding {
+        look {{} 4 16} -with {-height 4 -columns size}
         value PADDING
         type {list of distances}
         default {}
@@ -176,6 +179,7 @@ command ttk::treeview {
         error {ttk::treeview .ttvsm2 -selectmode bogus} {bad selectmode "bogus": must be none, browse, or extended} {TCL LOOKUP INDEX selectmode bogus}
     }
     option -show {
+        look {{tree headings} tree headings} -with {-height 4 -columns size}
         value LIST
         type {list of parts}
         default {tree headings}

@@ -38,6 +38,34 @@ foreach item $items {
     # A look of the widget with no option: the value is a state.
     if {$option eq "" && [dict get $item value] ne ""} { .f.w state [dict get $item value] }
     pack .f.w
+    # The widgets with content get the same content in each picture.
+    switch -- [winfo class .f.w] {
+        Listbox {
+            set st [.f.w cget -state]
+            .f.w configure -state normal
+            .f.w insert end Apple Banana Cherry Date Elderberry
+            .f.w selection set 1
+            .f.w configure -state $st
+        }
+        Text {
+            .f.w insert end "The quick brown fox jumps over the lazy dog.\nA second line."
+            .f.w tag add sel 1.4 1.9
+        }
+        Canvas {
+            .f.w create rectangle 10 10 60 45 -fill #93c5fd -outline #2563eb
+            .f.w create oval 70 12 105 47 -fill #fde68a -outline #b45309
+        }
+        TNotebook {
+            foreach t {One Two Three} { .f.w add [ttk::frame .f.w.[string tolower $t]] -text $t }
+        }
+        Treeview {
+            .f.w heading #0 -text Name
+            if {"size" in [.f.w cget -columns]} { .f.w heading size -text Size }
+            set id [.f.w insert {} end -text Fruits -open 1]
+            foreach {n z} {Apple small Melon big} { .f.w insert $id end -text $n -values [list $z] }
+            .f.w insert {} end -text Nuts
+        }
+    }
     # A scrollbar shows its thumb from 0.2 to 0.6 of the view. The thumb
     # of the modern theme shows for a time after a scroll and fades in, so
     # the picture waits 400 ms.

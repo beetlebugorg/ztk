@@ -77,6 +77,7 @@ command ttk::notebook {
         } hand2
     }
     option -height {
+        look {30 60} -with {-width 160}
         value DISTANCE
         type {screen distance}
         default 0
@@ -92,6 +93,7 @@ command ttk::notebook {
         error {ttk::notebook .tnbhe3 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -padding {
+        look {{} 4 16} -with {-width 160 -height 40}
         value PADDING
         type {list of distances}
         default {}
@@ -142,6 +144,7 @@ command ttk::notebook {
         } 0
     }
     option -width {
+        look {120 200} -with {-height 40}
         value DISTANCE
         type {screen distance}
         default 0

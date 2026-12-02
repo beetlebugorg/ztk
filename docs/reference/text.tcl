@@ -68,6 +68,7 @@ command text {
         error {text .autoseparators2 -autoseparators maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -background {
+        look {#fde68a #bfdbfe} -with {-width 24 -height 3}
         value COLOR
         type color
         default {#ffffff}
@@ -100,6 +101,7 @@ command text {
         error {text .blockcursor2 -blockcursor maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -borderwidth {
+        look {0 1 4} -with {-width 24 -height 3 -relief solid}
         value DISTANCE
         type {screen distance}
         default 1
@@ -164,6 +166,7 @@ command text {
         error {text .exportselection2 -exportselection maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -font {
+        look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-width 24 -height 3}
         value FONT
         type font
         default TkFixedFont
@@ -180,6 +183,7 @@ command text {
         error {text .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
     }
     option -foreground {
+        look {#b91c1c #2563eb} -with {-width 24 -height 3}
         value COLOR
         type color
         default {#000000}
@@ -196,6 +200,7 @@ command text {
         error {text .foreground2 -foreground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -height {
+        look {2 4} -with {-width 24}
         value LINES
         type {screen distance}
         default 24
@@ -389,6 +394,7 @@ command text {
         error {text .maxundo2 -maxundo x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -padx {
+        look {1 8 16} -with {-width 24 -height 3}
         value DISTANCE
         type {screen distance}
         default 1
@@ -405,6 +411,7 @@ command text {
         error {text .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -pady {
+        look {1 8 16} -with {-width 24 -height 3}
         value DISTANCE
         type {screen distance}
         default 1
@@ -421,6 +428,7 @@ command text {
         error {text .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-width 24 -height 3 -borderwidth 2}
         value RELIEF
         type relief
         default sunken
@@ -438,6 +446,7 @@ command text {
         error {text .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -selectbackground {
+        look {#fde68a #bfdbfe} -with {-width 24 -height 3}
         value COLOR
         type color
         default {#c3c3c3}
@@ -470,6 +479,7 @@ command text {
         error {text .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -selectforeground {
+        look {#b91c1c #2563eb} -with {-width 24 -height 3}
         value COLOR
         type color
         default {#000000}
@@ -502,6 +512,7 @@ command text {
         error {text .setgrid2 -setgrid maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -spacing1 {
+        look {0 8} -with {-width 24 -height 3}
         value DISTANCE
         type {screen distance}
         default 0
@@ -651,6 +662,7 @@ command text {
         error {text .undo2 -undo maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {12 24} -with {-height 3}
         value CHARS
         type integer
         default 80
@@ -667,6 +679,7 @@ command text {
         error {text .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
     option -wrap {
+        look {none char word} -with {-width 14 -height 4}
         value WORD
         type wrap
         default char
