@@ -12,7 +12,7 @@ command winfo {
 
         ztk has one display, with a true color visual of 24 bits and 96 pixels for each inch. The subcommands of the colormap, the visuals, and the virtual root of X11 give fixed values. `-displayof` is accepted where Tk has it, and has no effect.
     }
-    see {{winfo children} {winfo exists} {winfo geometry} pack grid place destroy}
+    see {{winfo children} {winfo exists} {winfo geometry} wm pack grid place destroy}
     difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `ch` for `children`.}
     difference {Most errors of `winfo` have the `-errorcode` `NONE`, also the error of the count of arguments of a subcommand with one WINDOW. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
     difference {`winfo atomname` gives the error `no atom exists with id` for each number of `winfo atom`. In Tk 8.6.16, `winfo atomname [winfo atom NAME]` gives NAME.}
