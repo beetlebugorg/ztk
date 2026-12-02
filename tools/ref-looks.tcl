@@ -65,6 +65,12 @@ foreach item $items {
             foreach {n z} {Apple small Melon big} { .f.w insert $id end -text $n -values [list $z] }
             .f.w insert {} end -text Nuts
         }
+        Panedwindow {
+            foreach t {One Two} { .f.w add [label .f.w.[string tolower $t] -text $t -relief solid -borderwidth 1] }
+        }
+        TPanedwindow {
+            foreach t {One Two} { .f.w add [ttk::label .f.w.[string tolower $t] -text $t -relief solid -borderwidth 1 -anchor center] -weight 1 }
+        }
     }
     # A scrollbar shows its thumb from 0.2 to 0.6 of the view. The thumb
     # of the modern theme shows for a time after a scroll and fades in, so

@@ -78,6 +78,7 @@ command ttk::panedwindow {
         } hand2
     }
     option -height {
+        look {40 80} -with {-width 160}
         value DISTANCE
         type {screen distance}
         default 0
@@ -92,6 +93,7 @@ command ttk::panedwindow {
         error {ttk::panedwindow .tpwhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -orient {
+        look {horizontal vertical} -with {-width 160 -height 60}
         value ORIENT
         type orientation
         default vertical
@@ -140,6 +142,7 @@ command ttk::panedwindow {
         } 1
     }
     option -width {
+        look {100 160} -with {-height 60}
         value DISTANCE
         type {screen distance}
         default 0

@@ -52,6 +52,7 @@ command panedwindow {
     error {panedwindow .no.b} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {panedwindow} {wrong # args: should be "panedwindow pathName ?-option value ...?"} {TCL WRONGARGS}
     option -background {
+        look {#fde68a #bfdbfe} -with {-width 160 -height 60 -sashwidth 8}
         value COLOR
         type color
         default {#d9d9d9}
@@ -68,6 +69,7 @@ command panedwindow {
         error {panedwindow .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
     option -borderwidth {
+        look {0 1 4} -with {-width 160 -height 60 -relief solid}
         value DISTANCE
         type {screen distance}
         default 1
@@ -116,6 +118,7 @@ command panedwindow {
         error {panedwindow .handlepad2 -handlepad x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -handlesize {
+        look {8 16} -with {-width 160 -height 60 -showhandle 1}
         value DISTANCE
         type {screen distance}
         default 8
@@ -132,6 +135,7 @@ command panedwindow {
         error {panedwindow .handlesize2 -handlesize x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -height {
+        look {40 80} -with {-width 160}
         value DISTANCE
         type {screen distance}
         default {}
@@ -164,6 +168,7 @@ command panedwindow {
         error {panedwindow .opaqueresize2 -opaqueresize maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -orient {
+        look {horizontal vertical} -with {-width 160 -height 60}
         value WORD
         type orient
         default horizontal
@@ -230,6 +235,7 @@ command panedwindow {
         error {panedwindow .proxyrelief2 -proxyrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -relief {
+        look {flat raised sunken groove ridge solid} -with {-width 160 -height 60 -borderwidth 2}
         value RELIEF
         type relief
         default flat
@@ -263,6 +269,7 @@ command panedwindow {
         noerrors {ztk stores each value with no check. Tk 8.6.16 gives an error for a name that is not a cursor.}
     }
     option -sashpad {
+        look {0 8} -with {-width 160 -height 60}
         value DISTANCE
         type {screen distance}
         default 0
@@ -296,6 +303,7 @@ command panedwindow {
         error {panedwindow .sashrelief2 -sashrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -sashwidth {
+        look {2 8 16} -with {-width 160 -height 60}
         value DISTANCE
         type {screen distance}
         default 3
@@ -312,6 +320,7 @@ command panedwindow {
         error {panedwindow .sashwidth2 -sashwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -showhandle {
+        look {0 1} -with {-width 160 -height 60}
         value BOOLEAN
         type boolean
         default 0
@@ -328,6 +337,7 @@ command panedwindow {
         error {panedwindow .showhandle2 -showhandle maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -width {
+        look {100 160} -with {-height 60}
         value DISTANCE
         type {screen distance}
         default {}
