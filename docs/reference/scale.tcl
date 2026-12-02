@@ -18,7 +18,7 @@ command scale {
     difference {A press on the trough moves one step. Holding the button does not repeat, so `-repeatdelay` and `-repeatinterval` have no effect.}
     difference {An error of a wrong count of arguments of a widget command, or of a bad number in `set`, has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`.}
     difference {`-sliderlength`, `-sliderrelief`, `-troughcolor`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. The theme gives the look of the trough and the slider.}
-    see {entry {scale set} {scale configure}}
+    see {scrollbar entry {scale set} {scale configure}}
     example {
         scale .volume -from 0 -to 10 -orient horizontal
         .volume set 7
