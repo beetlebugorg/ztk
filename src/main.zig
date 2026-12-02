@@ -149,6 +149,19 @@ fn write(ctx: ?*anyopaque, bytes: []const u8) void {
     if (shell_mode) w.flush() catch {};
 }
 
+/// `puts stderr`: the standard error of the process, after the text of
+/// `puts stdout` before it, so the two keep their order on one terminal
+/// (ztk#750).
+fn writeErr(ctx: ?*anyopaque, bytes: []const u8) void {
+    if (out_for_err) |o| o.flush() catch {};
+    const w: *Io.Writer = @ptrCast(@alignCast(ctx.?));
+    w.writeAll(bytes) catch {};
+    w.flush() catch {};
+}
+
+/// The writer of `puts stdout`, for the flush of `writeErr`.
+var out_for_err: ?*Io.Writer = null;
+
 /// True when ztk runs the shell: no script, and a terminal.
 var shell_mode = false;
 
@@ -751,7 +764,9 @@ fn mainHost(init: std.process.Init) !void {
     const script_name = if (in_bundle) |b| path[b.root.len..] else path;
     if (own_app == null and !harness) it.script_name = script_name;
     // With --mcp, stdout has only the answers, so the output of the script goes to stderr.
-    it.output = .{ .ctx = if (mcp) err else out, .write = write };
+    // `puts stderr` goes to stderr in each mode.
+    out_for_err = if (mcp) null else out;
+    it.output = .{ .ctx = if (mcp) err else out, .write = write, .err = writeErr, .err_ctx = err };
     // The capabilities of the program: the file commands by default, as a
     // desktop program needs them, and more from --allow.
     it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };

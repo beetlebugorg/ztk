@@ -50,4 +50,7 @@ check "file, open, and source in --headless (#143)" "$($cap "$ztk" --headless "$
 printf 'ttk::progressbar .busy -mode indeterminate\npack .busy\n.busy start\n' >"$work/busy.tcl"
 perl -e 'alarm 20; exec @ARGV' $cap "$ztk" --headless --exit-after-frames 2 "$work/busy.tcl" >/dev/null 2>&1
 check "an indeterminate progressbar ends at --exit-after-frames (#142)" "$?" "0"
+printf 'puts stderr E\nputs O\n' >"$work/stderr.tcl"
+check "puts stdout goes to stdout (#750)" "$($cap "$ztk" --headless "$work/stderr.tcl" 2>/dev/null)" "O"
+case "$($cap "$ztk" --headless "$work/stderr.tcl" 2>&1 >/dev/null)" in E*) echo "ok: puts stderr goes to stderr (#750)" ;; *) echo "FAIL: puts stderr is not on stderr"; fail=1 ;; esac
 exit "$fail"
