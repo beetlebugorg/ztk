@@ -299,6 +299,8 @@ test {
         _ = @import("platform/shortcuts.zig");
         _ = @import("platform/linux/fonts.zig");
         if (@import("build_options").wayland) _ = @import("platform/x11.zig");
+        // The tests of the Wayland client, its wire format, and its dma-buf list.
+        if (@import("build_options").wayland) _ = @import("platform/wayland.zig");
     }
     _ = @import("text/fontdir.zig");
     _ = @import("tests/entry.zig");
