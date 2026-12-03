@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A smaller web build:** `ztk.wasm` fetches its fonts as files, and leaves out the terminal, the text UI, and the commands that have no host in a browser. It is 4.1 MB, or 1.4 MB with gzip, down from 6.2 MB and 2.2 MB. `-Dwasm-drop` gives another list.
 - **Images in the web build:** `image create photo` reads JPEG, WebP, and AVIF with the decoders of the browser, and gives the image at once, as in the native build. The page decodes the images of an app bundle before its script starts, so these load in each browser.
 - **Fixes:** the web build tells the truth about the desktop of a browser. `ztk::has tray` gave 1 and `ztk::tray create` made a tray that no one saw; now a browser has no tray and no global shortcut. `ztk::has taskbar` is 1 only where the browser can show an app badge (`navigator.setAppBadge`), and `ztk::taskbar badge` sets that badge.
 

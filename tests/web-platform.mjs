@@ -42,6 +42,10 @@ async function start(badge) {
   check(ev("ztk::tray destroy t1")[1] === 'tray "t1" doesn\'t exist', "ztk::tray destroy of no tray fails");
   check(ev("ztk::hotkey names")[1] === "", "ztk::hotkey names is empty");
   check(ev("ztk::hotkey add Ctrl-k {}")[0] === 1, "ztk::hotkey add fails");
+  // The default drop list of the web build (build.zig, ztk#845).
+  check(ev("info commands ztk::terminal")[1] === "", "ztk::terminal is not in the web build");
+  for (const p of ["ztcl::vt", "ztcl::disasm"]) check(ev(`package require ${p}`)[0] === 1, `the package ${p} is not in the web build`);
+  check(ev("package require ztcl::probe")[0] === 0, "ztcl::probe stays for the inspector of the playground");
   ev("ztk::taskbar badge 4");
   check(ex.ztk_badge() === 4, "the count of the badge is kept with no app badge");
 }
