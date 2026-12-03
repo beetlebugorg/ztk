@@ -22,13 +22,45 @@ const Atlas = @import("../text/atlas.zig").Atlas;
 /// with no glyphs. The pixel loops are in the module raster
 /// (render/raster/raster.zig).
 pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
+    renderRegion(scene, atlas_ptr, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) });
+}
+
+/// Draws the pixels of REGION (x0, y0, x1, y1) of the scene. The other
+/// pixels keep their values.
+pub fn renderRegion(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect) void {
     const atlas: ?*const Atlas = if (atlas_ptr) |p| @ptrCast(@alignCast(p)) else null;
     const pages: raster.Pages = if (atlas) |a| .{ .glyphs = a.page(), .images = a.imagePage(), .size = Atlas.page_size } else .{};
     if (raster_lib) {
         const q = scene.quads.items;
-        ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, out.pixels.ptr, out.width, out.height);
+        ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, out.pixels.ptr, out.width, out.height, &region);
     } else {
-        raster.render(scene.quads.items, scene.clear, pages, out.*);
+        raster.renderRegion(scene.quads.items, scene.clear, pages, out.*, region);
+    }
+}
+
+/// The most threads of `renderBands`.
+pub const max_bands = 8;
+
+/// As `renderRegion`, with the rows of REGION split into bands, one
+/// thread for each band. A band has at least 64 rows, and the caller's
+/// thread draws the first band. A thread that does not start leaves its
+/// band to the caller's thread. Each pixel gets the value of a draw on
+/// one thread.
+pub fn renderBands(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, threads: u32) void {
+    const rows: u32 = @intCast(@max(region[3] - region[1], 0));
+    const n: u32 = @max(1, @min(@min(threads, max_bands), rows / 64));
+    if (n <= 1) return renderRegion(scene, atlas_ptr, out, region);
+    var handles: [max_bands]?std.Thread = @splat(null);
+    var bands: [max_bands]raster.Rect = undefined;
+    for (0..n) |i| {
+        const y0 = region[1] + @as(i32, @intCast(rows * i / n));
+        const y1 = region[1] + @as(i32, @intCast(rows * (i + 1) / n));
+        bands[i] = .{ region[0], y0, region[2], y1 };
+    }
+    for (1..n) |i| handles[i] = std.Thread.spawn(.{}, renderRegion, .{ scene, atlas_ptr, out, bands[i] }) catch null;
+    renderRegion(scene, atlas_ptr, out, bands[0]);
+    for (1..n) |i| {
+        if (handles[i]) |h| h.join() else renderRegion(scene, atlas_ptr, out, bands[i]);
     }
 }
 
@@ -48,6 +80,7 @@ extern fn ztk_raster_render(
     pixels: [*]u8,
     width: u32,
     height: u32,
+    region: *const [4]i32,
 ) void;
 
 test "cpu: the pixel helpers of raster equal those of num" {

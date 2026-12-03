@@ -47,6 +47,175 @@ pub const gradientT = raster.gradientT;
 
 pub const RowRange = struct { first: u32, last: u32 };
 
+/// A rectangle of device pixels: x0, y0, x1, y1, with x1 and y1 outside.
+pub const Rect = raster.Rect;
+
+/// The smallest rectangle that holds A and B. An empty rectangle adds nothing.
+pub fn unionRect(a: ?Rect, b: Rect) ?Rect {
+    if (b[2] <= b[0] or b[3] <= b[1]) return a;
+    const r = a orelse return b;
+    return .{ @min(r[0], b[0]), @min(r[1], b[1]), @max(r[2], b[2]), @max(r[3], b[3]) };
+}
+
+/// The damage of a frame: at most 4 rectangles. A rectangle that touches
+/// one of the list joins it, and a fifth rectangle joins the one that
+/// grows the least. Two small changes far apart stay two small rectangles.
+pub const Damage = struct {
+    rects: [4]Rect = undefined,
+    n: usize = 0,
+
+    fn area(r: Rect) i64 {
+        return @as(i64, r[2] - r[0]) * @as(i64, r[3] - r[1]);
+    }
+
+    fn touches(a: Rect, b: Rect) bool {
+        return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3];
+    }
+
+    pub fn add(d: *Damage, r: Rect) void {
+        if (r[2] <= r[0] or r[3] <= r[1]) return;
+        for (d.rects[0..d.n]) |*e| if (touches(e.*, r)) {
+            e.* = unionRect(e.*, r).?;
+            return;
+        };
+        if (d.n < d.rects.len) {
+            d.rects[d.n] = r;
+            d.n += 1;
+            return;
+        }
+        var best: usize = 0;
+        var grow: i64 = std.math.maxInt(i64);
+        for (d.rects, 0..) |e, i| {
+            const g = area(unionRect(e, r).?) - area(e);
+            if (g < grow) {
+                grow = g;
+                best = i;
+            }
+        }
+        d.rects[best] = unionRect(d.rects[best], r).?;
+    }
+
+    pub fn items(d: *const Damage) []const Rect {
+        return d.rects[0..d.n];
+    }
+
+    /// The count of pixels of the rectangles (an overlap counts twice).
+    pub fn pixels(d: *const Damage) u64 {
+        var t: u64 = 0;
+        for (d.items()) |r| t += @intCast(area(r));
+        return t;
+    }
+};
+
+fn sameQuad(a: *const scene.Quad, b: *const scene.Quad) bool {
+    // One compare of words: a byte loop took about 5 ms for 2300 quads in Debug.
+    const W = @Vector(@sizeOf(scene.Quad) / 4, u32);
+    const x: W = @bitCast(std.mem.asBytes(a).*);
+    const y: W = @bitCast(std.mem.asBytes(b).*);
+    return @reduce(.And, x == y);
+}
+
+/// Adds to OUT the pixels that differ between the draws of two lists of
+/// quads with the same size and clear color. Equal lists add nothing. The
+/// quads of the equal head and the equal tail of the lists are left
+/// out. In the middle, two parts of equal length give the bounds of the
+/// quads that differ at each place, and else the bounds of each quad of
+/// both parts. A pixel outside these bounds has the same quads in the
+/// same order in both lists, so it has the same color.
+pub fn sceneDamage(prev: []const scene.Quad, cur: []const scene.Quad, width: u32, height: u32, out: *Damage) void {
+    const n = @min(prev.len, cur.len);
+    var head: usize = 0;
+    while (head < n and sameQuad(&prev[head], &cur[head])) head += 1;
+    var tail: usize = 0;
+    while (tail < n - head and sameQuad(&prev[prev.len - 1 - tail], &cur[cur.len - 1 - tail])) tail += 1;
+    const pm = prev[head .. prev.len - tail];
+    const cm = cur[head .. cur.len - tail];
+    if (pm.len == cm.len) {
+        for (pm, cm) |*a, *b| if (!sameQuad(a, b)) {
+            out.add(raster.quadBounds(a, width, height));
+            out.add(raster.quadBounds(b, width, height));
+        };
+    } else {
+        for (pm) |*a| out.add(raster.quadBounds(a, width, height));
+        for (cm) |*b| out.add(raster.quadBounds(b, width, height));
+    }
+}
+
+/// Adds to OUT the bounds of the quads of CUR that read texels of a patch
+/// of the atlas: a glyph quad for a glyph patch, an image quad for an
+/// image patch. The texels of a patch can change under a quad that did
+/// not change.
+pub fn patchDamage(cur: []const scene.Quad, patches: []const scene.AtlasPatch, width: u32, height: u32, out: *Damage) void {
+    if (patches.len == 0) return;
+    for (cur) |*q| {
+        const kind: raster.Kind = @fromBackingInt(@intCast(q.kind));
+        if (kind != .glyph and kind != .image) continue;
+        // One texel more on each side, for the filter of an image.
+        const tu0 = q.uv[0] - 1;
+        const tv0 = q.uv[1] - 1;
+        const tu1 = q.uv[0] + @max(q.uv[2], q.rect[2]) + 1;
+        const tv1 = q.uv[1] + @max(q.uv[3], q.rect[3]) + 1;
+        for (patches) |p| {
+            if (p.rgba != (kind == .image)) continue;
+            const px0: f32 = @floatFromInt(p.x);
+            const py0: f32 = @floatFromInt(p.y);
+            const px1: f32 = @floatFromInt(p.x + p.w);
+            const py1: f32 = @floatFromInt(p.y + p.h);
+            if (tu0 < px1 and px0 < tu1 and tv0 < py1 and py0 < tv1) {
+                out.add(raster.quadBounds(q, width, height));
+                break;
+            }
+        }
+    }
+}
+
+test "renderer: the damage of a changed quad is its bounds" {
+    var a: [3]Quad = undefined;
+    for (&a, 0..) |*q, i| q.* = .{ .rect = .{ @floatFromInt(i * 20), 0, 10, 10 }, .clip = .{ 0, 0, 100, 100 }, .radii = @splat(0), .border = @splat(0), .fill = .{ 1, 0, 0, 1 }, .fill2 = .{ 1, 0, 0, 1 }, .border_color = @splat(0), .uv = @splat(0), .params = .{ 0, 0, 0, 1 }, .kind = 0 };
+    var b = a;
+    var d: Damage = .{};
+    sceneDamage(&a, &b, 100, 100, &d);
+    try std.testing.expectEqual(@as(usize, 0), d.n);
+    b[1].fill = .{ 0, 1, 0, 1 };
+    sceneDamage(&a, &b, 100, 100, &d);
+    try std.testing.expectEqualSlices(Rect, &.{.{ 19, 0, 31, 11 }}, d.items());
+    // A quad more at the end.
+    d = .{};
+    sceneDamage(a[0..2], &a, 100, 100, &d);
+    try std.testing.expectEqualSlices(Rect, &.{.{ 39, 0, 51, 11 }}, d.items());
+    // Two changed quads far apart give two rectangles.
+    b = a;
+    b[0].fill = .{ 0, 1, 0, 1 };
+    b[2].fill = .{ 0, 1, 0, 1 };
+    d = .{};
+    sceneDamage(&a, &b, 100, 100, &d);
+    try std.testing.expectEqualSlices(Rect, &.{ .{ 0, 0, 11, 11 }, .{ 39, 0, 51, 11 } }, d.items());
+    // A fifth rectangle joins the one that grows the least.
+    d = .{};
+    for (0..4) |i| d.add(.{ @intCast(i * 20), 0, @intCast(i * 20 + 5), 5 });
+    d.add(.{ 62, 0, 64, 5 });
+    try std.testing.expectEqual(@as(usize, 4), d.n);
+    try std.testing.expectEqual(Rect{ 60, 0, 65, 5 }, d.rects[3]);
+}
+
+test "renderer: a draw of the damage equals a full draw" {
+    var q: [2]Quad = undefined;
+    q[0] = .{ .rect = .{ 3.5, 4, 40, 30 }, .clip = .{ 0, 0, 64, 48 }, .radii = @splat(6), .border = @splat(1.5), .fill = .{ 0.2, 0.4, 0.9, 1 }, .fill2 = .{ 0.9, 0.4, 0.2, 1 }, .border_color = .{ 0, 0, 0, 0.7 }, .uv = @splat(0), .params = .{ 1, 0.5, 0, 1 }, .kind = 0 };
+    q[1] = .{ .rect = .{ 20, 10, 30, 30 }, .clip = .{ 0, 0, 64, 48 }, .radii = @splat(15), .border = @splat(0), .fill = .{ 0, 0, 0, 0.5 }, .fill2 = .{ 0, 0, 0, 0.5 }, .border_color = @splat(0), .uv = @splat(0), .params = .{ 0, 0, 4, 1 }, .kind = 1 };
+    const gpa = std.testing.allocator;
+    const full = try gpa.alloc(u8, 64 * 48 * 4);
+    defer gpa.free(full);
+    const part = try gpa.alloc(u8, 64 * 48 * 4);
+    defer gpa.free(part);
+    const clear: [4]f32 = .{ 1, 1, 1, 1 };
+    raster.render(&q, clear, .{}, .{ .width = 64, .height = 48, .pixels = full });
+    @memset(part, 7);
+    // Bands of rows and columns, as the damage and the threads draw them.
+    const cuts = [_]Rect{ .{ 0, 0, 64, 13 }, .{ 0, 13, 31, 48 }, .{ 31, 13, 64, 30 }, .{ 31, 30, 64, 48 } };
+    for (cuts) |r| raster.renderRegion(&q, clear, .{}, .{ .width = 64, .height = 48, .pixels = part }, r);
+    try std.testing.expectEqualSlices(u8, full, part);
+}
+
 /// The rows that differ between two images of equal size, as ranges in
 /// order. `out` gets at most `out.len` ranges. When more ranges exist,
 /// the last range covers the rest.
