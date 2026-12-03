@@ -105,6 +105,9 @@ pub const GameHooks = struct {
 };
 
 pub const App = struct {
+    /// The idle time after which `framesDone` ends a run with a frame limit.
+    pub const idle_exit_us: i64 = 60 * std.time.us_per_s;
+
     gpa: std.mem.Allocator,
     it: *ztcl.Interp,
     root: ?*Widget = null,
@@ -176,6 +179,10 @@ pub const App = struct {
     frames: u64 = 0,
     /// `run` returns after this count of frames.
     max_frames: ?u64 = null,
+    /// The clock when `framesDone` last saw the frame count change.
+    idle_mark_us: i64 = 0,
+    /// The frame count at `idle_mark_us`.
+    idle_mark_frames: u64 = 0,
     /// A step of a wait for a backend that cannot block in a wait (the web
     /// build): it runs one frame of events and draws, and then gives the
     /// control to the host until its next frame. It returns false when the
@@ -1540,10 +1547,26 @@ pub const App = struct {
         return app.pass();
     }
 
+    /// True when the frame limit ends the run: the count is reached, or the
+    /// clock moved 60 s with no new frame.
+    pub fn framesDone(app: *App) bool {
+        const max = app.max_frames orelse return false;
+        if (app.frames >= max) return true;
+        const now = app.loop.clock.now(app.loop.clock.ctx);
+        if (app.frames != app.idle_mark_frames) {
+            app.idle_mark_us = now;
+            app.idle_mark_frames = app.frames;
+            return false;
+        }
+        return now - app.idle_mark_us > idle_exit_us;
+    }
+
     /// Runs passes until `.` is deleted, or until no work can come.
     pub fn run(app: *App) ztcl.Error!void {
+        app.idle_mark_us = app.loop.clock.now(app.loop.clock.ctx);
+        app.idle_mark_frames = app.frames;
         while (app.root != null) {
-            if (app.max_frames) |m| if (app.frames >= m) return;
+            if (app.framesDone()) return;
             _ = app.maybeCompact();
             const worked = try app.doOneEvent(true);
             if (!worked and !app.canWait()) return;

@@ -18,6 +18,10 @@ $cap "$ztk" --headless --exit-after-frames 1 --screenshot "$work/smoke.png" "$ro
 check "screenshot equals the golden file" "$(cmp "$work/smoke.png" "$root/tests/golden/smoke.png" && echo same)" "same"
 out="$($cap "$ztk" --headless --exit-after-frames 5 "$root/tests/scripts/smoke.tcl" 2>&1)"
 check "five frames" "$out" "frames: 5"
+printf 'label .l -text hi; pack .l\nproc tick {} { after 30000 tick }\nafter 30000 tick\n' >"$work/idle.tcl"
+out="$($cap timeout 20 "$ztk" --headless --exit-after-frames 5 "$work/idle.tcl" 2>&1)"; code=$?
+check "exit-after-frames ends an idle run: status" "$code" "0"
+check "exit-after-frames ends an idle run: frames" "$out" "frames: 2"
 out="$(env -u WAYLAND_DISPLAY $cap "$ztk" "$root/tests/scripts/smoke.tcl" 2>&1)"
 check "no display" "$out" "ztk: no Wayland display. Use --headless, or run in a Wayland session."
 out="$($cap "$ztk" --headless nosuch.tcl 2>&1)"; code=$?

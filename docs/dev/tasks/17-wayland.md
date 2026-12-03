@@ -39,7 +39,7 @@ The `ztk` program:
 ztk [flags] script.tcl [arguments]
   --headless               use the headless backend and the CPU renderer
   --cpu                    use the CPU renderer on Wayland (a shared-memory buffer)
-  --exit-after-frames N    exit with status 0 after N frames
+  --exit-after-frames N    exit with status 0 after N frames, or after 60 s of the clock with no new frame
   --screenshot FILE.png    with --headless: write the last frame at the exit
   --scale N                with --headless: the scale of the window
   --dark                   the dark color scheme
