@@ -54,9 +54,7 @@ ztk::style scheme
 | iOS, Android | Yes |
 | Headless | Yes |
 
-## Cursors in the browser
-
-In the web build, the cursor is the cursor of the browser: ztk sets the CSS `cursor` of the canvas after each frame, and draws none of its own. The `-cursor` names of Tk give these CSS cursors, and on the native platforms the cursor of the system with the same shape:
+**Cursors in the browser.** In the web build, the cursor is the cursor of the browser: ztk sets the CSS `cursor` of the canvas after each frame, and draws none of its own. The `-cursor` names of Tk give these CSS cursors, and on the native platforms the cursor of the system with the same shape:
 
 | `-cursor` | CSS cursor |
 |---|---|
