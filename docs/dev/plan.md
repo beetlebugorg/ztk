@@ -90,7 +90,7 @@ The core (the widget tree, the layout, the style system, the scene, the text cod
 - Each widget has a command with the name of its path (`.f.ok`). The delete of the widget removes the command.
 - ztk keeps all its state in its own allocator. It keeps no `ztcl.Value` after a command returns, because `compact` and `reset` of ztcl make old values invalid.
 - A callback script (`-command`, a binding, `after`) runs at the global level. ztk sets `it.frame = &it.global` and `it.ns = ""` for the call and puts them back after it.
-- An error in a callback goes to `bgerror`, as in Tk. With no `bgerror` command, ztk writes the error trace to the error output.
+- An error in a callback goes to `bgerror`, as in Tk. With no `bgerror` command, ztk writes the error trace to the error output. A handler of `interp bgerror` comes first, and gets the message and the options dict, as in Tcl.
 - The `ztk` program is the replacement for `wish`. It makes an interpreter, turns on the capabilities that its flags name, and runs a script file.
 - The sandbox rules of ztcl stay. The ztk library turns on no capability of ztcl. Only the embedder or the `ztk` program does that.
 

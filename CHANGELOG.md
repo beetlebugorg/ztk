@@ -6,6 +6,7 @@
 - **Fixes:** the hands of the cursor sheet are hands: a pointing hand, an open hand, and a closed hand, with round fingers and a thumb. On Windows, `-cursor grab` was the pointing hand and `-cursor grabbing` the arrows of a move; now each one is its own hand, from the same art.
 - **Fixes:** `puts stderr` goes to the standard error with `--allow thread`; it went to the standard output (ztcl#1338).
 - **Fixes:** the web build tells the truth about the desktop of a browser. `ztk::has tray` gave 1 and `ztk::tray create` made a tray that no one saw; now a browser has no tray and no global shortcut. `ztk::has taskbar` is 1 only where the browser can show an app badge (`navigator.setAppBadge`), and `ztk::taskbar badge` sets that badge.
+- **Fixes:** a handler of `interp bgerror` gets the message and the options dict of an error in a callback, as in Tcl.
 
 ## v1.0.0-beta.8 (2026-12-03)
 
