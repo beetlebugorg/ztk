@@ -216,7 +216,8 @@ timeout 180 node "$root/tests/playground-output.mjs" "$browser" "$work/profile-o
 # page and the dark pictures (tests/theme.mjs).
 timeout 90 node "$root/tests/theme.mjs" "$browser" "$work/profile-theme" "http://127.0.0.1:$port/" || failed_test theme
 # The contrast of a code word, a link, and bold text in the head of a
-# table, in the theme light and the theme dark (tests/contrast.mjs), on
+# table, and of the selected code of a live demo, in the theme light and
+# the theme dark (tests/contrast.mjs), on
 # the Windows page, whose table head has the code word ZTK_RENDERER.
 timeout 90 node "$root/tests/contrast.mjs" "$browser" "$work/profile-contrast" "http://127.0.0.1:$port/platforms/windows/" || failed_test contrast
 # The fonts: each page of the site, the playground too, uses Inter as the

@@ -186,3 +186,11 @@ Scale::slider {
   padding: 3px 7px;
   font-size: 11px;
 }
+
+/* The selected text and the selected rows: white on
+   selectedContentBackgroundColor, as AppKit draws them. The accent
+   (#007aff) has too little contrast under white text (4.0 to 1). */
+Entry::selection, Spinbox::selection, Text::selection, Listbox::selection,
+Treeview::selection, Canvas::selection, Terminal::selection {
+  background-color: var(--selection);
+}

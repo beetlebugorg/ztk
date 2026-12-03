@@ -2,9 +2,10 @@
 // Checks the contrast of the text in the head of a table of the docs site
 // (docs/site/site.css) in a headless Chromium. It adds a table to the
 // first .prose of the page whose head has a code word, a link, a code word
-// in a link, and bold text, then for the theme light and the theme dark
-// computes the contrast of each against the background behind it, as
-// WCAG 2.2 defines it. Each must be 4.5 to 1 or more.
+// in a link, and bold text, and the code box of a live demo, then for the
+// theme light and the theme dark computes the contrast of each against the
+// background behind it, as WCAG 2.2 defines it. For the code box it is the
+// selected text on the selection (ztk#813). Each must be 4.5 to 1 or more.
 // It drives the browser through the DevTools protocol on a pipe
 // (--remote-debugging-pipe): each JSON message ends with a zero byte.
 // Use: node tests/contrast.mjs <browser> <profile dir> <url>
@@ -56,6 +57,11 @@ const measure = (theme) => run(`(() => {
     t.id = "contrast-check";
     t.innerHTML = '<thead><tr><th><code>ZTK_RENDERER</code></th><th><a href="#">link</a></th><th><a href="#"><code>linked</code></a></th><th><strong>bold</strong></th><th>plain</th></tr></thead><tbody><tr><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr></tbody>';
     prose.appendChild(t);
+    const fig = document.createElement("figure");
+    fig.className = "live-demo";
+    fig.id = "contrast-demo";
+    fig.innerHTML = '<div class="ld-code"><pre><code>button .b</code></pre><textarea>button .b</textarea></div>';
+    prose.appendChild(fig);
   }
   const parse = (c) => {
     let m = c.match(/^rgba?\\(([^)]*)\\)/);
@@ -75,11 +81,16 @@ const measure = (theme) => run(`(() => {
   const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const items = [["code", "th > code"], ["link", "th > a"], ["code in a link", "th > a > code"], ["bold", "th > strong"], ["plain", "th:last-child"]];
-  return items.map(([name, sel]) => {
+  const got = items.map(([name, sel]) => {
     const el = t.querySelector(sel);
     const bg = behind(el);
     return [name, Math.round(ratio(over(parse(getComputedStyle(el).color), bg), bg) * 100) / 100];
   });
+  const ta = document.querySelector("#contrast-demo textarea");
+  const sel = getComputedStyle(ta, "::selection");
+  const sbg = over(parse(sel.backgroundColor), behind(ta));
+  got.push(["selected code", Math.round(ratio(over(parse(sel.color), sbg), sbg) * 100) / 100]);
+  return got;
 })()`);
 
 let fail = 0;
@@ -87,9 +98,9 @@ for (const theme of ["light", "dark"]) {
   const got = await measure(theme);
   if (!got) { console.log(`FAIL: contrast: the page ${url} has no .prose`); fail = 1; break; }
   for (const [name, r] of got) {
-    if (r < 4.5) { console.log(`FAIL: contrast ${theme}: ${name} in a table head is ${r} to 1, under 4.5`); fail = 1; }
+    if (r < 4.5) { console.log(`FAIL: contrast ${theme}: ${name} is ${r} to 1, under 4.5`); fail = 1; }
   }
-  if (!fail) console.log(`ok: contrast ${theme}: the text of a table head is 4.5 to 1 or more (${got.map(([n, r]) => `${n} ${r}`).join(", ")})`);
+  if (!fail) console.log(`ok: contrast ${theme}: the text of a table head and the selected code are 4.5 to 1 or more (${got.map(([n, r]) => `${n} ${r}`).join(", ")})`);
 }
 clearTimeout(timer);
 child.kill();

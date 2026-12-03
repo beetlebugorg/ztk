@@ -212,6 +212,13 @@ test "style: the embedded sheets have no diagnostics" {
     try h.init();
     defer h.deinit();
     for ([_]u32{ 1, 2, 3 }) |id| try t.expectEqual(@as(usize, 0), h.app.styles.diagnostics(id).len);
+    // The sheets that a look or a platform adds in place of those.
+    const others = [_][]const u8{ @embedFile("../themes/classic.css"), @embedFile("../themes/aqua-macos.css"), @embedFile("../themes/fluent-windows.css") };
+    for (others) |src| {
+        const id = try h.app.styles.add(.app, "other", src);
+        defer h.app.styles.remove(id);
+        try t.expectEqual(@as(usize, 0), h.app.styles.diagnostics(id).len);
+    }
 }
 
 test "style: the modern sheet has colors only in variable blocks" {
@@ -260,4 +267,40 @@ test "style-cache: equal widgets share rules, and a change of class or variable 
     _ = try h.eval("frame .q.k; ztk::class .q.k add v");
     try t.expectEqualStrings("#0b0b0b", styleOf(&h, ".q.k").color.formatTk(&buf));
     try t.expectEqualStrings("#0a0a0a", styleOf(&h, ".p.k").color.formatTk(&buf));
+}
+
+// The selected text of each widget with a selection reads on the color
+// of the selection: a contrast of 4.5 to 1 or more (WCAG 2), in the
+// light and the dark scheme of each native look and of the classic look
+// (ztk#813). A selection color with alpha lies on the field.
+test "style: selected text has a contrast of 4.5 on the selection" {
+    const checks = @import("../checks.zig");
+    const geom = @import("../base/geom.zig");
+    const looks = [_]?[]const u8{ null, "macos", "windows" };
+    const paths = [_][]const u8{ ".e", ".s", ".t", ".l", ".te", ".tc", ".tv" };
+    for (looks) |look| for ([_]bool{ false, true }) |dark| for ([_]bool{ false, true }) |classic| {
+        var h: Harness = undefined;
+        h.dark = dark;
+        try h.initFull(null, look, null);
+        defer h.deinit();
+        if (classic) try h.app.setLook(true);
+        _ = try h.eval("entry .e; spinbox .s; text .t; listbox .l; ttk::entry .te; ttk::combobox .tc; ttk::treeview .tv");
+        for (paths) |p| {
+            const w = h.app.find(p).?;
+            h.app.ensureStyle(w);
+            const sel = h.app.styles.compute(w, "selection", &w.style, h.app.env);
+            const field = w.style.background;
+            const a: u32 = sel.background.a;
+            const bg: geom.Color = .{
+                .r = @intCast((@as(u32, sel.background.r) * a + @as(u32, field.r) * (255 - a)) / 255),
+                .g = @intCast((@as(u32, sel.background.g) * a + @as(u32, field.g) * (255 - a)) / 255),
+                .b = @intCast((@as(u32, sel.background.b) * a + @as(u32, field.b) * (255 - a)) / 255),
+            };
+            const c = checks.contrast(sel.color, bg);
+            if (c < 4.5) {
+                std.debug.print("{s} {s} dark={} classic={}: contrast {d:.2}\n", .{ look orelse "linux", p, dark, classic, c });
+                return error.LowContrast;
+            }
+        }
+    };
 }
