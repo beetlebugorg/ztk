@@ -23,7 +23,6 @@ command ttk::entry {
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of the widget commands, such as a bad index or a wrong count of arguments, have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK ENTRY INDEX` or `TCL WRONGARGS`. The error of `-width` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     see {ttk::button ttk::label {ttk::entry insert} {ttk::entry get}}
-    difference {`-justify` has no visible effect yet: the text is at the left (ztk#763).}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
     binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
     binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}

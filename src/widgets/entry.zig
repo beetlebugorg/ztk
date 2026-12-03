@@ -492,6 +492,25 @@ pub fn partStyleAs(w: *Widget, part: []const u8, slot_anim: *paint.PartAnim, hov
     return paint.partStyle(w, part, slot_anim).style;
 }
 
+/// The width of the insert cursor, from `-insertwidth`.
+fn insertWidth(w: *const Widget) i32 {
+    const v = options.get(w, "-insertwidth").value;
+    return if (v == .pixels) v.pixels else 2;
+}
+
+/// The x shift of the text for `-justify` in a field wider than the text.
+/// A text that does not fit scrolls, so the shift is 0.
+fn justifyShift(w: *const Widget, text_w: i32, content_w: i32, insw: i32) i32 {
+    if (text_w + insw >= content_w) return 0;
+    const j = options.get(w, "-justify").value;
+    if (j != .justify) return 0;
+    return switch (j.justify) {
+        .left => 0,
+        .center => @divTrunc(content_w - text_w, 2),
+        .right => content_w - text_w - insw,
+    };
+}
+
 fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     const shown_st = anim.shown(app, w);
@@ -521,10 +540,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     var run1 = try shape.shape(a, mfont, shown);
     defer run1.deinit(a);
     // The view: the text and the caret, in the content rectangle.
-    const insw: i32 = blk: {
-        const v = options.get(w, "-insertwidth").value;
-        break :blk if (v == .pixels) v.pixels else 2;
-    };
+    const insw = insertWidth(w);
     const caret_byte = shownByte(w, shown, d.edit.caret);
     const caret_x = run1.caretX(shown, caret_byte);
     d.view.setSize(@floatFromInt(run1.width + insw), @floatFromInt(content.w));
@@ -539,7 +555,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     }
     scroll.report(w, &d.view, "-xscrollcommand");
     const base_y = content.y + @divTrunc(content.h - m.line_height, 2) + m.ascent;
-    const x0 = content.x - num.pxRound(d.view.shown(w));
+    const x0 = content.x - num.pxRound(d.view.shown(w)) + justifyShift(w, run1.width, content.w, insw);
     // The placeholder fades in while the text is empty, and out when it is not.
     if (slot(w, "-placeholder")) |ph| if (ph.text.len > 0) {
         const ps = paint.partStyle(w, "placeholder", &d.ph);
@@ -685,7 +701,8 @@ fn indexAtX(w: *Widget, x: i32) usize {
     var run = shape.shape(a, mfont, shown) catch return d.edit.caret;
     defer run.deinit(a);
     const content = areas(w, &w.style).content;
-    const byte = run.indexAt(shown, x - content.x + num.pxRound(d.view.pos));
+    const shift = justifyShift(w, run.width, content.w, insertWidth(w));
+    const byte = run.indexAt(shown, x - content.x + num.pxRound(d.view.pos) - shift);
     // Convert the byte offset in the shown text to a character index.
     var chars: usize = 0;
     for (shown[0..@min(byte, shown.len)]) |c| {
@@ -1068,7 +1085,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const x1 = if (index < d.edit.len()) indexX(w, index + 1) else x0;
         const lh = paint.lineHeight(w.app, w.style.font);
         const y = content.y + @divTrunc(content.h - lh, 2);
-        return try ztcl.value.newList(a, &.{ .{ .int = content.x + x0 - left }, .{ .int = y }, .{ .int = x1 - x0 }, .{ .int = lh } });
+        const shift = justifyShift(w, indexX(w, d.edit.len()), content.w, insertWidth(w));
+        return try ztcl.value.newList(a, &.{ .{ .int = content.x + x0 - left + shift }, .{ .int = y }, .{ .int = x1 - x0 }, .{ .int = lh } });
     }
     if (std.mem.eql(u8, sub, "scan")) {
         if (argv.len != 4) return it.fail("wrong # args: should be \"{s} scan mark|dragto x\"", .{w.path});
@@ -1203,10 +1221,7 @@ fn syncView(w: *Widget) void {
     const mfont = scaleOne(w) orelse return;
     var run = shape.shape(a, mfont, shown) catch return;
     defer run.deinit(a);
-    const insw: i32 = blk: {
-        const v = options.get(w, "-insertwidth").value;
-        break :blk if (v == .pixels) v.pixels else 2;
-    };
+    const insw = insertWidth(w);
     // Before its first layout the entry has its requested width.
     const ins = paint.insets(&w.style);
     const vis = if (w.mapped) areas(w, &w.style).content.w else measure(w).w - ins.horizontal();

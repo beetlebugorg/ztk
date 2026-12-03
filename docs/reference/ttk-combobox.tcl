@@ -25,7 +25,6 @@ command ttk::combobox {
     difference {ztk draws the list in the window of the combobox. No toplevel `$cb.popdown` and no listbox exist, and the procedures of Tk such as `ttk::combobox::Post` do not exist. A combobox with no values does not open its list.}
     difference {The requested width differs from Tk 8.6.16 by the width of the arrow and the padding of the theme.}
     see {ttk::entry ttk::label {ttk::combobox current} {ttk::combobox set}}
-    difference {`-justify` has no visible effect yet: the text is at the left (ztk#763).}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
     binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
     binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}

@@ -126,6 +126,44 @@ test "entry2: the clipboard and its virtual events, and undo" {
     try t.expectEqualStrings("xabc", try h.eval(".u insert 0 x; event generate .u <<Undo>>; .u get"));
 }
 
+test "entry: -justify moves the text in a wide field" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var setup_buf: [512]u8 = undefined;
+    var cmd_buf: [128]u8 = undefined;
+    for ([_][]const u8{ "entry", "ttk::entry", "spinbox", "ttk::spinbox", "ttk::combobox" }) |cl| {
+        const setup = try std.fmt.bufPrint(&setup_buf,
+            \\{s} .l -width 24 -justify left
+            \\{s} .c -width 24 -justify center
+            \\{s} .r -width 24 -justify right
+            \\.l insert 0 Ada
+            \\.c insert 0 Ada
+            \\.r insert 0 Ada
+            \\pack .l .c .r
+            \\update
+        , .{ cl, cl, cl });
+        _ = try h.eval(setup);
+        const l = try std.fmt.parseInt(i32, try h.eval("lindex [.l bbox 0] 0"), 10);
+        const c = try std.fmt.parseInt(i32, try h.eval("lindex [.c bbox 0] 0"), 10);
+        const r = try std.fmt.parseInt(i32, try h.eval("lindex [.r bbox 0] 0"), 10);
+        try t.expect(c > l + 50);
+        try t.expect(r > c + 50);
+        const w = try std.fmt.parseInt(i32, try h.eval("winfo width .r"), 10);
+        try t.expect(r + 26 <= w);
+        try t.expectEqualStrings("0", try h.eval(try std.fmt.bufPrint(&cmd_buf, ".c index @{d}", .{c + 1})));
+        try t.expectEqualStrings("0", try h.eval(try std.fmt.bufPrint(&cmd_buf, ".r index @{d}", .{r + 1})));
+        try t.expectEqualStrings("0", try h.eval(try std.fmt.bufPrint(&cmd_buf, ".r index @{d}", .{l + 1})));
+        _ = try h.eval("destroy .l .c .r");
+    }
+    // A text wider than the field scrolls the same for each justification.
+    _ = try h.eval("entry .o -width 5 -justify right; .o insert 0 [string repeat W 40]; pack .o; update");
+    const right = try std.fmt.parseInt(i32, try h.eval("lindex [.o bbox 0] 0"), 10);
+    _ = try h.eval(".o configure -justify left; update");
+    const left = try std.fmt.parseInt(i32, try h.eval("lindex [.o bbox 0] 0"), 10);
+    try t.expectEqual(left, right);
+}
+
 test "entry2: the placeholder fades, and the clear button of the search style" {
     var h: Harness = undefined;
     try h.initAnimated();

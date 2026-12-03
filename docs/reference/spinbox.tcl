@@ -21,7 +21,7 @@ command spinbox {
     difference {The selection of a spinbox is not the `PRIMARY` selection, so `selection get` gives an error.}
     difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 has no such options.}
     see {entry scale scrollbar {spinbox invoke} {spinbox configure}}
-    difference {`-justify`, `-highlightthickness`, `-highlightbackground`, `-buttonbackground`, `-buttonuprelief`, and `-buttondownrelief` have no visible effect yet, and the reliefs other than `flat` draw the same border (ztk#763).}
+    difference {`-highlightthickness`, `-highlightbackground`, `-buttonbackground`, `-buttonuprelief`, and `-buttondownrelief` have no visible effect yet, and the reliefs other than `flat` draw the same border (ztk#763).}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
     binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
     binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}
