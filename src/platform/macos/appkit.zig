@@ -211,6 +211,7 @@ pub const AppKit = struct {
         .deinit = vDeinit,
         .textSystem = vTextSystem,
         .nativeLook = vNativeLook,
+        .systemMomentum = vSystemMomentum,
         .setLiveResize = vSetLiveResize,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
@@ -670,6 +671,11 @@ pub const AppKit = struct {
     /// The Aqua sheet of the modern theme (themes/aqua-macos.css).
     fn vNativeLook(_: *anyopaque) ?[]const u8 {
         return "macos";
+    }
+
+    /// AppKit sends the momentum of a trackpad fling as scroll events.
+    fn vSystemMomentum(_: *anyopaque) bool {
+        return true;
     }
 
     fn vTextSystem(ptr: *anyopaque) ?@import("../../text/system.zig").System {
