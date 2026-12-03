@@ -668,6 +668,7 @@ pub const Android = struct {
     // ---- The table of the backend ----
 
     const vtable: Platform.VTable = .{
+        .name = "android",
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,

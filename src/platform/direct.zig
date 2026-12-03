@@ -176,6 +176,7 @@ pub const Direct = struct {
     }
 
     const vtable: Platform.VTable = .{
+        .name = "direct",
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,

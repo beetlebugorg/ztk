@@ -212,6 +212,7 @@
    "ztk::hotkey",
    "ztk::inject",
    "ztk::limit",
+   "ztk::platform",
    "ztk::recent",
    "ztk::snapshot",
    "ztk::style",

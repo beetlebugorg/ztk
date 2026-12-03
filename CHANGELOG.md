@@ -5,6 +5,7 @@
 - **Images in the web build:** `image create photo` reads JPEG, WebP, and AVIF with the decoders of the browser, and gives the image at once, as in the native build. The page decodes the images of an app bundle before its script starts, so these load in each browser.
 - **Fixes:** the hands of the cursor sheet are hands: a pointing hand, an open hand, and a closed hand, with round fingers and a thumb. On Windows, `-cursor grab` was the pointing hand and `-cursor grabbing` the arrows of a move; now each one is its own hand, from the same art.
 - **Fixes:** `puts stderr` goes to the standard error with `--allow thread`; it went to the standard output (ztcl#1338).
+- **Changes:** `tk windowingsystem` gives the value of Tk: `win32` on Windows, `aqua` on macOS, and `x11` on Linux and BSD, and on iOS, Android, and the web. It gave `ztk` on each platform. A script of Tk that tests the value now runs its branch for the platform. The new `ztk::platform` gives the backend: `wayland`, `x11`, `windows`, `macos`, `ios`, `android`, `web`, `direct`, or `headless`.
 - **Fixes:** the web build tells the truth about the desktop of a browser. `ztk::has tray` gave 1 and `ztk::tray create` made a tray that no one saw; now a browser has no tray and no global shortcut. `ztk::has taskbar` is 1 only where the browser can show an app badge (`navigator.setAppBadge`), and `ztk::taskbar badge` sets that badge.
 
 ## v1.0.0-beta.8 (2026-12-03)

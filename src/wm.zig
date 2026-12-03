@@ -482,6 +482,25 @@ fn eq(a: []const u8, b: []const u8) bool {
 
 const tk_names = "appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem";
 
+/// The value of Tk for `tk windowingsystem` on the target of the build:
+/// win32 on Windows, aqua on macOS, and x11 elsewhere. Tk has no value for
+/// iOS, Android, or the web, and x11 is the one that a script of Tk treats
+/// as the general case (ztk#867). `ztk::platform` gives the backend.
+pub fn windowingSystem() []const u8 {
+    return switch (@import("builtin").os.tag) {
+        .windows => "win32",
+        .macos => "aqua",
+        else => "x11",
+    };
+}
+
+/// `ztk::platform`: the name of the backend of the app.
+pub fn cmdPlatform(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 1) return it.wrongArgs("ztk::platform");
+    const n = App.of(it).platform.backendName();
+    return .{ .str = if (n.len > 0) n else "headless" };
+}
+
 /// `tk scaling ?number?` and `tk windowingsystem`.
 pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
@@ -489,7 +508,7 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     const sub = try it.str(argv[1]);
     if (eq(sub, "windowingsystem")) {
         if (argv.len != 2) return it.wrongArgs("tk windowingsystem");
-        return .{ .str = "ztk" };
+        return .{ .str = windowingSystem() };
     }
     if (eq(sub, "scaling")) {
         if (argv.len == 2) return .{ .double = app.scaling };

@@ -563,6 +563,9 @@ pub const Platform = struct {
     file_dialogs: FileDialogKinds = .{},
 
     pub const VTable = struct {
+        /// The name of the backend, as `ztk::platform` gives it: wayland,
+        /// x11, windows, macos, ios, android, web, direct, or headless.
+        name: []const u8 = "",
         deinit: *const fn (ptr: *anyopaque) void,
         createWindow: *const fn (ptr: *anyopaque, opts: WindowOptions) anyerror!*Window,
         destroyWindow: *const fn (ptr: *anyopaque, w: *Window) void,
@@ -1002,6 +1005,10 @@ pub const Platform = struct {
 
     pub fn target(p: Platform, w: *Window) Target {
         return p.vtable.target(p.ptr, w);
+    }
+    /// The name of the backend (`VTable.name`).
+    pub fn backendName(p: Platform) []const u8 {
+        return p.vtable.name;
     }
     pub fn createWindow(p: Platform, opts: WindowOptions) !*Window {
         return p.vtable.createWindow(p.ptr, opts);

@@ -249,7 +249,7 @@ PAGES = [
 # sections of the sidebar. tools/check-commands.py checks that each
 # registered command has a page and that each page has the same headings.
 COMMANDS = [
-    ("All platforms", ["ztk::has", "ztk::limit", "ztk::clock", "ztk::game", "ztk::animate", "ztk::style", "ztk::class", "flex",
+    ("All platforms", ["ztk::has", "ztk::platform", "ztk::limit", "ztk::clock", "ztk::game", "ztk::animate", "ztk::style", "ztk::class", "flex",
                        "ztk::tooltip", "ztk::toast", "ztk::terminal", "ztk::dnd", "tkdnd::drop_target",
                        "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::inject", "ztk::wasm::run",
                        "ztk::wasm::widget", "ztk::wasm::item", "ztk::wasm::view"]),

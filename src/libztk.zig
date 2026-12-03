@@ -275,9 +275,6 @@ fn tkInit(sh: *Shadow) c_int {
         .{ "::tk_patchLevel", "8.6.16" },
         .{ "::tk_library", "" },
         .{ "::tk_strictMotif", "0" },
-        // `tk windowingsystem` gives x11 on Linux, as Tk does there, so
-        // a program that tests for x11, win32, or aqua takes its X11 path.
-        .{ "::ztk::priv::windowingsystem", "x11" },
     };
     for (vars) |kv| it.setVar(kv[0], .{ .str = kv[1] }) catch {};
     // ZTK_SCRIPT=FILE sources FILE at the first idle time of the loop,

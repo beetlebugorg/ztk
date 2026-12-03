@@ -284,6 +284,7 @@ pub const UIKit = struct {
     }
 
     const vtable: Platform.VTable = .{
+        .name = "ios",
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,

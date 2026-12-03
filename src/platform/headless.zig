@@ -263,6 +263,7 @@ pub const Headless = struct {
     const web = @import("builtin").cpu.arch.isWasm();
 
     const vtable: Platform.VTable = .{
+        .name = if (@import("builtin").cpu.arch.isWasm()) "web" else "headless",
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
