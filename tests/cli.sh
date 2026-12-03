@@ -16,6 +16,17 @@ check() {
 check "version" "$($cap "$ztk" --version)" "ztk 0.0.0"
 $cap "$ztk" --headless --exit-after-frames 1 --screenshot "$work/smoke.png" "$root/tests/scripts/smoke.tcl" >/dev/null 2>&1
 check "screenshot equals the golden file" "$(cmp "$work/smoke.png" "$root/tests/golden/smoke.png" && echo same)" "same"
+printf 'label .l -text hi; pack .l; update; exit 0\n' >"$work/exit.tcl"
+$cap timeout 20 "$ztk" --headless --screenshot "$work/exit.png" "$work/exit.tcl" >/dev/null 2>&1; code=$?
+check "screenshot at exit: status" "$code" "0"
+check "screenshot at exit: file" "$([ -s "$work/exit.png" ] && echo yes)" "yes"
+printf 'label .l -text hi; pack .l; after 10 {exit 3}\n' >"$work/exit3.tcl"
+$cap timeout 20 "$ztk" --headless --screenshot "$work/exit3.png" "$work/exit3.tcl" >/dev/null 2>&1; code=$?
+check "screenshot at exit in a timer: status" "$code" "3"
+check "screenshot at exit in a timer: file" "$([ -s "$work/exit3.png" ] && echo yes)" "yes"
+printf 'label .l -text hi; pack .l; update\n' >"$work/noexit.tcl"
+$cap timeout 20 "$ztk" --headless --screenshot "$work/noexit.png" "$work/noexit.tcl" >/dev/null 2>&1
+check "screenshot at exit: the same picture" "$(cmp "$work/exit.png" "$work/noexit.png" && echo same)" "same"
 out="$($cap "$ztk" --headless --exit-after-frames 5 "$root/tests/scripts/smoke.tcl" 2>&1)"
 check "five frames" "$out" "frames: 5"
 out="$(env -u WAYLAND_DISPLAY $cap "$ztk" "$root/tests/scripts/smoke.tcl" 2>&1)"

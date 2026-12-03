@@ -24,7 +24,7 @@ usage: ztk [flags] script.tcl [arguments]
   --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
   --cpu                    use the CPU renderer on Wayland
   --exit-after-frames N    exit with status 0 after N frames
-  --screenshot FILE.png    with --headless: write the last frame at the exit
+  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
   --time MS               with --headless: draw the first frame, then move the clock to MS
   --scale N                with --headless: the scale of the window
   --direct                 needs --direct-unsafe-test-device (the VT is not fully owned yet)
