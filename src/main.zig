@@ -43,7 +43,7 @@ const usage =
     \\  --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
     \\  --cpu                    use the CPU renderer on Wayland
     \\  --exit-after-frames N    exit with status 0 after N frames
-    \\  --screenshot FILE.png    with --headless: write the last frame at the exit
+    \\  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
     \\  --time MS               with --headless: draw the first frame, then move the clock to MS
     \\  --scale N                with --headless: the scale of the window
     \\  --direct                 needs --direct-unsafe-test-device (the VT is not fully owned yet)
@@ -330,6 +330,18 @@ fn hostLocal(_: ?*anyopaque, a: std.mem.Allocator) ?[]const u8 {
 var exit_out: ?*Io.Writer = null;
 var exit_err: ?*Io.Writer = null;
 
+/// The state of `--screenshot`, for `writeScreenshot` at `exit` and at
+/// the end of mainHost. Set only with `--screenshot`, after `App.init`.
+var shot_file: ?[]const u8 = null;
+var shot_app: ?*ztk.App = null;
+var shot_head: ?*ztk.headless.Headless = null;
+var shot_gpa: ?std.mem.Allocator = null;
+var shot_io: ?Io = null;
+/// True when the end of mainHost prints the `frames: N` line.
+var shot_frames = false;
+/// True after the first call of `writeScreenshot`.
+var shot_done: bool = false;
+
 fn flushOutput() void {
     if (exit_out) |o| o.flush() catch {};
 }
@@ -345,11 +357,49 @@ fn envGet(name: []const u8) ?[]const u8 {
 
 fn exitNow(code: u8) noreturn {
     ztk.observe.stop();
+    // The end of mainHost prints the frames line and writes the picture
+    // before it calls exitNow for a status. Here the draws stop first, as
+    // at the end of mainHost, so the count includes the last frame.
+    if (!shot_done) {
+        writeScreenshot();
+        if (shot_frames) if (shot_app) |app| {
+            if (exit_err) |e| e.print("frames: {d}\n", .{app.frames}) catch {};
+        };
+    }
     if (exit_out) |o| o.flush() catch {};
     if (exit_err) |e| e.flush() catch {};
     // `exit` skips the defers of main, so the console goes back here.
     ztk.console.restoreNow();
     std.process.exit(code);
+}
+
+/// Writes the last frame to the file of `--screenshot`. `exitNow` and the
+/// end of mainHost call it. The first call writes, and the later calls
+/// return.
+fn writeScreenshot() void {
+    if (shot_done) return;
+    shot_done = true;
+    const file = shot_file orelse return;
+    const app = shot_app orelse return;
+    const h = shot_head orelse return;
+    const gpa = shot_gpa orelse return;
+    const io = shot_io orelse return;
+    app.render.flush();
+    // The render thread draws the held frame of an animation again into
+    // the image of the window. The screenshot reads that image, so the
+    // draws stop first. At the end of mainHost, this is a second call.
+    app.stopRenders();
+    const win = app.window orelse return;
+    const img = (h.composite(gpa, win) catch |e| return shotError(e)) orelse return;
+    defer gpa.free(img.pixels);
+    const bytes = ztk.png.encode(gpa, img) catch |e| return shotError(e);
+    defer gpa.free(bytes);
+    Io.Dir.cwd().writeFile(io, .{ .sub_path = file, .data = bytes }) catch |e| return shotError(e);
+}
+
+/// Prints an error of `writeScreenshot` and returns.
+fn shotError(e: anyerror) void {
+    if (exit_err) |err| err.print("ztk: --screenshot: {s}\n", .{@errorName(e)}) catch {};
 }
 
 /// On iOS, the start code of Zig 0.17 cannot make the `Threaded` Io of
@@ -920,6 +970,14 @@ fn mainHost(init: std.process.Init) !void {
     // The folder of the script is the root of `ztk::style load`.
     const style_root = if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
     const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
+    if (screenshot) |file| {
+        shot_file = file;
+        shot_app = app;
+        shot_head = head;
+        shot_gpa = init.gpa;
+        shot_io = io;
+        shot_frames = own_app == null and !shell_mode and !mcp_window;
+    }
     loadEmojiFont(io, app, init.environ_map.get("ZTK_EMOJI_FONT"));
     // On Linux with a window, a family name of a script selects an
     // installed font. The headless backend keeps the built-in faces, so
@@ -1033,16 +1091,7 @@ fn mainHost(init: std.process.Init) !void {
         err.print("draw: count {d}, replaced {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ rt.draw_count, rt.replaced.load(.monotonic), pc(ds, 50), pc(ds, 99), pc(ds, 100) }) catch {};
         if (direct_be) |dbe| err.print("output: {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
     }
-    if (screenshot) |file| {
-        if (head) |h| {
-            if (app.window) |win| if (try h.composite(init.gpa, win)) |img| {
-                defer init.gpa.free(img.pixels);
-                const bytes = try ztk.png.encode(init.gpa, img);
-                defer init.gpa.free(bytes);
-                try Io.Dir.cwd().writeFile(io, .{ .sub_path = file, .data = bytes });
-            };
-        }
-    }
+    writeScreenshot();
     out.flush() catch {};
     err.flush() catch {};
     if (status != 0) exitNow(status);

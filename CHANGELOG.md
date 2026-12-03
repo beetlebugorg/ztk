@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixes:** `ztk --headless --screenshot FILE` writes the last frame also when the script calls `exit`.
 ## v1.0.0-beta.9 (2026-12-04)
 
 - **Fixes:** `ztk` with no script stopped with SIGILL in a ReleaseSafe build on glibc 2.42 and later. The shell set raw mode with `tcgetattr` of glibc, which wrote 16 bytes past the termios of Zig; ztcl now uses the ioctls of Linux (ztcl#1411). `tests/shell-pty.sh` starts the shell on a pseudo terminal.

@@ -40,7 +40,7 @@ ztk [flags] script.tcl [arguments]
   --headless               use the headless backend and the CPU renderer
   --cpu                    use the CPU renderer on Wayland (a shared-memory buffer)
   --exit-after-frames N    exit with status 0 after N frames
-  --screenshot FILE.png    with --headless: write the last frame at the exit
+  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
   --scale N                with --headless: the scale of the window
   --dark                   the dark color scheme
   --version
