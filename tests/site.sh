@@ -3,7 +3,7 @@
 # Checks the live demos of the docs site in a headless browser. It builds
 # the site with the web build, opens the landing page, and makes each
 # card go live. Each card must run its script, and its first frame must
-# equal its poster (the screenshot in docs/site/shots, scale 2): at most 2
+# equal its poster (the picture in assets/shots of the built site, scale 2): at most 2
 # levels in each channel, in all but 0.5 % of the pixels. The poster of
 # the card desk-spreadsheet (the row "On the desktop") is the shot
 # spreadsheet. The demo card gets a click on Count and typed text, the
@@ -78,7 +78,7 @@ for scheme in light dark; do
     ZTK_BROWSER_VIEWPORT=1400x3000x1 ZTK_BROWSER_TIMEOUT_MS=170000 timeout 180 node "$root/tests/browser.mjs" "$browser" "$work/profile-$scheme" \
         "http://127.0.0.1:$port/index.html?livetest&livescale=2" --use-angle=swiftshader --enable-unsafe-swiftshader $flag \
         > "$work/$scheme.json"
-    "$py" - "$work/$scheme.json" "$root/docs/site/shots" "$scheme" <<'PY' || failed_test "posters-$scheme"
+    "$py" - "$work/$scheme.json" "$work/site/assets/shots" "$scheme" <<'PY' || failed_test "posters-$scheme"
 import json, os, sys, base64, io
 from PIL import Image, ImageChops
 r = json.load(open(sys.argv[1]))
@@ -140,7 +140,7 @@ for scheme in light dark; do
             ZTK_BROWSER_VIEWPORT="$(echo "$win" | tr , x)x$dpr" ZTK_BROWSER_TIMEOUT_MS=290000 timeout 300 node "$root/tests/browser.mjs" "$browser" "$work/profile-$scheme-$win-$dpr" "http://127.0.0.1:$port/aspect.html" \
                 --use-angle=swiftshader --enable-unsafe-swiftshader --window-size="$win" $flag \
                 > "$work/size.json"
-            "$py" - "$work/size.json" "$root/docs/site/shots" "$scheme" "$win" "$dpr" <<'PY' || failed_test "size-$scheme-$(echo "$win" | tr , x)-$dpr"
+            "$py" - "$work/size.json" "$work/site/assets/shots" "$scheme" "$win" "$dpr" <<'PY' || failed_test "size-$scheme-$(echo "$win" | tr , x)-$dpr"
 import json, sys, base64, io
 from PIL import Image
 r = json.load(open(sys.argv[1]))
