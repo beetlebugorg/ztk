@@ -269,6 +269,27 @@ test "windows: setCursor loads the shape of the system" {
     try t.expectEqual(w32.LoadCursorW(null, w32.IDC_SIZEWE), o.b.cursorHandle(o.w));
 }
 
+test "windows: grab and grabbing are hands of ztk, apart from pointer and the arrow" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    o.b.platform().setCursor(o.w, .grab);
+    const grab = o.b.cursorHandle(o.w) orelse return error.NoCursor;
+    o.b.platform().setCursor(o.w, .grabbing);
+    const grabbing = o.b.cursorHandle(o.w) orelse return error.NoCursor;
+    const others = [_]usize{ w32.IDC_HAND, w32.IDC_ARROW, w32.IDC_SIZEALL };
+    for (others) |id| {
+        try t.expect(w32.LoadCursorW(null, id) != grab);
+        try t.expect(w32.LoadCursorW(null, id) != grabbing);
+    }
+    try t.expect(grab != grabbing);
+    // The second use gives the cursor made at the first.
+    o.b.platform().setCursor(o.w, .grab);
+    try t.expectEqual(grab, o.b.cursorHandle(o.w).?);
+}
+
 test "windows: the clipboard of the system round-trips text with CRLF line ends" {
     if (!enabled()) return;
     // The test changes the clipboard of the machine, so it has its own

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-2 -2 40 40">
+<!-- The grab cursor of ztk (ztk#862), our own art. An open hand with the fingers apart. The hot spot is the middle of the palm, at 18 20. Three layers: a light edge, the dark outline, and the white fill, then the thin lines between fingers. tools/sheets.tcl shows it on the cursor sheet, and src/platform/wincursor.zig makes the cursors of Windows from it. SPDX-License-Identifier: BSD-2-Clause -->
+<g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.5 18 L8.5 8" stroke-width="9.9"/>
+<path d="M15.5 17 L14.8 4.5" stroke-width="10.1"/>
+<path d="M19.8 17 L21 5.5" stroke-width="9.9"/>
+<path d="M23.8 19 L26.8 10.5" stroke-width="9.5"/>
+<path d="M9.5 26 L3.5 18.5" stroke-width="10.1"/>
+<path d="M7.25 21.5 Q7.5 19 17.25 18.5 Q27 18 27.75 22 Q28.5 26 27 29.25 Q25.5 32.5 22.75 33.5 Q20 34.5 17 34 Q14 33.5 11.5 31.5 Q9 29.5 8 26.75 Q7 24 7.25 21.5 Z" fill="#fff" stroke-width="5.5"/>
+</g>
+<g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.5 18 L8.5 8" stroke-width="7.4"/>
+<path d="M15.5 17 L14.8 4.5" stroke-width="7.6"/>
+<path d="M19.8 17 L21 5.5" stroke-width="7.4"/>
+<path d="M23.8 19 L26.8 10.5" stroke-width="7"/>
+<path d="M9.5 26 L3.5 18.5" stroke-width="7.6"/>
+<path d="M7.25 21.5 Q7.5 19 17.25 18.5 Q27 18 27.75 22 Q28.5 26 27 29.25 Q25.5 32.5 22.75 33.5 Q20 34.5 17 34 Q14 33.5 11.5 31.5 Q9 29.5 8 26.75 Q7 24 7.25 21.5 Z" fill="#000" stroke-width="3"/>
+</g>
+<g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.5 18 L8.5 8" stroke-width="4.4"/>
+<path d="M15.5 17 L14.8 4.5" stroke-width="4.6"/>
+<path d="M19.8 17 L21 5.5" stroke-width="4.4"/>
+<path d="M23.8 19 L26.8 10.5" stroke-width="4"/>
+<path d="M9.5 26 L3.5 18.5" stroke-width="4.6"/>
+<path d="M7.25 21.5 Q7.5 19 17.25 18.5 Q27 18 27.75 22 Q28.5 26 27 29.25 Q25.5 32.5 22.75 33.5 Q20 34.5 17 34 Q14 33.5 11.5 31.5 Q9 29.5 8 26.75 Q7 24 7.25 21.5 Z" fill="#fff" stroke-width="0.5"/>
+</g>
+</svg>

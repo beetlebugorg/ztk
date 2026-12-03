@@ -45,6 +45,7 @@ const Cursor = plat.Cursor;
 const tsf = @import("tsf.zig");
 const winmenu = @import("winmenu.zig");
 const wintray = @import("wintray.zig");
+const wincursor = @import("wincursor.zig");
 const winicon = @import("winicon.zig");
 const dwrite = @import("dwrite.zig");
 const windrop = @import("windrop.zig");
@@ -147,6 +148,8 @@ pub const Win32 = struct {
     menu_handler: ?plat.MenuHandler = null,
     /// The icons in the notification area.
     trays: wintray.Trays,
+    /// The hands that Windows lacks, made from the art of ztk.
+    hands: wincursor.Cache = .{},
     /// The photos of `wm iconphoto -default`, copied, for each window made
     /// after it.
     default_icons: []plat.TrayIcon = &.{},
@@ -192,6 +195,8 @@ pub const Win32 = struct {
         b.hotkeys.deinit(b.gpa);
         while (b.windows.items.len > 0) destroy(b, b.windows.items[b.windows.items.len - 1].win);
         b.windows.deinit(b.gpa);
+        // A cursor goes after the windows that show it.
+        b.hands.deinit(b.gpa);
         b.queue.deinit(b.gpa);
         b.menus.deinit();
         if (b.tsf) |*m| m.deinit();
@@ -474,14 +479,21 @@ pub const Win32 = struct {
     }
 
     fn vSetCursor(ptr: *anyopaque, w: *Window, shape: Cursor) void {
-        const rec = self(ptr).recOf(w) orelse return;
-        rec.cursor = w32.LoadCursorW(null, cursorId(shape));
+        const b = self(ptr);
+        const rec = b.recOf(w) orelse return;
+        const hand: ?wincursor.Hand = switch (shape) {
+            .grab => .grab,
+            .grabbing => .grabbing,
+            else => null,
+        };
+        rec.cursor = if (hand) |h| b.hands.get(b.gpa, h, wincursor.sizeFor(rec.win.scale)) orelse w32.LoadCursorW(null, cursorId(shape)) else w32.LoadCursorW(null, cursorId(shape));
         // The shape shows now when the pointer is over the window, and at the next WM_SETCURSOR otherwise.
         if (rec.tracking) _ = w32.SetCursor(rec.cursor);
     }
 
-    /// The cursor of the system for a shape. Windows has no closed hand,
-    /// so `grabbing` is the four arrows of a move.
+    /// The cursor of the system for a shape. Windows has no open and no
+    /// closed hand: `grab` and `grabbing` come from wincursor.zig, and
+    /// these two are their fallback when Windows refuses those.
     fn cursorId(shape: Cursor) usize {
         return switch (shape) {
             .default => w32.IDC_ARROW,

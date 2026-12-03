@@ -63,7 +63,7 @@ The entry and the text widget copy, cut, and paste with Control-C, Control-X, an
 | The two side buttons | Buttons 8 and 9. |
 | The wheel, in both directions | The wheel events of Tk. |
 
-The pointer shows the cursor of each widget, from `-cursor` or the style `cursor`.
+The pointer shows the cursor of each widget, from `-cursor` or the style `cursor`. Windows has a pointing hand and no other hand, so `grab` (an open hand) and `grabbing` (a closed hand) are cursors of ztk, drawn from the art of the [cursor sheet](../../sheets/cursors.md) at the size of the screen: 32 pixels at 100 %, 48 at 150 %, and 64 at 200 %.
 
 ## The keyboard focus
 
