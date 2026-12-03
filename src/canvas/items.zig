@@ -96,10 +96,10 @@ const shape_common = [_]Opt{
 };
 
 const rect_opts = shape_common ++ [_]Opt{
-    o("-fill", "", .fill),              o("-offset", "0,0", .ignore),
-    o("-outline", "black", .outline), o("-outlineoffset", "0,0", .ignore),
-    o("-outlinestipple", "", .ignore),  o("-state", "", .state),
-    o("-stipple", "", .ignore),         o("-tags", "", .tags),
+    o("-fill", "", .fill),             o("-offset", "0,0", .ignore),
+    o("-outline", "black", .outline),  o("-outlineoffset", "0,0", .ignore),
+    o("-outlinestipple", "", .ignore), o("-state", "", .state),
+    o("-stipple", "", .ignore),        o("-tags", "", .tags),
     o("-width", "1.0", .width),
 };
 
@@ -113,7 +113,7 @@ const arc_opts = shape_common ++ [_]Opt{
 };
 
 const polygon_opts = shape_common ++ [_]Opt{
-    o("-fill", "black", .fill),        o("-joinstyle", "round", .join),
+    o("-fill", "black", .fill),          o("-joinstyle", "round", .join),
     o("-offset", "0,0", .ignore),        o("-outline", "", .outline),
     o("-outlineoffset", "0,0", .ignore), o("-outlinestipple", "", .ignore),
     o("-smooth", "0", .smooth),          o("-splinesteps", "12", .spline_steps),
@@ -139,7 +139,7 @@ const text_opts = [_]Opt{
     o("-activefill", "", .active_fill),     o("-activestipple", "", .ignore),
     o("-anchor", "center", .anchor),        o("-angle", "0.0", .angle),
     o("-disabledfill", "", .disabled_fill), o("-disabledstipple", "", .ignore),
-    o("-fill", "black", .fill),           o("-font", "TkDefaultFont", .font),
+    o("-fill", "black", .fill),             o("-font", "TkDefaultFont", .font),
     o("-justify", "left", .justify),        o("-offset", "0,0", .ignore),
     o("-state", "", .state),                o("-stipple", "", .ignore),
     o("-tags", "", .tags),                  o("-text", "", .text),
