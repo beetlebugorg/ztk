@@ -7,6 +7,8 @@
 //!                                    target with a runtime of another version
 //!                                    in the cache, and no other version
 //!   ztk runtime remove TARGET...     remove runtimes from the cache
+//!   ztk runtime prune                remove the runtimes of the other
+//!                                    versions of ztk from the cache
 //!   ztk runtime path TARGET          the file of the runtime of TARGET
 //!
 //! `all` names each target for `install` and `remove`. Only `install` and
@@ -27,6 +29,7 @@ pub const usage =
     \\       ztk runtime install [--yes] TARGET...|all
     \\       ztk runtime update [--yes]
     \\       ztk runtime remove TARGET...|all
+    \\       ztk runtime prune
     \\       ztk runtime path TARGET
     \\
     \\The runtime of a target is the program of ztk that `ztk bundle --target`,
@@ -35,6 +38,9 @@ pub const usage =
     \\release and the SHA-256 of the file, and keeps it in the cache of the user.
     \\`install` and `update` ask no question, so --yes has no effect for them:
     \\they accept it for scripts that give it to each command of ztk.
+    \\An upgrade of ztk keeps the runtimes of the old version: `list` shows
+    \\them as outdated, `update` gets the runtimes of this version in their
+    \\place, and `prune` removes them.
     \\
     \\Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
     \\         x86_64-windows aarch64-ios aarch64-ios-simulator
@@ -63,6 +69,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     if (std.mem.eql(u8, sub, "install") and rest.len > 0) return install(io, a, env, rest, out, err);
     if (std.mem.eql(u8, sub, "update") and rest.len == 0) return update(io, a, env, out, err);
     if (std.mem.eql(u8, sub, "remove") and rest.len > 0) return remove(io, a, env, rest, out, err);
+    if (std.mem.eql(u8, sub, "prune") and rest.len == 0) return prune(io, a, env, out, err);
     if (std.mem.eql(u8, sub, "path") and rest.len == 1) return path(io, a, env, rest[0], out, err);
     try err.print("ztk runtime: bad command \"{s}\"\n", .{sub});
     try err.writeAll(usage);
@@ -113,17 +120,27 @@ fn whereOf(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, t:
 
 fn list(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, out: *Io.Writer) !u8 {
     try out.print("The runtimes of ztk {s}:\n", .{runtimes.version});
+    var others: usize = 0;
     for (runtimes.targets) |t| {
         const w, const p = try whereOf(io, a, env, t);
+        // A runtime of another version of ztk, which an upgrade keeps.
+        const other = if (w == .missing) try runtimes.otherVersion(io, a, env, t) else null;
         const what = switch (w) {
             .shipped => "next to ztk",
             .this_program => "this program",
             .cache => "in the cache",
-            .missing => "missing",
+            .missing => if (other) |o| (if (o.older) "outdated" else "newer") else "missing",
         };
         try out.print("  {s:<24} {s:<14} {s:<13}", .{ t.name, t.kind, what });
-        if (w != .missing) try out.print(" {s}", .{p});
+        if (other) |o| {
+            others += 1;
+            try out.print(" ztk {s}: {s}", .{ o.version, o.path });
+        } else if (w != .missing) try out.print(" {s}", .{p});
         try out.writeAll("\n");
+    }
+    if (others > 0) {
+        const are = if (others == 1) "runtime is" else "runtimes are";
+        try out.print("{d} {s} of another version of ztk. `ztk runtime update` gets the runtimes of ztk {s} in their place, and `ztk runtime prune` removes the old files.\n", .{ others, are, runtimes.version });
     }
     if (runtimes.publicKey() == null) try out.writeAll("This build of ztk has no key for the signature of the runtimes, so it downloads none.\n");
     try out.flush();
@@ -237,6 +254,33 @@ fn update(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, out
     return 0;
 }
 
+/// Removes the folder of each other version of ztk from the cache.
+fn prune(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, out: *Io.Writer, err: *Io.Writer) !u8 {
+    const base = runtimes.cacheBase(a, env) catch {
+        try err.writeAll("ztk runtime: no folder for the cache of the user\n");
+        return 1;
+    };
+    var olds: std.ArrayList([]const u8) = .empty;
+    if (Io.Dir.cwd().openDir(io, base, .{ .iterate = true })) |d| {
+        var dir = d;
+        defer dir.close(io);
+        var it = dir.iterate();
+        while (try it.next(io)) |v| {
+            if (v.kind == .directory and !std.mem.eql(u8, v.name, runtimes.version)) try olds.append(a, try a.dupe(u8, v.name));
+        }
+    } else |_| {}
+    if (olds.items.len == 0) try out.print("The cache has no runtime of another version of ztk.\n", .{});
+    for (olds.items) |v| {
+        Io.Dir.cwd().deleteTree(io, try std.fs.path.join(a, &.{ base, v })) catch |e| {
+            try err.print("ztk runtime: cannot remove the runtimes of ztk {s}: {s}\n", .{ v, @errorName(e) });
+            return 1;
+        };
+        try out.print("removed the runtimes of ztk {s}\n", .{v});
+    }
+    try out.flush();
+    return 0;
+}
+
 fn path(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, name: []const u8, out: *Io.Writer, err: *Io.Writer) !u8 {
     const t = runtimes.find(name) orelse {
         try err.print("ztk runtime: no target \"{s}\": `ztk runtime list` has each one\n", .{name});
@@ -250,4 +294,41 @@ fn path(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, name:
     try out.print("{s}\n", .{p});
     try out.flush();
     return 0;
+}
+
+test "runtimecmd: list shows the runtimes of another version, and prune removes them" {
+    const t = std.testing;
+    const io = t.io;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const home = try tmp.dir.realPathFileAlloc(io, ".", a);
+    var env: std.process.Environ.Map = .init(a);
+    try env.put("HOME", home);
+    try env.put("XDG_CACHE_HOME", home);
+    const base = try runtimes.cacheBase(a, &env);
+    // The runtimes of an old ztk and of a newer one, as an upgrade and a
+    // downgrade leave them.
+    for ([_][2][]const u8{ .{ "0.0.1", "aarch64-ios" }, .{ "0.0.1", "x86_64-windows" }, .{ "99.0.0", "aarch64-linux-android" } }) |v| {
+        const t2 = runtimes.find(v[1]).?;
+        const dir = try std.fs.path.join(a, &.{ base, v[0], t2.name });
+        try Io.Dir.cwd().createDirPath(io, dir);
+        try Io.Dir.cwd().writeFile(io, .{ .sub_path = try std.fs.path.join(a, &.{ dir, t2.file }), .data = "x" });
+    }
+    var buf: [4096]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    _ = try list(io, a, &env, &w);
+    const text = w.buffered();
+    try t.expect(std.mem.indexOf(u8, text, "outdated      ztk 0.0.1: ") != null);
+    try t.expect(std.mem.indexOf(u8, text, "newer         ztk 99.0.0: ") != null);
+    try t.expect(std.mem.indexOf(u8, text, "3 runtimes are of another version of ztk. `ztk runtime update` gets the runtimes of ztk ") != null);
+    var buf2: [512]u8 = undefined;
+    var w2: Io.Writer = .fixed(&buf2);
+    try t.expectEqual(@as(u8, 0), try prune(io, a, &env, &w2, &w2));
+    try t.expect(std.mem.indexOf(u8, w2.buffered(), "removed the runtimes of ztk 0.0.1\n") != null);
+    try t.expect(runtimes.otherVersion(io, a, &env, runtimes.find("aarch64-ios").?) catch null == null);
+    try t.expect(runtimes.newer("1.10.0", "1.9.0"));
+    try t.expect(!runtimes.newer("1.0.0-beta.2", "1.0.0"));
 }

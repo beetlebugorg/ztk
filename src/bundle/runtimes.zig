@@ -104,6 +104,41 @@ pub fn cachedPath(a: std.mem.Allocator, env: *const std.process.Environ.Map, t: 
     return std.fs.path.join(a, &.{ try cacheDir(a, env), t.name, t.file });
 }
 
+/// A runtime of a target in the folder of another version of ztk in the
+/// cache. An upgrade of ztk keeps the folders of the old version, so
+/// `ztk runtime list` shows them and offers the update (ztk#823).
+pub const Other = struct {
+    version: []const u8,
+    path: []const u8,
+    /// The version is older than this program.
+    older: bool,
+};
+
+/// The runtime of `t` of the newest other version in the cache, or null.
+pub fn otherVersion(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, t: Target) !?Other {
+    const base = cacheBase(a, env) catch return null;
+    var dir = Io.Dir.cwd().openDir(io, base, .{ .iterate = true }) catch return null;
+    defer dir.close(io);
+    var best: ?Other = null;
+    var it = dir.iterate();
+    while (try it.next(io)) |v| {
+        if (v.kind != .directory or std.mem.eql(u8, v.name, version)) continue;
+        const p = try std.fs.path.join(a, &.{ base, v.name, t.name, t.file });
+        if (!exists(io, p)) continue;
+        if (best) |b| if (!newer(v.name, b.version)) continue;
+        best = .{ .version = try a.dupe(u8, v.name), .path = p, .older = newer(version, v.name) };
+    }
+    return best;
+}
+
+/// True when version `x` is newer than `y`: by semantic version, or by
+/// the text for a name that is not one.
+pub fn newer(x: []const u8, y: []const u8) bool {
+    const sx = std.SemanticVersion.parse(std.mem.trimStart(u8, x, "v")) catch return std.mem.order(u8, x, y) == .gt;
+    const sy = std.SemanticVersion.parse(std.mem.trimStart(u8, y, "v")) catch return std.mem.order(u8, x, y) == .gt;
+    return sx.order(sy) == .gt;
+}
+
 /// True when the file at `path` exists.
 pub fn exists(io: Io, path: []const u8) bool {
     Io.Dir.cwd().access(io, path, .{}) catch return false;
@@ -228,13 +263,19 @@ pub fn obtain(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     const dest = cachedPath(a, env, t) catch return null;
     if (exists(io, dest)) return dest;
     if (publicKey() == null) return null;
+    const other = otherVersion(io, a, env, t) catch null;
     if (consent == .ask) {
         const tty = Io.File.stdin().isTty(io) catch false;
         if (!tty) {
-            err.print("ztk: no runtime of {s} on this computer. Run `ztk runtime install {s}`, or give --yes or ZTK_RUNTIME_DOWNLOAD=1 to download it.\n", .{ name, name }) catch {};
+            if (other) |o| {
+                err.print("ztk: the runtime of {s} on this computer is for ztk {s}, and this is ztk {s}. Run `ztk runtime update`, or give --yes or ZTK_RUNTIME_DOWNLOAD=1 to download it.\n", .{ name, o.version, version }) catch {};
+            } else {
+                err.print("ztk: no runtime of {s} on this computer. Run `ztk runtime install {s}`, or give --yes or ZTK_RUNTIME_DOWNLOAD=1 to download it.\n", .{ name, name }) catch {};
+            }
             return null;
         }
         // The question comes before any request to the network.
+        if (other) |o| err.print("ztk: the runtime of {s} on this computer is for ztk {s}.\n", .{ name, o.version }) catch {};
         if (!ask(io, name, err)) return null;
     }
     const m = fetchManifest(io, a, env) catch |e| {

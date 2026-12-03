@@ -24,6 +24,7 @@ ztk runtime list                           # each target, and where its runtime 
 ztk runtime install aarch64-ios-simulator  # download one or more runtimes, or `all`
 ztk runtime update                         # after an upgrade of ztk: the runtimes of the new version
 ztk runtime remove aarch64-ios-simulator   # one or more, or `all`
+ztk runtime prune                          # remove the runtimes of the other versions of ztk
 ztk runtime path aarch64-ios-simulator     # the file of a runtime
 ```
 
@@ -40,9 +41,19 @@ The runtimes of ztk 1.0.0-beta.5:
 - **next to ztk:** a runtime in `lib/ztk/runtime/TARGET/` next to the folder of `ztk`, as `zig build runtimes` makes it.
 - **this program:** the target of your computer.
 - **in the cache:** a runtime that `ztk runtime install` downloaded.
+- **outdated:** the cache has a runtime of the target for an older ztk, and none for this one. The line gives its version and its file.
+- **newer:** the same, for a newer ztk.
 - **missing:** no runtime of the target is on the computer.
 
-`update` installs the runtimes of the version of the `ztk` that runs it, for each target with a runtime of another version in the cache, then removes the runtimes of the other versions. Run it after an upgrade of ztk. `remove` removes runtimes from the cache only. `install` and `update` ask no question, and they accept `--yes` before or after the targets, so a script can give `--yes` to each command of ztk.
+An upgrade of ztk keeps the runtimes of the old version in their folder. After an upgrade, `list` shows them as outdated, with one line at the end:
+
+```
+2 runtimes are of another version of ztk. `ztk runtime update` gets the runtimes of ztk 1.0.0-beta.8 in their place, and `ztk runtime prune` removes the old files.
+```
+
+`ztk bundle`, `ztk --ios`, and `ztk --android` say the same when a target has only a runtime of another version: they name its version and offer `ztk runtime update`.
+
+`update` installs the runtimes of the version of the `ztk` that runs it, for each target with a runtime of another version in the cache, then removes the runtimes of the other versions, only after each new runtime is in place. Run it after an upgrade of ztk. `prune` removes the runtimes of the other versions with no download. `remove` removes runtimes from the cache only. `install` and `update` ask no question, and they accept `--yes` before or after the targets, so a script can give `--yes` to each command of ztk.
 
 ## Where they go
 

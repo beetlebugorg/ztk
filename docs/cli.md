@@ -12,7 +12,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk [flags] app.wasm                                a WebAssembly app with the interface tk
        ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
-       ztk runtime list|install|update|remove|path         the runtimes of ztk bundle (ztk runtime --help)
+       ztk runtime list|install|update|remove|prune|path   the runtimes of ztk bundle (ztk runtime --help)
        ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
        ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
        ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
@@ -119,6 +119,7 @@ usage: ztk runtime list
        ztk runtime install [--yes] TARGET...|all
        ztk runtime update [--yes]
        ztk runtime remove TARGET...|all
+       ztk runtime prune
        ztk runtime path TARGET
 
 The runtime of a target is the program of ztk that `ztk bundle --target`,
@@ -127,6 +128,9 @@ the release of this version of ztk on GitHub, checks the signature of the
 release and the SHA-256 of the file, and keeps it in the cache of the user.
 `install` and `update` ask no question, so --yes has no effect for them:
 they accept it for scripts that give it to each command of ztk.
+An upgrade of ztk keeps the runtimes of the old version: `list` shows
+them as outdated, `update` gets the runtimes of this version in their
+place, and `prune` removes them.
 
 Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
          x86_64-windows aarch64-ios aarch64-ios-simulator
