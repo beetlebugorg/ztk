@@ -167,6 +167,10 @@ const view = async (dev, landscape) => {
 const viewChecks = async (tag, g) => {
   const vw = await value("innerWidth"), vh = await value("innerHeight");
   check((await value("document.documentElement.scrollWidth")) <= vw, `${tag}: no horizontal scroll (page width ${await value("document.documentElement.scrollWidth")}, viewport ${vw})`);
+  // A phone browser makes the layout viewport wider than the screen when
+  // the page is wider, so the check above holds then too (ztk#722).
+  const sw = await value("screen.width");
+  check(vw === sw, `${tag}: the page is no wider than the screen (layout viewport ${vw}, screen ${sw})`);
   await value(`${fig}.querySelector(".ld-view").scrollIntoView({ block: "center", behavior: "instant" })`);
   await wait(400);
   const v = await value(rect(`${fig}.querySelector(".ld-view")`));
