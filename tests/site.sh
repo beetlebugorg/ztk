@@ -66,6 +66,10 @@ port=$("$py" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); prin
 server=$!
 trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
 sleep 1
+# The left rail on the pages of the reference: its group stays open, the
+# current command is marked and in view, and the open groups stay open
+# from page to page (ztk#815).
+timeout 120 node "$root/tests/site-rail.mjs" "$browser" "$work/profile-rail" "http://127.0.0.1:$port/" || failed_test rail
 for scheme in light dark; do
     flag=""
     [ "$scheme" = dark ] && flag="--force-dark-mode --blink-settings=preferredColorScheme=0"

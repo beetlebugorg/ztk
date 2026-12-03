@@ -988,12 +988,34 @@ class Build:
                 continue
             css = "item step" if game else "item"
             out.append(f'<a class="{css}" href="{rel(page, other)}"{current}>{html.escape(label)}</a>')
+            if other == "reference/":
+                # Each command of the reference, so that the rail keeps its
+                # place on a reference page: the command of the page (or of
+                # its subcommand) is the current entry (ztk#815).
+                for title, top in getattr(self, "ref_tops", []):
+                    mark = ' aria-current="page"' if top == page else ' aria-current="true"' if page.startswith(top) else ""
+                    out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
         if group in FOLDED or "/" in (group or ""):
             out.append("</details>")
         out.append("<h2>Source</h2>")
         out.append(f'<a class="item" href="{REPO}">GitHub</a>')
         out.append(f'<a class="item" href="{REPO}/releases">Releases</a>')
         return "\n".join(out)
+
+    def ref_pager(self, page):
+        """The previous and the next page of the reference, in the order
+        of the rail (each command, then its subcommands), and the index."""
+        seq = self.ref_seq
+        i = next(n for n, (other, _) in enumerate(seq) if other == page)
+        out = []
+        if i > 0:
+            other, label = seq[i - 1]
+            out.append(f'<a class="prev" href="{rel(page, other)}"><span>Previous</span>{html.escape(label)}</a>')
+        if i + 1 < len(seq):
+            other, label = seq[i + 1]
+            out.append(f'<a class="next" href="{rel(page, other)}"><span>Next</span>{html.escape(label)}</a>')
+        out.append(f'<a class="up" href="{rel(page, "reference/")}"><span>Index</span>All commands</a>')
+        return f'<nav class="pager" aria-label="Pages">{"".join(out)}</nav>'
 
     @staticmethod
     def pager(page):
@@ -1029,16 +1051,29 @@ class Build:
 <link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{root}assets/site.css"><link rel="stylesheet" href="{root}assets/reference.css">{script}{meta.get("head", "")}</head>
 <body><a class="skip" href="#content">Skip to the content</a>
-<header class="top"><div class="wrap"><details class="bb-switch"><summary aria-label="beetlebug projects"><svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg><span>beetlebug</span><span class="bb-caret">▾</span></summary><div class="bb-menu" role="menu"><a class="bb-home" href="https://beetlebug.org/"><span class="bb-glyph"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg></span><span class="bb-name">beetlebug.org</span><small>All projects and builds</small></a><p>Toolkit</p><a href="https://beetlebug.org/ztcl/"><span class="bb-glyph">tcl</span><span class="bb-name">ztcl</span><small>Tcl in Zig</small></a><a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a><p>Desktop</p><a href="https://beetlebug.org/boxedin/"><span class="bb-glyph">bx</span><span class="bb-name">BoxedIn</span><small>Tiling for macOS</small></a><p>Printing</p><a href="https://zslice.beetlebug.org/docs.html"><span class="bb-glyph">zs</span><span class="bb-name">zslice</span><small>FDM slicer in Zig</small></a><a href="https://beetlebug.org/printdeck/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck</span><small>Klipper touch deck</small></a><a href="https://printdeck.beetlebug.org/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck cloud</span><small>Prints from anywhere</small></a><p>Marine</p><a href="https://beetlebug.org/lookout-marine/"><span class="bb-glyph">lm</span><span class="bb-name">lookout marine</span><small>ENC chartplotter</small></a></div></details><span class="bb-sep">/</span><a class="logo" href="{root}"><span class="glyph" aria-hidden="true">tk</span>ztk</a><nav class="sites" aria-label="Sites"><a href="https://beetlebug.org/ztcl/">ztcl</a><a href="{root}" aria-current="true">ztk</a></nav>
-<nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}reference/">Command reference</a><a href="{root}toys/">Games</a><a href="{REPO}">GitHub</a><a href="https://beetlebug.org/hangar-floor/">Hangar Floor</a></nav><button type="button" class="theme-toggle" aria-label="Color theme"></button><script>var ttI=["auto","light","dark"].indexOf(document.documentElement.dataset.theme||"auto");document.currentScript.previousElementSibling.innerHTML='<span class="tt-icon" aria-hidden="true">'+"\u25D0\u25CB\u25CF"[ttI]+'</span><span class="tt-text">'+["Auto","Light","Dark"][ttI]+'</span>'</script></div></header>
+<header class="top docs-top"><div class="wrap"><details class="bb-switch"><summary aria-label="beetlebug projects"><svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg><span>beetlebug</span><span class="bb-caret">▾</span></summary><div class="bb-menu" role="menu"><a class="bb-home" href="https://beetlebug.org/"><span class="bb-glyph"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg></span><span class="bb-name">beetlebug.org</span><small>All projects and builds</small></a><p>Toolkit</p><a href="https://beetlebug.org/ztcl/"><span class="bb-glyph">tcl</span><span class="bb-name">ztcl</span><small>Tcl in Zig</small></a><a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a><a href="https://beetlebug.org/flight-manual/"><span class="bb-glyph">fm</span><span class="bb-name">Flight Manual</span><small>Docs sites in ztcl</small></a><a href="https://beetlebug.org/hangar-floor/"><span class="bb-glyph">hf</span><span class="bb-name">Hangar Floor</span><small>Projects run by AI</small></a><p>Desktop</p><a href="https://beetlebug.org/boxedin/"><span class="bb-glyph">bx</span><span class="bb-name">BoxedIn</span><small>Tiling for macOS</small></a><p>Printing</p><a href="https://zslice.beetlebug.org/docs.html"><span class="bb-glyph">zs</span><span class="bb-name">zslice</span><small>FDM slicer in Zig</small></a><a href="https://beetlebug.org/printdeck/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck</span><small>Klipper touch deck</small></a><a href="https://printdeck.beetlebug.org/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck cloud</span><small>Prints from anywhere</small></a><p>Marine</p><a href="https://beetlebug.org/lookout-marine/"><span class="bb-glyph">lm</span><span class="bb-name">lookout marine</span><small>ENC chartplotter</small></a></div></details><span class="bb-sep">/</span><a class="logo" href="{root}"><span class="glyph" aria-hidden="true">tk</span>ztk</a><nav class="sites" aria-label="Sites"><a href="https://beetlebug.org/ztcl/">ztcl</a><a href="{root}" aria-current="true">ztk</a></nav>
+<nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}reference/" title="Command reference">Reference</a><a href="{root}toys/">Games</a><a href="{REPO}">GitHub</a></nav><button type="button" class="theme-toggle" aria-label="Color theme"></button><script>var ttI=["auto","light","dark"].indexOf(document.documentElement.dataset.theme||"auto");document.currentScript.previousElementSibling.innerHTML='<span class="tt-icon" aria-hidden="true">'+"\u25D0\u25CB\u25CF"[ttI]+'</span><span class="tt-text">'+["Auto","Light","Dark"][ttI]+'</span>'</script></div></header>
 <div class="docs"><input class="toc-toggle" type="checkbox" id="toc"><label class="toc-button" for="toc">Contents</label>
 <aside class="sidebar"><nav aria-label="Documentation">{self.nav(page)}</nav></aside>
 <script>
-// The menu keeps its scroll place from page to page, before the first
-// paint. It moves only when the current entry is outside its visible part.
+// The menu keeps its scroll place and the open and closed state of each
+// group from page to page, before the first paint. The group of the
+// current entry is always open. The menu moves only when the current
+// entry is outside its visible part.
 (function () {{
-  var s = document.currentScript.previousElementSibling, k = "nav-scroll";
-  if (!s || s.offsetParent === null) return;
+  var s = document.currentScript.previousElementSibling, k = "nav-scroll", ko = "nav-open";
+  if (!s) return;
+  var ds = s.querySelectorAll("details"), open = {{}};
+  try {{ open = JSON.parse(sessionStorage.getItem(ko) || "{{}}"); }} catch (e) {{}}
+  ds.forEach(function (d) {{
+    var n = d.querySelector("summary").textContent;
+    if (n in open && !d.querySelector("a[aria-current]")) d.open = open[n];
+    d.addEventListener("toggle", function () {{
+      open[n] = d.open;
+      try {{ sessionStorage.setItem(ko, JSON.stringify(open)); }} catch (e) {{}}
+    }});
+  }});
+  if (s.offsetParent === null) return;
   try {{ var v = sessionStorage.getItem(k); if (v !== null) s.scrollTop = +v; }} catch (e) {{}}
   var c = s.querySelector("a[aria-current]");
   if (c) {{
@@ -1049,7 +1084,7 @@ class Build:
   addEventListener("pagehide", function () {{ try {{ sessionStorage.setItem(k, s.scrollTop); }} catch (e) {{}} }});
 }})();
 </script>
-<main class="prose" id="content">{body}{self.pager(page) if any(p == page for _, p, _, _ in PAGES) else ""}</main></div>
+<main class="prose" id="content">{body}{self.pager(page) if any(p == page for _, p, _, _ in PAGES) else self.ref_pager(page) if page in self.ref_index_of else ""}</main></div>
 <footer class="foot docs-foot"><div class="wrap"><span>ztk · BSD-2-Clause</span><span>AI agents write the code, the tests, and the docs of this project, on purpose. <a href="{root}#ai-driven">Why</a></span><span class="right"><a href="{root}">Home</a><a href="https://beetlebug.org/ztcl/">ztcl</a><a href="{REPO}">Source on GitHub</a></span></div></footer>
 </body></html>
 """
@@ -1535,6 +1570,13 @@ class Build:
             rendered.append((p["page"], p["title"], body))
         rendered = self.ref_index(rendered, pages)
         self.ref_tops = [(p["title"], p["page"]) for p in pages if re.fullmatch(r"reference/[^/]+/", p["page"])]
+        # The pages of the reference in the order of the rail: each command,
+        # then its subcommands.
+        self.ref_seq = []
+        for title, top in self.ref_tops:
+            self.ref_seq.append((top, title))
+            self.ref_seq += [(p["page"], p["title"]) for p in pages if p["page"].startswith(top) and p["page"] != top]
+        self.ref_index_of = {page for page, _ in self.ref_seq}
         for src, page, anchor in self.links:
             if anchor not in self.anchors.get(page, set()):
                 raise SystemExit(f"{src}: link to a missing anchor: {page}#{anchor}")
