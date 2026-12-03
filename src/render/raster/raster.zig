@@ -417,6 +417,11 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, clear: [4]f32, pages: P
     }
 }
 
+/// Whether two quads have the same bytes.
+pub fn sameQuad(a: *const Quad, b: *const Quad) bool {
+    return std.mem.eql(u8, std.mem.asBytes(a), std.mem.asBytes(b));
+}
+
 /// The pixels that a quad can change in an image of WIDTH by HEIGHT, as
 /// x0, y0, x1, y1. An empty rectangle has x1 <= x0 or y1 <= y0.
 pub fn quadBounds(q: *const Quad, width: u32, height: u32) Rect {

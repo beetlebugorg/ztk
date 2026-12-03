@@ -107,13 +107,16 @@ pub const Damage = struct {
     }
 };
 
+/// The compare of two quads. A Debug build calls the copy in the library
+/// of the pixel loops: the Debug code needed 10 to 13 ms for the 2323
+/// quads of the gallery.
 fn sameQuad(a: *const scene.Quad, b: *const scene.Quad) bool {
-    // One compare of words: a byte loop took about 5 ms for 2300 quads in Debug.
-    const W = @Vector(@sizeOf(scene.Quad) / 4, u32);
-    const x: W = @bitCast(std.mem.asBytes(a).*);
-    const y: W = @bitCast(std.mem.asBytes(b).*);
-    return @reduce(.And, x == y);
+    if (raster_lib) return ztk_raster_same_quad(a, b);
+    return raster.sameQuad(a, b);
 }
+
+const raster_lib = @hasDecl(@import("build_options"), "raster_lib") and @import("build_options").raster_lib;
+extern fn ztk_raster_same_quad(a: *const scene.Quad, b: *const scene.Quad) bool;
 
 /// Adds to OUT the pixels that differ between the draws of two lists of
 /// quads with the same size and clear color. Equal lists add nothing. The
