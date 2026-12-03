@@ -419,6 +419,9 @@ pub const FileDialogResult = struct {
 pub const HotkeyId = u32;
 
 /// The state of the taskbar or dock button of a window (ztk#61).
+/// The web build (wasm): a browser has no tray and no global shortcut.
+const web = @import("builtin").cpu.arch.isWasm();
+
 pub const Taskbar = struct {
     progress: Progress = .none,
     /// From 0 to 1, for `normal`, `paused`, and `failed`.
@@ -701,6 +704,9 @@ pub const Platform = struct {
         /// events of AppKit, and the wheel events of a browser. A view then
         /// follows each step and adds no glide of its own (ztk#824).
         systemMomentum: ?*const fn (ptr: *anyopaque) bool = null,
+        /// False: the platform has `taskbarSet` and `attention`, but no
+        /// button to show them now (a browser with no app badge).
+        taskbarReady: ?*const fn (ptr: *anyopaque) bool = null,
 
         /// Gives the backend the function that lays out and draws one
         /// window at a new size at once. A system that runs a loop of its
@@ -829,6 +835,8 @@ pub const Platform = struct {
         if (p.vtable.unpostMenu) |f| f(p.ptr, id);
     }
     pub fn hasTray(p: Platform) bool {
+        // A browser has no tray, and the web build has no tray code (ztk#845).
+        if (comptime web) return false;
         return p.vtable.trayCreate != null and p.vtable.traySet != null and p.vtable.trayDrop != null;
     }
     pub fn trayCreate(p: Platform, w: *Window, icon: TrayIcon, template: bool, tooltip: []const u8) TrayId {
@@ -845,6 +853,7 @@ pub const Platform = struct {
         if (p.vtable.trayDrop) |f| f(p.ptr, id);
     }
     pub fn hasTaskbar(p: Platform) bool {
+        if (p.vtable.taskbarReady) |f| if (!f(p.ptr)) return false;
         return p.vtable.taskbarSet != null and p.vtable.attention != null;
     }
     pub fn taskbarSet(p: Platform, w: *Window, state: Taskbar) void {
@@ -854,6 +863,8 @@ pub const Platform = struct {
         if (p.vtable.attention) |f| f(p.ptr, w, critical);
     }
     pub fn hasHotkeys(p: Platform) bool {
+        // A page gets no key of another app: no global shortcut in a browser.
+        if (comptime web) return false;
         return p.vtable.hotkeyAdd != null and p.vtable.hotkeyRemove != null;
     }
     pub fn hotkeyAdd(p: Platform, w: *Window, mods: event.Mods, keysym: u32) HotkeyId {

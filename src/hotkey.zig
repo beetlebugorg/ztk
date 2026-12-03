@@ -74,10 +74,34 @@ pub fn parse(text_in: []const u8) ?Sequence {
     return .{ .mods = mods, .sym = sym };
 }
 
+/// The web build: a page gets no key of another app, so the command has
+/// the messages of a platform with no global shortcut and no other code
+/// (ztk#845).
+const web = @import("builtin").cpu.arch.isWasm();
+
+fn webHotkey(it: *ztcl.Interp, argv: []const Value, sub: []const u8) ztcl.Error!Value {
+    const app = App.of(it);
+    if (std.mem.eql(u8, sub, "add")) {
+        if (argv.len != 4) return it.wrongArgs("ztk::hotkey add sequence script");
+        if (!app.hotkeys_allowed) return it.fail("global shortcuts need a grant of the embedder (ztk --allow hotkey)", .{});
+        return it.fail("this platform has no global shortcuts", .{});
+    }
+    if (std.mem.eql(u8, sub, "remove")) {
+        if (argv.len != 3) return it.wrongArgs("ztk::hotkey remove name");
+        return it.fail("shortcut \"{s}\" doesn't exist", .{try it.str(argv[2])});
+    }
+    if (std.mem.eql(u8, sub, "names")) {
+        if (argv.len != 2) return it.wrongArgs("ztk::hotkey names");
+        return Value.empty;
+    }
+    return it.fail("bad option \"{s}\": must be add, names, or remove", .{sub});
+}
+
 pub fn cmdHotkey(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("ztk::hotkey add|names|remove ?arg ...?");
     const sub = try it.str(argv[1]);
+    if (comptime web) return webHotkey(it, argv, sub);
     const s = &app.hotkeys;
     if (std.mem.eql(u8, sub, "add")) {
         if (argv.len != 4) return it.wrongArgs("ztk::hotkey add sequence script");

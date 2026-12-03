@@ -105,10 +105,26 @@ fn replace(app: *App, slot: *[]u8, v: []const u8) ztcl.Error!void {
     slot.* = copy;
 }
 
+/// The web build: a browser has no tray, so the command has the messages
+/// of a platform with none and no tray code (ztk#845).
+const web = @import("builtin").cpu.arch.isWasm();
+
+fn webTray(it: *ztcl.Interp, argv: []const Value, sub: []const u8) ztcl.Error!Value {
+    if (std.mem.eql(u8, sub, "create")) return it.fail("this platform has no tray", .{});
+    if (std.mem.eql(u8, sub, "configure") or std.mem.eql(u8, sub, "destroy")) {
+        if (argv.len < 3) return it.wrongArgs("ztk::tray configure name ?-option value ...?");
+        if (std.mem.eql(u8, sub, "destroy") and argv.len != 3) return it.wrongArgs("ztk::tray destroy name");
+        return it.fail("tray \"{s}\" doesn't exist", .{try it.str(argv[2])});
+    }
+    if (std.mem.eql(u8, sub, "names")) return Value.empty;
+    return it.fail("bad option \"{s}\": must be configure, create, destroy, or names", .{sub});
+}
+
 pub fn cmdTray(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("ztk::tray option ?arg ...?");
     const sub = try it.str(argv[1]);
+    if (comptime web) return webTray(it, argv, sub);
     const s = &app.trays;
     if (std.mem.eql(u8, sub, "create")) {
         if (!app.platform.hasTray()) return it.fail("this platform has no tray", .{});
