@@ -146,6 +146,46 @@ test "loop: an error in a timer calls bgerror" {
     try t.expectEqualStrings("", h.err.items);
 }
 
+test "loop: interp bgerror handler gets the message and the options" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::got {}; interp bgerror {} [list apply {{m o} {set ::got [list $m [dict get $o -code] [dict get $o -errorcode]]}}]; after 0 {error boom}");
+    _ = try h.eval("update");
+    try t.expectEqualStrings("boom 1 NONE", try h.eval("set ::got"));
+    try t.expectEqualStrings("", h.err.items);
+}
+
+test "loop: interp bgerror handler is first before proc bgerror" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("proc bgerror {m} {set ::old 1}; interp bgerror {} [list apply {{m o} {set ::got $m}}]; after 0 {error boom}");
+    _ = try h.eval("update");
+    try t.expectEqualStrings("0", try h.eval("info exists ::old"));
+    try t.expectEqualStrings("boom", try h.eval("set ::got"));
+    try t.expectEqualStrings("", h.err.items);
+}
+
+test "loop: an error in the interp bgerror handler goes to the error output" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("interp bgerror {} [list apply {{m o} {error inner}}]; after 0 {error boom}");
+    _ = try h.eval("update");
+    try t.expect(std.mem.startsWith(u8, h.err.items, "inner"));
+}
+
+test "loop: interp bgerror reset to the default uses bgerror again" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("interp bgerror {} ::tcl::Bgerror; proc bgerror {m} {set ::got $m}; after 0 {error boom}");
+    _ = try h.eval("update");
+    try t.expectEqualStrings("boom", try h.eval("set ::got"));
+    try t.expectEqualStrings("", h.err.items);
+}
+
 test "loop: an error without bgerror goes to the error output" {
     var h: Harness = undefined;
     try h.init();

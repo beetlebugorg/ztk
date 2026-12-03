@@ -1630,11 +1630,49 @@ pub const App = struct {
         _ = it.eval(script) catch |e| app.backgroundError(e);
     }
 
-    /// Calls `bgerror` with the message, or writes the trace.
+    /// Calls the handler of `interp bgerror` with the message and the
+    /// options dict. With no handler, calls `bgerror` with the message,
+    /// or writes the trace.
     pub fn backgroundError(app: *App, e: ztcl.Error) void {
         const it = app.it;
         if (e != error.TclError) return;
         it.finishError() catch return;
+        if (it.bg_handler) |handler| {
+            const a = it.alloc();
+            // The order of `Caught.options` of ztcl.
+            const opts = ztcl.value.newList(a, &.{
+                .{ .str = "-code" },       .{ .int = 1 },
+                .{ .str = "-level" },      .{ .int = 0 },
+                .{ .str = "-errorstack" }, it.last_stack,
+                .{ .str = "-errorcode" },  it.error_code,
+                .{ .str = "-errorinfo" },  it.last_info,
+                .{ .str = "-errorline" },  .{ .int = it.error_line },
+            }) catch return;
+            const prefix = it.list(.{ .str = handler }) catch return;
+            const msg = it.result;
+            var words: std.ArrayListUnmanaged(ztcl.Value) = .empty;
+            words.ensureTotalCapacity(a, prefix.len + 2) catch return;
+            words.appendSlice(a, prefix) catch return;
+            words.append(a, msg) catch return;
+            words.append(a, opts) catch return;
+            const saved_frame = it.frame;
+            const saved_ns = it.ns;
+            it.frame = &it.global;
+            it.ns = "";
+            defer {
+                it.frame = saved_frame;
+                it.ns = saved_ns;
+            }
+            if (it.callWords(words.items)) |_| return else |err| {
+                // A `break` of the handler drops the error.
+                if (err != error.TclError) return;
+                it.finishError() catch return;
+                const text = it.str(it.result) catch return;
+                app.writeError(text);
+                app.writeError("\n");
+            }
+            return;
+        }
         const msg = it.result;
         // The default `bgerror` of ztk writes the trace, as the lines
         // below do, so only a command of the script gets a call.

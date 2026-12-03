@@ -15,6 +15,7 @@
 - **Fixes:** `puts stderr` goes to the standard error with `--allow thread`; it went to the standard output (ztcl#1338).
 - **Changes:** `tk windowingsystem` gives the value of Tk: `win32` on Windows, `aqua` on macOS, and `x11` on Linux and BSD, and on iOS, Android, and the web. It gave `ztk` on each platform. A script of Tk that tests the value now runs its branch for the platform. The new `ztk::platform` gives the backend: `wayland`, `x11`, `windows`, `macos`, `ios`, `android`, `web`, `direct`, or `headless`.
 - **Fixes:** the web build tells the truth about the desktop of a browser. `ztk::has tray` gave 1 and `ztk::tray create` made a tray that no one saw; now a browser has no tray and no global shortcut. `ztk::has taskbar` is 1 only where the browser can show an app badge (`navigator.setAppBadge`), and `ztk::taskbar badge` sets that badge.
+- **Fixes:** a handler of `interp bgerror` gets the message and the options dict of an error in a callback, as in Tcl.
 
 ## v1.0.0-beta.8 (2026-12-03)
 
