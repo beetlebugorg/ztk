@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixes:** `ztk` with no script stopped with SIGILL in a ReleaseSafe build on glibc 2.42 and later. The shell set raw mode with `tcgetattr` of glibc, which wrote 16 bytes past the termios of Zig; ztcl now uses the ioctls of Linux (ztcl#1411). `tests/shell-pty.sh` starts the shell on a pseudo terminal.
+- **Fixes:** on Hyprland the pointer and the keyboard did nothing: the Wayland client gave the id of a deleted callback to the seat before it handled the last event of the callback (ztk#881).
+- **Wayland:** ztk draws with Vulkan when the compositor lists only modifiers that are not linear, on the GPU of the dma-buf feedback. The CPU renderer draws again only the parts of a frame that changed. `ZTK_RENDER_DEBUG=1` prints the dma-buf formats, the Vulkan devices, and the times of the CPU renderer (ztk#881).
 - **Images in the web build:** `image create photo` reads JPEG, WebP, and AVIF with the decoders of the browser, and gives the image at once, as in the native build. The page decodes the images of an app bundle before its script starts, so these load in each browser.
 - **Fixes:** the hands of the cursor sheet are hands: a pointing hand, an open hand, and a closed hand, with round fingers and a thumb. On Windows, `-cursor grab` was the pointing hand and `-cursor grabbing` the arrows of a move; now each one is its own hand, from the same art.
 - **Fixes:** `puts stderr` goes to the standard error with `--allow thread`; it went to the standard output (ztcl#1338).
