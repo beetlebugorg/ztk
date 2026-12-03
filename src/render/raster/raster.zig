@@ -8,6 +8,14 @@
 //! image has premultiplied alpha, and each blend also sets the alpha
 //! byte to a + dst * (1 - a). A pixel in the solid core of a box skips
 //! the distance math.
+//!
+//! `renderRegion` draws only the pixels of one rectangle: it clears the
+//! rectangle and draws each quad with its clip cut to the rectangle. Each
+//! pixel gets the same value as in a full draw, because the color of a
+//! pixel depends only on its position and on the quads. The Wayland
+//! backend uses it for the damage of a frame and for the bands of the
+//! threads of a large draw. `quadBounds` gives the pixels that a quad can
+//! change, for the damage.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -354,20 +362,52 @@ fn drawImage(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
 /// Draws QUADS over an image of the color CLEAR (straight alpha, 0 to
 /// 1). An image with a clear alpha under 1 gets premultiplied alpha.
 pub fn render(quads: []const Quad, clear: [4]f32, pages: Pages, out: Image) void {
-    if (clear[3] >= 1) return renderWith(false, quads, clear, pages, out);
-    renderWith(true, quads, clear, pages, out);
+    renderRegion(quads, clear, pages, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) });
 }
 
-fn renderWith(comptime alpha: bool, quads: []const Quad, clear: [4]f32, pages: Pages, out: Image) void {
+/// A rectangle of pixels: x0, y0, x1, y1, with x1 and y1 outside.
+pub const Rect = [4]i32;
+
+/// As `render`, for the pixels of REGION only. The other pixels keep their values.
+pub fn renderRegion(quads: []const Quad, clear: [4]f32, pages: Pages, out: Image, region: Rect) void {
+    const r: Rect = .{
+        std.math.clamp(region[0], 0, @as(i32, @intCast(out.width))),
+        std.math.clamp(region[1], 0, @as(i32, @intCast(out.height))),
+        std.math.clamp(region[2], 0, @as(i32, @intCast(out.width))),
+        std.math.clamp(region[3], 0, @as(i32, @intCast(out.height))),
+    };
+    if (r[2] <= r[0] or r[3] <= r[1]) return;
+    if (clear[3] >= 1) return renderWith(false, quads, clear, pages, out, r);
+    renderWith(true, quads, clear, pages, out, r);
+}
+
+fn renderWith(comptime alpha: bool, quads: []const Quad, clear: [4]f32, pages: Pages, out: Image, r: Rect) void {
     const ca: f32 = if (alpha) std.math.clamp(clear[3], 0, 1) else 1;
-    var i: usize = 0;
-    while (i < out.pixels.len) : (i += 4) {
-        out.pixels[i] = byte(clear[0] * ca * 255);
-        out.pixels[i + 1] = byte(clear[1] * ca * 255);
-        out.pixels[i + 2] = byte(clear[2] * ca * 255);
-        out.pixels[i + 3] = byte(ca * 255);
+    const px = [4]u8{ byte(clear[0] * ca * 255), byte(clear[1] * ca * 255), byte(clear[2] * ca * 255), byte(ca * 255) };
+    const stride: usize = @as(usize, out.width) * 4;
+    var y = r[1];
+    while (y < r[3]) : (y += 1) {
+        const row = out.pixels[@as(usize, @intCast(y)) * stride ..][@as(usize, @intCast(r[0])) * 4 .. @as(usize, @intCast(r[2])) * 4];
+        @memset(std.mem.bytesAsSlice([4]u8, row), px);
     }
-    for (quads) |*q| {
+    const whole = r[0] == 0 and r[1] == 0 and r[2] == out.width and r[3] == out.height;
+    const rx0: f32 = @floatFromInt(r[0]);
+    const ry0: f32 = @floatFromInt(r[1]);
+    const rx1: f32 = @floatFromInt(r[2]);
+    const ry1: f32 = @floatFromInt(r[3]);
+    for (quads) |*q0| {
+        var cut: Quad = undefined;
+        const q: *const Quad = if (whole) q0 else blk: {
+            // The clip cut to the region. The clip edges are whole numbers.
+            const x0 = @max(q0.clip[0], rx0);
+            const y0 = @max(q0.clip[1], ry0);
+            const x1 = @min(q0.clip[0] + q0.clip[2], rx1);
+            const y1 = @min(q0.clip[1] + q0.clip[3], ry1);
+            if (!(x1 > x0 and y1 > y0)) continue;
+            cut = q0.*;
+            cut.clip = .{ x0, y0, x1 - x0, y1 - y0 };
+            break :blk &cut;
+        };
         switch (@as(Kind, @fromBackingInt(@intCast(q.kind)))) {
             .box => drawBox(alpha, q, out),
             .shadow => drawShadow(alpha, q, out),
@@ -375,4 +415,15 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, clear: [4]f32, pages: P
             .image => if (pages.images.len > 0) drawImage(alpha, q, pages, out),
         }
     }
+}
+
+/// The pixels that a quad can change in an image of WIDTH by HEIGHT, as
+/// x0, y0, x1, y1. An empty rectangle has x1 <= x0 or y1 <= y0.
+pub fn quadBounds(q: *const Quad, width: u32, height: u32) Rect {
+    const img: Image = .{ .width = width, .height = height, .pixels = &.{} };
+    return switch (@as(Kind, @fromBackingInt(@intCast(q.kind)))) {
+        .box => bounds(q, 1, img),
+        .shadow => bounds(q, @max(q.params[2], 1) + 1, img),
+        .glyph, .image => bounds(q, 0, img),
+    };
 }

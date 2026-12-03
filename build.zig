@@ -359,6 +359,19 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     const ztk = if (public) b.addModule("ztk", mod_opts) else b.createModule(mod_opts);
     ztk.addOptions("build_options", opts);
     ztk.addImport("raster", rasterModule(b, target, optimize));
+    // A Debug build links the pixel loops of the CPU renderer as a library
+    // in ReleaseFast: in Debug they drew a frame of 1877 by 2115 pixels in
+    // about 350 ms, five to seven times the time of ReleaseSafe (ztk#881).
+    const raster_lib_on = optimize == .debug and target.result.os.tag != .freestanding;
+    opts.addOption(bool, "raster_lib", raster_lib_on);
+    if (raster_lib_on) {
+        const raster_lib = b.addLibrary(.{ .name = "ztk-raster", .linkage = .static, .root_module = b.createModule(.{
+            .root_source_file = b.path("src/render/raster/export.zig"),
+            .target = target,
+            .optimize = .fast,
+        }) });
+        ztk.linkLibrary(raster_lib);
+    }
     if (vulkan_on) {
         // The Vulkan loader opens at run time. The headers come from a pinned package, and the
         // shaders compile with glslc (package shaderc).
