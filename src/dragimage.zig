@@ -62,7 +62,7 @@ pub const Items = struct {
 pub const Hook = *const fn (w: *Widget, x: i32, y: i32, out: *Items) void;
 
 /// Runs `path args...` and gives its result, or null on an error.
-fn ask(w: *Widget, args: []const []const u8) ?[]const u8 {
+pub fn ask(w: *Widget, args: []const []const u8) ?[]const u8 {
     var words: [8]Value = undefined;
     words[0] = .{ .str = w.path };
     for (args, 1..) |a, i| words[i] = .{ .str = a };
@@ -71,7 +71,7 @@ fn ask(w: *Widget, args: []const []const u8) ?[]const u8 {
     return it.str(v) catch null;
 }
 
-fn ints(s: []const u8, comptime n: usize) ?[n]i32 {
+pub fn ints(s: []const u8, comptime n: usize) ?[n]i32 {
     var out: [n]i32 = undefined;
     var tok = std.mem.tokenizeAny(u8, s, " \t\n");
     for (&out) |*o| {
@@ -88,7 +88,7 @@ fn has(list: []const u8, item: []const u8) bool {
     return false;
 }
 
-fn fmtInt(buf: []u8, v: i32) []const u8 {
+pub fn fmtInt(buf: []u8, v: i32) []const u8 {
     return std.fmt.bufPrint(buf, "{d}", .{v}) catch "0";
 }
 
@@ -123,7 +123,7 @@ pub fn listbox(w: *Widget, x: i32, y: i32, out: *Items) void {
     }
 }
 
-fn insetOf(w: *Widget) i32 {
+pub fn insetOf(w: *Widget) i32 {
     const bw = ints(ask(w, &.{ "cget", "-borderwidth" }) orelse "0", 1) orelse [1]i32{0};
     const ht = ints(ask(w, &.{ "cget", "-highlightthickness" }) orelse "0", 1) orelse [1]i32{0};
     return bw[0] + ht[0];

@@ -306,6 +306,9 @@ pub const Class = struct {
     /// the widget, for the drag picture (`dragimage.zig`), or null for a
     /// picture of the whole widget.
     drag_items: ?@import("dragimage.zig").Hook = null,
+    /// The insert line of a drop at the point `x`, `y` of the widget, while
+    /// an in-app drag is over it as a target (`dropline.zig`), or null.
+    drop_line: ?@import("dropline.zig").Hook = null,
 };
 
 /// The name of a variable in the global namespace, as `-textvariable` reads it.

@@ -160,7 +160,10 @@ const stack_step = 6;
 /// way back, over the widgets of `top`.
 pub fn paintDrag(app: *App, top: *Widget, b: *scene.Builder) !void {
     const now = app.platform.nowUs();
-    if (app.dnd.session) |s| return paintPicture(app, top, b, s, s.x, s.y, now);
+    if (app.dnd.session) |s| {
+        try paintInsertLine(app, top, b, s);
+        return paintPicture(app, top, b, s, s.x, s.y, now);
+    }
     const s = app.dnd.back orelse return;
     const w = app.find(s.source) orelse return endBack(app);
     const t = @as(f32, @floatFromInt(now - app.dnd.back_us)) / back_len_us;
@@ -171,6 +174,27 @@ pub fn paintDrag(app: *App, top: *Widget, b: *scene.Builder) !void {
     const e = 1 - (1 - t) * (1 - t) * (1 - t);
     app.anim_more = true;
     try paintPicture(app, top, b, s, s.x + (hx - s.x) * e, s.y + (hy - s.y) * e, now);
+}
+
+/// The thickness of the insert line, and the size of the dot at its start.
+const line_px = 2;
+const dot_px = 6;
+
+/// Paints the insert line of the target under the drag (`dropline.zig`),
+/// in the accent color of the target: its focus outline.
+fn paintInsertLine(app: *App, top: *Widget, b: *scene.Builder, s: Session) !void {
+    const w = app.find(app.dnd.over) orelse return;
+    if (!w.alive() or !w.mapped or w.toplevel() != top) return;
+    const hook = w.class.drop_line orelse return;
+    const at = inTop(w);
+    const r = hook(w, num.pxFloor(s.x) - at.x, num.pxFloor(s.y) - at.y) orelse return;
+    if (r.w <= 0) return;
+    const color = w.style.outline_color;
+    const x = at.x + r.x;
+    const y = at.y + r.y;
+    try b.box(.{ .x = x, .y = y - @divTrunc(line_px, 2), .w = r.w, .h = line_px }, .{ .fill = color });
+    const d: f32 = dot_px / 2;
+    try b.box(.{ .x = x - dot_px / 2, .y = y - dot_px / 2, .w = dot_px, .h = dot_px }, .{ .fill = color, .radii = .{ d, d, d, d } });
 }
 
 fn endBack(app: *App) void {
