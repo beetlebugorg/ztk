@@ -98,7 +98,7 @@ The draft of #304 had the areas core, widgets/, ttk/, render/, platform/, text/,
 1. `base/` imports no other area.
 2. `sys/` imports only `base/`.
 3. `text/` imports `base/` and `sys/`. `css/` imports `base/`. `scene/` imports `base/` and `text/`.
-4. `render/` imports `base/`, `sys/`, `text/`, and `scene/` only.
+4. `render/` imports `base/`, `sys/`, `text/`, and `scene/` only. `render/raster/` is the module `raster`, with the pixel loops of the CPU renderer and the coverage math. It imports `std` only, so that the web build can compile it apart in ReleaseFast (ztk#845). `scene.zig` and `render/` reach it as `@import("raster")`.
 5. `core/` imports no widget, no command file, no backend, and no file of `debug/`. It uses the backend through `platform/platform.zig` only.
 6. Platform code stays behind the one interface `platform/platform.zig`. Only the roots (`main.zig`, `web.zig`, `ztk.zig`) import a backend. A file of one OS stays in the folder of that OS.
 7. `widgets/`, `ttk/`, `canvas/`, and `terminal/` are above `core/`, in that order. A classic widget does not import `ttk/`.
