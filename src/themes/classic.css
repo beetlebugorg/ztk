@@ -271,6 +271,7 @@ Treeview::indicator {
 
 Treeview::empty {
   color: var(--muted);
+}
 
 Frame.banner {
   background-color: var(--bg);
