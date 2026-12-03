@@ -1045,7 +1045,7 @@ export async function mount(el, options = {}) {
     canvas.style.cssText = size === "fill" ? "display:block;touch-action:none;position:absolute;left:0;top:0;" : "display:block;touch-action:none;";
     el.appendChild(canvas);
   }
-  const opts = { module: options.module, wasm: options.wasm, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent };
+  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent };
   if (theme !== "auto") opts.dark = theme === "dark";
   if (Array.isArray(size)) [opts.width, opts.height] = size;
   else if (size && typeof size === "object") ({ width: opts.width, height: opts.height } = size);

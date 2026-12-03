@@ -10,6 +10,10 @@ Each language has a binding: a library that puts the Tk API in the form of the l
 | Go | [ztk-go](https://github.com/beetlebugorg/ztk-go) | TinyGo with the target `wasm-unknown` |
 | JavaScript | [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos), folder `js` | QuickJS, built for `wasm32-wasi` with `zig cc`. The engine and the script are one module. |
 
+ztk itself also runs in a browser as WebAssembly, with an app in Tcl inside. [The observe panel, live](observe-live.md) is a folder of four files, made into one WebAssembly file with `ztk bundle --target wasm`.
+
+[![The observe panel of a made-up program, running in a web page](site/shots/observe-live-light.png)](observe-live.md)
+
 ## The same app in each language
 
 The hello app has a label, an entry, and a button. The button writes a greeting with the text of the entry into the label.

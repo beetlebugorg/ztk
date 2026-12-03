@@ -803,6 +803,11 @@ export fn ztk_bundle_mount() i32 {
     // `image create photo -file` reads the file with this helper, which
     // uses `open` in a build with channels.
     if (it.findCommand("open") == null) it.register("ztk::priv::readbinary", cmdBundleReadBinary) catch return 1;
+    // The variables of a script, as wish sets them: a page has no
+    // arguments to give the app (#923).
+    it.setVar("argv", .{ .str = "" }) catch return 1;
+    it.setVar("argc", .{ .int = 0 }) catch return 1;
+    it.setVar("argv0", .{ .str = m.main }) catch return 1;
     bundle_mounted = true;
     result_buf.appendSlice(gpa, m.main) catch return 1;
     return 0;

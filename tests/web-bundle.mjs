@@ -71,6 +71,9 @@ check(bundle.ex.ztk_bundle_has() === 1, "the bundle has an app");
 check(bundle.ex.ztk_bundle_mount() === 0, `ztk_bundle_mount: ${bundle.result()}`);
 const main = bundle.result();
 check(main.startsWith("//zipfs:/app/"), `the main script is in the bundle: ${main}`);
+// The variables of a script, as wish sets them (#923).
+const vars = bundle.evalText("list $::argc [llength $::argv] $::argv0");
+check(vars.ok && vars.result === `0 0 ${main}`, `argc, argv, and argv0: ${vars.result}`);
 check(bundle.evalText("set ::prefix 1").ok, "a prefix script runs before the app");
 const r = bundle.evalText(`source ${main}`);
 check(r.ok, `the app runs: ${r.result}`);

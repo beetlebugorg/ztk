@@ -2,6 +2,8 @@
 
 `ztk top` shows what a ztk app does while it runs: its interpreters and threads, the compute units and memory of each one, and the time of each frame of its window. It reads the app through the observe service of ztcl, and only the user who started the app can read it.
 
+A model of the window panel that `ztk observe` is to open runs live on the page [The observe panel, live](observe-live.md), with made-up data.
+
 ## Start the app with the service
 
 Start the app with `--observe`:

@@ -118,6 +118,21 @@ COMMAND_PAGES = {
 
 # Source file, page folder, sidebar group, sidebar title. Plans, task
 # lists, and reports are in docs/dev/ and are not part of the site.
+# The apps of the site that run from a bundle (`<!-- app: NAME; size:
+# WxH -->`): the folder, the files of `ztk bundle` with the main script
+# first, the style sheet for ::app_css, the text of the still picture,
+# and the pictures of the folder that become NAME-live-light.png and
+# NAME-live-dark.png of assets/shots.
+APPS = {
+    "observe": {
+        "dir": "examples/observe-mock",
+        "files": ["main.tcl", "data.tcl", "charts.tcl", "app.css"],
+        "css": "app.css",
+        "alt": "The observe panel of a made-up program: a toolbar, tiles of the event loop, memory, and the network, the list of views, a table of the interpreters and threads with sparklines, and a timeline at the bottom.",
+        "still": "shots/observe-overview-live-{scheme}.png",
+    },
+}
+
 PAGES = [
     ("README.md", "overview/", "Start", "Overview"),
     ("docs/install.md", "install/", "Start", "Install"),
@@ -197,6 +212,7 @@ PAGES = [
     ("docs/agents.md", "agents/", "Tools", "For agents"),
     ("docs/debugging.md", "debugging/", "Tools", "Debugging"),
     ("docs/observe.md", "observe/", "Tools", "Watch a running app"),
+    ("docs/observe-live.md", "observe/live/", "Tools", "The observe panel, live"),
     ("docs/debug/visual-diff.md", "debugging/visual-diff/", "Tools", "Visual diffs"),
     ("docs/debug/input.md", "debugging/input/", "Tools", "Drive a window"),
     ("docs/debug/sources.md", "debugging/sources/", "Tools", "Option sources and geometry"),
@@ -552,6 +568,13 @@ class Build:
                              + self.live_figure({"live": True, "name": None, "id": f"live-replay-{m.group(1)}"}, first, root)
                              + f'<script type="module" src="{root}assets/replay.js"></script>\n')
                 continue
+            m = re.match(r"^<!-- app: ([a-z-]+); size: (\d+)x(\d+) -->$", t.content.strip()) if t.type == "inline" else None
+            if m:
+                tokens[i - 1].type = tokens[i + 1].type = "html_block"
+                tokens[i - 1].content, tokens[i + 1].content = "", ""
+                t.type, t.children = "html_block", None
+                t.content = self.app_figure(src, m, rel(page, ""))
+                continue
             m = re.match(r"^<!-- toy-(picker|card: ([a-z]+)|play: ([a-z]+)) -->$", t.content.strip()) if t.type == "inline" else None
             if m:
                 # The games: the picker of the Toys page, a card of a widget
@@ -720,6 +743,29 @@ class Build:
                 dark = f'<source srcset="{path}{name}-dark.png" media="(prefers-color-scheme: dark)">'
             return f'<span class="ld-win ld-shot">{title_bar(title)}<picture>{dark}{img}</picture></span>'
         return re.sub(r'<img src="([^"]*assets/shots/)([a-z0-9-]+)-light\.png"[^>]*>', window, body)
+
+    @staticmethod
+    def app_figure(src, m, root):
+        """`<!-- app: NAME; size: WxH -->` makes a showcase of an app of
+        APPS: the bundle apps/NAME/NAME.wasm of the site build, at a
+        logical size of W by H, over the still picture NAME-live of
+        assets/shots until its first frame (assets/showcase.js, #923)."""
+        name, w, h = m.group(1), m.group(2), m.group(3)
+        if name not in APPS:
+            raise SystemExit(f"{src}: no app {name} in APPS of tools/build-docs.py")
+        alt = html.escape(APPS[name]["alt"])
+        return (f'<figure class="showcase sc-app" data-app="{name}" data-size="{w}x{h}" style="--ar: {w} / {h}; --nar: {w} / {h}">'
+                    f'<div class="sc-stage"><picture class="sc-still">'
+                    f'<source srcset="{root}assets/shots/{name}-live-dark.png" media="(prefers-color-scheme: dark)">'
+                    f'<img src="{root}assets/shots/{name}-live-light.png" width="{w}" height="{h}" alt="{alt}"></picture>'
+                    f'<p class="sc-poster" role="status">The live app starts when it comes into view. It needs JavaScript and WebAssembly.</p></div></figure>'
+                    # The width of fit() in assets/showcase.js, before the
+                    # first paint: a later change of the width moves the text
+                    # under the figure, a layout shift.
+                    '<script>(f => { const cw = document.documentElement.clientWidth; if (cw < 640) return; '
+                    'const col = f.getBoundingClientRect(); const w = Math.max(col.width, Math.min(1600, cw - 48)); '
+                    'f.style.width = w + "px"; f.style.marginLeft = ((cw - w) / 2 - col.left) + "px"; })'
+                    '(document.currentScript.previousElementSibling)</script>\n')
 
     @staticmethod
     def more(src, body):
@@ -1342,6 +1388,26 @@ class Build:
             out.append((page, title, body))
         return out
 
+    def bundle_apps(self, out):
+        """Bundles each app of APPS with the ztk.wasm of the live build
+        (`ztk bundle --target wasm`) into apps/NAME/, with its style sheet
+        as apps/NAME/app.css (#923). The app uses the fonts of play/, so
+        the folder of fonts that the bundle writes goes away."""
+        exe = next((ROOT / "zig-out" / "bin" / n for n in ("ztk", "ztk.exe") if (ROOT / "zig-out" / "bin" / n).exists()), None)
+        if exe is None:
+            raise SystemExit("zig-out/bin/ztk is missing: run `zig build` first")
+        for name, app in APPS.items():
+            src = ROOT / app["dir"]
+            dest = out / "apps" / name
+            dest.mkdir(parents=True)
+            r = subprocess.run([str(exe), "bundle", "--target", "wasm", "--runner", str(self.live / "ztk.wasm"),
+                                "-o", str(dest / f"{name}.wasm"), *app["files"]], cwd=src, capture_output=True, timeout=600)
+            if r.returncode != 0:
+                raise SystemExit(f"ztk bundle of the app {name}: {r.stderr.decode('utf-8', 'replace').strip()}")
+            shutil.rmtree(dest / "fonts", ignore_errors=True)
+            shutil.copy(src / app["css"], dest / "app.css")
+            print(f"bundled the app {name}: {(dest / f'{name}.wasm').stat().st_size} bytes")
+
     @staticmethod
     def refdoc_pages():
         """The pages of the Tcl entries of the reference: the JSON of
@@ -1650,6 +1716,7 @@ class Build:
             shutil.copytree(self.live, out / "play")
             print(f"copied the web build from {self.live} to {out / 'play'}")
             self.play_icon(out)
+            self.bundle_apps(out)
         for old, new in REDIRECTS.items():
             if not new.startswith("https:"):
                 page, _, frag = new.partition("#")
@@ -1692,6 +1759,10 @@ if __name__ == "__main__":
         for f in stored.iterdir():
             shutil.copy(f, SHOTS / f.name)
         made = pictures.make(SHOTS, log=lambda line: print(line, file=sys.stderr))
+        # The still pictures of the apps of APPS.
+        for name, app in APPS.items():
+            for scheme in ("light", "dark"):
+                shutil.copy(ROOT / app["dir"] / app["still"].format(scheme=scheme), SHOTS / f"{name}-live-{scheme}.png")
         both = sorted(set(made) & {f.name for f in stored.iterdir()})
         if both:
             raise SystemExit(f"docs/site/shots: tools/pictures.py makes these pictures, so they are not stored: {', '.join(both)}")
