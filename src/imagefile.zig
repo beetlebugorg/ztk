@@ -15,9 +15,14 @@
 //!         build with -Dheif, libheif with libde265, compiled in
 //!         (base/codecs/heif_lib.c); else `error.Unsupported`
 //!
+//!   AVIF  only through `host_decode`
+//!
 //! libjpeg-turbo and libwebp are C and need a C library, so a build with
-//! none (the WebAssembly build for the browser, `image_codecs` off) gives
-//! `error.Unsupported` for JPEG and WebP. The C decoders give their pixels
+//! none (the WebAssembly build for the browser, `image_codecs` off) has no
+//! decoder of its own for JPEG, WebP, HEIF, and AVIF. It gives these
+//! formats to `host_decode`: the web build sets it to the decoders of the
+//! browser (web.zig, ztk#851). With no such decoder, the result is
+//! `error.Unsupported`. The C decoders give their pixels
 //! in memory of malloc; `decode` copies them into memory of `gpa`. An
 //! image of more than `max_pixels` pixels is an error before any pixel
 //! memory is taken.
@@ -47,6 +52,23 @@ extern fn ztk_heif_decode(data: [*]const u8, len: usize, max: c_ulong, out: *?[*
 /// The build has libheif (-Dheif).
 const heif_lib = build_options.heif;
 
+/// The decoder of the host, for a build with no decoder of its own for
+/// JPEG, WebP, HEIF, and AVIF. It gives the image in memory of `gpa`, and
+/// `error.TooLarge` for more than `max` pixels.
+pub const HostDecode = *const fn (gpa: std.mem.Allocator, bytes: []const u8, max: u64) error{ OutOfMemory, BadImage, TooLarge, Unsupported }!Image;
+pub var host_decode: ?HostDecode = null;
+
+fn viaHost(gpa: std.mem.Allocator, bytes: []const u8) !Image {
+    const f = host_decode orelse return error.Unsupported;
+    return f(gpa, bytes, max_pixels);
+}
+
+/// An AVIF file: an ISO box "ftyp" with the brand avif or avis.
+pub fn isAvif(bytes: []const u8) bool {
+    if (bytes.len < 12 or !std.mem.eql(u8, bytes[4..8], "ftyp")) return false;
+    return std.mem.eql(u8, bytes[8..12], "avif") or std.mem.eql(u8, bytes[8..12], "avis");
+}
+
 pub fn isJpeg(bytes: []const u8) bool {
     return bytes.len >= 3 and bytes[0] == 0xff and bytes[1] == 0xd8 and bytes[2] == 0xff;
 }
@@ -68,11 +90,13 @@ pub fn decodeWith(gpa: std.mem.Allocator, bytes: []const u8, svg_opts: svg.Optio
     if (isJpeg(bytes)) return viaC(gpa, bytes, .jpeg);
     if (isWebp(bytes)) return viaC(gpa, bytes, .webp);
     if (heif.isHeif(bytes)) return viaHeif(gpa, bytes);
+    if (isAvif(bytes)) return viaHost(gpa, bytes);
     return png.decode(gpa, bytes);
 }
 
 /// HEIF: the decoder of the system, then libheif when the system has none.
 fn viaHeif(gpa: std.mem.Allocator, bytes: []const u8) !Image {
+    if (comptime !codecs_on) return viaHost(gpa, bytes);
     if (windows) {
         if (wic.decode(gpa, bytes, max_pixels)) |d| return .{ .width = d.width, .height = d.height, .pixels = d.pixels } else |e| {
             if (!(heif_lib and e == error.Unsupported)) return e;
@@ -86,7 +110,7 @@ fn viaHeif(gpa: std.mem.Allocator, bytes: []const u8) !Image {
 }
 
 fn viaC(gpa: std.mem.Allocator, bytes: []const u8, comptime kind: enum { jpeg, webp, heif }) !Image {
-    if (comptime !codecs_on) return error.Unsupported;
+    if (comptime !codecs_on) return viaHost(gpa, bytes);
     if (comptime kind == .heif and !heif_lib) return error.Unsupported;
     var out: ?[*]u8 = null;
     var w: c_uint = 0;

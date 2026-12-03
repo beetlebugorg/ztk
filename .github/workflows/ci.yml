@@ -511,6 +511,10 @@ jobs:
         run: |
           zig build
           sh tests/web-bundle.sh
+      # The runner has Google Chrome, which has JSPI (ztk#851).
+      - name: The decoders of the browser in the web build
+        if: hashFiles('tests/web-decode.sh') != ''
+        run: sh tests/web-decode.sh
       - name: The rest of the frame loop of the web build
         if: hashFiles('tests/web-next.mjs') != ''
         run: node tests/web-next.mjs zig-out/web/ztk.wasm
