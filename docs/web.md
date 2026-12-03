@@ -126,6 +126,8 @@ ztk bundle --target wasm --runner zig-out/web/ztk.wasm -o app.wasm main.tcl lib/
 
 The first file is the main script. With no `--runner`, ztk uses `../web/ztk.wasm` next to the `ztk` program, where `zig build wasm` writes it. ztk also writes the folder `fonts/` next to the output file: serve it with the module. The files of the app are at `//zipfs:/app/`, read-only, so `source lib/data.tcl`, `[file dirname [info script]]`, and `ztk::style load app.css` find them. The web build has no file system: `file` has the path forms (`dirname`, `tail`, `join`, `split`, `extension`, `rootname`) and `exists` and `isfile` for the files of the app, and `source` reads only the files of the app.
 
+The page decodes the JPEG, WebP, AVIF, and HEIF files of the app before the script starts, up to 64 MiB of pixels in all, so `image create photo -file` reads them at once in each browser, also with no JSPI. A page that calls `start` and then `bundle()` itself calls `await app.prepareImages()` before it runs the script.
+
 `mount` starts the app when the module has one. The option `script` then runs first, so a page can give the app its data:
 
 ```js

@@ -7,7 +7,9 @@
 # WebP, within 8 for each channel); AVIF has no native decoder, so its
 # red and blue halves are checked within 40. It also checks a timer
 # callback in a vwait, bytes that no decoder reads, and an eval that
-# cannot suspend (the error of a build with no decoder).
+# cannot suspend (the error of a build with no decoder). An app bundle
+# (ztk bundle --target wasm) has its images decoded before its script
+# starts, so a synchronous eval finds them too.
 #
 #   tests/web-decode.sh
 #
@@ -52,6 +54,34 @@ exit
 TCL
 "$root/zig-out/bin/ztk" --headless --allow file,channels "$work/native.tcl" "$data" > "$work/native.txt"
 
+# An app bundle with two images.
+mkdir "$work/app"
+cp "$data/red-blue.jpg" "$data/test.webp" "$work/app/"
+cat > "$work/app/main.tcl" <<'TCL'
+image create photo a -file [file join [file dirname [info script]] red-blue.jpg]
+set ::main "[image width a] [image height a] [a get 0 0]"
+TCL
+(cd "$work/app" && "$root/zig-out/bin/ztk" bundle --target wasm --runner "$root/zig-out/web/ztk.wasm" -o "$site/app.wasm" main.tcl red-blue.jpg test.webp) || { echo "FAIL: ztk bundle"; exit 1; }
+cat > "$site/bundle.html" <<'HTML'
+<!doctype html>
+<meta charset="utf-8">
+<div id="host" style="width:320px;height:200px"></div>
+<script type="module">
+import { mount } from "./ztk.js";
+const res = {};
+try {
+  const app = await mount(document.getElementById("host"), { wasm: "app.wasm", log: () => {} });
+  res.main = app.eval("set ::main").result;
+  res.sync = app.eval("image create photo b -file //zipfs:/app/test.webp; return \"[image width b] [image height b] [b get 0 0]\"").result;
+} catch (e) {
+  res.error = String(e);
+}
+const out = document.createElement("pre");
+out.id = "result";
+out.textContent = JSON.stringify(res);
+document.body.append(out);
+</script>
+HTML
 cat > "$site/decode.html" <<'HTML'
 <!doctype html>
 <meta charset="utf-8">
@@ -83,10 +113,13 @@ trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
 sleep 1
 ZTK_BROWSER_VIEWPORT=400x300x1 ZTK_BROWSER_TIMEOUT_MS=60000 timeout 90 node "$root/tests/browser.mjs" "$browser" "$work/profile" \
     "http://127.0.0.1:$port/decode.html" > "$work/result.json"
+ZTK_BROWSER_VIEWPORT=400x300x1 ZTK_BROWSER_TIMEOUT_MS=60000 timeout 90 node "$root/tests/browser.mjs" "$browser" "$work/profile-b" \
+    "http://127.0.0.1:$port/bundle.html" > "$work/bundle.json"
 
-python3 -I - "$work/result.json" "$work/native.txt" <<'PY'
+python3 -I - "$work/result.json" "$work/native.txt" "$work/bundle.json" <<'PY'
 import json, sys
 r = json.load(open(sys.argv[1]))
+b = json.load(open(sys.argv[3]))
 native = dict(line.rstrip("\n").split("\t") for line in open(sys.argv[2]))
 fail = 0
 def check(ok, what):
@@ -112,5 +145,8 @@ check(ok, "red-blue.avif: red on the left, blue on the right: %s" % r.get("red-b
 check(r.get("bad.jpg") == "ERR couldn't recognize image data", "bytes that no decoder reads: %r" % r.get("bad.jpg"))
 check(r.get("timer") == "0 16", "a timer callback in a vwait decodes: %r" % r.get("timer"))
 check(r.get("sync") == "ERR couldn't recognize image data", "an eval that cannot suspend has no decoder: %r" % r.get("sync"))
+jpg, webp = nums(native["red-blue.jpg"]), nums(native["test.webp"])
+check(nums(b.get("main", "")) == jpg[:5], "the main script of a bundle reads its JPEG: %r" % b)
+check(nums(b.get("sync", "")) == webp[:5], "a synchronous eval reads a WebP of the bundle: %r" % b.get("sync"))
 sys.exit(1 if fail else 0)
 PY

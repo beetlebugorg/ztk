@@ -386,9 +386,9 @@ export async function start(firstCanvas, options = {}) {
   // the module waits in ztk_image_decode, so image create gives its
   // image at once. The pixels wait here for ztk_image_pixels.
   let decoded = null;
-  const decodeImage = async (p, n, max, sizePtr) => {
-    decoded = null;
-    const bytes = new Uint8Array(ex.memory.buffer, p, n).slice();
+  // The RGBA pixels of image bytes: { w, h, data }, or 1 for bytes that
+  // the browser cannot decode, 2 for more than max pixels.
+  const decodeBytes = async (bytes, max) => {
     let bmp;
     try {
       // The native decoders show no EXIF orientation and no color profile.
@@ -401,9 +401,30 @@ export async function start(firstCanvas, options = {}) {
     const g = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true });
     g.drawImage(bmp, 0, 0);
     bmp.close();
-    decoded = g.getImageData(0, 0, w, h).data;
-    new Uint32Array(ex.memory.buffer, sizePtr, 2).set([w, h]);
+    return { w, h, data: g.getImageData(0, 0, w, h).data };
+  };
+  const decodeImage = async (p, n, max, sizePtr) => {
+    decoded = null;
+    const r = await decodeBytes(new Uint8Array(ex.memory.buffer, p, n).slice(), max);
+    if (typeof r === "number") return r;
+    decoded = r.data;
+    new Uint32Array(ex.memory.buffer, sizePtr, 2).set([r.w, r.h]);
     return 0;
+  };
+  // The images of the app of a bundle, decoded before its script starts,
+  // so that image create finds them in each browser and in each call.
+  const prepareImages = async () => {
+    if (!ex.ztk_bundle_images || typeof createImageBitmap !== "function") return;
+    const n = ex.ztk_bundle_images();
+    const files = [];
+    for (let i = 0; i < n; i++) files.push(new Uint8Array(ex.memory.buffer, ex.ztk_bundle_image_ptr(i), ex.ztk_bundle_image_len(i)).slice());
+    const all = await Promise.all(files.map((b) => decodeBytes(b, 16384 * 16384)));
+    all.forEach((r, i) => {
+      if (typeof r === "number") return;
+      const p = ex.ztk_image_put(i, r.w, r.h);
+      if (p) new Uint8Array(ex.memory.buffer, p, r.data.length).set(r.data);
+    });
+    ex.ztk_bundle_images_done();
   };
   const imports = {
     env: {
@@ -428,7 +449,7 @@ export async function start(firstCanvas, options = {}) {
   // needs no frame (`ztk_next_ms`).
   const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
-    "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
+    "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
     "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock"]);
   let wake = () => {};
   // While the loop rests, the clock of the module stays at the last
@@ -981,7 +1002,7 @@ export async function start(firstCanvas, options = {}) {
     if (code !== 0) throw new Error(`ztk: the app of the bundle: ${r}`);
     return r;
   };
-  return { eval: evalScript, evalAsync, bundle, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
+  return { eval: evalScript, evalAsync, bundle, prepareImages, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
@@ -1042,6 +1063,7 @@ export async function mount(el, options = {}) {
   let main;
   try {
     main = app.bundle();
+    if (main != null) await app.prepareImages();
   } catch (e) {
     app.destroy();
     throw e;
