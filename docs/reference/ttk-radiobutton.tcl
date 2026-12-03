@@ -18,10 +18,8 @@ command ttk::radiobutton {
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of `state`, `instate`, `identify`, and of an unknown widget command have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL LOOKUP INDEX`. The error of `-underline` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
-    difference {A button with `-image`, `-text`, and `-compound none` is wider than the same button with no text. In Tk 8.6.16 the two have the same size.}
     difference {The error of a wrong count of arguments of `invoke` has the error code `NONE`. Tk 8.6.16 gives `TCL WRONGARGS`.}
     see {ttk::checkbutton ttk::button {ttk::radiobutton invoke}}
-    difference {The button draws no `-image` yet: it keeps room for the image (ztk#741).}
     difference {A press of button 1 changes the value. In Tk 8.6.16 the release changes it, and a release away from the button changes no value.}
     binding <Enter> {The pointer is over the button: the theme draws the hover look (the state `active`).}
     binding <Leave> {The pointer leaves the button, and the hover look goes.}

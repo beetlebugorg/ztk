@@ -22,6 +22,7 @@ const path = @import("../path.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
 const style_mod = @import("../style.zig");
+const image_mod = @import("../image.zig");
 const varlink = @import("../varlink.zig");
 const label = @import("label.zig");
 const button = @import("button.zig");
@@ -309,7 +310,9 @@ fn measure(w: *Widget) geom.Size {
     if (!indicatorOn(w)) return size;
     const ind = indicatorSize(w);
     const has_text = label.text(w).len > 0;
-    size.w = num.add(size.w, ind.w + if (has_text) gap(w) else 0);
+    // An image that shows takes the place of the text, so it gets the gap too.
+    const shows_image = label.contentSize(w, &w.style).show_image;
+    size.w = num.add(size.w, ind.w + if (has_text or shows_image) gap(w) else 0);
     const ins = paint.insets(&w.style);
     size.h = @max(size.h, num.add(ind.h, ins.vertical()));
     return size;
@@ -338,6 +341,21 @@ fn segmentRadii(w: *const Widget, st: *const style_mod.Style) [4]f32 {
     return r;
 }
 
+/// The image that the button shows. A classic button shows
+/// `-tristateimage` in the alternate state and `-selectimage` while
+/// selected, when the option names an image. Otherwise it shows `-image`.
+fn shownPhoto(w: *const Widget) ?*const image_mod.Photo {
+    if (!w.class.ttk) {
+        if (w.state.alternate) {
+            if (label.photoNamed(w, "-tristateimage")) |ph| return ph;
+        }
+        if (w.state.selected) {
+            if (label.photoNamed(w, "-selectimage")) |ph| return ph;
+        }
+    }
+    return label.photoNamed(w, "-image");
+}
+
 fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     var st = anim.shown(app, w).*;
@@ -347,29 +365,58 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
     var anchor: options.Anchor = if (an == .anchor) an.anchor else .center;
+    const justify: options.Justify = if (ju == .justify) ju.justify else .center;
+    const photo = shownPhoto(w);
     if (indicatorOn(w)) {
         const ind = indicatorSize(w);
-        const has_text = label.text(w).len > 0;
-        const text_w = paint.textSize(app, label.text(w), st.font).w;
-        const total = ind.w + if (has_text) gap(w) + text_w else 0;
-        // The indicator and the text are one block at the anchor.
-        var x0 = content.x;
-        switch (anchor) {
-            .n, .center, .s => x0 += @divTrunc(content.w - total, 2),
-            .ne, .e, .se => x0 += content.w - total,
-            else => {},
+        if (photo) |ph| {
+            const block_w = label.contentSize(w, &st).all.w;
+            const has_block = block_w > 0;
+            const total = ind.w + if (has_block) gap(w) + block_w else 0;
+            // The indicator and the content are one block at the anchor.
+            var x0 = content.x;
+            switch (anchor) {
+                .n, .center, .s => x0 += @divTrunc(content.w - total, 2),
+                .ne, .e, .se => x0 += content.w - total,
+                else => {},
+            }
+            const iy = content.y + @divTrunc(content.h - ind.h, 2);
+            try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
+            const shift = x0 + ind.w + (if (has_block) gap(w) else 0) - content.x;
+            content.x += shift;
+            content.w = @max(content.w - shift, 0);
+            anchor = switch (anchor) {
+                .n, .center, .s, .ne, .e, .se => .w,
+                else => anchor,
+            };
+            try label.paintContent(w, b, content, &st, anchor, justify, ph);
+        } else {
+            const has_text = label.text(w).len > 0;
+            const text_w = paint.textSize(app, label.text(w), st.font).w;
+            const total = ind.w + if (has_text) gap(w) + text_w else 0;
+            // The indicator and the text are one block at the anchor.
+            var x0 = content.x;
+            switch (anchor) {
+                .n, .center, .s => x0 += @divTrunc(content.w - total, 2),
+                .ne, .e, .se => x0 += content.w - total,
+                else => {},
+            }
+            const iy = content.y + @divTrunc(content.h - ind.h, 2);
+            try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
+            const shift = x0 + ind.w + gap(w) - content.x;
+            content.x += shift;
+            content.w = @max(content.w - shift, 0);
+            anchor = switch (anchor) {
+                .n, .center, .s, .ne, .e, .se => .w,
+                else => anchor,
+            };
+            try paint.label(w, b, content, label.text(w), &st, anchor, justify);
         }
-        const iy = content.y + @divTrunc(content.h - ind.h, 2);
-        try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
-        const shift = x0 + ind.w + gap(w) - content.x;
-        content.x += shift;
-        content.w = @max(content.w - shift, 0);
-        anchor = switch (anchor) {
-            .n, .center, .s, .ne, .e, .se => .w,
-            else => anchor,
-        };
+    } else if (photo) |ph| {
+        try label.paintContent(w, b, content, &st, anchor, justify, ph);
+    } else {
+        try paint.label(w, b, content, label.text(w), &st, anchor, justify);
     }
-    try paint.label(w, b, content, label.text(w), &st, anchor, if (ju == .justify) ju.justify else .center);
 }
 
 fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
