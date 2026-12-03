@@ -268,7 +268,7 @@ command listbox {
         error {listbox .justify2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-height 4 -width 12 -borderwidth 2}
+        look {flat raised sunken groove ridge solid} -with {-height 4 -width 12 -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
         value RELIEF
         type relief
         default sunken

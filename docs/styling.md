@@ -63,6 +63,12 @@ ztk::style scheme             ;# light or dark
 
 The [Themed widgets page](widgets/ttk.md) shows one window in both themes.
 
+`-relief` in each theme:
+
+- `classic` draws the six reliefs as Tk on X11 does. `raised` and `sunken` have a light side and a dark side, both shades of the background. `groove` and `ridge` are two lines in those shades. `solid` is one black line. `flat` has no border.
+- In `modern`, a widget with square corners draws the reliefs as `classic` does, with the shades of its own background. These widgets are `frame`, `label`, `message`, `canvas`, `panedwindow`, `ttk::frame`, and `ttk::label`.
+- In `modern`, a widget with round corners draws each relief but `flat` as one line in the border color of the theme. These widgets are `button`, `checkbutton`, `radiobutton`, `menubutton`, `labelframe`, `listbox`, `text`, and `ttk::labelframe`.
+
 ## ttk::style
 
 `ttk::style` works as in `wish`, and each setting of a script becomes a CSS rule.

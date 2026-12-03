@@ -75,7 +75,7 @@ command frame {
         error {frame .class2; .class2 configure -class Other} {can't modify -class option after widget is created} {NONE}
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-borderwidth 2 -width 60 -height 30}
+        look {flat raised sunken groove ridge solid} -with {-borderwidth 4 -width 60 -height 30}
         value RELIEF
         type relief
         default flat

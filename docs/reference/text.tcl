@@ -428,7 +428,7 @@ command text {
         error {text .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-width 24 -height 3 -borderwidth 2}
+        look {flat raised sunken groove ridge solid} -with {-width 24 -height 3 -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
         value RELIEF
         type relief
         default sunken

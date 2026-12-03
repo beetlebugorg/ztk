@@ -143,7 +143,7 @@ command labelframe {
         noerrors {ztk stores each value with no check. Tk 8.6.16 gives an error for a widget that does not exist.}
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 2 -width 120 -height 50}
+        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 4 -width 120 -height 50} -note {The modern theme draws each relief but `flat` with the same border.}
         value RELIEF
         type relief
         default groove

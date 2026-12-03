@@ -235,7 +235,7 @@ command panedwindow {
         error {panedwindow .proxyrelief2 -proxyrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-width 160 -height 60 -borderwidth 2}
+        look {flat raised sunken groove ridge solid} -with {-width 160 -height 60 -borderwidth 4}
         value RELIEF
         type relief
         default flat

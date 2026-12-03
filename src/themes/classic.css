@@ -36,7 +36,8 @@ Label:disabled {
 Button {
   color: var(--fg);
   background-color: var(--bg);
-  border: 1px outset var(--bg);
+  /* The shades of outset come from the background; the color is the line of -relief solid, black as in Tk. */
+  border: 1px outset var(--fg);
   padding: 4px 10px;
 }
 

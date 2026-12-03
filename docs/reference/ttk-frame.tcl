@@ -125,7 +125,7 @@ command ttk::frame {
         } 20
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-borderwidth 2 -width 60 -height 30}
+        look {flat raised sunken groove ridge solid} -with {-borderwidth 4 -width 60 -height 30}
         value RELIEF
         type relief
         default {}

@@ -64,3 +64,44 @@ test "tree: the widgets with their geometry" {
     try t.expectEqualStrings("{.f Frame 10 20 60 40 1} {.f.l Label 15 26 30 10 1}", try h.eval("ztk::tree .f"));
     try t.expectEqualStrings(". Ztk 0 0 200 100 1", try h.eval("lindex [ztk::tree] 0"));
 }
+
+// The reliefs of Tk (ztk#821): in each theme, a frame and a label give six
+// different pictures for the six reliefs, and `raised` has a top edge
+// lighter than its bottom edge, both from the background as in Tk. In the
+// classic theme a button does too, and its `solid` line is black.
+test "snapshot: the six reliefs differ, with the shades of the background" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc ::shots {theme w} {
+        \\    ztk::style theme $theme
+        \\    set seen {}
+        \\    foreach r {flat raised sunken groove ridge solid} {
+        \\        destroy .x
+        \\        if {$w eq "frame"} { frame .x -width 40 -height 20 -relief $r -borderwidth 4 -background #808080 } else { $w .x -text Save -relief $r -borderwidth 4 -background #808080 }
+        \\        place .x -x 10 -y 10
+        \\        update
+        \\        set png [ztk::snapshot .x]
+        \\        dict set seen $png $r
+        \\        if {$r in {raised solid}} {
+        \\            catch {image delete shot}
+        \\            image create photo shot -data $png
+        \\            set ::edge($r) [list [shot get 20 1] [shot get 20 [expr {[image height shot] - 2}]]]
+        \\        }
+        \\    }
+        \\    return [dict size $seen]
+        \\}
+        \\wm geometry . 300x100
+    );
+    for ([_][]const u8{ "modern", "classic" }) |theme| {
+        for ([_][]const u8{ "frame", "label" }) |w| {
+            var buf: [64]u8 = undefined;
+            try t.expectEqualStrings("6", try h.eval(try std.fmt.bufPrint(&buf, "shots {s} {s}", .{ theme, w })));
+            // The light shade of #808080 is #bfbfbf, and the dark one #4c4c4c, as TkpGetShadows gives them.
+            try t.expectEqualStrings("{191 191 191} {76 76 76}", try h.eval("set ::edge(raised)"));
+        }
+    }
+    try t.expectEqualStrings("6", try h.eval("shots classic button"));
+    try t.expectEqualStrings("{0 0 0} {0 0 0}", try h.eval("set ::edge(solid)"));
+}
