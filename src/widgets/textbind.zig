@@ -373,7 +373,7 @@ fn armTimer(w: *Widget, from_us: ?i64) void {
     const clock = w.app.loop.clock;
     const now = clock.now(clock.ctx);
     d.due_us = (from_us orelse now) +| interval;
-    d.timer = w.app.loop.addNative(@max(d.due_us -| now, 0), blink, w) catch null;
+    d.timer = w.app.loop.addNativeWeak(@max(d.due_us -| now, 0), blink, w) catch null;
 }
 
 /// Shows the caret and starts the on time again.

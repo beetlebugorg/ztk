@@ -48,6 +48,9 @@ const Entry = struct {
     seq: u64,
     idle: bool,
     due: i64 = 0,
+    /// True: the timer only redraws a caret. It does not keep a headless
+    /// run alive.
+    weak: bool = false,
     /// Owned by the App allocator. Empty for a native entry.
     script: []u8 = &.{},
     native: ?Native = null,
@@ -139,6 +142,16 @@ pub const Loop = struct {
         return e.id;
     }
 
+    /// A native timer that only redraws a caret. It does not keep a
+    /// headless run alive.
+    pub fn addNativeWeak(l: *Loop, delay_us: i64, f: Native, ctx: ?*anyopaque) !TimerId {
+        var e = l.nativeEntry(false, f, ctx);
+        e.weak = true;
+        e.due = l.clock.now(l.clock.ctx) +| @max(delay_us, 0);
+        try l.insertTimer(e);
+        return e.id;
+    }
+
     /// A native idle call, for example "draw the frame".
     pub fn addNativeIdle(l: *Loop, f: Native, ctx: ?*anyopaque) !TimerId {
         const e = l.nativeEntry(true, f, ctx);
@@ -167,6 +180,14 @@ pub const Loop = struct {
         if (l.idles.items.len > 0) return 0;
         if (l.timers.items.len == 0) return null;
         return @max(0, l.timers.items[0].due - l.clock.now(l.clock.ctx));
+    }
+
+    /// True when the loop has work other than a weak timer: an idle entry
+    /// or a timer that is not weak.
+    pub fn hasStrongWork(l: *Loop) bool {
+        if (l.idles.items.len > 0) return true;
+        for (l.timers.items) |e| if (!e.weak) return true;
+        return false;
     }
 
     fn run(l: *Loop, e: Entry) void {

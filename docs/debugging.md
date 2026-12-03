@@ -34,7 +34,7 @@ While they are off, their cost is one test of a flag ([Cost](debug/sources.md#co
 | `--exit-after-frames N` | Exits with status 0 after N frames. |
 | `--time MS` | Draws the first frame, then moves the clock to MS, for a picture of an animation. |
 
-A headless run ends when no event can come: no timer of `after`, no channel with a handler of `fileevent`, and no other thread. A thread that waits in `thread::wait` counts, so a script that makes a thread ends with `thread::release` of it, or the run waits (ztcl#1254).
+A headless run ends when no event can come: no timer of `after`, no channel with a handler of `fileevent`, and no other thread. A thread that waits in `thread::wait` counts, so a script that makes a thread ends with `thread::release` of it, or the run waits (ztcl#1254). The blink of a caret does not keep a headless run alive. A run ends when only caret timers are left.
 
 The examples of these pages are in `examples/debug/` of the repository. `tests/debug-examples.sh` runs each one and checks the lines that the pages show.
 
