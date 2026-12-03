@@ -48,12 +48,13 @@ fn lessThan(_: void, x: ztcl.zipwrite.Entry, y: ztcl.zipwrite.Entry) bool {
 /// entries are in the order of their names, so the same files give the
 /// same bytes.
 pub fn payload(a: std.mem.Allocator, files: []const File, allow: []const u8, root: ?[]const u8) Error![]u8 {
-    return payloadFor(a, files, allow, root, TclVersion.host_default);
+    return payloadFor(a, files, allow, root, TclVersion.host_default, "");
 }
 
-/// `payload` for the Tcl release `tcl`. The manifest names a release
-/// other than the default (`tcl 8.6`), as the one of `ztcl build` does.
-pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, root: ?[]const u8, tcl: TclVersion) Error![]u8 {
+/// `payload` for the Tcl release `tcl` and the limit flags of threads
+/// `limits`. The manifest names a release other than the default
+/// (`tcl 8.6`) and the limits, as the one of `ztcl build` does.
+pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, root: ?[]const u8, tcl: TclVersion, limits: []const u8) Error![]u8 {
     if (files.len == 0) return error.NoFiles;
     if (allow.len > 0 and Capability.parse(allow) == null) return error.BadCapability;
     var zips: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
@@ -62,7 +63,7 @@ pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, 
         for (zips.items) |z| if (std.mem.eql(u8, z.name, f.name)) return error.Duplicate;
         try zips.append(a, .{ .name = f.name, .data = f.data });
     }
-    const manifest: bn.Manifest = .{ .scripts = &.{files[0].name}, .allow = allow, .root = root, .tcl = tcl };
+    const manifest: bn.Manifest = .{ .scripts = &.{files[0].name}, .allow = allow, .root = root, .tcl = tcl, .limits = limits };
     try zips.append(a, .{ .name = bn.manifest_name, .data = try manifest.write(a) });
     std.mem.sort(ztcl.zipwrite.Entry, zips.items, {}, lessThan);
     return ztcl.zipwrite.write(a, zips.items, false);
@@ -71,12 +72,12 @@ pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, 
 /// A copy of `runtime` with the app in it. `ident` is the identifier of
 /// the code signature of a Mach-O file.
 pub fn build(a: std.mem.Allocator, runtime: []const u8, files: []const File, allow: []const u8, root: ?[]const u8, ident: []const u8) (Error || bn.Error)![]u8 {
-    return buildFor(a, runtime, files, allow, root, ident, TclVersion.host_default);
+    return buildFor(a, runtime, files, allow, root, ident, TclVersion.host_default, "");
 }
 
-/// `build` for the Tcl release `tcl`.
-pub fn buildFor(a: std.mem.Allocator, runtime: []const u8, files: []const File, allow: []const u8, root: ?[]const u8, ident: []const u8, tcl: TclVersion) (Error || bn.Error)![]u8 {
-    return bn.bundle(a, runtime, try payloadFor(a, files, allow, root, tcl), ident, &.{});
+/// `build` for the Tcl release `tcl` and the limit flags `limits`.
+pub fn buildFor(a: std.mem.Allocator, runtime: []const u8, files: []const File, allow: []const u8, root: ?[]const u8, ident: []const u8, tcl: TclVersion, limits: []const u8) (Error || bn.Error)![]u8 {
+    return bn.bundle(a, runtime, try payloadFor(a, files, allow, root, tcl, limits), ident, &.{});
 }
 
 /// The text of an error of `build` for a person.
@@ -114,6 +115,8 @@ pub const App = struct {
     /// The capabilities of the manifest and `embedded`.
     allow: u32,
     root: ?[]const u8,
+    /// The limit flags of threads of the manifest, or "".
+    limits: []const u8 = "",
 };
 
 /// Mounts `bytes` at `//zipfs:/app` in `it` and reads the manifest.
@@ -130,6 +133,7 @@ pub fn mount(it: *ztcl.Interp, a: std.mem.Allocator, bytes: []const u8) !App {
         .main = try std.fmt.allocPrint(a, "//zipfs:/app/{s}", .{m.scripts[0]}),
         .allow = bits | @backingInt(Capability.embedded),
         .root = m.root,
+        .limits = m.limits,
     };
 }
 
@@ -187,11 +191,12 @@ test "appbin: an app runs on Tcl 9.1, or on the release of its manifest" {
     defer arena.deinit();
     const a = arena.allocator();
     for ([_]TclVersion{ .v9_1, .v8_6 }) |release| {
-        const zip = try payloadFor(a, &.{.{ .name = "app.tcl", .data = "" }}, "", null, release);
+        const zip = try payloadFor(a, &.{.{ .name = "app.tcl", .data = "" }}, "", null, release, "--threads 16");
         var it: ztcl.Interp = undefined;
         try it.init(t.allocator);
         defer it.deinit();
-        _ = try mount(&it, a, zip);
+        // The limit flags of threads come back from the manifest.
+        try t.expectEqualStrings("--threads 16", (try mount(&it, a, zip)).limits);
         try t.expectEqualStrings(release.version(), try it.str(try it.eval("info tclversion")));
     }
 }

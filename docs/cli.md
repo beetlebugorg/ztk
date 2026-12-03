@@ -76,6 +76,8 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     Android app: a legacy icon and an adaptive one)
   --allow CAPS       the capabilities of the app, as for ztk --allow
   --tcl 8.6|9.1      the Tcl and Tk release of the app (default: 9.1)
+  --threads N        the limit of threads of the app, as for ztk; each other
+                    limit flag of threads of ztk --help goes to the app too
   --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
   --runner FILE      the ztk program to copy (default: this program, or for one
                     program file of another target lib/ztk/runtime/T/ next to it)

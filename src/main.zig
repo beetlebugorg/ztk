@@ -509,6 +509,8 @@ fn mainHost(init: std.process.Init) !void {
         root_dir = b.root;
         allow_bits = b.allow;
         rest = args[1..];
+        // ztk.conf checked the line (`bundle.parseConf`).
+        ztcl.limitflags.parseText(&thread_limits, b.limits) catch {};
     }
     var force_cpu = false;
     // The Tcl release of the script: --tcl, else ZTCL_TCL, else 9.1, as
@@ -699,6 +701,7 @@ fn mainHost(init: std.process.Init) !void {
     try it.setTclVersion(bundle_release orelse tcl_release orelse env_release orelse ztcl.interp.TclVersion.host_default);
     if (own_app) |bytes| {
         const app = ztk.appbin.mount(&it, arena, bytes) catch |e| fail(err, "ztk: the app in this program: {s}\n", .{@errorName(e)});
+        ztcl.limitflags.parseText(&thread_limits, app.limits) catch fail(err, "ztk: the app in this program: a bad limits line \"{s}\"\n", .{app.limits});
         script = app.main;
         allow_bits = app.allow;
         root_dir = app.root;
