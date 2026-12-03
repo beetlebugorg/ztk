@@ -28,7 +28,7 @@ ztk chooses the display from the environment:
 | Only `DISPLAY` is set | The X11 client, with the CPU renderer. |
 | No display, or `--headless` | The headless backend: no window, the CPU renderer. |
 
-On Wayland, ztk draws with Vulkan when the GPU and the compositor share buffers (`zwp_linux_dmabuf_v1` version 3 with linear XBGR8888). Else it draws with the CPU renderer, and it writes the cause to the terminal once:
+On Wayland, ztk draws with Vulkan when the GPU and the compositor share buffers: the compositor lists XBGR8888 in `zwp_linux_dmabuf_v1` (version 3, or the feedback of version 4), and the GPU can make one of its modifiers. A modifier that is not linear needs `VK_EXT_image_drm_format_modifier`. On a machine with two GPUs, ztk uses the GPU of the main device of the feedback. Else ztk draws with the CPU renderer, and it writes the cause to the terminal once:
 
 ```
 ztk: the CPU renderer: the compositor has no zwp_linux_dmabuf_v1 version 3
@@ -41,6 +41,8 @@ These variables change the choice:
 | `ZTK_RENDERER=cpu` (or the flag `--cpu`) | Uses the CPU renderer on Wayland. |
 | `ZTK_RENDERER=vulkan` | Uses Vulkan, and stops the program when Vulkan does not work. |
 | `ZTK_WAYLAND_DEBUG=1` | Prints each Wayland event to the terminal. |
+| `ZTK_RENDER_DEBUG=1` | Prints the dma-buf formats and modifiers of the compositor, the Vulkan devices, and the times of each frame of the CPU renderer. Add this output to a report of a renderer bug. |
+| `ZTK_GPU=N` | Uses the Vulkan device N, in the order of `ZTK_RENDER_DEBUG`. |
 | `ZTK_WAYLAND_CSD=1` | Draws the title bar of ztk also on a compositor that draws the frames of the windows ([The title bar on GNOME and weston](features.md#the-title-bar-on-gnome-and-weston)). |
 | `ZTK_NO_ANIMATION=1` | Turns the animations off. |
 

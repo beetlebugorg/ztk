@@ -256,7 +256,7 @@ test "vulkan: an exported target maps as a linear dma-buf" {
     var cpu_img = try newImage(s.width, s.height);
     defer t.allocator.free(cpu_img.pixels);
     cpu.render(&s, &atlas, &cpu_img);
-    const target = v.createExported(s.width, s.height) catch |e| {
+    const target = v.createExported(s.width, s.height, &.{}) catch |e| {
         if (e != error.NoExport) return e;
         std.debug.print("SKIP: {s}\n", .{vk.reason()});
         return;
