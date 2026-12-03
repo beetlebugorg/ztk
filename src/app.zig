@@ -1416,8 +1416,9 @@ pub const App = struct {
                 app.followSystem();
                 app.followMotion();
             },
-            .tray => |tr| @import("tray.zig").handleEvent(app, tr.id, tr.action),
-            .hotkey => |hk| @import("hotkey.zig").handleEvent(app, hk.id),
+            // A browser sends no event of a tray or a global shortcut.
+            .tray => |tr| if (comptime !@import("builtin").cpu.arch.isWasm()) @import("tray.zig").handleEvent(app, tr.id, tr.action),
+            .hotkey => |hk| if (comptime !@import("builtin").cpu.arch.isWasm()) @import("hotkey.zig").handleEvent(app, hk.id),
             .thumb => |th| @import("winapi.zig").handleThumb(app, th.window, th.index),
             .drop => |dr| @import("dnd.zig").handleEvent(app, dr, top),
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),

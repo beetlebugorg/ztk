@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixes:** the web build tells the truth about the desktop of a browser. `ztk::has tray` gave 1 and `ztk::tray create` made a tray that no one saw; now a browser has no tray and no global shortcut. `ztk::has taskbar` is 1 only where the browser can show an app badge (`navigator.setAppBadge`), and `ztk::taskbar badge` sets that badge.
+
 ## v1.0.0-beta.8 (2026-12-03)
 
 A reference page for each Tk and ttk command, a web app in one file, drag pictures, native menus on Android, and the limits of threads. ztk uses ztcl v1.0.0-beta.8.

@@ -46,7 +46,7 @@ The command acts on the window of `.`. The app keeps the state and sends all of 
 | macOS | Yes: the Dock icon. The Dock has no colors for `-state paused` and `-state error`, so the bar shows only its value. |
 | Linux, Wayland | Yes: the button of the app in a dock that reads the Unity launcher API, such as the task manager of KDE Plasma, Dash to Dock, or Plank. The bar has no colors for `-state paused` and `-state error`, and an indeterminate bar shows as an empty bar. A desktop with no such dock shows nothing. |
 | Linux, X11 | No: the command keeps the state and gives no error. |
-| Web | No: the command keeps the state and gives no error. |
+| Web | The badge only, where the browser has `navigator.setAppBadge`: an installed web app in Chrome, Edge, and Safari. There `ztk::has taskbar` is 1. Progress and attention keep the state and give no error. |
 | iOS, Android | No: the command keeps the state and gives no error. |
 | Headless | Yes: the backend keeps the state, with no window of the system. |
 

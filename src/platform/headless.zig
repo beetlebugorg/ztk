@@ -145,6 +145,9 @@ pub const Headless = struct {
     /// The last state of `taskbarSet`, and the count and the last kind of
     /// `attention`.
     taskbar: plat.Taskbar = .{},
+    /// False: `ztk::has taskbar` gives 0. The web build sets it from the
+    /// page: a browser with no app badge has no taskbar.
+    taskbar_ready: bool = true,
     attentions: u32 = 0,
     attention_critical: bool = false,
     /// The shortcuts of `hotkeyAdd` that stay registered, and the next id.
@@ -255,6 +258,10 @@ pub const Headless = struct {
         h.gpa.destroy(h);
     }
 
+    /// The web build: a browser has no tray and no global shortcut, so the
+    /// fakes of the tests are not in it (ztk#845).
+    const web = @import("builtin").cpu.arch.isWasm();
+
     const vtable: Platform.VTable = .{
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
@@ -287,18 +294,19 @@ pub const Headless = struct {
         .postMenu = vPostMenu,
         .unpostMenu = vUnpostMenu,
         .setMenuHandler = vSetMenuHandler,
-        .trayCreate = vTrayCreate,
-        .traySet = vTraySet,
-        .trayDrop = vTrayDrop,
+        .trayCreate = if (web) null else vTrayCreate,
+        .traySet = if (web) null else vTraySet,
+        .trayDrop = if (web) null else vTrayDrop,
         .nativeLook = vNativeLook,
         .systemMomentum = vSystemMomentum,
         .textSystem = vTextSystem,
         .taskbarSet = vTaskbarSet,
+        .taskbarReady = vTaskbarReady,
         .attention = vAttention,
         .recentAdd = vRecentAdd,
         .recentClear = vRecentClear,
-        .hotkeyAdd = vHotkeyAdd,
-        .hotkeyRemove = vHotkeyRemove,
+        .hotkeyAdd = if (web) null else vHotkeyAdd,
+        .hotkeyRemove = if (web) null else vHotkeyRemove,
         .dropTypes = vDropTypes,
         .setIcon = vSetIcon,
     };
@@ -341,6 +349,10 @@ pub const Headless = struct {
     }
 
     /// The record of a tray, or null after its drop.
+    fn vTaskbarReady(ptr: *anyopaque) bool {
+        return self(ptr).taskbar_ready;
+    }
+
     fn vTaskbarSet(ptr: *anyopaque, _: *Window, state: plat.Taskbar) void {
         self(ptr).taskbar = state;
     }

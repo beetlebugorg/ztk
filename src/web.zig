@@ -133,6 +133,25 @@ fn fontLoader(slot: u8) error{FontNotLoaded}![]const u8 {
     return font_bytes[slot] orelse error.FontNotLoaded;
 }
 
+/// True when the page can show a badge (`navigator.setAppBadge`): then
+/// `ztk::has taskbar` gives 1, and the page shows the count of
+/// `ztk::taskbar badge` (`ztk_badge`). A browser has no progress and
+/// no attention on a button, so these change nothing.
+var badge_on = false;
+
+/// The page tells whether it can show a badge, before `ztk_init`.
+export fn ztk_taskbar(on: bool) void {
+    badge_on = on;
+    if (ready) head.taskbar_ready = on;
+}
+
+/// The count of the badge of `ztk::taskbar badge`, 0 for no badge. The
+/// page reads it after each frame.
+export fn ztk_badge() u32 {
+    if (!ready) return 0;
+    return head.taskbar.badge;
+}
+
 /// Makes the App with a window of `w` by `h` logical pixels at a scale.
 /// The page gives the regular font first (`ztk_font_set`).
 export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) bool {
@@ -145,6 +164,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
     // A browser gives the momentum of a touchpad fling in its wheel events.
     head.system_momentum = true;
     head.draw_popups = true;
+    head.taskbar_ready = badge_on;
     app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader }) catch return false;
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;

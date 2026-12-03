@@ -39,7 +39,7 @@ ztk::has FEATURE
 | macOS | Yes: 1 for `drag-out`, `tray`, `taskbar`, `native-menus`, `mac` |
 | Linux, Wayland | Yes: 1 for `drag-out` and `tray`. With no session bus, `ztk::tray create` fails. |
 | Linux, X11 | Yes: 0 for each feature |
-| Web | Yes: 0 for each feature |
+| Web | Yes: 0 for each feature, but 1 for `taskbar` where the browser has an app badge |
 | iOS, Android | Yes: 0 for each feature |
 | Headless | Yes: 1 for `tray`, `taskbar`, `recent` |
 
