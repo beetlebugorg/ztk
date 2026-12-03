@@ -125,6 +125,9 @@ PAGES = [
     ("docs/apps.md", "apps/", "Start", "Runs on ztk"),
     ("docs/differences.md", "differences/", "Start", "Differences from Tk"),
     ("docs/reference/README.md", "reference/", "Command reference", "All commands"),
+    ("docs/sheets/README.md", "sheets/", "Command reference", "Contact sheets"),
+    ("docs/sheets/cursors.md", "sheets/cursors/", "Command reference", "Sheet: cursors"),
+    ("docs/sheets/reliefs.md", "sheets/reliefs/", "Command reference", "Sheet: reliefs"),
     ("docs/cli.md", "cli/", "Build an app", "Run and bundle"),
     ("docs/projects.md", "projects/", "Build an app", "Run a project"),
     ("docs/runtimes.md", "runtimes/", "Build an app", "Runtimes"),
@@ -618,6 +621,18 @@ class Build:
                 tokens[i - 1].type = tokens[i + 1].type = "html_block"
                 tokens[i - 1].content, tokens[i + 1].content = "", ""
                 t.type, t.content, t.children = "html_block", self.grid(page), None
+                continue
+            m = re.fullmatch(r"<!-- (sheet: ([a-z]+)|same: ([a-z0-9_-]+) ([a-z0-9_-]+): (.+)) -->", t.content.strip()) if t.type == "inline" else None
+            if m:
+                # A contact sheet and the notes of its equal cells (sheet_fill).
+                tokens[i - 1].type = tokens[i + 1].type = "html_block"
+                tokens[i - 1].content, tokens[i + 1].content = "", ""
+                t.type, t.children = "html_block", None
+                if m.group(2):
+                    t.content = f'<div data-sheet="{m.group(2)}"></div>\n'
+                else:
+                    note = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(m.group(5), quote=False))
+                    t.content = f'<div data-same="{m.group(3)} {m.group(4)}">{note}</div>\n'
                 continue
             if t.type == "inline" and re.fullmatch(r"<!--.*?-->", t.content.strip(), re.S):
                 # Another comment of the Markdown, such as the note of a
@@ -1324,6 +1339,73 @@ class Build:
                 raise SystemExit(f"{' '.join(cmd[-4:])}: {r.stdout.decode('utf-8', 'replace')}{r.stderr.decode('utf-8', 'replace')}")
         return folder / "png"
 
+    def sheets(self):
+        """The contact sheets (ztk#828): tools/sheets.tcl draws one picture
+        for each cell, light and dark, from the values of the code. The
+        cursor names come from the map of src/platform/platform.zig. Gives
+        the folder of the pictures and the cells, by sheet."""
+        exe = next(ROOT / "zig-out" / "bin" / n for n in ("ztk", "ztk.exe") if (ROOT / "zig-out" / "bin" / n).exists())
+        folder = Path(tempfile.mkdtemp(prefix="ztk-sheets-"))
+        src = (ROOT / "src" / "platform" / "platform.zig").read_text(encoding="utf-8")
+        start = src.index("pub const Cursor = enum {")
+        shapes = re.findall(r"^\s+([a-z_]+),\s*$", src[start:src.index("pub fn", start)], re.M)
+        tk = src.index("pub fn fromTk", start)
+        names = re.findall(r'\.\{ "([^"]+)", \.([a-z_]+) \}', src[tk:src.index("return null", tk)])
+        if not shapes or not names:
+            raise SystemExit("tools/build-docs.py: no cursor shapes or names in src/platform/platform.zig")
+        (folder / "cursors.txt").write_text("".join(f"* {x}\n" for x in shapes) + "".join(f"{n} {x}\n" for n, x in names), encoding="utf-8")
+        for scheme in ("light", "dark"):
+            cmd = [str(exe), "--headless", "--scale", "2", *(["--dark"] if scheme == "dark" else []), "--allow", "file,channels",
+                   str(ROOT / "tools" / "sheets.tcl"), str(folder / "cursors.txt"), str(folder / "png"), scheme]
+            r = subprocess.run(cmd, capture_output=True, timeout=600, cwd=ROOT)
+            if r.returncode != 0:
+                raise SystemExit(f"tools/sheets.tcl {scheme}: {r.stdout.decode('utf-8', 'replace')}{r.stderr.decode('utf-8', 'replace')}")
+        cells = {}
+        for line in (folder / "png" / "cells.txt").read_text(encoding="utf-8").splitlines():
+            sheet, cell, group, note, labels = line.split("\t")
+            cells.setdefault(sheet, []).append({"cell": cell, "group": group, "note": note, "names": [x for x in labels.split("|") if x]})
+        return folder / "png", cells
+
+    def sheet_fill(self, body, page):
+        """The grid of a `<!-- sheet: NAME -->` line, and the notes of its
+        `<!-- same: A B: TEXT -->` lines. Two cells of one group with the
+        same pixels, light and dark, fail the build unless a note names
+        both (ztk#828)."""
+        m = re.search(r'<div data-sheet="([a-z]+)"></div>\n?', body)
+        if not m:
+            return body
+        name = m.group(1)
+        if name not in self.sheet_cells:
+            raise SystemExit(f"{page}: no sheet {name} in tools/sheets.tcl")
+        same = re.findall(r'<div data-same="([a-z0-9_-]+) ([a-z0-9_-]+)">(.+?)</div>', body)
+        allowed = {frozenset((a, b)) for a, b, _ in same}
+        root = rel(page, "") + "assets/sheets/"
+        cells = self.sheet_cells[name]
+        seen, bad = {}, []
+        for c in cells:
+            key = (c["group"], *((self.sheet_dir / name / f"{c['cell']}-{s}.png").read_bytes() for s in ("light", "dark")))
+            if key in seen and frozenset((seen[key], c["cell"])) not in allowed:
+                bad.append(f"{seen[key]} and {c['cell']}")
+            seen.setdefault(key, c["cell"])
+        if bad:
+            raise SystemExit(f"sheet {name}: cells with the same pixels and no note that says why: " + ", ".join(bad))
+        rows = []
+        for group in dict.fromkeys(c["group"] for c in cells):
+            out = []
+            for c in (c for c in cells if c["group"] == group):
+                w, h = self.png_size(self.sheet_dir / name / f"{c['cell']}-light.png")
+                file = f"{root}{name}/{c['cell']}"
+                css = f' style="cursor: {html.escape(c["note"][4:])}"' if name == "cursors" else ""
+                labels = "".join(f"<code>{html.escape(n)}</code>" for n in c["names"]) or "<code>(CSS only)</code>"
+                note = f"<small>{html.escape(c['note'])}</small>" if c["note"] else ""
+                out.append(f'<span class="ref-look-cell sheet-cell"{css}><picture><source srcset="{html.escape(file)}-dark.png" media="(prefers-color-scheme: dark)">'
+                           f'<img src="{html.escape(file)}-light.png" width="{w // 2}" height="{h // 2}" loading="lazy" alt="{html.escape(" ".join(c["names"]) or c["note"])}"></picture>{labels}{note}</span>')
+            rows.append(f'<div class="ref-look-row">{"".join(out)}</div>')
+        notes = "".join(f"<li>{t}</li>" for _, _, t in same)
+        grid = f'<figure class="ref-look sheet">{"".join(rows)}</figure>' + (f'<ul class="sheet-notes">{notes}</ul>' if notes else "")
+        body = re.sub(r'<div data-same="[^"]*">.+?</div>\n?', "", body)
+        return body.replace(m.group(0), grid)
+
     def why_values(self):
         """The numbers, the outputs, and the pictures of docs/why-ztk.md,
         made at each build so the page cannot go out of date:
@@ -1429,6 +1511,8 @@ class Build:
         rendered = [(page, *self.render(src, page)) for src, page, _, _ in PAGES]
         self.why, self.why_dir = self.why_values()
         rendered = [(page, title, self.why_fill(body, page)) for page, title, body in rendered]
+        self.sheet_dir, self.sheet_cells = self.sheets()
+        rendered = [(page, title, self.sheet_fill(body, page)) for page, title, body in rendered]
         # The pages of the Tcl entries of the reference (tools/refdoc.tcl),
         # with each refdoc: link resolved.
         pages = self.refdoc_pages()
@@ -1442,6 +1526,10 @@ class Build:
         for p in pages:
             body = re.sub(r'href="refdoc:([^"]*)"', lambda m, at=p["page"]: f'href="{html.escape(self.ref_link(html.unescape(m.group(1)), at))}"', p["body"])
             body = self.look_links(body, p["page"])
+            # An option with a contact sheet links to it after its lead.
+            for opt, sheet in (("-relief", "reliefs"), ("-cursor", "cursors")):
+                body = re.sub(rf'(<h3 id="{opt}">.*?</h3><p class="ref-lead">.*?</p>)',
+                              lambda m, sh=sheet, at=p["page"]: m.group(1) + f'<p class="ref-links">Each value side by side: <a href="{rel(at, f"sheets/{sh}/")}">the contact sheet of the {sh}</a></p>', body, count=1)
             self.anchors[p["page"]] = set(re.findall(r'id="([^"]+)"', body))
             ref_meta[p["page"]] = {"description": p["description"], "head": p["head"]}
             rendered.append((p["page"], p["title"], body))
@@ -1488,6 +1576,9 @@ class Build:
         shutil.copytree(SITE_DIR / "shots", out / "assets" / "shots")
         # The pictures of the widget reference (refdoc_looks).
         shutil.copytree(self.looks, out / "assets" / "looks")
+        # The pictures of the contact sheets (sheets).
+        shutil.copytree(self.sheet_dir, out / "assets" / "sheets", ignore=shutil.ignore_patterns("*.txt"))
+        shutil.rmtree(self.sheet_dir.parent)
         shutil.copytree(self.why_dir, out / "assets" / "why", ignore=shutil.ignore_patterns("*.tsv", "start*.png"))
         shutil.rmtree(self.looks.parent)
         # The IBM Plex fonts of site.css, with their license.
