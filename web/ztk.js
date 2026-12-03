@@ -176,8 +176,8 @@ export const renderers = ["webgpu", "webgl2", "cpu"];
 let webgpuFailed = false;
 
 // The WebGL 2 renderer: the quads of the scene in one instanced draw.
-function webgl2(canvas, ex) {
-  const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false, alpha: false, preserveDrawingBuffer: true });
+function webgl2(canvas, ex, alpha = false) {
+  const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false, alpha, preserveDrawingBuffer: true });
   if (!gl) return null;
   const compile = (type, src) => {
     const s = gl.createShader(type);
@@ -242,7 +242,9 @@ function webgl2(canvas, ex) {
       const c = new Float32Array(ex.memory.buffer, ex.ztk_clear_color(), 4);
       gl.viewport(0, 0, w, h);
       gl.disable(gl.SCISSOR_TEST);
-      gl.clearColor(c[0], c[1], c[2], c[3]);
+      // A transparent canvas takes premultiplied alpha.
+      if (alpha) gl.clearColor(c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]);
+      else gl.clearColor(c[0], c[1], c[2], c[3]);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (n > 0) {
         gl.useProgram(prog);
@@ -267,8 +269,8 @@ function webgl2(canvas, ex) {
 
 // The CPU renderer: ztk.wasm draws each frame to an RGBA image (the
 // renderer of src/render/cpu.zig), and a 2D context shows it.
-function cpu(canvas, ex) {
-  const ctx = canvas.getContext("2d", { alpha: false });
+function cpu(canvas, ex, alpha = false) {
+  const ctx = canvas.getContext("2d", { alpha });
   if (!ctx) return null;
   ex.ztk_cpu(true);
   return {
@@ -277,6 +279,11 @@ function cpu(canvas, ex) {
       const p = ex.ztk_image();
       if (!p || w === 0 || h === 0) return;
       const px = new Uint8ClampedArray(ex.memory.buffer, p, w * h * 4).slice();
+      // The image has premultiplied alpha, and a 2D canvas takes straight alpha.
+      if (alpha) for (let j = 0; j < px.length; j += 4) {
+        const a = px[j + 3];
+        if (a !== 0 && a !== 255) { px[j] = px[j] * 255 / a; px[j + 1] = px[j + 1] * 255 / a; px[j + 2] = px[j + 2] * 255 / a; }
+      }
       ctx.putImageData(new ImageData(px, w, h), 0, 0);
     },
     destroy() {},
@@ -288,8 +295,9 @@ function cpu(canvas, ex) {
 /// "webgpu", "webgl2", or "cpu"), colorSpace ("srgb" or "display-p3" for
 /// WebGPU), loop (false: the page calls frame()), dark (true, false, or undefined for the
 /// color scheme of the page), width and height (a fixed logical size),
-/// scale (in place of devicePixelRatio), and log (gets the text of puts
-/// and the errors).
+/// scale (in place of devicePixelRatio), transparent (true: the canvas has
+/// alpha, so a clear background of the toplevel shows the page under it),
+/// and log (gets the text of puts and the errors).
 export async function start(firstCanvas, options = {}) {
   let canvas = firstCanvas;
   const enc = new TextEncoder();
@@ -437,18 +445,18 @@ export async function start(firstCanvas, options = {}) {
   const want = options.renderer || query || "auto";
   let lastN = 0;
   const makers = {
-    webgpu: () => createWebGPU(canvas, ex, { colorSpace: options.colorSpace, restored: () => draw(lastN), failed: (why) => fallback(why) }),
+    webgpu: () => createWebGPU(canvas, ex, { colorSpace: options.colorSpace, transparent: Boolean(options.transparent), restored: () => draw(lastN), failed: (why) => fallback(why) }),
     // A failed WebGPU start can restart the GPU process of the browser,
     // and WebGL 2 has no context for a short time after it. The page
     // then asks again 3 times, 200 ms apart.
     webgl2: async () => {
       for (let i = 0; ; i++) {
-        const r = webgl2(canvas, ex);
+        const r = webgl2(canvas, ex, Boolean(options.transparent));
         if (r || i === 3 || !webgpuFailed) return r;
         await new Promise((res) => setTimeout(res, 200));
       }
     },
-    cpu: () => cpu(canvas, ex),
+    cpu: () => cpu(canvas, ex, Boolean(options.transparent)),
   };
   if (want !== "auto" && !makers[want]) throw new Error(`ztk: no renderer "${want}"`);
   let renderer = null;
@@ -884,6 +892,9 @@ export async function start(firstCanvas, options = {}) {
 ///             logical pixels (the canvas shows the window at its CSS size).
 ///   renderer  "auto" (the default), "webgpu", "webgl2", or "cpu".
 ///   scale     The device pixels in one logical pixel. The default is devicePixelRatio.
+///   transparent  true: the canvas has alpha, so where the toplevel has a
+///             clear background (the style `Ztk { background: transparent; }`)
+///             the page under the canvas shows. The default is false.
 ///   module, wasm, log  As for start().
 /// A script error destroys the app and rejects with the error text.
 export async function mount(el, options = {}) {
@@ -897,7 +908,7 @@ export async function mount(el, options = {}) {
     canvas.style.cssText = size === "fill" ? "display:block;touch-action:none;position:absolute;left:0;top:0;" : "display:block;touch-action:none;";
     el.appendChild(canvas);
   }
-  const opts = { module: options.module, wasm: options.wasm, log: options.log, scale: options.scale, renderer: options.renderer };
+  const opts = { module: options.module, wasm: options.wasm, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent };
   if (theme !== "auto") opts.dark = theme === "dark";
   if (Array.isArray(size)) [opts.width, opts.height] = size;
   else if (size && typeof size === "object") ({ width: opts.width, height: opts.height } = size);
