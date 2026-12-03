@@ -175,6 +175,7 @@ export fn ztk_eval(ptr: [*]const u8, len: usize) i32 {
 export fn ztk_eval_async(ptr: [*]const u8, len: usize, main: bool) i32 {
     const s = Suspend.set(true);
     defer s.end();
+    if (ready) loadMissingFonts();
     return evalText(ptr[0..len], main);
 }
 
@@ -230,8 +231,23 @@ export fn ztk_frame_async(time_ms: f64) i32 {
     return frameAt(time_ms);
 }
 
+/// A call that cannot suspend (a resize, a synchronous eval) measured
+/// text with a font that had not come. Before the next frame or script
+/// that can suspend, the fonts come, and the module measures and lays out
+/// again, so no frame draws a text with no font.
+fn loadMissingFonts() void {
+    if (!can_suspend or !app.fonts.anyMissing()) return;
+    if (!app.fonts.loadMissing()) return;
+    app.styles.generation +%= 1;
+    // Each widget measures its text again: the measure of a widget is its
+    // own, so a flag on the root does not reach it.
+    var ws = app.widgets.valueIterator();
+    while (ws.next()) |w| w.*.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+}
+
 fn frameAt(time_ms: f64) i32 {
     if (!ready) return -1;
+    loadMissingFonts();
     setClock(time_ms);
     return step();
 }
@@ -272,6 +288,8 @@ fn step() i32 {
 export fn ztk_next_ms() f64 {
     if (!ready) return -1;
     if (app.frame_requested or app.render.held_running) return 0;
+    // A font that a call wanted and that did not come: the next frame reads it.
+    if (app.fonts.anyMissing()) return 0;
     // An animation of a widget, a keyframe, an option, or a canvas item,
     // also one that waits for its start time, moves with the frames.
     if (app.anims.items.len > 0 or app.key_anims.items.len > 0 or app.anim_more) return 0;

@@ -92,4 +92,23 @@ check(r.code !== 0 || r.r === "0", `no width from another font with no bold font
 r = evalSync(ex, "font measure {Inter 14} Hello");
 check(r.code === 0 && r.r === String(parts[0]), "the regular font still works");
 
+// A widget measured in a call that cannot suspend (a frame of the page,
+// a resize) with no bold font: the next call that can suspend reads the
+// font and measures the widget again, before a frame that can draw it.
+const label = "label .t -text Hello -font {Inter 20 bold}; pack .t; update; winfo reqheight .t";
+ex = await load(async () => {});
+[0, 1, 2].forEach((s) => give(ex, s));
+ex.ztk_init(320, 200, 1, false, false);
+const tall = evalSync(ex, label).r;
+let later = [];
+ex = await load(async (e, slot) => { later.push(slot); give(e, slot); });
+give(ex, 0);
+ex.ztk_init(320, 200, 1, false, false);
+r = evalSync(ex, label);
+check(r.r !== tall, `a sync call measures the label with no bold font: ${r.r}`);
+check(ex.ztk_next_ms() === 0, "the module asks for a frame for the font");
+await WebAssembly.promising(ex.ztk_frame_async)(16);
+r = evalSync(ex, "winfo reqheight .t");
+check(r.r === tall && JSON.stringify(later) === "[1]", `the next frame reads the font and measures again: ${r.r}, want ${tall}`);
+
 process.exit(failed ? 1 : 0);
