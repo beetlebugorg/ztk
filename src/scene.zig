@@ -15,29 +15,8 @@ const atlas_mod = @import("text/atlas.zig");
 const shape_mod = @import("text/shape.zig");
 const easing = @import("base/easing.zig");
 
-pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3 };
-
-pub const Quad = extern struct {
-    /// x, y, w, h
-    rect: [4]f32,
-    /// x, y, w, h. A pixel outside gets no color.
-    clip: [4]f32,
-    /// top-left, top-right, bottom-right, bottom-left
-    radii: [4]f32,
-    /// widths: top, right, bottom, left
-    border: [4]f32,
-    /// r, g, b, a in 0..1, sRGB, straight alpha
-    fill: [4]f32,
-    /// The end color of a gradient. Equal to fill for one color.
-    fill2: [4]f32,
-    border_color: [4]f32,
-    /// x, y, w, h in the atlas, in texels (glyph, image)
-    uv: [4]f32,
-    /// gradient direction x, y; shadow blur; opacity
-    params: [4]f32,
-    kind: u32,
-    _pad: [3]u32 = .{ 0, 0, 0 },
-};
+pub const Kind = @import("raster").Kind;
+pub const Quad = @import("raster").Quad;
 
 /// A region of a page of the atlas with its new bytes: rows of `w` bytes
 /// of the coverage page, or of `w * 4` bytes of the image page (`rgba`).

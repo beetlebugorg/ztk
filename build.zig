@@ -307,6 +307,12 @@ const Built = struct {
 };
 
 /// `public`: other packages import the module as "ztk".
+/// The pixel loops of the CPU renderer (src/render/raster/raster.zig), a
+/// module of its own so that the web build can make it ReleaseFast.
+fn rasterModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    return b.createModule(.{ .root_source_file = b.path("src/render/raster/raster.zig"), .target = target, .optimize = optimize });
+}
+
 fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders, public: bool) Built {
     const ztcl = if (cfg.cext)
         b.dependency("ztcl", .{ .target = target, .optimize = optimize, .drop = cfg.ztcl_drop, .cext = true }).module("ztcl")
@@ -352,6 +358,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     };
     const ztk = if (public) b.addModule("ztk", mod_opts) else b.createModule(mod_opts);
     ztk.addOptions("build_options", opts);
+    ztk.addImport("raster", rasterModule(b, target, optimize));
     if (vulkan_on) {
         // The Vulkan loader opens at run time. The headers come from a pinned package, and the
         // shaders compile with glslc (package shaderc).
@@ -668,6 +675,7 @@ pub fn build(b: *std.Build) void {
         wasm_opts.addOption([]const u8, "drop", drop.ztk);
         wasm_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
         wasm_opts.addOption([]const u8, "commit", "");
+        wasm_opts.addOption(bool, "raster_lib", true);
         // ReleaseSmall with LTO: 36 % smaller than ReleaseFast (ztk#845).
         // tools/web-bench.mjs: a frame of the scene is 1.4 to 2.1 times
         // slower, under 0.4 ms; the CPU renderer, the last renderer of a
@@ -683,6 +691,19 @@ pub fn build(b: *std.Build) void {
             .imports = &.{.{ .name = "ztcl", .module = wasm_ztcl }},
         });
         wasm_mod.addOptions("build_options", wasm_opts);
+        // The CPU renderer draws each frame of a page with no WebGPU and no
+        // WebGL 2. Its pixel loops stay ReleaseFast in a library of their
+        // own: ReleaseSmall made a frame up to 3.8 times slower. Zig
+        // optimizes one compilation at one level, so a module with
+        // another mode in the same compilation changes nothing.
+        wasm_mod.addImport("raster", rasterModule(b, wasm_target, wasm_optimize));
+        const raster_lib = b.addLibrary(.{ .name = "ztk-raster", .linkage = .static, .root_module = b.createModule(.{
+            .root_source_file = b.path("src/render/raster/export.zig"),
+            .target = wasm_target,
+            .optimize = .fast,
+            .strip = true,
+        }) });
+        wasm_mod.linkLibrary(raster_lib);
         wasm_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
         wasm_mod.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
         wasm_mod.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
