@@ -311,16 +311,22 @@ const gestures = async (tag, g) => {
     let jumps = 0, still = true;
     const missed = [];
     const why = `[${tcl("set g(state)")}, "ground " + ${tcl("set h(ground)")}, "buffer " + ${tcl("set h(buffer)")}, "paused " + ${tcl("set g(paused)")}, "active " + ${fig}.classList.contains("toy-active"), "focus " + (document.activeElement?.tagName ?? "none")].join(" ")`;
-    for (let i = 0; i < 6; i++) {
+    // A tap counts only when the hero is on the ground just before it. On
+    // a loaded host the hero can walk off a ledge between the check and
+    // the tap; a tap in the air has a jump only if he lands within the 7
+    // steps of the jump buffer, as for a player. Such a tap is tried again.
+    let tries = 0;
+    for (let i = 0; i < 6 && tries < 12; tries++) {
       await until(`${tcl("set h(ground)")} === "1"`, 5000);
       const j0 = await tclNum("set h(y)");
       const before = await value(why);
+      const grounded = / ground 1 /.test(before);
       await tapGame(".nb.s0", 120 + i * 40, 130, 40);
-      if (await until(`${tcl("set h(y)")} < ${j0 - 4}`, 5000)) jumps++;
-      else missed.push(`tap ${i + 1}: before ${before}; after ${await value(why)}`);
+      if (await until(`${tcl("set h(y)")} < ${j0 - 4}`, 5000)) { jumps++; i++; }
+      else if (grounded) { missed.push(`tap ${i + 1}: before ${before}; after ${await value(why)}`); i++; }
       if (!(await running())) still = false;
     }
-    check(jumps === 6, `${tag}: six taps give six jumps (${jumps}${missed.length ? "; " + missed.join("; ") : ""})`);
+    check(jumps === 6, `${tag}: six taps on the ground give six jumps (${jumps} in ${tries} taps${missed.length ? "; " + missed.join("; ") : ""})`);
     check(still && (await running()), `${tag}: no tap pauses the game (${await runState()})`);
     await gestureRun(tag, ".nb.s0", [236, 130]);
     await tapGame(".nb.s0", 458, 14);
