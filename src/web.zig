@@ -99,7 +99,42 @@ export fn ztk_free(ptr: [*]u8, len: usize) void {
     gpa.free(ptr[0..len]);
 }
 
+/// The bytes of the built-in fonts, which the page gives with
+/// `ztk_font_set`: 0 Inter Regular, 1 Inter Bold, 2 JetBrains Mono
+/// Regular. The module has no font of its own (ztk#845).
+var font_bytes: [3]?[]const u8 = @splat(null);
+
+/// Waits for the page to give the font `slot` with `ztk_font_set`. A
+/// `WebAssembly.Suspending` function: the page fetches the file and
+/// then resumes the module.
+extern "env" fn ztk_font_wait(slot: u32) void;
+
+/// Gives the module the bytes of the built-in font `slot`, in a block of
+/// `ztk_alloc` that the module keeps. Returns false for a bad slot, or
+/// for a slot that has its bytes.
+export fn ztk_font_set(slot: u32, ptr: [*]const u8, len: usize) bool {
+    if (slot >= font_bytes.len or font_bytes[slot] != null) return false;
+    font_bytes[slot] = ptr[0..len];
+    return true;
+}
+
+/// The loader of the built-in fonts of the App. A font that the page
+/// gave is read at once. Else, in a call that can suspend, the module
+/// waits for the page to fetch it. A page with no JSPI gives the three
+/// fonts before `ztk_init`, so the error is only for a page that broke
+/// that rule: the text that needs the face fails, and no text is drawn
+/// with another face in its place.
+fn fontLoader(slot: u8) error{FontNotLoaded}![]const u8 {
+    if (font_bytes[slot]) |b| return b;
+    if (!can_suspend) return error.FontNotLoaded;
+    can_suspend = false;
+    ztk_font_wait(slot);
+    can_suspend = true;
+    return font_bytes[slot] orelse error.FontNotLoaded;
+}
+
 /// Makes the App with a window of `w` by `h` logical pixels at a scale.
+/// The page gives the regular font first (`ztk_font_set`).
 export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) bool {
     it.init(gpa) catch return false;
     // Tcl and Tk 9.1, as in the ztk program and the wasm builds of ztcl.
@@ -110,7 +145,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
     // A browser gives the momentum of a touchpad fling in its wheel events.
     head.system_momentum = true;
     head.draw_popups = true;
-    app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write } }) catch return false;
+    app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader }) catch return false;
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;

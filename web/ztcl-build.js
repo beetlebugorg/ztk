@@ -10,7 +10,8 @@ let ex = null;
 async function core() {
   if (ex) return ex;
   const instance = await WebAssembly.instantiate(await compileModule(), {
-    env: { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: () => {} },
+    // The build runs no script and draws no text, so it needs no font.
+    env: { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: () => {}, ztk_font_wait: () => {} },
   });
   ex = instance.exports;
   return ex;

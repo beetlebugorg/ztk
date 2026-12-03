@@ -6,6 +6,7 @@
 // time of now. Runs in Node.js with a manual clock.
 // Use: node tests/web-next.mjs zig-out/web/ztk.wasm
 // SPDX-License-Identifier: BSD-2-Clause
+import { giveFonts, fontImports } from "./wasm-fonts.mjs";
 import fs from "node:fs";
 
 const dec = new TextDecoder();
@@ -13,7 +14,7 @@ const enc = new TextEncoder();
 let now = 0;
 let ex;
 const { instance } = await WebAssembly.instantiate(fs.readFileSync(process.argv[2]), {
-  env: { ztk_now_ms: () => now, ztk_wait: () => 0, ztk_print: () => {} },
+  env: { ...fontImports, ztk_now_ms: () => now, ztk_wait: () => 0, ztk_print: () => {} },
 });
 ex = instance.exports;
 let failed = 0;
@@ -32,6 +33,8 @@ const ev = (t) => {
   return r;
 };
 const settle = () => { for (let i = 0; i < 5; i++) ex.ztk_frame(now += 16); };
+
+giveFonts(ex);
 
 ex.ztk_init(320, 200, 1, false, false);
 ev("label .l -text hi; pack .l");

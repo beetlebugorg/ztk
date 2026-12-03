@@ -2,7 +2,8 @@
 
 ztk is a replacement for Tk, written in Zig, on the Tcl interpreter ztcl. This package runs ztk in a browser. A Tcl script with Tk commands makes the widgets, and ztk draws them on a canvas with WebGPU, WebGL 2, or its CPU renderer.
 
-- `ztk.wasm` has the interpreter, the widgets, the layout, the style sheets, the fonts (Inter), and the CPU renderer. It is 3.0 MB, or 1.0 MB with gzip.
+- `ztk.wasm` has the interpreter, the widgets, the layout, the style sheets, and the CPU renderer.
+- `fonts/` has the fonts, Inter and JetBrains Mono. `ztk.js` fetches the regular font before the script starts, and the others at their first use.
 - The page side handles the input, the input methods (IME), the HiDPI scale, the color scheme, and ARIA roles for the widgets.
 - It has types for TypeScript.
 
@@ -57,7 +58,7 @@ The import is the same as above. The module finds `ztk.wasm` with `new URL("./zt
 export default { optimizeDeps: { exclude: ["{{name}}"] } };
 ```
 
-The tests of the package run Vite 7. Webpack 5 and Rollup also have support for the `new URL` form, but no test runs them. With another tool, copy `ztk.wasm` to your site and give its URL as the option `wasm`.
+The tests of the package run Vite 7. Webpack 5 and Rollup also have support for the `new URL` form, but no test runs them. With another tool, copy `ztk.wasm` and the folder `fonts/` to your site, and give the URL of `ztk.wasm` as the option `wasm`.
 
 ## Options of mount
 
@@ -71,6 +72,7 @@ The tests of the package run Vite 7. Webpack 5 and Rollup also have support for 
 | `scale` | The device pixels in one logical pixel. The default is `devicePixelRatio`, and a change of it gives a new scale. |
 | `module` | A module from `compileModule()`, so that many apps on one page compile `ztk.wasm` one time. |
 | `wasm` | The URL of `ztk.wasm`. The default is the file next to `ztk.js`. |
+| `fonts` | The URL of the folder of the font files. The default is `fonts/` next to `ztk.wasm`. |
 | `log` | Gets the text of `puts` and the error messages. The default is `console.log`. |
 
 ## The app

@@ -153,6 +153,41 @@ async function compileFrom(u) {
   return WebAssembly.compile(await res.arrayBuffer());
 }
 
+/// The built-in fonts of ztk.wasm, by slot: the module has no font of its
+/// own (ztk#845), and the page gives it the bytes of each file. The files
+/// are in the folder fonts/ next to ztk.wasm.
+export const FONT_FILES = ["Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf"];
+
+/// The URLs of the font files next to this file. Each is a literal
+/// `new URL(..., import.meta.url)`, so that a bundler copies the files
+/// as it copies ztk.wasm.
+export function fontURLs() {
+  return [
+    new URL("./fonts/Inter-Regular.ttf", import.meta.url),
+    new URL("./fonts/Inter-Bold.ttf", import.meta.url),
+    new URL("./fonts/JetBrainsMono-Regular.ttf", import.meta.url),
+  ];
+}
+
+/// The bytes of a font file, read one time for each URL.
+const fontFiles = new Map();
+export function fontBytes(url) {
+  const u = String(url);
+  if (!fontFiles.has(u)) {
+    const p = (async () => {
+      const url2 = new URL(u, globalThis.location?.href);
+      const fs = nodeModule("node:fs/promises");
+      if (url2.protocol === "file:" && fs) return new Uint8Array(await fs.readFile(url2));
+      const res = await fetch(url2);
+      if (!res.ok) throw new Error(`${url2.pathname}: HTTP ${res.status}`);
+      return new Uint8Array(await res.arrayBuffer());
+    })();
+    p.catch(() => fontFiles.delete(u));
+    fontFiles.set(u, p);
+  }
+  return fontFiles.get(u);
+}
+
 /// Compiles ztk.wasm one time for each URL. With no URL, it is the
 /// ztk.wasm file next to this file.
 const compiled = new Map();
@@ -297,7 +332,8 @@ function cpu(canvas, ex, alpha = false) {
 /// color scheme of the page), width and height (a fixed logical size),
 /// scale (in place of devicePixelRatio), transparent (true: the canvas has
 /// alpha, so a clear background of the toplevel shows the page under it),
-/// and log (gets the text of puts and the errors).
+/// log (gets the text of puts and the errors), and fonts (the URL of the
+/// folder of the font files, by default fonts/ next to ztk.wasm).
 export async function start(firstCanvas, options = {}) {
   let canvas = firstCanvas;
   const enc = new TextEncoder();
@@ -325,8 +361,30 @@ export async function start(firstCanvas, options = {}) {
     setScreen();
     return performance.now();
   };
+  // The built-in fonts. The regular font comes before the script starts.
+  // With JSPI, the bold and the monospace font come at their first use:
+  // the module suspends in ztk_font_wait while the page fetches the file,
+  // so a text never draws with another font in place of its own. With no
+  // JSPI, or with frames that the page calls itself (loop false, which
+  // cannot suspend), all three come before the start.
+  // The folder of the fonts: the option fonts, else fonts/ next to the
+  // module of the option wasm, else the files next to this file.
+  const fontBase = options.fonts || options.wasm
+    ? new URL(options.fonts || "fonts/", new URL(String(options.wasm || wasmURL()), globalThis.location?.href))
+    : null;
+  const fontURL = (slot) => (fontBase ? new URL(FONT_FILES[slot], fontBase) : fontURLs()[slot]);
+  const given = [false, false, false];
+  const giveFont = async (slot) => {
+    const b = await fontBytes(fontURL(slot));
+    if (given[slot] || !ex.ztk_font_set) return;
+    const p = ex.ztk_alloc(b.length);
+    new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+    if (!ex.ztk_font_set(slot, p, b.length)) ex.ztk_free(p, b.length);
+    given[slot] = true;
+  };
   const imports = {
     env: {
+      ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
       ztk_now_ms: () => performance.now(),
       ztk_print: (p, n) => log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))),
       ztk_wait: jspi ? new WebAssembly.Suspending(waitFrame) : () => performance.now(),
@@ -342,7 +400,7 @@ export async function start(firstCanvas, options = {}) {
   // needs no frame (`ztk_next_ms`).
   const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
-    "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
+    "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
     "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock"]);
   let wake = () => {};
   // While the loop rests, the clock of the module stays at the last
@@ -395,6 +453,11 @@ export async function start(firstCanvas, options = {}) {
   }
   const scaleNow = () => options.scale || devicePixelRatio * k;
   const [w0, h0] = size();
+  // A module of a build before ztk#845 has its fonts inside.
+  if (ex.ztk_font_set) {
+    const now = jspi && options.loop !== false ? [0] : [0, 1, 2];
+    await Promise.all(now.map(giveFont));
+  }
   if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? pageDark(), reduce.matches)) throw new Error("ztk_init failed");
   dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   document.addEventListener("themechange", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });

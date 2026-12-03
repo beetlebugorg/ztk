@@ -1,0 +1,95 @@
+// Checks the built-in fonts of the web build, which has no font of its
+// own (ztk#845): the page gives the bytes with ztk_font_set.
+// - With no font, ztk_init gives false, with no trap.
+// - With the regular font only, a script that needs the bold and the
+//   monospace font suspends in ztk_font_wait (JSPI) at their first use,
+//   one time for each, and measures the same widths as a module with
+//   the three fonts at the start.
+// - In a call that cannot suspend, a font that the page did not give
+//   has no glyphs: the text has the width 0, and no text is measured or
+//   drawn with another font in its place.
+// Use: node tests/web-fonts.mjs zig-out/web/ztk.wasm
+// SPDX-License-Identifier: BSD-2-Clause
+import fs from "node:fs";
+
+const files = ["Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf"];
+const bytes = files.map((f) => fs.readFileSync(new URL(`../assets/fonts/${f}`, import.meta.url)));
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const mod = await WebAssembly.compile(fs.readFileSync(process.argv[2]));
+let failed = 0;
+const check = (ok, what) => {
+  console.log(`${ok ? "ok" : "FAIL"}: ${what}`);
+  if (!ok) failed++;
+};
+
+async function load(waitFont) {
+  let ex;
+  const env = {
+    ztk_now_ms: () => 0,
+    ztk_wait: () => 0,
+    ztk_print: () => {},
+    ztk_font_wait: waitFont ? new WebAssembly.Suspending(async (slot) => waitFont(ex, slot)) : () => {},
+  };
+  for (const imp of WebAssembly.Module.imports(mod)) if (imp.kind === "function" && !(imp.name in env)) env[imp.name] = () => 0;
+  ex = (await WebAssembly.instantiate(mod, { env })).exports;
+  return ex;
+}
+const give = (ex, slot) => {
+  const b = bytes[slot];
+  const p = ex.ztk_alloc(b.length);
+  new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+  return ex.ztk_font_set(slot, p, b.length);
+};
+const withText = (ex, text, f) => {
+  const b = enc.encode(text);
+  const p = ex.ztk_alloc(Math.max(1, b.length));
+  new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+  return f(p, b.length);
+};
+const result = (ex) => dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()));
+const evalSync = (ex, text) => ({ code: withText(ex, text, (p, n) => ex.ztk_eval(p, n)), r: result(ex) });
+const evalAsync = async (ex, text) => {
+  const code = await withText(ex, text, (p, n) => WebAssembly.promising(ex.ztk_eval_async)(p, n, false));
+  return { code, r: result(ex) };
+};
+const script = "list [font measure {Inter 14} Hello] [font measure {Inter 14 bold} Hello] [font measure {{JetBrains Mono} 14} Hello]";
+
+// No font.
+let ex = await load(null);
+check(!ex.ztk_init(320, 200, 1, false, false), "ztk_init with no font gives false");
+
+// Each font at the start: the reference.
+ex = await load(null);
+check([0, 1, 2].every((s) => give(ex, s)), "ztk_font_set accepts each slot");
+check(!give(ex, 0), "ztk_font_set refuses a slot that has its bytes");
+check(ex.ztk_init(320, 200, 1, false, false), "ztk_init with the three fonts");
+const want = evalSync(ex, script).r;
+const parts = want.split(" ").map(Number);
+check(parts.length === 3 && parts[0] !== parts[1] && parts[0] !== parts[2], `three faces give three widths: ${want}`);
+
+// The regular font only; the others at their first use.
+const waited = [];
+ex = await load(async (ex, slot) => {
+  waited.push(slot);
+  await new Promise((r) => setTimeout(r, 5));
+  give(ex, slot);
+});
+give(ex, 0);
+check(ex.ztk_init(320, 200, 1, false, false), "ztk_init with the regular font");
+let r = await evalAsync(ex, script);
+check(r.code === 0 && r.r === want, `the widths with fonts at their first use: ${r.r}`);
+check(JSON.stringify(waited) === "[1,2]", `one wait for each font: ${JSON.stringify(waited)}`);
+r = await evalAsync(ex, script);
+check(JSON.stringify(waited) === "[1,2]", "no wait for a font that the module has");
+
+// A call that cannot suspend, with no bold font.
+ex = await load(async () => {});
+give(ex, 0);
+ex.ztk_init(320, 200, 1, false, false);
+r = evalSync(ex, "font measure {Inter 14 bold} Hello");
+check(r.code !== 0 || r.r === "0", `no width from another font with no bold font in a call that cannot suspend: ${r.r}`);
+r = evalSync(ex, "font measure {Inter 14} Hello");
+check(r.code === 0 && r.r === String(parts[0]), "the regular font still works");
+
+process.exit(failed ? 1 : 0);

@@ -520,6 +520,8 @@ jobs:
       # A short run: each scene of the benchmark works and draws.
       - name: The frame time of the web build
         run: node tools/web-bench.mjs --frames 20 zig-out/web/ztk.wasm
+      - name: The fonts of the web build, which the page gives
+        run: node tests/web-fonts.mjs zig-out/web/ztk.wasm
 
   famous-apps:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real

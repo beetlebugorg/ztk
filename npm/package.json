@@ -20,12 +20,14 @@
       "default": "./ztk.js"
     },
     "./ztk.wasm": "./ztk.wasm",
+    "./fonts/*": "./fonts/*",
     "./package.json": "./package.json"
   },
   "files": [
     "ztk.js",
     "webgpu.js",
     "ztk.wasm",
+    "fonts/",
     "ztk.d.ts",
     "NOTICE",
     "licenses/"

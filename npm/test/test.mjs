@@ -25,7 +25,7 @@ check(JSON.stringify(ztk.renderers) === '["webgpu","webgl2","cpu"]', "renderers"
 check(ztk.wasmURL().href === import.meta.resolve(`${name}/ztk.wasm`), "wasmURL is the file of the package");
 const pkg = JSON.parse(fs.readFileSync(new URL(import.meta.resolve(`${name}/package.json`)), "utf8"));
 check(pkg.name === name && /^\d+\.\d+\.\d+/.test(pkg.version), "package.json entry");
-for (const f of ["webgpu.js", "LICENSE", "NOTICE", "licenses/LICENSE-Inter.txt", "licenses/ztcl/LICENSE"]) {
+for (const f of ["webgpu.js", "LICENSE", "NOTICE", "licenses/LICENSE-Inter.txt", "licenses/LICENSE-JetBrainsMono.txt", "licenses/ztcl/LICENSE", "fonts/Inter-Regular.ttf", "fonts/Inter-Bold.ttf", "fonts/JetBrainsMono-Regular.ttf"]) {
   check(fs.existsSync(new URL(f, import.meta.resolve(`${name}/package.json`))), `${f} is in the package`);
 }
 
@@ -49,7 +49,7 @@ const dec = new TextDecoder();
 const enc = new TextEncoder();
 let ex;
 const instance = await WebAssembly.instantiate(module, {
-  env: { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
+  env: { ztk_font_wait: () => {}, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
 });
 ex = instance.exports;
 const evalText = (text) => {
@@ -60,6 +60,14 @@ const evalText = (text) => {
   ex.ztk_free(p, Math.max(1, b.length));
   return { ok: code === 0, result: dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len())) };
 };
+// The module has no font of its own: the page gives the three files of
+// the package (ztk#845).
+for (const [slot, f] of ztk.FONT_FILES.entries()) {
+  const b = await ztk.fontBytes(new URL(`fonts/${f}`, import.meta.resolve(`${name}/package.json`)));
+  const p = ex.ztk_alloc(b.length);
+  new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+  check(ex.ztk_font_set(slot, p, b.length), `font ${f}`);
+}
 check(ex.ztk_init(320, 200, 1, false, false), "ztk_init");
 ex.ztk_cpu(true);
 check(evalText("expr {6 * 7}").result === "42", "Tcl eval");

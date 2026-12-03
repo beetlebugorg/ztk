@@ -42,10 +42,15 @@ const copies = [
   ["ztk.js", "web/ztk.js"],
   ["webgpu.js", "web/webgpu.js"],
   ["ztk.wasm", "zig-out/web/ztk.wasm"],
+  // The module has no font of its own: ztk.js fetches these (ztk#845).
+  ["fonts/Inter-Regular.ttf", "assets/fonts/Inter-Regular.ttf"],
+  ["fonts/Inter-Bold.ttf", "assets/fonts/Inter-Bold.ttf"],
+  ["fonts/JetBrainsMono-Regular.ttf", "assets/fonts/JetBrainsMono-Regular.ttf"],
   ["ztk.d.ts", "npm/ztk.d.ts"],
   ["NOTICE", "npm/NOTICE"],
   ["LICENSE", "LICENSE"],
   ["licenses/LICENSE-Inter.txt", "assets/fonts/LICENSE-Inter.txt"],
+  ["licenses/LICENSE-JetBrainsMono.txt", "assets/fonts/LICENSE-JetBrainsMono.txt"],
 ];
 
 // ztk.wasm has ztcl in it. Its license files come from the ztcl package
@@ -61,6 +66,7 @@ for (const f of fs.readdirSync(path.join(pkgDir, ztcl, "licenses"))) copies.push
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "licenses/ztcl"), { recursive: true });
+fs.mkdirSync(path.join(out, "fonts"), { recursive: true });
 for (const [to, from] of copies) {
   const src = path.join(root, from);
   if (!fs.existsSync(src)) {

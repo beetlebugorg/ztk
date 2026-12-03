@@ -36,6 +36,9 @@ const Class = widget.Class;
 pub const Options = struct {
     /// The class of ".". Tk uses the program name with a capital letter.
     root_class: []const u8 = "Ztk",
+    /// With no embedded fonts (the web build): gives the bytes of the
+    /// built-in faces (`font.Fonts.Loader`).
+    font_loader: ?font_mod.Fonts.Loader = null,
     /// The result of `winfo name .`.
     app_name: []const u8 = "ztk",
     platform: Platform,
@@ -320,7 +323,7 @@ pub const App = struct {
     fn create(gpa: std.mem.Allocator, it: *ztcl.Interp, opts: Options) !*App {
         const app = try gpa.create(App);
         errdefer gpa.destroy(app);
-        var fonts = try font_mod.Fonts.init(gpa);
+        var fonts = try font_mod.Fonts.initWith(gpa, opts.font_loader);
         fonts.system = opts.platform.textSystem();
         errdefer fonts.deinit();
         const rc = try gpa.dupe(u8, opts.root_class);
