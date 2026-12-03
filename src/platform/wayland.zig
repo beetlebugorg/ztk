@@ -8,17 +8,21 @@
 //! the accent color come from the Settings portal on the session bus, and
 //! a `SettingChanged` signal of them gives an `appearance` event.
 //!
-//! The main window renders with Vulkan when the compositor lists linear
-//! XBGR8888 in `zwp_linux_dmabuf_v1` (version 3) and the device exports
-//! dma-bufs. The Vulkan renderer draws into a ring of 3 exported linear
+//! The main window renders with Vulkan when the compositor lists
+//! XBGR8888 in `zwp_linux_dmabuf_v1` (the events of version 3, or the
+//! default feedback of version 4, `wl/dmabuf.zig`) and the device can make
+//! one of its modifiers: linear, or another one through
+//! VK_EXT_image_drm_format_modifier. The device is the one of the DRM node
+//! of the feedback. The Vulkan renderer draws into a ring of 3 exported
 //! images, and each one is a `wl_buffer` from `create_immed`. A draw waits
 //! for the queue, so the buffer is complete at the commit. A scene with the
 //! hash of the last scene commits no buffer. Without the GPU path, or after
 //! a failed Vulkan draw, the CPU renderer draws into a `wl_shm` buffer, and
 //! stderr gets the cause once (`ztk: the CPU renderer: ...`). The CPU path
-//! reports only the rows that changed as damage, and a draw with no
-//! changed row commits no buffer. Each buffer has the scene size in device
-//! pixels, and the scale goes to the compositor through `wp_viewporter`
+//! keeps the last frame and draws again only the bounds of the quads that
+//! changed (`drawCpu`), and a draw with no change commits no buffer. Each
+//! buffer has the scene size in device pixels, and the scale goes to the
+//! compositor through `wp_viewporter`
 //! (fractional scale) or `wl_surface.set_buffer_scale`. Key repeat runs inside the backend: `wait` and
 //! `poll` use the time of the next repeat.
 //!
@@ -77,6 +81,7 @@ const launcher = @import("launcher.zig");
 const atspi = @import("atspi.zig");
 const xkb = @import("wl/xkb.zig");
 const decor = @import("wl/decor.zig");
+const dmabuf_mod = @import("wl/dmabuf.zig");
 const host = @import("../sys/host.zig");
 const Event = event.Event;
 const Mods = event.Mods;
@@ -88,7 +93,9 @@ const Atlas = @import("../text/atlas.zig").Atlas;
 const cpu = @import("../render/cpu.zig");
 const Image = @import("../render/renderer.zig").Image;
 const renderer = @import("../render/renderer.zig");
-const Scene = @import("../scene.zig").Scene;
+const scene_mod = @import("../scene.zig");
+const Scene = scene_mod.Scene;
+const Quad = scene_mod.Quad;
 const vk_on = @import("build_options").vulkan;
 const vulkan = if (vk_on) @import("../render/vulkan.zig") else @import("../render/vulkan_off.zig");
 
@@ -129,10 +136,12 @@ const I = struct {
     const icon_mgr: u16 = 33;
     const icon: u16 = 34;
     const subtop: u16 = 35;
+    const dmabuf_fb: u16 = 36;
 };
 
 const shm_argb8888: u32 = 0;
 const shm_xrgb8888: u32 = 1;
+const shm_xbgr8888: u32 = 0x34324258;
 
 /// The MIME types of UTF-8 text on the clipboard, best first.
 const text_types = [_][]const u8{ "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT" };
@@ -153,6 +162,8 @@ const Buf = struct {
     height: u32 = 0,
     busy: bool = false,
     owner: *Wayland,
+    /// The CPU frame (`Wayland.cpu_seq`) that the buffer has, or 0 for none.
+    seq: u64 = 0,
 };
 
 /// One popup surface, or one toplevel other than the main window. A
@@ -246,8 +257,13 @@ pub const Wayland = struct {
     /// The icon of the toplevel and its buffers, which live until the next icon.
     icon: u32 = 0,
     icon_bufs: std.ArrayListUnmanaged(*Buf) = .empty,
-    /// The compositor lists XBGR8888 with the linear modifier.
-    dmabuf_linear: bool = false,
+    /// The default feedback of `zwp_linux_dmabuf_v1` version 4, or 0.
+    dmabuf_fb: u32 = 0,
+    /// The formats and modifiers that the compositor lists.
+    dmabuf_formats: dmabuf_mod.Formats,
+    /// The modifiers of XBGR8888 that both the compositor and the device accept.
+    gpu_mods: [16]u64 = undefined,
+    gpu_mod_count: usize = 0,
     /// The GPU path of the main window, with a ring of 3 buffers.
     gpu: if (vk_on) ?*vulkan.Vulkan else void = if (vk_on) null else {},
     gbufs: [3]?*GpuBuf = .{ null, null, null },
@@ -333,7 +349,16 @@ pub const Wayland = struct {
     int_scale: u32 = 1,
     events: std.ArrayListUnmanaged(Event) = .empty,
     bufs: [2]?*Buf = .{ null, null },
+    /// The back image of the CPU path: the last frame, in RGBA.
     prev: ?Image = null,
+    /// The quads and the clear color of the frame in `prev`.
+    prev_quads: std.ArrayListUnmanaged(Quad) = .empty,
+    prev_clear: [4]f32 = .{ 0, 0, 0, 0 },
+    /// The count of CPU frames, and the damage of the last ones, by count.
+    cpu_seq: u64 = 0,
+    cpu_hist: [8]renderer.Damage = undefined,
+    /// The compositor lists XBGR8888 in wl_shm.
+    shm_xbgr: bool = false,
     px: f32 = 0,
     py: f32 = 0,
     buttons: u8 = 0,
@@ -389,7 +414,7 @@ pub const Wayland = struct {
             conn.deinit();
             return e;
         };
-        w.* = .{ .gpa = gpa, .conn = conn, .opts = opts, .atlas = Atlas.init(gpa) };
+        w.* = .{ .gpa = gpa, .conn = conn, .opts = opts, .atlas = Atlas.init(gpa), .dmabuf_formats = .init(gpa) };
         errdefer w.deinit();
         w.registry = try w.new(I.registry, .main, 0);
         try w.conn.send(1, 1, .{w.registry});
@@ -419,12 +444,15 @@ pub const Wayland = struct {
             for (w.gbufs) |b| if (b) |gb| w.freeGpuBuf(v, gb);
             v.deinit();
         };
+        if (w.dmabuf_fb != 0) w.destroy(w.dmabuf_fb, 0);
         if (w.dmabuf != 0) w.destroy(w.dmabuf, 0);
+        w.dmabuf_formats.deinit();
         if (w.tray) |*t| t.deinit();
         if (w.shortcuts) |*s| s.deinit();
         if (w.bus) |b| b.deinit();
         w.atlas.deinit();
         if (w.prev) |p| w.gpa.free(p.pixels);
+        w.prev_quads.deinit(w.gpa);
         if (w.last_image) |p| w.gpa.free(p.pixels);
         if (w.keymap) |*k| k.deinit();
         if (w.text_input != 0) w.destroy(w.text_input, 0);
@@ -793,6 +821,9 @@ pub const Wayland = struct {
                 }
             },
             I.buffer => if (e.op == 0) w.onRelease(e.id),
+            I.shm => if (e.op == 0 and a.uint() == shm_xbgr8888) {
+                w.shm_xbgr = true;
+            },
             I.seat => if (e.op == 0) w.onCapabilities(a.uint()),
             I.pointer => w.onPointer(e.op, &a),
             I.keyboard => w.onKeyboard(e.op, &a),
@@ -804,8 +835,33 @@ pub const Wayland = struct {
                 const format = a.uint();
                 const hi = a.uint();
                 const lo = a.uint();
-                if (format == vulkan.drm_format_xbgr8888 and (@as(u64, hi) << 32 | lo) == vulkan.drm_mod_linear) w.dmabuf_linear = true;
+                w.dmabuf_formats.addV3(format, hi, lo) catch {};
             },
+            I.dmabuf_fb => w.onFeedback(e.op, &a),
+            else => {},
+        }
+    }
+
+    /// An event of the default dma-buf feedback (version 4).
+    fn onFeedback(w: *Wayland, op: u16, a: *wire.Args) void {
+        const f = &w.dmabuf_formats;
+        switch (op) {
+            0 => f.feedbackDone(),
+            1 => {
+                const fd = a.fd();
+                const size = a.uint();
+                defer _ = linux.close(fd);
+                if (size == 0) return;
+                const map = linux.mmap(null, size, .{ .READ = true }, .{ .TYPE = .PRIVATE }, fd, 0);
+                if (@as(isize, @bitCast(map)) < 0) return;
+                defer _ = linux.munmap(@ptrFromInt(map), size);
+                f.setTable(@as([*]const u8, @ptrFromInt(map))[0..size]) catch {};
+            },
+            2 => f.setMainDevice(a.array()),
+            3 => f.trancheDone() catch {},
+            4 => f.trancheDevice(a.array()),
+            5 => f.trancheFormats(a.array()) catch {},
+            6 => f.trancheFlags(a.uint()),
             else => {},
         }
     }
@@ -842,8 +898,16 @@ pub const Wayland = struct {
             w.data_mgr = try w.bind(name, i, I.data_mgr, w.data_version, 0);
             w.makeDevices();
         } else if (std.mem.eql(u8, i, "zwp_linux_dmabuf_v1") and version >= 3) {
-            // Version 3 sends the modifiers as events. Version 4 moves them to a feedback table.
-            w.dmabuf = try w.bind(name, i, I.dmabuf, 3, 0);
+            // Version 3 sends the modifiers as events. Version 4 moves them
+            // to a feedback with a table, the main device, and tranches.
+            const v = @min(version, 4);
+            w.dmabuf = try w.bind(name, i, I.dmabuf, v, 0);
+            w.dmabuf_formats.version = v;
+            if (v >= 4) {
+                // Event 1 (format_table) has a descriptor.
+                w.dmabuf_fb = try w.new(I.dmabuf_fb, .main, 1 << 1);
+                w.req(w.dmabuf, 2, .{w.dmabuf_fb});
+            }
         } else if (std.mem.eql(u8, i, "xdg_toplevel_icon_manager_v1")) {
             w.icon_mgr = try w.bind(name, i, I.icon_mgr, 1, 0);
         } else if (std.mem.eql(u8, i, "zwp_text_input_manager_v3")) {
@@ -1866,7 +1930,9 @@ pub const Wayland = struct {
             _ = linux.close(fd);
             return error.ShmFailed;
         }
-        const map = linux.mmap(null, size, .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, fd, 0);
+        // POPULATE maps each page now: the first copy into a new buffer of
+        // 1877 by 2115 pixels took 10 to 15 ms in page faults.
+        const map = linux.mmap(null, size, .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED, .POPULATE = true }, fd, 0);
         if (@as(isize, @bitCast(map)) < 0) {
             _ = linux.close(fd);
             return error.ShmFailed;
@@ -1927,41 +1993,106 @@ pub const Wayland = struct {
         if (vk_on) if (w.gpu) |v| {
             if (w.drawGpu(v, win, scene)) return else |e| w.stopGpu(e);
         };
-        const need = @as(usize, scene.width) * scene.height * 4;
-        const img = try w.gpa.alloc(u8, need);
-        errdefer w.gpa.free(img);
-        var cur: Image = .{ .width = scene.width, .height = scene.height, .pixels = img };
-        cpu.render(scene, &w.atlas, &cur);
-        // The rows that changed since the last frame are the damage.
-        var ranges: [16]renderer.RowRange = undefined;
-        var damage: []const renderer.RowRange = &.{};
-        const same_size = if (w.prev) |p| p.width == cur.width and p.height == cur.height else false;
-        if (same_size) {
-            damage = renderer.changedRows(w.prev.?, cur, &ranges);
-            if (damage.len == 0) {
-                w.gpa.free(img);
-                return;
-            }
+        try w.drawCpu(win, scene, frame.patches.items);
+    }
+
+    /// The CPU path of the main window. The back image (`prev`) keeps the
+    /// last frame. The damage is the bounds of the quads that differ from
+    /// the last scene (`renderer.sceneDamage`) and of the quads that read
+    /// a patch of the atlas, and only its pixels draw again. A large
+    /// damage draws in bands on several threads. Each shm buffer records
+    /// the frame that it has (`Buf.seq`), and the copy into it is the
+    /// union of the damage of each later frame. A compositor with
+    /// XBGR8888 in wl_shm gets the rows of the back image as they are,
+    /// else each pixel goes to XRGB8888.
+    fn drawCpu(w: *Wayland, win: *Window, scene: *const Scene, patches: []const scene_mod.AtlasPatch) !void {
+        const t0 = nowUs();
+        const width = scene.width;
+        const height = scene.height;
+        const whole: renderer.Rect = .{ 0, 0, @intCast(width), @intCast(height) };
+        const same = if (w.prev) |p| p.width == width and p.height == height and std.mem.eql(f32, &w.prev_clear, &scene.clear) else false;
+        var damage: renderer.Damage = .{};
+        if (same) {
+            renderer.sceneDamage(w.prev_quads.items, scene.quads.items, width, height, &damage);
+            renderer.patchDamage(scene.quads.items, patches, width, height, &damage);
+            if (damage.n == 0) return;
+        } else {
+            damage.add(whole);
+            if (w.prev) |p| w.gpa.free(p.pixels);
+            w.prev = null;
+            const img = try w.gpa.alloc(u8, @as(usize, width) * height * 4);
+            w.prev = .{ .width = width, .height = height, .pixels = img };
+            w.prev_clear = scene.clear;
+            // The damage of the frames before is for another image: each buffer gets a whole copy.
+            for (w.bufs) |b| if (b) |x| {
+                x.seq = 0;
+            };
         }
-        const buf = try w.freeBufferFor(&w.bufs, cur.width, cur.height, shm_xrgb8888);
-        // RGBA to XRGB8888 (bytes B, G, R, X).
-        var i: usize = 0;
-        while (i < need) : (i += 4) {
-            buf.data[i] = cur.pixels[i + 2];
-            buf.data[i + 1] = cur.pixels[i + 1];
-            buf.data[i + 2] = cur.pixels[i];
-            buf.data[i + 3] = 255;
+        try w.prev_quads.resize(w.gpa, scene.quads.items.len);
+        @memcpy(w.prev_quads.items, scene.quads.items);
+        var back = w.prev.?;
+        var threads: u32 = 1;
+        for (damage.items()) |r| {
+            const area: u64 = @as(u64, @intCast(r[2] - r[0])) * @as(u64, @intCast(r[3] - r[1]));
+            threads = if (area >= 256 * 1024) cpuThreads() else 1;
+            cpu.renderBands(scene, &w.atlas, &back, r, threads);
         }
-        if (w.prev) |p| w.gpa.free(p.pixels);
-        w.prev = cur;
+        const t1 = nowUs();
+        w.cpu_seq += 1;
+        w.cpu_hist[w.cpu_seq % w.cpu_hist.len] = damage;
+        const format = if (w.shm_xbgr) shm_xbgr8888 else shm_xrgb8888;
+        const buf = try w.freeBufferFor(&w.bufs, width, height, format);
+        const t2 = nowUs();
+        // The pixels that the buffer lacks: the damage of each frame after its own.
+        var copy: renderer.Damage = .{};
+        if (buf.seq != 0 and w.cpu_seq - buf.seq < w.cpu_hist.len) {
+            var k = buf.seq + 1;
+            while (k <= w.cpu_seq) : (k += 1) for (w.cpu_hist[k % w.cpu_hist.len].items()) |r| copy.add(r);
+        } else copy.add(whole);
+        for (copy.items()) |r| copyRect(buf.data, back, r, w.shm_xbgr);
+        buf.seq = w.cpu_seq;
         w.last_image = null;
         @atomicStore(bool, &buf.busy, true, .release);
-        w.commit(win, buf.buffer, cur.width, cur.height, damage);
+        const t3 = nowUs();
+        w.commit(win, buf.buffer, width, height, damage.items());
+        if (renderDebug()) std.debug.print("ztk: cpu frame {d}x{d}, {d} quads, damage {d} rects {d} px, {d} threads: draw {d} us, buffer wait {d} us, copy {d} px {d} us, commit {d} us\n", .{
+            width, height, scene.quads.items.len, damage.n, damage.pixels(), threads, t1 - t0, t2 - t1, copy.pixels(), t3 - t2, nowUs() - t3,
+        });
+    }
+
+    /// The count of threads of a large CPU draw: the count of CPUs, at most `cpu.max_bands`.
+    fn cpuThreads() u32 {
+        const n = std.Thread.getCpuCount() catch 1;
+        return @intCast(@min(n, cpu.max_bands));
+    }
+
+    /// Copies a rectangle of an RGBA image into an shm buffer of the same
+    /// size: as it is for XBGR8888 (bytes R, G, B, X), else to XRGB8888
+    /// (bytes B, G, R, X).
+    fn copyRect(dst: []u8, src: Image, r: renderer.Rect, xbgr: bool) void {
+        const stride: usize = @as(usize, src.width) * 4;
+        const x0: usize = @intCast(r[0]);
+        const x1: usize = @intCast(r[2]);
+        var y: usize = @intCast(r[1]);
+        while (y < @as(usize, @intCast(r[3]))) : (y += 1) {
+            const from = src.pixels[y * stride + x0 * 4 .. y * stride + x1 * 4];
+            const to = dst[y * stride + x0 * 4 .. y * stride + x1 * 4];
+            if (xbgr) {
+                @memcpy(to, from);
+                continue;
+            }
+            const s32 = std.mem.bytesAsSlice(u32, from);
+            const d32 = std.mem.bytesAsSlice(u32, to);
+            for (s32, d32) |v, *o| {
+                // Little-endian RGBA is 0xAABBGGRR; XRGB8888 is 0xXXRRGGBB.
+                o.* = 0xff000000 | (v & 0x0000ff00) | ((v & 0xff) << 16) | ((v >> 16) & 0xff);
+            }
+        }
     }
 
     /// Attaches a buffer to the main surface with its scale and damage, and
     /// commits it. No damage range means the whole buffer.
-    fn commit(w: *Wayland, win: *Window, buffer: u32, width: u32, height: u32, damage: []const renderer.RowRange) void {
+    fn commit(w: *Wayland, win: *Window, buffer: u32, width: u32, height: u32, damage: []const renderer.Rect) void {
         const surface = w.surface;
         w.setGeometry(&w.csd, w.xdg_surface, win.size);
         // The scale: a viewport for the fractional scale, or the integer buffer scale.
@@ -1971,10 +2102,9 @@ pub const Wayland = struct {
             w.req(surface, 8, .{@as(i32, @intCast(w.int_scale))});
         }
         w.req(surface, 1, .{ buffer, @as(i32, 0), @as(i32, 0) });
+        for (damage) |d| w.req(surface, 9, .{ d[0], d[1], d[2] - d[0], d[3] - d[1] });
         if (damage.len == 0) {
             w.req(surface, 9, .{ @as(i32, 0), @as(i32, 0), @as(i32, @intCast(width)), @as(i32, @intCast(height)) });
-        } else for (damage) |d| {
-            w.req(surface, 9, .{ @as(i32, 0), @as(i32, @intCast(d.first)), @as(i32, @intCast(width)), @as(i32, @intCast(d.last - d.first)) });
         }
         w.req(surface, 6, .{});
         w.frames_committed += 1;
@@ -2364,23 +2494,53 @@ pub const Wayland = struct {
     /// Prints the cause of the CPU path once to stderr.
     fn cpuNote(comptime fmt: []const u8, args: anytype) void {
         std.debug.print("ztk: the CPU renderer: " ++ fmt ++ "\n", args);
+        if (!renderDebug()) std.debug.print("ztk: ZTK_RENDER_DEBUG=1 lists the dma-buf formats of the compositor and the Vulkan devices; add the list to a report\n", .{});
     }
 
-    /// Opens Vulkan for the main window when the compositor accepts linear
-    /// dma-bufs. Else the window uses the CPU renderer and stderr gets the cause.
+    /// Whether ZTK_RENDER_DEBUG is set: `startGpu` writes the dma-buf list
+    /// of the compositor and the Vulkan devices to stderr, and each frame
+    /// of the CPU path writes its size, damage, and times.
+    fn renderDebug() bool {
+        return std.c.getenv("ZTK_RENDER_DEBUG") != null;
+    }
+
+    /// Opens Vulkan for the main window when the compositor accepts a
+    /// dma-buf of XBGR8888 that the device can make: linear, or another
+    /// modifier through VK_EXT_image_drm_format_modifier. The device is
+    /// the one of the DRM node of the dma-buf feedback. Else the window
+    /// uses the CPU renderer and stderr gets the cause.
     fn startGpu(w: *Wayland) !void {
         if (w.opts.renderer == .cpu) return;
+        var want_buf: [64]u64 = undefined;
+        const want = w.dmabuf_formats.modifiers(vulkan.drm_format_xbgr8888, &want_buf);
+        if (vk_on and renderDebug()) {
+            var ew: std.Io.Writer.Allocating = .init(w.gpa);
+            defer ew.deinit();
+            w.dmabuf_formats.dump(&ew.writer) catch {};
+            std.debug.print("{s}", .{ew.written()});
+        }
         if (!vk_on) {
             cpuNote("{s}", .{vulkan.reason()});
         } else if (w.dmabuf == 0) {
             cpuNote("the compositor has no zwp_linux_dmabuf_v1 version 3", .{});
-        } else if (!w.dmabuf_linear) {
-            cpuNote("the compositor lists no linear XBGR8888 dma-buf", .{});
-        } else if (vulkan.Vulkan.init(w.gpa, .{})) |v| {
+        } else if (want.mods.len == 0) {
+            cpuNote("the compositor lists no XBGR8888 dma-buf", .{});
+        } else if (vulkan.Vulkan.init(w.gpa, .{ .drm_device = if (want.device != 0) want.device else w.dmabuf_formats.device() })) |v| {
+            if (renderDebug()) {
+                var ebuf: [2048]u8 = undefined;
+                var ew: std.Io.Writer = .fixed(&ebuf);
+                v.listDevices(&ew) catch {};
+                std.debug.print("{s}", .{ew.buffered()});
+            }
+            const mods = v.exportModifiers(want.mods, &w.gpu_mods);
+            w.gpu_mod_count = mods.len;
             if (!v.canExport()) {
                 cpuNote("{s} has no dma-buf export", .{v.deviceName()});
-            } else if (v.createExported(16, 16)) |probe| {
+            } else if (mods.len == 0) {
+                cpuNote("{s} can make none of the {d} XBGR8888 modifiers of the compositor", .{ v.deviceName(), want.mods.len });
+            } else if (v.createExported(16, 16, mods)) |probe| {
                 // A device can list the extensions and still fail to allocate the memory.
+                if (renderDebug()) std.debug.print("ztk: the GPU renderer: {s}, modifier {x}\n", .{ v.deviceName(), probe.modifier });
                 v.destroyTarget(probe);
                 w.gpu = v;
                 return;
@@ -2419,7 +2579,7 @@ pub const Wayland = struct {
 
     /// An exported image and a `wl_buffer` of it from `zwp_linux_buffer_params_v1`.
     fn makeGpuBuf(w: *Wayland, v: *vulkan.Vulkan, width: u32, height: u32) !*GpuBuf {
-        const t = try v.createExported(width, height);
+        const t = try v.createExported(width, height, w.gpu_mods[0..w.gpu_mod_count]);
         errdefer v.destroyTarget(t);
         const b = try w.gpa.create(GpuBuf);
         errdefer w.gpa.destroy(b);
@@ -2428,7 +2588,7 @@ pub const Wayland = struct {
         if (@as(isize, @bitCast(dup)) < 0) return error.DupFailed;
         const params = try w.new(I.dmabuf_params, .main, 0);
         w.req(w.dmabuf, 1, .{params});
-        const mod = vulkan.drm_mod_linear;
+        const mod = t.modifier;
         w.req(params, 1, .{ wire.Fd{ .fd = @intCast(dup) }, @as(u32, 0), t.offset, t.stride, @as(u32, @truncate(mod >> 32)), @as(u32, @truncate(mod)) });
         const buffer = try w.new(I.buffer, .main, 0);
         w.req(params, 3, .{ buffer, @as(i32, @intCast(width)), @as(i32, @intCast(height)), vulkan.drm_format_xbgr8888, @as(u32, 0) });
@@ -2714,6 +2874,7 @@ test {
     _ = wire;
     _ = xkb;
     _ = decor;
+    _ = dmabuf_mod;
 }
 
 test "wayland: a uri-list gives the paths of its file URIs" {

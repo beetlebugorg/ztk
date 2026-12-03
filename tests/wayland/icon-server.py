@@ -8,6 +8,13 @@ and records each icon that the client sets: the size, the format, and the
 pixels of each buffer. At the end of the connection it writes the icons as
 JSON to the file of its second argument.
 
+With DMABUF_NODE set to a DRM node (such as /dev/dri/renderD128), the
+server also has zwp_linux_dmabuf_v1 version 4. Its default feedback has
+that node as the main device and one tranche with XBGR8888 and the
+modifiers of DMABUF_MODS (hex, separated by commas). The JSON then has
+the key "dmabufs": the format, the modifier, and the size of each
+buffer of create_immed.
+
 The source of the wire format is the Wayland protocol document and the
 protocol XML files (stable/xdg-shell, staging/xdg-toplevel-icon).
 
@@ -28,6 +35,10 @@ GLOBALS = [
     ("xdg_wm_base", 2),
     ("xdg_toplevel_icon_manager_v1", 1),
 ]
+DMABUF_NODE = os.environ.get("DMABUF_NODE")
+if DMABUF_NODE:
+    GLOBALS.append(("zwp_linux_dmabuf_v1", 4))
+XBGR8888 = 0x34324258
 
 
 class Server:
@@ -45,9 +56,33 @@ class Server:
         self.xdg_surface_of = {}
         self.configured = False
         self.serial = 1
+        self.dmabufs = []
+        self.params = {}
 
-    def send(self, obj, op, payload=b""):
-        self.conn.sendall(struct.pack("<II", obj, ((8 + len(payload)) << 16) | op) + payload)
+    def send(self, obj, op, payload=b"", fd=None):
+        msg = struct.pack("<II", obj, ((8 + len(payload)) << 16) | op) + payload
+        if fd is None:
+            self.conn.sendall(msg)
+        else:
+            self.conn.sendmsg([msg], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))])
+
+    def feedback(self, fb):
+        """Sends the default feedback: a table, the main device, and one tranche."""
+        mods = [int(m, 16) for m in os.environ.get("DMABUF_MODS", "0").split(",")]
+        table = b"".join(struct.pack("<IIQ", XBGR8888, 0, m) for m in mods)
+        fd = os.memfd_create("table")
+        os.write(fd, table)
+        dev = struct.pack("<I", 8) + struct.pack("<Q", os.stat(DMABUF_NODE).st_rdev)
+        self.send(fb, 1, struct.pack("<I", len(table)), fd)
+        os.close(fd)
+        self.send(fb, 2, dev)
+        self.send(fb, 4, dev)
+        idx = b"".join(struct.pack("<H", i) for i in range(len(mods)))
+        idx += b"\0" * (-len(idx) % 4)
+        self.send(fb, 5, struct.pack("<I", 2 * len(mods)) + idx)
+        self.send(fb, 6, struct.pack("<I", 0))
+        self.send(fb, 3)
+        self.send(fb, 0)
 
     @staticmethod
     def string(s):
@@ -124,6 +159,18 @@ class Server:
         elif iface == "wl_shm_pool" and op == 0:
             self.objects[u(0)] = "wl_buffer"
             self.buffers[u(0)] = (obj, i32(1), i32(2), i32(3), i32(4), u(5))
+        elif iface == "zwp_linux_dmabuf_v1" and op == 2:
+            self.objects[u(0)] = "zwp_linux_dmabuf_feedback_v1"
+            self.feedback(u(0))
+        elif iface == "zwp_linux_dmabuf_v1" and op == 1:
+            self.objects[u(0)] = "zwp_linux_buffer_params_v1"
+            self.params[u(0)] = []
+        elif iface == "zwp_linux_buffer_params_v1" and op == 1:
+            os.close(self.fds.pop(0))
+            self.params[obj].append((u(3) << 32) | u(4))
+        elif iface == "zwp_linux_buffer_params_v1" and op == 3:
+            self.objects[u(0)] = "wl_buffer"
+            self.dmabufs.append({"width": i32(1), "height": i32(2), "format": u(3), "modifiers": self.params[obj]})
         elif iface == "xdg_toplevel_icon_manager_v1" and op == 1:
             self.objects[u(0)] = "xdg_toplevel_icon_v1"
             self.icons[u(0)] = []
@@ -153,7 +200,7 @@ def main():
     except (ConnectionResetError, BrokenPipeError):
         pass
     with open(out, "w") as f:
-        json.dump(s.set_icons, f)
+        json.dump({"icons": s.set_icons, "dmabufs": s.dmabufs} if DMABUF_NODE else s.set_icons, f)
     for fd, _ in s.pools.values():
         os.close(fd)
 

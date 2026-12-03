@@ -11,9 +11,12 @@
 //! The atlas page is one R8 image that uploads again when the generation
 //! of the atlas changes. With validation on, a debug messenger counts the
 //! messages, and the tests expect zero. `createExported` makes a target
-//! with linear memory that exports as a dma-buf (VK_KHR_external_memory_fd
-//! and VK_EXT_external_memory_dma_buf), for the Wayland backend. The device
-//! enables these extensions only when it has all of them.
+//! that exports as a dma-buf (VK_KHR_external_memory_fd and
+//! VK_EXT_external_memory_dma_buf), for the Wayland backend: with linear
+//! memory, or with a DRM format modifier of the compositor through
+//! VK_EXT_image_drm_format_modifier. The device enables these extensions
+//! only when it has all of them. `Options.drm_device` picks the device of
+//! a DRM node through VK_EXT_physical_device_drm.
 //!
 //! On Android the renderer draws into a swapchain of the surface of the
 //! native window (`attachAndroid`, `present`). The swapchain images are
@@ -108,6 +111,11 @@ pub const Options = struct {
     /// The device gets VK_KHR_swapchain, or `init` fails with `error.NoSwapchain`.
     swapchain: bool = false,
     validate: bool = false,
+    /// The dev_t of a DRM node (primary or render) that the device should
+    /// have, from the dma-buf feedback of a compositor. A device with
+    /// VK_EXT_physical_device_drm and this node wins over the default.
+    /// `device_index` and ZTK_GPU win over it.
+    drm_device: ?u64 = null,
 };
 
 const GetProc = *const fn (c.VkInstance, [*c]const u8) callconv(.c) c.PFN_vkVoidFunction;
@@ -142,6 +150,8 @@ const InstanceFns = struct {
     vkGetPhysicalDeviceSurfaceSupportKHR: c.PFN_vkGetPhysicalDeviceSurfaceSupportKHR = null,
     vkGetPhysicalDeviceSurfaceCapabilitiesKHR: c.PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR = null,
     vkGetPhysicalDeviceSurfaceFormatsKHR: c.PFN_vkGetPhysicalDeviceSurfaceFormatsKHR = null,
+    vkGetPhysicalDeviceProperties2KHR: c.PFN_vkGetPhysicalDeviceProperties2KHR = null,
+    vkGetPhysicalDeviceFormatProperties2KHR: c.PFN_vkGetPhysicalDeviceFormatProperties2KHR = null,
     vkCreateAndroidSurfaceKHR: if (is_android) c.PFN_vkCreateAndroidSurfaceKHR else ?*const fn () callconv(.c) void = null,
 };
 
@@ -201,6 +211,7 @@ const DeviceFns = struct {
     vkCmdPipelineBarrier: c.PFN_vkCmdPipelineBarrier = null,
     vkGetImageSubresourceLayout: c.PFN_vkGetImageSubresourceLayout = null,
     vkGetMemoryFdKHR: c.PFN_vkGetMemoryFdKHR = null,
+    vkGetImageDrmFormatModifierPropertiesEXT: c.PFN_vkGetImageDrmFormatModifierPropertiesEXT = null,
     vkCreateSwapchainKHR: c.PFN_vkCreateSwapchainKHR = null,
     vkDestroySwapchainKHR: c.PFN_vkDestroySwapchainKHR = null,
     vkGetSwapchainImagesKHR: c.PFN_vkGetSwapchainImagesKHR = null,
@@ -254,18 +265,34 @@ pub const Target = struct {
     fd: i32 = -1,
     stride: u32 = 0,
     offset: u32 = 0,
+    /// The DRM format modifier of the memory layout of an exported target.
+    modifier: u64 = 0,
 };
 
 /// The DRM format of an exported target: bytes R, G, B, X in memory (XB24).
 pub const drm_format_xbgr8888: u32 = 0x34324258;
 /// The DRM format modifier of linear memory.
 pub const drm_mod_linear: u64 = 0;
+/// The modifier of a buffer with the layout of the driver and no explicit modifier.
+pub const drm_mod_invalid: u64 = 0x00ffffffffffffff;
+
+/// The major and minor numbers of a Linux dev_t.
+pub fn devMajor(d: u64) u32 {
+    return @truncate(((d >> 32) & 0xfffff000) | ((d >> 8) & 0xfff));
+}
+
+pub fn devMinor(d: u64) u32 {
+    return @truncate(((d >> 12) & 0xffffff00) | (d & 0xff));
+}
 
 /// The extensions of the dma-buf export. Each one is optional: without the
 /// three of `export_exts`, `canExport` is false.
 const export_instance_exts = [_][*:0]const u8{ "VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities" };
 const export_exts = [_][*:0]const u8{ "VK_KHR_external_memory", "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf" };
 const dedicated_exts = [_][*:0]const u8{ "VK_KHR_get_memory_requirements2", "VK_KHR_dedicated_allocation" };
+/// The extensions of an export with a modifier that is not linear: the
+/// extension and its dependencies in Vulkan 1.0.
+const modifier_exts = [_][*:0]const u8{ "VK_EXT_image_drm_format_modifier", "VK_KHR_bind_memory2", "VK_KHR_image_format_list", "VK_KHR_maintenance1", "VK_KHR_sampler_ycbcr_conversion" };
 
 const Buffer = struct {
     buf: c.VkBuffer = null,
@@ -327,6 +354,8 @@ pub const Vulkan = struct {
     /// The device has the extensions of `export_exts`.
     export_on: bool = false,
     dedicated_on: bool = false,
+    /// The device has the extensions of `modifier_exts`, with `export_exts` and `dedicated_exts`.
+    modifier_on: bool = false,
     /// The device has VK_KHR_swapchain (`Options.swapchain`).
     swapchain_on: bool = false,
     /// The render pass of a swapchain image: as `render_pass`, with the
@@ -427,12 +456,16 @@ pub const Vulkan = struct {
 
     /// Whether the physical device has each extension of a list.
     fn hasDeviceExts(v: *Vulkan, names: []const [*:0]const u8) bool {
+        return v.hasDeviceExtsOf(v.phys, names);
+    }
+
+    fn hasDeviceExtsOf(v: *Vulkan, phys: c.VkPhysicalDevice, names: []const [*:0]const u8) bool {
         var n: u32 = 0;
-        _ = v.ifn.vkEnumerateDeviceExtensionProperties.?(v.phys, null, &n, null);
+        _ = v.ifn.vkEnumerateDeviceExtensionProperties.?(phys, null, &n, null);
         if (n == 0) return false;
         const list = v.gpa.alloc(c.VkExtensionProperties, n) catch return false;
         defer v.gpa.free(list);
-        _ = v.ifn.vkEnumerateDeviceExtensionProperties.?(v.phys, null, &n, list.ptr);
+        _ = v.ifn.vkEnumerateDeviceExtensionProperties.?(phys, null, &n, list.ptr);
         outer: for (names) |want| {
             for (list[0..n]) |ep| if (std.mem.eql(u8, std.mem.sliceTo(&ep.extensionName, 0), std.mem.span(want))) continue :outer;
             return false;
@@ -494,6 +527,48 @@ pub const Vulkan = struct {
         }
     }
 
+    /// Whether a physical device has the DRM node DEV (a dev_t), from
+    /// VK_EXT_physical_device_drm. A device without the extension gives false.
+    fn hasDrmNode(v: *Vulkan, pd: c.VkPhysicalDevice, dev: u64) bool {
+        const get = v.ifn.vkGetPhysicalDeviceProperties2KHR orelse return false;
+        if (v.ifn.vkEnumerateDeviceExtensionProperties == null) return false;
+        if (!v.hasDeviceExtsOf(pd, &.{"VK_EXT_physical_device_drm"})) return false;
+        var drm = zero(c.VkPhysicalDeviceDrmPropertiesEXT, c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT);
+        var p2 = zero(c.VkPhysicalDeviceProperties2, c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2);
+        p2.pNext = &drm;
+        get(pd, &p2);
+        const major = devMajor(dev);
+        const minor = devMinor(dev);
+        if (drm.hasPrimary != 0 and drm.primaryMajor == major and drm.primaryMinor == minor) return true;
+        return drm.hasRender != 0 and drm.renderMajor == major and drm.renderMinor == minor;
+    }
+
+    /// The names and DRM render nodes of the physical devices, one line
+    /// each, for a report. The current device has a star.
+    pub fn listDevices(v: *Vulkan, w: *std.Io.Writer) !void {
+        var n: u32 = 0;
+        try check(v.ifn.vkEnumeratePhysicalDevices.?(v.instance_h, &n, null));
+        var list: [16]c.VkPhysicalDevice = undefined;
+        n = @min(n, list.len);
+        _ = v.ifn.vkEnumeratePhysicalDevices.?(v.instance_h, &n, &list);
+        for (list[0..n], 0..) |pd, i| {
+            var props: c.VkPhysicalDeviceProperties = undefined;
+            v.ifn.vkGetPhysicalDeviceProperties.?(pd, &props);
+            try w.print("  vulkan device {d}{s}: {s}", .{ i, if (pd == v.phys) " (used)" else "", std.mem.sliceTo(&props.deviceName, 0) });
+            if (v.ifn.vkGetPhysicalDeviceProperties2KHR) |get| if (v.hasDeviceExtsOf(pd, &.{"VK_EXT_physical_device_drm"})) {
+                var drm = zero(c.VkPhysicalDeviceDrmPropertiesEXT, c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT);
+                var p2 = zero(c.VkPhysicalDeviceProperties2, c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2);
+                p2.pNext = &drm;
+                get(pd, &p2);
+                if (drm.hasRender != 0) try w.print(", render node {d}:{d}", .{ drm.renderMajor, drm.renderMinor });
+            };
+            try w.print(", dma-buf export {s}, modifiers {s}\n", .{
+                if (v.hasDeviceExtsOf(pd, &export_exts)) "yes" else "no",
+                if (v.hasDeviceExtsOf(pd, &modifier_exts)) "yes" else "no",
+            });
+        }
+    }
+
     fn pickDevice(v: *Vulkan, opts: Options) !void {
         var n: u32 = 0;
         try check(v.ifn.vkEnumeratePhysicalDevices.?(v.instance_h, &n, null));
@@ -503,6 +578,12 @@ pub const Vulkan = struct {
         try check(v.ifn.vkEnumeratePhysicalDevices.?(v.instance_h, &n, list.ptr));
         var want: ?u32 = opts.device_index;
         if (std.c.getenv("ZTK_GPU")) |e| want = std.fmt.parseInt(u32, std.mem.span(e), 10) catch want;
+        if (want == null) if (opts.drm_device) |d| {
+            for (list[0..n], 0..) |pd, i| if (v.hasDrmNode(pd, d)) {
+                want = @intCast(i);
+                break;
+            };
+        };
         var i: u32 = 0;
         while (i < n) : (i += 1) {
             if (want) |w| if (w != i) continue;
@@ -534,7 +615,7 @@ pub const Vulkan = struct {
         qi.queueFamilyIndex = v.queue_family;
         qi.queueCount = 1;
         qi.pQueuePriorities = &prio;
-        var exts: [export_exts.len + dedicated_exts.len + 1][*:0]const u8 = undefined;
+        var exts: [export_exts.len + dedicated_exts.len + modifier_exts.len + 1][*:0]const u8 = undefined;
         var n_ext: usize = 0;
         if (opts.swapchain) {
             const sw = [_][*:0]const u8{"VK_KHR_swapchain"};
@@ -558,6 +639,13 @@ pub const Vulkan = struct {
                     exts[n_ext] = e;
                     n_ext += 1;
                 }
+                if (v.hasDeviceExts(&modifier_exts) and v.ifn.vkGetPhysicalDeviceFormatProperties2KHR != null) {
+                    v.modifier_on = true;
+                    for (modifier_exts) |e| {
+                        exts[n_ext] = e;
+                        n_ext += 1;
+                    }
+                }
             }
         }
         var ci = zero(c.VkDeviceCreateInfo, c.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO);
@@ -570,6 +658,7 @@ pub const Vulkan = struct {
         loadFns(DeviceFns, &v.dfn, getter, v.device);
         v.dfn.vkGetDeviceQueue.?(v.device, v.queue_family, 0, &v.queue);
         if (v.dfn.vkGetMemoryFdKHR == null or v.dfn.vkGetImageSubresourceLayout == null) v.export_on = false;
+        if (v.dfn.vkGetImageDrmFormatModifierPropertiesEXT == null) v.modifier_on = false;
     }
 
     /// One mode of a display: the size in pixels and the refresh rate in millihertz.
@@ -919,17 +1008,61 @@ pub const Vulkan = struct {
         return v.export_on;
     }
 
-    /// A target with linear memory that exports as a dma-buf: one plane of
-    /// the DRM format `drm_format_xbgr8888` and the modifier `drm_mod_linear`.
-    /// A compositor reads it through `zwp_linux_dmabuf_v1`. A draw waits for
-    /// the queue, so the image is complete when `draw` returns.
-    pub fn createExported(v: *Vulkan, width: u32, height: u32) !*Target {
+    /// The modifiers of MODS that the device can draw into and export as
+    /// one plane of R8G8B8A8_UNORM, in the order of MODS. Linear comes
+    /// first when MODS has it, because the linear path needs no extension.
+    pub fn exportModifiers(v: *Vulkan, mods: []const u64, out: []u64) []u64 {
+        var n: usize = 0;
+        if (!v.export_on) return out[0..0];
+        if (std.mem.indexOfScalar(u64, mods, drm_mod_linear) != null and n < out.len) {
+            out[n] = drm_mod_linear;
+            n += 1;
+        }
+        if (!v.modifier_on) return out[0..n];
+        var list = zero(c.VkDrmFormatModifierPropertiesListEXT, c.VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT);
+        var fp = zero(c.VkFormatProperties2, c.VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2);
+        fp.pNext = &list;
+        const get = v.ifn.vkGetPhysicalDeviceFormatProperties2KHR.?;
+        get(v.phys, c.VK_FORMAT_R8G8B8A8_UNORM, &fp);
+        var props: [64]c.VkDrmFormatModifierPropertiesEXT = undefined;
+        list.drmFormatModifierCount = @min(list.drmFormatModifierCount, props.len);
+        list.pDrmFormatModifierProperties = &props;
+        get(v.phys, c.VK_FORMAT_R8G8B8A8_UNORM, &fp);
+        const need: u32 = c.VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | c.VK_FORMAT_FEATURE_TRANSFER_SRC_BIT;
+        for (mods) |m| {
+            if (m == drm_mod_linear or m == drm_mod_invalid) continue;
+            for (props[0..list.drmFormatModifierCount]) |p| {
+                if (p.drmFormatModifier != m or p.drmFormatModifierPlaneCount != 1) continue;
+                if (p.drmFormatModifierTilingFeatures & need != need) continue;
+                if (n < out.len) {
+                    out[n] = m;
+                    n += 1;
+                }
+            }
+        }
+        return out[0..n];
+    }
+
+    /// A target that exports as a dma-buf: one plane of the DRM format
+    /// `drm_format_xbgr8888`. With linear in MODS (or MODS empty) the image
+    /// has linear memory. Else the driver picks one of MODS through
+    /// VK_EXT_image_drm_format_modifier, and `Target.modifier` has it.
+    /// MODS comes from `exportModifiers`. A compositor reads the image
+    /// through `zwp_linux_dmabuf_v1`. A draw waits for the queue, so the
+    /// image is complete when `draw` returns.
+    pub fn createExported(v: *Vulkan, width: u32, height: u32, mods: []const u64) !*Target {
         if (!v.export_on) return error.NoExport;
+        const linear = mods.len == 0 or std.mem.indexOfScalar(u64, mods, drm_mod_linear) != null;
+        if (!linear and !v.modifier_on) return error.NoExport;
         const t = try v.gpa.create(Target);
         errdefer v.gpa.destroy(t);
         t.* = .{ .width = width, .height = height };
+        var mod_list = zero(c.VkImageDrmFormatModifierListCreateInfoEXT, c.VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT);
+        mod_list.drmFormatModifierCount = @intCast(mods.len);
+        mod_list.pDrmFormatModifiers = mods.ptr;
         var ext_info = zero(c.VkExternalMemoryImageCreateInfo, c.VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO);
         ext_info.handleTypes = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+        if (!linear) ext_info.pNext = &mod_list;
         var ii = zero(c.VkImageCreateInfo, c.VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO);
         ii.pNext = &ext_info;
         ii.imageType = c.VK_IMAGE_TYPE_2D;
@@ -938,11 +1071,15 @@ pub const Vulkan = struct {
         ii.mipLevels = 1;
         ii.arrayLayers = 1;
         ii.samples = c.VK_SAMPLE_COUNT_1_BIT;
-        ii.tiling = c.VK_IMAGE_TILING_LINEAR;
+        ii.tiling = if (linear) c.VK_IMAGE_TILING_LINEAR else c.VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
         ii.usage = c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         ii.sharingMode = c.VK_SHARING_MODE_EXCLUSIVE;
         ii.initialLayout = c.VK_IMAGE_LAYOUT_UNDEFINED;
-        try check(v.dfn.vkCreateImage.?(v.device, &ii, null, &t.image));
+        const cr = v.dfn.vkCreateImage.?(v.device, &ii, null, &t.image);
+        if (cr != c.VK_SUCCESS) {
+            setReason("{s}: no image with the modifiers of the compositor (vkCreateImage gave {d})", .{ v.deviceName(), cr });
+            return error.NoExport;
+        }
         errdefer v.dfn.vkDestroyImage.?(v.device, t.image, null);
         var req: c.VkMemoryRequirements = undefined;
         v.dfn.vkGetImageMemoryRequirements.?(v.device, t.image, &req);
@@ -951,6 +1088,7 @@ pub const Vulkan = struct {
         var export_info = zero(c.VkExportMemoryAllocateInfo, c.VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO);
         export_info.handleTypes = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
         if (v.dedicated_on) export_info.pNext = &dedicated;
+        if (!linear and !v.dedicated_on) return error.NoExport;
         var ai = zero(c.VkMemoryAllocateInfo, c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO);
         ai.pNext = &export_info;
         ai.allocationSize = req.size;
@@ -973,7 +1111,14 @@ pub const Vulkan = struct {
         }
         t.fd = fd;
         errdefer _ = std.os.linux.close(t.fd);
-        const sub = c.VkImageSubresource{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .arrayLayer = 0 };
+        if (!linear) {
+            var mp = zero(c.VkImageDrmFormatModifierPropertiesEXT, c.VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_PROPERTIES_EXT);
+            try check(v.dfn.vkGetImageDrmFormatModifierPropertiesEXT.?(v.device, t.image, &mp));
+            t.modifier = mp.drmFormatModifier;
+        }
+        // The layout of a modifier image is the layout of its memory plane.
+        const aspect: c.VkImageAspectFlags = if (linear) c.VK_IMAGE_ASPECT_COLOR_BIT else c.VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT;
+        const sub = c.VkImageSubresource{ .aspectMask = aspect, .mipLevel = 0, .arrayLayer = 0 };
         var layout: c.VkSubresourceLayout = undefined;
         v.dfn.vkGetImageSubresourceLayout.?(v.device, t.image, &sub, &layout);
         t.stride = @intCast(layout.rowPitch);

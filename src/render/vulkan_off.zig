@@ -21,6 +21,7 @@ pub const Options = struct {
     instance_extensions: []const [*:0]const u8 = &.{},
     swapchain: bool = false,
     validate: bool = false,
+    drm_device: ?u64 = null,
 };
 
 pub const Vulkan = struct {
