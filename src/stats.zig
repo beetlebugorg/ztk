@@ -39,16 +39,25 @@ pub const Stats = struct {
     /// The sum and the count of the rows that a backend wrote.
     rows_sum: u64 = 0,
     rows_frames: u64 = 0,
+    /// The stage times of the frames that ended inside the open `events`
+    /// stage. A handler of a frame event draws a whole frame, and that
+    /// time is not the time of the handlers.
+    nested_us: i64 = 0,
     /// Set by the owner when it wants the slow line. Null: no line.
     slow_out: ?*std.Io.Writer = null,
 
     pub fn begin(s: *Stats, stage: Stage, now_us: i64) void {
         s.started[@backingInt(stage)] = now_us;
+        if (stage == .events) s.nested_us = 0;
     }
 
     pub fn end(s: *Stats, stage: Stage, now_us: i64) void {
         const i = @backingInt(stage);
-        const d = @max(now_us - s.started[i], 0);
+        var d = @max(now_us - s.started[i], 0);
+        if (stage == .events) {
+            d = @max(d - s.nested_us, 0);
+            s.nested_us = 0;
+        }
         s.samples[i][@intCast(s.counts[i] % ring_size)] = d;
         s.counts[i] += 1;
         s.frame_stage[i] += d;
@@ -61,6 +70,7 @@ pub const Stats = struct {
     }
 
     pub fn frameDone(s: *Stats, now_us: i64) void {
+        s.nested_us += s.frame_total;
         s.totals[@intCast(s.frames % ring_size)] = s.frame_total;
         s.frames += 1;
         if (s.frame_total > late_us) s.late += 1;
@@ -158,4 +168,17 @@ test "stats: a slow frame prints one line in a second" {
     try testing.expect(std.mem.startsWith(u8, text, "ztk: slow frame 150000 us"));
     try testing.expect(std.mem.count(u8, text, "slow frame") == 1);
     try testing.expectEqual(@as(u64, 2), s.late);
+}
+
+test "stats: a frame drawn inside the events stage does not count twice" {
+    var s: Stats = .{};
+    s.begin(.events, 0);
+    // A frame event: its handler draws a frame of 500 ms.
+    s.begin(.render, 1_000);
+    s.end(.render, 501_000);
+    s.frameDone(501_000);
+    s.end(.events, 502_000);
+    s.frameDone(502_000);
+    try testing.expectEqual(@as(i64, 2_000), s.samples[@backingInt(Stage.events)][0]);
+    try testing.expectEqual(@as(i64, 2_000), s.totals[1]);
 }
