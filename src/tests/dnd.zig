@@ -348,3 +348,58 @@ test "dnd: the picture of a drag of the system is the picture of the items in pr
     try t.expect(q.pixels[c + 3] > 180);
     try t.expect(q.width >= 20 and q.width < 20 + 2 * 2 * 48);
 }
+
+/// The y of the insert line in the last frame (a box of 2 pixels of
+/// height and of at least `min_w` of width), or null.
+fn insertLineY(h: *Harness, min_w: f32) ?f32 {
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @intFromEnum(@import("../scene.zig").Kind.box) and q.rect[3] == 2 and q.rect[2] >= min_w) return q.rect[1] + 1;
+    }
+    return null;
+}
+
+test "dnd: a list that is a drop target shows the insert line at the gap nearest the pointer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 320x200
+        \\listbox .a -exportselection 0
+        \\.a insert end Apples Bread
+        \\listbox .b -exportselection 0
+        \\.b insert end One Two Three Four
+        \\place .a -x 0 -y 0 -width 120 -height 120
+        \\place .b -x 160 -y 0 -width 120 -height 120
+        \\tkdnd::drop_target register .b DND_Text
+        \\bind .a <B1-Motion> {ztk::dnd drag .a -text [.a get 0]}
+        \\update
+    );
+    try h.update();
+    const b = try h.eval(".b bbox 2");
+    var it = std.mem.tokenizeScalar(u8, b, ' ');
+    _ = it.next();
+    const ry = try std.fmt.parseFloat(f32, it.next().?);
+    _ = it.next();
+    const rh = try std.fmt.parseFloat(f32, it.next().?);
+    // Over the source, which is no target: no line.
+    _ = try h.eval(
+        \\ztk::inject . motion 10 12
+        \\ztk::inject . press 1 10 12
+        \\ztk::inject . motion 20 14 -state 256
+    );
+    try h.update();
+    try t.expect(insertLineY(&h, 100) == null);
+    // The upper half of row 2 of the target: the gap before it.
+    var buf: [96]u8 = undefined;
+    _ = try h.eval(try std.fmt.bufPrint(&buf, "ztk::inject . motion 200 {d} -state 256", .{@as(i32, @intFromFloat(ry + 2))}));
+    try h.update();
+    try t.expectEqual(@as(?f32, ry), insertLineY(&h, 100));
+    // The lower half: the gap after it.
+    _ = try h.eval(try std.fmt.bufPrint(&buf, "ztk::inject . motion 200 {d} -state 256", .{@as(i32, @intFromFloat(ry + rh - 2))}));
+    try h.update();
+    try t.expectEqual(@as(?f32, ry + rh), insertLineY(&h, 100));
+    // The drop ends the line.
+    _ = try h.eval(try std.fmt.bufPrint(&buf, "ztk::inject . release 1 200 {d}", .{@as(i32, @intFromFloat(ry + rh - 2))}));
+    try h.update();
+    try t.expect(insertLineY(&h, 100) == null);
+}

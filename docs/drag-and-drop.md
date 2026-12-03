@@ -195,6 +195,10 @@ pack .card -padx 20 -pady 20
 bind .card <B1-Motion> {ztk::dnd drag .card -text "a card" -image note}
 ```
 
+### The insert line
+
+While an in-app drag is over a listbox or a `ttk::treeview` that is a drop target, a line in the accent color of the theme shows the gap where the drop goes: before the row under the pointer when the pointer is in the upper half of the row, else after it. In a tree the line starts at the left of the item, so it shows its level. The drop script finds the same gap: the row of `nearest %y` (or `identify item`), and its `bbox`.
+
 ## In a browser
 
 In the web build, the canvas of the app accepts drops of files and text from the desktop and from other pages, when a widget of the app is a drop target.

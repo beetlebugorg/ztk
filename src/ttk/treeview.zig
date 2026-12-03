@@ -73,6 +73,7 @@ const select_words = [_][]const u8{ "none", "browse", "extended" };
 
 const base: widget.Class = .{
     .drag_items = @import("../dragimage.zig").treeview,
+    .drop_line = @import("../dropline.zig").treeview,
     .command = "",
     .tk_class = "",
     .role = "tree",
