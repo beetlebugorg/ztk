@@ -58,6 +58,9 @@ failed_test() {
 # of tools/wasm-tk-gen.py at the top of docs/wasm/native.md once did.
 hits="$(grep -rl --include=index.html '&lt;!--' "$work/site" || true)"
 [ -z "$hits" ] || { echo "FAIL: a comment of the Markdown shows as text on these pages:"; echo "$hits" | sed "s|^$work/site/||"; failed_test comments; }
+# The command reference: its index page, the links to it in the top bar
+# and in the menu, and its pages in sitemap.xml and llms.txt (ztk#820).
+"$py" -I "$root/tests/site-reference.py" "$work/site" || failed_test reference
 port=$("$py" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 "$py" -m http.server "$port" --bind 127.0.0.1 --directory "$work/site" >/dev/null 2>&1 &
 server=$!

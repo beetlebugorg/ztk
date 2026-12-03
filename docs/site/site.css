@@ -1120,3 +1120,11 @@ a.path:hover .path-link { text-decoration: underline; }
 .prose .ref-look-cell img { display: block; max-width: 100%; height: auto; margin: 0; border: 1px solid var(--line); border-radius: 6px; }
 .ref-look-cell code { font-size: 12px; }
 .ref-look figcaption { margin-top: 8px; font-size: 13px; color: var(--text-3); }
+
+/* The index page reference/: a filter field and a list of the commands in groups, as on the ztcl site. */
+.ref-search input { font: 16px var(--mono); width: min(100%, 420px); padding: 8px 12px; margin-left: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--text); }
+.ref-list { list-style: none; padding: 0; margin: 0 0 16px; }
+.ref-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ref-list li a { margin-right: 8px; }
+/* The links between a guide page and its reference pages, under the title. */
+.ref-links { font-size: 14px; color: var(--text-2); }

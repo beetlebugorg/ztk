@@ -124,6 +124,7 @@ PAGES = [
     ("docs/why-ztk.md", "why/", "Start", "Why ztk?"),
     ("docs/apps.md", "apps/", "Start", "Runs on ztk"),
     ("docs/differences.md", "differences/", "Start", "Differences from Tk"),
+    ("docs/reference/README.md", "reference/", "Command reference", "All commands"),
     ("docs/cli.md", "cli/", "Build an app", "Run and bundle"),
     ("docs/projects.md", "projects/", "Build an app", "Run a project"),
     ("docs/runtimes.md", "runtimes/", "Build an app", "Runtimes"),
@@ -285,6 +286,54 @@ for ref in sorted((ROOT / "docs/references").glob("*.md")):
     if ref.name != "README.md":
         title = ref.read_text(encoding="utf-8").splitlines()[0].lstrip("# ")
         PAGES.append((f"docs/references/{ref.name}", f"references/{ref.stem}/", "References", title))
+# The groups of the index page reference/: a command of docs/reference/
+# in no group is in the last one, Other.
+REF_GROUPS = [
+    ("widgets", "Widgets", ["button", "canvas", "checkbutton", "entry", "frame", "label", "labelframe", "listbox", "menu",
+                            "menubutton", "message", "panedwindow", "radiobutton", "scale", "scrollbar", "spinbox", "text",
+                            "toplevel"]),
+    ("ttk", "ttk widgets", None),
+    ("geometry", "Geometry", ["pack", "grid", "place"]),
+    ("events", "Events and focus", ["bind", "bindtags", "event", "focus", "grab", "tkwait", "selection", "clipboard"]),
+    ("wm", "Window manager", ["wm", "winfo", "raise", "lower", "destroy"]),
+    ("dialogs", "Dialogs", ["tk_messageBox", "tk_getOpenFile", "tk_getSaveFile", "tk_chooseDirectory", "tk_chooseColor", "tk_popup"]),
+    ("images", "Images and fonts", ["image", "font"]),
+    ("other", "Other", []),
+]
+
+
+# The guide page of each command of docs/reference/. The guide page links
+# to the reference pages of its commands under its title, and each of
+# those pages links back to it. A command with no guide page, such as
+# bind or wm, is in no list.
+REF_GUIDES = {
+    "widgets/basic/": ["frame", "label", "button", "labelframe", "message", "toplevel", "bell", "destroy"],
+    "widgets/toggles/": ["checkbutton", "radiobutton"],
+    "widgets/entry/": ["entry", "spinbox", "clipboard"],
+    "widgets/range/": ["scale", "scrollbar"],
+    "widgets/listbox/": ["listbox"],
+    "widgets/canvas/": ["canvas", "image"],
+    "widgets/text/": ["text", "selection"],
+    "widgets/tree/": ["ttk::treeview"],
+    "widgets/panes/": ["panedwindow", "ttk::panedwindow", "ttk::notebook"],
+    "widgets/dialogs/": ["tk_messageBox", "tk_getOpenFile", "tk_getSaveFile", "tk_chooseDirectory", "tk_chooseColor"],
+    "widgets/menus/": ["menu", "menubutton", "ttk::menubutton", "tk_popup"],
+    "widgets/ttk/": ["ttk::button", "ttk::checkbutton", "ttk::radiobutton", "ttk::label", "ttk::frame", "ttk::labelframe",
+                     "ttk::entry", "ttk::combobox", "ttk::spinbox", "ttk::scale", "ttk::scrollbar", "ttk::progressbar",
+                     "ttk::separator", "ttk::sizegrip"],
+    "widgets/geometry/": ["pack", "grid", "place"],
+    "styling/": ["ttk::style", "option", "font"],
+    "game-loop/": ["ztk::game"],
+}
+
+
+def ref_group(name):
+    """The key of the group of a command of the index page reference/."""
+    if name.startswith("ttk::"):
+        return "ttk"
+    return next((key for key, _, names in REF_GROUPS if names and name in names), "other")
+
+
 # Old page folders and their new place.
 REDIRECTS = {
     "npm/": "web/#install-from-npm",
@@ -328,6 +377,12 @@ def step_of(page):
 
 def inline_text(token):
     return "".join(c.content for c in (token.children or []) if c.type in ("text", "code_inline"))
+
+
+def put_after_h1(body, text):
+    """The body with TEXT after its first h1, or at its start."""
+    at = body.find("</h1>")
+    return body[:at + 5] + "\n" + text + body[at + 5:] if at >= 0 else text + body
 
 
 def rel(from_page, to_page):
@@ -892,8 +947,8 @@ class Build:
 
     def nav(self, page):
         out, group, part = [], None, None
-        # A page of the reference (refdoc.tcl) is in the group of widgets/.
-        home = "widgets/" if page.startswith("reference/") else page
+        # A page of the reference (refdoc.tcl) is in the group of reference/.
+        home = "reference/" if page.startswith("reference/") else page
         active = next(section for _, other, section, _ in PAGES if other == home)
         for _, other, section, label in PAGES:
             if section != group:
@@ -960,7 +1015,7 @@ class Build:
 <link rel="stylesheet" href="{root}assets/site.css"><link rel="stylesheet" href="{root}assets/reference.css">{script}{meta.get("head", "")}</head>
 <body><a class="skip" href="#content">Skip to the content</a>
 <header class="top"><div class="wrap"><details class="bb-switch"><summary aria-label="beetlebug projects"><svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg><span>beetlebug</span><span class="bb-caret">▾</span></summary><div class="bb-menu" role="menu"><a class="bb-home" href="https://beetlebug.org/"><span class="bb-glyph"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg></span><span class="bb-name">beetlebug.org</span><small>All projects and builds</small></a><p>Toolkit</p><a href="https://beetlebug.org/ztcl/"><span class="bb-glyph">tcl</span><span class="bb-name">ztcl</span><small>Tcl in Zig</small></a><a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a><p>Desktop</p><a href="https://beetlebug.org/boxedin/"><span class="bb-glyph">bx</span><span class="bb-name">BoxedIn</span><small>Tiling for macOS</small></a><p>Printing</p><a href="https://zslice.beetlebug.org/docs.html"><span class="bb-glyph">zs</span><span class="bb-name">zslice</span><small>FDM slicer in Zig</small></a><a href="https://beetlebug.org/printdeck/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck</span><small>Klipper touch deck</small></a><a href="https://printdeck.beetlebug.org/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck cloud</span><small>Prints from anywhere</small></a><p>Marine</p><a href="https://beetlebug.org/lookout-marine/"><span class="bb-glyph">lm</span><span class="bb-name">lookout marine</span><small>ENC chartplotter</small></a></div></details><span class="bb-sep">/</span><a class="logo" href="{root}"><span class="glyph" aria-hidden="true">tk</span>ztk</a><nav class="sites" aria-label="Sites"><a href="https://beetlebug.org/ztcl/">ztcl</a><a href="{root}" aria-current="true">ztk</a></nav>
-<nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}toys/">Games</a><a href="{REPO}">GitHub</a><a href="https://beetlebug.org/hangar-floor/">Hangar Floor</a></nav><button type="button" class="theme-toggle" aria-label="Color theme"></button><script>var ttI=["auto","light","dark"].indexOf(document.documentElement.dataset.theme||"auto");document.currentScript.previousElementSibling.innerHTML='<span class="tt-icon" aria-hidden="true">'+"\u25D0\u25CB\u25CF"[ttI]+'</span><span class="tt-text">'+["Auto","Light","Dark"][ttI]+'</span>'</script></div></header>
+<nav class="toplinks" aria-label="Site"><a href="{root}overview/" aria-current="page">Docs</a><a href="{root}widgets/">Widgets</a><a href="{root}reference/">Command reference</a><a href="{root}toys/">Games</a><a href="{REPO}">GitHub</a><a href="https://beetlebug.org/hangar-floor/">Hangar Floor</a></nav><button type="button" class="theme-toggle" aria-label="Color theme"></button><script>var ttI=["auto","light","dark"].indexOf(document.documentElement.dataset.theme||"auto");document.currentScript.previousElementSibling.innerHTML='<span class="tt-icon" aria-hidden="true">'+"\u25D0\u25CB\u25CF"[ttI]+'</span><span class="tt-text">'+["Auto","Light","Dark"][ttI]+'</span>'</script></div></header>
 <div class="docs"><input class="toc-toggle" type="checkbox" id="toc"><label class="toc-button" for="toc">Contents</label>
 <aside class="sidebar"><nav aria-label="Documentation">{self.nav(page)}</nav></aside>
 <script>
@@ -1013,7 +1068,7 @@ class Build:
                 raise SystemExit(f"docs/site/index.html: link to a missing anchor: {href}")
 
     @staticmethod
-    def agents(out):
+    def agents(out, refs):
         """The files for agents (https://llmstxt.org): llms.txt lists the
         pages, llms-full.txt has the Markdown of each page, and api.json
         is the API index of tools/api-index.tcl."""
@@ -1031,6 +1086,8 @@ class Build:
                 group = section
             lines.append(f"- [{label}]({SITE}{page})\n")
             full.append(f"\n\n<!-- {SITE}{page} -->\n\n" + (ROOT / src).read_text(encoding="utf-8"))
+        lines.append("\n## Command reference: each command\n\n")
+        lines.extend(f"- [{title}]({SITE}{page})\n" for title, page in sorted(refs, key=lambda r: r[0].lower()))
         lines.append(f"\n## For agents\n\n- [API index]({SITE}api.json): each command, and each widget command with its options and their defaults, from the build of the site.\n"
                      f"- [Full text]({SITE}llms-full.txt): the Markdown of each page above.\n")
         (out / "llms.txt").write_text("".join(lines), encoding="utf-8")
@@ -1190,6 +1247,48 @@ class Build:
         return count
 
     @staticmethod
+    def ref_index(rendered, pages):
+        """Adds the list of the commands to the index page reference/, in
+        the groups of REF_GROUPS with the summary of each, and a filter
+        field. Then links each guide page of REF_GUIDES to the reference
+        pages of its commands, under its title, and each of those pages
+        back to its guide page."""
+        tops = [p for p in pages if re.fullmatch(r"reference/[^/]+/", p["page"])]
+        sections = []
+        for key, label, _ in REF_GROUPS:
+            items = sorted((p for p in tops if ref_group(p["title"]) == key), key=lambda p: p["title"].lower())
+            if not items:
+                continue
+            rows = "".join(f'<li data-name="{html.escape(p["title"].lower())}"><a href="{rel("reference/", p["page"])}"><code>{html.escape(p["title"])}</code></a> '
+                           f'{html.escape(p["description"])}</li>' for p in items)
+            sections.append(f'<section class="ref-area"><h2 id="{key}">{html.escape(label)}</h2><ul class="ref-list">{rows}</ul></section>')
+        index = ('<p class="ref-search"><label>Find a command <input type="search" id="ref-q" autocomplete="off" spellcheck="false" placeholder="grid, ttk::entry, wm"></label></p>'
+                 '<p class="ref-none" hidden>No command matches.</p>' + "".join(sections) +
+                 '<script>{const q=document.getElementById("ref-q"),none=document.querySelector(".ref-none");'
+                 'q.addEventListener("input",()=>{const t=q.value.trim().toLowerCase();let n=0;'
+                 'document.querySelectorAll(".ref-list li").forEach(li=>{const on=!t||li.dataset.name.includes(t);li.hidden=!on;if(on)n++;});'
+                 'document.querySelectorAll(".ref-area").forEach(s=>{s.hidden=!s.querySelector("li:not([hidden])");});none.hidden=n>0;});}</script>')
+        page_of = {p["title"]: p["page"] for p in tops}
+        for guide, names in REF_GUIDES.items():
+            for name in names:
+                if name not in page_of:
+                    raise SystemExit(f"REF_GUIDES: {guide}: no page of docs/reference/ for {name}")
+        guide_of = {page_of[n]: guide for guide, names in REF_GUIDES.items() for n in names}
+        titles = {page: title for page, title, _ in rendered}
+        out = []
+        for page, title, body in rendered:
+            if page == "reference/":
+                body += index
+            elif page in REF_GUIDES:
+                links = ", ".join(f'<a href="{rel(page, page_of[n])}"><code>{html.escape(n)}</code></a>' for n in REF_GUIDES[page])
+                body = put_after_h1(body, f'<p class="ref-links">Command reference: {links}</p>')
+            elif page in guide_of:
+                guide = guide_of[page]
+                body = put_after_h1(body, f'<p class="ref-links">Guide: <a href="{rel(page, guide)}">{html.escape(titles[guide])}</a></p>')
+            out.append((page, title, body))
+        return out
+
+    @staticmethod
     def refdoc_pages():
         """The pages of the Tcl entries of the reference: the JSON of
         `refdoc.tcl pages`, which runs on the ztk program of zig-out/bin."""
@@ -1324,6 +1423,8 @@ class Build:
             self.anchors[p["page"]] = set(re.findall(r'id="([^"]+)"', body))
             ref_meta[p["page"]] = {"description": p["description"], "head": p["head"]}
             rendered.append((p["page"], p["title"], body))
+        rendered = self.ref_index(rendered, pages)
+        self.ref_tops = [(p["title"], p["page"]) for p in pages if re.fullmatch(r"reference/[^/]+/", p["page"])]
         for src, page, anchor in self.links:
             if anchor not in self.anchors.get(page, set()):
                 raise SystemExit(f"{src}: link to a missing anchor: {page}#{anchor}")
@@ -1388,7 +1489,7 @@ class Build:
                 f'<meta http-equiv="refresh" content="0; url={target}">'
                 f'<link rel="canonical" href="{target}"><a href="{target}">This page moved.</a>\n',
                 encoding="utf-8")
-        self.agents(out)
+        self.agents(out, self.ref_tops)
         (out / ".nojekyll").write_text("", encoding="utf-8")
         self.sitemap(out, [""] + [p for p, _, _ in rendered])
         self.theme(out)
