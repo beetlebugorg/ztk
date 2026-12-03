@@ -53,6 +53,40 @@ var ready = false;
 /// waits for the next animation frame, and gives its time in ms.
 extern "env" fn ztk_wait(quads: i32) f64;
 
+/// The decode of an image by the browser (ztk#851): the page decodes the
+/// bytes, keeps the RGBA pixels, and writes the width and the height to
+/// `size`. It gives 0, 1 for bytes that it cannot decode, 2 for more than
+/// `max` pixels, or 3 with no JSPI. A `WebAssembly.Suspending` function.
+extern "env" fn ztk_image_decode(ptr: [*]const u8, len: usize, max: f64, size: *[2]u32) i32;
+/// Copies the pixels of the last decode to `out` (null: no copy), and
+/// lets them go.
+extern "env" fn ztk_image_pixels(out: ?[*]u8) void;
+
+/// `imagefile.host_decode` of the web build. The module waits for the
+/// browser, so `image create photo` gives its image at once, as in the
+/// native build. In an export that cannot suspend, there is no decoder.
+fn browserDecode(a: std.mem.Allocator, bytes: []const u8, max: u64) error{ OutOfMemory, BadImage, TooLarge, Unsupported }!@import("render/renderer.zig").Image {
+    if (!can_suspend) return error.Unsupported;
+    var size: [2]u32 = .{ 0, 0 };
+    // The exports that the page calls in the time of the suspension cannot suspend.
+    can_suspend = false;
+    const r = ztk_image_decode(bytes.ptr, bytes.len, @floatFromInt(max), &size);
+    can_suspend = true;
+    switch (r) {
+        0 => {},
+        2 => return error.TooLarge,
+        3 => return error.Unsupported,
+        else => return error.BadImage,
+    }
+    const n = @as(usize, size[0]) * size[1] * 4;
+    const pixels = a.alloc(u8, n) catch |e| {
+        ztk_image_pixels(null);
+        return e;
+    };
+    ztk_image_pixels(pixels.ptr);
+    return .{ .width = size[0], .height = size[1], .pixels = pixels };
+}
+
 /// True in an export that the page calls through `WebAssembly.promising`.
 var can_suspend = false;
 
@@ -160,6 +194,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
     it.setTclVersion(ztcl.interp.TclVersion.host_default) catch return false;
     it.output = .{ .ctx = null, .write = write };
     head = Headless.init(gpa) catch return false;
+    @import("imagefile.zig").host_decode = browserDecode;
     head.skip_draw = true;
     // A browser gives the momentum of a touchpad fling in its wheel events.
     head.system_momentum = true;

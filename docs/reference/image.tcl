@@ -17,7 +17,7 @@ command image {
         - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `get`, `put`, and `read`.
         - `bitmap`: a picture of two colors from the data of an XBM file. Its command has `cget` and `configure`.
 
-        A photo reads the formats PNG, GIF (the first image), PPM, JPEG, WebP, and SVG. The format comes from the first bytes of the data. In the web build JPEG and WebP are not available. HEIF images need the decoder of the system on macOS, iOS, Android, and Windows, or a build with `-Dheif`.
+        A photo reads the formats PNG, GIF (the first image), PPM, JPEG, WebP, and SVG. The format comes from the first bytes of the data. The web build has no decoder of its own for JPEG and WebP: it gives the bytes to the decoder of the browser, and AVIF also. The script waits while the browser decodes, so `image create` gives the image at once, as in the native build. This needs the JavaScript Promise Integration (JSPI) of the browser and a script that runs in the frames or in `evalAsync` of the page. In a synchronous `eval` of the page, or in a browser with no JSPI, the result is the error of data that no decoder reads. HEIF images need the decoder of the system on macOS, iOS, Android, and Windows, or a build with `-Dheif`.
 
         A widget that shows an image draws again when the pixels change. The sizes of an image are in logical pixels.
     }

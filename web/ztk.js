@@ -382,12 +382,40 @@ export async function start(firstCanvas, options = {}) {
     if (!ex.ztk_font_set(slot, p, b.length)) ex.ztk_free(p, b.length);
     given[slot] = true;
   };
+  // The decode of JPEG, WebP, AVIF, and HEIF by the browser (ztk#851):
+  // the module waits in ztk_image_decode, so image create gives its
+  // image at once. The pixels wait here for ztk_image_pixels.
+  let decoded = null;
+  const decodeImage = async (p, n, max, sizePtr) => {
+    decoded = null;
+    const bytes = new Uint8Array(ex.memory.buffer, p, n).slice();
+    let bmp;
+    try {
+      // The native decoders show no EXIF orientation and no color profile.
+      bmp = await createImageBitmap(new Blob([bytes]), { imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    } catch {
+      return 1;
+    }
+    const w = bmp.width, h = bmp.height;
+    if (w * h > max) { bmp.close(); return 2; }
+    const g = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0);
+    bmp.close();
+    decoded = g.getImageData(0, 0, w, h).data;
+    new Uint32Array(ex.memory.buffer, sizePtr, 2).set([w, h]);
+    return 0;
+  };
   const imports = {
     env: {
       ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
       ztk_now_ms: () => performance.now(),
       ztk_print: (p, n) => log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))),
       ztk_wait: jspi ? new WebAssembly.Suspending(waitFrame) : () => performance.now(),
+      ztk_image_decode: jspi && typeof createImageBitmap === "function" ? new WebAssembly.Suspending(decodeImage) : () => 3,
+      ztk_image_pixels: (p) => {
+        if (p && decoded) new Uint8Array(ex.memory.buffer, p, decoded.length).set(decoded);
+        decoded = null;
+      },
     },
   };
   // A page with several demos compiles the module one time and gives it as options.module.

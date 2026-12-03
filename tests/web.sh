@@ -280,7 +280,7 @@ const fs = require("fs");
 const [wasmPath, tclPath, cssPath] = process.argv.slice(2);
 let ex;
 const dec = new TextDecoder(), enc = new TextEncoder();
-const imports = { env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_print: () => {}, ztk_font_wait: () => {} } };
+const imports = { env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {}, ztk_font_wait: () => {} } };
 WebAssembly.instantiate(fs.readFileSync(wasmPath), imports).then(({ instance }) => {
   ex = instance.exports;
   const put = (s) => { const b = typeof s === "string" ? enc.encode(s) : s; const p = ex.ztk_alloc(Math.max(b.length, 1)); new Uint8Array(ex.memory.buffer, p, b.length).set(b); return [p, b.length]; };

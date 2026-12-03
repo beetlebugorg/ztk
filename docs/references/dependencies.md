@@ -67,7 +67,7 @@ The kernel interface headers have a note that permits a program to use the syste
 - libjpeg-turbo builds with no SIMD (no assembly), with the arithmetic coding, and with the headers that its CMake writes (`jconfig.h`, `jconfigint.h`, `jversion.h`), made from its templates by `addConfigHeader`. ztk decodes 8-bit JPEG; a JPEG of 12 or 16 bits is an error.
 - libwebp builds its decoder: `src/dec`, the common files of `src/dsp` and `src/utils`, and the SSE2 and NEON files. A SIMD file for another CPU compiles to an empty object. ztk decodes a still image.
 
-Each native target has the C library that they need. The WebAssembly build for the browser (`zig build wasm`) has none, so it has no JPEG and no WebP.
+Each native target has the C library that they need. The WebAssembly build for the browser (`zig build wasm`) has none: it gives JPEG and WebP to the decoders of the browser (`web/ztk.js`).
 
 The license texts are in `licenses/`, unchanged from the packages: `libjpeg-turbo-LICENSE.md` and `libjpeg-turbo-README.ijg` (the IJG License), and `libwebp-COPYING` and `libwebp-PATENTS`. The licenses ask that a binary that has the code gives the notices in its documentation: a program of ztk, and each app of `ztk bundle`, has the code of both. The IJG License asks for the line "this software is based in part on the work of the Independent JPEG Group".
 
