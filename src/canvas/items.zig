@@ -97,7 +97,7 @@ const shape_common = [_]Opt{
 
 const rect_opts = shape_common ++ [_]Opt{
     o("-fill", "", .fill),              o("-offset", "0,0", .ignore),
-    o("-outline", "#000000", .outline), o("-outlineoffset", "0,0", .ignore),
+    o("-outline", "black", .outline), o("-outlineoffset", "0,0", .ignore),
     o("-outlinestipple", "", .ignore),  o("-state", "", .state),
     o("-stipple", "", .ignore),         o("-tags", "", .tags),
     o("-width", "1.0", .width),
@@ -105,7 +105,7 @@ const rect_opts = shape_common ++ [_]Opt{
 
 const arc_opts = shape_common ++ [_]Opt{
     o("-extent", "90", .extent),         o("-fill", "", .fill),
-    o("-offset", "0,0", .ignore),        o("-outline", "#000000", .outline),
+    o("-offset", "0,0", .ignore),        o("-outline", "black", .outline),
     o("-outlineoffset", "0,0", .ignore), o("-outlinestipple", "", .ignore),
     o("-start", "0", .start),            o("-state", "", .state),
     o("-stipple", "", .ignore),          o("-style", "", .arc_style),
@@ -113,7 +113,7 @@ const arc_opts = shape_common ++ [_]Opt{
 };
 
 const polygon_opts = shape_common ++ [_]Opt{
-    o("-fill", "#000000", .fill),        o("-joinstyle", "round", .join),
+    o("-fill", "black", .fill),        o("-joinstyle", "round", .join),
     o("-offset", "0,0", .ignore),        o("-outline", "", .outline),
     o("-outlineoffset", "0,0", .ignore), o("-outlinestipple", "", .ignore),
     o("-smooth", "0", .smooth),          o("-splinesteps", "12", .spline_steps),
@@ -125,7 +125,7 @@ const line_opts = [_]Opt{
     o("-activedash", "", .active_dash),     o("-activefill", "", .active_fill),
     o("-activestipple", "", .ignore),       o("-activewidth", "0.0", .active_width),
     o("-arrow", "none", .arrow),            o("-arrowshape", "8 10 3", .arrow_shape),
-    o("-capstyle", "butt", .cap),           o("-fill", "#000000", .fill),
+    o("-capstyle", "butt", .cap),           o("-fill", "black", .fill),
     o("-dash", "", .dash),                  o("-dashoffset", "0", .dash_offset),
     o("-disableddash", "", .disabled_dash), o("-disabledfill", "", .disabled_fill),
     o("-disabledstipple", "", .ignore),     o("-disabledwidth", "0.0", .disabled_width),
@@ -139,7 +139,7 @@ const text_opts = [_]Opt{
     o("-activefill", "", .active_fill),     o("-activestipple", "", .ignore),
     o("-anchor", "center", .anchor),        o("-angle", "0.0", .angle),
     o("-disabledfill", "", .disabled_fill), o("-disabledstipple", "", .ignore),
-    o("-fill", "#000000", .fill),           o("-font", "TkDefaultFont", .font),
+    o("-fill", "black", .fill),           o("-font", "TkDefaultFont", .font),
     o("-justify", "left", .justify),        o("-offset", "0,0", .ignore),
     o("-state", "", .state),                o("-stipple", "", .ignore),
     o("-tags", "", .tags),                  o("-text", "", .text),
@@ -157,7 +157,7 @@ const bitmap_opts = [_]Opt{
     o("-activeforeground", "", .active_foreground),     o("-anchor", "center", .anchor),
     o("-background", "", .background),                  o("-bitmap", "", .bitmap),
     o("-disabledbackground", "", .disabled_background), o("-disabledbitmap", "", .disabled_bitmap),
-    o("-disabledforeground", "", .disabled_foreground), o("-foreground", "#000000", .foreground),
+    o("-disabledforeground", "", .disabled_foreground), o("-foreground", "black", .foreground),
     o("-state", "", .state),                            o("-tags", "", .tags),
 };
 
@@ -237,6 +237,35 @@ pub const Attr = struct {
 pub const ParseError = struct { msg: []const u8 };
 
 /// A screen distance with a unit (c, i, m, p) as a float, in logical pixels.
+/// An angle in degrees in [0, 360).
+fn turn(v: f64) f64 {
+    const r = v - @trunc(v / 360) * 360;
+    return if (r < 0) r + 360 else r;
+}
+
+/// The text that `itemcget` gives for the value of `field` in `a`, as
+/// Tk gives it: a width or an angle as a double, the steps of a spline
+/// in [1, 100], and a smooth method by its name. Null for the other
+/// fields: the text as given.
+pub fn canonical(gpa: std.mem.Allocator, field: Field, a: *const Attr) !?[]const u8 {
+    const v: f64 = switch (field) {
+        .width => a.width,
+        .active_width => a.active_width,
+        .disabled_width => a.disabled_width,
+        .start => a.start,
+        .extent => a.extent,
+        .angle => a.angle,
+        .spline_steps => return try std.fmt.allocPrint(gpa, "{d}", .{a.spline_steps}),
+        .smooth => return try gpa.dupe(u8, switch (a.smooth) {
+            .none => "0",
+            .bezier => "true",
+            .raw => "raw",
+        }),
+        else => return null,
+    };
+    return try options.formatDouble(gpa, v);
+}
+
 pub fn parseDist(text: []const u8, scaling: f64) ?f64 {
     const t = std.mem.trim(u8, text, " \t");
     if (t.len == 0) return null;
@@ -264,6 +293,17 @@ fn parseColor(text: []const u8, buf: []u8) union(enum) { ok: ?geom.Color, err: [
 
 /// Parses a dash pattern: a list of integers from 1 to 255, or a text of
 /// the characters `.`, `,`, `-`, `_`, and space.
+/// The first word of a dash list that is no integer in 1..255, for the
+/// message of the error, as Tk names it: the whole text if none.
+fn badDash(text: []const u8) []const u8 {
+    var it = std.mem.tokenizeAny(u8, text, " \t");
+    while (it.next()) |w| {
+        const v = std.fmt.parseInt(i64, w, 0) catch return w;
+        if (v < 1 or v > 255) return w;
+    }
+    return text;
+}
+
 pub fn parseDash(text: []const u8, d: *Dash) bool {
     d.* = .{};
     const t = std.mem.trim(u8, text, " ");
@@ -335,7 +375,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 .active_dash => &a.active_dash,
                 else => &a.disabled_dash,
             };
-            if (!parseDash(text, d)) return std.fmt.bufPrint(buf, "expected integer in the range 1..255 but got \"{s}\"", .{text}) catch "bad dash";
+            if (!parseDash(text, d)) return std.fmt.bufPrint(buf, "expected integer in the range 1..255 but got \"{s}\"", .{badDash(text)}) catch "bad dash";
         },
         .dash_offset => a.dash_offset = @floatCast(parseDist(text, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad"),
         .fill, .active_fill, .disabled_fill, .outline, .active_outline, .disabled_outline, .foreground, .active_foreground, .disabled_foreground, .background, .active_background, .disabled_background => {
@@ -361,6 +401,10 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
         },
         .width, .active_width, .disabled_width, .text_width, .win_width, .win_height => {
             const v = parseDist(text, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad";
+            // A negative width of an outline is an error in Tk, and the
+            // others stay at 0.
+            if (v < 0 and (field == .width or field == .active_width or field == .disabled_width))
+                return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad";
             switch (field) {
                 .width => a.width = @max(v, 0),
                 .active_width => a.active_width = @max(v, 0),
@@ -414,10 +458,12 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
         .start, .extent, .angle => {
             const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
             if (!std.math.isFinite(v)) return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
+            // As Tk: a start and an angle in [0, 360), and an extent
+            // in (-360, 360), with the turns cut toward zero.
             switch (field) {
-                .start => a.start = v,
-                .extent => a.extent = std.math.clamp(v, -360, 360),
-                else => a.angle = v,
+                .start => a.start = turn(v),
+                .extent => a.extent = v - @trunc(v / 360) * 360,
+                else => a.angle = turn(v),
             }
         },
         .arc_style => {

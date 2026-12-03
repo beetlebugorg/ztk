@@ -86,11 +86,16 @@ pub const specs = [_]Spec{
 
 const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";
 
+/// The default color of the items (`items.zig`), as Tk on X11 gives it.
+/// An item with this default gets the color of the theme.
+const item_color = "black";
+
 pub const class: widget.Class = .{
     .drag_items = @import("../dragimage.zig").canvas,
     .command = "canvas",
     .tk_class = "Canvas",
     .clips_children = true,
+    .synonym_db_name = true,
     .role = "canvas",
     .specs = &specs,
     .init = init,
@@ -467,7 +472,7 @@ fn reparse(w: *Widget, item: *ItemT) void {
     item.attr = a;
     item.fill_theme = false;
     item.outline_theme = false;
-    for (opts, item.vals) |o, v| if (v == null and std.mem.eql(u8, o.default, "#000000")) {
+    for (opts, item.vals) |o, v| if (v == null and std.mem.eql(u8, o.default, item_color)) {
         if (o.field == .fill or o.field == .foreground) item.fill_theme = true;
         if (o.field == .outline) item.outline_theme = true;
     };
@@ -505,8 +510,11 @@ fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
             continue;
         }
         if (opts[i].field == .window) try setWindow(w, item, text);
+        var one = item.attr;
+        _ = items.parse(&one, opts[i].field, text, w.app.scaling, nc.names(), &buf);
+        const keep = try items.canonical(gpa, opts[i].field, &one) orelse try gpa.dupe(u8, text);
         if (item.vals[i]) |old| gpa.free(old);
-        item.vals[i] = try gpa.dupe(u8, text);
+        item.vals[i] = @constCast(keep);
     }
     reparse(w, item);
     if (item.type == .text) item.insert = @min(item.insert, charLen(item.attr.text));
@@ -605,6 +613,10 @@ fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     };
     if (hits != 1) return it.fail("unknown or ambiguous item type \"{s}\"", .{tname});
     const t = ty.?;
+    // The id goes to the item before its coordinates and options: a
+    // create that fails on them uses an id, as in Tk.
+    const id = d.next_id;
+    d.next_id += 1;
     // The coordinates go up to the first word that starts with "-" and a letter.
     var end: usize = 3;
     while (end < argv.len) : (end += 1) {
@@ -616,7 +628,7 @@ fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     try expectCoords(it, t, cs.items.len);
     const item = try gpa.create(ItemT);
     const nopts = items.optsOf(t).len;
-    item.* = .{ .id = d.next_id, .type = t, .vals = try gpa.alloc(?[]u8, nopts) };
+    item.* = .{ .id = id, .type = t, .vals = try gpa.alloc(?[]u8, nopts) };
     @memset(item.vals, null);
     try item.coords.appendSlice(gpa, cs.items);
     reparse(w, item);
@@ -624,7 +636,6 @@ fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
         item.free(gpa);
         return e;
     };
-    d.next_id += 1;
     try d.list.append(gpa, item);
     try d.ids.put(gpa, item.id, item);
     if (item.type == .window) d.windows += 1;
@@ -1235,12 +1246,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (std.mem.eql(u8, sub, "bind")) return try bindItem(w, it, args);
     if (std.mem.eql(u8, sub, "canvasx") or std.mem.eql(u8, sub, "canvasy")) {
         if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} {s} screen{c} ?gridspacing?\"", .{ w.path, sub, sub[6] });
+        // As Tk: the screen coordinate in whole pixels, rounded away
+        // from zero, and the grid the same on each side of zero.
         const s = try dist(w, it, args[0]);
         const o = origin(w)[if (sub[6] == 'y') 1 else 0];
-        var v = s + o;
+        var v = @round(s) + o;
         if (args.len == 2) {
             const g = try dist(w, it, args[1]);
-            if (g > 0) v = g * @floor(v / g + 0.5);
+            if (g > 0) v = std.math.sign(v) * g * @trunc(@abs(v) / g + 0.5);
         }
         return .{ .str = try options.formatDouble(a, v) };
     }
@@ -1495,9 +1508,32 @@ fn coordIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!u
     const t = try it.str(v);
     const n = item.coords.items.len;
     if (std.mem.eql(u8, t, "end")) return n;
+    if (t.len > 1 and t[0] == '@') return nearestPoint(item, t) orelse it.fail("bad index \"{s}\"", .{t});
     const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("bad index \"{s}\"", .{t});
     const c: usize = @intCast(std.math.clamp(i, 0, @as(i64, @intCast(n))));
     return c & ~@as(usize, 1);
+}
+
+/// The index `@x,y` of a line or a polygon, as Tk gives it: the index
+/// of the first point nearest to x,y, which are plain numbers. The last
+/// point of a closed polygon is the first one again, and is no candidate.
+fn nearestPoint(item: *const ItemT, t: []const u8) ?usize {
+    const comma = std.mem.indexOfScalar(u8, t, ',') orelse return null;
+    const x = std.fmt.parseFloat(f64, std.mem.trim(u8, t[1..comma], " ")) catch return null;
+    const y = std.fmt.parseFloat(f64, std.mem.trim(u8, t[comma + 1 ..], " ")) catch return null;
+    const c = item.coords.items;
+    var points = c.len / 2;
+    if (item.type == .polygon and points > 1 and c[0] == c[c.len - 2] and c[1] == c[c.len - 1]) points -= 1;
+    var best: f64 = 1.0e36;
+    var at: usize = 0;
+    for (0..points) |i| {
+        const far = std.math.hypot(c[2 * i] - x, c[2 * i + 1] - y);
+        if (far < best) {
+            best = far;
+            at = 2 * i;
+        }
+    }
+    return at;
 }
 
 /// The character of a text item nearest to a canvas point.
@@ -2780,7 +2816,7 @@ pub fn animateItems(w: *Widget, it: *ztcl.Interp, target: Value, args: []const V
             if (is_color) {
                 const to = geom.Color.parseTk(text) orelse return it.fail("can't animate {s} to \"{s}\"", .{ opts[i].name, text });
                 var cur = geom.Color.parseTk(try itemOptText(item, it, i)) orelse to;
-                if (item.vals[i] == null and std.mem.eql(u8, opts[i].default, "#000000")) {
+                if (item.vals[i] == null and std.mem.eql(u8, opts[i].default, item_color)) {
                     app.ensureStyle(w);
                     cur = w.style.color;
                 }

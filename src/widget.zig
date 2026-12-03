@@ -247,6 +247,10 @@ pub const Class = struct {
     /// widget, with its focus outline and its shadow (`App.paintNode`).
     clips_children: bool = false,
     focusable: bool = false,
+    /// True for a class of the older option table of Tk (the canvas):
+    /// `configure` gives a synonym as its name and the database name of
+    /// its target, {-bd borderWidth}, and the others {-bd -borderwidth}.
+    synonym_db_name: bool = false,
     init: ?*const fn (w: *Widget) anyerror!void = null,
     deinit: ?*const fn (w: *Widget) void = null,
     specs: []const options.Spec = &.{},

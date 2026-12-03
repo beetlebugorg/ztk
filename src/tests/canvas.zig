@@ -135,14 +135,14 @@ test "canvas: the defaults of each item type" {
     defer h.deinit();
     _ = try h.eval("canvas .c; image create photo p1 -width 4 -height 4");
     const cases = [_][2][]const u8{
-        .{ "arc {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -extent 90 -fill {} -offset 0,0 -outline #000000 -outlineoffset 0,0 -outlinestipple {} -start 0 -state {} -stipple {} -style {} -tags {} -width 1.0" },
-        .{ "bitmap {5 5}", "-activebackground {} -activebitmap {} -activeforeground {} -anchor center -background {} -bitmap {} -disabledbackground {} -disabledbitmap {} -disabledforeground {} -foreground #000000 -state {} -tags {}" },
+        .{ "arc {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -extent 90 -fill {} -offset 0,0 -outline black -outlineoffset 0,0 -outlinestipple {} -start 0 -state {} -stipple {} -style {} -tags {} -width 1.0" },
+        .{ "bitmap {5 5}", "-activebackground {} -activebitmap {} -activeforeground {} -anchor center -background {} -bitmap {} -disabledbackground {} -disabledbitmap {} -disabledforeground {} -foreground black -state {} -tags {}" },
         .{ "image {5 5}", "-activeimage {} -anchor center -disabledimage {} -image {} -state {} -tags {}" },
-        .{ "line {0 0 10 10}", "-activedash {} -activefill {} -activestipple {} -activewidth 0.0 -arrow none -arrowshape {8 10 3} -capstyle butt -fill #000000 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledstipple {} -disabledwidth 0.0 -joinstyle round -offset 0,0 -smooth 0 -splinesteps 12 -state {} -stipple {} -tags {} -width 1.0" },
-        .{ "oval {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -fill {} -offset 0,0 -outline #000000 -outlineoffset 0,0 -outlinestipple {} -state {} -stipple {} -tags {} -width 1.0" },
-        .{ "polygon {0 0 10 10 5 5}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -fill #000000 -joinstyle round -offset 0,0 -outline {} -outlineoffset 0,0 -outlinestipple {} -smooth 0 -splinesteps 12 -state {} -stipple {} -tags {} -width 1.0" },
-        .{ "rectangle {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -fill {} -offset 0,0 -outline #000000 -outlineoffset 0,0 -outlinestipple {} -state {} -stipple {} -tags {} -width 1.0" },
-        .{ "text {5 5}", "-activefill {} -activestipple {} -anchor center -angle 0.0 -disabledfill {} -disabledstipple {} -fill #000000 -font TkDefaultFont -justify left -offset 0,0 -state {} -stipple {} -tags {} -text {} -underline -1 -width 0" },
+        .{ "line {0 0 10 10}", "-activedash {} -activefill {} -activestipple {} -activewidth 0.0 -arrow none -arrowshape {8 10 3} -capstyle butt -fill black -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledstipple {} -disabledwidth 0.0 -joinstyle round -offset 0,0 -smooth 0 -splinesteps 12 -state {} -stipple {} -tags {} -width 1.0" },
+        .{ "oval {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -fill {} -offset 0,0 -outline black -outlineoffset 0,0 -outlinestipple {} -state {} -stipple {} -tags {} -width 1.0" },
+        .{ "polygon {0 0 10 10 5 5}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -fill black -joinstyle round -offset 0,0 -outline {} -outlineoffset 0,0 -outlinestipple {} -smooth 0 -splinesteps 12 -state {} -stipple {} -tags {} -width 1.0" },
+        .{ "rectangle {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -fill {} -offset 0,0 -outline black -outlineoffset 0,0 -outlinestipple {} -state {} -stipple {} -tags {} -width 1.0" },
+        .{ "text {5 5}", "-activefill {} -activestipple {} -anchor center -angle 0.0 -disabledfill {} -disabledstipple {} -fill black -font TkDefaultFont -justify left -offset 0,0 -state {} -stipple {} -tags {} -text {} -underline -1 -width 0" },
         .{ "window {5 5}", "-anchor center -height 0 -state {} -tags {} -width 0 -window {}" },
     };
     for (cases) |c| {
@@ -396,19 +396,20 @@ test "canvas: a bitmap item reads the XBM file of an @file name" {
     try t.expectEqualStrings("", try h.eval(".c find all"));
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setHost(&h.it);
+    // The create that failed used id 1, as in Tk.
     try expectAll(&h, &.{
-        .{ ".c create bitmap 20 20 -bitmap @$dir/dot.xbm -anchor nw -foreground #ff0000", "1" },
-        .{ ".c bbox 1", "20 20 30 23" },
-        .{ "string equal [.c itemcget 1 -bitmap] @$dir/dot.xbm", "1" },
-        .{ ".c create bitmap 50 50 -bitmap error -activebitmap @$dir/dot.xbm", "2" },
+        .{ ".c create bitmap 20 20 -bitmap @$dir/dot.xbm -anchor nw -foreground #ff0000", "2" },
+        .{ ".c bbox 2", "20 20 30 23" },
+        .{ "string equal [.c itemcget 2 -bitmap] @$dir/dot.xbm", "1" },
+        .{ ".c create bitmap 50 50 -bitmap error -activebitmap @$dir/dot.xbm", "3" },
     });
     try expectErrors(&h, &.{
         .{ ".c create bitmap 0 0 -bitmap @/nonexistent.xbm", "error reading bitmap file \"/nonexistent.xbm\"" },
         .{ ".c create bitmap 0 0 -bitmap nope", "bitmap \"nope\" not defined" },
     });
-    try t.expectEqualStrings("1 1", try h.eval("list [catch {.c itemconfigure 1 -bitmap @$dir/bad.xbm} m] [string match {error reading bitmap file \"*bad.xbm\"} $m]"));
+    try t.expectEqualStrings("1 1", try h.eval("list [catch {.c itemconfigure 2 -bitmap @$dir/bad.xbm} m] [string match {error reading bitmap file \"*bad.xbm\"} $m]"));
     // The bitmap paints its 22 set bits as 4 runs in the foreground.
-    _ = try h.eval(".c delete 2; update");
+    _ = try h.eval(".c delete 3; update");
     var red: usize = 0;
     for (h.app.lastScene().quads.items) |q| {
         if (q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0) red += 1;
