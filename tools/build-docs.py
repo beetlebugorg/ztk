@@ -1504,6 +1504,20 @@ class Build:
             return f'<img src="{html.escape(root + m.group(1))}" width="{w // 2}" height="{h // 2}" '
         return re.sub(r'<img src="why:([a-z0-9-]+\.png)" ', img, body)
 
+    def poster_sizes(self, text):
+        """Gives each picture of assets/shots on the landing page the shape
+        of its file: the width of the page stays, and the height follows
+        the file. The pictures are made at each build, so a height by hand
+        goes stale when a window grows, and until the picture comes the
+        browser lays out its box with the stale shape. A live card that
+        took its size then had the wrong shape (the gallery in dark at
+        ratio 2 and 3, in a check of ztk#859)."""
+        def fix(m):
+            pw, ph = self.png_size(SHOTS / m.group(2))
+            w = int(m.group(3))
+            return f'{m.group(1)} width="{w}" height="{round(w * ph / pw)}"'
+        return re.sub(r'(<img src="assets/shots/([a-z0-9-]+\.png)"[^>]*?) width="(\d+)" height="(\d+)"', fix, text)
+
     @staticmethod
     def png_size(path):
         """The width and the height of a PNG file, from its IHDR chunk."""
@@ -1605,6 +1619,7 @@ class Build:
                     "shot": (SHOTS / f"widget-{name}-light.png").is_file()}
             landing = landing.replace(f"<!-- live: {name} -->", self.live_figure(meta, code, ""))
         self.check_landing(landing)
+        landing = self.poster_sizes(landing)
         landing = landing.replace("</head>", '<script type="module" src="assets/live.js"></script>\n</head>', 1)
         if 'data-name="toy-' in landing:
             landing = landing.replace("</head>", '<script type="module" src="assets/toys.js"></script>\n</head>', 1)
