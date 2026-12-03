@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- The page of tests/web-layer.mjs: a link under a ztk layer with
+     the option transparent. ?renderer= picks the renderer. -->
+<meta charset="utf-8">
+<title>ztk layer</title>
+<style>body { margin: 0; background: #c03030; } a { position: absolute; left: 20px; top: 20px; font: 20px sans-serif; color: #fff; }</style>
+<a href="#" id="link" onclick="window.clicked = (window.clicked || 0) + 1; return false;">A link under the layer</a>
+<script type="module">
+import * as ztk from "./ztk.js";
+const renderer = new URLSearchParams(location.search).get("renderer") || "auto";
+const layer = document.createElement("div");
+layer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:10;";
+document.body.append(layer);
+try {
+  const app = await ztk.mount(layer, {
+    size: "fill", transparent: true, renderer,
+    script: `
+      ztk::style add {Ztk, Canvas { background: transparent; }}
+      canvas .c -highlightthickness 0 -bd 0
+      pack .c -fill both -expand 1
+      .c create oval 200 200 300 300 -fill #ffcc66 -outline {}
+    `,
+  });
+  app.canvas.style.pointerEvents = "none";
+  window.app = app;
+  window.ready = { ok: true, renderer: app.renderer };
+} catch (e) {
+  window.ready = { ok: false, error: String(e) };
+}
+</script>

@@ -268,7 +268,7 @@ export async function createWebGPU(canvas, ex, options = {}) {
     const key = `${w}x${h}`;
     if (configured === key) return;
     configured = key;
-    ctx.configure({ device, format, alphaMode: "opaque", colorSpace: p3 ? "display-p3" : "srgb" });
+    ctx.configure({ device, format, alphaMode: options.transparent ? "premultiplied" : "opaque", colorSpace: p3 ? "display-p3" : "srgb" });
   };
 
   const onLoss = (info) => {
@@ -330,10 +330,13 @@ export async function createWebGPU(canvas, ex, options = {}) {
     device.queue.writeBuffer(uniforms, 0, u);
     if (n > 0) device.queue.writeBuffer(quadBuf, 0, ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES);
     let c = Array.from(new Float32Array(ex.memory.buffer, ex.ztk_clear_color(), 4));
+    // An opaque canvas clears with alpha 1. A transparent one clears
+    // with the alpha of the toplevel, premultiplied as the canvas takes it.
+    const clearOf = (v) => options.transparent ? { r: v[0] * v[3], g: v[1] * v[3], b: v[2] * v[3], a: v[3] } : { r: v[0], g: v[1], b: v[2], a: 1 };
     if (p3) c = srgbToP3(c);
     const enc = device.createCommandEncoder();
     const pass = enc.beginRenderPass({
-      colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: { r: c[0], g: c[1], b: c[2], a: 1 } }],
+      colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: clearOf(c) }],
     });
     if (n > 0) {
       pass.setPipeline(pipeline);

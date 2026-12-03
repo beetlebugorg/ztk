@@ -38,12 +38,36 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 | `size` | `"auto"`: the size of the element at the start, and then the size that the toplevel computes. `"fill"`: the window follows the size of the element through a `ResizeObserver`. `[width, height]`: a fixed logical size. |
 | `renderer` | `"auto"`, `"webgl2"`, `"cpu"`, or `"webgpu"`. `"auto"` selects WebGPU when the browser gives an adapter, else WebGL 2, else the CPU renderer. With `"auto"`, a blank first WebGPU frame, a GPU error, or a lost device with no new device makes the app render with WebGL 2 on a new canvas in the place of the old one. Read `app.canvas` again after the first frame. A forced renderer that the browser does not have rejects. |
 | `scale` | The device pixels in one logical pixel. The default is `devicePixelRatio`. |
+| `transparent` | `true`: the canvas has alpha, so the page under it shows where the toplevel has a clear background. The script gives the toplevel that background with the style `Ztk { background: transparent; }`. With `pointer-events: none` on `app.canvas`, the clicks go to the page under it, as in [A layer over a page](#a-layer-over-a-page). The default is `false`, an opaque canvas. |
 | `module`, `wasm` | A compiled module, or the URL of `ztk.wasm`. |
 | `log` | Gets the text of `puts` and the error messages. |
 
 The output of `puts` goes to the Output panel under the preview in the playground, to the `log` function of `mount` or `start` in a page of your own, and to `console.log` of the browser when the page gives no `log` option.
 
 The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+
+## A layer over a page
+
+A ztk app can draw over the whole page, as a layer, while the page stays usable. The canvas covers the viewport, has alpha, and lets the clicks through:
+
+```js
+const layer = document.createElement("div");
+layer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:10;";
+document.body.append(layer);
+const app = await ztk.mount(layer, {
+  size: "fill",
+  transparent: true,
+  script: `
+    ztk::style add {Ztk, Canvas { background: transparent; }}
+    canvas .c -highlightthickness 0 -bd 0
+    pack .c -fill both -expand 1
+    .c create oval 20 20 120 120 -fill #ffcc66 -outline {}
+  `,
+});
+app.canvas.style.pointerEvents = "none";
+```
+
+The text and the links of the page show where the app draws nothing, and they take the clicks. A part of the app that must take a click can get it from the page: a `click` listener on `document` compares the point with a box that the script gives (`app.eval`), and calls the script.
 
 ## The frame loop
 
