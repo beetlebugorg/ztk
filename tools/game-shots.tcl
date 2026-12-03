@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause
-# Helpers for the pictures of the game tutorials (tools/shots.sh). The
+# Helpers for the pictures of the game tutorials (tools/pictures.py). The
 # script of a game runs first, then this file, then the script of the
 # picture. `frames N` runs N frames of the game at once. The timer of the
 # game then does nothing, so each run gives the same picture.

@@ -1,44 +1,38 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
-# Checks the examples and their screenshots. tools/shots.sh draws each
-# example again into a temporary folder, and each file must equal the file
-# in docs/site/shots. When wish and xvfb-run are on the path, each example
-# also runs in wish with no error.
+# Checks the pictures that the build makes (tools/pictures.py): two runs
+# with no cache make each picture with no error and give the same bytes,
+# and no stored file in docs/site/shots has the name of a made picture.
+# When wish and xvfb-run are on the path, each example also runs in wish
+# with no error.
 # Use: tests/shots.sh      (after: zig build)
 # Exit status: 0 pass, 1 fail, 77 when ztk is not built.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 [ -x "$root/zig-out/bin/ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
-cap="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 --"
+cap=""
+command -v systemd-run >/dev/null 2>&1 && cap="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 --"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 fail=0
-if ! $cap "$root/tools/shots.sh" "$work/shots" >/dev/null; then
-    echo "FAIL: tools/shots.sh"
-    exit 1
-fi
-for file in "$root"/docs/site/shots/*.png; do
+for run in a b; do
+    if ! ZTK_PICTURE_CACHE="$work/cache-$run" $cap python3 -I "$root/tools/pictures.py" "$work/$run"; then
+        echo "FAIL: tools/pictures.py"
+        exit 1
+    fi
+done
+for file in "$work"/a/*.png; do
     name="$(basename "$file")"
-    # The screenshots of the famous apps come from tests/famous-apps.sh.
-    # The pictures of the other platforms come from a real window on
-    # each platform (docs/dev/platform-shots.md). tools/hero.py makes the
-    # first pictures of the README (hero-*, desk-*) from the other pictures.
-    # linux-fonts-* is a real window, as it shows the installed fonts.
-    # tests/usecases.sh makes the pictures of the use-case pages
-    # (usecase-*), and the picture of the outliner is from its repository.
-    # tests/wayland-csd.sh makes the pictures of the drawn title bar on weston (linux-csd-*).
-    # tests/debug-examples.sh makes the pictures of the debugging pages (debug-*).
-    case "$name" in app-*|macos-*|windows-*|ios-*|android-*|hero-*|desk-*|usecase-*|linux-fonts-*|linux-csd-*|debug-*) continue ;; esac
-    if cmp -s "$file" "$work/shots/$name"; then
-        echo "ok: $name"
-    else
-        echo "FAIL: $name differs from a new shot (run tools/shots.sh)"
+    if ! cmp -s "$file" "$work/b/$name"; then
+        echo "FAIL: $name differs between two runs"
+        fail=1
+    fi
+    if [ -f "$root/docs/site/shots/$name" ]; then
+        echo "FAIL: $name is a made picture, and docs/site/shots stores it"
         fail=1
     fi
 done
-for file in "$work"/shots/*.png; do
-    [ -f "$root/docs/site/shots/$(basename "$file")" ] || { echo "FAIL: $(basename "$file") is not in docs/site/shots"; fail=1; }
-done
+[ "$fail" = 0 ] && echo "ok: $(ls "$work"/a | wc -l | tr -d ' ') pictures, equal in two runs"
 if command -v wish >/dev/null 2>&1 && command -v xvfb-run >/dev/null 2>&1; then
     for script in "$root"/examples/*.tcl; do
         name="$(basename "$script")"

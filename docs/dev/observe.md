@@ -7,7 +7,7 @@ The design is in ztcl: `docs/dev/observe.md` of the ztcl repository. This page l
 - A chart widget with a sparkline is new in ztk for the panel.
 - In a debug build an app can dock the panel in a side pane.
 - Tests: `ztk::inject` drives each flow, and headless screenshots compare each screen and state.
-- Docs: `docs/observe.md` has each screen in light and dark, made by `tools/shots.sh` with the names `observe-SCREEN-STATE-SCHEME.png`.
+- Docs: `docs/observe.md` has each screen in light and dark, made by the site build (`tools/pictures.py`) with the names `observe-SCREEN-STATE-SCHEME.png`.
 
 ## Mock-up
 

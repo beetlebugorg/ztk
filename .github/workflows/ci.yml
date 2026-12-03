@@ -48,7 +48,7 @@ jobs:
           fi
           files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
           printf '%s\n' "$files"
-          docs_re='^(docs/|README\.md|CHANGELOG\.md|WRITING\.md|AGENTS\.md|tools/build-docs\.py|tools/check-commands\.py|tools/doc-style\.py|tools/shots\.sh|licenses/)'
+          docs_re='^(docs/|README\.md|CHANGELOG\.md|WRITING\.md|AGENTS\.md|tools/build-docs\.py|tools/check-commands\.py|tools/doc-style\.py|tools/shots\.sh|tools/pictures\.py|licenses/)'
           if printf '%s\n' "$files" | grep -qvE "$docs_re"; then code=true; else code=false; fi
           if printf '%s\n' "$files" | grep -qE "$docs_re"; then docs=true; else docs=false; fi
           echo "For QA: code=$code docs=$docs"

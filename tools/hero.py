@@ -23,7 +23,7 @@ a screen comes from a screenshot or a render of ztk. The game draws its
 own colors, so only the background and the frames follow the scheme.
 
 It also makes the pictures of the row "On the desktop" under it, from
-the headless renders of tools/shots.sh in the same drawn window frame:
+the headless renders of tools/pictures.py in the same drawn window frame:
 desk-spreadsheet-SCHEME.png with the spreadsheet, and
 desk-vector-dashboard-SCHEME.png with the vector tool and the status
 board side by side.
@@ -33,6 +33,7 @@ It writes docs/site/shots/hero-*.png and desk-*.png in light and dark at
 scale 2.
 """
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -74,8 +75,10 @@ SCHEMES = {
 
 
 def shot(name, scheme):
-    """Gives NAME-SCHEME.png, or NAME.png for a picture with one look, or None."""
-    for path in (SHOTS / f"{name}-{scheme}.png", SHOTS / f"{name}.png"):
+    """Gives NAME-SCHEME.png, or NAME.png for a picture with one look, or
+    None. A picture is a stored file or a picture that tools/pictures.py
+    makes."""
+    for path in (SHOTS / f"{name}-{scheme}.png", SHOTS / f"{name}.png", MADE / f"{name}-{scheme}.png", MADE / f"{name}.png"):
         if path.is_file():
             return Image.open(path).convert("RGBA")
     return None
@@ -219,6 +222,12 @@ def make(scheme, headless):
 
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(ROOT / "tools"))
+    import pictures
+
+    MADE = ROOT / "zig-out" / "pictures"
+    pictures.make(MADE)
     real = any(shot(n, s) for n in DESKTOPS for s in SCHEMES)
     frame = None if real else render()
     for s in SCHEMES:

@@ -5,9 +5,10 @@
 Usage: python3 tools/build-docs.py [output folder]
 
 The landing page is docs/site/index.html. The docs pages come from the
-Markdown files, and all pages use docs/site/site.css. The build copies the
-screenshots in docs/site/shots to assets/shots. An image on a page must be
-one of these files. The build needs markdown-it-py
+Markdown files, and all pages use docs/site/site.css. The build makes the
+pictures of tools/pictures.py, puts them with the stored pictures of
+docs/site/shots (docs/dev/pictures.md), and copies all of them to
+assets/shots. An image on a page must be one of these files. The build needs markdown-it-py
 (tools/docs-requirements.txt). It stops with an error for a link to a
 missing page or a missing anchor, and for a missing image, also on the
 landing page.
@@ -363,6 +364,9 @@ FOLDED = {section for _, _, section, _ in PAGES if "/" not in section}
 PAGE_OF = {src: page for src, page, _, _ in PAGES}
 
 SITE_DIR = ROOT / "docs" / "site"
+# The pictures of the site: the stored files of docs/site/shots and the
+# pictures that tools/pictures.py makes. main() sets the folder.
+SHOTS = SITE_DIR / "shots"
 TOY_DIR = ROOT / "docs" / "toys"
 
 
@@ -712,7 +716,7 @@ class Build:
                 return found.group(1) if found else v.group(0)
             title = window_title(re.sub(r"\$(\w+)", value, text), name)
             dark = ""
-            if (SITE_DIR / "shots" / f"{name}-dark.png").is_file():
+            if (SHOTS / f"{name}-dark.png").is_file():
                 dark = f'<source srcset="{path}{name}-dark.png" media="(prefers-color-scheme: dark)">'
             return f'<span class="ld-win ld-shot">{title_bar(title)}<picture>{dark}{img}</picture></span>'
         return re.sub(r'<img src="([^"]*assets/shots/)([a-z0-9-]+)-light\.png"[^>]*>', window, body)
@@ -762,7 +766,7 @@ class Build:
                         and out[-2].children[0].type == "image" and out[-2].children[0].attrGet("src").endswith(shot):
                     meta["alt"] = inline_text(out[-2].children[0]) or out[-2].children[0].content
                     del out[-3:]
-                meta["shot"] = (SITE_DIR / "shots" / shot).is_file()
+                meta["shot"] = (SHOTS / shot).is_file()
             fence.meta = meta
             out.append(fence)
             i += 4
@@ -815,7 +819,7 @@ class Build:
     def figure(self, page, name, alt, caption):
         """A picture of a platform page in the light and the dark scheme,
         or an empty string when docs/site/shots has no file of NAME."""
-        shots, root = SITE_DIR / "shots", rel(page, "") + "assets/shots/"
+        shots, root = SHOTS, rel(page, "") + "assets/shots/"
         light = next((f for f in (f"{name}-light.png", f"{name}.png") if (shots / f).is_file()), None)
         if light is None:
             return ""
@@ -835,7 +839,7 @@ class Build:
         if re.match(r"^[a-z][a-z0-9+.-]*:", href) or href.startswith("//"):
             return href
         target = posixpath.normpath(posixpath.join(posixpath.dirname(src), href))
-        if not target.startswith("docs/site/shots/") or not (ROOT / target).is_file():
+        if not target.startswith("docs/site/shots/") or not (SHOTS / target[len("docs/site/shots/"):]).is_file():
             raise SystemExit(f"{src}: the image is not a file in docs/site/shots: {href}")
         return rel(page, "") + "assets/" + target[len("docs/site/"):]
 
@@ -883,7 +887,7 @@ class Build:
                          f'<a href="{rel(page, design)}">Learn how {html.escape(g["title"])} works</a>.</p></div>')
         first = games[0]
         meta = {"live": True, "name": first["name"], "id": "live-toys", "alt": f"The title screen of {first['title']}", "still": True,
-                "shot": (SITE_DIR / "shots" / f"widget-{first['name']}-light.png").is_file()}
+                "shot": (SHOTS / f"widget-{first['name']}-light.png").is_file()}
         return (f'<div class="toy-picker"><div class="toy-pick" role="group" aria-label="Pick a game">{"".join(buttons)}</div>'
                 f'{self.live_figure(meta, first["code"], root)}{"".join(notes)}{"".join(pres)}</div>\n')
 
@@ -907,7 +911,7 @@ class Build:
         if g is None:
             raise SystemExit(f"{page}: no game docs/toys/{name}.tcl")
         meta = {"live": True, "name": g["name"], "id": f"live-{g['name']}", "alt": f"The title screen of {g['title']}", "still": True,
-                "shot": (SITE_DIR / "shots" / f"widget-{g['name']}-light.png").is_file()}
+                "shot": (SHOTS / f"widget-{g['name']}-light.png").is_file()}
         return self.live_figure(meta, g["code"], rel(page, ""))
 
     @staticmethod
@@ -1091,7 +1095,7 @@ class Build:
 
     def check_landing(self, text):
         for src in re.findall(r'(?:src|srcset)="([^"]+)"', text):
-            if not src.startswith("assets/shots/") or not (SITE_DIR / src[len("assets/"):]).is_file():
+            if not src.startswith("assets/shots/") or not (SHOTS / src[len("assets/shots/"):]).is_file():
                 raise SystemExit(f"docs/site/index.html: the image is not a file in docs/site/shots: {src}")
         for href in re.findall(r'href="([^"]+)"', text):
             if re.match(r"^[a-z][a-z0-9+.-]*:", href) or href.startswith("//"):
@@ -1582,14 +1586,14 @@ class Build:
                 raise SystemExit(f"{src}: link to a missing anchor: {page}#{anchor}")
         landing = (SITE_DIR / "index.html").read_text(encoding="utf-8")
         # The tablet of the hero: only with its picture from the iPad Simulator.
-        tablet = SITE_DIR / "shots" / "ios-ipad-toy-lamplighter"
+        tablet = SHOTS / "ios-ipad-toy-lamplighter"
         if not tablet.with_name(tablet.name + "-light.png").is_file():
             landing = re.sub(r'\n *<div class="hl-tablet">.*?</div>', "", landing, flags=re.S)
         elif not tablet.with_name(tablet.name + "-dark.png").is_file():
             landing = re.sub(r'<source srcset="assets/shots/ios-ipad-[^"]*"[^>]*>', "", landing)
         # The live snippet of the landing page: docs/site/hero.tcl.
         hero = {"live": True, "name": "hero", "id": "live-hero", "alt": "The window of the snippet: a greeting form, a scale that drives a progress bar, and a switch",
-                "still": True, "shot": (SITE_DIR / "shots" / "widget-hero-light.png").is_file()}
+                "still": True, "shot": (SHOTS / "widget-hero-light.png").is_file()}
         figure = self.live_figure(hero, (SITE_DIR / "hero.tcl").read_text(encoding="utf-8"), "").replace('class="live-demo"', 'class="live-demo stack"')
         landing = landing.replace("<!-- live: hero -->", figure)
         # A toy of a widget page on the landing page: `<!-- live: toy-NAME -->`.
@@ -1598,7 +1602,7 @@ class Build:
             if code is None:
                 raise SystemExit(f"docs/site/index.html: no game docs/toys/{name[4:]}.tcl")
             meta = {"live": True, "name": name, "id": f"live-{name}", "alt": f"The toy {name[4:]} before it runs", "still": True,
-                    "shot": (SITE_DIR / "shots" / f"widget-{name}-light.png").is_file()}
+                    "shot": (SHOTS / f"widget-{name}-light.png").is_file()}
             landing = landing.replace(f"<!-- live: {name} -->", self.live_figure(meta, code, ""))
         self.check_landing(landing)
         landing = landing.replace("</head>", '<script type="module" src="assets/live.js"></script>\n</head>', 1)
@@ -1614,8 +1618,8 @@ class Build:
         (out / "assets").mkdir()
         for name in ("site.css", "reference.css", "favicon.svg", "theme.js", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js"):
             shutil.copy(SITE_DIR / name, out / "assets" / name)
-        # The screenshots of the examples (tools/shots.sh).
-        shutil.copytree(SITE_DIR / "shots", out / "assets" / "shots")
+        # The pictures of tools/pictures.py and the stored pictures.
+        shutil.copytree(SHOTS, out / "assets" / "shots")
         # The pictures of the widget reference (refdoc_looks).
         shutil.copytree(self.looks, out / "assets" / "looks")
         # The pictures of the contact sheets (sheets).
@@ -1663,6 +1667,19 @@ if __name__ == "__main__":
         if not (live / "ztk.wasm").is_file():
             raise SystemExit(f"--live: no ztk.wasm in {live}: run zig build wasm first")
         del args[i : i + 2]
-    b = Build()
-    b.live = live
-    b.run(Path(args[0]).resolve() if args else ROOT / "zig-out" / "docs-site")
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(ROOT / "tools"))
+    import pictures
+
+    stored = SITE_DIR / "shots"
+    with tempfile.TemporaryDirectory(prefix="ztk-shots-") as tmp:
+        SHOTS = Path(tmp)
+        for f in stored.iterdir():
+            shutil.copy(f, SHOTS / f.name)
+        made = pictures.make(SHOTS, log=lambda line: print(line, file=sys.stderr))
+        both = sorted(set(made) & {f.name for f in stored.iterdir()})
+        if both:
+            raise SystemExit(f"docs/site/shots: tools/pictures.py makes these pictures, so they are not stored: {', '.join(both)}")
+        b = Build()
+        b.live = live
+        b.run(Path(args[0]).resolve() if args else ROOT / "zig-out" / "docs-site")

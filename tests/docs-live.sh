@@ -46,7 +46,7 @@ for page in $pages; do
         ZTK_BROWSER_VIEWPORT=1400x3000x1 ZTK_BROWSER_TIMEOUT_MS=110000 timeout 120 node "$root/tests/browser.mjs" "$browser" "$work/profile-$scheme" \
             "http://127.0.0.1:$port/$page/?snippettest&livescale=2" --use-angle=swiftshader --enable-unsafe-swiftshader $flag \
             > "$work/r.json"
-        "$py" - "$work/r.json" "$root/docs/site/shots" "$scheme" "$page" "$work/site/$page/index.html" <<'PY' || fail=1
+        "$py" - "$work/r.json" "$work/site/assets/shots" "$scheme" "$page" "$work/site/$page/index.html" <<'PY' || fail=1
 import json, sys, base64, io, re
 from PIL import Image
 r = json.load(open(sys.argv[1]))

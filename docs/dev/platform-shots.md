@@ -19,7 +19,7 @@ The words come from the arguments of the script, from `ZTK_GALLERY` with `ztk --
 
 ## Linux
 
-`tools/shots.sh` writes the Linux pictures, and `tests/shots.sh` checks them. They are renders of the headless backend with the CPU renderer. They have no window frame and no desktop, so they show the widgets as the Wayland and X11 windows draw them, with no title bar of the compositor. The scale is 2, except for `-1x`.
+The site build makes the Linux pictures (`tools/pictures.py`, [pictures.md](pictures.md)). They are renders of the headless backend with the CPU renderer. They have no window frame and no desktop, so they show the widgets as the Wayland and X11 windows draw them, with no title bar of the compositor. The scale is 2, except for `-1x`.
 
 | File | Words |
 |---|---|
