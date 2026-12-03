@@ -493,6 +493,18 @@ pub fn applyAnims(f: *Frame, time_us: i64) bool {
     return running;
 }
 
+/// True when only animations with no end run in the frame, and it has
+/// no drag: a busy bar or a spinner. The render thread draws such a
+/// frame at a lower rate (ztk#814).
+pub fn onlyEndless(f: *const Frame, time_us: i64) bool {
+    if (f.drags.items.len > 0) return false;
+    for (f.anims.items) |a| {
+        if (a.iterations == 0) continue;
+        if (!a.sample(time_us).done) return false;
+    }
+    return true;
+}
+
 /// A drag that the render thread moves with the pointer: the quads
 /// `first` to `first + count` of the scene move along one axis by the
 /// distance from `base` to the pointer, between `lo` and `hi`. A `stretch`

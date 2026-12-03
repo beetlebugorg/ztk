@@ -56,7 +56,7 @@ Before, 300 frames with 5,000 widgets on X11 did not end in 600 seconds. The cos
 
 ## The render thread
 
-The script runs on one thread and makes a scene: a list of quads. A render thread draws the scene. The render thread also moves transitions, keyframes, switches, the slider of a scale, and the thumb of a scrollbar by its own clock. So these motions continue while the script is busy. A window with no change draws no frame.
+The script runs on one thread and makes a scene: a list of quads. A render thread draws the scene. The render thread also moves transitions, keyframes, switches, the slider of a scale, and the thumb of a scrollbar by its own clock. So these motions continue while the script is busy. A window with no change draws no frame. A motion with an end draws up to 120 frames in each second. A motion with no end, such as the bar of an indeterminate `ttk::progressbar` or a keyframe animation with `infinite`, draws up to 30, so a busy bar costs little CPU.
 
 ## On the web
 

@@ -317,3 +317,34 @@ test "renderthread: stopHeld ends the draws of a running animation" {
     host.sleepUs(50_000);
     try t.expectEqual(before, h.head.frames_drawn);
 }
+
+test "renderthread: an animation with no end draws at 30 frames in each second at most" {
+    // The bar of an indeterminate progress bar moves by itself on the
+    // render thread. At 120 frames in each second it cost more CPU than
+    // wish (ztk#814), so the render thread draws such a frame at 30.
+    var h: Harness = undefined;
+    h.render_mode = .threaded;
+    h.animations = true;
+    h.dark = false;
+    try h.initWith(null);
+    defer h.deinit();
+    _ = try h.eval("ttk::progressbar .p -mode indeterminate; pack .p; .p start");
+    var i: usize = 0;
+    while (i < 10) : (i += 1) {
+        h.head.advance(16);
+        try h.update();
+    }
+    const host = @import("../sys/host.zig");
+    const before = h.head.frames_drawn;
+    var k: usize = 0;
+    while (k < 200 and h.head.frames_drawn == before) : (k += 1) host.sleepUs(5_000);
+    try t.expect(h.head.frames_drawn > before);
+    const n0 = h.head.frames_drawn;
+    const t0 = nowNs();
+    host.sleepUs(500_000);
+    const n = h.head.frames_drawn - n0;
+    const ms: u64 = @intCast(@divTrunc(nowNs() - t0, std.time.ns_per_ms));
+    // 30 frames in each second, and one more for a draw at each end.
+    try t.expect(n <= ms / 33 + 2);
+    h.app.stopRenders();
+}

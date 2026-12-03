@@ -14,7 +14,8 @@
 //!
 //! The render thread keeps the frame that it drew last while an animation
 //! of the frame runs or while the frame has a drag. It draws that frame
-//! again for the time that passed, at 120 frames in each second at most,
+//! again for the time that passed, at 120 frames in each second at most
+//! (30 while only animations with no end run),
 //! and for each new pointer position that `pointer` gives. So an
 //! animation and a drag move while the UI thread is busy. A backend can
 //! call `pointer` from any thread. In `inline_draw` mode `advance` draws
@@ -29,6 +30,12 @@ const host = @import("../sys/host.zig");
 /// The time between two frames that the render thread draws by itself
 /// while a transition runs: 120 frames in each second.
 const anim_step_us: i64 = 8333;
+
+/// The time between two frames while only animations with no end run,
+/// such as the bar of an indeterminate progress bar: 30 frames in each
+/// second. Such a bar moves a few pixels in a frame, and a draw at 120
+/// frames in each second cost more CPU than wish (ztk#814).
+const endless_step_us: i64 = 33333;
 
 pub const Mode = enum { threaded, inline_draw };
 
@@ -290,7 +297,8 @@ pub const RenderThread = struct {
                 const h = r.held.?;
                 r.held_drawing = true;
                 r.mutex.unlock(r.io);
-                const wait = r.last_draw_us + anim_step_us - host.nowUs();
+                const step = if (scene.onlyEndless(h, h.time_us + (host.nowUs() - h.wall_us))) endless_step_us else anim_step_us;
+                const wait = r.last_draw_us + step - host.nowUs();
                 if (wait > 0) host.sleepUs(wait);
                 r.mutex.lockUncancelable(r.io);
                 const ser = r.ptr_serial;
