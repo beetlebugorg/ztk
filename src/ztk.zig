@@ -138,8 +138,7 @@ test {
     _ = @import("cmds.zig");
     _ = @import("base/gif.zig");
     _ = @import("base/svg.zig");
-    // The drawing of the hands runs on each host; the cursors are only on Windows.
-    _ = @import("platform/wincursor.zig");
+    _ = @import("platform/cursor_art.zig");
     _ = @import("base/tkcolors.zig");
     _ = @import("optiondb.zig");
     _ = @import("fontcmd.zig");
@@ -301,6 +300,7 @@ test {
         if (@import("build_options").wayland) _ = @import("platform/x11.zig");
     }
     _ = @import("text/fontdir.zig");
+    _ = @import("platform/linux/xcursor.zig");
     _ = @import("tests/entry.zig");
     _ = @import("tests/entry2.zig");
     _ = @import("tests/spinbox.zig");

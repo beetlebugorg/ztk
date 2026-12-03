@@ -72,6 +72,22 @@ ztk reads a font with TrueType outlines and no variations. A font with CFF outli
 
 An emoji shows in color when the system has the font Noto Color Emoji. `ZTK_EMOJI_FONT=/path/to/font.ttf` names another color emoji font.
 
+## The pointer
+
+The pointer shows the cursor of each widget, from `-cursor` or the style `cursor`.
+
+| Display | The cursor |
+|---|---|
+| Wayland | The compositor draws the shape from its cursor theme. |
+| X11 | The image of the cursor theme of the user, the same as other apps. |
+
+On X11, ztk reads the theme itself:
+- **Theme:** `XCURSOR_THEME`, then `Xcursor.theme` in the X resources, then the theme `default`.
+- **Size:** `XCURSOR_SIZE`, then `Xcursor.size`, then 24 pixels at the scale of the screen.
+- **Folders:** the search path is `XCURSOR_PATH`. With no `XCURSOR_PATH`, it is `~/.local/share/icons`, `~/.icons`, `/usr/share/icons`, and `/usr/share/pixmaps`.
+- **Theme without the shape:** `grab` and `grabbing` become the open and the closed hand of the [cursor sheet](../../sheets/cursors.md). Each other shape becomes the glyph of the cursor font of X.
+- **X server without RENDER:** each shape is a glyph.
+
 ## The scale
 
 On Wayland each window has the scale of its output, also a fractional scale such as 1.25 or 1.5, and the window draws again when it moves to an output of another scale. Sizes in a script are logical pixels, so a layout keeps its size on each output.

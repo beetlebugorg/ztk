@@ -231,9 +231,14 @@ jobs:
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         timeout-minutes: 5
         run: |
-          sudo apt-get install -y xvfb xdotool x11-utils
+          sudo apt-get install -y xvfb xdotool x11-utils libxfixes3
           sh tests/x11-input.sh
           sh tests/x11-icon.sh
+      - name: Test the cursors of X11 on Xvfb
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        # The unit test of the backend builds a test binary of its own.
+        timeout-minutes: 20
+        run: sh tests/x11-cursor.sh
       - name: Test the window icon on Wayland
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         timeout-minutes: 5

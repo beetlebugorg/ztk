@@ -30,6 +30,23 @@
 //! part. A read sends `ConvertSelection` and waits up to one second for
 //! each event of the answer, and keeps the other events for the poll.
 //!
+//! A cursor of a window (`-cursor`) comes from the first of these that
+//! has the shape:
+//!
+//!   1. The cursor theme of the user (`linux/xcursor.zig`): the theme of
+//!      `XCURSOR_THEME` or of `Xcursor.theme` in the X resources, at the
+//!      size of `XCURSOR_SIZE`, of `Xcursor.size`, or 24 at the scale of
+//!      the screen. Its image becomes a picture of the RENDER extension
+//!      and a cursor of it (`CreateCursor` of RENDER).
+//!   2. For `grab` and `grabbing`, the open and the closed hand of ztk
+//!      (`cursor_art.zig`) at the size of the screen, the same way.
+//!   3. A glyph of the cursor font of X (`OpenFont "cursor"` and
+//!      `CreateGlyphCursor`), which each X server has. A server with no
+//!      RENDER gets only these.
+//!
+//! Each cursor is made at its first use and kept until the connection
+//! ends.
+//!
 //! The source of the protocol is the X Window System Protocol document
 //! and the ICCCM and EWMH documents (docs/references/x11.md).
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -39,6 +56,8 @@ const linux = std.os.linux;
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
 const plat = @import("platform.zig");
+const art = @import("cursor_art.zig");
+const xcursor = @import("linux/xcursor.zig");
 const xkb = @import("wl/xkb.zig");
 const Event = event.Event;
 const Mods = event.Mods;
@@ -56,6 +75,13 @@ pub const Options = struct {
     /// The authority file, or null for none.
     authority: ?[]const u8 = null,
     app_id: []const u8 = "ztk",
+    /// The cursor theme (`XCURSOR_THEME`), its size in device pixels
+    /// (`XCURSOR_SIZE`), its search path (`XCURSOR_PATH`), and the home
+    /// folder for the default search path. Null for none.
+    cursor_theme: ?[]const u8 = null,
+    cursor_size: ?u32 = null,
+    cursor_path: ?[]const u8 = null,
+    home: ?[]const u8 = null,
 };
 
 const Op = struct {
@@ -75,6 +101,12 @@ const Op = struct {
     const free_gc = 60;
     const put_image = 72;
     const get_keyboard_mapping = 101;
+    const get_input_focus = 43;
+    const open_font = 45;
+    const create_pixmap = 53;
+    const free_pixmap = 54;
+    const create_glyph_cursor = 94;
+    const query_extension = 98;
 };
 
 /// The event mask of the window: keys, buttons, enter, leave, motion,
@@ -228,6 +260,15 @@ pub const X11 = struct {
     py: f32 = 0,
     /// Device pixels for each logical pixel, from `Xft.dpi`.
     scale: f32 = 1,
+    /// The cursor of each shape, or 0 before its first use.
+    cursors: [std.enums.values(plat.Cursor).len]u32 = @splat(0),
+    /// The font `cursor`, or 0 before the first glyph cursor.
+    cursor_font: u32 = 0,
+    /// The major opcode of RENDER and its format ARGB32, once known.
+    render: ?Render = null,
+    render_missing: bool = false,
+    /// The count of the X errors that `reply` read for another request.
+    errors: u32 = 0,
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*X11 {
         const fd = try connectDisplay(opts.display);
@@ -288,6 +329,7 @@ pub const X11 = struct {
         .target = vTarget,
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
+        .setCursor = vSetCursor,
     };
 
     fn self(ptr: *anyopaque) *X11 {
@@ -481,6 +523,7 @@ pub const X11 = struct {
                     std.debug.print("ztk: X error {d} for request {d}\n", .{ code, s });
                     return error.XError;
                 }
+                x.errors +%= 1;
             } else {
                 try x.queued.append(x.gpa, x.in.items[0..32].*);
                 x.consume(32);
@@ -1104,6 +1147,225 @@ pub const X11 = struct {
             y += n;
         }
     }
+
+    // ---- Cursors ----
+
+    const Render = struct { opcode: u8, argb32: u32 };
+
+    fn vSetCursor(ptr: *anyopaque, w: *Window, shape: plat.Cursor) void {
+        const x = self(ptr);
+        const cid = x.cursorOf(shape);
+        if (cid == 0) return;
+        _ = x.send(Op.change_window_attributes, 0, &.{ xwinOf(w).xid, 0x4000, cid }, "") catch {};
+    }
+
+    /// The glyph of the cursor font for a shape. Its mask is the next glyph.
+    fn glyphOf(shape: plat.Cursor) u16 {
+        return switch (shape) {
+            .default => 68, // left_ptr
+            .pointer => 60, // hand2
+            .text => 152, // xterm
+            .wait, .progress => 150, // watch
+            .crosshair => 34, // crosshair
+            .move => 52, // fleur
+            .not_allowed => 24, // circle
+            .help => 92, // question_arrow
+            .grab => 58, // hand1, when the server has no RENDER
+            .grabbing => 52, // fleur, when the server has no RENDER
+            .ew_resize => 108, // sb_h_double_arrow
+            .ns_resize => 116, // sb_v_double_arrow
+            .nwse_resize => 14, // bottom_right_corner
+            .nesw_resize => 12, // bottom_left_corner
+        };
+    }
+
+    /// The cursor of a shape, made at its first use, or 0 when the server
+    /// refuses it.
+    fn cursorOf(x: *X11, shape: plat.Cursor) u32 {
+        const i = @intFromEnum(shape);
+        if (x.cursors[i] != 0) return x.cursors[i];
+        if (x.themeCursor(shape)) |c| {
+            x.cursors[i] = c;
+            return c;
+        } else |_| {}
+        const hand: ?art.Hand = switch (shape) {
+            .grab => .grab,
+            .grabbing => .grabbing,
+            else => null,
+        };
+        if (hand) |h| {
+            if (x.handCursor(h)) |c| {
+                x.cursors[i] = c;
+                return c;
+            } else |_| {}
+        }
+        x.cursors[i] = x.glyphCursor(glyphOf(shape)) catch 0;
+        return x.cursors[i];
+    }
+
+    fn glyphCursor(x: *X11, glyph: u16) !u32 {
+        if (x.cursor_font == 0) {
+            const fid = x.newId();
+            _ = try x.send(Op.open_font, 0, &.{ fid, 6 }, "cursor");
+            x.cursor_font = fid;
+        }
+        const cid = x.newId();
+        // Black on white: the red, green, and blue of the fore and of the back color.
+        _ = try x.send(Op.create_glyph_cursor, 0, &.{ cid, x.cursor_font, x.cursor_font, @as(u32, glyph) | (@as(u32, glyph + 1) << 16), 0, 0xffff << 16, 0xffffffff }, "");
+        return cid;
+    }
+
+    /// Waits for the answer to a request with no effect, so each error of
+    /// the requests before it is read and counted.
+    fn sync(x: *X11) !void {
+        const seq = try x.send(Op.get_input_focus, 0, &.{}, "");
+        x.gpa.free(try x.reply(seq));
+    }
+
+    /// The major opcode of RENDER and its picture format ARGB32.
+    fn renderInfo(x: *X11) !Render {
+        if (x.render) |r| return r;
+        if (x.render_missing) return error.NoRender;
+        errdefer x.render_missing = true;
+        const q = try x.send(Op.query_extension, 0, &.{6}, "RENDER");
+        const qr = try x.reply(q);
+        defer x.gpa.free(qr);
+        if (qr[8] == 0) return error.NoRender;
+        const op = qr[9];
+        // QueryVersion 0.11 comes first, as the extension asks.
+        const v = try x.send(op, 0, &.{ 0, 11 }, "");
+        x.gpa.free(try x.reply(v));
+        const f = try x.send(op, 1, &.{}, "");
+        const fr = try x.reply(f);
+        defer x.gpa.free(fr);
+        const n = std.mem.readInt(u32, fr[8..12], .little);
+        // Each PICTFORMINFO is 28 bytes: the id, the type, the depth, and
+        // the shift and the mask of red, green, blue, and alpha.
+        var i: usize = 0;
+        while (i < n and 32 + (i + 1) * 28 <= fr.len) : (i += 1) {
+            const e = fr[32 + i * 28 ..][0..28];
+            const w = struct {
+                fn at(b: *const [28]u8, o: usize) u16 {
+                    return std.mem.readInt(u16, b[o..][0..2], .little);
+                }
+            };
+            if (e[4] == 1 and e[5] == 32 and w.at(e, 8) == 16 and w.at(e, 12) == 8 and w.at(e, 16) == 0 and w.at(e, 20) == 24 and
+                w.at(e, 10) == 0xff and w.at(e, 14) == 0xff and w.at(e, 18) == 0xff and w.at(e, 22) == 0xff)
+            {
+                x.render = .{ .opcode = op, .argb32 = std.mem.readInt(u32, e[0..4], .little) };
+                return x.render.?;
+            }
+        }
+        return error.NoRender;
+    }
+
+    /// A hand of ztk as a cursor of RENDER: the pixels go to a pixmap of
+    /// depth 32 with premultiplied alpha, the pixmap becomes a picture,
+    /// and the picture a cursor with the hot spot of the art.
+    /// The cursor of a shape from the cursor theme of the user.
+    fn themeCursor(x: *X11, shape: plat.Cursor) !u32 {
+        _ = try x.renderInfo();
+        const res = x.resources();
+        defer if (res) |r| x.gpa.free(r);
+        const text: []const u8 = if (res) |r| r[32..] else "";
+        const name = x.opts.cursor_theme orelse xcursor.resource(text, "Xcursor.theme") orelse "default";
+        const size: u32 = x.opts.cursor_size orelse if (xcursor.resource(text, "Xcursor.size")) |s|
+            std.fmt.parseInt(u32, s, 10) catch 0
+        else
+            0;
+        var pbuf: [4096]u8 = undefined;
+        const theme: xcursor.Theme = .{
+            .name = name,
+            .size = if (size > 0) size else @intFromFloat(@round(24 * x.scale)),
+            .path = x.opts.cursor_path orelse xcursor.defaultPath(&pbuf, x.opts.home),
+        };
+        const bytes = xcursor.find(x.gpa, readWhole, theme, xcursor.names[@intFromEnum(shape)]) orelse return error.NoThemeCursor;
+        defer x.gpa.free(bytes);
+        const img = xcursor.pick(bytes, theme.size) orelse return error.NoThemeCursor;
+        const px = try x.gpa.dupe(u8, img.pixels);
+        defer x.gpa.free(px);
+        return x.argbCursor(img.width, img.height, img.hot, px);
+    }
+
+    /// The bytes of a file of the cursor theme, at most 4 MiB, or null.
+    fn readWhole(gpa: std.mem.Allocator, path: []const u8) ?[]u8 {
+        var pbuf: [4096]u8 = undefined;
+        if (path.len >= pbuf.len) return null;
+        @memcpy(pbuf[0..path.len], path);
+        pbuf[path.len] = 0;
+        const rc = linux.open(pbuf[0..path.len :0], .{ .CLOEXEC = true }, 0);
+        if (isErr(rc)) return null;
+        const fd: i32 = @intCast(rc);
+        defer _ = linux.close(fd);
+        var out: std.ArrayList(u8) = .empty;
+        var buf: [16384]u8 = undefined;
+        while (out.items.len < 4 << 20) {
+            const n = linux.read(fd, &buf, buf.len);
+            if (isErr(n)) {
+                out.deinit(gpa);
+                return null;
+            }
+            if (n == 0) break;
+            out.appendSlice(gpa, buf[0..n]) catch {
+                out.deinit(gpa);
+                return null;
+            };
+        }
+        return out.toOwnedSlice(gpa) catch null;
+    }
+
+    /// The text of the X resources (the property RESOURCE_MANAGER), from
+    /// byte 32 of the reply, or null. The caller frees the reply.
+    fn resources(x: *X11) ?[]u8 {
+        const seq = x.send(Op.get_property, 0, &.{ x.root, 23, 31, 0, 1 << 16 }, "") catch return null;
+        const r = x.reply(seq) catch return null;
+        const n = std.mem.readInt(u32, r[16..20], .little);
+        if (r[1] != 8 or 32 + @as(usize, n) > r.len) {
+            x.gpa.free(r);
+            return null;
+        }
+        return r[0 .. 32 + n];
+    }
+
+    fn handCursor(x: *X11, hand: art.Hand) !u32 {
+        const pic = try art.draw(x.gpa, hand, art.sizeFor(x.scale));
+        defer x.gpa.free(pic.pixels);
+        var i: usize = 0;
+        while (i < pic.pixels.len) : (i += 4) {
+            const p = pic.pixels[i..][0..4];
+            const a: u16 = p[3];
+            const red: u8 = @intCast((@as(u16, p[0]) * a + 127) / 255);
+            const green: u8 = @intCast((@as(u16, p[1]) * a + 127) / 255);
+            const blue: u8 = @intCast((@as(u16, p[2]) * a + 127) / 255);
+            p.* = .{ blue, green, red, p[3] };
+        }
+        return x.argbCursor(pic.width, pic.height, pic.hot, pic.pixels);
+    }
+
+    /// A cursor of RENDER from premultiplied pixels in the order blue,
+    /// green, red, alpha.
+    fn argbCursor(x: *X11, width: u32, height: u32, hot: [2]u32, pixels: []const u8) !u32 {
+        const r = try x.renderInfo();
+        // PutImage sends the pixels in one request.
+        if (6 + @as(u64, width) * height > x.max_request) return error.CursorTooBig;
+        const before = x.errors;
+        const pix = x.newId();
+        const gc = x.newId();
+        const picture = x.newId();
+        const cid = x.newId();
+        const size = width | (height << 16);
+        _ = try x.send(Op.create_pixmap, 32, &.{ pix, x.root, size }, "");
+        _ = try x.send(Op.create_gc, 0, &.{ gc, pix, 0 }, "");
+        _ = try x.send(Op.put_image, 2, &.{ pix, gc, size, 0, 32 << 8 }, pixels);
+        _ = try x.send(r.opcode, 4, &.{ picture, pix, r.argb32, 0 }, ""); // CreatePicture
+        _ = try x.send(r.opcode, 27, &.{ cid, picture, hot[0] | (hot[1] << 16) }, ""); // CreateCursor
+        _ = x.send(r.opcode, 7, &.{picture}, "") catch {}; // FreePicture
+        _ = x.send(Op.free_gc, 0, &.{gc}, "") catch {};
+        _ = x.send(Op.free_pixmap, 0, &.{pix}, "") catch {};
+        try x.sync();
+        if (x.errors != before) return error.XError;
+        return cid;
+    }
 };
 
 test "x11: the window field of each kind of event" {
@@ -1161,4 +1423,32 @@ test "x11: the parts of an INCR transfer end with an empty part" {
     }
     try std.testing.expectEqual(@as(usize, 3), parts);
     try std.testing.expectEqual(total, sent);
+}
+
+test "x11: each shape has a cursor, and grab and grabbing are hands of ztk" {
+    // Xvfb in tests/x11-cursor.sh gives the display.
+    const display = std.testing.environ.getAlloc(std.testing.allocator, "ZTK_X11_TEST_DISPLAY") catch return error.SkipZigTest;
+    defer std.testing.allocator.free(display);
+    // A search path with no theme, so the cursors do not depend on the
+    // themes of the machine.
+    const x = X11.init(std.testing.allocator, .{ .display = display, .cursor_path = "/nonexistent" }) catch return error.SkipZigTest;
+    const p = x.platform();
+    defer p.vtable.deinit(p.ptr);
+    const w = try p.createWindow(.{ .title = "cursors", .size = .{ .w = 100, .h = 80 } });
+    defer p.destroyWindow(w);
+    for (std.enums.values(plat.Cursor)) |shape| p.setCursor(w, shape);
+    try x.sync();
+    try std.testing.expectEqual(@as(u32, 0), x.errors);
+    for (x.cursors) |c| try std.testing.expect(c != 0);
+    // Xvfb has RENDER, so the hands are pictures of ztk: cursors apart
+    // from the glyph of the pointing hand and of the arrow.
+    try std.testing.expect(x.render != null);
+    const c = x.cursors;
+    const at = struct {
+        fn of(s: plat.Cursor) usize {
+            return @intFromEnum(s);
+        }
+    };
+    try std.testing.expect(c[at.of(.grab)] != c[at.of(.pointer)] and c[at.of(.grab)] != c[at.of(.default)]);
+    try std.testing.expect(c[at.of(.grabbing)] != c[at.of(.pointer)] and c[at.of(.grabbing)] != c[at.of(.grab)]);
 }
