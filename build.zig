@@ -683,6 +683,8 @@ pub fn build(b: *std.Build) void {
         const wasm_optimize = b.option(@TypeOf(optimize), "wasm-optimize", "The optimize mode of the web build (default: small)") orelse .small;
         const wasm_lto = b.option(bool, "wasm-lto", "Link the web build with LTO (default: true)") orelse true;
         const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = wasm_optimize, .drop = drop.ztcl }).module("ztcl");
+        // The page fetches the fonts (zig-out/web/fonts/): ztk#845.
+        wasm_opts.addOption(bool, "fonts_external", true);
         const wasm_mod = b.createModule(.{
             .root_source_file = b.path("src/web.zig"),
             .target = wasm_target,
@@ -704,6 +706,8 @@ pub fn build(b: *std.Build) void {
             .strip = true,
         }) });
         wasm_mod.linkLibrary(raster_lib);
+        // The web build has no embedded font (fonts_external). The names
+        // stay for the files that name them in a test.
         wasm_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
         wasm_mod.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
         wasm_mod.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
@@ -714,6 +718,9 @@ pub fn build(b: *std.Build) void {
         const wasm_step = b.step("wasm", "Build ztk for the browser into zig-out/web");
         wasm_step.dependOn(&b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = .{ .custom = "web" } } }).step);
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("web"), .install_dir = .{ .custom = "web" }, .install_subdir = "" }).step);
+        for ([_][]const u8{ "Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
+            wasm_step.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), .{ .custom = "web" }, b.fmt("fonts/{s}", .{font})).step);
+        }
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("examples"), .install_dir = .{ .custom = "web" }, .install_subdir = "examples", .include_extensions = &.{ ".tcl", ".css" } }).step);
     }
 

@@ -1490,5 +1490,23 @@ fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u
         return 1;
     };
     try Io.Dir.cwd().writeFile(io, .{ .sub_path = out_path, .data = module });
+    // The module has no font of its own (ztk#845): web/ztk.js fetches the
+    // files of the folder fonts/ next to it. A runner of an older build
+    // has its fonts inside and no such folder.
+    const from_dir = try std.fs.path.join(a, &.{ std.fs.path.dirname(base_path) orelse ".", "fonts" });
+    const to_dir = try std.fs.path.join(a, &.{ std.fs.path.dirname(out_path) orelse ".", "fonts" });
+    if (!std.mem.eql(u8, from_dir, to_dir)) for (web_fonts) |name| {
+        const from = try std.fs.path.join(a, &.{ from_dir, name });
+        const bytes = Io.Dir.cwd().readFileAlloc(io, from, a, .limited(16 << 20)) catch |e| switch (e) {
+            error.FileNotFound => continue,
+            else => |x| return x,
+        };
+        try Io.Dir.cwd().createDirPath(io, to_dir);
+        try Io.Dir.cwd().writeFile(io, .{ .sub_path = try std.fs.path.join(a, &.{ to_dir, name }), .data = bytes });
+    };
     return 0;
 }
+
+/// The font files of the web build, which `ztk bundle --target wasm`
+/// copies next to the module, with their licenses.
+const web_fonts = [_][]const u8{ "Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" };

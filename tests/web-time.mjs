@@ -4,6 +4,7 @@
 // clock that moves 10 us at each read.
 // Use: node tests/web-time.mjs zig-out/web/ztk.wasm
 // SPDX-License-Identifier: BSD-2-Clause
+import { giveFonts, fontImports } from "./wasm-fonts.mjs";
 import fs from "node:fs";
 
 const dec = new TextDecoder();
@@ -11,7 +12,7 @@ const enc = new TextEncoder();
 let now = 0;
 let ex;
 const { instance } = await WebAssembly.instantiate(fs.readFileSync(process.argv[2]), {
-  env: { ztk_now_ms: () => (now += 0.01), ztk_wait: () => 0, ztk_print: () => {} },
+  env: { ...fontImports, ztk_now_ms: () => (now += 0.01), ztk_wait: () => 0, ztk_print: () => {} },
 });
 ex = instance.exports;
 let failed = 0;
@@ -28,6 +29,7 @@ const ev = (t) => {
   ex.ztk_free(p, Math.max(1, b.length));
   return { ok: c === 0, r };
 };
+giveFonts(ex);
 ex.ztk_init(320, 200, 1, false, false);
 let r = ev("time {set x 1}");
 check(r.ok && /^\d+ microseconds per iteration$/.test(r.r), `one run: ${r.r}`);

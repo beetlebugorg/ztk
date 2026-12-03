@@ -15,6 +15,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const build_options = @import("build_options");
 const num = @import("../base/num.zig");
 const ttf = @import("ttf.zig");
 const system_mod = @import("system.zig");
@@ -114,20 +115,65 @@ pub const Fonts = struct {
     found: std.AutoHashMapUnmanaged(u32, u8) = .empty,
     /// The cache of `measure`.
     widths: std.StringHashMapUnmanaged(i32) = .empty,
+    /// The built-in faces that `faces` has. With no embedded fonts, a
+    /// slot that is not read yet has the regular face in `faces` until
+    /// its first use.
+    loaded: [3]bool = @splat(false),
+    loader: ?Loader = null,
 
-    const regular = @embedFile("inter_regular");
-    const bold = @embedFile("inter_bold");
-    const mono = @embedFile("mono_regular");
+    /// The web build has no font in the program: the page gives the
+    /// bytes of each built-in face (ztk#845). `loader` reads them.
+    pub const embedded = !(@hasDecl(build_options, "fonts_external") and build_options.fonts_external);
+    const regular = if (embedded) @embedFile("inter_regular") else "";
+    const bold = if (embedded) @embedFile("inter_bold") else "";
+    const mono = if (embedded) @embedFile("mono_regular") else "";
     /// The index of the monospace face in `faces`.
     pub const mono_face = 2;
+    /// The count of built-in faces: regular, bold, and monospace.
+    pub const builtin_count = 3;
+
+    /// With no embedded fonts: gives the bytes of the built-in face
+    /// `slot` (0 regular, 1 bold, 2 monospace), which stay valid. It can
+    /// wait for the page to fetch them. An error leaves the face unread.
+    pub const Loader = *const fn (slot: u8) error{FontNotLoaded}![]const u8;
 
     pub fn init(gpa: std.mem.Allocator) !Fonts {
-        var f: Fonts = .{ .gpa = gpa };
+        return initWith(gpa, null);
+    }
+
+    /// `init` with the loader of a build with no embedded fonts. The
+    /// regular face is read at once, and the other two at their first use.
+    pub fn initWith(gpa: std.mem.Allocator, loader: ?Loader) !Fonts {
+        var f: Fonts = .{ .gpa = gpa, .loader = loader };
         errdefer f.deinit();
-        try f.add(regular);
-        try f.add(bold);
-        try f.add(mono);
+        if (embedded) {
+            // Each face is marked at once, so that deinit frees it after a
+            // failure of the next one.
+            for ([_][]const u8{ regular, bold, mono }, 0..) |data, k| {
+                try f.add(data);
+                f.loaded[k] = true;
+            }
+            return f;
+        }
+        const l = loader orelse return error.NoFont;
+        try f.add(l(0) catch return error.NoFont);
+        f.loaded[0] = true;
+        // The slots of bold and mono, until their first use.
+        try f.faces.append(gpa, f.faces.items[0]);
+        try f.faces.append(gpa, f.faces.items[0]);
         return f;
+    }
+
+    /// Reads the built-in face `slot` at its first use.
+    fn loadBuiltin(f: *Fonts, slot: usize) !void {
+        const l = f.loader orelse return error.NoFont;
+        const data = l(@intCast(slot)) catch return error.NoFont;
+        const face = try f.gpa.create(ttf.Face);
+        errdefer f.gpa.destroy(face);
+        face.* = try ttf.Face.init(data);
+        f.faces.items[slot] = face;
+        f.loaded[slot] = true;
+        f.clearWidths();
     }
 
     pub fn deinit(f: *Fonts) void {
@@ -135,7 +181,11 @@ pub const Fonts = struct {
         while (it.next()) |v| f.gpa.destroy(v.*);
         f.cache.deinit(f.gpa);
         f.found.deinit(f.gpa);
-        for (f.faces.items) |face| f.gpa.destroy(face);
+        // A slot of a built-in face that is not read has the regular face.
+        for (f.faces.items, 0..) |face, k| {
+            if (k < builtin_count and k > 0 and !f.loaded[k]) continue;
+            f.gpa.destroy(face);
+        }
         f.faces.deinit(f.gpa);
         for (f.fallbacks.items) |face| f.gpa.destroy(face);
         f.fallbacks.deinit(f.gpa);
@@ -211,6 +261,9 @@ pub const Fonts = struct {
             idx = f.faceOf(hit) catch idx;
         };
         if (f.faces.items.len == 0) return error.NoFont;
+        // A built-in face is read at its first use, so no text is drawn
+        // or measured with another face in its place.
+        if (idx < builtin_count and !f.loaded[idx]) try f.loadBuiltin(idx);
         // The size can come from a script, and the scale from a backend.
         const size = num.clampF(desc.size, 0, num.max_font_size);
         const safe_scale = if (std.math.isNan(scale)) 1 else std.math.clamp(scale, 0.25, 16);

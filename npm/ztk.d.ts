@@ -44,6 +44,8 @@ export interface MountOptions {
   module?: WebAssembly.Module;
   /** The URL of `ztk.wasm`. The default is {@link wasmURL}. */
   wasm?: string | URL;
+  /** The folder of the font files ({@link FONT_FILES}). The default is `fonts/` next to `ztk.wasm`. */
+  fonts?: string | URL;
   /** Gets the text of `puts` and the error messages. The default is `console.log`. */
   log?: (text: string) => void;
 }
@@ -52,6 +54,7 @@ export interface MountOptions {
 export interface StartOptions {
   module?: WebAssembly.Module;
   wasm?: string | URL;
+  fonts?: string | URL;
   renderer?: Renderer;
   /** True for dark, false for light, undefined for the color scheme of the page. */
   dark?: boolean;
@@ -130,6 +133,15 @@ export function compileModule(url?: string | URL): Promise<WebAssembly.Module>;
 
 /** The URL of the `ztk.wasm` file next to `ztk.js`. */
 export function wasmURL(): URL;
+
+/** The font files that `ztk.wasm` needs, in the order of its slots. `ztk.wasm` has no font of its own. */
+export const FONT_FILES: readonly string[];
+
+/** The URLs of the font files next to `ztk.js`. */
+export function fontURLs(): URL[];
+
+/** The bytes of a font file, read one time for each URL. */
+export function fontBytes(url: string | URL): Promise<Uint8Array>;
 
 /** The renderers of this version, in the order of "auto". */
 export const renderers: readonly ("webgl2" | "cpu")[];

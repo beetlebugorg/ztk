@@ -2,7 +2,15 @@
 
 ztk runs the same Tk scripts in a browser. Each example on the [landing page](https://beetlebug.org/ztk/) runs live, and the [playground](https://beetlebug.org/ztk/play/index.html) lets you edit a script.
 
-`zig build wasm` builds ztk for the browser into `zig-out/web`. The build has `ztk.wasm`, the page module `ztk.js`, the playground `index.html`, and the examples. `ztk.wasm` has the interpreter (ztcl), the widgets, the layout, the style sheets, the Inter font, and the CPU renderer. `ztk.js` gives the module the clock, the size, the scale, the color scheme, and the input, and draws each frame with WebGPU (`webgpu.js`), WebGL 2, or the CPU renderer.
+`zig build wasm` builds ztk for the browser into `zig-out/web`. The build has `ztk.wasm`, the page module `ztk.js`, the folder `fonts/`, the playground `index.html`, and the examples. `ztk.wasm` has the interpreter (ztcl), the widgets, the layout, the style sheets, and the CPU renderer.
+
+The fonts are files, so the module is 1.1 MB smaller, and a page fetches a font only when a text needs it:
+
+- The regular font (Inter) comes before the script starts.
+- The bold font and the monospace font (JetBrains Mono) come at their first use. In a browser with the JavaScript Promise Integration (JSPI), the module waits while the page fetches the file, so a text never draws with another font and never moves when the font comes.
+- With no JSPI, and with the option `loop: false`, the page fetches all three fonts before the start.
+
+Serve the folder `fonts/` next to `ztk.wasm`, or give its URL with the option `fonts`. `ztk.js` gives the module the clock, the size, the scale, the color scheme, and the input, and draws each frame with WebGPU (`webgpu.js`), WebGL 2, or the CPU renderer.
 
 ## Install from npm
 
@@ -40,6 +48,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 | `scale` | The device pixels in one logical pixel. The default is `devicePixelRatio`. |
 | `transparent` | `true`: the canvas has alpha, so the page under it shows where the toplevel has a clear background. The script gives the toplevel that background with the style `Ztk { background: transparent; }`. With `pointer-events: none` on `app.canvas`, the clicks go to the page under it, as in [A layer over a page](#a-layer-over-a-page). The default is `false`, an opaque canvas. |
 | `module`, `wasm` | A compiled module, or the URL of `ztk.wasm`. |
+| `fonts` | The URL of the folder of the font files. The default is `fonts/` next to `ztk.wasm`. |
 | `log` | Gets the text of `puts` and the error messages. |
 
 The output of `puts` goes to the Output panel under the preview in the playground, to the `log` function of `mount` or `start` in a page of your own, and to `console.log` of the browser when the page gives no `log` option.
@@ -115,7 +124,7 @@ zig build wasm
 ztk bundle --target wasm --runner zig-out/web/ztk.wasm -o app.wasm main.tcl lib/data.tcl app.css
 ```
 
-The first file is the main script. With no `--runner`, ztk uses `../web/ztk.wasm` next to the `ztk` program, where `zig build wasm` writes it. The files of the app are at `//zipfs:/app/`, read-only, so `source lib/data.tcl`, `[file dirname [info script]]`, and `ztk::style load app.css` find them. The web build has no file system: `file` has the path forms (`dirname`, `tail`, `join`, `split`, `extension`, `rootname`) and `exists` and `isfile` for the files of the app, and `source` reads only the files of the app.
+The first file is the main script. With no `--runner`, ztk uses `../web/ztk.wasm` next to the `ztk` program, where `zig build wasm` writes it. ztk also writes the folder `fonts/` next to the output file: serve it with the module. The files of the app are at `//zipfs:/app/`, read-only, so `source lib/data.tcl`, `[file dirname [info script]]`, and `ztk::style load app.css` find them. The web build has no file system: `file` has the path forms (`dirname`, `tail`, `join`, `split`, `extension`, `rootname`) and `exists` and `isfile` for the files of the app, and `source` reads only the files of the app.
 
 `mount` starts the app when the module has one. The option `script` then runs first, so a page can give the app its data:
 

@@ -8,6 +8,7 @@
 // The second form runs an app of several files (a sourced file and a
 // style sheet of the bundle) and checks its output.
 // SPDX-License-Identifier: BSD-2-Clause
+import { giveFonts, fontImports } from "./wasm-fonts.mjs";
 import fs from "node:fs";
 
 const args = process.argv.slice(2);
@@ -23,7 +24,7 @@ async function open(path) {
   let printed = "";
   let ex;
   const { instance } = await WebAssembly.instantiate(fs.readFileSync(path), {
-    env: { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
+    env: { ...fontImports, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
   });
   ex = instance.exports;
   const result = () => dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()));
@@ -35,6 +36,7 @@ async function open(path) {
     ex.ztk_free(p, Math.max(1, b.length));
     return { ok: code === 0, result: result() };
   };
+  giveFonts(ex);
   if (!ex.ztk_init(320, 200, 1, false, false)) throw new Error("ztk_init");
   ex.ztk_cpu(true);
   const frame = () => {

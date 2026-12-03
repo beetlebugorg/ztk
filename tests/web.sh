@@ -280,10 +280,14 @@ const fs = require("fs");
 const [wasmPath, tclPath, cssPath] = process.argv.slice(2);
 let ex;
 const dec = new TextDecoder(), enc = new TextEncoder();
-const imports = { env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_print: () => {} } };
+const imports = { env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_print: () => {}, ztk_font_wait: () => {} } };
 WebAssembly.instantiate(fs.readFileSync(wasmPath), imports).then(({ instance }) => {
   ex = instance.exports;
-  const put = (s) => { const b = enc.encode(s); const p = ex.ztk_alloc(Math.max(b.length, 1)); new Uint8Array(ex.memory.buffer, p, b.length).set(b); return [p, b.length]; };
+  const put = (s) => { const b = typeof s === "string" ? enc.encode(s) : s; const p = ex.ztk_alloc(Math.max(b.length, 1)); new Uint8Array(ex.memory.buffer, p, b.length).set(b); return [p, b.length]; };
+  // The module has no font of its own: the three files next to it (ztk#845).
+  ["Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf"].forEach((f, slot) => {
+    if (ex.ztk_font_set) ex.ztk_font_set(slot, ...put(fs.readFileSync(require("path").join(require("path").dirname(wasmPath), "fonts", f))));
+  });
   ex.ztk_init(720, 440, 2, false, false);
   ex.ztk_add_file(...put("gallery.css"), ...put(fs.readFileSync(cssPath, "utf8")));
   if (ex.ztk_eval(...put(fs.readFileSync(tclPath, "utf8"))) !== 0) { console.log("FAIL: the gallery gave an error"); process.exit(1); }
