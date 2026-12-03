@@ -57,6 +57,7 @@ const usage =
     \\  --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
     \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
     \\  --root DIR               the folder of the file commands (default: the paths of the host)
+++ "\n" ++ ztcl.limitflags.usage ++
     \\  --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
     \\  --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
     \\  --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
@@ -448,6 +449,7 @@ fn mainHost(init: std.process.Init) !void {
     // 2026-11-26). --allow turns on more.
     // The capabilities with no flag: the files and the channels, and the
     // clock, as a script of `wish` has them.
+    var thread_limits: ztcl.thread.Limits = .{};
     var allow_bits: u32 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels) | @backingInt(ztcl.interp.Capability.clock);
     var root_dir: ?[]const u8 = null;
     // True after --allow or --root: an app from a URL takes neither.
@@ -573,6 +575,11 @@ fn mainHost(init: std.process.Init) !void {
                     allow_bits |= ztcl.interp.Capability.parse(n) orelse fail(err, "ztk: unknown capability in \"{s}\"\n", .{args[i]});
                 }
             }
+        } else if (ztcl.limitflags.isFlag(a)) {
+            // The limits of threads: the parser and the ranges of ztcl (#791).
+            i += 1;
+            if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            ztcl.limitflags.parse(&thread_limits, a, args[i]) catch fail(err, "ztk: {s} needs a number: \"{s}\"\n", .{ a, args[i] });
         } else if (std.mem.eql(u8, a, "--dark")) {
             dark = true;
         } else if (std.mem.eql(u8, a, "--windowingsystem")) {
@@ -783,6 +790,7 @@ fn mainHost(init: std.process.Init) !void {
     if (comptime !ztcl.fsroot.supported) {
         if (!grant_given) allow_bits &= ~(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     }
+    ztcl.thread.setLimits(&it, thread_limits);
     try it.allow(allow_bits);
     // With the env capability, the global array env has the environment
     // of the program, as in wish.

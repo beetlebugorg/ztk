@@ -38,6 +38,13 @@ usage: ztk [flags] script.tcl [arguments]
   --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
   --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
   --root DIR               the folder of the file commands (default: the paths of the host)
+  --threads N           the most threads at one time at the level interp (default: 256)
+  --threads-process N   the most threads at the level process (default: 32)
+  --threads-vm N        the most threads at the level vm (default: 4)
+  --thread-compute N    the compute limit of one thread
+  --thread-mem BYTES    the memory limit of one thread
+  --threads-compute N   the compute limit of all threads
+  --threads-mem BYTES   the memory limit of all threads
   --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
   --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
   --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
