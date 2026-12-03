@@ -119,6 +119,10 @@ pub const Fonts = struct {
     /// slot that is not read yet has the regular face in `faces` until
     /// its first use.
     loaded: [3]bool = @splat(false),
+    /// A built-in face that a call wanted while the loader could not give
+    /// it (a call of the web build that cannot suspend). The text of that
+    /// call measured with no face; `loadMissing` reads the face later.
+    missing: [3]bool = @splat(false),
     loader: ?Loader = null,
 
     /// The web build has no font in the program: the page gives the
@@ -167,13 +171,35 @@ pub const Fonts = struct {
     /// Reads the built-in face `slot` at its first use.
     fn loadBuiltin(f: *Fonts, slot: usize) !void {
         const l = f.loader orelse return error.NoFont;
-        const data = l(@intCast(slot)) catch return error.NoFont;
+        const data = l(@intCast(slot)) catch {
+            f.missing[slot] = true;
+            return error.NoFont;
+        };
         const face = try f.gpa.create(ttf.Face);
         errdefer f.gpa.destroy(face);
         face.* = try ttf.Face.init(data);
         f.faces.items[slot] = face;
         f.loaded[slot] = true;
+        f.missing[slot] = false;
         f.clearWidths();
+    }
+
+    /// True when a call wanted a built-in face that did not come.
+    pub fn anyMissing(f: *const Fonts) bool {
+        return std.mem.indexOfScalar(bool, &f.missing, true) != null;
+    }
+
+    /// Reads each face of `missing`. Gives true when one came: the measures
+    /// of the text with no face are then wrong, and the caller lays out
+    /// again before a draw.
+    pub fn loadMissing(f: *Fonts) bool {
+        var any = false;
+        for (0..builtin_count) |slot| if (f.missing[slot] and !f.loaded[slot]) {
+            f.missing[slot] = false;
+            f.loadBuiltin(slot) catch continue;
+            any = true;
+        };
+        return any;
     }
 
     pub fn deinit(f: *Fonts) void {
