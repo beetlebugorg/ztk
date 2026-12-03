@@ -259,3 +259,14 @@ test "loop: the result of thread::send -async comes back to the main thread" {
     try t.expectEqualStrings("42", try h.eval("set r"));
     _ = try h.eval("thread::release $t");
 }
+
+test "loop: max_frames ends an idle run after 60 s of the clock" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.max_frames = 100;
+    _ = try h.eval("proc tick {} {incr ::n; after 1000 tick}; after 1000 tick");
+    try h.app.run();
+    const n = try std.fmt.parseInt(u32, try h.eval("set ::n"), 10);
+    try t.expect(n >= 59 and n <= 62);
+}

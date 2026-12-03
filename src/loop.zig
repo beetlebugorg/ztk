@@ -225,7 +225,7 @@ pub const Loop = struct {
                 return it.fail("can't wait for variable \"{s}\": its trace was lost", .{p.variable.name});
             }
             if (app.root == null) return false;
-            if (app.max_frames) |m| if (app.frames >= m) return false;
+            if (app.framesDone()) return false;
             _ = app.maybeCompact();
             const worked = try app.doOneEvent(true);
             if (!worked and !app.canWait()) return switch (p) {
