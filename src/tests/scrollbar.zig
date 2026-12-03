@@ -200,6 +200,48 @@ test "scrollbar: moveto eases, fine steps glide, and a replace starts from the s
     try t.expectEqual(before + 40, v.pos);
 }
 
+test "scrollbar: with the momentum of the system, fine steps move the view at once and add no glide" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; update");
+    const scroll = @import("../scroll.zig");
+    const w = h.app.find(".e").?;
+    // A fling as a browser gives it on a Mac trackpad: a wheel event in
+    // each frame, the fingers, then the momentum of the system, which
+    // decays to nothing. A native view is at the sum of the deltas in
+    // each frame (ztk#824).
+    const deltas = [_]f64{ 8, 22, 41, 58, 64, 60, 52, 45, 39, 33, 28, 24, 20, 17, 14, 12, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1 };
+    var own: scroll.View = .{ .total = 100_000, .visible = 600 };
+    h.head.system_momentum = false;
+    var own_sum: f64 = 0;
+    for (deltas) |d| {
+        own.scrollBy(w, d, true);
+        own_sum += d;
+        h.head.advance(16);
+    }
+    h.head.advance(1000);
+    // With a glide of its own, the view goes on past the end of the fling.
+    try t.expect(own.shown(w) > own_sum + 10);
+    var v: scroll.View = .{ .total = 100_000, .visible = 600 };
+    h.head.system_momentum = true;
+    var sum: f64 = 0;
+    for (deltas) |d| {
+        v.scrollBy(w, d, true);
+        sum += d;
+        try t.expectEqual(sum, v.shown(w));
+        h.head.advance(16);
+    }
+    h.head.advance(1000);
+    try t.expectEqual(sum, v.shown(w));
+    // The view stops at an end, as a native view does.
+    v.scrollBy(w, 200_000, true);
+    try t.expectEqual(@as(f64, 100_000 - 600), v.shown(w));
+    // A coarse step of a mouse wheel still eases.
+    v.scrollBy(w, -300, false);
+    try t.expect(v.shown(w) > v.pos);
+}
+
 test "scrollbar: the render thread moves the thumb and the entry with the pointer" {
     var h: Harness = undefined;
     try h.init();

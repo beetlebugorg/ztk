@@ -126,6 +126,10 @@ pub const Headless = struct {
     /// The native look and the text engine that the platform gives, for
     /// a test of a native look. Null: the modern look and the fonts of ztk.
     native_look: ?[]const u8 = null,
+    /// The fine scroll steps carry the momentum of the system: the web
+    /// build sets it, since a browser gives the momentum of a touchpad
+    /// in its wheel events.
+    system_momentum: bool = false,
     text_system: ?@import("../text/system.zig").System = null,
     /// The file dialog: the paths that the next dialog gives (null: a cancel),
     /// the filter that it gives, and the options of the last call.
@@ -287,6 +291,7 @@ pub const Headless = struct {
         .traySet = vTraySet,
         .trayDrop = vTrayDrop,
         .nativeLook = vNativeLook,
+        .systemMomentum = vSystemMomentum,
         .textSystem = vTextSystem,
         .taskbarSet = vTaskbarSet,
         .attention = vAttention,
@@ -604,6 +609,10 @@ pub const Headless = struct {
 
     fn vNativeLook(ptr: *anyopaque) ?[]const u8 {
         return self(ptr).native_look;
+    }
+
+    fn vSystemMomentum(ptr: *anyopaque) bool {
+        return self(ptr).system_momentum;
     }
 
     fn vTextSystem(ptr: *anyopaque) ?@import("../text/system.zig").System {

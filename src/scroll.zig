@@ -10,7 +10,9 @@
 //! `App.notePartMove`, so the render thread moves the view while the UI
 //! thread is busy. A step with a fraction of a unit (a touchpad or a wheel
 //! with fine steps) adds momentum: the view glides on by the speed of the
-//! last steps and slows down.
+//! last steps and slows down. When the system gives the momentum in the
+//! steps (`Platform.systemMomentum`: a browser, AppKit), a fine step
+//! moves the view at once, and the view adds no glide.
 //!
 //! A drag of a scrollbar thumb sets `App.scroll_link`. The view that the
 //! thumb scrolls jumps with no ease during the drag, and its paint adds
@@ -149,6 +151,14 @@ pub const View = struct {
             v.last_us = -1;
             v.speed = 0;
             return v.moveTo(w, base + d, step_us);
+        }
+        // The system gives the momentum in the steps (a browser, AppKit):
+        // the view follows each step at once, as a native view does, and
+        // adds no glide of its own on top (ztk#824).
+        if (w.app.platform.systemMomentum()) {
+            v.last_us = -1;
+            v.speed = 0;
+            return v.jump(base + d);
         }
         const dt = now - v.last_us;
         const inst = if (v.last_us >= 0 and dt > 0 and dt < 100_000) d / (@as(f64, @floatFromInt(dt)) / 1e6) else d / 0.016;

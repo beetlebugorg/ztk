@@ -686,6 +686,12 @@ pub const Platform = struct {
         /// sheet of the modern theme (`windows`), or null for the default.
         nativeLook: ?*const fn (ptr: *anyopaque) ?[]const u8 = null,
 
+        /// True when the fine scroll steps of a touchpad already carry
+        /// the momentum of the system after the fingers lift: the momentum
+        /// events of AppKit, and the wheel events of a browser. A view then
+        /// follows each step and adds no glide of its own (ztk#824).
+        systemMomentum: ?*const fn (ptr: *anyopaque) bool = null,
+
         /// Gives the backend the function that lays out and draws one
         /// window at a new size at once. A system that runs a loop of its
         /// own while the user drags the edge of a window (the live resize of
@@ -865,6 +871,11 @@ pub const Platform = struct {
     }
     pub fn setLiveResize(p: Platform, hook: LiveResize) void {
         if (p.vtable.setLiveResize) |f| f(p.ptr, hook);
+    }
+
+    pub fn systemMomentum(p: Platform) bool {
+        const f = p.vtable.systemMomentum orelse return false;
+        return f(p.ptr);
     }
 
     pub fn nativeLook(p: Platform) ?[]const u8 {

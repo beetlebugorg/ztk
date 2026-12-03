@@ -107,6 +107,8 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
     it.output = .{ .ctx = null, .write = write };
     head = Headless.init(gpa) catch return false;
     head.skip_draw = true;
+    // A browser gives the momentum of a touchpad fling in its wheel events.
+    head.system_momentum = true;
     head.draw_popups = true;
     app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write } }) catch return false;
     app.reduce_motion = reduce_motion;
