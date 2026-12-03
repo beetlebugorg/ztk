@@ -1,9 +1,11 @@
 //! The labelframe class: a frame with a title. The modern theme draws the
 //! title above the box of the frame, in the part `::label`, and the box
 //! below it. The title adds its height to the top inset of the frame, so
-//! `grid`, `pack`, and `place` keep the content below it. `-labelanchor`
-//! puts the title at the left, the center, or the right, above the box
-//! (an anchor that starts with `s` puts it below the box).
+//! `grid`, `pack`, and `place` keep the content below it. The first letter
+//! of `-labelanchor` is the side of the title: `n` above the box, `s`
+//! below it, `w` at its left, and `e` at its right. The rest is the place
+//! along that side: `nw`, `n`, and `ne` the left, the center, and the
+//! right; `wn`, `w`, and `ws` the top, the center, and the bottom.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -70,33 +72,48 @@ fn labelStyle(w: *Widget) style_mod.Style {
     return st;
 }
 
-/// The height of the title and the space under it.
-fn titleHeight(w: *Widget) i32 {
-    if (text(w).len == 0) return 0;
+/// The size of the title with its insets, or zero with no title.
+fn titleSize(w: *Widget) geom.Size {
+    if (text(w).len == 0) return .{ .w = 0, .h = 0 };
     const st = labelStyle(w);
     const ins = paint.insets(&st);
-    return paint.textSize(w.app, text(w), st.font).h + ins.vertical();
+    const ts = paint.textSize(w.app, text(w), st.font);
+    return .{ .w = ts.w + ins.horizontal(), .h = ts.h + ins.vertical() };
 }
 
-fn below(w: *const Widget) bool {
+/// The word of `-labelanchor`.
+fn anchorWord(w: *const Widget) []const u8 {
     const v = options.get(w, "-labelanchor").value;
-    if (v != .word) return false;
-    return anchor_words[v.word][0] == 's';
+    return if (v == .word) anchor_words[v.word] else "nw";
+}
+
+/// The side of the box with the title: the first letter of the anchor.
+fn side(w: *const Widget) u8 {
+    return anchorWord(w)[0];
 }
 
 fn extraInsets(w: *Widget) geom.Insets {
-    const h = titleHeight(w);
-    return if (below(w)) .{ .bottom = h } else .{ .top = h };
+    const ts = titleSize(w);
+    return switch (side(w)) {
+        's' => .{ .bottom = ts.h },
+        'w' => .{ .left = ts.w },
+        'e' => .{ .right = ts.w },
+        else => .{ .top = ts.h },
+    };
 }
 
 fn measure(w: *Widget) geom.Size {
     const wd = options.get(w, "-width").value;
     const ht = options.get(w, "-height").value;
     var size: geom.Size = .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
-    // The title fits in the width.
+    // The title fits in the width of a title above or below the box, and
+    // in the height of a title at its side.
     if (text(w).len > 0) {
-        const st = labelStyle(w);
-        size.w = @max(size.w, num.add(paint.textSize(w.app, text(w), st.font).w, paint.insets(&st).horizontal() + paint.insets(&w.style).horizontal()));
+        const ts = titleSize(w);
+        switch (side(w)) {
+            'w', 'e' => size.h = @max(size.h, num.add(ts.h, paint.insets(&w.style).vertical())),
+            else => size.w = @max(size.w, num.add(ts.w, paint.insets(&w.style).horizontal())),
+        }
     }
     return size;
 }
@@ -109,16 +126,41 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
 
 fn paintFrame(w: *Widget, b: *scene.Builder) anyerror!void {
     const st = anim.shown(w.app, w);
-    const th = titleHeight(w);
-    const box: geom.Rect = if (below(w)) .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h - th } else .{ .x = 0, .y = th, .w = w.geom.w, .h = w.geom.h - th };
+    const ts = titleSize(w);
+    const gw = w.geom.w;
+    const gh = w.geom.h;
+    const word = anchorWord(w);
+    // The box, and the band of the title at its side.
+    const box: geom.Rect, const band: geom.Rect = switch (word[0]) {
+        's' => .{ .{ .x = 0, .y = 0, .w = gw, .h = gh - ts.h }, .{ .x = 0, .y = gh - ts.h, .w = gw, .h = ts.h } },
+        'w' => .{ .{ .x = ts.w, .y = 0, .w = gw - ts.w, .h = gh }, .{ .x = 0, .y = 0, .w = ts.w, .h = gh } },
+        'e' => .{ .{ .x = 0, .y = 0, .w = gw - ts.w, .h = gh }, .{ .x = gw - ts.w, .y = 0, .w = ts.w, .h = gh } },
+        else => .{ .{ .x = 0, .y = ts.h, .w = gw, .h = gh - ts.h }, .{ .x = 0, .y = 0, .w = gw, .h = ts.h } },
+    };
     try paint.styledBox(b, box, st);
-    if (th == 0) return;
+    if (ts.h == 0) return;
     const ls = labelStyle(w);
     const ins = paint.insets(&ls);
-    const tr: geom.Rect = .{ .x = ins.left, .y = (if (below(w)) w.geom.h - th else 0) + ins.top, .w = w.geom.w - ins.horizontal(), .h = th - ins.vertical() };
-    const v = options.get(w, "-labelanchor").value;
-    const word = if (v == .word) anchor_words[v.word] else "nw";
-    const anchor: options.Anchor = if (std.mem.indexOfScalar(u8, word, 'e') != null) .e else if (std.mem.eql(u8, word, "n") or std.mem.eql(u8, word, "s")) .center else .w;
+    var tr: geom.Rect = .{ .x = band.x + ins.left, .y = band.y + ins.top, .w = band.w - ins.horizontal(), .h = band.h - ins.vertical() };
+    // The place along the side: the second letter, or the center.
+    const along: u8 = if (word.len > 1) word[1] else 'c';
+    const anchor: options.Anchor = switch (word[0]) {
+        'w', 'e' => blk: {
+            const th = ts.h - ins.vertical();
+            tr.y = switch (along) {
+                'n' => tr.y,
+                's' => tr.y + tr.h - th,
+                else => tr.y + @divTrunc(tr.h - th, 2),
+            };
+            tr.h = th;
+            break :blk .w;
+        },
+        else => switch (along) {
+            'e' => .e,
+            'w' => .w,
+            else => .center,
+        },
+    };
     try paint.label(w, b, tr, text(w), &ls, anchor, .left);
 }
 

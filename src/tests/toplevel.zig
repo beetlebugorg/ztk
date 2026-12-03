@@ -84,6 +84,17 @@ test "toplevel: labelframe keeps its content below the title" {
     try t.expectEqualStrings("bad option \"bogus\": must be cget or configure", try h.evalError(".f bogus"));
     _ = try h.eval(".f configure -labelanchor sw; update");
     try t.expect(l.geom.y < 12);
+    // #787: w and e put the title at the side of the box, so the content
+    // moves right of a title at the left, and stays at the top.
+    _ = try h.eval(".f configure -labelanchor w; update");
+    try t.expect(l.geom.y < 12);
+    try t.expect(l.geom.x > 30);
+    const at_w = l.geom.x;
+    const wide = try std.fmt.parseInt(i32, try h.eval("winfo reqwidth .f"), 10);
+    _ = try h.eval(".f configure -labelanchor e; update");
+    try t.expect(l.geom.y < 12);
+    try t.expect(l.geom.x < at_w - 30);
+    try t.expectEqual(wide, try std.fmt.parseInt(i32, try h.eval("winfo reqwidth .f"), 10));
 }
 
 test "toplevel: message breaks its text by -width and by -aspect" {
