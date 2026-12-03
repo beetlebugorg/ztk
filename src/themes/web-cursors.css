@@ -1,0 +1,14 @@
+/* The cursors that a reader of a web page expects (ztk#825): the hand
+   over a control that acts on a click, and the arrow over a control that
+   is off. The web build adds this sheet, and `ztk::style cursors tk`
+   removes it. The text cursor over a field and the resize cursor over a
+   sash are in the theme for each platform. */
+Button, TButton, Checkbutton, TCheckbutton, Radiobutton, TRadiobutton,
+Menubutton, TMenubutton, Menu, TNotebook {
+  cursor: pointer;
+}
+
+Button:disabled, TButton:disabled, Checkbutton:disabled, TCheckbutton:disabled,
+Radiobutton:disabled, TRadiobutton:disabled, Menubutton:disabled, TMenubutton:disabled {
+  cursor: default;
+}

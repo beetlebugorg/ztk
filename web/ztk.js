@@ -340,7 +340,7 @@ export async function start(firstCanvas, options = {}) {
   // which need the function of the module itself. Each other call can
   // bring work, so it wakes the frame loop, which rests while the module
   // needs no frame (`ztk_next_ms`).
-  const quiet = new Set(["memory", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
+  const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
     "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
     "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock"]);
@@ -754,7 +754,21 @@ export async function start(firstCanvas, options = {}) {
     layer.appendChild(c);
     return c;
   };
+  // The CSS cursor of each shape of platform.Cursor, in its order: the
+  // page shows the cursor of the browser, and ztk draws none (ztk#825).
+  const cursors = ["default", "pointer", "text", "wait", "progress", "crosshair", "move", "not-allowed",
+    "help", "grab", "grabbing", "ew-resize", "ns-resize", "nwse-resize", "nesw-resize"];
+  let shownCursor = "";
+  const syncCursor = () => {
+    if (!ex.ztk_cursor) return;
+    const c = cursors[ex.ztk_cursor()] || "default";
+    if (c === shownCursor) return;
+    shownCursor = c;
+    canvas.style.cursor = c;
+    for (const p of pops) p.style.cursor = c;
+  };
   const drawPops = () => {
+    syncCursor();
     const n = ex.ztk_popups();
     while (pops.length > n) pops.pop().remove();
     while (pops.length < n) pops.push(makePop(pops.length));

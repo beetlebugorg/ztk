@@ -59,3 +59,40 @@ test "cursor: the shape follows the widget under the pointer" {
     _ = try over(&h, ".css");
     try t.expectEqual(calls, h.head.cursor_calls);
 }
+
+test "cursor: the web cursors show the hand over a control that acts on a click" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\button .b -text go
+        \\button .off -text off -state disabled
+        \\ttk::checkbutton .c -text check
+        \\entry .e
+        \\label .l -text plain
+        \\button .own -text own -cursor watch
+        \\pack .b .off .c .e .l .own
+        \\update
+    );
+    // Tk: the arrow over a button.
+    try t.expectEqualStrings("tk", try h.eval("ztk::style cursors"));
+    try t.expectEqual(Cursor.default, (try over(&h, ".b")).?);
+    _ = try h.eval("ztk::style cursors web");
+    try t.expectEqualStrings("web", try h.eval("ztk::style cursors"));
+    // The style changes at the next update, and the shape at the next motion.
+    _ = try over(&h, ".l");
+    try t.expectEqual(Cursor.pointer, (try over(&h, ".b")).?);
+    try t.expectEqual(Cursor.default, (try over(&h, ".off")).?);
+    try t.expectEqual(Cursor.pointer, (try over(&h, ".c")).?);
+    try t.expectEqual(Cursor.text, (try over(&h, ".e")).?);
+    try t.expectEqual(Cursor.default, (try over(&h, ".l")).?);
+    // A -cursor of the app comes first.
+    try t.expectEqual(Cursor.wait, (try over(&h, ".own")).?);
+    _ = try h.eval("ztk::style cursors tk");
+    _ = try over(&h, ".l");
+    try t.expectEqual(Cursor.default, (try over(&h, ".b")).?);
+    try t.expectError(error.TclError, h.eval("ztk::style cursors mac"));
+    try t.expectEqual(Cursor.not_allowed, Cursor.fromTk("no").?);
+    try t.expectEqual(Cursor.nesw_resize, Cursor.fromTk("top_right_corner").?);
+    try t.expectEqual(Cursor.pointer, Cursor.fromTk("pointinghand").?);
+}

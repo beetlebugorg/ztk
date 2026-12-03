@@ -449,6 +449,7 @@ pub const Appearance = struct {
 };
 
 /// The pointer shapes, with the names of the CSS `cursor` property.
+/// web/ztk.js has the CSS names of the shapes in this order.
 pub const Cursor = enum {
     default,
     pointer,
@@ -485,6 +486,15 @@ pub const Cursor = enum {
             .{ "sb_h_double_arrow", .ew_resize }, .{ "sb_v_double_arrow", .ns_resize }, .{ "X_cursor", .not_allowed },
             .{ "size_we", .ew_resize },           .{ "size_ns", .ns_resize },           .{ "size_nw_se", .nwse_resize },
             .{ "size_ne_sw", .nesw_resize },      .{ "size", .move },
+            // The sides and the corners of the X cursor font, and the names
+            // of Tk on macOS.
+            .{ "no", .not_allowed },              .{ "circle", .not_allowed },          .{ "notallowed", .not_allowed },
+            .{ "left_side", .ew_resize },         .{ "right_side", .ew_resize },        .{ "top_side", .ns_resize },
+            .{ "bottom_side", .ns_resize },       .{ "double_arrow", .ns_resize },      .{ "top_left_corner", .nwse_resize },
+            .{ "bottom_right_corner", .nwse_resize }, .{ "top_right_corner", .nesw_resize }, .{ "bottom_left_corner", .nesw_resize },
+            .{ "ibeam", .text },                  .{ "pointinghand", .pointer },        .{ "openhand", .grab },
+            .{ "closedhand", .grabbing },         .{ "resizeleftright", .ew_resize },   .{ "resizeupdown", .ns_resize },
+            .{ "spinning", .wait },
         };
         for (map) |m| if (std.mem.eql(u8, m[0], name)) return m[1];
         return null;

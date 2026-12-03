@@ -132,6 +132,8 @@ pub const App = struct {
     /// The ids of the theme sheet and the platform sheet (0: none), and the look.
     theme_sheet: u32 = 0,
     platform_sheet: u32 = 0,
+    /// The sheet of the web cursors (`themes/web-cursors.css`), or 0.
+    web_cursor_sheet: u32 = 0,
     /// The sheet of `--system-accent` (0: none).
     accent_sheet: u32 = 0,
     classic_look: bool = false,
@@ -450,6 +452,18 @@ pub const App = struct {
         if (std.mem.eql(u8, look, "windows")) return app.styles.add(.platform, "fluent-windows", @embedFile("themes/fluent-windows.css"));
         if (std.mem.eql(u8, look, "macos")) return app.styles.add(.platform, "aqua-macos", @embedFile("themes/aqua-macos.css"));
         return app.styles.add(.platform, "modern-linux", @embedFile("themes/modern-linux.css"));
+    }
+
+    /// Adds or removes the cursors that a web page has: the hand over a
+    /// control that acts on a click (`ztk::style cursors web|tk`).
+    pub fn setWebCursors(app: *App, on: bool) !void {
+        if (on == (app.web_cursor_sheet != 0)) return;
+        if (on) {
+            app.web_cursor_sheet = try app.styles.add(.platform, "web-cursors", @embedFile("themes/web-cursors.css"));
+        } else {
+            app.styles.remove(app.web_cursor_sheet);
+            app.web_cursor_sheet = 0;
+        }
     }
 
     /// Sets `--system-accent` to the accent of the system, in a sheet of

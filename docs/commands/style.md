@@ -10,6 +10,7 @@ ztk::style load FILE
 ztk::style remove ID
 ztk::style diagnostics ID
 ztk::style theme ?modern|classic?
+ztk::style cursors ?web|tk?
 ztk::style scheme
 ```
 
@@ -22,11 +23,12 @@ ztk::style scheme
 | `remove ID` | subcommand | | Removes the stylesheet `ID`. |
 | `diagnostics ID` | subcommand | | Gives the problems of the parse of stylesheet `ID`. |
 | `theme ?NAME?` | subcommand | `modern` | Sets the look to `modern` or `classic`, the same as `ttk::style theme use default` or `classic`. With no name, gives the current look. |
+| `cursors ?NAME?` | subcommand | `web` in the browser, `tk` elsewhere | Sets the default cursors. `web` shows the hand over a button, a checkbutton, a radiobutton, a menubutton, a menu, and a notebook, as a web page does, and the arrow over one that is disabled. `tk` keeps the arrow there, as Tk does. With no name, gives the current setting. The text cursor over a field and the resize cursor over a sash are the same in both. |
 | `scheme` | subcommand | | Gives the color scheme of the system: `light` or `dark`. |
 
 ## Return value
 
-`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs. `theme` with no name gives `modern` or `classic`. `scheme` gives `light` or `dark`. The other subcommands give an empty string.
+`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs. `theme` with no name gives `modern` or `classic`. `cursors` with no name gives `web` or `tk`. `scheme` gives `light` or `dark`. The other subcommands give an empty string.
 
 ## Errors
 
@@ -37,7 +39,8 @@ ztk::style scheme
 | `cannot read "FILE": ERROR` | The file does not open. |
 | `bad style id "X"` | `remove` or `diagnostics` of a word that is no style id. |
 | `bad theme "X": must be classic or modern` | An unknown theme. |
-| `bad option "X": must be add, diagnostics, load, remove, scheme, or theme` | An unknown subcommand. |
+| `bad cursors "X": must be tk or web` | An unknown setting of `cursors`. |
+| `bad option "X": must be add, cursors, diagnostics, load, remove, scheme, or theme` | An unknown subcommand. |
 
 ## Platforms
 
@@ -50,6 +53,28 @@ ztk::style scheme
 | Web | Yes |
 | iOS, Android | Yes |
 | Headless | Yes |
+
+## Cursors in the browser
+
+In the web build, the cursor is the cursor of the browser: ztk sets the CSS `cursor` of the canvas after each frame, and draws none of its own. The `-cursor` names of Tk give these CSS cursors, and on the native platforms the cursor of the system with the same shape:
+
+| `-cursor` | CSS cursor |
+|---|---|
+| `arrow`, `left_ptr`, `top_left_arrow` | `default` |
+| `hand1`, `hand2`, `pointinghand` | `pointer` |
+| `xterm`, `ibeam` | `text` |
+| `watch`, `spinning` | `wait` |
+| `crosshair`, `cross`, `tcross` | `crosshair` |
+| `fleur`, `size` | `move` |
+| `question_arrow` | `help` |
+| `openhand`, `closedhand` | `grab`, `grabbing` |
+| `no`, `circle`, `notallowed`, `X_cursor` | `not-allowed` |
+| `sb_h_double_arrow`, `size_we`, `left_side`, `right_side`, `resizeleftright` | `ew-resize` |
+| `sb_v_double_arrow`, `size_ns`, `top_side`, `bottom_side`, `double_arrow`, `resizeupdown` | `ns-resize` |
+| `size_nw_se`, `top_left_corner`, `bottom_right_corner` | `nwse-resize` |
+| `size_ne_sw`, `top_right_corner`, `bottom_left_corner` | `nesw-resize` |
+
+A stylesheet can also set the CSS property `cursor` of a class. With `ztk::style cursors web`, the default in the browser, a button and the other controls of the table above show the hand.
 
 ## Example
 
