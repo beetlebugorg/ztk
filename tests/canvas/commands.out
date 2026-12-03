@@ -1,0 +1,88 @@
+sub-bad: error: bad option "frob": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview
+create-bad: error: unknown or ambiguous item type "blob"
+create-few: error: wrong # coordinates: expected at least 4, got 2
+create-odd: error: wrong # coordinates: expected an even number, got 5
+type: rectangle oval line polygon text {}
+coords-get: 0.0 0.0 100.0 50.0 120.0 60.0
+coords-set: 12.0 12.5 52.0 42.0
+coords-list: 10.0 10.0 50.0 40.0
+coords-bad: error: wrong # coordinates: expected 0 or 4, got 3
+bbox-rect: 9 9 51 41
+bbox-oval: 59 9 91 41
+bbox-line: -2 -2 122 62
+bbox-two: 9 9 91 41
+bbox-none: 
+find-all: 3 4 5 6 7
+find-withtag: 3 4
+find-above: 4
+find-below: 3
+find-closest: 5
+find-closest-halo: 5
+find-enclosed: 3 4
+find-overlapping: 3 4 5
+find-bad: error: bad search command "nearest": must be above, all, below, closest, enclosed, overlapping, or withtag
+expr-and: 4
+expr-or: 3 6
+expr-not: 5 6 7
+expr-xor: 3
+expr-paren: 3 4 6
+expr-bad: error: missing tag in tag search expression
+addtag-withtag: 3 4
+addtag-above: 4
+addtag-all: 5
+addtag-enclosed: 3
+gettags: box a both every in
+dtag: box a every in
+dtag-all: 
+raise: 4 5 6 7 3
+lower: 3 4 5 6 7
+raise-above: 4 3 5 6 7
+lower-below: 4 3 7 5 6
+move: 15.0 5.0 55.0 35.0
+moveto: 101.0 71.0 141.0 101.0
+moveto-empty: 101.0 11.0 141.0 41.0
+scale: 60.0 10.0 120.0 25.0
+index-end: 6
+index-num: 2
+index-text-end: 5
+index-text-num: 2
+index-bad: error: bad index "foo"
+index-at-line: 0 2 4
+index-at-poly: 2
+insert-line: 0.0 0.0 10.0 20.0 100.0 50.0 120.0 60.0
+dchars-line: 0.0 0.0 100.0 50.0 120.0 60.0
+insert-text: heXYllo
+dchars-text: hYllo
+rchars-text: ABllo
+rchars-line: 5.0 5.0 100.0 50.0 120.0 60.0
+icursor: 2
+focus-get: 
+focus-set: 7
+focus-clear: 
+select-item: 
+select-from-to: 7 1 3
+select-adjust: 0 3
+select-clear: 
+itemcget: box a in
+itemcget-bad: error: unknown option "-bogus"
+itemconfigure-one: -width {} {} 1.0 1.0
+itemconfigure-set: 3.0 red
+itemconfigure-bad: error: unknown color name "nocolor"
+state-hidden: 5
+state-bad: error: bad state value "gone": must be normal, hidden, or disabled
+canvasx: 10.0 15.0 8.0
+xview: 0.0 0.5
+yview: 0.0 0.3333333333333333
+xview-moveto: 0.25 0.75
+yview-scroll: 0.03333333333333333 0.36666666666666664
+xview-scroll-pages: 0.5 1.0
+canvasx-scrolled: 200.0
+xview-bad: error: bad argument "lines": must be units or pages
+bind-list: <Button-1>
+bind-get: puts hi
+bind-tag: 
+imove: 1.0 2.0 100.0 50.0 120.0 60.0
+delete: 4 3 7 5
+delete-tag: 4 3 7
+cget: 0 0 400 300
+configure-one: -confine confine Confine 1 1

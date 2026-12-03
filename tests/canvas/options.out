@@ -1,0 +1,189 @@
+canvas -background background Background
+canvas -bd borderWidth
+canvas -bg background
+canvas -borderwidth borderWidth BorderWidth
+canvas -closeenough closeEnough CloseEnough
+canvas -confine confine Confine
+canvas -cursor cursor Cursor
+canvas -height height Height
+canvas -highlightbackground highlightBackground HighlightBackground
+canvas -highlightcolor highlightColor HighlightColor
+canvas -highlightthickness highlightThickness HighlightThickness
+canvas -insertbackground insertBackground Foreground
+canvas -insertborderwidth insertBorderWidth BorderWidth
+canvas -insertofftime insertOffTime OffTime
+canvas -insertontime insertOnTime OnTime
+canvas -insertwidth insertWidth InsertWidth
+canvas -offset offset Offset
+canvas -relief relief Relief
+canvas -scrollregion scrollRegion ScrollRegion
+canvas -selectbackground selectBackground Foreground
+canvas -selectborderwidth selectBorderWidth BorderWidth
+canvas -selectforeground selectForeground Background
+canvas -state state State
+canvas -takefocus takeFocus TakeFocus
+canvas -width width Width
+canvas -xscrollcommand xScrollCommand ScrollCommand
+canvas -xscrollincrement xScrollIncrement ScrollIncrement
+canvas -yscrollcommand yScrollCommand ScrollCommand
+canvas -yscrollincrement yScrollIncrement ScrollIncrement
+arc -activedash {} {} {}
+arc -activefill {} {} {}
+arc -activeoutline {} {} {}
+arc -activeoutlinestipple {} {} {}
+arc -activestipple {} {} {}
+arc -activewidth {} {} 0.0
+arc -dash {} {} {}
+arc -dashoffset {} {} 0
+arc -disableddash {} {} {}
+arc -disabledfill {} {} {}
+arc -disabledoutline {} {} {}
+arc -disabledoutlinestipple {} {} {}
+arc -disabledstipple {} {} {}
+arc -disabledwidth {} {} 0.0
+arc -extent {} {} 90
+arc -fill {} {} {}
+arc -offset {} {} 0,0
+arc -outline {} {} black
+arc -outlineoffset {} {} 0,0
+arc -outlinestipple {} {} {}
+arc -start {} {} 0
+arc -state {} {} {}
+arc -stipple {} {} {}
+arc -style {} {} {}
+arc -tags {} {} {}
+arc -width {} {} 1.0
+bitmap -activebackground {} {} {}
+bitmap -activebitmap {} {} {}
+bitmap -activeforeground {} {} {}
+bitmap -anchor {} {} center
+bitmap -background {} {} {}
+bitmap -bitmap {} {} {}
+bitmap -disabledbackground {} {} {}
+bitmap -disabledbitmap {} {} {}
+bitmap -disabledforeground {} {} {}
+bitmap -foreground {} {} black
+bitmap -state {} {} {}
+bitmap -tags {} {} {}
+image -activeimage {} {} {}
+image -anchor {} {} center
+image -disabledimage {} {} {}
+image -image {} {} {}
+image -state {} {} {}
+image -tags {} {} {}
+line -activedash {} {} {}
+line -activefill {} {} {}
+line -activestipple {} {} {}
+line -activewidth {} {} 0.0
+line -arrow {} {} none
+line -arrowshape {} {} {8 10 3}
+line -capstyle {} {} butt
+line -fill {} {} black
+line -dash {} {} {}
+line -dashoffset {} {} 0
+line -disableddash {} {} {}
+line -disabledfill {} {} {}
+line -disabledstipple {} {} {}
+line -disabledwidth {} {} 0.0
+line -joinstyle {} {} round
+line -offset {} {} 0,0
+line -smooth {} {} 0
+line -splinesteps {} {} 12
+line -state {} {} {}
+line -stipple {} {} {}
+line -tags {} {} {}
+line -width {} {} 1.0
+oval -activedash {} {} {}
+oval -activefill {} {} {}
+oval -activeoutline {} {} {}
+oval -activeoutlinestipple {} {} {}
+oval -activestipple {} {} {}
+oval -activewidth {} {} 0.0
+oval -dash {} {} {}
+oval -dashoffset {} {} 0
+oval -disableddash {} {} {}
+oval -disabledfill {} {} {}
+oval -disabledoutline {} {} {}
+oval -disabledoutlinestipple {} {} {}
+oval -disabledstipple {} {} {}
+oval -disabledwidth {} {} 0.0
+oval -fill {} {} {}
+oval -offset {} {} 0,0
+oval -outline {} {} black
+oval -outlineoffset {} {} 0,0
+oval -outlinestipple {} {} {}
+oval -state {} {} {}
+oval -stipple {} {} {}
+oval -tags {} {} {}
+oval -width {} {} 1.0
+polygon -activedash {} {} {}
+polygon -activefill {} {} {}
+polygon -activeoutline {} {} {}
+polygon -activeoutlinestipple {} {} {}
+polygon -activestipple {} {} {}
+polygon -activewidth {} {} 0.0
+polygon -dash {} {} {}
+polygon -dashoffset {} {} 0
+polygon -disableddash {} {} {}
+polygon -disabledfill {} {} {}
+polygon -disabledoutline {} {} {}
+polygon -disabledoutlinestipple {} {} {}
+polygon -disabledstipple {} {} {}
+polygon -disabledwidth {} {} 0.0
+polygon -fill {} {} black
+polygon -joinstyle {} {} round
+polygon -offset {} {} 0,0
+polygon -outline {} {} {}
+polygon -outlineoffset {} {} 0,0
+polygon -outlinestipple {} {} {}
+polygon -smooth {} {} 0
+polygon -splinesteps {} {} 12
+polygon -state {} {} {}
+polygon -stipple {} {} {}
+polygon -tags {} {} {}
+polygon -width {} {} 1.0
+rectangle -activedash {} {} {}
+rectangle -activefill {} {} {}
+rectangle -activeoutline {} {} {}
+rectangle -activeoutlinestipple {} {} {}
+rectangle -activestipple {} {} {}
+rectangle -activewidth {} {} 0.0
+rectangle -dash {} {} {}
+rectangle -dashoffset {} {} 0
+rectangle -disableddash {} {} {}
+rectangle -disabledfill {} {} {}
+rectangle -disabledoutline {} {} {}
+rectangle -disabledoutlinestipple {} {} {}
+rectangle -disabledstipple {} {} {}
+rectangle -disabledwidth {} {} 0.0
+rectangle -fill {} {} {}
+rectangle -offset {} {} 0,0
+rectangle -outline {} {} black
+rectangle -outlineoffset {} {} 0,0
+rectangle -outlinestipple {} {} {}
+rectangle -state {} {} {}
+rectangle -stipple {} {} {}
+rectangle -tags {} {} {}
+rectangle -width {} {} 1.0
+text -activefill {} {} {}
+text -activestipple {} {} {}
+text -anchor {} {} center
+text -angle {} {} 0.0
+text -disabledfill {} {} {}
+text -disabledstipple {} {} {}
+text -fill {} {} black
+text -font {} {} TkDefaultFont
+text -justify {} {} left
+text -offset {} {} 0,0
+text -state {} {} {}
+text -stipple {} {} {}
+text -tags {} {} {}
+text -text {} {} {}
+text -underline {} {} -1
+text -width {} {} 0
+window -anchor {} {} center
+window -height {} {} 0
+window -state {} {} {}
+window -tags {} {} {}
+window -width {} {} 0
+window -window {} {} {}

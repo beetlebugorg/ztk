@@ -1,0 +1,51 @@
+arc -start 45: 45.0
+arc -start 400: 40.0
+arc -start -30: 330.0
+arc -extent 30: 30.0
+arc -extent 360: 0.0
+arc -extent -400: -40.0
+arc -extent 720: 0.0
+arc -extent 359.5: 359.5
+arc -width 3: 3.0
+arc -activewidth 2: 2.0
+arc -disabledwidth 4: 4.0
+arc -width 0: 0.0
+arc -dashoffset 2: 2
+line -smooth 0: 0
+line -smooth 1: true
+line -smooth yes: true
+line -smooth no: 0
+line -smooth bezier: true
+line -smooth raw: raw
+line -splinesteps 5: 5
+line -splinesteps 0: 1
+line -splinesteps 200: 100
+line -arrowshape 1 2 3: 1 2 3
+line -width 2.50: 2.5
+line -width -2: error: bad screen distance "-2"
+line -activewidth -1: error: bad screen distance "-1"
+line -activewidth : error: bad screen distance ""
+line -width 1x: error: bad screen distance "1x"
+line -dash 4 2: 4 2
+line -dash .-: .-
+line -dash : 
+line -dash 0 1: error: expected integer in the range 1..255 but got "0"
+line -dash x: error: expected integer in the range 1..255 but got "x"
+line -dash 300 1: error: expected integer in the range 1..255 but got "300"
+line -dashoffset 3: 3
+polygon -splinesteps 0: 1
+polygon -splinesteps 200: 100
+polygon -smooth 1: true
+text -angle 10: 10.0
+text -angle 370: 10.0
+text -angle -30: 330.0
+text -width 30: 30
+text -width -5: -5
+text -underline 2: 2
+window -width 30: 30
+window -width -5: -5
+window -height 5: 5
+rectangle -offset 3,4: 3,4
+rectangle -outlineoffset n: n
+ids: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 29 30 31 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49
+canvasx: 8.0 -8.0 -15.0 12.0

@@ -1,0 +1,105 @@
+# The canvas against the manual of Tk 9.1
+
+ztk#853: the canvas of ztk implements each part of the manual page of
+the canvas of Tk 9.1 (`doc/canvas.n` of tk9.1.0). This page lists each
+part with its state in ztk, and the check of it.
+
+## How a part is checked
+
+- **probe**: a script in `tests/canvas/` prints the result of each case.
+  `tests/canvas-diff.sh` runs it in `ztk --headless` and compares the
+  output with `NAME.out`, the output of Tk 8.6.18 for the same script
+  (`tests/canvas-diff.sh --oracle TCLSH` writes the `.out` files again).
+  CI runs it on Linux.
+- **unit**: a test in `src/tests/canvas.zig`.
+- **none**: no check yet.
+
+A probe has no result that depends on the metrics of a font or on the
+scaling of the screen (`-width 1c`), because these differ between two
+programs on the same machine. Tk on Windows gives `SystemButtonText`
+as the default color of an item, and Tk on X11 gives `black`: the probe
+`options.tcl` maps the first to the second.
+
+Tk 9.1 is the reference of the manual. The probes run against Tk 8.6.18
+for the parts that Tk 8.6 and Tk 9 share. The parts of Tk 9 only
+(marked **9**) need a build of Tk 9.1 as the oracle; until then they
+have no probe.
+
+## Widget options
+
+| Part | ztk | Check |
+|---|---|---|
+| The standard options (`-background` to `-yscrollcommand`) | yes | probe `options` |
+| `-closeenough`, `-confine`, `-height`, `-scrollregion`, `-state`, `-width`, `-xscrollincrement`, `-yscrollincrement` | yes | probe `options` |
+| The form of a synonym in `configure`: `{-bd borderWidth}` | repaired here (it gave `{-bd -borderwidth}`) | probe `options` |
+
+## Subcommands
+
+| Subcommand | ztk | Check |
+|---|---|---|
+| `addtag` (above, all, below, closest, enclosed, overlapping, withtag) | yes | probe `commands` |
+| `bbox` | yes | probe `commands` |
+| `bind` | yes | probe `commands` |
+| `canvasx`, `canvasy` | repaired here: the screen coordinate is a whole pixel, rounded away from zero, and the grid is the same on each side of zero | probe `commands`, `values` |
+| `cget`, `configure` | yes | probe `commands` |
+| `coords` | yes | probe `commands` |
+| `create` | repaired here: a create that fails on its coordinates or options uses an id, as in Tk | probe `values` |
+| `dchars`, `insert`, `rchars`, `index`, `icursor` | yes (text, line, polygon) | probe `commands` |
+| `delete`, `dtag`, `gettags`, `type` | yes | probe `commands` |
+| `find` (the same searches as `addtag`) | yes | probe `commands` |
+| `focus` | yes | probe `commands` |
+| `image` **9** | no | none |
+| `imove` | yes | probe `commands` |
+| `itemcget`, `itemconfigure` | yes | probe `commands`, `values` |
+| `lower`, `raise` | yes | probe `commands` |
+| `move`, `moveto` | yes | probe `commands` |
+| `postscript` | no: an error | none |
+| `rotate` **9** | no | none |
+| `scale` | yes | probe `commands` |
+| `scan` | yes | unit |
+| `select` (adjust, clear, from, item, to) | yes | probe `commands` |
+| `xview`, `yview` | yes | probe `commands` |
+
+## Tags, indices, and coordinates
+
+| Part | ztk | Check |
+|---|---|---|
+| Tag expressions: `&&`, `\|\|`, `^`, `!`, parentheses | yes | probe `commands` |
+| Indices: a number, `end`, `insert`, `sel.first`, `sel.last` | yes | probe `commands` |
+| Index `@x,y` of a line or a polygon: the first nearest point | repaired here (it gave an error) | probe `commands` |
+| Index `@x,y` of a text | yes | none (depends on the font) |
+| Dash patterns (`-dash` as a list or as `.,-_`) | yes | probe `values` |
+| The error of a bad dash list names the bad number | repaired here (it gave the whole list) | probe `values` |
+
+## Item types and their options
+
+The list of options of each type and their defaults are the same as in
+Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
+
+| Item, option | ztk | Check |
+|---|---|---|
+| The default color of an item: `black` | repaired here (it gave `#000000`) | probe `options` |
+| `-width`, `-activewidth`, `-disabledwidth`: a double, and an error for a negative width | repaired here (it gave the text as given, and 0 for a negative width) | probe `values` |
+| arc `-start`, text `-angle`: in [0, 360) | repaired here | probe `values` |
+| arc `-extent`: the turns cut toward zero, so 360 is 0 | repaired here (it kept the value in [-360, 360]) | probe `values` |
+| line `-smooth`: `true`, `raw`, or `0` | repaired here | probe `values` |
+| line, polygon `-splinesteps`: in [1, 100] | repaired here | probe `values` |
+| arc `-height` **9** | no | none |
+| text `-angle`: the drawing | no: the text draws level | none |
+| `-stipple`, `-outlinestipple` and their active and disabled forms | no: accepted, and the item draws with no stipple | none |
+| `-offset`, `-outlineoffset` | no: accepted, with no effect | none |
+| bitmap items: the bitmaps of Tk (`error`, `gray50`, ...) | yes | unit |
+| image, window items | yes | unit |
+
+## Next
+
+1. A build of Tk 9.1 as a second oracle, for the parts marked **9**.
+2. `rotate` and `image` (Tk 9).
+3. Stipples and `-offset`, text `-angle`.
+4. `postscript`.
+
+## The reference
+
+The behavior of the canvas comes from Tk (tcl-lang.org) under its BSD
+license: the manual page of Tk 9.1 and the output of Tk 8.6.18. The
+code of ztk has no code of Tk.
