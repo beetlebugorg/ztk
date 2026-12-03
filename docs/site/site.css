@@ -1118,6 +1118,11 @@ a.path:hover .path-link { text-decoration: underline; }
 .ref-look { margin: 16px 0 20px; }
 .ref-look-row { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
 .ref-look-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+/* A contact sheet (docs/sheets/): the names of a cell can be copied, and
+   a cell of the cursor sheet shows its cursor on hover. */
+.sheet .ref-look-row { margin-bottom: 14px; align-items: flex-start; }
+.sheet-cell code { user-select: all; }
+.sheet-cell small { color: var(--text-3); font-size: 12px; }
 .prose .ref-look-cell img { display: block; max-width: 100%; height: auto; margin: 0; border: 1px solid var(--line); border-radius: 6px; }
 .ref-look-cell code { font-size: 12px; }
 .ref-look figcaption { margin-top: 8px; font-size: 13px; color: var(--text-3); }
