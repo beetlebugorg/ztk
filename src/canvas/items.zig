@@ -77,9 +77,64 @@ pub const Field = enum {
     window,
     win_width,
     win_height,
+    stipple,
+    active_stipple,
+    disabled_stipple,
+    outline_stipple,
+    active_outline_stipple,
+    disabled_outline_stipple,
+    offset,
+    outline_offset,
 };
 
 pub const Opt = struct { name: []const u8, default: []const u8, field: Field };
+
+/// The origin of a stipple (`-offset`): a point of the canvas, a point
+/// of the toplevel (`#x,y`), or a side of the box of the item.
+pub const Offset = struct {
+    /// True for `#x,y`.
+    rel: bool = false,
+    /// The side: n, ne, e, se, s, sw, w, nw, center, or end. Empty for
+    /// a point.
+    side: []const u8 = "",
+    x: i32 = 0,
+    y: i32 = 0,
+};
+
+const offset_sides = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw" };
+
+/// An offset as Tk reads it. Null and a message in `msg` for a bad one.
+pub fn parseOffset(text: []const u8, scaling: f64, buf: []u8, msg: *[]const u8) ?Offset {
+    if (text.len == 0) return .{ .side = "center" };
+    for (offset_sides) |n| if (std.mem.eql(u8, text, n)) return .{ .side = n };
+    if (std.mem.eql(u8, text, "end")) return .{ .side = "end" };
+    if (text[0] == 'c' and std.mem.startsWith(u8, "center", text)) return .{ .side = "center" };
+    var r: Offset = .{};
+    var t = text;
+    if (t[0] == '#') {
+        r.rel = true;
+        t = t[1..];
+    }
+    const comma = std.mem.indexOfScalar(u8, t, ',') orelse {
+        msg.* = std.fmt.bufPrint(buf, "bad offset \"{s}\": expected \"x,y\", \"#x,y\", n, ne, e, se, s, sw, w, nw, or center", .{text}) catch "bad offset";
+        return null;
+    };
+    inline for (.{ t[0..comma], t[comma + 1 ..] }, 0..) |part, i| {
+        const v = parseDist(part, scaling) orelse {
+            msg.* = std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{part}) catch "bad";
+            return null;
+        };
+        const n: i32 = @intFromFloat(std.math.clamp(if (v < 0) v - 0.5 else v + 0.5, -1e9, 1e9));
+        if (i == 0) r.x = n else r.y = n;
+    }
+    return r;
+}
+
+/// The text of an offset, as `itemcget` gives it.
+pub fn offsetText(gpa: std.mem.Allocator, f: Offset) ![]const u8 {
+    if (f.side.len > 0) return try gpa.dupe(u8, f.side);
+    return try std.fmt.allocPrint(gpa, "{s}{d},{d}", .{ if (f.rel) "#" else "", f.x, f.y });
+}
 
 fn o(name: []const u8, default: []const u8, field: Field) Opt {
     return .{ .name = name, .default = default, .field = field };
@@ -87,61 +142,61 @@ fn o(name: []const u8, default: []const u8, field: Field) Opt {
 
 const shape_common = [_]Opt{
     o("-activedash", "", .active_dash),           o("-activefill", "", .active_fill),
-    o("-activeoutline", "", .active_outline),     o("-activeoutlinestipple", "", .ignore),
-    o("-activestipple", "", .ignore),             o("-activewidth", "0.0", .active_width),
+    o("-activeoutline", "", .active_outline),     o("-activeoutlinestipple", "", .active_outline_stipple),
+    o("-activestipple", "", .active_stipple),     o("-activewidth", "0.0", .active_width),
     o("-dash", "", .dash),                        o("-dashoffset", "0", .dash_offset),
     o("-disableddash", "", .disabled_dash),       o("-disabledfill", "", .disabled_fill),
-    o("-disabledoutline", "", .disabled_outline), o("-disabledoutlinestipple", "", .ignore),
-    o("-disabledstipple", "", .ignore),           o("-disabledwidth", "0.0", .disabled_width),
+    o("-disabledoutline", "", .disabled_outline), o("-disabledoutlinestipple", "", .disabled_outline_stipple),
+    o("-disabledstipple", "", .disabled_stipple), o("-disabledwidth", "0.0", .disabled_width),
 };
 
 const rect_opts = shape_common ++ [_]Opt{
-    o("-fill", "", .fill),             o("-offset", "0,0", .ignore),
-    o("-outline", "black", .outline),  o("-outlineoffset", "0,0", .ignore),
-    o("-outlinestipple", "", .ignore), o("-state", "", .state),
-    o("-stipple", "", .ignore),        o("-tags", "", .tags),
+    o("-fill", "", .fill),                      o("-offset", "0,0", .offset),
+    o("-outline", "black", .outline),           o("-outlineoffset", "0,0", .outline_offset),
+    o("-outlinestipple", "", .outline_stipple), o("-state", "", .state),
+    o("-stipple", "", .stipple),                o("-tags", "", .tags),
     o("-width", "1.0", .width),
 };
 
 const arc_opts = shape_common ++ [_]Opt{
-    o("-extent", "90", .extent),         o("-fill", "", .fill),
-    o("-offset", "0,0", .ignore),        o("-outline", "black", .outline),
-    o("-outlineoffset", "0,0", .ignore), o("-outlinestipple", "", .ignore),
-    o("-start", "0", .start),            o("-state", "", .state),
-    o("-stipple", "", .ignore),          o("-style", "", .arc_style),
-    o("-tags", "", .tags),               o("-width", "1.0", .width),
+    o("-extent", "90", .extent),                 o("-fill", "", .fill),
+    o("-offset", "0,0", .offset),                o("-outline", "black", .outline),
+    o("-outlineoffset", "0,0", .outline_offset), o("-outlinestipple", "", .outline_stipple),
+    o("-start", "0", .start),                    o("-state", "", .state),
+    o("-stipple", "", .stipple),                 o("-style", "", .arc_style),
+    o("-tags", "", .tags),                       o("-width", "1.0", .width),
 };
 
 const polygon_opts = shape_common ++ [_]Opt{
-    o("-fill", "black", .fill),          o("-joinstyle", "round", .join),
-    o("-offset", "0,0", .ignore),        o("-outline", "", .outline),
-    o("-outlineoffset", "0,0", .ignore), o("-outlinestipple", "", .ignore),
-    o("-smooth", "0", .smooth),          o("-splinesteps", "12", .spline_steps),
-    o("-state", "", .state),             o("-stipple", "", .ignore),
-    o("-tags", "", .tags),               o("-width", "1.0", .width),
+    o("-fill", "black", .fill),                  o("-joinstyle", "round", .join),
+    o("-offset", "0,0", .offset),                o("-outline", "", .outline),
+    o("-outlineoffset", "0,0", .outline_offset), o("-outlinestipple", "", .outline_stipple),
+    o("-smooth", "0", .smooth),                  o("-splinesteps", "12", .spline_steps),
+    o("-state", "", .state),                     o("-stipple", "", .stipple),
+    o("-tags", "", .tags),                       o("-width", "1.0", .width),
 };
 
 const line_opts = [_]Opt{
-    o("-activedash", "", .active_dash),     o("-activefill", "", .active_fill),
-    o("-activestipple", "", .ignore),       o("-activewidth", "0.0", .active_width),
-    o("-arrow", "none", .arrow),            o("-arrowshape", "8 10 3", .arrow_shape),
-    o("-capstyle", "butt", .cap),           o("-fill", "black", .fill),
-    o("-dash", "", .dash),                  o("-dashoffset", "0", .dash_offset),
-    o("-disableddash", "", .disabled_dash), o("-disabledfill", "", .disabled_fill),
-    o("-disabledstipple", "", .ignore),     o("-disabledwidth", "0.0", .disabled_width),
-    o("-joinstyle", "round", .join),        o("-offset", "0,0", .ignore),
-    o("-smooth", "0", .smooth),             o("-splinesteps", "12", .spline_steps),
-    o("-state", "", .state),                o("-stipple", "", .ignore),
-    o("-tags", "", .tags),                  o("-width", "1.0", .width),
+    o("-activedash", "", .active_dash),           o("-activefill", "", .active_fill),
+    o("-activestipple", "", .active_stipple),     o("-activewidth", "0.0", .active_width),
+    o("-arrow", "none", .arrow),                  o("-arrowshape", "8 10 3", .arrow_shape),
+    o("-capstyle", "butt", .cap),                 o("-fill", "black", .fill),
+    o("-dash", "", .dash),                        o("-dashoffset", "0", .dash_offset),
+    o("-disableddash", "", .disabled_dash),       o("-disabledfill", "", .disabled_fill),
+    o("-disabledstipple", "", .disabled_stipple), o("-disabledwidth", "0.0", .disabled_width),
+    o("-joinstyle", "round", .join),              o("-offset", "0,0", .offset),
+    o("-smooth", "0", .smooth),                   o("-splinesteps", "12", .spline_steps),
+    o("-state", "", .state),                      o("-stipple", "", .stipple),
+    o("-tags", "", .tags),                        o("-width", "1.0", .width),
 };
 
 const text_opts = [_]Opt{
-    o("-activefill", "", .active_fill),     o("-activestipple", "", .ignore),
+    o("-activefill", "", .active_fill),     o("-activestipple", "", .active_stipple),
     o("-anchor", "center", .anchor),        o("-angle", "0.0", .angle),
-    o("-disabledfill", "", .disabled_fill), o("-disabledstipple", "", .ignore),
+    o("-disabledfill", "", .disabled_fill), o("-disabledstipple", "", .disabled_stipple),
     o("-fill", "black", .fill),             o("-font", "TkDefaultFont", .font),
-    o("-justify", "left", .justify),        o("-offset", "0,0", .ignore),
-    o("-state", "", .state),                o("-stipple", "", .ignore),
+    o("-justify", "left", .justify),        o("-offset", "0,0", .offset),
+    o("-state", "", .state),                o("-stipple", "", .stipple),
     o("-tags", "", .tags),                  o("-text", "", .text),
     o("-underline", "-1", .underline),      o("-width", "0", .text_width),
 };
@@ -222,6 +277,16 @@ pub const Attr = struct {
     bitmap: []const u8 = "",
     active_bitmap: []const u8 = "",
     disabled_bitmap: []const u8 = "",
+    /// The names of the bitmaps of the stipples: empty for none.
+    stipple: []const u8 = "",
+    active_stipple: []const u8 = "",
+    disabled_stipple: []const u8 = "",
+    outline_stipple: []const u8 = "",
+    active_outline_stipple: []const u8 = "",
+    disabled_outline_stipple: []const u8 = "",
+    /// The origin of the stipple of the fill and of the outline.
+    offset: Offset = .{},
+    outline_offset: Offset = .{},
     foreground: ?geom.Color = null,
     active_foreground: ?geom.Color = null,
     disabled_foreground: ?geom.Color = null,
@@ -256,6 +321,8 @@ pub fn canonical(gpa: std.mem.Allocator, field: Field, a: *const Attr) !?[]const
         .extent => a.extent,
         .angle => a.angle,
         .spline_steps => return try std.fmt.allocPrint(gpa, "{d}", .{a.spline_steps}),
+        .offset => return try offsetText(gpa, a.offset),
+        .outline_offset => return try offsetText(gpa, a.outline_offset),
         .smooth => return try gpa.dupe(u8, switch (a.smooth) {
             .none => "0",
             .bezier => "true",
@@ -492,6 +559,22 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 .active_image => a.active_image = text,
                 else => a.disabled_image = text,
             }
+        },
+        .stipple, .active_stipple, .disabled_stipple, .outline_stipple, .active_outline_stipple, .disabled_outline_stipple => {
+            if (text.len > 0) if (names.bitmap(names.ctx, text)) |m| return m;
+            switch (field) {
+                .stipple => a.stipple = text,
+                .active_stipple => a.active_stipple = text,
+                .disabled_stipple => a.disabled_stipple = text,
+                .outline_stipple => a.outline_stipple = text,
+                .active_outline_stipple => a.active_outline_stipple = text,
+                else => a.disabled_outline_stipple = text,
+            }
+        },
+        .offset, .outline_offset => {
+            var msg: []const u8 = "bad offset";
+            const f = parseOffset(text, scaling, buf, &msg) orelse return msg;
+            if (field == .offset) a.offset = f else a.outline_offset = f;
         },
         .bitmap, .active_bitmap, .disabled_bitmap => {
             if (text.len > 0) if (names.bitmap(names.ctx, text)) |m| return m;

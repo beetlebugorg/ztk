@@ -28,8 +28,12 @@ foreach {opt v} {-angle 10 -angle 370 -angle -30 -width 30 -width -5 -underline 
 foreach {opt v} {-width 30 -width -5 -height 5} {
     t "window $opt $v" {get window {0 0} $opt $v}
 }
-foreach {opt v} {-offset 3,4 -outlineoffset n} {
+foreach {opt v} {-offset 3,4 -outlineoffset n -offset a,4 -offset 3,b -offset 3 -offset #3,4 -offset end -offset en -offset ne -offset c -offset cen -offset {} -offset 3,4,5 -offset { 3, 4} -offset ww -offset -2.6,1.5 -outlineoffset #-1,0 -stipple gray50 -stipple nope -stipple {} -activestipple gray12 -disabledstipple gray75 -outlinestipple gray25 -activeoutlinestipple questhead -disabledoutlinestipple error} {
     t "rectangle $opt $v" {get rectangle {0 0 9 9} $opt $v}
+}
+foreach {opt v} {-stipple gray50 -stipple bad -offset sw} {
+    t "text $opt $v" {get text {0 0} $opt $v}
+    t "line $opt $v" {get line {0 0 9 9} $opt $v}
 }
 t ids {.c find all}
 t canvasx {list [.c canvasx 7.5] [.c canvasx -7.5] [.c canvasx -13 5] [.c canvasx 12 0]}

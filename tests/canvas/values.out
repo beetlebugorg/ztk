@@ -47,5 +47,34 @@ window -width -5: -5
 window -height 5: 5
 rectangle -offset 3,4: 3,4
 rectangle -outlineoffset n: n
-ids: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 29 30 31 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49
+rectangle -offset a,4: error: bad screen distance "a"
+rectangle -offset 3,b: error: bad screen distance "b"
+rectangle -offset 3: error: bad offset "3": expected "x,y", "#x,y", n, ne, e, se, s, sw, w, nw, or center
+rectangle -offset #3,4: #3,4
+rectangle -offset end: end
+rectangle -offset en: error: bad offset "en": expected "x,y", "#x,y", n, ne, e, se, s, sw, w, nw, or center
+rectangle -offset ne: ne
+rectangle -offset c: center
+rectangle -offset cen: center
+rectangle -offset : center
+rectangle -offset 3,4,5: error: bad screen distance "4,5"
+rectangle -offset  3, 4: 3,4
+rectangle -offset ww: error: bad offset "ww": expected "x,y", "#x,y", n, ne, e, se, s, sw, w, nw, or center
+rectangle -offset -2.6,1.5: -3,2
+rectangle -outlineoffset #-1,0: #-1,0
+rectangle -stipple gray50: gray50
+rectangle -stipple nope: error: bitmap "nope" not defined
+rectangle -stipple : 
+rectangle -activestipple gray12: gray12
+rectangle -disabledstipple gray75: gray75
+rectangle -outlinestipple gray25: gray25
+rectangle -activeoutlinestipple questhead: questhead
+rectangle -disabledoutlinestipple error: error
+text -stipple gray50: gray50
+line -stipple gray50: gray50
+text -stipple bad: error: bitmap "bad" not defined
+line -stipple bad: error: bitmap "bad" not defined
+text -offset sw: sw
+line -offset sw: sw
+ids: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 29 30 31 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 53 54 56 57 58 59 61 63 64 65 67 68 69 70 71 72 73 74 77 78
 canvasx: 8.0 -8.0 -15.0 12.0
