@@ -293,7 +293,7 @@ command canvas {
         noerrors {ztk stores each value with no check. Tk 8.6.16 gives the error `bad offset` for a value of another form.}
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-width 120 -height 60 -borderwidth 2}
+        look {flat raised sunken groove ridge solid} -with {-width 120 -height 60 -borderwidth 4}
         value RELIEF
         type relief
         default flat

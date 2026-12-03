@@ -108,7 +108,7 @@ command ttk::label {
         } {attempt to change read-only option} NONE
     }
     option -compound {
-        look {none text image center top bottom left right} -with {-text Name -image ::ref::icon}
+        look {none text image center top bottom left right} -with {-text Name -image ::ref::icon} -note {`none` shows the image when the widget has one, as `image` does, and as in Tk.}
         value PLACE
         type compound
         default {}
@@ -232,7 +232,7 @@ command ttk::label {
         } 1
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 2 -padding 4}
+        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 4 -padding 4}
         value RELIEF
         type relief
         default {}

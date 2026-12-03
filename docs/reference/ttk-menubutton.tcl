@@ -67,7 +67,7 @@ command ttk::menubutton {
         } {attempt to change read-only option} NONE
     }
     option -compound {
-        look {none text image center top bottom left right} -with {-text File -image ::ref::icon}
+        look {none text image center top bottom left right} -with {-text File -image ::ref::icon} -note {`none` shows the image when the widget has one, as `image` does, and as in Tk.}
         value PLACE
         type compound
         default {}

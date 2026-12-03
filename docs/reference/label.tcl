@@ -370,7 +370,7 @@ command label {
         error {label .py2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 2}
+        look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 4}
         value RELIEF
         type relief
         default flat

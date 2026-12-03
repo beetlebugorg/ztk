@@ -91,8 +91,11 @@ fn fillAndBorder(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f
         return;
     }
     try b.box(r, .{ .fill = style.background, .fill2 = style.background2, .gradient_angle_deg = style.gradient_angle_deg, .radii = rad, .opacity = style.opacity });
-    // The shades come from the border color, as Tk computes them from the color of the 3D border.
-    const base = if (style.border_color.a > 0) style.border_color else style.background;
+    // The shades come from the background, as Tk computes them from the color of the 3D border,
+    // which is the -background of the widget. A border color of the theme is darker than the
+    // background, and its two shades were two dark grays: `raised` and `sunken` looked the same
+    // (ztk#821). With no opaque background, the border color is the base.
+    const base = if (style.background.a == 255) style.background else if (style.border_color.a > 0) style.border_color else style.background;
     const sh = shades(base);
     const t = ceilPx(bw[0]);
     const ri = ceilPx(bw[1]);

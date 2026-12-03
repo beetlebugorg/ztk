@@ -473,7 +473,7 @@ command checkbutton {
         error {checkbutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -relief {
-        look {flat raised sunken groove ridge solid} -with {-text Agree -variable ::ref::off -borderwidth 2} -note {The modern theme draws each relief but `flat` with the same border.}
+        look {flat raised sunken groove ridge solid} -with {-text Agree -variable ::ref::off -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
         value RELIEF
         type relief
         default flat

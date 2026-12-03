@@ -1389,6 +1389,24 @@ class Build:
         head = path.read_bytes()[:24]
         return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 
+    def look_twins(self, pages):
+        """The values of one option, or the states, whose pictures on a
+        reference page have the same pixels, light and dark: a list of
+        (page, labels, note). A row of pictures with twins must say why
+        in its note (`-note` of `look`), or the build fails (ztk#821)."""
+        out = []
+        for p in pages:
+            for fig in re.findall(r'<figure class="ref-look">(.*?)</figure>', p["body"], re.S):
+                cells = re.findall(r'<img src="refdoc-look:([^"]*)-light\.png".*?</picture><code>([^<]*)</code>', fig, re.S)
+                cap = re.search(r"<figcaption>(.*?)</figcaption>", fig, re.S)
+                note = re.sub(r"^Each with <code>.*?</code>\.\s*", "", cap.group(1), flags=re.S).strip() if cap else ""
+                seen = {}
+                for name, label in cells:
+                    key = tuple((self.looks / f"{name}-{scheme}.png").read_bytes() for scheme in ("light", "dark"))
+                    seen.setdefault(key, []).append(html.unescape(label))
+                out.extend((p["page"], labels, note) for labels in seen.values() if len(labels) > 1)
+        return out
+
     def look_links(self, body, page):
         """Each refdoc-look: link of a reference page as the path of its
         picture, and each <img> of a look with its width and height in
@@ -1416,6 +1434,10 @@ class Build:
         pages = self.refdoc_pages()
         self.looks = self.refdoc_looks()
         self.ref_pages = {p["title"]: p["page"] for p in pages}
+        twins = self.look_twins(pages)
+        bad = [f"{page}: {', '.join(labels)}" for page, labels, note in twins if not note]
+        if bad:
+            raise SystemExit("reference pictures with the same pixels and no note that says why:\n" + "\n".join(bad))
         ref_meta = {}
         for p in pages:
             body = re.sub(r'href="refdoc:([^"]*)"', lambda m, at=p["page"]: f'href="{html.escape(self.ref_link(html.unescape(m.group(1)), at))}"', p["body"])
