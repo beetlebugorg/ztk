@@ -30,7 +30,9 @@
 #! -test FILE    Sources FILE after the start (tests/observe-mock.tcl).
 #! -exit-after MS Stops the clock after MS milliseconds, so the script ends.
 
-set here [file dirname [file normalize [info script]]]
+# The folder of this file. The web build has no `file normalize`, and
+# the path of `info script` is enough for `source` (#923).
+set here [file dirname [info script]]
 source [file join $here data.tcl]
 source [file join $here charts.tcl]
 
@@ -52,9 +54,15 @@ wm minsize . 760 560
 # The light set is the first :root block, and the dark set is the :root
 # block in the dark media query.
 proc read_tokens {} {
-    set f [open [file join $::here app.css]]
-    set css [read $f]
-    close $f
+    # The page of the site gives the text of app.css in ::app_css: an app
+    # of the web build has no channels (#923).
+    if {[info exists ::app_css]} {
+        set css $::app_css
+    } else {
+        set f [open [file join $::here app.css]]
+        set css [read $f]
+        close $f
+    }
     set i [string first ":root \{" $css]
     set light [string range $css [string first "\{" $css $i]+1 [string first "\}" $css $i]-1]
     set m [string first "prefers-color-scheme: dark" $css]
