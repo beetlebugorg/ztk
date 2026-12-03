@@ -2,7 +2,8 @@ import tkinter as tk
 from tkinter import ttk
 root = tk.Tk()
 root.title("Hello from tkinter")
-print("tk_version", root.tk.getvar("tk_version"), "ws", root.tk.call("tk", "windowingsystem"))
+# x11 on Linux, aqua on macOS, and win32 on Windows, as in Tk (ztk#867).
+print("tk_version", root.tk.getvar("tk_version"), "ws", root.tk.call("tk", "windowingsystem") in ("x11", "aqua", "win32"))
 v = tk.StringVar(value="start")
 lab = ttk.Label(root, textvariable=v)
 lab.pack(padx=20, pady=10)

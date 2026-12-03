@@ -104,7 +104,13 @@ test "wm: title, geometry, protocol, and state" {
     try t.expectEqualStrings("normal", try h.eval("wm deiconify .; wm state ."));
     try t.expectEqualStrings("1 1", try h.eval("wm minsize ."));
     try t.expectEqualStrings("1 1", try h.eval("wm resizable ."));
-    try t.expectEqualStrings("ztk", try h.eval("tk windowingsystem"));
+    try t.expectEqualStrings(switch (@import("builtin").os.tag) {
+        .windows => "win32",
+        .macos => "aqua",
+        else => "x11",
+    }, try h.eval("tk windowingsystem"));
+    try t.expectEqualStrings("headless", try h.eval("ztk::platform"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::platform\"", try h.evalError("ztk::platform x"));
     try t.expectEqualStrings("unknown or ambiguous subcommand \"bogus\": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem", try h.evalError("tk bogus"));
 }
 

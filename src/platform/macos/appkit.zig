@@ -206,6 +206,7 @@ pub const AppKit = struct {
     }
 
     const vtable: Platform.VTable = .{
+        .name = "macos",
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
         .deinit = vDeinit,

@@ -315,6 +315,7 @@ pub const X11 = struct {
     }
 
     const vtable: Platform.VTable = .{
+        .name = "x11",
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,

@@ -53,6 +53,7 @@ pub fn register(app: *App) !void {
     try it.register("tkdnd::drop_target", @import("dnd.zig").cmdDropTarget);
     try it.register("ztk::dnd", @import("dnd.zig").cmdDnd);
     try it.register("ztk::has", @import("tray.zig").cmdHas);
+    try it.register("ztk::platform", @import("wm.zig").cmdPlatform);
     try it.register("ztk::mac::dockmenu", @import("macapi.zig").cmdDockMenu);
     try it.register("ztk::mac::tabbing", @import("macapi.zig").cmdTabbing);
     try it.register("ztk::win::backdrop", @import("winapi.zig").cmdBackdrop);

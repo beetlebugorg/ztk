@@ -7,6 +7,7 @@ ztk has the commands of Tk, and the commands below. Each one has a page of refer
 These commands exist on each backend. The table Platforms of each page gives the parts that work.
 
 - [`ztk::has`](has.md): gives 1 when the program has a platform feature on this backend, and 0 when it does not.
+- [`ztk::platform`](platform.md): gives the name of the backend, such as `wayland`, `windows`, `macos`, or `web`.
 - [`ztk::limit`](limit.md): runs one script with a lower compute limit, a lower memory limit, or both.
 - [`ztk::clock`](clock.md): reads the clock of the animations, and sets it in the headless backend.
 - [`ztk::game`](game.md): runs the loop of a 2D game at a fixed step, reads its input as actions, and keeps its random numbers, its fit, and its saves.

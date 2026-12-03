@@ -485,6 +485,7 @@ pub const Wayland = struct {
     }
 
     const vtable: Platform.VTable = .{
+        .name = "wayland",
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,

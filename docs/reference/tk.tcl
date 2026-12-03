@@ -18,7 +18,7 @@ command tk {
     difference {A short form of `scaling`, `windowingsystem`, `appdata`, `insets`, or `touchscreen`, such as `tk s`, is an error. A short form of the other subcommands works. Tk 8.6.16 accepts a unique short form of each subcommand.}
     difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP SUBCOMMAND` and `TK LOOKUP WINDOW`.}
     see {{tk scaling} {tk windowingsystem} {tk appname}}
-    example {tk windowingsystem} ztk
+    example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
     error {tk} {wrong # args: should be "tk subcommand ?arg ...?"} {TCL WRONGARGS}
     error {tk print .} {unknown or ambiguous subcommand "print": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} NONE
 
@@ -61,11 +61,13 @@ command tk {
         synopsis {tk windowingsystem}
         summary {Gives the name of the windowing system of the app.}
         description {
-            Gives `ztk` on each platform. A script that tests for `x11`, `win32`, or `aqua` gets none of them. The flag `--windowingsystem NAME` of the `ztk` program sets the name that such a script needs, and libztk, the library for Python's tkinter, gives `x11` on Linux.
+            Gives the value of Tk for the platform of the program: `win32` on Windows, `aqua` on macOS, and `x11` on Linux and BSD, with X11 or with Wayland. Tk has no value for iOS, Android, or the web, and there the result is `x11`, the value that a script of Tk treats as the general case. The flag `--windowingsystem NAME` of the `ztk` program sets another name, such as `x11` on macOS for a script that has only its X11 path.
+
+            A script that runs its `aqua` or `win32` path can use parts of Tk that ztk does not have, such as the themes `aqua` and `vista` of ttk, the colors of the system such as `systemButtonFace`, and the attributes `-modified` and `-toolwindow` of `wm attributes`. `ztk::platform` gives the backend itself, such as `wayland` or `web`.
         }
-        returns {`ztk`, or the name of `--windowingsystem`.}
-        difference {The result is `ztk`. Tk 8.6.16 gives `x11`, `win32`, or `aqua`.}
-        example {tk windowingsystem} ztk
+        returns {`x11`, `win32`, or `aqua`, or the name of `--windowingsystem`.}
+        difference {On iOS, Android, and the web the result is `x11`. Tk 8.6.16 does not run there.}
+        example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
         error {tk windowingsystem x} {wrong # args: should be "tk windowingsystem"} {TCL WRONGARGS}
     }
 

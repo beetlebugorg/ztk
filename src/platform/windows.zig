@@ -213,6 +213,7 @@ pub const Win32 = struct {
     }
 
     const vtable: Platform.VTable = .{
+        .name = "windows",
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
