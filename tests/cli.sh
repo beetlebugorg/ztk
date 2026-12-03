@@ -53,4 +53,7 @@ check "an indeterminate progressbar ends at --exit-after-frames (#142)" "$?" "0"
 printf 'puts stderr E\nputs O\n' >"$work/stderr.tcl"
 check "puts stdout goes to stdout (#750)" "$($cap "$ztk" --headless "$work/stderr.tcl" 2>/dev/null)" "O"
 case "$($cap "$ztk" --headless "$work/stderr.tcl" 2>&1 >/dev/null)" in E*) echo "ok: puts stderr goes to stderr (#750)" ;; *) echo "FAIL: puts stderr is not on stderr"; fail=1 ;; esac
+printf 'set ts {}\nfor {set i 0} {$i < 10} {incr i} {lappend ts [thread::create]}\nputs [llength $ts]\nputs [catch {thread::create} m]\nputs $m\n' >"$work/threads.tcl"
+check "--threads 10: ten threads start, the 11th names the flag (#791)" "$($cap "$ztk" --headless --allow thread --threads 10 "$work/threads.tcl" 2>&1)" "$(printf '10\n1\ntoo many threads at the level interp: the limit is 10 (flag --threads)')"
+check "--threads with no number (#791)" "$($cap "$ztk" --headless --threads x "$work/threads.tcl" 2>&1)" 'ztk: --threads needs a number: "x"'
 exit "$fail"
