@@ -31,7 +31,11 @@ pub const Stats = struct {
     slow: u64 = 0,
     /// From the process start to the end of the first draw.
     first_frame_us: i64 = 0,
-    last_slow_us: i64 = std.math.minInt(i64) / 2,
+    /// The time of the last line about a slow frame, or null before the
+    /// first. A default of all zeros keeps the default Stats out of the
+    /// data of the program: one nonzero field put its 196,800 bytes there
+    /// (ztk#845).
+    last_slow_us: ?i64 = null,
     /// The sum and the count of the rows that a backend wrote.
     rows_sum: u64 = 0,
     rows_frames: u64 = 0,
@@ -61,7 +65,7 @@ pub const Stats = struct {
         s.frames += 1;
         if (s.frame_total > late_us) s.late += 1;
         if (s.frame_total > slow_us) s.slow += 1;
-        if (s.frame_total > slow_us and now_us - s.last_slow_us >= 1_000_000) {
+        if (s.frame_total > slow_us and (s.last_slow_us == null or now_us - s.last_slow_us.? >= 1_000_000)) {
             s.last_slow_us = now_us;
             if (s.slow_out) |w| {
                 w.print("ztk: slow frame {d} us: events {d}, style {d}, layout {d}, paint {d}, render {d}\n", .{
