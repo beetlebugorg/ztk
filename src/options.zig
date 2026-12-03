@@ -428,7 +428,8 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
     const a = it.alloc();
     const sp = w.class.specs[i];
     if (sp.type == .synonym) {
-        return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = sp.target } });
+        const to = if (w.class.synonym_db_name) w.class.specs[try resolve(it, w.class.specs, i)].db_name else sp.target;
+        return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = to } });
     }
     return ztcl.value.newList(a, &.{
         .{ .str = sp.name },
