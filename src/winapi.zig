@@ -32,6 +32,14 @@ const App = @import("app.zig").App;
 const plat = @import("platform/platform.zig");
 const Value = ztcl.Value;
 
+/// The entry NAME of the platform, or null. The web build has no backend
+/// with these entries, so on wasm it is null at compile time and the
+/// build leaves out the code after it (ztk#845).
+fn entry(app: *App, comptime name: []const u8) @TypeOf(@field(app.platform.vtable.*, name)) {
+    if (comptime @import("builtin").cpu.arch.isWasm()) return null;
+    return @field(app.platform.vtable.*, name);
+}
+
 fn unavailable(it: *ztcl.Interp, name: []const u8) ztcl.Error {
     return it.failCode("ZTK WIN UNAVAILABLE", "{s} is only on Windows", .{name});
 }
@@ -40,7 +48,7 @@ pub fn cmdBackdrop(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     const app = App.of(it);
     const usage = "ztk::win::backdrop window ?auto|none|mica|acrylic|tabbed?";
     if (argv.len != 2 and argv.len != 3) return it.wrongArgs(usage);
-    const f = app.platform.vtable.winBackdrop orelse return unavailable(it, "ztk::win::backdrop");
+    const f = entry(app, "winBackdrop") orelse return unavailable(it, "ztk::win::backdrop");
     const path = try it.str(argv[1]);
     const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
@@ -120,7 +128,7 @@ pub fn parseAssoc(it: *ztcl.Interp, words: []const Value) ztcl.Error!struct { as
 
 pub fn cmdFileAssoc(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
-    const f = app.platform.vtable.winFileAssoc orelse return unavailable(it, "ztk::win::fileassoc");
+    const f = entry(app, "winFileAssoc") orelse return unavailable(it, "ztk::win::fileassoc");
     const p = try parseAssoc(it, argv[1..]);
     if (!f(app.platform.ptr, p.assoc, p.remove)) return it.failCode("ZTK WIN FILEASSOC", "the registry refused the file association", .{});
     return Value.empty;
@@ -128,7 +136,7 @@ pub fn cmdFileAssoc(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd)
 
 pub fn cmdJumpList(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
-    const f = app.platform.vtable.winJumpTasks orelse return unavailable(it, "ztk::win::jumplist");
+    const f = entry(app, "winJumpTasks") orelse return unavailable(it, "ztk::win::jumplist");
     const tasks = try parseTasks(it, argv[1..]);
     if (!f(app.platform.ptr, tasks)) return it.failCode("ZTK WIN JUMPLIST", "the shell refused the jump list", .{});
     return Value.empty;
@@ -141,7 +149,7 @@ pub fn cmdJumpList(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
 pub fn cmdThumbBar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("ztk::win::thumbbar window ?button ...?");
-    const f = app.platform.vtable.winThumbBar orelse return unavailable(it, "ztk::win::thumbbar");
+    const f = entry(app, "winThumbBar") orelse return unavailable(it, "ztk::win::thumbbar");
     const path = try it.str(argv[1]);
     const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});

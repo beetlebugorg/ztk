@@ -16,6 +16,14 @@ const plat = @import("platform/platform.zig");
 const menu = @import("widgets/menu.zig");
 const Value = ztcl.Value;
 
+/// The entry NAME of the platform, or null. The web build has no backend
+/// with these entries, so on wasm it is null at compile time and the
+/// build leaves out the code after it (ztk#845).
+fn entry(app: *App, comptime name: []const u8) @TypeOf(@field(app.platform.vtable.*, name)) {
+    if (comptime @import("builtin").cpu.arch.isWasm()) return null;
+    return @field(app.platform.vtable.*, name);
+}
+
 fn unavailable(it: *ztcl.Interp, name: []const u8) ztcl.Error {
     return it.failCode("ZTK MAC UNAVAILABLE", "{s} is only on macOS", .{name});
 }
@@ -23,7 +31,7 @@ fn unavailable(it: *ztcl.Interp, name: []const u8) ztcl.Error {
 pub fn cmdDockMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len > 2) return it.wrongArgs("ztk::mac::dockmenu ?menu?");
-    const f = app.platform.vtable.macDockMenu orelse return unavailable(it, "ztk::mac::dockmenu");
+    const f = entry(app, "macDockMenu") orelse return unavailable(it, "ztk::mac::dockmenu");
     const name = if (argv.len == 2) try it.str(argv[1]) else "";
     if (name.len == 0) {
         f(app.platform.ptr, 0);
@@ -39,7 +47,7 @@ pub fn cmdTabbing(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     const app = App.of(it);
     const usage = "ztk::mac::tabbing window ?-mode automatic|preferred|disallowed? ?-group name?";
     if (argv.len < 2 or argv.len % 2 != 0) return it.wrongArgs(usage);
-    const f = app.platform.vtable.macTabbing orelse return unavailable(it, "ztk::mac::tabbing");
+    const f = entry(app, "macTabbing") orelse return unavailable(it, "ztk::mac::tabbing");
     const path = try it.str(argv[1]);
     const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
