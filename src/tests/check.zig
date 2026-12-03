@@ -13,6 +13,41 @@ fn center(h: *Harness, path: []const u8) [2]f32 {
     return .{ @floatFromInt(w.geom.x + 8), @floatFromInt(w.geom.y + @divTrunc(w.geom.h, 2)) };
 }
 
+/// Defines a Tcl helper that counts the pixels of one color in a
+/// snapshot of a widget. It gives the count and the leftmost column.
+fn installColorCounter(h: *Harness) !void {
+    _ = try h.eval(
+        \\proc ::countColor {path rgb} {
+        \\    image create photo shot -data [ztk::snapshot $path]
+        \\    set n 0
+        \\    set left [image width shot]
+        \\    for {set x 0} {$x < [image width shot]} {incr x} {
+        \\        for {set y 0} {$y < [image height shot]} {incr y} {
+        \\            if {[shot get $x $y] eq $rgb} {
+        \\                incr n
+        \\                if {$x < $left} {set left $x}
+        \\            }
+        \\        }
+        \\    }
+        \\    image delete shot
+        \\    if {$n == 0} {set left -1}
+        \\    list $n $left
+        \\}
+    );
+}
+
+/// The count of the pixels of `rgb` in a snapshot of `path`, and the
+/// leftmost column of that color, or -1 when there is none.
+fn colorStat(h: *Harness, path: []const u8, rgb: []const u8) ![2]i64 {
+    var buf: [128]u8 = undefined;
+    const call = try std.fmt.bufPrint(&buf, "::countColor {s} [list {s}]", .{ path, rgb });
+    const res = try h.eval(call);
+    var it = std.mem.splitScalar(u8, res, ' ');
+    const n = try std.fmt.parseInt(i64, it.next() orelse return error.BadResult, 10);
+    const left = try std.fmt.parseInt(i64, it.next() orelse return error.BadResult, 10);
+    return .{ n, left };
+}
+
 test "check: options, defaults, and the messages of wish" {
     var h: Harness = undefined;
     try h.init();
@@ -150,4 +185,59 @@ test "check: the indicator moves with the transition of the part" {
     h.head.advance(500);
     try h.update();
     try t.expectEqual(done, h.head.frames_requested);
+}
+
+test "check: -image draws next to the indicator" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try installColorCounter(&h);
+    _ = try h.eval("image create photo g -width 16 -height 16; g put #00ff00 -to 0 0 16 16");
+    var buf: [128]u8 = undefined;
+    for ([_][]const u8{ "checkbutton", "radiobutton", "ttk::checkbutton", "ttk::radiobutton" }) |c| {
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} .w -text Agree -image g -compound left; pack .w; update", .{c}));
+        const left = try colorStat(&h, ".w", "0 255 0");
+        try t.expect(left[0] >= 200);
+        const reqh = try std.fmt.parseInt(i64, try h.eval("winfo reqheight .w"), 10);
+        try t.expect(left[1] > @divTrunc(reqh, 2));
+        const wide = try std.fmt.parseInt(i64, try h.eval("winfo reqwidth .w"), 10);
+        _ = try h.eval(".w configure -compound none; update");
+        const none = try colorStat(&h, ".w", "0 255 0");
+        try t.expect(none[0] >= 200);
+        const narrow = try std.fmt.parseInt(i64, try h.eval("winfo reqwidth .w"), 10);
+        try t.expect(narrow <= wide - 20);
+        _ = try h.eval("destroy .w");
+    }
+}
+
+test "check: -selectimage and -tristateimage replace -image" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try installColorCounter(&h);
+    _ = try h.eval(
+        \\image create photo r -width 16 -height 16; r put #ff0000 -to 0 0 16 16
+        \\image create photo b -width 16 -height 16; b put #0000ff -to 0 0 16 16
+        \\image create photo g -width 16 -height 16; g put #00ff00 -to 0 0 16 16
+        \\checkbutton .w -text A -image g -selectimage r -tristateimage b -tristatevalue t -variable v -compound left
+        \\pack .w; update
+    );
+    try t.expect((try colorStat(&h, ".w", "0 255 0"))[0] >= 200);
+    try t.expectEqual(@as(i64, 0), (try colorStat(&h, ".w", "255 0 0"))[0]);
+    _ = try h.eval(".w select; update");
+    try t.expect((try colorStat(&h, ".w", "255 0 0"))[0] >= 200);
+    try t.expectEqual(@as(i64, 0), (try colorStat(&h, ".w", "0 255 0"))[0]);
+    _ = try h.eval("set v t; update");
+    try t.expect((try colorStat(&h, ".w", "0 0 255"))[0] >= 200);
+    _ = try h.eval(".w deselect; update");
+    try t.expect((try colorStat(&h, ".w", "0 255 0"))[0] >= 200);
+    _ = try h.eval(
+        \\radiobutton .w2 -value 1 -variable rv -image g -selectimage r -compound left
+        \\pack .w2; update
+    );
+    try t.expect((try colorStat(&h, ".w2", "0 255 0"))[0] >= 200);
+    try t.expectEqual(@as(i64, 0), (try colorStat(&h, ".w2", "255 0 0"))[0]);
+    _ = try h.eval(".w2 select; update");
+    try t.expect((try colorStat(&h, ".w2", "255 0 0"))[0] >= 200);
+    try t.expectEqual(@as(i64, 0), (try colorStat(&h, ".w2", "0 255 0"))[0]);
 }

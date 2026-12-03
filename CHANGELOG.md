@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixes:** the checkbutton and radiobutton draw `-image` next to the indicator, and the classic widgets show `-selectimage` and `-tristateimage` in their states.
 - **Fixes:** `ztk --headless --screenshot FILE` writes the last frame also when the script calls `exit`.
 ## v1.0.0-beta.9 (2026-12-04)
 

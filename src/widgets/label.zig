@@ -216,13 +216,19 @@ pub fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     }
 }
 
-/// The photo of `-image`, for a class that has the option.
-fn photoOf(w: *const Widget) ?*const image_mod.Photo {
-    const slot = options.maybe(w, "-image") orelse return null;
+/// The photo of the option `name`, for a class that has the option.
+/// The first word is the name of the image, as in an image list of `ttk`.
+pub fn photoNamed(w: *const Widget, comptime name: []const u8) ?*const image_mod.Photo {
+    const slot = options.maybe(w, name) orelse return null;
     if (!slot.set or slot.text.len == 0) return null;
     const first = std.mem.trim(u8, slot.text, " ");
     const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
     return w.app.images.find(first[0..end]);
+}
+
+/// The photo of `-image`.
+fn photoOf(w: *const Widget) ?*const image_mod.Photo {
+    return photoNamed(w, "-image");
 }
 
 const Compound = enum { none, text, image, center, top, bottom, left, right };
@@ -236,7 +242,7 @@ fn compoundOf(w: *const Widget) Compound {
 const image_gap = 4;
 
 /// The size of the image and the text together, and the size of each one.
-fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Size, img: geom.Size, txt: geom.Size, show_text: bool, show_image: bool } {
+pub fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Size, img: geom.Size, txt: geom.Size, show_text: bool, show_image: bool } {
     const app = w.app;
     const shown_text = wrapped(w, st);
     defer if (shown_text.owned) app.gpa.free(shown_text.text);
@@ -280,12 +286,16 @@ pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
     const ju = options.get(w, "-justify").value;
     const anchor: options.Anchor = if (an == .anchor) an.anchor else .center;
     const justify: options.Justify = if (ju == .justify) ju.justify else .center;
-    const rect = paint.contentRect(w, st);
+    try paintContent(w, b, paint.contentRect(w, st), st, anchor, justify, photoOf(w));
+}
+
+/// Draws the image and the text of a label in `rect`. The block of the
+/// image and the text goes to `anchor`, and each part has its place in it.
+pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const style_mod.Style, anchor: options.Anchor, justify: options.Justify, photo: ?*const image_mod.Photo) !void {
     const cs = contentSize(w, st);
     const shown_text = wrapped(w, st);
     defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
     if (!cs.show_image) return paint.label(w, b, rect, shown_text.text, st, anchor, justify);
-    // The block of the image and the text goes to the anchor, and each part has its place in it.
     const blk = anchored(rect, cs.all, anchor);
     const c = compoundOf(w);
     var img_at: geom.Rect = .{ .x = blk.x + @divTrunc(blk.w - cs.img.w, 2), .y = blk.y + @divTrunc(blk.h - cs.img.h, 2), .w = cs.img.w, .h = cs.img.h };
@@ -309,7 +319,7 @@ pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
         },
         else => {},
     }
-    if (photoOf(w)) |ph| try drawPhoto(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity);
+    if (photo) |ph| try drawPhoto(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity);
     if (cs.show_text) try paint.label(w, b, txt_at, shown_text.text, st, .center, justify);
 }
 

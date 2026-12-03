@@ -19,7 +19,7 @@ command radiobutton {
     returns {PATHNAME.}
     difference {An error of a wrong count of arguments of `deselect` has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS`.}
     difference {`-image`, `-selectimage`, and `-tristateimage` accept the name of an image that does not exist. Tk 8.6.16 gives the error `image "NAME" doesn't exist`.}
-    difference {`-highlightbackground`, `-highlightcolor`, `-offrelief`, `-overrelief`, `-selectcolor`, `-selectimage`, and `-tristateimage` are stored with no effect. The theme gives the look of the indicator.}
+    difference {`-highlightbackground`, `-highlightcolor`, `-offrelief`, `-overrelief`, and `-selectcolor` are stored with no effect. The theme gives the look of the indicator.}
     difference {`flash` gives an empty result and shows no change in ztk.}
     difference {The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. In Tk 8.6.16 the defaults are 1.}
     difference {`-wraplength` does not wrap the text yet: the text shows on one line, cut at both sides (ztk#744).}
@@ -30,7 +30,6 @@ command radiobutton {
     binding <Key-space> {Sets the variable to the `-value` of the button and runs the `-command` script, as `invoke` does.}
     binding <Key-Return> {The same as the space key.}
     event <<Invoke>> {The same as the space key. `event generate .r <<Invoke>>` sends it.}
-    difference {The button draws no `-image`, `-selectimage`, or `-tristateimage` yet: it keeps room for the image (ztk#741).}
     difference {A press of button 1 changes the value. In Tk 8.6.16 the release changes it, and a release away from the button changes no value.}
     example {
         radiobutton .small -text Small -variable size -value small
@@ -479,7 +478,7 @@ command radiobutton {
         dbclass SelectImage
         summary {The image to show while the radiobutton is selected.}
         description {
-            In Tk, a radiobutton with an `-image` shows this image in place of `-image` while it is selected. ztk stores the value with no effect.
+            In Tk, a radiobutton with an `-image` shows this image in place of `-image` while it is selected.
         }
         example {
             radiobutton .selectimage -selectimage pic
@@ -562,7 +561,7 @@ command radiobutton {
         dbclass TristateImage
         summary {The image to show in the tristate.}
         description {
-            With an `-image`, Tk shows this image while the variable has the value of `-tristatevalue`. ztk stores the value with no effect.
+            With an `-image`, Tk shows this image while the variable has the value of `-tristatevalue`.
         }
         example {
             radiobutton .tristateimage -tristateimage pic
