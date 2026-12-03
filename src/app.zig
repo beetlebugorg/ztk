@@ -1292,6 +1292,9 @@ pub const App = struct {
     pub fn flushRender(app: *App) void {
         if (app.render_ready) app.render.flush();
         for (app.tops.items) |t| if (app.topOf(t)) |d| d.render.flush();
+        const ps = &app.menu_pops;
+        for (ps.live[0..ps.n]) |*p| p.render.flush();
+        for (ps.ghosts[0..ps.ng]) |*p| p.render.flush();
     }
 
     /// As `flushRender`, and stops the draws of the held frames of the
@@ -1299,6 +1302,11 @@ pub const App = struct {
     pub fn stopRenders(app: *App) void {
         if (app.render_ready) app.render.stopHeld();
         for (app.tops.items) |t| if (app.topOf(t)) |d| d.render.stopHeld();
+        // The popups of the menus draw on threads of their own, and the
+        // screenshot puts their images over the window.
+        const ps = &app.menu_pops;
+        for (ps.live[0..ps.n]) |*p| p.render.stopHeld();
+        for (ps.ghosts[0..ps.ng]) |*p| p.render.stopHeld();
     }
 
     /// The scene of the last frame that was drawn. In threaded mode, call it after `update`.
