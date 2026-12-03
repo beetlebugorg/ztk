@@ -529,6 +529,8 @@ jobs:
         run: node tools/web-bench.mjs --frames 20 zig-out/web/ztk.wasm
       - name: The fonts of the web build, which the page gives
         run: node tests/web-fonts.mjs zig-out/web/ztk.wasm
+      - name: A font fetch that fails in the network is tried again
+        run: node tests/web-font-fetch.mjs
 
   famous-apps:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real

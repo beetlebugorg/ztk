@@ -66,6 +66,11 @@ extern "env" fn ztk_image_pixels(out: ?[*]u8) void;
 /// browser, so `image create photo` gives its image at once, as in the
 /// native build. In an export that cannot suspend, there is no decoder.
 fn browserDecode(a: std.mem.Allocator, bytes: []const u8, max: u64) error{ OutOfMemory, BadImage, TooLarge, Unsupported }!@import("render/renderer.zig").Image {
+    // An image of the bundle that the page decoded before the start.
+    if (preparedImage(bytes)) |img| {
+        if (@as(u64, img.width) * img.height > max) return error.TooLarge;
+        return .{ .width = img.width, .height = img.height, .pixels = try a.dupe(u8, img.pixels) };
+    }
     if (!can_suspend) return error.Unsupported;
     var size: [2]u32 = .{ 0, 0 };
     // The exports that the page calls in the time of the suspension cannot suspend.
@@ -795,6 +800,9 @@ export fn ztk_bundle_mount() i32 {
     // tests of a file of the app.
     if (it.findCommand("source") == null) it.register("source", cmdBundleSource) catch return 1;
     if (it.findCommand("file") == null) it.register("file", cmdBundleFile) catch return 1;
+    // `image create photo -file` reads the file with this helper, which
+    // uses `open` in a build with channels.
+    if (it.findCommand("open") == null) it.register("ztk::priv::readbinary", cmdBundleReadBinary) catch return 1;
     bundle_mounted = true;
     result_buf.appendSlice(gpa, m.main) catch return 1;
     return 0;
@@ -802,6 +810,95 @@ export fn ztk_bundle_mount() i32 {
 
 var bundle_mounted = false;
 const app_dir = "//zipfs:/app/";
+
+// ---- The images of the bundle (ztk#851) ----
+//
+// A browser decodes an image only in an asynchronous call. The load of a
+// bundle is asynchronous already, so the page decodes the images of the
+// app there, before the script starts: `ztk_bundle_images` lists the
+// files of the bundle that begin as a JPEG, a WebP, an AVIF, or a HEIF
+// image, and the page gives the pixels of each with `ztk_image_put`.
+// `browserDecode` then finds them by the hash of the bytes, in each
+// call and in each browser, with JSPI or not. The pixels of all the
+// images together stay under `prepared_cap`; an image past it goes
+// through the decode of JSPI at its use.
+
+/// The most bytes of RGBA pixels of the images that the page decodes
+/// before the start: 64 MiB, 16 million pixels.
+const prepared_cap = 64 << 20;
+
+const Prepared = struct { hash: u64, len: usize, width: u32, height: u32, pixels: []u8 };
+var prepared: std.ArrayListUnmanaged(Prepared) = .empty;
+var prepared_bytes: usize = 0;
+/// The image files of the bundle, which the page reads with
+/// `ztk_bundle_image_ptr` and `ztk_bundle_image_len`.
+var bundle_images: std.ArrayListUnmanaged([]const u8) = .empty;
+
+fn isBrowserImage(b: []const u8) bool {
+    const f = @import("imagefile.zig");
+    return f.isJpeg(b) or f.isWebp(b) or f.isAvif(b) or @import("base/codecs/heif.zig").isHeif(b);
+}
+
+fn preparedImage(bytes: []const u8) ?*const Prepared {
+    if (prepared.items.len == 0) return null;
+    const h = std.hash.Wyhash.hash(0, bytes);
+    for (prepared.items) |*p| if (p.hash == h and p.len == bytes.len) return p;
+    return null;
+}
+
+/// After `ztk_bundle_mount`: lists the image files of the app, and gives
+/// their count.
+export fn ztk_bundle_images() u32 {
+    if (!bundle_mounted) return 0;
+    const z = &it.vfs.mounts.items[it.vfs.mounts.items.len - 1].z;
+    for (z.entries) |*e| {
+        if (e.dir or e.size == 0 or e.size > prepared_cap) continue;
+        // A stored file is a part of the archive, and a deflated one is
+        // new memory: the arena frees only the second, and the list keeps
+        // a copy.
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const data = z.extract(arena.allocator(), e) catch continue;
+        if (!isBrowserImage(data)) continue;
+        const copy = gpa.dupe(u8, data) catch break;
+        bundle_images.append(gpa, copy) catch {
+            gpa.free(copy);
+            break;
+        };
+    }
+    return @intCast(bundle_images.items.len);
+}
+
+export fn ztk_bundle_image_ptr(i: u32) [*]const u8 {
+    return bundle_images.items[i].ptr;
+}
+
+export fn ztk_bundle_image_len(i: u32) usize {
+    return bundle_images.items[i].len;
+}
+
+/// Memory for the pixels of the image file `i` of the bundle, `w` by `h`,
+/// which the page fills with RGBA. Null past the limits: the image then
+/// goes through the decode at its use.
+export fn ztk_image_put(i: u32, w: u32, h: u32) ?[*]u8 {
+    if (i >= bundle_images.items.len or w == 0 or h == 0) return null;
+    const px = @as(u64, w) * h;
+    if (px > @import("imagefile.zig").max_pixels or prepared_bytes + px * 4 > prepared_cap) return null;
+    const bytes = bundle_images.items[i];
+    const pixels = gpa.alloc(u8, @intCast(px * 4)) catch return null;
+    prepared.append(gpa, .{ .hash = std.hash.Wyhash.hash(0, bytes), .len = bytes.len, .width = w, .height = h, .pixels = pixels }) catch {
+        gpa.free(pixels);
+        return null;
+    };
+    prepared_bytes += pixels.len;
+    return pixels.ptr;
+}
+
+/// The page has decoded the images of the bundle: frees the list of files.
+export fn ztk_bundle_images_done() void {
+    for (bundle_images.items) |b| gpa.free(b);
+    bundle_images.clearAndFree(gpa);
+}
 
 /// The bytes of the file `name` of the app: a path of the mount, or a
 /// name relative to the folder of the app.
@@ -814,6 +911,17 @@ fn bundleRead(name: []const u8) ztcl.Error![]const u8 {
 
 /// `source ?-encoding NAME? PATH` for the app of a bundle: the files of
 /// the app only. `info script` gives the path while the file runs.
+/// `::ztk::priv::readbinary PATH` for the app of a bundle: the bytes of a
+/// file of the app as a binary string, one character for each byte.
+fn cmdBundleReadBinary(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return i.wrongArgs("::ztk::priv::readbinary path");
+    const bytes = try bundleRead(try i.str(argv[1]));
+    const out = try i.alloc().alloc(u8, bytes.len * 2);
+    var n: usize = 0;
+    for (bytes) |b| n += std.unicode.utf8Encode(b, out[n..]) catch unreachable;
+    return .{ .str = out[0..n] };
+}
+
 fn cmdBundleSource(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     const usage = "source ?-encoding name? fileName";
     const name = switch (argv.len) {

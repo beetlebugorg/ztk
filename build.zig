@@ -584,7 +584,8 @@ pub fn build(b: *std.Build) void {
     // `-Ddrop=a,b` leaves out features: the widget classes of
     // src/features_table.zig, and the features of ztcl, which go to the
     // ztcl dependency. It is the build of `ztk bundle --strip`.
-    const drop = splitDrop(b, b.option([]const u8, "drop", "The features of ztk and ztcl to leave out, separated by commas (docs/strip.md)") orelse "");
+    const drop_list = b.option([]const u8, "drop", "The features of ztk and ztcl to leave out, separated by commas (docs/strip.md)") orelse "";
+    const drop = splitDrop(b, drop_list);
     // `-Dheif` compiles in libheif and libde265 (LGPL-3.0) for HEIC where
     // the system has no decoder: off by default (heifCodec).
     const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
@@ -666,13 +667,24 @@ pub fn build(b: *std.Build) void {
     // The WebAssembly build for the browser: the core, the headless backend, and src/web.zig.
     {
         const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+        // The web build leaves out by default the features that a page
+        // cannot use or that no page of ztk needs (ztk#845): the terminal
+        // and its vt, the bytecode listing, the text UI, and the commands
+        // of devices, location, motion, sound, notifications, and the
+        // meter, which have no host in ztk.wasm. probe stays for the
+        // inspector of the playground. -Dwasm-drop gives another list
+        // ("" keeps all); -Ddrop adds to it.
+        const web_drop_default = "terminal,vt,disasm,tui,device,location,motion,audio,meter,notify";
+        const web_drop_own = b.option([]const u8, "wasm-drop", "The features that the web build leaves out (default: " ++ web_drop_default ++ ")") orelse web_drop_default;
+        const web_drop_all = b.fmt("{s}{s}{s}", .{ web_drop_own, if (web_drop_own.len > 0 and drop_list.len > 0) "," else "", drop_list });
+        const wdrop = splitDrop(b, web_drop_all);
         const wasm_opts = b.addOptions();
         wasm_opts.addOption([]const u8, "repo_root", ".");
         wasm_opts.addOption(bool, "vulkan", false);
         wasm_opts.addOption(bool, "wayland", false);
         wasm_opts.addOption(bool, "image_codecs", false);
         wasm_opts.addOption(bool, "heif", false);
-        wasm_opts.addOption([]const u8, "drop", drop.ztk);
+        wasm_opts.addOption([]const u8, "drop", wdrop.ztk);
         wasm_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
         wasm_opts.addOption([]const u8, "commit", "");
         wasm_opts.addOption(bool, "raster_lib", true);
@@ -682,7 +694,7 @@ pub fn build(b: *std.Build) void {
         // page with no WebGPU and no WebGL 2, is 1.6 to 3.8 times slower.
         const wasm_optimize = b.option(@TypeOf(optimize), "wasm-optimize", "The optimize mode of the web build (default: small)") orelse .small;
         const wasm_lto = b.option(bool, "wasm-lto", "Link the web build with LTO (default: true)") orelse true;
-        const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = wasm_optimize, .drop = drop.ztcl }).module("ztcl");
+        const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = wasm_optimize, .drop = wdrop.ztcl }).module("ztcl");
         // The page fetches the fonts (zig-out/web/fonts/): ztk#845.
         wasm_opts.addOption(bool, "fonts_external", true);
         const wasm_mod = b.createModule(.{

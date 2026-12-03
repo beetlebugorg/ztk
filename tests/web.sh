@@ -32,7 +32,7 @@ python3 -I -c 'import PIL' 2>/dev/null || { echo "SKIP: python3 has no PIL"; exi
 command -v node >/dev/null 2>&1 || { echo "SKIP: node is not on the path (tests/browser.mjs needs it)"; exit 77; }
 work="$(mktemp -d)"
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-python3 -I -m http.server "$port" --bind 127.0.0.1 --directory "$root/zig-out/web" >/dev/null 2>&1 &
+python3 -I "$root/tools/serve.py" "$port" "$root/zig-out/web" >/dev/null 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
 sleep 1

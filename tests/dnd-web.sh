@@ -17,7 +17,7 @@ command -v node >/dev/null 2>&1 || { echo "SKIP: node is not on the path"; exit 
 work="$(mktemp -d)"
 printf 'First line of the notes.\nSecond line.\n' > "$work/notes.txt"
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-python3 -I -m http.server "$port" --bind 127.0.0.1 --directory "$root/zig-out/web" >/dev/null 2>&1 &
+python3 -I "$root/tools/serve.py" "$port" "$root/zig-out/web" >/dev/null 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
 for i in $(seq 50); do
