@@ -62,6 +62,8 @@ pub const usage =
     \\                    Android app: a legacy icon and an adaptive one)
     \\  --allow CAPS       the capabilities of the app, as for ztk --allow
     \\  --tcl 8.6|9.1      the Tcl and Tk release of the app (default: 9.1)
+    \\  --threads N        the limit of threads of the app, as for ztk; each other
+    \\                    limit flag of threads of ztk --help goes to the app too
     \\  --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
     \\  --runner FILE      the ztk program to copy (default: this program, or for one
     \\                    program file of another target lib/ztk/runtime/T/ next to it)
@@ -117,6 +119,7 @@ pub const Start = struct {
     root: []const u8,
     allow: u32,
     tcl: TclVersion,
+    limits: []const u8,
 };
 
 /// The start of the bundle that has this program, or null when the
@@ -136,6 +139,7 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
         .root = root,
         .allow = conf.allow,
         .tcl = conf.tcl,
+        .limits = conf.limits,
     };
 }
 
@@ -179,15 +183,23 @@ fn writeWithLibc(arena: std.mem.Allocator, path: []const u8, bytes: []const u8) 
     }
 }
 
-pub const Conf = struct { main: []const u8, allow: u32, tcl: TclVersion = TclVersion.host_default };
+pub const Conf = struct {
+    main: []const u8,
+    allow: u32,
+    tcl: TclVersion = TclVersion.host_default,
+    /// The limit flags of threads and their values, as for `ztk`
+    /// (`ztcl.limitflags.parseText`).
+    limits: []const u8 = "",
+};
 
-/// Reads `main=`, `allow=`, and `tcl=` lines. Null without a main script,
-/// with an unknown capability or release, or with a main path that leaves
-/// the folder.
+/// Reads `main=`, `allow=`, `tcl=`, and `limits=` lines. Null without a
+/// main script, with an unknown capability or release, with a bad limit
+/// flag, or with a main path that leaves the folder.
 pub fn parseConf(text: []const u8) ?Conf {
     var main: ?[]const u8 = null;
     var allow: u32 = 0;
     var tcl: TclVersion = TclVersion.host_default;
+    var limits: []const u8 = "";
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
@@ -196,10 +208,15 @@ pub fn parseConf(text: []const u8) ?Conf {
         if (std.mem.eql(u8, key, "main")) main = value;
         if (std.mem.eql(u8, key, "allow") and value.len > 0) allow = Capability.parse(value) orelse return null;
         if (std.mem.eql(u8, key, "tcl")) tcl = TclVersion.parse(value) orelse return null;
+        if (std.mem.eql(u8, key, "limits")) {
+            var check: ztcl.thread.Limits = .{};
+            ztcl.limitflags.parseText(&check, value) catch return null;
+            limits = value;
+        }
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow, .tcl = tcl };
+    return .{ .main = m, .allow = allow, .tcl = tcl, .limits = limits };
 }
 
 /// A relative path with no `..` part.
@@ -249,7 +266,7 @@ fn isIosTarget(target: []const u8) bool {
 /// as Name, Info.plist, ztk.conf, and the scripts and files in app/. On
 /// macOS, codesign signs it ad hoc, which the simulator accepts. A device
 /// needs the signature of a developer: that is the .ipa step (ztk#306).
-fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: ?IosSign) !u8 {
+fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const []const u8, sign: ?IosSign) !u8 {
     const cwd = Io.Dir.cwd();
     const runner_path = try runtimePath(io, a, target, "ztk", runner);
     const exe = cwd.readFileAlloc(io, runner_path, a, .limited(512 << 20)) catch |e| {
@@ -268,7 +285,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     const names = try layout(io, a, files);
     try cwd.copyFile(files[0], app, try std.fs.path.join(a, &.{ "app", names[0] }), io, .{ .make_path = true });
     for (files[1..], names[1..]) |f, n| try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "app", n }));
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\n", .{ names[0], allow, tcl.version() });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n", .{ names[0], allow, tcl.version(), limits });
     try app.writeFile(io, .{ .sub_path = "ztk.conf", .data = conf });
     // The list of the files of app/, which the program copies to its data
     // folder at the start (`iosCopy`).
@@ -392,7 +409,7 @@ pub fn profileEntitlements(a: std.mem.Allocator, plist_text: []const u8, id: []c
 
 /// Writes `Name.ipa`: a zip of `Payload/Name.app`, the signed app for a
 /// device.
-fn iosIpa(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, files: []const []const u8, sign: IosSign) !u8 {
+fn iosIpa(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, opts: Options, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const []const u8, sign: IosSign) !u8 {
     if (@import("builtin").os.tag != .macos) {
         try err.print("ztk bundle: an .ipa is signed with codesign, which runs only on macOS\n", .{});
         return 1;
@@ -402,7 +419,7 @@ fn iosIpa(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     cwd.deleteTree(io, work) catch {};
     defer cwd.deleteTree(io, work) catch {};
     const app_path = try std.fmt.allocPrint(a, "{s}/Payload/{s}.app", .{ work, opts.name });
-    const status = try iosApp(io, a, env, err, app_path, target, runner, opts, allow, tcl, files, sign);
+    const status = try iosApp(io, a, env, err, app_path, target, runner, opts, allow, tcl, limits, files, sign);
     if (status != 0) return status;
     cwd.deleteFile(io, out_path) catch {};
     const payload = try std.fmt.allocPrint(a, "{s}/Payload", .{work});
@@ -641,6 +658,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var icon: ?[]const u8 = null;
     var allow: []const u8 = "file,channels,clock";
     var tcl: TclVersion = TclVersion.host_default;
+    var limits: []const u8 = "";
     var menu_bar_only = false;
     var runner: ?[]const u8 = null;
     var sign_cert: ?[]const u8 = null;
@@ -687,6 +705,14 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             version_code = std.fmt.parseInt(u32, v, 10) catch return usageError(err, "ztk bundle: --version-code needs a number from 1 to 2100000000\n", .{});
             if (version_code == 0 or version_code > 2100000000) return usageError(err, "ztk bundle: --version-code needs a number from 1 to 2100000000\n", .{});
             i += 1;
+        } else if (ztcl.limitflags.isFlag(arg)) {
+            // A limit flag of threads, for the app: the manifest or
+            // ztk.conf has it.
+            const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
+            var check: ztcl.thread.Limits = .{};
+            ztcl.limitflags.parse(&check, arg, v) catch return usageError(err, "ztk bundle: {s} needs a number: \"{s}\"\n", .{ arg, v });
+            limits = if (limits.len == 0) try std.fmt.allocPrint(a, "{s} {s}", .{ arg, v }) else try std.fmt.allocPrint(a, "{s} {s} {s}", .{ limits, arg, v });
+            i += 1;
         } else if (arg.len > 1 and arg[0] == '-') {
             return usageError(err, "ztk bundle: unknown flag {s}\n", .{arg});
         } else try files.append(a, arg);
@@ -706,6 +732,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             .version_code = version_code,
             .allow = allow,
             .tcl = tcl,
+            .limits = limits,
             .files = files.items,
             .sign_cert = sign_cert,
             .sign_key = sign_key,
@@ -727,13 +754,13 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version };
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
-        return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, files.items, ios_sign);
+        return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, limits, files.items, ios_sign);
     }
     if ((ios_plist != null or ios_privacy != null) and !(if (target) |tg| isIosTarget(tg) else false))
         return usageError(err, "ztk bundle: --ios-plist and --ios-privacy are for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
     if (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no wasm target yet\n", .{});
-        return wasmBundle(io, a, err, out_path, runner, allow, tcl, files.items);
+        return wasmBundle(io, a, err, out_path, runner, allow, tcl, limits, files.items);
     }
     const is_app = std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app");
     if (!is_app) {
@@ -745,11 +772,11 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (strip.on) {
             if ((strip.check or strip.profile) and !std.mem.eql(u8, tg, ztcl.buildnative.hostTarget()))
                 return usageError(err, "ztk bundle: --check and --profile run the program, so they need the target of this computer\n", .{});
-            runner = try stripRuntime(io, a, env, &strip, tg, runner, allow, tcl, files.items, win, err) orelse return 1;
+            runner = try stripRuntime(io, a, env, &strip, tg, runner, allow, tcl, limits, files.items, win, err) orelse return 1;
         } else if (strip.check or strip.profile or strip.keep.items.len > 0 or strip.drop.items.len > 0 or strip.trust) {
             return usageError(err, "ztk bundle: --keep, --drop-module, --trust-scan, --check, and --profile need --strip\n", .{});
         }
-        const status = try single(io, a, err, out_path, tg, runner, allow, tcl, files.items, win);
+        const status = try single(io, a, err, out_path, tg, runner, allow, tcl, limits, files.items, win);
         if (status != 0 or !desktop) return status;
         return desktopFiles(io, a, err, out_path, name, icon);
     }
@@ -765,7 +792,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
         if (ios_sign.identity != null and std.mem.endsWith(u8, tg, "-simulator")) return usageError(err, "ztk bundle: --ios-identity is for the device target aarch64-ios\n", .{});
-        return iosApp(io, a, env, err, out_path, tg, runner, opts, allow, tcl, files.items, if (sign) ios_sign else null);
+        return iosApp(io, a, env, err, out_path, tg, runner, opts, allow, tcl, limits, files.items, if (sign) ios_sign else null);
     };
 
     // The program to copy: a macOS ztk.
@@ -807,7 +834,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     for (files.items[1..], names[1..]) |f, n| {
         try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "Contents/Resources/app", n }));
     }
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\n", .{ main_name, allow, tcl.version() });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n", .{ main_name, allow, tcl.version(), limits });
     try app.writeFile(io, .{ .sub_path = "Contents/Resources/ztk.conf", .data = conf });
 
     if (icon_set) |set| try app.writeFile(io, .{ .sub_path = "Contents/Resources/AppIcon.icns", .data = set });
@@ -927,6 +954,7 @@ const TestCtx = struct {
     runner: ?[]const u8,
     allow: []const u8,
     tcl: TclVersion,
+    limits: []const u8,
     win: WinOpts,
     err: *Io.Writer,
 
@@ -936,7 +964,7 @@ const TestCtx = struct {
         for (entries) |e| if (e.kind == .script) try files.append(c.a, .{ .name = e.name, .data = e.data });
         for (entries) |e| if (e.kind != .script) try files.append(c.a, .{ .name = e.name, .data = e.data });
         var discard: Io.Writer.Allocating = .init(c.a);
-        const code = try singleFiles(c.io, c.a, &discard.writer, path, c.target, runtime orelse c.runner, c.allow, c.tcl, files.items, c.win);
+        const code = try singleFiles(c.io, c.a, &discard.writer, path, c.target, runtime orelse c.runner, c.allow, c.tcl, c.limits, files.items, c.win);
         if (code != 0) try c.err.writeAll(discard.written());
         return code == 0;
     }
@@ -944,7 +972,7 @@ const TestCtx = struct {
 
 /// Builds the stripped ztk program of `target` (`docs/strip.md`) and
 /// gives its path, or null after a message.
-fn stripRuntime(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, strip: *ztcl.stripbuild.Flags, target: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, paths: []const []const u8, win: WinOpts, err: *Io.Writer) !?[]const u8 {
+fn stripRuntime(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, strip: *ztcl.stripbuild.Flags, target: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, paths: []const []const u8, win: WinOpts, err: *Io.Writer) !?[]const u8 {
     const files = try collect(io, a, paths);
     var entries: std.ArrayList(ztcl.wasmbundle.Entry) = .empty;
     for (files, 0..) |f, k| try entries.append(a, .{ .kind = if (k == 0) .script else .file, .name = f.name, .data = f.data });
@@ -954,7 +982,7 @@ fn stripRuntime(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Ma
         if (std.mem.endsWith(u8, tg.file, ".exe")) file = "ztk.exe";
     };
     const full = try runtimePath(io, a, target, file, runner);
-    const ctx: TestCtx = .{ .io = io, .a = a, .target = target, .runner = runner, .allow = allow, .tcl = tcl, .win = win, .err = err };
+    const ctx: TestCtx = .{ .io = io, .a = a, .target = target, .runner = runner, .allow = allow, .tcl = tcl, .limits = limits, .win = win, .err = err };
     const r = try ztcl.stripbuild.run(strip_tool, io, a, env, strip, .{ .target = target, .wasm = false, .allow = allow, .jit = true, .full_runtime = full }, entries.items, ctx, TestCtx.build, err) orelse return null;
     return r.runtime;
 }
@@ -1030,11 +1058,11 @@ fn windowsProgram(io: Io, a: std.mem.Allocator, runtime: []const u8, out_path: [
 /// The resources of a Windows program of `single`.
 const WinOpts = struct { name: ?[]const u8, version: []const u8, icon: ?[]const u8, console: bool, sign_cert: ?[]const u8 = null, sign_key: ?[]const u8 = null };
 
-fn single(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, paths: []const []const u8, win: WinOpts) !u8 {
-    return singleFiles(io, a, err, out_path, target, runner, allow, tcl, try collect(io, a, paths), win);
+fn single(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, paths: []const []const u8, win: WinOpts) !u8 {
+    return singleFiles(io, a, err, out_path, target, runner, allow, tcl, limits, try collect(io, a, paths), win);
 }
 
-fn singleFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, files: []const appbin.File, win: WinOpts) !u8 {
+fn singleFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, target: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File, win: WinOpts) !u8 {
     const bn = ztcl.buildnative;
     var file: ?[]const u8 = null;
     for (bn.targets) |tg| if (std.mem.eql(u8, tg.name, target)) {
@@ -1054,7 +1082,7 @@ fn singleFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const 
         try err.print("ztk bundle: the resources of {s}: {s}\n", .{ out_path, @errorName(e) });
         return 1;
     } else runtime;
-    const unsigned = appbin.buildFor(a, program, files, allow, null, std.fs.path.basename(out_path), tcl) catch |e| {
+    const unsigned = appbin.buildFor(a, program, files, allow, null, std.fs.path.basename(out_path), tcl, limits) catch |e| {
         try err.print("ztk bundle: {s}: {s}\n", .{ rt_path, appbin.describe(e) });
         return 1;
     };
@@ -1156,6 +1184,7 @@ const AndroidOptions = struct {
     version_code: u32,
     allow: []const u8,
     tcl: TclVersion,
+    limits: []const u8,
     files: []const []const u8,
     sign_cert: ?[]const u8,
     sign_key: ?[]const u8,
@@ -1260,7 +1289,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         const dest = if (n.len == 0) "assets/app" else try std.fmt.allocPrint(a, "assets/app/{s}", .{n});
         try addTree(io, a, f, dest, &entries);
     }
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\n", .{ names[0], o.allow, o.tcl.version() });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n", .{ names[0], o.allow, o.tcl.version(), o.limits });
     // The list of the files of assets/app, one path on each line: the
     // asset manager of Android lists no subfolder, so the runtime copies
     // the app with this list.
@@ -1368,6 +1397,9 @@ test "bundle: the conf file gives the main script and the capabilities" {
     try t.expectEqual(TclVersion.v9_1, parseConf("main=a.tcl\n").?.tcl);
     try t.expectEqual(TclVersion.v8_6, parseConf("main=a.tcl\ntcl=8.6\n").?.tcl);
     try t.expect(parseConf("main=a.tcl\ntcl=7.0\n") == null);
+    try t.expectEqualStrings("", parseConf("main=a.tcl\n").?.limits);
+    try t.expectEqualStrings("--threads 16 --threads-process 2", parseConf("main=a.tcl\nlimits=--threads 16 --threads-process 2\n").?.limits);
+    try t.expect(parseConf("main=a.tcl\nlimits=--threads x\n") == null);
 }
 
 test "bundle: Info.plist has the keys of the app" {
@@ -1462,7 +1494,7 @@ test {
 /// page mounts it at `//zipfs:/app` (src/web.zig, web/ztk.js). The base
 /// is `--runner`, or `../web/ztk.wasm` next to this program, as `zig
 /// build wasm` writes it.
-fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, paths: []const []const u8) !u8 {
+fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, paths: []const []const u8) !u8 {
     const wb = ztcl.wasmbundle;
     const base_path = runner orelse blk: {
         const exe = try std.process.executablePathAlloc(io, a);
@@ -1474,7 +1506,7 @@ fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u
         return 1;
     };
     const files = try collect(io, a, paths);
-    const zip = appbin.payloadFor(a, files, allow, null, tcl) catch |e| {
+    const zip = appbin.payloadFor(a, files, allow, null, tcl, limits) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
         return 1;
     };

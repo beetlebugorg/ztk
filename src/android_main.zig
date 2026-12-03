@@ -243,6 +243,10 @@ fn run(s: *Android) !void {
     // ztcl::device: the battery, the network, and the vibrator, by JNI.
     it.device_host = ztk.android_device.host(s);
     try it.allow(conf.allow);
+    // ztk.conf checked the limits line (`bundle.parseConf`).
+    var lim = it.thread_limits;
+    ztcl.limitflags.parseText(&lim, conf.limits) catch {};
+    ztcl.thread.setLimits(&it, lim);
     const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
     // The file commands run inside the root folder of the app, so the
     // script has its path in that folder, as `info script` gives it.
