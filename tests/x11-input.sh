@@ -34,7 +34,8 @@ zpid=$!
 export DISPLAY=":$n"
 k=0
 wid=""
-while [ -z "$wid" ] && [ "$k" -lt 50 ]; do wid=$(xdotool search --name '^ztk$' 2>/dev/null | head -n 1); sleep 0.1; k=$((k + 1)); done
+# The window has the name of the script, as in wish (#704).
+while [ -z "$wid" ] && [ "$k" -lt 50 ]; do wid=$(xdotool search --name '^input\.tcl$' 2>/dev/null | head -n 1); sleep 0.1; k=$((k + 1)); done
 [ -n "$wid" ] || { echo "FAIL: no window"; cat "$tmp/err"; exit 1; }
 sleep 0.5
 xdotool windowfocus "$wid"
