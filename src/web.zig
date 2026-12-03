@@ -114,6 +114,8 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;
+    // The cursors that a reader of a web page expects (ztk#825).
+    app.setWebCursors(true) catch {};
     app.wait_step = waitStep;
     _ = it.eval("set ::ztk::priv::dialogs_in_window 1") catch return false;
     // The library has no clock in a browser; `time` measures with the
@@ -351,6 +353,13 @@ export fn ztk_cpu(on: bool) void {
 export fn ztk_image() ?[*]const u8 {
     const img = head.image(app.window orelse return null) orelse return null;
     return img.pixels.ptr;
+}
+
+/// The pointer shape that the App set last, as the index of
+/// `platform.Cursor`. The page sets the CSS cursor of the canvas from it
+/// after each frame, so the cursor is the cursor of the browser (ztk#825).
+export fn ztk_cursor() u32 {
+    return @intFromEnum(head.cursor orelse .default);
 }
 
 /// The count of frames that the App drew.

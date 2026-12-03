@@ -1601,8 +1601,20 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return stringResult(it, if (app.classic_look) "classic" else "modern");
     }
     // The color scheme, for the colors of canvas items.
+    if (std.mem.eql(u8, sub, "cursors")) {
+        // `ztk::style cursors ?web|tk?`: the default cursors. `web` adds the
+        // hand over a control that acts on a click, as on a web page.
+        if (argv.len > 3) return it.wrongArgs("ztk::style cursors ?web|tk?");
+        if (argv.len == 3) {
+            const name = try it.str(argv[2]);
+            const on = if (std.mem.eql(u8, name, "web")) true else if (std.mem.eql(u8, name, "tk")) false else return it.fail("bad cursors \"{s}\": must be tk or web", .{name});
+            try app.setWebCursors(on);
+            return ztcl.Value.empty;
+        }
+        return stringResult(it, if (app.web_cursor_sheet != 0) "web" else "tk");
+    }
     if (std.mem.eql(u8, sub, "scheme")) return stringResult(it, if (app.env.dark) "dark" else "light");
-    return it.fail("bad option \"{s}\": must be add, diagnostics, load, remove, scheme, or theme", .{sub});
+    return it.fail("bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, or theme", .{sub});
 }
 
 /// `ztk::class path ?add|remove|set? ?name ...?`
