@@ -1410,6 +1410,12 @@ pub const App = struct {
         return app.platform.live or app.loop.nextTimeoutUs() != null or ztclSource(app.it);
     }
 
+    /// True when a run with no live backend has work other than a weak
+    /// caret timer.
+    fn canWaitStrong(app: *App) bool {
+        return app.platform.live or app.loop.hasStrongWork() or ztclSource(app.it);
+    }
+
     /// True when the loop of ztcl has work that can come at any time:
     /// channels with a handler of `fileevent`, or the message queue of
     /// the thread (the capabilities `thread` and `event`), which has the
@@ -1620,6 +1626,14 @@ pub const App = struct {
     pub fn run(app: *App) ztcl.Error!void {
         while (app.root != null) {
             if (app.max_frames) |m| if (app.frames >= m) return;
+            if (!app.platform.live and !app.canWaitStrong()) {
+                // Only weak caret timers are left. Draw the frames that are
+                // due now, with no wait. The virtual clock does not move.
+                while (try app.doOneEvent(false) and app.root != null) {
+                    if (app.max_frames) |m| if (app.frames >= m) return;
+                }
+                return;
+            }
             _ = app.maybeCompact();
             const worked = try app.doOneEvent(true);
             if (!worked and !app.canWait()) return;

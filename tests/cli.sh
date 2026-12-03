@@ -29,6 +29,10 @@ $cap timeout 20 "$ztk" --headless --screenshot "$work/noexit.png" "$work/noexit.
 check "screenshot at exit: the same picture" "$(cmp "$work/exit.png" "$work/noexit.png" && echo same)" "same"
 out="$($cap "$ztk" --headless --exit-after-frames 5 "$root/tests/scripts/smoke.tcl" 2>&1)"
 check "five frames" "$out" "frames: 5"
+printf 'entry .e; pack .e; focus .e\n' >"$work/focus.tcl"
+out="$($cap timeout 20 "$ztk" --headless "$work/focus.tcl" 2>&1)"; code=$?
+check "a focused entry ends the headless run: status" "$code" "0"
+check "a focused entry ends the headless run: frames" "$out" "frames: 2"
 out="$(env -u WAYLAND_DISPLAY $cap "$ztk" "$root/tests/scripts/smoke.tcl" 2>&1)"
 check "no display" "$out" "ztk: no Wayland display. Use --headless, or run in a Wayland session."
 out="$($cap "$ztk" --headless nosuch.tcl 2>&1)"; code=$?

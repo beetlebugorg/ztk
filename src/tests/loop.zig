@@ -341,3 +341,12 @@ test "loop: a wake of another thread ends a wait of the headless backend (#827)"
     p.wait(5_000_000);
     try t.expect(host.nowUs() - t0 < 5_000);
 }
+
+test "loop: a script timer still keeps the run alive next to a caret" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; focus .e; after 5000 {set ::done 1}");
+    try h.app.run();
+    try t.expectEqualStrings("1", try h.eval("set ::done"));
+}

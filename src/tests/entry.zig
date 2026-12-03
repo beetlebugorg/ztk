@@ -306,3 +306,12 @@ test "entry: an empty -cursor is good for an entry, a spinbox, and a menu, as in
     try t.expectEqualStrings("xterm", try h.eval("entry .e2; .e2 cget -cursor"));
     try t.expectEqualStrings("bad cursor spec \"nocursor\"", try h.evalError("entry .e3 -cursor nocursor"));
 }
+
+test "entry: a focused entry does not keep a headless run alive" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; focus .e; update");
+    try h.app.run();
+    try t.expect(h.app.frames >= 1);
+}

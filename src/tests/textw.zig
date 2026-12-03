@@ -620,3 +620,12 @@ test "text: an index with a count at the edge of 64 bits ends at the start or th
     }
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "text: a focused text does not keep a headless run alive" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; focus .t");
+    try h.app.run();
+    try t.expect(h.app.frames >= 1);
+}

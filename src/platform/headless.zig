@@ -22,6 +22,9 @@
 //! clock of the system, and `wait` sleeps. A program that shows a
 //! headless window to a person, such as the preview of dockyard, uses
 //! `real_clock`, so `after 1000` waits one second.
+//!
+//! The blink of a caret does not keep a headless run alive. A run ends
+//! when only caret timers are left.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
