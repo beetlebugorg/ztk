@@ -430,7 +430,7 @@ pub const Conn = struct {
             const body = c.in.items[pos + 8 .. pos + size];
             pos += size;
             if (id == 1) {
-                try c.displayEvent(op, body);
+                got |= try c.displayEvent(op, body);
                 continue;
             }
             const obj: Obj = if (id < c.objects.items.len) c.objects.items[id] else c.server_objects.get(id) orelse .{};
@@ -461,7 +461,17 @@ pub const Conn = struct {
         return got;
     }
 
-    fn displayEvent(c: *Conn, op: u16, body: []const u8) Error!void {
+    /// The interface of the mark of a `delete_id` in a queue.
+    const delete_mark: u16 = 0xffff;
+
+    /// An event of wl_display. A `delete_id` frees its id when `next`
+    /// reaches its mark in the queue of the object, after the events of
+    /// the object that came before it. A free at the read let a new object
+    /// take the id while an event of the old object waited in a queue:
+    /// the handler of the `done` of a sync callback then marked the new
+    /// object destroyed. On Hyprland that object was the seat, and the
+    /// window got no pointer and no keyboard (ztk#881).
+    fn displayEvent(c: *Conn, op: u16, body: []const u8) Error!u2 {
         var a: Args = .{ .data = body, .fds = &.{} };
         switch (op) {
             0 => {
@@ -476,12 +486,14 @@ pub const Conn = struct {
             1 => {
                 const id = a.uint();
                 if (id > 1 and id < c.objects.items.len and c.objects.items[id].used) {
-                    c.objects.items[id] = .{};
-                    try c.free_ids.append(c.gpa, id);
+                    const q = c.objects.items[id].queue;
+                    try c.queues[@backingInt(q)].append(c.gpa, .{ .id = id, .iface = delete_mark, .op = 0, .data = &.{} });
+                    return @as(u2, 1) << @backingInt(q);
                 }
             },
             else => {},
         }
+        return 0;
     }
 
     /// The next event of a queue, or null. The caller gives it to `release`.
@@ -493,6 +505,13 @@ pub const Conn = struct {
         while (h.* < q.items.len) {
             const e = q.items[h.*];
             h.* += 1;
+            if (e.iface == delete_mark) {
+                if (e.id < c.objects.items.len and c.objects.items[e.id].used) {
+                    c.objects.items[e.id] = .{};
+                    c.free_ids.append(c.gpa, e.id) catch {};
+                }
+                continue;
+            }
             // The object can be destroyed after the read of its event.
             const gone = if (e.id < c.objects.items.len) c.objects.items[e.id].zombie else e.id >= 0xff000000 and !c.server_objects.contains(e.id);
             if (gone) {
@@ -566,7 +585,8 @@ test "an event goes to the queue of its object, and delete_id frees the id" {
     _ = linux.write(fds[1], &msg, 32);
     c.destroyed(a);
     const got = try c.read();
-    try std.testing.expectEqual(@as(u2, 2), got);
+    // The input queue has the event of b, and the main queue the mark of the delete_id of a.
+    try std.testing.expectEqual(@as(u2, 3), got);
     const e = c.next(.input).?;
     defer c.release(e);
     var args = e.args();
@@ -574,4 +594,35 @@ test "an event goes to the queue of its object, and delete_id frees the id" {
     try std.testing.expectEqual(@as(u32, 99), args.uint());
     try std.testing.expect(c.next(.main) == null);
     try std.testing.expectEqual(a, try c.newObject(9, .main, 0));
+}
+
+test "an id of a delete_id stays taken until the events before it are read" {
+    const gpa = std.testing.allocator;
+    var fds: [2]i32 = undefined;
+    try std.testing.expect(!Conn.isErr(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds)));
+    defer _ = linux.close(fds[1]);
+    const c = try Conn.fromFd(gpa, fds[0]);
+    defer c.deinit();
+    // A sync callback: its done event and its delete_id come in one read.
+    const cb = try c.newObject(2, .main, 0);
+    var msg: [24]u8 = undefined;
+    std.mem.writeInt(u32, msg[0..4], cb, .little);
+    std.mem.writeInt(u32, msg[4..8], 12 << 16 | 0, .little);
+    std.mem.writeInt(u32, msg[8..12], 5, .little);
+    std.mem.writeInt(u32, msg[12..16], 1, .little);
+    std.mem.writeInt(u32, msg[16..20], 12 << 16 | 1, .little);
+    std.mem.writeInt(u32, msg[20..24], cb, .little);
+    _ = linux.write(fds[1], &msg, msg.len);
+    _ = try c.read();
+    // An object made before the done event is handled gets another id.
+    const seat = try c.newObject(8, .main, 0);
+    try std.testing.expect(seat != cb);
+    const e = c.next(.main).?;
+    c.release(e);
+    try std.testing.expectEqual(cb, e.id);
+    c.destroyed(e.id);
+    try std.testing.expect(c.next(.main) == null);
+    try std.testing.expect(!c.objects.items[seat].zombie);
+    // After the mark, the id is free again.
+    try std.testing.expectEqual(cb, try c.newObject(9, .main, 0));
 }
