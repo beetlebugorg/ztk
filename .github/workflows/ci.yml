@@ -507,6 +507,9 @@ jobs:
       - name: The time command of the web build
         if: hashFiles('tests/web-time.mjs') != ''
         run: node tests/web-time.mjs zig-out/web/ztk.wasm
+      # A short run: each scene of the benchmark works and draws.
+      - name: The frame time of the web build
+        run: node tools/web-bench.mjs --frames 20 zig-out/web/ztk.wasm
 
   famous-apps:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real
