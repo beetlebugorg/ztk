@@ -178,7 +178,18 @@ export function fontBytes(url) {
       const url2 = new URL(u, globalThis.location?.href);
       const fs = nodeModule("node:fs/promises");
       if (url2.protocol === "file:" && fs) return new Uint8Array(await fs.readFile(url2));
-      const res = await fetch(url2);
+      // A fetch that fails in the network (a reset connection) is tried
+      // two more times: a page with no font cannot start.
+      let res;
+      for (let n = 0; ; n++) {
+        try {
+          res = await fetch(url2);
+          break;
+        } catch (e) {
+          if (n >= 2) throw e;
+          await new Promise((r) => setTimeout(r, 100 * (n + 1)));
+        }
+      }
       if (!res.ok) throw new Error(`${url2.pathname}: HTTP ${res.status}`);
       return new Uint8Array(await res.arrayBuffer());
     })();
