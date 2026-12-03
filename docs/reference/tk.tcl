@@ -26,12 +26,12 @@ command tk {
         synopsis {tk appname ?NEWNAME?}
         summary {Gives or sets the name of the app.}
         description {
-            The name is `ztk` until a script sets it. With NEWNAME, sets the name and gives it. ztk does not make the name unique among the apps of the display, and `send` reaches only the app of the caller.
+            At the start the name is the name of the script file, as in wish: the last name of its path, with no extension on Windows (`editor` for `C:\apps\editor.tcl`, `editor.tcl` on Linux and macOS). With no script, it is `ztk`. With NEWNAME, sets the name and gives it.
         }
         returns {The name of the app.}
-        difference {The name is `ztk` at the start. Tk 8.6.16 starts with the name of the script file.}
-        example {tk appname} ztk
+        difference {ztk does not make the name unique among the apps of the display, and `send` reaches only the app of the caller.}
         example {tk appname editor} editor
+        example {tk appname editor; tk appname} editor
         error {tk appname a b} {wrong # args: should be "tk appname ?newName?"} NONE
     }
 

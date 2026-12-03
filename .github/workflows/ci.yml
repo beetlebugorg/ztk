@@ -175,11 +175,7 @@ jobs:
         # --remote with the files of ztcl at the commit of that file.
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: |
-          zig-out/bin/ztk --headless --allow interp,exec tools/refdoc.tcl lint
-          zig-out/bin/ztk --headless --allow interp,exec tools/refdoc.tcl selftest
-          zig-out/bin/ztk --headless --allow interp,exec tools/refdoc.tcl check zig-out/bin/ztk
-          zig-out/bin/ztk --headless --allow interp,exec tools/refdoc.tcl widgets "$RUNNER_TEMP/widgets.txt"
-          zig-out/bin/ztk --headless --allow file,channels tools/ref-coverage.tcl "$RUNNER_TEMP/widgets.txt"
+          sh tools/ref-check.sh
           sh tools/check-shared.sh --remote
       # `ztk` with no script on a terminal: the window and the shell, on a PTY.
       - name: The shell of ztk
