@@ -30,3 +30,7 @@ export fn ztk_raster_render(
         .size = page_size,
     }, .{ .width = width, .height = height, .pixels = pixels[0 .. @as(usize, width) * height * 4] }, region.*);
 }
+
+export fn ztk_raster_same_quad(a: *const raster.Quad, b: *const raster.Quad) bool {
+    return raster.sameQuad(a, b);
+}

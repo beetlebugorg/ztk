@@ -2028,6 +2028,7 @@ pub const Wayland = struct {
                 x.seq = 0;
             };
         }
+        const td = nowUs();
         try w.prev_quads.resize(w.gpa, scene.quads.items.len);
         @memcpy(w.prev_quads.items, scene.quads.items);
         var back = w.prev.?;
@@ -2055,8 +2056,8 @@ pub const Wayland = struct {
         @atomicStore(bool, &buf.busy, true, .release);
         const t3 = nowUs();
         w.commit(win, buf.buffer, width, height, damage.items());
-        if (renderDebug()) std.debug.print("ztk: cpu frame {d}x{d}, {d} quads, damage {d} rects {d} px, {d} threads: draw {d} us, buffer wait {d} us, copy {d} px {d} us, commit {d} us\n", .{
-            width, height, scene.quads.items.len, damage.n, damage.pixels(), threads, t1 - t0, t2 - t1, copy.pixels(), t3 - t2, nowUs() - t3,
+        if (renderDebug()) std.debug.print("ztk: cpu frame {d}x{d}, {d} quads, damage {d} rects {d} px, {d} threads: damage {d} us, draw {d} us, buffer wait {d} us, copy {d} px {d} us, commit {d} us\n", .{
+            width, height, scene.quads.items.len, damage.n, damage.pixels(), threads, td - t0, t1 - td, t2 - t1, copy.pixels(), t3 - t2, nowUs() - t3,
         });
     }
 
