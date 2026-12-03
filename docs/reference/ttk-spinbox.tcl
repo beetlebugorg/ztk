@@ -25,7 +25,6 @@ command ttk::spinbox {
     difference {A bad `-format` gives the error `bad spinbox format specifier`. Tk 8.6.16 accepts each value of `-format`.}
     difference {A bad index gives the error `bad spinbox index`, and `selection` has `element`, as the classic `spinbox` has. Tk 8.6.16 gives `bad entry index`, and its `selection` has no `element`.}
     see {ttk::entry ttk::combobox {ttk::spinbox set}}
-    difference {`-justify` has no visible effect yet: the text is at the left (ztk#763).}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
     binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
     binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}
