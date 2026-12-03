@@ -138,6 +138,8 @@ test {
     _ = @import("cmds.zig");
     _ = @import("base/gif.zig");
     _ = @import("base/svg.zig");
+    // The drawing of the hands runs on each host; the cursors are only on Windows.
+    _ = @import("platform/wincursor.zig");
     _ = @import("base/tkcolors.zig");
     _ = @import("optiondb.zig");
     _ = @import("fontcmd.zig");

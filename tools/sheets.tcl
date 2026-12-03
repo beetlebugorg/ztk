@@ -63,20 +63,73 @@ proc arrow {c x y} {
     $c create polygon [list $x $y $x [expr {$y+20}] [expr {$x+5}] [expr {$y+15}] [expr {$x+9}] [expr {$y+23}] \
         [expr {$x+12}] [expr {$y+22}] [expr {$x+8}] [expr {$y+14}] [expr {$x+14}] [expr {$y+14}]] -fill black -outline white -width 1.5
 }
-proc dbl {c x0 y0 x1 y1} {
-    $c create line $x0 $y0 $x1 $y1 -arrow both -arrowshape {7 8 4} -width 3 -fill white
-    $c create line $x0 $y0 $x1 $y1 -arrow both -arrowshape {6 7 3} -width 1.5 -fill black
+# The hands are the art of the cursors of ztk, in src/platform/cursors/:
+# the files that make the cursors of Windows. The canvas draws each path
+# of a file as a vector, so the cell is sharp at each scale. A file has
+# paths of two forms: "M X Y L X Y", a line with the width and the color
+# of its group and round ends, and "M X Y Q X Y X Y ... Z", a smooth
+# outline. Each Q curve ends at the middle of two control points, so the
+# control points are the points of a smooth polygon of the canvas, and
+# the two curves are the same.
+#
+# The canvas draws a stroke of odd width half a unit lower and to the
+# right, as Tk on X11 puts it on the centers of the pixels, and a fill
+# with no such shift. So each stroke here of odd width moves back by half
+# a unit, and the fill of a palm is an item of its own: the three layers
+# then sit on the same lines as in the file.
+proc unshift {c id w} {
+    if {round(max($w, 1)) % 2 == 1} { $c move $id -0.5 -0.5 }
+}
+proc hand {c shape} {
+    set fh [open [file join [file dirname [info script]] .. src platform cursors $shape.svg] r]
+    set svg [read $fh]
+    close $fh
+    foreach {- attrs body} [regexp -all -inline {<g ([^>]*)>((?:\s*<path[^>]*/>)*)\s*</g>} $svg] {
+        regexp {stroke="([^"]+)"} $attrs -> col
+        set gw 1
+        regexp {stroke-width="([^"]+)"} $attrs -> gw
+        foreach {- d pattrs} [regexp -all -inline {<path d="([^"]+)"([^>]*)/>} $body] {
+            set w $gw
+            regexp {stroke-width="([^"]+)"} $pattrs -> w
+            if {[regexp {^M([-\d.]+) ([-\d.]+) L([-\d.]+) ([-\d.]+)$} $d -> x0 y0 x1 y1]} {
+                unshift $c [$c create line $x0 $y0 $x1 $y1 -width $w -fill $col -capstyle round] $w
+            } else {
+                # Each Q goes from the middle of the side before its
+                # control point to the middle of the side after it; the
+                # canvas gets 8 points of each curve, so the fill and the
+                # edge follow the same line as the file.
+                set ctl {}
+                foreach {- x y} [regexp -all -inline {Q([-\d.]+) ([-\d.]+)} $d] { lappend ctl [list $x $y] }
+                set n [llength $ctl]
+                set pts {}
+                for {set i 0} {$i < $n} {incr i} {
+                    lassign [lindex $ctl [expr {($i + $n - 1) % $n}]] ax ay
+                    lassign [lindex $ctl $i] px py
+                    lassign [lindex $ctl [expr {($i + 1) % $n}]] bx by
+                    set x0 [expr {($ax + $px) / 2.0}]; set y0 [expr {($ay + $py) / 2.0}]
+                    set x1 [expr {($px + $bx) / 2.0}]; set y1 [expr {($py + $by) / 2.0}]
+                    for {set k 0} {$k < 8} {incr k} {
+                        set u [expr {$k / 8.0}]
+                        lappend pts [expr {(1-$u)*(1-$u)*$x0 + 2*(1-$u)*$u*$px + $u*$u*$x1}] [expr {(1-$u)*(1-$u)*$y0 + 2*(1-$u)*$u*$py + $u*$u*$y1}]
+                    }
+                }
+                $c create polygon $pts -fill $col -outline ""
+                unshift $c [$c create polygon $pts -fill "" -outline $col -width $w -joinstyle round] $w
+            }
+        }
+    }
+}
+# Arrows with a head at both ends, one for each 4 numbers of ARGS. The
+# light edges of all come first, so a dark line of one arrow is never
+# under the edge of another.
+proc dbl {c args} {
+    foreach {x0 y0 x1 y1} $args { $c create line $x0 $y0 $x1 $y1 -arrow both -arrowshape {7 8 4} -width 3 -fill white }
+    foreach {x0 y0 x1 y1} $args { $c create line $x0 $y0 $x1 $y1 -arrow both -arrowshape {6 7 3} -width 1.5 -fill black }
 }
 proc glyph {c shape} {
     switch -- $shape {
         default { arrow $c 12 6 }
-        pointer {
-            # A hand with the index finger up.
-            $c create rectangle 15 5 20 20 -fill white -outline black -width 1.5
-            $c create polygon 11 18 28 15 29 26 24 31 14 31 9 22 -fill white -outline black -width 1.5
-            $c create line 20 18 20 24 -fill black
-            $c create line 24 17 24 24 -fill black
-        }
+        pointer { hand $c pointer }
         text {
             foreach {w col} {4 white 2 black} {
                 $c create line 18 7 18 29 -width $w -fill $col
@@ -101,7 +154,7 @@ proc glyph {c shape} {
                 $c create oval 14 14 22 22 -outline $col -width $w
             }
         }
-        move { dbl $c 18 4 18 32; dbl $c 4 18 32 18 }
+        move { dbl $c 18 4 18 32 4 18 32 18 }
         not_allowed {
             $c create oval 7 7 29 29 -outline #dc2626 -width 3 -fill white
             $c create line 11 25 25 11 -width 3 -fill #dc2626
@@ -111,16 +164,8 @@ proc glyph {c shape} {
             $c create oval 18 16 32 30 -fill #2563eb -outline white -width 1.5
             $c create text 25 23 -text ? -fill white -font {Helvetica 9 bold}
         }
-        grab {
-            # An open hand: four fingers apart.
-            foreach x {10 15 20 25} { $c create rectangle $x 6 [expr {$x+4}] 18 -fill white -outline black -width 1.2 }
-            $c create rectangle 9 16 30 29 -fill white -outline black -width 1.5
-        }
-        grabbing {
-            # A closed hand: the fingers bent over the palm.
-            $c create rectangle 9 12 29 28 -fill white -outline black -width 1.5
-            foreach x {13 17 21 25} { $c create line $x 12 $x 17 -fill black }
-        }
+        grab { hand $c grab }
+        grabbing { hand $c grabbing }
         ew_resize { dbl $c 5 18 31 18 }
         ns_resize { dbl $c 18 5 18 31 }
         nwse_resize { dbl $c 8 8 28 28 }
@@ -144,9 +189,12 @@ foreach shape $shapes {
     frame .probe
     set bg [.probe cget -background]
     destroy .probe
-    canvas .f.w -width 36 -height 36 -highlightthickness 0 -borderwidth 0 -background $bg
+    # The drawings are 36 units, and a hand with its light edge needs 2
+    # more on each side, as the box of its file has.
+    canvas .f.w -width 40 -height 40 -highlightthickness 0 -borderwidth 0 -background $bg
     pack .f.w
     glyph .f.w $shape
+    .f.w move all 2 2
     shot cursors $shape
     set names {}
     if {[dict exists $tk $shape]} { set names [lmap n [dict get $tk $shape] { string cat "-cursor " $n }] }

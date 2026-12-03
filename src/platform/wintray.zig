@@ -146,6 +146,12 @@ pub const Trays = struct {
 
 /// An icon from RGBA pixels, or null for no pixels.
 pub fn makeIcon(icon: plat.TrayIcon) ?w32.HICON {
+    return makeIconAt(icon, null);
+}
+
+/// An icon, or a cursor with its hot spot when `hot` is given, from RGBA
+/// pixels (wincursor.zig).
+pub fn makeIconAt(icon: plat.TrayIcon, hot: ?[2]u32) ?w32.HICON {
     if (icon.width == 0 or icon.height == 0 or icon.pixels.len < @as(usize, icon.width) * icon.height * 4) return null;
     const w: i32 = @intCast(icon.width);
     const h: i32 = @intCast(icon.height);
@@ -168,7 +174,10 @@ pub fn makeIcon(icon: plat.TrayIcon) ?w32.HICON {
     if (row * icon.height > zeros.len) return null;
     const mask = w32.CreateBitmap(w, h, 1, 1, &zeros) orelse return null;
     defer _ = w32.DeleteObject(mask);
-    const ii: w32.ICONINFO = .{ .hbmMask = mask, .hbmColor = color };
+    const ii: w32.ICONINFO = if (hot) |spot|
+        .{ .fIcon = 0, .xHotspot = spot[0], .yHotspot = spot[1], .hbmMask = mask, .hbmColor = color }
+    else
+        .{ .hbmMask = mask, .hbmColor = color };
     return w32.CreateIconIndirect(&ii);
 }
 
