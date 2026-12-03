@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.0.0-beta.8 (2026-12-03)
+
+A reference page for each Tk and ttk command, a web app in one file, drag pictures, native menus on Android, and the limits of threads. ztk uses ztcl v1.0.0-beta.8.
+
+- **The command reference:** each command of Tk and ttk has a reference page, 62 pages, in the format of ztcl. The widget pages have pictures of each look, the bindings, and the states.
+- **A web app in one file:** `ztk bundle` puts an app into one `ztk.wasm` for the web. A web app can draw as a transparent layer over its page.
+- **The web build:** the frame loop rests when the app needs no frame, a `time` command reads the clock of the page, and the first WebGPU frame draws again after the check of a blank canvas.
+- **Drag and drop:** a drag shows a picture of the dragged items, in the app and in the drag of the system on macOS and Windows. A list or a tree shows the insert line under a drag in the app. A window of Windows shows the drag image of another app.
+- **Android:** menus show as native PopupMenus, and the list of a `ttk::combobox` shows as a native menu.
+- **Threads:** `ztk` reads the limit flags of threads with the parser of ztcl, with a count limit for each isolation level.
+- **The shell:** Tab completes the options, the values, and the widgets of Tk.
+- **As wish does:** an app and its window have the name of the script. `puts stderr` goes to the standard error.
+- **`ztk::game`:** a time scale, and a time that goes on over a new loop.
+- **Fixes:** the title of a labelframe follows `-labelanchor`; the focus outline stays above the siblings that paint after its widget; the thumb of a scrollbar shows on a scroll only; a scrollbar requests a length of three widths; a canvas shape keeps its quads until it changes; each glyph stays under the clip in an animation; the color emoji of Inter draw in a window of macOS; the faces of Inter and JetBrains Mono stay on Windows; a HEIC file that the decoder of Windows cannot open gives an error.
+- **The site:** the page "Why ztk?" with testing by an AI agent as its first chapter, a page on how the project is run, and a bar that stays inside a small window.
+- **Designs:** the survey of the native platform APIs, with the device APIs of each platform, and the plan of the native selection widgets of Android.
+- **Tests:** the site check runs each test and lists the failed ones at the end; `tests/web.sh` runs on macOS with the GPU of Chrome.
+
+Known limits: on a phone in portrait after a turn, a tap on a game of the site can go to the wrong place (issue 722); the file dialogs and `ztk::snapshot` are absent in the web build (issues 786, 798).
+
 ## v1.0.0-beta.7 (2026-12-02)
 
 A panel that watches a running app, the first stage of the game APIs, `ztk run`, and a playground that shows the output of a script. ztk uses ztcl v1.0.0-beta.7.
