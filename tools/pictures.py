@@ -16,6 +16,8 @@ in parallel, one for each core.
 
 OUT is the folder of the pictures, zig-out/pictures by default. The cache
 is ZTK_PICTURE_CACHE, or the folder ztk-pictures in the cache of the user.
+With ZTK_PICTURE_PRUNE=1, it removes each picture of the cache that this
+run did not use (the CI cache).
 It prints the count of pictures, the count that it made, and the time.
 tools/build-docs.py calls make() for the site.
 """
@@ -235,6 +237,13 @@ def make(out, ztk=None, log=print):
             os.replace(cached.with_suffix(".tmp"), cached)
             shutil.copyfile(cached, out / j["file"])
             made += 1
+    # With ZTK_PICTURE_PRUNE=1 (CI), the cache keeps only the pictures of
+    # this run, so a saved cache does not grow at each change.
+    if os.environ.get("ZTK_PICTURE_PRUNE") == "1":
+        keep = {key_of(j, program) + ".png" for j in all_jobs}
+        for f in cache.iterdir():
+            if f.name not in keep:
+                f.unlink()
     log(f"pictures: {len(all_jobs)} pictures, {made} made, {len(all_jobs) - made} from the cache, in {time.monotonic() - start:.1f} s")
     return names
 

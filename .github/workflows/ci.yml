@@ -110,7 +110,17 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
       - run: zig build -Dbackends=headless -Dvulkan=false
+      # The pictures of tools/pictures.py. The key of each picture in the
+      # folder is the hash of the ztk program and of its inputs, so an old
+      # cache is safe: a picture with a new key is made again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ztk-pictures
+          key: pictures-${{ hashFiles('tools/pictures.py', 'tools/game-shots.tcl', 'src/**', 'examples/**', 'docs/**', 'tests/top/fixture.jsonl', 'build.zig', 'build.zig.zon') }}
+          restore-keys: pictures-
       - run: python tools/build-docs.py site
+        env:
+          ZTK_PICTURE_PRUNE: "1"
       # Each registered command has a page of docs/commands/, and its example runs.
       - run: python tools/check-commands.py zig-out/bin/ztk
 

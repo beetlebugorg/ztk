@@ -7,7 +7,7 @@ The site build makes each picture that a headless run of ztk can make (ztk#831).
 `tools/pictures.py` has the list: the examples, the states of `examples/platform-gallery.tcl` for the Linux pages, the snippet of the landing page, the widget shots of the pages (`<!-- widget: NAME; shot: SCRIPT -->`, [widget-pages.md](widget-pages.md)), the games of `docs/toys/`, the pictures of the game tutorials, and the observe panel.
 
 - **The same bytes on each machine.** Each picture is a run of ztk on the headless backend with the CPU renderer, the built-in fonts, and no transitions. Two runs give the same bytes, and `tests/shots.sh` checks it.
-- **A cache.** The key of a picture is the SHA-256 of the ztk program, the arguments, the script, and the files that the job reads. A new build of ztk makes each picture again; a build with no change makes none. The cache is `ZTK_PICTURE_CACHE`, or `ztk-pictures` in the cache folder of the user.
+- **A cache.** The key of a picture is the SHA-256 of the ztk program, the arguments, the script, and the files that the job reads. A new build of ztk makes each picture again; a build with no change makes none. The cache is `ZTK_PICTURE_CACHE`, or `ztk-pictures` in the cache folder of the user. CI keeps it with `actions/cache`, and `ZTK_PICTURE_PRUNE=1` removes the pictures that a run did not use.
 - **Parallel.** The jobs run at the same time, one for each core.
 - **Commands.** `tools/build-docs.py` makes them before it builds the pages. `tools/shots.sh [folder]` and `python3 -I tools/pictures.py [folder]` write them to a folder (`zig-out/pictures` by default).
 
