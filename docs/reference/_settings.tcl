@@ -9,8 +9,8 @@ setting repo https://github.com/beetlebugorg/ztk
 # The folder of the pages of the entries, from the root of the site.
 setting prefix reference/
 # The first link of the breadcrumb.
-setting index widgets/
-setting index_label Widgets
+setting index reference/
+setting index_label {Command reference}
 setting areas {widgets games}
 # The checks run each example with `ztk --headless`, and `exit` ends the
 # event loop after the examples.
