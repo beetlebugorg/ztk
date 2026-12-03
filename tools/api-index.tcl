@@ -28,11 +28,20 @@ foreach cmd $widgets {
     set w .api[incr n]
     if {[catch {$cmd $w} err]} continue
     set opts {}
-    foreach o [$w configure] {
+    set all [$w configure]
+    foreach o $all {
         if {[llength $o] == 5} {
             lappend opts "\{\"name\":[json [lindex $o 0]],\"default\":[json [lindex $o 3]]\}"
         } else {
-            lappend opts "\{\"name\":[json [lindex $o 0]],\"alias\":[json [lindex $o 1]]\}"
+            # A synonym names its option ({-bd -borderwidth}), or the
+            # database name of it in the canvas, as in Tk ({-bd borderWidth}).
+            set to [lindex $o 1]
+            if {![string match -* $to]} {
+                foreach t $all {
+                    if {[llength $t] == 5 && [lindex $t 1] eq $to} { set to [lindex $t 0]; break }
+                }
+            }
+            lappend opts "\{\"name\":[json [lindex $o 0]],\"alias\":[json $to]\}"
         }
     }
     lappend rows "\{\"command\":[json $cmd],\"class\":[json [winfo class $w]],\"options\":\[[join $opts ,]\]\}"
