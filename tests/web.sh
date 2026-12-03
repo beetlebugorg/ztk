@@ -23,6 +23,8 @@ browser=""
 for b in chromium chromium-browser google-chrome; do
     command -v "$b" >/dev/null 2>&1 && { browser="$b"; break; }
 done
+mac_chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+[ -z "$browser" ] && [ "$(uname -s)" = Darwin ] && [ -x "$mac_chrome" ] && browser="$mac_chrome"
 [ -n "$browser" ] || { echo "SKIP: no headless browser (chromium) on the path"; exit 77; }
 [ -f "$root/zig-out/web/ztk.wasm" ] || { echo "SKIP: build the web files first: zig build wasm"; exit 77; }
 [ -x "$root/zig-out/bin/ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
@@ -38,9 +40,20 @@ sleep 1
 # the browser without WebGPU. WEBGPU=blank runs it with WebGPU on
 # SwiftShader with no Vulkan for the compositor: the adapter and the
 # device work, and the canvas stays blank.
-gpu="--use-angle=vulkan --enable-features=Vulkan --use-vulkan=swiftshader"
+# On Linux the GPU is SwiftShader through Vulkan, and WebGPU is on only
+# with --enable-unsafe-webgpu. On macOS Chrome uses the real GPU (Metal)
+# with WebGPU on, so WEBGPU=off turns its service off. WEBGPU=blank needs
+# SwiftShader with no Vulkan compositor, which only Linux has, so macOS
+# skips that check.
+if [ "$(uname -s)" = Darwin ]; then
+    gpu=""
+    nowebgpu="--disable-features=WebGPUService"
+else
+    gpu="--use-angle=vulkan --enable-features=Vulkan --use-vulkan=swiftshader"
+    nowebgpu=""
+fi
 page() {
-    flags="$gpu"
+    flags="$gpu $nowebgpu"
     [ "${2:-on}" = on ] && flags="$gpu --enable-unsafe-webgpu"
     [ "${2:-on}" = blank ] && flags="--use-angle=swiftshader --enable-unsafe-swiftshader --enable-unsafe-webgpu"
     n=$((n + 1))
@@ -153,7 +166,7 @@ page "$q&renderer=webgpu&lose" > "$work/webgpu.json"
 page "$q" > "$work/auto-on.json"
 page "$q&renderer=webgpu&colorspace=display-p3" > "$work/p3.json"
 page "$q" off > "$work/webgl2.json"
-page "$q" blank > "$work/fallback.json"
+if [ "$(uname -s)" = Darwin ]; then echo '{"skip": true}' > "$work/fallback.json"; else page "$q" blank > "$work/fallback.json"; fi
 page "$q&renderer=cpu" > "$work/cpu-web.json"
 # The stress scene for the frame time: 1 200 labels in a grid of 30
 # columns over the demo, in a window of 720 by 440. About 200 of them show.
@@ -211,10 +224,13 @@ fail |= not ok
 print(("ok" if ok else "FAIL") + f": with WebGPU on, the automatic choice is {auto}; with WebGPU off, it is {runs['webgl2'].get('renderer')}")
 # A blank first frame of WebGPU: the automatic choice goes on with WebGL 2.
 fb = load("fallback.json")
-ok = fb.get("renderer") == "webgl2" and fb.get("png", "").startswith("data:")
-fail |= not ok
-print(("ok" if ok else "FAIL") + f": with a WebGPU canvas that stays blank, the page renders with {fb.get('renderer')}")
-if ok: check("the fallback to WebGL 2 against the CPU renderer", image(fb["png"]), cpu)
+if fb.get("skip"):
+    print("skip: a WebGPU canvas that stays blank needs SwiftShader on Linux")
+else:
+    ok = fb.get("renderer") == "webgl2" and fb.get("png", "").startswith("data:")
+    fail |= not ok
+    print(("ok" if ok else "FAIL") + f": with a WebGPU canvas that stays blank, the page renders with {fb.get('renderer')}")
+    if ok: check("the fallback to WebGL 2 against the CPU renderer", image(fb["png"]), cpu)
 imgs = {n: image(r["png"]) for n, r in runs.items() if r.get("png", "").startswith("data:")}
 if "webgpu" in imgs: check("WebGPU against the CPU renderer", imgs["webgpu"], cpu)
 if "webgl2" in imgs: check("WebGL 2 against the CPU renderer", imgs["webgl2"], cpu)
