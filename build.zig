@@ -668,11 +668,17 @@ pub fn build(b: *std.Build) void {
         wasm_opts.addOption([]const u8, "drop", drop.ztk);
         wasm_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
         wasm_opts.addOption([]const u8, "commit", "");
-        const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = .fast, .drop = drop.ztcl }).module("ztcl");
+        // ReleaseSmall with LTO: 36 % smaller than ReleaseFast (ztk#845).
+        // tools/web-bench.mjs: a frame of the scene is 1.4 to 2.1 times
+        // slower, under 0.4 ms; the CPU renderer, the last renderer of a
+        // page with no WebGPU and no WebGL 2, is 1.6 to 3.8 times slower.
+        const wasm_optimize = b.option(@TypeOf(optimize), "wasm-optimize", "The optimize mode of the web build (default: small)") orelse .small;
+        const wasm_lto = b.option(bool, "wasm-lto", "Link the web build with LTO (default: true)") orelse true;
+        const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = wasm_optimize, .drop = drop.ztcl }).module("ztcl");
         const wasm_mod = b.createModule(.{
             .root_source_file = b.path("src/web.zig"),
             .target = wasm_target,
-            .optimize = .fast,
+            .optimize = wasm_optimize,
             .strip = true,
             .imports = &.{.{ .name = "ztcl", .module = wasm_ztcl }},
         });
@@ -683,6 +689,7 @@ pub fn build(b: *std.Build) void {
         const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
         wasm.entry = .disabled;
         wasm.rdynamic = true;
+        if (wasm_lto) wasm.lto = .full;
         const wasm_step = b.step("wasm", "Build ztk for the browser into zig-out/web");
         wasm_step.dependOn(&b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = .{ .custom = "web" } } }).step);
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("web"), .install_dir = .{ .custom = "web" }, .install_subdir = "" }).step);
