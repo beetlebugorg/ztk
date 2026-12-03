@@ -609,9 +609,13 @@ async function live(card) {
     const h = await m.start(canvas, opts);
     const css = await text(new URL(`examples/${name}.css`, base));
     if (css != null) h.addFile(`${name}.css`, css);
-    const r = h.eval(script);
+    // The calls that can suspend: the bold and the monospace font come at
+    // their first use, so the first layout and frame have each face. A
+    // plain eval cannot wait, and its text of those faces was missing: a
+    // blank card, shorter than its poster, until a later frame.
+    const r = await h.evalAsync(script);
     if (!r.ok) throw new Error(r.result);
-    h.frame(performance.now());
+    await h.frameAsync(performance.now());
     box.style.visibility = "";
     box.style.position = "";
     box.style.width = "";
