@@ -23,6 +23,7 @@
 
 import fs from "node:fs";
 import { performance } from "node:perf_hooks";
+import { giveFonts } from "../tests/wasm-fonts.mjs";
 
 const SCENES = {
   // Hover: the pointer moves over a grid of buttons, so each frame
@@ -156,6 +157,8 @@ function stats(times) {
 
 async function bench(file, name, scene, frames, cpu) {
   const { ex, setNow } = await load(file);
+  // A module with no fonts of its own gets the three files first (ztk#845).
+  giveFonts(ex);
   if (!ex.ztk_init(800, 600, 2, false, true)) throw new Error(`${file}: ztk_init failed`);
   ex.ztk_cpu(cpu);
   const out = evalTcl(ex, scene.script);
