@@ -35,6 +35,7 @@ jobs:
       code: ${{ steps.f.outputs.code }}
       docs: ${{ steps.f.outputs.docs }}
       quick: ${{ steps.f.outputs.quick }}
+      pr_code: ${{ steps.f.outputs.pr_code }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -51,11 +52,14 @@ jobs:
           if printf '%s\n' "$files" | grep -qvE "$docs_re"; then code=true; else code=false; fi
           if printf '%s\n' "$files" | grep -qE "$docs_re"; then docs=true; else docs=false; fi
           echo "For QA: code=$code docs=$docs"
-          # A pull request runs only the repository check and the quick
-          # check. The QA agents test it on our machines and post the
-          # status qa/linux (docs/dev/ci.md of ztcl).
+          # A pull request runs the repository check, the quick check, and,
+          # when it changes code, Test (Linux) and WebAssembly (about 17
+          # minutes, #805). The other jobs run on main and on the schedule.
+          # The QA agents test the rest on our machines and post the status
+          # qa/linux (docs/dev/ci.md of ztcl).
           echo "code=false" >> "$GITHUB_OUTPUT"; echo "docs=false" >> "$GITHUB_OUTPUT"
           echo "quick=true" >> "$GITHUB_OUTPUT"
+          echo "pr_code=$code" >> "$GITHUB_OUTPUT"
 
   check:
     name: Repository check
@@ -112,7 +116,7 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.pr_code == 'true'
     # The tests use Linux interfaces. The cross job builds the other systems.
     name: Test (Linux)
     runs-on: ubuntu-latest
@@ -470,7 +474,7 @@ jobs:
   wasm:
     name: WebAssembly
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.pr_code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -481,6 +485,13 @@ jobs:
         if: hashFiles('build.zig') != ''
         with:
           version: ${{ env.ZIG_VERSION }}
+      # The step "One ztk.wasm with the app inside" builds the native ztk
+      # too, and its Vulkan renderer needs glslc (#805).
+      - name: Install the Linux build dependencies
+        if: hashFiles('build.zig') != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslc
       - name: Build the wasm step
         if: hashFiles('build.zig') != ''
         run: |
