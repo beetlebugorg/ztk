@@ -77,6 +77,7 @@ const ios_log = @import("log.zig");
 const access = @import("access.zig");
 const clipboard = @import("clipboard.zig");
 const dialogs = @import("dialogs.zig");
+const scroll = @import("scroll.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -424,6 +425,7 @@ pub const UIKit = struct {
         const view_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, a.view_class, "alloc", .{});
         const view = objc.call(fn (Id, Sel, CGRect) callconv(.c) Id, view_alloc, "initWithFrame:", .{bounds});
         objc.send(view, "setMultipleTouchEnabled:", .{true});
+        scroll.attach(view);
         objc.send(controller, "setView:", .{view});
 
         const layer = objc.new(objc.class("CAMetalLayer").?);
@@ -887,6 +889,7 @@ pub const UIKit = struct {
         b.method("touchesMoved:withEvent:", @ptrCast(&onMoved), "v@:@@");
         b.method("touchesEnded:withEvent:", @ptrCast(&onEnded), "v@:@@");
         b.method("touchesCancelled:withEvent:", @ptrCast(&onCancelled), "v@:@@");
+        b.method(scroll.action, @ptrCast(&onScroll), "v@:@");
         b.method("safeAreaInsetsDidChange", @ptrCast(&onSafeArea), "v@:");
         b.method("traitCollectionDidChange:", @ptrCast(&onTraits), "v@:@");
         b.method("ztkTestTap", @ptrCast(&onTestTap), "v@:");
@@ -1015,6 +1018,24 @@ pub const UIKit = struct {
 
     fn onCancelled(view: Id, _: Sel, touches: Id, _: ?Id) callconv(.c) void {
         if (dataOf(view)) |w| touchEvent(w, touches, .cancelled);
+    }
+
+    /// A trackpad or a mouse wheel (`scroll.zig`): a `scroll` event in
+    /// pixels, with the negated change, as macOS gives.
+    fn onScroll(view: Id, _: Sel, g: Id) callconv(.c) void {
+        const w = dataOf(view) orelse return;
+        const st = scroll.step(view, g) orelse return;
+        const now: u32 = @truncate(@as(u64, @intFromFloat(@max(objc.call(fn (Id, Sel) callconv(.c) f64, objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSProcessInfo").?, "processInfo", .{}), "systemUptime", .{}), 0) * 1000)));
+        w.owner.push(.{ .scroll = .{
+            .window = &w.window,
+            .dx = @floatCast(-st.dx / w.zoom),
+            .dy = @floatCast(-st.dy / w.zoom),
+            .x = @as(f32, @floatCast(st.x)) / w.zoom,
+            .y = @as(f32, @floatCast(st.y)) / w.zoom,
+            .mods = .{},
+            .time_ms = now,
+            .pixels = true,
+        } });
     }
 
     fn onSafeArea(view: Id, _: Sel) callconv(.c) void {
