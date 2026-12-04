@@ -2307,6 +2307,7 @@ pub const Wayland = struct {
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
             }
             if (portal.titlebarChange(m.body, &w.prefs)) {
+                w.debugPrefs("changed");
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
             }
         }
@@ -2491,8 +2492,35 @@ pub const Wayland = struct {
                 w.prefs = portal.titlebarPrefs(w.gpa, bus);
                 w.watchSettings(bus);
             }
+            w.debugPrefs("read");
         }
         return w.prefs;
+    }
+
+    /// ZTK_WAYLAND_DEBUG=1: the title bar settings go to stderr, the
+    /// buttons of each side as letters (n minimize, x maximize, c close).
+    fn debugPrefs(w: *Wayland, when: []const u8) void {
+        if (!w.opts.debug) return;
+        const p = w.prefs;
+        var l: [6]u8 = undefined;
+        var r: [6]u8 = undefined;
+        for (p.left.items[0..p.left.n], 0..) |it, i| l[i] = letter(it);
+        for (p.right.items[0..p.right.n], 0..) |it, i| r[i] = letter(it);
+        std.debug.print("wayland: titlebar settings {s}: left \"{s}\" right \"{s}\" double {s} middle {s} right {s} double_ms {d} font \"{s}\" {d} {d}\n", .{
+            when,                     l[0..p.left.n],                      r[0..p.right.n],
+            @tagName(p.double_click), @tagName(p.middle_click),            @tagName(p.right_click),
+            p.double_ms,              p.font_family[0..p.font_family_len], p.font_points,
+            p.font_weight,
+        });
+    }
+
+    fn letter(it: plat.TitlebarPrefs.Item) u8 {
+        return switch (it) {
+            .minimize => 'n',
+            .maximize => 'x',
+            .close => 'c',
+            .spacer => ' ',
+        };
     }
 
     // ---- Global shortcuts ----

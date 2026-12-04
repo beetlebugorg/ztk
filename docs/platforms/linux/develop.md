@@ -40,7 +40,7 @@ These variables change the choice:
 |---|---|
 | `ZTK_RENDERER=cpu` (or the flag `--cpu`) | Uses the CPU renderer on Wayland. |
 | `ZTK_RENDERER=vulkan` | Uses Vulkan, and stops the program when Vulkan does not work. |
-| `ZTK_WAYLAND_DEBUG=1` | Prints each Wayland event to the terminal. |
+| `ZTK_WAYLAND_DEBUG=1` | Prints each Wayland event to the terminal, the capabilities of the compositor, and the title bar settings of the desktop. |
 | `ZTK_RENDER_DEBUG=1` | Prints the dma-buf formats and modifiers of the compositor, the Vulkan devices, and the times of each frame of the CPU renderer. Add this output to a report of a renderer bug. |
 | `ZTK_GPU=N` | Uses the Vulkan device N, in the order of `ZTK_RENDER_DEBUG`. |
 | `ZTK_WAYLAND_CSD=1` | Draws the title bar of ztk also on a compositor that draws the frames of the windows ([The title bar on GNOME and weston](features.md#the-title-bar-on-gnome-and-weston)). |
