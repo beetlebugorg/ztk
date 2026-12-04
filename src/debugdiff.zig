@@ -102,6 +102,9 @@ fn stateOf(it: *ztcl.Interp, gpa: std.mem.Allocator, w: *Widget, out: *std.Array
 pub fn capture(it: *ztcl.Interp, app: *App, w: *Widget, name: []const u8) ztcl.Error!*Mark {
     const gpa = app.gpa;
     const top = w.toplevel();
+    // As `ztk::snapshot`: the render thread can still have the frame of
+    // the flush of the caller. Its last scene is complete after it.
+    app.flushRender();
     const shot = try snapshot.renderTop(it, app, top, name);
     errdefer gpa.free(shot.image.pixels);
     var list: std.ArrayList(WState) = .empty;

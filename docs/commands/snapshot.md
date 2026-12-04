@@ -36,7 +36,7 @@ The PNG image as base64 text. `image create photo -data` reads it.
 | macOS | Yes |
 | Linux, Wayland | Yes |
 | Linux, X11 | Yes |
-| Web | Yes |
+| Web | Yes, with each renderer and in a web worker: the same PNG bytes as on the desktop. `picture(path)` of `ztk.js` gives them to the page. |
 | iOS, Android | Yes |
 | Headless | Yes |
 

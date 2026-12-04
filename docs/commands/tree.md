@@ -33,7 +33,7 @@ A list with one item for `PATHNAME` and one for each widget under it, in the ord
 | macOS | Yes |
 | Linux, Wayland | Yes |
 | Linux, X11 | Yes |
-| Web | Yes |
+| Web | Yes, with each renderer and in a web worker. `widgets(path)` of `ztk.js` gives the rows to the page as objects. |
 | iOS, Android | Yes |
 | Headless | Yes |
 

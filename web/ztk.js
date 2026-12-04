@@ -1009,6 +1009,28 @@ export async function start(firstCanvas, options = {}) {
   // snapshot draws the last scene again and reads the canvas at once.
   const redraw = () => draw(lastN);
   const snapshot = (type = "image/png") => { redraw(); return canvas.toDataURL(type); };
+  // The picture and the widgets as ztk has them (ztk#798): `ztk::snapshot`
+  // draws the scene with the CPU renderer, so the PNG is the same with
+  // each renderer and on the desktop, and has nothing of the page.
+  // A Tcl word in quotes: a backslash before each character that Tcl substitutes.
+  const tclWord = (s) => '"' + String(s).replace(/[\\[\]${}";\s]/g, (c) => (c === "\n" ? "\\n" : c === "\t" ? "\\t" : c === "\r" ? "\\r" : "\\" + c)) + '"';
+  const ask = (script) => {
+    const r = evalScript(script);
+    if (!r.ok) throw new Error(`ztk: ${r.result}`);
+    return r.result;
+  };
+  const picture = (path = ".") => Uint8Array.from(atob(ask(`ztk::snapshot ${tclWord(path)}`)), (c) => c.charCodeAt(0));
+  // `ztk::tree` as JSON, made by Tcl, so a path with any character is one string.
+  const TREE_JSON = String.raw`apply {{p} {
+    set q {}
+    foreach w [ztk::tree $p] {
+      lassign $w path class x y width height mapped
+      set j [string map {\\ \\\\ \" \\\" \n \\n \r \\r \t \\t} $path]
+      lappend q "{\"path\":\"$j\",\"class\":\"$class\",\"x\":$x,\"y\":$y,\"width\":$width,\"height\":$height,\"mapped\":[expr {$mapped ? "true" : "false"}]}"
+    }
+    return "\[[join $q ,]\]"
+  }}`;
+  const widgets = (path = ".") => JSON.parse(ask(`${TREE_JSON} ${tclWord(path)}`));
   // A test: the GPU device is lost, and the renderer draws on a new one.
   const loseDevice = async () => (renderer?.lose ? renderer.lose() : false);
   // The app of a bundle (`ztk bundle --target wasm`): null for a module
@@ -1020,7 +1042,7 @@ export async function start(firstCanvas, options = {}) {
     if (code !== 0) throw new Error(`ztk: the app of the bundle: ${r}`);
     return r;
   };
-  return { eval: evalScript, evalAsync, bundle, prepareImages, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
+  return { eval: evalScript, evalAsync, bundle, prepareImages, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that

@@ -74,7 +74,7 @@ The value in the table for each subcommand. `trace start`, `trace stop`, `trace 
 | macOS | Yes |
 | Linux, Wayland | Yes |
 | Linux, X11 | Yes |
-| Web | Yes |
+| Web | Yes, with each renderer and in a web worker: the same answers as on the desktop. |
 | iOS, Android | Yes |
 | Headless | Yes |
 

@@ -53,7 +53,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 
 The output of `puts` goes to the Output panel under the preview in the playground, to the `log` function of `mount` or `start` in a page of your own, and to `console.log` of the browser when the page gives no `log` option.
 
-The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `picture(path)` gives the PNG of [`ztk::snapshot`](commands/snapshot.md) of a widget as a `Uint8Array`, and `widgets(path)` gives the rows of [`ztk::tree`](commands/tree.md) as objects with `path`, `class`, `x`, `y`, `width`, `height`, and `mapped`. Both come from ztk, so they are the same with each renderer and on the desktop. `snapshot()` gives the pixels of the canvas as a data URL. `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
 
 ## A layer over a page
 

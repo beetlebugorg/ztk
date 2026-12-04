@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- tests/web-snapshot.sh: app.tcl on a page with the renderer of
+     ?renderer=, or in a web worker with ?worker=1. -->
+<meta charset="utf-8">
+<div id="host"></div>
+<script type="module">
+import { mount } from "./ztk.js";
+const q = new URLSearchParams(location.search);
+const done = (res) => {
+  const out = document.createElement("pre");
+  out.id = "result";
+  out.textContent = JSON.stringify(res);
+  document.body.append(out);
+};
+if (q.get("worker")) {
+  const w = new Worker("worker.js", { type: "module" });
+  w.onmessage = (e) => done({ renderer: "worker", ...e.data });
+  w.onerror = (e) => done({ error: String(e.message) });
+} else {
+  const res = {};
+  try {
+    const app = await mount(document.getElementById("host"), { renderer: q.get("renderer"), log: () => {} });
+    res.renderer = app.renderer;
+    const r = app.eval(await (await fetch("app.tcl")).text());
+    if (!r.ok) throw new Error(r.result);
+    for (const k of ["snap", "snapf", "tree", "geometry", "pixel", "diff"]) res[k] = app.eval(`dict get $::out ${k}`).result;
+    // The calls of the JavaScript API.
+    const png = app.picture(".f");
+    res.picture = btoa(String.fromCharCode(...png));
+    res.widgets = app.widgets();
+    res.treeNow = app.eval("ztk::tree .").result;
+    try { app.picture(".nope"); res.badPath = "no error"; } catch (e) { res.badPath = e.message; }
+  } catch (e) {
+    res.error = String(e);
+  }
+  done(res);
+}
+</script>
