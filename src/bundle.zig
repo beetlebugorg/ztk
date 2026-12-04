@@ -49,6 +49,7 @@ pub const usage =
     \\usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
     \\       ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
     \\       ztk bundle -o app [--target T] [options]   (in a folder with a ztcl.project)
+    \\       ztk bundle --target web -o Name.zip [--force] main.tcl [file or folder ...]
     \\       ztk bundle --target web --check main.tcl [file or folder ...]
     \\  -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or
     \\                    aarch64-macos), or an iOS app folder (--target aarch64-ios,
@@ -58,6 +59,13 @@ pub const usage =
     \\                    x86_64-macos, aarch64-macos, x86_64-windows
     \\                    (default: this computer), or wasm: one ztk.wasm for the
     \\                    web with the app inside (-o app.wasm)
+    \\  --target web     with -o Name.zip: the check below, then a zip with the
+    \\                    folder Name/ that a web server serves as it is:
+    \\                    Name.wasm, index.html, main.js, ztk.js, webgpu.js,
+    \\                    fonts/, the icon of --icon (.png or .svg), and
+    \\                    README.txt; ztk.js and the fonts come from the
+    \\                    folder of --runner. With a finding it writes no zip.
+    \\  --force           with --target web: write the zip with the findings
     \\  --target web --check  check the app for the web build: a scan of the
     \\                    scripts and a headless run of a few seconds with
     \\                    what a page has; it prints each finding with its
@@ -766,6 +774,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var sign_dry = false;
     var console = false;
     var desktop = false;
+    var force = false;
     var version_code: u32 = 1;
     var schemes: std.ArrayList([]const u8) = .empty;
     var file_types: std.ArrayList([]const u8) = .empty;
@@ -809,6 +818,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
                 try file_types.append(a, v);
             }
             i += 1;
+        } else if (std.mem.eql(u8, arg, "--force")) {
+            force = true;
         } else if (std.mem.eql(u8, arg, "--version-code")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             version_code = std.fmt.parseInt(u32, v, 10) catch return usageError(err, "ztk bundle: --version-code needs a number from 1 to 2100000000\n", .{});
@@ -826,13 +837,6 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             return usageError(err, "ztk bundle: unknown flag {s}\n", .{arg});
         } else try files.append(a, arg);
     }
-    if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
-        if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
-        // The zip of --target web comes in a later change of ztk#1025.
-        if (!strip.check or strip.on) return usageError(err, "ztk bundle: --target web needs --check for now\n", .{});
-        return webCheck(io, a, env, err, tcl_flag orelse TclVersion.host_default, limits, files.items);
-    }
-    const out_path = output orelse return usageError(err, "ztk bundle: needs -o Name.app\n", .{});
     // With no script, the project file of the current folder gives the
     // script, the files, and the values that no flag gave (ztk#906).
     if (files.items.len == 0) {
@@ -853,6 +857,14 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const allow = allow_flag orelse "file,channels,clock";
     const version = version_flag orelse "1.0";
     const tcl = tcl_flag orelse TclVersion.host_default;
+    if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
+        if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
+        if (strip.on) return usageError(err, "ztk bundle: --strip has no web target yet\n", .{});
+        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .force = force, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items });
+        if (!strip.check) return usageError(err, "ztk bundle: --target web needs -o Name.zip, or --check\n", .{});
+        return webCheck(io, a, env, err, tcl, limits, files.items);
+    }
+    const out_path = output orelse return usageError(err, "ztk bundle: needs -o Name.app\n", .{});
     if (Capability.parse(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
     if (std.mem.endsWith(u8, out_path, ".apk")) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no Android target yet\n", .{});
@@ -896,6 +908,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         return usageError(err, "ztk bundle: --ios-plist and --ios-privacy are for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
     if ((schemes.items.len > 0 or file_types.items.len > 0) and (!std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app") or (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false)))
         return usageError(err, "ztk bundle: --url-scheme and --file-type are for a macOS app (Name.app), an iOS app, or an Android app (.apk)\n", .{});
+    if (force) return usageError(err, "ztk bundle: --force is for --target web\n", .{});
     if (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no wasm target yet\n", .{});
         return wasmBundle(io, a, err, out_path, runner, allow, tcl, limits, files.items);
@@ -1155,6 +1168,7 @@ fn collect(io: Io, a: std.mem.Allocator, paths: []const []const u8) ![]appbin.Fi
 }
 
 const webcheck = @import("bundle/webcheck.zig");
+const webzip = @import("bundle/webzip.zig");
 
 const strip_tool: ztcl.stripbuild.Tool = .{
     .name = "ztk bundle",
@@ -1794,6 +1808,16 @@ const web_check_ms = 3000;
 /// something.
 fn webCheck(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, tcl: TclVersion, limits: []const u8, paths: []const []const u8) !u8 {
     const files = try collect(io, a, paths);
+    const c = try webFindings(io, a, env, err, tcl, limits, files) orelse return 1;
+    try webcheck.report(err, c.findings, c.sources, null);
+    return if (c.findings.len == 0) 0 else 1;
+}
+
+const Checked = struct { findings: []const webcheck.Finding, sources: []const webcheck.Source };
+
+/// The findings of the scan and of the run of the files of an app, or
+/// null after an error.
+fn webFindings(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?Checked {
     var sources: std.ArrayList(webcheck.Source) = .empty;
     var findings: std.ArrayList(webcheck.Finding) = .empty;
     for (files, 0..) |f, k| {
@@ -1803,7 +1827,7 @@ fn webCheck(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, e
     }
     const zip = appbin.payloadFor(a, files, "", null, tcl, limits) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
-        return 1;
+        return null;
     };
     const tmp_dir = env.get("TMPDIR") orelse env.get("TEMP") orelse "/tmp";
     var seed: [8]u8 = undefined;
@@ -1819,11 +1843,90 @@ fn webCheck(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, e
         .timeout = .{ .duration = .{ .raw = .fromMilliseconds(web_check_ms + 30_000), .clock = .awake } },
     }) catch |e| {
         try err.print("ztk bundle: the run of the check: {s}\n", .{@errorName(e)});
-        return 1;
+        return null;
     };
     try webcheck.parseRun(a, r.stderr, sources.items, &findings);
-    try webcheck.report(err, findings.items, sources.items, null);
-    return if (findings.items.len == 0) 0 else 1;
+    return .{ .findings = findings.items, .sources = sources.items };
+}
+
+const WebZip = struct {
+    out_path: []const u8,
+    runner: ?[]const u8,
+    name: ?[]const u8,
+    icon: ?[]const u8,
+    force: bool,
+    allow: []const u8,
+    tcl: TclVersion,
+    limits: []const u8,
+    paths: []const []const u8,
+};
+
+/// `ztk bundle --target web -o Name.zip main.tcl [files]` (ztk#1025):
+/// the check, then a zip with the folder of `bundle/webzip.zig`. With a
+/// finding it writes no zip, unless `--force`.
+fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, o: WebZip) !u8 {
+    if (!std.mem.endsWith(u8, o.out_path, ".zip")) return usageError(err, "ztk bundle: --target web writes a zip: give -o Name.zip\n", .{});
+    const base_name = std.fs.path.basename(o.out_path);
+    const name = o.name orelse base_name[0 .. base_name.len - 4];
+    if (!webzip.validName(name)) return usageError(err, "ztk bundle: bad name \"{s}\": the name of a web app has only letters, digits, '.', '_', and '-' (--name)\n", .{name});
+    const icon_ext: ?[]const u8 = if (o.icon) |p| blk: {
+        const ext = std.fs.path.extension(p);
+        if (!std.ascii.eqlIgnoreCase(ext, ".png") and !std.ascii.eqlIgnoreCase(ext, ".svg")) return usageError(err, "ztk bundle: the icon of a web app is a .png or an .svg: {s}\n", .{p});
+        break :blk if (std.ascii.eqlIgnoreCase(ext, ".png")) "png" else "svg";
+    } else null;
+    const files = try collect(io, a, o.paths);
+    const c = try webFindings(io, a, env, err, o.tcl, o.limits, files) orelse return 1;
+    if (c.findings.len > 0 and !o.force) {
+        try webcheck.report(err, c.findings, c.sources, null);
+        try err.writeAll("give --force to write the zip with the findings\n");
+        return 1;
+    }
+    const m = try wasmModule(io, a, err, o.runner, o.allow, o.tcl, o.limits, files) orelse return 1;
+    const dir = std.fs.path.dirname(m.base_path) orelse ".";
+    var entries: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
+    const at = struct {
+        fn f(al: std.mem.Allocator, n: []const u8, file: []const u8) ![]const u8 {
+            return std.fmt.allocPrint(al, "{s}/{s}", .{ n, file });
+        }
+    }.f;
+    try entries.append(a, .{ .name = try at(a, name, try std.fmt.allocPrint(a, "{s}.wasm", .{name})), .data = m.bytes });
+    const icon_file: ?[]const u8 = if (icon_ext) |ext| try std.fmt.allocPrint(a, "icon.{s}", .{ext}) else null;
+    try entries.append(a, .{ .name = try at(a, name, "index.html"), .data = try webzip.indexHtml(a, name, icon_file) });
+    try entries.append(a, .{ .name = try at(a, name, "main.js"), .data = try webzip.mainJs(a, name) });
+    try entries.append(a, .{ .name = try at(a, name, "README.txt"), .data = try webzip.readme(a, name) });
+    for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
+        const from = try std.fs.path.join(a, &.{ dir, js });
+        const bytes = Io.Dir.cwd().readFileAlloc(io, from, a, .limited(16 << 20)) catch |e| {
+            try err.print("ztk bundle: {s}: {s}: the web build has it next to ztk.wasm (zig-out/web, or the npm package @beetlebug/ztk)\n", .{ from, @errorName(e) });
+            return 1;
+        };
+        try entries.append(a, .{ .name = try at(a, name, js), .data = bytes });
+    }
+    for (web_fonts) |font| {
+        const from = try std.fs.path.join(a, &.{ dir, "fonts", font });
+        // A runner of an older build has its fonts inside.
+        const bytes = Io.Dir.cwd().readFileAlloc(io, from, a, .limited(16 << 20)) catch |e| switch (e) {
+            error.FileNotFound => continue,
+            else => |x| return x,
+        };
+        try entries.append(a, .{ .name = try std.fmt.allocPrint(a, "{s}/fonts/{s}", .{ name, font }), .data = bytes });
+    }
+    if (o.icon) |p| {
+        const bytes = Io.Dir.cwd().readFileAlloc(io, p, a, .limited(16 << 20)) catch |e| {
+            try err.print("ztk bundle: {s}: {s}\n", .{ p, @errorName(e) });
+            return 1;
+        };
+        try entries.append(a, .{ .name = try at(a, name, icon_file.?), .data = bytes });
+    }
+    const zip = try ztcl.zipwrite.write(a, entries.items, true);
+    if (std.fs.path.dirname(o.out_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch |e| {
+        try err.print("ztk bundle: cannot make the folder {s} of {s}: {s}\n", .{ d, o.out_path, @errorName(e) });
+        return 1;
+    };
+    try Io.Dir.cwd().writeFile(io, .{ .sub_path = o.out_path, .data = zip });
+    try webcheck.report(err, c.findings, c.sources, o.out_path);
+    try err.print("{s}: {d} bytes, the folder {s}/ ({s}.wasm: {d} bytes)\n", .{ o.out_path, zip.len, name, name, m.bytes.len });
+    return 0;
 }
 
 /// `ztk bundle --target wasm -o app.wasm main.tcl [files]`: a copy of the
@@ -1833,7 +1936,11 @@ fn webCheck(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, e
 /// page mounts it at `//zipfs:/app` (src/web.zig, web/ztk.js). The base
 /// is `--runner`, or `../web/ztk.wasm` next to this program, as `zig
 /// build wasm` writes it.
-fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, paths: []const []const u8) !u8 {
+const WasmModule = struct { bytes: []u8, base_path: []const u8 };
+
+/// `ztk.wasm` of `runner`, or of `../web/` next to this program, with the
+/// app of `files` in its bundle slot. Null after an error.
+fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?WasmModule {
     const wb = ztcl.wasmbundle;
     const base_path = runner orelse blk: {
         const exe = try std.process.executablePathAlloc(io, a);
@@ -1842,12 +1949,11 @@ fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u
     };
     const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
         try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of `zig build wasm` with --runner\n", .{ base_path, @errorName(e) });
-        return 1;
+        return null;
     };
-    const files = try collect(io, a, paths);
     const zip = appbin.payloadFor(a, files, allow, null, tcl, limits) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
-        return 1;
+        return null;
     };
     const payload = try wb.encode(a, &.{.{ .kind = .file, .name = appbin.wasm_entry, .data = zip }});
     const module = wb.patch(a, base, payload) catch |e| {
@@ -1858,8 +1964,16 @@ fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u
             error.TooLarge => "the bundle is too large",
             error.OutOfMemory => "out of memory",
         } });
-        return 1;
+        return null;
     };
+    return .{ .bytes = module, .base_path = base_path };
+}
+
+fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, paths: []const []const u8) !u8 {
+    const files = try collect(io, a, paths);
+    const m = try wasmModule(io, a, err, runner, allow, tcl, limits, files) orelse return 1;
+    const base_path = m.base_path;
+    const module = m.bytes;
     if (!try makeParent(io, err, out_path)) return 1;
     try Io.Dir.cwd().writeFile(io, .{ .sub_path = out_path, .data = module });
     // The module has no font of its own (ztk#845): web/ztk.js fetches the
