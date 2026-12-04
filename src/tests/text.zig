@@ -1299,3 +1299,97 @@ test "atlas: text draws all its glyphs after many sizes fill the glyph page" {
     try t.expectEqual(before, glyphQuads(&h));
     try t.expectEqual(@as(u32, 0), h.app.atlas.dropped);
 }
+
+test "font load reads a font file of the app folder, and its family selects it (#756)" {
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.createDirPath(t.io, "app");
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "app/brand.ttf", .data = regular });
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "app/brand-bold.ttf", .data = bold });
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "app/bad.ttf", .data = "not a font at all" });
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "outside.ttf", .data = regular });
+    var buf: [512]u8 = undefined;
+    const n = try tmp.dir.realPathFile(t.io, "app", &buf);
+    var h: testing_h.Harness = undefined;
+    try h.initWith(buf[0..n]);
+    defer h.deinit();
+    // The family of the name table, or the name of -family.
+    try t.expectEqualStrings("Inter", try h.eval("font load brand.ttf"));
+    try t.expectEqualStrings("Brand", try h.eval("font load brand.ttf -family Brand"));
+    try t.expectEqualStrings("Brand", try h.eval("font load brand-bold.ttf -family Brand"));
+    try t.expectEqualStrings("Brand", try h.eval("font actual {Brand 12} -family"));
+    try t.expectEqualStrings("1", try h.eval("expr {\"Brand\" in [font families]}"));
+    // The weight picks the face of the file with the nearest weight.
+    const app = h.app;
+    const reg = try app.fonts.get(.{ .family = "brand", .size = 12 }, 1);
+    const bld = try app.fonts.get(.{ .family = "Brand", .size = 12, .weight = 700 }, 1);
+    try t.expectEqual(@as(u16, 400), reg.face.weight);
+    try t.expectEqual(@as(u16, 700), bld.face.weight);
+    try t.expect(reg.face != bld.face);
+    try t.expect(reg.system == null);
+    try t.expectEqualStrings(try h.eval("font measure {Inter 12} Hello"), try h.eval("font measure {Brand 12} Hello"));
+    // The errors.
+    try t.expectEqualStrings("\"bad.ttf\" is not a font file that ztk reads", try h.evalError("font load bad.ttf"));
+    try t.expectEqualStrings("file \"../outside.ttf\" is outside the app folder", try h.evalError("font load ../outside.ttf"));
+    try t.expect(std.mem.startsWith(u8, try h.evalError("font load none.ttf"), "cannot read \"none.ttf\""));
+    try t.expectEqualStrings("bad option \"-size\": must be -family", try h.evalError("font load brand.ttf -size 3"));
+    try t.expectEqualStrings("wrong # args: should be \"font load fileName ?-family name?\"", try h.evalError("font load"));
+    try t.expectEqualStrings("the family name is empty", try h.evalError("font load brand.ttf -family {}"));
+}
+
+test "font fuzz: changed and cut font files of the app never trap, and a bad one adds no face (#756)" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const faces0 = fonts.faces.items.len;
+    const f0 = try ttf.Face.init(regular);
+    _ = f0;
+    var prng = std.Random.DefaultPrng.init(0x756);
+    const rnd = prng.random();
+    // The table directory, and the tables name, OS/2, head, hhea, and maxp
+    // that the face reads first.
+    const ntab = std.mem.readInt(u16, regular[4..6], .big);
+    const dir_len = 12 + @as(usize, ntab) * 16;
+    var regions: [8]struct { off: usize, len: usize } = undefined;
+    var nreg: usize = 0;
+    regions[nreg] = .{ .off = 0, .len = dir_len };
+    nreg += 1;
+    var i: usize = 0;
+    while (i < ntab) : (i += 1) {
+        const rec = regular[12 + i * 16 ..][0..16];
+        for ([_]*const [4]u8{ "name", "OS/2", "head", "hhea", "maxp" }) |tag| if (std.mem.eql(u8, rec[0..4], tag)) {
+            const off = std.mem.readInt(u32, rec[8..12], .big);
+            const len = std.mem.readInt(u32, rec[12..16], .big);
+            regions[nreg] = .{ .off = off, .len = @min(len, 256) };
+            nreg += 1;
+        };
+    }
+    var loaded: usize = 0;
+    var k: usize = 0;
+    while (k < 1500) : (k += 1) {
+        const r = regions[k % nreg];
+        // Each tenth file is cut short instead.
+        const len = if (k % 10 == 9) rnd.uintLessThan(usize, regular.len) else regular.len;
+        const copy = try t.allocator.dupe(u8, regular[0..len]);
+        if (len == regular.len) {
+            var c: usize = 0;
+            while (c < 4) : (c += 1) {
+                const pos = r.off + rnd.uintLessThan(usize, r.len);
+                copy[pos] = if (c % 2 == 0) 0xff else rnd.int(u8);
+            }
+        }
+        const before = fonts.faces.items.len;
+        // `addFile` owns `copy` either way.
+        _ = fonts.addFile(copy, if (k % 2 == 0) "Fuzz" else null) catch {
+            try t.expectEqual(before, fonts.faces.items.len);
+            continue;
+        };
+        loaded += 1;
+        // A face that loads draws text with no trap.
+        const font = try fonts.get(.{ .family = "Fuzz", .size = 14 }, 1);
+        var cp: u21 = 32;
+        while (cp < 127) : (cp += 1) _ = font.advance(font.glyph(cp));
+        if (fonts.faces.items.len > 100) break;
+    }
+    try t.expect(loaded > 0);
+    try t.expect(fonts.faces.items.len > faces0);
+}

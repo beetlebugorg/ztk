@@ -265,7 +265,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("font option ?arg?");
     const sub = try it.str(argv[1]);
-    const subs = [_][]const u8{ "actual", "configure", "create", "delete", "families", "measure", "metrics", "names" };
+    const subs = [_][]const u8{ "actual", "configure", "create", "delete", "families", "load", "measure", "metrics", "names" };
     var pick: ?[]const u8 = null;
     for (subs) |c| if (std.mem.startsWith(u8, c, sub) and sub.len > 0) {
         if (pick != null) {
@@ -274,7 +274,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         }
         pick = c;
     };
-    const c = pick orelse return it.fail("bad option \"{s}\": must be actual, configure, create, delete, families, measure, metrics, or names", .{sub});
+    const c = pick orelse return it.fail("bad option \"{s}\": must be actual, configure, create, delete, families, load, measure, metrics, or names", .{sub});
     const a = it.alloc();
     if (eq(c, "actual")) {
         if (argv.len < 3) return it.wrongArgs("font actual font ?-displayof window? ?option? ?--? ?char?");
@@ -340,7 +340,25 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (rest.len != 0) return it.wrongArgs("font families ?-displayof window?");
         // The built-in names and the installed families, sorted, each once.
         const fams = [_][]const u8{ "Courier", "Helvetica", "Inter", "JetBrains Mono", "Times" };
-        const more = app.fonts.installedFamilies();
+        const installed = app.fonts.installedFamilies();
+        // The families of the font files of the app join them, sorted.
+        const loaded = try app.fonts.appFamilies(a);
+        const both = try a.alloc([]const u8, installed.len + loaded.len);
+        @memcpy(both[0..installed.len], installed);
+        @memcpy(both[installed.len..], loaded);
+        std.mem.sort([]const u8, both, {}, struct {
+            fn lt(_: void, x: []const u8, y: []const u8) bool {
+                return std.mem.lessThan(u8, x, y);
+            }
+        }.lt);
+        // A family of a file can be an installed family too.
+        var nboth: usize = 0;
+        for (both) |x| {
+            if (nboth > 0 and eq(both[nboth - 1], x)) continue;
+            both[nboth] = x;
+            nboth += 1;
+        }
+        const more = both[0..nboth];
         var out: std.ArrayListUnmanaged(Value) = .empty;
         try out.ensureTotalCapacity(a, fams.len + more.len);
         var i: usize = 0;
@@ -353,6 +371,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         }
         return ztcl.value.wrapList(a, out.items);
     }
+    if (eq(c, "load")) return load(app, argv[2..]);
     if (eq(c, "measure")) {
         if (argv.len < 4) return it.wrongArgs("font measure font ?-displayof window? text");
         const rest = try dropDisplayof(it, argv[3..]);
@@ -394,6 +413,42 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 }
 
 /// Restyles each widget after a change of a named font.
+/// `font load fileName ?-family name?`: reads a font file of the app (a
+/// TrueType or OpenType font, or a collection of them), from the folder
+/// of `ztk::style load`, and gives its family.
+fn load(app: *App, args: []const Value) ztcl.Error!Value {
+    const it = app.it;
+    const usage = "font load fileName ?-family name?";
+    if (args.len != 1 and args.len != 3) return it.wrongArgs(usage);
+    var family: ?[]const u8 = null;
+    if (args.len == 3) {
+        const opt = try it.str(args[1]);
+        if (!eq(opt, "-family")) return it.fail("bad option \"{s}\": must be -family", .{opt});
+        family = try it.str(args[2]);
+        if (family.?.len == 0) return it.fail("the family name is empty", .{});
+    }
+    const root = app.style_root orelse return it.fail("font load is not allowed", .{});
+    const name = try it.str(args[0]);
+    if (name.len == 0 or name[0] == '/' or std.mem.indexOf(u8, name, "..") != null) {
+        return it.fail("file \"{s}\" is outside the app folder", .{name});
+    }
+    const path = try std.fmt.allocPrint(it.alloc(), "{s}/{s}", .{ root, name });
+    const data = app.readAppFile(path, app.gpa, font_mod.Fonts.max_file_bytes) catch |e| switch (e) {
+        error.OutsideStyleFolder => return it.fail("file \"{s}\" is outside the app folder", .{name}),
+        error.StreamTooLong => return it.fail("font file \"{s}\" is larger than 32 MiB", .{name}),
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return it.fail("cannot read \"{s}\": {s}", .{ name, @errorName(e) }),
+    };
+    const fam = app.fonts.addFile(data, family) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.TooManyFonts => return it.fail("too many fonts: \"{s}\" is not loaded", .{name}),
+        error.NoFamily => return it.fail("font file \"{s}\" has no family name: use -family", .{name}),
+        else => return it.fail("\"{s}\" is not a font file that ztk reads", .{name}),
+    };
+    changed(app);
+    return .{ .str = try it.alloc().dupe(u8, fam) };
+}
+
 fn changed(app: *App) void {
     app.styles.generation += 1;
     app.requestFrame();
