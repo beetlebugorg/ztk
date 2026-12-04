@@ -1,7 +1,11 @@
 //! The stand-in `image` command: photo images only. `image create photo`
 //! makes an RGBA image from a PNG file (`-file`), from base64 PNG data
 //! (`-data`), or blank with `-width` and `-height`. Each image has a
-//! command with `blank`, `cget`, `configure`, `get`, `put`, and `write`
+//! command with `blank`, `cget`, `configure`, `copy`, `get`, `put`,
+//! `read`, `redither`, and `transparency`. `copy` takes the source
+//! region, subsampled and mirrored, into a buffer first, so a photo can
+//! copy from itself; then it fills the target region with the zoomed
+//! block, tiled, and puts each pixel with the compositing rule.
 //! is left out. The canvas draws an image as one box quad for each run of
 //! equal pixels in a row, so the renderers need no image kind. Each
 //! change counts up `generation`, and the widgets that draw images paint
@@ -13,6 +17,7 @@ const ztcl = @import("ztcl");
 const png = @import("base/png.zig");
 const imagefile = @import("imagefile.zig");
 const geom = @import("base/geom.zig");
+const options = @import("options.zig");
 const App = @import("app.zig").App;
 const Value = ztcl.Value;
 
@@ -577,6 +582,12 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         const o = (@as(usize, @intCast(y)) * p.width + @as(usize, @intCast(x))) * 4;
         return ztcl.value.newList(a, &.{ .{ .int = p.pixels[o] }, .{ .int = p.pixels[o + 1] }, .{ .int = p.pixels[o + 2] } });
     }
+    if (std.mem.eql(u8, sub, "copy")) return photoCopy(app, it, name, p, argv);
+    if (std.mem.eql(u8, sub, "redither")) {
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} redither\"", .{name});
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "transparency")) return photoTransparency(app, it, name, p, argv);
     if (std.mem.eql(u8, sub, "put")) {
         // `put color -to x1 y1 ?x2 y2?`, or `put {{row colors} ...} ?-to x y?`.
         if (argv.len < 3) return it.fail("wrong # args: should be \"{s} put data ?-option value ...?\"", .{name});
@@ -648,7 +659,224 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         changed(app, p);
         return Value.empty;
     }
-    return it.fail("bad option \"{s}\": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write", .{sub});
+    return it.fail("bad option \"{s}\": must be blank, cget, configure, copy, get, put, read, redither, or transparency", .{sub});
+}
+
+/// `transparency get x y` and `transparency set x y boolean`. A pixel is
+/// transparent when its alpha is 0. `set` keeps the color of the pixel.
+fn photoTransparency(app: *App, it: *ztcl.Interp, name: []const u8, p: *Photo, argv: []const Value) ztcl.Error!Value {
+    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} transparency option ?arg ...?\"", .{name});
+    const op = try it.str(argv[2]);
+    const is_get = op.len > 0 and std.mem.startsWith(u8, "get", op);
+    const is_set = op.len > 0 and std.mem.startsWith(u8, "set", op);
+    if (!is_get and !is_set) return it.fail("bad option \"{s}\": must be get or set", .{op});
+    if (is_get and argv.len != 5) return it.fail("wrong # args: should be \"{s} transparency get x y\"", .{name});
+    if (is_set and argv.len != 6) return it.fail("wrong # args: should be \"{s} transparency set x y boolean\"", .{name});
+    const x = try it.int(argv[3]);
+    const y = try it.int(argv[4]);
+    var on = false;
+    if (is_set) {
+        const t = try it.str(argv[5]);
+        on = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+    }
+    const which = if (is_get) "get" else "set";
+    if (x < 0 or y < 0 or x >= p.width or y >= p.height) return it.fail("{s} transparency {s}: coordinates out of range", .{ name, which });
+    const o = (@as(usize, @intCast(y)) * p.width + @as(usize, @intCast(x))) * 4 + 3;
+    if (is_get) return .{ .int = @intFromBool(p.pixels[o] == 0) };
+    p.pixels[o] = if (on) 0 else 255;
+    changed(app, p);
+    return Value.empty;
+}
+
+const copy_opts = [_][]const u8{ "-compositingrule", "-from", "-shrink", "-subsample", "-to", "-zoom" };
+
+/// Reads the integers after an option of `copy`, at most `max`. Gives the
+/// count; 0 is an error of the caller.
+fn copyInts(it: *ztcl.Interp, argv: []const Value, k: *usize, out: []i64) ztcl.Error!usize {
+    var n: usize = 0;
+    while (n < out.len and k.* + 1 < argv.len) : (n += 1) {
+        const s = try it.str(argv[k.* + 1]);
+        const v = std.fmt.parseInt(i64, std.mem.trim(u8, s, " \t\n"), 0) catch break;
+        // The smallest integer has no positive value: @abs of a step must fit.
+        out[n] = @max(v, -std.math.maxInt(i64));
+        k.* += 1;
+    }
+    return n;
+}
+
+/// `copy source ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y?
+/// ?-subsample x y? ?-shrink? ?-compositingrule overlay|set?`, as in Tk 8.6.
+fn photoCopy(app: *App, it: *ztcl.Interp, name: []const u8, p: *Photo, argv: []const Value) ztcl.Error!Value {
+    const usage = "wrong # args: should be \"{s} copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"";
+    if (argv.len < 3) return it.fail(usage, .{name});
+    var from: [4]i64 = undefined;
+    var nfrom: usize = 0;
+    var to: [4]i64 = undefined;
+    var nto: usize = 0;
+    var zoom: [2]i64 = .{ 1, 1 };
+    var sub: [2]i64 = .{ 1, 1 };
+    var shrink = false;
+    var set_rule = false;
+    var k: usize = 3;
+    while (k < argv.len) : (k += 1) {
+        const o = try it.str(argv[k]);
+        if (o.len < 2 or o[0] != '-') return it.fail(usage, .{name});
+        var match: ?usize = null;
+        var count: usize = 0;
+        for (copy_opts, 0..) |c, i| if (std.mem.startsWith(u8, c, o)) {
+            match = i;
+            count += 1;
+            if (c.len == o.len) {
+                count = 1;
+                break;
+            }
+        };
+        if (match == null or count != 1) return it.fail("unrecognized option \"{s}\": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom", .{o});
+        const opt = copy_opts[match.?];
+        switch (match.?) {
+            0 => {
+                if (k + 1 >= argv.len) return it.fail("the \"-compositingrule\" option requires a value", .{});
+                k += 1;
+                const r = try it.str(argv[k]);
+                if (r.len > 0 and std.mem.startsWith(u8, "overlay", r)) set_rule = false else if (r.len > 0 and std.mem.startsWith(u8, "set", r)) set_rule = true else return it.fail("bad compositing rule \"{s}\": must be overlay or set", .{r});
+            },
+            1, 4 => {
+                var v: [4]i64 = undefined;
+                const n = try copyInts(it, argv, &k, &v);
+                if (n == 0) return it.fail("the \"{s}\" option requires one to four integer values", .{opt});
+                for (v[0..n]) |x| if (x < 0) return it.fail("value(s) for the {s} option must be non-negative", .{opt});
+                if (match.? == 1) {
+                    from = v;
+                    nfrom = n;
+                } else {
+                    to = v;
+                    nto = n;
+                }
+            },
+            2 => shrink = true,
+            3, 5 => {
+                var v: [2]i64 = undefined;
+                const n = try copyInts(it, argv, &k, &v);
+                if (n == 0) return it.fail("the \"{s}\" option requires one or two integer values", .{opt});
+                if (n == 1) v[1] = v[0];
+                if (match.? == 5) {
+                    if (v[0] <= 0 or v[1] <= 0) return it.fail("value(s) for the -zoom option must be positive", .{});
+                    zoom = v;
+                } else sub = v;
+            },
+            else => unreachable,
+        }
+    }
+    const src_name = try it.str(argv[2]);
+    const src = app.images.find(src_name) orelse return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
+    if (src.bitmap != null) return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
+    // The source region. One value is x and y, three values are x1 y1
+    // and x2 for both ends, and with no x2 the region ends at the edge of
+    // the source, as in Tk.
+    const sw: i64 = src.width;
+    const sh: i64 = src.height;
+    var fx1: i64 = 0;
+    var fy1: i64 = 0;
+    var fx2 = sw;
+    var fy2 = sh;
+    if (nfrom >= 1) {
+        fx1 = from[0];
+        fy1 = if (nfrom >= 2) from[1] else from[0];
+    }
+    if (nfrom >= 3) {
+        fx2 = from[2];
+        fy2 = if (nfrom == 4) from[3] else from[2];
+        if (fx2 < fx1) std.mem.swap(i64, &fx1, &fx2);
+        if (fy2 < fy1) std.mem.swap(i64, &fy1, &fy2);
+        if (fx2 > sw or fy2 > sh) return it.fail("coordinates for -from option extend outside source image", .{});
+    }
+    // The block: the region subsampled (mirrored by a negative step),
+    // then zoomed. Its size sets the end of the target when -to has no
+    // x2 y2. As in Tk, a region that starts past the edge of the source
+    // gives a size below 0, and a step of 0 gives the size 0.
+    const fw = fx2 - fx1;
+    const fh = fy2 - fy1;
+    const ax: i64 = @intCast(@abs(sub[0]));
+    const ay: i64 = @intCast(@abs(sub[1]));
+    const bw = (if (ax == 0) 0 else @divTrunc(fw +| (ax - 1), ax)) *| zoom[0];
+    const bh = (if (ay == 0) 0 else @divTrunc(fh +| (ay - 1), ay)) *| zoom[1];
+    var tx1: i64 = 0;
+    var ty1: i64 = 0;
+    if (nto >= 1) {
+        tx1 = to[0];
+        ty1 = if (nto >= 2) to[1] else to[0];
+    }
+    var tx2 = tx1 +| bw;
+    var ty2 = ty1 +| bh;
+    if (nto >= 3) {
+        tx2 = to[2];
+        ty2 = if (nto == 4) to[3] else to[2];
+        if (tx2 < tx1) std.mem.swap(i64, &tx1, &tx2);
+        if (ty2 < ty1) std.mem.swap(i64, &ty1, &ty2);
+    }
+    // -shrink sets the size also when nothing is copied, but not to a
+    // width or a height of 0, as in Tk.
+    const pg = pixelGpa(app);
+    if (shrink and tx2 > 0 and ty2 > 0) {
+        const w: u32 = if (p.set_w > 0) p.width else @intCast(std.math.clamp(tx2, 0, 8192));
+        const h: u32 = if (p.set_h > 0) p.height else @intCast(std.math.clamp(ty2, 0, 8192));
+        try p.resize(pg, w, h);
+    }
+    if (fw <= 0 or fh <= 0 or tx1 >= tx2 or ty1 >= ty2) {
+        if (shrink) changed(app, p);
+        return Value.empty;
+    }
+    // The block, taken before a pixel of the target changes. A step of
+    // 0 takes the first pixel of the region along its axis, which fills
+    // an -to region with x2 y2, as in Tk.
+    const cw = if (ax == 0) 1 else @divTrunc(fw +| (ax - 1), ax);
+    const ch = if (ay == 0) 1 else @divTrunc(fh +| (ay - 1), ay);
+    const pw = cw *| zoom[0];
+    const ph = ch *| zoom[1];
+    const block = try pg.alloc(u8, @intCast(cw * ch * 4));
+    defer pg.free(block);
+    for (0..@intCast(ch)) |j| {
+        const jj: i64 = @intCast(j);
+        const yy = if (sub[1] >= 0) fy1 + jj * sub[1] else fy2 - 1 + jj * sub[1];
+        for (0..@intCast(cw)) |i| {
+            const ii: i64 = @intCast(i);
+            const xx = if (sub[0] >= 0) fx1 + ii * sub[0] else fx2 - 1 + ii * sub[0];
+            const o: usize = @intCast((yy * sw + xx) * 4);
+            @memcpy(block[(j * @as(usize, @intCast(cw)) + i) * 4 ..][0..4], src.pixels[o..][0..4]);
+        }
+    }
+    if (!shrink) try growTo(app, p, tx2, ty2);
+    const xe = @min(tx2, @as(i64, p.width));
+    const ye = @min(ty2, @as(i64, p.height));
+    var y = ty1;
+    while (y < ye) : (y += 1) {
+        const by = @divFloor(@mod(y - ty1, ph), zoom[1]);
+        var x = tx1;
+        while (x < xe) : (x += 1) {
+            const bx = @divFloor(@mod(x - tx1, pw), zoom[0]);
+            const s = block[@intCast((by * cw + bx) * 4)..][0..4];
+            const d = p.pixels[@intCast((y * @as(i64, p.width) + x) * 4)..][0..4];
+            if (set_rule or s[3] == 255 or d[3] == 0) {
+                d.* = s.*;
+            } else if (s[3] != 0) {
+                d.* = over(s.*, d.*);
+            }
+        }
+    }
+    changed(app, p);
+    return Value.empty;
+}
+
+/// `s` over `d` for the rule overlay. Each term is cut to an integer as
+/// in the results of `wish` 8.6, which do not divide by the new alpha:
+/// red 200 at alpha 128 over red 10 at alpha 255 gives 104.
+fn over(s: [4]u8, d: [4]u8) [4]u8 {
+    const sa: u32 = s[3];
+    const da: u32 = @as(u32, d[3]) * (255 - sa) / 255;
+    var out: [4]u8 = undefined;
+    for (0..3) |i| out[i] = @intCast(@as(u32, s[i]) * sa / 255 + da * d[i] / 255);
+    out[3] = @intCast(sa + da);
+    return out;
 }
 
 /// A block of pixels of the C photo API (`Tk_PhotoPutBlock` of

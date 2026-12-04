@@ -348,3 +348,65 @@ test "photo: a photo with no width has no height until a put, as in wish 8.6 (#9
     }
     try t.expectEqualStrings("2 5", try h.eval("image create photo y -width 0 -height 5; y put {{red green}}; list [image width y] [image height y]"));
 }
+
+test "photo: copy, with zoom, subsample, tiles, and the compositing rules" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The script of ztk#752.
+    _ = try h.eval(
+        \\image create photo src -width 4 -height 4
+        \\src put red -to 0 0 4 4
+        \\image create photo dst
+        \\dst copy src
+    );
+    try t.expectEqualStrings("4 4 {255 0 0}", try h.eval("list [image width dst] [image height dst] [dst get 3 3]"));
+    _ = try h.eval(
+        \\image create photo s -width 3 -height 2
+        \\s put {{#100000 #200000 #300000} {#400000 #500000 #600000}}
+        \\proc row {img y} { set r {}; for {set x 0} {$x < [image width $img]} {incr x} { lappend r [lindex [$img get $x $y] 0] }; return $r }
+    );
+    // The values below are the results of wish 8.6.
+    _ = try h.eval("image create photo z; z copy s -zoom 2 -subsample 2 1");
+    try t.expectEqualStrings("4x4 {16 16 48 48} {64 64 96 96}", try h.eval("list [image width z]x[image height z] [row z 0] [row z 2]"));
+    _ = try h.eval("image create photo m; m copy s -subsample -1");
+    try t.expectEqualStrings("{96 80 64} {48 32 16}", try h.eval("list [row m 0] [row m 1]"));
+    _ = try h.eval("image create photo tl; tl copy s -from 1 0 3 1 -to 1 0 6 1");
+    try t.expectEqualStrings("{0 32 48 32 48 32} 1", try h.eval("list [row tl 0] [tl transparency get 0 0]"));
+    // -shrink makes a larger photo smaller.
+    _ = try h.eval("image create photo sh; sh put blue -to 0 0 9 9; sh copy s -from 1 1 -shrink");
+    try t.expectEqualStrings("2x1", try h.eval("return [image width sh]x[image height sh]"));
+    // A copy from the photo itself takes the source before it changes.
+    _ = try h.eval("image create photo self -width 3 -height 1; self put {{#100000 #200000 #300000}}; self copy self -to 1 0");
+    try t.expectEqualStrings("16 16 32", try h.eval("row self 0"));
+    // overlay keeps the target under a transparent pixel; set does not.
+    _ = try h.eval(
+        \\image create photo a -width 2 -height 1
+        \\a put {{#ff0000 #00ff00}}
+        \\a transparency set 1 0 1
+        \\image create photo o; o put {{#0000ff #0000ff}}; o copy a
+        \\image create photo st; st put {{#0000ff #0000ff}}; st copy a -compositingrule set
+    );
+    try t.expectEqualStrings("{0 0 255} 0 1", try h.eval("list [o get 1 0] [o transparency get 1 0] [st transparency get 1 0]"));
+    try t.expectEqualStrings("value(s) for the -zoom option must be positive", try h.evalError("z copy s -zoom 0"));
+    try t.expectEqualStrings("unrecognized option \"-s\": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom", try h.evalError("z copy s -s 2"));
+    try t.expectEqualStrings("", h.err.items);
+}
+
+test "photo: a copy with the largest values ends in a short time" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create photo s -width 2 -height 2; s put red -to 0 0 2 2; image create photo d -width 4 -height 3");
+    _ = try h.eval("d copy s -to 0 0 9223372036854775807 9223372036854775807 -zoom 9223372036854775807");
+    _ = try h.eval("d copy s -subsample -9223372036854775808 9223372036854775807 -to 9223372036854775806 1");
+    _ = try h.eval("d copy s -from 9223372036854775807 -shrink");
+    try t.expectEqualStrings("4 3 {255 0 0}", try h.eval("list [image width d] [image height d] [d get 3 2]"));
+    // A photo with no set size grows to 8,192 pixels at most.
+    _ = try h.eval("image create photo g; g copy s -to 0 0 9223372036854775807 2");
+    try t.expectEqualStrings("8192 2", try h.eval("list [image width g] [image height g]"));
+    try t.expectEqualStrings("", h.err.items);
+}

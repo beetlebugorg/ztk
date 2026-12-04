@@ -14,14 +14,13 @@ command image {
 
         ztk has two types of image:
 
-        - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `get`, `put`, and `read`.
+        - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `copy`, `data`, `get`, `put`, `read`, `redither`, `transparency`, and `write`.
         - `bitmap`: a picture of two colors from the data of an XBM file. Its command has `cget` and `configure`.
 
         A photo reads the formats PNG, GIF (the first image), PPM, JPEG, WebP, and SVG. The format comes from the first bytes of the data. The web build has no decoder of its own for JPEG and WebP: it gives the bytes to the decoder of the browser, and AVIF also. The script waits while the browser decodes, so `image create` gives the image at once, as in the native build. This needs the JavaScript Promise Integration (JSPI) of the browser and a script that runs in the frames or in `evalAsync` of the page. In a synchronous `eval` of the page, or in a browser with no JSPI, the result is the error of data that no decoder reads. The images of an app bundle (`ztk bundle --target wasm`) are the exception: the page decodes them before the script starts, up to 64 MiB of pixels in all, so they load in each call and in each browser. HEIF images need the decoder of the system on macOS, iOS, Android, and Windows, or a build with `-Dheif`.
 
         A widget that shows an image draws again when the pixels change. The sizes of an image are in logical pixels.
     }
-    difference {The photo commands `copy`, `redither`, and `transparency` do not exist. The message of a bad subcommand of a photo lists them, but a call of them gives the same error.}
     difference {The PNG that `data` and `write` give has no `sBIT` or `tEXt` chunk, so its bytes differ from the PNG of Tk with the same pixels. The PPM and the GIF have the bytes of Tk 8.6.}
     difference {`image inuse` gives 0, also when a widget shows the image. Tk 8.6.16 gives 1 for an image that a widget shows.}
     difference {`image names` does not give the icons `::tk::icons::error`, `::tk::icons::information`, `::tk::icons::question`, and `::tk::icons::warning` of Tk 8.6.16.}
@@ -29,7 +28,7 @@ command image {
     difference {`-density` and the SVG options of `-format` are part of ztk. Tk 8.6.16 has no `-density` and no SVG format.}
     difference {A subcommand needs its full name: `image c` is an error. Tk 8.6.16 accepts a unique short form.}
     difference {The errors have the `-errorcode` `NONE`, except some wrong counts of arguments. Tk 8.6.16 gives codes such as `TK LOOKUP IMAGE` and `TK IMAGE PHOTO BAD_OPTION`.}
-    see {{image create} {image put} {image get} button label}
+    see {{image create} {image put} {image get} {image copy} button label}
     example {
         image create photo dot -width 2 -height 2
         dot put red -to 0 0 2 2
@@ -451,6 +450,77 @@ command image {
         } {{#ff0000 #0000ff}}
         error {image create photo w3; w3 write} {wrong # args: should be "w3 write fileName ?-option value ...?"} NONE
         error {image create photo w4; w4 write a.bmp -format bmp} {image file format "bmp" is unknown} NONE
+    }
+
+    subcommand copy {
+        synopsis {IMAGENAME copy SOURCE ?-from X1 Y1 X2 Y2? ?-to X1 Y1 X2 Y2? ?-zoom X Y? ?-subsample X Y? ?-shrink? ?-compositingrule RULE?}
+        summary {A command of a photo: copies a region of another photo into it.}
+        description {
+            Copies the pixels of the photo SOURCE into the photo. SOURCE can be the same photo.
+
+            - `-from X1 Y1 X2 Y2`: the region of the source, the whole source by default. With X1 Y1 only, the region ends at the bottom right of the source. One value is X and Y. Three values give X2 for both ends.
+            - `-subsample X Y`: takes each Xth pixel of a row and each Yth row. A negative value mirrors the region along that axis. One value is X and Y.
+            - `-zoom X Y`: repeats each pixel X times across and Y times down. One value is X and Y.
+            - `-to X1 Y1 X2 Y2`: the target region, at 0 0 by default. With X1 Y1 only, the region has the size of the source region after `-subsample` and `-zoom`. With X2 Y2, the copied block fills the region as tiles.
+            - `-shrink`: sets the size of the photo to the bottom right of the target region, so a larger photo gets smaller. A photo with `-width` or `-height` keeps that size.
+            - `-compositingrule RULE`: `overlay`, the default, draws the source over the pixels of the photo, with its alpha. `set` puts the pixels of the source, with their alpha.
+
+            A photo with no `-width` or `-height` grows to hold the target region. The options take a unique short form, such as `-sub`.
+        }
+        returns {An empty string.}
+        see {{image put} {image transparency}}
+        example {
+            image create photo cs -width 2 -height 1
+            cs put {{red blue}}
+            image create photo cd
+            cd copy cs -zoom 2
+            list [image width cd] [image height cd] [cd get 3 1]
+        } {4 2 {0 0 255}}
+        example {
+            image create photo ms -width 3 -height 1
+            ms put {{red green blue}}
+            image create photo md
+            md copy ms -subsample -1 -to 0 0 6 1
+            list [md get 0 0] [md get 5 0]
+        } {{0 0 255} {255 0 0}}
+        error {image create photo ce; ce copy nosuch} {image "nosuch" doesn't exist or is not a photo image} NONE
+        error {image create photo ce2; image create photo ce3 -width 2 -height 2; ce2 copy ce3 -from 0 0 3 3} {coordinates for -from option extend outside source image} NONE
+        error {image create photo ce4; image create photo ce5; ce4 copy ce5 -zoom 0} {value(s) for the -zoom option must be positive} NONE
+        error {image create photo ce6; ce6 copy} {wrong # args: should be "ce6 copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?"} NONE
+    }
+
+    subcommand transparency {
+        synopsis {IMAGENAME transparency get X Y}
+        synopsis {IMAGENAME transparency set X Y BOOLEAN}
+        summary {A command of a photo: gives or sets whether a pixel is transparent.}
+        description {
+            `get` gives 1 when the pixel at X Y has the alpha 0, and 0 when not. `set` with a true value gives the pixel the alpha 0, and with a false value the alpha 255. The color of the pixel stays.
+        }
+        returns {1 or 0 for `get`, an empty string for `set`.}
+        see {{image get} {image copy}}
+        example {
+            image create photo tp -width 2 -height 1
+            tp put red -to 0 0 1 1
+            tp transparency set 0 0 1
+            list [tp transparency get 0 0] [tp transparency get 1 0] [tp get 0 0]
+        } {1 1 {255 0 0}}
+        error {image create photo tp2 -width 1 -height 1; tp2 transparency get 2 0} {tp2 transparency get: coordinates out of range} NONE
+        error {image create photo tp3 -width 1 -height 1; tp3 transparency del 0 0} {bad option "del": must be get or set} NONE
+    }
+
+    subcommand redither {
+        synopsis {IMAGENAME redither}
+        summary {A command of a photo: does nothing.}
+        description {
+            Tk dithers a photo for a display with few colors. ztk draws each photo in full color, so `redither` has no effect.
+        }
+        returns {An empty string.}
+        see {{image put}}
+        example {
+            image create photo rd
+            rd redither
+        } {}
+        error {image create photo rd2; rd2 redither x} {wrong # args: should be "rd2 redither"} NONE
     }
 
     subcommand blank {
