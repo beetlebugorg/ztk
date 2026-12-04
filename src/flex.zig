@@ -12,7 +12,10 @@
 //! `grid` of a child becomes the manager of a container that has only CSS items. The
 //! requested size of an item is its content size for `flex-basis: auto`.
 //! The requested size of the container puts each item on one line, with
-//! the gaps, the margins, the padding, and the insets.
+//! the gaps, the margins, the padding, and the insets. A container that
+//! wraps has a height for its width: after a solve it measures the cross
+//! size of its lines at its main size, and when that differs from its
+//! request, it flags itself and its ancestors for one more measure.
 //!
 //! A resize must be cheap. The container keeps the memory of the solver
 //! and the input of each item, so a relayout allocates nothing. Each
@@ -85,6 +88,9 @@ pub const Container = struct {
     stale: bool = true,
     /// The size, the insets, and the map state of the last solve.
     last: [5]i32 = .{ -1, -1, -1, -1, -1 },
+    /// The main size of the content box at the last solve, or -1 before
+    /// the first. A container that wraps measures its cross size at it.
+    main: i32 = -1,
 
     fn deinit(c: *Container, gpa: std.mem.Allocator) void {
         c.list.deinit(gpa);
@@ -246,7 +252,14 @@ fn measure(w: *Widget) void {
     c.stale = true;
     if (!c.propagate or c.list.items.len == 0) return;
     const items = c.fill(w.app.gpa) catch return;
-    const size = solve.measure(configOf(w, c), items);
+    const cfg = configOf(w, c);
+    var size = solve.measure(cfg, items);
+    // Height for width: once the main size is known, a container that
+    // wraps asks for the cross size of its lines at that size.
+    if (cfg.wrap != .nowrap and c.main >= 0) {
+        const m: usize = if (cfg.direction == .row or cfg.direction == .row_reverse) 0 else 1;
+        size[1 - m] = solve.crossAt(w.app.gpa, &c.scratch, cfg, items, @floatFromInt(c.main)) catch size[1 - m];
+    }
     const ins = innerInsets(w, c);
     layout.setReq(w, .{ .w = num.add(toPx(size[0]), ins.horizontal()), .h = num.add(toPx(size[1]), ins.vertical()) });
 }
@@ -266,8 +279,10 @@ fn arrange(w: *Widget) void {
     const rects = c.rects.items;
     const ins = innerInsets(w, c);
     const avail = [2]f64{ @floatFromInt(@max(w.geom.w - ins.horizontal(), 0)), @floatFromInt(@max(w.geom.h - ins.vertical(), 0)) };
-    solve.arrange(gpa, &c.scratch, configOf(w, c), items, avail, rects) catch return;
+    const cfg = configOf(w, c);
+    solve.arrange(gpa, &c.scratch, cfg, items, avail, rects) catch return;
     c.solves += 1;
+    if (cfg.wrap != .nowrap) askAgain(w, c, cfg, avail);
     for (c.list.items, rects) |s, rr| {
         const x = num.add(rr.x, ins.left);
         const y = num.add(rr.y, ins.top);
@@ -275,12 +290,38 @@ fn arrange(w: *Widget) void {
         // of its container shows nothing. It is not mapped, and its own
         // content gets no layout until it is in view again.
         const outside = x >= w.geom.w or y >= w.geom.h or num.add(x, rr.w) <= 0 or num.add(y, rr.h) <= 0;
-        if (rr.w <= 0 or rr.h <= 0 or outside) {
+        if (rr.w <= 0 or rr.h <= 0) {
             layout.setMapped(s, false);
+            continue;
+        }
+        // An item outside the box keeps its real size: `winfo` gives it,
+        // and it shows when the container grows.
+        if (outside) {
+            _ = layout.setGeomIn(w, s, .{ .x = x, .y = y, .w = rr.w, .h = rr.h }, false);
             continue;
         }
         _ = layout.setGeomIn(w, s, .{ .x = x, .y = y, .w = rr.w, .h = rr.h }, w.mapped);
     }
+}
+
+/// The height for width of a container that wraps. When its main size
+/// changes, the cross size of its lines can change, so it and its
+/// ancestors are flagged for a measure. `layout.run` then measures and
+/// arranges one more time. The measure uses the same main size, so the
+/// pass after it makes no new request.
+fn askAgain(w: *Widget, c: *Container, cfg: solve.Container, avail: [2]f64) void {
+    const m: usize = if (cfg.direction == .row or cfg.direction == .row_reverse) 0 else 1;
+    const main: i32 = @intFromFloat(avail[m]);
+    if (main == c.main) return;
+    c.main = main;
+    if (!c.propagate) return;
+    const cross = solve.crossAt(w.app.gpa, &c.scratch, cfg, c.items.items, avail[m]) catch return;
+    const ins = innerInsets(w, c);
+    const want = num.add(toPx(cross), if (m == 0) ins.vertical() else ins.horizontal());
+    const have = if (m == 0) w.req.h else w.req.w;
+    if (@max(want, 1) == have) return;
+    var x: ?*Widget = w;
+    while (x) |y| : (x = y.parent) y.dirty.measure = true;
 }
 
 fn unlink(c: *Container, s: *Widget) void {

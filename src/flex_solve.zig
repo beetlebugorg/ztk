@@ -240,6 +240,50 @@ pub const Scratch = struct {
     }
 };
 
+/// Sets up the work of each item in the order of `order`, and puts the
+/// items into lines at the main size `avail_main` (section 9.3).
+fn collect(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: []const Item, avail_main: f64) std.mem.Allocator.Error!void {
+    const g = gaps(c);
+    try scratch.works.resize(gpa, items.len);
+    const ws = scratch.works.items;
+    for (ws, items, 0..) |*w, it, i| {
+        w.* = setup(c, it, i);
+    }
+    std.sort.insertion(Work, ws, items, orderLess);
+    const lines = &scratch.lines;
+    lines.clearRetainingCapacity();
+    var start: usize = 0;
+    var used: f64 = 0;
+    for (ws, 0..) |*w, i| {
+        const outer = outerMain(w, w.hyp);
+        if (c.wrap != .nowrap and i > start and used + g[0] + outer > avail_main) {
+            try lines.append(gpa, .{ .start = start, .end = i });
+            start = i;
+            used = 0;
+        }
+        used += (if (i > start) g[0] else 0) + outer;
+    }
+    try lines.append(gpa, .{ .start = start, .end = ws.len });
+}
+
+/// The cross size of the content box at the main size `avail_main`: the
+/// cross sizes of the lines and the gaps between them. With `nowrap` it is
+/// the cross size of `measure`. A container that wraps asks for it when it
+/// knows its main size, so that its height follows its lines.
+pub fn crossAt(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: []const Item, avail_main: f64) std.mem.Allocator.Error!f64 {
+    if (items.len == 0) return 0;
+    try collect(gpa, scratch, c, items, avail_main);
+    const ws = scratch.works.items;
+    const lines = scratch.lines.items;
+    var sum = gaps(c)[1] * @as(f64, @floatFromInt(lines.len - 1));
+    for (lines) |ln| {
+        var cross: f64 = 0;
+        for (ws[ln.start..ln.end]) |*w| cross = @max(cross, w.cross + w.mc[0] + w.mc[1]);
+        sum += cross;
+    }
+    return sum;
+}
+
 /// Lays out the items in a content box of `avail` (the width and the
 /// height). `out` has one rectangle for each item, in the order of
 /// `items`.
@@ -249,28 +293,9 @@ pub fn arrange(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: [
     const m = mainAxis(c.direction);
     const x = 1 - m;
     const g = gaps(c);
-    try scratch.works.resize(gpa, items.len);
+    try collect(gpa, scratch, c, items, avail[m]);
     const ws = scratch.works.items;
-    for (ws, items, 0..) |*w, it, i| {
-        w.* = setup(c, it, i);
-    }
-    std.sort.insertion(Work, ws, items, orderLess);
-
-    // Section 9.3: the lines.
     const lines = &scratch.lines;
-    lines.clearRetainingCapacity();
-    var start: usize = 0;
-    var used: f64 = 0;
-    for (ws, 0..) |*w, i| {
-        const outer = outerMain(w, w.hyp);
-        if (c.wrap != .nowrap and i > start and used + g[0] + outer > avail[m]) {
-            try lines.append(gpa, .{ .start = start, .end = i });
-            start = i;
-            used = 0;
-        }
-        used += (if (i > start) g[0] else 0) + outer;
-    }
-    try lines.append(gpa, .{ .start = start, .end = ws.len });
 
     for (lines.items) |*ln| {
         const row = ws[ln.start..ln.end];
@@ -438,6 +463,20 @@ test "flex_solve: measure is one line at the hypothetical sizes" {
     try t.expectEqual([2]f64{ 100, 40 }, measure(.{ .column_gap = 10 }, &items));
     try t.expectEqual([2]f64{ 60, 80 }, measure(.{ .direction = .column, .row_gap = 10, .wrap = .wrap }, &items));
     try t.expectEqual([2]f64{ 0, 0 }, measure(.{}, &.{}));
+}
+
+test "flex_solve: crossAt is the height of the lines at a width" {
+    var s: Scratch = .{};
+    defer s.deinit(t.allocator);
+    const items = [_]Item{ sz(56, 17), sz(56, 17), sz(56, 20), sz(56, 17) };
+    const c: Container = .{ .wrap = .wrap, .row_gap = 2 };
+    // Three items fit in 200: lines of 20 and 17, and one gap.
+    try t.expectEqual(@as(f64, 39), try crossAt(t.allocator, &s, c, &items, 200));
+    try t.expectEqual(@as(f64, 17 + 17 + 20 + 17 + 3 * 2), try crossAt(t.allocator, &s, c, &items, 60));
+    try t.expectEqual(@as(f64, 20), try crossAt(t.allocator, &s, .{}, &items, 60));
+    // A column container: the main size is the height.
+    const col: Container = .{ .direction = .column, .wrap = .wrap };
+    try t.expectEqual(@as(f64, 112), try crossAt(t.allocator, &s, col, &items, 40));
 }
 
 test "flex_solve: the edges of a fraction meet" {
