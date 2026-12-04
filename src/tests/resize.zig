@@ -1,6 +1,6 @@
 //! Tests of the cost of a frame during a resize: the paint skips the
-//! widgets outside the clip, and `wm` finds the grid of `-setgrid` with
-//! a walk in Zig that runs a script only for each text and listbox. The
+//! widgets outside the clip, and `wm` runs a script only for the widget
+//! that holds the grid of `-setgrid`. The
 //! times of tools/resize-frame.sh are not stable on a shared machine, so
 //! these tests count the work.
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -29,7 +29,7 @@ test "resize: the paint skips the widgets outside the window" {
     try t.expect(h.app.lastScene().quads.items.len > 5);
 }
 
-test "resize: wm walks the tree in Zig to find a grid" {
+test "resize: wm asks only the widget that holds the grid" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
@@ -43,7 +43,7 @@ test "resize: wm walks the tree in Zig to find a grid" {
         \\update
         \\wm geometry .
     );
-    // One call for the text, and one for the listbox, which gives the grid.
-    try t.expectEqualStrings("2", try h.eval("set calls"));
+    // One call, for the listbox that holds the grid.
+    try t.expectEqualStrings("1", try h.eval("set calls"));
     try t.expect(std.mem.startsWith(u8, try h.eval("wm geometry ."), "10x4"));
 }

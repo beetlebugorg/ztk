@@ -192,6 +192,7 @@ fn syncSel(w: *Widget) !void {
 }
 
 fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
+    @import("../wm.zig").gridConfigured(w);
     _ = changed_opts;
     syncSel(w) catch return error.OutOfMemory;
 }

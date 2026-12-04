@@ -470,6 +470,7 @@ fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
+    @import("../wm.zig").gridConfigured(w);
     for (changed) |i| {
         if (!w.alive()) return;
         const name = w.class.specs[i].name;

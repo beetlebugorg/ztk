@@ -593,9 +593,8 @@ proc ::selection {sub args} {
 
 # The grid of `wm grid` for a text or a listbox with -setgrid 1: its size
 # in characters and lines and the size of one character and one line. An
-# empty list when the widget sets no grid. `wm` calls it for each text
-# and listbox of a toplevel, in the order of the tree, until one gives a
-# grid.
+# empty list when the widget sets no grid. `wm` calls it for the widget
+# that holds the grid of a toplevel (gridConfigured in src/wm.zig).
 proc ::ztk::priv::wmgrid {w} {
     if {[catch {$w cget -setgrid} g] || !$g} { return {} }
     set f [$w cget -font]

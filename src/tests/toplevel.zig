@@ -256,3 +256,41 @@ test "toplevel: wm manage and wm forget of other widgets, a toplevel, and destro
     _ = try h.eval("destroy .lf .t; update");
     try t.expectEqual(@as(usize, 0), h.app.tops.items.len);
 }
+
+test "toplevel: the first text with -setgrid holds the grid of its toplevel" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -setgrid 1 -width 40 -height 10
+        \\pack .t
+        \\set f [.t cget -font]
+        \\set g "[font measure $f 0] [font metrics $f -linespace]"
+        \\proc grid? {} { string map [list $::g G] [wm grid .] }
+    );
+    // Each expected value is the output of wish 8.6.14 (TkDiff 5.7 needs
+    // this order of calls).
+    const cases = [_][2][]const u8{
+        .{ "grid?", "40 10 G" },
+        // The holder has priority over values of wm grid.
+        .{ "wm grid . 30 5 7 15; grid?", "40 10 G" },
+        // Empty values hide the grid, and values are still ignored.
+        .{ "wm grid . {} {} {} {}; grid?", "" },
+        .{ "wm grid . 30 5 7 15; grid?", "" },
+        // A second text with -setgrid does not take the grid.
+        .{ "text .u -setgrid 1 -width 20 -height 3; pack .u; grid?", "" },
+        // A configure of the holder gives the grid back.
+        .{ ".t configure -bg red; grid?", "40 10 G" },
+        .{ ".t configure -width 50; grid?", "50 10 G" },
+        // -setgrid 0 frees the grid, and the other text did not take it.
+        .{ ".t configure -setgrid 0; grid?", "" },
+        // With no holder, wm grid keeps its values.
+        .{ "wm grid . 30 5 7 15; grid?", "30 5 7 15" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}

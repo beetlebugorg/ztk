@@ -50,9 +50,17 @@ pub const State = struct {
     /// transient, attributes, and the others. The keys are static, and
     /// the values are owned.
     props: std.StringArrayHashMapUnmanaged([]u8) = .empty,
+    /// The path of the text or the listbox that holds the grid of the
+    /// toplevel (`gridConfigured`), owned. Null when no widget holds it.
+    grid_holder: ?[]u8 = null,
+    /// True after `wm grid` with four empty values while a widget holds
+    /// the grid. The grid stays away until that widget is configured
+    /// again, as in Tk.
+    grid_hidden: bool = false,
 
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
         gpa.free(s.title);
+        if (s.grid_holder) |h| gpa.free(h);
         if (s.delete_script) |d| gpa.free(d);
         for (s.props.values()) |v| gpa.free(v);
         s.props.deinit(gpa);
@@ -115,34 +123,60 @@ fn parseGeometry(text: []const u8) ?geom.Size {
     return .{ .w = wd, .h = ht };
 }
 
-/// The grid of a toplevel: the base counts and the increments. The
-/// value of `wm grid` has priority, and then the grid of a text or a
-/// listbox with -setgrid 1. Null when the toplevel has no grid.
-/// The grid of the first text or listbox of the toplevel with
-/// `-setgrid 1`, in the order of a walk by levels of the tree, as
-/// `::ztk::priv::wmgrid` gives it. The walk is in Zig, so a `wm` call on a
-/// window with many widgets runs a script only for each text and listbox.
-fn setGridOf(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!Value {
-    var todo: std.ArrayListUnmanaged(*Widget) = .empty;
-    defer todo.deinit(app.gpa);
-    todo.appendSlice(app.gpa, top.children.items) catch return Value.empty;
-    var i: usize = 0;
-    while (i < todo.items.len) : (i += 1) {
-        const w = todo.items[i];
-        if (w.isToplevel()) continue;
-        todo.appendSlice(app.gpa, w.children.items) catch return Value.empty;
-        const cls = w.tk_class;
-        if (!std.mem.eql(u8, cls, "Text") and !std.mem.eql(u8, cls, "Listbox")) continue;
-        const words = [_]Value{ .{ .str = "::ztk::priv::wmgrid" }, .{ .str = w.path } };
-        const v = try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
-        if ((try it.str(v)).len > 0) return v;
+/// A text or a listbox calls this after each configure. As in Tk, the
+/// first one with `-setgrid 1` holds the grid of its toplevel, and the
+/// others with `-setgrid 1` set no grid while it holds it. The holder
+/// gives the grid up with `-setgrid 0` or when it is destroyed. A
+/// configure of the holder gives back a grid that `wm grid` hid.
+pub fn gridConfigured(w: *Widget) void {
+    const app = w.app;
+    const st = app.wmOf(w);
+    const v = options.get(w, "-setgrid").value;
+    const on = v == .boolean and v.boolean;
+    if (st.grid_holder) |h| {
+        if (app.find(h) == null) {
+            app.gpa.free(h);
+            st.grid_holder = null;
+        } else if (!std.mem.eql(u8, h, w.path)) return;
     }
-    return Value.empty;
+    st.grid_hidden = false;
+    if (on and st.grid_holder == null) {
+        st.grid_holder = app.gpa.dupe(u8, w.path) catch return;
+    } else if (!on) if (st.grid_holder) |h| {
+        app.gpa.free(h);
+        st.grid_holder = null;
+    };
 }
 
+/// The grid of the widget that holds the grid of a toplevel, as
+/// `::ztk::priv::wmgrid` gives it, or an empty value.
+fn heldGrid(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!Value {
+    const st = app.wmOf(top);
+    const h = st.grid_holder orelse return Value.empty;
+    if (app.find(h) == null) {
+        app.gpa.free(h);
+        st.grid_holder = null;
+        return Value.empty;
+    }
+    const words = [_]Value{ .{ .str = "::ztk::priv::wmgrid" }, .{ .str = h } };
+    return it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
+}
+
+/// The value of `wm grid` for a toplevel. A text or a listbox with
+/// -setgrid 1 holds the grid, as in Tk: its grid has priority over the
+/// value of `wm grid`, unless `wm grid` with empty values hid it.
+/// Without such a widget, the value of `wm grid` is the grid.
+fn gridValue(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!Value {
+    const st = app.wmOf(top);
+    const held = try heldGrid(app, it, top);
+    if ((try it.str(held)).len > 0) return if (st.grid_hidden) Value.empty else held;
+    return .{ .str = try it.alloc().dupe(u8, st.prop("grid")) };
+}
+
+/// The grid of a toplevel: the base counts and the increments
+/// (`gridValue`). Null when the toplevel has no grid.
 fn gridOf(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!?[4]i32 {
-    var v: Value = .{ .str = app.wmOf(top).prop("grid") };
-    if (v.str.len == 0) v = try setGridOf(app, it, top);
+    const v = try gridValue(app, it, top);
     const parts = try it.list(v);
     if (parts.len != 4) return null;
     var g: [4]i32 = undefined;
@@ -330,12 +364,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     // client, command, colormapwindows, positionfrom, sizefrom, aspect,
     // and grid.
     const key: []const u8 = names[which];
-    // `wm grid` with no value set: the grid of a text or a listbox with
-    // -setgrid 1, as Tk sets it for that widget.
-    if (args.len == 0 and eq(name, "grid") and st.prop(key).len == 0) {
-        const words = [_]Value{ .{ .str = "::ztk::priv::wmgrid" }, .{ .str = w.path } };
-        return it.eval(try it.str(try ztcl.value.newList(a, &words)));
-    }
+    if (args.len == 0 and eq(name, "grid")) return gridValue(app, it, w);
     if (args.len == 0) return .{ .str = try a.dupe(u8, st.prop(key)) };
     if (eq(name, "iconphoto") or eq(name, "aspect") or eq(name, "grid") or eq(name, "iconposition") or eq(name, "iconbitmap")) {
         var words = args;
@@ -361,8 +390,12 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             };
             if (empty) {
                 try st.setProp(app.gpa, key, "");
+                st.grid_hidden = (try it.str(try heldGrid(app, it, w))).len > 0;
                 return Value.empty;
             }
+            // A text or a listbox with -setgrid 1 holds the grid: Tk
+            // ignores the values, also while the grid is hidden.
+            if ((try it.str(try heldGrid(app, it, w))).len > 0) return Value.empty;
         }
         try st.setProp(app.gpa, key, try it.str(try ztcl.value.newList(a, words)));
         return Value.empty;
