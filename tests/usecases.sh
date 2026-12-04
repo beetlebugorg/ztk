@@ -102,6 +102,10 @@ r=$(cd "$root/examples/usecases/log-dashboard" && timeout 120 $cap "$ztk" run --
 check "ztk run: the log dashboard from its project file" 'echo "$r" | grep -qx "buckets: 120"'
 r=$(cd "$root/examples/usecases/csv-window" && "$ztk" run --allow thread 2>&1)
 check "ztk run: --allow is an error" 'echo "$r" | grep -q "give no --allow"'
+r=$(cd "$root/examples/usecases/csv-window" && "$ztk" bundle -o "$work/csv-app" 2>&1)
+check "ztk bundle: the CSV window from its project file" '[ -x "$work/csv-app" ]'
+r=$(cd "$root/examples/usecases/csv-window" && ZTK_HEADLESS=1 timeout 120 $cap "$work/csv-app" sample/bank.csv -shot 2>&1)
+check "ztk bundle: the bundle of the project runs" 'echo "$r" | grep -q "15 rows, 1 skipped. Income 7200.00, net 6484.56"'
 r=$(cd "$work" && "$ztk" run 2>&1)
 check "ztk run: a folder with no project file is an error" 'echo "$r" | grep -q "no ztcl.project in this folder"'
 # A file that the project file does not list is not in the payload.
