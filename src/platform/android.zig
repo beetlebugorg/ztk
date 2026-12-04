@@ -43,6 +43,7 @@ const plat = @import("platform.zig");
 const android_views = @import("android/views/views.zig");
 const android_menus = @import("android/menus.zig");
 const views_jni = @import("android/views/jni.zig");
+const opened = @import("android/opened.zig");
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
 const keysym = @import("../base/keysym.zig");
@@ -127,6 +128,8 @@ pub const Android = struct {
     app_data: []const u8 = "",
     /// The JNI environment of the ztk thread, for `WindowInsets`.
     env: ?*a.JNIEnv = null,
+    /// The texts of the `open` events (ztk#904), freed at the end.
+    opens: std.ArrayListUnmanaged([]u8) = .empty,
     /// The last insets that went to the core, in pixels.
     last_insets: [5]i32 = .{ -1, -1, -1, -1, -1 },
     /// The polls send the insets until this time, after a change of the keyboard.
@@ -475,12 +478,24 @@ pub const Android = struct {
         s.frame_wanted = true;
     }
 
+    /// The URL or the file of a VIEW intent of the activity, as an `open`
+    /// event (`android/opened.zig`).
+    fn takeOpen(s: *Android) void {
+        const env = s.env orelse return;
+        const act = s.activity orelse return;
+        const root = s.views.photo_root orelse return;
+        const o = opened.take(.{ .env = env }, s.gpa, act.clazz, root) orelse return;
+        s.opens.append(s.gpa, o.text) catch return s.gpa.free(o.text);
+        s.push(.{ .open = .{ .text = o.text, .file = o.file } });
+    }
+
     fn doCmd(s: *Android, cmd: Cmd) void {
         switch (cmd) {
             .start => {},
             .resume_ => {
                 s.paused = false;
                 s.push(.{ .lifecycle = .{ .state = .foreground } });
+                s.takeOpen();
                 s.frame_wanted = true;
             },
             .pause => {
@@ -700,6 +715,8 @@ pub const Android = struct {
         s.gpu = null;
         if (s.image) |im| s.gpa.free(im.pixels);
         s.atlas.deinit();
+        for (s.opens.items) |t| s.gpa.free(t);
+        s.opens.deinit(s.gpa);
         s.queue.deinit(s.gpa);
         s.menu_store.deinit();
         if (s.native) |n| a.ANativeWindow_release(n);
