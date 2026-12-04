@@ -72,6 +72,9 @@ pub const Spec = struct {
     /// `ttk` class has the options of its classic class this way, so the
     /// shared code reads them with their defaults.
     hidden: bool = false,
+    /// A check of a value that is not empty, after the check of `type`.
+    /// It fails with the message of wish.
+    check: ?*const fn (w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void = null,
 };
 
 /// The specs of a `ttk` class: the options of its manual page in their
@@ -128,6 +131,33 @@ pub const Slot = struct {
 
 /// The limit of a screen distance in logical pixels.
 const max_pixels: f64 = 1 << 24;
+
+/// Checks the `-offset` of a canvas: `x,y`, `#x,y`, or an anchor.
+pub fn checkOffset(w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
+    const t = std.mem.trim(u8, text, " \t\n");
+    if (t.len == 0 or matchExact(t, &.{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" }) != null) return;
+    const comma = std.mem.indexOfScalar(u8, t, ',') orelse
+        return failCode(it, "TK VALUE OFFSET", null, "bad offset \"{s}\": expected \"x,y\", \"#x,y\", n, ne, e, se, s, sw, w, nw, or center", .{text});
+    const x = if (t[0] == '#') t[1..comma] else t[0..comma];
+    const y = t[comma + 1 ..];
+    for ([_][]const u8{ x, y }) |d| {
+        if (parsePixels(d, w.app.scaling) == null) return failCode(it, "TK VALUE FRACTIONAL_PIXELS", null, "bad screen distance \"{s}\"", .{d});
+    }
+}
+
+/// Checks a `-labelwidget`: a window that is not the frame and not a
+/// toplevel, whose parent is the frame or an ancestor of it.
+pub fn checkLabelWidget(w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
+    const lw = w.app.find(text) orelse return failCode(it, "TK LOOKUP WINDOW", text, "bad window path name \"{s}\"", .{text});
+    const ok = blk: {
+        if (lw == w or lw.isToplevel()) break :blk false;
+        const p = lw.parent orelse break :blk false;
+        var a: ?*const Widget = w;
+        while (a) |x| : (a = x.parent) if (x == p) break :blk true;
+        break :blk false;
+    };
+    if (!ok) return failCode(it, "TK GEOMETRY HIERARCHY", null, "can't use {s} as label in this frame", .{text});
+}
 
 /// A number with an optional unit: c (centimeter), i (inch), m
 /// (millimeter), p (point). `scaling` is logical pixels for each point.
@@ -237,6 +267,7 @@ pub fn formatDouble(a: std.mem.Allocator, v: f64) ![]const u8 {
 pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const u8, norm: *[]const u8) ztcl.Error!Parsed {
     norm.* = text;
     if (text.len == 0 and spec.allow_empty and spec.type != .synonym) return .{ .text = text };
+    if (spec.check) |f| try f(w, it, text);
     switch (spec.type) {
         .string, .variable, .script => return .{ .text = text },
         .font => {
@@ -255,7 +286,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         .synonym => return .none,
         .int => {
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch
-                return failCode(it, "TCL VALUE NUMBER", null, "expected integer but got \"{s}\"", .{text});
+                return failCode(it, "TCL VALUE INTEGER", null, "expected integer but got \"{s}\"", .{text});
             return .{ .int = v };
         },
         .pixels => {

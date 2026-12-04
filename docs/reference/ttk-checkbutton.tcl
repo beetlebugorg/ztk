@@ -299,7 +299,7 @@ command ttk::checkbutton {
             ttk::checkbutton .tcun -text Save -underline 0
             .tcun cget -underline
         } 0
-        error {ttk::checkbutton .tcun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {ttk::checkbutton .tcun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -variable {
         value VAR

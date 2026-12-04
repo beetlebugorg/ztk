@@ -109,7 +109,8 @@ fn kindOpts(k: Kind) []const Opt {
         .cascade => &([_]Opt{.menu} ++ common),
         .checkbutton => &([_]Opt{ .indicatoron, .offvalue, .onvalue, .selectcolor, .selectimage, .variable } ++ common),
         .radiobutton => &([_]Opt{ .indicatoron, .selectcolor, .selectimage, .value, .variable } ++ common),
-        .separator, .tearoff => &[_]Opt{.background},
+        .separator => &[_]Opt{.background},
+        .tearoff => &[_]Opt{ .background, .state },
     };
 }
 
@@ -690,7 +691,7 @@ pub fn setBar(top: *Widget, name: []const u8) ztcl.Error!void {
 // ---- Subcommands ----
 
 fn wrong(it: *ztcl.Interp, w: *Widget, comptime rest: []const u8) ztcl.Error {
-    return it.fail("wrong # args: should be \"{s} " ++ rest ++ "\"", .{w.path});
+    return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} " ++ rest ++ "\"", .{w.path});
 }
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
@@ -833,6 +834,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
 fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.Error!void {
     const app = w.app;
     const a = it.alloc();
+    if (ty) |t| {
+        var n: usize = 0;
+        for (type_words) |tw| if (t.len > 0 and std.mem.startsWith(u8, tw, t)) {
+            n += 1;
+        };
+        if (n != 1) return options.failCode(it, "TCL LOOKUP INDEX {menu type}", t, "bad menu type \"{s}\": must be normal, tearoff, or menubar", .{t});
+    }
     var words: std.ArrayListUnmanaged(Value) = .empty;
     try words.append(a, .{ .str = "menu" });
     try words.append(a, .{ .str = try a.dupe(u8, path) });

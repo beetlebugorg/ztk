@@ -27,8 +27,6 @@ command text {
     difference {`peer names` gives an empty list, and `peer create` gives the error `the text subcommand "peer create" is not in ztk`.}
     difference {`-startline` and `-endline` are stored with no effect: the text shows and gives each line of its content.}
     difference {`-blockcursor`, `-insertunfocussed`, `-insertborderwidth`, `-setgrid`, `-tabstyle`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
-    difference {`-tabs` accepts each value. Tk 8.6.16 gives the error `bad screen distance` for a bad distance.}
-    difference {`tag remove` of a tag that does not exist makes no tag. Tk 8.6.16 makes the tag.}
     difference {The text moves, deletes, and wraps by grapheme cluster, where Tk 8.6.16 steps by character. The index unit `graphemes` is an addition of ztk.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK TEXT BAD_INDEX`, `TK LOOKUP TEXT_TAG`, or `TCL WRONGARGS`.}
     see {entry scrollbar canvas {text insert} {text tag} {text mark}}
@@ -147,7 +145,7 @@ command text {
             text .endline -endline 5
             .endline cget -endline
         } 5
-        error {text .endline2 -endline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {text .endline2 -endline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -exportselection {
         value BOOLEAN
@@ -326,7 +324,7 @@ command text {
             text .insertofftime -insertofftime 5
             .insertofftime cget -insertofftime
         } 5
-        error {text .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {text .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -insertontime {
         value N
@@ -342,7 +340,7 @@ command text {
             text .insertontime -insertontime 5
             .insertontime cget -insertontime
         } 5
-        error {text .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {text .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -insertunfocussed {
         value WORD
@@ -391,7 +389,7 @@ command text {
             text .maxundo -maxundo 5
             .maxundo cget -maxundo
         } 5
-        error {text .maxundo2 -maxundo x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {text .maxundo2 -maxundo x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -padx {
         look {1 8 16} -with {-width 24 -height 3}
@@ -574,7 +572,7 @@ command text {
             text .startline -startline 2
             .startline cget -startline
         } 2
-        error {text .startline2 -startline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {text .startline2 -startline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -state {
         value STATE
@@ -676,7 +674,7 @@ command text {
             text .width -width 5
             .width cget -width
         } 5
-        error {text .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {text .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -wrap {
         look {none char word} -with {-width 14 -height 4}

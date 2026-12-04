@@ -60,7 +60,6 @@ test "paned: the options and the messages of panedwindow" {
         .{ ".p panecget .p.a -bogus", "not managed by this window" },
         .{ ".p paneconfigure .x", "bad window path name \".x\"" },
         .{ ".p paneconfigure .p.a -bogus 1", "unknown option \"-bogus\"" },
-        .{ ".p forget .x", "bad window path name \".x\"" },
         .{ ".p add .p", "can't add .p to itself" },
         .{ ".p add .p.a -minsize x", "bad screen distance \"x\"" },
         .{ ".p add .", "can't add toplevel . to .p" },
@@ -68,6 +67,8 @@ test "paned: the options and the messages of panedwindow" {
         .{ ".p add .p.a -sticky xyz", "bad stickyness value \"xyz\": must be a string containing zero or more of n, e, s, and w" },
         .{ ".p add .p.a -stretch x", "bad stretch \"x\": must be always, first, last, middle, or never" },
     });
+    // wish gives the message of a bad window of `forget` as the result.
+    try t.expectEqualStrings("0 {bad window path name \".x\"}", try h.eval("list [catch {.p forget .x} m] $m"));
 }
 
 test "paned: the sashes, the handles, the order, and the moves of panedwindow" {

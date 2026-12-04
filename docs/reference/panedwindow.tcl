@@ -25,8 +25,6 @@ command panedwindow {
     returns {PATHNAME.}
     difference {A panedwindow that is smaller than its panes, with no pane that can stretch, cuts the last pane at its end.}
     difference {Over a sash, the pointer shape changes with no change of `-cursor`.}
-    difference {`forget` of a widget that does not exist gives the error `bad window path name`. Tk 8.6.16 gives the message as the result, with no error.}
-    difference {`-sashcursor` accepts a name that is not a cursor. Tk 8.6.16 gives the error `bad cursor spec`.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PANEDWINDOW UNMANAGED`, `TK VALUE STICKY`, or `TCL WRONGARGS`.}
     difference {`-proxybackground`, `-proxyborderwidth`, `-proxyrelief`, and `-sashrelief` are stored with no effect. The theme draws the sashes.}
     see {frame {panedwindow add} {panedwindow paneconfigure} {panedwindow configure}}
@@ -390,7 +388,8 @@ command panedwindow {
             .fo forget .fo.a
             .fo panes
         } .fo.b
-        error {panedwindow .fo2; .fo2 forget .nope} {bad window path name ".nope"} {NONE}
+        example {panedwindow .fo2; .fo2 forget .nope} {bad window path name ".nope"} -note {A window that does not exist gives its message as the result, with no error, as in Tk 8.6.16.}
+        error {panedwindow .fo3; .fo3 forget} {wrong # args: should be ".fo3 forget widget ?widget ...?"} {TCL WRONGARGS}
     }
 
     subcommand identify {

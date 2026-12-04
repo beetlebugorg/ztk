@@ -18,7 +18,6 @@ command checkbutton {
     }
     returns {PATHNAME.}
     difference {An error of a wrong count of arguments of `select`, `deselect`, `toggle`, `invoke`, or `flash` has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS`.}
-    difference {`-image`, `-selectimage`, and `-tristateimage` accept the name of an image that does not exist. Tk 8.6.16 gives the error `image "NAME" doesn't exist`.}
     difference {`-highlightbackground`, `-highlightcolor`, `-offrelief`, `-overrelief`, and `-selectcolor` are stored with no effect. The theme gives the look of the indicator.}
     difference {`flash` gives an empty result and shows no change in ztk.}
     difference {The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. In Tk 8.6.16 the defaults are 1.}
@@ -267,7 +266,7 @@ command checkbutton {
             checkbutton .height -height 5
             .height cget -height
         } 5
-        error {checkbutton .height2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {checkbutton .height2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -highlightbackground {
         value COLOR
@@ -328,10 +327,11 @@ command checkbutton {
             The name of an image of `image create`. With an image and `-compound none`, the checkbutton shows the image and no text.
         }
         example {
+            image create photo pic -width 8 -height 8
             checkbutton .image -image pic
             .image cget -image
         } pic
-        noerrors {ztk stores each name with no check. Tk 8.6.16 gives an error for an image that does not exist.}
+        error {checkbutton .image2 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -indicatoron {
         look {1 0} -with {-text Agree -variable ::ref::off}
@@ -516,10 +516,11 @@ command checkbutton {
             In Tk, a checkbutton with an `-image` shows this image in place of `-image` while it is selected.
         }
         example {
+            image create photo pic -width 8 -height 8
             checkbutton .selectimage -selectimage pic
             .selectimage cget -selectimage
         } pic
-        noerrors {ztk stores each name with no check. Tk 8.6.16 gives an error for an image that does not exist.}
+        error {checkbutton .selectimage2 -selectimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -state {
         look {normal active disabled} -with {-text Agree -variable ::ref::off}
@@ -599,10 +600,11 @@ command checkbutton {
             With an `-image`, Tk shows this image while the variable has the value of `-tristatevalue`.
         }
         example {
+            image create photo pic -width 8 -height 8
             checkbutton .tristateimage -tristateimage pic
             .tristateimage cget -tristateimage
         } pic
-        noerrors {ztk stores each name with no check. Tk 8.6.16 gives an error for an image that does not exist.}
+        error {checkbutton .tristateimage2 -tristateimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -tristatevalue {
         value TEXT
@@ -634,7 +636,7 @@ command checkbutton {
             checkbutton .underline -underline 5
             .underline cget -underline
         } 5
-        error {checkbutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {checkbutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -variable {
         value VAR
@@ -672,7 +674,7 @@ command checkbutton {
             checkbutton .width -width 5
             .width cget -width
         } 5
-        error {checkbutton .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {checkbutton .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -wraplength {
         value DISTANCE

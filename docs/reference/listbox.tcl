@@ -24,7 +24,7 @@ command listbox {
     }
     returns {PATHNAME.}
     difference {An error of a widget command, such as a bad index or a wrong count of arguments, has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK VALUE LISTBOX_INDEX` or `TCL WRONGARGS`.}
-    difference {`xview scroll` and `yview scroll` move the view over 160 ms. Right after the command, `nearest` gives the item of the old view.}
+    difference {`xview scroll` and `yview scroll` move the view over 160 ms. `nearest` gives the item of the final view at once, as in Tk.}
     difference {The selection of a listbox is not the `PRIMARY` selection, so `selection get` gives an error. In Tk 8.6.16, with `-exportselection 1`, `selection get` gives the selected items.}
     difference {`-exportselection`, `-setgrid`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     difference {`-emptytext` is an addition of ztk. Tk 8.6.16 has no such option.}
@@ -199,7 +199,7 @@ command listbox {
             listbox .height -height 5
             .height cget -height
         } 5
-        error {listbox .height2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {listbox .height2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -highlightbackground {
         value COLOR
@@ -416,7 +416,7 @@ command listbox {
             listbox .width -width 5
             .width cget -width
         } 5
-        error {listbox .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {listbox .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -xscrollcommand {
         value SCRIPT

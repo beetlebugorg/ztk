@@ -28,7 +28,7 @@ pub const specs = [_]Spec{
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
     .{ .name = "-screen", .db_name = "screen", .db_class = "Screen", .type = .string, .allow_empty = true, .create_only = true },
     .{ .name = "-use", .db_name = "use", .db_class = "Use", .type = .string, .allow_empty = true, .create_only = true },
-    .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background },
+    .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background, .allow_empty = true },
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
     .{ .name = "-colormap", .db_name = "colormap", .db_class = "Colormap", .type = .string, .allow_empty = true, .create_only = true },
     .{ .name = "-container", .db_name = "container", .db_class = "Container", .type = .boolean, .default = "0", .create_only = true },
