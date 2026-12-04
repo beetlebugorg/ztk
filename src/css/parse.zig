@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const tok = @import("token.zig");
+const support = @import("support.zig");
 const Token = tok.Token;
 
 pub const Combinator = enum { none, descendant, child };
@@ -787,6 +788,10 @@ const Parser = struct {
             try p.diag(line, "unknown property {s}", .{name});
             return;
         };
+        // A value that ztk does not support keeps its declaration, so an
+        // earlier value does not win in its place.
+        var buf: [160]u8 = undefined;
+        if (support.check(&buf, name, pr, value)) |msg| try p.diag(line, "{s}", .{msg});
         try out.append(p.a, .{ .prop = pr, .name = name, .value = value, .line = line });
     }
 };

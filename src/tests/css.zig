@@ -271,3 +271,46 @@ test "css-speed: a sheet of 1000 rules" {
     try t.expectEqual(@as(usize, 1000), s.rules.len);
     tst.note("css-speed: {d:.2} ms for 1000 rules ({s})", .{ @as(f64, @floatFromInt(ns)) / 1e6, @tagName(@import("builtin").mode) });
 }
+
+test "css: unsupported values give a diagnostic and keep the declaration" {
+    const rows = [_][2][]const u8{
+        .{ "display: none", "display" },       .{ "display: grid", "display" },     .{ "display: inline-flex", "display" },
+        .{ "width: 50%", "width" },            .{ "height: 10%", "height" },        .{ "max-width: 80%", "max-width" },
+        .{ "min-width: 50%", "min-width" },    .{ "padding: 5%", "padding" },       .{ "margin-left: 5%", "margin-left" },
+        .{ "gap: 5%", "gap" },                 .{ "flex-basis: 30%", "flex-basis" }, .{ "width: banana", "width" },
+        .{ "padding: 4px 5%", "padding" },
+    };
+    for (rows) |r| {
+        const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r[0]});
+        defer t.allocator.free(src);
+        var s = try parse.parse(t.allocator, src);
+        defer s.deinit();
+        t.expectEqual(@as(usize, 1), s.diagnostics.len) catch |e| {
+            std.debug.print("row: {s}\n", .{r[0]});
+            return e;
+        };
+        try t.expect(std.mem.indexOf(u8, s.diagnostics[0].message, r[1]) != null);
+        try t.expectEqual(@as(usize, 1), s.rules[0].decls.len);
+    }
+    var s = try parse.parse(t.allocator, "Frame { display: none }");
+    defer s.deinit();
+    try t.expectEqualStrings("display: none is not supported (see #626)", s.diagnostics[0].message);
+}
+
+test "css: supported values give no diagnostic" {
+    const rows = [_][]const u8{
+        "display: flex",  "display: block",   "width: 50px",          "width: auto",       "width: 2em",        "max-width: none",
+        "font-size: 120%", "border-radius: 50%", "opacity: 50%",      "width: var(--w)",   "width: inherit",    "margin: 0 auto",
+        "row-gap: normal", "padding: calc(4px)", "min-height: initial",
+    };
+    for (rows) |r| {
+        const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r});
+        defer t.allocator.free(src);
+        var s = try parse.parse(t.allocator, src);
+        defer s.deinit();
+        t.expectEqual(@as(usize, 0), s.diagnostics.len) catch |e| {
+            std.debug.print("row: {s}: {s}\n", .{ r, s.diagnostics[0].message });
+            return e;
+        };
+    }
+}

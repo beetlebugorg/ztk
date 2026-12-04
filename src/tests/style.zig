@@ -224,7 +224,7 @@ test "style: a value with no effect gives a diagnostic (#771)" {
         \\.y { color: red; padding: 4px 2px; opacity: 1; font-weight: 400; display: flex; color: currentColor; background: var(--a); border: 1px solid red; }
         \\}]
     );
-    try t.expectEqualStrings("{2 {unknown property colr}} {2 {bad value wide for padding}} {2 {bad value nocolor for color}} {2 {bad value 4qq for border-radius}} {3 {bad value lots for opacity}}", try h.eval("ztk::style diagnostics $id"));
+    try t.expectEqualStrings("{2 {unknown property colr}} {2 {padding: wide is not a length}} {2 {bad value nocolor for color}} {2 {bad value 4qq for border-radius}} {3 {bad value lots for opacity}}", try h.eval("ztk::style diagnostics $id"));
     // A declaration with a bad value changes nothing, as in CSS.
     _ = try h.eval("button .b; update");
     try t.expectEqualStrings("", h.err.items);
