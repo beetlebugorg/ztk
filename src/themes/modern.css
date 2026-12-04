@@ -603,14 +603,16 @@ Treeview:disabled {
   color: var(--muted);
 }
 
+/* The cells and the headings: -padding of the styles Item and Heading
+   (ztk issue 1091). */
 Treeview::item {
-  padding: 4px 8px;
+  padding: var(--space-2) var(--space-3);
 }
 
 Treeview::heading {
   color: var(--muted);
   font-weight: 600;
-  padding: 5px 8px;
+  padding: var(--space-2) var(--space-3);
 }
 
 Treeview::separator {
@@ -744,6 +746,9 @@ TProgressbar:disabled {
    combobox is a button that opens the list. */
 TCombobox {
   padding-right: 2px;
+  /* Room for the focus ring, inside the window, as -margin of TButton
+     (ztk issue 1091). */
+  margin: var(--space-1);
 }
 
 TCombobox:read-only {

@@ -127,11 +127,16 @@ fn bevel(b: *scene.Builder, r: geom.Rect, w: [4]i32, tl: geom.Color, br: geom.Co
 
 /// Adds the shadow, the background, the border, and the focus outline.
 pub fn box(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
-    const r: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
+    try boxIn(w, b, style, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+}
+
+/// `box` in the rectangle `r` of the widget, such as the box inside the
+/// margin of a combobox.
+pub fn boxIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.Rect) !void {
     const rad = radii(w, style);
     if (style.shadow) |sh| try b.shadow(r, rad, sh);
     try fillAndBorder(b, r, style, rad);
-    try outline(w, b, style);
+    try outlineIn(w, b, style, r);
 }
 
 /// True when the style draws a focus outline.
@@ -142,15 +147,18 @@ pub fn hasOutline(style: *const Style) bool {
 /// Adds the focus outline of the widget, around its box, at the offset
 /// of the builder.
 pub fn outline(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
+    try outlineIn(w, b, style, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+}
+
+fn outlineIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.Rect) !void {
     if (!hasOutline(style)) return;
-    const r: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
     const rad = radii(w, style);
     const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
     const orad = @as(f32, @floatFromInt(grow));
     var rr: [4]f32 = undefined;
     for (rad, 0..) |v, i| rr[i] = v + orad;
     const ow = style.outline_width;
-    try b.box(.{ .x = -grow, .y = -grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{
+    try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{
         .border = .{ ow, ow, ow, ow },
         .border_color = style.outline_color,
         .radii = rr,

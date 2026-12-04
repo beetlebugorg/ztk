@@ -388,8 +388,19 @@ fn ceilPx(v: f32) i32 {
     return @intFromFloat(@ceil(@max(v, 0)));
 }
 
+/// The box of the field in the widget: the whole widget, or for a
+/// combobox the widget less the margin of its style, which keeps room for
+/// the focus ring (ztk#1091).
+pub fn frameRect(w: *Widget) geom.Rect {
+    const all: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
+    if (!dataOf(w).combo) return all;
+    const m = @import("../ttk/widgets.zig").marginOf(w);
+    return .{ .x = m.left, .y = m.top, .w = @max(all.w - m.horizontal(), 0), .h = @max(all.h - m.vertical(), 0) };
+}
+
 pub fn areas(w: *Widget, st: *const style_mod.Style) Areas {
-    const r = paint.contentRect(w, st);
+    const f = frameRect(w);
+    const r = f.inset(paint.insets(st));
     var out: Areas = .{ .content = r };
     if (dataOf(w).spin) {
         const bw = spinbox.buttonWidth(w.app, st);
@@ -404,9 +415,9 @@ pub fn areas(w: *Widget, st: *const style_mod.Style) Areas {
     }
     if (dataOf(w).combo) {
         const bw = spinbox.buttonWidth(w.app, st);
-        const top = ceilPx(st.border_width[0]);
-        const x = w.geom.w - ceilPx(st.border_width[1]) - bw;
-        out.arrow = .{ .x = x, .y = top, .w = bw, .h = @max(w.geom.h - top - ceilPx(st.border_width[2]), 0) };
+        const top = f.y + ceilPx(st.border_width[0]);
+        const x = f.x + f.w - ceilPx(st.border_width[1]) - bw;
+        out.arrow = .{ .x = x, .y = top, .w = bw, .h = @max(f.y + f.h - top - ceilPx(st.border_width[2]), 0) };
         out.content.w = @max(@min(out.content.w, x - out.content.x), 0);
     }
     if (hasClass(w, "search")) {
@@ -430,10 +441,13 @@ pub fn measure(w: *Widget) geom.Size {
     const ins = paint.insets(st);
     var extra: i32 = 0;
     if (dataOf(w).spin or dataOf(w).combo) extra += spinbox.buttonWidth(app, st);
+    // The margin of a combobox is inside its window.
+    var m: geom.Insets = .{};
+    if (dataOf(w).combo) m = @import("../ttk/widgets.zig").marginOf(w);
     if (hasClass(w, "search")) extra += 2 * (paint.lineHeight(app, st.font) + icon_gap);
     return .{
-        .w = @max(num.add(num.add(num.px(@as(i64, chars) * paint.zeroWidth(app, st.font)), ins.horizontal()), extra), st.min_width),
-        .h = @max(num.add(paint.lineHeight(app, st.font), ins.vertical()), st.min_height),
+        .w = num.add(@max(num.add(num.add(num.px(@as(i64, chars) * paint.zeroWidth(app, st.font)), ins.horizontal()), extra), st.min_width), m.horizontal()),
+        .h = num.add(@max(num.add(paint.lineHeight(app, st.font), ins.vertical()), st.min_height), m.vertical()),
     };
 }
 
@@ -522,7 +536,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         if (setColor(w, "-readonlybackground")) |c| box_st.background = c;
     }
     const st = &box_st;
-    try paint.box(w, b, st);
+    try paint.boxIn(w, b, st, frameRect(w));
     const d = dataOf(w);
     const a = app.gpa;
     const ar = areas(w, st);
