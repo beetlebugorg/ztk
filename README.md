@@ -120,4 +120,4 @@ Write to [opensource@beetlebug.org](mailto:opensource@beetlebug.org) about ztk. 
 
 ## License
 
-BSD-2-Clause. See [LICENSE](LICENSE). ztk has no code of Tk. [References](https://beetlebug.org/ztk/references/) credits Tk and the other sources.
+BSD-2-Clause. See [LICENSE](LICENSE). The lamplighter mascot in `docs/site/mascot/` is not under this license: see [The mascot](https://beetlebug.org/ztk/mascot/). ztk has no code of Tk. [References](https://beetlebug.org/ztk/references/) credits Tk and the other sources.
