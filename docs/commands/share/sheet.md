@@ -53,7 +53,7 @@ An empty string.
 | macOS | Yes: `NSSharingServicePicker`, a popover next to the widget. |
 | iOS | Yes: `UIActivityViewController`. |
 | Android | Text and links: `ACTION_SEND` in the chooser of the system. A file is not supported yet. |
-| Windows | No |
+| Windows | Yes: `DataTransferManager`, the share sheet of Windows 10 and 11, placed by the system. `done` gives the name of the app. A close gives `cancelled` on Windows 10 1809 and later; before 1809 a close gives no end, and a new `show` fails until the end. Windows shows the sheet only for the active window: call `show` from a click or a key of the user. |
 | Linux, Wayland | No |
 | Linux, X11 | No |
 | Web | No |

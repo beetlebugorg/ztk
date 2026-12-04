@@ -36,7 +36,7 @@ ztk::has FEATURE
 
 | Platform | Works |
 |---|---|
-| Windows | Yes: 1 for `drag-out`, `tray`, `taskbar`, `recent`, `native-menus`, `win` |
+| Windows | Yes: 1 for `drag-out`, `tray`, `taskbar`, `recent`, `native-menus`, `win`, `share::sheet` |
 | macOS | Yes: 1 for `drag-out`, `tray`, `taskbar`, `native-menus`, `mac`, `share::sheet` |
 | Linux, Wayland | Yes: 1 for `drag-out` and `tray`. With no session bus, `ztk::tray create` fails. |
 | Linux, X11 | Yes: 0 for each feature |
