@@ -48,23 +48,22 @@ const Case = struct {
 /// scroller, which AppKit draws empty with no window on the screen (the
 /// scrollers are step 7). The limits are the scores on macOS 27 plus
 /// 0.05; the large ones are the differences that the next steps fix: the
-/// accent (the default button, the checked boxes, the segments), the size
-/// of the switch, and the segments in one track.
+/// size of the switch, and the size and the text of the default button.
 const cases = [_]Case{
     .{ .kind = "push", .state = "rest", .script = "ttk::button .c -text Button", .limit = .{ 0.08, 0.10 } },
     .{ .kind = "push", .state = "disabled", .script = "ttk::button .c -text Button; .c state disabled", .limit = .{ 0.05, 0.05 } },
-    .{ .kind = "push", .state = "default", .script = "ttk::button .c -text Button -default active", .limit = .{ 0.98, 0.98 } },
+    .{ .kind = "push", .state = "default", .script = "ttk::button .c -text Button -default active", .limit = .{ 0.39, 0.39 } },
     .{ .kind = "check", .state = "rest", .script = "ttk::checkbutton .c -text {Check box} -variable v; set v 0", .limit = .{ 0.10, 0.13 } },
-    .{ .kind = "check", .state = "on", .script = "ttk::checkbutton .c -text {Check box} -variable v; set v 1", .limit = .{ 0.27, 0.30 } },
+    .{ .kind = "check", .state = "on", .script = "ttk::checkbutton .c -text {Check box} -variable v; set v 1", .limit = .{ 0.14, 0.17 } },
     .{ .kind = "check", .state = "disabled", .script = "ttk::checkbutton .c -text {Check box} -variable v; set v 0; .c state disabled", .limit = .{ 0.05, 0.06 } },
     .{ .kind = "radio", .state = "rest", .script = "ttk::radiobutton .c -text Radio -value 1 -variable v; set v 0", .limit = .{ 0.09, 0.13 } },
-    .{ .kind = "radio", .state = "on", .script = "ttk::radiobutton .c -text Radio -value 1 -variable v; set v 1", .limit = .{ 0.31, 0.35 } },
+    .{ .kind = "radio", .state = "on", .script = "ttk::radiobutton .c -text Radio -value 1 -variable v; set v 1", .limit = .{ 0.16, 0.19 } },
     .{ .kind = "radio", .state = "disabled", .script = "ttk::radiobutton .c -text Radio -value 1 -variable v; set v 0; .c state disabled", .limit = .{ 0.05, 0.06 } },
     .{ .kind = "toggle", .state = "rest", .script = "ttk::checkbutton .c -variable v; ztk::class .c add switch; set v 0", .limit = .{ 0.07, 0.41 } },
-    .{ .kind = "toggle", .state = "on", .script = "ttk::checkbutton .c -variable v; ztk::class .c add switch; set v 1", .limit = .{ 0.66, 0.89 } },
+    .{ .kind = "toggle", .state = "on", .script = "ttk::checkbutton .c -variable v; ztk::class .c add switch; set v 1", .limit = .{ 0.55, 0.77 } },
     .{ .kind = "toggle", .state = "disabled", .script = "ttk::checkbutton .c -variable v; ztk::class .c add switch; set v 0; .c state disabled", .limit = .{ 0.07, 0.49 } },
-    .{ .kind = "slider", .state = "rest", .script = "ttk::scale .c -from 0 -to 1 -value 0.5", .limit = .{ 0.16, 0.17 } },
-    .{ .kind = "slider", .state = "on", .script = "ttk::scale .c -from 0 -to 1 -value 0.75", .limit = .{ 0.21, 0.23 } },
+    .{ .kind = "slider", .state = "rest", .script = "ttk::scale .c -from 0 -to 1 -value 0.5", .limit = .{ 0.11, 0.12 } },
+    .{ .kind = "slider", .state = "on", .script = "ttk::scale .c -from 0 -to 1 -value 0.75", .limit = .{ 0.12, 0.14 } },
     .{ .kind = "slider", .state = "disabled", .script = "ttk::scale .c -from 0 -to 1 -value 0.5; .c state disabled", .limit = .{ 0.11, 0.13 } },
     .{ .kind = "popup", .state = "rest", .script = "ttk::menubutton .c -text Pop-up", .limit = .{ 0.17, 0.17 } },
     .{ .kind = "popup", .state = "disabled", .script = "ttk::menubutton .c -text Pop-up; .c state disabled", .limit = .{ 0.13, 0.12 } },
@@ -74,10 +73,10 @@ const cases = [_]Case{
     .{ .kind = "field", .state = "disabled", .script = "ttk::entry .c; .c insert 0 Text; .c state disabled", .limit = .{ 0.06, 0.06 } },
     .{ .kind = "combo", .state = "rest", .script = "ttk::combobox .c; .c set Combo", .limit = .{ 0.09, 0.10 } },
     .{ .kind = "combo", .state = "disabled", .script = "ttk::combobox .c; .c set Combo; .c state disabled", .limit = .{ 0.06, 0.07 } },
-    .{ .kind = "segmented", .state = "rest", .script = segmented ++ "set v 0", .limit = .{ 0.36, 0.37 } },
-    .{ .kind = "segmented", .state = "on", .script = segmented ++ "set v 1", .limit = .{ 0.36, 0.37 } },
+    .{ .kind = "segmented", .state = "rest", .script = segmented ++ "set v 0", .limit = .{ 0.09, 0.10 } },
+    .{ .kind = "segmented", .state = "on", .script = segmented ++ "set v 1", .limit = .{ 0.09, 0.10 } },
     .{ .kind = "segmented", .state = "disabled", .script = segmented ++ "set v 0; foreach b [winfo children .c] { $b state disabled }", .limit = .{ 0.40, 0.40 } },
-    .{ .kind = "progress", .state = "rest", .script = "ttk::progressbar .c -value 40", .limit = .{ 0.18, 0.18 } },
+    .{ .kind = "progress", .state = "rest", .script = "ttk::progressbar .c -value 40", .limit = .{ 0.09, 0.09 } },
     .{ .kind = "tabview", .state = "rest", .script = notebook, .limit = .{ 0.07, 0.10 } },
     .{ .kind = "tabview", .state = "disabled", .script = notebook ++ "; .c state disabled", .limit = .{ 0.07, 0.10 } },
     .{ .kind = "box", .state = "rest", .script = "ttk::labelframe .c -text Group", .limit = .{ 0.06, 0.06 } },

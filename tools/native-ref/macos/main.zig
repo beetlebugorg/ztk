@@ -23,6 +23,10 @@
 //! AppKit draws some parts only on the screen (the tabs of a tab view, the
 //! glass of a window): `controls.swift` in this folder shows the Login
 //! dialog and the other controls in a real window, for `screencapture -l`.
+//! The renders are in sRGB, as ztk draws: a capture of the screen is in
+//! the color space of the display, where the accent #007aff of AppKit
+//! reads as another blue, so convert one with `sips -m` and the sRGB
+//! profile before a compare.
 //! The renders are references for the pixel harness and the measures are
 //! the sources of `aqua-macos.css`; neither goes into the repository. The
 //! accent is the accent of the machine (blue on a CI runner).
@@ -292,8 +296,13 @@ pub fn main(init: std.process.Init) !void {
                 defer gpa.free(name);
                 // The render of AppKit, as a PNG of NSBitmapImageRep.
                 const rep = objc.call(fn (Id, Sel, NSRect) callconv(.c) ?Id, c, "bitmapImageRepForCachingDisplayInRect:", .{bounds});
-                if (rep) |r| {
-                    objc.call(fn (Id, Sel, NSRect, Id) callconv(.c) void, c, "cacheDisplayInRect:toBitmapImageRep:", .{ bounds, r });
+                if (rep) |r0| {
+                    objc.call(fn (Id, Sel, NSRect, Id) callconv(.c) void, c, "cacheDisplayInRect:toBitmapImageRep:", .{ bounds, r0 });
+                    // The render is in the color space of the screen; ztk
+                    // draws in sRGB, so the PNG is converted to sRGB
+                    // (NSColorRenderingIntentDefault 0).
+                    const srgb = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSColorSpace"), "sRGBColorSpace", .{});
+                    const r = objc.call(fn (Id, Sel, Id, isize) callconv(.c) ?Id, r0, "bitmapImageRepByConvertingToColorSpace:renderingIntent:", .{ srgb, @as(isize, 0) }) orelse r0;
                     const dict = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSDictionary"), "dictionary", .{});
                     // NSBitmapImageFileTypePNG 4.
                     if (objc.call(fn (Id, Sel, usize, Id) callconv(.c) ?Id, r, "representationUsingType:properties:", .{ @as(usize, 4), dict })) |data| {
