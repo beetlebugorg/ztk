@@ -53,7 +53,7 @@ An iPhone shows the tab bar at the bottom. An iPad shows a bar at the top or a s
 | Web | No |
 | iOS | Yes |
 | Android | Yes, as [`ztk::android::TabScreen`](../android/tabscreen.md). |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native ios`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

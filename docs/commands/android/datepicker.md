@@ -54,7 +54,7 @@ The picker shows the date in the time zone of the device, and the time in 12 or 
 | Web | No |
 | iOS | Yes, as `ztk::ios::DatePicker`. |
 | Android | Yes |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native android`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

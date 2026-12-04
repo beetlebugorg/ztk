@@ -81,7 +81,7 @@ Android calls the methods of the data source for the rows on the screen. An erro
 | Web | No |
 | iOS | No: [`ztk::ios::ListScreen`](../ios/listscreen.md) |
 | Android | Yes |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native android`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

@@ -67,7 +67,7 @@ Each object is a TclOO object. A `-command` script runs at the global level with
 | Web | No |
 | iOS | Yes |
 | Android | No: [`ztk::android`](../android/README.md) |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native ios`: fake views for a test ([Test on a desktop](#test-on-a-desktop)). |
 
 ## Example
 
@@ -79,6 +79,23 @@ if {[namespace exists ztk::ios]} {
     ztk::ios::app root [ztk::ios::NavigationStack new $screen]
 }
 ```
+
+### Test on a desktop
+
+`ztk --headless --fake-native ios` runs a script with fake views in place of UIKit, so a test of the native UI runs in CI with no Simulator. The namespace `ztk::ios` has each class, and the methods `invoke`, `invokeAction`, `invokeSearch`, and `invokeMove` act as a tap does:
+
+```sh
+ztk --headless --fake-native ios app-test.tcl
+```
+
+The fake views:
+
+- keep the last value of each option, and `cget` gives it back;
+- run `-command` after `invoke`, and turn a switch first;
+- ask a list for its sections, titles, rows, and cells at `reload`, `insertRows`, and `deleteRows`, as a table does;
+- give `closed` to a screen at `pop`.
+
+They draw nothing and check no layout, so a test of the look or the size of a view needs the Simulator. `tests/fake-native.tcl` in the repository is an example. Without `--headless`, or with another name, `ztk` stops with an error.
 
 ## See also
 

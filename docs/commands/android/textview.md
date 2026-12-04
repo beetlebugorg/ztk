@@ -58,7 +58,7 @@ Android has no row of buttons over the keyboard for a view, so ztk shows the row
 | Web | No |
 | iOS | Yes, as `ztk::ios::TextView`. |
 | Android | Yes |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native android`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

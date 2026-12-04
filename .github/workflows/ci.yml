@@ -221,6 +221,9 @@ jobs:
       - name: The observe panel (ztk top) with recorded and hostile snapshots
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/top.sh
+      - name: The native UI of iOS and Android with the fake native views
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: sh tests/fake-native.sh
       # The process level of an isolated thread needs unprivileged user
       # namespaces with mounts, which the AppArmor of Ubuntu limits.
       - name: Start an isolated thread

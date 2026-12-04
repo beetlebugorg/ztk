@@ -47,7 +47,7 @@ The app has one Tk window, so it has one Tk screen at a time. The bar of the nav
 | Web | No |
 | iOS | Yes |
 | Android | No: the class exists, and the backend of Android gives `bad kind "tkscreen"`. |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native ios`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

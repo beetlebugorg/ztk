@@ -56,7 +56,7 @@ The text view has no scrolling of its own: the column of its screen scrolls.
 | Web | No |
 | iOS | Yes |
 | Android | Yes, as [`ztk::android::TextView`](../android/textview.md). |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native ios`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

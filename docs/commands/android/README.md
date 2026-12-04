@@ -66,7 +66,7 @@ $OBJECT METHOD ?ARG ...?
 | Web | No |
 | iOS | No: [`ztk::ios`](../ios/README.md) |
 | Android | Yes |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native android`: fake views for a test ([Test on a desktop](#test-on-a-desktop)). |
 
 ## Example
 
@@ -78,6 +78,23 @@ if {[namespace exists ztk::android]} {
     ztk::android::app root [ztk::android::NavigationStack new $screen]
 }
 ```
+
+### Test on a desktop
+
+`ztk --headless --fake-native android` runs a script with fake views in place of the views of Android, so a test of the native UI runs in CI with no emulator. The namespace `ztk::android` has each class, and the methods `invoke`, `invokeAction`, `invokeSearch`, and `invokeMove` act as a tap does:
+
+```sh
+ztk --headless --fake-native android app-test.tcl
+```
+
+The fake views:
+
+- keep the last value of each option, and `cget` gives it back;
+- run `-command` after `invoke`, and turn a switch first;
+- ask a list for its sections, titles, rows, and cells at `reload`, `insertRows`, and `deleteRows`, as a table does;
+- give `closed` to a screen at `pop`.
+
+They draw nothing and check no layout, so a test of the look or the size of a view needs the emulator. `tests/fake-native.tcl` in the repository is an example. Without `--headless`, or with another name, `ztk` stops with an error.
 
 ## See also
 

@@ -54,7 +54,7 @@ The command gives the object of the alert. `buttons` gives a list. `invoke` give
 | Web | No |
 | iOS | No: [`ztk::ios::alert`](../ios/alert.md) |
 | Android | Yes |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native android`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 
