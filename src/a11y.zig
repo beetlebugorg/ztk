@@ -52,7 +52,7 @@ pub fn collect(gpa: std.mem.Allocator, root: *Widget, out: *std.ArrayListUnmanag
 }
 
 fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: *std.ArrayListUnmanaged(Node)) !void {
-    if (!w.mapped or w.class.is_toplevel) return;
+    if (!w.mapped or w.isToplevel()) return;
     const x = ox + w.geom.x;
     const y = oy + w.geom.y;
     var me = parent;
@@ -76,7 +76,7 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: 
 pub fn find(root: *Widget, id: u64) ?*Widget {
     if (idOf(root.path) == id) return root;
     for (root.children.items) |c| {
-        if (!c.mapped or c.class.is_toplevel) continue;
+        if (!c.mapped or c.isToplevel()) continue;
         if (find(c, id)) |w| return w;
     }
     return null;

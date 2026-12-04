@@ -51,7 +51,7 @@ pub fn cmdBackdrop(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     const f = entry(app, "winBackdrop") orelse return unavailable(it, "ztk::win::backdrop");
     const path = try it.str(argv[1]);
     const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-    if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
+    if (!top.isToplevel()) return it.fail("\"{s}\" is not a toplevel", .{path});
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
     const st = app.wmOf(top);
     if (argv.len == 2) {
@@ -152,7 +152,7 @@ pub fn cmdThumbBar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     const f = entry(app, "winThumbBar") orelse return unavailable(it, "ztk::win::thumbbar");
     const path = try it.str(argv[1]);
     const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-    if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
+    if (!top.isToplevel()) return it.fail("\"{s}\" is not a toplevel", .{path});
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
     const items = argv[2..];
     if (items.len > plat.max_thumb_buttons) return it.fail("a thumbnail has at most {d} buttons", .{plat.max_thumb_buttons});

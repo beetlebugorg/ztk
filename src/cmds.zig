@@ -366,7 +366,7 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             return .{ .int = @intFromBool(!app.wm.withdrawn) };
         },
         .geometry => return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ w.geom.w, w.geom.h, w.geom.x, w.geom.y }) },
-        .manager => return .{ .str = if (w.manager) |m| m.name else if (w.parent == null) "wm" else "" },
+        .manager => return .{ .str = if (w.manager) |m| m.name else if (w.isToplevel()) "wm" else "" },
     }
 }
 

@@ -14,6 +14,7 @@ const app_mod = @import("app.zig");
 const App = app_mod.App;
 const Value = ztcl.Value;
 const Widget = @import("widget.zig").Widget;
+const toplevel = @import("widgets/toplevel.zig");
 
 pub const State = struct {
     title: []u8 = &.{},
@@ -160,6 +161,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     const which = findName(sub) orelse return it.fail("bad option \"{s}\": must be " ++ option_list, .{sub});
     const path = try it.str(argv[2]);
     const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    if (eq(names[which], "manage")) return manage(app, it, w);
+    if (eq(names[which], "forget")) return forget(app, w);
     if (!w.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{path});
     const name = names[which];
     const args = argv[3..];
@@ -298,7 +301,6 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         return ztcl.value.wrapList(a, out.items);
     }
     if (eq(name, "frame")) return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@intFromPtr(w) & 0xffffff}) };
-    if (eq(name, "manage") or eq(name, "forget")) return Value.empty;
     if (eq(name, "attributes")) return attributes(app, w, st, args);
     if (eq(name, "overrideredirect")) {
         if (args.len == 0) return .{ .int = @intFromBool(options.parseBool(st.prop("overrideredirect")) orelse false) };
@@ -596,4 +598,54 @@ test "wm: geometry parse" {
     try std.testing.expectEqual(@as(i32, 200), parseGeometry("300x200+10+20").?.h);
     try std.testing.expect(parseGeometry("bogus") == null);
     try std.testing.expect(parseGeometry("300x200+1") == null);
+}
+
+/// `wm manage WIDGET`: a frame, a labelframe, or a toplevel of `wm
+/// forget` leaves the manager of its parent and gets a window, with its
+/// path name and its children, as in Tk 8.6. Each mapped widget below it
+/// unmaps, then maps in the window: the layout of the next frame sends
+/// <Unmap>, <Configure>, and <Map>. A toplevel is left as it is.
+fn manage(app: *App, it: *ztcl.Interp, w: *Widget) ztcl.Error!Value {
+    if (w.isToplevel() or w.parent == null) return Value.empty;
+    const cmd = w.class.command;
+    if (!eq(cmd, "frame") and !eq(cmd, "labelframe") and !eq(cmd, "toplevel"))
+        return it.fail("window \"{s}\" is not manageable: must be a frame, labelframe or toplevel", .{w.path});
+    if (w.manager) |m| m.forget(w);
+    if (w.parent) |p| p.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+    unmapTree(w);
+    // The <Unmap> events go out now: the window maps the widgets again
+    // before the next report.
+    app.reportGeometry(w);
+    if (!w.alive()) return Value.empty;
+    w.wm_top = true;
+    toplevel.openWindow(w) catch {
+        w.wm_top = if (w.class.is_toplevel) false else null;
+        return it.fail("wm manage: the window of \"{s}\" cannot be made", .{w.path});
+    };
+    // A widget in a new toplevel gets the style of its new place.
+    w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+    app.requestFrame();
+    return Value.empty;
+}
+
+/// `wm forget WIDGET`: a toplevel other than "." loses its window and is a
+/// frame of its parent, unmapped until `pack`, `grid`, or `place` places
+/// it. Its options, its `-menu` too, stay. Another widget is left as it is.
+fn forget(app: *App, w: *Widget) ztcl.Error!Value {
+    if (!w.isToplevel() or w.parent == null) return Value.empty;
+    toplevel.closeWindow(w);
+    w.wm_top = if (w.class.is_toplevel) false else null;
+    unmapTree(w);
+    w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+    if (w.parent) |p| p.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+    app.requestFrame();
+    return Value.empty;
+}
+
+/// Clears the mapped flag of a widget and of each widget below it in the
+/// same toplevel. The managers map them again at their next layout.
+fn unmapTree(w: *Widget) void {
+    w.mapped = false;
+    w.dirty.layout = true;
+    for (w.children.items) |c| if (!c.isToplevel()) unmapTree(c);
 }

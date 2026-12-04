@@ -368,8 +368,8 @@ pub fn forget(w: *Widget) void {
 /// The drawn menu bar of a toplevel: the menu of its `-menu`, or null.
 pub fn barOf(top: *Widget) ?*Widget {
     const app = top.app;
-    if (app.platform.hasNativeMenuBar() or !top.class.is_toplevel) return null;
-    const name = options.get(top, "-menu").text;
+    if (app.platform.hasNativeMenuBar() or !top.isToplevel()) return null;
+    const name = (options.maybe(top, "-menu") orelse return null).text;
     if (name.len == 0) return null;
     const m = app.find(name) orelse return null;
     if (m.class != &menu.class) return null;

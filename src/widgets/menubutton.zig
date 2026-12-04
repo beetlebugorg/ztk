@@ -137,7 +137,7 @@ fn offsetIn(w: *Widget) geom.Point {
     var p: geom.Point = .{};
     var n: ?*Widget = w;
     while (n) |x| : (n = x.parent) {
-        if (x.class.is_toplevel) break;
+        if (x.isToplevel()) break;
         p.x +|= x.geom.x;
         p.y +|= x.geom.y;
     }

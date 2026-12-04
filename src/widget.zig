@@ -124,6 +124,10 @@ pub const Widget = struct {
     classes: std.ArrayListUnmanaged([]const u8) = .empty,
     /// The geometry manager of this widget, and its data (for grid: `*grid.Cell`).
     manager: ?*const layout.Manager = null,
+    /// Set by `wm manage` and `wm forget` (wm.zig): true for a frame or a
+    /// labelframe with a window of its own, false for a toplevel without
+    /// one. Null keeps the kind of the class.
+    wm_top: ?bool = null,
     manager_data: ?*anyopaque = null,
     /// The manager that places the content of this widget, and its data.
     container_manager: ?*const layout.Manager = null,
@@ -221,7 +225,7 @@ pub const Widget = struct {
     }
 
     pub fn isToplevel(w: *const Widget) bool {
-        return w.class.is_toplevel;
+        return w.wm_top orelse w.class.is_toplevel;
     }
 
     pub fn afterConfigure(w: *Widget, changed: []const usize) ztcl.Error!void {
@@ -635,6 +639,8 @@ fn finish(w: *Widget) void {
     // A Destroy binding can use `grid` on the widget again.
     release(w);
     if (w.class.teardown) |f| f(w);
+    // A frame of `wm manage` closes its window.
+    if (w.wm_top == true and !w.class.is_toplevel) @import("widgets/toplevel.zig").closeWindow(w);
     @import("scroll.zig").forget(w);
     app.bindings.removeTag(w.path);
     @import("grab.zig").dropTooltip(app, w.path);

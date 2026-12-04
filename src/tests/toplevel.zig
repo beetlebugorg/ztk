@@ -185,3 +185,74 @@ test "toplevel: wm geometry has grid units for a toplevel with a grid" {
         };
     }
 }
+
+test "toplevel: wm manage makes a frame a window, and wm forget a frame again" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set n 0
+        \\set log {}
+        \\frame .f
+        \\button .f.b -text Go -command {incr n}
+        \\pack .f.b -padx 10 -pady 10
+        \\label .l -text Below
+        \\pack .f .l
+        \\foreach e {Map Unmap} { bind .f <$e> [list lappend log "$e %W"] }
+        \\update
+        \\set log {}
+    );
+    // wm manage: the frame leaves pack and gets a window with its children.
+    try t.expectEqualStrings("", try h.eval("wm manage .f; update; set x {}"));
+    try t.expectEqualStrings(".f wm .l Frame f normal 1", try h.eval("list [winfo toplevel .f.b] [winfo manager .f] [pack slaves .] [winfo class .f] [wm title .f] [wm state .f] [winfo ismapped .f.b]"));
+    try t.expectEqualStrings("{Unmap .f} {Map .f} {Map .f.b}", try h.eval("set log"));
+    const f = h.app.find(".f").?;
+    const win = h.app.winOf(f).?;
+    try t.expect(win != h.win);
+    try t.expectEqual(f.req.w, win.size.w);
+    try t.expectEqual(f.req.h, win.size.h);
+    // The children keep their geometry and their bindings in the window.
+    const b = h.app.find(".f.b").?;
+    try t.expectEqual(@as(i32, 10), b.geom.x);
+    h.head.click(win, @floatFromInt(b.geom.x + 4), @floatFromInt(b.geom.y + 4));
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("set n"));
+    try t.expect(h.head.image(win) != null);
+    // The wm commands of a toplevel work, and a second manage has no effect.
+    try t.expectEqualStrings("Panel", try h.eval("wm title .f Panel; wm manage .f; wm title .f"));
+    try t.expectEqualStrings("can't pack \".f\": it's a top-level window", try h.evalError("pack .f"));
+    // wm forget: the frame is a frame again, unmapped until pack places it.
+    _ = try h.eval("set log {}; wm forget .f; update");
+    try t.expect(h.app.winOf(f) == null);
+    try t.expectEqualStrings(". {} 0 .l", try h.eval("list [winfo toplevel .f.b] [winfo manager .f] [winfo ismapped .f] [pack slaves .]"));
+    try t.expectEqualStrings("{Unmap .f}", try h.eval("set log"));
+    try t.expectEqualStrings("window \".f\" isn't a top-level window", try h.evalError("wm title .f"));
+    _ = try h.eval("pack .f -before .l; update");
+    try t.expectEqualStrings(".f .l 1 1", try h.eval("list {*}[pack slaves .] [winfo ismapped .f] [winfo ismapped .f.b]"));
+    h.head.click(h.win, @floatFromInt(f.geom.x + b.geom.x + 4), @floatFromInt(f.geom.y + b.geom.y + 4));
+    try h.update();
+    try t.expectEqualStrings("2", try h.eval("set n"));
+    try t.expectEqual(@as(usize, 0), h.app.tops.items.len);
+}
+
+test "toplevel: wm manage and wm forget of other widgets, a toplevel, and destroy" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f; button .f.b; labelframe .lf -text L; ttk::frame .tf; toplevel .t; label .t.l -text x; pack .t.l; update");
+    try t.expectEqualStrings("window \".f.b\" is not manageable: must be a frame, labelframe or toplevel", try h.evalError("wm manage .f.b"));
+    try t.expectEqualStrings("window \".tf\" is not manageable: must be a frame, labelframe or toplevel", try h.evalError("wm manage .tf"));
+    try t.expectEqualStrings("", try h.eval("wm forget .f.b; wm forget .f; wm manage .; wm forget ."));
+    try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("wm manage .nope"));
+    try t.expectEqualStrings(".lf lf", try h.eval("wm manage .lf; update; list [winfo toplevel .lf] [wm title .lf]"));
+    // A toplevel of the command toplevel is a frame after wm forget, and
+    // a toplevel again after wm manage.
+    _ = try h.eval("wm forget .t; update");
+    try t.expectEqualStrings("{} 0 . Toplevel", try h.eval("list [winfo manager .t] [winfo ismapped .t] [winfo toplevel .t.l] [winfo class .t]"));
+    try t.expectEqualStrings("pack 1 .", try h.eval("pack .t; update; list [winfo manager .t] [winfo ismapped .t] [winfo toplevel .t.l]"));
+    try t.expectEqualStrings("wm 1 t", try h.eval("wm manage .t; update; list [winfo manager .t] [winfo ismapped .t] [wm title .t]"));
+    try t.expectEqualStrings(". .lf .t", try h.eval("wm stackorder ."));
+    // A managed frame closes its window at destroy.
+    _ = try h.eval("destroy .lf .t; update");
+    try t.expectEqual(@as(usize, 0), h.app.tops.items.len);
+}

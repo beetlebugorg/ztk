@@ -8,7 +8,7 @@ command wm {
     synopsis {wm SUBCOMMAND WINDOW ?ARG ...?}
     summary {Gives or sets the properties of a toplevel window: the title, the size, the state, and the hints for the window manager.}
     description {
-        Each subcommand works on WINDOW, which is `.` or a widget of `toplevel`. Another widget gives the error `window "WINDOW" isn't a top-level window`. A subcommand name can be a unique short form, such as `ti` for `title`.
+        Each subcommand works on WINDOW: `.`, a widget of `toplevel`, or a frame or labelframe of `wm manage`. Another widget gives the error `window "WINDOW" isn't a top-level window`. A subcommand name can be a unique short form, such as `ti` for `title`.
 
         A subcommand with an optional value sets the value when the call gives it, and gives the current value when the call does not. Some subcommands are hints of X11 for the window manager, such as `wm client` or `wm iconposition`: ztk stores their values and gives them back, with no effect on the window. Each subcommand below says which kind it is.
 
@@ -17,7 +17,6 @@ command wm {
     see {{wm title} {wm geometry} {wm protocol} {wm state} winfo destroy}
     difference {Most errors of `wm` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP TOPLEVEL`.}
     difference {An ambiguous short form of a subcommand gives the error `bad option`. Tk 8.6.16 gives `ambiguous option`.}
-    difference {`wm manage` and `wm forget` have no effect. In Tk 8.6.16 they make a frame a toplevel, and a toplevel a frame.}
     difference {`wm protocol` keeps only `WM_DELETE_WINDOW`. A script for another protocol, such as `WM_TAKE_FOCUS`, is dropped with no error. Tk 8.6.16 keeps each protocol.}
     difference {`wm stackorder WINDOW` gives each toplevel of the application, also the toplevels that are withdrawn or outside WINDOW. Tk 8.6.16 gives only the mapped toplevels of WINDOW and of its descendants.}
     difference {`wm stackorder` with `isabove` or `isbelow` gives an error. Tk 8.6.16 compares the two windows.}
@@ -242,18 +241,23 @@ command wm {
 
     subcommand forget {
         synopsis {wm forget WINDOW}
-        summary {Makes a toplevel a normal widget, in Tk.}
-        description {ztk accepts the call and gives an empty string, with no effect: the window stays a toplevel.}
+        summary {Makes a toplevel a frame of its parent again.}
+        description {
+            The window of WINDOW closes, and WINDOW is a frame of its parent, unmapped until `pack`, `grid`, or `place` places it. Its children, its bindings, and its options stay, also `-menu`, whose menu bar comes back at the next `wm manage`. WINDOW and each mapped widget in it get `<Unmap>`. Then `wm title` and the other subcommands give the error `window "WINDOW" isn't a top-level window`.
+
+            This works for a frame of `wm manage` and for a widget of `toplevel`, which keeps its class `Toplevel`. A widget that is not a toplevel, and `.`, are left as they are, with no error.
+        }
         returns {An empty string.}
         example {
             toplevel .t
+            label .t.l -text Hello
+            pack .t.l
             wm forget .t
-            winfo toplevel .t
-        } {.t}
-        error {
-            frame .f
-            wm forget .f
-        } {window ".f" isn't a top-level window} NONE
+            pack .t
+            update
+            list [winfo toplevel .t.l] [winfo manager .t] [winfo ismapped .t.l]
+        } {. pack 1}
+        error {wm forget .nope} {bad window path name ".nope"} NONE
     }
 
     subcommand frame {
@@ -415,17 +419,44 @@ command wm {
 
     subcommand manage {
         synopsis {wm manage WINDOW}
-        summary {Makes a widget a toplevel, in Tk.}
-        description {ztk accepts the call on a toplevel and gives an empty string, with no effect. Another widget gives an error.}
+        summary {Makes a frame a toplevel, with its children, in a window of its own.}
+        description {
+            WINDOW leaves the geometry manager of its parent and gets a window of the platform, at its requested size, with the title of its name. Its path name, its children, their bindings, and their options stay, so an app moves a panel to a window of its own with no new widgets, and `wm forget` puts it back. Then the subcommands of `wm` work on WINDOW as on a toplevel, and `winfo toplevel` of a child gives WINDOW. WINDOW and its mapped widgets get `<Unmap>`, then `<Map>` in the new window.
+
+            WINDOW is a `frame`, a `labelframe`, or a widget of `toplevel` after `wm forget`. A toplevel, and `.`, are left as they are. Another widget, also a `ttk::frame`, gives an error, as in Tk 8.6.
+
+            On the web, the window has no canvas, as for a second `toplevel`.
+        }
         returns {An empty string.}
         example {
-            toplevel .t
-            wm manage .t
-        } {}
+            # A panel that tears off to a window of its own and docks again.
+            frame .panel -relief groove -borderwidth 2
+            label .panel.title -text Tools
+            button .panel.tear -text "Tear off" -command tear
+            pack .panel.title .panel.tear -fill x
+            pack .panel -side left -fill y
+            proc tear {} {
+                wm manage .panel
+                wm title .panel Tools
+                wm protocol .panel WM_DELETE_WINDOW dock
+                .panel.tear configure -text Dock -command dock
+            }
+            proc dock {} {
+                wm forget .panel
+                pack .panel -side left -fill y
+                .panel.tear configure -text "Tear off" -command tear
+            }
+            tear
+            update
+            set a [list [winfo toplevel .panel.tear] [wm title .panel]]
+            dock
+            update
+            lappend a [winfo toplevel .panel.tear] [winfo manager .panel]
+        } {.panel Tools . pack}
         error {
-            frame .f
-            wm manage .f
-        } {window ".f" isn't a top-level window} NONE
+            button .b
+            wm manage .b
+        } {window ".b" is not manageable: must be a frame, labelframe or toplevel} NONE
     }
 
     subcommand maxsize {

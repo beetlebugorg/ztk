@@ -50,7 +50,7 @@ pub fn cmdTabbing(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     const f = entry(app, "macTabbing") orelse return unavailable(it, "ztk::mac::tabbing");
     const path = try it.str(argv[1]);
     const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-    if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
+    if (!top.isToplevel()) return it.fail("\"{s}\" is not a toplevel", .{path});
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
     var mode: plat.Tabbing = .automatic;
     var group: []const u8 = "";

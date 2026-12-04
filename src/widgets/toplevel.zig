@@ -4,6 +4,10 @@
 //! state (`App.Top`, in the `data` of the widget). Its children lay out
 //! and paint in its window, and the events of its window go to it. Its
 //! requested size sets the size of its window, as for ".".
+//!
+//! `wm manage` gives a frame or a labelframe the same window and state
+//! (`openWindow`), and `wm forget` removes them from a frame or a toplevel
+//! (`closeWindow`, wm.zig).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -77,11 +81,20 @@ fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
     }
 }
 
-/// Makes the window and the render thread of a toplevel other than ".".
 fn init(w: *widget.Widget) anyerror!void {
+    try openWindow(w);
+}
+
+/// Makes the window and the render thread of a toplevel other than ".",
+/// and of a frame of `wm manage`. The window gets the requested size of
+/// the widget, if it has one.
+pub fn openWindow(w: *widget.Widget) !void {
     const app = w.app;
+    // A frame of `wm manage` has its requested size: the window starts
+    // at it, with no first Configure at 200x200.
+    const size: geom.Size = if (w.req.w > 1 and w.req.h > 1) w.req else .{ .w = 200, .h = 200 };
     // The title of a toplevel with no `wm title` is its name, as in wish.
-    const win = try app.platform.createWindow(.{ .size = .{ .w = 200, .h = 200 }, .dark = app.env.dark, .title = w.name() });
+    const win = try app.platform.createWindow(.{ .size = size, .dark = app.env.dark, .title = w.name() });
     errdefer app.platform.destroyWindow(win);
     win.user = w;
     if (app.window) |main| win.scale = main.scale;
@@ -95,13 +108,19 @@ fn init(w: *widget.Widget) anyerror!void {
     w.data = t;
     w.mapped = true;
     w.geom = .{ .w = win.size.w, .h = win.size.h };
+    w.dirty.layout = true;
+    w.dirty.paint = true;
     win.render.store(r, .release);
     app.requestFrame();
 }
 
-/// Ends the window at `destroy`: the render thread ends first, because it
-/// can draw into the surface of the window.
 fn teardown(w: *widget.Widget) void {
+    closeWindow(w);
+}
+
+/// Ends the window at `destroy` and at `wm forget`: the render thread
+/// ends first, because it can draw into the surface of the window.
+pub fn closeWindow(w: *widget.Widget) void {
     const app = w.app;
     for (app.tops.items, 0..) |x, i| if (x == w) {
         _ = app.tops.orderedRemove(i);

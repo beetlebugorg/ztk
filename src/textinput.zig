@@ -50,7 +50,7 @@ fn boxInWindow(w: *const Widget) geom.Rect {
     var r: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
     var cur: ?*const Widget = w;
     while (cur) |c| : (cur = c.parent) {
-        if (c.class.is_toplevel) break;
+        if (c.isToplevel()) break;
         r.x += c.geom.x;
         r.y += c.geom.y;
     }

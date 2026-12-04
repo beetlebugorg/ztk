@@ -796,7 +796,8 @@ pub const App = struct {
     /// The data of a toplevel other than ".", or null.
     pub fn topOf(app: *App, w: *const Widget) ?*Top {
         _ = app;
-        if (w.class != &@import("widgets/toplevel.zig").class) return null;
+        // A toplevel of the command `toplevel`, or a frame of `wm manage`.
+        if (w.class == &@import("widgets/toplevel.zig").root_class or !w.isToplevel()) return null;
         return @ptrCast(@alignCast(w.data orelse return null));
     }
 
@@ -1144,7 +1145,7 @@ pub const App = struct {
 
     /// Delivers Map, Unmap, and Configure events for each widget whose
     /// mapped flag or geometry changed since the last report.
-    fn reportGeometry(app: *App, w: *widget.Widget) void {
+    pub fn reportGeometry(app: *App, w: *widget.Widget) void {
         if (!w.alive()) return;
         if (w.mapped != w.cfg_mapped) {
             w.cfg_mapped = w.mapped;
@@ -1224,7 +1225,7 @@ pub const App = struct {
 
     fn markStyleTree(w: *widget.Widget, root: bool) void {
         // Another toplevel has its own width.
-        if (!root and w.class.is_toplevel) return;
+        if (!root and w.isToplevel()) return;
         w.dirty.style = true;
         for (w.children.items) |c| markStyleTree(c, false);
     }

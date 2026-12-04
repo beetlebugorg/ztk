@@ -416,7 +416,7 @@ pub const StyleSet = struct {
     pub fn forWidget(env: Env, w: *const Widget) Env {
         var e = env;
         var x = w;
-        while (!x.class.is_toplevel) x = x.parent orelse break;
+        while (!x.isToplevel()) x = x.parent orelse break;
         e.width = @floatFromInt(@max(x.geom.w, 0));
         return e;
     }
