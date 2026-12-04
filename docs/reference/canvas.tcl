@@ -787,7 +787,7 @@ command canvas {
             Draws the items into the photo IMAGENAME, as in Tk 9. With a `-scrollregion`, the photo covers that region, both ends counted; else it covers the widget from 0,0. The background of the canvas fills the rest. A SUBSAMPLE keeps each Nth pixel, and a ZOOM repeats each pixel N times. The canvas draws at one pixel for each point, with no scale of the screen.
         }
         returns {An empty string.}
-        see {{image create photo}}
+        see {{image create}}
         example {
             canvas .ci -background #c0c0c0 -scrollregion {0 0 9 9}
             .ci create rectangle 0 0 0 9 -fill #000080 -outline #000080
