@@ -121,6 +121,35 @@ fn addSpan(cov: []u8, base: f32, x0: f32, x1: f32) void {
 /// rule, so the result is the union of the contours. A pixel has 4 by 4
 /// sample points.
 pub fn fill(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s: *const Shape, clip: [4]f32, color: [4]f32, opacity: f32) !void {
+    return fillMasked(gpa, out, s, clip, color, opacity, null);
+}
+
+/// A pattern of one bit for each cell that a fill keeps, as a stipple of
+/// Tk: rows of (w + 7) / 8 bytes, the lowest bit first. The pattern
+/// repeats from the device point (ox, oy), and a cell is `cell` device
+/// pixels on each side.
+pub const Mask = struct {
+    bits: []const u8,
+    w: u32,
+    h: u32,
+    ox: f32 = 0,
+    oy: f32 = 0,
+    cell: f32 = 1,
+
+    /// True for a device pixel that the pattern keeps.
+    pub fn on(m: Mask, x: i32, y: i32) bool {
+        if (m.w == 0 or m.h == 0) return true;
+        const cx: i64 = @intFromFloat(@floor((@as(f32, @floatFromInt(x)) - m.ox) / m.cell));
+        const cy: i64 = @intFromFloat(@floor((@as(f32, @floatFromInt(y)) - m.oy) / m.cell));
+        const bx: usize = @intCast(@mod(cx, @as(i64, m.w)));
+        const by: usize = @intCast(@mod(cy, @as(i64, m.h)));
+        const stride = (m.w + 7) / 8;
+        return (m.bits[by * stride + bx / 8] >> @intCast(bx % 8)) & 1 == 1;
+    }
+};
+
+/// `fill` with a stipple: a pixel off in `mask` gets no quad.
+pub fn fillMasked(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s: *const Shape, clip: [4]f32, color: [4]f32, opacity: f32, mask: ?Mask) !void {
     if (s.pts.items.len < 3 or color[3] == 0) return;
     var x0: f32 = std.math.inf(f32);
     var y0: f32 = std.math.inf(f32);
@@ -223,6 +252,9 @@ pub fn fill(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
                 if (prev != 0 and wn == 0) addSpan(cov, base, span_x, c.x);
             }
         }
+        if (mask) |m| for (cov, 0..) |*v, i| {
+            if (!m.on(ix0 + @as(i32, @intCast(i)), y)) v.* = 0;
+        };
         // Each run of pixels with the same coverage in 16 levels is one quad.
         var run_start: usize = 0;
         var run_cov: u8 = 255;
@@ -254,6 +286,25 @@ pub fn fill(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
 }
 
 const testing = std.testing;
+
+test "path: a stipple keeps the pixels of its set bits" {
+    var s: Shape = .{};
+    defer s.deinit(testing.allocator);
+    try s.contour(testing.allocator, &.{ .{ .x = 0, .y = 0 }, .{ .x = 4, .y = 0 }, .{ .x = 4, .y = 2 }, .{ .x = 0, .y = 2 } });
+    var out: std.ArrayListUnmanaged(scene.Quad) = .empty;
+    defer out.deinit(testing.allocator);
+    // A checker of 2 by 2 bits: 1 and 0, then 0 and 1.
+    const m: Mask = .{ .bits = &.{ 0b01, 0b10 }, .w = 2, .h = 2 };
+    try fillMasked(testing.allocator, &out, &s, .{ 0, 0, 100, 100 }, .{ 1, 0, 0, 1 }, 1, m);
+    // Row 0 keeps x 0 and 2, row 1 keeps x 1 and 3: 4 quads of 1 pixel.
+    try testing.expectEqual(@as(usize, 4), out.items.len);
+    for (out.items) |q| try testing.expectEqual(@as(f32, 1), q.rect[2]);
+    try testing.expectEqual(@as(f32, 1), out.items[2].rect[0]);
+    // The origin moves the pattern by one cell.
+    out.clearRetainingCapacity();
+    try fillMasked(testing.allocator, &out, &s, .{ 0, 0, 100, 100 }, .{ 1, 0, 0, 1 }, 1, .{ .bits = m.bits, .w = 2, .h = 2, .ox = 1 });
+    try testing.expectEqual(@as(f32, 1), out.items[0].rect[0]);
+}
 
 test "path: a square covers its pixels in full and its edge in part" {
     var s: Shape = .{};
