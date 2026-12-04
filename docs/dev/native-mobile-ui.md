@@ -378,7 +378,7 @@ ui::start [ztk::platform form]
 ```
 
 - Exists: `tk windowingsystem` and `tk touchscreen`. Neither gives the platform or the form.
-- Missing: `ztk::platform os` (`macos`, `windows`, `linux`, `ios`, `android`, `web`) and `ztk::platform form` (`desktop`, `phone`, `tablet`), work item 9.
+- `ztk::platform os` (`macos`, `windows`, `linux`, `ios`, `android`, `web`) and `ztk::platform form` (`desktop`, `phone`, `tablet`), work item 9, are done ([ztk::platform](../commands/platform.md)).
 
 ### 5. Share what is common
 
