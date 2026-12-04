@@ -540,7 +540,7 @@ pub const IconSource = union(enum) {
 /// Reads the bytes of `--icon`: an SVG file, or else a PNG.
 pub fn iconSource(gpa: std.mem.Allocator, bytes: []const u8) !IconSource {
     if (svg.isSvg(bytes)) {
-        // A drawing that does not decode is an error now, not at a size.
+        // A drawing that does not decode is an error here, before a size.
         const img = try svg.decode(gpa, bytes, .{ .scale_to_width = 16 });
         gpa.free(img.pixels);
         return .{ .svg = bytes };
