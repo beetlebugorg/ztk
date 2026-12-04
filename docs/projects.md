@@ -38,6 +38,33 @@ ztk bundle -o csv-window
 ```
 
 The bundle gets `main`, the paths of `files` and `data`, and the keys `name`, `id`, `version`, `tcl`, `icon`, and `allow`. A flag such as `--allow` or `--name` replaces its key. With an empty `allow`, the app has no capability.
+## Test a project
+
+`ztk test` runs the test files of the project of the current folder with Tk, on the headless backend. It runs the files of its words, or else each file `*.test` in the folder of the key `tests`:
+
+```tcl
+# tests/twice.test
+source [file join [file dirname [info script]] .. lib x.tcl]
+test twice-1 {} -body { twice 2 } -result 4
+test entry-1 {} -body {
+    entry .e
+    .e insert 0 hello
+    .e get
+} -result hello
+```
+
+```
+$ ztk test
+tests/twice.test:	Total	2	Passed	2	Skipped	0	Failed	0
+```
+
+- Each file runs in a new interpreter and a new app. The files of `main`, `files`, `data`, and `tests` are at `//zipfs:/app/`, as with `ztk run`.
+- The file has the capability `embedded` only, as in `ztcl test`: no file of the host, no channel, no process, no socket, and no clock.
+- The commands of tcltest are there: `test`, with its short form and the options `-constraints`, `-setup`, `-body`, `-cleanup`, `-result`, `-returnCodes`, `-match`, `-output`, and `-errorOutput`, and `testConstraint`, `customMatch`, and `cleanupTests`. It is the tcltest of `ztcl test`, a part of the package of Tcl.
+- A failed test prints the report of tcltest. An error of a file counts as a failure of the file. `exit` in a file is an error.
+- The status is 0 when each test passes, and 1 otherwise, so a CI job can run `ztk test`.
+
+A script that ztk runs also has the package: `package require tcltest` gives the same commands.
 
 ## The examples
 

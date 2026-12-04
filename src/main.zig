@@ -37,6 +37,7 @@ const usage =
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
     \\       ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
     \\       ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
+    \\       ztk test [FILE...]                                  run the tests of the project of this folder headless, with tcltest
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
@@ -602,6 +603,17 @@ fn mainHost(init: std.process.Init) !void {
         };
         run_payload = prep.payload;
         run_net = prep.net;
+    }
+    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "test")) {
+        for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
+            try out.writeAll(ztk.testproject.usage);
+            try out.flush();
+            std.process.exit(0);
+        };
+        const code = ztk.testproject.run(io, init.gpa, arena, Io.Dir.cwd(), args[2..], out, err) catch |e| fail(err, "ztk test: {s}\n", .{@errorName(e)});
+        out.flush() catch {};
+        err.flush() catch {};
+        std.process.exit(code);
     }
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "runtime")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {

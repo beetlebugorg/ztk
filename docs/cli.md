@@ -18,6 +18,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
        ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
        ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
+       ztk test [FILE...]                                  run the tests of the project of this folder headless, with tcltest
   --headless               use the headless backend and the CPU renderer
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
   --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout

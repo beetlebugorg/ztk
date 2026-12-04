@@ -117,6 +117,7 @@ pub const checks = @import("checks.zig");
 pub const stats = @import("stats.zig");
 pub const observe = @import("observe.zig");
 pub const runproject = @import("runproject.zig");
+pub const testproject = @import("testproject.zig");
 pub const observedata = @import("observedata.zig");
 pub const topclient = @import("topclient.zig");
 pub const layout = @import("layout.zig");
@@ -131,6 +132,7 @@ pub const testing = @import("testing.zig");
 pub const App = app.App;
 
 test {
+    _ = @import("testproject.zig");
     _ = num;
     _ = geom;
     _ = app;

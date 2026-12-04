@@ -129,7 +129,17 @@ pub fn register(app: *App) !void {
     try @import("dialogs.zig").register(app);
     try @import("native/command.zig").register(app);
     _ = try it.eval(@embedFile("library/tk.tcl"));
+    // `package require tcltest` loads the tcltest of `ztcl test`, the
+    // commands that a test file uses (ztk#757).
+    // The table gets the script here: `package ifneeded` needs the
+    // capability package, which the ztk library does not turn on.
+    const p = try it.alloc().create(ztcl.pkg.Pkg);
+    p.* = .{};
+    try p.needed.append(it.alloc(), .{ .{ .str = "2.5.9" }, .{ .str = tcltest_script } });
+    try it.pkg.table.put(it.alloc(), "tcltest", p);
 }
+
+const tcltest_script = ztcl.testcmd.tcltest ++ "\npackage provide tcltest 2.5.9\n";
 
 /// `ztk::limit ?-compute units? ?-memory bytes? script`: runs the script in
 /// the frame of the caller with a lower compute limit and memory limit. A
