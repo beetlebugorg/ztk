@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const ztcl = @import("ztcl");
 const w32 = @import("../platform/win32.zig");
 const be = @import("../platform/windows.zig");
@@ -17,7 +18,7 @@ const t = std.testing;
 
 fn enabled() bool {
     if (t.environ.contains(t.allocator, "ZTK_TEST_WINDOWS") catch false) return true;
-    std.debug.print("SKIP: set ZTK_TEST_WINDOWS=1 to run the Win32 backend tests\n", .{});
+    tst.note("SKIP: set ZTK_TEST_WINDOWS=1 to run the Win32 backend tests", .{});
     return false;
 }
 
@@ -116,7 +117,7 @@ test "windows: a frame request gives one frame event at the next tick" {
 
 fn drawLabel(renderer: be.Renderer) !?u32 {
     const b = be.Win32.init(t.allocator, .{ .visible = false, .renderer = renderer }) catch |e| {
-        std.debug.print("SKIP: no Win32 backend ({s})\n", .{@errorName(e)});
+        tst.note("SKIP: no Win32 backend ({s})", .{@errorName(e)});
         return null;
     };
     defer b.deinit();
@@ -129,13 +130,13 @@ fn drawLabel(renderer: be.Renderer) !?u32 {
         .render_mode = .threaded,
         .animations = false,
     }) catch |e| {
-        std.debug.print("SKIP: no window with the {s} output ({s})\n", .{ @tagName(renderer), @errorName(e) });
+        tst.note("SKIP: no window with the {s} output ({s})", .{ @tagName(renderer), @errorName(e) });
         return null;
     };
     defer app.deinit();
     _ = try it.eval("label .l -text {Hello from Win32}; pack .l; update");
     app.render.flush();
-    std.debug.print("windows: output {s}\n", .{b.outputName(app.window.?)});
+    tst.note("windows: output {s}", .{b.outputName(app.window.?)});
     return if (renderer == .cpu) b.cpu_frames.load(.monotonic) else b.gpu_frames.load(.monotonic);
 }
 
@@ -295,14 +296,12 @@ test "windows: the clipboard of the system round-trips text with CRLF line ends"
     // The test changes the clipboard of the machine, so it has its own
     // variable. It puts the text that was there back at the end.
     if (!(t.environ.contains(t.allocator, "ZTK_TEST_CLIPBOARD") catch false)) {
-        std.debug.print("SKIP: set ZTK_TEST_CLIPBOARD=1 to run the clipboard test\n", .{});
-        return;
+        return tst.skip("set ZTK_TEST_CLIPBOARD=1 to run the clipboard test", .{});
     }
     // A process with no clipboard access to its window station (a service,
     // or a session with no desktop) gets 0 here, and OpenClipboard fails.
     if (w32.GetClipboardSequenceNumber() == 0) {
-        std.debug.print("SKIP: this process has no access to the clipboard\n", .{});
-        return;
+        return tst.skip("this process has no access to the clipboard", .{});
     }
     var events: std.ArrayListUnmanaged(Event) = .empty;
     defer events.deinit(t.allocator);
@@ -342,8 +341,7 @@ test "windows: an entry with the focus gets the text store, and a commit inserts
     const app = try App.init(t.allocator, &it, .{ .platform = b.platform(), .io = t.io, .render_mode = .inline_draw, .animations = false });
     defer app.deinit();
     const store = b.storeOf(app.window.?) orelse {
-        std.debug.print("SKIP: no TSF in this session\n", .{});
-        return;
+        return tst.skip("no TSF in this session", .{});
     };
     _ = try it.eval("entry .e; pack .e; focus -force .e; update");
     const e = app.find(".e").?;
@@ -361,7 +359,7 @@ test "windows: the appearance of the system and its change message" {
     const o = try openHidden(&events);
     defer o.b.deinit();
     const a = o.b.appearanceNow();
-    std.debug.print("windows: dark {}, accent {any}\n", .{ a.dark, a.accent });
+    tst.note("windows: dark {}, accent {any}", .{ a.dark, a.accent });
     const name = std.unicode.utf8ToUtf16LeStringLiteral("ImmersiveColorSet");
     _ = w32.SendMessageW(o.hwnd, w32.WM_SETTINGCHANGE, 0, @bitCast(@intFromPtr(name)));
     try pollAll(o.b, &events);
@@ -587,8 +585,7 @@ test "windows: a tray icon in the notification area, its actions, and its menu" 
     // A tray icon shows in the notification area of the desktop, so the
     // test has its own variable, which CI sets (AGENTS.md, rule 12).
     if (!(t.environ.contains(t.allocator, "ZTK_TEST_TRAY") catch false)) {
-        std.debug.print("SKIP: set ZTK_TEST_TRAY=1 to run the tray test\n", .{});
-        return;
+        return tst.skip("set ZTK_TEST_TRAY=1 to run the tray test", .{});
     }
     var events: std.ArrayListUnmanaged(Event) = .empty;
     defer events.deinit(t.allocator);
@@ -599,8 +596,7 @@ test "windows: a tray icon in the notification area, its actions, and its menu" 
     const icon: plat.TrayIcon = .{ .width = 16, .height = 16, .pixels = &px };
     const id = p.trayCreate(o.w, icon, false, "ztk test");
     if (id == 0) {
-        std.debug.print("SKIP: the shell of this session has no notification area\n", .{});
-        return;
+        return tst.skip("the shell of this session has no notification area", .{});
     }
     defer p.trayDrop(id);
     p.menuSet(&.{ .id = 7, .entries = &.{ .{ .label = "Show" }, .{ .label = "Quit" } } });
@@ -1041,8 +1037,7 @@ test "windows: a jump list of tasks builds, and the test drops it with no commit
         .{ .title = "New window", .args = "--new", .description = "Opens a new window" },
         .{ .title = "Open", .args = "--open", .icon = "C:/Windows/System32/shell32.dll", .icon_index = 3 },
     }) catch |e| {
-        std.debug.print("SKIP: no jump list in this session ({s})\n", .{@errorName(e)});
-        return;
+        return tst.skip("no jump list in this session ({s})", .{@errorName(e)});
     };
     try t.expectEqual(@as(usize, 2), l.count);
     l.abort();
@@ -1059,8 +1054,7 @@ test "windows: ztk::win::backdrop sets the system backdrop of a hidden window" {
     // Windows 11 22H2 and later have the attribute; an older system gives
     // false.
     if (!ws.setBackdrop(o.hwnd, .mica)) {
-        std.debug.print("SKIP: no system backdrop on this Windows\n", .{});
-        return;
+        return tst.skip("no system backdrop on this Windows", .{});
     }
     try t.expect(ws.setBackdrop(o.hwnd, .acrylic));
     try t.expect(ws.setBackdrop(o.hwnd, .auto));
@@ -1079,8 +1073,7 @@ test "windows: the title bar of the system follows the dark scheme of the app" {
     const hwnd = b.hwndOf(w).?;
     // Windows 10 before 20H1 has no such attribute.
     const first = ws.isDark(hwnd) orelse {
-        std.debug.print("SKIP: no dark title bar on this Windows\n", .{});
-        return;
+        return tst.skip("no dark title bar on this Windows", .{});
     };
     try t.expect(first);
     p.setWindowDark(w, false);
@@ -1194,8 +1187,7 @@ test "windows: the file dialogs of Windows get their options" {
     const plat_ = @import("../platform/platform.zig");
     const filters = [_]plat_.FileDialog.Filter{ .{ .name = "Text", .patterns = &.{"*.txt"} }, .{ .name = "All", .patterns = &.{"*"} } };
     var open = dlg.configure(t.allocator, &.{ .kind = .open, .title = "Pick", .initial_file = "notes.txt", .filters = &filters, .multiple = true }) catch |e| {
-        std.debug.print("SKIP: no Common Item Dialog in this session ({s})\n", .{@errorName(e)});
-        return;
+        return tst.skip("no Common Item Dialog in this session ({s})", .{@errorName(e)});
     };
     defer open.deinit();
     const o = try dlg.readBack(&open, t.allocator);

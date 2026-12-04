@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const com = @import("../sys/com.zig");
 const tsf = @import("../platform/tsf.zig");
 const t = std.testing;
@@ -201,12 +202,10 @@ test "tsf: a second lock in a session waits, and a sync one fails" {
 
 test "tsf: the thread manager of Windows activates and accepts a store" {
     if (!(t.environ.contains(t.allocator, "ZTK_TEST_WINDOWS") catch false)) {
-        std.debug.print("SKIP: set ZTK_TEST_WINDOWS=1 to run the TSF test\n", .{});
-        return;
+        return tst.skip("set ZTK_TEST_WINDOWS=1 to run the TSF test", .{});
     }
     var mgr = tsf.Tsf.init() catch |e| {
-        std.debug.print("SKIP: no TSF in this session ({s})\n", .{@errorName(e)});
-        return;
+        return tst.skip("no TSF in this session ({s})", .{@errorName(e)});
     };
     defer mgr.deinit();
     var seen: Seen = .{};

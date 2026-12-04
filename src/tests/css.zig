@@ -2,6 +2,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const geom = @import("../base/geom.zig");
 const tok = @import("../css/token.zig");
 const parse = @import("../css/parse.zig");
@@ -249,5 +250,5 @@ test "css-speed: a sheet of 1000 rules" {
     const ns = t0.untilNow(t.io, .awake).toNanoseconds();
     defer s.deinit();
     try t.expectEqual(@as(usize, 1000), s.rules.len);
-    std.debug.print("css-speed: {d:.2} ms for 1000 rules ({s})\n", .{ @as(f64, @floatFromInt(ns)) / 1e6, @tagName(@import("builtin").mode) });
+    tst.note("css-speed: {d:.2} ms for 1000 rules ({s})", .{ @as(f64, @floatFromInt(ns)) / 1e6, @tagName(@import("builtin").mode) });
 }

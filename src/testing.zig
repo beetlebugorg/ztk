@@ -1,4 +1,9 @@
 //! The test harness: an interpreter and an App on the testing allocator.
+//! A test that passes writes no line to stderr: the build runner shows
+//! the stderr of a test step with the line "failed command" even when
+//! each test passed. A note (a time, a count, the reason of a skip)
+//! prints only with `ZTK_TEST_VERBOSE=1`, and a skipped test returns
+//! `error.SkipZigTest`, so the runner counts it.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -192,7 +197,34 @@ pub const Harness = struct {
     }
 };
 
-pub const Tolerance = struct { max_level: u8 = 0, max_fraction: f32 = 0 };
+pub const Tolerance = struct {
+    max_level: u8 = 0,
+    max_fraction: f32 = 0,
+    /// For a test that expects the mismatch: no message.
+    quiet: bool = false,
+};
+
+/// True with `ZTK_TEST_VERBOSE` in the environment.
+pub fn verbose() bool {
+    return std.testing.environ.contains(std.testing.allocator, "ZTK_TEST_VERBOSE") catch false;
+}
+
+/// Prints a line to stderr with `ZTK_TEST_VERBOSE=1`.
+pub fn note(comptime fmt: []const u8, args: anytype) void {
+    if (verbose()) std.debug.print(fmt ++ "\n", args);
+}
+
+/// Prints a line when `failing` is true, or with `ZTK_TEST_VERBOSE=1`:
+/// the numbers of a check, before the check fails.
+pub fn noteIf(failing: bool, comptime fmt: []const u8, args: anytype) void {
+    if (failing or verbose()) std.debug.print(fmt ++ "\n", args);
+}
+
+/// Skips the test: the reason prints with `ZTK_TEST_VERBOSE=1`.
+pub fn skip(comptime fmt: []const u8, args: anytype) error{SkipZigTest} {
+    note("SKIP: " ++ fmt, args);
+    return error.SkipZigTest;
+}
 
 fn updating() bool {
     return std.testing.environ.contains(std.testing.allocator, "ZTK_UPDATE_GOLDEN") catch false;
@@ -265,7 +297,7 @@ pub fn expectGolden(name: []const u8, img: Image, tol: Tolerance) !void {
     const db = try png.encode(gpa, .{ .width = img.width, .height = img.height, .pixels = diff });
     defer gpa.free(db);
     try writeFile(dpath, db);
-    std.debug.print("golden {s}: {d} pixels differ, largest difference {d}; wrote {s}\n", .{ name, count, worst, apath });
+    if (!tol.quiet) std.debug.print("golden {s}: {d} pixels differ, largest difference {d}; wrote {s}\n", .{ name, count, worst, apath });
     return error.GoldenMismatch;
 }
 

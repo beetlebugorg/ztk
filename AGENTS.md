@@ -33,7 +33,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 <work folder>` | Runs the tests of Tk on a real `wish`. |
 
 | `zig build` | Builds `zig-out/bin/ztk`. |
-| `zig build test` | Runs all unit tests. `-Dtest-filter=<text>` runs the tests with that text in the name. |
+| `zig build test` | Runs all unit tests. `-Dtest-filter=<text>` runs the tests with that text in the name. A run that passes writes no line to stderr. `ZTK_TEST_VERBOSE=1` prints the times, the counts, and the reason of each skip. |
 | `zig run tools/modmap.zig` | Prints the module map of `src/`: the imports, the importers, and the tests of each file, the cycles, and the layering breaks (`docs/dev/architecture.md`). |
 | `zig build run -- file.tcl` | Runs a script. |
 | `tools/oracle.sh script.tcl args` | Runs a script in `wish` and in `ztk --headless`, and prints the difference. |
@@ -97,7 +97,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tests/toys.sh [ztk]` | Runs each game of `docs/toys/` in `ztk --headless`, with its native host `docs/toys/native/toyhost.tcl`, or on `ztk::game` with no host (Skate Pond): the zoom with no touch buttons, a key into `toy_input`, each touch gesture of each game, the bot of the endless run, each shipped level of the generators with its solver or bot, and the main script of the app of each game. |
 | `tests/game.sh [ztk]` | Runs the game of `docs/game-loop.md` twice in `ztk --headless`: a jump from a key, a save that the second run loads, and the same place of the ball after the same steps. |
 | `ztk --headless tools/toys-curate.tcl GAME` | Makes the list of the shipped levels of a game of `docs/toys/` from its generator, and prints an estimate of the time of play. Use a ReleaseFast build. |
-| `ZTK_TEST_WINDOWS=1 zig build test -Dtest-filter=windows` | On Windows: runs the tests of the Win32 backend with hidden windows. Without the variable they print `SKIP:`. |
+| `ZTK_TEST_WINDOWS=1 zig build test -Dtest-filter=windows` | On Windows: runs the tests of the Win32 backend with hidden windows. Without the variable they are skipped. |
 | `ZTK_RENDERER=cpu\|d3d12\|warp zig-out/bin/ztk script.tcl` | On Windows: runs a script in a window with the CPU output, Direct3D 12, or Direct3D 12 on WARP. The default is Direct3D 12, and the CPU output when no device exists. |
 
 Each later task adds its commands to this table.

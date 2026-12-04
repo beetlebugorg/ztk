@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const geom = @import("../base/geom.zig");
 const scene_mod = @import("../scene.zig");
 const cpu = @import("../render/cpu.zig");
@@ -535,7 +536,7 @@ test "text-speed: a glyph image and a shaped line" {
         run.deinit(std.heap.smp_allocator);
     }
     const ns2 = t1.untilNow(t.io, .awake).toNanoseconds();
-    std.debug.print("text-speed: glyph image {d:.1} us, line of {d} characters {d:.1} us ({s})\n", .{
+    tst.note("text-speed: glyph image {d:.1} us, line of {d} characters {d:.1} us ({s})", .{
         @as(f64, @floatFromInt(ns1)) / 1000 / runs,
         line.len,
         @as(f64, @floatFromInt(ns2)) / 1000 / runs,
@@ -549,14 +550,12 @@ test "text: the parser equals fontTools on each line of tools/font-oracle.py" {
     var font_buf: [512]u8 = undefined;
     const font_path = try std.fmt.bufPrint(&font_buf, "{s}/assets/fonts/Inter-Regular.ttf", .{build_options.repo_root});
     const result = std.process.run(t.allocator, t.io, .{ .argv = &.{ "python3", "-I", script, font_path } }) catch {
-        std.debug.print("SKIP: no python3\n", .{});
-        return;
+        return tst.skip("no python3", .{});
     };
     defer t.allocator.free(result.stdout);
     defer t.allocator.free(result.stderr);
     if (result.stdout.len == 0) {
-        std.debug.print("SKIP: no fontTools\n", .{});
-        return;
+        return tst.skip("no fontTools", .{});
     }
     const data = @embedFile("inter_regular");
     const face = try ttf.Face.init(data);
@@ -1267,7 +1266,7 @@ fn glyphQuads(h: *@import("../testing.zig").Harness) usize {
     const f = h.app.render.last orelse return 0;
     var n: usize = 0;
     for (f.scene.quads.items) |q| {
-        if (q.kind == @intFromEnum(@import("../scene.zig").Kind.glyph)) n += 1;
+        if (q.kind == @backingInt(@import("../scene.zig").Kind.glyph)) n += 1;
     }
     return n;
 }

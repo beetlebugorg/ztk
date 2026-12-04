@@ -6,6 +6,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const build_options = @import("build_options");
 const scene_mod = @import("../scene.zig");
 const cpu = @import("../render/cpu.zig");
@@ -22,11 +23,11 @@ const Scene = scene_mod.Scene;
 
 fn open() ?*mtl.Metal {
     if (!build_options.appkit) {
-        std.debug.print("SKIP: the build has no Metal renderer\n", .{});
+        tst.note("SKIP: the build has no Metal renderer", .{});
         return null;
     }
     return mtl.Metal.init(t.allocator, .{}) catch |e| {
-        std.debug.print("SKIP: no Metal device ({s})\n", .{@errorName(e)});
+        tst.note("SKIP: no Metal device ({s})", .{@errorName(e)});
         return null;
     };
 }
@@ -65,7 +66,7 @@ fn compare(v: *mtl.Metal, name: []const u8, s: *const Scene, atlas: *const atlas
         @memcpy(diff[i..][0..4], &px);
     }
     const total = cpu_img.pixels.len / 4;
-    std.debug.print("metal {s}: {d} of {d} pixels differ by more than 2, worst {d}\n", .{ name, count, total, worst });
+    tst.noteIf(count * 1000 > total, "metal {s}: {d} of {d} pixels differ by more than 2, worst {d}", .{ name, count, total, worst });
     if (count * 1000 > total) {
         var pbuf: [512]u8 = undefined;
         const base = try std.fmt.bufPrint(&pbuf, "{s}/tests/golden/{s}", .{ build_options.repo_root, name });
@@ -84,13 +85,13 @@ fn compare(v: *mtl.Metal, name: []const u8, s: *const Scene, atlas: *const atlas
 }
 
 test "metal: init and deinit" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
-    std.debug.print("metal device: {s}\n", .{v.deviceName()});
+    tst.note("metal device: {s}", .{v.deviceName()});
 }
 
 test "metal: the box scenes equal the CPU renderer" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -107,7 +108,7 @@ test "metal: the box scenes equal the CPU renderer" {
 }
 
 test "metal: the text scenes equal the CPU renderer" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     for (text_tests.text_names, 0..) |name, which| {
         var s: text_tests.Setup = undefined;
@@ -119,7 +120,7 @@ test "metal: the text scenes equal the CPU renderer" {
 }
 
 test "metal: an empty scene gives the clear color" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -139,7 +140,7 @@ test "metal: an empty scene gives the clear color" {
 }
 
 test "metal: 20000 quads grow the buffer and draw" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -156,7 +157,7 @@ test "metal: 20000 quads grow the buffer and draw" {
 }
 
 test "metal: two draws to one target leave no rest of the first" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -180,7 +181,7 @@ test "metal: two draws to one target leave no rest of the first" {
 }
 
 test "metal: a changed atlas uploads again" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var s: text_tests.Setup = undefined;
     try s.init();
@@ -195,7 +196,7 @@ test "metal: a changed atlas uploads again" {
 }
 
 test "metal-speed: 10000 quads" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -215,11 +216,11 @@ test "metal-speed: 10000 quads" {
     const runs = 100;
     for (0..runs) |_| try v.draw(&s, &atlas);
     const ns = t0.untilNow(t.io, .awake).toNanoseconds();
-    std.debug.print("metal-speed: {d:.3} ms for one draw of 10000 quads on {s} ({s})\n", .{ @as(f64, @floatFromInt(ns)) / 1e6 / runs, v.deviceName(), @tagName(@import("builtin").mode) });
+    tst.note("metal-speed: {d:.3} ms for one draw of 10000 quads on {s} ({s})", .{ @as(f64, @floatFromInt(ns)) / 1e6 / runs, v.deviceName(), @tagName(@import("builtin").mode) });
 }
 
 test "metal: the demo scene equals the CPU renderer" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var h: testing_h.Harness = undefined;
     try h.initExamples(false);
@@ -230,7 +231,7 @@ test "metal: the demo scene equals the CPU renderer" {
 }
 
 test "metal: image quads equal the CPU renderer" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
