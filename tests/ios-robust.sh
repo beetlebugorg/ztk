@@ -52,12 +52,24 @@ wait_for() {
 wait_for "ztk-ios: ready" 60
 # lines: the lines of the app, with no carriage return of the pty.
 lines() { tr -d '\r' <"$log" | sed -n 's/^ztk-ios: //p'; }
-# The first state after a turn: the width, the height, and the insets.
-after_turn() { lines | awk -v t="turn $1" '$0 == t {on = 1; next} on && $1 == "state" {print $2, $4, $6, $8, $10; exit}' | tr x ' '; }
+# after_turn ORIENTATION: the first state after the turn with the shape
+# of the orientation: the width, the height, and the insets. A state of
+# the old shape can come first, when a poll sees a change before the
+# rotation ends, so it waits up to 10 seconds for the new shape.
+after_turn() {
+    n=0
+    while :; do
+        s=$(lines | awk -v t="turn $1" -v o="$1" '$0 == t {on = 1; next}
+            on && $1 == "state" {split($2, d, "x"); if ((o == "landscape") == (d[1] + 0 > d[2] + 0)) {print $2, $4, $6, $8, $10; exit}}' | tr x ' ')
+        if [ -n "$s" ] || [ "$n" -ge 10 ]; then echo "$s"; return; fi
+        n=$((n + 1))
+        sleep 1
+    done
+}
 set -- $(after_turn landscape)
 [ "$#" -eq 6 ] && [ "$1" -gt "$2" ] && [ "$4" -gt 0 ] && [ "$6" -gt 0 ] || { echo "ios-robust.sh: no landscape size with the safe areas at the sides ($*)" >&2; exit 1; }
 set -- $(after_turn portrait)
-[ "$#" -eq 6 ] && [ "$1" -lt "$2" ] && [ "$3" -gt 0 ] || { echo "ios-robust.sh: the app did not turn back to portrait with a top safe area ($*)" >&2; exit 1; }
+[ "$#" -eq 6 ] && [ "$1" -lt "$2" ] && [ "$3" -gt 0 ] || { echo "ios-robust.sh: the app did not turn back to portrait with a top safe area ($*); the output:" >&2; lines >&2; exit 1; }
 
 # The dark mode.
 xcrun simctl ui "$udid" appearance dark
