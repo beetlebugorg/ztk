@@ -208,6 +208,18 @@ The windows of one `-group` join one tab bar.
 
 <!-- figure: macos-tabs | Two ztk windows in one window of macOS with a tab bar | Two windows of the group `documents` as tabs. -->
 
+## The title bar
+
+The title bar of a ztk window is the title bar of AppKit, so it follows the version of macOS: on macOS 26 and 27 the title is at the left, after the traffic lights. `ztk::mac::titlebar` gives a window the styles of the title bar of AppKit. With `-fullsize 1` and `-transparent 1`, the content goes up under the title bar, as the sidebars of Finder and System Settings do, and the command gives the height of the title bar, so the script pads the top of its content:
+
+```tcl
+if {[ztk::has mac]} {
+    set top [ztk::mac::titlebar . -transparent 1 -fullsize 1 -title 0]
+}
+```
+
+`-style` sets the toolbar style of AppKit: `automatic`, `expanded`, `preference`, `unified`, or `compact`. [`ztk::mac::titlebar`](../../commands/mac/titlebar.md) has each option.
+
 ## VoiceOver
 
 VoiceOver and the other assistive tools of macOS read the Tk widgets of a window through the accessibility API of AppKit:

@@ -439,6 +439,18 @@ test "appkit: the menu of the Dock icon and the tabs of a window" {
     try t.expectEqual(@as(isize, 1), objc.call(fn (objc.Id, objc.Sel) callconv(.c) isize, w.ns_window, "tabbingMode", .{}));
     const id = objc.call(fn (objc.Id, objc.Sel) callconv(.c) objc.Id, w.ns_window, "tabbingIdentifier", .{});
     try t.expectEqualStrings("docs", objc.utf8(id));
+
+    // The title bar: a full size content under a transparent title bar
+    // with no title, then the default again.
+    const h = p.vtable.macTitlebar.?(p.ptr, win, .{ .style = .unified, .transparent = true, .fullsize = true, .title = false });
+    try t.expect(h > 0);
+    try t.expectEqual(@as(isize, 3), objc.call(fn (objc.Id, objc.Sel) callconv(.c) isize, w.ns_window, "toolbarStyle", .{}));
+    try t.expect(objc.call(fn (objc.Id, objc.Sel) callconv(.c) bool, w.ns_window, "titlebarAppearsTransparent", .{}));
+    try t.expectEqual(@as(isize, 1), objc.call(fn (objc.Id, objc.Sel) callconv(.c) isize, w.ns_window, "titleVisibility", .{}));
+    const mask = objc.call(fn (objc.Id, objc.Sel) callconv(.c) usize, w.ns_window, "styleMask", .{});
+    try t.expect(mask & (1 << 15) != 0);
+    try t.expectEqual(@as(f32, 0), p.vtable.macTitlebar.?(p.ptr, win, .{}));
+    try t.expect(objc.call(fn (objc.Id, objc.Sel) callconv(.c) usize, w.ns_window, "styleMask", .{}) & (1 << 15) == 0);
 }
 
 test {

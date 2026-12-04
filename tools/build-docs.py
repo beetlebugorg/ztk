@@ -281,7 +281,7 @@ COMMANDS = [
                        "ztk::wasm::widget", "ztk::wasm::item", "ztk::wasm::view"]),
     ("Desktop", ["ztk::tray", "ztk::taskbar", "ztk::recent", "ztk::hotkey"]),
     ("Windows", ["ztk::win::backdrop", "ztk::win::fileassoc", "ztk::win::jumplist", "ztk::win::thumbbar"]),
-    ("macOS", ["ztk::mac::dockmenu", "ztk::mac::tabbing"]),
+    ("macOS", ["ztk::mac::dockmenu", "ztk::mac::tabbing", "ztk::mac::titlebar"]),
     ("iOS", ["ztk::ios", "ztk::ios::app", "ztk::ios::alert", "ztk::ios::photos", "ztk::ios::NavigationStack", "ztk::ios::TabScreen",
              "ztk::ios::Screen",
              "ztk::ios::ListScreen", "ztk::ios::Label", "ztk::ios::Image", "ztk::ios::Button", "ztk::ios::Switch",

@@ -474,6 +474,20 @@ pub const Taskbar = struct {
 /// gives the window no tab bar.
 pub const Tabbing = enum { automatic, preferred, disallowed };
 
+/// The title bar of a window of macOS (`ztk::mac::titlebar`, ztk#1073).
+pub const Titlebar = struct {
+    /// The `toolbarStyle` of the window, in the order of NSWindowToolbarStyle.
+    pub const Style = enum(u3) { automatic, expanded, preference, unified, compact };
+    style: Style = .automatic,
+    /// The title bar shows the content under it (`titlebarAppearsTransparent`).
+    transparent: bool = false,
+    /// The content fills the window under the title bar
+    /// (NSWindowStyleMaskFullSizeContentView).
+    fullsize: bool = false,
+    /// The title shows (`titleVisibility`).
+    title: bool = true,
+};
+
 /// The orientations of the screen that a phone can keep.
 pub const Orientation = enum { any, landscape, portrait };
 
@@ -785,6 +799,9 @@ pub const Platform = struct {
         /// The tabs of a window: the tabbing mode, and the group of the
         /// windows that join one tab bar. An empty group is the default.
         macTabbing: ?*const fn (ptr: *anyopaque, w: *Window, mode: Tabbing, group: []const u8) void = null,
+        /// Sets the title bar of a window, and gives the height in points of
+        /// the title bar over the content: 0 unless the content is full size.
+        macTitlebar: ?*const fn (ptr: *anyopaque, w: *Window, tb: Titlebar) f32 = null,
         /// The native views of a phone (`ztk::ios`, docs/dev/native-mobile-ui.md).
         /// `args` is one request of the low-level command, such as
         /// `{new Label}` or `{set 3 text Hello}`. The backend writes the

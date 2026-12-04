@@ -4,6 +4,9 @@
 //!
 //!   ztk::mac::dockmenu ?menu?          the menu of the Dock icon; "" removes it
 //!   ztk::mac::tabbing window ?-mode automatic|preferred|disallowed? ?-group name?
+//!   ztk::mac::titlebar window ?-style s? ?-transparent b? ?-fullsize b? ?-title b?
+//!                                      the title bar; gives the height of the
+//!                                      title bar over a full size content
 //!
 //! The services menu is in the application menu of the backend, and a
 //! file dialog with `-parent` is a sheet of its window.
@@ -14,6 +17,7 @@ const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const plat = @import("platform/platform.zig");
 const menu = @import("widgets/menu.zig");
+const options = @import("options.zig");
 const Value = ztcl.Value;
 
 /// The entry NAME of the platform, or null. The web build has no backend
@@ -66,4 +70,37 @@ pub fn cmdTabbing(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     }
     f(app.platform.ptr, win, mode, group);
     return Value.empty;
+}
+
+pub fn cmdTitlebar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const app = App.of(it);
+    const usage = "ztk::mac::titlebar window ?-style style? ?-transparent boolean? ?-fullsize boolean? ?-title boolean?";
+    if (argv.len < 2 or argv.len % 2 != 0) return it.wrongArgs(usage);
+    const f = entry(app, "macTitlebar") orelse return unavailable(it, "ztk::mac::titlebar");
+    const path = try it.str(argv[1]);
+    const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
+    const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
+    var tb: plat.Titlebar = .{};
+    var i: usize = 2;
+    while (i < argv.len) : (i += 2) {
+        const opt = try it.str(argv[i]);
+        if (std.mem.eql(u8, opt, "-style")) {
+            const v = try it.str(argv[i + 1]);
+            tb.style = std.meta.stringToEnum(plat.Titlebar.Style, v) orelse return it.fail("bad style \"{s}\": must be automatic, compact, expanded, preference, or unified", .{v});
+        } else if (std.mem.eql(u8, opt, "-transparent")) {
+            tb.transparent = try boolArg(it, argv[i + 1]);
+        } else if (std.mem.eql(u8, opt, "-fullsize")) {
+            tb.fullsize = try boolArg(it, argv[i + 1]);
+        } else if (std.mem.eql(u8, opt, "-title")) {
+            tb.title = try boolArg(it, argv[i + 1]);
+        } else return it.fail("bad option \"{s}\": must be -fullsize, -style, -title, or -transparent", .{opt});
+    }
+    const height = f(app.platform.ptr, win, tb);
+    return .{ .int = @intFromFloat(@round(height)) };
+}
+
+fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
+    const text = try it.str(v);
+    return options.parseBool(text) orelse it.fail("expected boolean value but got \"{s}\"", .{text});
 }

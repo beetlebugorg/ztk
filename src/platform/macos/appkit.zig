@@ -265,6 +265,7 @@ pub const AppKit = struct {
         .attention = vAttention,
         .macDockMenu = vDockMenu,
         .macTabbing = vTabbing,
+        .macTitlebar = vTitlebar,
         .trayCreate = vTrayCreate,
         .traySet = vTraySet,
         .setIcon = vSetIcon,
@@ -371,6 +372,27 @@ pub const AppKit = struct {
         const g = objc.nsString(group);
         defer objc.release(g);
         objc.send(w.ns_window, "setTabbingIdentifier:", .{g});
+    }
+
+    fn vTitlebar(_: *anyopaque, win: *Window, tb: plat.Titlebar) f32 {
+        const w = winOf(win);
+        // NSWindowStyleMaskFullSizeContentView.
+        const full: usize = 1 << 15;
+        const mask = objc.call(fn (Id, Sel) callconv(.c) usize, w.ns_window, "styleMask", .{});
+        objc.send(w.ns_window, "setStyleMask:", .{if (tb.fullsize) mask | full else mask & ~full});
+        objc.send(w.ns_window, "setToolbarStyle:", .{@as(isize, @backingInt(tb.style))});
+        objc.send(w.ns_window, "setTitlebarAppearsTransparent:", .{tb.transparent});
+        // NSWindowTitleVisible 0, NSWindowTitleHidden 1.
+        objc.send(w.ns_window, "setTitleVisibility:", .{@as(isize, if (tb.title) 0 else 1)});
+        // The content view may change its size with the style mask and
+        // the window does not: the resize event of ztk comes from here.
+        onResize(objc.call(fn (Id, Sel) callconv(.c) Id, w.ns_window, "delegate", .{}), undefined, undefined);
+        if (!tb.fullsize) return 0;
+        // The part of the content under the title bar: the content view
+        // less the content layout rect.
+        const frame = objc.callStruct(NSRect, w.view, "frame");
+        const layout = objc.callStruct(NSRect, w.ns_window, "contentLayoutRect");
+        return @floatCast(@max(frame.size.h - layout.size.h, 0));
     }
 
     // ---- The native menus ----

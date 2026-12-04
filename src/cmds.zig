@@ -56,6 +56,7 @@ pub fn register(app: *App) !void {
     try it.register("ztk::platform", @import("wm.zig").cmdPlatform);
     try it.register("ztk::mac::dockmenu", @import("macapi.zig").cmdDockMenu);
     try it.register("ztk::mac::tabbing", @import("macapi.zig").cmdTabbing);
+    try it.register("ztk::mac::titlebar", @import("macapi.zig").cmdTitlebar);
     try it.register("ztk::win::backdrop", @import("winapi.zig").cmdBackdrop);
     try it.register("ztk::win::fileassoc", @import("winapi.zig").cmdFileAssoc);
     try it.register("ztk::win::jumplist", @import("winapi.zig").cmdJumpList);

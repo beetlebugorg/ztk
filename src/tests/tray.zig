@@ -80,6 +80,7 @@ test "ztk::mac: the direct APIs of macOS give an error on another backend" {
     try t.expectEqualStrings("0", try h.eval("ztk::has mac"));
     try t.expectEqualStrings("ztk::mac::dockmenu is only on macOS", try h.evalError("ztk::mac::dockmenu"));
     try t.expectEqualStrings("ztk::mac::tabbing is only on macOS", try h.evalError("ztk::mac::tabbing . -mode preferred"));
+    try t.expectEqualStrings("ztk::mac::titlebar is only on macOS", try h.evalError("ztk::mac::titlebar . -style unified"));
 }
 
 test "tray: a direct command of Windows gives ZTK WIN UNAVAILABLE on another backend" {
