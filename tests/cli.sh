@@ -56,4 +56,8 @@ case "$($cap "$ztk" --headless "$work/stderr.tcl" 2>&1 >/dev/null)" in E*) echo 
 printf 'set ts {}\nfor {set i 0} {$i < 10} {incr i} {lappend ts [thread::create]}\nputs [llength $ts]\nputs [catch {thread::create} m]\nputs $m\n' >"$work/threads.tcl"
 check "--threads 10: ten threads start, the 11th names the flag (#791)" "$($cap "$ztk" --headless --allow thread --threads 10 "$work/threads.tcl" 2>&1)" "$(printf '10\n1\ntoo many threads at the level interp: the limit is 10 (flag --threads)')"
 check "--threads with no number (#791)" "$($cap "$ztk" --headless --threads x "$work/threads.tcl" 2>&1)" 'ztk: --threads needs a number: "x"'
+printf 'puts "[tk touchscreen] [winfo screenwidth .]x[winfo screenheight .]"\nupdate\nputs [winfo width .]x[winfo height .]\n' >"$work/phone.tcl"
+check "--touch --size: a touch screen and a window of 390x844 (#898)" "$($cap "$ztk" --headless --touch --size 390x844 "$work/phone.tcl" 2>/dev/null)" "$(printf '1 390x844\n390x844')"
+check "no --touch: no touch screen (#898)" "$($cap "$ztk" --headless "$work/phone.tcl" 2>/dev/null | head -1)" "0 1920x1080"
+check "--size with a bad value (#898)" "$($cap "$ztk" --headless --size 0x844 "$work/phone.tcl" 2>&1)" 'ztk: bad size "0x844": the size is WIDTHxHEIGHT, each from 1 to 16384'
 exit "$fail"

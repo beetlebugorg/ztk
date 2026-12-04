@@ -142,6 +142,12 @@ if {[tk touchscreen]} {
 }
 ```
 
+To test the phone path of a script on a desktop, run it headless with a touch screen and the size of a phone. `tk touchscreen` gives 1, `winfo screenwidth` and `winfo screenheight` give the size, and the window of `.` starts at that size:
+
+```sh
+ztk --headless --touch --size 390x844 app.tcl
+```
+
 ### Insets
 
 A phone draws the app under its status bar, the bar of the home gesture, a notch or a cutout, and the soft keyboard. `tk insets` gives a dict with `top`, `left`, `bottom`, `right`, and `keyboard`, in logical pixels. `keyboard` is the height of the part of the window under the soft keyboard. `<<Insets>>` comes to the toplevel at each change. On a desktop each value is 0.
