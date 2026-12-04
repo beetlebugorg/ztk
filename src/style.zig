@@ -876,6 +876,10 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
                 if (std.mem.eql(u8, slot.text, "flat")) st.border_width = .{ 0, 0, 0, 0 };
             }
         } else if (std.mem.eql(u8, n, "-padding")) {
+            // The -padding of a notebook is around its pages, inside the
+            // client area (ttk/notebook.zig); its CSS padding is the space
+            // of the theme at its edge.
+            if (std.mem.eql(u8, w.class.command, "ttk::notebook")) continue;
             if (parsePadding(slot.text)) |p| st.padding = p;
         }
     }

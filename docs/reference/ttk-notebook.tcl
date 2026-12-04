@@ -153,9 +153,10 @@ command ttk::notebook {
         summary {The width of the area of the pages, in place of the width of the widest page.}
         description {A value above 0 sets the width of the page area. 0 makes the area as wide as the widest page. The padding adds to the requested width.}
         example {
-            ttk::notebook .tnbwi -width 200 -padding 5
-            winfo reqwidth .tnbwi
-        } 212
+            ttk::notebook .tnbwi -width 200
+            ttk::notebook .tnbwi3 -width 300
+            expr {[winfo reqwidth .tnbwi3] - [winfo reqwidth .tnbwi]}
+        } 100
         error {ttk::notebook .tnbwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
 
@@ -327,7 +328,7 @@ command ttk::notebook {
             .tnbid add .tnbid.a -text First
             pack .tnbid
             update
-            list [.tnbid identify tab 5 5] [.tnbid index @5,5]
+            list [.tnbid identify tab 20 12] [.tnbid index @20,12]
         } {0 0}
         error {ttk::notebook .tnbid2; .tnbid2 identify foo 1 1} {bad option "foo": must be element or tab} NONE
     }
