@@ -12,10 +12,10 @@
 //! value of `set`, `variable`, `list`, `lappend`, `dict`, `array`, and
 //! `string`, and of an option that is no script, hold text, also in the
 //! braces and brackets inside them. A word in a comment is no finding.
-//! `$env(` and `::env` are findings at any place. For `file` and
-//! `clock`, the second word decides: the web build has the path forms of
-//! `file`, and `clock` with no time of the page. For `open`, the
-//! arguments decide: the web build opens the files of the app to read
+//! `$env(` and `::env` are findings at any place. For `file`, the second
+//! word decides: the web build has the path forms of `file`. `clock` is
+//! no finding: the page gives the time and the zone (ztk#1057). For
+//! `open`, the arguments decide: the web build opens the files of the app to read
 //! (ztk#1047), so a pipe and a mode that writes are findings.
 //!
 //! The check also runs the app (`run` of `bundle.zig`). The run gives
@@ -32,7 +32,7 @@ const std = @import("std");
 pub const Rule = struct {
     /// The command words, as the scan finds them.
     words: []const []const u8,
-    /// For `file` and `clock`: the second words that are findings, or,
+    /// For `file`: the second words that are findings, or,
     /// with `allowed`, the second words that are no finding.
     subs: []const []const u8 = &.{},
     allowed: bool = false,
@@ -83,13 +83,6 @@ pub const rules = [_]Rule{
         .uses = "`env`, `$env(NAME)`, `::env`",
         .does = "Not there: a page has no environment.",
         .fix = "Give each setting to the app with the option `script` of `mount`.",
-    },
-    .{
-        .words = &.{"clock"},
-        .subs = &.{ "seconds", "milliseconds", "microseconds", "clicks" },
-        .uses = "`clock seconds`, `clock milliseconds`, `clock microseconds`, `clock clicks`",
-        .does = "The error `the embedder gave no clock`.",
-        .fix = "Use `ztk::clock get` for the time of the frame, or give the date with the option `script` of `mount`.",
     },
     .{
         .words = &.{ "tk_getOpenFile", "tk_getSaveFile", "tk_chooseDirectory" },
@@ -172,7 +165,7 @@ fn ruleOf(word: []const u8) ?usize {
 }
 
 /// True when the command at `i` with the rule `k` is a finding: the
-/// second word decides for `file` and `clock`.
+/// second word decides for `file`.
 fn subFinds(text: []const u8, after: usize, k: usize) bool {
     const r = rules[k];
     if (r.args) |f| return f(text, after);
@@ -579,10 +572,10 @@ test "webcheck: a word that is no command is no finding" {
     try expectScan("proc read_tokens {} {}", "");
 }
 
-test "webcheck: the second word of file and clock" {
+test "webcheck: the second word of file, and clock" {
     try expectScan("set d [file dirname [info script]]\nfile join a b\nfile exists x", "");
     try expectScan("set d [file normalize x]\nfile mtime y", "1:file 2:file");
-    try expectScan("clock seconds\nclock format 0\nclock add 0 1 day", "1:clock");
+    try expectScan("clock seconds\nclock format [clock seconds]\nclock add 0 1 day", "");
     try expectScan("file $sub x", "");
 }
 

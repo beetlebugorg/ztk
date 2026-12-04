@@ -8,7 +8,8 @@
 //! does. A frame leaves its
 //! scene and the atlas page in the memory of the module, and the page
 //! draws the quads with WebGL 2 and the same formulas as the CPU
-//! renderer. The build has no thread, no file, and no clock of its own.
+//! renderer. The build has no thread, no file, and no clock of its own:
+//! the page gives the time and the zone for `clock` (ztk#1057).
 //!
 //! A posted menu and its cascades are popup windows of the headless
 //! backend. Each popup draws with the CPU renderer into an image with
@@ -191,6 +192,44 @@ export fn ztk_badge() u32 {
     return head.taskbar.badge;
 }
 
+// ---- the clock of the page (ztk#1057) ----
+
+/// The time of the page at `performance.now() == 0`, in ms since 1970,
+/// from `ztk_time_origin`. Null: the page gave none, and `clock` stays
+/// off, as in the ztcl library.
+var time_origin_ms: ?f64 = null;
+/// The IANA name of the time zone of the page, such as `Europe/Berlin`.
+var zone_name: ?[]u8 = null;
+
+/// The page gives `performance.timeOrigin` before `ztk_init`. Then the
+/// interpreter has `clock`, with the time of the page.
+export fn ztk_time_origin(ms: f64) void {
+    time_origin_ms = ms;
+}
+
+/// The page gives the name of its time zone
+/// (`Intl.DateTimeFormat().resolvedOptions().timeZone`) before
+/// `ztk_init`, in memory of `ztk_alloc` that it frees after the call.
+export fn ztk_zone(ptr: [*]const u8, len: usize) void {
+    if (zone_name) |z| gpa.free(z);
+    zone_name = gpa.dupe(u8, ptr[0..len]) catch null;
+}
+
+fn clockNow(_: ?*anyopaque) i64 {
+    const host = @import("sys/host.zig");
+    return @as(i64, @intFromFloat(time_origin_ms.? * 1000)) + host.nowUs();
+}
+
+/// The TZif data of a zone from the IANA data of the build.
+fn clockZone(_: ?*anyopaque, name: []const u8, a: std.mem.Allocator) ?[]const u8 {
+    return ztcl.tzdata.lookup(a, ztcl.tzdata.data, name) catch null;
+}
+
+/// The zone of the page, or null for UTC.
+fn clockLocal(ctx: ?*anyopaque, a: std.mem.Allocator) ?[]const u8 {
+    return clockZone(ctx, zone_name orelse return null, a);
+}
+
 /// Makes the App with a window of `w` by `h` logical pixels at a scale.
 /// The page gives the regular font first (`ztk_font_set`).
 /// `touch`: the page has a touch screen or a coarse pointer, for `tk
@@ -200,6 +239,10 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // Tcl and Tk 9.1, as in the ztk program and the wasm builds of ztcl.
     it.setTclVersion(ztcl.interp.TclVersion.host_default) catch return false;
     it.output = .{ .ctx = null, .write = write };
+    if (time_origin_ms != null) {
+        it.clock_host = .{ .now = clockNow, .zone = clockZone, .local = clockLocal };
+        it.allow(@backingInt(ztcl.interp.Capability.clock)) catch return false;
+    }
     head = Headless.init(gpa) catch return false;
     @import("imagefile.zig").host_decode = browserDecode;
     head.skip_draw = true;

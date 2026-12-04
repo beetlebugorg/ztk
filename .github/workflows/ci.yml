@@ -582,6 +582,9 @@ jobs:
       - name: The time command of the web build
         if: hashFiles('tests/web-time.mjs') != ''
         run: node tests/web-time.mjs zig-out/web/ztk.wasm
+      - name: The clock of the page in the web build
+        if: hashFiles('tests/web-clock.mjs') != ''
+        run: TZ=America/New_York node tests/web-clock.mjs zig-out/web/ztk.wasm
       # A short run: each scene of the benchmark works and draws.
       - name: The frame time of the web build
         run: node tools/web-bench.mjs --frames 20 zig-out/web/ztk.wasm

@@ -139,6 +139,10 @@ await mount(document.getElementById("status"), {
 ```
 
 `tests/web-bundle.sh` checks that an app of a bundle draws the same frame as the same script through `mount`.
+## The clock
+
+`clock` has the time of the page, with the precision of `performance.now()`, and `clock format` gives the local time in the time zone of the page. `-timezone` has each zone of the IANA data of the build, such as `:Europe/Berlin`. `mount` gives the module the time and the zone before the app starts. A page that runs the module with its own loader calls `ztk_time_origin(performance.timeOrigin)` and `ztk_zone` with the name of the zone before `ztk_init`; with no call, the app has no `clock`, as a script of the ztcl library.
+
 ## Measure a script
 
 `time SCRIPT ?COUNT?` gives the mean time of an iteration, as in Tcl, on the clock of the page (`performance.now()`), so its precision is that of the browser: often 0.1 ms, or 5 microseconds on a page that is isolated from other origins. The web build has no `clock` command, since the page gives the module no date. `ztk::clock get` gives the time of the frame in milliseconds.

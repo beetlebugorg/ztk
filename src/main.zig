@@ -992,12 +992,12 @@ fn mainHost(init: std.process.Init) !void {
         if (!grant_given) allow_bits &= ~(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     }
     ztcl.thread.setLimits(&it, thread_limits);
+    // The page gives the web build a clock (ztk#1057), so the check has one.
+    if (web_check_ms != null) allow_bits |= @backingInt(ztcl.interp.Capability.clock);
     try it.allow(allow_bits);
     if (net_text) |n| it.net = (try ztcl.sock.parsePolicy(arena, n)).?;
     if (web_check_ms != null) {
-        // The page gives no clock, and the commands of the files are the
-        // ones of the web build.
-        it.clock_host = null;
+        // The commands of the files are the ones of the web build.
         try ztk.webapp.register(&it, path, .replace);
     }
     // With the env capability, the global array env has the environment

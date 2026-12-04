@@ -1,7 +1,8 @@
 // Checks `time` of the web build, which measures with the clock of the
 // page: the result form of Tcl, the mean of a count, an error of the
-// script, and no `clock` command. Runs ztk.wasm in Node.js with a fake
-// clock that moves 10 us at each read.
+// script, and no `clock` command when the page gives no time origin
+// (tests/web-clock.mjs has the clock of the page). Runs ztk.wasm in
+// Node.js with a fake clock that moves 10 us at each read.
 // Use: node tests/web-time.mjs zig-out/web/ztk.wasm
 // SPDX-License-Identifier: BSD-2-Clause
 import { giveFonts, fontImports } from "./wasm-fonts.mjs";
@@ -39,5 +40,5 @@ check(ev("time {} 0").r === "0 microseconds per iteration", "a count of 0");
 r = ev("time {error boom}");
 check(!r.ok && r.r === "boom", "an error of the script is the error of time");
 check(ev("time").r === 'wrong # args: should be "time command ?count?"', "the usage");
-check(ev("info commands clock").r === "", "the web build has no clock command");
+check(ev("info commands clock").r === "", "with no time origin from the page, the web build has no clock command");
 process.exit(failed ? 1 : 0);

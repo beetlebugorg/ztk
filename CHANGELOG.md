@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Fixes:** on iOS a two-finger scroll of a trackpad and a mouse wheel reach the app (#1008): an iPad with a trackpad or a mouse, and the trackpad of the Mac in the iOS Simulator. They come as `<TouchpadScroll>`, or as `<MouseWheel>` with 120 for each 100 pixels. They gave no event before.
+- **New:** the web build has `clock`, with the time and the time zone of the page, and the IANA zone data of the build for `-timezone` (#1057). The check of `ztk bundle --target web` no longer reports `clock`. The module grows by 71 KB, which is the zone data.
 - **New:** an app of the web build reads its own files with `open`, `read`, `gets`, `eof`, and `close` (#1047). `open` reads with the mode `r` or `rb`; a mode that writes and a pipe give an error. The check of `ztk bundle --target web` finds only those, and `examples/observe-mock` reads `app.css` on the web as on the desktop.
 - **New:** `ztk bundle --target web -o Name.zip main.tcl [files]` checks the app, then writes a zip with the folder `Name/` that a web server serves as it is: the module with the app, `index.html`, a `main.js` that starts it, `ztk.js`, `webgpu.js`, the fonts, the icon of `--icon`, and a README (#1025). With a finding it writes no zip, unless `--force`.
 - **New:** `--serve` of `ztk bundle --target web` serves the folder of the zip on `127.0.0.1`, opens it in the browser, and prints the console of the page in the terminal (#1025). `--port N` and `--no-open` change the port and keep the browser closed.

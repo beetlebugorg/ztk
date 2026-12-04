@@ -30,7 +30,7 @@ A page gives the app no file system, no channels, and no processes. The web buil
 | `open`, `read`, `gets`, `eof`, `close` | Read the files of the app: `open` with the mode `r` or `rb`. No writes and no pipes. |
 | `glob`, `pwd`, `cd`, `fconfigure`, `seek`, `flush` | Not there. |
 | `exec`, `socket`, `env` | Not there. |
-| `clock seconds`, `clock format` | The error `the embedder gave no clock`. `ztk::clock get` gives the time of the frame in milliseconds. |
+| `clock` | The time and the time zone of the page, as `Date.now()` and `Intl` give them. `clock format -timezone` has each IANA zone. |
 | `after`, `vwait`, `tkwait`, dialogs | There. A wait needs a browser with the JavaScript Promise Integration ([Dialogs and waits](web.md#dialogs-and-waits)). |
 | `argv`, `argc`, `argv0` | Set, with no arguments. |
 | `tk_getOpenFile`, `tk_getSaveFile` | The error `the file dialogs need the file capability`. |
@@ -46,7 +46,6 @@ A page gives the app no file system, no channels, and no processes. The web buil
 | `file normalize`, `file readable`, `file mtime`, and the other forms of `file` that read the disk | Not there: `file` has `dirname`, `tail`, `join`, `split`, `extension`, `rootname`, and `exists` and `isfile` for the files of the app. | Use `[file dirname [info script]]` for the folder of the app. |
 | `exec`, `socket` | Not there: a page runs no process and opens no socket. | Do the work in the page, and give the result to the app with `app.eval`. |
 | `env`, `$env(NAME)`, `::env` | Not there: a page has no environment. | Give each setting to the app with the option `script` of `mount`. |
-| `clock seconds`, `clock milliseconds`, `clock microseconds`, `clock clicks` | The error `the embedder gave no clock`. | Use `ztk::clock get` for the time of the frame, or give the date with the option `script` of `mount`. |
 | `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | The error `the file dialogs need the file capability`. | Take a file from a drop of the desktop (`<<Drop>>`), or from a file input of the page. |
 | `toplevel` | No canvas: the page shows only the window of `.`. | Show the content in a frame of `.`, or in a dialog of ztk. |
 
@@ -145,7 +144,7 @@ On a real server, send `.wasm` files with the type `application/wasm`. A browser
 
 - One window, `.`, on one canvas. The menus of a menu bar draw inside the window.
 - No file system, channels, processes, sockets, or environment. The app reads only its own files.
-- No date: `clock` gives no time. `ztk::clock get` and `time` use the clock of the page.
+- `clock`, `ztk::clock get`, and `time` use the clock of the page, and `clock format` the time zone of the page.
 - `vwait`, `tkwait`, and the dialogs need the JavaScript Promise Integration. A browser with no JSPI ends a wait with an error.
 - The clipboard is local to the app. A drop of files and text from the desktop works ([Drag and drop](drag-and-drop.md)).
 - Images in JPEG, WebP, AVIF, and HEIF are decoded by the page before the script starts, up to 64 MiB of pixels in all.
