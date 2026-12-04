@@ -347,6 +347,16 @@ proc ::ztk::priv::readbinary {path} {
     }
 }
 
+# Writes bytes to a new file, for `PHOTO write`.
+proc ::ztk::priv::writebinary {path data} {
+    set f [open $path wb]
+    try {
+        puts -nonewline $f $data
+    } finally {
+        close $f
+    }
+}
+
 # send ?-async? ?-displayof window? ?--? interpName arg ?arg ...?: runs
 # a script in the application with that name. The one application that
 # ztk reaches is the application of the caller, so the script runs at

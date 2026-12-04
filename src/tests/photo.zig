@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const ztcl = @import("ztcl");
 const testing_h = @import("../testing.zig");
 const Harness = testing_h.Harness;
 const Watchdog = testing_h.Watchdog;
@@ -115,4 +116,94 @@ test "photo: a rectangle far past the photo fills only the photo, in a short tim
     try image.putBlock(h.app, ph, .{ .pixels = &px, .width = 1, .height = 1, .pitch = 4, .pixel_size = 4, .offset = .{ 0, 1, 2, 3 } }, -5, -5, std.math.maxInt(i32), std.math.maxInt(i32), false);
     try t.expectEqualStrings("{9 8 7} {9 8 7}", try h.eval("list [p get 0 0] [p get 3 2]"));
     try t.expectEqualStrings("", h.err.items);
+}
+
+test "photo: data and write give the colors, the PPM, and the PNG of wish 8.6 (#968)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\image create photo p -width 3 -height 2
+        \\p put {{#ff0000 #00ff00 #0000ff} {#808080 #ffffff #000000}}
+        \\image create photo g -width 8 -height 1
+        \\g put {{#010203 #7f7f7f #fe0000 #00fe00 #0000fe #123456 #a0b0c0 #ffffff}}
+        \\proc hex {args} { binary encode hex [uplevel 1 $args] }
+    );
+    // A photo of 3 by 1: red with alpha 0, green, and blue with alpha 128.
+    _ = try h.eval("image create photo a -data iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAEklEQVR4nGP4zwAE/4GQ4X8DABpzBH0Cun2NAAAAAElFTkSuQmCC");
+    // Each case: the command, and the result of wish 8.6.18.
+    try expectAll(&h, &.{
+        .{ "p data", "{#ff0000 #00ff00 #0000ff} {#808080 #ffffff #000000}" },
+        .{ "p data -from 1 0", "{#00ff00 #0000ff} {#ffffff #000000}" },
+        .{ "p data -from 1 0 2 2", "{#00ff00} #ffffff" },
+        .{ "p data -from 1", "{#ffffff #000000}" },
+        .{ "p data -from 1 0 2", "{#00ff00} #ffffff" },
+        .{ "p data -from 3 0", "" },
+        .{ "p data -from 2 1 0 0", "{#ff0000 #00ff00}" },
+        .{ "p data -grayscale", "{#585858 #808080 #282828} {#808080 #ffffff #000000}" },
+        .{ "g data -grayscale", "{#020202 #7f7f7f #575757 #7f7f7f #282828 #2e2e2e #adadad #ffffff}" },
+        .{ "g data -grayscale -from 0 0 2 1", "{#020202 #7f7f7f}" },
+        // One column keeps its colors.
+        .{ "p data -grayscale -from 0 0 1 2", "{#ff0000} #808080" },
+        .{ "a data", "{#ff0000 #00ff00 #0000ff}" },
+        .{ "a data -background #0000ff", "{#0000ff #00ff00 #0000ff}" },
+        .{ "a data -background white -grayscale", "{#ffffff #808080 #939393}" },
+        .{ "hex p data -format ppm", "50360a3320320a3235350aff000000ff000000ff808080ffffff000000" },
+        .{ "hex p data -for ppm -grayscale -from 1 0", "50360a3220320a3235350a808080282828ffffff000000" },
+        .{ "hex a data -format {ppm -foo} -background white", "50360a3320310a3235350affffff00ff007f7fff" },
+        .{ "hex p data -format PPM", "50360a3320320a3235350aff000000ff000000ff808080ffffff000000" },
+    });
+    // A PNG keeps the colors and the alpha.
+    _ = try h.eval("image create photo r -data [a data -format png]; image create photo r2 -data [p data -format png -from 1 0]");
+    try t.expectEqualStrings("1 1 1", try h.eval("list [expr {[r data] eq [a data]}] [expr {[r data -background #0000ff] eq [a data -background #0000ff]}] [expr {[r2 data] eq [p data -from 1 0]}]"));
+    try expectErrors(&h, &.{
+        .{ "p data -format bogus", "image string format \"bogus\" is unknown" },
+        .{ "p data -format {bogus -x}", "image string format \"bogus -x\" is unknown" },
+        .{ "p data -bogus", "wrong # args: should be \"p data ?-option value ...?\"" },
+        .{ "p data -bogus 1", "unrecognized option \"-bogus\": must be -background, -format, -from, or -grayscale" },
+        .{ "p data -f png", "unrecognized option \"-f\": must be -background, -format, -from, or -grayscale" },
+        .{ "p data -from", "the \"-from\" option requires one to four integer values" },
+        .{ "p data -from -1 0", "value(s) for the -from option must be non-negative" },
+        .{ "p data -from 0 0 5 5", "coordinates for -from option extend outside image" },
+        .{ "p data -from 4 0", "coordinates for -from option extend outside image" },
+        .{ "p data -from 0 0 2 1 5", "wrong # args: should be \"p data ?-option value ...?\"" },
+        .{ "p data -background", "the \"-background\" option requires a value" },
+        .{ "p data -background nocolor", "unknown color name \"nocolor\"" },
+        .{ "p data -format", "the \"-format\" option requires a value" },
+        .{ "p write", "wrong # args: should be \"p write fileName ?-option value ...?\"" },
+        .{ "p write x -from", "the \"-from\" option requires one to four integer values" },
+        .{ "p write x -format bogus", "image file format \"bogus\" is unknown" },
+    });
+    // write goes through open: with no file capability it fails.
+    try t.expectEqualStrings("1", try h.eval("catch {p write x.ppm}"));
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [512]u8 = undefined;
+    const n = try tmp.dir.realPathFile(t.io, ".", &buf);
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setHost(&h.it);
+    _ = try h.eval(try std.fmt.allocPrint(h.it.alloc(), "set dir {{{s}}}", .{buf[0..n]}));
+    _ = try h.eval(
+        \\proc bytes {path} { set f [open $path rb]; set b [read $f]; close $f; return $b }
+        \\p write $dir/a.out
+        \\p write $dir/b.png -format png -from 1 0
+        \\image create photo back -file $dir/b.png
+    );
+    // With no -format, write gives PPM, whatever the name of the file.
+    try t.expectEqualStrings("1 1 {}", try h.eval("list [expr {[bytes $dir/a.out] eq [p data -format ppm]}] [expr {[back data] eq [p data -from 1 0]}] [p write $dir/c.ppm -from 0 0 2 1]"));
+    try t.expectEqualStrings("1", try h.eval("catch {p write $dir/none/x.png -format png}"));
+}
+
+fn expectAll(h: *Harness, cases: []const [2][]const u8) !void {
+    for (cases) |c| t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+        std.debug.print("command: {s}\n", .{c[0]});
+        return e;
+    };
+}
+
+fn expectErrors(h: *Harness, cases: []const [2][]const u8) !void {
+    for (cases) |c| t.expectEqualStrings(c[1], try h.evalError(c[0])) catch |e| {
+        std.debug.print("command: {s}\n", .{c[0]});
+        return e;
+    };
 }
