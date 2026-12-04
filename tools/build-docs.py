@@ -267,7 +267,7 @@ PAGES = [
 COMMANDS = [
     ("All platforms", ["ztk::has", "ztk::platform", "ztk::limit", "ztk::clock", "ztk::game", "ztk::animate", "ztk::style", "ztk::class", "flex",
                        "ztk::tooltip", "ztk::toast", "ztk::terminal", "ztk::dnd", "tkdnd::drop_target",
-                       "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::inject", "ztk::wasm::run",
+                       "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::photo", "ztk::inject", "ztk::wasm::run",
                        "ztk::wasm::widget", "ztk::wasm::item", "ztk::wasm::view"]),
     ("Desktop", ["ztk::tray", "ztk::taskbar", "ztk::recent", "ztk::hotkey"]),
     ("Windows", ["ztk::win::backdrop", "ztk::win::fileassoc", "ztk::win::jumplist", "ztk::win::thumbbar"]),

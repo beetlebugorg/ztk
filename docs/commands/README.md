@@ -22,6 +22,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`tkdnd::drop_target`](tkdnd/drop_target.md): makes a widget a target for drops of files and text, with the names of the `tkdnd` package of Tk.
 - [`ztk::debug`](debug.md): gives the source of an option, the geometry chain of a widget, a trace of events and changes, and visual diffs of a window.
 - [`ztk::tree`](tree.md): gives the widgets under a widget, with the class, the place, the size, and the map state of each.
+- [`ztk::photo`](photo.md): resizes, crops, turns, and mirrors a photo, and reads the EXIF orientation of an image file.
 - [`ztk::snapshot`](snapshot.md): renders a widget to a PNG image with the CPU renderer and gives the image as base64 text.
 - [`ztk::inject`](inject.md): sends one input event to the window of a toplevel, through the same path as an event of the backend.
 - [`ztk::wasm::run`](wasm/run.md): runs a WebAssembly module that uses the interface `tk` as a ztk app.
