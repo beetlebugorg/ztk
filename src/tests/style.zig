@@ -245,6 +245,23 @@ test "style: load needs a style folder and stays inside it" {
     try expectBg(&h2, ".f", "#0a0b0c");
 }
 
+test "style: load accepts a path under the style folder (ztk#1023)" {
+    var h: Harness = undefined;
+    const root = build_options.repo_root ++ "/tests/fixtures";
+    try h.initWith(root);
+    defer h.deinit();
+    // The path of [file join [file dirname [info script]] x.css].
+    _ = try h.eval("ztk::style load " ++ root ++ "/x.css; frame .f");
+    try expectBg(&h, ".f", "#0a0b0c");
+    try t.expectEqualStrings("file \"" ++ root ++ "/../x.css\" is outside the style folder", try h.evalError("ztk::style load " ++ root ++ "/../x.css"));
+    // A bundled app, on the desktop and on the web, has its files here.
+    try t.expectEqualStrings("a.css", style_mod.loadName("web", "//zipfs:/app/a.css"));
+    try t.expectEqualStrings("css/a.css", style_mod.loadName("//zipfs:/app", "//zipfs:/app/css/a.css"));
+    try t.expectEqualStrings("css/a.css", style_mod.loadName("app", "app/css/a.css"));
+    try t.expectEqualStrings("/etc/a.css", style_mod.loadName("app", "/etc/a.css"));
+    try t.expectEqualStrings("application/a.css", style_mod.loadName("app", "application/a.css"));
+}
+
 test "style: a hover computes one style" {
     var h: Harness = undefined;
     try h.init();
