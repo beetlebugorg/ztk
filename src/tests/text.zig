@@ -434,7 +434,7 @@ pub const Setup = struct {
     }
 };
 
-pub const text_names = [_][]const u8{ "text-sizes", "text-bold", "text-color", "text-scale2", "text-clip", "text-large" };
+pub const text_names = [_][]const u8{ "text-sizes", "text-bold", "text-color", "text-scale2", "text-clip", "text-large", "text-weights" };
 
 /// Builds one of the golden text scenes into `s`. The Vulkan tests use it too.
 pub fn buildText(s: *Setup, which: usize) !void {
@@ -475,10 +475,22 @@ pub fn buildText(s: *Setup, which: usize) !void {
             try s.line(&b, .{ .size = 24 }, 1, "Clipped text", 10, 50, col(0, 255));
             b.popClip();
         },
-        else => {
+        5 => {
             s.scene.reset(400, 130);
             var b = scene_mod.Builder.init(t.allocator, &s.scene, 1);
             try s.line(&b, .{ .size = 96 }, 1, "aegR&@", 4, 96, col(0, 255));
+        },
+        else => {
+            // Each weight of the variable font of Inter, from 100 to 900.
+            s.scene.reset(240, 210);
+            var b = scene_mod.Builder.init(t.allocator, &s.scene, 1);
+            var y: i32 = 20;
+            for ([_]u16{ 100, 200, 300, 400, 500, 600, 700, 800, 900 }) |w| {
+                var buf: [32]u8 = undefined;
+                const text = try std.fmt.bufPrint(&buf, "{d} Handgloves AVA", .{w});
+                try s.line(&b, .{ .size = 16, .weight = w }, 1, text, 8, y, col(0, 255));
+                y += 22;
+            }
         },
     }
 }
@@ -493,6 +505,10 @@ fn goldenText(which: usize) !void {
 
 test "text: golden text-sizes" {
     try goldenText(0);
+}
+
+test "text: golden text-weights" {
+    try goldenText(6);
 }
 
 test "text: golden text-bold" {
