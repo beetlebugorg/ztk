@@ -850,3 +850,59 @@ test "canvas: ztk::animate fades a fill to #rrggbbaa" {
     _ = try h.eval("ztk::clock set [expr {$t0 + 300}]; update; update");
     try t.expectEqualStrings("#ff000000", try h.eval(".c itemcget 1 -fill"));
 }
+
+test "canvas: -angle turns a text item around its anchor, for its box, its hit test, its index, and its pixels (#853)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 300 -highlightthickness 0 -borderwidth 0
+        \\pack .c
+        \\set id [.c create text 150 150 -text Hello -anchor w -fill red]
+        \\update
+        \\lassign [.c bbox $id] x1 y1 x2 y2
+        \\set w0 [expr {$x2 - $x1}]
+        \\set h0 [expr {$y2 - $y1}]
+        \\.c itemconfigure $id -angle 90
+        \\update
+        \\lassign [.c bbox $id] a1 b1 a2 b2
+    );
+    // At 90 degrees anticlockwise the text goes up from the anchor: the
+    // box has the height of the level width, and ends at the anchor.
+    try t.expectEqualStrings("1 1 1 1", try h.eval(
+        \\list [expr {abs(($a2 - $a1) - $h0) <= 2}] [expr {abs(($b2 - $b1) - $w0) <= 2}] [expr {abs($b2 - 150) <= 2}] [expr {$a1 < 150 && $a2 > 150}]
+    ));
+    // The hit test follows the turn: the place of the level text is empty.
+    try t.expectEqualStrings("1 1", try h.eval(
+        \\list [expr {$id in [.c find overlapping 150 [expr {150 - $w0 / 2}] 151 [expr {151 - $w0 / 2}]]}] [expr {$id ni [.c find overlapping [expr {150 + $w0 / 2}] 150 [expr {151 + $w0 / 2}] 151]}]
+    ));
+    // `@x,y` reads the point in the frame of the text.
+    try t.expectEqualStrings("0 5", try h.eval(
+        \\list [.c index $id @150,151] [.c index $id @150,[expr {int(150 - $w0 - 2)}]]
+    ));
+    // The red pixels are in the box, and the text is taller than wide.
+    var x0: f32 = 1e9;
+    var x1: f32 = -1e9;
+    var y0: f32 = 1e9;
+    var y1: f32 = -1e9;
+    var n: usize = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (!(q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] > 0)) continue;
+        n += 1;
+        x0 = @min(x0, q.rect[0]);
+        y0 = @min(y0, q.rect[1]);
+        x1 = @max(x1, q.rect[0] + q.rect[2]);
+        y1 = @max(y1, q.rect[1] + q.rect[3]);
+    }
+    try t.expect(n > 20);
+    try t.expect(y1 - y0 > 2 * (x1 - x0));
+    try t.expect(y1 <= 151 and y0 >= 150 - try std.fmt.parseFloat(f32, try h.eval("set w0")) - 2);
+    try t.expect(x0 >= try std.fmt.parseFloat(f32, try h.eval("set a1")) - 1 and x1 <= try std.fmt.parseFloat(f32, try h.eval("set a2")) + 1);
+    // Back to 0, the glyph quads of the atlas draw it again.
+    _ = try h.eval(".c itemconfigure $id -angle 0; update");
+    var glyphs: usize = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @backingInt(@import("../scene.zig").Kind.glyph) and q.fill[0] == 1 and q.fill[1] == 0) glyphs += 1;
+    }
+    try t.expectEqual(@as(usize, 5), glyphs);
+}

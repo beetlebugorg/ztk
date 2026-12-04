@@ -20,7 +20,6 @@ command canvas {
     }
     returns {PATHNAME.}
     difference {`postscript` gives the error `postscript is not supported in this stage`.}
-    difference {The stipple options of the items and `-offset` are stored with no effect. The `-angle` of a text item is stored, and the text renders level.}
     difference {Items that keep the default black of Tk render with the text color of the theme, so they stay visible in the dark scheme. `itemcget` still gives `#000000`.}
     difference {A `create` that fails uses no ID. In Tk 8.6.16 the next item gets a higher ID.}
     difference {`find enclosed` leaves out an item that touches the edge of the area. For example, `find enclosed 0 0 55 35` does not find the polygon `0 0 10 0 5 10`, and Tk 8.6.16 finds it.}
@@ -610,7 +609,7 @@ command canvas {
             - `rectangle` and `oval`: two corners. `-fill`, `-outline`, `-width`, and `-dash`.
             - `polygon`: three or more points. `-fill`, `-outline`, `-width`, `-joinstyle`, `-smooth`, and `-splinesteps`.
             - `arc`: two corners of the oval of the arc. `-start` and `-extent` in degrees, `-style` (`pieslice`, `chord`, or `arc`), and the options of an oval.
-            - `text`: one point. `-text`, `-font`, `-fill`, `-anchor`, `-justify`, `-width` for the wrap length, `-underline`, and `-angle`.
+            - `text`: one point. `-text`, `-font`, `-fill`, `-anchor`, `-justify`, `-width` for the wrap length, `-underline`, and `-angle`, the degrees that the text turns anticlockwise around its anchor; the box, `find`, `closest`, and `index @x,y` follow the turn.
             - `image`: one point. `-image` and `-anchor`.
             - `bitmap`: one point. `-bitmap`, `-foreground`, `-background`, and `-anchor`.
             - `window`: one point. `-window` for a child widget of the canvas, `-width`, `-height`, and `-anchor`.

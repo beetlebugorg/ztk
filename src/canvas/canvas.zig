@@ -39,6 +39,8 @@ const scroll = @import("../scroll.zig");
 const gesture = @import("../gesture.zig");
 const easing = @import("../base/easing.zig");
 const shape = @import("../text/shape.zig");
+const atlas_mod = @import("../text/atlas.zig");
+const raster = @import("../text/raster.zig");
 const font_mod = @import("../text/font.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
@@ -920,6 +922,14 @@ fn itemDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
             }
             return @max(best - (if (a.outline != null) wd / 2 else 0), 0);
         },
+        .text => if (a.angle != 0) {
+            _ = itemBox(w, item) orelse return std.math.inf(f64);
+            const q = textFrame(item, x, y);
+            return items.boxDist(item.extent, q[0], q[1]);
+        } else {
+            const b = itemBox(w, item) orelse return std.math.inf(f64);
+            return items.boxDist(.{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, x, y);
+        },
         else => {
             const b = itemBox(w, item) orelse return std.math.inf(f64);
             return items.boxDist(.{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, x, y);
@@ -1040,10 +1050,42 @@ fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         else => {},
     }
     item.extent = extra;
-    item.box = items.bbox(item.type, &item.attr, c, shownWidth(w, item), extra);
+    // A text at an angle: the box holds the four turned corners.
+    const outer = if (item.type == .text and item.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.attr.angle) else extra;
+    item.box = items.bbox(item.type, &item.attr, c, shownWidth(w, item), outer);
     // The extent of an image or a window can change with no change of the item.
     item.box_ok = item.type != .image and item.type != .window;
     return item.box;
+}
+
+/// Turns the point (x, y) by `deg` degrees anticlockwise on the screen
+/// around (px, py), as Tk turns a text item around its anchor. A negative
+/// `deg` turns it back.
+fn turn(x: f64, y: f64, px: f64, py: f64, deg: f64) [2]f64 {
+    const r = std.math.degreesToRadians(deg);
+    const cs = @cos(r);
+    const sn = @sin(r);
+    const dx = x - px;
+    const dy = y - py;
+    return .{ px + dx * cs + dy * sn, py - dx * sn + dy * cs };
+}
+
+/// The bounds of the box `e` (x1, y1, x2, y2) turned around (px, py).
+fn turnedBounds(e: [4]f64, px: f64, py: f64, deg: f64) [4]f64 {
+    var out: [4]f64 = .{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
+    for ([_][2]f64{ .{ e[0], e[1] }, .{ e[2], e[1] }, .{ e[2], e[3] }, .{ e[0], e[3] } }) |k| {
+        const q = turn(k[0], k[1], px, py, deg);
+        out = .{ @min(out[0], q[0]), @min(out[1], q[1]), @max(out[2], q[0]), @max(out[3], q[1]) };
+    }
+    return out;
+}
+
+/// A point of the canvas in the frame of a text item at an angle: the
+/// point turned back around the anchor.
+fn textFrame(item: *const ItemT, x: f64, y: f64) [2]f64 {
+    const c = item.coords.items;
+    if (item.attr.angle == 0 or c.len < 2) return .{ x, y };
+    return turn(x, y, c[0], c[1], -item.attr.angle);
 }
 
 fn touch(w: *Widget, item: *ItemT) void {
@@ -1537,7 +1579,10 @@ fn nearestPoint(item: *const ItemT, t: []const u8) ?usize {
 }
 
 /// The character of a text item nearest to a canvas point.
-fn charAt(w: *Widget, item: *ItemT, x: f64, y: f64) usize {
+fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
+    const q = textFrame(item, x_in, y_in);
+    const x = q[0];
+    const y = q[1];
     const tc = textLayout(w, item, 1) catch return 0;
     _ = itemBox(w, item);
     const e = item.extent;
@@ -1987,6 +2032,26 @@ const Xf = struct {
         return @floatCast((v + t.oy) * t.s);
     }
 };
+
+/// The coverage of a glyph image at a point of its pixel centers, with
+/// the four nearest pixels weighed (0 outside).
+fn sample(bm: raster.Bitmap, x: f64, y: f64) u8 {
+    if (!(x > -1 and y > -1 and x < @as(f64, @floatFromInt(bm.width)) and y < @as(f64, @floatFromInt(bm.height)))) return 0;
+    const fx = @floor(x);
+    const fy = @floor(y);
+    const tx = x - fx;
+    const ty = y - fy;
+    const ix: i64 = @intFromFloat(fx);
+    const iy: i64 = @intFromFloat(fy);
+    const at = struct {
+        fn f(b: raster.Bitmap, i: i64, j: i64) f64 {
+            if (i < 0 or j < 0 or i >= b.width or j >= b.height) return 0;
+            return @floatFromInt(b.pixels[@as(usize, @intCast(j)) * b.width + @as(usize, @intCast(i))]);
+        }
+    }.f;
+    const v = (at(bm, ix, iy) * (1 - tx) + at(bm, ix + 1, iy) * tx) * (1 - ty) + (at(bm, ix, iy + 1) * (1 - tx) + at(bm, ix + 1, iy + 1) * tx) * ty;
+    return @intFromFloat(std.math.clamp(@round(v), 0, 255));
+}
 
 fn colorF(c: geom.Color) [4]f32 {
     return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
@@ -2574,11 +2639,152 @@ const Painter = struct {
         }
     }
 
+    /// A text item at an angle (`-angle`). The glyph quads of the atlas
+    /// cannot turn, so each glyph image is read back under the turn: each
+    /// device pixel of the turned box of the glyph samples the level image,
+    /// and the pixels of one coverage in a row make one quad. The selection,
+    /// the underline, and the insert cursor are turned boxes.
+    fn turnedText(p: *Painter, it: *ItemT, col: Colors) !void {
+        const w = p.w;
+        const app = w.app;
+        const scale: f32 = @floatCast(p.xf.s);
+        const tc = try textLayout(w, it, scale);
+        _ = itemBox(w, it);
+        const e = it.extent;
+        const color = col.fill orelse return;
+        const d = dataOf(w);
+        const t = Turn.of(p, it);
+        const lh: f64 = @floatFromInt(tc.line_h);
+        const mask = if (col.fill_mask) |m| p.deviceMask(m) else null;
+        for (tc.runs, 0..) |*run, li| {
+            const lx = e[0] + lineShift(it, tc, li);
+            const top = e[1] + lh * @as(f64, @floatFromInt(li));
+            const base = top + @as(f64, @floatFromInt(tc.ascent));
+            const line = tc.lines[li];
+            const start = tc.starts[li];
+            if (d.sel_item == it) {
+                const a0 = byteOf(it.attr.text, d.sel_first);
+                const a1 = byteOf(it.attr.text, d.sel_last);
+                const s0 = std.math.clamp(@as(isize, @intCast(a0)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
+                const s1 = std.math.clamp(@as(isize, @intCast(a1)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
+                if (s1 > s0) {
+                    const x0 = @as(f64, @floatFromInt(run.caretX(line, @intCast(s0)))) / scale;
+                    const x1 = @as(f64, @floatFromInt(run.caretX(line, @intCast(s1)))) / scale;
+                    const sb = options.get(w, "-selectbackground");
+                    const sel_bg = if (sb.set and sb.value == .color) sb.value.color else app.styles.compute(w, "selection", &w.style, app.env).background;
+                    try p.turnedBox(t, lx + x0, top, x1 - x0, lh, sel_bg, null);
+                }
+            }
+            const ox: f64 = p.xf.x(lx);
+            const oy: f64 = p.xf.y(base);
+            for (run.glyphs) |g| {
+                var font = run.font;
+                var k = g.face;
+                while (k > 0) : (k -= 1) font = font.fallback orelse break;
+                const gx = ox + g.x;
+                const whole = @floor(gx);
+                const bm = atlas_mod.Atlas.glyphBitmap(p.gpa, font, g.id, @floatCast(gx - whole)) catch continue;
+                defer bm.deinit(p.gpa);
+                if (bm.width == 0 or bm.height == 0) continue;
+                // The level image: its top-left device point and its size.
+                const ix = whole + @as(f64, @floatFromInt(bm.left));
+                const iy = @round(oy) + g.y + @as(f64, @floatFromInt(bm.top));
+                try p.turnedImage(t, bm, ix, iy, color, mask);
+            }
+            if (it.attr.underline >= 0) {
+                const ub = byteOf(it.attr.text, @intCast(it.attr.underline));
+                if (ub >= start and ub < start + line.len) {
+                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start))) / scale;
+                    const nb = byteOf(it.attr.text, @as(usize, @intCast(it.attr.underline)) + 1);
+                    const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len)))) / scale;
+                    try p.turnedBox(t, lx + x0, base + 1, @max(x1 - x0, 1), @max(1, 1 / p.xf.s), color, col.fill_mask);
+                }
+            }
+            if (d.focus_item == it and w.state.focus) {
+                const ib = byteOf(it.attr.text, it.insert);
+                if (ib >= start and ib <= start + line.len) {
+                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start))) / scale;
+                    const iw: f64 = @floatFromInt(@max(optInt(w, "-insertwidth"), 1));
+                    const ib_c = options.get(w, "-insertbackground");
+                    const icol = if (ib_c.set and ib_c.value == .color) ib_c.value.color else p.fg;
+                    try p.turnedBox(t, lx + x0 - iw / 2, top, iw, lh, icol, null);
+                }
+            }
+        }
+    }
+
+    /// A box of the level text, in canvas points, turned.
+    fn turnedBox(p: *Painter, t: Turn, x: f64, y: f64, wd: f64, ht: f64, c: geom.Color, mask: ?path.Mask) !void {
+        const x0: f64 = p.xf.x(x);
+        const y0: f64 = p.xf.y(y);
+        const x1 = x0 + wd * p.xf.s;
+        const y1 = y0 + ht * p.xf.s;
+        var sh: path.Shape = .{};
+        defer sh.deinit(p.gpa);
+        try sh.contour(p.gpa, &.{ t.to(x0, y0), t.to(x1, y0), t.to(x1, y1), t.to(x0, y1) });
+        try p.fillShape(&sh, c, mask);
+    }
+
+    /// The coverage image `bm` at the device point (ix, iy) of the level
+    /// text, turned: each device pixel of the turned box samples the image
+    /// at its center (bilinear), and a run of pixels of one coverage in a
+    /// row is one quad.
+    fn turnedImage(p: *Painter, t: Turn, bm: raster.Bitmap, ix: f64, iy: f64, c: geom.Color, mask: ?path.Mask) !void {
+        const bw: f64 = @floatFromInt(bm.width);
+        const bh: f64 = @floatFromInt(bm.height);
+        var x0: f64 = std.math.inf(f64);
+        var y0: f64 = std.math.inf(f64);
+        var x1: f64 = -std.math.inf(f64);
+        var y1: f64 = -std.math.inf(f64);
+        for ([_][2]f64{ .{ ix, iy }, .{ ix + bw, iy }, .{ ix + bw, iy + bh }, .{ ix, iy + bh } }) |k| {
+            const q = t.to(k[0], k[1]);
+            x0 = @min(x0, q.x);
+            y0 = @min(y0, q.y);
+            x1 = @max(x1, q.x);
+            y1 = @max(y1, q.y);
+        }
+        const clip = p.xf.clip;
+        const cx0 = @max(@floor(x0), clip[0]);
+        const cy0 = @max(@floor(y0), clip[1]);
+        const cx1 = @min(@ceil(x1), clip[0] + clip[2]);
+        const cy1 = @min(@ceil(y1), clip[1] + clip[3]);
+        if (!(cx1 > cx0 and cy1 > cy0)) return;
+        const base = colorF(c);
+        var py = cy0;
+        while (py < cy1) : (py += 1) {
+            var run_x: f64 = cx0;
+            var run_a: u8 = 0;
+            var px = cx0;
+            while (px <= cx1) : (px += 1) {
+                var a: u8 = 0;
+                if (px < cx1) {
+                    const q = t.back(px + 0.5, py + 0.5);
+                    a = sample(bm, q[0] - ix - 0.5, q[1] - iy - 0.5);
+                    // 32 steps of coverage, so a run can be long.
+                    a = a & 0xf8;
+                    if (mask) |m| if (!m.on(@intFromFloat(px), @intFromFloat(py))) {
+                        a = 0;
+                    };
+                }
+                if (a != run_a or px >= cx1) {
+                    if (run_a != 0 and px > run_x) {
+                        var f = base;
+                        f[3] *= @as(f32, @floatFromInt(run_a)) / 248;
+                        try p.add(quad(.{ @floatCast(run_x), @floatCast(py), @floatCast(px - run_x), 1 }, clip, f));
+                    }
+                    run_x = px;
+                    run_a = a;
+                }
+            }
+        }
+    }
+
     fn text(p: *Painter, it: *ItemT, col: Colors) !void {
         const w = p.w;
         const app = w.app;
         const c = it.coords.items;
         if (c.len < 2) return;
+        if (it.attr.angle != 0) return p.turnedText(it, col);
         const scale: f32 = @floatCast(p.xf.s);
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
@@ -2645,6 +2851,38 @@ const Painter = struct {
         }
     }
 };
+
+// ---- Text at an angle ----
+
+/// The state of a text item at an angle while it paints: the anchor in
+/// device pixels and the turn.
+const Turn = struct {
+    px: f64,
+    py: f64,
+    cs: f64,
+    sn: f64,
+
+    fn of(p: *const Painter, it: *const ItemT) Turn {
+        const c = it.coords.items;
+        const r = std.math.degreesToRadians(it.attr.angle);
+        return .{ .px = p.xf.x(c[0]), .py = p.xf.y(c[1]), .cs = @cos(r), .sn = @sin(r) };
+    }
+
+    /// A device point of the level text, turned.
+    fn to(t: Turn, x: f64, y: f64) path.Pt {
+        const dx = x - t.px;
+        const dy = y - t.py;
+        return .{ .x = @floatCast(t.px + dx * t.cs + dy * t.sn), .y = @floatCast(t.py - dx * t.sn + dy * t.cs) };
+    }
+
+    /// A device point of the screen, turned back to the level text.
+    fn back(t: Turn, x: f64, y: f64) [2]f64 {
+        const dx = x - t.px;
+        const dy = y - t.py;
+        return .{ t.px + dx * t.cs - dy * t.sn, t.py + dx * t.sn + dy * t.cs };
+    }
+};
+
 
 fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;

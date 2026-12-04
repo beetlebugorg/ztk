@@ -86,17 +86,22 @@ pub const Atlas = struct {
         return a.images.pixels;
     }
 
+    /// The coverage image of a glyph in device pixels, with no place in
+    /// the atlas: `sub_x` is the x offset of the origin, 0 to 1. A font of
+    /// the system gets its images from the system.
+    pub fn glyphBitmap(gpa: std.mem.Allocator, font: *Font, glyph: u16, sub_x: f32) !raster.Bitmap {
+        if (font.system) |s| return s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x);
+        const o = try font.face.outline(gpa, glyph);
+        defer o.deinit(gpa);
+        return raster.rasterize(gpa, o, font.unitScale(), sub_x);
+    }
+
     /// The image of a glyph. `sub` is the quarter-pixel x offset, 0..3.
     pub fn get(a: *Atlas, font: *Font, glyph: u16, sub: u2) !AtlasGlyph {
         const key: Key = .{ .font = font, .glyph = glyph, .sub = sub };
         if (a.map.get(key)) |g| return g;
         const sub_x = @as(f32, @floatFromInt(sub)) * 0.25;
-        // A font of the system gets its images from the system.
-        const bm = if (font.system) |s| try s.raster(a.gpa, font.sys_face, glyph, font.size * font.scale, sub_x) else blk: {
-            const o = try font.face.outline(a.gpa, glyph);
-            defer o.deinit(a.gpa);
-            break :blk try raster.rasterize(a.gpa, o, font.unitScale(), sub_x);
-        };
+        const bm = try glyphBitmap(a.gpa, font, glyph, sub_x);
         defer bm.deinit(a.gpa);
         var entry: AtlasGlyph = .{ .uv = .{ 0, 0, 0, 0 }, .left = @floatFromInt(bm.left), .top = @floatFromInt(bm.top), .w = 0, .h = 0 };
         if (bm.width > 0 and bm.height > 0) {

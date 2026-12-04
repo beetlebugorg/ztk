@@ -30,7 +30,6 @@ Each platform has a native backend of its own, with no toolkit library between z
 |---|---|---|
 | Text peers (`text peer create`) | `peer names` gives an empty list, and `peer create` gives an error. | [#249](https://github.com/beetlebugorg/ztk/issues/249) |
 | `canvas postscript` | Gives an error. | [#181](https://github.com/beetlebugorg/ztk/issues/181) |
-| Rotated canvas text (`-angle`) | The option is stored, and the text renders level. | |
 | Tk in a child interpreter (`load {} Tk child`) | Not in ztk. One app has one Tk. | |
 | `selection` with other apps | The selection works inside the app only. The clipboard is the clipboard of the system on Windows, macOS, Wayland, and X11, and local to the app on the web. | |
 | `tk busy` | Keeps the busy mark of a window and does not block its input. | |
