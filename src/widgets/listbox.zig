@@ -746,9 +746,13 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
         const i = try getIndex(w, it, argv[2], false);
         v.moveTo(w, @as(f64, @floatFromInt(@max(i, 0))) * st.unit, scroll.step_us);
     } else if (argv.len > 2 and y) {
-        // A whole step and `moveto` put a row at the top.
+        // A whole step and `moveto` put a row at the top. A scroll in
+        // pixels (a trackpad, #830) moves by its pixels, as a fraction of
+        // a unit does.
         const op = try it.str(argv[2]);
         const whole = if (std.mem.eql(u8, op, "scroll")) blk: {
+            const what = if (argv.len > 4) try it.str(argv[4]) else "";
+            if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) break :blk false;
             const f = std.fmt.parseFloat(f64, std.mem.trim(u8, try it.str(argv[3]), " ")) catch 0;
             break :blk f == @trunc(f);
         } else true;

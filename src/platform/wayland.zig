@@ -360,6 +360,8 @@ pub const Wayland = struct {
     /// The compositor lists XBGR8888 in wl_shm.
     shm_xbgr: bool = false,
     px: f32 = 0,
+    /// The source of the axis events of the current frame (wl_pointer 5).
+    axis_source: u32 = 0,
     py: f32 = 0,
     buttons: u8 = 0,
     mods: Mods = .{},
@@ -1352,8 +1354,11 @@ pub const Wayland = struct {
             4 => {
                 _ = a.uint();
                 const axis = a.uint();
-                // A wheel step is 10 pixels on the axis. The event counts steps.
-                const v = a.fixed() / 10;
+                // The value is in surface pixels. A finger on a touchpad or
+                // a continuous source scrolls by those pixels (#830); a
+                // wheel step is 10 pixels, and the event counts steps.
+                const pixels = w.axis_source == 1 or w.axis_source == 2;
+                const v = if (pixels) a.fixed() else a.fixed() / 10;
                 if (w.pointerWindow()) |win| w.push(.{ .scroll = .{
                     .window = win,
                     .dx = if (axis == 1) v else 0,
@@ -1362,8 +1367,15 @@ pub const Wayland = struct {
                     .y = w.py,
                     .mods = w.currentMods(),
                     .time_ms = timeMs(),
+                    .pixels = pixels,
                 } });
             },
+            // frame: the end of a group of events, so the next group
+            // has its own source.
+            5 => w.axis_source = 0,
+            // axis_source of wl_seat 5: wheel 0, finger 1, continuous 2,
+            // wheel tilt 3. It comes before the axis events of its frame.
+            6 => w.axis_source = a.uint(),
             else => {},
         }
     }

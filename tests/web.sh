@@ -122,6 +122,25 @@ ok = len(c) == 4 and float(c[0]) > 0.3 and c[0:2] == c[2:4]
 print(("ok" if ok else "FAIL") + ": a DOM wheel event scrolls the entry and its scrollbar (%r)" % r.get("check"))
 sys.exit(0 if ok else 1)
 PY
+# A trackpad in the browser (#830): a DOM wheel event of 37 pixels over the
+# list of the gallery scrolls it by 37 pixels, the same view as the native
+# build gives for the same pixels with ztk::inject pan.
+lb=.cols.left.lists.body.l
+{ cat "$root/examples/gallery.tcl"; printf '\nwm geometry . 860x680\nupdate\nset l %s\nset x [expr {[winfo rootx $l] + 10}]\nset y [expr {[winfo rooty $l] + 5}]\nztk::inject . pan $x $y 0 37\nupdate\nputs "$x,$y [$l yview]"\nexit\n' "$lb"; } > "$work/lwhere.tcl"
+lout="$(cd "$work" && "$root/zig-out/bin/ztk" --headless lwhere.tcl 2>/dev/null)"
+lwhere="${lout%% *}"
+native="${lout#* }"
+out="$(page "example=gallery&light&size=860x680&wheel=$lwhere,0,37&test=$lb%20yview")"
+echo "$out" > "$work/pan.json"
+python3 -I - "$work/pan.json" "$native" <<'PY' || fail=1
+import json, sys
+r = json.load(open(sys.argv[1]))
+web = r.get("check", "").split()
+native = sys.argv[2].split()
+ok = len(web) == 2 and web == native and float(web[0]) > 0
+print(("ok" if ok else "FAIL") + ": a DOM wheel event of 37 pixels scrolls the listbox as the native pan does (web %r, native %r)" % (web, native))
+sys.exit(0 if ok else 1)
+PY
 # The spinbox of the gallery: a DOM click on its up button steps the value.
 # The page gives the window its requested size, so the place is from that size.
 { cat "$root/examples/gallery.tcl"; printf '\nupdate\nset s .cols.right.input.body.n\nputs "[expr {[winfo rootx $s] + [winfo width $s] - 8}],[expr {[winfo rooty $s] + 5}]"\nexit\n'; } > "$work/swhere.tcl"

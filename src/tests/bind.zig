@@ -505,3 +505,49 @@ test "bind-focus: the keyboard moves between toplevels and each keeps its focus"
     app.handleEvent(.{ .focus = .{ .window = main, .focused = false } });
     try t.expectEqualStrings(".t.e", try h.eval("focus"));
 }
+
+test "bind: the deltas of a trackpad fling move the content by their sum (#830)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -scrollregion {0 0 200 5000} -yscrollincrement 0
+        \\pack .c
+        \\listbox .l -height 5
+        \\for {set i 0} {$i < 400} {incr i} {.l insert end "line $i"}
+        \\pack .l
+        \\update
+        \\set ::rh [expr {[lindex [.l bbox 1] 1] - [lindex [.l bbox 0] 1]}]
+    );
+    // The shape of a fling on a trackpad: the deltas of the fingers, then
+    // the momentum that the system adds, each smaller than the one before,
+    // with fractions of a pixel. Down is positive, as a platform gives it.
+    _ = try h.eval(
+        \\set ::fling {}
+        \\set d 3.25
+        \\foreach k {1 2 4 6 9 12 14 15 14 12} { lappend ::fling [expr {$d * $k}] }
+        \\set d 44.5
+        \\while {$d > 0.3} { lappend ::fling $d; set d [expr {$d * 0.86}] }
+        \\set ::sum 0
+        \\foreach v $::fling { set ::sum [expr {$::sum + $v}] }
+        \\proc replay {w} {
+        \\    set x [expr {[winfo x $w] + 10}]; set y [expr {[winfo y $w] + 10}]
+        \\    foreach v $::fling { ztk::inject . pan $x $y 0 $v }
+        \\    update
+        \\}
+    );
+    // The canvas moves by the pixels: the fractions add up, so the view
+    // ends at the whole part of the sum.
+    _ = try h.eval("replay .c");
+    try t.expectEqualStrings("1", try h.eval("expr {[.c canvasy 0] == int($::sum)}"));
+    // The listbox moves by the same pixels: the first row in view is the
+    // row at the sum.
+    _ = try h.eval("replay .l");
+    try t.expectEqualStrings("1", try h.eval("expr {[.l nearest 0] == int($::sum) / $::rh}"));
+    try t.expectEqualStrings("1", try h.eval("expr {abs([lindex [.l yview] 0] * [.l size] * $::rh - int($::sum)) <= 1}"));
+    // Each delta in the opposite sense brings both back to the start. The
+    // fraction of a pixel that waits is one for all the widgets, so the
+    // canvas can stop one pixel short.
+    _ = try h.eval("set ::fling [lmap v $::fling {expr {-$v}}]; replay .c; replay .l");
+    try t.expectEqualStrings("1 0", try h.eval("list [expr {[.c canvasy 0] <= 1}] [.l nearest 0]"));
+}

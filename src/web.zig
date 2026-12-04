@@ -419,6 +419,12 @@ export fn ztk_wheel(dx: f32, dy: f32) void {
     head.pointerScroll(app.window.?, dx, dy);
 }
 
+/// A scroll in CSS pixels (a wheel event with deltaMode 0), with down and
+/// right positive: the pixels of ztk, as a trackpad gives them (#830).
+export fn ztk_pan(dx: f32, dy: f32) void {
+    head.pointerPan(app.window.?, dx, dy);
+}
+
 export fn ztk_leave() void {
     head.pointerLeave(app.window.?);
 }
