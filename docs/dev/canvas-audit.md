@@ -54,7 +54,7 @@ have no probe.
 | `lower`, `raise` | yes | probe `commands` |
 | `move`, `moveto` | yes | probe `commands` |
 | `postscript` | no: an error | none |
-| `rotate` **9** | no | none |
+| `rotate` **9** | yes: from the manual page of Tk 9.1 and the results of its tests canvas-21 and canvas-22; no run of wish 9.1 yet | unit |
 | `scale` | yes | probe `commands` |
 | `scan` | yes | unit |
 | `select` (adjust, clear, from, item, to) | yes | probe `commands` |
@@ -98,7 +98,7 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 ## Next
 
 1. A build of Tk 9.1 as a second oracle, for the parts marked **9**.
-2. `rotate` and `image` (Tk 9).
+2. `image` (Tk 9).
 3. `postscript`.
 
 ## The reference
