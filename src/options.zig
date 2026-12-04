@@ -530,6 +530,10 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         if (k + 1 >= pairs.len) return failCode(it, "TK VALUE_MISSING", null, "value for \"{s}\" missing", .{name});
         if (specs[i].create_only and !creating) {
             if (w.class.ttk) return it.fail("attempt to change read-only option", .{});
+            // frame, labelframe, and toplevel give the code of wish.
+            const c = w.class.command;
+            if (std.mem.eql(u8, c, "frame") or std.mem.eql(u8, c, "labelframe") or std.mem.eql(u8, c, "toplevel"))
+                return it.failCode("TK FRAME CREATE_ONLY", "can't modify {s} option after widget is created", .{specs[i].name});
             return it.fail("can't modify {s} option after widget is created", .{specs[i].name});
         }
         const text = try it.str(pairs[k + 1]);
