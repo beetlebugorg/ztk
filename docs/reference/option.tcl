@@ -2,7 +2,7 @@
 # ztcl (docs/dev/reference-format.md in the ztcl repository).
 
 command option {
-    area widgets
+    area styles
     kind command
     since 1.0.0-beta.1
     synopsis {option SUBCOMMAND ?ARG ...?}

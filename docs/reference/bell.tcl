@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command bell {
-    area widgets
+    area system
     kind command
     since 1.0.0-beta.1
     synopsis {bell ?-displayof WINDOW? ?-nice?}

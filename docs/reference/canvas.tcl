@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command canvas {
-    area widgets
+    area canvas
     kind widget
     since 1.0.0-beta.1
     synopsis {canvas PATHNAME ?OPTION VALUE ...?}

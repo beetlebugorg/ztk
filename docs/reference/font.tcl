@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command font {
-    area widgets
+    area styles
     kind command
     since 1.0.0-beta.1
     synopsis {font SUBCOMMAND ?ARG ...?}
