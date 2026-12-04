@@ -18,8 +18,7 @@ command labelframe {
     difference {`-labelwidget` accepts the name of a widget that does not exist. Tk 8.6.16 gives the error `bad window path name`.}
     difference {`winfo manager` of the widget of `-labelwidget` gives an empty string. Tk 8.6.16 gives `labelframe`.}
     difference {An empty `-background` gives the error `unknown color name ""`. In Tk 8.6.16 an empty value is valid.}
-    difference {The error of a change of `-class`, `-colormap`, `-container`, or `-visual` after the creation has the `-errorcode` `NONE`. Tk 8.6.16 gives `TK FRAME CREATE_ONLY`.}
-    difference {`-colormap`, `-container`, `-visual`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-highlightthickness` has no effect on the size.}
+    difference {`-container`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-colormap` and `-visual` are checked as in Tk and have no effect: ztk draws in true color only, so a visual class such as `pseudocolor` gives `couldn't find an appropriate visual`, and a colormap of a window is not checked against its visual. `-highlightthickness` has no effect on the size.}
     difference {The theme gives the border and the padding, so the size of a labelframe differs from Tk. The default `-borderwidth` is 0, and in Tk 8.6.16 it is 2.}
     see {frame label checkbutton {labelframe configure}}
     example {
@@ -71,7 +70,7 @@ command labelframe {
             labelframe .class -class Panel
             winfo class .class
         } Panel
-        error {labelframe .class2; .class2 configure -class Other} {can't modify -class option after widget is created} {NONE}
+        error {labelframe .class2; .class2 configure -class Other} {can't modify -class option after widget is created} {TK FRAME CREATE_ONLY}
     }
     option -font {
         look {TkDefaultFont TkFixedFont {Helvetica 16 bold}} -with {-text Name -width 120 -height 50}
@@ -203,13 +202,14 @@ command labelframe {
         dbclass Colormap
         summary {The colormap of the labelframe, a feature of X11.}
         description {
-            In Tk on X11, `new` gives the labelframe a colormap of its own. Set it only at the creation of the labelframe. ztk stores the value with no effect.
+            In Tk on X11, `new` gives the labelframe a colormap of its own. Set it only at the creation of the labelframe. ztk checks that a window name exists, and the value has no effect.
         }
         example {
             labelframe .colormap -colormap new
             .colormap cget -colormap
         } new
-        error {labelframe .colormap2; .colormap2 configure -colormap new} {can't modify -colormap option after widget is created} {NONE}
+        error {labelframe .colormap2; .colormap2 configure -colormap new} {can't modify -colormap option after widget is created} {TK FRAME CREATE_ONLY}
+        error {labelframe .colormap3 -colormap nowin} {bad window path name "nowin"} {TK LOOKUP WINDOW nowin}
     }
     option -container {
         value BOOLEAN
@@ -225,7 +225,7 @@ command labelframe {
             labelframe .container -container 0
             .container cget -container
         } 0
-        error {labelframe .container2; .container2 configure -container 1} {can't modify -container option after widget is created} {NONE}
+        error {labelframe .container2; .container2 configure -container 1} {can't modify -container option after widget is created} {TK FRAME CREATE_ONLY}
     }
     option -cursor {
         value CURSOR
@@ -364,13 +364,15 @@ command labelframe {
         dbclass Visual
         summary {The visual of the labelframe, a feature of X11.}
         description {
-            In Tk on X11, the visual sets the color model of the window. Set it only at the creation of the labelframe. ztk stores the value with no effect.
+            In Tk on X11, the visual sets the color model of the window. Set it only at the creation of the labelframe. ztk checks the value as Tk does and draws in true color: a class such as `pseudocolor` or `grayscale` is an error, and `truecolor`, `directcolor`, `best`, `default`, a visual ID, or a window are accepted with no effect.
         }
         example {
             labelframe .visual -visual {}
             .visual cget -visual
         } {}
-        error {labelframe .visual2; .visual2 configure -visual best} {can't modify -visual option after widget is created} {NONE}
+        error {labelframe .visual2; .visual2 configure -visual best} {can't modify -visual option after widget is created} {TK FRAME CREATE_ONLY}
+        error {labelframe .visual3 -visual pseudocolor} {couldn't find an appropriate visual} {TK VISUAL INAPPROPRIATE}
+        error {labelframe .visual4 -visual weird} {unknown or ambiguous visual name "weird": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgrey, truecolor, or default} {TK LOOKUP VISUAL weird}
     }
     option -width {
         look {60 120} -with {-text Name -height 50}

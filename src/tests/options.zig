@@ -141,3 +141,34 @@ test "options: invalid hash colors" {
     try t.expectEqualStrings("invalid color name \"#12\"", try h.evalError(".f configure -bg #12"));
     try t.expectEqualStrings("invalid color name \"#gggggg\"", try h.evalError(".f configure -bg #gggggg"));
 }
+
+test "options: the create-only options of frame, labelframe, and toplevel (#644)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The messages and the error codes of wish 8.6.
+    const cases = [_][3][]const u8{
+        .{ "frame .a; .a configure -class X", "can't modify -class option after widget is created", "TK FRAME CREATE_ONLY" },
+        .{ "labelframe .b; .b configure -visual best", "can't modify -visual option after widget is created", "TK FRAME CREATE_ONLY" },
+        .{ "toplevel .c; .c configure -use 0x1", "can't modify -use option after widget is created", "TK FRAME CREATE_ONLY" },
+        .{ "frame .d -colormap nowin", "bad window path name \"nowin\"", "TK LOOKUP WINDOW nowin" },
+        .{ "frame .e -visual weird", "unknown or ambiguous visual name \"weird\": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgrey, truecolor, or default", "TK LOOKUP VISUAL weird" },
+        .{ "frame .f -visual d", "unknown or ambiguous visual name \"d\": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgrey, truecolor, or default", "TK LOOKUP VISUAL d" },
+        .{ "frame .g -visual {pseudo 8}", "couldn't find an appropriate visual", "TK VISUAL INAPPROPRIATE" },
+        .{ "frame .h -visual {best 24 x}", "expected integer but got \"24 x\"", "TCL VALUE INTEGER" },
+        .{ "toplevel .i -use bogus", "expected integer but got \"bogus\"", "TCL VALUE NUMBER" },
+        .{ "toplevel .j -use 0x10", "couldn't create child of window \"0x10\"", "TK EMBED NO_TARGET" },
+    };
+    for (cases) |c| {
+        const script = try std.fmt.allocPrint(t.allocator, "list [catch {{{s}}} m o] $m [dict get $o -errorcode]", .{c[0]});
+        defer t.allocator.free(script);
+        const want = try std.fmt.allocPrint(t.allocator, "1 {{{s}}} {{{s}}}", .{ c[1], c[2] });
+        defer t.allocator.free(want);
+        try t.expectEqualStrings(want, try h.eval(script));
+    }
+    // The widget of a failed creation does not stay.
+    try t.expectEqualStrings("0 0", try h.eval("list [winfo exists .d] [winfo exists .j]"));
+    // Values that wish accepts.
+    _ = try h.eval("frame .k -visual t; frame .l -visual {truecolor 24}; frame .m -visual de; frame .n -colormap new; frame .o -colormap .; labelframe .p -visual .; toplevel .q -use {}");
+    try t.expectEqualStrings("", h.err.items);
+}
