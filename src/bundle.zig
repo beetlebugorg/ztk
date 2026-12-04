@@ -49,7 +49,7 @@ pub const usage =
     \\usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
     \\       ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
     \\       ztk bundle -o app [--target T] [options]   (in a folder with a ztcl.project)
-    \\       ztk bundle --target web -o Name.zip [--force] main.tcl [file or folder ...]
+    \\       ztk bundle --target web -o Name.zip [--force] [--serve] main.tcl [file or folder ...]
     \\       ztk bundle --target web --check main.tcl [file or folder ...]
     \\  -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or
     \\                    aarch64-macos), or an iOS app folder (--target aarch64-ios,
@@ -66,6 +66,12 @@ pub const usage =
     \\                    README.txt; ztk.js and the fonts come from the
     \\                    folder of --runner. With a finding it writes no zip.
     \\  --force           with --target web: write the zip with the findings
+    \\  --serve           with --target web: then serve the folder of the zip on
+    \\                    127.0.0.1, open it in the browser, and print the
+    \\                    console of the page here, until Ctrl-C
+    \\  --port N          the port of --serve (default 8000; a free one when
+    \\                    8000 is in use, and with 0)
+    \\  --no-open         with --serve: print the URL and open no browser
     \\  --target web --check  check the app for the web build: a scan of the
     \\                    scripts and a headless run of a few seconds with
     \\                    what a page has; it prints each finding with its
@@ -775,6 +781,9 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var console = false;
     var desktop = false;
     var force = false;
+    var serve = false;
+    var open_browser = true;
+    var port: ?u16 = null;
     var version_code: u32 = 1;
     var schemes: std.ArrayList([]const u8) = .empty;
     var file_types: std.ArrayList([]const u8) = .empty;
@@ -820,6 +829,14 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             i += 1;
         } else if (std.mem.eql(u8, arg, "--force")) {
             force = true;
+        } else if (std.mem.eql(u8, arg, "--serve")) {
+            serve = true;
+        } else if (std.mem.eql(u8, arg, "--no-open")) {
+            open_browser = false;
+        } else if (std.mem.eql(u8, arg, "--port")) {
+            const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
+            port = std.fmt.parseInt(u16, v, 10) catch return usageError(err, "ztk bundle: --port needs a number from 0 to 65535\n", .{});
+            i += 1;
         } else if (std.mem.eql(u8, arg, "--version-code")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             version_code = std.fmt.parseInt(u32, v, 10) catch return usageError(err, "ztk bundle: --version-code needs a number from 1 to 2100000000\n", .{});
@@ -860,7 +877,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
         if (strip.on) return usageError(err, "ztk bundle: --strip has no web target yet\n", .{});
-        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .force = force, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items });
+        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .force = force, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items, .serve = if (serve) .{ .port = port orelse 8000, .open = if (open_browser) webserve.openCommand(@import("builtin").os.tag) else null } else null });
+        if (serve) return usageError(err, "ztk bundle: --serve needs -o Name.zip\n", .{});
         if (!strip.check) return usageError(err, "ztk bundle: --target web needs -o Name.zip, or --check\n", .{});
         return webCheck(io, a, env, err, tcl, limits, files.items);
     }
@@ -908,7 +926,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         return usageError(err, "ztk bundle: --ios-plist and --ios-privacy are for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
     if ((schemes.items.len > 0 or file_types.items.len > 0) and (!std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app") or (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false)))
         return usageError(err, "ztk bundle: --url-scheme and --file-type are for a macOS app (Name.app), an iOS app, or an Android app (.apk)\n", .{});
-    if (force) return usageError(err, "ztk bundle: --force is for --target web\n", .{});
+    if (force or serve or port != null or !open_browser) return usageError(err, "ztk bundle: --force, --serve, --port, and --no-open are for --target web\n", .{});
     if (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no wasm target yet\n", .{});
         return wasmBundle(io, a, err, out_path, runner, allow, tcl, limits, files.items);
@@ -1169,6 +1187,7 @@ fn collect(io: Io, a: std.mem.Allocator, paths: []const []const u8) ![]appbin.Fi
 
 const webcheck = @import("bundle/webcheck.zig");
 const webzip = @import("bundle/webzip.zig");
+const webserve = @import("bundle/webserve.zig");
 
 const strip_tool: ztcl.stripbuild.Tool = .{
     .name = "ztk bundle",
@@ -1859,6 +1878,8 @@ const WebZip = struct {
     tcl: TclVersion,
     limits: []const u8,
     paths: []const []const u8,
+    /// After the zip: serve its folder (--serve).
+    serve: ?webserve.Options = null,
 };
 
 /// `ztk bundle --target web -o Name.zip main.tcl [files]` (ztk#1025):
@@ -1926,6 +1947,16 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     try Io.Dir.cwd().writeFile(io, .{ .sub_path = o.out_path, .data = zip });
     try webcheck.report(err, c.findings, c.sources, o.out_path);
     try err.print("{s}: {d} bytes, the folder {s}/ ({s}.wasm: {d} bytes)\n", .{ o.out_path, zip.len, name, name, m.bytes.len });
+    if (o.serve) |so| {
+        // The files of the folder, by their path in it.
+        const served = try a.alloc(webserve.File, entries.items.len);
+        for (entries.items, served) |e, *f| f.* = .{ .path = e.name[name.len + 1 ..], .data = e.data };
+        try err.flush();
+        webserve.serve(io, a, err, served, so) catch |e| {
+            try err.print("ztk bundle: --serve: {s}\n", .{@errorName(e)});
+            return 1;
+        };
+    }
     return 0;
 }
 
