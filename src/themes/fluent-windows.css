@@ -101,20 +101,20 @@ Button:disabled {
 
 /* The accent button: AccentFillColorDefault, Secondary (0.9), Tertiary
    (0.8), and AccentControlElevationBorderBrush. */
-Button.primary {
+Button.primary, Button:default {
   color: var(--accent-fg);
   background-color: var(--accent);
   border-color: var(--accent);
   box-shadow: 0 1px 0 0 rgba(0, 0, 0, 0.4);
 }
 
-Button.primary:hover {
+Button.primary:hover, Button:default:hover {
   background-color: var(--accent-hover);
   border-color: var(--accent-hover);
   opacity: 0.9;
 }
 
-Button.primary:active {
+Button.primary:active, Button:default:active {
   color: var(--accent-fg);
   background-color: var(--accent-hover);
   border-color: var(--accent-hover);

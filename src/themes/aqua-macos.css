@@ -4,7 +4,11 @@
    Aqua and the Dark Aqua appearances; each comment names the color. The
    sizes, radii, and fills of the controls are measured from the renders
    of AppKit itself (`zig build native-ref`, at the scale of 2): each
-   comment names the control and its size. --system-accent is the accent
+   comment names the control and its size. The values target macOS 27
+   (measured on 27.0, build 26A428). AppKit does not draw the glass of a
+   window or the tabs of NSTabView in cacheDisplayInRect, so those come
+   from a capture of a real window on the screen (screencapture -l of an
+   AppKit Login dialog, light and dark); their comments say "capture". --system-accent is the accent
    of the user (controlAccentColor), which the app sets from the backend;
    the fallback is the default blue. */
 
@@ -27,11 +31,16 @@
   --placeholder: rgba(0, 0, 0, 0.498);              /* placeholderTextColor */
   --tip-bg: #f6f6f6;                                /* underPageBackgroundColor, the material of a tooltip as a solid */
   --tip-fg: rgba(0, 0, 0, 0.847);
+  --group: rgba(0, 0, 0, 0.031);                    /* NSTabView pane and NSBox, regular: the fill */
+  --group-border: rgba(0, 0, 0, 0.075);             /* NSTabView pane: the stroke of 1 point (capture) */
+  --segment: #f8f8f8;                               /* NSTabView: the selected tab (capture) */
+  --segment-border: rgba(0, 0, 0, 0.1);             /* NSTabView: the stroke of the selected tab (capture) */
+  --field-border: rgba(0, 0, 0, 0.077);             /* NSTextField, regular: the stroke of 1 point (capture) */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1e1e1e;                                  /* windowBackgroundColor */
+    --bg: #232323;                                  /* windowBackgroundColor (capture, macOS 27) */
     --fg: rgba(255, 255, 255, 0.847);               /* labelColor */
     --muted: rgba(255, 255, 255, 0.549);            /* secondaryLabelColor */
     --disabled-fg: rgba(255, 255, 255, 0.247);      /* disabledControlTextColor */
@@ -46,6 +55,11 @@
     --placeholder: rgba(255, 255, 255, 0.549);      /* placeholderTextColor */
     --tip-bg: #282828;                              /* underPageBackgroundColor */
     --tip-fg: rgba(255, 255, 255, 0.847);
+    --group: rgba(255, 255, 255, 0.031);            /* NSTabView pane and NSBox */
+    --group-border: rgba(255, 255, 255, 0.1);       /* NSTabView pane: the stroke (capture) */
+    --segment: rgba(255, 255, 255, 0.137);          /* NSTabView: the selected tab (capture) */
+    --segment-border: rgba(255, 255, 255, 0.1);     /* NSTabView: the stroke of the selected tab (capture) */
+    --field-border: rgba(255, 255, 255, 0.04);      /* NSTextField: the stroke (capture) */
   }
 }
 
@@ -79,22 +93,106 @@ Button:disabled {
 }
 
 /* The default button (key equivalent Return): the accent fill, at the
-   same size and corner, with white text. */
-Button.primary {
+   same size and corner, with white text. A button with -default active,
+   of Tk or of ttk, is the default button. */
+Button.primary, Button:default {
   color: var(--accent-fg);
   background-color: var(--accent);
 }
 
-Button.primary:active {
+Button.primary:active, Button:default:active {
   opacity: 0.85;
 }
 
-/* The text field (NSTextField, regular): 24 points high, a corner of 3
-   points, the fill and no stroke. */
+/* The tab view (NSTabView, regular, 240 by 120 points): the tabs are a
+   segmented control of 24 points, centered on the top edge of the pane,
+   so the pane starts at the middle of the row (16 points from the top).
+   The pane is 7 points in from the sides and 10 from the bottom, with a
+   stroke of 1 point and a corner of 5. The page (contentRect) is 3
+   points in from the sides and the bottom of the pane, and 17 below its
+   top. The segments (capture of a real window on macOS 27): the track is
+   the bezel fill with a corner of 6; the selected tab is a near-white
+   segment (light) or a light fill (dark) with a stroke of 1 point and a
+   corner of 5, inset 1.5 points from the top and the bottom of the track
+   and 3 from its sides, with the label in labelColor. Only NSSegmentedControl has the accent;
+   the tabs have none. 12 points on each side of a
+   label, as NSSegmentedControl, regular. */
+TNotebook {
+  padding: 4px 7px 10px 7px;
+}
+
+TNotebook::tabs {
+  justify-content: center;
+  margin-bottom: -12px;
+  padding: 0px;
+  background-color: var(--bezel);
+  border-radius: 6px;
+}
+
+TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled {
+  color: var(--fg);
+  background-color: transparent;
+  padding: 4px 12px;
+}
+
+TNotebook::tab-selected {
+  color: var(--fg);
+  background-color: var(--segment);
+  border: 1px solid var(--segment-border);
+  border-radius: 5px;
+  margin: 2px 3px;
+  padding: 4px 12px;
+}
+
+TNotebook::tab-disabled {
+  color: var(--disabled-fg);
+}
+
+TNotebook::indicator {
+  background-color: transparent;
+}
+
+TNotebook::client {
+  background-color: var(--group);
+  border: 1px solid var(--group-border);
+  border-radius: 5px;
+  padding: 16px 2px 2px 2px;
+}
+
+/* A page of the tab view and a frame in a group box are clear, so the
+   fill of the pane or the box shows, as in AppKit. A label, a check box,
+   and a radio button of AppKit draw no background anywhere (NSTextField
+   as a label, NSButton of the switch and radio types). */
+TNotebook > TFrame, TNotebook > Frame, Labelframe > TFrame, Labelframe > Frame,
+Label, Checkbutton, Radiobutton {
+  background-color: transparent;
+}
+
+/* The group box (NSBox, regular, 200 by 100 points, title "Group"): the
+   title in the small system font (11 points) and labelColor, 11.5 points
+   from the left, over a box that starts 12 points from the top. The box
+   is the fill with no stroke and a corner of 12; its content is 5 points
+   in from each edge. */
+Labelframe {
+  background-color: var(--group);
+  border: 0;
+  border-radius: 12px;
+  padding: 5px;
+}
+
+Labelframe::label {
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 400;
+  padding: 0px 4px 0px 7px;
+}
+
+/* The text field (NSTextField, regular): 24 points high. On macOS 27
+   (capture) it has a stroke of 1 point and a corner of 6. */
 Entry, Spinbox {
   background-color: var(--field-bg);
-  border: 0;
-  border-radius: 3px;
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
   padding: 4px 6px;
   min-height: 24px;
 }

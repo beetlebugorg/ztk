@@ -10,7 +10,11 @@
 //!                       (`cacheDisplayInRect:toBitmapImageRep:`), at the
 //!                       scale of the main screen
 //!   OUTDIR/measures.json the frame, `fittingSize`, `intrinsicContentSize`,
-//!                       and `alignmentRectInsets` of each, in points
+//!                       and `alignmentRectInsets` of each, in points, and
+//!                       for a tab view and a box the rectangle of the
+//!                       content in the control (`content`: x, y, w, h
+//!                       from the top left), which gives the inset of a
+//!                       page of ttk::notebook and of a labelframe
 //! NAME is `control-size-state-appearance`, with `-inactive` for the
 //! controls of a window that is not the key window. A window of a class
 //! of the tool says it is the key window, so the active state draws with
@@ -82,7 +86,15 @@ const ReplaceMethod = *const fn (c: Class, name: Sel, imp: *const anyopaque, typ
 const Size = enum(usize) { regular = 0, small = 1, mini = 2, large = 3 };
 const State = enum { rest, disabled, on, default };
 
-const Kind = enum { push, check, radio, toggle, slider, popup, field, segmented, progress, stepper };
+const Kind = enum { push, check, radio, toggle, slider, popup, field, segmented, progress, stepper, tabview, box, combo, pulldown, scroller, spinner };
+
+/// The kinds that keep the frame of `make`: AppKit gives them no fitting size.
+fn keepsFrame(kind: Kind) bool {
+    return switch (kind) {
+        .slider, .progress, .field, .tabview, .box, .combo, .scroller => true,
+        else => false,
+    };
+}
 
 /// The control of a kind, made for the state.
 fn make(kind: Kind, state: State) Id {
@@ -142,6 +154,47 @@ fn make(kind: Kind, state: State) Id {
             break :blk pr;
         },
         .stepper => newWith("NSStepper", frame),
+        .tabview => blk: {
+            const tv = newWith("NSTabView", .{ .origin = .{ .x = 20, .y = 20 }, .size = .{ .w = 240, .h = 120 } });
+            for ([_][]const u8{ "Account", "Server" }) |t| {
+                const item = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSTabViewItem"), "alloc", .{});
+                const ti = objc.call(fn (Id, Sel, ?Id) callconv(.c) Id, item, "initWithIdentifier:", .{null});
+                set(ti, "setLabel:", str(t));
+                objc.call(fn (Id, Sel, Id) callconv(.c) void, tv, "addTabViewItem:", .{ti});
+            }
+            break :blk tv;
+        },
+        .box => blk: {
+            const bx = newWith("NSBox", .{ .origin = .{ .x = 20, .y = 20 }, .size = .{ .w = 200, .h = 100 } });
+            set(bx, "setTitle:", str("Group"));
+            break :blk bx;
+        },
+        .combo => blk: {
+            const cb = newWith("NSComboBox", frame);
+            set(cb, "setStringValue:", str("Combo"));
+            break :blk cb;
+        },
+        .pulldown => blk: {
+            const raw = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSPopUpButton"), "alloc", .{});
+            const p = objc.call(fn (Id, Sel, NSRect, bool) callconv(.c) Id, raw, "initWithFrame:pullsDown:", .{ frame, true });
+            set(p, "addItemWithTitle:", str("Pull-down"));
+            break :blk p;
+        },
+        .scroller => blk: {
+            const sc = newWith("NSScroller", .{ .origin = .{ .x = 20, .y = 20 }, .size = .{ .w = 15, .h = 100 } });
+            // NSScrollerStyleLegacy 0: overlay scrollers are step 7.
+            set(sc, "setScrollerStyle:", @as(isize, 0));
+            set(sc, "setKnobProportion:", @as(f64, 0.3));
+            set(sc, "setDoubleValue:", @as(f64, 0.2));
+            set(sc, "setEnabled:", true);
+            break :blk sc;
+        },
+        .spinner => blk: {
+            const sp = newWith("NSProgressIndicator", frame);
+            // NSProgressIndicatorStyleSpinning 1.
+            set(sp, "setStyle:", @as(usize, 1));
+            break :blk sp;
+        },
     };
     if (state == .disabled and objc.call(fn (Id, Sel, Sel) callconv(.c) bool, c, "respondsToSelector:", .{objc.sel("setEnabled:")}))
         set(c, "setEnabled:", false);
@@ -196,14 +249,15 @@ pub fn main(init: std.process.Init) !void {
         const appearance = objc.call(fn (Class, Sel, Id) callconv(.c) ?Id, cls("NSAppearance"), "appearanceNamed:", .{str(ap.ns)}) orelse continue;
         for (std.enums.values(Kind)) |kind| for (std.enums.values(State)) |state| {
             if (state == .default and kind != .push) continue;
-            if (state == .on and (kind == .field or kind == .progress or kind == .stepper or kind == .popup)) continue;
-            if (state == .disabled and kind == .progress) continue;
+            const no_on = [_]Kind{ .field, .progress, .stepper, .popup, .tabview, .box, .combo, .pulldown, .scroller, .spinner };
+            if (state == .on and std.mem.indexOfScalar(Kind, &no_on, kind) != null) continue;
+            if (state == .disabled and (kind == .progress or kind == .box or kind == .spinner)) continue;
             for (std.enums.values(Size)) |size| {
                 const inner = objc.Pool.push();
                 defer inner.pop();
                 // A borderless window that is never ordered front.
                 const raw = objc.call(fn (Class, Sel) callconv(.c) Id, if (key) keyWindowClass() else cls("NSWindow"), "alloc", .{});
-                const win = objc.call(fn (Id, Sel, NSRect, usize, usize, bool) callconv(.c) Id, raw, "initWithContentRect:styleMask:backing:defer:", .{ NSRect{ .origin = .{ .x = 0, .y = 0 }, .size = .{ .w = 240, .h = 80 } }, @as(usize, 0), @as(usize, 2), false });
+                const win = objc.call(fn (Id, Sel, NSRect, usize, usize, bool) callconv(.c) Id, raw, "initWithContentRect:styleMask:backing:defer:", .{ NSRect{ .origin = .{ .x = 0, .y = 0 }, .size = .{ .w = 300, .h = 160 } }, @as(usize, 0), @as(usize, 2), false });
                 set(win, "setReleasedWhenClosed:", false);
                 current = if (key) win else null;
                 set(win, "setAppearance:", appearance);
@@ -212,7 +266,7 @@ pub fn main(init: std.process.Init) !void {
                 if (objc.call(fn (Id, Sel, Sel) callconv(.c) bool, c, "respondsToSelector:", .{objc.sel("setControlSize:")}))
                     set(c, "setControlSize:", @as(usize, @backingInt(size)));
                 objc.call(fn (Id, Sel, Id) callconv(.c) void, content, "addSubview:", .{c});
-                if (kind != .slider and kind != .progress and kind != .field)
+                if (!keepsFrame(kind))
                     objc.call(fn (Id, Sel) callconv(.c) void, c, "sizeToFit", .{});
                 objc.call(fn (Id, Sel) callconv(.c) void, content, "layoutSubtreeIfNeeded", .{});
                 const frame = objc.callStruct(NSRect, c, "frame");
@@ -220,6 +274,17 @@ pub fn main(init: std.process.Init) !void {
                 const intrinsic = objc.call(fn (Id, Sel) callconv(.c) NSSize, c, "intrinsicContentSize", .{});
                 const insets = objc.callStruct(NSEdgeInsets, c, "alignmentRectInsets");
                 const bounds = objc.callStruct(NSRect, c, "bounds");
+                // The content of a tab view or a box, from the top left of
+                // the control (AppKit has the origin at the bottom left).
+                var content_rect: ?NSRect = null;
+                if (kind == .tabview) content_rect = objc.callStruct(NSRect, c, "contentRect");
+                if (kind == .box) {
+                    const cv = objc.call(fn (Id, Sel) callconv(.c) Id, c, "contentView", .{});
+                    content_rect = objc.callStruct(NSRect, cv, "frame");
+                }
+                if (content_rect) |*r| if (!objc.call(fn (Id, Sel) callconv(.c) bool, c, "isFlipped", .{})) {
+                    r.origin.y = bounds.size.h - r.origin.y - r.size.h;
+                };
                 const name = try std.fmt.allocPrint(gpa, "{s}-{s}-{s}-{s}{s}", .{ @tagName(kind), sizeName(size), @tagName(state), ap.name, if (key) "" else "-inactive" });
                 defer gpa.free(name);
                 // The render of AppKit, as a PNG of NSBitmapImageRep.
@@ -239,10 +304,12 @@ pub fn main(init: std.process.Init) !void {
                 const pixels_wide = if (rep) |r| objc.call(fn (Id, Sel) callconv(.c) isize, r, "pixelsWide", .{}) else 0;
                 if (!first) try json.appendSlice(gpa, ",\n");
                 first = false;
-                try json.print(gpa, "  \"{s}\": {{\"frame\": [{d}, {d}], \"fitting\": [{d}, {d}], \"intrinsic\": [{d}, {d}], \"insets\": [{d}, {d}, {d}, {d}], \"pixels_wide\": {d}}}", .{
+                try json.print(gpa, "  \"{s}\": {{\"frame\": [{d}, {d}], \"fitting\": [{d}, {d}], \"intrinsic\": [{d}, {d}], \"insets\": [{d}, {d}, {d}, {d}], \"pixels_wide\": {d}", .{
                     name,       frame.size.w, frame.size.h,  fitting.w,    fitting.h,   intrinsic.w, intrinsic.h,
                     insets.top, insets.left,  insets.bottom, insets.right, pixels_wide,
                 });
+                if (content_rect) |r| try json.print(gpa, ", \"content\": [{d}, {d}, {d}, {d}]", .{ r.origin.x, r.origin.y, r.size.w, r.size.h });
+                try json.appendSlice(gpa, "}");
                 objc.call(fn (Id, Sel) callconv(.c) void, c, "release", .{});
                 objc.call(fn (Id, Sel) callconv(.c) void, win, "release", .{});
             }

@@ -25,6 +25,7 @@ fn pseudoMatches(p: parse.Pseudo, w: *const Widget) bool {
         .root => w.parent == null,
         .scrolling => w.state.scrolling,
         .placeholder_shown => w.state.placeholder,
+        .default => w.state.default_button,
     };
 }
 
