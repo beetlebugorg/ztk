@@ -2,7 +2,7 @@
 # ztcl (docs/dev/reference-format.md in the ztcl repository).
 
 command tk_popup {
-    area widgets
+    area dialogs
     kind command
     since 1.0.0-beta.1
     synopsis {tk_popup MENU X Y ?ENTRY?}

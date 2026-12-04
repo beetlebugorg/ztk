@@ -2,7 +2,7 @@
 # of ztcl (docs/dev/reference-format.md in the ztcl repository).
 
 command place {
-    area widgets
+    area geometry
     kind command
     since 1.0.0-beta.1
     synopsis {place WINDOW OPTION VALUE ?OPTION VALUE ...?}

@@ -11,7 +11,9 @@ setting prefix reference/
 # The first link of the breadcrumb.
 setting index reference/
 setting index_label {Command reference}
-setting areas {widgets games}
+# The areas of the index and of the rail, in order (tools/build-docs.py
+# REF_AREAS has the title of each).
+setting areas {windows widgets ttk geometry canvas text images events styles dialogs system ztk}
 # The checks run each example with `ztk --headless`, and `exit` ends the
 # event loop after the examples.
 setting flags --headless

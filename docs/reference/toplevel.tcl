@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command toplevel {
-    area widgets
+    area windows
     kind widget
     since 1.0.0-beta.1
     synopsis {toplevel PATHNAME ?OPTION VALUE ...?}

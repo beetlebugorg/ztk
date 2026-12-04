@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command wm {
-    area widgets
+    area windows
     kind command
     since 1.0.0-beta.1
     synopsis {wm SUBCOMMAND WINDOW ?ARG ...?}

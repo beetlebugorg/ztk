@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command ttk::separator {
-    area widgets
+    area ttk
     kind widget
     since 1.0.0-beta.1
     synopsis {ttk::separator PATHNAME ?OPTION VALUE ...?}
