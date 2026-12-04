@@ -276,6 +276,41 @@ jobs:
           timeout 900 sh tests/elf-tls.sh
           sh tests/static-vulkan.sh
 
+  pixel-macos:
+    # The pixel harness of the macOS look (issue 1072): the renders of
+    # AppKit from native-ref, and each control of aqua-macos.css against
+    # its render. The report goes to the summary of the job, and the
+    # pictures of each case (AppKit at the left, ztk at the right) to an
+    # artifact.
+    name: Pixels (macOS look)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Render the AppKit controls
+        run: |
+          sw_vers
+          mkdir -p "$RUNNER_TEMP/native-ref"
+          zig build native-ref -- "$RUNNER_TEMP/native-ref"
+      - name: Compare ztk with AppKit
+        run: ZTK_NATIVE_REF="$RUNNER_TEMP/native-ref" zig build test -Dtest-filter="pixel harness"
+      - name: Report
+        if: always()
+        run: |
+          { echo "## The macOS look against AppKit ($(sw_vers -productVersion))"; echo; cat "$RUNNER_TEMP/native-ref/report.md"; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pixel-macos
+          path: |
+            ${{ runner.temp }}/native-ref/report.md
+            ${{ runner.temp }}/native-ref/compare/
+          if-no-files-found: ignore
+
   test-ios:
     # The UIKit backend: the ztk program for the iOS Simulator, an app
     # with tests/ios/main.tcl, and a screenshot of its first window.

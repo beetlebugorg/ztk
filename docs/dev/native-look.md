@@ -115,7 +115,7 @@ The target is an app that AppKit draws on macOS 13 and later: Finder, System Set
 2. The reference tool: AppKit controls rendered offscreen in light and dark, with their measures as JSON.
 3. The Core Text backend of `text/system.zig`, with a test that compares glyph images with the images of Core Text.
 4. `aqua-macos.css` with the system colors as variables, control by control, from the measures of step 2, and `nativeLook` = `macos`.
-5. The pixel harness in CI against the renders of step 2.
+5. The pixel harness in CI against the renders of step 2. `src/tests/aqua_pixels.zig` with `ZTK_NATIVE_REF=DIR` (the output folder of `zig build native-ref`) compares each control in each state with its render, and the job `pixel-macos` of CI runs it and keeps the report and the pictures. A case fails above its limit; a change that brings a control closer lowers its limit.
 6. Vibrancy and the title bar styles.
 7. Scrolling with momentum and overlay scrollers, and the motion timings.
 8. The text bindings of Cocoa, the Services, spell check, and the context menu of text.
