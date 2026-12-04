@@ -21,14 +21,14 @@ ztk::style scheme
 | `add CSS` | subcommand | | Adds a stylesheet from the text `CSS`. |
 | `load FILE` | subcommand | | Adds the stylesheet of a file in the folder of the main script. `FILE` is a relative path with no `..`. |
 | `remove ID` | subcommand | | Removes the stylesheet `ID`. |
-| `diagnostics ID` | subcommand | | Gives the problems of the parse of stylesheet `ID`. |
+| `diagnostics ID` | subcommand | | Gives the problems of stylesheet `ID`: the parts that the parser dropped, and each declaration whose value has no effect, such as `color: nocolor`. |
 | `theme ?NAME?` | subcommand | `modern` | Sets the look to `modern` or `classic`, the same as `ttk::style theme use default` or `classic`. With no name, gives the current look. |
 | `cursors ?NAME?` | subcommand | `web` in the browser, `tk` elsewhere | Sets the default cursors. `web` shows the hand over a button, a checkbutton, a radiobutton, a menubutton, a menu, and a notebook, as a web page does, and the arrow over one that is disabled. `tk` keeps the arrow there, as Tk does. With no name, gives the current setting. The text cursor over a field and the resize cursor over a sash are the same in both. |
 | `scheme` | subcommand | | Gives the color scheme of the system: `light` or `dark`. |
 
 ## Return value
 
-`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs. `theme` with no name gives `modern` or `classic`. `cursors` with no name gives `web` or `tk`. `scheme` gives `light` or `dark`. The other subcommands give an empty string.
+`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. `theme` with no name gives `modern` or `classic`. `cursors` with no name gives `web` or `tk`. `scheme` gives `light` or `dark`. The other subcommands give an empty string.
 
 ## Errors
 
