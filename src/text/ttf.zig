@@ -14,6 +14,10 @@
 //! `error.Unsupported`, and so does a font with variation tables, except
 //! through `initVariable`: its outlines at a point on the axes come from
 //! `outlineAt` with the deltas of `gvar` (vary.zig).
+//! `KernIndex` holds the coverage index and the classes of each glyph
+//! for each kerning subtable, so `kerningIndexed` looks a pair up with
+//! no search of those tables. A coverage or class table that is not
+//! sorted gets no index, and its face keeps the searches.
 //! The source is the OpenType specification (see docs/references/rendering.md).
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -266,6 +270,147 @@ const Cursor = struct {
 };
 
 const KernSub = struct { off: u32, lookup: u16 };
+
+/// The kerning subtables of a face as flat tables by glyph, for
+/// `Face.kerningIndexed`. For subtable `k` and glyph `g`, at `k * n + g`:
+/// the coverage index of `g` as the first glyph of a pair (or `none`),
+/// and for a subtable of format 2 the class of `g` as the first glyph
+/// and as the second. `build` walks each coverage table and class table
+/// once, with a budget of steps, so a bad font gives `error.BadFont`
+/// and the caller keeps the searches.
+pub const KernIndex = struct {
+    n: u16,
+    cov: []u16,
+    c1: []u16,
+    c2: []u16,
+    subs: [max_kern]Sub = undefined,
+
+    pub const none: u16 = 0xffff;
+
+    /// The header of a subtable: its format, the format of the value
+    /// record of the first glyph, the count of the pair sets (format 1)
+    /// or of the classes (format 2), and the size of a value record pair.
+    pub const Sub = struct { format: u16 = 0, fmt1: u16 = 0, n1: u16 = 0, n2: u16 = 0, rec_size: usize = 0 };
+
+    pub fn build(gpa: std.mem.Allocator, f: *const Face) (std.mem.Allocator.Error || Err)!KernIndex {
+        const n: usize = f.glyph_count;
+        const total = n * f.kern_count;
+        const cov = try gpa.alloc(u16, total);
+        errdefer gpa.free(cov);
+        const c1 = try gpa.alloc(u16, total);
+        errdefer gpa.free(c1);
+        const c2 = try gpa.alloc(u16, total);
+        errdefer gpa.free(c2);
+        @memset(cov, none);
+        @memset(c1, 0);
+        @memset(c2, 0);
+        var ix: KernIndex = .{ .n = f.glyph_count, .cov = cov, .c1 = c1, .c2 = c2 };
+        const g = f.gpos;
+        // Each table gets at most 4 steps for each glyph of the face.
+        const budget = 4 * n + 64;
+        for (f.kern[0..f.kern_count], 0..) |ks, k| {
+            const sub: usize = ks.off;
+            const row = cov[k * n ..][0..n];
+            const format = try be16(g, sub);
+            const fmt1 = try be16(g, sub + 4);
+            const fmt2 = try be16(g, sub + 6);
+            const vs = Face.valueSize(fmt1) + Face.valueSize(fmt2);
+            try fillCoverage(g, sub + try be16(g, sub + 2), row, budget);
+            switch (format) {
+                1 => ix.subs[k] = .{ .format = 1, .fmt1 = fmt1, .n1 = try be16(g, sub + 8), .rec_size = vs },
+                2 => {
+                    ix.subs[k] = .{ .format = 2, .fmt1 = fmt1, .n1 = try be16(g, sub + 12), .n2 = try be16(g, sub + 14), .rec_size = vs };
+                    try fillClasses(g, sub + try be16(g, sub + 8), c1[k * n ..][0..n], budget);
+                    try fillClasses(g, sub + try be16(g, sub + 10), c2[k * n ..][0..n], budget);
+                },
+                else => return error.BadFont,
+            }
+        }
+        return ix;
+    }
+
+    pub fn deinit(ix: *KernIndex, gpa: std.mem.Allocator) void {
+        gpa.free(ix.cov);
+        gpa.free(ix.c1);
+        gpa.free(ix.c2);
+    }
+
+    /// The coverage index of each glyph of a coverage table, in `row`.
+    /// The search of `coverageIndex` needs sorted entries, so a table that
+    /// is not sorted, or has an overlap, keeps the searches: it gives
+    /// `error.BadFont` here.
+    fn fillCoverage(g: []const u8, off: usize, row: []u16, budget: usize) Err!void {
+        const format = try be16(g, off);
+        const count = try be16(g, off + 2);
+        var steps: usize = 0;
+        var last: i32 = -1;
+        switch (format) {
+            1 => for (0..count) |i| {
+                const glyph = try be16(g, off + 4 + i * 2);
+                if (@as(i32, glyph) <= last) return error.BadFont;
+                last = glyph;
+                if (glyph < row.len) row[glyph] = @intCast(i);
+            },
+            2 => for (0..count) |i| {
+                const rec = off + 4 + i * 6;
+                const start = try be16(g, rec);
+                const end = try be16(g, rec + 2);
+                const first = try be16(g, rec + 4);
+                if (end < start or @as(i32, start) <= last) return error.BadFont;
+                last = end;
+                var glyph: usize = start;
+                while (glyph <= end and glyph < row.len) : (glyph += 1) {
+                    steps += 1;
+                    if (steps > budget) return error.BadFont;
+                    const v = @as(usize, first) + (glyph - start);
+                    if (v >= none) return error.BadFont;
+                    row[glyph] = @intCast(v);
+                }
+            },
+            else => return error.BadFont,
+        }
+    }
+
+    /// The class of each glyph of a class table, in `row`. A glyph with
+    /// no entry keeps the class 0.
+    fn fillClasses(g: []const u8, off: usize, row: []u16, budget: usize) Err!void {
+        const format = try be16(g, off);
+        var steps: usize = 0;
+        switch (format) {
+            1 => {
+                const start = try be16(g, off + 2);
+                const count = try be16(g, off + 4);
+                for (0..count) |i| {
+                    const glyph = @as(usize, start) + i;
+                    if (glyph >= row.len) break;
+                    row[glyph] = try be16(g, off + 6 + i * 2);
+                }
+            },
+            2 => {
+                const count = try be16(g, off + 2);
+                // A search of the sorted ranges finds one range for a
+                // glyph; with overlaps that is not always the first, so a
+                // table with overlaps keeps the searches.
+                var last_end: i32 = -1;
+                for (0..count) |i| {
+                    const rec = off + 4 + i * 6;
+                    const start = try be16(g, rec);
+                    const end = try be16(g, rec + 2);
+                    const class = try be16(g, rec + 4);
+                    if (end < start or @as(i32, start) <= last_end) return error.BadFont;
+                    last_end = end;
+                    var glyph: usize = start;
+                    while (glyph <= end and glyph < row.len) : (glyph += 1) {
+                        steps += 1;
+                        if (steps > budget) return error.BadFont;
+                        row[glyph] = class;
+                    }
+                }
+            },
+            else => return error.BadFont,
+        }
+    }
+};
 
 /// The point with a number: a real point, or one of the four phantom
 /// points that follow the real points. A phantom point of a component
@@ -1074,6 +1219,66 @@ pub const Face = struct {
             }
         };
         return v;
+    }
+
+    /// As `kerningAt`, with the tables of `ix` in place of the searches
+    /// of the coverage and the class tables. Each subtable of format 2
+    /// then costs two loads, and one of format 1 the search of its pair
+    /// set. A glyph past the tables of `ix` takes the searches.
+    pub fn kerningIndexed(f: *const Face, ix: *const KernIndex, left: u16, right: u16, coords: []const i16) f32 {
+        if (left >= ix.n or right >= ix.n) return if (coords.len > 0) f.kerningAt(left, right, coords) else @floatFromInt(f.kerning(left, right));
+        const store: ?*const vary.Store = if (coords.len == 0) null else if (f.gdef_store) |*st| st else null;
+        const g = f.gpos;
+        var total: f32 = 0;
+        var done_lookup: ?u16 = null;
+        for (f.kern[0..f.kern_count], ix.subs[0..f.kern_count], 0..) |ks, si, k| {
+            if (done_lookup != null and done_lookup.? == ks.lookup) continue;
+            const row = k * @as(usize, ix.n);
+            const idx = ix.cov[row + left];
+            if (idx == KernIndex.none) continue;
+            const rec: usize = switch (si.format) {
+                1 => (pairSetRecord(g, ks.off, si, idx, right) catch continue) orelse continue,
+                2 => blk: {
+                    const c1 = ix.c1[row + left];
+                    const c2 = ix.c2[row + right];
+                    if (c1 >= si.n1 or c2 >= si.n2) continue;
+                    break :blk ks.off + 16 + (@as(usize, c1) * si.n2 + c2) * si.rec_size;
+                },
+                else => continue,
+            };
+            var v: f32 = @floatFromInt(xAdvance(g, rec, si.fmt1) catch continue);
+            if (si.fmt1 & 0x40 != 0) if (store) |st| {
+                const dev = be16(g, rec + @as(usize, @popCount(si.fmt1 & 0x3f)) * 2) catch continue;
+                if (dev != 0) {
+                    const at = ks.off + dev;
+                    const outer = be16(g, at) catch continue;
+                    const inner = be16(g, at + 2) catch continue;
+                    if ((be16(g, at + 4) catch continue) == 0x8000) v += st.delta(outer, inner, coords);
+                }
+            };
+            total += v;
+            done_lookup = ks.lookup;
+        }
+        return total;
+    }
+
+    /// The value record of the second glyph `right` in the pair set
+    /// `idx` of a subtable of format 1, or null.
+    fn pairSetRecord(g: []const u8, sub: usize, si: KernIndex.Sub, idx: u16, right: u16) Err!?usize {
+        if (idx >= si.n1) return error.BadFont;
+        const set = sub + try be16(g, sub + 10 + @as(usize, idx) * 2);
+        const count = try be16(g, set);
+        const rec_size = 2 + si.rec_size;
+        var lo: usize = 0;
+        var hi: usize = count;
+        while (lo < hi) {
+            const mid = lo + (hi - lo) / 2;
+            const rec = set + 2 + mid * rec_size;
+            const second = try be16(g, rec);
+            if (second == right) return rec + 2;
+            if (second < right) lo = mid + 1 else hi = mid;
+        }
+        return null;
     }
 
     /// The kerning between two glyphs, from the GPOS table. In each lookup
