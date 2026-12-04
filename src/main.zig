@@ -35,6 +35,7 @@ const usage =
     \\       ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\       ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
+    \\       ztk serve [flags] [--listen HOST:PORT] app.tcl      the app as a web page on a loopback port (default 127.0.0.1:8080)
     \\       ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
     \\       ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
     \\       ztk test [FILE...]                                  run the tests of the project of this folder headless, with tcltest
@@ -588,6 +589,9 @@ fn mainHost(init: std.process.Init) !void {
     var rest: []const [:0]const u8 = &.{};
     var harness = false;
     var top_mode = false;
+    // `ztk serve [flags] app.tcl`: the app as a web page (serve/server.zig).
+    var serve_mode = false;
+    var listen: []const u8 = "127.0.0.1:8080";
     // A program with an app in its slot (`ztk bundle` with a target) runs
     // the app, reads no flag, and gives each word to the script.
     const own_app = ztk.appbin.own(io, arena) catch |e| fail(err, "ztk: cannot read the app in this program: {s}\n", .{@errorName(e)});
@@ -811,6 +815,17 @@ fn mainHost(init: std.process.Init) !void {
             script = "code_claude.tcl";
             rest = args[i + 2 ..];
             break;
+        } else if (std.mem.eql(u8, a, "serve") and script == null and !serve_mode) {
+            if (comptime !ztk.serve.supported) fail(err, "ztk serve: not on this platform yet\n", .{});
+            serve_mode = true;
+        } else if (std.mem.eql(u8, a, "--listen") and serve_mode) {
+            i += 1;
+            if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            listen = args[i];
+            _ = ztk.serve.parseListen(listen) catch |e| fail(err, "ztk serve: bad --listen \"{s}\": {s}\n", .{ listen, switch (e) {
+                error.NotLoopback => "only a loopback address for now",
+                else => "must be HOST:PORT",
+            } });
         } else if (std.mem.eql(u8, a, "top") and script == null) {
             // `ztk top PID|ADDRESS`: the observe panel (library/top/).
             top_mode = true;
@@ -901,6 +916,7 @@ fn mainHost(init: std.process.Init) !void {
         if (app.root) |r| root_dir = r;
     }
     if (mcp and !mcp_window) headless = true;
+    if (serve_mode) headless = true;
     // ZTK_HEADLESS=1 is the headless switch of a bundled app, which reads
     // no flag. It works for each run of ztk.
     if (init.environ_map.get("ZTK_HEADLESS")) |v| {
@@ -1036,7 +1052,7 @@ fn mainHost(init: std.process.Init) !void {
         head = try ztk.headless.Headless.init(init.gpa);
         // A thread works in real time, as the program of the harness of
         // `ztk code claude` does, so the timers follow the real clock.
-        if (thread_on or shell_mode or mcp_window) head.?.real_clock = true;
+        if (thread_on or shell_mode or mcp_window or serve_mode) head.?.real_clock = true;
         head.?.touch_screen = touch;
         head.?.fake_native = fake_native;
         if (screen_size) |s| head.?.screen = .{ .w = s.w, .h = s.h };
@@ -1203,6 +1219,15 @@ fn mainHost(init: std.process.Init) !void {
         if (shell_mode) {
             runShell(app, &it, io, init.environ_map, out) catch |e| {
                 err.print("ztk: the shell: {s}\n", .{@errorName(e)}) catch {};
+                status = 1;
+            };
+        } else if (serve_mode) {
+            ztk.serve.register(app) catch |e| {
+                const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
+                fail(err, "ztk serve: {s}\n", .{msg});
+            };
+            ztk.serve.run(app, listen, err) catch |e| {
+                err.print("ztk serve: {s}\n", .{@errorName(e)}) catch {};
                 status = 1;
             };
         } else if (mcp_window) {

@@ -41,6 +41,7 @@ src/canvas/ canvas
 src/term/ terminal
 src/tests/ tests
 src/game/ cmds
+src/serve/ cmds
 src/platform/platform.zig iface
 
 # base: types with no widget in them.

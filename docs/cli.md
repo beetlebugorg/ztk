@@ -16,6 +16,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
        ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
        ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
+       ztk serve [flags] [--listen HOST:PORT] app.tcl      the app as a web page on a loopback port (default 127.0.0.1:8080)
        ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
        ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
        ztk test [FILE...]                                  run the tests of the project of this folder headless, with tcltest

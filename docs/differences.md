@@ -107,6 +107,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 ztk adds these commands and options. [The ztk:: commands](commands/README.md) lists the reference page of each.
 
 - `ztk::terminal`, a terminal widget on libghostty-vt, with `-shell` for the shell of ztcl ([Terminal](widgets/terminal.md)).
+- `ztk serve app.tcl`, the app as a web page on a loopback port: each widget is an HTML element, `pack` and `grid` are CSS flexbox and grid, and the events of the page reach the script over a WebSocket. The first step has labels, buttons, entries, check buttons, radio buttons, and frames ([#1139](https://github.com/beetlebugorg/ztk/issues/1139)).
 - `ztk code claude`, a window that runs Claude Code in the harness of ztcl and shows its tool calls, tasks, and tokens ([Claude Code in a window](code-claude.md)).
 - `ztk::style`, `ztk::class`, and `ztk::animate`: CSS styles, style classes, and animation ([Styling and themes](styling.md), [Animation](animation.md)).
 - `flex` (also `ztk::flex`), a geometry manager with the flexible box layout of CSS, and `display: flex` with the flex properties in a stylesheet ([Flex layout](flex.md)).

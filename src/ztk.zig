@@ -55,6 +55,7 @@ test "the error of a build with no display backend names the system" {
 pub const crash = @import("sys/crash.zig");
 pub const wasmapp = @import("wasmapp.zig");
 pub const bundle = @import("bundle.zig");
+pub const serve = @import("serve/server.zig");
 /// `ztk runtime`: the runtimes of `ztk bundle` in the cache of the user.
 pub const runtimecmd = @import("bundle/runtimecmd.zig");
 pub const android_run = @import("bundle/android_run.zig");
@@ -286,6 +287,7 @@ test {
     _ = stats;
     _ = observe;
     _ = observedata;
+    _ = serve;
     _ = topclient;
     _ = @import("tests/anim.zig");
     _ = wm;
@@ -343,6 +345,7 @@ test {
     _ = @import("term/keys.zig");
     _ = @import("term/boxdraw.zig");
     _ = @import("tests/terminal.zig");
+    _ = @import("tests/serve.zig");
     _ = @import("tests/snapshot.zig");
     _ = @import("tests/grapheme.zig");
     _ = @import("tests/debug.zig");
