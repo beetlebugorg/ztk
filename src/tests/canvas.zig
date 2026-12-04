@@ -961,3 +961,50 @@ test "canvas: rotate gives the coordinates of the canvas-21 and canvas-22 tests 
     try t.expectEqualStrings("wrong # args: should be \".c rotate tagOrId x y angle\"", try h.evalError(".c rotate all 75 75 123 123"));
     try t.expectEqualStrings("expected floating-point number but got \"x\"", try h.evalError(".c rotate all 1 1 x"));
 }
+
+test "canvas: image draws the scroll region into a photo, as the canvas-23 tests of Tk 9.1 record (#853)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The pixels of the photo, each as #rrggbb, row by row.
+    _ = try h.eval(
+        \\proc px {p} {
+        \\    set rows {}
+        \\    for {set y 0} {$y < [image height $p]} {incr y} {
+        \\        set r {}
+        \\        for {set x 0} {$x < [image width $p]} {incr x} { lappend r [format #%02x%02x%02x {*}[$p get $x $y]] }
+        \\        lappend rows $r
+        \\    }
+        \\    return $rows
+        \\}
+        \\proc want {w h fn} {
+        \\    set rows {}
+        \\    for {set y 0} {$y < $h} {incr y} { set r {}; for {set x 0} {$x < $w} {incr x} { lappend r [apply $fn $x $y] }; lappend rows $r }
+        \\    return $rows
+        \\}
+    );
+    // Each case: the rectangle, the arguments of image, and the photo that
+    // the test of Tk 9.1 records, as a size and a rule for each pixel.
+    const cases = [_][3][]const u8{
+        .{ ".c create rectangle 0 0 0 9 -fill #000080 -outline #000080", "", "want 10 10 {{x y} {expr {$x == 0 ? \"#000080\" : \"#c0c0c0\"}}}" },
+        .{ ".c create rectangle 0 0 1 9 -fill #008000 -outline #008000", "2", "want 5 5 {{x y} {expr {$x == 0 ? \"#008000\" : \"#c0c0c0\"}}}" },
+        .{ ".c create rectangle 0 0 9 0 -fill #800000 -outline #800000", "1 2", "want 20 20 {{x y} {expr {$y < 2 ? \"#800000\" : \"#c0c0c0\"}}}" },
+    };
+    for (cases) |cs| {
+        _ = try h.eval("canvas .c; image create photo testimage; .c configure -background #c0c0c0 -scrollregion {0 0 9 9}");
+        _ = try h.eval(cs[0]);
+        const cmd = try std.fmt.allocPrint(t.allocator, ".c image testimage {s}", .{cs[1]});
+        defer t.allocator.free(cmd);
+        try t.expectEqualStrings("", try h.eval(cmd));
+        const check = try std.fmt.allocPrint(t.allocator, "expr {{[px testimage] eq [{s}]}}", .{cs[2]});
+        defer t.allocator.free(check);
+        try t.expectEqualStrings("1", try h.eval(check));
+        _ = try h.eval("destroy .c; image delete testimage");
+    }
+    // With no scroll region, the photo has the size of the widget.
+    _ = try h.eval("canvas .c -width 40 -height 20 -highlightthickness 0 -borderwidth 0; image create photo p; .c image p");
+    try t.expectEqualStrings("40 20", try h.eval("list [image width p] [image height p]"));
+    try t.expectEqualStrings("wrong # args: should be \".c image imagename ?subsample? ?zoom?\"", try h.evalError(".c image"));
+    try t.expectEqualStrings("image \"absent\" doesn't exist", try h.evalError(".c image absent"));
+    try t.expectEqualStrings("expected integer but got \"x\"", try h.evalError(".c image p x"));
+}
