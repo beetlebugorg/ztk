@@ -3,6 +3,7 @@
 # Run it on a phone or in the emulator:
 #
 #   ztk --android examples/android-photos.tcl
+# ztk only: it uses the Android screens of ztk::android. tests/shots.sh does not run it in wish.
 
 set screen [ztk::android::Screen new -title Album]
 set status [$screen add label -text "No photos yet"]

@@ -3,6 +3,7 @@
 # Run it on a phone or in the emulator:
 #
 #   ztk --android examples/android-date.tcl
+# ztk only: it uses the Android screens of ztk::android. tests/shots.sh does not run it in wish.
 
 set screen [ztk::android::Screen new -title Reminder]
 $screen add label -text "Water the plants" -font headline

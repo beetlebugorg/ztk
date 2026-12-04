@@ -3,6 +3,7 @@
 # Run it in the iOS Simulator:
 #
 #   ztk --ios examples/ios-date.tcl
+# ztk only: it uses the iOS screens of ztk::ios. tests/shots.sh does not run it in wish.
 
 set screen [ztk::ios::Screen new -title Reminder]
 $screen add label -text "Water the plants" -font headline

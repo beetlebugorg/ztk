@@ -3,6 +3,7 @@
 # Done. docs/commands/ios/textview.md shows it. Run it in the iOS Simulator:
 #
 #   ztk --ios examples/ios-note.tcl
+# ztk only: it uses the iOS screens of ztk::ios. tests/shots.sh does not run it in wish.
 
 oo::class create Block {
     superclass ztk::ios::Screen

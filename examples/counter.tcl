@@ -1,5 +1,6 @@
 # The window of the quick start: a counter with a ttk button, a switch,
 # and a stylesheet.
+# ztk only: it uses ztk::style and ztk::class, which Tk does not have. tests/shots.sh does not run it in wish.
 ztk::style load counter.css
 wm title . "Counter"
 set count 0

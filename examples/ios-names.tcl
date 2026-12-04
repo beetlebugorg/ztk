@@ -3,6 +3,7 @@
 # iOS Simulator:
 #
 #   ztk --ios examples/ios-names.tcl
+# ztk only: it uses the iOS screens of ztk::ios. tests/shots.sh does not run it in wish.
 
 oo::class create Names {
     superclass ztk::ios::ListScreen
