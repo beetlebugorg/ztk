@@ -16,6 +16,10 @@
 // the requested size of "." (a script can set a smaller wm geometry). With a
 // folder as the last argument, it saves a picture of each page there.
 //
+// In mode "fonts", SITE_JOBS=N opens N pages at the same time, each in a
+// browser context of its own (ztk#1087). The lines keep the order of the
+// paths.
+//
 // Use: node tests/pages.mjs <browser> <profile dir> <base URL> fonts PATH...
 //      node tests/pages.mjs <browser> <profile dir> <base URL> fit WxH[,WxH...] [picture folder]
 // Exit status: 0 pass, 1 fail.
@@ -30,8 +34,9 @@ const child = spawn(browser, [
 let nextId = 1;
 let buf = Buffer.alloc(0);
 const waiting = new Map();
-const failed = [];
-const urls = new Map();
+// The state of each tab, by its session: the failed requests and the URL
+// of each request.
+const tabs = new Map();
 child.stdio[4].on("data", (chunk) => {
   buf = Buffer.concat([buf, chunk]);
   let end;
@@ -39,9 +44,11 @@ child.stdio[4].on("data", (chunk) => {
     const msg = JSON.parse(buf.subarray(0, end).toString("utf8"));
     buf = buf.subarray(end + 1);
     if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); }
-    if (msg.method === "Network.requestWillBeSent") urls.set(msg.params.requestId, msg.params.request.url);
-    if (msg.method === "Network.responseReceived" && msg.params.response.status >= 400) failed.push(`${msg.params.response.status} ${msg.params.response.url}`);
-    if (msg.method === "Network.loadingFailed" && !msg.params.canceled) failed.push(`${msg.params.errorText} ${urls.get(msg.params.requestId)}`);
+    const t = tabs.get(msg.sessionId);
+    if (!t) continue;
+    if (msg.method === "Network.requestWillBeSent") t.urls.set(msg.params.requestId, msg.params.request.url);
+    if (msg.method === "Network.responseReceived" && msg.params.response.status >= 400) t.failed.push(`${msg.params.response.status} ${msg.params.response.url}`);
+    if (msg.method === "Network.loadingFailed" && !msg.params.canceled) t.failed.push(`${msg.params.errorText} ${t.urls.get(msg.params.requestId)}`);
   }
 });
 const send = (method, params = {}, sessionId) => new Promise((done) => {
@@ -52,40 +59,51 @@ const send = (method, params = {}, sessionId) => new Promise((done) => {
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const timer = setTimeout(() => { console.log("FAIL: pages: timeout"); child.kill(); process.exit(1); }, 1500000);
 
-const target = await send("Target.createTarget", { url: "about:blank" });
-const session = (await send("Target.attachToTarget", { targetId: target.result.targetId, flatten: true })).result.sessionId;
-const run = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, session)).result.result?.value;
-await send("Page.enable", {}, session);
-await send("Network.enable", {}, session);
-await send("Network.setCacheDisabled", { cacheDisabled: true }, session);
-const size = (w, h) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 }, session);
 const origin = new URL(base).origin;
-const open = async (path, ready) => {
-  failed.length = 0;
-  await send("Page.navigate", { url: new URL(path, base).href }, session);
-  for (let i = 0; i < 300; i++) {
-    await sleep(100);
-    if (await run(ready)) break;
-  }
-  await sleep(500);
-  return failed.filter((f) => f.includes(origin));
+// A tab in a new browser context, with the cache off.
+const newTab = async () => {
+  const { browserContextId } = (await send("Target.createBrowserContext", {})).result;
+  const target = await send("Target.createTarget", { url: "about:blank", browserContextId });
+  const session = (await send("Target.attachToTarget", { targetId: target.result.targetId, flatten: true })).result.sessionId;
+  const t = { session, failed: [], urls: new Map() };
+  tabs.set(session, t);
+  t.run = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, session)).result.result?.value;
+  t.size = (w, h) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 }, session);
+  t.open = async (path, ready) => {
+    t.failed.length = 0;
+    await send("Page.navigate", { url: new URL(path, base).href }, session);
+    for (let i = 0; i < 300; i++) {
+      await sleep(100);
+      if (await t.run(ready)) break;
+    }
+    await sleep(500);
+    return t.failed.filter((f) => f.includes(origin));
+  };
+  await send("Page.enable", {}, session);
+  await send("Network.enable", {}, session);
+  await send("Network.setCacheDisabled", { cacheDisabled: true }, session);
+  return t;
 };
 let fail = 0;
 
 if (mode === "fonts") {
-  await size(1280, 800);
-  for (const path of rest) {
-    const bad = await open(path, `document.readyState === "complete"`);
-    const r = await run(`document.fonts.ready.then(() => ({
-      font: getComputedStyle(document.body).fontFamily,
-      inter: [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Inter" && f.status === "loaded"),
-    }))`);
-    const first = r.font.split(",")[0].replace(/"/g, "").trim();
-    const ok = first === "Inter" && r.inter && bad.length === 0;
-    if (!ok) fail = 1;
-    console.log(`${ok ? "ok" : "FAIL"} ${path}: body font ${first}${r.inter ? ", Inter loaded" : ", Inter not loaded"}${bad.length ? ", failed requests: " + bad.join("; ") : ""}`);
-  }
+  const jobs = Math.max(1, Number(process.env.SITE_JOBS) || 1);
+  const lines = [];
+  let next = 0;
+  const worker = async () => {
+    const t = await newTab();
+    await t.size(1280, 800);
+    while (next < rest.length) {
+      const i = next++;
+      lines[i] = await fontLine(t, rest[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(jobs, rest.length) }, worker));
+  for (const l of lines) console.log(l);
 } else if (mode === "fit") {
+  const t = await newTab();
+  const { run, size, open } = t;
+  const session = t.session;
   const dir = rest[1];
   if (dir) mkdirSync(dir, { recursive: true });
   for (const win of rest[0].split(",")) {
@@ -116,6 +134,19 @@ if (mode === "fonts") {
       }
     }
   }
+}
+
+// The line of the fonts of one page.
+async function fontLine(t, path) {
+  const bad = await t.open(path, `document.readyState === "complete"`);
+  const r = await t.run(`document.fonts.ready.then(() => ({
+    font: getComputedStyle(document.body).fontFamily,
+    inter: [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Inter" && f.status === "loaded"),
+  }))`);
+  const first = r.font.split(",")[0].replace(/"/g, "").trim();
+  const ok = first === "Inter" && r.inter && bad.length === 0;
+  if (!ok) fail = 1;
+  return `${ok ? "ok" : "FAIL"} ${path}: body font ${first}${r.inter ? ", Inter loaded" : ", Inter not loaded"}${bad.length ? ", failed requests: " + bad.join("; ") : ""}`;
 }
 clearTimeout(timer);
 child.kill();

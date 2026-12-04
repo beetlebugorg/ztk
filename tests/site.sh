@@ -83,9 +83,43 @@ if grep -Eq 'assets/(showcase|live|app)\.js|\.wasm' "$work/site/observe/live/ind
 else
     echo "ok: observe/live/ loads no app"
 fi
+# The games on a phone, with the touch events of the DevTools protocol,
+# in portrait, in landscape, and on the whole screen. It is the longest
+# test, so it runs in its own browser beside the tests below, and its
+# lines come at its place in the order.
+timeout 2400 node "$root/tests/touch.mjs" "$browser" "$work/profile-touch" "http://127.0.0.1:$port/" \
+    --use-angle=swiftshader --enable-unsafe-swiftshader > "$work/touch.log" 2>&1 &
+touch=$!
+# The pages of tests/browser.mjs: the observe panel, the posters, and the
+# size check. They run in one browser for each set of flags, each case
+# in a new browser context, and $jobs cases at the same time
+# (tests/browser-pool.mjs, ztk#1087). SITE_JOBS sets the count; the
+# default is the count of CPUs. The checks below read the file of each
+# case in a fixed order, so the log has the same order in each run.
+cp "$root/tests/aspect.html" "$work/site/aspect.html"
+jobs="${SITE_JOBS:-$(nproc 2>/dev/null || echo 2)}"
+sw='"--use-angle=swiftshader","--enable-unsafe-swiftshader"'
+dark='"--force-dark-mode","--blink-settings=preferredColorScheme=0"'
+case_line() { # out url viewport window timeout flags
+    printf '{"out":"%s","url":"%s","viewport":"%s","window":"%s","timeoutMs":%s,"flags":[%s]}\n' "$@"
+}
+{
+    for scheme in light dark; do
+        f="$sw"
+        [ "$scheme" = dark ] && f="$sw,$dark"
+        case_line "$work/$scheme.json" "http://127.0.0.1:$port/index.html?livetest&livescale=2" 1400x3000x1 "" 170000 "$f"
+        for win in 1440,900 1280,800 390,844; do
+            for dpr in 1 2 3; do
+                case_line "$work/size-$scheme-$win-$dpr.json" "http://127.0.0.1:$port/aspect.html" "$(echo "$win" | tr , x)x$dpr" "$win" 290000 "$f"
+            done
+        done
+    done
+    for vp in 1920x1080x1 1100x700x1 390x844x3; do
+        case_line "$work/observe-$vp.json" "http://127.0.0.1:$port/observe/app/?apptest" "$vp" "" 110000 "$sw"
+    done
+} > "$work/cases.jsonl"
+timeout 1200 node "$root/tests/browser-pool.mjs" "$browser" "$work/pool" "$jobs" "$work/cases.jsonl" || failed_test browser-pool
 for vp in 1920x1080x1 1100x700x1 390x844x3; do
-    ZTK_BROWSER_VIEWPORT=$vp ZTK_BROWSER_TIMEOUT_MS=110000 timeout 120 node "$root/tests/browser.mjs" "$browser" "$work/profile-observe-$vp" \
-        "http://127.0.0.1:$port/observe/app/?apptest" --use-angle=swiftshader --enable-unsafe-swiftshader >"$work/observe-$vp.json"
     "$py" -I - "$work/observe-$vp.json" "$vp" "$work/site/apps/observe/observe.wasm" <<'PY' || failed_test "observe-$vp"
 import gzip, json, sys
 r = json.loads(open(sys.argv[1]).read() or "{}")
@@ -116,13 +150,6 @@ print(f"ok: observe/app/ {vp}: {what}, no layout shift; observe.wasm {size}{firs
 PY
 done
 for scheme in light dark; do
-    flag=""
-    [ "$scheme" = dark ] && flag="--force-dark-mode --blink-settings=preferredColorScheme=0"
-    # $flag has two flags or none.
-    # shellcheck disable=SC2086
-    ZTK_BROWSER_VIEWPORT=1400x3000x1 ZTK_BROWSER_TIMEOUT_MS=170000 timeout 180 node "$root/tests/browser.mjs" "$browser" "$work/profile-$scheme" \
-        "http://127.0.0.1:$port/index.html?livetest&livescale=2" --use-angle=swiftshader --enable-unsafe-swiftshader $flag \
-        > "$work/$scheme.json"
     "$py" - "$work/$scheme.json" "$work/site/assets/shots" "$scheme" <<'PY' || failed_test "posters-$scheme"
 import json, os, sys, base64, io
 from PIL import Image, ImageChops
@@ -174,18 +201,10 @@ sys.exit(fail)
 PY
 done
 # The size check.
-cp "$root/tests/aspect.html" "$work/site/aspect.html"
 for scheme in light dark; do
-    flag=""
-    [ "$scheme" = dark ] && flag="--force-dark-mode --blink-settings=preferredColorScheme=0"
     for win in 1440,900 1280,800 390,844; do
         for dpr in 1 2 3; do
-            # The flags stay unquoted on purpose: $flag has two flags or none.
-            # shellcheck disable=SC2086
-            ZTK_BROWSER_VIEWPORT="$(echo "$win" | tr , x)x$dpr" ZTK_BROWSER_TIMEOUT_MS=290000 timeout 300 node "$root/tests/browser.mjs" "$browser" "$work/profile-$scheme-$win-$dpr" "http://127.0.0.1:$port/aspect.html" \
-                --use-angle=swiftshader --enable-unsafe-swiftshader --window-size="$win" $flag \
-                > "$work/size.json"
-            "$py" - "$work/size.json" "$work/site/assets/shots" "$scheme" "$win" "$dpr" <<'PY' || failed_test "size-$scheme-$(echo "$win" | tr , x)-$dpr"
+            "$py" - "$work/size-$scheme-$win-$dpr.json" "$work/site/assets/shots" "$scheme" "$win" "$dpr" <<'PY' || failed_test "size-$scheme-$(echo "$win" | tr , x)-$dpr"
 import json, sys, base64, io
 from PIL import Image
 r = json.load(open(sys.argv[1]))
@@ -247,10 +266,10 @@ done
 timeout 900 node "$root/tests/toy-keys.mjs" "$browser" "$work/profile-keys" "http://127.0.0.1:$port/toys/" \
     --enable-unsafe-webgpu --use-angle=vulkan --enable-features=Vulkan --use-vulkan=swiftshader \
     --disable-gpu-vsync --disable-frame-rate-limit || failed_test toy-keys
-# The games on a phone, with the touch events of the DevTools protocol,
-# in portrait, in landscape, and on the whole screen.
-timeout 2400 node "$root/tests/touch.mjs" "$browser" "$work/profile-touch" "http://127.0.0.1:$port/" \
-    --use-angle=swiftshader --enable-unsafe-swiftshader || failed_test touch
+# The games on a phone: the lines of tests/touch.mjs, which started
+# at the top.
+wait "$touch" || failed_test touch
+cat "$work/touch.log"
 # The panel of Inspect: in view and off its widget, at three widths.
 timeout 180 node "$root/tests/inspect.mjs" "$browser" "$work/profile-inspect" "http://127.0.0.1:$port/widgets/basic/" \
     --use-angle=swiftshader --enable-unsafe-swiftshader || failed_test inspect
@@ -274,7 +293,7 @@ timeout 90 node "$root/tests/contrast.mjs" "$browser" "$work/profile-contrast" "
 # A redirect page has no body, and aspect.html is the page of a test.
 pages="$(cd "$work/site" && find . -name '*.html' ! -name aspect.html | sed 's|^\./||' | sort | while read -r p; do grep -q 'http-equiv="refresh"' "$p" || echo "$p"; done)"
 # shellcheck disable=SC2086
-timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fonts" "http://127.0.0.1:$port/" fonts $pages > "$work/fonts.txt" || { grep -v '^ok' "$work/fonts.txt"; failed_test fonts; }
+SITE_JOBS="$jobs" timeout 900 node "$root/tests/pages.mjs" "$browser" "$work/profile-fonts" "http://127.0.0.1:$port/" fonts $pages > "$work/fonts.txt" || { grep -v '^ok' "$work/fonts.txt"; failed_test fonts; }
 echo "fonts: $(grep -c '^ok' "$work/fonts.txt") pages use Inter and have no failed request"
 # The fit of the playground: the whole window of each example shows in
 # the preview at 1280x800, 1024x700, and 390x844.
