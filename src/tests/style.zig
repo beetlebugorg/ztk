@@ -213,6 +213,23 @@ test "style: diagnostics of a sheet" {
     try t.expectEqualStrings("1", try h.eval("lindex [lindex [ztk::style diagnostics $id] 0] 0"));
 }
 
+test "style: a value with no effect gives a diagnostic (#771)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set id [ztk::style add {
+        \\button { colr: red; padding: wide; color: nocolor; border-radius: 4qq; }
+        \\.x { opacity: lots; }
+        \\.y { color: red; padding: 4px 2px; opacity: 1; font-weight: 400; display: flex; color: currentColor; background: var(--a); border: 1px solid red; }
+        \\}]
+    );
+    try t.expectEqualStrings("{2 {unknown property colr}} {2 {bad value wide for padding}} {2 {bad value nocolor for color}} {2 {bad value 4qq for border-radius}} {3 {bad value lots for opacity}}", try h.eval("ztk::style diagnostics $id"));
+    // A declaration with a bad value changes nothing, as in CSS.
+    _ = try h.eval("button .b; update");
+    try t.expectEqualStrings("", h.err.items);
+}
+
 test "style: load needs a style folder and stays inside it" {
     var h: Harness = undefined;
     try h.init();

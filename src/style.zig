@@ -495,6 +495,7 @@ pub const StyleSet = struct {
     pub fn add(s: *StyleSet, origin: Origin, name: []const u8, src: []const u8) !u32 {
         var sheet = try css_parse.parse(s.gpa, src);
         errdefer sheet.deinit();
+        try s.checkValues(&sheet);
         const owned = try s.gpa.dupe(u8, name);
         errdefer s.gpa.free(owned);
         const id = s.next_id;
@@ -504,6 +505,50 @@ pub const StyleSet = struct {
         s.freeVars();
         s.clearCache();
         return id;
+    }
+
+    /// Adds a diagnostic for each declaration whose value changes no
+    /// field of a style, such as `color: nocolor` or `padding: wide`. The
+    /// declaration goes on two styles that differ in each field, so a
+    /// valid value that equals a field of one changes the other. A value
+    /// with var() depends on the widget and is not checked, and neither
+    /// is `color: currentcolor`, which keeps the color.
+    fn checkValues(s: *StyleSet, sheet: *css_parse.Sheet) !void {
+        const a = sheet.arena.allocator();
+        var out: std.ArrayListUnmanaged(css_parse.Diagnostic) = .empty;
+        var scratch = std.heap.ArenaAllocator.init(s.gpa);
+        defer scratch.deinit();
+        const ctx: Ctx = .{ .s = s, .w = null, .a = scratch.allocator(), .env = .{}, .parent = null, .parent_font_size = 13 };
+        const base: Style = .{};
+        var other: Style = .{};
+        perturb(Style, &other);
+        for (sheet.rules) |r| for (r.decls) |d| try s.checkDecl(ctx, a, &out, d, &base, &other);
+        for (sheet.keyframes) |k| for (k.stops) |st| for (st.decls) |d| try s.checkDecl(ctx, a, &out, d, &base, &other);
+        if (out.items.len == 0) return;
+        var all: std.ArrayListUnmanaged(css_parse.Diagnostic) = .empty;
+        try all.appendSlice(a, sheet.diagnostics);
+        try all.appendSlice(a, out.items);
+        std.sort.insertion(css_parse.Diagnostic, all.items, {}, struct {
+            fn less(_: void, x: css_parse.Diagnostic, y: css_parse.Diagnostic) bool {
+                return x.line < y.line;
+            }
+        }.less);
+        sheet.diagnostics = all.items;
+    }
+
+    fn checkDecl(s: *StyleSet, ctx: Ctx, a: std.mem.Allocator, out: *std.ArrayListUnmanaged(css_parse.Diagnostic), d: css_parse.Decl, base: *const Style, other: *const Style) !void {
+        _ = s;
+        if (d.prop == .custom) return;
+        for (d.value) |t| if (t == .function and std.ascii.eqlIgnoreCase(t.function, "var")) return;
+        if (d.prop == .color and Ctx.isKeyword(d.value, "currentcolor")) return;
+        var x = base.*;
+        ctx.apply(&x, d);
+        if (!x.eql(base)) return;
+        var y = other.*;
+        ctx.apply(&y, d);
+        if (!y.eql(other)) return;
+        const text = try tokensText(a, d.value);
+        try out.append(a, .{ .line = d.line, .message = try std.fmt.allocPrint(a, "bad value {s} for {s}", .{ text, d.name }) });
     }
 
     pub fn remove(s: *StyleSet, id: u32) void {
@@ -836,9 +881,74 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
     }
 }
 
+/// Changes each field of a value, for the check of a declaration: a
+/// number grows, a flag flips, an enum takes its next value, an optional
+/// value swaps with null, and a text becomes a text that no sheet has.
+fn perturb(comptime T: type, v: *T) void {
+    switch (@typeInfo(T)) {
+        .int => v.* +%= 1,
+        .float => v.* += 0.37,
+        .bool => v.* = !v.*,
+        .@"enum" => |e| {
+            const names = e.field_names;
+            inline for (names, 0..) |n, k| if (v.* == @field(T, n)) {
+                v.* = @field(T, names[(k + 1) % names.len]);
+                return;
+            };
+        },
+        .optional => |o| {
+            if (v.* != null) {
+                v.* = null;
+            } else {
+                var z = std.mem.zeroes(o.child);
+                perturb(o.child, &z);
+                v.* = z;
+            }
+        },
+        .array => for (v) |*e| perturb(@TypeOf(e.*), e),
+        .@"struct" => |st| inline for (st.field_names, st.field_types) |n, ft| perturb(ft, &@field(v.*, n)),
+        .pointer => if (T == []const u8) {
+            v.* = "\x00perturbed";
+        },
+        else => {},
+    }
+}
+
+/// The text of the tokens of a value, for a diagnostic.
+fn tokensText(a: std.mem.Allocator, tokens: []const Token) ![]const u8 {
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    for (tokens) |t| switch (t) {
+        .ident => |n| try out.appendSlice(a, n),
+        .function => |n| {
+            try out.appendSlice(a, n);
+            try out.append(a, '(');
+        },
+        .at_keyword => |n| try out.print(a, "@{s}", .{n}),
+        .hash => |n| try out.print(a, "#{s}", .{n}),
+        .string => |n| try out.print(a, "\"{s}\"", .{n}),
+        .number => |n| try out.print(a, "{d}", .{n}),
+        .dimension => |n| try out.print(a, "{d}{s}", .{ n.value, n.unit }),
+        .percentage => |n| try out.print(a, "{d}%", .{n}),
+        .delim => |c| try out.append(a, c),
+        .colon => try out.append(a, ':'),
+        .semicolon => try out.append(a, ';'),
+        .comma => try out.append(a, ','),
+        .lbrace => try out.append(a, '{'),
+        .rbrace => try out.append(a, '}'),
+        .lparen => try out.append(a, '('),
+        .rparen => try out.append(a, ')'),
+        .lbracket => try out.append(a, '['),
+        .rbracket => try out.append(a, ']'),
+        .whitespace => try out.append(a, ' '),
+        .eof => {},
+    };
+    return out.items;
+}
+
 const Ctx = struct {
     s: *StyleSet,
-    w: *const Widget,
+    /// Null for the check of a sheet, which looks up no variable.
+    w: ?*const Widget,
     a: std.mem.Allocator,
     env: Env,
     parent: ?*const Style,
@@ -846,7 +956,7 @@ const Ctx = struct {
 
     /// The value of a custom property: the widget, then its ancestors.
     fn lookupVar(c: Ctx, name: []const u8) ?[]const Token {
-        var x: ?*const Widget = c.w;
+        var x = c.w;
         while (x) |wd| : (x = wd.parent) {
             if (c.s.vars.get(wd)) |vars| if (vars.get(name)) |v| return v;
         }
