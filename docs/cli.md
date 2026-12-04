@@ -65,6 +65,7 @@ usage: ztk [flags] script.tcl [arguments]
 usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
        ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
        ztk bundle -o app [--target T] [options]   (in a folder with a ztcl.project)
+       ztk bundle --target web --check main.tcl [file or folder ...]
   -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or
                     aarch64-macos), or an iOS app folder (--target aarch64-ios,
                     aarch64-ios-simulator, or x86_64-ios-simulator); without .app:
@@ -73,6 +74,11 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     x86_64-macos, aarch64-macos, x86_64-windows
                     (default: this computer), or wasm: one ztk.wasm for the
                     web with the app inside (-o app.wasm)
+  --target web --check  check the app for the web build: a scan of the
+                    scripts and a headless run of a few seconds with
+                    what a page has; it prints each finding with its
+                    file, its line, and the fix (docs/web-port.md), and
+                    exits with 1 when it finds something
   --name NAME        the name of the app (default: the name of -o)
   --id ID            the bundle identifier (default: org.ztk.NAME)
   --version V        the version (default: 1.0)

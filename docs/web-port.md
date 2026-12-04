@@ -33,6 +33,21 @@ A page gives the app no file system, no channels, and no processes. The web buil
 | `tk_getOpenFile`, `tk_getSaveFile` | The error `the file dialogs need the file capability`. |
 | A second `toplevel` | No canvas. The page shows only the window of `.`. |
 
+`ztk bundle --target web --check main.tcl [files]` finds these in the scripts of an app, and runs the app headless for a few seconds with only what the web build has. It prints each finding with its file, its line, and the fix of this table:
+
+| The app uses | In the web build | The fix |
+|---|---|---|
+| `open`, `read`, `gets` | Not there: the web build has no channels. | Read the file in the page and give its text to the app with the option `script` of `mount` (step 5). Keep `open` for the desktop behind `[info exists ::VAR]`. |
+| `glob`, `pwd`, `cd` | Not there: the web build has no file system. | Name the files of the app in the script, and make their paths from `[file dirname [info script]]`. |
+| `file normalize`, `file readable`, `file mtime`, and the other forms of `file` that read the disk | Not there: `file` has `dirname`, `tail`, `join`, `split`, `extension`, `rootname`, and `exists` and `isfile` for the files of the app. | Use `[file dirname [info script]]` for the folder of the app. |
+| `exec`, `socket` | Not there: a page runs no process and opens no socket. | Do the work in the page, and give the result to the app with `app.eval`. |
+| `env`, `$env(NAME)`, `::env` | Not there: a page has no environment. | Give each setting to the app with the option `script` of `mount`. |
+| `clock seconds`, `clock milliseconds`, `clock microseconds`, `clock clicks` | The error `the embedder gave no clock`. | Use `ztk::clock get` for the time of the frame, or give the date with the option `script` of `mount`. |
+| `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | The error `the file dialogs need the file capability`. | Take a file from a drop of the desktop (`<<Drop>>`), or from a file input of the page. |
+| `toplevel` | No canvas: the page shows only the window of `.`. | Show the content in a frame of `.`, or in a dialog of ztk. |
+
+An error of the run is a finding too, with its stack. The run has no page, so the variables that a page gives with the option `script` are not set: in the observe mock-up below, the `open` behind `[info exists ::app_css]` is a finding of the run. The check exits with 1 when it finds something.
+
 The observe mock-up needed two changes. It found its folder with `file normalize`:
 
 ```tcl

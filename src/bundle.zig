@@ -49,6 +49,7 @@ pub const usage =
     \\usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
     \\       ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
     \\       ztk bundle -o app [--target T] [options]   (in a folder with a ztcl.project)
+    \\       ztk bundle --target web --check main.tcl [file or folder ...]
     \\  -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or
     \\                    aarch64-macos), or an iOS app folder (--target aarch64-ios,
     \\                    aarch64-ios-simulator, or x86_64-ios-simulator); without .app:
@@ -57,6 +58,11 @@ pub const usage =
     \\                    x86_64-macos, aarch64-macos, x86_64-windows
     \\                    (default: this computer), or wasm: one ztk.wasm for the
     \\                    web with the app inside (-o app.wasm)
+    \\  --target web --check  check the app for the web build: a scan of the
+    \\                    scripts and a headless run of a few seconds with
+    \\                    what a page has; it prints each finding with its
+    \\                    file, its line, and the fix (docs/web-port.md), and
+    \\                    exits with 1 when it finds something
     \\  --name NAME        the name of the app (default: the name of -o)
     \\  --id ID            the bundle identifier (default: org.ztk.NAME)
     \\  --version V        the version (default: 1.0)
@@ -820,6 +826,12 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             return usageError(err, "ztk bundle: unknown flag {s}\n", .{arg});
         } else try files.append(a, arg);
     }
+    if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
+        if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
+        // The zip of --target web comes in a later change of ztk#1025.
+        if (!strip.check or strip.on) return usageError(err, "ztk bundle: --target web needs --check for now\n", .{});
+        return webCheck(io, a, env, err, tcl_flag orelse TclVersion.host_default, limits, files.items);
+    }
     const out_path = output orelse return usageError(err, "ztk bundle: needs -o Name.app\n", .{});
     // With no script, the project file of the current folder gives the
     // script, the files, and the values that no flag gave (ztk#906).
@@ -1141,6 +1153,8 @@ fn collect(io: Io, a: std.mem.Allocator, paths: []const []const u8) ![]appbin.Fi
     }
     return out.items;
 }
+
+const webcheck = @import("bundle/webcheck.zig");
 
 const strip_tool: ztcl.stripbuild.Tool = .{
     .name = "ztk bundle",
@@ -1768,6 +1782,48 @@ fn makeParent(io: Io, err: *Io.Writer, path: []const u8) !bool {
         return false;
     };
     return true;
+}
+
+/// The time of the run of the web check, in milliseconds.
+const web_check_ms = 3000;
+
+/// `ztk bundle --target web --check main.tcl [files]` (ztk#1025): the
+/// scan of the scripts and a run of the app (`bundle/webcheck.zig`).
+/// The run is a child `ztk --web-check-run PAYLOAD MS --headless` of the
+/// payload of the app with no capability. Gives 1 when it finds
+/// something.
+fn webCheck(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, tcl: TclVersion, limits: []const u8, paths: []const []const u8) !u8 {
+    const files = try collect(io, a, paths);
+    var sources: std.ArrayList(webcheck.Source) = .empty;
+    var findings: std.ArrayList(webcheck.Finding) = .empty;
+    for (files, 0..) |f, k| {
+        if (k != 0 and !std.mem.endsWith(u8, f.name, ".tcl") and !std.mem.endsWith(u8, f.name, ".tm")) continue;
+        try sources.append(a, .{ .name = f.name, .text = f.data });
+        try webcheck.scan(a, f.name, f.data, &findings);
+    }
+    const zip = appbin.payloadFor(a, files, "", null, tcl, limits) catch |e| {
+        try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
+        return 1;
+    };
+    const tmp_dir = env.get("TMPDIR") orelse env.get("TEMP") orelse "/tmp";
+    var seed: [8]u8 = undefined;
+    io.random(&seed);
+    const tmp = try std.fmt.allocPrint(a, "{s}/ztk-webcheck-{x}.zip", .{ std.mem.trimEnd(u8, tmp_dir, "/\\"), std.mem.readInt(u64, &seed, .little) });
+    try Io.Dir.cwd().writeFile(io, .{ .sub_path = tmp, .data = zip });
+    defer Io.Dir.cwd().deleteFile(io, tmp) catch {};
+    const exe = try std.process.executablePathAlloc(io, a);
+    var ms_buf: [16]u8 = undefined;
+    const ms = try std.fmt.bufPrint(&ms_buf, "{d}", .{web_check_ms});
+    const r = std.process.run(a, io, .{
+        .argv = &.{ exe, "--web-check-run", tmp, ms, "--headless" },
+        .timeout = .{ .duration = .{ .raw = .fromMilliseconds(web_check_ms + 30_000), .clock = .awake } },
+    }) catch |e| {
+        try err.print("ztk bundle: the run of the check: {s}\n", .{@errorName(e)});
+        return 1;
+    };
+    try webcheck.parseRun(a, r.stderr, sources.items, &findings);
+    try webcheck.report(err, findings.items, sources.items, null);
+    return if (findings.items.len == 0) 0 else 1;
 }
 
 /// `ztk bundle --target wasm -o app.wasm main.tcl [files]`: a copy of the
