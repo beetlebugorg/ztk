@@ -106,12 +106,28 @@ TButton.Accent:hover { background-color: #1d4ed8; }
 
 | Command | What it does in ztk |
 |---|---|
-| `configure STYLE ?-option VALUE ...?` | Adds a rule. `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-font`, and `-indicatorcolor` change the look. Other options are stored for `lookup`. |
+| `configure STYLE ?-option VALUE ...?` | Adds a rule. `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-margin`, `-tabmargins` (of `TNotebook`), `-font`, and `-indicatorcolor` change the look. Other options are stored for `lookup`. |
 | `map STYLE -option {STATES VALUE ...}` | Adds one rule for each pair. The first pair that matches wins, as in Tk. |
-| `lookup STYLE -option ?STATE? ?DEFAULT?` | Gives the value, as `wish` gives it. |
+| `lookup STYLE -option ?STATE? ?DEFAULT?` | Gives the value, as `wish` gives it. In the modern look, `-padding`, `-margin`, and `-tabmargins` give the value of the theme (see below). |
 | `layout STYLE ?SPEC?` | Gives the layout of `wish`. A new layout is stored and has no effect on the look. |
 | `element create`, `element names`, `element options` | As in `wish`. A new element has no effect on the look. |
 | `theme create NAME ?-parent P? ?-settings SCRIPT?` | Makes a theme with the look of its parent. |
 | `theme names`, `theme use ?NAME?`, `theme settings NAME SCRIPT` | List, select, and set up themes: `clam`, `alt`, `default`, `classic`, and yours. |
+
+### The space of the theme
+
+A theme of Tk puts space in some places, so a script with little `-padx` and `-pady` of its own still has room. The modern look puts space in the same places, with the sizes of the spacing scale of its sheet (`--space-1` to `--space-5`: 2, 4, 8, 12, and 16 pixels):
+
+| Place | CSS | `ttk::style` | Modern look |
+|---|---|---|---|
+| The tabs and the client area of a notebook, from its edge | `TNotebook { padding }` | `TNotebook -padding` | `8 4 8 8` |
+| Around the row of tabs | `TNotebook::tabs { padding }` | `TNotebook -tabmargins` | `4 0` |
+| The page, from the edge of the client area | `TNotebook::client { padding }` | | 8, inside a border of 1 |
+| Room for the focus ring of a button and a menu button | `TButton { margin }` | `TButton -margin` | `4 2` |
+| The same for a check button and a radio button | `TCheckbutton { margin }` | `TCheckbutton -margin` | `2` |
+| Around the text of a label | `TLabel { padding }` | `TLabel -padding` | `2` |
+| The content of a label frame | `TLabelframe { padding }` | `TLabelframe -padding` | `8` |
+
+The margin of a button is inside its window, as in Tk: the request size grows, and the button is drawn inside it. In a flex container the margin stays outside, as flex places it. The values are in the order of Tk: left, top, right, bottom. The `classic` theme keeps the values of `wish`.
 
 The style `.` is the root: `ttk::style configure . -font {Inter 12}` applies to each `ttk` widget. [Differences from Tk](differences.md#styles-and-themes) has the rules that differ from `wish`.

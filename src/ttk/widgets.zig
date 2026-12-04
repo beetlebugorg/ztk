@@ -7,6 +7,12 @@
 //! selectors is its style (`TButton`), and the rules of the classic
 //! class match it too (`css_base`). Each class has `state`, `instate`,
 //! and `identify`.
+//!
+//! A button, a check button, a radio button, and a menu button of `ttk`
+//! keep the CSS `margin` of their style inside their window, as the
+//! themes of Tk keep room for the focus ring (ztk#1070): the request
+//! size grows by the margin, and the box is drawn inside it. In a flex
+//! container the margin stays outside, as flex places it.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -25,6 +31,7 @@ const frame = @import("../widgets/frame.zig");
 const labelframe = @import("../widgets/labelframe.zig");
 const entry = @import("../widgets/entry.zig");
 const App = @import("../app.zig").App;
+const flex = @import("../flex.zig");
 const Spec = options.Spec;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
@@ -153,7 +160,48 @@ pub fn derive(comptime base: widget.Class, comptime cmd: []const u8, comptime tk
     c.subcommand = Subs(base.subcommand, subs, elem).run;
     c.extra_subcommands = &.{};
     c.bad_option_list = "";
+    if (comptime hasMargin(tk)) {
+        c.measure = Margin(base.measure.?, base.paint.?).measure;
+        c.paint = Margin(base.measure.?, base.paint.?).paint;
+    }
     return c;
+}
+
+fn hasMargin(comptime tk: []const u8) bool {
+    for ([_][]const u8{ "TButton", "TCheckbutton", "TRadiobutton", "TMenubutton" }) |n| if (std.mem.eql(u8, n, tk)) return true;
+    return false;
+}
+
+/// The margin of the style of `w`, or none in a flex container.
+pub fn marginOf(w: *Widget) geom.Insets {
+    if (w.manager == &flex.manager) return .{};
+    w.app.ensureStyle(w);
+    const m = w.style.flex.margin;
+    return .{ .top = @max(m.top, 0), .right = @max(m.right, 0), .bottom = @max(m.bottom, 0), .left = @max(m.left, 0) };
+}
+
+/// The measure and the paint of a class with the margin of its style.
+fn Margin(comptime base_measure: *const fn (w: *Widget) geom.Size, comptime base_paint: *const fn (w: *Widget, b: *scene.Builder) anyerror!void) type {
+    return struct {
+        fn measure(w: *Widget) geom.Size {
+            const m = marginOf(w);
+            const size = base_measure(w);
+            return .{ .w = size.w + m.horizontal(), .h = size.h + m.vertical() };
+        }
+        // The box of the class in the window less the margin: the paint
+        // of the class reads the size from the geometry.
+        fn paint(w: *Widget, b: *scene.Builder) anyerror!void {
+            const m = marginOf(w);
+            if (m.horizontal() == 0 and m.vertical() == 0) return base_paint(w, b);
+            const g = w.geom;
+            w.geom.w = @max(g.w - m.horizontal(), 1);
+            w.geom.h = @max(g.h - m.vertical(), 1);
+            defer w.geom = g;
+            b.pushOffset(m.left, m.top);
+            defer b.popOffset();
+            try base_paint(w, b);
+        }
+    };
 }
 
 pub const button_class = derive(button.class, "ttk::button", "TButton", button_specs, &button_subs, "label");

@@ -177,7 +177,8 @@ fn cmdMenubutton(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     if (argv.len != 3) return it.wrongArgs("::ztk::priv::menubutton action window");
     const act = std.meta.stringToEnum(Action, try it.str(argv[1])) orelse return it.fail("bad action", .{});
     const w = app.find(try it.str(argv[2])) orelse return Value.empty;
-    if (w.class.paint != class.paint) return Value.empty;
+    // A menubutton of Tk or of ttk: the paint of ttk keeps a margin.
+    if (w.class != &class and w.class != &ttk_class) return Value.empty;
     if (w.state.disabled) return Value.empty;
     if (act == .press and focus.accepts(w)) focus.set(app, w);
     try postMenu(w);
