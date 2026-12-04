@@ -26,6 +26,7 @@ ztk::class .go add big
 | `Button.primary` | A style class on a classic widget gives the same look as a `ttk` style: `ztk::class .b add primary` on a `button` looks the same as `-style Primary.TButton` on a `ttk::button`, because the rules of `Button` also match `TButton`. |
 | `A B`, `A > B` | A descendant and a child in the widget tree. |
 | `:hover`, `:active`, `:focus`, `:disabled`, `:checked`, `:read-only`, `:invalid`, `:indeterminate`, `:placeholder-shown`, `:scrolling` | The states of the widget. |
+| `:default` | A `button` or `ttk::button` with `-default active`, the button that Return invokes in a dialog. The Fluent sheet of Windows draws it as the accent button. |
 | `:state(user1)`, `:state(!hover)` | Any state flag of Tk, and its negation. |
 | `::indicator`, `::thumb`, `::trough`, `::slider`, `::tooltip`, `::placeholder` | A part of a widget. Each widget page names its parts. |
 | `--name` and `var(--name)` | Variables. They inherit down the tree. |

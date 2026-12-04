@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows:** the Fluent sheet draws the rest of the controls with the values of WinUI 3 (#1077): the notebook as a TabView, `labelframe` as a settings card, the combobox and the menubutton as a ComboBox and a DropDownButton, the menu as a MenuFlyout, the progress bar, the scroll bar with a thin thumb at rest, and the list and the tree with the subtle selection and its accent bar. The default button of a dialog (`-default active`) draws as the accent button, through the new pseudo-class `:default`.
 - **Tests:** `ztk --headless --fake-native ios|android` runs a script with the fake native views of the headless backend, so a test of the native UI of an app runs in CI with no Simulator or emulator (#918).
 - **iOS, Android:** a `ListScreen` has `insertRows` and `deleteRows`: after a change of the data, the rows come and go with the animation of the system on iOS, and with fades on Android (#915).
 - **iOS, Android:** `$screen add image -image PHOTO` shows a Tk photo in a native image view of a screen or a stack (`UIImageView`, `ImageView`), at the width of the column or at `-height`, with `-fit` `fit`, `fill`, or `stretch` (#919).

@@ -553,6 +553,9 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         if (rec) debug.note(w, it, p.index, if (w.app.dbg.from_db) .optiondb else if (creating) .create else .configure, pairs, prev);
     }
     defer w.app.dbg.trace.reason = 0;
+    for (pending.items) |p| {
+        if (std.mem.eql(u8, specs[p.index].name, "-default")) w.state.default = std.mem.eql(u8, w.opts[p.index].text, "active");
+    }
     w.afterConfigure(changed) catch |e| return e;
     w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
 }
