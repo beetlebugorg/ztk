@@ -11,7 +11,7 @@ import fs from "node:fs";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const mod = await WebAssembly.compile(fs.readFileSync(process.argv[2]));
-const fonts = ["Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf"];
+const fonts = ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"];
 const fontDir = new URL("fonts/", new URL(`file://${fs.realpathSync(process.argv[2])}`));
 let failed = 0;
 const check = (ok, what) => { console.log(`${ok ? "ok" : "FAIL"}: ${what}`); if (!ok) failed++; };

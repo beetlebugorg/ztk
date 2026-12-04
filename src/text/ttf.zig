@@ -17,7 +17,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
-const vary = @import("vary.zig");
+pub const vary = @import("vary.zig");
 
 pub const Point = struct { x: f32, y: f32, on_curve: bool };
 

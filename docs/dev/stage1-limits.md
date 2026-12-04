@@ -5,7 +5,7 @@ This page lists what a Stage 1 widget, command, or part does not have, compared 
 ## Text (task 07)
 
 - The font engine reads TrueType outlines (`glyf`) and the `kern` pair adjustment of GPOS. It does not read CFF outlines, variable fonts, color glyphs, or font collections. A font of these kinds gives `error.Unsupported`.
-- The package has two faces: Inter Regular and Inter Bold. A weight of 600 or more selects Bold. Each other weight selects Regular. Each family name, and `monospace`, selects one of the two. Italic has no face, so italic text draws upright. The fonts of the system come in Stage 2.
+- The package has the variable font of Inter, which draws each weight from 100 to 900, and JetBrains Mono (docs/dev/variable-fonts.md). Each family name, and `monospace`, selects one of the two. Italic has no face, so italic text draws upright. The fonts of the system come in Stage 2.
 - Text has no ligatures, no combining marks, no right-to-left text, no font fallback, and no line breaks.
 - `underline` and `overstrike` in a font value are accepted and ignored.
 - The atlas has one page of 1024 by 1024 texels. A full page gives `error.AtlasFull`.

@@ -156,15 +156,14 @@ async function compileFrom(u) {
 /// The built-in fonts of ztk.wasm, by slot: the module has no font of its
 /// own (ztk#845), and the page gives it the bytes of each file. The files
 /// are in the folder fonts/ next to ztk.wasm.
-export const FONT_FILES = ["Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf"];
+export const FONT_FILES = ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"];
 
 /// The URLs of the font files next to this file. Each is a literal
 /// `new URL(..., import.meta.url)`, so that a bundler copies the files
 /// as it copies ztk.wasm.
 export function fontURLs() {
   return [
-    new URL("./fonts/Inter-Regular.ttf", import.meta.url),
-    new URL("./fonts/Inter-Bold.ttf", import.meta.url),
+    new URL("./fonts/InterVariable.ttf", import.meta.url),
     new URL("./fonts/JetBrainsMono-Regular.ttf", import.meta.url),
   ];
 }
@@ -374,19 +373,20 @@ export async function start(firstCanvas, options = {}) {
     setScreen();
     return performance.now();
   };
-  // The built-in fonts. The regular font comes before the script starts.
-  // With JSPI, the bold and the monospace font come at their first use:
+  // The built-in fonts. Inter, a variable font with each weight, comes
+  // before the script starts. With JSPI, the monospace font comes at its
+  // first use:
   // the module suspends in ztk_font_wait while the page fetches the file,
   // so a text never draws with another font in place of its own. With no
   // JSPI, or with frames that the page calls itself (loop false, which
-  // cannot suspend), all three come before the start.
+  // cannot suspend), both come before the start.
   // The folder of the fonts: the option fonts, else fonts/ next to the
   // module of the option wasm, else the files next to this file.
   const fontBase = options.fonts || options.wasm
     ? new URL(options.fonts || "fonts/", new URL(String(options.wasm || wasmURL()), globalThis.location?.href))
     : null;
   const fontURL = (slot) => (fontBase ? new URL(FONT_FILES[slot], fontBase) : fontURLs()[slot]);
-  const given = [false, false, false];
+  const given = FONT_FILES.map(() => false);
   const giveFont = async (slot) => {
     const b = await fontBytes(fontURL(slot));
     if (given[slot] || !ex.ztk_font_set) return;
@@ -517,7 +517,7 @@ export async function start(firstCanvas, options = {}) {
   const [w0, h0] = size();
   // A module of a build before ztk#845 has its fonts inside.
   if (ex.ztk_font_set) {
-    const now = jspi && options.loop !== false ? [0] : [0, 1, 2];
+    const now = jspi && options.loop !== false ? [0] : FONT_FILES.map((_, slot) => slot);
     await Promise.all(now.map(giveFont));
   }
   // `tk touchscreen`: a phone or a tablet, or a screen with touch points.
