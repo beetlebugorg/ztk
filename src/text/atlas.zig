@@ -91,7 +91,7 @@ pub const Atlas = struct {
     /// the system gets its images from the system.
     pub fn glyphBitmap(gpa: std.mem.Allocator, font: *Font, glyph: u16, sub_x: f32) !raster.Bitmap {
         if (font.system) |s| return s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x);
-        const o = try font.face.outline(gpa, glyph);
+        const o = try font.face.outlineAt(gpa, glyph, font.axisCoords());
         defer o.deinit(gpa);
         return raster.rasterize(gpa, o, font.unitScale(), sub_x);
     }

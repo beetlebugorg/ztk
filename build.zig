@@ -426,8 +426,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
     ztk.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
-    // Only the tests read the variable face until it replaces the two
-    // static faces (docs/dev/variable-fonts.md, step 4).
+    // The program has the variable face. Only the tests read the two
+    // static faces, to compare (docs/dev/variable-fonts.md).
     ztk.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
 
     // Android links bionic of the NDK, and its binaries link with LLVM and LLD (`androidLink`).
@@ -726,6 +726,7 @@ pub fn build(b: *std.Build) void {
         // stay for the files that name them in a test.
         wasm_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
         wasm_mod.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
+        wasm_mod.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
         wasm_mod.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
         const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
         wasm.entry = .disabled;
@@ -734,7 +735,7 @@ pub fn build(b: *std.Build) void {
         const wasm_step = b.step("wasm", "Build ztk for the browser into zig-out/web");
         wasm_step.dependOn(&b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = .{ .custom = "web" } } }).step);
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("web"), .install_dir = .{ .custom = "web" }, .install_subdir = "" }).step);
-        for ([_][]const u8{ "Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
+        for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
             wasm_step.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), .{ .custom = "web" }, b.fmt("fonts/{s}", .{font})).step);
         }
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("examples"), .install_dir = .{ .custom = "web" }, .install_subdir = "examples", .include_extensions = &.{ ".tcl", ".css" } }).step);

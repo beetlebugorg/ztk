@@ -1,9 +1,12 @@
 //! Fonts and font descriptions. `Fonts` holds the faces that the program
 //! adds, and a cache of `Font` values, one for each face, size, and
-//! scale. The package has three faces: Inter Regular and Bold, and
+//! scale. The package has two faces: the variable font of Inter, and
 //! JetBrains Mono Regular. A family name of a monospace font (see
-//! `isMono`) selects JetBrains Mono, and each other name selects Inter,
-//! where a weight of 600 or more selects Bold. With a finder of the
+//! `isMono`) selects JetBrains Mono, and each other name selects Inter.
+//! The weight of the description is the value of the axis `wght` of a
+//! variable face (docs/dev/variable-fonts.md): a `Font` keeps its
+//! normalized coordinates, its advances from `HVAR`, and its kerning with
+//! the deltas of `GPOS`, and the atlas asks for its outlines at them. With a finder of the
 //! installed fonts (`fontdir.zig`, the program gives one on Linux), each
 //! other family name first asks the finder for the nearest face of that
 //! family, and the face goes into `faces`. With a text engine of the
@@ -33,6 +36,10 @@ pub const FontDesc = struct {
 };
 
 /// Logical pixels, rounded up.
+fn roundI16(v: f32) i16 {
+    return @intFromFloat(std.math.clamp(@round(v), std.math.minInt(i16), std.math.maxInt(i16)));
+}
+
 pub const Metrics = struct { ascent: i32, descent: i32, line_height: i32 };
 
 pub const Font = struct {
@@ -50,6 +57,11 @@ pub const Font = struct {
     /// for a code point that this face lacks. A font of the system has
     /// none: the system picks its own fallback faces.
     fallback: ?*Font = null,
+    /// The normalized coordinates of a variable face, one for each axis,
+    /// and the advance of each glyph at them, in font units. Empty for a
+    /// face with no axes.
+    coords: [ttf.vary.max_axes]i16 = @splat(0),
+    advances: []const i32 = &.{},
     /// A cache of the glyphs of the ASCII characters. 0xffff is "not read yet".
     ascii: [128]u16 = @splat(0xffff),
     /// A direct-mapped cache of kerning pairs.
@@ -70,7 +82,7 @@ pub const Font = struct {
         const key = (@as(u32, left) << 16) | right;
         const slot = &f.kern_cache[(key *% 2654435761) >> 24];
         if (slot.key == key) return slot.value;
-        const v: i16 = if (f.system) |s| std.math.cast(i16, s.kern(f.sys_face, left, right)) orelse 0 else f.face.kerning(left, right);
+        const v: i16 = if (f.system) |s| std.math.cast(i16, s.kern(f.sys_face, left, right)) orelse 0 else if (f.advances.len > 0) roundI16(f.face.kerningAt(left, right, f.axisCoords())) else f.face.kerning(left, right);
         slot.* = .{ .key = key, .value = v };
         return v;
     }
@@ -83,6 +95,7 @@ pub const Font = struct {
     /// The advance of a glyph in font units.
     pub fn advance(f: *const Font, gid: u16) i32 {
         if (f.system) |s| return s.advance(f.sys_face, gid);
+        if (gid < f.advances.len) return f.advances[gid];
         return f.face.advance(gid);
     }
 
@@ -92,13 +105,18 @@ pub const Font = struct {
         return .{ .units_per_em = f.face.units_per_em, .ascent = f.face.ascent, .descent = f.face.descent, .line_gap = f.face.line_gap };
     }
 
+    /// The coordinates for the methods of the face: empty with no axes.
+    pub fn axisCoords(f: *const Font) []const i16 {
+        return f.coords[0..f.face.axes.count];
+    }
+
     /// Device pixels for each font unit.
     pub fn unitScale(f: *const Font) f32 {
         return f.size * f.scale / @as(f32, @floatFromInt(f.faceMetrics().units_per_em));
     }
 };
 
-const FontKey = struct { face: u8, size: u32, scale: u32, sys: u32 = 0 };
+const FontKey = struct { face: u8, size: u32, scale: u32, sys: u32 = 0, coords: [ttf.vary.max_axes]i16 = @splat(0) };
 
 pub const Fonts = struct {
     gpa: std.mem.Allocator,
@@ -118,11 +136,11 @@ pub const Fonts = struct {
     /// The built-in faces that `faces` has. With no embedded fonts, a
     /// slot that is not read yet has the regular face in `faces` until
     /// its first use.
-    loaded: [3]bool = @splat(false),
+    loaded: [builtin_count]bool = @splat(false),
     /// A built-in face that a call wanted while the loader could not give
     /// it (a call of the web build that cannot suspend). The text of that
     /// call measured with no face; `loadMissing` reads the face later.
-    missing: [3]bool = @splat(false),
+    missing: [builtin_count]bool = @splat(false),
     loader: ?Loader = null,
     /// The faces of the font files of the app (`font load`), by family.
     app_faces: std.ArrayListUnmanaged(AppFace) = .empty,
@@ -140,16 +158,15 @@ pub const Fonts = struct {
     /// The web build has no font in the program: the page gives the
     /// bytes of each built-in face (ztk#845). `loader` reads them.
     pub const embedded = !(@hasDecl(build_options, "fonts_external") and build_options.fonts_external);
-    const regular = if (embedded) @embedFile("inter_regular") else "";
-    const bold = if (embedded) @embedFile("inter_bold") else "";
+    const inter = if (embedded) @embedFile("inter_variable") else "";
     const mono = if (embedded) @embedFile("mono_regular") else "";
     /// The index of the monospace face in `faces`.
-    pub const mono_face = 2;
-    /// The count of built-in faces: regular, bold, and monospace.
-    pub const builtin_count = 3;
+    pub const mono_face = 1;
+    /// The count of built-in faces: Inter and monospace.
+    pub const builtin_count = 2;
 
     /// With no embedded fonts: gives the bytes of the built-in face
-    /// `slot` (0 regular, 1 bold, 2 monospace), which stay valid. It can
+    /// `slot` (0 Inter, 1 monospace), which stay valid. It can
     /// wait for the page to fetch them. An error leaves the face unread.
     pub const Loader = *const fn (slot: u8) error{FontNotLoaded}![]const u8;
 
@@ -158,24 +175,23 @@ pub const Fonts = struct {
     }
 
     /// `init` with the loader of a build with no embedded fonts. The
-    /// regular face is read at once, and the other two at their first use.
+    /// Inter face is read at once, and the monospace face at its first use.
     pub fn initWith(gpa: std.mem.Allocator, loader: ?Loader) !Fonts {
         var f: Fonts = .{ .gpa = gpa, .loader = loader };
         errdefer f.deinit();
         if (embedded) {
             // Each face is marked at once, so that deinit frees it after a
             // failure of the next one.
-            for ([_][]const u8{ regular, bold, mono }, 0..) |data, k| {
-                try f.add(data);
+            for ([_][]const u8{ inter, mono }, 0..) |data, k| {
+                try f.addBuiltin(data);
                 f.loaded[k] = true;
             }
             return f;
         }
         const l = loader orelse return error.NoFont;
-        try f.add(l(0) catch return error.NoFont);
+        try f.addBuiltin(l(0) catch return error.NoFont);
         f.loaded[0] = true;
-        // The slots of bold and mono, until their first use.
-        try f.faces.append(gpa, f.faces.items[0]);
+        // The slot of mono, until its first use.
         try f.faces.append(gpa, f.faces.items[0]);
         return f;
     }
@@ -189,7 +205,7 @@ pub const Fonts = struct {
         };
         const face = try f.gpa.create(ttf.Face);
         errdefer f.gpa.destroy(face);
-        face.* = try ttf.Face.init(data);
+        face.* = try ttf.Face.initVariable(data);
         f.faces.items[slot] = face;
         f.loaded[slot] = true;
         f.missing[slot] = false;
@@ -216,7 +232,10 @@ pub const Fonts = struct {
 
     pub fn deinit(f: *Fonts) void {
         var it = f.cache.valueIterator();
-        while (it.next()) |v| f.gpa.destroy(v.*);
+        while (it.next()) |v| {
+            f.gpa.free(v.*.advances);
+            f.gpa.destroy(v.*);
+        }
         f.cache.deinit(f.gpa);
         f.found.deinit(f.gpa);
         // A slot of a built-in face that is not read has the regular face.
@@ -239,6 +258,14 @@ pub const Fonts = struct {
         var it = f.widths.keyIterator();
         while (it.next()) |k| f.gpa.free(k.*);
         f.widths.clearRetainingCapacity();
+    }
+
+    /// Adds a built-in face, which can be a variable font.
+    fn addBuiltin(f: *Fonts, data: []const u8) !void {
+        const face = try f.gpa.create(ttf.Face);
+        errdefer f.gpa.destroy(face);
+        face.* = try ttf.Face.initVariable(data);
+        try f.faces.append(f.gpa, face);
     }
 
     /// Adds a font from memory. The bytes must stay valid.
@@ -380,8 +407,7 @@ pub const Fonts = struct {
     /// The font for a description at a scale. The result is cached and
     /// stays valid until `deinit`.
     pub fn get(f: *Fonts, desc: FontDesc, scale: f32) !*Font {
-        const want_bold = desc.weight >= 600;
-        var idx: usize = if (want_bold and f.faces.items.len > 1) 1 else 0;
+        var idx: usize = 0;
         if (isMono(desc.family) and f.faces.items.len > mono_face) idx = mono_face;
         if (idx >= f.faces.items.len) idx = 0;
         // A family of a font file of the app comes first, then the
@@ -404,14 +430,32 @@ pub const Fonts = struct {
         // without the family gives its default face for it, which can
         // lack the glyphs and the fixed width of the family of the script.
         const sys_face: ?u32 = if (app_face != null) null else if (f.system) |s| (if (isPackaged(desc.family)) null else s.open(.{ .family = desc.family, .size = size, .weight = desc.weight, .italic = desc.italic })) else null;
-        const key: FontKey = if (sys_face) |id| .{ .face = 255, .size = @bitCast(size), .scale = @bitCast(safe_scale), .sys = id } else .{ .face = @intCast(idx), .size = @bitCast(size), .scale = @bitCast(safe_scale) };
+        const face = f.faces.items[idx];
+        var coords: [ttf.vary.max_axes]i16 = @splat(0);
+        if (sys_face == null) weightCoords(face, desc.weight, &coords);
+        const key: FontKey = if (sys_face) |id| .{ .face = 255, .size = @bitCast(size), .scale = @bitCast(safe_scale), .sys = id } else .{ .face = @intCast(idx), .size = @bitCast(size), .scale = @bitCast(safe_scale), .coords = coords };
         if (f.cache.get(key)) |font| return font;
         const font = try f.gpa.create(Font);
         errdefer f.gpa.destroy(font);
-        font.* = .{ .face = f.faces.items[idx], .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0 };
+        font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords };
+        if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) {
+            const adv = try f.gpa.alloc(i32, face.glyph_count);
+            for (adv, 0..) |*a, g| a.* = @intFromFloat(@round(face.advanceAt(@intCast(g), coords[0..face.axes.count])));
+            font.advances = adv;
+        }
+        errdefer f.gpa.free(font.advances);
         try f.cache.put(f.gpa, key, font);
         if (sys_face == null) try f.link(font);
         return font;
+    }
+
+    /// The coordinates of a variable face for a CSS weight: the axis
+    /// `wght` at the weight, each other axis at its default.
+    fn weightCoords(face: *const ttf.Face, weight: u16, out: *[ttf.vary.max_axes]i16) void {
+        const w = face.axes.find("wght") orelse return;
+        var user: [ttf.vary.max_axes]f64 = @splat(std.math.nan(f64));
+        user[w] = @floatFromInt(weight);
+        face.axes.normalize(user[0..face.axes.count], out);
     }
 
     /// The family names of the faces of the package, Inter and JetBrains

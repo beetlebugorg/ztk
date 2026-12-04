@@ -4,11 +4,11 @@ ztk runs the same Tk scripts in a browser. Each example on the [landing page](ht
 
 `zig build wasm` builds ztk for the browser into `zig-out/web`. The build has `ztk.wasm`, the page module `ztk.js`, the folder `fonts/`, the playground `index.html`, and the examples. `ztk.wasm` has the interpreter (ztcl), the widgets, the layout, the style sheets, and the CPU renderer.
 
-The fonts are files, so the module is 1.1 MB smaller, and a page fetches a font only when a text needs it:
+The fonts are files, so the module is 1.2 MB smaller, and a page fetches a font only when a text needs it:
 
-- The regular font (Inter) comes before the script starts.
-- The bold font and the monospace font (JetBrains Mono) come at their first use. In a browser with the JavaScript Promise Integration (JSPI), the module waits while the page fetches the file, so a text never draws with another font and never moves when the font comes.
-- With no JSPI, and with the option `loop: false`, the page fetches all three fonts before the start.
+- Inter comes before the script starts. It is a variable font, so each weight, also bold, comes from the one file.
+- The monospace font (JetBrains Mono) comes at its first use. In a browser with the JavaScript Promise Integration (JSPI), the module waits while the page fetches the file, so a text never draws with another font and never moves when the font comes.
+- With no JSPI, and with the option `loop: false`, the page fetches both fonts before the start.
 
 Serve the folder `fonts/` next to `ztk.wasm`, or give its URL with the option `fonts`. `ztk.js` gives the module the clock, the size, the scale, the color scheme, and the input, and draws each frame with WebGPU (`webgpu.js`), WebGL 2, or the CPU renderer.
 

@@ -141,7 +141,7 @@ export fn ztk_free(ptr: [*]u8, len: usize) void {
 /// The bytes of the built-in fonts, which the page gives with
 /// `ztk_font_set`: 0 Inter Regular, 1 Inter Bold, 2 JetBrains Mono
 /// Regular. The module has no font of its own (ztk#845).
-var font_bytes: [3]?[]const u8 = @splat(null);
+var font_bytes: [@import("text/font.zig").Fonts.builtin_count]?[]const u8 = @splat(null);
 
 /// Waits for the page to give the font `slot` with `ztk_font_set`. A
 /// `WebAssembly.Suspending` function: the page fetches the file and
@@ -483,7 +483,7 @@ export fn ztk_image() ?[*]const u8 {
 /// `platform.Cursor`. The page sets the CSS cursor of the canvas from it
 /// after each frame, so the cursor is the cursor of the browser (ztk#825).
 export fn ztk_cursor() u32 {
-    return @intFromEnum(head.cursor orelse .default);
+    return @backingInt(head.cursor orelse .default);
 }
 
 /// The count of frames that the App drew.
@@ -767,7 +767,6 @@ export fn ztk_build_reset() void {
 
 /// The slot of a bundle. See `ztcl.wasmbundle`.
 export var ztcl_bundle_slot: [4]u32 = ztcl.wasmbundle.slot_words;
-
 
 /// The zip of the app in the bundle, or null with no bundle.
 fn bundleZip() ?[]const u8 {
