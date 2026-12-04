@@ -10,6 +10,10 @@
 //! over the axes of a ramp that is 0 at the start and the end of the
 //! region on that axis and 1 at its peak. The deltas of `gvar`, `HVAR`,
 //! `MVAR`, and the device tables of `GPOS` are each multiplied by it.
+//! `Gvar.deltas` reads the tuple variations of a glyph in `gvar`: the
+//! packed point numbers and deltas of each tuple, times its scalar. A
+//! tuple that names only some points of a simple glyph gives the other
+//! points of each contour the inferred deltas of the specification.
 //! Each read checks its offset against the length of the table, so a
 //! bad table gives `error.BadFont`, and a font with more axes than
 //! `max_axes` or a version 2 `avar` gives `error.Unsupported`.
@@ -191,6 +195,243 @@ pub fn implicitRegion(peak: []const i16, start: []i16, end: []i16) void {
         lo.* = @min(p, 0);
         hi.* = @max(p, 0);
     }
+}
+
+/// The most tuple variations of one glyph.
+pub const max_tuples = 4096;
+/// The most points of one glyph, with the four phantom points.
+pub const max_points = 16384 + 4;
+
+/// The `gvar` table: the deltas of the points of each glyph.
+pub const Gvar = struct {
+    t: []const u8,
+    axis_count: u8,
+    shared_at: usize,
+    shared_count: u16,
+    glyph_count: u16,
+    long: bool,
+    array_at: usize,
+
+    pub fn parse(t: []const u8, axis_count: u8) Err!Gvar {
+        if (try be16(t, 0) != 1) return error.BadFont;
+        if (try be16(t, 4) != axis_count) return error.BadFont;
+        const shared_count = try be16(t, 6);
+        const shared_at = try be32(t, 8);
+        const glyph_count = try be16(t, 12);
+        const long = (try be16(t, 14)) & 1 != 0;
+        const array_at = try be32(t, 16);
+        if (@as(u64, shared_at) + @as(u64, shared_count) * axis_count * 2 > t.len) return error.BadFont;
+        const offs_len = (@as(usize, glyph_count) + 1) * @as(usize, if (long) 4 else 2);
+        if (20 + offs_len > t.len or array_at > t.len) return error.BadFont;
+        return .{ .t = t, .axis_count = axis_count, .shared_at = shared_at, .shared_count = shared_count, .glyph_count = glyph_count, .long = long, .array_at = array_at };
+    }
+
+    fn offset(g: *const Gvar, i: usize) error{BadFont}!usize {
+        return if (g.long) try be32(g.t, 20 + i * 4) else @as(usize, try be16(g.t, 20 + i * 2)) * 2;
+    }
+
+    /// The variation data of a glyph, or empty.
+    fn glyphData(g: *const Gvar, glyph: u16) error{BadFont}![]const u8 {
+        if (glyph >= g.glyph_count) return &.{};
+        const a = g.array_at + try g.offset(glyph);
+        const b = g.array_at + try g.offset(@as(usize, glyph) + 1);
+        if (a > b or b > g.t.len) return error.BadFont;
+        return g.t[a..b];
+    }
+
+    /// Adds the deltas of the glyph at `coords` to `dx` and `dy`, one for
+    /// each point with the four phantom points last. `orig_x` and
+    /// `orig_y` are the points of the glyph, and `ends` the index of the
+    /// last point of each contour, for the inferred deltas of a simple
+    /// glyph. A composite glyph gives no `ends`: a point with no delta
+    /// does not move.
+    pub fn deltas(g: *const Gvar, gpa: std.mem.Allocator, glyph: u16, coords: []const i16, orig_x: []const f32, orig_y: []const f32, ends: ?[]const u16, dx: []f32, dy: []f32) error{ BadFont, Unsupported, OutOfMemory }!void {
+        const n = dx.len;
+        if (n > max_points or dy.len != n or orig_x.len != n or orig_y.len != n) return error.BadFont;
+        const d = try g.glyphData(glyph);
+        if (d.len == 0) return;
+        const head = try be16(d, 0);
+        const count = head & 0x0fff;
+        if (count > max_tuples) return error.Unsupported;
+        var ser: usize = try be16(d, 2);
+        if (ser > d.len) return error.BadFont;
+
+        const scratch = try gpa.alloc(u16, 2 * n);
+        defer gpa.free(scratch);
+        const shared_pts = scratch[0..n];
+        const own_pts = scratch[n..];
+        const fl = try gpa.alloc(f32, 4 * n);
+        defer gpa.free(fl);
+        const tx = fl[0..n];
+        const ty = fl[n .. 2 * n];
+        const ux = fl[2 * n .. 3 * n];
+        const uy = fl[3 * n ..];
+        const touched = try gpa.alloc(bool, n);
+        defer gpa.free(touched);
+
+        var shared: ?[]const u16 = null; // null: all points
+        if (head & 0x8000 != 0) shared = try readPoints(d, &ser, d.len, shared_pts);
+
+        var at: usize = 4;
+        const ac: usize = g.axis_count;
+        var peak: [max_axes]i16 = undefined;
+        var lo: [max_axes]i16 = undefined;
+        var hi: [max_axes]i16 = undefined;
+        for (0..count) |_| {
+            const size = try be16(d, at);
+            const idx = try be16(d, at + 2);
+            at += 4;
+            if (idx & 0x8000 != 0) {
+                for (0..ac) |k| peak[k] = try be16s(d, at + k * 2);
+                at += ac * 2;
+            } else {
+                const si = idx & 0x0fff;
+                if (si >= g.shared_count) return error.BadFont;
+                for (0..ac) |k| peak[k] = try be16s(g.t, g.shared_at + (@as(usize, si) * ac + k) * 2);
+            }
+            if (idx & 0x4000 != 0) {
+                for (0..ac) |k| lo[k] = try be16s(d, at + k * 2);
+                for (0..ac) |k| hi[k] = try be16s(d, at + (ac + k) * 2);
+                at += ac * 4;
+            } else implicitRegion(peak[0..ac], lo[0..ac], hi[0..ac]);
+            const end = ser + size;
+            if (end > d.len) return error.BadFont;
+            defer ser = end;
+            const s = scalar(coords[0..ac], lo[0..ac], peak[0..ac], hi[0..ac]);
+            if (s == 0) continue;
+            var pos = ser;
+            const pts = if (idx & 0x2000 != 0) try readPoints(d, &pos, end, own_pts) else shared;
+            const m = if (pts) |p| p.len else n;
+            try readDeltas(d, &pos, end, ux[0..m]);
+            try readDeltas(d, &pos, end, uy[0..m]);
+            const p = pts orelse {
+                for (dx, dy, ux, uy) |*x, *y, a, b| {
+                    x.* += s * a;
+                    y.* += s * b;
+                }
+                continue;
+            };
+            @memset(tx, 0);
+            @memset(ty, 0);
+            @memset(touched, false);
+            for (p, ux[0..m], uy[0..m]) |i, a, b| {
+                if (i >= n) return error.BadFont;
+                tx[i] = a;
+                ty[i] = b;
+                touched[i] = true;
+            }
+            if (ends) |e| try infer(e, orig_x, orig_y, touched, tx, ty);
+            for (dx, dy, tx, ty) |*x, *y, a, b| {
+                x.* += s * a;
+                y.* += s * b;
+            }
+        }
+    }
+};
+
+fn be32(d: []const u8, o: usize) error{BadFont}!u32 {
+    if (o > d.len or d.len - o < 4) return error.BadFont;
+    return std.mem.readInt(u32, d[o..][0..4], .big);
+}
+
+fn byte(d: []const u8, pos: *usize, end: usize) error{BadFont}!u8 {
+    if (pos.* >= end or pos.* >= d.len) return error.BadFont;
+    defer pos.* += 1;
+    return d[pos.*];
+}
+
+/// Reads packed point numbers into `out`. Null means all the points.
+fn readPoints(d: []const u8, pos: *usize, end: usize, out: []u16) error{BadFont}!?[]const u16 {
+    var count: usize = try byte(d, pos, end);
+    if (count == 0) return null;
+    if (count & 0x80 != 0) count = ((count & 0x7f) << 8) | try byte(d, pos, end);
+    if (count > out.len) return error.BadFont;
+    var i: usize = 0;
+    var cur: u32 = 0;
+    while (i < count) {
+        const control = try byte(d, pos, end);
+        const run = (control & 0x7f) + @as(usize, 1);
+        if (i + run > count) return error.BadFont;
+        for (0..run) |_| {
+            if (control & 0x80 != 0) {
+                const hi_b = try byte(d, pos, end);
+                cur += (@as(u32, hi_b) << 8) | try byte(d, pos, end);
+            } else cur += try byte(d, pos, end);
+            if (cur > 0xffff) return error.BadFont;
+            out[i] = @intCast(cur);
+            i += 1;
+        }
+    }
+    return out[0..count];
+}
+
+/// Reads packed deltas, one for each item of `out`.
+fn readDeltas(d: []const u8, pos: *usize, end: usize, out: []f32) error{BadFont}!void {
+    var i: usize = 0;
+    while (i < out.len) {
+        const control = try byte(d, pos, end);
+        const run = (control & 0x3f) + @as(usize, 1);
+        if (i + run > out.len) return error.BadFont;
+        for (out[i..][0..run]) |*v| {
+            v.* = switch (control & 0xc0) {
+                0x80 => 0,
+                0x40 => blk: {
+                    const a = try byte(d, pos, end);
+                    const b = try byte(d, pos, end);
+                    break :blk @floatFromInt(@as(i16, @bitCast((@as(u16, a) << 8) | b)));
+                },
+                0xc0 => blk: {
+                    var w: u32 = 0;
+                    for (0..4) |_| w = (w << 8) | try byte(d, pos, end);
+                    break :blk @floatFromInt(@as(i32, @bitCast(w)));
+                },
+                else => @floatFromInt(@as(i8, @bitCast(try byte(d, pos, end)))),
+            };
+        }
+        i += run;
+    }
+}
+
+/// The inferred deltas of the points that a tuple does not name, for
+/// each contour: one named point moves the whole contour, and a point
+/// between two named points gets, on each axis, the delta interpolated
+/// from their original places, or the delta of the nearer one when it is
+/// outside them.
+fn infer(ends: []const u16, ox: []const f32, oy: []const f32, touched: []const bool, tx: []f32, ty: []f32) error{BadFont}!void {
+    var start: usize = 0;
+    for (ends) |e_| {
+        const e: usize = e_;
+        if (e < start or e >= touched.len) return error.BadFont;
+        defer start = e + 1;
+        var first: ?usize = null;
+        var i = start;
+        while (i <= e) : (i += 1) if (touched[i]) {
+            first = i;
+            break;
+        };
+        const f = first orelse continue;
+        var p1 = f;
+        while (true) {
+            // The next named point after p1, around the contour.
+            var p2 = if (p1 == e) start else p1 + 1;
+            while (!touched[p2]) p2 = if (p2 == e) start else p2 + 1;
+            var q = if (p1 == e) start else p1 + 1;
+            while (q != p2) : (q = if (q == e) start else q + 1) {
+                tx[q] = interp(ox[q], ox[p1], ox[p2], tx[p1], tx[p2]);
+                ty[q] = interp(oy[q], oy[p1], oy[p2], ty[p1], ty[p2]);
+            }
+            p1 = p2;
+            if (p1 == f) break;
+        }
+    }
+}
+
+fn interp(c: f32, c1: f32, c2: f32, d1: f32, d2: f32) f32 {
+    if (c1 == c2) return if (d1 == d2) d1 else 0;
+    const lo_c, const lo_d, const hi_c, const hi_d = if (c1 < c2) .{ c1, d1, c2, d2 } else .{ c2, d2, c1, d1 };
+    if (c <= lo_c) return lo_d;
+    if (c >= hi_c) return hi_d;
+    return lo_d + (c - lo_c) * (hi_d - lo_d) / (hi_c - lo_c);
 }
 
 // ---- tests ----
