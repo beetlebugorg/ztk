@@ -17,6 +17,7 @@
 //!     ztk::inject top press button x y
 //!     ztk::inject top release button x y
 //!     ztk::inject top wheel x y delta      (delta as in <MouseWheel>: 120 is one step up)
+//!     ztk::inject top pan x y dx dy        (a trackpad: pixels, with down and right positive)
 //!     ztk::inject top key keysym ?press|release?
 //!     ztk::inject top text string
 //!
@@ -34,7 +35,7 @@ const keysym = @import("base/keysym.zig");
 const App = app_mod.App;
 const Value = ztcl.Value;
 
-const usage = "ztk::inject toplevel motion|press|release|wheel|key|text ?arg ...? ?-state mods?";
+const usage = "ztk::inject toplevel motion|press|release|wheel|pan|key|text ?arg ...? ?-state mods?";
 
 pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::inject", cmdInject);
@@ -70,6 +71,9 @@ fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (args.len != 3) return it.wrongArgs("ztk::inject toplevel wheel x y delta");
         const delta = try coord(it, args[2]);
         app.handleEvent(.{ .scroll = .{ .window = win, .dx = 0, .dy = -delta / 120, .x = try coord(it, args[0]), .y = try coord(it, args[1]), .mods = mods, .time_ms = now } });
+    } else if (eq(u8, form, "pan")) {
+        if (args.len != 4) return it.wrongArgs("ztk::inject toplevel pan x y dx dy");
+        app.handleEvent(.{ .scroll = .{ .window = win, .dx = try coord(it, args[2]), .dy = try coord(it, args[3]), .x = try coord(it, args[0]), .y = try coord(it, args[1]), .mods = mods, .time_ms = now, .pixels = true } });
     } else if (eq(u8, form, "key")) {
         if (args.len != 1 and args.len != 2) return it.wrongArgs("ztk::inject toplevel key keysym ?press|release?");
         const name = try it.str(args[0]);
@@ -94,7 +98,7 @@ fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         const text = try it.str(args[0]);
         if (!std.unicode.utf8ValidateSlice(text)) return it.fail("the text is not valid UTF-8", .{});
         app.handleEvent(.{ .commit = .{ .window = win, .text = text } });
-    } else return it.fail("bad form \"{s}\": must be motion, press, release, wheel, key, or text", .{form});
+    } else return it.fail("bad form \"{s}\": must be motion, press, release, wheel, pan, key, or text", .{form});
     return Value.empty;
 }
 

@@ -364,6 +364,32 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             if (!target.alive()) return;
             // A vertical step and a horizontal step are two events. A
             // horizontal step is Shift with the wheel, as in Tk 8.7.
+            if (sc.pixels) {
+                // Tk 9: one event with both deltas, toward the start of the
+                // view positive. The fraction of a pixel waits for the next event.
+                const rest = &app.touch_rest;
+                rest[0] -= sc.dx;
+                rest[1] -= sc.dy;
+                const px = [2]i32{ @intFromFloat(@trunc(rest[0])), @intFromFloat(@trunc(rest[1])) };
+                rest[0] -= @floatFromInt(px[0]);
+                rest[1] -= @floatFromInt(px[1]);
+                var e = pointerEvent(app, .touchpad_scroll, target, sc.x, sc.y, sc.mods, sc.time_ms);
+                e.touch = bind.packTouch(px[0], px[1]);
+                if (bind.bound(app, &e)) {
+                    if (px[0] != 0 or px[1] != 0) bind.deliver(app, &e);
+                    return;
+                }
+                // A script for Tk 8.6 gets MouseWheel: 120 for each 100
+                // pixels, as a browser counts a step of a wheel.
+                for ([2]f32{ sc.dy, sc.dx }, 0..) |s, i| {
+                    if (s == 0 or !target.alive()) continue;
+                    var w = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
+                    if (i == 1) w.mods.shift = true;
+                    w.delta = -s * 120 / 100;
+                    bind.deliver(app, &w);
+                }
+                return;
+            }
             const steps = [2]f32{ sc.dy, sc.dx };
             for (steps, 0..) |s, i| {
                 if (s == 0 or !target.alive()) continue;
@@ -600,6 +626,8 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             ev.data = try it.alloc().dupe(u8, val);
         } else if (std.mem.eql(u8, opt, "-delta")) {
             ev.delta = @floatCast(std.fmt.parseFloat(f64, val) catch return it.fail("expected integer but got \"{s}\"", .{val}));
+            // The packed deltas of <TouchpadScroll>.
+            ev.touch = @truncate(std.math.clamp(@as(i64, @intFromFloat(@trunc(ev.delta))), std.math.minInt(i32), std.math.maxInt(i32)));
         } else if (std.mem.eql(u8, opt, "-width")) {
             ev.width = num.px(try it.int(argv[i]));
         } else if (std.mem.eql(u8, opt, "-height")) {

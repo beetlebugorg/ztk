@@ -413,6 +413,49 @@ test "bind: a binding script with no % field still runs after collections of the
     try t.expectEqualStrings("", h.err.items);
 }
 
+test "bind: a trackpad scroll is TouchpadScroll with the deltas of Tk 9, or MouseWheel for a script of Tk 8.6" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f -width 100 -height 100
+        \\pack .f
+        \\update
+        \\bind .f <TouchpadScroll> {lappend ::log [tk::PreciseScrollDeltas %D]}
+        \\set ::log {}
+    );
+    // 5 pixels right and 7 down: the deltas of Tk are toward the start.
+    _ = try h.eval("ztk::inject . pan 50 50 5 7");
+    try t.expectEqualStrings("{-5 -7}", try h.eval("set ::log"));
+    // Fractions add up: two half pixels are one.
+    _ = try h.eval("set ::log {}; ztk::inject . pan 50 50 0 -0.5; ztk::inject . pan 50 50 0 -0.5");
+    try t.expectEqualStrings("{0 1}", try h.eval("set ::log"));
+    // %D packs dx in the high 16 bits, as Tk 9 does.
+    try t.expectEqualStrings("-3 4", try h.eval("event generate .f <TouchpadScroll> -delta [expr {(-3 << 16) | 4}] -x 1 -y 1; lindex $::log end"));
+    // With no binding of TouchpadScroll, the scroll is MouseWheel: 120 for each 100 pixels.
+    _ = try h.eval("bind .f <TouchpadScroll> {}; bind .f <MouseWheel> {lappend ::log wheel %D}; set ::log {}; ztk::inject . pan 50 50 0 -50");
+    try t.expectEqualStrings("wheel 60", try h.eval("set ::log"));
+}
+
+test "bind: a trackpad scroll moves a listbox by its pixels, and xview and yview scroll take pixels" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\listbox .l -height 5
+        \\for {set i 0} {$i < 200} {incr i} {.l insert end "line $i"}
+        \\pack .l
+        \\update
+    );
+    try t.expectEqualStrings("bad argument \"x\": must be units or pages", try h.evalError(".l yview scroll 1 x"));
+    _ = try h.eval(".l yview scroll 40 pixels; update");
+    const a = try h.eval("lindex [.l yview] 0");
+    try t.expect(!std.mem.eql(u8, a, "0.0"));
+    // A pan of 40 pixels up gives the view of before.
+    _ = try h.eval("ztk::inject . pan 10 [expr {[winfo y .l] + 10}] 0 -40; update");
+    try t.expectEqualStrings("0.0", try h.eval("lindex [.l yview] 0"));
+}
+
 test "bind: the event TouchpadScroll of Tk 9.0 is a known event type" {
     var h: Harness = undefined;
     try setup(&h);

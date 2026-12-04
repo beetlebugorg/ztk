@@ -1220,6 +1220,7 @@ pub fn register(app: *App) !void {
         \\bind Listbox <Shift-Button-5> {%W xview scroll 10 units}
         \\bind Listbox <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
         \\bind Listbox <Shift-MouseWheel> {%W xview scroll [expr {-%D / 30.0}] units}
+        \\bind Listbox <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
         \\bind Listbox <Key-Up> {event generate %W <<PrevLine>>}
         \\bind Listbox <Key-Down> {event generate %W <<NextLine>>}
         \\bind Listbox <Shift-Key-Up> {event generate %W <<SelectPrevLine>>}

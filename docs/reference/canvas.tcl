@@ -1065,7 +1065,7 @@ command canvas {
         synopsis {PATHNAME xview scroll N WHAT}
         summary {Reads or changes the horizontal view of the canvas.}
         description {
-            With no argument, gives two fractions: the first and the last visible part of the width of `-scrollregion`, from 0 to 1. `moveto` shows the region from FRACTION. `scroll` moves the view by N `units` (of `-xscrollincrement`) or N `pages`. With no `-scrollregion`, the fractions are 0 and 1, and a scroll moves the view with no limit.
+            With no argument, gives two fractions: the first and the last visible part of the width of `-scrollregion`, from 0 to 1. `moveto` shows the region from FRACTION. `scroll` moves the view by N `units` (of `-xscrollincrement`), N `pages`, or N `pixels`. With no `-scrollregion`, the fractions are 0 and 1, and a scroll moves the view with no limit.
         }
         returns {Two fractions with no argument, else an empty string.}
         see {{canvas yview} scrollbar}
@@ -1082,7 +1082,7 @@ command canvas {
         synopsis {PATHNAME yview scroll N WHAT}
         summary {Reads or changes the vertical view of the canvas.}
         description {
-            With no argument, gives two fractions: the first and the last visible part of the height of `-scrollregion`, from 0 to 1. `moveto` shows the region from FRACTION. `scroll` moves the view by N `units` (of `-yscrollincrement`) or N `pages`.
+            With no argument, gives two fractions: the first and the last visible part of the height of `-scrollregion`, from 0 to 1. `moveto` shows the region from FRACTION. `scroll` moves the view by N `units` (of `-yscrollincrement`), N `pages`, or N `pixels`.
         }
         returns {Two fractions with no argument, else an empty string.}
         see {{canvas xview} scrollbar}

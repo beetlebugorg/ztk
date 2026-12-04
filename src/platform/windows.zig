@@ -98,6 +98,9 @@ const WinRec = struct {
     cursor: ?w32.HCURSOR = null,
     /// True after `TrackMouseEvent`, until `WM_MOUSELEAVE`.
     tracking: bool = false,
+    /// The time of the last wheel message with a fine delta: a precision
+    /// touchpad (#830). A message until 250 ms after it is pixels too.
+    fine_ms: ?u32 = null,
     /// The text store of the input method, when TSF exists.
     store: ?*tsf.Store = null,
     /// The dark scheme of the app, for the menu bar (`windark.zig`).
@@ -1263,17 +1266,26 @@ pub const Win32 = struct {
                 // The position of a wheel message is on the screen.
                 var pt: w32.POINT = .{ .x = w32.loword(lp), .y = w32.hiword(lp) };
                 _ = w32.ScreenToClient(rec.hwnd, &pt);
-                const steps = @as(f32, @floatFromInt(w32.hiword(wp))) / w32.WHEEL_DELTA;
-                // A scroll event counts steps, with down and right positive.
+                const raw = w32.hiword(wp);
+                const now = msgTime();
+                // A precision touchpad gives deltas that are not whole
+                // steps of 120, as Chromium reads them: those scroll by
+                // pixels, 100 for each 120 as a browser counts them.
+                if (@rem(raw, w32.WHEEL_DELTA) != 0) rec.fine_ms = now;
+                const fine = if (rec.fine_ms) |t| now -% t < 250 else false;
+                const steps = @as(f32, @floatFromInt(raw)) / w32.WHEEL_DELTA;
+                const amount = if (fine) steps * 100 else steps;
+                // A scroll event has down and right positive.
                 const vertical = msg == w32.WM_MOUSEWHEEL;
                 b.push(.{ .scroll = .{
                     .window = w,
-                    .dx = if (vertical) 0 else steps,
-                    .dy = if (vertical) -steps else 0,
+                    .dx = if (vertical) 0 else amount,
+                    .dy = if (vertical) -amount else 0,
                     .x = @as(f32, @floatFromInt(pt.x)) / w.scale,
                     .y = @as(f32, @floatFromInt(pt.y)) / w.scale,
                     .mods = mods(rec),
-                    .time_ms = msgTime(),
+                    .time_ms = now,
+                    .pixels = fine,
                 } });
                 return 0;
             },

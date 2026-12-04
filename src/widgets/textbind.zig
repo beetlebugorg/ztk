@@ -395,6 +395,7 @@ const bindings =
     \\bind Text <Double-Button-1> {::ztk::priv::text double %W %x %y}
     \\bind Text <Triple-Button-1> {::ztk::priv::text triple %W %x %y}
     \\bind Text <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
+    \\bind Text <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
     \\bind Text <Shift-MouseWheel> {%W xview scroll [expr {-%D / 30.0}] units}
     \\bind Text <Key-Left> {::ztk::priv::text move %W left 0}
     \\bind Text <Key-Right> {::ztk::priv::text move %W right 0}
