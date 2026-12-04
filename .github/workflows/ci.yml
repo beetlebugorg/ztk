@@ -12,6 +12,10 @@ on:
         description: Run each job (false runs the jobs of the files since the last passed run of main)
         type: boolean
         default: true
+      apps:
+        description: Run the famous apps (third-party code from the network; only on request)
+        type: boolean
+        default: false
   # The macOS and Windows jobs run every 6 hours on main. A pull request
   # runs the quick jobs only, and a push to main runs the Linux jobs that
   # its files select.
@@ -627,8 +631,10 @@ jobs:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real
     # interactions on the headless backend: the widget demo of Tk, tkcon,
     # BWidget, Tablelist, tklib, and gitk. git runs the commits of gitk.
+    # The apps are code of other people from the network, so the job runs
+    # only on request: a manual run with the input apps (the owner's rule).
     name: Famous apps
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    if: github.event_name == 'workflow_dispatch' && inputs.apps
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
