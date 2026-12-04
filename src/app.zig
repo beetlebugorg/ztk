@@ -185,6 +185,10 @@ pub const App = struct {
     /// host cannot take the control now, and the wait goes on as with no
     /// step. `vwait` and `tkwait` call it through `doOneEvent`.
     wait_step: ?*const fn (app: *App) ztcl.Error!bool = null,
+    /// The worker of the main thread of ztcl that has the message hook of
+    /// `threadWake`. The worker exists after the first command of
+    /// `thread`, so `doOneEvent` sets the hook when it changes.
+    hook_worker: ?*anyopaque = null,
     /// Writes the output of `puts` that waits in a buffer, at the start of
     /// each pass, so that a pipe or a file gets it while the app runs.
     flush_output: ?*const fn () void = null,
@@ -528,6 +532,10 @@ pub const App = struct {
 
     pub fn deinit(app: *App) void {
         app.closing = true;
+        // A thread that sends after this point wakes no freed app.
+        if (comptime ztcl.thread.supported) {
+            if (app.hook_worker != null) _ = ztcl.thread.setMessageHook(app.it, null, null);
+        }
         app.dbg.deinit(app.gpa);
         // The render thread draws no held frame into a window that goes away.
         if (app.render_ready) {
@@ -1578,14 +1586,34 @@ pub const App = struct {
         // A host thread cannot wake the wait to give a reading of
         // ztcl::device, so the wait ends after poll_us to look again.
         if (ztcl.device.active(app.it)) timeout = @min(timeout orelse ztcl.device.poll_us, ztcl.device.poll_us);
-        // Another thread can send to this one at any time: the wait ends
-        // after 5 ms to look at the queue again.
+        // Another thread can send to this one at any time. With a wake of
+        // the backend, each new message ends the wait (#827); with none,
+        // the wait ends after 5 ms to look at the queue again.
         if (comptime ztcl.thread.supported) {
-            if (ztcl.thread.canWake(app.it)) timeout = @min(timeout orelse 5000, 5000);
+            if (ztcl.thread.canWake(app.it) and !app.hookThreads()) timeout = @min(timeout orelse 5000, 5000);
         }
         if (timeout == null and !app.platform.live) return false;
         app.platform.wait(timeout);
         return app.pass();
+    }
+
+    /// Sets the message hook of the main thread of ztcl to the wake of
+    /// the backend. Gives false when the backend has no wake.
+    fn hookThreads(app: *App) bool {
+        if (!app.platform.canWake()) return false;
+        const w: ?*anyopaque = @ptrCast(app.it.worker);
+        if (w != app.hook_worker) {
+            if (!ztcl.thread.setMessageHook(app.it, threadWake, app)) return false;
+            app.hook_worker = w;
+        }
+        return true;
+    }
+
+    /// The message hook: it runs on the thread that sends, with the lock
+    /// of the thread group held, so it only signals the backend.
+    fn threadWake(ctx: ?*anyopaque) void {
+        const app: *App = @ptrCast(@alignCast(ctx.?));
+        app.platform.wake();
     }
 
     /// Runs passes until `.` is deleted, or until no work can come.

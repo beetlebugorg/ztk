@@ -30,6 +30,8 @@ const event = @import("../base/event.zig");
 const keysym = @import("../base/keysym.zig");
 const plat = @import("platform.zig");
 const host = @import("../sys/host.zig");
+const wake_mod = @import("../sys/wake.zig");
+const Wake = wake_mod.Wake;
 const Event = event.Event;
 const Mods = event.Mods;
 const Window = plat.Window;
@@ -55,6 +57,9 @@ pub const Headless = struct {
     now_us: i64 = 0,
     /// True: the clock is the clock of the system, and `wait` sleeps.
     real_clock: bool = false,
+    /// The wake of another thread (#827): a wait with `real_clock` polls
+    /// it in place of a sleep. Null on the systems that have none.
+    wake: ?Wake = null,
     queue: std.ArrayListUnmanaged(Event) = .empty,
     windows: std.ArrayListUnmanaged(WinRec) = .empty,
     px: f32 = 0,
@@ -178,7 +183,7 @@ pub const Headless = struct {
 
     pub fn init(gpa: std.mem.Allocator) !*Headless {
         const h = try gpa.create(Headless);
-        h.* = .{ .gpa = gpa };
+        h.* = .{ .gpa = gpa, .wake = Wake.init() };
         return h;
     }
 
@@ -230,6 +235,7 @@ pub const Headless = struct {
     }
 
     pub fn deinit(h: *Headless) void {
+        if (h.wake) |w| w.deinit();
         for (h.windows.items) |r| {
             freeSurface(h, r.surface);
             h.gpa.destroy(r.win);
@@ -272,6 +278,7 @@ pub const Headless = struct {
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
         .wait = vWait,
+        .wake = if (wake_mod.supported) vWake else null,
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
@@ -805,12 +812,18 @@ pub const Headless = struct {
     /// sleep, so a wait with no timeout sleeps this long and returns.
     const max_sleep_us = 10_000;
 
+    fn vWake(ptr: *anyopaque) void {
+        if (self(ptr).wake) |w| w.signal();
+    }
+
     fn vWait(ptr: *anyopaque, timeout_us: ?i64) void {
         const h = self(ptr);
         if (h.pending()) return;
         if (h.real_clock) {
             const t = @min(timeout_us orelse max_sleep_us, max_sleep_us);
-            host.sleepUs(t);
+            if (h.wake) |w| {
+                _ = w.wait(@intCast(@divFloor(@max(t, 0) + 999, 1000)));
+            } else host.sleepUs(t);
             h.now_us = host.nowUs();
             return;
         }

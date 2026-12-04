@@ -495,6 +495,7 @@ pub const Wayland = struct {
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
         .wait = vWait,
+        .wake = vWake,
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
@@ -634,6 +635,12 @@ pub const Wayland = struct {
             l.held.store(false, .release);
         }
     };
+
+    /// The wake of another thread (#827): the pipe of the UI thread,
+    /// which `readWait` polls.
+    fn vWake(ptr: *anyopaque) void {
+        wakeFd(self(ptr).wake_ui[1]);
+    }
 
     fn wakeFd(fd: i32) void {
         if (fd < 0) return;

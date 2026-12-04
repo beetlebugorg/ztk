@@ -1,6 +1,6 @@
 //! Tests of the event loop adapter. The tests use a manual clock, so no
-//! test sleeps, except the test of a message of another thread, which
-//! runs on the clock of the system. Each expected message is the text of
+//! test sleeps, except the tests of a message of another thread, which
+//! run on the clock of the system. Each expected message is the text of
 //! `wish` 8.6.16.
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -298,4 +298,46 @@ test "loop: the result of thread::send -async comes back to the main thread" {
     }
     try t.expectEqualStrings("42", try h.eval("set r"));
     _ = try h.eval("thread::release $t");
+}
+
+test "loop: a message of another thread wakes the wait of the backend (#827)" {
+    if (comptime !ztcl.thread.supported or !@import("../sys/wake.zig").supported) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.thread));
+    _ = try h.eval("set t [thread::create {thread::wait}]");
+    // A wait of the loop sets the message hook of the main thread to the
+    // wake of the backend, and so sets no limit of 5 ms for the threads.
+    try t.expect(!try h.app.doOneEvent(true));
+    try t.expect(h.app.hook_worker != null);
+    const w = h.head.wake orelse return error.SkipZigTest;
+    w.drain();
+    // The answer of the other thread wakes the backend.
+    _ = try h.eval("thread::send -async $t {expr {6*7}} r");
+    try t.expect(w.wait(5000));
+    var n: u32 = 0;
+    while (n < 5000) : (n += 1) {
+        _ = try h.app.doOneEvent(false);
+        if (std.mem.eql(u8, try h.eval("info exists r"), "1")) break;
+        @import("../sys/host.zig").sleepUs(1000);
+    }
+    try t.expectEqualStrings("42", try h.eval("set r"));
+    _ = try h.eval("thread::release $t");
+}
+
+test "loop: a wake of another thread ends a wait of the headless backend (#827)" {
+    if (comptime !@import("../sys/wake.zig").supported or @import("builtin").single_threaded) return error.SkipZigTest;
+    const Headless = @import("../platform/headless.zig").Headless;
+    const head = try Headless.init(std.testing.allocator);
+    defer head.deinit();
+    head.real_clock = true;
+    const p = head.platform();
+    try t.expect(p.canWake());
+    // A wake before the wait: the wait returns at once.
+    p.wake();
+    const host = @import("../sys/host.zig");
+    const t0 = host.nowUs();
+    p.wait(5_000_000);
+    try t.expect(host.nowUs() - t0 < 5_000);
 }

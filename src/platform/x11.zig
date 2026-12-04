@@ -52,6 +52,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const Wake = @import("../sys/wake.zig").Wake;
 const linux = std.os.linux;
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
@@ -213,6 +214,8 @@ fn dpiScale(text: []const u8) ?f32 {
 pub const X11 = struct {
     gpa: std.mem.Allocator,
     fd: i32,
+    /// The wake of another thread (#827): `vWait` polls it with `fd`.
+    wake: ?Wake = null,
     opts: Options,
     /// Guards the writes and the sequence number: the draw can run on the render thread.
     lock: SpinLock = .{},
@@ -293,11 +296,13 @@ pub const X11 = struct {
         // An InputOnly window (class 2) of depth 0 and the visual of the
         // parent (0), with the event mask (0x800) PropertyChange.
         _ = try x.send(Op.create_window, 0, &.{ x.sel_win, x.root, 0, 1 | (1 << 16), 2 << 16, 0, 0x800, property_change }, "");
+        x.wake = Wake.init();
         return x;
     }
 
     pub fn deinit(x: *X11) void {
         _ = linux.close(x.fd);
+        if (x.wake) |w| w.deinit();
         x.in.deinit(x.gpa);
         x.queued.deinit(x.gpa);
         x.events.deinit(x.gpa);
@@ -325,6 +330,7 @@ pub const X11 = struct {
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
         .wait = vWait,
+        .wake = vWake,
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
@@ -765,7 +771,24 @@ pub const X11 = struct {
         var limit = timeout_us;
         if (x.frameLeftUs()) |l| limit = if (limit) |t| @min(t, l) else l;
         const ms: i32 = if (limit) |l| @intCast(@min(@divFloor(l +| 999, 1000), std.math.maxInt(i32))) else -1;
-        _ = x.fill(32, ms) catch x.lost();
+        const w = x.wake orelse {
+            _ = x.fill(32, ms) catch x.lost();
+            return;
+        };
+        // The connection and the wake of another thread: a wake ends the
+        // wait, and bytes of the server are read as before.
+        var pfd = [2]linux.pollfd{
+            .{ .fd = x.fd, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = w.read_fd, .events = linux.POLL.IN, .revents = 0 },
+        };
+        const r = linux.poll(&pfd, 2, ms);
+        if (@as(isize, @bitCast(r)) <= 0) return;
+        if (pfd[1].revents != 0) w.drain();
+        if (pfd[0].revents != 0) _ = x.fill(32, 0) catch x.lost();
+    }
+
+    fn vWake(ptr: *anyopaque) void {
+        if (self(ptr).wake) |w| w.signal();
     }
 
     /// The connection ended: each window gets a close request once.

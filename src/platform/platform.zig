@@ -577,6 +577,12 @@ pub const Platform = struct {
         requestFrame: *const fn (ptr: *anyopaque, w: *Window) void,
         /// Blocks until an event exists or the time passed. Null: no limit.
         wait: *const fn (ptr: *anyopaque, timeout_us: ?i64) void,
+        /// Ends the current or the next `wait` from any thread (#827): the
+        /// message hook of ztcl calls it on the thread that sends. It only
+        /// signals, and many calls before a wait give one wake. Null when
+        /// the backend has none: the core then ends each wait for threads
+        /// after 5 ms.
+        wake: ?*const fn (ptr: *anyopaque) void = null,
         /// Moves the pending events to `out`.
         poll: *const fn (ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void,
         nowUs: *const fn (ptr: *anyopaque) i64,
@@ -1024,6 +1030,14 @@ pub const Platform = struct {
     }
     pub fn wait(p: Platform, timeout_us: ?i64) void {
         p.vtable.wait(p.ptr, timeout_us);
+    }
+    /// True when another thread can end a `wait` with `wake`.
+    pub fn canWake(p: Platform) bool {
+        return p.vtable.wake != null;
+    }
+    /// Ends the current or the next `wait`. Safe from any thread.
+    pub fn wake(p: Platform) void {
+        if (p.vtable.wake) |f| f(p.ptr);
     }
     pub fn poll(p: Platform, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) !void {
         return p.vtable.poll(p.ptr, gpa, out);

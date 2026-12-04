@@ -227,6 +227,7 @@ test {
     _ = vkdisplay;
     _ = @import("sys/host.zig");
     _ = @import("sys/crash.zig");
+    _ = @import("sys/wake.zig");
     if (appkit_enabled) _ = objc;
     _ = metal;
     if (appkit_enabled) _ = @import("tests/metal.zig");
