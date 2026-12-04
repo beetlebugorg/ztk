@@ -189,3 +189,29 @@ test "headless: the clock of a test moves by the timeout, and the real clock sle
     try std.testing.expect(slept >= 10_000);
     try std.testing.expect(slept < 20_000 + 500_000);
 }
+
+test "headless: a wait for a timer with the real clock sleeps (#749)" {
+    var dog: @import("../testing.zig").Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.real_clock = true;
+    _ = try h.eval("label .l -text hi; pack .l; update; after 1000 {destroy .}");
+    const p = h.head.platform();
+    const t0 = p.vtable.nowUs(p.ptr);
+    const r0 = std.posix.getrusage(std.posix.rusage.SELF);
+    try h.app.run();
+    const r1 = std.posix.getrusage(std.posix.rusage.SELF);
+    const waited = p.vtable.nowUs(p.ptr) - t0;
+    const us = struct {
+        fn of(r: std.posix.rusage) i64 {
+            return (r.utime.sec + r.stime.sec) * 1_000_000 + r.utime.usec + r.stime.usec;
+        }
+    }.of;
+    const cpu = us(r1) - us(r0);
+    std.debug.print("timer-wait: {d} ms of CPU time for a wait of 1 s\n", .{@divTrunc(cpu, 1000)});
+    try std.testing.expect(waited >= 1_000_000);
+    try std.testing.expect(cpu < 250_000);
+}
