@@ -54,7 +54,7 @@ Back goes to the selected tab: a navigation stack in it pops while it can, and a
 | Web | No |
 | iOS | Yes, as `ztk::ios::TabScreen`. |
 | Android | Yes |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native android`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

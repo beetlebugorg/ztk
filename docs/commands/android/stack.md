@@ -48,7 +48,7 @@ $screen add stack ?OPTION VALUE ...?
 | Web | No |
 | iOS | No: [`ztk::ios::Stack`](../ios/stack.md) |
 | Android | Yes |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native android`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

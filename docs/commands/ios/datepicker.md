@@ -54,7 +54,7 @@ The picker shows the date in the time zone and the calendar of the system, and `
 | Web | No |
 | iOS | Yes |
 | Android | Yes, as [`ztk::android::DatePicker`](../android/datepicker.md). |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native ios`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

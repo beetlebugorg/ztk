@@ -47,6 +47,7 @@ const usage =
     \\  --time MS               with --headless: draw the first frame, then move the clock to MS
     \\  --scale N                with --headless: the scale of the window
     \\  --touch                  with --headless: a touch screen (tk touchscreen gives 1)
+    \\  --fake-native ios|android  with --headless: fake native views in ztk::ios or ztk::android, for tests
     \\  --size WxH               with --headless: the size of the screen and of the window of .
     \\  --direct                 needs --direct-unsafe-test-device (the VT is not fully owned yet)
     \\  --direct-unsafe-test-device  with --direct: run on a device that is free to lose its console
@@ -579,6 +580,7 @@ fn mainHost(init: std.process.Init) !void {
     var time_ms: ?i64 = null;
     var scale: f32 = 1;
     var touch = false;
+    var fake_native: ?[]const u8 = null;
     var screen_size: ?ztk.geom.Size = null;
     var script: ?[]const u8 = null;
     var rest: []const [:0]const u8 = &.{};
@@ -749,6 +751,12 @@ fn mainHost(init: std.process.Init) !void {
             }
         } else if (std.mem.eql(u8, a, "--touch")) {
             touch = true;
+        } else if (std.mem.eql(u8, a, "--fake-native")) {
+            i += 1;
+            if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            const v: []const u8 = args[i];
+            if (!std.mem.eql(u8, v, "ios") and !std.mem.eql(u8, v, "android")) fail(err, "ztk: bad fake native \"{s}\": must be ios or android\n", .{v});
+            fake_native = v;
         } else if (std.mem.eql(u8, a, "--size")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
@@ -948,6 +956,7 @@ fn mainHost(init: std.process.Init) !void {
         } else ztcl.fsroot.setHost(&it) catch fail(err, "ztk: this system has no host mode for the file commands\n", .{});
     }
 
+    if (fake_native != null and !headless) fail(err, "ztk: --fake-native needs --headless\n", .{});
     var head: ?*ztk.headless.Headless = null;
     var wl: if (ztk.wayland_enabled) ?*ztk.wayland.Wayland else void = if (ztk.wayland_enabled) null else {};
     var xc: if (ztk.wayland_enabled) ?*ztk.x11.X11 else void = if (ztk.wayland_enabled) null else {};
@@ -975,6 +984,7 @@ fn mainHost(init: std.process.Init) !void {
         // `ztk code claude` does, so the timers follow the real clock.
         if (thread_on or shell_mode or mcp_window) head.?.real_clock = true;
         head.?.touch_screen = touch;
+        head.?.fake_native = fake_native;
         if (screen_size) |s| head.?.screen = .{ .w = s.w, .h = s.h };
         platform = head.?.platform();
     } else if (ztk.uikit_enabled) {

@@ -65,7 +65,7 @@ The command gives the object of the picker. `invoke` gives an empty string.
 | Web | No |
 | iOS | Yes |
 | Android | Yes, as [`ztk::android::photos`](../android/photos.md). |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native ios`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

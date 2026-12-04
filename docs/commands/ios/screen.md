@@ -50,7 +50,7 @@ The views have 16 points between them. A column longer than the screen scrolls, 
 | Web | No |
 | iOS | Yes |
 | Android | No: [`ztk::android::Screen`](../android/screen.md) |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native ios`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 

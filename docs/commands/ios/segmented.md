@@ -45,7 +45,7 @@ $screen add segmented ?OPTION VALUE ...?
 | Web | No |
 | iOS | Yes |
 | Android | No: [`ztk::android::Segmented`](../android/segmented.md) |
-| Headless | No: the namespace does not exist. |
+| Headless | With `--fake-native ios`: fake views for a test ([Test on a desktop](README.md#test-on-a-desktop)). |
 
 ## Example
 
