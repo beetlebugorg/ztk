@@ -91,7 +91,7 @@ The words of the command line of the app go to `$argv`, so a flag cannot add a c
 | `--name NAME` | Another name for the app. |
 | `--id ID` | The bundle identifier. The default is `org.ztk.` and the name. |
 | `--version V` | The version. The default is 1.0. |
-| `--icon FILE.png` | The icon: a square 8-bit RGBA PNG, 1,024 pixels or less. |
+| `--icon FILE` | The icon: a square 8-bit RGBA PNG, 1,024 pixels or less, or an SVG. An SVG file (the subset of `image create photo -format svg`) is drawn at each size, so each size is sharp. |
 | `--allow CAPS` | The capabilities of the app. The default is `file,channels,clock`. |
 | `--menu-bar-only` | No Dock icon and no menu bar, for an app that lives in a menu bar icon ([macOS features](features.md#an-icon-in-the-menu-bar)). |
 | `--target T` | `aarch64-macos` or `x86_64-macos`, for an app of the other kind of Mac. |

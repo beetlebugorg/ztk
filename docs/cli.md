@@ -70,8 +70,9 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
   --name NAME        the name of the app (default: the name of -o)
   --id ID            the bundle identifier (default: org.ztk.NAME)
   --version V        the version (default: 1.0)
-  --icon FILE.png    the icon, square, 1024 pixels or less (a Windows program: a
-                    .ico, or a .png of 256 pixels or less; an iOS app: 1024
+  --icon FILE       the icon: a square PNG of 1024 pixels or less, or an SVG
+                    drawn at each size (a Windows program: also a .ico, and a
+                    .png of 256 pixels or less; an iOS app: 1024
                     pixels, put on white, compiled with actool of Xcode; an
                     Android app: a legacy icon and an adaptive one)
   --allow CAPS       the capabilities of the app, as for ztk --allow

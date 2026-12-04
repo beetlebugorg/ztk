@@ -69,7 +69,7 @@ The program has the resources of a Windows app:
 
 | Resource | From |
 |---|---|
-| The icon of the file and of its windows | `--icon`: an `.ico`, or a `.png` of 256 pixels or less. |
+| The icon of the file and of its windows | `--icon`: an `.ico`, a `.png` of 256 pixels or less, or an `.svg`, drawn at 16, 20, 24, 32, 40, 48, 64, and 256 pixels. |
 | The version information in the properties of the file | `--name` and `--version`. |
 | A manifest with per-monitor DPI and the common controls 6 | Each program. |
 

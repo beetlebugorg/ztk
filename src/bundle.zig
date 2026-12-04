@@ -18,7 +18,8 @@
 //! script, so a flag cannot add a capability.
 //!
 //! The icon set comes from one PNG, scaled to each size of an `.icns`
-//! file up to the size of the PNG. Each image of the set is a PNG.
+//! file up to the size of the PNG, or from one SVG, drawn at each size
+//! (`IconSource`). Each image of the set is a PNG.
 //! `--menu-bar-only` sets `LSUIElement`: the app has no Dock icon and no
 //! menu bar of its own, for an app that lives in a tray.
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -26,6 +27,7 @@
 const std = @import("std");
 const Io = std.Io;
 const png = @import("base/png.zig");
+const svg = @import("base/svg.zig");
 const iosicon = @import("bundle/iosicon.zig");
 const iosplist = @import("bundle/iosplist.zig");
 const plistxml = @import("bundle/plist.zig");
@@ -56,8 +58,9 @@ pub const usage =
     \\  --name NAME        the name of the app (default: the name of -o)
     \\  --id ID            the bundle identifier (default: org.ztk.NAME)
     \\  --version V        the version (default: 1.0)
-    \\  --icon FILE.png    the icon, square, 1024 pixels or less (a Windows program: a
-    \\                    .ico, or a .png of 256 pixels or less; an iOS app: 1024
+    \\  --icon FILE       the icon: a square PNG of 1024 pixels or less, or an SVG
+    \\                    drawn at each size (a Windows program: also a .ico, and a
+    \\                    .png of 256 pixels or less; an iOS app: 1024
     \\                    pixels, put on white, compiled with actool of Xcode; an
     \\                    Android app: a legacy icon and an adaptive one)
     \\  --allow CAPS       the capabilities of the app, as for ztk --allow
@@ -476,12 +479,12 @@ fn iosIconPng(io: Io, a: std.mem.Allocator, err: *Io.Writer, path: []const u8) !
         try err.print("ztk bundle: {s}: {s}\n", .{ path, @errorName(e) });
         return null;
     };
-    const src = png.decode(a, bytes) catch |e| {
-        try err.print("ztk bundle: {s}: {s}: the icon is an 8-bit RGBA PNG\n", .{ path, @errorName(e) });
+    const src = iconSource(a, bytes) catch |e| {
+        try err.print("ztk bundle: {s}: {s}: {s}\n", .{ path, @errorName(e), icon_kinds_text });
         return null;
     };
-    if (@max(src.width, src.height) < 1024) try err.print("ztk bundle: {s}: {d} pixels; the App Store wants an icon of 1024 pixels, so ztk scales it up\n", .{ path, @max(src.width, src.height) });
-    const img = try scale(a, src, 1024);
+    if (src.biggest() < 1024) try err.print("ztk bundle: {s}: {d} pixels; the App Store wants an icon of 1024 pixels, so ztk scales it up\n", .{ path, src.biggest() });
+    const img = try src.at(a, 1024);
     iosicon.flatten(img.pixels);
     return try png.encode(a, img);
 }
@@ -493,18 +496,70 @@ const icon_kinds = [_]struct { *const [4]u8, u32 }{
     .{ "ic09", 512 }, .{ "ic14", 512 }, .{ "ic10", 1024 },
 };
 
-/// An `.icns` file of PNG images from one PNG, for each size up to the
-/// size of the source.
-pub fn icns(gpa: std.mem.Allocator, png_bytes: []const u8) ![]u8 {
-    const src = try png.decode(gpa, png_bytes);
-    defer gpa.free(src.pixels);
+/// The text of an error of `--icon`.
+const icon_kinds_text = "the icon is an 8-bit RGBA PNG or an SVG file";
+
+/// The image of `--icon`: a PNG, scaled to each size, or an SVG, drawn
+/// at each size so each one is sharp.
+pub const IconSource = union(enum) {
+    raster: Image,
+    svg: []const u8,
+
+    /// The biggest size of the source: the side of a PNG, and 1024 for
+    /// an SVG, the biggest icon of a target.
+    pub fn biggest(s: IconSource) u32 {
+        return switch (s) {
+            .raster => |r| @max(r.width, r.height),
+            .svg => 1024,
+        };
+    }
+
+    /// A square image of `size` pixels with the source in the middle.
+    pub fn at(s: IconSource, gpa: std.mem.Allocator, size: u32) !Image {
+        switch (s) {
+            .raster => |r| return scale(gpa, r, size),
+            .svg => |bytes| {
+                // The longer side of the drawing gets `size`; `scale` then
+                // puts it in the middle of the square.
+                const probe = try svg.decode(gpa, bytes, .{ .scale_to_width = 1 });
+                gpa.free(probe.pixels);
+                const opts: svg.Options = if (probe.height > probe.width) .{ .scale_to_height = size } else .{ .scale_to_width = size };
+                const img = try svg.decode(gpa, bytes, opts);
+                if (img.width == size and img.height == size) return img;
+                defer gpa.free(img.pixels);
+                return scale(gpa, img, size);
+            },
+        }
+    }
+
+    pub fn deinit(s: IconSource, gpa: std.mem.Allocator) void {
+        if (s == .raster) gpa.free(s.raster.pixels);
+    }
+};
+
+/// Reads the bytes of `--icon`: an SVG file, or else a PNG.
+pub fn iconSource(gpa: std.mem.Allocator, bytes: []const u8) !IconSource {
+    if (svg.isSvg(bytes)) {
+        // A drawing that does not decode is an error now, not at a size.
+        const img = try svg.decode(gpa, bytes, .{ .scale_to_width = 16 });
+        gpa.free(img.pixels);
+        return .{ .svg = bytes };
+    }
+    return .{ .raster = try png.decode(gpa, bytes) };
+}
+
+/// An `.icns` file of PNG images from one PNG or SVG, for each size up to
+/// the size of the source.
+pub fn icns(gpa: std.mem.Allocator, icon_bytes: []const u8) ![]u8 {
+    const src = try iconSource(gpa, icon_bytes);
+    defer src.deinit(gpa);
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
     try out.appendSlice(gpa, "icns\x00\x00\x00\x00");
-    const big = @max(src.width, src.height);
+    const big = src.biggest();
     for (icon_kinds) |k| {
         if (k[1] > big and k[1] != 16) continue;
-        const img = try scale(gpa, src, k[1]);
+        const img = try src.at(gpa, k[1]);
         defer gpa.free(img.pixels);
         const data = try png.encode(gpa, img);
         defer gpa.free(data);
@@ -815,7 +870,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             return 1;
         };
         icon_set = icns(a, bytes) catch |e| {
-            try err.print("ztk bundle: {s}: {s}: the icon is an 8-bit RGBA PNG\n", .{ p, @errorName(e) });
+            try err.print("ztk bundle: {s}: {s}: {s}\n", .{ p, @errorName(e), icon_kinds_text });
             return 1;
         };
     }
@@ -1044,7 +1099,7 @@ fn windowsProgram(io: Io, a: std.mem.Allocator, runtime: []const u8, out_path: [
     var icons: []const peres.Icon = &.{};
     if (win.icon) |p| {
         const bytes = try Io.Dir.cwd().readFileAlloc(io, p, a, .limited(16 << 20));
-        icons = if (std.ascii.endsWithIgnoreCase(p, ".ico")) try peres.iconsFromIco(a, bytes) else &.{try peres.iconFromPng(bytes)};
+        icons = if (std.ascii.endsWithIgnoreCase(p, ".ico")) try peres.iconsFromIco(a, bytes) else if (svg.isSvg(bytes)) try svgIcons(a, bytes) else &.{try peres.iconFromPng(bytes)};
     }
     const exe_name = std.fs.path.basename(out_path);
     const out = try peres.add(a, runtime, .{
@@ -1055,6 +1110,21 @@ fn windowsProgram(io: Io, a: std.mem.Allocator, runtime: []const u8, out_path: [
     try peres.setSubsystem(out, !win.console);
     return out;
 }
+/// The sizes of the icon of a Windows program from an SVG.
+const windows_icon_sizes = [_]u32{ 16, 20, 24, 32, 40, 48, 64, 256 };
+
+/// The icons of a Windows program from an SVG: a PNG at each size, which
+/// Windows reads since Vista.
+fn svgIcons(a: std.mem.Allocator, bytes: []const u8) ![]const peres.Icon {
+    const src: IconSource = .{ .svg = bytes };
+    const out = try a.alloc(peres.Icon, windows_icon_sizes.len);
+    for (windows_icon_sizes, out) |n, *ic| {
+        const img = try src.at(a, n);
+        ic.* = try peres.iconFromPng(try png.encode(a, img));
+    }
+    return out;
+}
+
 /// The resources of a Windows program of `single`.
 const WinOpts = struct { name: ?[]const u8, version: []const u8, icon: ?[]const u8, console: bool, sign_cert: ?[]const u8 = null, sign_key: ?[]const u8 = null };
 
@@ -1129,11 +1199,11 @@ fn desktopFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const
             try err.print("ztk bundle: {s}: {s}\n", .{ p, @errorName(e) });
             return 1;
         };
-        const src = png.decode(a, bytes) catch |e| {
-            try err.print("ztk bundle: {s}: not a PNG file: {s}\n", .{ p, @errorName(e) });
+        const src = iconSource(a, bytes) catch |e| {
+            try err.print("ztk bundle: {s}: {s}: {s}\n", .{ p, @errorName(e), icon_kinds_text });
             return 1;
         };
-        const img = try scale(a, src, @min(256, @max(src.width, src.height)));
+        const img = try src.at(a, @min(256, src.biggest()));
         const icon_path = try std.fmt.allocPrint(a, "{s}/{s}.png", .{ dir, program });
         try cwd.writeFile(io, .{ .sub_path = icon_path, .data = try png.encode(a, img) });
         try err.print("{s}: {d} pixels\n", .{ icon_path, img.width });
@@ -1315,8 +1385,8 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
             try err.print("ztk bundle: {s}: {s}\n", .{ path, @errorName(e) });
             return 1;
         };
-        const src = png.decode(a, bytes) catch |e| {
-            try err.print("ztk bundle: {s}: {s}: the icon is an 8-bit RGBA PNG\n", .{ path, @errorName(e) });
+        const src = iconSource(a, bytes) catch |e| {
+            try err.print("ztk bundle: {s}: {s}: {s}\n", .{ path, @errorName(e), icon_kinds_text });
             return 1;
         };
         icon = try @import("bundle/apkicon.zig").make(a, app_id, src);
@@ -1440,6 +1510,51 @@ test "bundle: an icns file has a PNG for each size up to the source" {
     while (at < set.len) : (n += 1) at += std.mem.readInt(u32, set[at + 4 ..][0..4], .big);
     try t.expectEqual(@as(usize, 3), n);
     try t.expectEqualStrings("icp4", set[8..12]);
+}
+
+const test_svg =
+    \\<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">
+    \\<rect width="100" height="50" fill="#ff0000"/>
+    \\</svg>
+;
+
+test "bundle: an SVG icon is drawn at each size, in the middle of a square" {
+    const src = try iconSource(t.allocator, test_svg);
+    defer src.deinit(t.allocator);
+    try t.expect(src == .svg);
+    try t.expectEqual(@as(u32, 1024), src.biggest());
+    for ([_]u32{ 16, 48, 1024 }) |n| {
+        const img = try src.at(t.allocator, n);
+        defer t.allocator.free(img.pixels);
+        try t.expectEqual(n, img.width);
+        try t.expectEqual(n, img.height);
+        // The drawing of 2:1 fills the middle half: red there, clear above.
+        const mid = (@as(usize, n / 2) * n + n / 2) * 4;
+        try t.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, img.pixels[mid..][0..4]);
+        try t.expectEqual(@as(u8, 0), img.pixels[(n / 2) * 4 + 3]);
+    }
+}
+
+test "bundle: an icns file from an SVG has each size" {
+    const set = try icns(t.allocator, test_svg);
+    defer t.allocator.free(set);
+    var n: usize = 0;
+    var at: usize = 8;
+    while (at < set.len) : (n += 1) at += std.mem.readInt(u32, set[at + 4 ..][0..4], .big);
+    try t.expectEqual(icon_kinds.len, n);
+}
+
+test "bundle: the Windows icons of an SVG are PNG images of each size" {
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const icons = try svgIcons(arena.allocator(), test_svg);
+    try t.expectEqual(windows_icon_sizes.len, icons.len);
+    for (icons, windows_icon_sizes) |ic, n| try t.expectEqual(@as(u16, @intCast(n)), ic.width);
+}
+
+test "bundle: an icon that is no PNG and no SVG is an error" {
+    try t.expectError(error.BadImage, iconSource(t.allocator, "<svg><rect"));
+    try t.expect(std.meta.isError(iconSource(t.allocator, "GIF89a")));
 }
 
 test "bundle: names and paths" {
