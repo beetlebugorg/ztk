@@ -539,7 +539,7 @@ fn info(app: *App, it: *ztcl.Interp, g: *Game) ztcl.Error!Value {
         .{ .str = "dropped" }, .{ .int = @intCast(g.dropped) },
         .{ .str = "frames" },  .{ .int = @intCast(g.frames) },
         .{ .str = "seed" },    .{ .int = g.seed },
-        .{ .str = "store" },   .{ .str = if (storeAt(app).io != null) "files" else "memory" },
+        .{ .str = "store" },   .{ .str = storeName(storeAt(app)) },
         .{ .str = "pads" },    .{ .int = 0 },
         .{ .str = "sound" },   .{ .int = 0 },
         .{ .str = "tilt" },    .{ .int = 0 },
@@ -762,24 +762,33 @@ fn pointers(it: *ztcl.Interp, g: *Game) ztcl.Error!Value {
 // ---- Saves ----
 
 /// The place of the saves: a folder of the host with the `io` of the
-/// app, or no `io` for the saves in memory. The folder of `tk appdata`
-/// needs no capability: it is the data folder of the app. With no such
-/// folder, a save goes to a file only with the capability `file`: to
-/// the current folder of the file commands in host mode, or to the root
-/// folder of the file commands in a jail. With no `file`, no file is
-/// written, and the saves stay in memory for the run.
-const StoreAt = struct { io: ?std.Io, dir: []const u8 };
+/// app, or no `io` for the saves in memory. The folder of a phone
+/// backend (`platform.app_data`), or the folder of the saves of a game
+/// that the ztk program finds on a desktop (`App.game_data`), needs no
+/// capability: it is the data folder of the app. When the program found
+/// none, `missing` has the cause, and a save gives it as an error; the
+/// saves never go to the current folder (ztk#946). An embedder with no
+/// folder writes to the root folder of the file commands in a jail with
+/// the capability `file`, and else keeps the saves in memory for the run.
+const StoreAt = struct { io: ?std.Io, dir: []const u8, missing: []const u8 = "" };
 
 fn storeAt(app: *App) StoreAt {
     const memory: StoreAt = .{ .io = null, .dir = "" };
     if (comptime !store.has_fs) return memory;
     const io = app.io orelse return memory;
     if (app.platform.app_data.len > 0) return .{ .io = io, .dir = app.platform.app_data };
+    if (app.game_data.len > 0) return .{ .io = io, .dir = app.game_data };
+    if (app.game_data_missing.len > 0) return .{ .io = null, .dir = "", .missing = app.game_data_missing };
     const it = app.it;
     if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0) return memory;
-    if (it.fs.host and it.fs.cwd.len > 0) return .{ .io = io, .dir = it.fs.cwd };
     if (!it.fs.host and it.fs.path.len > 0) return .{ .io = io, .dir = it.fs.path };
     return memory;
+}
+
+/// `files`, `memory`, or `none` (no folder: a save gives an error).
+fn storeName(at: StoreAt) []const u8 {
+    if (at.missing.len > 0) return "none";
+    return if (at.io != null) "files" else "memory";
 }
 
 fn saveName(it: *ztcl.Interp, v: Value) ztcl.Error![]const u8 {
@@ -800,6 +809,7 @@ fn cmdSave(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     const items = try dictItems(it, args[1]);
     const text = try it.str(try ztcl.value.newList(it.alloc(), items));
     const at = storeAt(app);
+    if (at.missing.len > 0) return it.failWords(&.{ "ZTK", "GAME", "SAVE", "FOLDER" }, "cannot save \"{s}\": {s}", .{ name, at.missing });
     g.saves.write(app.gpa, at.io, at.dir, name, text) catch |e| return switch (e) {
         error.BadName => unreachable,
         error.TooLarge => it.failWords(&.{ "ZTK", "GAME", "SAVE", "SIZE" }, "the save \"{s}\" has more than {d} bytes", .{ name, store.max_bytes }),

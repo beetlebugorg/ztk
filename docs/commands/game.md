@@ -41,7 +41,7 @@ ztk::game load NAME ?DEFAULT?
 | `pause`, `resume` | subcommand | | Pauses and resumes the loop. The time of a pause does not count. |
 | `step ?COUNT?` | subcommand | | Runs COUNT steps now (1 by default, at most 100,000), and then `-draw` once. It works while the loop is paused, for a test. |
 | `time` | subcommand | | Gives the count of steps since the start of the loop. |
-| `info` | subcommand | | Gives a dict: `running`, `paused`, `rate`, `time`, `dropped`, `frames`, `seed`, `store` (`files` or `memory`), and `pads`, `sound`, `tilt`, and `haptics` (0 in this stage). |
+| `info` | subcommand | | Gives a dict: `running`, `paused`, `rate`, `time`, `dropped`, `frames`, `seed`, `store` (`files`, `memory`, or `none` with no folder of the saves), and `pads`, `sound`, `tilt`, and `haptics` (0 in this stage). |
 | `random ?MIN MAX?` | subcommand | | Gives a number of the generator of the game: a float from 0 to 1 with no argument, an integer from MIN to MAX for two integers, or a float from MIN to MAX for two numbers. |
 | `random -seed N` | subcommand | | Starts the generator again from the integer N. The seed at the start is 0. |
 | `action NAME ?OPTION VALUE ...?` | subcommand | | Names an action and its sources: `-keys` is a list of key names as `bind` names them, `-touch` is a list of zones, and `-pad` is kept for a later stage. With NAME alone, gives the options. With no argument, gives the names. |
@@ -50,7 +50,7 @@ ztk::game load NAME ?DEFAULT?
 | `pointers` | subcommand | | Gives a list of dicts `{id ID x X y Y state STATE}` in logical pixels of the view. The id 0 is the mouse, and a finger has the id 1 or more. STATE is `pressed`, `held`, or `released`. |
 | `pad list` | subcommand | | Gives the controllers: an empty list in this stage. |
 | `view ?PATH? ?OPTION VALUE ...?` | subcommand | | Fits the game into the toplevel PATH (`.` by default) with its zoom. `-size` is the logical size of the game, or the requested size of the content when it is empty. With no option, gives the options. |
-| `save NAME DICT` | subcommand | | Writes DICT as the save NAME. NAME has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, and a save has at most 1,048,576 bytes. The file goes to `game-saves` of `tk appdata`. With no folder of `tk appdata`, it goes to `game-saves` of the current folder only with the capability `file`. Else the saves stay in memory for the run. |
+| `save NAME DICT` | subcommand | | Writes DICT as the save NAME. NAME has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, and a save has at most 1,048,576 bytes. The file goes to `game-saves` of the folder of the data of a game on each platform ([Games: the loop and actions](../game-loop.md) has the table). With no such folder, it gives an error. On the web, the saves stay in memory for the run. |
 | `load NAME ?DEFAULT?` | subcommand | | Gives the dict DEFAULT with the keys of the save NAME over it, or DEFAULT when the save does not exist. |
 
 A zone of `-touch` is `tap` (the whole view), `left-half`, `right-half`, `left-third`, `middle-third`, `right-third`, a box `{X0 Y0 X1 Y1}` in logical pixels of the view, or `swipe-up`, `swipe-down`, `swipe-left`, or `swipe-right`.
@@ -69,6 +69,7 @@ A zone of `-touch` is `tap` (the whole view), `left-half`, `right-half`, `left-t
 | `bad save name "NAME": must be 1 to 64 characters of a-z, 0-9, _, and -` | A name of a save with another character, such as `..` or `/`, an empty name, or a longer name. The error code is `ZTK GAME SAVE NAME`. |
 | `the save "NAME" has more than 1048576 bytes` | A save over the cap. |
 | `too many saves: at most 64` | A new save when 64 saves exist. |
+| `cannot save "NAME": CAUSE` | A save on a desktop with no folder for the saves of a game: no `HOME`, or no folder Saved Games on Windows. The error code is `ZTK GAME SAVE FOLDER`. |
 | `missing value to go with key` | DICT or DEFAULT is not a dict. |
 | `expected a rate from 1 to 1000 but got "N"` | A bad `-rate`. |
 | `unknown or ambiguous subcommand "X": must be ...` | Another subcommand. |

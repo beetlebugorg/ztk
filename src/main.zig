@@ -377,7 +377,35 @@ test "main: parseSize" {
     try std.testing.expect(parseSize("20000x10") == null);
 }
 
-const DataEnv = struct { home: ?[]const u8 = null, xdg_data_home: ?[]const u8 = null, appdata: ?[]const u8 = null };
+const DataEnv = struct { home: ?[]const u8 = null, xdg_data_home: ?[]const u8 = null, appdata: ?[]const u8 = null, saved_games: ?[]const u8 = null };
+
+/// The folder of the saves of a game on a desktop (`game save`, ztk#946):
+/// the folder of `tk appdata` on Linux, the BSDs, and macOS, and the known
+/// folder Saved Games on Windows, each with the name of the app. With no
+/// such folder, the error gives the cause.
+fn gameDataDir(a: std.mem.Allocator, os: std.Target.Os.Tag, env: DataEnv, name: []const u8) !union(enum) { dir: []const u8, missing: []const u8 } {
+    if (os == .windows) {
+        const base = env.saved_games orelse return .{ .missing = "the system gives no folder Saved Games" };
+        if (base.len == 0) return .{ .missing = "the system gives no folder Saved Games" };
+        const stem = name[0 .. name.len - std.fs.path.extension(name).len];
+        return .{ .dir = try std.fmt.allocPrint(a, "{s}\\{s}", .{ base, if (stem.len == 0) name else stem }) };
+    }
+    if (try appDataDir(a, os, env, name)) |d| return .{ .dir = d };
+    return .{ .missing = "HOME is not set, so the data folder of the user is not known" };
+}
+
+test "main: gameDataDir gives the folder of the saves of a game" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const eq = std.testing.expectEqualStrings;
+    try eq("/x/data/jumper", (try gameDataDir(a, .linux, .{ .home = "/home/u", .xdg_data_home = "/x/data" }, "jumper.tcl")).dir);
+    try eq("/home/u/.local/share/jumper", (try gameDataDir(a, .linux, .{ .home = "/home/u" }, "jumper.tcl")).dir);
+    try eq("/Users/u/Library/Application Support/jumper", (try gameDataDir(a, .macos, .{ .home = "/Users/u" }, "jumper")).dir);
+    try eq("C:\\Users\\u\\Saved Games\\jumper", (try gameDataDir(a, .windows, .{ .appdata = "C:\\Users\\u\\AppData\\Roaming", .saved_games = "C:\\Users\\u\\Saved Games" }, "jumper.tcl")).dir);
+    try eq("HOME is not set, so the data folder of the user is not known", (try gameDataDir(a, .linux, .{}, "jumper")).missing);
+    try eq("the system gives no folder Saved Games", (try gameDataDir(a, .windows, .{ .appdata = "C:\\x" }, "jumper")).missing);
+}
 
 /// The data folder of the user for the app `name` (`tk appdata` on a
 /// desktop): `$XDG_DATA_HOME/NAME`, or `~/.local/share/NAME`, on Linux and
@@ -1154,11 +1182,19 @@ fn mainHost(init: std.process.Init) !void {
     app.stats.slow_out = err;
     defer app.deinit();
     app.max_frames = max_frames;
-    // `tk appdata` on a desktop: the data folder of the user, with the
-    // name of the app. A phone backend gives its own folder.
+    // `tk appdata` and the folder of `game save` on a desktop: the data
+    // folders of the user, with the name of the app. A phone backend
+    // gives its own folder.
     if (platform.app_data.len == 0) {
         const env = init.environ_map;
-        app.desktop_data = try appDataDir(arena, @import("builtin").os.tag, .{ .home = env.get("HOME"), .xdg_data_home = env.get("XDG_DATA_HOME"), .appdata = env.get("APPDATA") }, ztk.app.nameOf(path)) orelse "";
+        const os = @import("builtin").os.tag;
+        const saved_games: ?[]const u8 = if (comptime ztk.windows_enabled) ztk.windows.savedGamesDir(arena) else null;
+        const denv: DataEnv = .{ .home = env.get("HOME"), .xdg_data_home = env.get("XDG_DATA_HOME"), .appdata = env.get("APPDATA"), .saved_games = saved_games };
+        app.desktop_data = try appDataDir(arena, os, denv, ztk.app.nameOf(path)) orelse "";
+        switch (try gameDataDir(arena, os, denv, ztk.app.nameOf(path))) {
+            .dir => |d| app.game_data = d,
+            .missing => |m| app.game_data_missing = m,
+        }
     }
     app.flush_output = flushOutput;
     if (head) |h| {

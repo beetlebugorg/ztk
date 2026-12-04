@@ -5,8 +5,11 @@
 # - a press of Space in the first step makes a jump, and the ball goes up;
 # - 600 steps take the ball past the right edge, and the save of the best
 #   count comes back from `game load` in a second run;
-# - the program has the capability file and no folder of tk appdata, so
-#   the save is the file game-saves/jumper.save of the current folder;
+# - the save is the file game/game-saves/jumper.save of XDG_DATA_HOME,
+#   the folder of the data of a game on Linux, and not a file of the
+#   current folder (#946);
+# - with no HOME and no XDG_DATA_HOME, game save gives an error that
+#   names the cause;
 # - the two runs give the same place of the ball after the same steps.
 #
 #   tests/game.sh [ztk]
@@ -36,12 +39,13 @@ puts "check: place [.c coords ball]"
 puts "check: errors [llength $::errors]"
 exit
 TCL
-run() { (cd "$work" && timeout 60 "$ztk" --headless game.tcl) 2>&1 | grep '^check: ' | tr -d '\r'; }
+mkdir -p "$work/home" "$work/data"
+run() { (cd "$work" && HOME="$work/home" XDG_DATA_HOME="$work/data" timeout 60 "$ztk" --headless game.tcl) 2>&1 | grep '^check: ' | tr -d '\r'; }
 first="$(run)"
 second="$(run)"
 want="check: jump 1 1
 check: best 1 saved 1
-check: store files 1"
+check: store files 0"
 fail=0
 case "$first" in
 "$want"*) ;;
@@ -55,5 +59,15 @@ case "$second" in
 *"check: errors 0"*) ;;
 *) echo "FAIL: the second run"; printf '%s\n' "$second" | sed 's/^/  /'; fail=1 ;;
 esac
+if [ ! -f "$work/data/game/game-saves/jumper.save" ] || [ -e "$work/home/.local/share/game" ]; then
+    echo "FAIL: the save is not in XDG_DATA_HOME/game/game-saves"; fail=1
+fi
+# With no folder of the data of a game, a save gives the cause, and no file
+# appears in the current folder.
+printf 'puts "check: [catch {ztk::game save best {a 1}} m] $m [dict get [ztk::game info] store]"\nputs "check: [file exists game-saves]"\nexit\n' > "$work/nohome.tcl"
+got="$( (cd "$work" && env -u HOME -u XDG_DATA_HOME timeout 60 "$ztk" --headless nohome.tcl) 2>&1 | grep '^check: ' | tr -d '\r')"
+if [ "$got" != "$(printf 'check: 1 cannot save "best": HOME is not set, so the data folder of the user is not known none\ncheck: 0')" ]; then
+    echo "FAIL: a save with no HOME"; printf '%s\n' "$got" | sed 's/^/  /'; fail=1
+fi
 [ "$fail" = 0 ] && echo "ok: docs/game-loop.md"
 exit $fail

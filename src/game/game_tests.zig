@@ -150,6 +150,43 @@ test "game: the folder of tk appdata needs no capability" {
     try t.expectEqualStrings("score 3", try h.eval("ztk::game load best"));
 }
 
+test "game: with no folder of the saves on a desktop, a save gives the cause" {
+    // ztk#946: the program found no folder; the save does not go to the
+    // current folder.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const io = std.testing.io;
+    const before = if (std.Io.Dir.cwd().access(io, "game-saves", .{})) |_| true else |_| false;
+    try h.it.allow(@backingInt(@import("ztcl").interp.Capability.file));
+    h.app.game_data_missing = "HOME is not set";
+    try t.expectEqualStrings("cannot save \"best\": HOME is not set", try h.evalError("ztk::game save best {score 3}"));
+    try t.expectEqualStrings("ZTK GAME SAVE FOLDER", try h.eval("catch {ztk::game save best {score 3}} m o; dict get $o -errorcode"));
+    try t.expectEqualStrings("none", try h.eval("dict get [ztk::game info] store"));
+    try t.expectEqualStrings("score 0", try h.eval("ztk::game load best {score 0}"));
+    const after = if (std.Io.Dir.cwd().access(io, "game-saves", .{})) |_| true else |_| false;
+    try t.expectEqual(before, after);
+}
+
+test "game: the folder of the saves of a game on a desktop" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const io = std.testing.io;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = try tmp.dir.realPathFileAlloc(io, ".", t.allocator);
+    defer t.allocator.free(dir);
+    const sub = try std.fmt.allocPrint(t.allocator, "{s}/jumper", .{dir});
+    defer t.allocator.free(sub);
+    h.app.game_data = sub;
+    _ = try h.eval("ztk::game save best {score 5}");
+    try t.expectEqualStrings("files", try h.eval("dict get [ztk::game info] store"));
+    // The first save makes the folder.
+    try tmp.dir.access(io, "jumper/game-saves/best.save", .{});
+    try t.expectEqualStrings("score 5", try h.eval("ztk::game load best"));
+}
+
 test "game: with the capability file and a root folder, the saves go to the root" {
     var h: Harness = undefined;
     try h.init();

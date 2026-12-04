@@ -114,8 +114,14 @@ pub const App = struct {
     screen_size: ?geom.Size = null,
     /// The data folder of the user for the app on a desktop, which the
     /// ztk program finds (`tk appdata`). Empty: none. The game saves keep
-    /// to the folder of the backend (`platform.app_data`).
+    /// to `game_data`.
     desktop_data: []const u8 = "",
+    /// The folder of the saves of `game save` on a desktop, which the ztk
+    /// program finds (ztk#946). Empty with `game_data_missing` set: the
+    /// program found none, and a save gives that cause as its error.
+    /// Both empty: an embedder that gave no folder.
+    game_data: []const u8 = "",
+    game_data_missing: []const u8 = "",
     widgets: std.StringHashMapUnmanaged(*Widget) = .empty,
     /// The serial of the next widget (`Widget.serial`).
     widget_serial: u64 = 0,

@@ -24,6 +24,17 @@
 
 const std = @import("std");
 const w32 = @import("win32.zig");
+
+/// The known folder Saved Games of the user (`FOLDERID_SavedGames`), in
+/// UTF-8, or null when the system has none.
+pub fn savedGamesDir(gpa: std.mem.Allocator) ?[]u8 {
+    var p: ?[*:0]u16 = null;
+    const hr = w32.SHGetKnownFolderPath(&w32.FOLDERID_SavedGames, 0, null, &p);
+    defer w32.CoTaskMemFree(p);
+    if (hr < 0) return null;
+    const s = p orelse return null;
+    return std.unicode.utf16LeToUtf8Alloc(gpa, std.mem.span(s)) catch null;
+}
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
 const plat = @import("platform.zig");

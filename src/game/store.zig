@@ -1,7 +1,7 @@
 //! The store of `game save` and `game load`. A save is one file in the
-//! folder `game-saves` of a folder that `game.zig` gives: the folder of
-//! `tk appdata`, or with the capability `file` the current folder of the
-//! file commands. The name of a save is 1 to 64 characters of `a-z`,
+//! folder `game-saves` of a folder that `game.zig` gives: the data folder
+//! of the app on a phone, the folder of the saves of a game on a desktop,
+//! or the root folder of the file commands in a jail. The name of a save is 1 to 64 characters of `a-z`,
 //! `0-9`, `_`, and `-`, so a name cannot leave the folder. The code checks
 //! the name before it builds a path. A save has at most 1 MiB, and the
 //! folder at most 64 saves.
@@ -9,8 +9,8 @@
 //! A write goes to `NAME.tmp` and then a rename puts it at `NAME.save`,
 //! so a crash during the write leaves the old save. The file has the line
 //! `ztk-game-save 1` and then the text of the dict. With no `io` (the web
-//! build, an app with no file system, and an app with no folder of its
-//! own and no capability `file`), the saves stay in memory for the run.
+//! build, an app with no file system, and an embedder that gives no
+//! folder), the saves stay in memory for the run.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -69,7 +69,8 @@ pub const Store = struct {
             try s.memory.put(gpa, k, v);
             return;
         };
-        const base = try openBase(fs, dir);
+        // The first save makes the folder of the app, as `~/.local/share/NAME`.
+        const base = if (dir.len == 0) Io.Dir.cwd() else Io.Dir.cwd().createDirPathOpen(fs, dir, .{}) catch return error.Io;
         defer if (dir.len > 0) base.close(fs);
         const d = base.createDirPathOpen(fs, folder, .{}) catch return error.Io;
         defer d.close(fs);

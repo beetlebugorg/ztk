@@ -76,11 +76,17 @@ Controllers come in a later stage. `-pad` names are kept now, so a script can na
 
 ## Saves
 
-`game save NAME DICT` writes a dict, and `game load NAME DEFAULT` reads it back with the keys of DEFAULT that the save does not have. A name has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, and a save has at most 1 MiB. The saves go to the folder `game-saves`:
+`game save NAME DICT` writes a dict, and `game load NAME DEFAULT` reads it back with the keys of DEFAULT that the save does not have. A name has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, and a save has at most 1 MiB. The saves go to the folder that each platform uses for the data of a game. NAME is the name of the app with no extension, as for `tk appdata`:
 
-- of `tk appdata`, the data folder of the app on a phone. This needs no capability.
-- of the current folder of the file commands on a desktop, where `tk appdata` gives the data folder of the user. This needs the capability `file`, which the `ztk` program has by default.
-- nowhere on a desktop with no capability `file`: no file is written, and the saves stay in memory for the run, as on the web. `dict get [game info] store` gives `memory` then, and `files` else.
+| Platform | Folder of the saves |
+|---|---|
+| Linux and the BSDs | `$XDG_DATA_HOME/NAME/game-saves`, or `~/.local/share/NAME/game-saves` |
+| macOS | `~/Library/Application Support/NAME/game-saves` |
+| Windows | `NAME\game-saves` in the known folder Saved Games, usually `%USERPROFILE%\Saved Games` |
+| iOS and Android | `game-saves` of the data folder of the app, `tk appdata` |
+| The web | The storage of the page for the run |
+
+The folder needs no capability, and the first save makes it. With no such folder (no `HOME`, or no folder Saved Games), `game save` gives an error that names the cause, with the code `ZTK GAME SAVE FOLDER`. The saves never go to the current folder. `dict get [game info] store` gives `files`, `memory` on the web, or `none` with no folder.
 
 ## Tests
 

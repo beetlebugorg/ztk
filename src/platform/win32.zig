@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const com = @import("../sys/com.zig");
 
 pub const BOOL = c_int;
 pub const UINT = c_uint;
@@ -355,6 +356,10 @@ pub const WM_LBUTTONDBLCLK: UINT = 0x0203;
 pub const WM_APP: UINT = 0x8000;
 pub const IDI_APPLICATION: usize = 32512;
 
+/// FOLDERID_SavedGames, the known folder of the saves of games.
+pub const FOLDERID_SavedGames = com.GUID.parse("4c5c32ff-bb9d-43b0-b5b4-2d72e54eaaa4");
+pub extern "shell32" fn SHGetKnownFolderPath(id: *const com.GUID, flags: DWORD, token: ?*anyopaque, path: *?[*:0]u16) callconv(.winapi) com.HRESULT;
+pub extern "ole32" fn CoTaskMemFree(p: ?*anyopaque) callconv(.winapi) void;
 pub extern "shell32" fn Shell_NotifyIconW(message: DWORD, data: *NOTIFYICONDATAW) callconv(.winapi) BOOL;
 pub extern "user32" fn CreateIconIndirect(info: *const ICONINFO) callconv(.winapi) ?HICON;
 pub extern "user32" fn DestroyIcon(icon: HICON) callconv(.winapi) BOOL;

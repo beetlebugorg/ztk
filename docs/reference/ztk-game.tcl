@@ -483,7 +483,7 @@ command ztk::game {
         description {
             NAME has 1 to 64 characters of `a-z`, `0-9`, `_`, and `-`, so a name cannot leave the folder of the saves. The write goes to a temporary file and then a rename, so a crash leaves the old save. A save has at most 1,048,576 bytes, and the folder at most 64 saves.
 
-            The saves go to the folder `game-saves` of the folder of `tk appdata`, the data folder of the app. That needs no capability. When `tk appdata` gives no folder, as on a desktop, a save goes to a file only with the capability `file`, which the `ztk` program has by default: to `game-saves` of the current folder of the file commands, or of the root folder of `--root`. With no folder of `tk appdata` and no capability `file`, `ztk::game save` writes no file, and the saves stay in memory for the run, as on the web. The key `store` of `ztk::game info` gives `files` or `memory`.
+            The saves go to the folder `game-saves` of the folder that each platform uses for the data of a game, with the name of the app: `$XDG_DATA_HOME/NAME` or `~/.local/share/NAME` on Linux and the BSDs, `~/Library/Application Support/NAME` on macOS, `NAME` in the known folder Saved Games on Windows, and `tk appdata` on a phone. That needs no capability, and the first save makes the folder. With no such folder (no `HOME`, or no folder Saved Games), `ztk::game save` gives an error that names the cause, and writes no file in the current folder. On the web, the saves stay in memory for the run. The key `store` of `ztk::game info` gives `files`, `memory`, or `none`.
         }
         returns {An empty string.}
         see {{ztk::game load}}
