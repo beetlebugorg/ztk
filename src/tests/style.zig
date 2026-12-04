@@ -24,6 +24,22 @@ fn expectBg(h: *Harness, path: []const u8, want: []const u8) !void {
     try t.expectEqualStrings(want, bgHex(h, path, &buf));
 }
 
+test "select: :default matches a button with -default active" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Button { background-color: #000001 } Button:default { background-color: #000002 }}");
+    _ = try h.eval("button .a -default active; button .b; ttk::button .c -default active; ttk::button .d -default normal");
+    try expectBg(&h, ".a", "#000002");
+    try expectBg(&h, ".b", "#000001");
+    try expectBg(&h, ".c", "#000002");
+    try expectBg(&h, ".d", "#000001");
+    // A change of -default changes the match.
+    _ = try h.eval(".a configure -default normal; .b configure -default active");
+    try expectBg(&h, ".a", "#000001");
+    try expectBg(&h, ".b", "#000002");
+}
+
 test "select: a type rule sets the background" {
     var h: Harness = undefined;
     try h.init();
