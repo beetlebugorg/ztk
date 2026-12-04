@@ -138,6 +138,27 @@ $docPicker invoke
 update
 check doc-datepicker {regexp {^ ?\d+ [A-Z][a-z]+ \d{4}$} $::docDate} 1
 $docScreen destroy
+# An image view (ztk#919): a photo of 200 by 100 pixels at density 2 is
+# an image of 100 by 50 points. With -height 0 the view has the shape of
+# the photo at the width of the column; with -height it has that height.
+set photo [image create photo -width 200 -height 100]
+$photo put {{#3a7bd5 #00d2ff}} -to 0 0 200 100
+$photo configure -density 2
+set pic [$s add image -image $photo -accessibilityLabel "A blue band"]
+check image-size {ztk::ios::_view get [$pic _handle] image} {100 50}
+after 300 {set ::laidOut 1}
+vwait ::laidOut
+check image-shape {lassign [ztk::ios::_view get [$pic _handle] size] w h; expr {$w > 100 && abs($h - $w / 2.0) < 1}} 1
+$pic configure -height 80 -fit fill
+after 300 {set ::laidOut 2}
+vwait ::laidOut
+check image-height {lindex [ztk::ios::_view get [$pic _handle] size] 1} 80
+checkError image-bad-fit {$pic configure -fit tile} {bad fit "tile": must be fill, fit, or stretch}
+checkError image-bad-height {$pic configure -height tall} {bad height "tall": must be *}
+checkError image-no-photo {$pic configure -image nosuch} {image "nosuch" doesn't exist}
+$pic configure -image {}
+check image-none {ztk::ios::_view get [$pic _handle] image} {}
+$pic destroy
 checkError focus-label {ztk::ios::_view focus [[ztk::ios::Label new] _handle]} {"*" is not a text field or a text view}
 checkError textview-font {$note configure -font huge} {bad font "huge": *}
 checkError textview-option {$note configure -placeholder x} {unknown option "-placeholder": must be *}
@@ -376,6 +397,7 @@ oo::class create Detail {
 }
 set detail [Detail new -title "Plums"]
 $detail add label -text "A plum is a stone fruit." -color secondaryLabel
+$detail add image -image $photo -height 120 -fit fill
 $s push $detail
 check screens {llength [$nav screens]} 2
 after 1500 {

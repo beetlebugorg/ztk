@@ -25,6 +25,7 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::android::ListScreen`](listscreen.md) | class | | A page of rows in sections (`ListView`). |
 | [`ztk::android::TabScreen`](tabscreen.md) | class | | Tabs with a tab bar at the bottom. |
 | [`ztk::android::Label`](label.md) | class | | A text (`TextView`). |
+| [`ztk::android::Image`](image.md) | class | | A Tk photo in an image view (`ImageView`). |
 | [`ztk::android::Button`](button.md) | class | | A button (`Button`). |
 | [`ztk::android::Switch`](switch.md) | class | | An on and off switch (`Switch`). |
 | [`ztk::android::DatePicker`](datepicker.md) | class | | A picker of a date, a time, or both (`DatePicker`, `TimePicker`). |

@@ -42,6 +42,7 @@ const paths = @import("../scriptpaths.zig");
 const Value = ztcl.Value;
 const App = @import("../app.zig").App;
 const event = @import("../base/event.zig");
+const NativeImage = @import("../platform/platform.zig").NativeImage;
 
 /// The namespace of the native views of this target, or empty for a
 /// target with none.
@@ -96,6 +97,12 @@ fn cmdView(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     // The files of a pick are paths of the host for the backend.
     if (std.mem.eql(u8, words[0], "pick") and words.len > 2) {
         for (words[2..]) |*w| w.* = try paths.toHost(it, w.*);
+    }
+    // The photo of an image view goes to the backend as its pixels.
+    if (std.mem.eql(u8, words[0], "set") and words.len == 4 and std.mem.eql(u8, words[2], "image") and words[3].len > 0) {
+        const p = app.images.find(words[3]) orelse return it.fail("image \"{s}\" doesn't exist", .{words[3]});
+        if (p.width == 0 or p.height == 0) return it.fail("image \"{s}\" is empty", .{words[3]});
+        words[3] = NativeImage.encode(it.alloc(), p.width, p.height, p.density, p.pixels) catch return error.OutOfMemory;
     }
     var out: std.ArrayListUnmanaged(u8) = .empty;
     defer out.deinit(app.gpa);

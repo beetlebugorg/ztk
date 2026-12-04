@@ -7,13 +7,13 @@
 
 oo::class create ztk::ios::Container {
     variable Children
-    # add KIND ?-option value ...?: KIND is label, button, switch,
-    # textfield, or stack. Gives the new object.
+    # add KIND ?-option value ...?: KIND is label, image, button, switch,
+    # datepicker, textfield, textview, or stack. Gives the new object.
     method add {kind args} {
-        set classes {label Label button Button switch Switch datepicker DatePicker textfield TextField textview TextView stack Stack}
+        set classes {label Label image Image button Button switch Switch datepicker DatePicker textfield TextField textview TextView stack Stack}
         if {![dict exists $classes $kind]} {
             return -code error -errorcode [list TK LOOKUP KIND $kind] \
-                "bad kind \"$kind\": must be button, datepicker, label, stack, switch, textfield, or textview"
+                "bad kind \"$kind\": must be button, datepicker, image, label, stack, switch, textfield, or textview"
         }
         set obj [ztk::ios::[dict get $classes $kind] new {*}$args]
         if {[catch {ztk::ios::_view add [my _handle] [$obj _handle]} msg opts]} {

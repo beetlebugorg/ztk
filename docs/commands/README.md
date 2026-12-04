@@ -67,6 +67,7 @@ These classes make the native views of UIKit. The namespace exists only in an ap
 - [`ztk::ios::Screen`](ios/screen.md): makes a screen (`UIViewController`): one page of the app with a column of views along the margins of the safe area.
 - [`ztk::ios::ListScreen`](ios/listscreen.md): makes a screen of rows in sections (`UITableView`), with the rows from the methods of a subclass.
 - [`ztk::ios::Label`](ios/label.md): makes a text (`UILabel`) that wraps at the width of its column.
+- [`ztk::ios::Image`](ios/image.md): makes an image view (`UIImageView`) that shows a Tk photo at the width of its column.
 - [`ztk::ios::Button`](ios/button.md): makes a button (`UIButton` with a configuration of iOS 15) that runs a script at a tap.
 - [`ztk::ios::Switch`](ios/switch.md): makes an on and off switch (`UISwitch`).
 - [`ztk::ios::TkScreen`](ios/tkscreen.md): makes a screen of the Tk window of the app, so a navigation stack or a tab screen holds the Tk widgets as one of its screens.
@@ -88,6 +89,7 @@ These classes make the native views of Android, with the names and options of th
 - [`ztk::android::ListScreen`](android/listscreen.md): makes a screen of rows in sections (`ListView`), with the rows from the methods of a subclass.
 - [`ztk::android::TabScreen`](android/tabscreen.md): makes a tab screen that shows one of its tabs at a time, with a tab bar at the bottom.
 - [`ztk::android::Label`](android/label.md): makes a text (`TextView`) that wraps at the width of its column.
+- [`ztk::android::Image`](android/image.md): makes an image view (`ImageView`) that shows a Tk photo at the width of its column.
 - [`ztk::android::Button`](android/button.md): makes a button (`Button`) that runs a script at a tap, with its text as written and no capitals of the theme.
 - [`ztk::android::Switch`](android/switch.md): makes an on and off switch (`Switch`).
 - [`ztk::android::DatePicker`](android/datepicker.md): makes a picker of a date, a time, or both (`DatePicker` and `TimePicker`).

@@ -145,6 +145,7 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
                 return true;
             }
         },
+        .image => if (@import("image.zig").set(gpa, o, prop, value, out)) |r| return r,
         .@"switch" => if (eql(prop, "on")) {
             const b = values.parseBool(value) orelse return badBool(gpa, out, value);
             objc.call(fn (Id, Sel, bool, bool) callconv(.c) void, o, "setOn:animated:", .{ b, false });
@@ -237,6 +238,9 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
         const secs = objc.call(fn (Id, Sel) callconv(.c) f64, date, "timeIntervalSince1970", .{});
         out.print(gpa, "{d}", .{@as(i64, @intFromFloat(@floor(secs)))}) catch return false;
         return true;
+    }
+    if (e.kind == .image) {
+        if (@import("image.zig").get(gpa, o, prop, out)) |r| return r;
     }
     if (e.kind == .tabs and eql(prop, "selected")) {
         out.print(gpa, "{d}", .{objc.call(fn (Id, Sel) callconv(.c) usize, o, "selectedIndex", .{})}) catch return false;

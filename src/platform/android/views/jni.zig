@@ -255,6 +255,19 @@ pub const J = struct {
         }
     }
 
+    /// A new `int[]` with the values, as a local reference, or null.
+    pub fn intArray(j: J, values: []const i32) Obj {
+        const n: i32 = @intCast(values.len);
+        const arr = j.fun(*const fn (*a.JNIEnv, i32) callconv(.c) Obj, a.jni.NewIntArray)(j.env, n);
+        if (j.failed() or arr == null) return null;
+        j.fun(*const fn (*a.JNIEnv, Obj, i32, i32, [*]const i32) callconv(.c) void, a.jni.SetIntArrayRegion)(j.env, arr, 0, n, values.ptr);
+        if (j.failed()) {
+            j.drop(arr);
+            return null;
+        }
+        return arr;
+    }
+
     /// The color of an attribute of the theme of `ctx`, such as
     /// `android.R.attr.colorAccent`, or `fallback`.
     pub fn themeColor(j: J, ctx: Obj, attr: i32, fallback: i32) i32 {
