@@ -47,6 +47,20 @@ With no `--root`, the file commands use the real paths of the host, with symlink
 
 `ztk::style load` reads style sheets from the folder of the script, also with `--root`. It reads only files below that folder, with each symlink resolved.
 
+### The network
+
+With `--allow socket`, a script reaches only this computer by default: `socket` connects only to a loopback address. This is the network policy `loopback` of ztcl. `--net POLICY` sets another policy:
+
+| Policy | What `socket` reaches |
+|---|---|
+| `loopback` | This computer only. It is the default. |
+| `allow=LIST` | The hosts, address ranges, and ports of the list, with commas between them, such as `allow=example.com:443,10.0.0.0/8,[::1]:8080`. A port range is `PORT-PORT`. |
+| `any` | Each host. |
+
+A project file can ask for a policy with the key `net`, such as `net allow=api.example.com:443`. `ztk run` applies a policy other than `loopback` only with the consent of the user. On a terminal, it asks the question, and an answer other than `y` stops the run. With no terminal, the user gives the same policy with `--net`, and with no `--net` the run stops with status 2 and names the flag. `--net` with another policy than the key is an error.
+
+A bundled app has the policy `loopback`.
+
 ### Limits
 
 The `ztk` program has no `--compute` flag and no `--mem` flag, so a script has no compute limit and no memory limit. `ztk::limit -compute UNITS -memory BYTES script` runs one script with lower limits, for example a script of a user in a child interpreter. See [`ztk::limit`](docs/commands/limit.md).

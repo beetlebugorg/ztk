@@ -9,6 +9,10 @@
 //! program has the capabilities of `allow`, `embedded`, and no other. A
 //! file that the project file does not list is not in the payload.
 //!
+//! The key `net` is the network policy of `socket` (ztk#758). It stays
+//! out of the payload: main.zig applies it after a question to the user,
+//! or after `--net` with the same policy (`netQuestion`).
+//!
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -18,14 +22,28 @@ const runcmd = ztcl.runcmd;
 
 const max_file = 64 << 20;
 
+/// The payload and the network policy of a project.
+pub const Prepared = struct {
+    payload: []u8,
+    /// The text of the key `net`, checked by `ztcl.sock.parsePolicy`,
+    /// or null with no key.
+    net: ?[]const u8 = null,
+};
+
 /// The payload of the project of the folder `dir`, or null after a
 /// message on `err`.
-pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, err: *Io.Writer) !?[]u8 {
+pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, err: *Io.Writer) !?Prepared {
     dir.access(io, "ztcl.project", .{}) catch {
         try err.print("ztk run: no ztcl.project in this folder: run a script with ztk FILE\n", .{});
         return null;
     };
-    const proj = try runcmd.readProject(io, a, dir, "ztk run", err) orelse return null;
+    var proj = try runcmd.readProject(io, a, dir, "ztk run", err) orelse return null;
+    const net = proj.net;
+    proj.net = null;
+    if (net) |n| if (try ztcl.sock.parsePolicy(a, n) == null) {
+        try err.print("ztk run: ztcl.project: bad network policy \"{s}\": use loopback, any, or allow=LIST\n", .{n});
+        return null;
+    };
     if (proj.kind == .library) {
         try err.print("ztk run: a library has no main script: run a script of it with ztk FILE\n", .{});
         return null;
@@ -43,10 +61,37 @@ pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, err: *Io.Writer) !?[]u
         if (!try runcmd.addPathOf(io, a, dir, "ztk run", path, &files, err)) return null;
     };
     return switch (try runcmd.payloadOf(a, proj, main_data, files.items)) {
-        .ok => |p| p,
+        .ok => |p| .{ .payload = p, .net = net },
         .err => |msg| {
             try err.print("ztk run: {s}\n", .{msg});
             return null;
         },
     };
+}
+
+/// The question for the network policy `net` of a project. The policy
+/// goes to the terminal with no control code.
+pub fn netQuestion(w: *Io.Writer, net: []const u8) Io.Writer.Error!void {
+    try w.writeAll("ztcl.project asks for the network policy ");
+    try ztcl.scriptallow.clean(w, net);
+    try w.writeAll(": with it, socket reaches hosts past this computer.\nRun it with this policy? y: yes  n: no\n> ");
+}
+
+/// True when the policy of the project needs the consent of the user:
+/// each policy but the default, loopback.
+pub fn netNeedsConsent(net: ?[]const u8) bool {
+    const n = net orelse return false;
+    return !std.mem.eql(u8, n, "loopback");
+}
+
+test "runproject: the network policy needs consent unless it is loopback" {
+    try std.testing.expect(!netNeedsConsent(null));
+    try std.testing.expect(!netNeedsConsent("loopback"));
+    try std.testing.expect(netNeedsConsent("any"));
+    try std.testing.expect(netNeedsConsent("allow=example.com:443"));
+    var buf: [256]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    try netQuestion(&w, "allow=a\x1b[2J.com");
+    try std.testing.expect(std.mem.indexOfScalar(u8, w.buffered(), 0x1b) == null);
+    try std.testing.expect(std.mem.endsWith(u8, w.buffered(), "y: yes  n: no\n> "));
 }

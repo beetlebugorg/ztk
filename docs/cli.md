@@ -23,6 +23,7 @@ usage: ztk [flags] script.tcl [arguments]
   --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
   --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
   --cpu                    use the CPU renderer on Wayland
+  --net POLICY             the network policy of socket: loopback (the default), any, or allow=LIST of hosts, ranges, and ports
   --exit-after-frames N    exit with status 0 after N frames
   --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
   --time MS               with --headless: draw the first frame, then move the clock to MS

@@ -42,6 +42,7 @@ const usage =
     \\  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
     \\  --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
     \\  --cpu                    use the CPU renderer on Wayland
+    \\  --net POLICY             the network policy of socket: loopback (the default), any, or allow=LIST of hosts, ranges, and ports
     \\  --exit-after-frames N    exit with status 0 after N frames
     \\  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
     \\  --time MS               with --headless: draw the first frame, then move the clock to MS
@@ -593,11 +594,14 @@ fn mainHost(init: std.process.Init) !void {
     // `ztk run [flags] [ARG...]`: the project of this folder, as the
     // payload of a bundled app (runproject.zig).
     var run_payload: ?[]u8 = null;
+    var run_net: ?[]const u8 = null;
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "run")) {
-        run_payload = (ztk.runproject.prepare(io, arena, Io.Dir.cwd(), err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
+        const prep = (ztk.runproject.prepare(io, arena, Io.Dir.cwd(), err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
             err.flush() catch {};
             std.process.exit(1);
         };
+        run_payload = prep.payload;
+        run_net = prep.net;
     }
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "runtime")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
@@ -646,6 +650,9 @@ fn mainHost(init: std.process.Init) !void {
     var allow_text: ?[]const u8 = null;
     var tcl_text: ?[]const u8 = null;
     var run_yes = false;
+    // `--net POLICY`: the network policy of socket (ztk#758). The default
+    // is loopback, as in ztcl.
+    var net_text: ?[]const u8 = null;
     var i: usize = if (run_payload != null) 2 else 1;
     while (in_bundle == null and own_app == null and i < args.len) : (i += 1) {
         const a: []const u8 = args[i];
@@ -680,6 +687,11 @@ fn mainHost(init: std.process.Init) !void {
             run_yes = true;
         } else if (std.mem.eql(u8, a, "--cpu")) {
             force_cpu = true;
+        } else if (std.mem.eql(u8, a, "--net")) {
+            if (i + 1 >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            i += 1;
+            net_text = args[i];
+            _ = (try ztcl.sock.parsePolicy(arena, args[i])) orelse fail(err, "ztk: bad network policy \"{s}\": use loopback, any, or allow=LIST\n", .{args[i]});
         } else if (std.mem.eql(u8, a, "--allow") or std.mem.eql(u8, a, "--root")) {
             if (i + 1 >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             i += 1;
@@ -839,6 +851,35 @@ fn mainHost(init: std.process.Init) !void {
         allow_bits = app.allow;
         root_dir = app.root;
     }
+    if (run_payload != null and net_text != null and !std.mem.eql(u8, net_text.?, run_net orelse "loopback")) {
+        fail(err, "ztk run: the network policy comes from net of ztcl.project: --net must give the same policy\n", .{});
+    }
+    // A policy past loopback needs the consent of the user: --net with
+    // the same policy, or the answer y to the question on a terminal.
+    if (run_payload != null and net_text == null and ztk.runproject.netNeedsConsent(run_net)) {
+        const tty = (Io.File.stdin().isTty(io) catch false) and (Io.File.stderr().isTty(io) catch false);
+        if (!tty) {
+            try err.writeAll("ztk run: ztcl.project asks for the network policy ");
+            try ztcl.scriptallow.clean(err, run_net.?);
+            try err.writeAll(". With no terminal for a question, give it on the command line: --net ");
+            try ztcl.scriptallow.clean(err, run_net.?);
+            try err.writeAll("\n");
+            err.flush() catch {};
+            std.process.exit(2);
+        }
+        try ztk.runproject.netQuestion(err, run_net.?);
+        err.flush() catch {};
+        var in_buf: [256]u8 = undefined;
+        var in = Io.File.stdin().reader(io, &in_buf);
+        const line = in.interface.takeDelimiterExclusive('\n') catch "";
+        const word = std.mem.trim(u8, line, " \t\r");
+        if (!(std.mem.eql(u8, word, "y") or std.mem.eql(u8, word, "yes"))) {
+            try err.writeAll("not run: the network policy was not given\n");
+            err.flush() catch {};
+            std.process.exit(1);
+        }
+    }
+    if (run_net) |n| net_text = n;
     if (run_payload) |bytes| {
         // The capabilities are the `allow` of the project file, and no other.
         if (allow_text != null) fail(err, "ztk run: the capabilities come from allow of ztcl.project: give no --allow\n", .{});
@@ -928,6 +969,7 @@ fn mainHost(init: std.process.Init) !void {
     }
     ztcl.thread.setLimits(&it, thread_limits);
     try it.allow(allow_bits);
+    if (net_text) |n| it.net = (try ztcl.sock.parsePolicy(arena, n)).?;
     // With the env capability, the global array env has the environment
     // of the program, as in wish.
     if (allow_bits & @backingInt(ztcl.interp.Capability.env) != 0) {
