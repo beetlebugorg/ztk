@@ -4,7 +4,7 @@
 const dec = new TextDecoder();
 const enc = new TextEncoder();
 let ex;
-const env = { ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_now_ms: () => performance.now(), ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {} };
+const env = { ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1, ztk_now_ms: () => performance.now(), ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {} };
 const put = (b) => {
   const p = ex.ztk_alloc(Math.max(1, b.length));
   new Uint8Array(ex.memory.buffer, p, b.length).set(b);
