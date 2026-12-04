@@ -26,9 +26,10 @@ concurrency:
 env:
   ZIG_VERSION: "0.17.0"
 
-# The build jobs of Linux run on our cloud runners: one Spot instance on
-# AWS for each job, with the label ztcl-cloud (x86_64) or ztcl-cloud-arm
-# (arm64). A pull request from a fork runs on GitHub. Set the repository
+# The jobs of Linux run on our cloud runners: one Spot instance on AWS
+# for each job, with the label ztcl-cloud (x86_64), ztcl-cloud-small
+# (x86_64, 2 vCPU, for the short jobs), or ztcl-cloud-arm (arm64). A
+# pull request from a fork runs on GitHub. Set the repository
 # variable CLOUD_CI to off to run all jobs on GitHub again, for example
 # when no cloud runner starts a job in 5 minutes. Then run the failed
 # jobs again.
@@ -36,7 +37,7 @@ jobs:
   # Which parts of the repository changed: a pull request that touches
   # only docs and site files skips the build and test jobs of the code.
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CLOUD_CI != 'off' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     outputs:
       code: ${{ steps.f.outputs.code }}
       docs: ${{ steps.f.outputs.docs }}
@@ -69,7 +70,7 @@ jobs:
 
   check:
     name: Repository check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CLOUD_CI != 'off' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: sh tools/check-repo.sh
@@ -81,7 +82,7 @@ jobs:
   # a break does not fail it.
   modmap:
     name: Module map
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CLOUD_CI != 'off' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     continue-on-error: true
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -664,7 +665,7 @@ jobs:
     name: Linux ok
     if: always()
     needs: [changes, quick, check, docs, test, test-arm, cross, wasm]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CLOUD_CI != 'off' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     steps:
       - name: Check the results of the jobs
         env:
