@@ -71,4 +71,4 @@ list [image width thumb] [image height thumb]
 ## See also
 
 - [`ztk::snapshot`](snapshot.md)
-- [The reference of ztk::photo](../reference/ztk-photo.tcl), [Photo operations](../references/photo-operations.md)
+- [The reference of `ztk::photo`](../reference/ztk-photo.tcl), [Photo operations](../references/photo-operations.md)
