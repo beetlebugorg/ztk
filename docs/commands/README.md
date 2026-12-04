@@ -30,6 +30,12 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::wasm::item`](wasm/item.md): gives the id of the canvas item that a WebAssembly app named with `item-set-id`.
 - [`ztk::wasm::view`](wasm/view.md): gives the object of the native view that a WebAssembly app named with `set-id` of the interface `native`.
 
+## Share
+
+These commands give data of the app to other apps, by a choice of the user. `ztk::has` tells where each one works.
+
+- [`ztk::share::sheet`](share/sheet.md): shows the share sheet of the system with a text, a link, or a file.
+
 ## Desktop
 
 These commands reach the shell of a desktop. `ztk::has` tells where each one works.

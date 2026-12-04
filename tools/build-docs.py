@@ -279,6 +279,7 @@ COMMANDS = [
                        "ztk::tooltip", "ztk::toast", "ztk::terminal", "ztk::dnd", "tkdnd::drop_target",
                        "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::photo", "ztk::inject", "ztk::wasm::run",
                        "ztk::wasm::widget", "ztk::wasm::item", "ztk::wasm::view"]),
+    ("Share", ["ztk::share::sheet"]),
     ("Desktop", ["ztk::tray", "ztk::taskbar", "ztk::recent", "ztk::hotkey"]),
     ("Windows", ["ztk::win::backdrop", "ztk::win::fileassoc", "ztk::win::jumplist", "ztk::win::thumbbar"]),
     ("macOS", ["ztk::mac::dockmenu", "ztk::mac::tabbing", "ztk::mac::titlebar"]),

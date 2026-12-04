@@ -1,0 +1,79 @@
+# `ztk::share::sheet`
+
+Shows the share sheet of the system: the user picks an app or a service, such as Mail, Messages, or AirDrop, and it gets a text, a link, or a file of the app.
+
+## Synopsis
+
+```tcl
+ztk::share::sheet show ?-text TEXT? ?-url URL? ?-file PATH? ?-parent WIDGET? ?-command SCRIPT?
+```
+
+## Arguments
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `-text TEXT` | string | | A text to share. |
+| `-url URL` | string | | A link to share. Android sends it after the text, on a line of its own. |
+| `-file PATH` | path | | A file to share, with a path of the file commands. It needs the file capability. In the jail of `--root` the file must be in the root. |
+| `-parent WIDGET` | widget | `.` | The widget that the sheet points to. A Mac and an iPad show the sheet as a popover next to its box. An iPhone and Android show the sheet at the bottom of the screen. |
+| `-command SCRIPT` | script | | Runs at the end of the sheet, with one more word: a dict with the keys `status` and `service`. |
+
+`show` needs at least one of `-text`, `-url`, and `-file`. It returns at once, and the sheet stays open until the user picks a service or closes it. One sheet is open at a time.
+
+The `status` of the dict is one of these values:
+
+| Status | Meaning | `service` |
+|---|---|---|
+| `done` | The user picked a service. On iOS, the service completed. | The service: its title on macOS, such as `Mail`, or its activity type on iOS, such as `com.apple.UIKit.activity.Mail`. |
+| `cancelled` | The user closed the sheet. | Empty. |
+| `shown` | The system gives the app no answer: Android. The status comes when the sheet opens. | Empty. |
+
+## Return value
+
+An empty string.
+
+## Errors
+
+| Error | `-errorcode` | When |
+|---|---|---|
+| `nothing to share: give -text, -url, or -file` | `ZTK SHARE SHEET EMPTY` | No item. |
+| `this platform has no share sheet` | `ZTK SHARE SHEET UNSUPPORTED` | The backend has no share sheet. Test `ztk::has share::sheet` first. |
+| `a share sheet is open` | `ZTK SHARE SHEET BUSY` | The last sheet has not ended. |
+| `ztk::share::sheet -file needs the file commands` | `ZTK SHARE SHEET FILE` | `-file` with the file capability off. |
+| `this platform cannot share a file yet` | `ZTK SHARE SHEET FILE` | `-file` on Android. |
+| `no file "PATH"` | | The file is not there. |
+| `the system did not show the share sheet` | `ZTK SHARE SHEET FAILED` | The system refused the sheet. |
+| `bad option "X": must be -command, -file, -parent, -text, or -url` | `TCL LOOKUP INDEX option X` | An unknown option. |
+| `bad window path name "W"` | | `-parent` is not a widget. |
+
+## Platforms
+
+| Platform | Works |
+|---|---|
+| macOS | Yes: `NSSharingServicePicker`, a popover next to the widget. |
+| iOS | Yes: `UIActivityViewController`. |
+| Android | Text and links: `ACTION_SEND` in the chooser of the system. A file is not supported yet. |
+| Windows | No |
+| Linux, Wayland | No |
+| Linux, X11 | No |
+| Web | No |
+| Headless | Yes: the backend keeps the items, and a test ends the sheet. |
+
+## Example
+
+```tcl
+button .share -text Share -command {
+    if {[ztk::has share::sheet]} {
+        ztk::share::sheet show -text "My deck" -url https://example.com/decks/42 \
+            -parent .share -command {apply {{answer} {
+                if {[dict get $answer status] eq "done"} {puts "shared with [dict get $answer service]"}
+            }}}
+    }
+}
+pack .share
+```
+
+## See also
+
+- [`ztk::has`](../has.md)
+- [`ztk::dnd`](../dnd.md)

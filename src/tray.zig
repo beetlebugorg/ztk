@@ -210,6 +210,8 @@ pub fn cmdHas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
         app.platform.hasTaskbar()
     else if (std.mem.eql(u8, name, "recent"))
         app.platform.hasRecent()
+    else if (std.mem.eql(u8, name, "share::sheet"))
+        app.platform.hasShare()
     else if (std.mem.eql(u8, name, "native-menus"))
         app.platform.hasNativeMenus()
     else if (std.mem.eql(u8, name, "mac"))
@@ -217,6 +219,6 @@ pub fn cmdHas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     else if (std.mem.eql(u8, name, "win"))
         app.platform.vtable.winBackdrop != null
     else
-        return it.fail("bad feature \"{s}\": must be drag-out, mac, native-menus, recent, taskbar, tray, or win", .{name});
+        return it.fail("bad feature \"{s}\": must be drag-out, mac, native-menus, recent, share::sheet, taskbar, tray, or win", .{name});
     return .{ .int = @intFromBool(on) };
 }

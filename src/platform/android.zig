@@ -40,6 +40,7 @@
 const std = @import("std");
 const a = @import("../sys/android.zig");
 const plat = @import("platform.zig");
+const android_share = @import("android/share.zig");
 const android_views = @import("android/views/views.zig");
 const android_menus = @import("android/menus.zig");
 const views_jni = @import("android/views/jni.zig");
@@ -700,6 +701,7 @@ pub const Android = struct {
         .setWindowDark = vSetWindowDark,
         .native = vNative,
         .nativeQuery = vNativeQuery,
+        .shareShow = vShareShow,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
         .menuSet = vMenuSet,
@@ -1021,6 +1023,16 @@ pub const Android = struct {
         done: bool = false,
         taken: bool = false,
     };
+
+    /// `Platform.shareShow`: the chooser of the system, on the ztk thread.
+    fn vShareShow(ptr: *anyopaque, _: ?*Window, _: geom.Rect, items: plat.ShareItems) plat.ShareResult {
+        const s = self(ptr);
+        const env = s.env orelse return .failed;
+        const act = s.activity orelse return .failed;
+        const r = android_share.show(.{ .env = env }, s.gpa, act.clazz, items);
+        if (r == .ok) s.push(.{ .shared = .{ .status = .shown } });
+        return r;
+    }
 
     /// `Platform.nativeQuery`: the answer function of the script, which
     /// the views ask through the ztk thread.
