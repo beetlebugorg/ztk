@@ -146,6 +146,34 @@ test "appkit: a window draws with Metal and gives frame, resize, and close event
     try t.expectEqualStrings("你", done.commit.text);
     p.textInput(win, false, .{});
 
+    // The Services: the view is the requestor of a service of text when
+    // it has a selection, and of one that gives text back when the widget
+    // accepts typed text.
+    const str_type = objc.nsString("public.utf8-plain-text");
+    defer objc.release(str_type);
+    const Valid = fn (objc.Id, objc.Sel, ?objc.Id, ?objc.Id) callconv(.c) ?objc.Id;
+    try t.expect(objc.call(Valid, w.view, "validRequestorForSendType:returnType:", .{ str_type, null }) == null);
+    p.textSelection(win, "serendipity", false);
+    try t.expect(objc.call(Valid, w.view, "validRequestorForSendType:returnType:", .{ str_type, null }) == w.view);
+    try t.expect(objc.call(Valid, w.view, "validRequestorForSendType:returnType:", .{ str_type, str_type }) == null);
+    p.textSelection(win, "serendipity", true);
+    try t.expect(objc.call(Valid, w.view, "validRequestorForSendType:returnType:", .{ str_type, str_type }) == w.view);
+    const board = objc.call(fn (objc.Class, objc.Sel) callconv(.c) objc.Id, objc.class("NSPasteboard").?, "pasteboardWithUniqueName", .{});
+    defer objc.call(fn (objc.Id, objc.Sel) callconv(.c) void, board, "releaseGlobally", .{});
+    const types = objc.call(fn (objc.Class, objc.Sel, objc.Id) callconv(.c) objc.Id, objc.class("NSArray").?, "arrayWithObject:", .{str_type});
+    try t.expect(objc.call(fn (objc.Id, objc.Sel, objc.Id, objc.Id) callconv(.c) bool, w.view, "writeSelectionToPasteboard:types:", .{ board, types }));
+    const sent = objc.call(fn (objc.Id, objc.Sel, objc.Id) callconv(.c) objc.Id, board, "stringForType:", .{str_type});
+    try t.expectEqualStrings("serendipity", objc.utf8(sent));
+    // The text of the service comes back as typed text.
+    _ = objc.call(fn (objc.Id, objc.Sel) callconv(.c) isize, board, "clearContents", .{});
+    const back = objc.nsString("SERENDIPITY");
+    defer objc.release(back);
+    _ = objc.call(fn (objc.Id, objc.Sel, objc.Id, objc.Id) callconv(.c) bool, board, "setString:forType:", .{ back, str_type });
+    try t.expect(objc.call(fn (objc.Id, objc.Sel, objc.Id) callconv(.c) bool, w.view, "readSelectionFromPasteboard:", .{board}));
+    const svc = try waitFor(p, .commit);
+    try t.expectEqualStrings("SERENDIPITY", svc.commit.text);
+    p.textSelection(win, "", false);
+
     // The appearance: the program goes dark, the observer gives an
     // appearance event, and the dark mode reads true. Only this program
     // changes, so the test leaves the system setting alone.

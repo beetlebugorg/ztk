@@ -129,6 +129,7 @@ pub fn closeWindow(w: *widget.Widget) void {
     const t: *app_mod.Top = @ptrCast(@alignCast(w.data orelse return));
     t.win.render.store(null, .release);
     app.giveRender(t.render);
+    app.text_input.forgetWindow(t.win);
     app.platform.destroyWindow(t.win);
     t.wm.deinit(app.gpa);
     app.gpa.destroy(t);

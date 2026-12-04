@@ -74,6 +74,10 @@ A right click or a Control-click on text shows the menu of text of macOS: Look U
 
 A delete with Option or Command deletes the selection when there is one. The keys of Control-C, Control-X, and Control-V of the other platforms stay. The keys and the menu come with the macOS look: a program with `--headless` has the keys of Tk and no menu.
 
+### The Services
+
+The Services menu of the application menu lists the services of text of macOS, such as Make New Sticky Note, Search With Google, and Convert Text to Simplified Chinese, when an entry, a spinbox, a combobox, or a text has the focus and a selection. A service gets the selected text, up to 64 KB. A service that gives text back, such as Convert Text, is in the menu only for a widget that accepts typed text: its text comes as typed text, so it replaces the selection, as a paste does. The keys of the services, such as Shift-Command-Y, work in the same way. A script needs no code for this.
+
 ## The pointer and the trackpad
 
 A click is button 1. A right click, or a click with two fingers on the trackpad, is button 3, as on the other platforms. Bind Control-click too for a mouse with one button ([Context menus](menus.md#context-menus)). 

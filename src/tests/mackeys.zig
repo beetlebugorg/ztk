@@ -108,3 +108,32 @@ test "mackeys: a right click on text shows the menu of Cocoa with the word under
     // Without the backend of macOS, Look Up gives the error of a mac command.
     try t.expectEqualStrings("ZTK MAC UNAVAILABLE", try h.eval("catch {ztk::mac::lookup . beta 1 1}; set ::errorCode"));
 }
+
+test "mackeys: the backend hears of the selected text for the Services" {
+    var h: Harness = undefined;
+    try h.initServices();
+    defer h.deinit();
+    _ = try h.eval("ttk::entry .e; text .t; ttk::entry .r; pack .e .t .r; .e insert 0 {abc def}; focus -force .e; update");
+    try t.expectEqualStrings("", h.head.sel_text.items);
+    try t.expect(h.head.sel_editable);
+    _ = try h.eval(".e selection range 4 7; update");
+    try t.expectEqualStrings("def", h.head.sel_text.items);
+    // No change: no call.
+    const calls = h.head.sel_calls;
+    _ = try h.eval("update");
+    try t.expectEqual(calls, h.head.sel_calls);
+    // A text, over two lines.
+    _ = try h.eval(".t insert end \"line1\\nline2\"; .t tag add sel 1.2 2.3; focus -force .t; update");
+    try t.expectEqualStrings("ne1\nlin", h.head.sel_text.items);
+    try t.expect(h.head.sel_editable);
+    _ = try h.eval(".t configure -state disabled; update");
+    try t.expect(!h.head.sel_editable);
+    // A readonly entry gives its text and accepts none.
+    _ = try h.eval(".r insert 0 xyz; .r state readonly; .r selection range 0 2; focus -force .r; update");
+    try t.expectEqualStrings("xy", h.head.sel_text.items);
+    try t.expect(!h.head.sel_editable);
+    // No text widget with the focus: no text.
+    _ = try h.eval("button .b; pack .b; focus -force .b; update");
+    try t.expectEqualStrings("", h.head.sel_text.items);
+    try t.expect(!h.head.sel_editable);
+}

@@ -689,6 +689,10 @@ pub const Platform = struct {
         /// corrections and for `delete_surrounding` and `cursor_move`. The
         /// strings live until the call returns.
         textContext: ?*const fn (ptr: *anyopaque, w: *Window, before: []const u8, after: []const u8) void = null,
+        /// The selected text of the text widget with the focus, and true
+        /// when the widget accepts typed text, for the Services of macOS
+        /// (ztk#1075). An empty text: no selection, or no text widget.
+        textSelection: ?*const fn (ptr: *anyopaque, w: *Window, text: []const u8, editable: bool) void = null,
         /// The dark mode and the accent color of the system. A backend
         /// gives an `appearance` event when they change.
         appearance: ?*const fn (ptr: *anyopaque) Appearance = null,
@@ -1091,6 +1095,13 @@ pub const Platform = struct {
     }
     pub fn textContext(p: Platform, w: *Window, before: []const u8, after: []const u8) void {
         if (p.vtable.textContext) |f| f(p.ptr, w, before, after);
+    }
+
+    pub fn hasTextSelection(p: Platform) bool {
+        return p.vtable.textSelection != null;
+    }
+    pub fn textSelection(p: Platform, w: *Window, text: []const u8, editable: bool) void {
+        if (p.vtable.textSelection) |f| f(p.ptr, w, text, editable);
     }
 
     pub fn clipboardSet(p: Platform, typ: []const u8, data: []const u8) void {

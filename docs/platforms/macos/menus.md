@@ -31,7 +31,7 @@ The application menu is the first menu of the bar, with the name of the app. ztk
 |---|---|
 | About NAME | Calls the proc `tkAboutDialog` of the script, if it exists. |
 | Settings... (Command-,) | Calls the proc `::tk::mac::ShowPreferences`, if it exists. |
-| Services | The Services menu of macOS. |
+| Services | The Services menu of macOS, with the services of the selected text ([widgets](widgets.md#the-services)). |
 | Hide NAME, Hide Others, Show All | Hide and show the windows of the apps, as in each Mac app. |
 | Quit NAME (Command-Q) | Calls the proc `::tk::mac::Quit`. With no such proc, it closes the main window, and the app ends. |
 

@@ -112,6 +112,9 @@ pub const Headless = struct {
     /// True: the table has `textContext`, as a phone backend with a soft
     /// keyboard. A test sets it before `platform`.
     soft_keyboard: bool = false,
+    /// True: the table has `textSelection`, as the backend of macOS with
+    /// its Services. A test sets it before `platform`.
+    services: bool = false,
     /// True: the backend has a touch screen (`tk touchscreen`). A test sets it before `platform`.
     touch_screen: bool = false,
     /// False: a finger comes only as the pointer and button 1 (the web build).
@@ -130,6 +133,10 @@ pub const Headless = struct {
     ctx_before: std.ArrayListUnmanaged(u8) = .empty,
     ctx_after: std.ArrayListUnmanaged(u8) = .empty,
     ctx_calls: u32 = 0,
+    /// The last call of `textSelection`, and the count of the calls.
+    sel_text: std.ArrayListUnmanaged(u8) = .empty,
+    sel_editable: bool = false,
+    sel_calls: u32 = 0,
     /// The appearance of the system that a test sets. Null: light, with no accent.
     system: ?plat.Appearance = null,
     /// The trays: the last call of `traySet` for each, and the count of the ids.
@@ -222,7 +229,7 @@ pub const Headless = struct {
             f.* = .{ .gpa = h.gpa, .ns = ns };
             h.native = f;
         };
-        const vt = if (h.fake_native != null) &vtable_native else if (h.soft_keyboard) &vtable_soft else if (web and h.share_host != null) &vtable_web_share else &vtable;
+        const vt = if (h.fake_native != null) &vtable_native else if (h.soft_keyboard) &vtable_soft else if (h.services) &vtable_services else if (web and h.share_host != null) &vtable_web_share else &vtable;
         return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .touch = h.touch_screen, .finger_events = h.finger_events, .fake_native = h.fake_native orelse "" };
     }
 
@@ -261,6 +268,21 @@ pub const Headless = struct {
         break :blk v;
     };
 
+    /// The table of the backend of macOS: `textSelection` for the Services.
+    const vtable_services: Platform.VTable = blk: {
+        var v = vtable;
+        v.textSelection = vTextSelection;
+        break :blk v;
+    };
+
+    fn vTextSelection(ptr: *anyopaque, _: *Window, text: []const u8, editable: bool) void {
+        const h = self(ptr);
+        h.sel_text.clearRetainingCapacity();
+        h.sel_text.appendSlice(h.gpa, text) catch {};
+        h.sel_editable = editable;
+        h.sel_calls += 1;
+    }
+
     fn vTextContext(ptr: *anyopaque, _: *Window, before: []const u8, after: []const u8) void {
         const h = self(ptr);
         h.ctx_before.clearRetainingCapacity();
@@ -279,6 +301,7 @@ pub const Headless = struct {
         h.windows.deinit(h.gpa);
         h.queue.deinit(h.gpa);
         h.ctx_before.deinit(h.gpa);
+        h.sel_text.deinit(h.gpa);
         h.ctx_after.deinit(h.gpa);
         h.clip_set.deinit(h.gpa);
         for (h.trays.items) |*r| r.tooltip.deinit(h.gpa);

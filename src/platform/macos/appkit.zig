@@ -75,6 +75,7 @@ extern "Foundation" const NSRunLoopCommonModes: Id;
 extern "AppKit" const NSAppearanceNameAqua: Id;
 extern "AppKit" const NSAppearanceNameDarkAqua: Id;
 extern "AppKit" const NSSystemColorsDidChangeNotification: Id;
+extern "AppKit" const NSPasteboardTypeString: Id;
 extern "CoreGraphics" const kCGColorSpaceSRGB: *const anyopaque;
 extern "CoreGraphics" fn CGColorSpaceCreateWithName(name: *const anyopaque) ?*anyopaque;
 extern "CoreGraphics" fn CGColorSpaceRelease(space: *anyopaque) void;
@@ -112,6 +113,11 @@ pub const Win = struct {
     ime_on: bool = false,
     ime_rect: geom.Rect = .{},
     ime: Ime = .{},
+    /// The selected text of the text widget with the focus, and true when
+    /// the widget accepts typed text: what the Services of macOS get and
+    /// give back (ztk#1075).
+    sel_text: std.ArrayListUnmanaged(u8) = .empty,
+    sel_editable: bool = false,
     /// The menu bar of the window (`toplevel -menu`), or 0.
     bar: plat.MenuId = 0,
     /// The kinds of data that the window accepts from drags (ztk#62).
@@ -192,6 +198,12 @@ pub const AppKit = struct {
         const delegate = objc.new(appDelegateClass());
         objc.send(app, "setDelegate:", .{delegate});
         objc.call(fn (Id, Sel) callconv(.c) void, app, "finishLaunching", .{});
+        // The Services menu lists the services of text: a view sends the
+        // selected text and gets text back (ztk#1075).
+        {
+            const types = objc.call(fn (Class, Sel, Id) callconv(.c) Id, objc.class("NSArray").?, "arrayWithObject:", .{NSPasteboardTypeString});
+            objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, app, "registerServicesMenuSendTypes:returnTypes:", .{ types, types });
+        }
         const a = try gpa.create(AppKit);
         errdefer gpa.destroy(a);
         a.* = .{ .gpa = gpa, .app = app, .view_class = viewClass(), .delegate_class = delegateClass(), .clip = Pasteboard.general() };
@@ -265,6 +277,7 @@ pub const AppKit = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
+        .textSelection = vTextSelection,
         .menuSet = vMenuSet,
         .menuEntrySet = vMenuEntrySet,
         .menuDrop = vMenuDrop,
@@ -758,6 +771,7 @@ pub const AppKit = struct {
         for (w.effects.items) |e| objc.release(e);
         w.effects.deinit(a.gpa);
         w.backdrops.deinit(a.gpa);
+        w.sel_text.deinit(a.gpa);
         objc.release(w.container);
         objc.release(w.layer);
         w.renderer.deinit();
@@ -1126,6 +1140,54 @@ pub const AppKit = struct {
         }
     }
 
+    fn vTextSelection(_: *anyopaque, win: *Window, text: []const u8, editable: bool) void {
+        const w = winOf(win);
+        w.sel_text.clearRetainingCapacity();
+        w.sel_text.appendSlice(w.owner.gpa, text) catch w.sel_text.clearRetainingCapacity();
+        w.sel_editable = editable;
+    }
+
+    /// True for the type of plain text: its name of now, or the old name
+    /// `NSStringPboardType` that the Services still use.
+    fn isStringType(typ: ?Id) bool {
+        const t = typ orelse return false;
+        if (objc.call(fn (Id, Sel, Id) callconv(.c) bool, t, "isEqualToString:", .{NSPasteboardTypeString})) return true;
+        return objc.call(fn (Id, Sel, Id) callconv(.c) bool, t, "isEqualToString:", .{objc.tempString("NSStringPboardType")});
+    }
+
+    /// The view is the requestor of a service of text when it has the
+    /// text that the service needs, and accepts the text that it gives.
+    fn onValidRequestor(view: Id, _: Sel, send: ?Id, ret: ?Id) callconv(.c) ?Id {
+        const w = dataOf(view) orelse return null;
+        if (send == null and ret == null) return null;
+        if (send != null and !(isStringType(send) and w.sel_text.items.len > 0)) return null;
+        if (ret != null and !(isStringType(ret) and w.sel_editable)) return null;
+        return view;
+    }
+
+    /// Puts the selected text on the pasteboard of a service.
+    fn onWriteSelection(view: Id, _: Sel, board: Id, types: Id) callconv(.c) bool {
+        const w = dataOf(view) orelse return false;
+        if (w.sel_text.items.len == 0) return false;
+        const n = objc.call(fn (Id, Sel) callconv(.c) usize, types, "count", .{});
+        var i: usize = 0;
+        while (i < n and !isStringType(objc.call(fn (Id, Sel, usize) callconv(.c) Id, types, "objectAtIndex:", .{i}))) i += 1;
+        if (i == n) return false;
+        _ = objc.call(fn (Id, Sel) callconv(.c) isize, board, "clearContents", .{});
+        const s = objc.nsString(w.sel_text.items);
+        defer objc.release(s);
+        return objc.call(fn (Id, Sel, Id, Id) callconv(.c) bool, board, "setString:forType:", .{ s, NSPasteboardTypeString });
+    }
+
+    /// The text of a service, typed in place of the selection.
+    fn onReadSelection(view: Id, _: Sel, board: Id) callconv(.c) bool {
+        const w = dataOf(view) orelse return false;
+        if (!w.sel_editable) return false;
+        const s = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, board, "stringForType:", .{NSPasteboardTypeString}) orelse return false;
+        apply(w, .{ .commit = objc.utf8(s) });
+        return true;
+    }
+
     fn vTextInput(_: *anyopaque, win: *Window, on: bool, rect: geom.Rect) void {
         const w = winOf(win);
         w.ime_rect = rect;
@@ -1478,6 +1540,9 @@ pub const AppKit = struct {
         b.method("firstRectForCharacterRange:actualRange:", @ptrCast(&onFirstRect), "{CGRect={CGPoint=dd}{CGSize=dd}}@:{_NSRange=QQ}^{_NSRange=QQ}");
         // The first click on a window that is not the key window also goes to the view.
         b.method("acceptsFirstMouse:", @ptrCast(&yesFor), "c@:@");
+        b.method("validRequestorForSendType:returnType:", @ptrCast(&onValidRequestor), "@@:@@");
+        b.method("writeSelectionToPasteboard:types:", @ptrCast(&onWriteSelection), "c@:@@");
+        b.method("readSelectionFromPasteboard:", @ptrCast(&onReadSelection), "c@:@");
         // NSDraggingDestination: the drags of other apps (ztk#62).
         b.method("draggingEntered:", @ptrCast(&onDragEnter), "Q@:@");
         b.method("draggingUpdated:", @ptrCast(&onDragUpdate), "Q@:@");

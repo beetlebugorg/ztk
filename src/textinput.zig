@@ -9,7 +9,10 @@
 //! it. A `commit` event becomes key events in `dispatch.zig`. For a
 //! backend with `textContext` (a soft keyboard), `sync` also gives the
 //! text around the insert cursor, from the `get` and `index insert` of
-//! the widget, when it changed.
+//! the widget, when it changed. For a backend with `textSelection` (the
+//! Services of macOS), `sync` gives the selected text of the widget and
+//! whether it accepts typed text, when they changed, and an empty text when
+//! no text widget has the focus.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -28,6 +31,9 @@ pub const State = struct {
     preedit_widget: ?*Widget = null,
     /// The hash of the last text of `textContext`, with its widget.
     context_hash: u64 = 0,
+    /// The hash of the last selection of `textSelection`, and its window.
+    selection_hash: u64 = 0,
+    selection_win: ?*const anyopaque = null,
 
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
         s.preedit.deinit(gpa);
@@ -36,6 +42,18 @@ pub const State = struct {
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
         if (s.preedit_widget == w) s.preedit_widget = null;
+    }
+
+    /// A window that the backend destroys must not stay in the state.
+    pub fn forgetWindow(s: *State, win: *const anyopaque) void {
+        if (s.win == win) {
+            s.win = null;
+            s.on = false;
+        }
+        if (s.selection_win == win) {
+            s.selection_win = null;
+            s.selection_hash = 0;
+        }
     }
 };
 
@@ -62,6 +80,7 @@ pub fn sync(app: *App) void {
     const s = &app.text_input;
     const f: ?*Widget = if (app.focus.current) |c| (if (c.alive() and isTextWidget(c)) c else null) else null;
     const win = if (f) |w| app.winOf(w.toplevel()) else null;
+    syncSelection(app, f, win);
     if (f == null) {
         if (!s.on) return;
         s.on = false;
@@ -74,7 +93,7 @@ pub fn sync(app: *App) void {
     if (s.on and s.win == @as(*const anyopaque, target) and std.meta.eql(s.rect, rect)) return;
     // The input method of the window that had it before goes off first.
     if (s.on) if (s.win) |old| if (old != @as(*const anyopaque, target)) app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
-    s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget, .context_hash = s.context_hash };
+    s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget, .context_hash = s.context_hash, .selection_hash = s.selection_hash, .selection_win = s.selection_win };
     app.platform.textInput(target, true, rect);
 }
 
@@ -133,6 +152,46 @@ fn syncContext(app: *App, w: *Widget, target: *@import("platform/platform.zig").
     if (s.context_hash == sum) return;
     s.context_hash = sum;
     app.platform.textContext(target, before, after);
+}
+
+/// The longest selection that the Services get, in bytes.
+const selection_max = 64 * 1024;
+
+/// Gives a backend with `textSelection` the selected text of the focused
+/// text widget and whether it accepts typed text, when they changed. The
+/// window that had a selection before gets an empty one.
+fn syncSelection(app: *App, f: ?*Widget, win: ?*@import("platform/platform.zig").Window) void {
+    if (!app.platform.hasTextSelection()) return;
+    const s = &app.text_input;
+    const a = app.gpa;
+    var text: []const u8 = "";
+    var editable = false;
+    const buf = a.alloc(u8, selection_max) catch return;
+    defer a.free(buf);
+    if (f) |w| if (win != null) {
+        const p = w.path;
+        const is_text = std.mem.eql(u8, w.class.role, "text area");
+        const sel_script = (if (is_text)
+            std.fmt.allocPrint(a, "if {{[{{{s}}} tag ranges sel] eq {{}}}} {{}} else {{{{{s}}} get sel.first sel.last}}", .{ p, p })
+        else
+            std.fmt.allocPrint(a, "if {{![{{{s}}} selection present]}} {{}} else {{string range [{{{s}}} get] [{{{s}}} index sel.first] [expr {{[{{{s}}} index sel.last] - 1}}]}}", .{ p, p, p, p })) catch return;
+        defer a.free(sel_script);
+        text = evalText(app, sel_script, buf) orelse "";
+        const ed_script = std.fmt.allocPrint(a, "if {{[catch {{{{{s}}} instate readonly}} ro]}} {{expr {{[{{{s}}} cget -state] eq {{normal}}}}}} else {{expr {{!$ro && ![{{{s}}} instate disabled]}}}}", .{ p, p, p }) catch return;
+        defer a.free(ed_script);
+        var eb: [8]u8 = undefined;
+        editable = std.mem.eql(u8, evalText(app, ed_script, &eb) orelse "0", "1");
+    };
+    var h = std.hash.Wyhash.init(@intFromPtr(win));
+    h.update(text);
+    h.update(&.{@intFromBool(editable)});
+    const sum = h.final();
+    if (s.selection_hash == sum) return;
+    s.selection_hash = sum;
+    // The window that had the selection before has none now.
+    if (s.selection_win) |old| if (win == null or old != @as(*const anyopaque, win.?)) app.platform.textSelection(@ptrCast(@alignCast(@constCast(old))), "", false);
+    s.selection_win = win;
+    if (win) |target| app.platform.textSelection(target, text, editable);
 }
 
 /// Keeps the composition text of a `preedit` event for the widget with the focus.

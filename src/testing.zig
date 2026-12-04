@@ -100,6 +100,14 @@ pub const Harness = struct {
         h.app.platform = h.head.platform();
     }
 
+    /// Like `init`, with a headless backend that has `textSelection`, as
+    /// the backend of macOS with its Services.
+    pub fn initServices(h: *Harness) !void {
+        try h.init();
+        h.head.services = true;
+        h.app.platform = h.head.platform();
+    }
+
     /// Like `init`, with transitions on.
     pub fn initAnimated(h: *Harness) !void {
         h.render_mode = .inline_draw;
