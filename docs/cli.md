@@ -90,6 +90,15 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                      (`ztk runtime`; ZTK_RUNTIME_DOWNLOAD=1 does the same)
   --no-sign          leave the app folder unsigned (default: an ad hoc signature
                     with the JIT entitlement, from codesign on macOS)
+  --mac-identity ID  sign a Mac app with this identity of codesign, such as
+                    "Developer ID Application: NAME (TEAM)", with the hardened
+                    runtime, a secure timestamp, and the JIT entitlement
+                    (default: ZTK_MAC_SIGN_IDENTITY)
+  --notarize PROFILE after --mac-identity: send the app to Apple with xcrun
+                    notarytool and this keychain profile, wait, and staple
+                    the ticket (xcrun notarytool store-credentials PROFILE)
+  --sign-dry-run     print the commands of --mac-identity and --notarize and
+                    run none, on any host; the app keeps no signature
   --console          a Windows program with a console window (default: the GUI
                     subsystem, with the console of the terminal that starts it)
   --sign-cert FILE   sign a Windows program (Authenticode) or an Android app (APK
