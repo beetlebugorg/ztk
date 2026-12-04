@@ -115,7 +115,7 @@ test "ttk: style configure, map, lookup, layout, and element" {
     try expectAll(&h, &.{
         .{ "ttk::style theme names", "clam alt default classic" },
         .{ "ttk::style theme use", "default" },
-        .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {3 3} #d9d9d9 dflt" },
+        .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {12 6} #d9d9d9 dflt" },
         .{ "ttk::style lookup TButton -foreground disabled", "#a3a3a3" },
         .{ "ttk::style configure Accent.TButton -foreground red; list [ttk::style configure Accent.TButton] [ttk::style configure Accent.TButton -foreground] [ttk::style lookup Accent.TButton -foreground]", "{-foreground red} red red" },
         .{ "ttk::style map Accent.TButton -foreground {active blue disabled gray}; list [ttk::style map Accent.TButton] [ttk::style lookup Accent.TButton -foreground active]", "{-foreground {active blue disabled gray}} blue" },

@@ -23,6 +23,13 @@
   --chrome: #e8e8ea;
   --chrome-hover: rgba(0, 0, 0, 0.1);
   --close-fg: #ffffff;
+  /* The spacing scale: the places where a theme of Tk puts space take
+     their size from it (ztk issue 1070). */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -458,12 +465,22 @@ Panedwindow::sash-active, TPanedwindow::sash-active {
    selected tab slides to the next selected tab. */
 TNotebook {
   background-color: var(--bg);
+  /* The inset of the tabs and the client area from the edge of the
+     notebook (-padding of TNotebook). */
+  padding: var(--space-2) var(--space-3) var(--space-3);
 }
 
+/* The margins of the row of tabs (-tabmargins). */
+TNotebook::tabs {
+  padding: 0px var(--space-2);
+}
+
+/* The page sits inside the border and the padding of the client area. */
 TNotebook::client {
   background-color: var(--field-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  padding: var(--space-3);
 }
 
 TNotebook::tab, TNotebook::tab-selected, TNotebook::tab-hover, TNotebook::tab-disabled {
@@ -675,6 +692,21 @@ Scrollbar:active::thumb {
 
 /* The ttk widgets match the rules of their classic classes (TButton
    matches Button). The separator and the size grip have no classic class. */
+
+/* The room around a ttk button for its focus ring, as in the themes of
+   Tk: the margin is inside the window of the widget (ztk issue 1070). */
+TButton, TMenubutton {
+  margin: var(--space-1) var(--space-2);
+}
+TCheckbutton, TRadiobutton {
+  margin: var(--space-1);
+}
+TLabel {
+  padding: var(--space-1);
+}
+TLabelframe {
+  padding: var(--space-3);
+}
 TSeparator {
   background-color: var(--border);
 }

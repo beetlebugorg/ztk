@@ -48,7 +48,10 @@ pub fn contrast(a: geom.Color, b: geom.Color) f32 {
 
 /// The text of a widget, or an empty string for a class with no text.
 fn textOf(w: *const Widget) []const u8 {
-    if (w.class.measure != label.measure and !std.mem.eql(u8, w.tk_class, "Entry")) return "";
+    // A button and a menu button of ttk wrap the measure of the label
+    // with their margin (ttk/widgets.zig).
+    const wraps = w.class.ttk and (std.mem.eql(u8, w.class.css_base, "Button") or std.mem.eql(u8, w.class.css_base, "Menubutton"));
+    if (w.class.measure != label.measure and !wraps and !std.mem.eql(u8, w.tk_class, "Entry")) return "";
     if (std.mem.eql(u8, w.tk_class, "Entry")) return "x";
     return label.text(w);
 }

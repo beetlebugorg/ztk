@@ -6,6 +6,13 @@
 //! settings that the themes of `wish` 8.6.16 have are in each theme too,
 //! for `lookup`, and give no rules. The themes `default`, `clam`, and
 //! `alt` have the modern look, and `classic` has the look of Tk on X11.
+//!
+//! The space of the modern look comes from the spacing scale of its
+//! sheet (ztk#1070): in a theme that is not classic, `lookup` of
+//! `-padding`, `-margin`, or `-tabmargins` with no setting of the script
+//! gives the value of the CSS of a probe widget of the style, in the order
+//! of Tk (left top right bottom). `configure` of those options writes a
+//! rule, as for the other options.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -14,6 +21,7 @@ const geom = @import("../base/geom.zig");
 const options = @import("../options.zig");
 const style_mod = @import("../style.zig");
 const App = @import("../app.zig").App;
+const widget = @import("../widget.zig");
 const Value = ztcl.Value;
 
 /// The state names of `ttk`, in the order of `state` with no argument.
@@ -339,6 +347,14 @@ fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u
         const p = style_mod.parsePadding(v) orelse return null;
         return .{ .part = "", .text = try std.fmt.allocPrint(a, "padding: {d}px {d}px {d}px {d}px;", .{ p.top, p.right, p.bottom, p.left }) };
     }
+    if (eq(u8, opt, "-margin")) {
+        const p = style_mod.parsePadding(v) orelse return null;
+        return .{ .part = "", .text = try std.fmt.allocPrint(a, "margin: {d}px {d}px {d}px {d}px;", .{ p.top, p.right, p.bottom, p.left }) };
+    }
+    if (eq(u8, opt, "-tabmargins") and std.mem.endsWith(u8, st, "TNotebook")) {
+        const p = style_mod.parsePadding(v) orelse return null;
+        return .{ .part = "::tabs", .text = try std.fmt.allocPrint(a, "padding: {d}px {d}px {d}px {d}px;", .{ p.top, p.right, p.bottom, p.left }) };
+    }
     if (eq(u8, opt, "-font")) {
         const words = it.list(.{ .str = v }) catch return null;
         var fam: []const u8 = undefined;
@@ -576,12 +592,66 @@ pub fn lookup(app: *App, st: []const u8, opt: []const u8, bits: u16) !?[]const u
                     if (specMatches(sp, bits)) return try app.it.str(pairs[p + 1]);
                 }
             }
-            if (get(th.conf.items, name, opt)) |v| return v;
+            if (getSetting(th.conf.items, name, opt)) |s| {
+                if (!(s.seed and spaceOption(opt) and !d.classic())) return s.value;
+            }
             if (std.mem.eql(u8, name, ".")) break;
             name = if (std.mem.indexOfScalar(u8, name, '.')) |dot| name[dot + 1 ..] else ".";
         }
     }
+    if (spaceOption(opt) and !d.classic()) return cssSpace(app, st, opt);
     return null;
+}
+
+fn getSetting(list: []const Setting, st: []const u8, opt: []const u8) ?Setting {
+    for (list) |s| if (std.mem.eql(u8, s.style, st) and std.mem.eql(u8, s.option, opt)) return s;
+    return null;
+}
+
+/// The options of space that the sheet of the modern look gives.
+fn spaceOption(opt: []const u8) bool {
+    return std.mem.eql(u8, opt, "-padding") or std.mem.eql(u8, opt, "-margin") or std.mem.eql(u8, opt, "-tabmargins");
+}
+
+/// The value of an option of space from the CSS of a probe widget of the
+/// style `st`: `Accent.TButton` is a TButton with the class Accent, and
+/// `TNotebook.Tab` is the part `::tab` of a TNotebook. Null when no class
+/// of ttk has the type.
+fn cssSpace(app: *App, st: []const u8, opt: []const u8) !?[]const u8 {
+    var ty = st;
+    var part: ?[]const u8 = null;
+    var prefix: []const u8 = "";
+    if (std.mem.endsWith(u8, st, "TNotebook.Tab")) {
+        ty = "TNotebook";
+        part = "tab";
+        prefix = st[0 .. st.len - "TNotebook.Tab".len];
+    } else if (std.mem.lastIndexOfScalar(u8, st, '.')) |dot| {
+        ty = st[dot + 1 ..];
+        prefix = st[0 .. dot + 1];
+    }
+    if (std.mem.eql(u8, opt, "-tabmargins")) {
+        if (!std.mem.eql(u8, ty, "TNotebook") or part != null) return null;
+        part = "tabs";
+    }
+    const cls = blk: {
+        var i = app.classes.valueIterator();
+        while (i.next()) |c| if (c.*.ttk and std.mem.eql(u8, c.*.tk_class, ty)) break :blk c.*;
+        return null;
+    };
+    const a = app.it.alloc();
+    // The style of the probe is its option -style, as for a widget.
+    const opts = try a.alloc(options.Slot, cls.specs.len);
+    for (opts, cls.specs) |*o, sp| o.* = .{ .set = std.mem.eql(u8, sp.name, "-style"), .text = if (std.mem.eql(u8, sp.name, "-style")) try std.mem.concat(a, u8, &.{ prefix, ty }) else "" };
+    var probe: widget.Widget = .{ .app = app, .path = ".", .class = cls, .tk_class = ty, .parent = null, .opts = opts };
+    // A part inherits from the style of its widget, with the variables.
+    const whole = app.styles.compute(&probe, null, null, app.env);
+    const s = if (part) |p| app.styles.compute(&probe, p, &whole, app.env) else whole;
+    const v: geom.Insets = if (std.mem.eql(u8, opt, "-margin")) s.flex.margin else s.padding;
+    if (v.left == v.right and v.top == v.bottom) {
+        if (v.left == v.top) return try std.fmt.allocPrint(a, "{d}", .{v.left});
+        return try std.fmt.allocPrint(a, "{d} {d}", .{ v.left, v.top });
+    }
+    return try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ v.left, v.top, v.right, v.bottom });
 }
 
 fn layoutOf(d: *const Data, st: []const u8) ?[]const u8 {
