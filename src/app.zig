@@ -651,6 +651,27 @@ pub const App = struct {
         return app.readAppFile(path, a, 1 << 20);
     }
 
+    /// The part of a full path on the disk after the style folder, as the
+    /// real paths of both give it, or null when the file is outside the
+    /// folder or does not exist. A script that makes the path of its sheet
+    /// from `info script` can spell the folder in another way than the
+    /// embedder (ztk#952).
+    pub fn styleRel(app: *App, path: []const u8, a: std.mem.Allocator) !?[]u8 {
+        if (comptime @import("builtin").os.tag == .freestanding) return null;
+        const io = app.io orelse return error.NoIo;
+        const root = app.style_root orelse return error.NoIo;
+        const dir = std.Io.Dir.cwd();
+        const real_root = dir.realPathFileAlloc(io, root, a) catch return null;
+        defer a.free(real_root);
+        const real = dir.realPathFileAlloc(io, path, a) catch return null;
+        defer a.free(real);
+        const root_sep = real_root.len > 0 and std.fs.path.isSep(real_root[real_root.len - 1]);
+        if (real.len <= real_root.len or !std.mem.startsWith(u8, real, real_root)) return null;
+        if (!root_sep and !std.fs.path.isSep(real[real_root.len])) return null;
+        const from = if (root_sep) real_root.len else real_root.len + 1;
+        return try a.dupe(u8, real[from..]);
+    }
+
     /// Reads a file of the app, up to `limit` bytes. The real path of the
     /// file, with each symbolic link resolved, must be inside the real path
     /// of the style folder. A path of a mount of ztcl, such as
@@ -677,7 +698,9 @@ pub const App = struct {
         defer a.free(real_root);
         const real = try dir.realPathFileAlloc(io, path, a);
         defer a.free(real);
-        const inside = real.len > real_root.len and std.mem.startsWith(u8, real, real_root) and std.fs.path.isSep(real[real_root.len]);
+        // A root that ends with a separator is "/" (or a drive on Windows).
+        const root_sep = real_root.len > 0 and std.fs.path.isSep(real_root[real_root.len - 1]);
+        const inside = real.len > real_root.len and std.mem.startsWith(u8, real, real_root) and (root_sep or std.fs.path.isSep(real[real_root.len]));
         if (!inside) return error.OutsideStyleFolder;
         return dir.readFileAlloc(io, real, a, .limited(limit));
     }

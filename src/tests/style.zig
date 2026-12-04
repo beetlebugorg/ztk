@@ -259,6 +259,18 @@ test "style: load needs a style folder and stays inside it" {
     try t.expectEqualStrings("file \"/etc/passwd\" is outside the style folder", try h2.evalError("ztk::style load /etc/passwd"));
     _ = try h2.eval("ztk::style load x.css; frame .f");
     try expectBg(&h2, ".f", "#0a0b0c");
+    // ztk#952: the full path of a file of the folder, as a script makes
+    // it from `info script`, finds the same file.
+    const full = try std.Io.Dir.cwd().realPathFileAlloc(t.io, root, t.allocator);
+    defer t.allocator.free(full);
+    const repo = try std.Io.Dir.cwd().realPathFileAlloc(t.io, build_options.repo_root ++ "/build.zig", t.allocator);
+    defer t.allocator.free(repo);
+    var cmd: [1024]u8 = undefined;
+    var want: [1024]u8 = undefined;
+    try t.expect(std.mem.startsWith(u8, try h2.eval(try std.fmt.bufPrint(&cmd, "ztk::style load {s}/x.css", .{full})), "style"));
+    // A full path with "..", and a file of the repository outside the folder.
+    try t.expectEqualStrings(try std.fmt.bufPrint(&want, "file \"{s}/../x.css\" is outside the style folder", .{full}), try h2.evalError(try std.fmt.bufPrint(&cmd, "ztk::style load {s}/../x.css", .{full})));
+    try t.expectEqualStrings(try std.fmt.bufPrint(&want, "file \"{s}\" is outside the style folder", .{repo}), try h2.evalError(try std.fmt.bufPrint(&cmd, "ztk::style load {s}", .{repo})));
 }
 
 test "style: load accepts a path under the style folder (ztk#1023)" {

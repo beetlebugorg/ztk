@@ -184,6 +184,10 @@ test "appbin: ztk::style load reads a style sheet of the app" {
     const app = try mount(&h.it, a, zip);
     try h.it.allow(app.allow);
     try t.expect(std.mem.startsWith(u8, try h.eval("ztk::style load look.css"), "style"));
+    // ztk#952: the full path from `info script` in the app.
+    try t.expect(std.mem.startsWith(u8, try h.eval("ztk::style load [file join [file dirname //zipfs:/app/app.tcl] look.css]"), "style"));
+    try t.expectEqualStrings("file \"//zipfs:/other/look.css\" is outside the style folder", try h.evalError("ztk::style load //zipfs:/other/look.css"));
+    try t.expectEqualStrings("file \"//zipfs:/application/look.css\" is outside the style folder", try h.evalError("ztk::style load //zipfs:/application/look.css"));
 }
 
 test "appbin: an app runs on Tcl 9.1, or on the release of its manifest" {
