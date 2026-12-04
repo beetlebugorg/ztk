@@ -336,8 +336,6 @@ foreach {m t} {file File edit Edit format Format} {
 foreach {v t} {general General fixed 0.00 thousands 1,000 percent %} {
     .menubar.format add radiobutton -label $t -variable ss::fmtsel -value $v -command ss::setfmt
 }
-bind .c <Button-3> {tk_popup .menubar.edit %X %Y}
-
 label .status -textvariable ss::status -anchor w -padx 10 -pady 4
 pack .status -side bottom -fill x
 cls .status muted
@@ -584,6 +582,7 @@ proc ss::motion {x y} {
     if {$hit ne ""} { setcur {*}$hit 1 }
 }
 
+bind .c <Button-3> {tk_popup .menubar.edit %X %Y}
 bind .c <Button-1> {ss::press %x %y 0}
 bind .c <Shift-Button-1> {ss::press %x %y 1}
 bind .c <B1-Motion> {ss::motion %x %y}

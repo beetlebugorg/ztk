@@ -40,6 +40,8 @@ test "bind-pattern: equal forms and modifiers" {
     try t.expect(cs.mods.control and cs.mods.shift);
     try t.expectEqual(@as(u8, 2), (try bind.parsePattern(it, "<Double-1>")).count);
     try t.expect((try bind.parsePattern(it, "<<Foo>>")).type == .virtual);
+    // Tk looks up the window before it reads the pattern.
+    _ = try h.eval("frame .f");
     try t.expectEqualStrings("bad event type or keysym \"Foo\"", try h.evalError("bind .f <Foo-1> x"));
     try t.expectEqualStrings("bad button number \"9\"", try h.evalError("bind .f <Button-9> x"));
     const seq = try bind.parsePattern(it, "<Control-x><Control-s>");
@@ -118,6 +120,13 @@ test "bind: append, delete, and query" {
     _ = try h.eval("bind .f <Button-1> x1; bind .f <Key-b> x2; bind .f <Control-Shift-Key-a> x3; bind .f <Key> x4; bind .f a x5");
     try t.expectEqualStrings("a <Key> <Control-Shift-Key-a> b <Button-1>", try h.eval("bind .f"));
     try t.expectEqualStrings("wrong # args: should be \"bind window ?pattern? ?command?\"", try h.evalError("bind"));
+    // A path of a window that does not exist is an error; a class or a
+    // name with no dot is valid with no window.
+    for ([_][]const u8{ "bind .nowindow <Button-1> {}", "bind .nowindow <Button-1>", "bind .nowindow" }) |s| {
+        try t.expectEqualStrings("bad window path name \".nowindow\"", try h.evalError(s));
+    }
+    try t.expectEqualStrings("TK LOOKUP WINDOW .nowindow", try h.eval("catch {bind .nowindow <Button-1> {}} m o; dict get $o -errorcode"));
+    _ = try h.eval("bind Foo <Button-1> {}; bind all <Button-1> {}; bind somename <Button-1> {}");
 }
 
 test "bind: the most specific pattern wins" {
