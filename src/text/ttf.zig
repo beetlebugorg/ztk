@@ -9,12 +9,15 @@
 //! its offset against the length of the data, so a bad or cut font
 //! gives `error.BadFont` and never a read outside the data. The limits
 //! are 16 384 points for one glyph, 64 kerning subtables, and 8 levels
-//! of composite glyphs. A font with CFF outlines or variation tables
-//! gives `error.Unsupported`.
+//! of composite glyphs. A font with CFF outlines gives
+//! `error.Unsupported`, and so does a font with variation tables, except
+//! through `initVariable`: its outlines at a point on the axes come from
+//! `outlineAt` with the deltas of `gvar` (vary.zig).
 //! The source is the OpenType specification (see docs/references/rendering.md).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const vary = @import("vary.zig");
 
 pub const Point = struct { x: f32, y: f32, on_curve: bool };
 
@@ -38,7 +41,12 @@ const max_components = 64;
 const max_kern_steps = 1 << 16;
 
 const Err = error{BadFont};
-const GlyphError = error{ BadFont, OutOfMemory };
+const VaryError = error{ BadFont, Unsupported, OutOfMemory };
+
+fn allZero(c: []const i16) bool {
+    for (c) |v| if (v != 0) return false;
+    return true;
+}
 
 fn be16(d: []const u8, o: usize) Err!u16 {
     if (o > d.len or d.len - o < 2) return error.BadFont;
@@ -303,6 +311,10 @@ pub const Face = struct {
     weight: u16 = 400,
     /// The italic bit of `fsSelection` of `OS/2`.
     italic: bool = false,
+    /// The axes of a variable face (`initVariable`), or none.
+    axes: vary.Axes = .{},
+    /// The point deltas of a variable face, or null.
+    gvar: ?vary.Gvar = null,
 
     /// The table `tag` of the font whose table directory is at `dir`.
     fn table(data: []const u8, dir: usize, tag: *const [4]u8) Err!?[]const u8 {
@@ -329,6 +341,16 @@ pub const Face = struct {
     /// Reads the tables of the font `index` of a font collection (`ttcf`),
     /// or of a single font with the index 0.
     pub fn initIndex(data: []const u8, index: u32) error{ BadFont, Unsupported }!Face {
+        return initWith(data, index, false);
+    }
+
+    /// Reads a face that can have variation tables: the axes of `fvar`
+    /// and `avar`, and the point deltas of `gvar` for `outlineAt`.
+    pub fn initVariable(data: []const u8) error{ BadFont, Unsupported }!Face {
+        return initWith(data, 0, true);
+    }
+
+    fn initWith(data: []const u8, index: u32, variable: bool) error{ BadFont, Unsupported }!Face {
         if (data.len < 12) return error.BadFont;
         var version = try be32(data, 0);
         var dir: usize = 0;
@@ -339,7 +361,8 @@ pub const Face = struct {
         } else if (index != 0) return error.BadFont;
         if (version == 0x4f54544f) return error.Unsupported; // OTTO
         if (version != 0x00010000 and version != 0x74727565) return error.BadFont;
-        if ((try table(data, dir, "fvar")) != null) return error.Unsupported;
+        const fvar = try table(data, dir, "fvar");
+        if (fvar != null and !variable) return error.Unsupported;
         const head = (try table(data, dir, "head")) orelse return error.BadFont;
         const hhea = (try table(data, dir, "hhea")) orelse return error.BadFont;
         const maxp = (try table(data, dir, "maxp")) orelse return error.BadFont;
@@ -407,6 +430,10 @@ pub const Face = struct {
             f.weight = std.math.clamp(be16(o, 4) catch 400, 1, 1000);
             f.italic = ((be16(o, 62) catch 0) & 1) != 0;
         };
+        if (fvar) |fv| {
+            f.axes = try vary.Axes.parse(fv, try table(data, dir, "avar"));
+            if (try table(data, dir, "gvar")) |g| f.gvar = try vary.Gvar.parse(g, f.axes.count);
+        }
         return f;
     }
 
@@ -1001,25 +1028,71 @@ pub const Face = struct {
 
     /// The outline of a glyph, with composite glyphs resolved.
     pub fn outline(f: *const Face, gpa: std.mem.Allocator, glyph: u16) !Outline {
+        return f.outlineAt(gpa, glyph, &.{});
+    }
+
+    /// The outline of a glyph at the normalized coordinates `coords`
+    /// (F2DOT14, one for each axis), with the deltas of `gvar`. Empty
+    /// coordinates, or a face with no `gvar`, give the default outline.
+    pub fn outlineAt(f: *const Face, gpa: std.mem.Allocator, glyph: u16, coords: []const i16) !Outline {
+        const at: []const i16 = if (f.gvar != null and coords.len == f.axes.count and !allZero(coords)) coords else &.{};
         var pts: std.ArrayListUnmanaged(Point) = .empty;
         errdefer pts.deinit(gpa);
         var ends: std.ArrayListUnmanaged(u16) = .empty;
         errdefer ends.deinit(gpa);
         var budget: usize = max_components;
-        try f.loadGlyph(gpa, glyph, 0, &pts, &ends, &budget);
+        try f.loadGlyph(gpa, glyph, 0, at, &pts, &ends, &budget);
         const p = try pts.toOwnedSlice(gpa);
         errdefer gpa.free(p);
         const e = try ends.toOwnedSlice(gpa);
         return .{ .points = p, .contour_ends = e };
     }
 
-    fn loadGlyph(f: *const Face, gpa: std.mem.Allocator, glyph: u16, depth: u8, pts: *std.ArrayListUnmanaged(Point), ends: *std.ArrayListUnmanaged(u16), budget: *usize) GlyphError!void {
+    fn loadGlyph(f: *const Face, gpa: std.mem.Allocator, glyph: u16, depth: u8, coords: []const i16, pts: *std.ArrayListUnmanaged(Point), ends: *std.ArrayListUnmanaged(u16), budget: *usize) VaryError!void {
         const d = try f.glyphData(glyph);
         if (d.len == 0) return;
         const n = try be16s(d, 0);
-        if (n >= 0) return f.loadSimple(gpa, d, @intCast(n), pts, ends);
+        if (n >= 0) {
+            const first_end = ends.items.len;
+            const first = pts.items.len;
+            try f.loadSimple(gpa, d, @intCast(n), pts, ends);
+            if (coords.len > 0) try f.varySimple(gpa, glyph, d, coords, pts.items[first..], ends.items[first_end..], first);
+            return;
+        }
         if (depth >= max_depth) return error.BadFont;
-        return f.loadComposite(gpa, glyph, d, depth, pts, ends, budget);
+        return f.loadComposite(gpa, glyph, d, depth, coords, pts, ends, budget);
+    }
+
+    /// Moves the points of a simple glyph by the deltas of `gvar`.
+    /// `base` is the index of its first point in the whole outline.
+    fn varySimple(f: *const Face, gpa: std.mem.Allocator, glyph: u16, d: []const u8, coords: []const i16, points: []Point, contour_ends: []const u16, base: usize) VaryError!void {
+        const g = f.gvar orelse return;
+        const n = points.len + 4;
+        const buf = try gpa.alloc(f32, 4 * n);
+        defer gpa.free(buf);
+        const ox = buf[0..n];
+        const oy = buf[n .. 2 * n];
+        const dx = buf[2 * n .. 3 * n];
+        const dy = buf[3 * n ..];
+        const phantoms = f.phantomPoints(glyph, d);
+        for (points, ox[0..points.len], oy[0..points.len]) |p, *x, *y| {
+            x.* = p.x;
+            y.* = p.y;
+        }
+        for (phantoms, ox[points.len..], oy[points.len..]) |p, *x, *y| {
+            x.* = p.x;
+            y.* = p.y;
+        }
+        @memset(dx, 0);
+        @memset(dy, 0);
+        const rel = try gpa.alloc(u16, contour_ends.len);
+        defer gpa.free(rel);
+        for (contour_ends, rel) |e, *r| r.* = @intCast(e - base);
+        try g.deltas(gpa, glyph, coords, ox, oy, rel, dx, dy);
+        for (points, dx[0..points.len], dy[0..points.len]) |*p, x, y| {
+            p.x += x;
+            p.y += y;
+        }
     }
 
     /// The four phantom points of a glyph: the origin, the advance, the
@@ -1045,20 +1118,45 @@ pub const Face = struct {
     /// of the glyph data. Each record has flags, a glyph index, two arguments,
     /// and an optional scale. The transform acts on the points of the component,
     /// and then the offset moves them (OpenType, glyf table, composite glyph description).
-    fn loadComposite(f: *const Face, gpa: std.mem.Allocator, glyph: u16, d: []const u8, depth: u8, pts: *std.ArrayListUnmanaged(Point), ends: *std.ArrayListUnmanaged(u16), budget: *usize) GlyphError!void {
+    fn loadComposite(f: *const Face, gpa: std.mem.Allocator, glyph: u16, d: []const u8, depth: u8, coords: []const i16, pts: *std.ArrayListUnmanaged(Point), ends: *std.ArrayListUnmanaged(u16), budget: *usize) VaryError!void {
         const first_point = pts.items.len;
+        // With coordinates, the deltas of `gvar` move the offset of each
+        // component: one point for each component, then the phantoms.
+        var offs: []f32 = &.{};
+        defer gpa.free(offs);
+        if (coords.len > 0) if (f.gvar) |g| {
+            var count: usize = 0;
+            var scan: Cursor = .{ .d = d, .pos = 10 };
+            while (true) {
+                const rec = try scan.component();
+                count += 1;
+                if (count > max_components) return error.BadFont;
+                if (rec.flags & comp_more == 0) break;
+            }
+            const n = count + 4;
+            offs = try gpa.alloc(f32, 4 * n);
+            const zero = offs[0..n];
+            @memset(offs, 0);
+            try g.deltas(gpa, glyph, coords, zero, offs[n .. 2 * n], null, offs[2 * n .. 3 * n], offs[3 * n ..]);
+        };
+        var k: usize = 0;
         var cur: Cursor = .{ .d = d, .pos = 10 };
         while (true) {
             if (budget.* == 0) return error.BadFont;
             budget.* -= 1;
             const rec = try cur.component();
             const start = pts.items.len;
-            try f.loadGlyph(gpa, rec.glyph, depth + 1, pts, ends, budget);
+            try f.loadGlyph(gpa, rec.glyph, depth + 1, coords, pts, ends, budget);
             const added = pts.items[start..];
             for (added) |*p| p.* = rec.map.apply(p.*);
             var shift: [2]f32 = .{ 0, 0 };
             if (rec.flags & comp_xy_values != 0) {
                 shift = .{ @floatFromInt(rec.arg1), @floatFromInt(rec.arg2) };
+                if (offs.len > 0) {
+                    const n = offs.len / 4;
+                    shift[0] += offs[2 * n + k];
+                    shift[1] += offs[3 * n + k];
+                }
                 // The offset follows the transform only when the font asks for it.
                 if (rec.flags & comp_scaled_offset != 0 and rec.flags & comp_unscaled_offset == 0) {
                     shift = rec.map.applyVector(shift);
@@ -1081,6 +1179,7 @@ pub const Face = struct {
                 p.x += shift[0];
                 p.y += shift[1];
             }
+            k += 1;
             if (rec.flags & comp_more == 0) break;
         }
     }
