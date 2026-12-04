@@ -170,7 +170,8 @@ jobs:
       - name: Load the Vulkan driver in a static build
         # The static (musl) program opens the Vulkan loader and lavapipe
         # with the ELF loader of src/sys/elf. A failure to load prints its
-        # reason in the SKIP line of the Vulkan tests.
+        # reason in the SKIP line of the Vulkan tests (ZTK_TEST_VERBOSE=1
+        # in tests/static-vulkan.sh).
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         timeout-minutes: 30
         run: |

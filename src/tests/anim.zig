@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 
@@ -121,7 +122,7 @@ test "memory: bytes for each label" {
     const gpa_before = h.app.widgets.count();
     _ = try h.eval("for {set i 0} {$i < 1000} {incr i} { label .l$i -text x }");
     const arena = h.app.it.memUsed() - before;
-    std.debug.print("memory: the interpreter arena grew {d} bytes for each label (1000 labels)\n", .{arena / 1000});
+    tst.note("memory: the interpreter arena grew {d} bytes for each label (1000 labels)", .{arena / 1000});
     try t.expectEqual(@as(usize, 1000), h.app.widgets.count() - gpa_before);
 }
 
@@ -167,7 +168,7 @@ test "memory: 100000 motion events do not grow the arena" {
         }
     }
     const last = h.app.it.memUsed();
-    std.debug.print("memory: arena after the first compact {d} bytes, after the last {d} bytes\n", .{ after_first, last });
+    tst.note("memory: arena after the first compact {d} bytes, after the last {d} bytes", .{ after_first, last });
     try t.expect(last <= after_first + (1 << 20));
 }
 

@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const scene_mod = @import("../scene.zig");
 const thread = @import("../render/thread.zig");
 const atlas_mod = @import("../text/atlas.zig");
@@ -70,7 +71,7 @@ test "renderthread: submit does not block, and every frame is drawn or replaced"
         if (dt > 500_000) slow += 1;
     }
     r.flush();
-    std.debug.print("renderthread: worst submit {d:.3} ms, drawn {d}, replaced {d}\n", .{ @as(f64, @floatFromInt(worst)) / 1e6, r.drawn.load(.monotonic), r.replaced.load(.monotonic) });
+    tst.note("renderthread: worst submit {d:.3} ms, drawn {d}, replaced {d}", .{ @as(f64, @floatFromInt(worst)) / 1e6, r.drawn.load(.monotonic), r.replaced.load(.monotonic) });
     try t.expect(slow <= 5);
     try t.expectEqual(@as(u32, 1000), r.drawn.load(.monotonic) + r.replaced.load(.monotonic));
     try t.expectEqual(@as(u64, 1000), p.last_serial.load(.monotonic));

@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const geom = @import("../base/geom.zig");
 const scene_mod = @import("../scene.zig");
 const r = @import("../render/renderer.zig");
@@ -257,7 +258,7 @@ test "scene: expectGolden fails on a changed pixel and writes the extra files" {
     defer t.allocator.free(img.pixels);
     cpu.render(&s, null, &img);
     img.pixels[(5 * img.width + 5) * 4] ^= 0x10;
-    try t.expectError(error.GoldenMismatch, testing_h.expectGolden("box-plain", img, .{}));
+    try t.expectError(error.GoldenMismatch, testing_h.expectGolden("box-plain", img, .{ .quiet = true }));
     const build_options = @import("build_options");
     var buf: [512]u8 = undefined;
     for ([_][]const u8{ ".actual.png", ".diff.png" }) |suffix| {
@@ -265,7 +266,7 @@ test "scene: expectGolden fails on a changed pixel and writes the extra files" {
         try std.Io.Dir.cwd().deleteFile(t.io, path);
     }
     // A tolerance of one level in each channel does not accept 16.
-    try t.expectError(error.GoldenMismatch, testing_h.expectGolden("box-plain", img, .{ .max_level = 8 }));
+    try t.expectError(error.GoldenMismatch, testing_h.expectGolden("box-plain", img, .{ .max_level = 8, .quiet = true }));
     for ([_][]const u8{ ".actual.png", ".diff.png" }) |suffix| {
         const path = try std.fmt.bufPrint(&buf, "{s}/tests/golden/box-plain{s}", .{ build_options.repo_root, suffix });
         try std.Io.Dir.cwd().deleteFile(t.io, path);
@@ -305,5 +306,5 @@ test "cpu-speed: 10000 boxes of 100 by 30 in 1920 by 1080" {
     const t0 = std.Io.Clock.awake.now(t.io);
     cpu.render(&s, null, &img);
     const ns = t0.untilNow(t.io, .awake).toNanoseconds();
-    std.debug.print("cpu-speed: {d:.1} ms ({s})\n", .{ @as(f64, @floatFromInt(ns)) / 1e6, @tagName(@import("builtin").mode) });
+    tst.note("cpu-speed: {d:.1} ms ({s})", .{ @as(f64, @floatFromInt(ns)) / 1e6, @tagName(@import("builtin").mode) });
 }

@@ -3,6 +3,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const grid = @import("../grid.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
@@ -233,6 +234,6 @@ test "grid-speed: a layout pass of 1000 widgets" {
         best = @min(best, @as(f64, @floatFromInt(ns)) / 1e6);
     }
     const ms = best;
-    std.debug.print("grid-speed: {d:.3} ms for 1000 widgets ({s})\n", .{ ms, @tagName(@import("builtin").mode) });
+    tst.note("grid-speed: {d:.3} ms for 1000 widgets ({s})", .{ ms, @tagName(@import("builtin").mode) });
     if (@import("builtin").mode == .fast) try t.expect(ms < 1.0);
 }

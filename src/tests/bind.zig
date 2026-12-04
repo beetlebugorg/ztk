@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const ztcl = @import("ztcl");
 const bind = @import("../bind.zig");
 const dispatch = @import("../dispatch.zig");
@@ -271,7 +272,7 @@ test "bind-speed: 100000 motion events" {
     }
     const ns = t0.untilNow(t.io, .awake).toNanoseconds();
     const ms = @as(f64, @floatFromInt(ns)) / 1e6;
-    std.debug.print("bind-speed: {d:.1} ms for 100000 motion events ({s})\n", .{ ms, @tagName(@import("builtin").mode) });
+    tst.note("bind-speed: {d:.1} ms for 100000 motion events ({s})", .{ ms, @tagName(@import("builtin").mode) });
     try t.expectEqualStrings("100000", try h.eval("set n"));
     if (@import("builtin").mode == .fast) try t.expect(ms < 150.0);
 }

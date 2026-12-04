@@ -5,6 +5,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const appkit = @import("../platform/macos/appkit.zig");
 const objc = @import("../sys/objc.zig");
 const event = @import("../base/event.zig");
@@ -17,12 +18,12 @@ extern "c" fn pthread_main_np() c_int;
 
 fn windowsAllowed() bool {
     const v = std.c.getenv("ZTK_TEST_WINDOWS") orelse {
-        std.debug.print("SKIP: appkit windows need ZTK_TEST_WINDOWS=1\n", .{});
+        tst.note("SKIP: appkit windows need ZTK_TEST_WINDOWS=1", .{});
         return false;
     };
     if (v[0] != '1') return false;
     if (pthread_main_np() == 0) {
-        std.debug.print("SKIP: appkit windows need the main thread\n", .{});
+        tst.note("SKIP: appkit windows need the main thread", .{});
         return false;
     }
     return true;

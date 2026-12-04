@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const build_options = @import("build_options");
 const scene_mod = @import("../scene.zig");
 const cpu = @import("../render/cpu.zig");
@@ -23,7 +24,7 @@ const Scene = scene_mod.Scene;
 
 fn open(opts: dx.Options) ?*dx.D3D12 {
     return dx.D3D12.init(t.allocator, opts) catch |e| {
-        std.debug.print("SKIP: no Direct3D 12 device ({s})\n", .{@errorName(e)});
+        tst.note("SKIP: no Direct3D 12 device ({s})", .{@errorName(e)});
         return null;
     };
 }
@@ -62,7 +63,7 @@ fn compare(v: *dx.D3D12, name: []const u8, s: *const Scene, atlas: *const atlas_
         @memcpy(diff[i..][0..4], &px);
     }
     const total = cpu_img.pixels.len / 4;
-    std.debug.print("d3d12 {s}: {d} of {d} pixels differ by more than 2, worst {d}\n", .{ name, count, total, worst });
+    tst.noteIf(count * 1000 > total, "d3d12 {s}: {d} of {d} pixels differ by more than 2, worst {d}", .{ name, count, total, worst });
     if (count * 1000 > total) {
         var pbuf: [512]u8 = undefined;
         const base = try std.fmt.bufPrint(&pbuf, "{s}/tests/golden/{s}", .{ build_options.repo_root, name });
@@ -98,7 +99,7 @@ fn boxScenes(v: *dx.D3D12) !void {
 test "d3d12: init and deinit" {
     const v = open(.{ .debug = true }) orelse return;
     defer v.deinit();
-    std.debug.print("d3d12 device: {s}, warp: {}, software: {}\n", .{ v.deviceName(), v.warp, v.software });
+    tst.note("d3d12 device: {s}, warp: {}, software: {}", .{ v.deviceName(), v.warp, v.software });
 }
 
 test "d3d12: the box scenes equal the CPU renderer" {
@@ -234,7 +235,7 @@ test "d3d12-speed: 10,000 quads" {
     const runs: u32 = if (v.software) 3 else 100;
     for (0..runs) |_| try v.draw(&s, &atlas);
     const ns = t0.untilNow(t.io, .awake).toNanoseconds();
-    std.debug.print("d3d12-speed: {d:.3} ms for one draw of 10000 quads on {s} ({s})\n", .{ @as(f64, @floatFromInt(ns)) / 1e6 / @as(f64, @floatFromInt(runs)), v.deviceName(), @tagName(@import("builtin").mode) });
+    tst.note("d3d12-speed: {d:.3} ms for one draw of 10000 quads on {s} ({s})", .{ @as(f64, @floatFromInt(ns)) / 1e6 / @as(f64, @floatFromInt(runs)), v.deviceName(), @tagName(@import("builtin").mode) });
 }
 
 /// Image quads at the size of the image, scaled up, and with an opacity.

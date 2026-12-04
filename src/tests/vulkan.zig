@@ -6,6 +6,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const build_options = @import("build_options");
 const scene_mod = @import("../scene.zig");
 const geom = @import("../base/geom.zig");
@@ -23,11 +24,11 @@ const Scene = scene_mod.Scene;
 
 fn open() ?*vk.Vulkan {
     if (!build_options.vulkan) {
-        std.debug.print("SKIP: the build has no Vulkan renderer\n", .{});
+        tst.note("SKIP: the build has no Vulkan renderer", .{});
         return null;
     }
     return vk.Vulkan.init(t.allocator, .{ .validate = true }) catch |e| {
-        std.debug.print("SKIP: no Vulkan device ({s}: {s})\n", .{ @errorName(e), vk.reason() });
+        tst.note("SKIP: no Vulkan device ({s}: {s})", .{ @errorName(e), vk.reason() });
         return null;
     };
 }
@@ -66,7 +67,7 @@ fn compare(v: *vk.Vulkan, name: []const u8, s: *const Scene, atlas: *const atlas
         @memcpy(diff[i..][0..4], &px);
     }
     const total = cpu_img.pixels.len / 4;
-    std.debug.print("vulkan {s}: {d} of {d} pixels differ by more than 2, worst {d}\n", .{ name, count, total, worst });
+    tst.noteIf(count * 1000 > total, "vulkan {s}: {d} of {d} pixels differ by more than 2, worst {d}", .{ name, count, total, worst });
     if (count * 1000 > total) {
         var pbuf: [512]u8 = undefined;
         const base = try std.fmt.bufPrint(&pbuf, "{s}/tests/golden/{s}", .{ build_options.repo_root, name });
@@ -85,9 +86,9 @@ fn compare(v: *vk.Vulkan, name: []const u8, s: *const Scene, atlas: *const atlas
 }
 
 test "vulkan: init and deinit with validation" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
-    std.debug.print("vulkan device: {s}\n", .{v.deviceName()});
+    tst.note("vulkan device: {s}", .{v.deviceName()});
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
@@ -97,7 +98,7 @@ test "vulkan: the loader is missing" {
 }
 
 test "vulkan: the box scenes equal the CPU renderer" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -115,7 +116,7 @@ test "vulkan: the box scenes equal the CPU renderer" {
 }
 
 test "vulkan: the text scenes equal the CPU renderer" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     for (text_tests.text_names, 0..) |name, which| {
         var s: text_tests.Setup = undefined;
@@ -128,7 +129,7 @@ test "vulkan: the text scenes equal the CPU renderer" {
 }
 
 test "vulkan: an empty scene gives the clear color" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -148,7 +149,7 @@ test "vulkan: an empty scene gives the clear color" {
 }
 
 test "vulkan: 20000 quads grow the buffer and draw" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -166,7 +167,7 @@ test "vulkan: 20000 quads grow the buffer and draw" {
 }
 
 test "vulkan: two draws to one target leave no rest of the first" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -190,7 +191,7 @@ test "vulkan: two draws to one target leave no rest of the first" {
 }
 
 test "vulkan: a changed atlas uploads again" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var s: text_tests.Setup = undefined;
     try s.init();
@@ -205,7 +206,7 @@ test "vulkan: a changed atlas uploads again" {
 }
 
 test "vulkan-speed: 10000 quads" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -225,12 +226,12 @@ test "vulkan-speed: 10000 quads" {
     const runs = 100;
     for (0..runs) |_| try v.draw(&s, &atlas);
     const ns = t0.untilNow(t.io, .awake).toNanoseconds();
-    std.debug.print("vulkan-speed: {d:.3} ms for one draw of 10000 quads on {s} ({s})\n", .{ @as(f64, @floatFromInt(ns)) / 1e6 / runs, v.deviceName(), @tagName(@import("builtin").mode) });
+    tst.note("vulkan-speed: {d:.3} ms for one draw of 10000 quads on {s} ({s})", .{ @as(f64, @floatFromInt(ns)) / 1e6 / runs, v.deviceName(), @tagName(@import("builtin").mode) });
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
 test "vulkan: the demo scene equals the CPU renderer" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     var h: testing_h.Harness = undefined;
     try h.initExamples(false);
@@ -242,11 +243,10 @@ test "vulkan: the demo scene equals the CPU renderer" {
 }
 
 test "vulkan: an exported target maps as a linear dma-buf" {
-    const v = open() orelse return;
+    const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
     if (!v.canExport()) {
-        std.debug.print("SKIP: the device has no dma-buf export\n", .{});
-        return;
+        return tst.skip("the device has no dma-buf export", .{});
     }
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
@@ -258,8 +258,7 @@ test "vulkan: an exported target maps as a linear dma-buf" {
     cpu.render(&s, &atlas, &cpu_img);
     const target = v.createExported(s.width, s.height, &.{}) catch |e| {
         if (e != error.NoExport) return e;
-        std.debug.print("SKIP: {s}\n", .{vk.reason()});
-        return;
+        return tst.skip("{s}", .{vk.reason()});
     };
     defer v.destroyTarget(target);
     try t.expect(target.fd >= 0);
@@ -271,8 +270,7 @@ test "vulkan: an exported target maps as a linear dma-buf" {
     const size: usize = target.offset + @as(usize, target.stride) * s.height;
     const map = linux.mmap(null, size, .{ .READ = true }, .{ .TYPE = .SHARED }, target.fd, 0);
     if (@as(isize, @bitCast(map)) < 0) {
-        std.debug.print("SKIP: the dma-buf does not map\n", .{});
-        return;
+        return tst.skip("the dma-buf does not map", .{});
     }
     defer _ = linux.munmap(@ptrFromInt(map), size);
     const mem: [*]const u8 = @ptrFromInt(map);
@@ -288,7 +286,7 @@ test "vulkan: an exported target maps as a linear dma-buf" {
             }
         }
     };
-    std.debug.print("vulkan dma-buf: {d} of {d} pixels differ by more than 2, stride {d}\n", .{ count, s.width * s.height, target.stride });
+    tst.noteIf(count * 1000 > s.width * s.height, "vulkan dma-buf: {d} of {d} pixels differ by more than 2, stride {d}", .{ count, s.width * s.height, target.stride });
     try t.expect(count * 1000 <= s.width * s.height);
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }

@@ -20,20 +20,14 @@ pub fn list(gpa: std.mem.Allocator, vk: *vulkan.Vulkan) ![]vulkan.Vulkan.Display
 }
 
 test "vkdisplay: list the displays" {
-    if (!@import("build_options").vulkan) {
-        std.debug.print("SKIP: the build has no Vulkan renderer\n", .{});
-        return;
-    }
-    const v = vulkan.Vulkan.init(std.testing.allocator, .{ .instance_extensions = instance_extensions }) catch |e| {
-        std.debug.print("SKIP: no Vulkan device ({s})\n", .{@errorName(e)});
-        return;
-    };
+    // A test that passes writes no line to stderr (src/testing.zig): the
+    // list prints with ZTK_TEST_VERBOSE=1.
+    if (!@import("build_options").vulkan) return error.SkipZigTest;
+    const v = vulkan.Vulkan.init(std.testing.allocator, .{ .instance_extensions = instance_extensions }) catch return error.SkipZigTest;
     defer v.deinit();
-    const found = list(std.testing.allocator, v) catch |e| {
-        std.debug.print("no display for Vulkan ({s}) on {s}\n", .{ @errorName(e), v.deviceName() });
-        return;
-    };
+    const found = list(std.testing.allocator, v) catch return error.SkipZigTest;
     defer vulkan.Vulkan.freeDisplays(std.testing.allocator, found);
+    if (!(std.testing.environ.contains(std.testing.allocator, "ZTK_TEST_VERBOSE") catch false)) return;
     std.debug.print("vkdisplay: {d} display(s) on {s}\n", .{ found.len, v.deviceName() });
     for (found) |d| std.debug.print("  {s}: {d} mode(s)\n", .{ d.name, d.modes.len });
 }

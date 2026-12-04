@@ -106,7 +106,7 @@ The backend fills the native menus of [menus.md](menus.md) with `src/platform/wi
 
 ## CI
 
-A `test-windows` job on `windows-latest` runs `zig build`, `zig build test`, and the headless script of the Linux job. From PR 3 on, the Direct3D 12 tests run on the WARP adapter of the runner, or print `SKIP:` with the reason.
+A `test-windows` job on `windows-latest` runs `zig build`, `zig build test`, and the headless script of the Linux job. From PR 3 on, the Direct3D 12 tests run on the WARP adapter of the runner, or are skipped (`ZTK_TEST_VERBOSE=1` prints the reason).
 
 ## Rules for the tests
 

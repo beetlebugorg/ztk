@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const tst = @import("../testing.zig");
 const Harness = @import("../testing.zig").Harness;
 const Watchdog = @import("../testing.zig").Watchdog;
 const widget = @import("../widget.zig");
@@ -135,5 +136,5 @@ test "stress: random operations from inside callbacks keep the invariants" {
         try t.expect(n > 0);
         total += n;
     }
-    std.debug.print("stress: 150 seeds, {d} operations succeeded\n", .{total});
+    tst.note("stress: 150 seeds, {d} operations succeeded", .{total});
 }
