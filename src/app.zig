@@ -1800,7 +1800,7 @@ pub const App = struct {
             it.result = saved_result;
             app.leave();
         }
-        _ = it.eval(script) catch |e| app.backgroundError(e);
+        _ = it.eval(script) catch |e| app.finishedBackgroundError(e);
     }
 
     /// Calls the handler of `interp bgerror` with the message and the
@@ -1810,6 +1810,21 @@ pub const App = struct {
         const it = app.it;
         if (e != error.TclError) return;
         it.finishError() catch return;
+        app.reportBackground();
+    }
+
+    /// `backgroundError` of an error that `Interp.eval` has finished: the
+    /// trace is in `errorInfo` already, and a second finish would make
+    /// it the message alone.
+    fn finishedBackgroundError(app: *App, e: ztcl.Error) void {
+        if (e != error.TclError) return;
+        app.reportBackground();
+    }
+
+    /// Calls the handler of a finished error: `interp bgerror`, `bgerror`,
+    /// or the trace on the error output.
+    fn reportBackground(app: *App) void {
+        const it = app.it;
         if (it.bg_handler) |handler| {
             const a = it.alloc();
             // The order of `Caught.options` of ztcl.

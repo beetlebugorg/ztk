@@ -61,6 +61,8 @@ pub const android_run = @import("bundle/android_run.zig");
 pub const iosrun = @import("bundle/iosrun.zig");
 pub const elfload = @import("sys/elf/loader.zig");
 pub const appbin = @import("appbin.zig");
+pub const webapp = @import("bundle/webapp.zig");
+pub const webcheck = @import("bundle/webcheck.zig");
 
 /// The hint of the `ztk` program for the error `msg` of a script that
 /// calls a command of a ztcl capability that is off, or null. The

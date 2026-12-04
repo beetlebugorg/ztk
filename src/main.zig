@@ -615,6 +615,16 @@ fn mainHost(init: std.process.Init) !void {
         err.flush() catch {};
         std.process.exit(code);
     }
+    // `ztk --web-check-run PAYLOAD MS [flags]`: the run of the check of
+    // `ztk bundle --target web` (ztk#1025). The app of the payload runs
+    // with the commands of the web build (`bundle/webapp.zig`) and no
+    // capability for MS milliseconds. Each error goes to stderr with its
+    // stack, after `webcheck.record_mark`.
+    var web_check_ms: ?u32 = null;
+    if (own_app == null and run_payload == null and args.len > 3 and std.mem.eql(u8, args[1], "--web-check-run")) {
+        run_payload = Io.Dir.cwd().readFileAlloc(io, args[2], arena, .limited(256 << 20)) catch |e| fail(err, "ztk: {s}: {s}\n", .{ args[2], @errorName(e) });
+        web_check_ms = std.fmt.parseInt(u32, args[3], 10) catch fail(err, "ztk: --web-check-run: bad time \"{s}\"\n", .{args[3]});
+    }
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "runtime")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(ztk.runtimecmd.usage);
@@ -665,7 +675,7 @@ fn mainHost(init: std.process.Init) !void {
     // `--net POLICY`: the network policy of socket (ztk#758). The default
     // is loopback, as in ztcl.
     var net_text: ?[]const u8 = null;
-    var i: usize = if (run_payload != null) 2 else 1;
+    var i: usize = if (web_check_ms != null) 4 else if (run_payload != null) 2 else 1;
     while (in_bundle == null and own_app == null and i < args.len) : (i += 1) {
         const a: []const u8 = args[i];
         // After `run`, the first word that is no flag starts the words
@@ -945,6 +955,8 @@ fn mainHost(init: std.process.Init) !void {
         claude_script
     else if (top_mode)
         top_script
+    else if (web_check_ms) |ms|
+        try webCheckDriver(arena, path, ms)
     else if (own_app != null or run_payload != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
     else if (from_url)
@@ -982,6 +994,12 @@ fn mainHost(init: std.process.Init) !void {
     ztcl.thread.setLimits(&it, thread_limits);
     try it.allow(allow_bits);
     if (net_text) |n| it.net = (try ztcl.sock.parsePolicy(arena, n)).?;
+    if (web_check_ms != null) {
+        // The page gives no clock, and the commands of the files are the
+        // ones of the web build.
+        it.clock_host = null;
+        try ztk.webapp.register(&it, path, .replace);
+    }
     // With the env capability, the global array env has the environment
     // of the program, as in wish.
     if (allow_bits & @backingInt(ztcl.interp.Capability.env) != 0) {
@@ -1109,7 +1127,7 @@ fn mainHost(init: std.process.Init) !void {
     };
 
     // The folder of the script is the root of `ztk::style load`.
-    const style_root = if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
+    const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
     const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
     if (screenshot) |file| {
         shot_file = file;
@@ -1292,4 +1310,26 @@ fn attachConsole() void {
         if (@intFromPtr(con) == ~@as(usize, 0)) return;
         _ = W.SetStdHandle(n, con);
     }
+}
+
+/// The script of `--web-check-run`: it removes `open`, which the web
+/// build does not have, sources the main script of the app, and writes
+/// each error, also of a binding or a timer, with its
+/// stack after the mark of a record, then ends the run after `ms`.
+fn webCheckDriver(a: std.mem.Allocator, main_script: []const u8, ms: u32) ![]const u8 {
+    return std.fmt.allocPrint(a,
+        \\proc ::ztk_webcheck_report {{info}} {{ puts stderr "\x1eztk-webcheck\n$info" }}
+        \\interp bgerror {{}} [list apply {{{{msg opts}} {{
+        \\    set info [dict get $opts -errorinfo]
+        \\    if {{![string match *\n* $info] && [info exists ::errorInfo]}} {{ set info $::errorInfo }}
+        \\    ::ztk_webcheck_report $info
+        \\}}}}]
+        \\# The page has no channels. Here `open` reads the files of the app.
+        \\rename open {{}}
+        \\after {d} {{exit 0}}
+        \\if {{[catch {{source {{{s}}}}} msg opts]}} {{
+        \\    ::ztk_webcheck_report [dict get $opts -errorinfo]
+        \\    exit 0
+        \\}}
+    , .{ ms, main_script });
 }

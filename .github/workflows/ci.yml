@@ -203,6 +203,9 @@ jobs:
       - name: Run a bundled app headless
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/bundle-headless.sh
+      - name: Check an app for the web build
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: sh tests/web-check.sh
       - name: Run the platform gallery in each state of its pictures
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/gallery.sh

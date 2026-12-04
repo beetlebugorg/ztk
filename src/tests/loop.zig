@@ -156,6 +156,17 @@ test "loop: interp bgerror handler gets the message and the options" {
     try t.expectEqualStrings("", h.err.items);
 }
 
+test "loop: the error of a timer keeps its trace in -errorinfo and errorInfo" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("proc go {} {\n    set x 1\n    error boom\n}\nset ::got {}; interp bgerror {} [list apply {{m o} {set ::got [list [dict get $o -errorinfo] $::errorInfo]}}]; after 0 go");
+    _ = try h.eval("update");
+    const want = "boom\n    while executing\n\"error boom\"\n    (procedure \"go\" line 3)\n    invoked from within\n\"go\"";
+    try t.expectEqualStrings(want, try h.eval("lindex $::got 0"));
+    try t.expectEqualStrings(want, try h.eval("lindex $::got 1"));
+}
+
 test "loop: interp bgerror handler is first before proc bgerror" {
     var h: Harness = undefined;
     try h.init();

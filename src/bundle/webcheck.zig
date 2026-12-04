@@ -1,0 +1,581 @@
+//! The check of an app for the web build (`ztk bundle --target web`,
+//! ztk#1025): the parts of the app that a page does not have.
+//!
+//! `rules` is the table of the check: the commands, what the web build
+//! does in their place, and the fix. The same table is in
+//! `docs/web-port.md`, and a test checks that each rule is a row of it.
+//!
+//! `scan` reads each script for the words of the rules at the place of
+//! a command: the start of a line, after `;` or `[`, and after `{` when
+//! the brace starts a script (the body of a command, or the value of an
+//! option such as `-command`, but not of `-text`). A word in a comment
+//! is no finding. `$env(` and `::env` are findings at any place. For
+//! `file` and `clock`, the second word decides: the web build has the
+//! path forms of `file`, and `clock` with no time of the page.
+//!
+//! The check also runs the app (`run` of `bundle.zig`). The run gives
+//! each error with its stack as a record, and `parseRun` makes a finding
+//! of each. The file and the line come from the innermost frame of the
+//! stack with a place in the app: `(file "//zipfs:/app/NAME" line N)`,
+//! or `(procedure "NAME" line N)` with the line of `proc NAME` in a file
+//! of the app. A finding of the run at the line of a finding of the scan
+//! is the same finding.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+
+pub const Rule = struct {
+    /// The command words, as the scan finds them.
+    words: []const []const u8,
+    /// For `file` and `clock`: the second words that are findings, or,
+    /// with `allowed`, the second words that are no finding.
+    subs: []const []const u8 = &.{},
+    allowed: bool = false,
+    /// The cells of the row of `docs/web-port.md`.
+    uses: []const u8,
+    does: []const u8,
+    fix: []const u8,
+};
+
+pub const rules = [_]Rule{
+    .{
+        .words = &.{ "open", "read", "gets" },
+        .uses = "`open`, `read`, `gets`",
+        .does = "Not there: the web build has no channels.",
+        .fix = "Read the file in the page and give its text to the app with the option `script` of `mount` (step 5). Keep `open` for the desktop behind `[info exists ::VAR]`.",
+    },
+    .{
+        .words = &.{ "glob", "pwd", "cd" },
+        .uses = "`glob`, `pwd`, `cd`",
+        .does = "Not there: the web build has no file system.",
+        .fix = "Name the files of the app in the script, and make their paths from `[file dirname [info script]]`.",
+    },
+    .{
+        .words = &.{"file"},
+        .subs = &.{ "dirname", "tail", "join", "split", "extension", "rootname", "exists", "isfile" },
+        .allowed = true,
+        .uses = "`file normalize`, `file readable`, `file mtime`, and the other forms of `file` that read the disk",
+        .does = "Not there: `file` has `dirname`, `tail`, `join`, `split`, `extension`, `rootname`, and `exists` and `isfile` for the files of the app.",
+        .fix = "Use `[file dirname [info script]]` for the folder of the app.",
+    },
+    .{
+        .words = &.{ "exec", "socket" },
+        .uses = "`exec`, `socket`",
+        .does = "Not there: a page runs no process and opens no socket.",
+        .fix = "Do the work in the page, and give the result to the app with `app.eval`.",
+    },
+    .{
+        .words = &.{"env"},
+        .uses = "`env`, `$env(NAME)`, `::env`",
+        .does = "Not there: a page has no environment.",
+        .fix = "Give each setting to the app with the option `script` of `mount`.",
+    },
+    .{
+        .words = &.{"clock"},
+        .subs = &.{ "seconds", "milliseconds", "microseconds", "clicks" },
+        .uses = "`clock seconds`, `clock milliseconds`, `clock microseconds`, `clock clicks`",
+        .does = "The error `the embedder gave no clock`.",
+        .fix = "Use `ztk::clock get` for the time of the frame, or give the date with the option `script` of `mount`.",
+    },
+    .{
+        .words = &.{ "tk_getOpenFile", "tk_getSaveFile", "tk_chooseDirectory" },
+        .uses = "`tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory`",
+        .does = "The error `the file dialogs need the file capability`.",
+        .fix = "Take a file from a drop of the desktop (`<<Drop>>`), or from a file input of the page.",
+    },
+    .{
+        .words = &.{"toplevel"},
+        .uses = "`toplevel`",
+        .does = "No canvas: the page shows only the window of `.`.",
+        .fix = "Show the content in a frame of `.`, or in a dialog of ztk.",
+    },
+};
+
+/// The index of the rule of the errors of the run.
+pub const run_rule: usize = rules.len;
+
+pub const Finding = struct {
+    file: []const u8,
+    line: u32,
+    /// The source line, with no space at the ends.
+    source: []const u8,
+    /// The command word, or the first line of the error of the run.
+    what: []const u8,
+    /// An index of `rules`, or `run_rule`.
+    rule: usize,
+    /// The stack of an error of the run.
+    stack: []const u8 = "",
+};
+
+/// The options whose value is a script.
+const script_options = [_][]const u8{ "-command", "-xscrollcommand", "-yscrollcommand", "-validatecommand", "-invalidcommand", "-postcommand", "-tearoffcommand" };
+
+fn isWordChar(c: u8) bool {
+    return std.ascii.isAlphanumeric(c) or c == '_' or c == ':';
+}
+
+/// The word that starts at `text[i]`, up to a space or a Tcl special.
+fn wordAt(text: []const u8, i: usize) []const u8 {
+    var j = i;
+    while (j < text.len and isWordChar(text[j])) j += 1;
+    return text[i..j];
+}
+
+/// The word before the brace at `i`, or "".
+fn wordBefore(text: []const u8, i: usize) []const u8 {
+    var j = i;
+    while (j > 0 and (text[j - 1] == ' ' or text[j - 1] == '\t')) j -= 1;
+    const end = j;
+    while (j > 0 and !std.ascii.isWhitespace(text[j - 1]) and text[j - 1] != '[' and text[j - 1] != ';') j -= 1;
+    return text[j..end];
+}
+
+/// True when the brace at `i` starts a script: after an option of a
+/// script, or after a word that is no option.
+fn braceStartsScript(text: []const u8, i: usize) bool {
+    const before = wordBefore(text, i);
+    if (before.len == 0) return true;
+    if (before[0] == '-') {
+        for (script_options) |o| if (std.mem.eql(u8, before, o)) return true;
+        return false;
+    }
+    return true;
+}
+
+fn ruleOf(word: []const u8) ?usize {
+    const w = if (std.mem.startsWith(u8, word, "::")) word[2..] else word;
+    for (rules, 0..) |r, k| for (r.words) |x| if (std.mem.eql(u8, x, w)) return k;
+    return null;
+}
+
+/// True when the command at `i` with the rule `k` is a finding: the
+/// second word decides for `file` and `clock`.
+fn subFinds(text: []const u8, after: usize, k: usize) bool {
+    const r = rules[k];
+    if (r.subs.len == 0) return true;
+    var j = after;
+    while (j < text.len and (text[j] == ' ' or text[j] == '\t')) j += 1;
+    const sub = wordAt(text, j);
+    // A second word that the scan cannot read, such as a variable.
+    if (sub.len == 0) return false;
+    for (r.subs) |s| if (std.mem.eql(u8, s, sub)) return !r.allowed;
+    return r.allowed;
+}
+
+fn lineAt(text: []const u8, i: usize) struct { n: u32, text: []const u8 } {
+    var n: u32 = 1;
+    var start: usize = 0;
+    for (text[0..i], 0..) |c, k| if (c == '\n') {
+        n += 1;
+        start = k + 1;
+    };
+    const end = std.mem.indexOfScalarPos(u8, text, i, '\n') orelse text.len;
+    return .{ .n = n, .text = std.mem.trim(u8, text[start..end], " \t\r") };
+}
+
+/// A level of braces or brackets: the command around it, and whether a
+/// guard is around it.
+const Level = struct { guarded: bool, cmd_start: usize, cmd_word: []const u8 };
+
+/// True when the command `word`, from `cmd_start` to `i`, guards the
+/// script of the brace or bracket at `i`: `catch` and `try`, and `if`
+/// with `info exists` or `info commands` in its text, as in
+/// `if {[info exists ::app_css]} {...} else {open ...}`.
+fn guards(text: []const u8, cmd_start: usize, i: usize, word: []const u8) bool {
+    if (std.mem.eql(u8, word, "catch") or std.mem.eql(u8, word, "try")) return true;
+    if (!std.mem.eql(u8, word, "if")) return false;
+    const head = text[cmd_start..i];
+    return std.mem.indexOf(u8, head, "info exists") != null or std.mem.indexOf(u8, head, "info commands") != null;
+}
+
+/// The findings of the scan of one script, in the order of the text.
+/// One finding for each line and rule. A word in the script of a guard
+/// (`guards`) is no finding.
+pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.ArrayList(Finding)) !void {
+    var levels: std.ArrayList(Level) = .empty;
+    defer levels.deinit(a);
+    var guarded = false;
+    var cmd_start: usize = 0;
+    var cmd_word: []const u8 = "";
+    var i: usize = 0;
+    var at_command = true;
+    var last_line: u32 = 0;
+    var last_rule: usize = std.math.maxInt(usize);
+    while (i < text.len) {
+        const c = text[i];
+        if (c == '\\' and i + 1 < text.len) {
+            i += 2;
+            at_command = false;
+            continue;
+        }
+        if (c == '{' or c == '[') {
+            try levels.append(a, .{ .guarded = guarded, .cmd_start = cmd_start, .cmd_word = cmd_word });
+            guarded = guarded or guards(text, cmd_start, i, cmd_word);
+            at_command = c == '[' or braceStartsScript(text, i);
+            cmd_word = "";
+            cmd_start = i + 1;
+            i += 1;
+            continue;
+        }
+        if (c == '}' or c == ']') {
+            if (levels.pop()) |l| {
+                guarded = l.guarded;
+                cmd_start = l.cmd_start;
+                cmd_word = l.cmd_word;
+            }
+            at_command = false;
+            i += 1;
+            continue;
+        }
+        if (c == '\n' or c == ';') {
+            at_command = true;
+            i += 1;
+            continue;
+        }
+        if (c == ' ' or c == '\t' or c == '\r') {
+            i += 1;
+            continue;
+        }
+        if (at_command and c == '#') {
+            // A comment, to the end of the line.
+            while (i < text.len and text[i] != '\n') i += 1;
+            continue;
+        }
+        if (c == '$' or c == ':') {
+            // $env(NAME), $::env(NAME), and ::env at any place.
+            const from = if (c == '$') i + 1 else i;
+            const w = wordAt(text, from);
+            const name = if (std.mem.startsWith(u8, w, "::")) w[2..] else w;
+            const end = from + w.len;
+            if (at_command and c == ':') {
+                cmd_start = i;
+                cmd_word = w;
+            }
+            if (!guarded and std.mem.eql(u8, name, "env") and (c == '$' or std.mem.startsWith(u8, w, "::")) and (end >= text.len or text[end] == '(' or text[end] == ' ' or text[end] == ']' or text[end] == '\n')) {
+                try add(a, out, file, text, i, "env", ruleOf("env").?, &last_line, &last_rule);
+            } else if (at_command and c == ':') {
+                if (ruleOf(w)) |k| if (!guarded and subFinds(text, end, k)) {
+                    try add(a, out, file, text, i, w, k, &last_line, &last_rule);
+                };
+            }
+            i = @max(end, i + 1);
+            at_command = false;
+            continue;
+        }
+        if (at_command and isWordChar(c)) {
+            const w = wordAt(text, i);
+            cmd_start = i;
+            cmd_word = w;
+            if (ruleOf(w)) |k| if (!guarded and subFinds(text, i + w.len, k)) {
+                try add(a, out, file, text, i, w, k, &last_line, &last_rule);
+            };
+            i += @max(w.len, 1);
+            at_command = false;
+            continue;
+        }
+        at_command = false;
+        i += 1;
+    }
+}
+
+fn add(a: std.mem.Allocator, out: *std.ArrayList(Finding), file: []const u8, text: []const u8, i: usize, word: []const u8, k: usize, last_line: *u32, last_rule: *usize) !void {
+    const l = lineAt(text, i);
+    if (l.n == last_line.* and k == last_rule.*) return;
+    last_line.* = l.n;
+    last_rule.* = k;
+    const w = if (std.mem.startsWith(u8, word, "::")) word[2..] else word;
+    try out.append(a, .{ .file = file, .line = l.n, .source = l.text, .what = w, .rule = k });
+}
+
+/// The separator of the records of the run.
+pub const record_mark = "\x1eztk-webcheck\n";
+
+/// The files of the app, by name, for the lines of the findings of the
+/// run.
+pub const Source = struct { name: []const u8, text: []const u8 };
+
+/// The findings of the output of the run: each record is an error with
+/// its stack.
+pub fn parseRun(a: std.mem.Allocator, output: []const u8, files: []const Source, out: *std.ArrayList(Finding)) !void {
+    var parts = std.mem.splitSequence(u8, output, record_mark);
+    _ = parts.next();
+    while (parts.next()) |rec| {
+        const stack = std.mem.trimEnd(u8, rec, "\n\x1e");
+        if (stack.len == 0) continue;
+        const first = std.mem.sliceTo(stack, '\n');
+        var f: Finding = .{ .file = "", .line = 0, .source = "", .what = first, .rule = run_rule, .stack = stack };
+        // The innermost frame of the stack that has a place in the app:
+        // `(procedure "NAME" line N)`, with the line of `proc NAME` in a
+        // file, or `(file "//zipfs:/app/NAME" line N)`.
+        const key = "(file \"" ++ "//zipfs:/app/";
+        const at_file = std.mem.indexOf(u8, stack, key);
+        const at_proc = std.mem.indexOf(u8, stack, "(procedure \"");
+        const proc_first = at_proc != null and (at_file == null or at_proc.? < at_file.?);
+        if (proc_first) if (procLine(stack[at_proc.?..], files)) |pl| {
+            f.file = pl.file;
+            f.line = pl.line;
+        };
+        if (f.line == 0) if (at_file) |p| {
+            const name_start = p + key.len;
+            if (std.mem.indexOfScalarPos(u8, stack, name_start, '"')) |q| {
+                const rest = stack[q + 1 ..];
+                if (std.mem.startsWith(u8, rest, " line ")) {
+                    var n: u32 = 0;
+                    for (rest[6..]) |d| {
+                        if (!std.ascii.isDigit(d)) break;
+                        n = n * 10 + (d - '0');
+                    }
+                    f.file = stack[name_start..q];
+                    f.line = n;
+                }
+            }
+        };
+        if (f.line > 0) for (files) |s| if (std.mem.eql(u8, s.name, f.file)) {
+            var it = std.mem.splitScalar(u8, s.text, '\n');
+            var k: u32 = 1;
+            while (it.next()) |l| : (k += 1) if (k == f.line) {
+                f.source = std.mem.trim(u8, l, " \t\r");
+                break;
+            };
+        };
+        // The same error as a finding of the scan at that line.
+        const same = for (out.items) |o| {
+            if (o.rule != run_rule and o.line == f.line and std.mem.eql(u8, o.file, f.file)) break true;
+        } else false;
+        if (!same) try out.append(a, f);
+    }
+}
+
+/// The file and the line of the first `(procedure "NAME" line N)` of
+/// `stack`: the line of `proc NAME` in a file of the app, plus N - 1.
+fn procLine(stack: []const u8, files: []const Source) ?struct { file: []const u8, line: u32 } {
+    const key = "(procedure \"";
+    const p = std.mem.indexOf(u8, stack, key) orelse return null;
+    const name_start = p + key.len;
+    const q = std.mem.indexOfScalarPos(u8, stack, name_start, '"') orelse return null;
+    const full = stack[name_start..q];
+    const name = if (std.mem.startsWith(u8, full, "::")) full[2..] else full;
+    const rest = stack[q + 1 ..];
+    if (!std.mem.startsWith(u8, rest, " line ")) return null;
+    var n: u32 = 0;
+    for (rest[6..]) |d| {
+        if (!std.ascii.isDigit(d)) break;
+        n = n * 10 + (d - '0');
+    }
+    if (n == 0) return null;
+    for (files) |s| {
+        var it = std.mem.splitScalar(u8, s.text, '\n');
+        var k: u32 = 1;
+        while (it.next()) |l| : (k += 1) {
+            const line = std.mem.trimStart(u8, l, " \t");
+            if (!std.mem.startsWith(u8, line, "proc ")) continue;
+            var w = std.mem.tokenizeAny(u8, line[5..], " \t");
+            const pn = w.next() orelse continue;
+            const bare = if (std.mem.startsWith(u8, pn, "::")) pn[2..] else pn;
+            if (std.mem.eql(u8, bare, name)) return .{ .file = s.name, .line = k + n - 1 };
+        }
+    }
+    return null;
+}
+
+/// Writes the findings, grouped by file in the order of `files`, and the
+/// count line. `wrote` is the path of the zip, or null when none goes
+/// out.
+pub fn report(w: anytype, findings: []const Finding, files: []const Source, wrote: ?[]const u8) !void {
+    var n_files: usize = 0;
+    for (files) |s| {
+        var any = false;
+        for (findings) |f| if (std.mem.eql(u8, f.file, s.name)) {
+            any = true;
+            try one(w, f);
+        };
+        if (any) n_files += 1;
+    }
+    // Errors of the run with no file of the app.
+    for (findings) |f| if (f.file.len == 0) try one(w, f);
+    const n = findings.len;
+    if (n == 0) {
+        try w.print("no findings{s}{s}\n", .{ if (wrote != null) ": wrote " else "", wrote orelse "" });
+        return;
+    }
+    try w.print("{d} finding{s} in {d} file{s}; {s}{s}\n", .{ n, if (n == 1) "" else "s", n_files, if (n_files == 1) "" else "s", if (wrote != null) "wrote " else "no zip written", wrote orelse "" });
+}
+
+fn one(w: anytype, f: Finding) !void {
+    const indent = "              ";
+    var head_buf: [256]u8 = undefined;
+    const head = if (f.file.len == 0) "(the run)" else std.fmt.bufPrint(&head_buf, "{s}:{d}", .{ f.file, f.line }) catch f.file;
+    try w.print("{s}", .{head});
+    if (head.len < indent.len) try w.splatByteAll(' ', indent.len - head.len) else try w.writeAll("  ");
+    try w.print("{s}\n", .{f.source});
+    if (f.rule == run_rule) {
+        try wrap(w, indent, "", try std.fmt.bufPrint(&plain_buf, "the run of the app: {s}", .{f.what[0..@min(f.what.len, 400)]}));
+        // The stack after the message, as Tcl gives it.
+        var lines = std.mem.splitScalar(u8, f.stack, '\n');
+        _ = lines.next();
+        var n: usize = 0;
+        while (lines.next()) |l| : (n += 1) {
+            if (n == 12) {
+                try w.print("{s}    ...\n", .{indent});
+                break;
+            }
+            try w.print("{s}{s}\n", .{ indent, l });
+        }
+        try w.print("{s}fix: see the table of step 2 of docs/web-port.md.\n\n", .{indent});
+        return;
+    }
+    const r = rules[f.rule];
+    try wrap(w, indent, "", try plainBuf(f.what, r.does));
+    try wrap(w, indent, "fix: ", r.fix);
+    try w.writeAll("\n");
+}
+
+var plain_buf: [512]u8 = undefined;
+
+fn plainBuf(what: []const u8, does: []const u8) ![]const u8 {
+    return std.fmt.bufPrint(&plain_buf, "{s}: {s}", .{ what, does });
+}
+
+/// Writes `text` after `first` at `indent`, in lines of 72 columns.
+fn wrap(w: anytype, indent: []const u8, first: []const u8, text: []const u8) !void {
+    const width = 72;
+    var col: usize = 0;
+    var words = std.mem.tokenizeScalar(u8, text, ' ');
+    var start = true;
+    while (words.next()) |word| {
+        if (start) {
+            try w.print("{s}{s}{s}", .{ indent, first, word });
+            col = indent.len + first.len + word.len;
+            start = false;
+            continue;
+        }
+        if (col + 1 + word.len > width) {
+            try w.print("\n{s}", .{indent});
+            try w.splatByteAll(' ', first.len);
+            try w.writeAll(word);
+            col = indent.len + first.len + word.len;
+        } else {
+            try w.print(" {s}", .{word});
+            col += 1 + word.len;
+        }
+    }
+    try w.writeAll("\n");
+}
+
+const t = std.testing;
+
+fn scanText(text: []const u8) ![]const u8 {
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    const a = arena.allocator();
+    var out: std.ArrayList(Finding) = .empty;
+    try scan(a, "main.tcl", text, &out);
+    var buf: std.ArrayList(u8) = .empty;
+    for (out.items) |f| try buf.print(t.allocator, "{d}:{s} ", .{ f.line, f.what });
+    arena.deinit();
+    return buf.toOwnedSlice(t.allocator);
+}
+
+fn expectScan(text: []const u8, want: []const u8) !void {
+    const got = try scanText(text);
+    defer t.allocator.free(got);
+    try t.expectEqualStrings(want, std.mem.trimEnd(u8, got, " "));
+}
+
+test "webcheck: the commands at the place of a command" {
+    try expectScan("set f [open x.txt]\nset d [read $f]", "1:open 2:read");
+    try expectScan("glob *; pwd\ncd /", "1:glob 1:pwd 2:cd");
+    try expectScan("proc p {} {\n    exec ls\n}", "2:exec");
+    try expectScan("button .b -command {socket localhost 80}", "1:socket");
+    try expectScan("::open x", "1:open");
+    try expectScan("toplevel .t\ntk_getOpenFile", "1:toplevel 2:tk_getOpenFile");
+}
+
+test "webcheck: a word that is no command is no finding" {
+    try expectScan("button .b -text {open the file}", "");
+    try expectScan("label .l -text open", "");
+    try expectScan("set open 1; puts $open", "");
+    try expectScan("# open a file\n  # exec too", "");
+    try expectScan("set x \"glob\"", "");
+    try expectScan("proc read_tokens {} {}", "");
+}
+
+test "webcheck: the second word of file and clock" {
+    try expectScan("set d [file dirname [info script]]\nfile join a b\nfile exists x", "");
+    try expectScan("set d [file normalize x]\nfile mtime y", "1:file 2:file");
+    try expectScan("clock seconds\nclock format 0\nclock add 0 1 day", "1:clock");
+    try expectScan("file $sub x", "");
+}
+
+test "webcheck: the environment" {
+    try expectScan("puts $env(HOME)\nputs $::env(PATH)\narray get ::env", "1:env 2:env 3:env");
+    try expectScan("set environment 1; puts $envx", "");
+}
+
+test "webcheck: a guard of the script is no finding" {
+    try expectScan("if {[info exists ::app_css]} {\n    set css $::app_css\n} else {\n    set f [open app.css]\n    set css [read $f]\n}", "");
+    try expectScan("catch {exec ls}\nif {[catch {open x} f]} {}", "");
+    try expectScan("if {[info commands exec] ne \"\"} { exec ls }", "");
+    try expectScan("if {$x} {\n    open y\n}\nopen z", "2:open 4:open");
+    try expectScan("if {[info exists a]} {}\nopen z", "2:open");
+}
+
+test "webcheck: one finding for each line and rule" {
+    try expectScan("set a [open x]; set b [open y]", "1:open");
+}
+
+test "webcheck: a finding of the run gets the line of the app" {
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var out: std.ArrayList(Finding) = .empty;
+    const files = [_]Source{.{ .name = "lib/a.tcl", .text = "proc p {} {\n    file normalize x\n}" }};
+    const output = "noise\n" ++ record_mark ++ "bad option \"normalize\"\n    while executing\n\"file normalize x\"\n    (procedure \"p\" line 2)\n    (file \"//zipfs:/app/lib/a.tcl\" line 2)\n" ++ record_mark ++ "boom\n";
+    try parseRun(a, output, &files, &out);
+    try t.expectEqual(@as(usize, 2), out.items.len);
+    try t.expectEqualStrings("lib/a.tcl", out.items[0].file);
+    try t.expectEqual(@as(u32, 2), out.items[0].line);
+    try t.expectEqualStrings("file normalize x", out.items[0].source);
+    try t.expectEqualStrings("bad option \"normalize\"", out.items[0].what);
+    try t.expectEqualStrings("", out.items[1].file);
+    // The same line as a finding of the scan.
+    var out2: std.ArrayList(Finding) = .empty;
+    try scan(a, "lib/a.tcl", files[0].text, &out2);
+    try parseRun(a, output, &files, &out2);
+    try t.expectEqual(@as(usize, 2), out2.items.len);
+    try t.expectEqualStrings("file", out2.items[0].what);
+}
+
+test "webcheck: the report" {
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var out: std.ArrayList(Finding) = .empty;
+    const files = [_]Source{.{ .name = "main.tcl", .text = "set here [file dirname [info script]]\nset f [open [file join $here app.css]]" }};
+    try scan(a, "main.tcl", files[0].text, &out);
+    var buf: std.Io.Writer.Allocating = .init(a);
+    try report(&buf.writer, out.items, &files, null);
+    try t.expectEqualStrings(
+        \\main.tcl:2    set f [open [file join $here app.css]]
+        \\              open: Not there: the web build has no channels.
+        \\              fix: Read the file in the page and give its text to the
+        \\                   app with the option `script` of `mount` (step 5).
+        \\                   Keep `open` for the desktop behind `[info exists
+        \\                   ::VAR]`.
+        \\
+        \\1 finding in 1 file; no zip written
+        \\
+    , buf.written());
+}
+
+test "webcheck: each rule is a row of the table of docs/web-port.md" {
+    const doc = try std.Io.Dir.cwd().readFileAlloc(t.io, @import("build_options").repo_root ++ "/docs/web-port.md", t.allocator, .limited(1 << 20));
+    defer t.allocator.free(doc);
+    for (rules) |r| {
+        const row = try std.fmt.allocPrint(t.allocator, "| {s} | {s} | {s} |", .{ r.uses, r.does, r.fix });
+        defer t.allocator.free(row);
+        if (std.mem.indexOf(u8, doc, row) == null) {
+            std.debug.print("docs/web-port.md has no row:\n{s}\n", .{row});
+            return error.TestUnexpectedResult;
+        }
+    }
+}

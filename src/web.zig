@@ -555,7 +555,7 @@ var files: std.StringHashMapUnmanaged([]u8) = .empty;
 fn virtualFile(name: []const u8) ?[]const u8 {
     if (files.get(name)) |f| return f;
     // A style sheet of the app of a bundle, such as app.css.
-    if (bundle_mounted) return bundleRead(name) catch null;
+    if (bundle_mounted) return webapp.read(&it, name) catch null;
     return null;
 }
 
@@ -805,26 +805,15 @@ export fn ztk_bundle_mount() i32 {
         result_buf.appendSlice(gpa, @errorName(e)) catch {};
         return 1;
     };
-    // The web build has no file commands: `source` reads the files of
-    // the app from the mount, and `file` has the path forms and the
-    // tests of a file of the app.
-    if (it.findCommand("source") == null) it.register("source", cmdBundleSource) catch return 1;
-    if (it.findCommand("file") == null) it.register("file", cmdBundleFile) catch return 1;
-    // `image create photo -file` reads the file with this helper, which
-    // uses `open` in a build with channels.
-    if (it.findCommand("open") == null) it.register("ztk::priv::readbinary", cmdBundleReadBinary) catch return 1;
-    // The variables of a script, as wish sets them: a page has no
-    // arguments to give the app (#923).
-    it.setVar("argv", .{ .str = "" }) catch return 1;
-    it.setVar("argc", .{ .int = 0 }) catch return 1;
-    it.setVar("argv0", .{ .str = m.main }) catch return 1;
+    // The web build has no file commands (`bundle/webapp.zig`).
+    webapp.register(&it, m.main, .missing) catch return 1;
     bundle_mounted = true;
     result_buf.appendSlice(gpa, m.main) catch return 1;
     return 0;
 }
 
 var bundle_mounted = false;
-const app_dir = "//zipfs:/app/";
+const webapp = @import("bundle/webapp.zig");
 
 // ---- The images of the bundle (ztk#851) ----
 //
@@ -913,84 +902,6 @@ export fn ztk_image_put(i: u32, w: u32, h: u32) ?[*]u8 {
 export fn ztk_bundle_images_done() void {
     for (bundle_images.items) |b| gpa.free(b);
     bundle_images.clearAndFree(gpa);
-}
-
-/// The bytes of the file `name` of the app: a path of the mount, or a
-/// name relative to the folder of the app.
-fn bundleRead(name: []const u8) ztcl.Error![]const u8 {
-    const path = if (ztcl.vfs.isOurs(name)) name else try std.mem.concat(it.alloc(), u8, &.{ app_dir, name });
-    const hit = (try ztcl.vfs.find(&it, path)) orelse
-        return it.failCode("POSIX ENOENT {no such file or directory}", "couldn't read file \"{s}\": no such file or directory", .{name});
-    return ztcl.vfs.read(&it, hit, "read", path);
-}
-
-/// `source ?-encoding NAME? PATH` for the app of a bundle: the files of
-/// the app only. `info script` gives the path while the file runs.
-/// `::ztk::priv::readbinary PATH` for the app of a bundle: the bytes of a
-/// file of the app as a binary string, one character for each byte.
-fn cmdBundleReadBinary(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len != 2) return i.wrongArgs("::ztk::priv::readbinary path");
-    const bytes = try bundleRead(try i.str(argv[1]));
-    const out = try i.alloc().alloc(u8, bytes.len * 2);
-    var n: usize = 0;
-    for (bytes) |b| n += std.unicode.utf8Encode(b, out[n..]) catch unreachable;
-    return .{ .str = out[0..n] };
-}
-
-fn cmdBundleSource(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    const usage = "source ?-encoding name? fileName";
-    const name = switch (argv.len) {
-        2 => try i.str(argv[1]),
-        4 => if (std.mem.eql(u8, try i.str(argv[1]), "-encoding")) try i.str(argv[3]) else return i.wrongArgs(usage),
-        else => return i.wrongArgs(usage),
-    };
-    const text = try bundleRead(name);
-    const path = if (ztcl.vfs.isOurs(name)) name else try std.mem.concat(i.alloc(), u8, &.{ app_dir, name });
-    const saved = i.script_name;
-    i.script_name = path;
-    defer i.script_name = saved;
-    return i.eval(text);
-}
-
-/// `file` for the app of a bundle: `dirname`, `tail`, `join`, `split`,
-/// `extension`, `rootname`, and `exists` and `isfile` on the files of
-/// the app. The paths use `/` only.
-fn cmdBundleFile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    const path = std.fs.path;
-    const usage = "file subcommand ?arg ...?";
-    if (argv.len < 3) return i.wrongArgs(usage);
-    const sub = try i.str(argv[1]);
-    const a = i.alloc();
-    const p = try i.str(argv[2]);
-    if (std.mem.eql(u8, sub, "join")) {
-        var out: []const u8 = "";
-        for (argv[2..]) |v| {
-            const part = try i.str(v);
-            out = if (out.len == 0 or (part.len > 0 and (part[0] == '/' or ztcl.vfs.isOurs(part)))) part else try std.mem.concat(a, u8, &.{ std.mem.trimEnd(u8, out, "/"), "/", part });
-        }
-        return .{ .str = out };
-    }
-    if (argv.len != 3) return i.wrongArgs(usage);
-    if (std.mem.eql(u8, sub, "dirname")) {
-        const d = path.dirnamePosix(p) orelse return .{ .str = if (p.len > 0 and p[0] == '/') "/" else "." };
-        // The folder of //zipfs:/app/x is //zipfs:/app.
-        return .{ .str = if (std.mem.eql(u8, d, "//zipfs:")) "//zipfs:/" else d };
-    }
-    if (std.mem.eql(u8, sub, "tail")) return .{ .str = path.basenamePosix(p) };
-    if (std.mem.eql(u8, sub, "extension")) return .{ .str = path.extension(path.basenamePosix(p)) };
-    if (std.mem.eql(u8, sub, "rootname")) return .{ .str = p[0 .. p.len - path.extension(path.basenamePosix(p)).len] };
-    if (std.mem.eql(u8, sub, "split")) {
-        var parts: std.ArrayList(ztcl.Value) = .empty;
-        var itp = std.mem.tokenizeScalar(u8, p, '/');
-        if (p.len > 0 and p[0] == '/') try parts.append(a, .{ .str = "/" });
-        while (itp.next()) |x| try parts.append(a, .{ .str = x });
-        return ztcl.value.wrapList(a, parts.items);
-    }
-    if (std.mem.eql(u8, sub, "exists") or std.mem.eql(u8, sub, "isfile")) {
-        _ = bundleRead(p) catch return .{ .int = 0 };
-        return .{ .int = 1 };
-    }
-    return i.fail("bad option \"{s}\": in an app of the web, file has dirname, exists, extension, isfile, join, rootname, split, and tail", .{sub});
 }
 
 /// `time script ?count?` on the clock of the page (`performance.now`):
