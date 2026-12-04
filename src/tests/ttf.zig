@@ -373,3 +373,84 @@ test "ttf build: a GPOS with huge nested counts ends quickly and has no kerning"
     const f = try ttf.Face.init(data);
     try t.expectEqual(@as(u8, 0), f.kern_count);
 }
+
+const morx = @import("../text/morx.zig");
+
+/// A `morx` table with one chain (default flags 1) and one ligature
+/// subtable (feature flags 1). The class table has format 8: glyph 5 is
+/// class 4 and glyph 6 is class 5. `entries` are the entries of the
+/// machine, `states` its two states of 6 classes each.
+fn buildMorx(entries: []const [3]u16, states: [2][6]u16) ![]u8 {
+    var body: Bytes = .empty;
+    defer body.deinit(gpa);
+    const class_at: u32 = 28;
+    const state_at: u32 = class_at + 10;
+    const entry_at: u32 = state_at + 24;
+    const action_at: u32 = entry_at + @as(u32, @intCast(entries.len)) * 6;
+    const comp_at: u32 = action_at + 8;
+    const lig_at: u32 = comp_at + 14;
+    for ([_]u32{ 6, class_at, state_at, entry_at, action_at, comp_at, lig_at }) |v| try w32(&body, v);
+    for ([_]u16{ 8, 5, 2, 4, 5 }) |v| try w16(&body, v);
+    for (states) |row| for (row) |v| try w16(&body, v);
+    for (entries) |e| for (e) |v| try w16(&body, v);
+    // The places pop from the last: glyph 6 first, then glyph 5 with the
+    // flag last. Both have the offset 0.
+    try w32(&body, 0);
+    try w32(&body, 0x8000_0000);
+    for (0..7) |_| try w16(&body, 0);
+    try w16(&body, 9);
+
+    var b: Bytes = .empty;
+    errdefer b.deinit(gpa);
+    try w16(&b, 2);
+    try w16(&b, 0);
+    try w32(&b, 1);
+    const sub_len: u32 = 12 + @as(u32, @intCast(body.items.len));
+    try w32(&b, 1); // default flags
+    try w32(&b, 16 + sub_len);
+    try w32(&b, 0);
+    try w32(&b, 1);
+    try w32(&b, sub_len);
+    try w32(&b, 2); // a ligature subtable
+    try w32(&b, 1);
+    try b.appendSlice(gpa, body.items);
+    return b.toOwnedSlice(gpa);
+}
+
+test "ttf morx: a ligature subtable makes two glyphs one" {
+    // Entry 0 has no flags, entry 1 pushes glyph 5 and goes to state 1,
+    // entry 2 pushes glyph 6, runs the actions, and goes to state 0.
+    const entries = [_][3]u16{ .{ 0, 0, 0 }, .{ 1, 0x8000, 0 }, .{ 0, 0xa000, 0 } };
+    const states = [2][6]u16{ .{ 0, 0, 0, 0, 1, 0 }, .{ 0, 0, 0, 0, 1, 2 } };
+    const data = try buildMorx(&entries, states);
+    defer gpa.free(data);
+    const m = try morx.Morx.parse(data);
+    try t.expectEqual(@as(u8, 1), m.count);
+    try t.expectEqual(@as(?morx.Ligature, .{ .glyph = 9, .len = 2 }), m.ligature(&.{ 5, 6 }));
+    // The ligature covers only the two glyphs, with more text after them.
+    try t.expectEqual(@as(?morx.Ligature, .{ .glyph = 9, .len = 2 }), m.ligature(&.{ 5, 6, 7 }));
+    try t.expectEqual(@as(?morx.Ligature, null), m.ligature(&.{ 5, 7 }));
+    try t.expectEqual(@as(?morx.Ligature, null), m.ligature(&.{ 6, 5 }));
+    try t.expectEqual(@as(?morx.Ligature, null), m.ligature(&.{5}));
+    // Each cut length gives no ligature or BadFont, and no read outside.
+    for (0..data.len) |n| {
+        const cut = try gpa.dupe(u8, data[0..n]);
+        defer gpa.free(cut);
+        if (morx.Morx.parse(cut)) |c| {
+            _ = c.ligature(&.{ 5, 6 });
+        } else |_| {}
+    }
+}
+
+test "ttf morx: a state machine that does not advance stops" {
+    var dog: Watchdog = undefined;
+    try dog.start(10_000);
+    defer dog.stop();
+    // Glyph 5 in state 0 stays in state 0 and does not advance.
+    const entries = [_][3]u16{ .{ 0, 0, 0 }, .{ 0, 0x4000, 0 } };
+    const states = [2][6]u16{ .{ 0, 0, 0, 0, 1, 0 }, .{ 0, 0, 0, 0, 0, 0 } };
+    const data = try buildMorx(&entries, states);
+    defer gpa.free(data);
+    const m = try morx.Morx.parse(data);
+    try t.expectEqual(@as(?morx.Ligature, null), m.ligature(&.{ 5, 6 }));
+}

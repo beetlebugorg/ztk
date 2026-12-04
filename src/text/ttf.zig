@@ -4,9 +4,10 @@
 //! `kern` feature in GPOS (formats 1 and 2, also inside extension
 //! lookups), and the mark-to-base and mark-to-mark lookups of GPOS
 //! (format 1, at most 16 subtables), the ligature lookups of GSUB, and
-//! the color bitmaps of sbix and of CBDT with CBLC. A face with CBDT and
-//! CBLC needs no glyf table. All numbers in the file are big-endian. Each read checks
-//! its offset against the length of the data, so a bad or cut font
+//! the color bitmaps of sbix and of CBDT with CBLC, and the ligature
+//! subtables of the AAT table morx (morx.zig). A face with CBDT and CBLC
+//! needs no glyf table. All numbers in the file are big-endian. Each read
+//! checks its offset against the length of the data, so a bad or cut font
 //! gives `error.BadFont` and never a read outside the data. The limits
 //! are 16 384 points for one glyph, 64 kerning subtables, and 8 levels
 //! of composite glyphs. A font with CFF outlines gives
@@ -18,6 +19,7 @@
 
 const std = @import("std");
 pub const vary = @import("vary.zig");
+const morx_mod = @import("morx.zig");
 
 pub const Point = struct { x: f32, y: f32, on_curve: bool };
 
@@ -297,6 +299,8 @@ pub const Face = struct {
     /// The `GSUB` table and its ligature subtables (lookup type 4), by
     /// their offsets, for the emoji sequences of a color face.
     gsub: []const u8 = &.{},
+    /// The ligature subtables of the AAT table `morx` (morx.zig).
+    morx: morx_mod.Morx = .{},
     ligs: [max_ligs]u32 = undefined,
     lig_count: u8 = 0,
     /// The table of color bitmaps of Apple (`sbix`), or empty.
@@ -421,6 +425,7 @@ pub const Face = struct {
             };
         }
         if (try table(data, dir, "sbix")) |x| f.sbix = x;
+        if (try table(data, dir, "morx")) |x| f.morx = morx_mod.Morx.parse(x) catch .{};
         if (try table(data, dir, "GSUB")) |x| {
             f.gsub = x;
             f.findLigatures() catch {
@@ -614,6 +619,13 @@ pub const Face = struct {
             if (r) |x| return x;
         }
         return null;
+    }
+
+    /// The ligature of the `morx` table for the first glyphs of `seq`,
+    /// or null.
+    pub fn morxLigature(f: *const Face, seq: []const u16) ?Ligature {
+        const l = f.morx.ligature(seq) orelse return null;
+        return .{ .glyph = l.glyph, .len = l.len };
     }
 
     // ---- color bitmaps ----

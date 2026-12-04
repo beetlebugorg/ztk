@@ -156,6 +156,7 @@ test {
     _ = @import("tests/css.zig");
     _ = @import("tests/text.zig");
     _ = @import("text/vary.zig");
+    _ = @import("text/morx.zig");
     _ = @import("tests/scene.zig");
     _ = @import("tests/headless.zig");
     _ = @import("tests/cursor.zig");
