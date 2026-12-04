@@ -7,6 +7,9 @@
 //!   ztk::mac::titlebar window ?-style s? ?-transparent b? ?-fullsize b? ?-title b?
 //!                                      the title bar; gives the height of the
 //!                                      title bar over a full size content
+//!   ztk::mac::lookup window text x y   the popover of Look Up for text, at
+//!                                      the start of its baseline in window
+//!                                      points
 //!
 //! The services menu is in the application menu of the backend, and a
 //! file dialog with `-parent` is a sheet of its window.
@@ -98,6 +101,25 @@ pub fn cmdTitlebar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     }
     const height = f(app.platform.ptr, win, tb);
     return .{ .int = @intFromFloat(@round(height)) };
+}
+
+pub fn cmdLookup(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const app = App.of(it);
+    if (argv.len != 5) return it.wrongArgs("ztk::mac::lookup window text x y");
+    const f = entry(app, "macLookUp") orelse return unavailable(it, "ztk::mac::lookup");
+    const path = try it.str(argv[1]);
+    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const win = app.winOf(w) orelse return it.fail("\"{s}\" has no window", .{path});
+    const text = try it.str(argv[2]);
+    const x = try number(it, argv[3]);
+    const y = try number(it, argv[4]);
+    if (text.len > 0) f(app.platform.ptr, win, text, @floatCast(x), @floatCast(y));
+    return Value.empty;
+}
+
+fn number(it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
+    const text = try it.str(v);
+    return std.fmt.parseFloat(f64, text) catch it.fail("expected floating-point number but got \"{s}\"", .{text});
 }
 
 fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {

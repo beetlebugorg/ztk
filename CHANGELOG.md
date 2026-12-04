@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **New:** on macOS, a right click or a Control-click on an entry, a spinbox, a combobox, or a text shows the menu of text of macOS (#1075): Look Up with the word under the pointer, Cut, Copy, Paste, and Select All. `ztk::mac::lookup` shows the popover of Look Up for a word at its place in the window.
 - **Windows:** a window that Direct3D 12 draws shows its frames through DirectComposition, with their alpha, so the backdrop of `ztk::win::backdrop` (Mica, Acrylic) shows where a toplevel is transparent, such as with `Toplevel { background-color: transparent }` (#1078).
 - **New:** on macOS, the entry, the spinbox, the combobox, and the text widget have the keys of the text system of Cocoa (#1075): Command-C, X, V, Z, Shift-Z, and A; Command and Option with the arrows, with Shift to select; Option-Delete, Command-Delete, and Option-Forward Delete; and the keys of Emacs Control-F, B, N, P, D, H, and K. Command-C and the other Command keys did nothing in a text field before, outside a menu.
 - **Windows:** a window that Direct3D 12 draws shows its frames through DirectComposition, with their alpha, so the backdrop of `ztk::win::backdrop` (Mica, Acrylic) shows where a toplevel is transparent, such as with `:root { background-color: transparent }` (#1078).

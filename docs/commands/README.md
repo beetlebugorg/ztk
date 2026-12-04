@@ -61,6 +61,7 @@ These commands work on macOS. On another backend they give the error code `ZTK M
 - [`ztk::mac::dockmenu`](mac/dockmenu.md): adds the entries of a menu to the menu of the Dock icon of the app.
 - [`ztk::mac::tabbing`](mac/tabbing.md): sets how macOS joins a toplevel with other windows as tabs of one window.
 - [`ztk::mac::titlebar`](mac/titlebar.md): sets the title bar of a toplevel: the toolbar style, a transparent title bar, content under it, and the title.
+- [`ztk::mac::lookup`](mac/lookup.md): shows the popover of Look Up for a word, at its place in the window.
 
 ## iOS
 

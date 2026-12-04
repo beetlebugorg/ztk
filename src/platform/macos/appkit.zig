@@ -277,6 +277,7 @@ pub const AppKit = struct {
         .macDockMenu = vDockMenu,
         .macTabbing = vTabbing,
         .macTitlebar = vTitlebar,
+        .macLookUp = vLookUp,
         .setMaterials = vSetMaterials,
         .trayCreate = vTrayCreate,
         .traySet = vTraySet,
@@ -385,6 +386,23 @@ pub const AppKit = struct {
         const g = objc.nsString(group);
         defer objc.release(g);
         objc.send(w.ns_window, "setTabbingIdentifier:", .{g});
+    }
+
+    /// Look Up: `showDefinitionForAttributedString:atPoint:` of the view,
+    /// which is flipped, so x, y of the window are its points. The text has
+    /// the system font of 13 points, as the text of the macOS look.
+    fn vLookUp(_: *anyopaque, win: *Window, text: []const u8, x: f32, y: f32) void {
+        const w = winOf(win);
+        const font = objc.call(fn (Class, Sel, f64) callconv(.c) Id, objc.class("NSFont").?, "systemFontOfSize:", .{13});
+        const key = objc.nsString("NSFont");
+        defer objc.release(key);
+        const attrs = objc.call(fn (Class, Sel, Id, Id) callconv(.c) Id, objc.class("NSDictionary").?, "dictionaryWithObject:forKey:", .{ font, key });
+        const s = objc.nsString(text);
+        defer objc.release(s);
+        const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSAttributedString").?, "alloc", .{});
+        const as = objc.call(fn (Id, Sel, Id, Id) callconv(.c) Id, alloc, "initWithString:attributes:", .{ s, attrs });
+        defer objc.release(as);
+        objc.call(fn (Id, Sel, Id, NSPoint) callconv(.c) void, w.view, "showDefinitionForAttributedString:atPoint:", .{ as, NSPoint{ .x = x, .y = y } });
     }
 
     fn vTitlebar(_: *anyopaque, win: *Window, tb: plat.Titlebar) f32 {

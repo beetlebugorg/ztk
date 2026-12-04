@@ -84,3 +84,27 @@ test "mackeys: the other looks keep the keys of Tk" {
     try t.expectEqualStrings("one two", try h.eval(".e get"));
     try t.expectEqualStrings("0", try h.eval(".e selection present"));
 }
+
+test "mackeys: a right click on text shows the menu of Cocoa with the word under the pointer" {
+    var h: Harness = undefined;
+    try h.initFull(null, "macos", null);
+    defer h.deinit();
+    _ = try h.eval("entry .e; text .t -height 3; pack .e .t; .e insert 0 {one two}; .t insert 1.0 {alpha beta}; update");
+    // The entry: the word under the pointer is selected, and the menu
+    // looks it up.
+    const m = try h.eval("set x [lindex [.e bbox 5] 0]; ::ztk::priv::textmenu .e $x 5 0 0");
+    _ = m;
+    try t.expectEqualStrings("4 7", try h.eval("list [.e index sel.first] [.e index sel.last]"));
+    try t.expectEqualStrings("Look Up \u{201c}two\u{201d}", try h.eval(".__ztk_textmenu entrycget 0 -label"));
+    try t.expectEqualStrings("normal normal normal", try h.eval("lmap i {2 3 4} {.__ztk_textmenu entrycget $i -state}"));
+    try t.expect(std.mem.startsWith(u8, try h.eval(".__ztk_textmenu entrycget 0 -command"), "ztk::mac::lookup . two "));
+    // A readonly entry has no Cut and no Paste.
+    _ = try h.eval(".e selection clear; .e configure -state readonly; ::ztk::priv::textmenu .e $x 5 0 0");
+    try t.expectEqualStrings("disabled normal disabled", try h.eval("lmap i {2 3 4} {.__ztk_textmenu entrycget $i -state}"));
+    // The text.
+    _ = try h.eval("lassign [.t bbox 1.7] x y; ::ztk::priv::textmenu .t $x [expr {$y + 2}] 0 0");
+    try t.expectEqualStrings("1.6 1.10", try h.eval(".t tag ranges sel"));
+    try t.expectEqualStrings("Look Up \u{201c}beta\u{201d}", try h.eval(".__ztk_textmenu entrycget 0 -label"));
+    // Without the backend of macOS, Look Up gives the error of a mac command.
+    try t.expectEqualStrings("ZTK MAC UNAVAILABLE", try h.eval("catch {ztk::mac::lookup . beta 1 1}; set ::errorCode"));
+}
