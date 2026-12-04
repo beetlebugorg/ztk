@@ -70,6 +70,7 @@ const windrag = @import("windrag.zig");
 const wintaskbar = @import("wintaskbar.zig");
 const winrecent = @import("winrecent.zig");
 const winhotkey = @import("winhotkey.zig");
+const winshare = @import("winshare.zig");
 const windark = @import("windark.zig");
 
 pub const Renderer = enum { auto, d3d12, cpu };
@@ -176,6 +177,10 @@ pub const Win32 = struct {
     /// The shortcuts of `hotkeyAdd`: the id and its window, and the next id.
     hotkeys: std.ArrayListUnmanaged(struct { id: u32, hwnd: w32.HWND }) = .empty,
     hotkey_next: u32 = 1,
+    /// The window of the open share sheet, and the app of the last
+    /// `shared` event, until the next poll.
+    share_window: ?*Window = null,
+    share_app: [256]u8 = undefined,
     last_frame_us: i64 = 0,
     /// Counts of the frames that each output drew, for the tests.
     gpu_frames: std.atomic.Value(u32) = .init(0),
@@ -285,6 +290,7 @@ pub const Win32 = struct {
         .recentClear = vRecentClear,
         .hotkeyAdd = vHotkeyAdd,
         .hotkeyRemove = vHotkeyRemove,
+        .shareShow = vShareShow,
     };
 
     fn self(ptr: *anyopaque) *Win32 {
@@ -668,6 +674,27 @@ pub const Win32 = struct {
 
     fn vRecentClear(_: *anyopaque) void {
         winrecent.clear();
+    }
+
+    /// The share sheet of Windows (ztk#1005). Windows places the sheet
+    /// itself, so the anchor has no use. With no window, the sheet
+    /// belongs to the first window.
+    fn vShareShow(ptr: *anyopaque, w: ?*Window, _: geom.Rect, items: plat.ShareItems) plat.ShareResult {
+        const b = self(ptr);
+        const rec = if (w) |win| b.recOf(win) else if (b.windows.items.len > 0) b.windows.items[0] else null;
+        const r = rec orelse return .failed;
+        const res = winshare.show(b.gpa, @ptrCast(r.hwnd), items, ptr, &onShared);
+        if (res == .ok) b.share_window = w;
+        return res;
+    }
+
+    fn onShared(ptr: *anyopaque, app: ?[]const u8) void {
+        const b = self(ptr);
+        const name = app orelse "";
+        const n = @min(name.len, b.share_app.len);
+        @memcpy(b.share_app[0..n], name[0..n]);
+        b.push(.{ .shared = .{ .window = b.share_window, .status = if (app != null) .done else .cancelled, .service = b.share_app[0..n] } });
+        b.share_window = null;
     }
 
     fn vHotkeyAdd(ptr: *anyopaque, w: *Window, m: event.Mods, sym: u32) plat.HotkeyId {
