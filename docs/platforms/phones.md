@@ -208,13 +208,14 @@ The system can end the process of an app in the background with no event. The ne
 
 ### Where to save
 
-`tk appdata` gives a writable folder of the app, as the file commands name it. In an app of `ztk bundle`, that folder is the root folder of the file commands, so `tk appdata` gives `/`. On a desktop it gives an empty string. The app copies its files from `ztk bundle` into this folder at each start. So save data in a file with a name of its own, and not in a file of the app.
+`tk appdata` gives a writable folder of the app, as the file commands name it. On a phone, in an app of `ztk bundle`, that folder is the root folder of the file commands, so `tk appdata` gives `/`. On a desktop it gives the data folder of the user with the name of the app, with no extension: `$XDG_DATA_HOME/NAME` or `~/.local/share/NAME` on Linux, `~/Library/Application Support/NAME` on macOS, and `%APPDATA%\NAME` on Windows. It needs no capability `env`. The folder may not exist yet, so the app makes it with `file mkdir`. With no `HOME` (or no `APPDATA` on Windows), it gives an empty string. On a phone, the app copies its files from `ztk bundle` into this folder at each start. So save data in a file with a name of its own, and not in a file of the app.
 
 ```tcl
 set ::count 0
 proc statefile {} {
     set dir [tk appdata]
     if {$dir eq ""} {return count.txt}
+    file mkdir $dir
     return [file join $dir count.txt]
 }
 if {[file exists [statefile]]} {

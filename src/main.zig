@@ -374,6 +374,54 @@ test "main: parseSize" {
     try std.testing.expect(parseSize("20000x10") == null);
 }
 
+const DataEnv = struct { home: ?[]const u8 = null, xdg_data_home: ?[]const u8 = null, appdata: ?[]const u8 = null };
+
+/// The data folder of the user for the app `name` (`tk appdata` on a
+/// desktop): `$XDG_DATA_HOME/NAME`, or `~/.local/share/NAME`, on Linux and
+/// the BSDs, `~/Library/Application Support/NAME` on macOS, and
+/// `%APPDATA%\NAME` on Windows. NAME is the name of the app with no
+/// extension, so `notes.tcl` keeps its data in `notes`. A relative
+/// XDG_DATA_HOME is ignored, as the base directory specification says.
+/// Null when the variables are not set. The folder is not made here.
+fn appDataDir(a: std.mem.Allocator, os: std.Target.Os.Tag, env: DataEnv, name: []const u8) !?[]const u8 {
+    const stem = name[0 .. name.len - std.fs.path.extension(name).len];
+    const n = if (stem.len == 0) name else stem;
+    switch (os) {
+        .windows => {
+            const base = env.appdata orelse return null;
+            if (base.len == 0) return null;
+            return try std.fmt.allocPrint(a, "{s}\\{s}", .{ base, n });
+        },
+        .macos => {
+            const home = env.home orelse return null;
+            if (home.len == 0) return null;
+            return try std.fmt.allocPrint(a, "{s}/Library/Application Support/{s}", .{ home, n });
+        },
+        .ios, .freestanding, .wasi => return null,
+        else => {
+            if (env.xdg_data_home) |x| if (x.len > 0 and x[0] == '/') return try std.fmt.allocPrint(a, "{s}/{s}", .{ x, n });
+            const home = env.home orelse return null;
+            if (home.len == 0) return null;
+            return try std.fmt.allocPrint(a, "{s}/.local/share/{s}", .{ home, n });
+        },
+    }
+}
+
+test "main: appDataDir gives the data folder of each system" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const eq = std.testing.expectEqualStrings;
+    try eq("/x/data/notes", (try appDataDir(a, .linux, .{ .home = "/home/u", .xdg_data_home = "/x/data" }, "notes.tcl")).?);
+    try eq("/home/u/.local/share/notes", (try appDataDir(a, .linux, .{ .home = "/home/u" }, "notes.tcl")).?);
+    try eq("/home/u/.local/share/notes", (try appDataDir(a, .linux, .{ .home = "/home/u", .xdg_data_home = "rel" }, "notes")).?);
+    try eq("/Users/u/Library/Application Support/notes", (try appDataDir(a, .macos, .{ .home = "/Users/u" }, "notes.tcl")).?);
+    try eq("C:\\Users\\u\\AppData\\Roaming\\notes", (try appDataDir(a, .windows, .{ .appdata = "C:\\Users\\u\\AppData\\Roaming" }, "notes")).?);
+    try eq("/home/u/.local/share/ztk", (try appDataDir(a, .freebsd, .{ .home = "/home/u" }, "ztk")).?);
+    try std.testing.expect((try appDataDir(a, .linux, .{}, "notes")) == null);
+    try std.testing.expect((try appDataDir(a, .windows, .{ .home = "/home/u" }, "notes")) == null);
+}
+
 fn exitNow(code: u8) noreturn {
     ztk.observe.stop();
     // The end of mainHost prints the frames line and writes the picture
@@ -1024,6 +1072,12 @@ fn mainHost(init: std.process.Init) !void {
     app.stats.slow_out = err;
     defer app.deinit();
     app.max_frames = max_frames;
+    // `tk appdata` on a desktop: the data folder of the user, with the
+    // name of the app. A phone backend gives its own folder.
+    if (platform.app_data.len == 0) {
+        const env = init.environ_map;
+        app.desktop_data = try appDataDir(arena, @import("builtin").os.tag, .{ .home = env.get("HOME"), .xdg_data_home = env.get("XDG_DATA_HOME"), .appdata = env.get("APPDATA") }, ztk.app.nameOf(path)) orelse "";
+    }
     app.flush_output = flushOutput;
     if (head) |h| {
         if (app.window) |win| {
