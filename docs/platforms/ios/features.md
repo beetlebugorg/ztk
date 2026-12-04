@@ -89,6 +89,10 @@ if {$f ne ""} {
 
 The copies stay until the script deletes them. `tk_getSaveFile` and `tk_chooseDirectory` are the dialogs that ztk draws: a save of iOS needs the file before it asks for a place, and a folder of the Files app is out of the root folder of the file commands. `tk fontchooser` is also the dialog that ztk draws.
 
+## A trackpad and a mouse wheel
+
+A two-finger scroll of a trackpad and a mouse wheel come as `<TouchpadScroll>` with the change in pixels, as a trackpad on macOS gives. A widget with no binding of `<TouchpadScroll>` gets `<MouseWheel>` with 120 for each 100 pixels, so a canvas, a text, or a list scrolls by the bindings of Tk. This works on an iPad with a trackpad or a mouse, and with the trackpad of the Mac in the iOS Simulator. A finger on the screen stays a touch.
+
 ## The clipboard and links
 
 `clipboard` and the copy and paste of the text widgets use the clipboard of iOS. When another app put text on the clipboard, `clipboard get` reads it, and iOS can show its prompt "Allow Paste" first, as for each app that reads the clipboard in code. The text that the app put there itself reads with no prompt.
