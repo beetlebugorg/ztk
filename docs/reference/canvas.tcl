@@ -19,7 +19,7 @@ command canvas {
         The parent of PATHNAME must exist, and PATHNAME must not. A canvas is a `Canvas` in CSS and for the option database.
     }
     returns {PATHNAME.}
-    difference {`postscript` gives the error `postscript is not supported in this stage`.}
+    difference {`postscript` writes ztk's own prolog and drawing: the page has the same place, size, and box as in Tk, but other PostScript procedures. A text uses Helvetica, Times, or Courier, chosen from the family, unless `-fontmap` names a font. A window item, a stipple, and the underline of a text are absent from the page, and an outline with a stipple prints solid.}
     difference {Items that keep the default black of Tk render with the text color of the theme, so they stay visible in the dark scheme. `itemcget` still gives `#000000`.}
     difference {A `create` that fails uses no ID. In Tk 8.6.16 the next item gets a higher ID.}
     difference {`find enclosed` leaves out an item that touches the edge of the area. For example, `find enclosed 0 0 55 35` does not find the polygon `0 0 10 0 5 10`, and Tk 8.6.16 finds it.}
@@ -955,18 +955,31 @@ command canvas {
     }
 
     subcommand postscript {
+        since 1.0.0-beta.10
         synopsis {PATHNAME postscript ?OPTION VALUE ...?}
-        summary {Gives the items as PostScript, in Tk.}
+        summary {Gives the items as Encapsulated PostScript.}
         description {
-            In Tk, `postscript` gives or writes a PostScript text of the items. ztk has no PostScript output, and the command gives an error.
+            Gives a page of Encapsulated PostScript, with the comments of the Document Structuring Conventions 3.0, for an area of the canvas. The area starts at `-x` and `-y`, in canvas units, and has the size `-width` by `-height`, in screen distances; each defaults to the part of the canvas in the window. A canvas that has never been shown has a window of 1 by 1, so give `-width` and `-height` or run `update` first.
+
+            On the page, a point of the screen is 1/72 inch, from `tk scaling`, unless `-pagewidth` or `-pageheight` gives the size of the area on the page; with both, `-pagewidth` sets the scale. `-pagex` and `-pagey` give the point on the page, by default the middle of a letter page, and `-pageanchor` gives the point of the area that falls on it. `-rotate` with a true value turns the area for a landscape page. A distance on the page is a number of points, or a number with `c`, `i`, `m`, or `p`.
+
+            `-colormode` is `color`, `gray`, or `monochrome`. `-colormap` names an array: an element with the name of a color, as an item option gives it, holds the PostScript that sets the color. `-fontmap` names an array: an element with the name of a font, as `-font` gives it, holds a PostScript font name and a size in points. The arrays are read in the frame of the caller.
+
+            With `-file`, the page goes to a new file; with `-channel`, to an open channel. A bad distance on the page gives the message as the result, as in Tk 8.6.16.
         }
-        returns {An error in ztk.}
-        see {{canvas create}}
+        returns {The PostScript, or an empty string with `-file` or `-channel`.}
+        see {{canvas create} {tk scaling}}
         example {
             canvas .ps
-            catch {.ps postscript}
-        } 1
-        error {canvas .ps2; .ps2 postscript} {postscript is not supported in this stage} {NONE}
+            regexp {%%BoundingBox: ([^\n]*)} [.ps postscript -width 100 -height 50 -pagewidth 1i -pagex 0 -pagey 0 -pageanchor sw] -> box
+            set box
+        } {0 0 73 37} -note {100 by 50 pixels at 1 inch wide: 72 by 36 points, from the corner of the page.}
+        example {
+            canvas .ps2
+            regexp {%%Orientation: (\S+)} [.ps2 postscript -width 10 -height 10 -rotate 1] -> orientation
+            set orientation
+        } Landscape
+        error {canvas .ps3; .ps3 postscript -bogus 1} {unknown option "-bogus"} {NONE}
     }
 
     subcommand raise {
