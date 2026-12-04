@@ -56,7 +56,7 @@ An empty string.
 | Windows | Yes: `DataTransferManager`, the share sheet of Windows 10 and 11, placed by the system. `done` gives the name of the app. A close gives `cancelled` on Windows 10 1809 and later; before 1809 a close gives no end, and a new `show` fails until the end. Windows shows the sheet only for the active window: call `show` from a click or a key of the user. |
 | Linux, Wayland | No |
 | Linux, X11 | No |
-| Web | No |
+| Web | Text and links: `navigator.share`, where the browser has it (Chrome and Edge on Windows, ChromeOS, and Android, and Safari). The browser allows it only after an input of the user, so call `show` from a click or a key. The end of its promise gives `done`, and a close or a refusal gives `cancelled`. A file is not supported yet. |
 | Headless | Yes: the backend keeps the items, and a test ends the sheet. |
 
 ## Example

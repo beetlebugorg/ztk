@@ -67,7 +67,9 @@ pub fn cmdSheet(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                 return it.failCode("ZTK SHARE SHEET FILE", "this platform cannot share a file yet", .{});
             if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0)
                 return it.failCode("ZTK SHARE SHEET FILE", "ztk::share::sheet -file needs the file commands", .{});
-            items.file = try scriptpaths.toHost(it, val);
+            // The web build has no files of a host: the backend gives
+            // no_file.
+            items.file = if (comptime @import("builtin").cpu.arch.isWasm()) val else try scriptpaths.toHost(it, val);
         } else if (std.mem.eql(u8, opt, "-parent")) {
             parent = val;
         } else if (std.mem.eql(u8, opt, "-command")) {

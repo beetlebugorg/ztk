@@ -49,7 +49,7 @@ const dec = new TextDecoder();
 const enc = new TextEncoder();
 let ex;
 const instance = await WebAssembly.instantiate(module, {
-  env: { ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
+  env: { ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
 });
 ex = instance.exports;
 const evalText = (text) => {

@@ -141,6 +141,10 @@ pub const Headless = struct {
     /// The share sheets of `shareShow`: the items, with copies of the
     /// strings, and the anchor. `shareAnswer` ends the last one.
     shares: std.ArrayListUnmanaged(ShareRec) = .empty,
+    /// The share sheet of a host that has one (the web page): each
+    /// `shareShow` goes to it, in place of `shares`. Set it before
+    /// `platform`: on the web, the backend has a share sheet only with it.
+    share_host: ?*const fn (items: plat.ShareItems) plat.ShareResult = null,
     tray_next: u32 = 1,
     /// The last `setIcon`: the widths of its images, its window, and
     /// whether it was the default.
@@ -218,9 +222,16 @@ pub const Headless = struct {
             f.* = .{ .gpa = h.gpa, .ns = ns };
             h.native = f;
         };
-        const vt = if (h.fake_native != null) &vtable_native else if (h.soft_keyboard) &vtable_soft else &vtable;
+        const vt = if (h.fake_native != null) &vtable_native else if (h.soft_keyboard) &vtable_soft else if (web and h.share_host != null) &vtable_web_share else &vtable;
         return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .touch = h.touch_screen, .finger_events = h.finger_events, .fake_native = h.fake_native orelse "" };
     }
+
+    /// The table of a page with a share sheet (`navigator.share`).
+    const vtable_web_share: Platform.VTable = blk: {
+        var v = vtable;
+        v.shareShow = vShareShow;
+        break :blk v;
+    };
 
     /// The table of a phone backend with the fake native views and a soft keyboard.
     const vtable_native: Platform.VTable = blk: {
@@ -523,6 +534,7 @@ pub const Headless = struct {
 
     fn vShareShow(ptr: *anyopaque, _: ?*Window, anchor: geom.Rect, items: plat.ShareItems) plat.ShareResult {
         const h = self(ptr);
+        if (h.share_host) |f| return f(items);
         var r: ShareRec = .{ .anchor = anchor };
         if (dupeShare(h.gpa, &r, items)) |_| {
             h.shares.append(h.gpa, r) catch {

@@ -253,6 +253,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // The page gives the first finger as the pointer and button 1 only.
     head.finger_events = false;
     head.taskbar_ready = badge_on;
+    if (share_on) head.share_host = webShare;
     app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader }) catch return false;
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
@@ -1136,4 +1137,36 @@ fn result(a: std.mem.Allocator, paths: []const []const u8) ?plat.FileDialogResul
     const out = a.alloc([]u8, paths.len) catch return null;
     for (paths, out) |p, *o| o.* = a.dupe(u8, p) catch return null;
     return .{ .paths = out };
+}
+
+// ---- The share sheet (ztk#1004) ----
+//
+// `ztk::share::sheet` calls `navigator.share` of the page. The browser
+// allows it only after an input of the user, as a click that runs the
+// script. The page gives the end of the promise with `ztk_share_end`:
+// `done`, or `cancelled` for an `AbortError` and for each other error.
+
+/// True when the page has `navigator.share`: set before `ztk_init`.
+var share_on = false;
+
+/// The page tells whether it has `navigator.share`, before `ztk_init`.
+export fn ztk_share_has(on: bool) void {
+    share_on = on;
+}
+
+/// Calls `navigator.share` with the text and the link. Gives 0 when the
+/// page called it, and 1 when the browser refuses the data
+/// (`navigator.canShare`). The end comes later with `ztk_share_end`.
+extern "env" fn ztk_share(text_ptr: [*]const u8, text_len: usize, url_ptr: [*]const u8, url_len: usize) i32;
+
+fn webShare(items: @import("platform/platform.zig").ShareItems) @import("platform/platform.zig").ShareResult {
+    // The page has no file of the host to give the browser.
+    if (items.file.len > 0) return .no_file;
+    return if (ztk_share(items.text.ptr, items.text.len, items.url.ptr, items.url.len) == 0) .ok else .failed;
+}
+
+/// The end of `navigator.share`: 0 for done, 1 for cancelled.
+export fn ztk_share_end(status: i32) void {
+    if (!ready) return;
+    head.shareAnswer(if (status == 0) .done else .cancelled, "");
 }
