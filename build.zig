@@ -698,7 +698,9 @@ pub fn build(b: *std.Build) void {
         // page with no WebGPU and no WebGL 2, is 1.6 to 3.8 times slower.
         const wasm_optimize = b.option(@TypeOf(optimize), "wasm-optimize", "The optimize mode of the web build (default: small)") orelse .small;
         const wasm_lto = b.option(bool, "wasm-lto", "Link the web build with LTO (default: true)") orelse true;
-        const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = wasm_optimize, .drop = drop.ztcl }).module("ztcl");
+        // `memfs`: the files and channels of the root folder in memory
+        // (web.zig, ztcl `-Dmemfs`).
+        const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = wasm_optimize, .drop = drop.ztcl, .memfs = true }).module("ztcl");
         // The page fetches the fonts (zig-out/web/fonts/): ztk#845.
         wasm_opts.addOption(bool, "fonts_external", true);
         const wasm_mod = b.createModule(.{
