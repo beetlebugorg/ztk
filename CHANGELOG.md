@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixes:** on iOS a two-finger scroll of a trackpad and a mouse wheel reach the app (#1008): an iPad with a trackpad or a mouse, and the trackpad of the Mac in the iOS Simulator. They come as `<TouchpadScroll>`, or as `<MouseWheel>` with 120 for each 100 pixels. They gave no event before.
 - **Tests:** `ztk --headless --fake-native ios|android` runs a script with the fake native views of the headless backend, so a test of the native UI of an app runs in CI with no Simulator or emulator (#918).
 - **iOS, Android:** a `ListScreen` has `insertRows` and `deleteRows`: after a change of the data, the rows come and go with the animation of the system on iOS, and with fades on Android (#915).
 - **iOS, Android:** `$screen add image -image PHOTO` shows a Tk photo in a native image view of a screen or a stack (`UIImageView`, `ImageView`), at the width of the column or at `-height`, with `-fit` `fit`, `fill`, or `stretch` (#919).
