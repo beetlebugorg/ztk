@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixes:** a switch of the theme shows at once in each widget (#938). A button has a transition of its colors, so after a switch it showed the old colors until the transition ended. In the headless backend the clock moves only in a wait, so a script that switched the theme and took a snapshot after `update` got buttons of the old theme. A change of the stylesheets or of the scheme of the system now has no transition; a change of state, such as `:hover` or a class, keeps it.
 - **Fixes:** `entry`, `ttk::entry`, `spinbox`, `ttk::spinbox`, and `ttk::combobox` place a text that fits the field by `-justify`. The text was always at the left.
 - **Fixes:** the checkbutton and radiobutton draw `-image` next to the indicator, and the classic widgets show `-selectimage` and `-tristateimage` in their states.
 - **Fixes:** `ztk --headless --screenshot FILE` writes the last frame also when the script calls `exit`.

@@ -16,6 +16,8 @@ Checkbutton.switch::indicator { transition: all 320ms spring(260 20 1); }
 
 The timing functions are those of CSS (`ease`, `linear`, `ease-in-out`, `cubic-bezier()`, `steps()`), and `spring(stiffness damping mass)`. A spring has its own duration: the time until it rests.
 
+A change of the stylesheets shows at once, with no transition: `ztk::style add`, `ztk::style remove`, `ztk::style load`, and a change of the scheme, the accent color, or the text size of the system. So a switch of the theme changes each widget in the same frame, and a snapshot after `update` shows the new theme. A transition that runs at the switch ends there.
+
 ## CSS keyframes
 
 ```tcl

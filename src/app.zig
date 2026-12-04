@@ -700,18 +700,29 @@ pub const App = struct {
     fn markAllStyle(app: *App) void {
         app.style_gen = app.styles.generation;
         var it = app.widgets.valueIterator();
-        while (it.next()) |w| w.*.dirty.style = true;
+        while (it.next()) |w| {
+            w.*.dirty.style = true;
+            w.*.dirty.sheet = true;
+        }
     }
 
     fn computeOne(app: *App, w: *widget.Widget) void {
         const parent_style: ?*const style_mod.Style = if (w.parent) |p| &p.style else null;
         const new = app.styles.compute(w, null, parent_style, app.env);
         const now = app.platform.nowUs();
+        // A change of the stylesheets, such as a switch of the theme,
+        // shows at once in each widget (#938). A transition would show
+        // the old colors in a snapshot after `update`, and a label and a
+        // button of one window would change at different times.
+        const sheet = w.dirty.sheet;
+        w.dirty.sheet = false;
         if (!new.eql(anim.target(app, w)) or !w.styled) {
             const old = anim.target(app, w).*;
             w.style = new;
             // A widget that has no style yet does not animate.
-            if (w.styled) anim.start(app, w, &old, &new, now) catch {};
+            if (w.styled) {
+                if (sheet) anim.cut(app, w) else anim.start(app, w, &old, &new, now) catch {};
+            }
             w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
             // The flex properties of an item change the layout of its container.
             if (w.parent) |p| if (!std.meta.eql(old.flex, new.flex)) {
@@ -719,6 +730,11 @@ pub const App = struct {
             };
             for (w.children.items) |c| c.dirty.style = true;
             anim.keyframes(app, w, now);
+        } else if (sheet and anim.transitionOf(app, w) != null) {
+            // A transition runs to the new style: it ends at once.
+            w.style = new;
+            anim.cut(app, w);
+            w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         }
         w.dirty.style = false;
         w.styled = true;
