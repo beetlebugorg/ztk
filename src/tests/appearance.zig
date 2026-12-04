@@ -139,3 +139,32 @@ test "appearance: the focus ring of macOS fades in as AppKit's, and goes at once
     try h.update();
     try t.expectEqual(@as(u8, 0), anim.shown(h.app, b).outline_color.a);
 }
+
+test "appearance: the progress bar of macOS moves as AppKit's, the modern one faster" {
+    // ztk#1074: AppKit moves the bar of NSProgressIndicator to a new value
+    // in 0.5 s with ease-in-out; the modern theme eases it in 0.2 s.
+    const range = @import("../ttk/range.zig");
+    for ([_]?[]const u8{ "macos", null }) |look| {
+        var h: Harness = undefined;
+        h.animations = true;
+        try h.initFull(null, look, null);
+        defer h.deinit();
+        _ = try h.eval("set ::pv 0; ttk::progressbar .p -maximum 100 -variable ::pv; pack .p; update; set ::pv 100");
+        const p = h.app.find(".p").?;
+        h.head.advance(100);
+        const early = range.shownValue(p);
+        h.head.advance(150);
+        const later = range.shownValue(p);
+        if (look != null) {
+            // ease-in-out starts slow: less than a quarter of the way at
+            // 0.1 s, and half at 0.25 s.
+            try t.expect(early > 0 and early < 25);
+            try t.expect(later > 45 and later < 55);
+            h.head.advance(260);
+            try t.expectEqual(@as(f64, 100), range.shownValue(p));
+        } else {
+            try t.expect(early > 60);
+            try t.expectEqual(@as(f64, 100), later);
+        }
+    }
+}

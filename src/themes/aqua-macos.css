@@ -420,6 +420,12 @@ TProgressbar::trough {
   background-color: var(--track);
 }
 
+/* A new value moves the bar as the width animation of the bar of
+   NSProgressIndicator: 0.5 s, the curve (0.42, 0, 0.58, 1). */
+TProgressbar::bar {
+  transition: min-width 500ms ease-in-out;
+}
+
 /* The table and the outline view (NSTableView in an NSScrollView,
    capture): no stroke around the view, rows of 24 points, the header in
    the system font of 11 points and labelColor on the window color, with

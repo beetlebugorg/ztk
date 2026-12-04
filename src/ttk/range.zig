@@ -23,6 +23,7 @@ const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
 const easing = @import("../base/easing.zig");
+const style_mod = @import("../style.zig");
 const varlink = @import("../varlink.zig");
 const ttk = @import("widgets.zig");
 const scale = @import("../widgets/scale.zig");
@@ -132,6 +133,9 @@ const Data = struct {
     anim_from: f64 = 0,
     anim_start: i64 = 0,
     moving: bool = false,
+    /// The timing of the ease: the transition of `min-width` of the part
+    /// `bar`, or `move` when the style has none.
+    move: style_mod.TransSpec = default_move,
     /// True while `start` runs, and the time when it started.
     running: bool = false,
     run_start: i64 = 0,
@@ -141,8 +145,10 @@ const Data = struct {
 
 /// The time of one move of the indeterminate bar from one end to the other.
 const sweep_us: i64 = 1_200_000;
-/// The time of the ease of the determinate bar to a new value.
-const move_us: i64 = 200_000;
+/// The ease of the determinate bar to a new value, when the style of the
+/// part `bar` has no transition of `min-width`: AppKit has its own
+/// (`transition: min-width 500ms ease-in-out` in aqua-macos.css).
+const default_move: style_mod.TransSpec = .{ .duration_ms = 200, .timing = easing.Timing.ease_out };
 
 fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
@@ -201,6 +207,9 @@ fn startMove(w: *Widget, old: f64) void {
         d.anim_from = if (d.moving) shownValue(w) else old;
         d.anim_start = w.app.platform.nowUs();
         d.moving = true;
+        const bar = w.app.styles.compute(w, "bar", &w.style, w.app.env);
+        const t = bar.transition.props[@backingInt(style_mod.AnimProp.min_size)];
+        d.move = if (t.active() and t.timing != .spring) t else default_move;
     }
     w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
@@ -251,14 +260,15 @@ pub fn shownValue(w: *Widget) f64 {
     const v = dbl(w, "-value");
     if (!d.moving) return v;
     const since = w.app.platform.nowUs() - d.anim_start;
+    const move_us = d.move.totalUs();
     if (since >= move_us) {
         d.moving = false;
         return v;
     }
     if (w.app.part_end) return v;
     w.app.anim_more = true;
-    const p = easing.Timing.ease_out.eval(@as(f32, @floatFromInt(since)) / @as(f32, @floatFromInt(move_us)));
-    w.app.notePartMove(d.anim_start, .{ .duration_ms = @intCast(@divTrunc(move_us, 1000)), .timing = easing.Timing.ease_out }, p);
+    const p = d.move.progress(since);
+    w.app.notePartMove(d.anim_start + @as(i64, d.move.delay_ms) * 1000, .{ .duration_ms = d.move.duration_ms, .timing = d.move.timing }, p);
     return d.anim_from + (v - d.anim_from) * p;
 }
 
