@@ -357,3 +357,33 @@ test "flex: the items of a display: flex container follow the order of creation 
     _ = try h.eval("flex .r.c -order -1; update");
     try t.expectEqualStrings("0", try h.eval("winfo x .r.c"));
 }
+
+test "flex: an item with display: none takes no space and is not mapped" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // The case of ztk#626: a class hides a child of a flex container.
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    Frame.row { display: flex; gap: 10px; }
+        \\    Frame.gone { display: none; }
+        \\}
+        \\frame .r; ztk::class .r add row; place .r -x 0 -y 0
+        \\foreach n {a b c} { frame .r.$n -width 30 -height 20 }
+    );
+    try t.expectEqualStrings("80 0 30 20", try geo(&h, ".r.c"));
+    try t.expectEqualStrings("110", try h.eval("winfo reqwidth .r"));
+    _ = try h.eval("ztk::class .r.b add gone");
+    try t.expectEqualStrings("40 0 30 20", try geo(&h, ".r.c"));
+    try t.expectEqualStrings("0", try h.eval("winfo ismapped .r.b"));
+    try t.expectEqualStrings("70", try h.eval("winfo reqwidth .r"));
+    // The item stays in the list and comes back at its place.
+    try t.expectEqualStrings(".r.a .r.b .r.c", try h.eval("flex slaves .r"));
+    _ = try h.eval("ztk::class .r.b remove gone");
+    try t.expectEqualStrings("40 0 30 20", try geo(&h, ".r.b"));
+    try t.expectEqualStrings("80 0 30 20", try geo(&h, ".r.c"));
+    try t.expectEqualStrings("1", try h.eval("winfo ismapped .r.b"));
+    // An item of the command hides the same way, and all hidden is empty.
+    _ = try h.eval("ztk::class .r.a add gone; ztk::class .r.c add gone; ztk::class .r.b add gone");
+    try t.expectEqualStrings("0 0 0", try h.eval("update; list [winfo ismapped .r.a] [winfo ismapped .r.b] [winfo ismapped .r.c]"));
+}

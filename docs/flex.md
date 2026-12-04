@@ -40,7 +40,7 @@ Drag the grip in the corner of the window, or use Narrow and Wide, to see the la
 
 ## The CSS route
 
-A container with `display: flex` in its style manages each child that has no manager. The order is the order of creation.
+A container with `display: flex` in its style manages each child that has no manager. The order is the order of creation. To hide an item and keep its place, give it `display: none`, for example with a class: `ztk::class .bar.search add gone` and the rule `Frame.gone { display: none; }`. The item takes no space and no gap, and is not mapped. A removal of the class shows it again at its place.
 
 <!-- widget: flex-cards; resize: 220x160-640x400; shot: update -->
 ```tcl
@@ -89,6 +89,7 @@ label .page.foot -text Footer
 | Property | Values | On |
 |---|---|---|
 | `display` | `flex`, `block` (no flex layout) | the container |
+| `display` | `none`: the item takes no space and is not mapped | an item |
 | `flex-direction` | `row`, `row-reverse`, `column`, `column-reverse` | the container |
 | `flex-wrap` | `nowrap`, `wrap`, `wrap-reverse` | the container |
 | `flex-flow` | a direction and a wrap | the container |
@@ -151,4 +152,4 @@ The layout of 1,000 items is under 0.6 ms at p99 in both runs. The frame of a re
 
 ## Limits
 
-These parts of CSS flexbox are not in ztk: `baseline` alignment, `margin: auto`, percentages, `display: none`, right-to-left rows, and the `min-content` minimum size. CSS grid (`display: grid`) and media queries on the size of the window are planned. [Styling and themes](styling.md) has the other properties of the stylesheet.
+These parts of CSS flexbox are not in ztk: `baseline` alignment, `margin: auto`, percentages, right-to-left rows, and the `min-content` minimum size. CSS grid (`display: grid`) and media queries on the size of the window are planned. [Styling and themes](styling.md) has the other properties of the stylesheet.

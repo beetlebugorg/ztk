@@ -25,6 +25,10 @@
 //! change of the items, of their sizes, or of the options measures the
 //! container again and marks it stale. `arrange` skips the solve when the
 //! container is not stale and has the same size, insets, and map state.
+//! An item with `display: none` in its own style stays in the list, but
+//! the solver does not see it: it takes no space, makes no gap, and is
+//! not mapped. A change of its style back to another value shows it at
+//! its place in the list.
 //! An item outside the box of its container is not mapped, because a
 //! widget is clipped to its parent, so its content gets no layout and no
 //! paint. `layout.setGeom` skips each item whose rectangle is the same,
@@ -105,10 +109,16 @@ pub const Container = struct {
         c.rects.deinit(gpa);
     }
 
-    /// Fills `items` from the widgets of the list.
+    /// Fills `items` from the widgets of the list that are not hidden.
     fn fill(c: *Container, gpa: std.mem.Allocator) ![]solve.Item {
         try c.items.resize(gpa, c.list.items.len);
-        for (c.list.items, c.items.items) |s, *it| it.* = itemOf(s);
+        var n: usize = 0;
+        for (c.list.items) |s| {
+            if (hidden(s)) continue;
+            c.items.items[n] = itemOf(s);
+            n += 1;
+        }
+        c.items.shrinkRetainingCapacity(n);
         return c.items.items;
     }
 };
@@ -233,6 +243,12 @@ fn opt(v: i32) ?f64 {
     return if (v < 0) null else @floatFromInt(v);
 }
 
+/// True when the style of an item has `display: none`.
+fn hidden(s: *Widget) bool {
+    s.app.ensureStyle(s);
+    return s.style.flex.none;
+}
+
 fn itemOf(s: *Widget) solve.Item {
     s.app.ensureStyle(s);
     const e = entryOf(s).?;
@@ -304,7 +320,14 @@ fn arrange(w: *Widget) void {
     solve.arrange(gpa, &c.scratch, cfg, items, avail, rects) catch return;
     c.solves += 1;
     if (cfg.wrap != .nowrap) askAgain(w, c, cfg, avail);
-    for (c.list.items, rects) |s, rr| {
+    var k: usize = 0;
+    for (c.list.items) |s| {
+        if (hidden(s)) {
+            layout.setMapped(s, false);
+            continue;
+        }
+        const rr = rects[k];
+        k += 1;
         const x = num.add(rr.x, ins.left);
         const y = num.add(rr.y, ins.top);
         // A widget is clipped to its parent, so an item outside the box

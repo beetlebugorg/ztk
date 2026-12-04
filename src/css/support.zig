@@ -1,7 +1,7 @@
 //! The check of the values that ztk does not support, at the parse of a
 //! sheet. The parser keeps each declaration and adds the message of the
 //! check to the diagnostics of the sheet, so a value that ztk reads in
-//! another way (`display: none` gives the normal layout) keeps the
+//! another way (`display: grid` gives the normal layout) keeps the
 //! result of the cascade. A value with a function (`var()`, `calc()`)
 //! is not checked: the cascade resolves it. The check looks at each
 //! token of the value once: a percentage in a length property, a word
@@ -41,9 +41,8 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
             else => return null,
         };
         const w = word orelse return null;
-        for ([_][]const u8{ "flex", "block", "inherit", "initial" }) |k| if (std.ascii.eqlIgnoreCase(w, k)) return null;
-        const see = if (std.ascii.eqlIgnoreCase(w, "none")) " (see #626)" else "";
-        return std.fmt.bufPrint(buf, "display: {s} is not supported{s}", .{ w, see }) catch null;
+        for ([_][]const u8{ "flex", "block", "none", "inherit", "initial" }) |k| if (std.ascii.eqlIgnoreCase(w, k)) return null;
+        return std.fmt.bufPrint(buf, "display: {s} is not supported", .{w}) catch null;
     }
     const kws = lengthKeywords(prop) orelse return null;
     for (value) |t| switch (t) {

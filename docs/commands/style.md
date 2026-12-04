@@ -28,7 +28,7 @@ ztk::style scheme
 
 ## Return value
 
-`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: none` or a width in percent. The declaration stays in the sheet. `theme` with no name gives `modern` or `classic`. `cursors` with no name gives `web` or `tk`. `scheme` gives `light` or `dark`. The other subcommands give an empty string.
+`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: grid` or a width in percent. The declaration stays in the sheet. `theme` with no name gives `modern` or `classic`. `cursors` with no name gives `web` or `tk`. `scheme` gives `light` or `dark`. The other subcommands give an empty string.
 
 ## Errors
 

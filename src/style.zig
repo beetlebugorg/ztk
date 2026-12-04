@@ -115,6 +115,9 @@ pub const AnimationSpec = struct {
 pub const Flex = struct {
     /// `display: flex`.
     display: bool = false,
+    /// `display: none`. An item of a flex container with it takes no
+    /// space and is not mapped.
+    none: bool = false,
     direction: flex_solve.Direction = .row,
     wrap: flex_solve.Wrap = .nowrap,
     justify: flex_solve.Justify = .start,
@@ -242,7 +245,10 @@ pub fn flexWord(comptime E: type, word: []const u8) ?E {
 
 fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
     switch (prop) {
-        .display => f.display = src.display,
+        .display => {
+            f.display = src.display;
+            f.none = src.none;
+        },
         .flex_direction => f.direction = src.direction,
         .flex_wrap => f.wrap = src.wrap,
         .flex_flow => {
@@ -1277,6 +1283,7 @@ const Ctx = struct {
         switch (prop) {
             .display => if (ident(v)) |n| {
                 f.display = std.ascii.eqlIgnoreCase(n, "flex");
+                f.none = std.ascii.eqlIgnoreCase(n, "none");
             },
             .flex_direction => if (ident(v)) |n| if (flexWord(flex_solve.Direction, n)) |x| {
                 f.direction = x;
