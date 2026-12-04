@@ -178,7 +178,7 @@ pub fn start(app: *App, w: *Widget, old: *const Style, new: *const Style, now_us
     }
     // A change during an animation starts from the shown value.
     const from = if (find(app, w)) |i| app.anims.items[i].cur else old.*;
-    const a: Anim = .{
+    var a: Anim = .{
         .widget = w,
         .from = from,
         .to = new.*,
@@ -187,6 +187,9 @@ pub fn start(app: *App, w: *Widget, old: *const Style, new: *const Style, now_us
         .spec = new.transition,
         .layout = layoutMoves(&from, new, &new.transition),
     };
+    // A property with no transition shows its new value from the first
+    // frame, such as a focus ring that goes at once.
+    a.cur = mixEach(&from, new, progressOf(&a, now_us));
     if (a.layout) {
         w.style.padding = from.padding;
         w.style.min_width = from.min_width;

@@ -113,3 +113,29 @@ test "appearance: the scroll bars of macOS follow the setting Show scroll bars" 
     slot = .{};
     try t.expectEqual(@as(f32, 0), paint.partStyle(s, "trough", &slot).style.opacity);
 }
+
+test "appearance: the focus ring of macOS fades in as AppKit's, and goes at once" {
+    // ztk#1074: AppKit fades the focus ring in with an opacity animation of
+    // 0.25 s and the curve (0.25, 0.1, 0.25, 1), CSS `ease`, and removes it
+    // off at once when the focus leaves.
+    var h: Harness = undefined;
+    h.animations = true;
+    try h.initFull(null, "macos", null);
+    defer h.deinit();
+    _ = try h.eval("button .b -text OK; entry .e; pack .b .e; update");
+    const b = h.app.find(".b").?;
+    _ = try h.eval("focus -force .b");
+    try h.update();
+    h.head.advance(125);
+    try h.update();
+    const anim = @import("../anim.zig");
+    const half = anim.shown(h.app, b).outline_color.a;
+    try t.expect(half > 0 and half < 255);
+    h.head.advance(200);
+    try h.update();
+    const full = anim.shown(h.app, b).outline_color.a;
+    try t.expect(full > half);
+    _ = try h.eval("focus -force .e");
+    try h.update();
+    try t.expectEqual(@as(u8, 0), anim.shown(h.app, b).outline_color.a);
+}

@@ -87,6 +87,7 @@ Button {
   border-radius: 6px;
   padding: 4px 12px;
   min-height: 24px;
+  outline: 3px solid transparent;
   transition: background-color 100ms linear;
 }
 
@@ -97,6 +98,7 @@ Button:active {
 Button:focus {
   outline: 3px solid var(--focus-ring);
   outline-offset: 0px;
+  transition: background-color 100ms linear, outline-color 250ms ease;   /* the focus ring of AppKit fades in: opacity, 0.25 s, ease */
 }
 
 Button:disabled {
@@ -207,11 +209,13 @@ Entry, Spinbox {
   border-radius: 6px;
   padding: 4px 6px;
   min-height: 24px;
+  outline: 3px solid transparent;
 }
 
 Entry:focus, Spinbox:focus {
   outline: 3px solid var(--focus-ring);
   outline-offset: 0px;
+  transition: border-color 120ms ease, box-shadow 120ms ease, outline-color 250ms ease;
 }
 
 Entry:disabled, Spinbox:disabled {
@@ -227,11 +231,13 @@ Entry::placeholder, Spinbox::placeholder {
    white mark when on, with no stroke. */
 Checkbutton, Radiobutton {
   padding: 4px 2px;
+  outline: 3px solid transparent;
 }
 
 Checkbutton:focus, Radiobutton:focus {
   outline: 3px solid var(--focus-ring);
   outline-offset: 0px;
+  transition: outline-color 250ms ease;
 }
 
 Checkbutton:disabled, Radiobutton:disabled {
@@ -316,6 +322,8 @@ Menubutton {
   border-radius: 6px;
   padding: 4px 28px 4px 12px;
   min-height: 24px;
+  outline: 3px solid transparent;
+  transition: background-color 100ms linear;
 }
 
 Menubutton:hover {
@@ -329,6 +337,7 @@ Menubutton:active {
 Menubutton:focus {
   outline: 3px solid var(--focus-ring);
   outline-offset: 0px;
+  transition: background-color 100ms linear, outline-color 250ms ease;   /* the focus ring of AppKit fades in: opacity, 0.25 s, ease */
 }
 
 Menubutton:disabled {
