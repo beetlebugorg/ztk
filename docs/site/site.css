@@ -556,6 +556,12 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
 .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 8px 0 32px; }
 .wgrid .wcard { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; }
 .wgrid .wcard:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+/* The download cards of the mascot page (docs/mascot.md). */
+.mascot-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 8px 0 32px; }
+.mascot-card { margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: center; }
+.mascot-card img { display: block; width: 192px; height: 192px; margin: 0 auto 12px; }
+.mascot-card figcaption { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.mascot-card figcaption strong { flex-basis: 100%; }
 .wgrid picture { grid-column: 1 / -1; }
 .wgrid img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 8px; border: 1px solid var(--line); }
 .wgrid .wname { font-weight: 600; font-size: 15px; }
