@@ -196,14 +196,16 @@ fn geo(w: *Widget, count: usize) Geo {
     const top = w.toplevel();
     const off = offsetIn(w);
     const gap: i32 = 4;
-    var y = w.geom.h + gap;
+    // The list goes under the field, inside the margin of the combobox.
+    const f = entry.frameRect(w);
+    var y = f.y + f.h + gap;
     var above = false;
     if (off.y + y + h > top.geom.h - gap and off.y - gap - h >= gap) {
-        y = -gap - h;
+        y = f.y - gap - h;
         above = true;
     }
-    const bw = @max(w.geom.w, 60);
-    const x = std.math.clamp(0, -off.x + gap, @max(top.geom.w - off.x - bw - gap, -off.x + gap));
+    const bw = @max(f.w, 60);
+    const x = std.math.clamp(f.x, -off.x + gap, @max(top.geom.w - off.x - bw - gap, -off.x + gap));
     return .{ .box = .{ .x = x, .y = y, .w = bw, .h = h }, .row_h = row_h, .rows = rows, .pad = ins.top, .above = above };
 }
 

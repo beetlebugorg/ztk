@@ -13,6 +13,12 @@
 //! gives the value of the CSS of a probe widget of the style, in the order
 //! of Tk (left top right bottom). `configure` of those options writes a
 //! rule, as for the other options.
+//!
+//! The styles `Heading` and `Item` of Tk, also `Treeview.Heading` and
+//! `Treeview.Item` with the classes of a style before them, are the parts
+//! `::heading` and `::item` of a Treeview (`elementOf`, ztk#1091): their
+//! `lookup` of `-padding` gives the space of the heading and of the cells,
+//! and `configure` writes a rule for the part.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -281,6 +287,23 @@ fn validIdent(s: []const u8) bool {
     return true;
 }
 
+/// The Treeview and the part of a style of an element of Tk: `Heading`,
+/// `Item`, and `PREFIX.Treeview.Heading`.
+const Element = struct { st: []const u8, part: []const u8 };
+
+fn elementOf(a: std.mem.Allocator, st: []const u8) !?Element {
+    const table = [_][2][]const u8{ .{ "Heading", "heading" }, .{ "Item", "item" } };
+    for (table) |e| {
+        if (std.mem.eql(u8, st, e[0])) return .{ .st = "Treeview", .part = e[1] };
+        const full = try std.mem.concat(a, u8, &.{ "Treeview.", e[0] });
+        if (std.mem.endsWith(u8, st, full)) {
+            const prefix = st[0 .. st.len - full.len];
+            return .{ .st = try std.mem.concat(a, u8, &.{ prefix, "Treeview" }), .part = e[1] };
+        }
+    }
+    return null;
+}
+
 /// Writes the selector of a style, with the text `tail` after each compound.
 fn selector(out: *std.ArrayListUnmanaged(u8), a: std.mem.Allocator, st: []const u8, tail: []const u8) !bool {
     if (std.mem.eql(u8, st, ".")) {
@@ -422,7 +445,10 @@ fn sheetText(app: *App, a: std.mem.Allocator) ![]const u8 {
             for (th.conf.items) |s| {
                 if (s.seed or std.mem.eql(u8, s.style, ".") != root) continue;
                 const dc = (try declOf(it, a, s.style, s.option, s.value)) orelse continue;
-                if (!try selector(&out, a, s.style, dc.part)) continue;
+                if (try elementOf(a, s.style)) |e| {
+                    if (dc.part.len > 0) continue;
+                    if (!try selector(&out, a, e.st, try std.mem.concat(a, u8, &.{ "::", e.part }))) continue;
+                } else if (!try selector(&out, a, s.style, dc.part)) continue;
                 try out.print(a, " {{ {s} }}\n", .{dc.text});
             }
             for (th.map.items) |s| {
@@ -625,6 +651,10 @@ fn cssSpace(app: *App, st: []const u8, opt: []const u8) !?[]const u8 {
         ty = "TNotebook";
         part = "tab";
         prefix = st[0 .. st.len - "TNotebook.Tab".len];
+    } else if (try elementOf(app.it.alloc(), st)) |e| {
+        ty = "Treeview";
+        part = e.part;
+        prefix = e.st[0 .. e.st.len - "Treeview".len];
     } else if (std.mem.lastIndexOfScalar(u8, st, '.')) |dot| {
         ty = st[dot + 1 ..];
         prefix = st[0 .. dot + 1];
