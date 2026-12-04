@@ -483,8 +483,15 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             try loadPng(app, it, p, bytes, svg_opts);
         },
     }
-    const w = if (p.set_w > 0) p.set_w else p.width;
-    const h = if (p.set_h > 0) p.set_h else p.height;
+    var w = if (p.set_w > 0) p.set_w else p.width;
+    var h = if (p.set_h > 0) p.set_h else p.height;
+    // A photo with no width has no height, and the other way: wish 8.6
+    // gives 0 by 0 for `-width 0 -height 5`. The -height stays for cget
+    // and for the next put.
+    if (w == 0 or h == 0) {
+        w = 0;
+        h = 0;
+    }
     try p.resize(pixelGpa(app), w, h);
     changed(app, p);
 }
@@ -729,8 +736,8 @@ pub fn expand(app: *App, p: *Photo, w: u32, h: u32) !void {
 }
 
 fn growTo(app: *App, p: *Photo, x2: i64, y2: i64) !void {
-    const w: u32 = if (p.set_w > 0) p.width else @intCast(std.math.clamp(@max(x2, p.width), 0, 8192));
-    const h: u32 = if (p.set_h > 0) p.height else @intCast(std.math.clamp(@max(y2, p.height), 0, 8192));
+    const w: u32 = if (p.set_w > 0) p.set_w else @intCast(std.math.clamp(@max(x2, p.width), 0, 8192));
+    const h: u32 = if (p.set_h > 0) p.set_h else @intCast(std.math.clamp(@max(y2, p.height), 0, 8192));
     try p.resize(pixelGpa(app), w, h);
 }
 
