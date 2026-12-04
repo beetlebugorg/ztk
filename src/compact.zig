@@ -16,6 +16,11 @@
 //! - A `tcl_precision` in a string form becomes the same integer first.
 //!   A text that is not the plain integer stops the compact.
 //! - The name of `info script` is saved and set again.
+//! - The zipfs mounts are saved and mounted again: the list of mounts is
+//!   in the old arena, and the compact does not copy it. A mount of
+//!   ztk (`//zipfs:/lib/tk`, a bundled app, a drop) keeps its bytes,
+//!   which ztk owns. The bytes of a mount of a script, which are in the
+//!   arena, are copied to the new arena.
 //!
 //! A garbage collector in ztcl replaces this file and the call sites of
 //! `maybe` in `App`.
@@ -136,6 +141,41 @@ fn pinPrecision(it: *ztcl.Interp) bool {
     return true;
 }
 
+const Saved = struct { point: []u8, file: []u8, bytes: []const u8, owned: bool };
+
+/// Runs `compact` of ztcl and mounts each zipfs mount again. After an
+/// error the interpreter and its mounts stay as they were.
+pub fn run(app: *App) !void {
+    const it = app.it;
+    const g = app.gpa;
+    var saved: std.ArrayList(Saved) = .empty;
+    defer {
+        for (saved.items) |m| {
+            g.free(m.point);
+            g.free(m.file);
+            if (m.owned) g.free(m.bytes);
+        }
+        saved.deinit(g);
+    }
+    try saved.ensureTotalCapacity(g, it.vfs.mounts.items.len);
+    for (it.vfs.mounts.items) |m| {
+        const point = try g.dupe(u8, m.point);
+        errdefer g.free(point);
+        const file = try g.dupe(u8, m.file);
+        errdefer g.free(file);
+        // An empty file name marks the memory of the embedder.
+        const owned = m.file.len != 0;
+        const bytes = if (owned) try g.dupe(u8, m.z.bytes) else m.z.bytes;
+        saved.appendAssumeCapacity(.{ .point = point, .file = file, .bytes = bytes, .owned = owned });
+    }
+    try it.compact(&.{}, .{});
+    it.vfs = .{};
+    for (saved.items) |m| {
+        const bytes = if (m.owned) it.alloc().dupe(u8, m.bytes) catch continue else m.bytes;
+        ztcl.vfs.mountBytes(it, m.point, m.file, bytes) catch {};
+    }
+}
+
 /// Runs a compact when the arena grew by the threshold and the
 /// interpreter is idle. Returns true when it ran.
 pub fn maybe(app: *App) bool {
@@ -148,7 +188,7 @@ pub fn maybe(app: *App) bool {
     if (!safe(app) or !pinPrecision(it)) return false;
     const script_name = app.gpa.dupe(u8, it.script_name) catch return false;
     defer app.gpa.free(script_name);
-    it.compact(&.{}, .{}) catch return false;
+    run(app) catch return false;
     it.script_name = it.alloc().dupe(u8, script_name) catch "";
     app.script_gen +%= 1;
     app.retraceAll();

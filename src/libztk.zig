@@ -273,7 +273,6 @@ fn tkInit(sh: *Shadow) c_int {
     const vars = [_][2][]const u8{
         .{ "::tk_version", "8.6" },
         .{ "::tk_patchLevel", "8.6.16" },
-        .{ "::tk_library", "" },
         .{ "::tk_strictMotif", "0" },
     };
     for (vars) |kv| it.setVar(kv[0], .{ .str = kv[1] }) catch {};

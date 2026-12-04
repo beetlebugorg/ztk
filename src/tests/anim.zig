@@ -131,7 +131,7 @@ test "memory: a compact keeps the widgets, the bindings, the timers, and the tra
     try h.init();
     defer h.deinit();
     _ = try h.eval("set n 0; button .b -text OK -command {incr n}; grid .b; set tv one; label .l -textvariable tv; grid .l; set fired 0; after 10 {set fired 1}; bind . <Motion> {set ::m %x}; bind . <Key-a> {incr ::k}; set k 0; update");
-    try h.app.it.compact(&.{}, .{});
+    try @import("../compact.zig").run(h.app);
     h.app.script_gen +%= 1;
     _ = try h.eval(".b invoke");
     try t.expectEqualStrings("1", try h.eval("set n"));

@@ -128,6 +128,7 @@ pub fn register(app: *App) !void {
     try @import("dialogs.zig").register(app);
     try @import("native/command.zig").register(app);
     _ = try it.eval(@embedFile("library/tk.tcl"));
+    try @import("console.zig").register(app);
 }
 
 /// `ztk::limit ?-compute units? ?-memory bytes? script`: runs the script in

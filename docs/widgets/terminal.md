@@ -14,7 +14,7 @@ focus .t
 
 | Option or command | What it does |
 |---|---|
-| `-shell 1` | Runs the shell of `ztcl` in the interpreter of the widget: Tab completion, history, colors. |
+| `-shell 1` | Runs the shell of `ztcl` in the interpreter of the widget: Tab completion, history, colors. The window of `console show` is a terminal with `-shell 1` ([console](../reference/console.tcl)). |
 | `-command list` | Runs a program on a pseudo-terminal, for example `-command {/bin/sh -l}`. It needs `exec`. |
 | `-inputcommand script` | Gets the keys and the replies when no program runs. |
 | `-width`, `-height` | The size in cells. |
@@ -64,6 +64,7 @@ On 2026-11-26, `zig build term-bench` (ReleaseFast, 8,388,627 bytes of generated
 <!-- more: All the details -->
 
 - `-command list` runs a program on a pseudo-terminal with `ztcl::pty spawn`, for example `-command {/bin/sh -l}` or `-command {vim notes.txt}`. The interpreter needs the `exec` capability of ztcl. The `ztk` program does not turn it on, so in `ztk` and in the playground `-command` gives an error. An embedder that turns on `exec` and `channels` gets a full terminal. `-cwd dir` is the working folder of the program, and `-exitcommand script` runs with the status of `ztcl::pty status` when the program ends. On Windows the program runs on a pseudo console (ConPTY), for example `-command cmd.exe` or `-command {powershell.exe -NoLogo}`, and its output has the escape sequences of a VT terminal.
+- With `-shell 1`, `pathName write data` puts the data above the prompt, and the shell draws its prompt and the typed line again below it.
 - Without a program, `pathName write data` puts text and control sequences on the screen, and the keys and the replies of the terminal go to the script of `-inputcommand`, with the bytes as the last word.
 - `-shell 1` runs the interactive shell of the `ztcl` program in the interpreter of the widget, with no program and no PTY. It is the same line editor as in a terminal: Tab completes commands, subcommands, variables, and the file names when the interpreter has `file`. For Tk it also completes the options of a widget class and of `configure` and `cget` (with the current value), the values of an option with a fixed set (`-relief`, `-state`, `-anchor`, the fonts, the images), the widget paths, the subcommands and the options of `pack`, `grid`, `place`, and `wm`, and the tags and the marks of a text widget. The shell of the `ztk` program in a terminal does the same. Up and Down go through the history, `shell mode vi` turns on vim keys, and the code has colors. The output of `puts` goes to the screen. The shell has the capabilities and the compute limit of the interpreter, so in `ztk` and in the playground it has no files, network, or clock. Ctrl-D on an empty line starts a new prompt. The editor key (Ctrl-X Ctrl-E) gives the line back with no change, because the widget has no editor.
 - `-width` and `-height` are the size in cells. After the layout, the size of the grid follows the size of the widget, and the program gets the new size.

@@ -268,6 +268,10 @@ pub const App = struct {
     hotkeys: @import("hotkey.zig").State = .{},
     /// The drop targets of `tkdnd::drop_target`.
     dnd: @import("dnd.zig").State = .{},
+    /// The zip archive of `//zipfs:/lib/tk` (`console.zig`), or empty.
+    tk_lib: []u8 = &.{},
+    /// The output of `puts` before the console copied it (`console.zig`).
+    console_prev: ?ztcl.interp.Output = null,
     /// The accent color of the system, when the backend gives one. The themes do not use it yet.
     accent: ?geom.Color = null,
     anim_last_us: i64 = -1,
@@ -574,6 +578,7 @@ pub const App = struct {
         if (app.game) |g| g.deinit(app);
         app.hotkeys.deinit(app);
         app.dnd.deinit(app);
+        @import("console.zig").deinit(app);
         while (app.handles) |h| {
             app.handles = h.next;
             app.gpa.destroy(h);

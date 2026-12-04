@@ -94,6 +94,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - `<<Paste>>` deletes the selection before it inserts, as Tk does on Windows and macOS.
 - `grid` differs by one pixel from `wish` in a few layouts with overlapping spans.
 - A `panedwindow` that is smaller than its panes, with no pane that can stretch, cuts the last pane at its end. Over a sash, the pointer shape changes with no change of `-cursor`.
+- `console` exists on each platform, as in Tk on Windows and macOS, and Tk 8.6.16 on X11 has none. Its window is the toplevel `.console` with a `ztk::terminal` that runs the shell of ztcl, in the interpreter of the app: Tk uses a second interpreter with a text widget `.console`. `tk_library` is `//zipfs:/lib/tk`, a folder in the program with only `console.tcl` ([console](reference/console.tcl)).
 - The row of tabs of a `ttk::notebook` has the height of the theme, so the place of a page differs from `wish`. `-image` and `-compound` of a tab are stored with no effect.
 
 ## Absent by design

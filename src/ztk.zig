@@ -337,6 +337,8 @@ test {
     _ = @import("term/keys.zig");
     _ = @import("term/boxdraw.zig");
     _ = @import("tests/terminal.zig");
+    _ = @import("tests/console.zig");
+    _ = @import("console.zig");
     _ = @import("tests/snapshot.zig");
     _ = @import("tests/grapheme.zig");
     _ = @import("tests/debug.zig");

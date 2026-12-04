@@ -272,6 +272,22 @@ fn shellDrawn(w: *Widget) void {
     w.invalidate(.{ .style = false, .measure = false, .layout = false });
 }
 
+/// Writes `bytes` above the prompt of the shell: the cursor goes to the
+/// first row of the prompt, the rows below it are cleared, the bytes go
+/// to the screen with a line end of their own, and the shell draws its
+/// prompt and its line again below them. The console of ztk
+/// (`library/console.tcl`) writes the output of the app in this way.
+fn printAbove(w: *Widget, box: *ShellBox, bytes: []const u8) void {
+    const d = data(w);
+    var buf: [32]u8 = undefined;
+    if (box.sh.screen.at_row > 0) d.screen.write(std.fmt.bufPrint(&buf, "\x1b[{d}A", .{box.sh.screen.at_row}) catch "");
+    d.screen.write("\r\x1b[J");
+    d.screen.write(bytes);
+    if (bytes.len > 0 and bytes[bytes.len - 1] != '\n') d.screen.write("\r\n");
+    box.sh.resize(box.sh.term.cols, box.sh.term.rows) catch {};
+    shellDrawn(w);
+}
+
 /// Gives key bytes to the shell. Ctrl-D on an empty line starts a new
 /// prompt. The editor key gives the line back with no change, because
 /// the widget has no editor.
@@ -1032,6 +1048,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "write")) {
         if (argv.len != 3) return wrong(w, it, "write data");
+        if (d.shell) |box| if (!box.busy) {
+            printAbove(w, box, try it.str(argv[2]));
+            return .{ .str = "" };
+        };
         d.screen.write(try it.str(argv[2]));
         if (d.screen.reply.items.len > 0) {
             const r = try a.dupe(u8, d.screen.reply.items);

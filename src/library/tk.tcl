@@ -415,8 +415,8 @@ proc ::tk_optionMenu {w varName first args} {
     return $w.menu
 }
 
-# The folder of the Tk library. ztk has no files of the Tk library, so
-# the variable is empty, as an app that only reads it expects.
+# The folder of the Tk library: console.zig sets it to the built-in
+# folder //zipfs:/lib/tk, which has console.tcl of ztk.
 if {![info exists ::tk_library]} {set ::tk_library ""}
 
 # The order of the keyboard traversal, from the manual page focusNext.n:
