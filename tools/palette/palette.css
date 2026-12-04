@@ -1,0 +1,221 @@
+/* The modern theme. Each color comes from a variable of :root.
+   The palette: neutral hue 85, accent hue 222, OKLCH; see palette.md. */
+:root {
+  --bg: #f4f2ef;
+  --surface: #fdfcf8;
+  --raised: #fffefb;
+  --chrome: #eae8e4;
+  --hover: #eae8e4;
+  --pressed: #e1dfdb;
+  --track: #edebe7;
+  --fg: #201e1a;
+  --muted: #6b6862;
+  --border: #c9c7c2;
+  --border-strong: #88857f;
+  --accent: #397b91;
+  --accent-hover: #2e7187;
+  --accent-pressed: #22677c;
+  --accent-fg: #fffdfa;
+  --accent-soft: rgba(57, 123, 145, 0.18);
+  --focus-ring: #5394ab;
+  --selection-bg: #b4e0f0;
+  --selection-fg: #201e1a;
+  --disabled-fg: #95928c;
+  --disabled-bg: #eeede9;
+  --menu-bg: #fffefb;
+  --menu-hover: #eae8e4;
+  --tooltip-bg: #302e29;
+  --tooltip-fg: #f8f7f3;
+  --thumb: #8a8781;
+  --thumb-hover: #6d6a64;
+  --knob: #fffefc;
+  --success: #428252;
+  --success-fg: #fffdfa;
+  --warning: #9c6b2c;
+  --warning-fg: #fffdfa;
+  --danger: #ac6058;
+  --danger-fg: #fffdfa;
+  --shadow: rgba(12, 11, 8, 0.20);
+  --scrim: rgba(12, 11, 8, 0.32);
+  /* Old names of modern.css. */
+  --field-bg: #fdfcf8;
+  --tip-bg: #302e29;
+  --tip-fg: #f8f7f3;
+  --ring-soft: rgba(57, 123, 145, 0.18);
+  --close-fg: #fffdfa;
+  --chrome-hover: #eae8e4;
+  --radius: 6px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  /* The spacing scale: the places where a theme of Tk puts space take
+     their size from it (ztk issue 1070). */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1814;
+    --surface: #211f1b;
+    --raised: #272521;
+    --chrome: #14120f;
+    --hover: #302e29;
+    --pressed: #373530;
+    --track: #25231e;
+    --fg: #edebe7;
+    --muted: #bebbb6;
+    --border: #43413c;
+    --border-strong: #7a7771;
+    --accent: #2f7287;
+    --accent-hover: #35788d;
+    --accent-pressed: #3c7d94;
+    --accent-fg: #fffdfa;
+    --accent-soft: rgba(47, 114, 135, 0.28);
+    --focus-ring: #90d3eb;
+    --selection-bg: #153e4b;
+    --selection-fg: #edebe7;
+    --disabled-fg: #5d5a55;
+    --disabled-bg: #23211d;
+    --menu-bg: #272521;
+    --menu-hover: #35332e;
+    --tooltip-bg: #e0ded9;
+    --tooltip-fg: #201e1a;
+    --thumb: #706d67;
+    --thumb-hover: #8d8a84;
+    --knob: #f0eeea;
+    --success: #7cbe8a;
+    --success-fg: #13110e;
+    --warning: #daa668;
+    --warning-fg: #13110e;
+    --danger: #ec9a90;
+    --danger-fg: #13110e;
+    --shadow: rgba(12, 11, 8, 0.45);
+    --scrim: rgba(12, 11, 8, 0.55);
+    /* Old names of modern.css. */
+    --field-bg: #211f1b;
+    --tip-bg: #e0ded9;
+    --tip-fg: #201e1a;
+    --ring-soft: rgba(47, 114, 135, 0.28);
+    --close-fg: #13110e;
+    --chrome-hover: #302e29;
+    --focus-offset: 0px;
+  }
+}
+
+/* More contrast: AAA text, 4.5:1 borders, 3 px ring with a 2 px gap. */
+@media (prefers-contrast: more) {
+  :root {
+    --bg: #fdfcf8;
+    --surface: #fffefd;
+    --raised: #fffefd;
+    --chrome: #fdfcf8;
+    --hover: #f0eeea;
+    --pressed: #eae8e4;
+    --track: #fdfcf8;
+    --fg: #080705;
+    --muted: #524f4a;
+    --border: #77746e;
+    --border-strong: #6f6c66;
+    --accent: #185f74;
+    --accent-hover: #07556a;
+    --accent-pressed: #004b5e;
+    --accent-fg: #fffdfa;
+    --accent-soft: rgba(24, 95, 116, 0.18);
+    --focus-ring: #004355;
+    --selection-bg: #185f74;
+    --selection-fg: #fffdfa;
+    --disabled-fg: #6f6c66;
+    --disabled-bg: #fdfcf8;
+    --menu-bg: #fffefd;
+    --menu-hover: #f0eeea;
+    --tooltip-bg: #080705;
+    --tooltip-fg: #fdfcf8;
+    --thumb: #77746e;
+    --thumb-hover: #5a5852;
+    --knob: #fffefc;
+    --success: #236436;
+    --success-fg: #fffdfa;
+    --warning: #7c4e02;
+    --warning-fg: #fffdfa;
+    --danger: #8a423b;
+    --danger-fg: #fffdfa;
+    --shadow: rgba(12, 11, 8, 0.20);
+    --scrim: rgba(12, 11, 8, 0.32);
+    /* Old names of modern.css. */
+    --field-bg: #fffefd;
+    --tip-bg: #080705;
+    --tip-fg: #fdfcf8;
+    --ring-soft: rgba(24, 95, 116, 0.18);
+    --close-fg: #fffdfa;
+    --chrome-hover: #f0eeea;
+    --focus-width: 3px;
+    --focus-offset: 2px;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0906;
+    --surface: #0c0b08;
+    --raised: #0f0d0a;
+    --chrome: #0a0906;
+    --hover: #262420;
+    --pressed: #302e29;
+    --track: #0a0906;
+    --fg: #fcfaf6;
+    --muted: #d2d0cb;
+    --border: #7d7a74;
+    --border-strong: #98958f;
+    --accent: #76b8d0;
+    --accent-hover: #6dafc6;
+    --accent-pressed: #65a7be;
+    --accent-fg: #13110e;
+    --accent-soft: rgba(118, 184, 208, 0.28);
+    --focus-ring: #9cdff7;
+    --selection-bg: #76b8d0;
+    --selection-fg: #13110e;
+    --disabled-fg: #8d8a84;
+    --disabled-bg: #0a0906;
+    --menu-bg: #0f0d0a;
+    --menu-hover: #262420;
+    --tooltip-bg: #fcfaf6;
+    --tooltip-fg: #080705;
+    --thumb: #98958f;
+    --thumb-hover: #b6b4af;
+    --knob: #080705;
+    --success: #98daa5;
+    --success-fg: #13110e;
+    --warning: #f6c183;
+    --warning-fg: #13110e;
+    --danger: #ffbab1;
+    --danger-fg: #13110e;
+    --shadow: rgba(12, 11, 8, 0.45);
+    --scrim: rgba(12, 11, 8, 0.55);
+    /* Old names of modern.css. */
+    --field-bg: #0c0b08;
+    --tip-bg: #fcfaf6;
+    --tip-fg: #080705;
+    --ring-soft: rgba(118, 184, 208, 0.28);
+    --close-fg: #13110e;
+    --chrome-hover: #262420;
+    --focus-width: 3px;
+    --focus-offset: 2px;
+  }
+}
+
+/* Reduced motion: no part moves or scales; short fades stay. See palette.md section 9. */
+@media (prefers-reduced-motion: reduce) {
+  Checkbutton.switch::indicator, Radiobutton::indicator, Scale::slider, TNotebook::indicator {
+    transition: none;
+  }
+  Dialog, Frame.dialog-scrim {
+    animation: none;
+  }
+  Scrollbar::thumb, Scrollbar:scrolling::thumb, Scrollbar:active::thumb {
+    transition: none;
+    opacity: 1;
+  }
+}
