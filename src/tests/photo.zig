@@ -348,3 +348,84 @@ test "photo: a photo with no width has no height until a put, as in wish 8.6 (#9
     }
     try t.expectEqualStrings("2 5", try h.eval("image create photo y -width 0 -height 5; y put {{red green}}; list [image width y] [image height y]"));
 }
+
+
+test "photo: copy with -from, -to, -zoom, -subsample, -shrink, and -compositingrule" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc sz {x} { return "[image width $x]x[image height $x]" }
+        \\image create photo src -width 4 -height 4; src put red -to 0 0 4 4; src put blue -to 2 0 4 4; src put {{#00ff00}} -to 0 3
+    );
+    // Each expected value is the output of wish 8.6.14, in this order.
+    const cases = [_][2][]const u8{
+        .{ "image create photo d1; d1 copy src; list [sz d1] [d1 get 0 0] [d1 get 3 0] [d1 get 0 3]", "4x4 {255 0 0} {0 0 255} {0 255 0}" },
+        .{ "image create photo d2; d2 copy src -from 2 0; list [sz d2] [d2 get 0 0]", "2x4 {0 0 255}" },
+        .{ "image create photo d3; d3 copy src -from 0 0 2 2 -to 1 1; list [sz d3] [d3 get 1 1] [d3 get 0 0]", "3x3 {255 0 0} {0 0 0}" },
+        .{ "image create photo d4; d4 copy src -zoom 2; list [sz d4] [d4 get 3 0] [d4 get 4 0]", "8x8 {255 0 0} {0 0 255}" },
+        .{ "image create photo d5; d5 copy src -subsample 2; list [sz d5] [d5 get 1 0] [d5 get 0 1]", "2x2 {0 0 255} {255 0 0}" },
+        .{ "image create photo d6; d6 copy src -subsample -1 1; list [sz d6] [d6 get 0 0] [d6 get 3 0]", "4x4 {0 0 255} {255 0 0}" },
+        .{ "image create photo d7; d7 copy src -from 0 0 1 1 -to 0 0 3 2; list [sz d7] [d7 get 2 1]", "3x2 {255 0 0}" },
+        .{ "image create photo d8 -width 10 -height 10; d8 copy src; sz d8", "10x10" },
+        .{ "image create photo d9; d9 put black -to 0 0 8 8; d9 copy src -shrink; sz d9", "4x4" },
+        .{ "image create photo da; da put black -to 0 0 8 8; da copy src -to 1 1 -shrink; sz da", "5x5" },
+        .{ "image create photo e1; e1 copy src -from 1; sz e1", "3x3" },
+        .{ "image create photo e2; e2 copy src -from 1 2 3; sz e2", "2x1" },
+        .{ "image create photo e3; e3 copy src -to 1; sz e3", "5x5" },
+        .{ "image create photo e4; e4 copy src -to 1 1 2; sz e4", "2x2" },
+        .{ "image create photo e5; e5 copy src -zoom 2 3; sz e5", "8x12" },
+        .{ "image create photo d; d copy src; d copy src -to 2 2; sz d", "6x6" },
+        .{ "image create photo t -width 2 -height 1; t put red -to 0 0 1 1; image create photo db; db put white -to 0 0 2 1; db copy t; db get 1 0", "255 255 255" },
+        .{ "d1 copy d1 -to 4 0; list [sz d1] [d1 get 7 0] [d1 get 4 0]", "8x4 {0 0 255} {255 0 0}" },
+        .{ "image create photo f1; f1 copy src -subsample 0; sz f1", "0x0" },
+        .{ "image create photo f2; f2 copy src -subsample -2 -2; list [sz f2] [f2 get 0 0] [f2 get 1 1]", "2x2 {0 0 255} {255 0 0}" },
+        .{ "image create photo f3; f3 copy src -from 3 3 1 1; list [sz f3] [f3 get 0 0]", "2x2 {255 0 0}" },
+        .{ "image create photo f4; f4 copy src -zoom 3 -subsample 2; sz f4", "6x6" },
+        .{ "image create photo f5; f5 copy src -to 4 4 0 0; sz f5", "4x4" },
+        .{ "d1 copy src -from 5 5", "" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+    // -compositingrule set puts the clear pixel of t: the alpha of dc at
+    // 1 0 is 0, and overlay keeps the white of db.
+    _ = try h.eval("image create photo dc; dc put white -to 0 0 2 1; dc copy t -compositingrule set");
+    const dc = h.app.images.find("dc").?;
+    try t.expectEqual(@as(u8, 0), dc.pixels[4 + 3]);
+    try t.expectEqual(@as(u8, 255), h.app.images.find("db").?.pixels[4 + 3]);
+}
+
+test "photo: the errors of copy" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\image create photo src -width 4 -height 4
+        \\image create photo d1
+    );
+    // Each message is the output of wish 8.6.14.
+    const cases = [_][2][]const u8{
+        .{ "d1 copy", "wrong # args: should be \"d1 copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"" },
+        .{ "d1 copy nope", "image \"nope\" doesn't exist or is not a photo image" },
+        .{ "d1 copy src -bogus 1", "unrecognized option \"-bogus\": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom" },
+        .{ "d1 copy src -from", "the \"-from\" option requires one to four integer values" },
+        .{ "d1 copy src -zoom 0", "value(s) for the -zoom option must be positive" },
+        .{ "d1 copy src -zoom x", "the \"-zoom\" option requires one or two integer values" },
+        .{ "d1 copy src -compositingrule foo", "bad compositing rule \"foo\": must be overlay or set" },
+        .{ "d1 copy src -compositingrule", "the \"-compositingrule\" option requires a value" },
+        .{ "d1 copy src -from -1 0", "value(s) for the -from option must be non-negative" },
+        .{ "d1 copy src -to -1 0", "value(s) for the -to option must be non-negative" },
+        .{ "d1 copy src -subsample", "the \"-subsample\" option requires one or two integer values" },
+        .{ "image create bitmap bm; d1 copy bm", "image \"bm\" doesn't exist or is not a photo image" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.evalError(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}

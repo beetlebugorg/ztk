@@ -648,6 +648,7 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         changed(app, p);
         return Value.empty;
     }
+    if (std.mem.eql(u8, sub, "copy")) return copyPhoto(app, it, p, argv);
     return it.fail("bad option \"{s}\": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write", .{sub});
 }
 
@@ -692,26 +693,188 @@ pub fn putBlock(app: *App, p: *Photo, b: Block, x: i32, y: i32, w: i32, h: i32, 
             const g = b.pixels[o + @as(usize, @intCast(b.offset[1]))];
             const bl = b.pixels[o + @as(usize, @intCast(b.offset[2]))];
             const a: u8 = if (has_alpha) b.pixels[o + @as(usize, @intCast(b.offset[3]))] else 255;
-            const px = @as(i64, x) + xx;
-            const py = @as(i64, y) + yy;
-            if (overlay and a < 255) {
-                if (px < 0 or py < 0 or px >= p.width or py >= p.height) continue;
-                const d = (@as(usize, @intCast(py)) * p.width + @as(usize, @intCast(px))) * 4;
-                const dst = p.pixels[d..][0..4];
-                const sa: u32 = a;
-                const da: u32 = dst[3];
-                const oa = sa + da * (255 - sa) / 255;
-                if (oa == 0) continue;
-                const src = [3]u8{ r, g, bl };
-                for (0..3) |k| {
-                    const v = (@as(u32, src[k]) * sa + @as(u32, dst[k]) * da * (255 - sa) / 255) / oa;
-                    dst[k] = @intCast(@min(v, 255));
-                }
-                dst[3] = @intCast(oa);
-            } else setPx(p, px, py, .{ .r = r, .g = g, .b = bl, .a = a });
+            putPx(p, @as(i64, x) + xx, @as(i64, y) + yy, .{ r, g, bl, a }, overlay);
         }
     }
     changed(app, p);
+}
+
+/// Puts one pixel of red, green, blue, and alpha at `x`, `y` in `p`.
+/// With `overlay`, its alpha blends it over the pixel of the photo; else
+/// it replaces that pixel. A point outside the photo is skipped.
+fn putPx(p: *Photo, x: i64, y: i64, c: [4]u8, overlay: bool) void {
+    if (x < 0 or y < 0 or x >= p.width or y >= p.height) return;
+    const d = (@as(usize, @intCast(y)) * p.width + @as(usize, @intCast(x))) * 4;
+    const dst = p.pixels[d..][0..4];
+    if (!overlay or c[3] == 255) {
+        dst.* = c;
+        return;
+    }
+    const sa: u32 = c[3];
+    const da: u32 = dst[3];
+    const oa = sa + da * (255 - sa) / 255;
+    if (oa == 0) return;
+    for (0..3) |k| {
+        const v = (@as(u32, c[k]) * sa + @as(u32, dst[k]) * da * (255 - sa) / 255) / oa;
+        dst[k] = @intCast(@min(v, 255));
+    }
+    dst[3] = @intCast(oa);
+}
+
+/// The integers after the option at `argv[k]`, at most `max`: the read
+/// stops at the first word that is not an integer. Gives the count and
+/// moves `k` to the last integer.
+fn readInts(it: *ztcl.Interp, argv: []const Value, k: *usize, out: []i64) ztcl.Error!usize {
+    var n: usize = 0;
+    while (n < out.len and k.* + 1 < argv.len) : (n += 1) {
+        const v = std.fmt.parseInt(i64, try it.str(argv[k.* + 1]), 10) catch break;
+        out[n] = v;
+        k.* += 1;
+    }
+    return n;
+}
+
+/// `dst copy src ?-from x1 y1 ?x2 y2?? ?-to x1 y1 ?x2 y2?? ?-zoom x ?y??
+/// ?-subsample x ?y?? ?-shrink? ?-compositingrule overlay|set?` of
+/// photo.n. The pixels of the region of the source go first into a
+/// buffer, one pixel for each step of the subsample, so a copy of a
+/// photo into itself reads the old pixels. A negative subsample reads
+/// the axis from its far edge. The copy is the buffer with each pixel
+/// zoomed, and a region of -to larger than the copy repeats it. The loop
+/// covers only the part of the region inside the destination.
+fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl.Error!Value {
+    const name = try it.str(argv[0]);
+    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"", .{name});
+    const src_name = try it.str(argv[2]);
+    const src = app.images.find(src_name) orelse return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
+    if (src.bitmap != null) return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
+    var from: [4]i64 = undefined;
+    var nfrom: usize = 0;
+    var to: [4]i64 = undefined;
+    var nto: usize = 0;
+    var zoom: [2]i64 = .{ 1, 1 };
+    var sub: [2]i64 = .{ 1, 1 };
+    var shrink = false;
+    var overlay = true;
+    var k: usize = 3;
+    while (k < argv.len) : (k += 1) {
+        const o = try it.str(argv[k]);
+        if (std.mem.eql(u8, o, "-from") or std.mem.eql(u8, o, "-to")) {
+            const out = if (std.mem.eql(u8, o, "-from")) &from else &to;
+            const n = try readInts(it, argv, &k, out);
+            if (n == 0) return it.fail("the \"{s}\" option requires one to four integer values", .{o});
+            for (out[0..n]) |v| if (v < 0) return it.fail("value(s) for the {s} option must be non-negative", .{o});
+            // One value is x1 x1, and three values are x1 y1 x2 x2, as in Tk.
+            if (n == 1) out[1] = out[0];
+            if (n == 3) out[3] = out[2];
+            if (std.mem.eql(u8, o, "-from")) nfrom = n else nto = n;
+        } else if (std.mem.eql(u8, o, "-zoom") or std.mem.eql(u8, o, "-subsample")) {
+            const out = if (std.mem.eql(u8, o, "-zoom")) &zoom else &sub;
+            const n = try readInts(it, argv, &k, out);
+            if (n == 0) return it.fail("the \"{s}\" option requires one or two integer values", .{o});
+            if (n == 1) out[1] = out[0];
+            if (std.mem.eql(u8, o, "-zoom") and (zoom[0] <= 0 or zoom[1] <= 0)) return it.fail("value(s) for the -zoom option must be positive", .{});
+        } else if (std.mem.eql(u8, o, "-shrink")) {
+            shrink = true;
+        } else if (std.mem.eql(u8, o, "-compositingrule")) {
+            if (k + 1 >= argv.len) return it.fail("the \"-compositingrule\" option requires a value", .{});
+            k += 1;
+            const r = try it.str(argv[k]);
+            if (std.mem.eql(u8, r, "overlay")) overlay = true else if (std.mem.eql(u8, r, "set")) overlay = false else return it.fail("bad compositing rule \"{s}\": must be overlay or set", .{r});
+        } else return it.fail("unrecognized option \"{s}\": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom", .{o});
+    }
+    // The region of the source.
+    var r: [4]i64 = .{ 0, 0, src.width, src.height };
+    if (nfrom > 0) {
+        r[0] = from[0];
+        r[1] = from[1];
+        if (nfrom > 2) {
+            r[2] = from[2];
+            r[3] = from[3];
+        }
+    }
+    if (nfrom > 2) {
+        if (r[0] > r[2]) std.mem.swap(i64, &r[0], &r[2]);
+        if (r[1] > r[3]) std.mem.swap(i64, &r[1], &r[3]);
+        if (r[2] > src.width or r[3] > src.height)
+            return it.fail("coordinates for -from option extend outside source image", .{});
+    }
+    // An empty region copies no pixel and does not grow the photo, as in wish, also
+    // for a corner of -from past the edge of the source. -shrink with
+    // -to still gives the destination its size.
+    const empty_from = r[0] >= r[2] or r[1] >= r[3];
+    if (empty_from and !(shrink and nto > 0)) return Value.empty;
+    if (empty_from) r = .{ 0, 0, 0, 0 };
+    // The buffer: one pixel for each step of the subsample.
+    const steps = [2]i64{ ceilDiv(r[2] - r[0], sub[0]), ceilDiv(r[3] - r[1], sub[1]) };
+    const bw: usize = @intCast(steps[0]);
+    const bh: usize = @intCast(steps[1]);
+    const gpa = app.gpa;
+    const buf = try gpa.alloc(u8, bw * bh * 4);
+    defer gpa.free(buf);
+    for (0..bh) |by| {
+        const sy = axisAt(r[1], r[3], sub[1], @intCast(by));
+        for (0..bw) |bx| {
+            const sx = axisAt(r[0], r[2], sub[0], @intCast(bx));
+            const o = (@as(usize, @intCast(sy)) * src.width + @as(usize, @intCast(sx))) * 4;
+            @memcpy(buf[(by * bw + bx) * 4 ..][0..4], src.pixels[o..][0..4]);
+        }
+    }
+    // The size of the copy, and the region of the destination.
+    const cw = steps[0] * zoom[0];
+    const ch = steps[1] * zoom[1];
+    var d: [4]i64 = .{ 0, 0, 0, 0 };
+    if (nto > 0) {
+        d[0] = to[0];
+        d[1] = to[1];
+    }
+    if (nto > 2) {
+        d[2] = to[2];
+        d[3] = to[3];
+        if (d[0] > d[2]) std.mem.swap(i64, &d[0], &d[2]);
+        if (d[1] > d[3]) std.mem.swap(i64, &d[1], &d[3]);
+    } else {
+        d[2] = d[0] + cw;
+        d[3] = d[1] + ch;
+    }
+    // An empty region of -to does not grow the destination, and -shrink
+    // still gives it the size x2 y2, as in wish.
+    const empty_to = empty_from or d[0] == d[2] or d[1] == d[3];
+    if (!empty_to) try growTo(app, dst, d[2], d[3]);
+    if (shrink) {
+        const w: u32 = if (dst.set_w > 0) dst.set_w else @intCast(std.math.clamp(d[2], 0, 8192));
+        const h: u32 = if (dst.set_h > 0) dst.set_h else @intCast(std.math.clamp(d[3], 0, 8192));
+        try dst.resize(pixelGpa(app), w, h);
+    }
+    if (cw > 0 and ch > 0 and !empty_to) {
+        var y = @max(d[1], 0);
+        const y_end = @min(d[3], @as(i64, dst.height));
+        while (y < y_end) : (y += 1) {
+            const by: usize = @intCast(@divFloor(@mod(y - d[1], ch), zoom[1]));
+            var x = @max(d[0], 0);
+            const x_end = @min(d[2], @as(i64, dst.width));
+            while (x < x_end) : (x += 1) {
+                const bx: usize = @intCast(@divFloor(@mod(x - d[0], cw), zoom[0]));
+                putPx(dst, x, y, buf[(by * bw + bx) * 4 ..][0..4].*, overlay);
+            }
+        }
+    }
+    changed(app, dst);
+    return Value.empty;
+}
+
+/// The count of steps of `step` pixels in `len` pixels: 0 for a step of 0.
+fn ceilDiv(len: i64, step: i64) i64 {
+    if (step == 0) return 0;
+    const s = if (step < 0) -step else step;
+    return @divFloor(len + s - 1, s);
+}
+
+/// The pixel of step `i` on an axis from `lo` to `hi`: from `lo` for a
+/// positive step, and from the far edge for a negative one.
+fn axisAt(lo: i64, hi: i64, step: i64, i: i64) i64 {
+    if (step < 0) return hi - 1 + i * step;
+    return lo + i * step;
 }
 
 /// Makes each pixel of `p` clear (`Tk_PhotoBlank`).

@@ -14,14 +14,14 @@ command image {
 
         ztk has two types of image:
 
-        - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `get`, `put`, and `read`.
+        - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `copy`, `data`, `get`, `put`, `read`, and `write`.
         - `bitmap`: a picture of two colors from the data of an XBM file. Its command has `cget` and `configure`.
 
         A photo reads the formats PNG, GIF (the first image), PPM, JPEG, WebP, and SVG. The format comes from the first bytes of the data. The web build has no decoder of its own for JPEG and WebP: it gives the bytes to the decoder of the browser, and AVIF also. The script waits while the browser decodes, so `image create` gives the image at once, as in the native build. This needs the JavaScript Promise Integration (JSPI) of the browser and a script that runs in the frames or in `evalAsync` of the page. In a synchronous `eval` of the page, or in a browser with no JSPI, the result is the error of data that no decoder reads. The images of an app bundle (`ztk bundle --target wasm`) are the exception: the page decodes them before the script starts, up to 64 MiB of pixels in all, so they load in each call and in each browser. HEIF images need the decoder of the system on macOS, iOS, Android, and Windows, or a build with `-Dheif`.
 
         A widget that shows an image draws again when the pixels change. The sizes of an image are in logical pixels.
     }
-    difference {The photo commands `copy`, `redither`, and `transparency` do not exist. The message of a bad subcommand of a photo lists them, but a call of them gives the same error.}
+    difference {The photo commands `redither` and `transparency` do not exist. The message of a bad subcommand of a photo lists them, but a call of them gives the same error.}
     difference {The PNG that `data` and `write` give has no `sBIT` or `tEXt` chunk, so its bytes differ from the PNG of Tk with the same pixels. The PPM and the GIF have the bytes of Tk 8.6.}
     difference {`image inuse` gives 0, also when a widget shows the image. Tk 8.6.16 gives 1 for an image that a widget shows.}
     difference {`image names` does not give the icons `::tk::icons::error`, `::tk::icons::information`, `::tk::icons::question`, and `::tk::icons::warning` of Tk 8.6.16.}
@@ -468,6 +468,28 @@ command image {
             list [bl get 0 0] [image width bl]
         } {{0 0 0} 2}
         noerrors {ztk does not check the count of arguments of `blank`. Tk 8.6.16 gives a wrong # args error for an extra word.}
+    }
+
+    subcommand copy {
+        synopsis {IMAGENAME copy SOURCE ?-from X1 Y1 ?X2 Y2?? ?-to X1 Y1 ?X2 Y2?? ?-zoom X ?Y?? ?-subsample X ?Y?? ?-shrink? ?-compositingrule overlay|set?}
+        summary {A command of a photo: copies a region of another photo, or of the same photo, into the photo.}
+        description {
+            Copies the region `-from` of SOURCE, the whole photo by default, to `-to`, 0 0 by default. `-from X1 Y1` alone goes to the bottom-right corner of SOURCE. One value is `X1 X1`, and three values are `X1 Y1 X2 X2`. `-subsample` copies every Nth pixel, and a negative value reads that axis from its far edge. `-zoom` repeats each pixel. A region of `-to` with X2 Y2 that is larger than the copy repeats the copy. The photo grows to hold the copy, unless the script set its `-width` or `-height`. `-shrink` gives the photo the size X2 Y2 of the region. `overlay`, the default, blends a pixel of SOURCE over the photo by its alpha, and `set` replaces the pixel, alpha included. An empty region copies no pixel.
+        }
+        returns {An empty string.}
+        see {{image put} {image create}}
+        example {
+            image create photo cs -width 2 -height 1
+            cs put {{#ff0000 #0000ff}}
+            image create photo cz
+            cz copy cs -zoom 2
+            list [image width cz] [image height cz] [cz get 1 0] [cz get 2 1]
+        } {4 2 {255 0 0} {0 0 255}}
+        error {image create photo c1; c1 copy} {wrong # args: should be "c1 copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?"} NONE
+        error {image create photo c2; c2 copy nope} {image "nope" doesn't exist or is not a photo image} NONE
+        error {image create photo c3 -width 2 -height 2; image create photo c4; c4 copy c3 -from 0 0 3 3} {coordinates for -from option extend outside source image} NONE
+        error {image create photo c5; image create photo c6; c6 copy c5 -zoom 0} {value(s) for the -zoom option must be positive} NONE
+        error {image create photo c7; image create photo c8; c8 copy c7 -bogus} {unrecognized option "-bogus": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom} NONE
     }
 
     subcommand read {
