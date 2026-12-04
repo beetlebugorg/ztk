@@ -13,6 +13,8 @@
 //! - `pop` queues the event `closed` of the top screen of the stack.
 //! - `reload` asks the script for the sections, the title and the rows of
 //!   each section, and the cell of each row, as a table view does.
+//! - `insert` and `delete` ask the rows of the section, and `insert` the
+//!   cell of each new row (ztk#915).
 //! - `select`, `swipe`, `press`, `pick`, `search`, and `move` ask the
 //!   question of the request, as a tap does.
 //!
@@ -202,6 +204,13 @@ pub const Fake = struct {
                     f.ask(args[1], &.{ "cell", sw, rw }, &reply);
                 }
             }
+            return true;
+        }
+        // insert and delete of rows (ztk#915): the count of the section,
+        // and the cell of each new row, as a table asks after the change.
+        if ((eql(u8, op, "insert") or eql(u8, op, "delete")) and args.len >= 3) {
+            _ = f.askInt(args[1], &.{ "rows", args[2] }, 0);
+            if (eql(u8, op, "insert")) for (args[3..]) |r| f.ask(args[1], &.{ "cell", args[2], r }, &reply);
             return true;
         }
         if (eql(u8, op, "select") and args.len == 4) {

@@ -100,6 +100,18 @@ oo::class create ztk::ios::ListScreen {
         ztk::ios::_view reload [my _handle]
         return
     }
+    # insertRows SECTION ROWS, deleteRows SECTION ROWS: after a change of
+    # the data, shows the new rows or removes the old ones with the
+    # animation of the system. ROWS are the indexes after an insert, and
+    # before a delete.
+    method insertRows {section rows} {
+        ztk::ios::_view insert [my _handle] $section {*}$rows
+        return
+    }
+    method deleteRows {section rows} {
+        ztk::ios::_view delete [my _handle] $section {*}$rows
+        return
+    }
     # invoke SECTION ROW: runs select as a tap on the row does (for tests).
     method invoke {section row} {
         ztk::ios::_view select [my _handle] $section $row

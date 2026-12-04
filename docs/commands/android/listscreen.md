@@ -36,6 +36,7 @@ $CELL configure ?OPTION VALUE ...?
 | `invokeSearch TEXT` | method | | Puts `TEXT` in the search field and runs `search`, as typing does. |
 | `invokeMove FROMSECTION FROMROW TOSECTION TOROW` | method | | Runs `move`, as a drop does on iOS. |
 | `reload` | method | | Asks the data source again for each row. |
+| `insertRows SECTION ROWS`, `deleteRows SECTION ROWS` | method | | Call after a change of the data. `ListView` has no animation of its rows, so a deleted row on the screen fades out before the rows close the gap, and a new row fades in. `ROWS` is a list of indexes in `SECTION`: after the change for `insertRows`, before it for `deleteRows`. |
 | `invoke SECTION ROW` | method | | Runs `select`, as a tap on the row does. |
 | `invokeAction SECTION ROW INDEX` | method | | Runs `swiped` for the action `INDEX` of `actions`, as a tap on it in the menu does. |
 | `push`, `pop`, `navigationStack` | method | | As for a [screen](screen.md). |
@@ -54,7 +55,7 @@ Android calls the methods of the data source for the rows on the screen. An erro
 
 ## Return value
 
-`new` gives the object. The methods `reload`, `invoke`, `invokeAction`, `invokeSearch`, and `invokeMove`, and `$CELL configure`, give an empty string.
+`new` gives the object. The methods `reload`, `insertRows`, `deleteRows`, `invoke`, `invokeAction`, `invokeSearch`, and `invokeMove`, and `$CELL configure`, give an empty string.
 
 ## Errors
 
@@ -62,6 +63,8 @@ Android calls the methods of the data source for the rows on the screen. An erro
 |---|---|
 | `-style of a list is set by new only` | `configure -style` after `new`. |
 | `bad style "STYLE": must be grouped, insetGrouped, or plain` | `-style` has another value. |
+| `bad row "X": must be 0 or more` | An index of `insertRows` or `deleteRows` is no integer, or is negative. |
+| `row "X" is twice in the list` | `ROWS` has an index twice. |
 | `unknown option "-X": must be -accessory, -detail, -indent, -symbol, or -text` | `$CELL configure` has another option. |
 | `bad accessory "X": must be checkmark, detail, disclosure, or none` | `-accessory` has another value. |
 | `expected integer but got "X"` | `-indent`, or an argument of `invoke` or `invokeAction`, is no integer. |
