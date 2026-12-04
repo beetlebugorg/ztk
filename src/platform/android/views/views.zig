@@ -64,6 +64,7 @@ const What = @import("../../../bundle/dexztk.zig").What;
 const lists = @import("list.zig");
 const photos = @import("photos.zig");
 const images = @import("image.zig");
+const rows = @import("rows.zig");
 const choice = @import("choice.zig");
 const tabs = @import("tabs.zig");
 const menus = @import("../menus.zig");
@@ -346,6 +347,11 @@ pub const Views = struct {
             return true;
         }
         const h32: u32 = @intCast(index(handle).? + 1);
+        if (eql(op, "insert") or eql(op, "delete")) {
+            if (args.len < 3) return error.Usage;
+            const l = e.list orelse return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            return rows.change(gpa, j, l, e.column, e.listener, eql(op, "insert"), args[2], args[3..], out);
+        }
         if (eql(op, "reload")) {
             if (args.len != 2) return error.Usage;
             const l = e.list orelse return fail(gpa, out, "\"{s}\" is not a list", .{handle});
@@ -1070,6 +1076,7 @@ pub const Views = struct {
             _ = v.setColor(j, mark_view, mk[1]);
         }
         j.call(mark_view, "setVisibility", "(I)V", &.{.{ .i = if (mark != null) 0 else 8 }});
+        rows.appearIn(j, l, p, row);
         return row;
     }
 
@@ -1892,6 +1899,7 @@ pub const Views = struct {
             j.utf8(gpa, q, out) catch return false;
             return true;
         }
+        if (e.kind == .list and eql(prop, "rows")) return rows.counts(gpa, e.list.?, out);
         if (e.kind == .list and eql(prop, "editing")) {
             out.appendSlice(gpa, if (e.editing) "1" else "0") catch return false;
             return true;
@@ -2292,6 +2300,10 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
     }
     // A tap, a long tap, and a menu of a list; a button of an alert.
     if (e.list) |l| switch (w) {
+        .run => {
+            rows.run(j, l);
+            return false;
+        },
         .item_click => {
             v.listSelect(l, n);
             return false;

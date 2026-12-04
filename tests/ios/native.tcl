@@ -144,6 +144,52 @@ checkError picker-bad {$grade configure -selected -1} {bad selected "-1": must b
 checkError picker-empty {[ztk::ios::Picker new] configure -selected 3} {bad selected "3": the list of items is empty}
 $seg destroy
 $grade destroy
+# Rows in and out of a list with the animation of the system (ztk#915).
+# The list is on the screen, so the rows animate; `_view get H rows`
+# gives the count of each section that the view shows.
+oo::class create Plants {
+    superclass ztk::ios::ListScreen
+    variable items
+    constructor {} {
+        set items {Basil Mint Sage}
+        next -title Plants
+    }
+    method rows {section} { llength $items }
+    method cell {section row cell} { $cell configure -text [lindex $items $row] }
+    method plant {row name} {
+        set items [linsert $items $row $name]
+        my insertRows 0 [list $row]
+    }
+    method unplant {rows} {
+        foreach row [lsort -integer -decreasing $rows] { set items [lreplace $items $row $row] }
+        my deleteRows 0 $rows
+    }
+    method items {} { return $items }
+}
+proc settle {ms} {
+    after $ms {set ::settled 1}
+    vwait ::settled
+}
+set plants [Plants new]
+$s push $plants
+settle 1200
+check rows-start {ztk::ios::_view get [$plants _handle] rows} 3
+$plants plant 1 Rosemary
+settle 800
+check rows-insert {ztk::ios::_view get [$plants _handle] rows} 4
+$plants unplant {0 2}
+settle 800
+check rows-delete {ztk::ios::_view get [$plants _handle] rows} 2
+check rows-items {$plants items} {Rosemary Sage}
+# An insert with no change of the data: the counts do not fit, and the
+# list loads again with no animation. UIKit would throw.
+check rows-mismatch {$plants insertRows 0 0} {}
+settle 500
+check rows-mismatch-count {ztk::ios::_view get [$plants _handle] rows} 2
+checkError rows-bad-row {$plants insertRows 0 x} {bad row "x": must be 0 or more}
+checkError rows-twice {$plants deleteRows 0 {1 1}} {row "1" is twice in the list}
+$plants pop
+settle 1200
 $field configure -accessory {}
 # The example of docs/commands/ios/textview.md.
 set docView [$s add textview -text "A note" -accessory {Indent Done} \

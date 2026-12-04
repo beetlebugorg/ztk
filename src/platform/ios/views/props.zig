@@ -243,6 +243,7 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
         out.appendSlice(gpa, search.text(@ptrCast(@alignCast(e.data.?)))) catch return false;
         return true;
     }
+    if (e.kind == .list and eql(prop, "rows")) return @import("rows.zig").counts(gpa, e.stack.?, out);
     if (e.kind == .list and eql(prop, "editing")) {
         const on = objc.call(fn (Id, Sel) callconv(.c) bool, e.stack.?, "isEditing", .{});
         out.appendSlice(gpa, if (on) "1" else "0") catch return false;

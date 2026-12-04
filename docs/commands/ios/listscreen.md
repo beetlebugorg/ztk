@@ -36,6 +36,7 @@ $CELL configure ?OPTION VALUE ...?
 | `invokeMove FROMSECTION FROMROW TOSECTION TOROW` | method | | Runs `move`, as a drop does. |
 | `closed` | method | | Runs when the screen leaves its navigation stack, before the screen is destroyed. |
 | `reload` | method | | Asks the data source again for each row on the screen. |
+| `insertRows SECTION ROWS`, `deleteRows SECTION ROWS` | method | | Call after a change of the data: the table shows the new rows, or removes the old ones, with the animation of the system. `ROWS` is a list of indexes in `SECTION`: after the change for `insertRows`, before it for `deleteRows`. When the counts of `rows` do not fit the change, the table loads again with no animation. |
 | `invoke SECTION ROW` | method | | Runs `select`, as a tap on the row does. |
 | `invokeAction SECTION ROW INDEX` | method | | Runs `swiped` for the swipe action `INDEX` of `actions`, as a tap on it does. |
 | `push`, `pop`, `navigationStack` | method | | As for a [screen](screen.md). |
@@ -50,7 +51,7 @@ UIKit calls the methods of the data source for the rows on the screen. An error 
 
 ## Return value
 
-`new` gives the object. The methods `reload`, `invoke`, `invokeAction`, `invokeSearch`, and `invokeMove`, and `$CELL configure`, give an empty string.
+`new` gives the object. The methods `reload`, `insertRows`, `deleteRows`, `invoke`, `invokeAction`, `invokeSearch`, and `invokeMove`, and `$CELL configure`, give an empty string.
 
 ## Errors
 
@@ -58,6 +59,9 @@ UIKit calls the methods of the data source for the rows on the screen. An error 
 |---|---|
 | `-style of a list is set by new only` | `configure -style` after `new`. |
 | `bad style "STYLE": must be grouped, insetGrouped, or plain` | `-style` has another value. |
+| `bad row "X": must be 0 or more` | An index of `insertRows` or `deleteRows` is no integer, or is negative. |
+| `row "X" is twice in the list` | `ROWS` has an index twice. |
+| `bad row "X": must be from 0 to N` | An index is past the rows of the section. The table loads again. |
 | `unknown option "-X": must be -accessory, -detail, -indent, -symbol, or -text` | `$CELL configure` has another option. |
 | `bad accessory "X": must be checkmark, detail, disclosure, or none` | `-accessory` has another value. |
 | `no symbol "NAME" of the system` | `-symbol` names no symbol of SF Symbols. |

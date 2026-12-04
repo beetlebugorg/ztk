@@ -62,9 +62,14 @@ pub const List = struct {
     accessory: Accessory = .none,
     /// The row of the open menu of actions.
     menu: Pos = .{ .section = -1, .row = -1 },
+    /// The inserted rows that fade in when the list draws them, and a
+    /// delete that waits for the fade of its rows (`rows.zig`).
+    appear: std.ArrayListUnmanaged(Pos) = .empty,
+    pending: bool = false,
 
     pub fn deinit(l: *List, gpa: std.mem.Allocator) void {
         l.rows.deinit(gpa);
+        l.appear.deinit(gpa);
         l.text.deinit(gpa);
         l.detail.deinit(gpa);
     }

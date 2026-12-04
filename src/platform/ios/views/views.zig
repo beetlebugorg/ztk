@@ -18,6 +18,9 @@
 //!                          with no handle, the Tk view again
 //!   send HANDLE            sends the action of a control, as a tap does
 //!   reload HANDLE          asks the script again for the rows of a list
+//!   insert HANDLE SECTION ROW ...  shows new rows of a list with the
+//!                          animation of the system (`rows.zig`)
+//!   delete HANDLE SECTION ROW ...  removes rows from of a list, the same way
 //!   cell HANDLE PROP VALUE changes the cell that the script fills
 //!   select HANDLE SECTION ROW  asks the script about a tap on a row
 //!   swipeactions HANDLE SECTION ROW  gives the number of swipe actions
@@ -65,6 +68,7 @@ const objc = @import("../../../sys/objc.zig");
 const kinds = @import("kinds.zig");
 const props = @import("props.zig");
 const choice = @import("choice.zig");
+const rows = @import("rows.zig");
 const target = @import("target.zig");
 const list = @import("list.zig");
 const nav = @import("nav.zig");
@@ -273,6 +277,22 @@ pub const Views = struct {
             if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
             send(e.stack.?, "reloadData", .{});
             return true;
+        }
+        if (eql(op, "insert") or eql(op, "delete")) {
+            if (args.len < 3) return error.Usage;
+            if (e.kind != .list) return fail(gpa, out, "\"{s}\" is not a list", .{handle});
+            const h: u32 = @intCast(index(handle).? + 1);
+            var reply: std.ArrayListUnmanaged(u8) = .empty;
+            defer reply.deinit(v.gpa);
+            const counts: rows.Counts = .{
+                .sections = if (v.ask(h, &.{"sections"}, &reply)) std.fmt.parseInt(isize, std.mem.trim(u8, reply.items, " "), 10) catch 1 else 1,
+                .rows = blk: {
+                    reply.clearRetainingCapacity();
+                    if (!v.ask(h, &.{ "rows", args[2] }, &reply)) break :blk -1;
+                    break :blk std.fmt.parseInt(isize, std.mem.trim(u8, reply.items, " "), 10) catch -1;
+                },
+            };
+            return rows.change(gpa, e.stack.?, eql(op, "insert"), args[2], args[3..], counts, out);
         }
         if (eql(op, "select")) {
             if (args.len != 4) return error.Usage;
