@@ -4,7 +4,8 @@
 # and no display. The script prints its arguments and the size of its
 # window, so the run checks that each word goes to the script and that
 # the headless backend runs it. A second app checks the limit flag of
-# threads of the bundle.
+# threads of the bundle. A bundle into a folder that does not exist
+# makes the folder (ztk#1024).
 # Use: tests/bundle-headless.sh [ztk]
 set -eu
 ztk="${1:-zig-out/bin/ztk}"
@@ -52,6 +53,19 @@ case "$("$ztk" bundle --help 2>&1)" in *--desktop*)
         echo "bundle-headless: notes.desktop is missing or wrong" >&2
         exit 1
     }
+    ;;
+esac
+# -o in a folder that does not exist: ztk makes it. A folder that is a
+# file gives an error that names it.
+"$ztk" bundle -o "$dir/new/sub/app" "$dir/app.tcl" 2>/dev/null
+[ -x "$dir/new/sub/app" ] || { echo "bundle-headless: no program in the new folder new/sub" >&2; exit 1; }
+if msg="$("$ztk" bundle -o "$dir/app.tcl/app" "$dir/app.tcl" 2>&1)"; then
+    echo "bundle-headless: -o under a file did not fail" >&2
+    exit 1
+fi
+case "$msg" in *"cannot make the folder $dir/app.tcl of $dir/app.tcl/app"*) ;; *)
+    printf 'bundle-headless: -o under a file: got:\n%s\n' "$msg" >&2
+    exit 1
     ;;
 esac
 echo "bundle-headless: ok"

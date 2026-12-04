@@ -1273,6 +1273,7 @@ fn singleFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const 
             return 1;
         };
     } else unsigned;
+    if (!try makeParent(io, err, out_path)) return 1;
     try cwd.writeFile(io, .{ .sub_path = out_path, .data = bin, .flags = .{ .permissions = exe_permissions } });
     try err.print("{s}: {d} bytes ({s} runtime: {d} bytes)\n", .{ out_path, bin.len, target, runtime.len });
     return 0;
@@ -1544,6 +1545,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
             return 1;
         };
     };
+    if (!try makeParent(io, err, o.out_path)) return 1;
     try cwd.writeFile(io, .{ .sub_path = o.out_path, .data = bytes });
     return 0;
 }
@@ -1704,6 +1706,18 @@ test {
     _ = machosign;
 }
 
+/// Makes the folder of the output file `path` and its parents, as the
+/// folder of an app bundle is made (ztk#1024). False, after an error
+/// that names the folder, when it cannot be made.
+fn makeParent(io: Io, err: *Io.Writer, path: []const u8) !bool {
+    const dir = std.fs.path.dirname(path) orelse return true;
+    Io.Dir.cwd().createDirPath(io, dir) catch |e| {
+        try err.print("ztk bundle: cannot make the folder {s} of {s}: {s}\n", .{ dir, path, @errorName(e) });
+        return false;
+    };
+    return true;
+}
+
 /// `ztk bundle --target wasm -o app.wasm main.tcl [files]`: a copy of the
 /// ztk web build (`ztk.wasm`) with the app in its bundle slot. The
 /// payload of the slot (the form of `ztcl.wasmbundle`) has one file, the
@@ -1738,6 +1752,7 @@ fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u
         } });
         return 1;
     };
+    if (!try makeParent(io, err, out_path)) return 1;
     try Io.Dir.cwd().writeFile(io, .{ .sub_path = out_path, .data = module });
     // The module has no font of its own (ztk#845): web/ztk.js fetches the
     // files of the folder fonts/ next to it. A runner of an older build
