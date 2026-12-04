@@ -28,7 +28,7 @@ want="Hangar/Hangar.wasm Hangar/README.txt Hangar/fonts/Inter-Bold.ttf Hangar/fo
 grep -q '<title>Hangar</title>' "$work/out/Hangar/index.html"
 grep -q 'wasm: "Hangar.wasm",' "$work/out/Hangar/main.js"
 cmp -s "$root/zig-out/web/ztk.js" "$work/out/Hangar/ztk.js"
-node "$root/tests/web-bundle.mjs" --app "$work/out/Hangar/Hangar.wasm" "web-zip: rows 3"
+node "$root/tests/web-bundle.mjs" --app "$work/out/Hangar/Hangar.wasm" "web-zip: rows 3, note bay 4 closed|bay 5 open"
 # Findings: no zip, and exit code 1. With --force: the zip.
 if (cd "$root/tests/webcheck" && "$ztk" bundle --target web --runner "$wasm" -o "$work/bad/Bad.zip" main.tcl lib) >"$work/log" 2>&1; then
     echo "web-zip: the app with findings gave exit code 0" >&2

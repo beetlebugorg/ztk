@@ -1,0 +1,2 @@
+bay 4 closed
+bay 5 open

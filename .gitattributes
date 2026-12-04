@@ -16,3 +16,7 @@
 *.zip binary
 *.gz binary
 *.pdf binary
+
+# A note with a CR LF on purpose: tests/web-zip.sh checks that a read
+# of the web build gives LF.
+tests/webzip/lib/note.txt -text

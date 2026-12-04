@@ -10,6 +10,15 @@
 //! `image create photo -file`. `register` also sets `argv`, `argc`, and
 //! `argv0`, as wish does, with no arguments.
 //!
+//! `open`, `read`, `gets`, `eof`, and `close` read the files of the app
+//! (ztk#1047), with no capability: an app reads only its own files, as
+//! `source` does. `open` gives a copy of the file as the text of the
+//! channel: in mode `r`, with each CR LF as LF, and in mode `rb`, with
+//! one character for each byte. A mode that writes, and a pipe, give an
+//! error. The channels are in a table of this module, outside the heap
+//! of the interpreter, so their number and their bytes have a limit
+//! (`max_chans`, `max_bytes`).
+//!
 //! `src/web.zig` registers them in the browser. The check of
 //! `ztk bundle --target web` (ztk#1025) registers them in a headless run
 //! of the app by the `ztk` program, so that the run finds what the page
@@ -36,6 +45,10 @@ pub fn register(it: *ztcl.Interp, main: []const u8, mode: Mode) !void {
     // `image create photo -file` reads the file with this helper, which
     // uses `open` in a build with channels.
     if (all or it.findCommand("open") == null) try it.register("ztk::priv::readbinary", cmdReadBinary);
+    const chan_cmds = [_]struct { []const u8, ztcl.interp.NativeFn }{
+        .{ "open", cmdOpen }, .{ "read", cmdRead }, .{ "gets", cmdGets }, .{ "eof", cmdEof }, .{ "close", cmdClose },
+    };
+    for (chan_cmds) |c| if (all or it.findCommand(c[0]) == null) try it.register(c[0], c[1]);
     // A page has no arguments to give the app (#923).
     try it.setVar("argv", .{ .str = "" });
     try it.setVar("argc", .{ .int = 0 });
@@ -131,4 +144,166 @@ fn cmdFile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl
         return .{ .int = 1 };
     }
     return i.fail("bad option \"{s}\": in an app of the web, file has dirname, exists, extension, isfile, join, rootname, split, and tail", .{sub});
+}
+
+// ---- the channels of the files of the app (ztk#1047) ----
+
+const Chan = struct { text: []u8, pos: usize = 0, eof: bool = false };
+
+/// The most channels open at one time, and the most bytes in them.
+pub const max_chans = 64;
+pub const max_bytes = 64 << 20;
+
+var chans: [max_chans]?Chan = @splat(null);
+var chan_bytes: usize = 0;
+
+const chan_gpa = if (@import("builtin").cpu.arch.isWasm()) std.heap.wasm_allocator else std.heap.page_allocator;
+const chan_prefix = "file";
+const first_chan = 3;
+
+/// True for the mode of `open` that reads: `r`, `rb`, or a list of
+/// `RDONLY` and `BINARY` with `RDONLY`. `binary` gets the flag `b`.
+fn readMode(mode: []const u8, binary: *bool) bool {
+    if (std.mem.eql(u8, mode, "r") or std.mem.eql(u8, mode, "rb")) {
+        binary.* = mode.len == 2;
+        return true;
+    }
+    var rdonly = false;
+    var words = std.mem.tokenizeAny(u8, mode, " \t");
+    while (words.next()) |w| {
+        if (std.mem.eql(u8, w, "RDONLY")) rdonly = true else if (std.mem.eql(u8, w, "BINARY")) binary.* = true else return false;
+    }
+    return rdonly;
+}
+
+/// `open NAME ?MODE? ?PERMISSIONS?` for the app of a bundle.
+fn cmdOpen(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2 or argv.len > 4) return i.wrongArgs("open fileName ?access? ?permissions?");
+    const name = try i.str(argv[1]);
+    if (name.len > 0 and name[0] == '|')
+        return i.failCode("POSIX ENOSYS {function not implemented}", "couldn't open \"{s}\": a web app runs no process", .{name});
+    var binary = false;
+    if (argv.len > 2 and !readMode(try i.str(argv[2]), &binary))
+        return i.failCode("POSIX EROFS {read-only file system}", "couldn't open \"{s}\": a web app reads the files of the app only, with the mode r or rb", .{name});
+    const path = if (ztcl.vfs.isOurs(name)) name else try std.mem.concat(i.alloc(), u8, &.{ app_dir, name });
+    const found = ztcl.vfs.find(i, path) catch |e| if (e == error.TclError) null else return e;
+    const hit = found orelse
+        return i.failCode("POSIX ENOENT {no such file or directory}", "couldn't open \"{s}\": no such file or directory", .{name});
+    const bytes = try ztcl.vfs.read(i, hit, "open", path);
+    const slot = for (&chans, 0..) |*c, k| {
+        if (c.* == null) break k;
+    } else return i.failCode("POSIX EMFILE {too many open files}", "couldn't open \"{s}\": too many open files", .{name});
+    // The text of the channel: one character for each byte in mode rb,
+    // and LF for each CR LF in mode r.
+    var size: usize = 0;
+    if (binary) {
+        for (bytes) |b| size += std.unicode.utf8CodepointSequenceLength(b) catch unreachable;
+    } else size = bytes.len - std.mem.count(u8, bytes, "\r\n");
+    if (chan_bytes + size > max_bytes)
+        return i.failCode("POSIX ENOMEM {not enough memory}", "couldn't open \"{s}\": the open files of the app have more than {d} bytes", .{ name, max_bytes });
+    const text = chan_gpa.alloc(u8, size) catch return i.fail("couldn't open \"{s}\": out of memory", .{name});
+    var n: usize = 0;
+    if (binary) {
+        for (bytes) |b| n += std.unicode.utf8Encode(b, text[n..]) catch unreachable;
+    } else {
+        var k: usize = 0;
+        while (k < bytes.len) : (k += 1) {
+            if (bytes[k] == '\r' and k + 1 < bytes.len and bytes[k + 1] == '\n') continue;
+            text[n] = bytes[k];
+            n += 1;
+        }
+    }
+    chans[slot] = .{ .text = text };
+    chan_bytes += size;
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), chan_prefix ++ "{d}", .{slot + first_chan}) };
+}
+
+fn chanOf(i: *ztcl.Interp, v: ztcl.Value) ztcl.Error!*Chan {
+    const name = try i.str(v);
+    if (std.mem.startsWith(u8, name, chan_prefix)) {
+        if (std.fmt.parseInt(usize, name[chan_prefix.len..], 10)) |k| {
+            if (k >= first_chan and k - first_chan < max_chans) if (chans[k - first_chan]) |*c| return c;
+        } else |_| {}
+    }
+    if (std.mem.eql(u8, name, "stdin"))
+        return i.fail("can not find channel named \"stdin\": a web app has no input", .{});
+    return i.fail("can not find channel named \"{s}\"", .{name});
+}
+
+/// The end of `count` characters from `pos` of `text`, as far as its end.
+fn charsEnd(text: []const u8, pos: usize, count: usize) usize {
+    var k = pos;
+    var left = count;
+    while (left > 0 and k < text.len) : (left -= 1)
+        k += std.unicode.utf8ByteSequenceLength(text[k]) catch 1;
+    return @min(k, text.len);
+}
+
+/// `read ?-nonewline? CHANNEL`, `read CHANNEL NUMCHARS`.
+fn cmdRead(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const usage = "read channelId ?numChars?\" or \"read ?-nonewline? channelId";
+    if (argv.len < 2 or argv.len > 3) return i.wrongArgs(usage);
+    const nonewline = argv.len == 3 and std.mem.eql(u8, try i.str(argv[1]), "-nonewline");
+    const c = try chanOf(i, argv[if (nonewline) 2 else 1]);
+    var end = c.text.len;
+    if (argv.len == 3 and !nonewline) {
+        const count = std.fmt.parseInt(usize, try i.str(argv[2]), 10) catch
+            return i.fail("expected non-negative integer but got \"{s}\"", .{try i.str(argv[2])});
+        end = charsEnd(c.text, c.pos, count);
+    }
+    var got = c.text[c.pos..end];
+    c.pos = end;
+    if (c.pos == c.text.len) c.eof = true;
+    if (nonewline and got.len > 0 and got[got.len - 1] == '\n') got = got[0 .. got.len - 1];
+    return .{ .str = try i.alloc().dupe(u8, got) };
+}
+
+/// `gets CHANNEL ?VARNAME?`.
+fn cmdGets(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2 or argv.len > 3) return i.wrongArgs("gets channelId ?varName?");
+    const c = try chanOf(i, argv[1]);
+    var line: []const u8 = "";
+    var none = false;
+    if (c.pos == c.text.len) {
+        c.eof = true;
+        none = true;
+    } else if (std.mem.indexOfScalarPos(u8, c.text, c.pos, '\n')) |nl| {
+        line = c.text[c.pos..nl];
+        c.pos = nl + 1;
+    } else {
+        line = c.text[c.pos..];
+        c.pos = c.text.len;
+        c.eof = true;
+    }
+    const value: ztcl.Value = .{ .str = try i.alloc().dupe(u8, line) };
+    if (argv.len == 2) return value;
+    try i.setVar(try i.str(argv[2]), value);
+    if (none) return .{ .int = -1 };
+    return .{ .int = @intCast(std.unicode.utf8CountCodepoints(line) catch line.len) };
+}
+
+/// `eof CHANNEL`.
+fn cmdEof(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return i.wrongArgs("eof channelId");
+    return .{ .int = @intFromBool((try chanOf(i, argv[1])).eof) };
+}
+
+/// `close CHANNEL ?DIRECTION?`.
+fn cmdClose(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2 or argv.len > 3) return i.wrongArgs("close channelId ?direction?");
+    const c = try chanOf(i, argv[1]);
+    chan_bytes -= c.text.len;
+    chan_gpa.free(c.text);
+    const k = (@intFromPtr(c) - @intFromPtr(&chans[0])) / @sizeOf(?Chan);
+    chans[k] = null;
+    return .{ .str = "" };
+}
+
+test "webapp: the modes of open that read" {
+    var b = false;
+    try std.testing.expect(readMode("r", &b) and !b);
+    try std.testing.expect(readMode("rb", &b) and b);
+    b = false;
+    try std.testing.expect(readMode("RDONLY BINARY", &b) and b);
+    for ([_][]const u8{ "w", "a", "r+", "RDWR", "WRONLY CREAT", "BINARY", "" }) |m| try std.testing.expect(!readMode(m, &b));
 }
