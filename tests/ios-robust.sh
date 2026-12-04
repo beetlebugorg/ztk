@@ -33,13 +33,15 @@ log=zig-out/ios-sim/robust.txt
 xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.robust >"$log" 2>&1 &
 pid=$!
 
-# wait_for TEXT SECONDS: waits for a line of the app.
+# wait_for TEXT SECONDS ?HINT?: waits for a line of the app. HINT goes
+# to the error output when the line does not come.
 wait_for() {
     n=0
     until grep -q "$1" "$log" 2>/dev/null; do
         n=$((n + 1))
         if [ "$n" -gt "$2" ]; then
             echo "ios-robust.sh: no line \"$1\"; the output:" >&2
+            [ -z "${3:-}" ] || echo "ios-robust.sh: $3" >&2
             cat "$log" >&2
             kill "$pid" 2>/dev/null || true
             exit 1
@@ -92,7 +94,10 @@ xcrun simctl ui "$udid" content_size large
 xcrun simctl launch "$udid" com.apple.Preferences >/dev/null
 wait_for "ztk-ios: background" 10
 xcrun simctl launch "$udid" org.ztk.robust >/dev/null
-wait_for "ztk-ios: foreground" 10
+# A system alert that another app left on the simulator, such as "Open
+# in ...?", covers the app, so its scene does not become active and it
+# gets no foreground (ztk#993). A restart of the simulator removes it.
+wait_for "ztk-ios: foreground" 10 "a system alert on the simulator can keep the app inactive: restart the simulator (xcrun simctl shutdown $udid)"
 
 # A memory warning: libdispatch of the simulator watches this file.
 warn=$(xcrun simctl getenv "$udid" SIMULATOR_MEMORY_WARNINGS)
