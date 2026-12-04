@@ -84,14 +84,28 @@ test "titlebar: a press on each part sends its request" {
     try start(&h);
     defer h.deinit();
     const l = titlebar.Layout.of(400, barH(&h), true, true);
-    // A press on the title starts a move, and the widgets do not see it.
+    // A drag on the title starts a move past 8 pixels, and the widgets do
+    // not see it. A press and a release do not move.
     _ = try h.eval("set got {}; bind . <ButtonPress> {lappend got %W}");
+    const n0 = h.head.actions.items.len;
     h.head.pointerMove(h.win, 200, 15);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerMove(h.win, 205, 15);
+    try h.update();
+    try t.expectEqual(n0, h.head.actions.items.len);
+    h.head.pointerMove(h.win, 209, 15);
+    try h.update();
+    try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
+    h.head.pointerButton(h.win, 1, false);
+    h.head.pointerMove(h.win, 200, 15);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set got"));
+    h.head.advance(1000);
+    const n1 = h.head.actions.items.len;
     h.head.pointerButton(h.win, 1, true);
     h.head.pointerButton(h.win, 1, false);
     try h.update();
-    try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
-    try t.expectEqualStrings("", try h.eval("set got"));
+    try t.expectEqual(n1, h.head.actions.items.len);
     // A second press in a short time toggles the maximized state.
     h.head.advance(100);
     h.head.pointerButton(h.win, 1, true);
@@ -273,4 +287,123 @@ test "titlebar: the margin has the shadow and the outer resize area" {
     h.head.pointerButton(h.win, 1, false);
     try h.update();
     try t.expectEqual(plat.WindowAction{ .resize = .{ .left = true } }, lastAction(&h).?);
+}
+
+test "titlebar: the preferences of the desktop set the buttons and the clicks" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const portal = @import("../platform/portal.zig");
+    const bh = barH(&h);
+    // button-layout 'close:': the close button at the left end, no other.
+    var p: plat.TitlebarPrefs = .{};
+    const lay = portal.parseButtonLayout("close:");
+    p.left = lay.left;
+    p.right = lay.right;
+    p.middle_click = .minimize;
+    p.right_click = .none;
+    p.double_click = .menu;
+    h.head.titlebar_prefs = p;
+    _ = try h.eval("update");
+    const l = titlebar.Layout.ofPrefs(400, bh, p, true, true);
+    const close = l.buttons[@backingInt(titlebar.Button.close)].?;
+    try t.expect(close.x < 20);
+    try t.expect(l.buttons[@backingInt(titlebar.Button.minimize)] == null);
+    _ = try h.eval("set closed 0; wm protocol . WM_DELETE_WINDOW {set closed 1}");
+    h.head.click(h.win, @floatFromInt(close.x + 4), @floatFromInt(close.y + 4));
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("set closed"));
+    // The middle click minimizes, the right click does nothing, and the
+    // double click shows the window menu.
+    h.head.advance(1000);
+    h.head.pointerMove(h.win, 200, 15);
+    h.head.pointerButton(h.win, 2, true);
+    h.head.pointerButton(h.win, 2, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction.minimize, lastAction(&h).?);
+    const n = h.head.actions.items.len;
+    h.head.pointerButton(h.win, 3, true);
+    h.head.pointerButton(h.win, 3, false);
+    try h.update();
+    try t.expectEqual(n, h.head.actions.items.len);
+    h.head.advance(1000);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    h.head.advance(100);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction{ .menu = .{ .x = 200, .y = 15 } }, lastAction(&h).?);
+    // The time of a double click comes from the desktop.
+    p.double_ms = 50;
+    h.head.titlebar_prefs = p;
+    _ = try h.eval("update");
+    const n2 = h.head.actions.items.len;
+    h.head.advance(1000);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    h.head.advance(100);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(n2, h.head.actions.items.len);
+}
+
+test "titlebar: the button layouts of GNOME" {
+    const portal = @import("../platform/portal.zig");
+    const B = titlebar.Button;
+    var p: plat.TitlebarPrefs = .{};
+    const a = portal.parseButtonLayout("appmenu:minimize,maximize,close");
+    p.left = a.left;
+    p.right = a.right;
+    // The same boxes as the bar with no preference.
+    const def = titlebar.Layout.of(400, 36, true, true);
+    const l = titlebar.Layout.ofPrefs(400, 36, p, true, true);
+    try t.expectEqual(def, l);
+    // The left end: the buttons go from the left in their order, and the
+    // title keeps the same room on each side.
+    const b = portal.parseButtonLayout("close,minimize:");
+    p.left = b.left;
+    p.right = b.right;
+    const m = titlebar.Layout.ofPrefs(400, 36, p, true, true);
+    const c = m.buttons[@backingInt(B.close)].?;
+    const mi = m.buttons[@backingInt(B.minimize)].?;
+    try t.expect(c.x < mi.x);
+    try t.expect(m.buttons[@backingInt(B.maximize)] == null);
+    try t.expectEqual(@as(i32, 400) - m.title.x, m.title.x + m.title.w);
+    try t.expect(m.title.x > mi.x + mi.w);
+    // A spacer is a gap; a hidden minimize takes no place.
+    const s = portal.parseButtonLayout(":minimize,spacer,close");
+    p.left = s.left;
+    p.right = s.right;
+    const sp = titlebar.Layout.ofPrefs(400, 36, p, true, false);
+    try t.expect(sp.buttons[@backingInt(B.minimize)] == null);
+    const close = sp.buttons[@backingInt(B.close)].?;
+    try t.expect(close.x + close.w > 380);
+    // The spacer keeps its room: the title starts after it.
+    try t.expect(sp.title.x > titlebar.Layout.of(400, 36, false, false).title.x);
+    // No button at all: the title has the whole bar but the gap.
+    const e = portal.parseButtonLayout("");
+    p.left = e.left;
+    p.right = e.right;
+    const none = titlebar.Layout.ofPrefs(400, 36, p, true, true);
+    for (none.buttons) |x| try t.expect(x == null);
+    try t.expect(none.title.w >= 380);
+}
+
+test "titlebar: a long title ends with an ellipsis" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm title . "A title of a window that is much too long for the bar of a window that is 400 pixels wide, so it ends"
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    _ = img;
+    // The bar draws the start of the title and the ellipsis inside the box of the title.
+    try t.expect(titlebar.elidedForTest(h.app.root.?).len > 3);
+    try t.expect(std.mem.endsWith(u8, titlebar.elidedForTest(h.app.root.?), "\u{2026}"));
+    _ = try h.eval("wm title . Short; update");
+    try t.expectEqualStrings("Short", titlebar.elidedForTest(h.app.root.?));
 }

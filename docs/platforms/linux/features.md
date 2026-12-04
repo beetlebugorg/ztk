@@ -55,9 +55,10 @@ KDE Plasma, sway, Hyprland, and most other Wayland compositors draw the frame of
 
 <!-- figure: linux-csd | The widget gallery on weston with the title bar of ztk: the title in the middle, and the buttons minimize, maximize, and close on the right | The widget gallery on weston, with the title bar that ztk draws. -->
 
-- The bar shows the text of `wm title` in the middle.
+- The bar shows the text of `wm title` in the middle. A title that does not fit ends with an ellipsis.
 - Drag the bar to move the window. Double-click the bar to maximize the window, and again to give it its size back.
 - The buttons on the right minimize, maximize, and close the window. When the window is maximized, the middle button gives the window its size back.
+- On GNOME, the bar follows the settings of the desktop through the settings portal: the place and the order of the buttons (`button-layout`, for example `close:` puts the close button alone at the left), the font of the title, the actions of a double click, a middle click, and a right click on the bar, and the time of a double click. A change applies at once. ztk draws no app menu and no icon in the bar, so `appmenu` and `icon` take no place.
 - The close button runs the script of `wm protocol . WM_DELETE_WINDOW`, as the close of the desktop does. With no script, it closes the app.
 - Click the bar with mouse button 3 to open the window menu of the compositor. weston has no window menu, so the click does nothing there.
 - Drag an edge or a corner of the window to change its size. The resize area is the shadow around the window, 24 pixels on each side, and a band of 4 pixels inside the edge. Over it, the pointer shows the arrows of a resize. A maximized window has no shadow, and a tiled window has none on the edges that it shares.

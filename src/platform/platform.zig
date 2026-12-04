@@ -499,6 +499,44 @@ pub const Tabbing = enum { automatic, preferred, disallowed };
 /// The orientations of the screen that a phone can keep.
 pub const Orientation = enum { any, landscape, portrait };
 
+/// The preferences of the desktop for the title bar that the core draws
+/// (`titlebar.zig`). The defaults are the bar of ztk with no preference:
+/// minimize, maximize, and close on the right, a double click that
+/// toggles the maximized state, and the window menu on button 3.
+pub const TitlebarPrefs = struct {
+    /// The buttons at the left and at the right end of the bar, in order
+    /// from the left.
+    left: Side = .{},
+    right: Side = .{ .items = .{ .minimize, .maximize, .close, .spacer, .spacer, .spacer }, .n = 3 },
+    double_click: Action = .toggle_maximize,
+    middle_click: Action = .none,
+    right_click: Action = .menu,
+    /// The time of a double click, in milliseconds.
+    double_ms: u32 = 400,
+    /// The font of the title: a family, a size in points (0: the font of
+    /// the style), a weight, and the italic flag.
+    font_family: [64]u8 = @splat(0),
+    font_family_len: u8 = 0,
+    font_points: f32 = 0,
+    font_weight: u16 = 400,
+    font_italic: bool = false,
+
+    pub const Item = enum { minimize, maximize, close, spacer };
+    pub const Side = struct {
+        items: [6]Item = .{ .spacer, .spacer, .spacer, .spacer, .spacer, .spacer },
+        n: u8 = 0,
+
+        pub fn slice(s: *const Side) []const Item {
+            return s.items[0..s.n];
+        }
+    };
+    pub const Action = enum { none, toggle_maximize, minimize, menu };
+
+    pub fn family(p: *const TitlebarPrefs) []const u8 {
+        return p.font_family[0..p.font_family_len];
+    }
+};
+
 /// The appearance of the system.
 pub const Appearance = struct {
     dark: bool,
@@ -726,6 +764,10 @@ pub const Platform = struct {
         /// The frame that the core draws for a window. Null: the system
         /// draws the frame of each window.
         decorations: ?*const fn (ptr: *anyopaque, w: *Window) Decorations = null,
+        /// The preferences of the desktop for the drawn title bar. The
+        /// backend gives an `appearance` event when they change. Null:
+        /// the defaults.
+        titlebarPrefs: ?*const fn (ptr: *anyopaque) TitlebarPrefs = null,
         /// Sends a request of the drawn title bar to the compositor.
         windowAction: ?*const fn (ptr: *anyopaque, w: *Window, a: WindowAction) void = null,
         reducedMotion: ?*const fn (ptr: *anyopaque) bool = null,
@@ -1017,6 +1059,10 @@ pub const Platform = struct {
     pub fn decorations(p: Platform, w: *Window) Decorations {
         const f = p.vtable.decorations orelse return .{};
         return f(p.ptr, w);
+    }
+    pub fn titlebarPrefs(p: Platform) TitlebarPrefs {
+        const f = p.vtable.titlebarPrefs orelse return .{};
+        return f(p.ptr);
     }
     pub fn windowAction(p: Platform, w: *Window, a: WindowAction) void {
         if (p.vtable.windowAction) |f| f(p.ptr, w, a);

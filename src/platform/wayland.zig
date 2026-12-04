@@ -291,6 +291,11 @@ pub const Wayland = struct {
     /// then from its `SettingChanged` signals. Null: the portal has none.
     look: ?portal.Look = null,
     look_read: bool = false,
+    /// The preferences of the drawn title bar from the portal, read once,
+    /// and then from its `SettingChanged` signals.
+    prefs: plat.TitlebarPrefs = .{},
+    prefs_read: bool = false,
+    settings_watched: bool = false,
     /// The state of `ztk::taskbar`, and a request for attention that
     /// waits for the focus of the window.
     taskbar: plat.Taskbar = .{},
@@ -523,6 +528,7 @@ pub const Wayland = struct {
         .windowAction = vWindowAction,
         .reducedMotion = vReducedMotion,
         .appearance = vAppearance,
+        .titlebarPrefs = vTitlebarPrefs,
         .dropTypes = vDropTypes,
         .dragStart = vDragStart,
         .trayCreate = vTrayCreate,
@@ -608,7 +614,7 @@ pub const Wayland = struct {
             .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
         };
         // The session bus, when the backend reads its SettingChanged signals.
-        if ((w.motion_read or w.look_read or w.a11y_watch or w.tray != null) and !w.bus_wait) if (w.bus) |b| {
+        if ((w.motion_read or w.look_read or w.prefs_read or w.a11y_watch or w.tray != null) and !w.bus_wait) if (w.bus) |b| {
             pfd[2].fd = b.fd;
         };
         // The connection of the global shortcuts. A call of the shortcuts
@@ -2300,6 +2306,9 @@ pub const Wayland = struct {
                 w.look = look;
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
             }
+            if (portal.titlebarChange(m.body, &w.prefs)) {
+                if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
+            }
         }
     }
 
@@ -2459,11 +2468,31 @@ pub const Wayland = struct {
             w.look_read = true;
             if (w.sessionBus()) |bus| {
                 w.look = portal.appearance(w.gpa, bus);
-                bus.addMatch(portal.setting_rule) catch {};
+                w.watchSettings(bus);
             }
         }
         const l = w.look orelse return .{ .dark = false };
         return .{ .dark = l.dark, .accent = l.accent };
+    }
+
+    fn watchSettings(w: *Wayland, bus: *dbus.Conn) void {
+        if (w.settings_watched) return;
+        w.settings_watched = true;
+        bus.addMatch(portal.setting_rule) catch {};
+    }
+
+    /// The preferences of the drawn title bar from the portal. With no
+    /// portal, the defaults. Only a window with the drawn bar reads them.
+    fn vTitlebarPrefs(ptr: *anyopaque) plat.TitlebarPrefs {
+        const w = self(ptr);
+        if (!w.prefs_read) {
+            w.prefs_read = true;
+            if (w.sessionBus()) |bus| {
+                w.prefs = portal.titlebarPrefs(w.gpa, bus);
+                w.watchSettings(bus);
+            }
+        }
+        return w.prefs;
     }
 
     // ---- Global shortcuts ----

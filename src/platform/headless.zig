@@ -105,6 +105,8 @@ pub const Headless = struct {
     /// The frame that the core draws for each window (`decorations`), and
     /// the requests of that frame (`windowAction`), for the tests.
     decor: plat.Decorations = .{},
+    /// The preferences of the drawn title bar (`titlebarPrefs`).
+    titlebar_prefs: plat.TitlebarPrefs = .{},
     actions: std.ArrayListUnmanaged(plat.WindowAction) = .empty,
     /// The last dark mode of a window from `setWindowDark`, or null.
     window_dark: ?bool = null,
@@ -295,6 +297,7 @@ pub const Headless = struct {
         .setOrientation = vSetOrientation,
         .setWindowDark = vSetWindowDark,
         .decorations = vDecorations,
+        .titlebarPrefs = vTitlebarPrefs,
         .windowAction = vWindowAction,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
@@ -685,6 +688,10 @@ pub const Headless = struct {
         w.size = size;
         h.push(.{ .resize = .{ .window = w, .size = size } });
         h.push(.{ .scale = .{ .window = w, .scale = f } });
+    }
+
+    fn vTitlebarPrefs(ptr: *anyopaque) plat.TitlebarPrefs {
+        return self(ptr).titlebar_prefs;
     }
 
     fn vDecorations(ptr: *anyopaque, _: *Window) plat.Decorations {

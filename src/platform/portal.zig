@@ -12,6 +12,14 @@
 //! less-motion keys of GNOME and KDE, and the keys `color-scheme` and
 //! `accent-color` of `org.freedesktop.appearance`, become values of the
 //! backend. A `SettingChanged` signal gives the new value of one key.
+//!
+//! The title bar that the core draws follows the keys of GNOME for the
+//! window manager (`wm_ns`): the order of the buttons (`button-layout`,
+//! the names of the left end, a colon, and the names of the right end),
+//! the font of the title, and the action of a double click, a middle
+//! click, and a right click on the bar; and the time of a double click of
+//! the mouse. These are the keys that libdecor 0.2.5 reads
+//! (docs/references/libdecor.md).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -341,7 +349,235 @@ pub fn appearanceChange(body: []const u8) ?LookChange {
     return null;
 }
 
+/// The namespaces of the keys of the title bar.
+pub const wm_ns = "org.gnome.desktop.wm.preferences";
+pub const mouse_ns = "org.gnome.desktop.peripherals.mouse";
+
+/// The buttons of a `button-layout` value such as `appmenu:minimize,close`.
+/// The part before the colon is the left end, the part after it the right
+/// end. ztk draws no app menu and no icon, so `appmenu` and `icon` take no
+/// place; `spacer` is a gap of the side of a button. An unknown name is
+/// skipped, and each end has at most 6 items. A value with no colon is
+/// all at the left.
+pub fn parseButtonLayout(text: []const u8) struct { left: plat.TitlebarPrefs.Side, right: plat.TitlebarPrefs.Side } {
+    var sides: [2]plat.TitlebarPrefs.Side = .{ .{}, .{} };
+    const colon = std.mem.indexOfScalar(u8, text, ':');
+    const parts = [2][]const u8{ if (colon) |c| text[0..c] else text, if (colon) |c| text[c + 1 ..] else "" };
+    for (parts, 0..) |part, i| {
+        var it = std.mem.tokenizeScalar(u8, part, ',');
+        while (it.next()) |raw| {
+            const name = std.mem.trim(u8, raw, " ");
+            const item: plat.TitlebarPrefs.Item = if (std.mem.eql(u8, name, "close"))
+                .close
+            else if (std.mem.eql(u8, name, "minimize"))
+                .minimize
+            else if (std.mem.eql(u8, name, "maximize"))
+                .maximize
+            else if (std.mem.eql(u8, name, "spacer"))
+                .spacer
+            else
+                continue;
+            const s = &sides[i];
+            if (s.n == s.items.len) break;
+            // A button shows once: a second one is skipped.
+            if (item != .spacer and std.mem.indexOfScalar(plat.TitlebarPrefs.Item, sides[0].slice(), item) != null) continue;
+            if (item != .spacer and std.mem.indexOfScalar(plat.TitlebarPrefs.Item, sides[1].slice(), item) != null) continue;
+            s.items[s.n] = item;
+            s.n += 1;
+        }
+    }
+    return .{ .left = sides[0], .right = sides[1] };
+}
+
+/// The action of a value of `action-*-click-titlebar`. A maximize of one
+/// direction toggles the maximized state, and `lower` and `toggle-shade`,
+/// which xdg-shell does not have, do nothing.
+pub fn parseAction(text: []const u8) plat.TitlebarPrefs.Action {
+    if (std.mem.startsWith(u8, text, "toggle-maximize")) return .toggle_maximize;
+    if (std.mem.eql(u8, text, "minimize")) return .minimize;
+    if (std.mem.eql(u8, text, "menu")) return .menu;
+    return .none;
+}
+
+/// Sets the font of the title from a Pango description such as
+/// `Cantarell Bold 11`: the words of a weight or a style at the end, the
+/// size in points last, and the family before them. False for a value
+/// with no family.
+pub fn parseFont(text: []const u8, p: *plat.TitlebarPrefs) bool {
+    var words: [16][]const u8 = undefined;
+    var n: usize = 0;
+    var it = std.mem.tokenizeScalar(u8, text, ' ');
+    while (it.next()) |word| {
+        if (n == words.len) return false;
+        words[n] = word;
+        n += 1;
+    }
+    var points: f32 = 0;
+    if (n > 0) if (std.fmt.parseFloat(f32, words[n - 1])) |v| {
+        if (v > 0 and v < 200) points = v;
+        n -= 1;
+    } else |_| {};
+    var weight: u16 = 400;
+    var italic = false;
+    while (n > 0) {
+        const word = words[n - 1];
+        const ws = [_]struct { []const u8, u16 }{
+            .{ "Thin", 100 },      .{ "Ultra-Light", 200 }, .{ "Light", 300 },       .{ "Book", 400 },
+            .{ "Regular", 400 },   .{ "Medium", 500 },      .{ "Semi-Bold", 600 },   .{ "SemiBold", 600 },
+            .{ "Bold", 700 },      .{ "Ultra-Bold", 800 },  .{ "Heavy", 900 },       .{ "Black", 900 },
+        };
+        const w = for (ws) |x| {
+            if (std.ascii.eqlIgnoreCase(word, x[0])) break x[1];
+        } else null;
+        if (w) |v| {
+            weight = v;
+        } else if (std.ascii.eqlIgnoreCase(word, "Italic") or std.ascii.eqlIgnoreCase(word, "Oblique")) {
+            italic = true;
+        } else break;
+        n -= 1;
+    }
+    if (n == 0) return false;
+    const family = std.mem.trim(u8, text[0 .. @intFromPtr(words[n - 1].ptr) - @intFromPtr(text.ptr) + words[n - 1].len], " ");
+    if (family.len > p.font_family.len) return false;
+    @memcpy(p.font_family[0..family.len], family);
+    p.font_family_len = @intCast(family.len);
+    p.font_points = points;
+    p.font_weight = weight;
+    p.font_italic = italic;
+    return true;
+}
+
+/// Sets one key of the title bar in `p` from a setting body at its
+/// value. False for a key that the title bar does not read.
+pub fn applyTitlebarKey(ns: []const u8, key: []const u8, r: *dbus.Reader, p: *plat.TitlebarPrefs) bool {
+    if (std.mem.eql(u8, ns, mouse_ns)) {
+        if (!std.mem.eql(u8, key, "double-click")) return false;
+        const sig = settingSig(r) catch return false;
+        if (!std.mem.eql(u8, sig, "i")) return false;
+        const v: i32 = @bitCast(r.uint() catch return false);
+        if (v > 0 and v < 5000) p.double_ms = @intCast(v);
+        return true;
+    }
+    if (!std.mem.eql(u8, ns, wm_ns)) return false;
+    const known = [_][]const u8{ "button-layout", "titlebar-font", "action-double-click-titlebar", "action-middle-click-titlebar", "action-right-click-titlebar" };
+    for (known) |k| {
+        if (!std.mem.eql(u8, key, k)) continue;
+        const sig = settingSig(r) catch return false;
+        if (!std.mem.eql(u8, sig, "s")) return false;
+        const v = r.string() catch return false;
+        if (std.mem.eql(u8, key, "button-layout")) {
+            const l = parseButtonLayout(v);
+            p.left = l.left;
+            p.right = l.right;
+        } else if (std.mem.eql(u8, key, "titlebar-font")) {
+            if (!parseFont(v, p)) p.font_family_len = 0;
+        } else if (std.mem.eql(u8, key, "action-double-click-titlebar")) {
+            p.double_click = parseAction(v);
+        } else if (std.mem.eql(u8, key, "action-middle-click-titlebar")) {
+            p.middle_click = parseAction(v);
+        } else {
+            p.right_click = parseAction(v);
+        }
+        return true;
+    }
+    return false;
+}
+
+/// The preferences of the title bar from the portal. A key that the
+/// portal does not have keeps its default.
+pub fn titlebarPrefs(gpa: std.mem.Allocator, conn: *dbus.Conn) plat.TitlebarPrefs {
+    var p: plat.TitlebarPrefs = .{};
+    const keys = [_][2][]const u8{
+        .{ wm_ns, "button-layout" },                .{ wm_ns, "titlebar-font" },
+        .{ wm_ns, "action-double-click-titlebar" }, .{ wm_ns, "action-middle-click-titlebar" },
+        .{ wm_ns, "action-right-click-titlebar" },  .{ mouse_ns, "double-click" },
+    };
+    for (keys) |k| {
+        const m = readSetting(gpa, conn, k[0], k[1]) orelse continue;
+        defer m.deinit(gpa);
+        var r = m.reader();
+        _ = applyTitlebarKey(k[0], k[1], &r, &p);
+    }
+    return p;
+}
+
+/// Sets the key of a `SettingChanged` signal in `p`. False for a key that
+/// the title bar does not read.
+pub fn titlebarChange(body: []const u8, p: *plat.TitlebarPrefs) bool {
+    var r: dbus.Reader = .{ .data = body };
+    const ns = r.string() catch return false;
+    const key = r.string() catch return false;
+    return applyTitlebarKey(ns, key, &r, p);
+}
+
 const t = std.testing;
+
+test "portal: the button layout of GNOME" {
+    const I = plat.TitlebarPrefs.Item;
+    const a = parseButtonLayout(":close");
+    try t.expectEqual(@as(u8, 0), a.left.n);
+    try t.expectEqualSlices(I, &.{.close}, a.right.slice());
+    const b = parseButtonLayout("close,minimize:");
+    try t.expectEqualSlices(I, &.{ .close, .minimize }, b.left.slice());
+    try t.expectEqual(@as(u8, 0), b.right.n);
+    // appmenu takes no place.
+    const c = parseButtonLayout("appmenu:minimize,maximize,close");
+    try t.expectEqual(@as(u8, 0), c.left.n);
+    try t.expectEqualSlices(I, &.{ .minimize, .maximize, .close }, c.right.slice());
+    const e = parseButtonLayout("");
+    try t.expectEqual(@as(u8, 0), e.left.n + e.right.n);
+    // Unknown names and a second close are skipped; a spacer stays.
+    const d = parseButtonLayout("bogus,close:spacer,close,maximize,shade");
+    try t.expectEqualSlices(I, &.{.close}, d.left.slice());
+    try t.expectEqualSlices(I, &.{ .spacer, .maximize }, d.right.slice());
+    // More than 6 items: the rest is skipped.
+    const f = parseButtonLayout(":spacer,spacer,spacer,spacer,spacer,spacer,close");
+    try t.expectEqual(@as(u8, 6), f.right.n);
+}
+
+test "portal: the actions and the font of the title bar" {
+    try t.expectEqual(plat.TitlebarPrefs.Action.toggle_maximize, parseAction("toggle-maximize-vertically"));
+    try t.expectEqual(plat.TitlebarPrefs.Action.menu, parseAction("menu"));
+    try t.expectEqual(plat.TitlebarPrefs.Action.none, parseAction("lower"));
+    var p: plat.TitlebarPrefs = .{};
+    try t.expect(parseFont("Cantarell Bold 11", &p));
+    try t.expectEqualStrings("Cantarell", p.family());
+    try t.expectEqual(@as(f32, 11), p.font_points);
+    try t.expectEqual(@as(u16, 700), p.font_weight);
+    try t.expect(parseFont("DejaVu Sans Semi-Bold Italic 10.5", &p));
+    try t.expectEqualStrings("DejaVu Sans", p.family());
+    try t.expect(p.font_italic and p.font_weight == 600 and p.font_points == 10.5);
+    try t.expect(!parseFont("Bold 11", &p));
+}
+
+test "portal: SettingChanged of the keys of the title bar" {
+    var p: plat.TitlebarPrefs = .{};
+    var w: dbus.Writer = .{ .gpa = t.allocator };
+    defer w.deinit();
+    w.string(wm_ns);
+    w.string("button-layout");
+    w.variant("s");
+    w.string("close:");
+    try t.expect(titlebarChange(try w.bytes(), &p));
+    try t.expectEqualSlices(plat.TitlebarPrefs.Item, &.{.close}, p.left.slice());
+    try t.expectEqual(@as(u8, 0), p.right.n);
+    var w2: dbus.Writer = .{ .gpa = t.allocator };
+    defer w2.deinit();
+    w2.string(mouse_ns);
+    w2.string("double-click");
+    w2.variant("v");
+    w2.variant("i");
+    w2.int(250);
+    try t.expect(titlebarChange(try w2.bytes(), &p));
+    try t.expectEqual(@as(u32, 250), p.double_ms);
+    var w3: dbus.Writer = .{ .gpa = t.allocator };
+    defer w3.deinit();
+    w3.string(appearance_ns);
+    w3.string("color-scheme");
+    w3.variant("u");
+    w3.uint(1);
+    try t.expect(!titlebarChange(try w3.bytes(), &p));
+}
 
 test "portal: SettingChanged of the animations of GNOME and of KDE" {
     var w: dbus.Writer = .{ .gpa = t.allocator };

@@ -6,6 +6,8 @@ The title bar that ztk draws on Wayland (`src/titlebar.zig`, `src/platform/wl/de
 |---|---|---|
 | libdecor 0.2.5 (gitlab.freedesktop.org/libdecor/libdecor, commit `59c498af`): `src/libdecor.c` | MIT | The window geometry with the frame (`frame_set_window_geometry`), the size limits with the frame and the limits of a window that is not resizable (`libdecor_frame_apply_limits`), the states of the toplevel with each tiled edge and `suspended`, `configure_bounds`, and `wm_capabilities` |
 | `src/plugins/cairo/libdecor-cairo.c` of the same release | MIT | The frame of each state (`window_state_to_decoration_type`: no frame in full screen, no shadow when maximized, a shadow with no paint when tiled), the shadow margin of 24 pixels as the resize area, and the corner zones of two margins (`component_edge`) |
+| `src/plugins/gtk/libdecor-gtk.c` of the same release | MIT | The gestures of the title bar: a move after the drag threshold, a double click, and the window menu at a right click (`handle_titlebar_gesture`); the button layout of the desktop |
+| `src/desktop-settings.c` of the same release | MIT | The keys that a client reads through `org.freedesktop.portal.Settings` |
 
 ztk does not use `src/plugins/common/libdecor-cairo-blur.c` (from weston). `src/paint.zig` draws the shadow.
 

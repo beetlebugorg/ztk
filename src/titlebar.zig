@@ -24,11 +24,17 @@
 //! inside each side of the window start a resize, and a corner zone of
 //! `corner` pixels, or of the margin when it is larger, along each edge
 //! starts a resize of two edges. A maximized or full screen window, or a
-//! window with `wm resizable` off, has no band, and a tiled edge has none. The rest of
-//! the bar starts a move. A double click toggles the maximized state,
-//! button 3 shows the window menu of the compositor, and a button acts at
-//! the release over the same button. `pointer` handles each pointer event
-//! of the bar and the band before the widgets see it.
+//! window with `wm resizable` off, has no band, and a tiled edge has none.
+//! A drag on the rest of the bar starts a move once it passes
+//! `drag_threshold`. A double click, a middle click, and a right click
+//! run the actions of the desktop (`plat.TitlebarPrefs`: by default the
+//! maximized state, nothing, and the window menu of the compositor), and
+//! a button acts at the release over the same button. `pointer` handles
+//! each pointer event of the bar and the band before the widgets see it.
+//!
+//! The order of the buttons at each end, the font of the title, and the
+//! time of a double click also come from the desktop (`Layout.ofPrefs`).
+//! A title that does not fit ends with an ellipsis (`elide`).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -50,8 +56,9 @@ pub const corner: i32 = 14;
 /// The side of a button and the gap between the buttons.
 const button_side: i32 = 24;
 const button_gap: i32 = 8;
-/// The longest time between the presses of a double click.
-const double_ms: u32 = 400;
+/// The distance of a drag on the title before the move starts, as the
+/// drag threshold of GTK.
+pub const drag_threshold: f32 = 8;
 
 pub const Button = enum { minimize, maximize, close };
 
@@ -68,6 +75,11 @@ pub const State = struct {
     hover: ?Button = null,
     pressed: ?Button = null,
     last_press_ms: ?u32 = null,
+    /// The point of a press of button 1 on the title, until a drag past
+    /// `drag_threshold` starts the move or the release ends it.
+    drag_from: ?[2]f32 = null,
+    /// The preferences of the desktop at the last check.
+    prefs: plat.TitlebarPrefs = .{},
     /// The decorations at the last check, to see a change.
     last: plat.Decorations = .{},
     /// The smallest and the largest size at the last send to the backend.
@@ -126,21 +138,42 @@ pub const Layout = struct {
 
     /// `maximize` and `minimize` say which of those buttons the bar shows.
     pub fn of(width: i32, bar_h: i32, maximize: bool, minimize: bool) Layout {
+        return ofPrefs(width, bar_h, .{}, maximize, minimize);
+    }
+
+    /// The boxes with the button layout of the desktop: the buttons of
+    /// `prefs.left` from the left end and those of `prefs.right` at the
+    /// right end, in their order. A spacer is a gap of one button.
+    pub fn ofPrefs(width: i32, bar_h: i32, prefs: plat.TitlebarPrefs, maximize: bool, minimize: bool) Layout {
         var l: Layout = .{ .width = width, .height = bar_h, .buttons = .{ null, null, null }, .title = .{} };
         const side = @min(button_side, @max(bar_h - 4, 1));
         const y = @divTrunc(bar_h - side, 2);
-        var x = width - @divTrunc(bar_h - side, 2) - side;
-        var left = width;
-        const order = [_]Button{ .close, .maximize, .minimize };
-        for (order) |b| {
-            if (b == .maximize and !maximize) continue;
-            if (b == .minimize and !minimize) continue;
-            l.buttons[@backingInt(b)] = .{ .x = x, .y = y, .w = side, .h = side };
-            left = x;
-            x -= side + button_gap;
+        const pad = @divTrunc(bar_h - side, 2);
+        // The ends of the buttons at each side, as the room of the title.
+        var used: [2]i32 = .{ 0, 0 };
+        for ([_]*const plat.TitlebarPrefs.Side{ &prefs.left, &prefs.right }, 0..) |s, k| {
+            const items = s.slice();
+            var x: i32 = pad;
+            var n: usize = 0;
+            while (n < items.len) : (n += 1) {
+                // The right end counts from the right, so it goes in reverse.
+                const it = if (k == 0) items[n] else items[items.len - 1 - n];
+                const b: ?Button = switch (it) {
+                    .spacer => null,
+                    .minimize => if (minimize) .minimize else continue,
+                    .maximize => if (maximize) .maximize else continue,
+                    .close => .close,
+                };
+                if (b) |which| {
+                    const bx = if (k == 0) x else width - x - side;
+                    l.buttons[@backingInt(which)] = .{ .x = bx, .y = y, .w = side, .h = side };
+                }
+                used[k] = x + side;
+                x += side + button_gap;
+            }
         }
         // The title is in the middle of the bar, with room for the buttons on each side.
-        const room = width - left + button_gap;
+        const room = @max(used[0], used[1]) + button_gap;
         l.title = .{ .x = room, .y = 0, .w = @max(width - 2 * room, 0), .h = bar_h };
         return l;
     }
@@ -221,6 +254,14 @@ fn barStyle(top: *Widget) Style {
     app.ensureStyle(top);
     var bar = app.styles.compute(top, "titlebar", &top.style, app.env);
     if (bar.background.a == 0) bar.background = top.style.background;
+    // The font of the title from the desktop: points to logical pixels.
+    const p = &app.wmOf(top).titlebar.prefs;
+    if (p.font_family_len > 0) {
+        bar.font.family = p.family();
+        if (p.font_points > 0) bar.font.size = p.font_points * 96.0 / 72.0;
+        bar.font.weight = p.font_weight;
+        bar.font.italic = p.font_italic;
+    }
     return bar;
 }
 
@@ -259,7 +300,8 @@ fn layoutOf(top: *Widget) ?struct { l: Layout, d: plat.Decorations } {
     const app = top.app;
     const d = decorations(app, top) orelse return null;
     const bar = barStyle(top);
-    return .{ .l = Layout.of(top.geom.w, barHeight(top, &bar), resizable(app, top) and d.caps.maximize, d.caps.minimize), .d = d };
+    const prefs = &app.wmOf(top).titlebar.prefs;
+    return .{ .l = Layout.ofPrefs(top.geom.w, barHeight(top, &bar), prefs.*, resizable(app, top) and d.caps.maximize, d.caps.minimize), .d = d };
 }
 
 fn hasEdges(app: *App, top: *Widget, d: plat.Decorations) bool {
@@ -310,6 +352,16 @@ pub fn sync(app: *App, top: *Widget) void {
     if (app.platform.vtable.setMaxSize != null) applyLimits(app, top);
     const d = app.platform.decorations(win);
     const st = &app.wmOf(top).titlebar;
+    // The preferences of the desktop: the buttons, the font, and the clicks.
+    if (d.client) {
+        const p = app.platform.titlebarPrefs();
+        if (!std.meta.eql(st.prefs, p)) {
+            st.prefs = p;
+            top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+            // The height of the bar follows the font.
+            setGeometry(app, top);
+        }
+    }
     if (std.meta.eql(st.last, d)) return;
     const bar_changed = (st.last.client and !st.last.fullscreen) != (d.client and !d.fullscreen);
     st.last = d;
@@ -350,6 +402,19 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
     const edges = hasEdges(app, top, lo.d);
     switch (ev) {
         .motion => |m| {
+            // A drag on the title starts the move past the threshold, as
+            // the gesture of the gtk plugin of libdecor.
+            if (st.drag_from) |from| {
+                if (!m.mods.button1) {
+                    st.drag_from = null;
+                } else {
+                    if (@abs(m.x - from[0]) >= drag_threshold or @abs(m.y - from[1]) >= drag_threshold) {
+                        st.drag_from = null;
+                        app.platform.windowAction(win, .move);
+                    }
+                    return true;
+                }
+            }
             const h = hitTop(top, lo, edges, floor(m.x), floor(m.y));
             if (st.pressed != null) {
                 setHover(top, st, if (h == .button and h.button == st.pressed.?) st.pressed else null);
@@ -370,6 +435,10 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
             const h = hitTop(top, lo, edges, floor(b.x), floor(b.y));
             const outside = !inGeometry(top, floor(b.x), floor(b.y));
             if (!b.pressed) {
+                if (b.button == 1 and st.drag_from != null) {
+                    st.drag_from = null;
+                    return true;
+                }
                 const p = st.pressed orelse return h != .none or outside;
                 st.pressed = null;
                 repaint(top);
@@ -383,17 +452,24 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
                     st.pressed = which;
                     repaint(top);
                 },
-                .title => if (b.button == 1) {
-                    const double = if (st.last_press_ms) |last| b.time_ms -% last <= double_ms else false;
-                    if (double and resizable(app, top) and lo.d.caps.maximize) {
-                        st.last_press_ms = null;
-                        app.platform.windowAction(win, if (lo.d.maximized) .unmaximize else .maximize);
-                    } else {
-                        st.last_press_ms = b.time_ms;
-                        app.platform.windowAction(win, .move);
-                    }
-                } else if (b.button == 3 and lo.d.caps.window_menu) {
-                    app.platform.windowAction(win, .{ .menu = .{ .x = floor(b.x), .y = floor(b.y) } });
+                .title => {
+                    const action: plat.TitlebarPrefs.Action = switch (b.button) {
+                        1 => blk: {
+                            const double = if (st.last_press_ms) |last| b.time_ms -% last <= st.prefs.double_ms else false;
+                            if (double) {
+                                st.last_press_ms = null;
+                                st.drag_from = null;
+                                break :blk st.prefs.double_click;
+                            }
+                            st.last_press_ms = b.time_ms;
+                            st.drag_from = .{ b.x, b.y };
+                            break :blk .none;
+                        },
+                        2 => st.prefs.middle_click,
+                        3 => st.prefs.right_click,
+                        else => .none,
+                    };
+                    runAction(app, top, win, lo.d, action, floor(b.x), floor(b.y));
                 },
             }
             return true;
@@ -403,6 +479,19 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
             return false;
         },
         else => return false,
+    }
+}
+
+/// An action of a click on the title, from the preferences of the
+/// desktop. An action that the compositor does not offer does nothing.
+fn runAction(app: *App, top: *Widget, win: *plat.Window, d: plat.Decorations, a: plat.TitlebarPrefs.Action, x: i32, y: i32) void {
+    switch (a) {
+        .none => {},
+        .toggle_maximize => if (resizable(app, top) and d.caps.maximize) {
+            app.platform.windowAction(win, if (d.maximized) .unmaximize else .maximize);
+        },
+        .minimize => if (d.caps.minimize) app.platform.windowAction(win, .minimize),
+        .menu => if (d.caps.window_menu) app.platform.windowAction(win, .{ .menu = .{ .x = x, .y = y } }),
     }
 }
 
@@ -429,6 +518,54 @@ fn act(app: *App, top: *Widget, win: *plat.Window, d: plat.Decorations, b: Butto
 }
 
 /// The title text of a toplevel, as `wm title` gives it.
+/// The bytes of a title that `elide` measures; a longer title is cut there.
+const max_title = 512;
+
+/// A title that fits a width: the title, or its longest start with an
+/// ellipsis at the end. The start ends at a character, and its spaces at
+/// the end go.
+fn elide(app: *App, title: []const u8, font: anytype, width: i32, buf: *[max_title + 3]u8) []const u8 {
+    if (paint.textSize(app, title, font).w <= width) return title;
+    const text = title[0..@min(title.len, max_title)];
+    // The ends of the characters, for a search of the longest start that fits.
+    var ends: [max_title + 1]usize = undefined;
+    var n: usize = 0;
+    var i: usize = 0;
+    ends[n] = 0;
+    n += 1;
+    while (i < text.len) {
+        const len = std.unicode.utf8ByteSequenceLength(text[i]) catch 1;
+        i = @min(i + len, text.len);
+        ends[n] = i;
+        n += 1;
+    }
+    var lo: usize = 0;
+    var hi: usize = n - 1;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) / 2;
+        if (paint.textSize(app, withEllipsis(buf, text[0..ends[mid]]), font).w <= width) lo = mid else hi = mid - 1;
+    }
+    return withEllipsis(buf, text[0..ends[lo]]);
+}
+
+/// The title that the bar of a toplevel shows, for the tests. It lives
+/// until the next call.
+pub fn elidedForTest(top: *Widget) []const u8 {
+    const S = struct {
+        var buf: [max_title + 3]u8 = undefined;
+    };
+    const lo = layoutOf(top) orelse return "";
+    const bar = barStyle(top);
+    return elide(top.app, titleOf(top.app, top), bar.font, lo.l.title.w, &S.buf);
+}
+
+fn withEllipsis(buf: *[max_title + 3]u8, start: []const u8) []const u8 {
+    const s = std.mem.trimEnd(u8, start, " ");
+    @memcpy(buf[0..s.len], s);
+    @memcpy(buf[s.len..][0..3], "\u{2026}");
+    return buf[0 .. s.len + 3];
+}
+
 fn titleOf(app: *App, top: *Widget) []const u8 {
     const t = app.wmOf(top).title;
     if (t.len > 0) return t;
@@ -444,11 +581,10 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
     try paint.styledBox(b, .{ .x = 0, .y = 0, .w = l.width, .h = l.height }, &ps.bar);
     var text = ps.bar;
     if (!lo.d.active) text.color.a = @intFromFloat(@as(f32, @floatFromInt(text.color.a)) * 0.55);
-    const title = titleOf(app, top);
-    const tw = paint.textSize(app, title, text.font).w;
-    // A long title starts at the left of its box, and the box clips it.
+    var buf: [max_title + 3]u8 = undefined;
+    const title = elide(app, titleOf(app, top), text.font, l.title.w, &buf);
     b.pushClip(l.title);
-    try paint.label(top, b, l.title, title, &text, if (tw > l.title.w) .w else .center, .left);
+    try paint.label(top, b, l.title, title, &text, .center, .left);
     b.popClip();
     for (l.buttons, 0..) |r, i| if (r) |box| {
         const which: Button = @fromBackingInt(@intCast(i));
