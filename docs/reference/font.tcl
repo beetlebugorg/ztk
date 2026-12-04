@@ -217,7 +217,7 @@ command font {
         synopsis {font load FILENAME ?-family NAME?}
         summary {Reads a font file of the app and gives its family.}
         description {
-            Reads a TrueType or OpenType font file (`.ttf` or `.otf` with TrueType outlines), or a collection of them (`.ttc`, up to 16 faces), from the folder of the app: the folder of the main script, where [`ztk::style load`](cmd:ztk::style load) reads too. In a bundle or an app in one file, the folder is in the payload; on the web, the page gives the bytes by the name of the file. A name with `..` or a path out of the folder is an error, and so is a file larger than 32 MiB.
+            Reads a TrueType or OpenType font file (`.ttf` or `.otf` with TrueType outlines), or a collection of them (`.ttc`, up to 16 faces), from the folder of the app: the folder of the main script, where `ztk::style load` reads too. In a bundle or an app in one file, the folder is in the payload; on the web, the page gives the bytes by the name of the file. A name with `..` or a path out of the folder is an error, and so is a file larger than 32 MiB.
 
             Each face of the file gets the family of its name table, or `NAME` with `-family`. A description with that family, such as `{Brand 12 bold}`, then draws with the face of the same slant and the nearest weight, on each platform, before an installed font or a font of the system with the same name. A family of several files, such as a regular and a bold file, is one family.
 
@@ -226,7 +226,7 @@ command font {
             An app with the files `fonts/brand-regular.ttf` and `fonts/brand-bold.ttf` beside its script makes one family of them with `font load fonts/brand-regular.ttf -family Brand` and `font load fonts/brand-bold.ttf -family Brand`, and then `font create Heading -family Brand -size 16 -weight bold` draws with the bold file.
         }
         returns {The family of the first face of the file.}
-        see {{font families} {font actual} {ztk::style load}}
+        see {{font families} {font actual}}
         example {
             list [catch {font load fonts/none.ttf} message] [string match {cannot read*} $message]
         } {1 1} -note {The folder of the example has no font file.}
