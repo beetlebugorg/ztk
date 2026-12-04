@@ -111,6 +111,14 @@ test "terminal: -padx and -pady put a margin around the cell grid" {
 test "terminal: -command runs cmd.exe on the pseudo console of Windows" {
     if (@import("builtin").os.tag != .windows or !@import("ztcl").pty.supported) return error.SkipZigTest;
     const ztcl = @import("ztcl");
+    // The pseudo console turns on mode 9001 (win32-input-mode), and the
+    // terminal logs a warning for a mode it does not know. The test runner
+    // prints each warning on stderr, so the build runner shows the step
+    // as a failed command with all tests passed (#927). The app drops the
+    // logs of this scope (src/main.zig).
+    const level = std.testing.log_level;
+    std.testing.log_level = .err;
+    defer std.testing.log_level = level;
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
