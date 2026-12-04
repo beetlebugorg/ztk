@@ -18,7 +18,6 @@ command radiobutton {
     }
     returns {PATHNAME.}
     difference {An error of a wrong count of arguments of `deselect` has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS`.}
-    difference {`-image`, `-selectimage`, and `-tristateimage` accept the name of an image that does not exist. Tk 8.6.16 gives the error `image "NAME" doesn't exist`.}
     difference {`-highlightbackground`, `-highlightcolor`, `-offrelief`, `-overrelief`, and `-selectcolor` are stored with no effect. The theme gives the look of the indicator.}
     difference {`flash` gives an empty result and shows no change in ztk.}
     difference {The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. In Tk 8.6.16 the defaults are 1.}
@@ -267,7 +266,7 @@ command radiobutton {
             radiobutton .height -height 5
             .height cget -height
         } 5
-        error {radiobutton .height2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {radiobutton .height2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -highlightbackground {
         value COLOR
@@ -328,10 +327,11 @@ command radiobutton {
             The name of an image of `image create`. With an image and `-compound none`, the radiobutton shows the image and no text.
         }
         example {
+            image create photo pic -width 8 -height 8
             radiobutton .image -image pic
             .image cget -image
         } pic
-        noerrors {ztk stores each name with no check. Tk 8.6.16 gives an error for an image that does not exist.}
+        error {radiobutton .image2 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -indicatoron {
         look {1 0} -with {-text Small -variable ::ref::off -value 1}
@@ -481,10 +481,11 @@ command radiobutton {
             In Tk, a radiobutton with an `-image` shows this image in place of `-image` while it is selected.
         }
         example {
+            image create photo pic -width 8 -height 8
             radiobutton .selectimage -selectimage pic
             .selectimage cget -selectimage
         } pic
-        noerrors {ztk stores each name with no check. Tk 8.6.16 gives an error for an image that does not exist.}
+        error {radiobutton .selectimage2 -selectimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -state {
         look {normal active disabled} -with {-text Small -variable ::ref::off -value 1}
@@ -564,10 +565,11 @@ command radiobutton {
             With an `-image`, Tk shows this image while the variable has the value of `-tristatevalue`.
         }
         example {
+            image create photo pic -width 8 -height 8
             radiobutton .tristateimage -tristateimage pic
             .tristateimage cget -tristateimage
         } pic
-        noerrors {ztk stores each name with no check. Tk 8.6.16 gives an error for an image that does not exist.}
+        error {radiobutton .tristateimage2 -tristateimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
     }
     option -tristatevalue {
         value TEXT
@@ -599,7 +601,7 @@ command radiobutton {
             radiobutton .underline -underline 5
             .underline cget -underline
         } 5
-        error {radiobutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {radiobutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -value {
         value TEXT
@@ -655,7 +657,7 @@ command radiobutton {
             radiobutton .width -width 5
             .width cget -width
         } 5
-        error {radiobutton .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {radiobutton .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -wraplength {
         value DISTANCE

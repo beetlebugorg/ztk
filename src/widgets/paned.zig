@@ -66,7 +66,7 @@ pub const specs = [_]Spec{
     .{ .name = "-proxyborderwidth", .db_name = "proxyBorderWidth", .db_class = "ProxyBorderWidth", .type = .pixels, .default = "2" },
     .{ .name = "-proxyrelief", .db_name = "proxyRelief", .db_class = "Relief", .type = .relief, .default = "flat" },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat" },
-    .{ .name = "-sashcursor", .db_name = "sashCursor", .db_class = "Cursor", .type = .string, .allow_empty = true },
+    .{ .name = "-sashcursor", .db_name = "sashCursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
     .{ .name = "-sashpad", .db_name = "sashPad", .db_class = "SashPad", .type = .pixels, .default = "0" },
     .{ .name = "-sashrelief", .db_name = "sashRelief", .db_class = "Relief", .type = .relief, .default = "flat" },
     .{ .name = "-sashwidth", .db_name = "sashWidth", .db_class = "Width", .type = .pixels, .default = "3" },
@@ -990,9 +990,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return Value.empty;
         },
         3 => {
-            if (argv.len < 3) return it.fail("wrong # args: should be \"{s} forget widget ?widget ...?\"", .{w.path});
+            if (argv.len < 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} forget widget ?widget ...?\"", .{w.path});
             for (argv[2..]) |v| {
-                const c = app.find(try it.str(v)) orelse return it.fail("bad window path name \"{s}\"", .{try it.str(v)});
+                // wish gives the message of a bad window as the result,
+                // with no error, and forgets no later window.
+                const c = app.find(try it.str(v)) orelse return .{ .str = try std.fmt.allocPrint(it.alloc(), "bad window path name \"{s}\"", .{try it.str(v)}) };
                 if (indexOf(d, c)) |i| forgetPane(w, i);
             }
             return Value.empty;

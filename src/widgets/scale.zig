@@ -161,36 +161,72 @@ fn horizontal(w: *const Widget) bool {
     return v == .word and v.word == 0;
 }
 
+/// Rounds a distance from -from to a whole count of steps of `res`: the
+/// count under the quotient, and one more when the rest is half a step or
+/// more. The rest of an inexact step decides a tie, as in wish: 0.75
+/// with the step 0.1 gives 7 steps, and 3.7 with the step 0.2 gives 19.
+fn count(x: f64, res: f64) f64 {
+    var t = @floor(x / res);
+    if (x - t * res >= res / 2) t += 1;
+    return t * res;
+}
+
+/// Rounds a tick interval to the resolution, from the remainder of
+/// fmod: half a step or more goes up (toward positive infinity). This
+/// keeps 3.5 with the step 0.1, as wish does.
+fn steps(x: f64, res: f64) f64 {
+    const rem = @rem(x, res);
+    const half = res / 2;
+    if (x >= 0) return if (rem >= half) x + (res - rem) else x - rem;
+    return if (-rem > half) x - (res + rem) else x - rem;
+}
+
 /// Rounds a value to the resolution and keeps it between -from and -to.
 pub fn round(w: *const Widget, v: f64) f64 {
     const from = dbl(w, "-from");
     const to = dbl(w, "-to");
     var x = v;
     const res = dbl(w, "-resolution");
-    if (res > 0) {
+    if (!w.class.ttk) {
+        // A distance from -from, also with no resolution, as wish:
+        // 0.185 from -0.75 is 0.18500000000000005.
+        x = from + if (res > 0) count(x - from, res) else x - from;
+    } else if (res > 0) {
         // Round to a multiple of the resolution, half away from zero.
         const q = x / res;
         x = (if (q < 0) @ceil(q - 0.5) else @floor(q + 0.5)) * res;
     }
     const lo = @min(from, to);
     const hi = @max(from, to);
-    return std.math.clamp(x, lo, hi);
+    // A sum with +0 turns -0 into 0, as the value of wish.
+    return std.math.clamp(x, lo, hi) + 0.0;
 }
 
 /// The count of digits after the point.
 fn decimals(w: *const Widget) usize {
     const digits = int(w, "-digits");
     if (digits > 0) {
+        // The significant digits of the larger end.
         const m = @max(@abs(dbl(w, "-from")), @abs(dbl(w, "-to")));
-        const lead: i64 = if (m >= 1) @as(i64, @intFromFloat(@floor(std.math.log10(m)))) + 1 else 1;
-        return @intCast(@max(digits - lead, 0));
+        const lead: i64 = if (m > 0) @as(i64, @intFromFloat(@floor(std.math.log10(m)))) + 1 else 1;
+        return @intCast(std.math.clamp(digits - lead, 0, 20));
     }
+    // With no -digits, the first digit of the resolution, or with no
+    // resolution, the first digit of the change of one pixel along
+    // -length, and at least the first digit of the larger end, as wish
+    // shows them.
+    const from = dbl(w, "-from");
+    const to = dbl(w, "-to");
     const res = dbl(w, "-resolution");
-    if (res <= 0) return 0;
-    var n: usize = 0;
-    var r = res;
-    while (n < 10 and @abs(r - @round(r)) > 1e-9) : (n += 1) r *= 10;
-    return n;
+    const step = if (res > 0) res else @abs(to - from) / @as(f64, @floatFromInt(@max(int(w, "-length"), 1)));
+    return @max(firstDigit(step), firstDigit(@max(@abs(from), @abs(to))));
+}
+
+/// The place of the first digit of a value after the point, or 0 for a
+/// value of 1 or more.
+fn firstDigit(v: f64) usize {
+    if (!(v > 0) or !std.math.isFinite(v)) return 0;
+    return @intFromFloat(std.math.clamp(-@floor(std.math.log10(v)), 0, 20));
 }
 
 /// The value as text, with the digits of the scale.
@@ -198,8 +234,50 @@ fn format(w: *const Widget, a: std.mem.Allocator, v: f64) ![]const u8 {
     if (w.class.ttk) return options.formatDouble(a, v);
     const n = decimals(w);
     var buf: [64]u8 = undefined;
-    const t = std.fmt.bufPrint(&buf, "{d:.[1]}", .{ v, n }) catch return a.dupe(u8, "0");
+    const t = fixed(&buf, v, n) orelse std.fmt.bufPrint(&buf, "{d:.[1]}", .{ v, n }) catch return a.dupe(u8, "0");
     return a.dupe(u8, t);
+}
+
+/// Writes a value with `n` digits after the point, rounded from its
+/// exact binary value, a tie to the even digit, as `%.*f` of C does:
+/// 2.5 gives 2. A double is m * 2^e, so m * 10^n fits in 128 bits for
+/// n <= 20, and the bits under the point decide the rounding. Gives
+/// null for a value that this cannot write.
+pub fn fixed(buf: []u8, v: f64, n: usize) ?[]const u8 {
+    if (!std.math.isFinite(v) or @abs(v) >= 0x1p63 or n > 20) return null;
+    const bits: u64 = @bitCast(v);
+    const exp: i32 = @intCast((bits >> 52) & 0x7ff);
+    const frac = bits & ((@as(u64, 1) << 52) - 1);
+    const m: u128 = if (exp == 0) frac else frac | (@as(u64, 1) << 52);
+    const e: i32 = (if (exp == 0) 1 else exp) - 1075;
+    const scaled = m * std.math.pow(u128, 10, n);
+    var q: u128 = undefined;
+    if (e >= 0) {
+        q = scaled << @intCast(e);
+    } else if (-e >= 128) {
+        q = 0;
+    } else {
+        const s: u7 = @intCast(-e);
+        q = scaled >> s;
+        const r = scaled & ((@as(u128, 1) << s) - 1);
+        const half = @as(u128, 1) << (s - 1);
+        if (r > half or (r == half and q & 1 == 1)) q += 1;
+    }
+    var digits: [48]u8 = undefined;
+    var dt = std.fmt.bufPrint(&digits, "{d}", .{q}) catch return null;
+    var pad: [48]u8 = undefined;
+    if (dt.len <= n) {
+        const z = n + 1 - dt.len;
+        @memset(pad[0..z], '0');
+        @memcpy(pad[z..][0..dt.len], dt);
+        dt = pad[0 .. z + dt.len];
+    }
+    const neg = bits >> 63 == 1;
+    const int_part = dt[0 .. dt.len - n];
+    return if (n == 0)
+        std.fmt.bufPrint(buf, "{s}{s}", .{ if (neg) "-" else "", int_part }) catch null
+    else
+        std.fmt.bufPrint(buf, "{s}{s}.{s}", .{ if (neg) "-" else "", int_part, dt[dt.len - n ..] }) catch null;
 }
 
 /// Sets the value. With `user`, the -command runs. The variable gets the value.
@@ -280,7 +358,34 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             if (d.var_name.len > 0) try varlink.write(w, d.var_name, w.opts[i].text);
         }
     }
-    if (w.alive()) d.value = round(w, d.value);
+    if (!w.alive()) return;
+    if (!w.class.ttk) try roundEnds(w);
+    d.value = round(w, d.value);
+}
+
+/// Puts -to at a whole count of steps of -resolution from -from, and
+/// -tickinterval at a whole count of steps with the sign of the
+/// direction, as wish does at each configure. A resolution of 0 keeps
+/// the size of both.
+fn roundEnds(w: *Widget) !void {
+    const res = dbl(w, "-resolution");
+    const from = dbl(w, "-from");
+    const to = from + if (res > 0) count(dbl(w, "-to") - from, res) else dbl(w, "-to") - from;
+    try setDouble(w, "-to", to);
+    // The interval takes the sign of the direction from -from to -to.
+    const t0 = dbl(w, "-tickinterval");
+    const tick = @abs(if (res > 0) steps(t0, res) else t0);
+    try setDouble(w, "-tickinterval", if (to < from) -tick else tick);
+}
+
+fn setDouble(w: *Widget, comptime name: []const u8, v: f64) !void {
+    const slot = @constCast(options.get(w, name));
+    // The bits, so that -0.0 replaces 0.0.
+    if (slot.value == .double and @as(u64, @bitCast(slot.value.double)) == @as(u64, @bitCast(v))) return;
+    const gpa = w.app.gpa;
+    const text = if (v == 0 and std.math.signbit(v)) try gpa.dupe(u8, "-0.0") else try options.formatDouble(gpa, v);
+    if (slot.set) gpa.free(slot.text);
+    slot.* = .{ .set = true, .text = text, .value = .{ .double = v }, .src = slot.src };
 }
 
 fn created(w: *Widget) ztcl.Error!void {

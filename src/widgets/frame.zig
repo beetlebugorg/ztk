@@ -23,7 +23,7 @@ pub const specs = [_]Spec{
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
     .{ .name = "-class", .db_name = "class", .db_class = "Class", .type = .string, .default = "Frame", .create_only = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
-    .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background },
+    .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background, .allow_empty = true },
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
     .{ .name = "-colormap", .db_name = "colormap", .db_class = "Colormap", .type = .string, .allow_empty = true, .create_only = true },
     .{ .name = "-container", .db_name = "container", .db_class = "Container", .type = .boolean, .default = "0", .create_only = true },
@@ -63,9 +63,9 @@ fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
 /// `wish` 8.6 accepts, and whether ztk can draw with it. ztk draws in
 /// true color only, as on a display of 24 bits.
 const visual_classes = [_]struct { []const u8, usize, bool }{
-    .{ "best", 1, true },         .{ "directcolor", 2, true }, .{ "grayscale", 1, false },
-    .{ "greyscale", 1, false },   .{ "pseudocolor", 1, false }, .{ "staticcolor", 7, false },
-    .{ "staticgray", 7, false },  .{ "staticgrey", 7, false },  .{ "truecolor", 1, true },
+    .{ "best", 1, true },        .{ "directcolor", 2, true },  .{ "grayscale", 1, false },
+    .{ "greyscale", 1, false },  .{ "pseudocolor", 1, false }, .{ "staticcolor", 7, false },
+    .{ "staticgray", 7, false }, .{ "staticgrey", 7, false },  .{ "truecolor", 1, true },
     .{ "default", 2, true },
 };
 

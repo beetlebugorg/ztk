@@ -73,23 +73,24 @@ comptime {
 
 const tab_words = [_][]const u8{ "left", "right", "center", "numeric" };
 
-/// Checks a list of tab stops: screen distances, each with an optional
-/// alignment.
+/// Checks a list of tab stops: positive screen distances, each with an
+/// optional alignment.
 pub fn checkTabs(w: *const Widget, it: *ztcl.Interp, s: []const u8) ztcl.Error!void {
     const items = try it.list(.{ .str = s });
     var prev_pixels = false;
     for (items) |v| {
         const word = try it.str(v);
-        if (options.parsePixels(word, w.app.scaling) != null) {
+        if (options.parsePixels(word, w.app.scaling)) |px| {
+            if (px <= 0) return options.failCode(it, "TK VALUE TAB_STOP", null, "tab stop \"{s}\" is not at a positive distance", .{word});
             prev_pixels = true;
             continue;
         }
-        if (!prev_pixels) return it.fail("bad screen distance \"{s}\"", .{word});
+        if (!prev_pixels) return options.failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{word});
         var ok = false;
         for (tab_words) |tw| if (word.len > 0 and std.mem.startsWith(u8, tw, word)) {
             ok = true;
         };
-        if (!ok) return it.fail("bad tab alignment \"{s}\": must be left, right, center, or numeric", .{word});
+        if (!ok) return options.failCode(it, "TCL LOOKUP INDEX {tab alignment}", word, "bad tab alignment \"{s}\": must be left, right, center, or numeric", .{word});
         prev_pixels = false;
     }
 }
@@ -181,11 +182,8 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             const word = if (which == 0) "add" else "remove";
             if (args.len < 2) return it.fail("wrong # args: should be \"{s} tag {s} tagName index1 ?index2 index1 index2 ...?\"", .{ path, word });
             const name = try it.str(args[0]);
-            const tag = if (which == 0) try d.buf.tags.ensure(gpa, name) else d.buf.tags.find(name) orelse {
-                // `wish` checks the indexes of an unknown tag.
-                for (args[1..]) |v| _ = try text.getIndex(w, it, v);
-                return Value.empty;
-            };
+            // `remove` of an unknown tag makes the tag, as in wish.
+            const tag = try d.buf.tags.ensure(gpa, name);
             try changeRanges(w, it, tag, args[1..], which == 0);
             return Value.empty;
         },
