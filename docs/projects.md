@@ -28,6 +28,17 @@ allow    {file channels clock}
 - The app has the capabilities of `allow`, and no other: also not the defaults of ztk. `ztk run --allow` is an error, so the project file is the one list of the capabilities.
 - The flags of ztk come after `run`, such as `--headless`, `--dark`, or `--root DIR`. The first word that is not a flag of ztk starts the words of the script: `ztk run --root . -demo` gives `-demo` to the script.
 
+## Bundle a project
+
+`ztk bundle` with no script reads the `ztcl.project` of the current folder:
+
+```sh
+cd examples/usecases/csv-window
+ztk bundle -o csv-window
+```
+
+The bundle gets `main`, the paths of `files` and `data`, and the keys `name`, `id`, `version`, `tcl`, `icon`, and `allow`. A flag such as `--allow` or `--name` replaces its key. With an empty `allow`, the app has no capability.
+
 ## The examples
 
 Each example of `examples/usecases/` is a project:
