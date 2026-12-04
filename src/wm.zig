@@ -494,11 +494,49 @@ pub fn windowingSystem() []const u8 {
     };
 }
 
-/// `ztk::platform`: the name of the backend of the app.
+/// The operating system of the build for `ztk::platform os`: linux,
+/// macos, windows, ios, android, or web. Another target gives the name of
+/// its system, such as freebsd.
+pub fn osName() []const u8 {
+    const builtin = @import("builtin");
+    if (builtin.cpu.arch.isWasm()) return "web";
+    if (builtin.abi.isAndroid()) return "android";
+    return switch (builtin.os.tag) {
+        .linux => "linux",
+        .macos => "macos",
+        .windows => "windows",
+        .ios => "ios",
+        else => @tagName(builtin.os.tag),
+    };
+}
+
+/// The shorter side of a phone screen is under this size in logical
+/// pixels; a tablet has at least this size (600 dp of Android).
+const tablet_min = 600;
+
+/// The form of the device for `ztk::platform form`: desktop with no
+/// touch screen, else phone or tablet by the shorter side of the screen.
+/// The screen is the size of `--size` in the headless backend, else the
+/// window of ".", which fills the screen of a phone.
+pub fn formName(app: *App) []const u8 {
+    if (!app.platform.touch) return "desktop";
+    const size: geom.Size = app.screen_size orelse if (app.root) |r| .{ .w = r.geom.w, .h = r.geom.h } else return "phone";
+    return if (@min(size.w, size.h) < tablet_min) "phone" else "tablet";
+}
+
+/// `ztk::platform ?os|form?`: the name of the backend of the app, the
+/// operating system, or the form of the device.
 pub fn cmdPlatform(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    if (argv.len != 1) return it.wrongArgs("ztk::platform");
-    const n = App.of(it).platform.backendName();
-    return .{ .str = if (n.len > 0) n else "headless" };
+    const app = App.of(it);
+    if (argv.len == 1) {
+        const n = app.platform.backendName();
+        return .{ .str = if (n.len > 0) n else "headless" };
+    }
+    if (argv.len != 2) return it.wrongArgs("ztk::platform ?os|form?");
+    const sub = try it.str(argv[1]);
+    if (eq(sub, "os")) return .{ .str = osName() };
+    if (eq(sub, "form")) return .{ .str = formName(app) };
+    return it.fail("bad option \"{s}\": must be form or os", .{sub});
 }
 
 /// `tk scaling ?number?` and `tk windowingsystem`.

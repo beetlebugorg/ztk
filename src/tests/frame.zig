@@ -110,7 +110,11 @@ test "wm: title, geometry, protocol, and state" {
         else => "x11",
     }, try h.eval("tk windowingsystem"));
     try t.expectEqualStrings("headless", try h.eval("ztk::platform"));
-    try t.expectEqualStrings("wrong # args: should be \"ztk::platform\"", try h.evalError("ztk::platform x"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::platform ?os|form?\"", try h.evalError("ztk::platform os x"));
+    try t.expectEqualStrings("bad option \"x\": must be form or os", try h.evalError("ztk::platform x"));
+    try t.expectEqualStrings(@import("../wm.zig").osName(), try h.eval("ztk::platform os"));
+    if (@import("builtin").os.tag == .linux) try t.expectEqualStrings("linux", try h.eval("ztk::platform os"));
+    try t.expectEqualStrings("desktop", try h.eval("ztk::platform form"));
     try t.expectEqualStrings("unknown or ambiguous subcommand \"bogus\": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem", try h.evalError("tk bogus"));
 }
 
@@ -234,4 +238,26 @@ test "label-scale2: the plain label at scale 2" {
     defer h.deinit();
     h.head.setScale(h.win, 2);
     try showGolden(&h, "label-scale2");
+}
+
+test "wm: ztk::platform form of a touch screen is phone or tablet by its shorter side" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.platform.touch = true;
+    h.app.screen_size = .{ .w = 390, .h = 844 };
+    try t.expectEqualStrings("phone", try h.eval("ztk::platform form"));
+    h.app.screen_size = .{ .w = 844, .h = 390 };
+    try t.expectEqualStrings("phone", try h.eval("ztk::platform form"));
+    h.app.screen_size = .{ .w = 820, .h = 1180 };
+    try t.expectEqualStrings("tablet", try h.eval("ztk::platform form"));
+    h.app.screen_size = .{ .w = 600, .h = 960 };
+    try t.expectEqualStrings("tablet", try h.eval("ztk::platform form"));
+    // With no screen size, the window of "." is the screen.
+    h.app.screen_size = null;
+    _ = try h.eval("wm geometry . 360x640; update");
+    try t.expectEqualStrings("phone", try h.eval("ztk::platform form"));
+    _ = try h.eval("wm geometry . 768x1024; update");
+    try t.expectEqualStrings("tablet", try h.eval("ztk::platform form"));
+    h.app.platform.touch = false;
 }
