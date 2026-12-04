@@ -433,11 +433,13 @@ fn load(app: *App, args: []const Value) ztcl.Error!Value {
         return it.fail("file \"{s}\" is outside the app folder", .{name});
     }
     const path = try std.fmt.allocPrint(it.alloc(), "{s}/{s}", .{ root, name });
-    const data = app.readAppFile(path, app.gpa, font_mod.Fonts.max_file_bytes) catch |e| switch (e) {
-        error.OutsideStyleFolder => return it.fail("file \"{s}\" is outside the app folder", .{name}),
-        error.StreamTooLong => return it.fail("font file \"{s}\" is larger than 32 MiB", .{name}),
-        error.OutOfMemory => return error.OutOfMemory,
-        else => return it.fail("cannot read \"{s}\": {s}", .{ name, @errorName(e) }),
+    // The error set of `readAppFile` differs on each target: the web
+    // build has no folder check.
+    const data = app.readAppFile(path, app.gpa, font_mod.Fonts.max_file_bytes) catch |e| {
+        if (e == error.OutOfMemory) return error.OutOfMemory;
+        if (e == error.OutsideStyleFolder) return it.fail("file \"{s}\" is outside the app folder", .{name});
+        if (e == error.StreamTooLong) return it.fail("font file \"{s}\" is larger than 32 MiB", .{name});
+        return it.fail("cannot read \"{s}\": {s}", .{ name, @errorName(e) });
     };
     const fam = app.fonts.addFile(data, family) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
