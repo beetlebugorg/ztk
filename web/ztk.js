@@ -683,10 +683,17 @@ export async function start(firstCanvas, options = {}) {
   // The place of an event in logical pixels. It uses the CSS box of the
   // canvas, because a page can stretch the canvas (a width of 100 % in a
   // frame that turns with a phone).
+  // The logical pixels of the app in one CSS pixel of the page, on each
+  // axis: 1 for a canvas at its own size, and more for a canvas that the
+  // page draws smaller (a fixed size, a CSS transform).
+  const perCss = (r) => {
+    if (!(canvas.width > 0 && canvas.height > 0 && r.width > 0 && r.height > 0 && drawnScale > 0)) return [1 / k, 1 / k];
+    return [canvas.width / drawnScale / r.width, canvas.height / drawnScale / r.height];
+  };
   const pos = (e) => {
     const r = canvas.getBoundingClientRect();
-    if (!(canvas.width > 0 && canvas.height > 0 && r.width > 0 && r.height > 0 && drawnScale > 0)) return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
-    return [(e.clientX - r.left) * canvas.width / drawnScale / r.width, (e.clientY - r.top) * canvas.height / drawnScale / r.height];
+    const [fx, fy] = perCss(r);
+    return [(e.clientX - r.left) * fx, (e.clientY - r.top) * fy];
   };
   // A finger after the first on a touch screen.
   const second = (e) => e.pointerType === "touch" && !e.isPrimary;
@@ -712,11 +719,17 @@ export async function start(firstCanvas, options = {}) {
     on(canvas, "pointerleave", () => ex.ztk_leave());
     // deltaMode 0 is pixels: a trackpad, or a wheel that the browser
     // turns into about 100 pixels a step. Those scroll by the pixels, as
-    // a page does (#830). deltaMode 1 is lines, 3 to a step, and 2 pages.
+    // a page does (#830): the content moves with the fingers, also on a
+    // canvas that the page draws smaller (#824). deltaMode 1 is lines, 3
+    // to a step, and 2 pages.
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       mods(e); ex.ztk_pointer(...pos(e));
-      if (e.deltaMode === 0 && ex.ztk_pan) { ex.ztk_pan(e.deltaX, e.deltaY); return; }
+      if (e.deltaMode === 0 && ex.ztk_pan) {
+        const [fx, fy] = perCss(canvas.getBoundingClientRect());
+        ex.ztk_pan(e.deltaX * fx, e.deltaY * fy);
+        return;
+      }
       const k = e.deltaMode === 1 ? 1 / 3 : e.deltaMode === 2 ? 10 : 1 / 100;
       ex.ztk_wheel(e.deltaX * k, e.deltaY * k);
     }, { passive: false, signal });

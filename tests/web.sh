@@ -141,6 +141,24 @@ ok = len(web) == 2 and web == native and float(web[0]) > 0
 print(("ok" if ok else "FAIL") + ": a DOM wheel event of 37 pixels scrolls the listbox as the native pan does (web %r, native %r)" % (web, native))
 sys.exit(0 if ok else 1)
 PY
+# The same on a canvas that the page draws at half its size, as a narrow
+# page does (#824): 37 pixels of the page are 74 pixels of the app, so the
+# list follows the fingers.
+sed 's/ztk::inject . pan $x $y 0 37/ztk::inject . pan $x $y 0 74/' "$work/lwhere.tcl" > "$work/lwhere2.tcl"
+lout="$(cd "$work" && "$root/zig-out/bin/ztk" --headless lwhere2.tcl 2>/dev/null)"
+native="${lout#* }"
+half="$(python3 -I -c 'import sys; x, y = sys.argv[1].split(","); print("%g,%g" % (int(x) / 2, int(y) / 2))' "$lwhere")"
+out="$(page "example=gallery&light&size=860x680&cssscale=0.5&wheel=$half,0,37&test=$lb%20yview")"
+echo "$out" > "$work/pan2.json"
+python3 -I - "$work/pan2.json" "$native" <<'PY' || fail=1
+import json, sys
+r = json.load(open(sys.argv[1]))
+web = r.get("check", "").split()
+native = sys.argv[2].split()
+ok = len(web) == 2 and web == native and float(web[0]) > 0
+print(("ok" if ok else "FAIL") + ": on a canvas at half its size, a DOM wheel event of 37 pixels scrolls the listbox by 74 pixels of the app (web %r, native %r)" % (web, native))
+sys.exit(0 if ok else 1)
+PY
 # The spinbox of the gallery: a DOM click on its up button steps the value.
 # The page gives the window its requested size, so the place is from that size.
 { cat "$root/examples/gallery.tcl"; printf '\nupdate\nset s .cols.right.input.body.n\nputs "[expr {[winfo rootx $s] + [winfo width $s] - 8}],[expr {[winfo rooty $s] + 5}]"\nexit\n'; } > "$work/swhere.tcl"

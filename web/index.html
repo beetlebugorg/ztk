@@ -300,7 +300,9 @@ function fit() {
     const w = c.offsetWidth, h = c.offsetHeight;
     const one = !fixedStage && getComputedStyle(mainEl).gridTemplateColumns.split(" ").length === 1;
     const pw = stage.clientWidth;
-    const s = Math.min(1, pw / w, one ? 1 : stage.clientHeight / h);
+    // ?cssscale=S: a test draws the canvas at S times its size, as a
+    // narrow page does.
+    const s = params.get("cssscale") ? Number(params.get("cssscale")) : Math.min(1, pw / w, one ? 1 : stage.clientHeight / h);
     if (one) {
       const sh = `${Math.ceil(h * s) + stage.offsetHeight - stage.clientHeight}px`;
       if (stage.style.height !== sh) stage.style.height = sh;
