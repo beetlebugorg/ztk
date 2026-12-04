@@ -44,21 +44,22 @@ const densities = [_]struct { name: []const u8, dpi: u16, px: u32 }{
 const color_white: u32 = 0x0106000b;
 
 /// The files and the table of the icon of the package `name`, from the
-/// image `src`. The memory comes from `a`, an arena of the caller.
-pub fn make(a: std.mem.Allocator, name: []const u8, src: Image) !Icon {
+/// image `src`, a PNG or an SVG. The memory comes from `a`, an arena of
+/// the caller.
+pub fn make(a: std.mem.Allocator, name: []const u8, src: bundle.IconSource) !Icon {
     var files: std.ArrayList(zipw.Entry) = .empty;
     var legacy: std.ArrayList(arsc.Value) = .empty;
     var fore: std.ArrayList(arsc.Value) = .empty;
     for (densities) |d| {
         const cfg: arsc.Config = .{ .density = d.dpi, .sdk = 4 };
         const icon_path = try std.fmt.allocPrint(a, "res/mipmap-{s}-v4/ic_launcher.png", .{d.name});
-        const icon_img = try bundle.scale(a, src, d.px);
+        const icon_img = try src.at(a, d.px);
         try files.append(a, .{ .name = icon_path, .data = try png.encode(a, icon_img), .method = .store });
         try legacy.append(a, .{ .config = cfg, .file = icon_path });
         // The layer of 108 dp with the image at 72 dp in the middle.
         const layer = d.px * 108 / 48;
         const fg_path = try std.fmt.allocPrint(a, "res/mipmap-{s}-v4/ic_launcher_foreground.png", .{d.name});
-        const fg_img = try center(a, try bundle.scale(a, src, d.px * 72 / 48), layer);
+        const fg_img = try center(a, try src.at(a, d.px * 72 / 48), layer);
         try files.append(a, .{ .name = fg_path, .data = try png.encode(a, fg_img), .method = .store });
         try fore.append(a, .{ .config = cfg, .file = fg_path });
     }
@@ -98,7 +99,7 @@ test "apkicon: the legacy icon, the layer, and the adaptive icon of each density
     const a = arena.allocator();
     const px = try a.alloc(u8, 64 * 64 * 4);
     @memset(px, 0xff);
-    const ic = try make(a, "org.ztk.demo", .{ .width = 64, .height = 64, .pixels = px });
+    const ic = try make(a, "org.ztk.demo", .{ .raster = .{ .width = 64, .height = 64, .pixels = px } });
     try std.testing.expectEqual(@as(u32, 0x7f010000), ic.id);
     try std.testing.expectEqual(@as(usize, 11), ic.files.len);
     const fg = try png.decode(a, ic.files[9].data);

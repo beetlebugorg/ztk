@@ -57,7 +57,7 @@ zig-out/bin/ztk bundle -o Hello.apk --target aarch64-linux-android \
 | `--target T` | `aarch64-linux-android` for a phone or a tablet, and `x86_64-linux-android` for the emulator on an x86-64 computer. An APK has the runtime of one target. |
 | `--id ID` | The package name. The default is `org.ztk.` and the letters of the name. |
 | `--name NAME` | The label under the icon. |
-| `--icon FILE.png` | The icon of the app, from a square PNG of 192 pixels or more: the legacy icon of each density, and the adaptive icon of Android 8 and later, with the image at 72 dp of the layer of 108 dp on white. The launcher gives it the shape of the device, such as a circle, so the corners of the image can go. With no `--icon`, the app has the default icon of Android. |
+| `--icon FILE` | The icon of the app, from a square PNG of 192 pixels or more, or an SVG drawn at each size: the legacy icon of each density, and the adaptive icon of Android 8 and later, with the image at 72 dp of the layer of 108 dp on white. The launcher gives it the shape of the device, such as a circle, so the corners of the image can go. With no `--icon`, the app has the default icon of Android. |
 | `--version V` | The version name. The default is 1.0. |
 | `--version-code N` | The version code. The default is 1. |
 | `--allow CAPS` | The capabilities. The default is `file,channels,clock`. |
