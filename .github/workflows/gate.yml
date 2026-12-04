@@ -1,0 +1,115 @@
+# The merge gate. A push to a branch gate/NAME runs the checks of the
+# coordinator on the tree of that branch: the commits of the pull
+# requests of one batch, rebased in order on main. When the gate passes,
+# main moves to the head of the branch with a fast-forward, so the gate
+# pull request and each pull request of the batch show as merged. Then
+# the branch is deleted. The run and its logs (the artifact gate-logs)
+# stay as the record of the gate.
+name: Gate
+on:
+  push:
+    branches: ["gate/**"]
+permissions:
+  contents: read
+concurrency:
+  group: gate
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      KX: /opt/kx
+      L: ${{ github.workspace }}/gate-logs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends build-essential cmake pkg-config \
+            tcl tk xvfb xauth x11-utils imagemagick xdotool glslc \
+            libx11-dev libxtst-dev libxinerama-dev libxkbcommon-dev libxi-dev \
+            fontconfig fonts-dejavu fonts-liberation fonts-noto-core \
+            mesa-vulkan-drivers libvulkan1 libgl1 libegl1 libgbm1 \
+            libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 \
+            libxcomposite1 libxdamage1 libxrandr2 libxfixes3 libpango-1.0-0 libasound2t64 \
+            libxshmfence1 python3-venv xz-utils unzip > /dev/null
+          sudo mkdir -p $KX && sudo chown "$(id -u):$(id -g)" $KX
+      - name: Tool cache
+        uses: actions/cache@v4
+        with:
+          path: /opt/kx
+          key: kx-1-zig0.17.0-node26.12.0-chrome158.0.8127.107
+      - name: Tools
+        run: |
+          set -eu
+          mkdir -p $KX/bin $KX/shim
+          get() { curl -fsSL --retry 3 -o "$2" "$1"; }
+          if [ ! -x $KX/zig/zig ]; then
+            get https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz /tmp/zig.tar.xz
+            echo "1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026  /tmp/zig.tar.xz" | sha256sum -c -
+            mkdir -p $KX/zig && tar xJf /tmp/zig.tar.xz -C $KX/zig --strip-components=1
+          fi
+          if [ ! -x $KX/node/bin/node ]; then
+            get https://nodejs.org/dist/v26.12.0/node-v26.12.0-linux-x64.tar.xz /tmp/node.tar.xz
+            get https://nodejs.org/dist/v26.12.0/SHASUMS256.txt /tmp/node.sums
+            (cd /tmp && grep " node-v26.12.0-linux-x64.tar.xz\$" node.sums | awk '{print $1"  node.tar.xz"}' | sha256sum -c -)
+            mkdir -p $KX/node && tar xJf /tmp/node.tar.xz -C $KX/node --strip-components=1
+          fi
+          if [ ! -x $KX/chrome/chrome ]; then
+            get https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/linux64/chrome-linux64.zip /tmp/chrome.zip
+            unzip -q /tmp/chrome.zip -d /tmp && rm -rf $KX/chrome && mv /tmp/chrome-linux64 $KX/chrome
+          fi
+          ln -sf $KX/chrome/chrome $KX/bin/chromium
+          if [ ! -x $KX/venv/bin/python ]; then
+            python3 -m venv $KX/venv && $KX/venv/bin/pip install -q markdown-it-py pillow
+          fi
+          ln -sf $KX/venv/bin/python $KX/shim/python3
+          # The checks cap memory with systemd-run, which a runner has no
+          # user session for: the shim runs the command after "--".
+          printf '%s\n' 'while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done' '[ $# -gt 0 ] && shift' 'exec "$@"' > $KX/shim/systemd-run
+          chmod +x $KX/shim/* $KX/bin/*
+          for d in $KX/shim $KX/bin $KX/zig $KX/node/bin; do echo "$d" >> "$GITHUB_PATH"; done
+      - name: Gate
+        run: |
+          echo "zig $(zig version), node $(node --version), $(chromium --version 2>/dev/null), $(glslc --version | head -1), cpus $(nproc)"
+          mkdir -p $L
+          P=$KX/venv/bin/python
+          export ZIG_LOCAL_CACHE_DIR=$HOME/.cache/zig-shared
+          run() { n=$1; shift; s=$(date +%s); "$@" > "$L/$n.log" 2>&1; r=$?; echo "$n=$r $(( $(date +%s) - s )) s"; [ $r = 0 ] || tail -n 60 "$L/$n.log" | sed "s/^/  $n: /"; echo "$n=$r" >> $L/gate.out; }
+          run build zig build
+          run unit zig build test
+          run wasm zig build wasm
+          run site sh -c "rm -rf '$L/site' && $P tools/build-docs.py '$L/site'"
+          run commands $P tools/check-commands.py zig-out/bin/ztk
+          run api sh tests/api-index.sh
+          run toys sh tests/toys.sh
+          run game sh tests/game.sh
+          run top sh tests/top.sh
+          run gallery sh tests/gallery.sh
+          run debug sh tests/debug-examples.sh
+          run usecases sh tests/usecases.sh
+          run dnd sh tests/dnd-example.sh
+          run shell python3 -I tests/shell.py zig-out/bin/ztk
+          run repo sh tools/check-repo.sh
+          run style python3 tools/doc-style.py
+          run shared sh tools/check-shared.sh --remote
+          if [ -f tools/ref-check.sh ]; then run refcheck sh tools/ref-check.sh; fi
+          if [ -f tests/x11-input.sh ]; then run x11input sh tests/x11-input.sh; run x11icon sh tests/x11-icon.sh; fi
+          run shots sh tests/shots.sh
+          PYTHON=$P run sitecheck timeout -k 10 2400 sh tests/site.sh $L/site
+          rm -rf $L/site
+          echo "== failed:"; grep -v '=0$' $L/gate.out || echo none
+          ! grep -q '=[1-9]' $L/gate.out
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; cat gate-logs/gate.out 2>/dev/null || echo "no gate output"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-logs
+          path: gate-logs
+          retention-days: 30
+          if-no-files-found: ignore
