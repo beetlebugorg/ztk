@@ -568,7 +568,7 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         // as the folder of an app of `ztk bundle` on a phone, that is the
         // path from the root.
         if (argv.len != 2) return it.wrongArgs("tk appdata");
-        const dir = app.platform.app_data;
+        const dir = if (app.platform.app_data.len > 0) app.platform.app_data else app.desktop_data;
         if (dir.len == 0) return Value.empty;
         return .{ .str = try @import("scriptpaths.zig").toScript(it, dir) };
     }

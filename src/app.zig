@@ -111,6 +111,10 @@ pub const App = struct {
     /// The size of the screen of `winfo screenwidth`, from the flag `--size`
     /// of the ztk program. Null: 1920 by 1080, or the root window if larger.
     screen_size: ?geom.Size = null,
+    /// The data folder of the user for the app on a desktop, which the
+    /// ztk program finds (`tk appdata`). Empty: none. The game saves keep
+    /// to the folder of the backend (`platform.app_data`).
+    desktop_data: []const u8 = "",
     widgets: std.StringHashMapUnmanaged(*Widget) = .empty,
     classes: std.StringHashMapUnmanaged(*const Class) = .empty,
     /// Each command handle. `deinit` frees them.

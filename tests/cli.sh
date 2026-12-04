@@ -80,4 +80,7 @@ check "--size with a bad value (#898)" "$($cap "$ztk" --headless --size 0x844 "$
 # 5 ms of before, they took more than 5 s.
 printf 'package require Thread\nset main [thread::id]\nset t0 [clock milliseconds]\nthread::create [list apply {{m} {for {set i 0} {$i < 1000} {incr i} {thread::send $m {incr ::n}}; thread::send -async $m {set ::done 1}}} $main]\nset n 0\nvwait ::done\nset ms [expr {[clock milliseconds] - $t0}]\nputs [list $n [expr {$ms < 3000 ? "fast" : "slow $ms ms"}]]\nexit\n' >"$work/sends.tcl"
 check "1000 sends of a thread wake the loop each time (#827)" "$($cap "$ztk" --headless --allow thread,clock "$work/sends.tcl" 2>&1)" "1000 fast"
+printf 'puts [tk appdata]\n' >"$work/notes.tcl"
+check "tk appdata on a desktop (#905)" "$(env HOME=/h XDG_DATA_HOME= $cap "$ztk" --headless "$work/notes.tcl" 2>/dev/null)" "/h/.local/share/notes"
+check "tk appdata with XDG_DATA_HOME (#905)" "$(env HOME=/h XDG_DATA_HOME=/d $cap "$ztk" --headless "$work/notes.tcl" 2>/dev/null)" "/d/notes"
 exit "$fail"
