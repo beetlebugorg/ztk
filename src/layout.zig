@@ -2,7 +2,8 @@
 //! sets the requested size of a container from its content, `arrange`
 //! sets the geometry of the content, and `forget` ends the management of
 //! one widget. `run` measures bottom-up for each widget with the measure
-//! flag, then arranges top-down for each widget with the layout flag. A
+//! flag, then arranges top-down for each widget with the layout flag, and
+//! again when an arrange flags a measure (a height for a width). A
 //! requested size is at least 1 by 1, as in Tk. `setGeom` is the one
 //! place that changes the geometry of a managed widget, so it can flag
 //! the widget for its own layout and paint.
@@ -171,9 +172,16 @@ fn arrangeNode(w: *Widget, changed: *bool) void {
 /// Measures bottom-up and arranges top-down, for the widgets with the
 /// measure or layout flag. Returns true when an arrange ran.
 pub fn run(top: *Widget) bool {
-    measureNode(top);
     var changed = false;
-    arrangeNode(top, &changed);
+    // An arrange can flag a measure: a flex container that wraps has a
+    // height for its width (flex.zig). The next round measures with the
+    // known width. A few rounds cover nested containers.
+    var rounds: u8 = 0;
+    while (rounds < 4) : (rounds += 1) {
+        measureNode(top);
+        arrangeNode(top, &changed);
+        if (!top.dirty.measure) break;
+    }
     return changed;
 }
 

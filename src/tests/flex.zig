@@ -258,3 +258,73 @@ test "flex: a resize of 1,000 items stays under a bound" {
         return error.TestUnexpectedResult;
     }
 }
+
+test "flex: a container that wraps asks for the height of its lines" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x300
+        \\frame .c; pack .c -fill x
+        \\flex container .c -wrap wrap
+        \\foreach i {1 2 3 4} { frame .c.f$i -width 56 -height 17; flex .c.f$i }
+    );
+    try t.expectEqualStrings("0 0 200 34", try geo(&h, ".c"));
+    try t.expectEqualStrings("0 17 56 17", try geo(&h, ".c.f4"));
+    try t.expectEqualStrings("34", try h.eval("winfo reqheight .c"));
+}
+
+test "flex: a resize changes the count of lines and the height" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x300
+        \\frame .c; pack .c -fill x
+        \\flex container .c -wrap wrap -gap {2 0}
+        \\foreach i {1 2 3 4} { frame .c.f$i -width 56 -height 17; flex .c.f$i }
+    );
+    try t.expectEqualStrings("0 0 200 36", try geo(&h, ".c"));
+    _ = try h.eval("wm geometry . 100x300");
+    try t.expectEqualStrings("0 0 100 74", try geo(&h, ".c"));
+    try t.expectEqualStrings("0 57 56 17", try geo(&h, ".c.f4"));
+    _ = try h.eval("wm geometry . 300x300");
+    try t.expectEqualStrings("0 0 300 17", try geo(&h, ".c"));
+    try t.expectEqualStrings("168 0 56 17", try geo(&h, ".c.f4"));
+}
+
+test "flex: an item past the end of its container keeps its size" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .c; place .c -x 0 -y 0 -width 200 -height 15
+        \\flex container .c -wrap wrap
+        \\foreach i {1 2 3 4} { frame .c.f$i -width 56 -height 17; flex .c.f$i }
+    );
+    try t.expectEqualStrings("0 17 56 17", try geo(&h, ".c.f4"));
+    try t.expectEqualStrings("0", try h.eval("winfo ismapped .c.f4"));
+}
+
+test "flex: a container that wraps in a scrolled canvas" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .cv -width 200 -height 50 -highlightthickness 0 -bd 0 -yscrollcommand {.sb set}
+        \\scrollbar .sb -command {.cv yview}
+        \\pack .sb -side right -fill y; pack .cv -side left -fill both -expand 1
+        \\frame .cv.f
+        \\flex container .cv.f -wrap wrap
+        \\for {set i 0} {$i < 10} {incr i} { frame .cv.f.x$i -width 56 -height 20; flex .cv.f.x$i }
+        \\.cv create window 0 0 -window .cv.f -anchor nw -width 200 -tags inner
+        \\update
+        \\.cv configure -scrollregion [.cv bbox all]
+    );
+    // Three items in each line of 200: four lines.
+    try t.expectEqualStrings("80", try h.eval("winfo height .cv.f"));
+    try t.expectEqualStrings("0 0 200 80", try h.eval("update; .cv bbox inner"));
+    try t.expectEqualStrings("0 60 56 20", try geo(&h, ".cv.f.x9"));
+    _ = try h.eval(".cv itemconfigure inner -width 120");
+    try t.expectEqualStrings("100", try h.eval("update; winfo height .cv.f"));
+}

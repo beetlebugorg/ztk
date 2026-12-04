@@ -120,7 +120,8 @@ label .page.foot -text Footer
 - The requested size of a widget (`winfo reqwidth`) is its content size for `flex-basis: auto`.
 - The requested size of the container puts each item on one line at its basis, with the gaps, the margins, and the padding. `flex: 1` has the basis 0, so such an item adds only its margins.
 - The default minimum size of an item is 0, so an item can shrink below its requested size. Use `flex-shrink: 0`, `-shrink 0`, or a `min-width` to keep a size.
-- A wrapping container gets its lines from its width. `flex propagate WINDOW 0` keeps a size that the script sets, as `pack propagate` does.
+- A wrapping container gets its lines from its width, and its requested height is the height of those lines. The layout pass measures it again when its width is known, so its parent gives it the room of each line. In a column container the same is true of the height and the width. `flex propagate WINDOW 0` keeps a size that the script sets, as `pack propagate` does.
+- An item that does not fit in the box of its container keeps its size, and it is not mapped.
 - A resize of the container lays out the items again, and each item gets `<Configure>`.
 - Each length is in logical pixels, so a layout is the same at each scale of the screen.
 
