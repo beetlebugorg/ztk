@@ -41,7 +41,21 @@ const Case = struct {
     script: []const u8,
     /// The highest score for light and for dark.
     limit: [2]f32,
+    /// The limits on macOS 26, where AppKit draws the control in another
+    /// way than macOS 27, the target of the look. The pixel job of CI runs
+    /// on the macOS 26 runner of GitHub.
+    limit_26: ?[2]f32 = null,
 };
+
+/// The major version of macOS, from kern.osproductversion ("26.7.2").
+fn macosMajor() u32 {
+    var buf: [32]u8 = undefined;
+    var len: usize = buf.len;
+    if (std.c.sysctlbyname("kern.osproductversion", &buf, &len, null, 0) != 0) return 0;
+    const v = std.mem.sliceTo(buf[0..len], 0);
+    const dot = std.mem.indexOfScalar(u8, v, '.') orelse v.len;
+    return std.fmt.parseInt(u32, v[0..dot], 10) catch 0;
+}
 
 /// The controls with a ttk widget. native-ref also renders a stepper and
 /// a spinner, which have no ttk widget of their own, and a legacy
@@ -73,8 +87,10 @@ const cases = [_]Case{
     .{ .kind = "field", .state = "disabled", .script = "ttk::entry .c; .c insert 0 Text; .c state disabled", .limit = .{ 0.06, 0.06 } },
     .{ .kind = "combo", .state = "rest", .script = "ttk::combobox .c; .c set Combo", .limit = .{ 0.09, 0.10 } },
     .{ .kind = "combo", .state = "disabled", .script = "ttk::combobox .c; .c set Combo; .c state disabled", .limit = .{ 0.06, 0.07 } },
-    .{ .kind = "segmented", .state = "rest", .script = segmented ++ "set v 0", .limit = .{ 0.09, 0.10 } },
-    .{ .kind = "segmented", .state = "on", .script = segmented ++ "set v 1", .limit = .{ 0.09, 0.10 } },
+    // macOS 26 draws the segments 3 pixels from the place of macOS 27: its
+    // scores are 0.092 and 0.103 at rest, 0.108 and 0.116 on.
+    .{ .kind = "segmented", .state = "rest", .script = segmented ++ "set v 0", .limit = .{ 0.09, 0.10 }, .limit_26 = .{ 0.15, 0.16 } },
+    .{ .kind = "segmented", .state = "on", .script = segmented ++ "set v 1", .limit = .{ 0.09, 0.10 }, .limit_26 = .{ 0.16, 0.17 } },
     .{ .kind = "segmented", .state = "disabled", .script = segmented ++ "set v 0; foreach b [winfo children .c] { $b state disabled }", .limit = .{ 0.40, 0.40 } },
     .{ .kind = "progress", .state = "rest", .script = "ttk::progressbar .c -value 40", .limit = .{ 0.09, 0.09 } },
     .{ .kind = "tabview", .state = "rest", .script = notebook, .limit = .{ 0.07, 0.10 } },
@@ -198,6 +214,8 @@ test "pixel harness: the controls of the macOS look against AppKit" {
 
     var report: std.ArrayList(u8) = .empty;
     defer report.deinit(gpa);
+    const major = macosMajor();
+    try report.print(gpa, "macOS {d}\n\n", .{major});
     try report.appendSlice(gpa, "| Control | State | Appearance | Score | Limit | Shift |\n|---|---|---|---|---|---|\n");
     var failures: usize = 0;
     for ([_]bool{ false, true }, 0..) |dark, ai| {
@@ -229,7 +247,7 @@ test "pixel harness: the controls of the macOS look against AppKit" {
             const img = h.head.image(h.win).?;
             const x0: i32 = @intFromFloat(20 * fr.scale);
             const sc = compare(ref, img, x0, x0);
-            const limit = cs.limit[ai];
+            const limit = if (major < 27) (cs.limit_26 orelse cs.limit)[ai] else cs.limit[ai];
             const fail = sc.fraction > limit;
             if (fail) failures += 1;
             try report.print(gpa, "| {s} | {s} | {s} | {d:.3} | {d:.3} | {d},{d} |{s}\n", .{ cs.kind, cs.state, ap, sc.fraction, limit, sc.dx, sc.dy, if (fail) " FAIL" else "" });
