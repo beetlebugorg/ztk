@@ -852,21 +852,20 @@ pub const AppKit = struct {
         w.owner.push(.{ .motion = .{ .window = &w.window, .x = x, .y = y, .mods = mackeys.mods(flagsOf(ev), pressedButtons()), .time_ms = timeMs(ev) } });
     }
 
-    /// A trackpad gives precise deltas in points, and a mouse wheel gives
-    /// lines. The event counts steps of 10 points, as the Wayland backend
-    /// does, and a line is one step. AppKit gives a positive delta for a
-    /// scroll toward the top, and the event a positive delta toward the bottom.
+    /// A trackpad, and a mouse with a smooth wheel such as the Magic Mouse,
+    /// give precise deltas in points: the event has them as pixels, the
+    /// logical pixels of ztk, so the content follows the fingers (#830).
+    /// The deltas of the momentum after a fling come the same way. A mouse
+    /// wheel gives lines, and a line is one step. AppKit gives a positive
+    /// delta for a scroll toward the top, and the event a positive delta
+    /// toward the bottom.
     fn scrollEvent(w: *Win, ev: Id) void {
         const precise = objc.call(fn (Id, Sel) callconv(.c) bool, ev, "hasPreciseScrollingDeltas", .{});
-        var dx = objc.call(fn (Id, Sel) callconv(.c) f64, ev, "scrollingDeltaX", .{});
-        var dy = objc.call(fn (Id, Sel) callconv(.c) f64, ev, "scrollingDeltaY", .{});
-        if (precise) {
-            dx /= 10;
-            dy /= 10;
-        }
+        const dx = objc.call(fn (Id, Sel) callconv(.c) f64, ev, "scrollingDeltaX", .{});
+        const dy = objc.call(fn (Id, Sel) callconv(.c) f64, ev, "scrollingDeltaY", .{});
         if (dx == 0 and dy == 0) return;
         const p = pointIn(w, ev);
-        w.owner.push(.{ .scroll = .{ .window = &w.window, .dx = @floatCast(-dx), .dy = @floatCast(-dy), .x = @floatCast(p.x), .y = @floatCast(p.y), .mods = mackeys.mods(flagsOf(ev), pressedButtons()), .time_ms = timeMs(ev) } });
+        w.owner.push(.{ .scroll = .{ .window = &w.window, .dx = @floatCast(-dx), .dy = @floatCast(-dy), .x = @floatCast(p.x), .y = @floatCast(p.y), .mods = mackeys.mods(flagsOf(ev), pressedButtons()), .time_ms = timeMs(ev), .pixels = precise } });
     }
 
     fn vSetCursor(_: *anyopaque, win: *Window, shape: plat.Cursor) void {

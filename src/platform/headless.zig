@@ -962,6 +962,12 @@ pub const Headless = struct {
         h.push(.{ .scroll = .{ .window = w, .dx = dx, .dy = dy, .x = h.px, .y = h.py, .mods = h.currentMods(), .time_ms = h.timeMs() } });
     }
 
+    /// A scroll of a trackpad at the pointer, in logical pixels, with down
+    /// and right positive (#830).
+    pub fn pointerPan(h: *Headless, w: *Window, dx: f32, dy: f32) void {
+        h.push(.{ .scroll = .{ .window = w, .dx = dx, .dy = dy, .x = h.px, .y = h.py, .mods = h.currentMods(), .time_ms = h.timeMs(), .pixels = true } });
+    }
+
     pub fn pointerLeave(h: *Headless, w: *Window) void {
         h.push(.{ .leave = .{ .window = w } });
     }

@@ -706,10 +706,13 @@ export async function start(firstCanvas, options = {}) {
       syncInputMode();
     });
     on(canvas, "pointerleave", () => ex.ztk_leave());
-    // A wheel step is 100 pixels in deltaMode 0 and 3 lines in deltaMode 1.
+    // deltaMode 0 is pixels: a trackpad, or a wheel that the browser
+    // turns into about 100 pixels a step. Those scroll by the pixels, as
+    // a page does (#830). deltaMode 1 is lines, 3 to a step, and 2 pages.
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       mods(e); ex.ztk_pointer(...pos(e));
+      if (e.deltaMode === 0 && ex.ztk_pan) { ex.ztk_pan(e.deltaX, e.deltaY); return; }
       const k = e.deltaMode === 1 ? 1 / 3 : e.deltaMode === 2 ? 10 : 1 / 100;
       ex.ztk_wheel(e.deltaX * k, e.deltaY * k);
     }, { passive: false, signal });
