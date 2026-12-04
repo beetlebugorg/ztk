@@ -9,6 +9,8 @@
 # 2. sway has server-side decorations: the content must start at 0.
 # 3. sway with ZTK_WAYLAND_CSD=1: a click of the virtual pointer on the
 #    close button of the drawn bar must run WM_DELETE_WINDOW.
+# 4. sway with ZTK_WAYLAND_CSD=1: `wm minsize` and `wm resizable` limit a
+#    drag of the corner (tests/scripts/csd-limits.tcl).
 #
 # With the word "shots", the test also writes linux-csd-light.png and
 # linux-csd-dark.png of examples/platform-gallery.tcl on weston at scale
@@ -124,6 +126,37 @@ if command -v sway >/dev/null 2>&1 && command -v dbus-run-session >/dev/null 2>&
         fi
     else
         echo "SKIP: the close button: build the pointer first: zig build test-pointer"
+    fi
+    # 4. The limits: `wm minsize . 300 200` counts the content, so the
+    #    window is at least 200 pixels high below the bar. A drag of the
+    #    corner of the floating window toward the top left stops there.
+    #    After `wm resizable . 0 0`, a drag outward does not change the size.
+    if [ -x "$pointer" ]; then
+        printf 'for_window [title="ztk limits"] floating enable\n' >>"$rt/sway.conf"
+        env XDG_RUNTIME_DIR="$rt" SWAYSOCK="$(ls "$rt"/sway-ipc*)" swaymsg reload >/dev/null 2>&1
+        env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 ZTK_WAYLAND_CSD=1 timeout 30 "$ztk" "$root/tests/scripts/csd-limits.tcl" >"$rt/limits" 2>&1 &
+        app=$!
+        sleep 1.2
+        # sway puts a new floating window in the middle of the output.
+        start="$(sed -n 's/^start \([0-9]*\) \([0-9]*\) \([0-9]*\)$/\1 \2 \3/p' "$rt/limits")"
+        if [ -n "$start" ]; then
+            set -- $start
+            x0=$(((800 - $1) / 2))
+            y0=$(((600 - $2) / 2))
+            bar=$3
+            env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 "$pointer" move $((x0 + $1 - 2)) $((y0 + $2 - 2)) wait 300 down wait 100 glide $((x0 + 50)) $((y0 + 50)) wait 100 up wait 300 >/dev/null 2>&1
+            sleep 2.3
+            env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 "$pointer" move $((x0 + 300 - 2)) $((y0 + 200 + bar - 2)) wait 300 down wait 100 glide 780 580 wait 100 up wait 300 >/dev/null 2>&1
+        fi
+        wait "$app" 2>/dev/null
+        echo "sway limits: $(grep -v '^ztk:' "$rt/limits" | tr '\n' ' ')"
+        want_h=$((200 + ${bar:-0}))
+        if [ -n "$start" ] && grep -qx "min 300 $want_h" "$rt/limits" && grep -qx "fixed 300 $want_h" "$rt/limits"; then
+            echo "PASS: wm minsize counts the content below the drawn bar, and wm resizable . 0 0 keeps the size"
+        else
+            echo "FAIL: the limits: want min 300 $want_h and fixed 300 $want_h"
+            fail=1
+        fi
     fi
 else
     echo "SKIP: sway parts: sway or dbus-run-session is not on the path"

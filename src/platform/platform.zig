@@ -632,6 +632,10 @@ pub const Platform = struct {
         /// Asks for a size. The backend answers with a `resize` event.
         requestSize: *const fn (ptr: *anyopaque, w: *Window, size: geom.Size) void,
         setMinSize: *const fn (ptr: *anyopaque, w: *Window, size: geom.Size) void,
+        /// Sets the largest size of a window, the frame that the core
+        /// draws included. Null: the backend keeps the limit itself, and
+        /// the core sends only the smallest size.
+        setMaxSize: ?*const fn (ptr: *anyopaque, w: *Window, size: geom.Size) void = null,
         /// Asks for one `frame` event at the next display refresh.
         requestFrame: *const fn (ptr: *anyopaque, w: *Window) void,
         /// Blocks until an event exists or the time passed. Null: no limit.

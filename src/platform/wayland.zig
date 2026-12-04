@@ -499,6 +499,7 @@ pub const Wayland = struct {
         .setIcon = vSetIcon,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
+        .setMaxSize = vSetMaxSize,
         .requestFrame = vRequestFrame,
         .wait = vWait,
         .wake = vWake,
@@ -1185,10 +1186,21 @@ pub const Wayland = struct {
         c.geom_set = size;
     }
 
+    /// The limits are state of the next commit, as the window geometry
+    /// is: they count the window geometry, so a drawn title bar is in
+    /// them. 0 is no limit.
     fn vSetMinSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
         const w = self(ptr);
         const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
+        if (top == 0) return;
         w.req(top, 8, .{ size.w, size.h });
+    }
+
+    fn vSetMaxSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
+        const w = self(ptr);
+        const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
+        if (top == 0) return;
+        w.req(top, 7, .{ size.w, size.h });
     }
 
     fn vNowUs(_: *anyopaque) i64 {

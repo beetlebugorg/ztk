@@ -63,7 +63,50 @@ pub const State = struct {
     last_press_ms: ?u32 = null,
     /// The decorations at the last check, to see a change.
     last: plat.Decorations = .{},
+    /// The smallest and the largest size at the last send to the backend.
+    limits: ?Limits = null,
 };
+
+/// The smallest and the largest size of a window, the drawn bar included.
+pub const Limits = struct { min: geom.Size, max: geom.Size };
+
+/// The limits of a window from `wm minsize`, `wm maxsize`, and `wm
+/// resizable`, with the height of a drawn bar added: a compositor counts
+/// the bar in the size of the window. An axis that is not resizable has
+/// the current size as both limits. `bar` is 0 for a window with no
+/// drawn bar.
+pub fn limitsOf(minsize: geom.Size, maxsize: geom.Size, resizable_: [2]bool, size: geom.Size, bar: i32) Limits {
+    var l: Limits = .{
+        .min = .{ .w = minsize.w, .h = minsize.h +| bar },
+        .max = .{ .w = maxsize.w, .h = maxsize.h +| bar },
+    };
+    if (!resizable_[0]) {
+        l.min.w = size.w;
+        l.max.w = size.w;
+    }
+    if (!resizable_[1]) {
+        l.min.h = size.h;
+        l.max.h = size.h;
+    }
+    return l;
+}
+
+/// Sends the limits of a toplevel to its backend when they changed. A
+/// backend with no `setMaxSize` gets only the smallest size of `wm
+/// minsize`, as before: it handles `wm resizable` itself.
+pub fn applyLimits(app: *App, top: *Widget) void {
+    const win = app.winOf(top) orelse return;
+    const wms = app.wmOf(top);
+    const vt = app.platform.vtable;
+    const l: Limits = if (vt.setMaxSize != null)
+        limitsOf(wms.minsize, wms.maxsize, wms.resizable, .{ .w = top.geom.w, .h = top.geom.h }, height(top))
+    else
+        .{ .min = wms.minsize, .max = .{} };
+    if (wms.titlebar.limits) |old| if (std.meta.eql(old, l)) return;
+    wms.titlebar.limits = l;
+    vt.setMinSize(app.platform.ptr, win, l.min);
+    if (vt.setMaxSize) |f| f(app.platform.ptr, win, l.max);
+}
 
 /// The boxes of the bar of a window of one width.
 pub const Layout = struct {
@@ -205,6 +248,8 @@ fn hasEdges(app: *App, top: *Widget, d: plat.Decorations) bool {
 /// and paints the toplevel again: the content moves below the bar.
 pub fn sync(app: *App, top: *Widget) void {
     const win = app.winOf(top) orelse return;
+    // A backend with no `setMaxSize` gets the limits only from `wm`.
+    if (app.platform.vtable.setMaxSize != null) applyLimits(app, top);
     const d = app.platform.decorations(win);
     const st = &app.wmOf(top).titlebar;
     if (std.meta.eql(st.last, d)) return;
@@ -212,6 +257,8 @@ pub fn sync(app: *App, top: *Widget) void {
     st.last = d;
     top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     if (bar_changed) setGeometry(app, top);
+    // The height of the bar is in the limits.
+    if (app.platform.vtable.setMaxSize != null) applyLimits(app, top);
 }
 
 /// Gives the window of a toplevel the size of its `wm geometry` and the
@@ -410,6 +457,21 @@ test "titlebar: hit finds the bar, the buttons, and the edges" {
     try t.expect(bare.buttons[@backingInt(Button.minimize)] == null);
     try t.expect(bare.buttons[@backingInt(Button.close)] != null);
     try t.expect(bare.title.w > fixed.title.w);
+}
+
+test "titlebar: the limits of a window count the bar" {
+    const t = std.testing;
+    const l = limitsOf(.{ .w = 300, .h = 200 }, .{ .w = 800, .h = 600 }, .{ true, true }, .{ .w = 400, .h = 336 }, 36);
+    try t.expectEqual(Limits{ .min = .{ .w = 300, .h = 236 }, .max = .{ .w = 800, .h = 636 } }, l);
+    // No drawn bar: the limits of wm.
+    const n = limitsOf(.{ .w = 300, .h = 200 }, .{ .w = 800, .h = 600 }, .{ true, true }, .{ .w = 400, .h = 300 }, 0);
+    try t.expectEqual(Limits{ .min = .{ .w = 300, .h = 200 }, .max = .{ .w = 800, .h = 600 } }, n);
+    // wm resizable . 0 0: both limits are the current size.
+    const f = limitsOf(.{ .w = 1, .h = 1 }, .{ .w = 10000, .h = 10000 }, .{ false, false }, .{ .w = 400, .h = 336 }, 36);
+    try t.expectEqual(Limits{ .min = .{ .w = 400, .h = 336 }, .max = .{ .w = 400, .h = 336 } }, f);
+    // One axis.
+    const h = limitsOf(.{ .w = 1, .h = 1 }, .{ .w = 10000, .h = 10000 }, .{ true, false }, .{ .w = 400, .h = 336 }, 36);
+    try t.expectEqual(Limits{ .min = .{ .w = 1, .h = 336 }, .max = .{ .w = 10000, .h = 336 } }, h);
 }
 
 test "titlebar: the cursor of each edge" {
