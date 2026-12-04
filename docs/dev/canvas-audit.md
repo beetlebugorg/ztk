@@ -91,7 +91,7 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 | The stipple of a text item | yes: each run of kept pixels of a glyph is a quad with its part of the atlas, and the underline keeps the stipple | unit |
 | `-offset`, `-outlineoffset`: the forms and the messages, and the text that `itemcget` gives | yes | probe `values` |
 | `-offset x,y` and a side (`n`, `se`, ...) move the pattern | yes | none |
-| `-offset #x,y` from the toplevel | partial: from the origin of the canvas | none |
+| `-offset #x,y` from the toplevel | yes: the origin is the point of the window | unit |
 | bitmap items: the bitmaps of Tk (`error`, `gray50`, ...) | yes | unit |
 | image, window items | yes | unit |
 
@@ -99,7 +99,7 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 
 1. A build of Tk 9.1 as a second oracle, for the parts marked **9**.
 2. `rotate` and `image` (Tk 9).
-3. `#x,y` from the toplevel, text `-angle`.
+3. Text `-angle`.
 4. `postscript`.
 
 ## The reference

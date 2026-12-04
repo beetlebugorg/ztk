@@ -135,6 +135,9 @@ pub const Mask = struct {
     ox: f32 = 0,
     oy: f32 = 0,
     cell: f32 = 1,
+    /// True when (ox, oy) is a point of the window, in logical pixels, and
+    /// not of the space of the caller (`-offset #x,y` of a canvas item).
+    window: bool = false,
 
     /// True for a device pixel that the pattern keeps.
     pub fn on(m: Mask, x: i32, y: i32) bool {
