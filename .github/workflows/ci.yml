@@ -7,8 +7,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # The macOS and Windows jobs run every 6 hours on main; pull requests
-  # and pushes run the quick Linux jobs only.
+    inputs:
+      full:
+        description: Run each job (false runs the jobs of the files since the last passed run of main)
+        type: boolean
+        default: true
+  # The macOS and Windows jobs run every 6 hours on main. A pull request
+  # runs the quick jobs only, and a push to main runs the Linux jobs that
+  # its files select.
   schedule:
     - cron: "41 */6 * * *"
 
@@ -20,46 +26,69 @@ permissions:
 # run of the last commit saves the Zig cache. A scheduled run has a group of its own, so a push to main does
 # not cancel the full run.
 concurrency:
-  group: ci-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
+  group: ci-${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'full' || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
   ZIG_VERSION: "0.17.0"
 
 jobs:
-  # Which parts of the repository changed: a pull request that touches
-  # only docs and site files skips the build and test jobs of the code.
+  # The jobs that the changed files select. tools/ci-paths.py maps each
+  # changed file to the gates of the jobs: the import graph of the Zig
+  # code and the globs of each job (docs/dev/ci.md). A pull request runs
+  # only the quick gates: the quick check and the docs build. A push to
+  # main runs the gates of the files since the last passed run of main.
+  # The schedule and a run by hand with full=true run each job.
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      code: ${{ steps.f.outputs.code }}
-      docs: ${{ steps.f.outputs.docs }}
       quick: ${{ steps.f.outputs.quick }}
-      pr_code: ${{ steps.f.outputs.pr_code }}
+      docs: ${{ steps.f.outputs.docs }}
+      test: ${{ steps.f.outputs.test }}
+      test_arm: ${{ steps.f.outputs.test_arm }}
+      pixel_macos: ${{ steps.f.outputs.pixel_macos }}
+      ios: ${{ steps.f.outputs.ios }}
+      cross: ${{ steps.f.outputs.cross }}
+      wasm: ${{ steps.f.outputs.wasm }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
+      # The checkout of a pull request is its merge commit, so the diff
+      # against the base commit has the changes of the pull request only.
+      # A push diffs against the head of the last passed run of main: a
+      # new push cancels the run of the push before it, and the next run
+      # then also tests the files of the cancelled run.
       - id: f
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          if [ "${{ github.event_name }}" != pull_request ]; then
-            echo code=true >> "$GITHUB_OUTPUT"; echo docs=true >> "$GITHUB_OUTPUT"; exit 0
+          if [ "$FULL" = true ]; then
+            python3 -I tools/ci-paths.py select --full --github "$GITHUB_OUTPUT"; exit 0
           fi
-          files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
-          printf '%s\n' "$files"
-          docs_re='^(docs/|README\.md|CHANGELOG\.md|WRITING\.md|AGENTS\.md|tools/build-docs\.py|tools/check-commands\.py|tools/doc-style\.py|tools/shots\.sh|tools/pictures\.py|licenses/)'
-          if printf '%s\n' "$files" | grep -qvE "$docs_re"; then code=true; else code=false; fi
-          if printf '%s\n' "$files" | grep -qE "$docs_re"; then docs=true; else docs=false; fi
-          echo "For QA: code=$code docs=$docs"
-          # A pull request runs the repository check, the quick check, and,
-          # when it changes code, Test (Linux) and WebAssembly (about 17
-          # minutes, #805). The other jobs run on main and on the schedule.
-          # The QA agents test the rest on our machines and post the status
-          # qa/linux (docs/dev/ci.md of ztcl).
-          echo "code=false" >> "$GITHUB_OUTPUT"; echo "docs=false" >> "$GITHUB_OUTPUT"
-          echo "quick=true" >> "$GITHUB_OUTPUT"
-          echo "pr_code=$code" >> "$GITHUB_OUTPUT"
+          mode=
+          if [ "$EVENT" = pull_request ]; then
+            base=$PR_BASE; mode=--pr
+          else
+            base=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -e push -s success -L 1 --json headSha -q '.[0].headSha' || true)
+            if [ -z "$base" ]; then base=$BEFORE; fi
+          fi
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "No base commit: each job runs."
+            python3 -I tools/ci-paths.py select --full --github "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "The changed files since $base:"
+          git diff --name-only "$base" HEAD | tee "$RUNNER_TEMP/files"
+          echo "The jobs:"
+          python3 -I tools/ci-paths.py select $mode --github "$GITHUB_OUTPUT" < "$RUNNER_TEMP/files"
 
   check:
     name: Repository check
@@ -97,7 +126,8 @@ jobs:
 
   docs:
     name: Docs build
-    if: github.event_name != 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -126,7 +156,7 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.pr_code == 'true'
+    if: needs.changes.outputs.test == 'true'
     # The tests use Linux interfaces. The cross job builds the other systems.
     name: Test (Linux)
     runs-on: ubuntu-latest
@@ -256,7 +286,7 @@ jobs:
 
   test-arm:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.test_arm == 'true'
     # The ELF loader on AArch64: a static (musl) build loads the TLS test
     # library, libz, libstdc++, the Vulkan loader, and lavapipe.
     name: Test (Linux AArch64)
@@ -287,7 +317,7 @@ jobs:
     # artifact.
     name: Pixels (macOS look)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.pixel_macos == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -319,7 +349,7 @@ jobs:
     # with tests/ios/main.tcl, and a screenshot of its first window.
     name: Test (iOS Simulator)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -353,7 +383,7 @@ jobs:
     # The core, the headless backend, and the AppKit backend with Metal on
     # macOS. The runner has a desktop session, so the window tests run.
     name: Test (macOS)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
     runs-on: macos-latest
     env:
       ZTK_TEST_WINDOWS: "1"
@@ -392,7 +422,7 @@ jobs:
     # A macOS ztk from Linux, with the AppKit backend linked through the
     # text stubs, opens a window on the macOS runner.
     name: Cross-build for macOS
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -418,7 +448,7 @@ jobs:
   cross-macos-window:
     name: Show a window of the cross build (macOS)
     needs: cross-macos-run
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -453,7 +483,7 @@ jobs:
   test-windows:
     # The core and the headless backend on Windows, as on macOS.
     name: Test (Windows)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
     runs-on: windows-latest
     env:
       # The tests of the Win32 backend make hidden windows.
@@ -495,7 +525,7 @@ jobs:
   cross:
     name: Bundle (${{ matrix.target }})
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.cross == 'true'
     runs-on: ubuntu-latest
     # Builds the runtime of a target with `zig build runtimes`, bundles a
     # script for it with the Linux ztk, and checks that the bundle has the
@@ -505,7 +535,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["x86_64-linux","aarch64-linux","x86_64-macos","aarch64-macos","x86_64-windows"]' || '["x86_64-linux","aarch64-macos","x86_64-windows"]') }}
+        target: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && '["x86_64-linux","aarch64-linux","x86_64-macos","aarch64-macos","x86_64-windows"]' || '["x86_64-linux","aarch64-macos","x86_64-windows"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
@@ -533,7 +563,7 @@ jobs:
   wasm:
     name: WebAssembly
     needs: changes
-    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.pr_code == 'true'
+    if: needs.changes.outputs.wasm == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -598,7 +628,7 @@ jobs:
     # interactions on the headless backend: the widget demo of Tk, tkcon,
     # BWidget, Tablelist, tklib, and gitk. git runs the commits of gitk.
     name: Famous apps
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -634,6 +664,8 @@ jobs:
 
   # The quick check of a pull request: a headless build with no Vulkan
   # that runs one script.
+  # The quick check of a pull request: a build that runs one script, and
+  # the unit tests. The other steps of Test (Linux) run on main.
   quick:
     name: Quick check
     needs: changes
@@ -644,16 +676,18 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
-      - name: Build and run a script
+      # The Vulkan renderer needs glslc on Linux.
+      - name: Install the Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslc
+      - name: Build, run a script, and run the unit tests
         run: |
           ulimit -v 6000000
-          zig build install -Dbackends=headless -Dvulkan=false
+          zig build install test
           printf 'puts [expr {6 * 7}]\n' > "$RUNNER_TEMP/t.tcl"
           test "$(zig-out/bin/ztk --headless "$RUNNER_TEMP/t.tcl")" = 42
 
-  # The one check for the merge: it passes when each job of the run
-  # passed or was skipped, and fails when a job failed or was
-  # cancelled.
   linux-ok:
     name: Linux ok
     if: always()
