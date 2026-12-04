@@ -3,6 +3,7 @@
 # Run it on a phone or in the emulator:
 #
 #   ztk --android examples/android-tabs.tcl
+# ztk only: it uses the Android screens of ztk::android. tests/shots.sh does not run it in wish.
 
 oo::class create Notes {
     superclass ztk::android::ListScreen

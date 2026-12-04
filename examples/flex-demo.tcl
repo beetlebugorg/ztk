@@ -1,6 +1,7 @@
 # The flex layout: a toolbar, cards that wrap, and a page with a header,
 # a footer, and three columns. The stylesheet lays out each frame with a
 # class. The toolbar uses the command `flex`.
+# ztk only: it uses ztk::style and ztk::class, which Tk does not have. tests/shots.sh does not run it in wish.
 ztk::style load flex-demo.css
 wm title . "Flex layout"
 # The word `narrow` makes the window narrow, so each line has one card.

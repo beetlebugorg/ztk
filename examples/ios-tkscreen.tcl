@@ -3,6 +3,7 @@
 # it. Run it in the iOS Simulator:
 #
 #   ztk --ios examples/ios-tkscreen.tcl
+# ztk only: it uses the iOS screens of ztk::ios. tests/shots.sh does not run it in wish.
 
 # The Tk part: a frame inside the insets, with a canvas and a button.
 ttk::frame .main -padding 16

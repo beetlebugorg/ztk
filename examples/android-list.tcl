@@ -3,6 +3,7 @@
 # an alert. docs/commands/android/listscreen.md shows it. Run it on a phone or in the emulator:
 #
 #   ztk --android examples/android-list.tcl
+# ztk only: it uses the Android screens of ztk::android. tests/shots.sh does not run it in wish.
 
 oo::class create Fruit {
     superclass ztk::android::ListScreen

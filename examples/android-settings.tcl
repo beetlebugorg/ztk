@@ -3,6 +3,7 @@
 # docs/commands/android/ shows it. Run it on a phone or in the emulator:
 #
 #   ztk --android examples/android-settings.tcl
+# ztk only: it uses the Android screens of ztk::android. tests/shots.sh does not run it in wish.
 
 oo::class create Settings {
     superclass ztk::android::Screen

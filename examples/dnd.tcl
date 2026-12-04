@@ -1,5 +1,6 @@
 # Drag and drop: drag a task from one list to the other, or drop files
 # or text from the desktop or another app on the box at the bottom.
+# ztk only: it uses ztk::style and ztk::class, which Tk does not have. tests/shots.sh does not run it in wish.
 wm title . "Drag and drop"
 ttk::frame .lists -padding {12 12 12 0}
 ttk::label .lists.l1 -text "To do"

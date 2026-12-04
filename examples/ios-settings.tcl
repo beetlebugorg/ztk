@@ -3,6 +3,7 @@
 # docs/commands/ios/ shows it. Run it in the iOS Simulator:
 #
 #   ztk --ios examples/ios-settings.tcl
+# ztk only: it uses the iOS screens of ztk::ios. tests/shots.sh does not run it in wish.
 
 oo::class create Settings {
     superclass ztk::ios::Screen

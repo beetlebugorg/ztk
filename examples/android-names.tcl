@@ -4,6 +4,7 @@
 # shows it. Run it on a phone or in the emulator:
 #
 #   ztk --android examples/android-names.tcl
+# ztk only: it uses the Android screens of ztk::android. tests/shots.sh does not run it in wish.
 
 oo::class create Names {
     superclass ztk::android::ListScreen

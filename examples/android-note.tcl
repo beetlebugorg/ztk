@@ -4,6 +4,7 @@
 # in the emulator:
 #
 #   ztk --android examples/android-note.tcl
+# ztk only: it uses the Android screens of ztk::android. tests/shots.sh does not run it in wish.
 
 oo::class create Block {
     superclass ztk::android::Screen

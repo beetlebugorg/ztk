@@ -3,6 +3,7 @@
 # an alert. docs/commands/ios/ shows it. Run it in the iOS Simulator:
 #
 #   ztk --ios examples/ios-list.tcl
+# ztk only: it uses the iOS screens of ztk::ios. tests/shots.sh does not run it in wish.
 
 oo::class create Fruit {
     superclass ztk::ios::ListScreen
