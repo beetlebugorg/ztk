@@ -84,7 +84,7 @@ pub const specs = [_]Spec{
     .{ .name = "-spacing3", .db_name = "spacing3", .db_class = "Spacing", .type = .pixels, .default = "0" },
     .{ .name = "-startline", .type = .int, .allow_empty = true },
     .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
-    .{ .name = "-tabs", .db_name = "tabs", .db_class = "Tabs", .type = .string, .allow_empty = true },
+    .{ .name = "-tabs", .db_name = "tabs", .db_class = "Tabs", .type = .string, .allow_empty = true, .check = @import("texttag.zig").checkTabs },
     .{ .name = "-tabstyle", .db_name = "tabStyle", .db_class = "TabStyle", .type = .word, .default = "tabular", .words = &tabstyle_words },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .allow_empty = true },
     .{ .name = "-undo", .db_name = "undo", .db_class = "Undo", .type = .boolean, .default = "0" },

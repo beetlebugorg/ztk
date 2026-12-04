@@ -172,3 +172,50 @@ test "options: the create-only options of frame, labelframe, and toplevel (#644)
     _ = try h.eval("frame .k -visual t; frame .l -visual {truecolor 24}; frame .m -visual de; frame .n -colormap new; frame .o -colormap .; labelframe .p -visual .; toplevel .q -use {}");
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "options: the checks and the results of ztk#692 match wish" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // Each row: a script, and the result, the message, and the code that
+    // wish 8.6 gives (`rc message code`).
+    const rows = [_][2][]const u8{
+        .{ "checkbutton .c1 -image noimage", "1 {image \"noimage\" doesn't exist} {TK LOOKUP IMAGE noimage}" },
+        .{ "radiobutton .r1 -selectimage noimage", "1 {image \"noimage\" doesn't exist} {TK LOOKUP IMAGE noimage}" },
+        .{ "checkbutton .c2 -tristateimage noimage", "1 {image \"noimage\" doesn't exist} {TK LOOKUP IMAGE noimage}" },
+        .{ "labelframe .l2 -labelwidget .nowin", "1 {bad window path name \".nowin\"} {TK LOOKUP WINDOW .nowin}" },
+        .{ "labelframe .l3 -labelwidget .", "1 {can't use . as label in this frame} {TK GEOMETRY HIERARCHY}" },
+        .{ "spinbox .s3 -buttoncursor nocursor", "1 {bad cursor spec \"nocursor\"} {TK VALUE CURSOR}" },
+        .{ "panedwindow .p3 -sashcursor nocursor", "1 {bad cursor spec \"nocursor\"} {TK VALUE CURSOR}" },
+        .{ "canvas .c4 -offset {x y z}", "1 {bad offset \"x y z\": expected \"x,y\", \"#x,y\", n, ne, e, se, s, sw, w, nw, or center} {TK VALUE OFFSET}" },
+        .{ "canvas .c5 -offset #x,1", "1 {bad screen distance \"x\"} {TK VALUE FRACTIONAL_PIXELS}" },
+        .{ "text .t4 -tabs {x}", "1 {bad screen distance \"x\"} {TK VALUE PIXELS}" },
+        .{ "text .t5 -tabs {1c foo}", "1 {bad tab alignment \"foo\": must be left, right, center, or numeric} {TCL LOOKUP INDEX {tab alignment} foo}" },
+        .{ "text .t6 -tabs {1c -1c}", "1 {tab stop \"-1c\" is not at a positive distance} {TK VALUE TAB_STOP}" },
+        .{ "scale .s6 -to 2.5; .s6 cget -to", "0 3.0 {}" },
+        .{ "scale .s7 -from -0.75 -to 10 -resolution 0.1 -tickinterval -3.5; list [.s7 cget -to] [.s7 cget -tickinterval] [.s7 get]", "0 {9.950000000000001 3.5 -0.0} {}" },
+        .{ "scale .s8 -from 2.5 -to 10; .s8 set 4.5; .s8 get", "0 4 {}" },
+        .{ "scale .s9 -from 0 -to 0.25 -resolution 0; .s9 set 0.123456; .s9 get", "0 0.123 {}" },
+        .{ "frame .f7 -background {}; .f7 cget -background", "0 {} {}" },
+        .{ "button .b7 -background {}", "1 {unknown color name \"\"} {TK LOOKUP COLOR {}}" },
+        .{ "text .t13; .t13 tag remove foo 1.0 end; .t13 tag names", "0 {sel foo} {}" },
+        .{ "panedwindow .p15; frame .x15; .p15 forget .x15 .nope", "0 {bad window path name \".nope\"} {}" },
+        .{ "menu .m16; .m16 entryconfigure 0", "0 {{-background {} {} {} {}} {-state {} {} normal normal}} {}" },
+        .{ "menu .m17; .m17 clone .m17c bad", "1 {bad menu type \"bad\": must be normal, tearoff, or menubar} {TCL LOOKUP INDEX {menu type} bad}" },
+        .{ "menu .m18; .m18 clone", "1 {wrong # args: should be \".m18 clone newMenuName ?menuType?\"} {TCL WRONGARGS}" },
+        .{ "entry .e1; .e1 index foo", "1 {bad entry index \"foo\"} {TK ENTRY BAD_INDEX}" },
+        .{ "spinbox .e2; .e2 index sel.first", "1 {selection isn't in widget .e2} {TK SPINBOX NO_SELECTION}" },
+        .{ "entry .e3; .e3 selection range a b", "1 {bad entry index \"b\"} {TK ENTRY BAD_INDEX}" },
+        .{ "entry .e4; .e4 selection foo", "1 {bad selection option \"foo\": must be adjust, clear, from, present, range, or to} {TCL LOOKUP INDEX {selection option} foo}" },
+        .{ "entry .e5; .e5 get x", "1 {wrong # args: should be \".e5 get\"} {TCL WRONGARGS}" },
+        .{ "entry .e6 -width x", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
+    };
+    for (rows) |r| {
+        const script = try std.fmt.allocPrint(t.allocator, "set rc [catch {{{s}}} m o]; list $rc $m [expr {{$rc ? [dict get $o -errorcode] : {{}}}}]", .{r[0]});
+        defer t.allocator.free(script);
+        t.expectEqualStrings(r[1], try h.eval(script)) catch |e| {
+            std.debug.print("row: {s}\n", .{r[0]});
+            return e;
+        };
+    }
+}

@@ -238,7 +238,7 @@ command menubutton {
             menubutton .height -height 5
             .height cget -height
         } 5
-        error {menubutton .height2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {menubutton .height2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -highlightbackground {
         value COLOR
@@ -509,7 +509,7 @@ command menubutton {
             menubutton .underline -underline 5
             .underline cget -underline
         } 5
-        error {menubutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {menubutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -width {
         look {0 8 14} -with {-text File}
@@ -526,7 +526,7 @@ command menubutton {
             menubutton .width -width 5
             .width cget -width
         } 5
-        error {menubutton .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {menubutton .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -wraplength {
         look {0 60} -with {-text {A text that is long enough to wrap}}

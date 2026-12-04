@@ -306,7 +306,7 @@ command button {
             button .he3 -text Save -height 3
             expr {[winfo reqheight .he3] > 2 * [winfo reqheight .he]}
         } 1
-        error {button .he2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {button .he2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -highlightbackground {
         value COLOR
@@ -474,7 +474,7 @@ command button {
             button .rd -repeatdelay 400
             .rd cget -repeatdelay
         } 400
-        error {button .rd2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {button .rd2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -repeatinterval {
         value MS
@@ -490,7 +490,7 @@ command button {
             button .ri -repeatinterval 100
             .ri cget -repeatinterval
         } 100
-        error {button .ri2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {button .ri2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -state {
         look {normal active disabled} -with {-text Save}
@@ -587,7 +587,7 @@ command button {
             button .un -text Save -underline 0
             .un cget -underline
         } 0
-        error {button .un2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {button .un2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -width {
         look {0 8 14} -with {-text Save}
@@ -605,7 +605,7 @@ command button {
             button .wi10 -text Hi -width 10
             expr {[winfo reqwidth .wi10] > [winfo reqwidth .wi]}
         } 1
-        error {button .wi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {button .wi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -wraplength {
         look {0 60} -with {-text {A text that is long enough to wrap}}

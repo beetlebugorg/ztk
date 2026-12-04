@@ -246,7 +246,7 @@ command ttk::labelframe {
             ttk::labelframe .tlfun -text Account -underline 0
             .tlfun cget -underline
         } 0
-        error {ttk::labelframe .tlfun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {ttk::labelframe .tlfun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -width {
         look {60 120} -with {-text Name -height 50}

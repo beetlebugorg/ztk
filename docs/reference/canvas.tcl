@@ -24,7 +24,6 @@ command canvas {
     difference {A `create` that fails uses no ID. In Tk 8.6.16 the next item gets a higher ID.}
     difference {`find enclosed` leaves out an item that touches the edge of the area. For example, `find enclosed 0 0 55 35` does not find the polygon `0 0 10 0 5 10`, and Tk 8.6.16 finds it.}
     difference {A tag expression has at most 256 levels of `!` and of parentheses. More give the error `too many nested levels in tag search expression`.}
-    difference {`-offset` accepts each value. Tk 8.6.16 gives the error `bad offset` for a value that is not `X,Y`, `#X,Y`, or an anchor.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK LOOKUP CANVAS_ITEM_TYPE`, `TK VALUE PIXELS`, or `TCL WRONGARGS`.}
     difference {`-confine`, `-insertborderwidth`, `-selectborderwidth`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     see {scrollbar frame {canvas create} {canvas itemconfigure} {canvas bind}}
@@ -241,7 +240,7 @@ command canvas {
             canvas .insertofftime -insertofftime 5
             .insertofftime cget -insertofftime
         } 5
-        error {canvas .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {canvas .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -insertontime {
         value N
@@ -257,7 +256,7 @@ command canvas {
             canvas .insertontime -insertontime 5
             .insertontime cget -insertontime
         } 5
-        error {canvas .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {canvas .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -insertwidth {
         value DISTANCE

@@ -17,7 +17,6 @@ command toplevel {
     returns {PATHNAME.}
     difference {ztk embeds no window of another program: each `-use` other than an empty string gives the error `couldn't create child of window`, which Tk 8.6.16 gives for an ID that is not a window.}
     difference {`-screen`, `-container`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-colormap` and `-visual` are checked as in Tk and have no effect: ztk draws in true color only, so a visual class such as `pseudocolor` gives `couldn't find an appropriate visual`, and a colormap of a window is not checked against its visual. `-highlightthickness` has no effect on the size.}
-    difference {An empty `-background` gives the error `unknown color name ""`. In Tk 8.6.16 an empty value is valid.}
     difference {The menu bar that ztk renders on Linux and the web is part of the toplevel, so `winfo height` of the toplevel includes the bar.}
     see {frame {toplevel configure}}
     example {
@@ -153,7 +152,10 @@ command toplevel {
             .background cget -background
         } {#336699}
         error {toplevel .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
-        error {toplevel .background3 -background {}} {unknown color name ""} {TK LOOKUP COLOR {}} -note {Tk 8.6.16 accepts an empty value and draws no background.}
+        example {
+            toplevel .background3 -background {}
+            .background3 cget -background
+        } {} -note {An empty value draws no background and no border.}
     }
     option -colormap {
         value TEXT

@@ -15,7 +15,6 @@ command frame {
         `-class`, `-colormap`, `-container`, and `-visual` take a value only at the creation of the frame. `configure` of one of them gives an error.
     }
     returns {PATHNAME.}
-    difference {An empty `-background` gives the error `unknown color name ""`. In Tk 8.6.16 an empty value is valid, and the frame draws no background.}
     difference {`-container`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-colormap` and `-visual` are checked as in Tk and have no effect: ztk draws in true color only, so a visual class such as `pseudocolor` gives `couldn't find an appropriate visual`, and a colormap of a window is not checked against its visual. `-highlightthickness` has no effect on the size.}
     see {label button {frame configure}}
     example {
@@ -107,7 +106,10 @@ command frame {
             .background cget -background
         } {#336699}
         error {frame .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
-        error {frame .background3 -background {}} {unknown color name ""} {TK LOOKUP COLOR {}} -note {Tk 8.6.16 accepts an empty value and draws no background.}
+        example {
+            frame .background3 -background {}
+            .background3 cget -background
+        } {} -note {An empty value draws no background and no border.}
     }
     option -colormap {
         value TEXT
