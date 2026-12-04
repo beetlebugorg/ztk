@@ -1273,16 +1273,14 @@ fn mainHost(init: std.process.Init) !void {
         } else app.run() catch |e| {
             const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
             err.print("{s}\n", .{msg}) catch {};
-            var hint_buf: [128]u8 = undefined;
-            if (ztk.capabilityHint(&hint_buf, msg)) |h| err.print("{s}", .{h}) catch {};
+            if (e == error.TclError) printHint(err, arena, init.gpa, it.capabilities, msg);
             status = 1;
         };
     } else |e| {
         out.flush() catch {};
         const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
         err.print("{s}\n", .{msg}) catch {};
-        var hint_buf: [128]u8 = undefined;
-        if (ztk.capabilityHint(&hint_buf, msg)) |h| err.print("{s}", .{h}) catch {};
+        if (e == error.TclError) printHint(err, arena, init.gpa, it.capabilities, msg);
         status = 1;
     }
     app.render.flush();
@@ -1346,6 +1344,15 @@ fn attachConsole() void {
         if (@intFromPtr(con) == ~@as(usize, 0)) return;
         _ = W.SetStdHandle(n, con);
     }
+}
+
+/// The line of `caphint` of ztcl after the error of the script, as the
+/// `ztcl` runner prints it (ztk#1062): a command of a capability that is
+/// off, or a built-in package that needs the capability `package`. The
+/// message stays the one of Tcl, so `catch` sees no change.
+fn printHint(err: *Io.Writer, a: std.mem.Allocator, gpa: std.mem.Allocator, capabilities: u32, msg: []const u8) void {
+    if (ztcl.caphint.hint(a, gpa, msg) catch null) |line| err.print("{s}\n", .{line}) catch {};
+    if (ztcl.caphint.packageHint(a, msg, capabilities) catch null) |line| err.print("{s}\n", .{line}) catch {};
 }
 
 /// The script of `--web-check-run`: it removes the commands of the files

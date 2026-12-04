@@ -38,4 +38,13 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 printf 'puts [expr {[clock seconds] > 1700000000}]\nputs [llength [info commands socket]]\nexit\n' > "$work/caps.tcl"
 check "the clock is on with no flag, and socket is off" "$("$ztk" --headless "$work/caps.tcl" 2>/dev/null | tr '\n' ' ')" "1 0 "
+# The hint of caphint of ztcl after the error of a script (ztk#1062): a
+# built-in package that needs --allow package, and a command of a
+# capability that is off. The message of Tcl comes first.
+printf 'package require http 2\n' > "$work/http.tcl"
+check "package require http prints the hint" "$("$ztk" --headless "$work/http.tcl" 2>&1 | head -2 | tr '\n' '/')" "can't find package http 2/  the package http is built in; turn on the capability with --allow package/"
+printf 'thread::create {}\n' > "$work/thread.tcl"
+check "thread::create prints the hint" "$("$ztk" --headless "$work/thread.tcl" 2>&1 | head -2 | tr '\n' '/')" "invalid command name \"thread::create\"/  thread::create needs the capability thread: start with --allow thread/"
+printf 'catch {thread::create {}} m\nputs $m\nexit\n' > "$work/caught.tcl"
+check "a caught error prints no hint" "$("$ztk" --headless "$work/caught.tcl" 2>&1 | tr '\n' '/')" "invalid command name \"thread::create\"/"
 exit $fail

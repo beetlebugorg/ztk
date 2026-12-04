@@ -18,6 +18,13 @@ ztk --windowingsystem x11 --allow package,clock,event,env,interp \
     .apps-src/tkcon/tkcon-2.5/tkcon.tcl
 ```
 
+When an app stops at a command or a package of a capability that is off, ztk prints the flag under the message of Tcl:
+
+```
+can't find package http 2
+  the package http is built in; turn on the capability with --allow package
+```
+
 ## Tk widget demo
 
 ![The widget demo of Tk 8.6.16 on ztk](site/shots/app-tk-widget.png)
