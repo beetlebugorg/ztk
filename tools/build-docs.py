@@ -317,19 +317,23 @@ for ref in sorted((ROOT / "docs/references").glob("*.md")):
     if ref.name != "README.md":
         title = ref.read_text(encoding="utf-8").splitlines()[0].lstrip("# ")
         PAGES.append((f"docs/references/{ref.name}", f"references/{ref.stem}/", "References", title))
-# The groups of the index page reference/: a command of docs/reference/
-# in no group is in the last one, Other.
-REF_GROUPS = [
-    ("widgets", "Widgets", ["button", "canvas", "checkbutton", "entry", "frame", "label", "labelframe", "listbox", "menu",
-                            "menubutton", "message", "panedwindow", "radiobutton", "scale", "scrollbar", "spinbox", "text",
-                            "toplevel"]),
-    ("ttk", "ttk widgets", None),
-    ("geometry", "Geometry", ["pack", "grid", "place"]),
-    ("events", "Events and focus", ["bind", "bindtags", "event", "focus", "grab", "tkwait", "selection", "clipboard"]),
-    ("wm", "Window manager", ["wm", "winfo", "raise", "lower", "destroy"]),
-    ("dialogs", "Dialogs", ["tk_messageBox", "tk_getOpenFile", "tk_getSaveFile", "tk_chooseDirectory", "tk_chooseColor", "tk_popup"]),
-    ("images", "Images and fonts", ["image", "font"]),
-    ("other", "Other", []),
+# The areas of the reference, in the order of `setting areas` of
+# docs/reference/_settings.tcl: the key of each, and its title. Each entry
+# of docs/reference/ names its area (`area KEY`), and the index page
+# reference/ and the rail show one heading for each area (ztk#1001).
+REF_AREAS = [
+    ("windows", "Windows and toplevels"),
+    ("widgets", "Widgets"),
+    ("ttk", "Themed widgets"),
+    ("geometry", "Geometry managers"),
+    ("canvas", "Canvas"),
+    ("text", "Text"),
+    ("images", "Images"),
+    ("events", "Events and bindings"),
+    ("styles", "Fonts, options, and styles"),
+    ("dialogs", "Dialogs"),
+    ("system", "Platform and system"),
+    ("ztk", "ztk extensions"),
 ]
 
 
@@ -358,11 +362,36 @@ REF_GUIDES = {
 }
 
 
-def ref_group(name):
-    """The key of the group of a command of the index page reference/."""
-    if name.startswith("ttk::"):
-        return "ttk"
-    return next((key for key, _, names in REF_GROUPS if names and name in names), "other")
+def ref_areas():
+    """The area of each entry of docs/reference/, by the name of the
+    entry. The setting areas of _settings.tcl must list the keys of
+    REF_AREAS in the same order."""
+    folder = ROOT / "docs" / "reference"
+    setting = re.search(r"^setting areas \{([^}]*)\}", (folder / "_settings.tcl").read_text(encoding="utf-8"), re.M)
+    if setting is None or setting.group(1).split() != [key for key, _ in REF_AREAS]:
+        raise SystemExit("docs/reference/_settings.tcl: the setting areas must list the keys of REF_AREAS of tools/build-docs.py, in order")
+    out = {}
+    for f in sorted(folder.glob("*.tcl")):
+        if f.name == "_settings.tcl":
+            continue
+        text = f.read_text(encoding="utf-8")
+        name = re.search(r"^\w+ (\S+) \{$", text, re.M)
+        area = re.search(r"^    area (\S+)$", text, re.M)
+        if name is None or area is None:
+            raise SystemExit(f"docs/reference/{f.name}: no entry with an area")
+        out[name.group(1)] = area.group(1)
+    return out
+
+
+def ref_order(tops):
+    """The top pages of the reference in the order of the rail and of the
+    index: by area, then by name. Each is (area, page)."""
+    area_of = ref_areas()
+    keys = [key for key, _ in REF_AREAS]
+    for p in tops:
+        if p["title"] not in area_of:
+            raise SystemExit(f"reference: no area for {p['title']}")
+    return sorted(((area_of[p["title"]], p) for p in tops), key=lambda ap: (keys.index(ap[0]), ap[1]["title"].lower()))
 
 
 # Old page folders and their new place.
@@ -1102,7 +1131,13 @@ class Build:
                 # Each command of the reference, so that the rail keeps its
                 # place on a reference page: the command of the page (or of
                 # its subcommand) is the current entry (ztk#815).
+                titles, last = dict(REF_AREAS), None
                 for title, top in getattr(self, "ref_tops", []):
+                    area = self.ref_area_of[top]
+                    if area != last:
+                        # One heading for each area, as on the index page.
+                        out.append(f'<p class="cmd-area">{html.escape(titles[area])}</p>')
+                        last = area
                     mark = ' aria-current="page"' if top == page else ' aria-current="true"' if page.startswith(top) else ""
                     out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
         if group in FOLDED or "/" in (group or ""):
@@ -1409,14 +1444,15 @@ class Build:
     @staticmethod
     def ref_index(rendered, pages):
         """Adds the list of the commands to the index page reference/, in
-        the groups of REF_GROUPS with the summary of each, and a filter
+        the areas of REF_AREAS with the summary of each, and a filter
         field. Then links each guide page of REF_GUIDES to the reference
         pages of its commands, under its title, and each of those pages
         back to its guide page."""
         tops = [p for p in pages if re.fullmatch(r"reference/[^/]+/", p["page"])]
         sections = []
-        for key, label, _ in REF_GROUPS:
-            items = sorted((p for p in tops if ref_group(p["title"]) == key), key=lambda p: p["title"].lower())
+        order = ref_order(tops)
+        for key, label in REF_AREAS:
+            items = [p for area, p in order if area == key]
             if not items:
                 continue
             rows = "".join(f'<li data-name="{html.escape(p["title"].lower())}"><a href="{rel("reference/", p["page"])}"><code>{html.escape(p["title"])}</code></a> '
@@ -1713,7 +1749,10 @@ class Build:
             ref_meta[p["page"]] = {"description": p["description"], "head": p["head"]}
             rendered.append((p["page"], p["title"], body))
         rendered = self.ref_index(rendered, pages)
-        self.ref_tops = [(p["title"], p["page"]) for p in pages if re.fullmatch(r"reference/[^/]+/", p["page"])]
+        # The commands of the rail, by area (ztk#1001).
+        order = ref_order([p for p in pages if re.fullmatch(r"reference/[^/]+/", p["page"])])
+        self.ref_tops = [(p["title"], p["page"]) for _, p in order]
+        self.ref_area_of = {p["page"]: area for area, p in order}
         # The pages of the reference in the order of the rail: each command,
         # then its subcommands.
         self.ref_seq = []

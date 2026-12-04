@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command ttk::scale {
-    area widgets
+    area ttk
     kind widget
     since 1.0.0-beta.1
     synopsis {ttk::scale PATHNAME ?OPTION VALUE ...?}

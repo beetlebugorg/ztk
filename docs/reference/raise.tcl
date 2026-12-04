@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command raise {
-    area widgets
+    area windows
     kind command
     since 1.0.0-beta.1
     synopsis {raise WINDOW ?ABOVETHIS?}

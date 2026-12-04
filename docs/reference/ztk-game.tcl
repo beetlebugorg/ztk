@@ -2,7 +2,7 @@
 # ztcl (docs/dev/reference-format.md in the ztcl repository).
 
 command ztk::game {
-    area games
+    area ztk
     kind command
     since 1.0.0-beta.7
     synopsis {ztk::game SUBCOMMAND ?ARG ...?}

@@ -2,7 +2,7 @@
 # of ztcl (docs/dev/reference-format.md in the ztcl repository).
 
 command tk_chooseDirectory {
-    area widgets
+    area dialogs
     kind command
     since 1.0.0-beta.1
     synopsis {tk_chooseDirectory ?-option VALUE ...?}

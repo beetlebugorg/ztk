@@ -2,7 +2,7 @@
 # of ztcl (docs/dev/reference-format.md in the ztcl repository).
 
 command grid {
-    area widgets
+    area geometry
     kind command
     since 1.0.0-beta.1
     synopsis {grid WINDOW ?WINDOW ...? ?OPTION VALUE ...?}
