@@ -533,8 +533,13 @@ pub const Platform = struct {
     /// A wait on such a backend can end. A wait on the headless backend
     /// with no timer cannot.
     live: bool = false,
-    /// True for a backend with a touch screen (Android, iOS): `tk touchscreen`.
+    /// True for a backend with a touch screen (Android, iOS, and a browser
+    /// on a touch device): `tk touchscreen`.
     touch: bool = false,
+    /// False when the backend gives a finger only as the pointer and
+    /// button 1, with no `<<TouchBegan>>` (a browser). `ztk::game` then
+    /// reads the buttons on a touch screen too.
+    finger_events: bool = true,
     /// The folder for the data of the app (`tk appdata`): a writable folder
     /// that the file commands reach. Empty: the current folder.
     app_data: []const u8 = "",

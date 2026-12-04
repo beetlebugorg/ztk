@@ -83,6 +83,28 @@ test "game: a key and a finger give one press, read at the next step" {
     try t.expectEqualStrings("bad key \"Nokey\"", try h.evalError("ztk::game action x -keys Nokey"));
 }
 
+test "game: on a touch screen with no finger events, the buttons are the finger" {
+    // ztk#897: a browser on a phone has a touch screen, and gives the
+    // first finger only as the pointer and button 1.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.touch_screen = true;
+    h.head.finger_events = false;
+    h.app.platform = h.head.platform();
+    try t.expectEqualStrings("1", try h.eval("tk touchscreen"));
+    _ = try h.eval("wm geometry . 200x100; update; ztk::game action jump -touch left-half");
+    h.head.pointerMove(h.win, 10, 10);
+    h.head.pointerButton(h.win, 1, true);
+    try h.update();
+    _ = try h.eval("ztk::game step");
+    try t.expectEqualStrings("1 1", try h.eval("list [ztk::game pressed jump] [ztk::game held jump]"));
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    _ = try h.eval("ztk::game step");
+    try t.expectEqualStrings("0 1", try h.eval("list [ztk::game held jump] [ztk::game released jump]"));
+}
+
 test "game: the fit zooms the window to the game inside the insets" {
     var h: Harness = undefined;
     try h.init();
