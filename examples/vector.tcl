@@ -43,7 +43,10 @@ namespace eval vec {
     variable svg ""
     variable space 0
     variable P
-    if {[llength [info commands ::ztk::style]] && [::ztk::style scheme] eq "dark"} {
+    # The scheme of ztk, or of a Tk that has tk::colorscheme (the Wayland
+    # port), so that the sheet is dark in both.
+    if {([llength [info commands ::ztk::style]] && [::ztk::style scheme] eq "dark")
+            || ([llength [info commands ::tk::colorscheme]] && [::tk::colorscheme] eq "dark")} {
         array set P {desk #121418 page #ffffff grid #edf0f4 accent #60a5fa handle #1b1e24}
     } else {
         array set P {desk #e9ecf1 page #ffffff grid #edf0f4 accent #2563eb handle #ffffff}

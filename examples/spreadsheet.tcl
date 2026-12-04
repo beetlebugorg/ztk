@@ -41,7 +41,10 @@ namespace eval ss {
     for {set c 0} {$c < $NC} {incr c} { set colw($c) 84 }
     set colw(0) 110
     variable P
-    if {[llength [info commands ::ztk::style]] && [::ztk::style scheme] eq "dark"} {
+    # The scheme of ztk, or of a Tk that has tk::colorscheme (the Wayland
+    # port), so that the sheet is dark in both.
+    if {([llength [info commands ::ztk::style]] && [::ztk::style scheme] eq "dark")
+            || ([llength [info commands ::tk::colorscheme]] && [::tk::colorscheme] eq "dark")} {
         array set P {bg #17191d line #2a2e35 hdr #20232a hdrfg #9aa3b2 hdrline #343a44
             hdrsel #2b3a55 sel #1d3354 accent #60a5fa err #f87171 fg #e5e7eb}
     } else {
