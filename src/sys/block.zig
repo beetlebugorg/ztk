@@ -7,11 +7,18 @@
 //! data of the block. The function gets the block itself as its first
 //! argument, so it finds the data there.
 //!
-//! The blocks of this file are global blocks: `isa` is
+//! `create` and `make` give global blocks: `isa` is
 //! `_NSConcreteGlobalBlock` and the flags have `BLOCK_IS_GLOBAL`. A copy
 //! of a global block (`Block_copy`, which UIKit does for a handler) gives
 //! the same pointer, and a release does nothing. So the block lives in
 //! memory of the caller, who frees it when no API can call it any more.
+//!
+//! A heap block (`createHeap`) is for an API that can release the block
+//! after the caller is done with it, such as a `UIAction` of a menu that
+//! the autorelease pool frees later: `isa` is `_NSConcreteMallocBlock`
+//! with `BLOCK_NEEDS_FREE` and a count of one reference, in memory of
+//! malloc. `Block_copy` counts one more, and the last `Block_release`
+//! frees it, so the caller gives up its reference with `release`.
 //!
 //! `call` runs a block of the system, such as the completion handler of a
 //! swipe action, through its `invoke`.
@@ -20,8 +27,13 @@
 const std = @import("std");
 
 extern "c" var _NSConcreteGlobalBlock: [32]?*anyopaque;
+extern "c" var _NSConcreteMallocBlock: [32]?*anyopaque;
+extern "c" fn _Block_release(b: *const anyopaque) void;
 
 const block_is_global: c_int = 1 << 28;
+const block_needs_free: c_int = 1 << 24;
+/// The count of references of a heap block is in the flags, in steps of 2.
+const block_one_reference: c_int = 2;
 const block_has_signature: c_int = 1 << 30;
 
 /// The descriptor of a block with a signature and no copy helpers.
@@ -63,6 +75,25 @@ pub fn Block(comptime Data: type, comptime Invoke: type) type {
                 .descriptor = descriptor,
                 .data = data,
             };
+        }
+
+        /// Makes a heap block with one reference, in memory of malloc.
+        pub fn createHeap(invoke: *const Invoke, descriptor: *const Descriptor, data: Data) !*Self {
+            const b: *Self = @ptrCast(@alignCast(std.c.malloc(@sizeOf(Self)) orelse return error.OutOfMemory));
+            b.* = .{
+                .isa = @ptrCast(&_NSConcreteMallocBlock),
+                .flags = block_needs_free | block_has_signature | block_one_reference,
+                .invoke = invoke,
+                .descriptor = descriptor,
+                .data = data,
+            };
+            return b;
+        }
+
+        /// Gives up the reference of `createHeap`. The block runtime
+        /// frees the block when no API holds it.
+        pub fn release(b: *Self) void {
+            _Block_release(b);
         }
 
         /// The block as an object pointer, for an argument of a method.

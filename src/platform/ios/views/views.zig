@@ -64,6 +64,7 @@ const std = @import("std");
 const objc = @import("../../../sys/objc.zig");
 const kinds = @import("kinds.zig");
 const props = @import("props.zig");
+const choice = @import("choice.zig");
 const target = @import("target.zig");
 const list = @import("list.zig");
 const nav = @import("nav.zig");
@@ -260,6 +261,10 @@ pub const Views = struct {
         if (eql(op, "send")) {
             if (args.len != 2) return error.Usage;
             if (!e.kind.isControl()) return fail(gpa, out, "\"{s}\" is not a control", .{handle});
+            if (e.kind == .picker) {
+                choice.sendPick(@ptrCast(@alignCast(e.data.?)));
+                return true;
+            }
             target.sendAction(e.obj, e.kind);
             return true;
         }
@@ -428,7 +433,10 @@ pub const Views = struct {
             const t = try v.gpa.create(target.Target);
             t.* = .{ .sink = v.sink, .handle = handle };
             v.targets.appendAssumeCapacity(t);
-            e.target = target.attach(e.obj, kind, t);
+            if (kind == .picker) {
+                // The actions of its menu call a block, with no target.
+                e.data = try choice.attachPicker(e.obj, t);
+            } else e.target = target.attach(e.obj, kind, t);
         }
         v.entries.appendAssumeCapacity(e);
         try out.print(gpa, "{d}", .{handle});
@@ -522,6 +530,12 @@ fn free(e: Entry) void {
         },
         else => target.detach(e.obj, t),
     };
+    if (e.kind == .picker) {
+        // The button goes first, then the block that its menu calls.
+        kinds.free(e);
+        choice.freePicker(@ptrCast(@alignCast(e.data.?)));
+        return;
+    }
     if (e.kind == .alert or e.kind == .photos) {
         alert.dismiss(e.obj, true);
         objc.release(e.obj);

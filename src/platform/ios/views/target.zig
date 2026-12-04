@@ -48,7 +48,7 @@ pub fn attach(control: Id, kind: Kind, data: *Target) Id {
     objc.setData(target, data);
     switch (kind) {
         .button => add(control, target, "ztkAction:", touch_up_inside),
-        .@"switch", .datepicker => add(control, target, "ztkAction:", value_changed),
+        .@"switch", .datepicker, .segmented => add(control, target, "ztkAction:", value_changed),
         .textfield => {
             add(control, target, "ztkAction:", editing_did_end_on_exit);
             add(control, target, "ztkChanged:", editing_changed);
@@ -69,7 +69,7 @@ pub fn detach(control: Id, target: Id) void {
 pub fn sendAction(control: Id, kind: Kind) void {
     const ev: usize = switch (kind) {
         .button => touch_up_inside,
-        .@"switch", .datepicker => value_changed,
+        .@"switch", .datepicker, .segmented => value_changed,
         .textfield => editing_did_end_on_exit,
         else => unreachable,
     };

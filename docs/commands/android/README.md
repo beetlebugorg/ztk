@@ -28,6 +28,8 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::android::Image`](image.md) | class | | A Tk photo in an image view (`ImageView`). |
 | [`ztk::android::Button`](button.md) | class | | A button (`Button`). |
 | [`ztk::android::Switch`](switch.md) | class | | An on and off switch (`Switch`). |
+| [`ztk::android::Segmented`](segmented.md) | class | | A segmented control: one item of a few. |
+| [`ztk::android::Picker`](picker.md) | class | | A picker of one item from a list. |
 | [`ztk::android::DatePicker`](datepicker.md) | class | | A picker of a date, a time, or both (`DatePicker`, `TimePicker`). |
 | [`ztk::android::TextField`](textfield.md) | class | | A field of one line of text (`EditText`). |
 | [`ztk::android::TextView`](textview.md) | class | | A text of many lines (`EditText`). |

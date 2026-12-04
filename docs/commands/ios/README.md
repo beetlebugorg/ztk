@@ -28,6 +28,8 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::ios::Image`](image.md) | class | | A Tk photo in an image view (`UIImageView`). |
 | [`ztk::ios::Button`](button.md) | class | | A button (`UIButton`). |
 | [`ztk::ios::Switch`](switch.md) | class | | An on and off switch (`UISwitch`). |
+| [`ztk::ios::Segmented`](segmented.md) | class | | A segmented control: one item of a few. |
+| [`ztk::ios::Picker`](picker.md) | class | | A picker of one item from a list. |
 | [`ztk::ios::DatePicker`](datepicker.md) | class | | A picker of a date, a time, or both (`UIDatePicker`). |
 | [`ztk::ios::TextField`](textfield.md) | class | | A field of one line of text (`UITextField`). |
 | [`ztk::ios::TextView`](textview.md) | class | | A text of many lines (`UITextView`). |

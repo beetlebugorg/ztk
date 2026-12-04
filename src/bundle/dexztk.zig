@@ -61,6 +61,9 @@ pub const What = enum(i16) {
     provider_status,
     /// `PopupMenu.OnDismissListener`: a native menu closed.
     popup_dismiss,
+    /// `AdapterView.OnItemSelectedListener`: the item of a `Spinner`.
+    item_selected,
+    nothing_selected,
 };
 
 pub const listener = "Lorg/ztk/Listener;";
@@ -113,6 +116,8 @@ const hooks = [_]Hook{
     .{ .name = "onProviderDisabled", .ret = "V", .params = &.{"Ljava/lang/String;"}, .what = .provider_off },
     .{ .name = "onStatusChanged", .ret = "V", .params = &.{ "Ljava/lang/String;", "I", "Landroid/os/Bundle;" }, .what = .provider_status },
     .{ .name = "onDismiss", .ret = "V", .params = &.{"Landroid/widget/PopupMenu;"}, .what = .popup_dismiss },
+    .{ .name = "onItemSelected", .ret = "V", .params = &.{ "Landroid/widget/AdapterView;", "Landroid/view/View;", "I", "J" }, .what = .item_selected },
+    .{ .name = "onNothingSelected", .ret = "V", .params = &.{"Landroid/widget/AdapterView;"}, .what = .nothing_selected },
 };
 
 const interfaces = [_][]const u8{
@@ -139,6 +144,7 @@ const interfaces = [_][]const u8{
     // The native menus: `onMenuItemClick` of the other menus serves both.
     "Landroid/widget/PopupMenu$OnMenuItemClickListener;",
     "Landroid/widget/PopupMenu$OnDismissListener;",
+    "Landroid/widget/AdapterView$OnItemSelectedListener;",
 };
 
 /// The parameters of `fire` and `fireZ`: the id, what, an object, and a number.

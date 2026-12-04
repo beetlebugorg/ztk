@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const objc = @import("../../../sys/objc.zig");
+const choice = @import("choice.zig");
 const values = @import("values.zig");
 const msg = @import("msg.zig");
 const Entry = @import("kinds.zig").Entry;
@@ -146,6 +147,8 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
             }
         },
         .image => if (@import("image.zig").set(gpa, o, prop, value, out)) |r| return r,
+        .segmented => if (choice.setSegmented(gpa, o, prop, value, out)) |r| return r,
+        .picker => if (choice.setPicker(gpa, @ptrCast(@alignCast(e.data.?)), prop, value, out)) |r| return r,
         .@"switch" => if (eql(prop, "on")) {
             const b = values.parseBool(value) orelse return badBool(gpa, out, value);
             objc.call(fn (Id, Sel, bool, bool) callconv(.c) void, o, "setOn:animated:", .{ b, false });
@@ -262,6 +265,7 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
         };
         return true;
     }
+    if ((e.kind == .segmented or e.kind == .picker) and eql(prop, "selected")) return choice.getSelected(gpa, o, e.kind == .picker, out);
     if (e.kind == .tabs and eql(prop, "selected")) {
         out.print(gpa, "{d}", .{objc.call(fn (Id, Sel) callconv(.c) usize, o, "selectedIndex", .{})}) catch return false;
         return true;

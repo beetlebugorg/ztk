@@ -35,6 +35,9 @@ pub const Kind = enum {
     image,
     button,
     @"switch",
+    /// A segmented control and a picker of one item (`choice.zig`).
+    segmented,
+    picker,
     /// A date picker (`UIDatePicker`).
     datepicker,
     textfield,
@@ -58,7 +61,7 @@ pub const Kind = enum {
 
     /// A control: it has actions.
     pub fn isControl(k: Kind) bool {
-        return k == .button or k == .@"switch" or k == .textfield or k == .datepicker;
+        return k == .button or k == .@"switch" or k == .textfield or k == .datepicker or k == .segmented or k == .picker;
     }
 };
 
@@ -137,6 +140,8 @@ pub fn make(kind: Kind, root: ?Id) Entry {
         },
         .@"switch" => e.obj = objc.new(objc.class("UISwitch").?),
         .image => e.obj = @import("image.zig").make(),
+        .segmented => e.obj = @import("choice.zig").makeSegmented(),
+        .picker => e.obj = @import("choice.zig").makePicker(),
         .datepicker => {
             e.obj = objc.new(objc.class("UIDatePicker").?);
             // UIDatePickerModeDate and UIDatePickerStyleCompact.

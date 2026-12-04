@@ -45,6 +45,39 @@ oo::class create ztk::ios::Switch {
     }
 }
 
+# The choice of one item of -items: a segmented control, and a picker
+# (a pop-up button with a menu of the items). -selected is the index of
+# the selected item; a choice by the user changes it and runs -command.
+# -items goes first, so -selected can name an item of the new list.
+proc ztk::ios::_itemsFirst {argv} {
+    set i [lsearch -exact $argv -items]
+    if {$i < 0 || $i % 2} { return $argv }
+    return [list {*}[lrange $argv $i $i+1] {*}[lreplace $argv $i $i+1]]
+}
+oo::class create ztk::ios::Segmented {
+    superclass ztk::ios::Object
+    constructor {args} {
+        next segmented [dict merge $::ztk::ios::viewOptions {-items {} -selected 0 -enabled 1 -command {}}] {-selected} {*}[ztk::ios::_itemsFirst $args]
+    }
+    # invoke INDEX: selects the item INDEX and runs -command, as a tap does.
+    method invoke {index} {
+        my configure -selected $index
+        next
+    }
+}
+oo::class create ztk::ios::Picker {
+    superclass ztk::ios::Object
+    constructor {args} {
+        next picker [dict merge $::ztk::ios::viewOptions {-items {} -selected 0 -enabled 1 -command {}}] {-selected} {*}[ztk::ios::_itemsFirst $args]
+    }
+    # invoke INDEX: selects the item INDEX and runs -command, as a choice
+    # in the menu does.
+    method invoke {index} {
+        my configure -selected $index
+        next
+    }
+}
+
 # A date picker: a date, a time, or both, as a compact field that opens a
 # calendar, a calendar in the page, or wheels. -date is a number of
 # seconds since 1970, as clock seconds gives; a new picker shows the
