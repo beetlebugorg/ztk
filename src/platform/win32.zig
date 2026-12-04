@@ -77,6 +77,8 @@ pub const BITMAPINFOHEADER = extern struct {
 
 // Window styles.
 pub const WS_OVERLAPPEDWINDOW: DWORD = 0x00CF0000;
+pub const WS_EX_NOREDIRECTIONBITMAP: DWORD = 0x00200000;
+pub const GWL_EXSTYLE: c_int = -20;
 pub const WS_VISIBLE: DWORD = 0x10000000;
 pub const WS_POPUP: DWORD = 0x80000000;
 pub const CS_HREDRAW: UINT = 0x0002;

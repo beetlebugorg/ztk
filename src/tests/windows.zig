@@ -152,6 +152,31 @@ test "windows: the App draws a label with Direct3D 12 into a swapchain" {
     try t.expect(n >= 1);
 }
 
+test "windows: a window of Direct3D 12 shows its swapchain through DirectComposition" {
+    if (!enabled()) return;
+    const b = be.Win32.init(t.allocator, .{ .visible = false, .renderer = .d3d12 }) catch |e| {
+        tst.note("SKIP: no Win32 backend with Direct3D 12 ({s})", .{@errorName(e)});
+        return;
+    };
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    try it.init(t.allocator);
+    defer it.deinit();
+    const app = App.init(t.allocator, &it, .{ .platform = b.platform(), .io = t.io, .render_mode = .threaded, .animations = false }) catch |e| {
+        tst.note("SKIP: no window with Direct3D 12 ({s})", .{@errorName(e)});
+        return;
+    };
+    defer app.deinit();
+    // A clear toplevel: the backdrop of the system shows there.
+    _ = try it.eval("ztk::style add {:root { background-color: transparent }}; label .l -text Mica; pack .l; update");
+    app.render.flush();
+    const hwnd = b.hwndOf(app.window.?).?;
+    const ex: u32 = @truncate(@as(usize, @bitCast(w32.GetWindowLongPtrW(hwnd, w32.GWL_EXSTYLE))));
+    try t.expect(ex & w32.WS_EX_NOREDIRECTIONBITMAP != 0);
+    try t.expect(b.composed(app.window.?));
+    try t.expect(b.gpu_frames.load(.monotonic) >= 1);
+}
+
 fn openHidden(out: *std.ArrayListUnmanaged(Event)) !struct { b: *be.Win32, w: *@import("../platform/platform.zig").Window, hwnd: w32.HWND } {
     const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
     errdefer b.deinit();

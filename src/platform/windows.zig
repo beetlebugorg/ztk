@@ -94,6 +94,10 @@ const Surface = struct {
     atlas: Atlas,
     gpu: ?*d3d12.D3D12 = null,
     swap: ?*d3d12.Target = null,
+    /// The window has no redirection bitmap, and the swapchain shows
+    /// through DirectComposition with its alpha, so the backdrop of the
+    /// system shows where a frame is clear.
+    composition: bool = false,
     image: ?Image = null,
     prev: ?Image = null,
     /// Rows in BGRA for `SetDIBitsToDevice`.
@@ -330,7 +334,18 @@ pub const Win32 = struct {
         const b = self(ptr);
         const title = try std.unicode.utf8ToUtf16LeAllocZ(b.gpa, opts.title);
         defer b.gpa.free(title);
-        const hwnd = w32.CreateWindowExW(0, class_name, title, w32.WS_OVERLAPPEDWINDOW, w32.CW_USEDEFAULT, w32.CW_USEDEFAULT, 200, 200, null, null, b.inst, null) orelse return error.NoWindow;
+        // The GPU comes first: a window that D3D12 draws has no
+        // redirection bitmap, and the CPU renderer needs one for GDI.
+        var gpu: ?*d3d12.D3D12 = null;
+        if (b.opts.renderer != .cpu) {
+            gpu = d3d12.D3D12.init(b.gpa, .{ .warp = b.opts.warp }) catch |e| blk: {
+                if (b.opts.renderer == .d3d12) return e;
+                break :blk null;
+            };
+        }
+        errdefer if (gpu) |g| g.deinit();
+        const ex_style: w32.DWORD = if (gpu != null) w32.WS_EX_NOREDIRECTIONBITMAP else 0;
+        const hwnd = w32.CreateWindowExW(ex_style, class_name, title, w32.WS_OVERLAPPEDWINDOW, w32.CW_USEDEFAULT, w32.CW_USEDEFAULT, 200, 200, null, null, b.inst, null) orelse return error.NoWindow;
         errdefer _ = w32.DestroyWindow(hwnd);
         // The title bar of the system in the scheme of the app.
         if (opts.dark) _ = winstate.setDark(hwnd, true);
@@ -340,13 +355,7 @@ pub const Win32 = struct {
         w.* = .{ .size = opts.size, .scale = scale };
         const surf = try b.gpa.create(Surface);
         errdefer b.gpa.destroy(surf);
-        surf.* = .{ .host = b, .hwnd = hwnd, .atlas = Atlas.init(b.gpa) };
-        if (b.opts.renderer != .cpu) {
-            surf.gpu = d3d12.D3D12.init(b.gpa, .{ .warp = b.opts.warp }) catch |e| blk: {
-                if (b.opts.renderer == .d3d12) return e;
-                break :blk null;
-            };
-        }
+        surf.* = .{ .host = b, .hwnd = hwnd, .atlas = Atlas.init(b.gpa), .gpu = gpu, .composition = gpu != null };
         const rec = try b.gpa.create(WinRec);
         errdefer b.gpa.destroy(rec);
         rec.* = .{ .win = w, .hwnd = hwnd, .host = b, .surface = surf, .dark = opts.dark };
@@ -505,6 +514,16 @@ pub const Win32 = struct {
     pub fn outputName(b: *Win32, w: *Window) []const u8 {
         const rec = b.recOf(w) orelse return "none";
         return if (rec.surface.gpu != null) "direct3d12" else "cpu";
+    }
+
+    /// True when the swapchain of a window shows through a visual of
+    /// DirectComposition, for the tests. Call it after a frame, with the
+    /// render thread idle.
+    pub fn composed(b: *Win32, w: *Window) bool {
+        const rec = b.recOf(w) orelse return false;
+        const s = rec.surface;
+        const t = s.swap orelse return false;
+        return s.composition and t.comp != null;
     }
 
     /// The cursor of the client area of a window, for the tests.
@@ -1431,7 +1450,13 @@ pub const Win32 = struct {
         if (s.gpu) |g| {
             if (s.swap) |t| {
                 if (t.width != scene.width or t.height != scene.height) try g.resizeSwapchain(t, scene.width, scene.height);
-            } else s.swap = try g.createSwapchain(s.hwnd, scene.width, scene.height);
+            } else s.swap = g.createSwapchain(s.hwnd, scene.width, scene.height, s.composition) catch |e| blk: {
+                // With no DirectComposition, a swapchain of the window
+                // draws with no alpha: the backdrop of the system is hidden.
+                if (!s.composition) return e;
+                s.composition = false;
+                break :blk try g.createSwapchain(s.hwnd, scene.width, scene.height, false);
+            };
             g.setTarget(s.swap.?);
             try g.draw(scene, &s.atlas);
             try g.present(s.swap.?);

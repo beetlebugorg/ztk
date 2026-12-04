@@ -34,6 +34,7 @@ const Image = renderer_mod.Image;
 const slot = api.slot;
 const call = api.call;
 const check = api.check;
+const dcomp = @import("dcomp.zig");
 
 pub const available = true;
 
@@ -64,6 +65,9 @@ pub const Target = struct {
     /// The state of the texture between draws.
     rest: u32 = api.RESOURCE_STATE_COPY_SOURCE,
     swap: ?*api.SwapChain3 = null,
+    /// The visual of DirectComposition that shows a swapchain for
+    /// composition in its window.
+    comp: ?dcomp.Comp = null,
     buffers: [2]*api.Resource = undefined,
     rtvs: [2]api.CPU_DESCRIPTOR_HANDLE = undefined,
 };
@@ -349,18 +353,29 @@ pub const D3D12 = struct {
     }
 
     /// Makes a flip-model swapchain with two buffers for a window. `hwnd`
-    /// is the handle of the window.
-    pub fn createSwapchain(v: *D3D12, hwnd: *anyopaque, width: u32, height: u32) !*Target {
-        const desc: api.SWAP_CHAIN_DESC1 = .{ .Width = width, .Height = height };
+    /// is the handle of the window. With `composition`, the swapchain has
+    /// premultiplied alpha and shows in the window through a visual of
+    /// DirectComposition, so the backdrop of the system shows where a
+    /// frame is clear; the window has no redirection bitmap then
+    /// (WS_EX_NOREDIRECTIONBITMAP).
+    pub fn createSwapchain(v: *D3D12, hwnd: *anyopaque, width: u32, height: u32, composition: bool) !*Target {
         var sc1: ?*anyopaque = null;
-        try check(call(api.HRESULT, v.factory, slot.factory_create_swapchain_for_hwnd, .{ @as(*anyopaque, @ptrCast(v.queue)), hwnd, &desc, @as(?*const anyopaque, null), @as(?*anyopaque, null), &sc1 }));
+        if (composition) {
+            const desc: api.SWAP_CHAIN_DESC1 = .{ .Width = width, .Height = height, .Scaling = api.DXGI_SCALING_STRETCH, .AlphaMode = api.DXGI_ALPHA_MODE_PREMULTIPLIED };
+            try check(call(api.HRESULT, v.factory, slot.factory_create_swapchain_for_composition, .{ @as(*anyopaque, @ptrCast(v.queue)), &desc, @as(?*anyopaque, null), &sc1 }));
+        } else {
+            const desc: api.SWAP_CHAIN_DESC1 = .{ .Width = width, .Height = height };
+            try check(call(api.HRESULT, v.factory, slot.factory_create_swapchain_for_hwnd, .{ @as(*anyopaque, @ptrCast(v.queue)), hwnd, &desc, @as(?*const anyopaque, null), @as(?*anyopaque, null), &sc1 }));
+        }
         defer api.release(sc1.?);
+        var comp: ?dcomp.Comp = if (composition) try dcomp.Comp.attach(hwnd, sc1.?) else null;
+        errdefer if (comp) |*c| c.deinit();
         var sc3: ?*anyopaque = null;
         try check(call(api.HRESULT, sc1.?, slot.unknown_query, .{ &api.IID_IDXGISwapChain3, &sc3 }));
         const swap: *api.SwapChain3 = @ptrCast(sc3.?);
         errdefer api.release(swap);
         // Alt+Enter is a key of the script, and ztk has no full screen mode.
-        _ = call(api.HRESULT, v.factory, slot.factory_make_window_association, .{ hwnd, api.DXGI_MWA_NO_ALT_ENTER });
+        if (!composition) _ = call(api.HRESULT, v.factory, slot.factory_make_window_association, .{ hwnd, api.DXGI_MWA_NO_ALT_ENTER });
         const hd: api.DESCRIPTOR_HEAP_DESC = .{ .Type = api.DESCRIPTOR_HEAP_TYPE_RTV, .NumDescriptors = 2 };
         var heap: ?*anyopaque = null;
         try check(call(api.HRESULT, v.device, slot.device_create_descriptor_heap, .{ &hd, &api.IID_ID3D12DescriptorHeap, &heap }));
@@ -378,6 +393,7 @@ pub const D3D12 = struct {
             .height = height,
             .rest = api.RESOURCE_STATE_PRESENT,
             .swap = swap,
+            .comp = comp,
             .rtvs = .{ start, .{ .ptr = start.ptr + step } },
         };
         try v.getBuffers(t);
@@ -415,6 +431,10 @@ pub const D3D12 = struct {
         if (t.swap) |sc| {
             for (t.buffers) |b| api.release(b);
             api.release(sc);
+            if (t.comp) |*c| {
+                var cc = c.*;
+                cc.deinit();
+            }
         } else api.release(t.texture);
         api.release(t.rtv_heap);
         v.gpa.destroy(t);
