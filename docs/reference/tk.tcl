@@ -13,14 +13,24 @@ command tk {
         `tk appdata`, `tk insets`, and `tk touchscreen` are subcommands of ztk for apps on phones and other platforms. Tk 8.6.16 does not have them.
 
         A short form of a subcommand works when it matches one subcommand only, such as `tk appn` for `tk appname`. `tk app` is an error, because it matches `appdata` and `appname`.
+
+        `tk` is a namespace ensemble, as in Tk. Each subcommand is a command of the namespace `::tk`, such as `::tk::appname`, and a script can add a subcommand to the map of the ensemble.
     }
     difference {`tk print`, `tk sysnotify`, and `tk systray` of Tk 9 do not exist, also with `--tcl 9.1`.}
-    difference {A short form of `scaling`, `windowingsystem`, `appdata`, `insets`, or `touchscreen`, such as `tk s`, is an error. A short form of the other subcommands works. Tk 8.6.16 accepts a unique short form of each subcommand.}
-    difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP SUBCOMMAND` and `TK LOOKUP WINDOW`.}
+    difference {`tk a` and `tk app` are errors, because `appdata` is a subcommand too. In Tk 8.6.16 they are `tk appname`.}
+    difference {A wrong count of arguments of a subcommand gives the usage with `tk`, such as `tk appname ?newName?`, also when a script calls `::tk::appname` itself. Tk 8.6.16 gives `::tk::appname ?newName?` for such a call.}
     see {{tk scaling} {tk windowingsystem} {tk appname}}
     example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
     error {tk} {wrong # args: should be "tk subcommand ?arg ...?"} {TCL WRONGARGS}
-    error {tk print .} {unknown or ambiguous subcommand "print": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} NONE
+    example {
+        namespace eval ::compat {proc noop {args} {return ok}}
+        set map [namespace ensemble configure ::tk -map]
+        namespace ensemble configure ::tk -map [dict merge $map {systray ::compat::noop}]
+        set r [tk systray create]
+        namespace ensemble configure ::tk -map $map
+        set r
+    } ok -note {A script adds a subcommand to the map, as tkchat does for Tk 8.6.}
+    error {tk print .} {unknown or ambiguous subcommand "print": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print}
 
     subcommand appname {
         synopsis {tk appname ?NEWNAME?}
@@ -32,7 +42,7 @@ command tk {
         difference {ztk does not make the name unique among the apps of the display, and `send` reaches only the app of the caller.}
         example {tk appname editor} editor
         example {tk appname editor; tk appname} editor
-        error {tk appname a b} {wrong # args: should be "tk appname ?newName?"} NONE
+        error {tk appname a b} {wrong # args: should be "tk appname ?newName?"} {TCL WRONGARGS}
     }
 
     subcommand scaling {
@@ -44,7 +54,6 @@ command tk {
             With FACTOR, sets the factor and lays out each widget again. FACTOR must be more than 0 and at most 100.
         }
         returns {The factor, or an empty string after a change.}
-        difference {`tk scaling -displayof WINDOW` is an error. Tk 8.6.16 accepts the option.}
         difference {The default is 1.3333333333333333 on each platform. Tk 8.6.16 on X11 gets the factor from the size of the screen.}
         difference {A FACTOR of 0 or less, or more than 100, is an error. Tk 8.6.16 accepts it.}
         example {
@@ -52,9 +61,9 @@ command tk {
             tk scaling 2.0
             list $px [winfo pixels . 1i] [tk scaling]
         } {96 144 2.0}
-        error {tk scaling big} {expected floating-point number but got "big"} NONE
-        error {tk scaling 0} {expected floating-point number but got "0"} NONE
-        error {tk scaling -displayof . 2} {wrong # args: should be "tk scaling ?-displayof window? ?factor?"} {TCL WRONGARGS}
+        error {tk scaling big} {expected floating-point number but got "big"} {TCL VALUE NUMBER}
+        error {tk scaling 0} {expected floating-point number but got "0"} {TCL VALUE NUMBER}
+        error {tk scaling -displayof .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand windowingsystem {
@@ -95,8 +104,8 @@ command tk {
         error {
             button .b
             tk insets .b
-        } {window ".b" isn't a top-level window} NONE
-        error {tk insets .nope} {bad window path name ".nope"} NONE
+        } {window ".b" isn't a top-level window} {TK LOOKUP TOPLEVEL .b}
+        error {tk insets .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand touchscreen {
@@ -127,8 +136,6 @@ command tk {
         }
         returns {1 or 0 for `status`, a list of windows for `current`, and else an empty string.}
         difference {A busy window gets the input of the user, and the cursor does not change. Tk 8.6.16 puts a transparent window over it that gets the input and shows the cursor `watch`.}
-        difference {`hold`, `forget`, and `status` do not check that WINDOW exists. Tk 8.6.16 gives `bad window path name`.}
-        difference {`tk busy cget WINDOW -cursor` gives an empty string. Tk 8.6.16 gives `watch`.}
         example {
             frame .work
             tk busy hold .work
@@ -140,7 +147,7 @@ command tk {
             tk busy forget .w2
             tk busy status .w2
         } 0
-        error {tk busy stop .} {unknown or ambiguous subcommand "stop": must be cget, configure, current, forget, hold, or status} NONE
+        error {tk busy stop .} {bad option "stop": must be cget, configure, current, forget, hold, or status} {TCL LOOKUP INDEX option stop}
     }
 
     subcommand caret {
@@ -151,13 +158,12 @@ command tk {
         }
         returns {A dict, a value, or an empty string.}
         difference {The values are stored with no effect. On Tk 8.6.16 they place the window of the input method.}
-        difference {`tk caret` with no window gives a wrong # args message that names `::ztk::priv::tk_caret`. Tk 8.6.16 names `tk caret`.}
         example {tk caret .} {-height 0 -x 0 -y 0}
         example {
             tk caret . -x 10 -y 20 -height 16
             tk caret . -y
         } 20
-        error {tk caret .nope} {bad window path name ".nope"} NONE
+        error {tk caret .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand fontchooser {
@@ -174,8 +180,6 @@ command tk {
         }
         returns {The options, a value, or an empty string.}
         difference {With no font dialog of the backend, `show` shows no dialog. Tk 8.6.16 on X11 shows a dialog of its own.}
-        difference {`-font` is an empty string at the start. Tk 8.6.16 gives `TkDefaultFont`.}
-        difference {`-parent` does not check that the window exists.}
         example {
             tk fontchooser configure -title "Text font"
             tk fontchooser configure -title
@@ -184,8 +188,8 @@ command tk {
             tk fontchooser show
             tk fontchooser configure -visible
         } 1 -note {The headless backend has no font dialog, so `show` only sets `-visible`.}
-        error {tk fontchooser configure -size 12} {bad option "-size": must be -command, -font, -parent, or -title} NONE
-        error {tk fontchooser open} {unknown or ambiguous subcommand "open": must be configure, hide, or show} NONE
+        error {tk fontchooser configure -size 12} {bad option "-size": must be -command, -font, -parent, or -title} {TK LOOKUP OPTION -size}
+        error {tk fontchooser open} {unknown or ambiguous subcommand "open": must be configure, hide, or show} {TCL LOOKUP SUBCOMMAND open}
     }
 
     subcommand inactive {
@@ -197,7 +201,6 @@ command tk {
         }
         returns {0, or an empty string for `reset`.}
         difference {The result is 0. Tk 8.6.16 on X11 gives the milliseconds since the last input, or -1 when the system does not track it.}
-        difference {A word other than `reset` is accepted. Tk 8.6.16 gives `bad option`.}
         example {tk inactive} 0
         example {tk inactive reset} {}
         noerrors {ztk accepts each word.}
@@ -213,8 +216,6 @@ command tk {
         difference {The flag is stored with no effect, and it is 0 at the start. On Tk 8.6.16 on X11 it is 1 when the display has an input method, and it turns the input method on and off.}
         example {tk useinputmethods} 0
         example {tk useinputmethods yes} 1
-        difference {A value that is not a boolean gives the error of an `expr` operator, such as `cannot use non-numeric string "maybe" as operand of "!"`. Tk 8.6.16 gives `expected boolean value but got "maybe"`.}
-        error {tk useinputmethods maybe} {cannot use non-numeric string "maybe" as operand of "!"} {ARITH DOMAIN {non-numeric string}} -tcl 9.1
-        error {tk useinputmethods maybe} {can't use non-numeric string as operand of "!"} {ARITH DOMAIN {non-numeric string}} -tcl 8.6
+        error {tk useinputmethods maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
 }

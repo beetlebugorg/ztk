@@ -183,92 +183,211 @@ proc ::tk::unsupported::ExposePrivateVariable {args} {
 
 proc ::tk::unsupported::ExposePrivateCommand {args} {}
 
-# The subcommands of `tk` that are Tcl: appname, busy, caret,
-# fontchooser, inactive, and useinputmethods. The command of ztk has
-# scaling and windowingsystem, and it gives the message for a bad name.
+# `tk` is an ensemble, as in Tk: each subcommand is a command of the
+# namespace ::tk, and a script can add one to the map. The command of
+# ztk (`tk_core`) has appdata, insets, scaling, touchscreen, and
+# windowingsystem; the others are Tcl.
 namespace eval ::ztk::priv {
     variable tkstate
     # The name of the app starts as the name of ".": the name of the
     # script, as in wish.
     array set tkstate [list appname [winfo name .] useinputmethods 0]
-    variable busy {}
+    variable busy [dict create]
     variable fontchooser
-    array set fontchooser {-parent . -title {} -font {} -command {} -visible 0}
+    array set fontchooser {-parent . -title {} -font TkDefaultFont -command {} -visible 0}
 }
 rename ::tk ::ztk::priv::tk_core
-
-proc ::tk {args} {
-    set names {appdata appname busy caret fontchooser inactive insets scaling touchscreen useinputmethods windowingsystem}
-    set sub [lindex $args 0]
-    set full [lsearch -inline -all -glob $names $sub*]
-    if {$sub in $names} {set full [list $sub]}
-    if {$full eq "windowingsystem" && [llength $args] == 1 && [info exists ::ztk::priv::windowingsystem]} {
+# The error of a wrong count of arguments, as Tcl_WrongNumArgs gives it.
+proc ::ztk::priv::wrongargs {usage} {
+    return -level 2 -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"$usage\""
+}
+# `-displayof WINDOW` at the start of ARGS: checks the window, and gives
+# the other words.
+proc ::ztk::priv::displayof {argsVar} {
+    upvar 1 $argsVar a
+    if {[llength $a] >= 2 && [lindex $a 0] eq "-displayof"} {
+        set w [lindex $a 1]
+        if {![winfo exists $w]} {
+            return -level 2 -code error -errorcode [list TK LOOKUP WINDOW $w] "bad window path name \"$w\""
+        }
+        set a [lrange $a 2 end]
+    }
+}
+proc ::tk::scaling {args} {
+    if {[llength $args] > 3} {::ztk::priv::wrongargs "tk scaling ?-displayof window? ?factor?"}
+    ::ztk::priv::displayof args
+    tailcall ::ztk::priv::tk_core scaling {*}$args
+}
+foreach sub {appdata insets touchscreen} {
+    proc ::tk::$sub {args} "tailcall ::ztk::priv::tk_core $sub {*}\$args"
+}
+proc ::tk::windowingsystem {args} {
+    if {[llength $args] == 0 && [info exists ::ztk::priv::windowingsystem]} {
         return $::ztk::priv::windowingsystem
     }
-    if {[llength $full] != 1 || [lindex $full 0] in {appdata insets scaling touchscreen windowingsystem}} {
-        return [uplevel 1 [list ::ztk::priv::tk_core {*}$args]]
-    }
-    set rest [lrange $args 1 end]
-    return [uplevel 1 [list ::ztk::priv::tk_[lindex $full 0] {*}$rest]]
+    tailcall ::ztk::priv::tk_core windowingsystem {*}$args
+}
+foreach sub {appname busy caret fontchooser inactive useinputmethods} {
+    proc ::tk::$sub {args} "tailcall ::ztk::priv::tk_$sub {*}\$args"
+}
+unset sub
+# The order of the map of Tk 8.6.16, then the subcommands of ztk.
+namespace ensemble create -command ::tk -map {
+    appname ::tk::appname busy ::tk::busy caret ::tk::caret
+    inactive ::tk::inactive scaling ::tk::scaling
+    useinputmethods ::tk::useinputmethods
+    windowingsystem ::tk::windowingsystem fontchooser ::tk::fontchooser
+    appdata ::tk::appdata insets ::tk::insets touchscreen ::tk::touchscreen
 }
 
 proc ::ztk::priv::tk_appname {args} {
     variable tkstate
-    if {[llength $args] > 1} {return -code error "wrong # args: should be \"tk appname ?newName?\""}
+    if {[llength $args] > 1} {::ztk::priv::wrongargs "tk appname ?newName?"}
     if {[llength $args] == 1} {set tkstate(appname) [lindex $args 0]}
     return $tkstate(appname)
 }
 
 proc ::ztk::priv::tk_inactive {args} {
-    if {[lindex $args 0] eq "-displayof"} {set args [lrange $args 2 end]}
-    if {$args eq "reset"} return
+    set usage "tk inactive ?-displayof window? ?reset?"
+    if {[llength $args] > 3} {::ztk::priv::wrongargs $usage}
+    ::ztk::priv::displayof args
+    if {[llength $args] > 1} {::ztk::priv::wrongargs $usage}
+    if {[llength $args] == 1} {
+        tcl::prefix match -message option {reset} [lindex $args 0]
+        return
+    }
     return 0
 }
 
 proc ::ztk::priv::tk_useinputmethods {args} {
     variable tkstate
-    if {[lindex $args 0] eq "-displayof"} {set args [lrange $args 2 end]}
-    if {[llength $args] == 1} {set tkstate(useinputmethods) [expr {!![lindex $args 0]}]}
+    set usage "tk useinputmethods ?-displayof window? ?boolean?"
+    if {[llength $args] > 3} {::ztk::priv::wrongargs $usage}
+    ::ztk::priv::displayof args
+    if {[llength $args] > 1} {::ztk::priv::wrongargs $usage}
+    if {[llength $args] == 1} {
+        set v [lindex $args 0]
+        if {![string is boolean -strict $v]} {
+            return -code error -errorcode {TCL VALUE NUMBER} "expected boolean value but got \"$v\""
+        }
+        set tkstate(useinputmethods) [expr {$v ? 1 : 0}]
+    }
     return $tkstate(useinputmethods)
 }
 
-proc ::ztk::priv::tk_caret {w args} {
+# A window that does not exist, as Tk gives it.
+proc ::ztk::priv::badwindow {w} {
+    if {![winfo exists $w]} {
+        return -level 2 -code error -errorcode [list TK LOOKUP WINDOW $w] "bad window path name \"$w\""
+    }
+}
+
+# `tk caret`: the values are stored with no effect.
+proc ::ztk::priv::tk_caret {args} {
     variable caret
-    if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
+    set usage "tk caret window ?-x x? ?-y y? ?-height height?"
+    if {[llength $args] == 0} {::ztk::priv::wrongargs $usage}
+    set args [lassign $args w]
+    ::ztk::priv::badwindow $w
     if {![info exists caret($w)]} {set caret($w) {-height 0 -x 0 -y 0}}
     if {[llength $args] == 0} {return $caret($w)}
-    if {[llength $args] == 1} {return [dict get $caret($w) [lindex $args 0]]}
-    foreach {k v} $args {dict set caret($w) $k $v}
+    set names {-x -y -height}
+    if {[llength $args] == 1} {
+        return [dict get $caret($w) [tcl::prefix match -message "caret option" $names [lindex $args 0]]]
+    }
+    if {[llength $args] % 2} {::ztk::priv::wrongargs $usage}
+    set new $caret($w)
+    foreach {k v} $args {
+        set k [tcl::prefix match -message "caret option" $names $k]
+        if {![string is entier -strict $v]} {
+            return -code error -errorcode {TCL VALUE INTEGER} "expected integer but got \"$v\""
+        }
+        dict set new $k [expr {$v}]
+    }
+    set caret($w) $new
     return
 }
 
-# `tk busy`: the window keeps a busy mark that `status` and `current`
-# give. ztk does not block the input of a busy window.
+# `tk busy`: the busy windows and their -cursor, in a dictionary. ztk
+# does not block the input of a busy window.
+proc ::ztk::priv::busywindow {w} {
+    variable busy
+    ::ztk::priv::badwindow $w
+    if {![dict exists $busy $w]} {
+        return -level 2 -code error -errorcode [list TK LOOKUP BUSY $w] "can't find busy window \"$w\""
+    }
+}
+
 proc ::ztk::priv::tk_busy {args} {
     variable busy
+    if {[llength $args] == 0} {::ztk::priv::wrongargs "tk busy options ?arg arg ...?"}
     set sub [lindex $args 0]
-    if {[winfo exists $sub]} {set args [linsert $args 0 hold]; set sub hold}
-    set w [lindex $args 1]
+    if {[string index $sub 0] eq "."} {
+        set args [linsert $args 0 hold]
+        set sub hold
+    } else {
+        set sub [tcl::prefix match -message option {cget configure current forget hold status} $sub]
+    }
+    set args [lrange $args 1 end]
+    set w [lindex $args 0]
     switch -- $sub {
         hold {
-            if {$w ni $busy} {lappend busy $w}
-            return
+            if {[llength $args] == 0 || [llength $args] % 2 == 0} {::ztk::priv::wrongargs "tk busy hold window ?-option value ...?"}
+            ::ztk::priv::badwindow $w
+            if {![dict exists $busy $w]} {dict set busy $w watch}
+            tailcall ::ztk::priv::busyset $w {*}[lrange $args 1 end]
         }
         forget {
-            set i [lsearch -exact $busy $w]
-            if {$i >= 0} {set busy [lreplace $busy $i $i]}
+            if {[llength $args] != 1} {::ztk::priv::wrongargs "tk busy forget window"}
+            ::ztk::priv::busywindow $w
+            dict unset busy $w
             return
         }
-        status {return [expr {$w in $busy}]}
-        current {
-            set pat [expr {[llength $args] > 1 ? [lindex $args 1] : "*"}]
-            return [lsearch -all -inline -glob $busy $pat]
+        status {
+            if {[llength $args] != 1} {::ztk::priv::wrongargs "tk busy status window"}
+            return [dict exists $busy $w]
         }
-        configure - cget {return}
-        default {
-            return -code error "unknown or ambiguous subcommand \"$sub\": must be cget, configure, current, forget, hold, or status"
+        current {
+            if {[llength $args] > 1} {::ztk::priv::wrongargs "tk busy current ?pattern?"}
+            set pat [expr {[llength $args] ? [lindex $args 0] : "*"}]
+            return [lsearch -all -inline -glob [dict keys $busy] $pat]
+        }
+        cget {
+            if {[llength $args] != 2} {::ztk::priv::wrongargs "tk busy cget window option"}
+            ::ztk::priv::busywindow $w
+            ::ztk::priv::busyoption [lindex $args 1]
+            return [dict get $busy $w]
+        }
+        configure {
+            if {[llength $args] == 0} {::ztk::priv::wrongargs "tk busy configure window ?-option value ...?"}
+            ::ztk::priv::busywindow $w
+            if {[llength $args] == 1} {return [list [list -cursor cursor Cursor watch [dict get $busy $w]]]}
+            if {[llength $args] == 2} {
+                ::ztk::priv::busyoption [lindex $args 1]
+                return [list -cursor cursor Cursor watch [dict get $busy $w]]
+            }
+            tailcall ::ztk::priv::busyset $w {*}[lrange $args 1 end]
         }
     }
+}
+
+# The one option of a busy window, -cursor.
+proc ::ztk::priv::busyoption {name} {
+    if {$name ne "-cursor"} {
+        return -level 2 -code error -errorcode [list TK LOOKUP OPTION $name] "unknown option \"$name\""
+    }
+}
+
+proc ::ztk::priv::busyset {w args} {
+    variable busy
+    if {[llength $args] % 2} {
+        return -code error -errorcode {TK VALUE_MISSING} "value for \"[lindex $args end]\" missing"
+    }
+    foreach {k v} $args {
+        ::ztk::priv::busyoption $k
+        dict set busy $w $v
+    }
+    return
 }
 
 # `tk fontchooser`: the options are stored, and `show` and `hide` set
@@ -309,8 +428,9 @@ proc ::ztk::priv::tk_fontchooser {{sub ""} args} {
             if {[llength $args] == 1} {return $fontchooser([lindex $args 0])}
             foreach {k v} $args {
                 if {![info exists fontchooser($k)] || $k eq "-visible"} {
-                    return -code error "bad option \"$k\": must be -command, -font, -parent, or -title"
+                    return -code error -errorcode [list TK LOOKUP OPTION $k] "bad option \"$k\": must be -command, -font, -parent, or -title"
                 }
+                if {$k eq "-parent"} {::ztk::priv::badwindow $v}
                 set fontchooser($k) $v
             }
             return
@@ -324,7 +444,7 @@ proc ::ztk::priv::tk_fontchooser {{sub ""} args} {
             return
         }
         default {
-            return -code error "unknown or ambiguous subcommand \"$sub\": must be configure, hide, or show"
+            return -code error -errorcode [list TCL LOOKUP SUBCOMMAND $sub] "unknown or ambiguous subcommand \"$sub\": must be configure, hide, or show"
         }
     }
 }

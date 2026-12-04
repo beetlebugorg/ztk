@@ -182,6 +182,7 @@ test {
     _ = @import("tests/hotkey.zig");
     _ = @import("hotkey.zig");
     _ = @import("tests/dialogs.zig");
+    _ = @import("tests/tkcmd.zig");
     _ = @import("a11y.zig");
     _ = @import("tests/a11y.zig");
     _ = @import("textinput.zig");

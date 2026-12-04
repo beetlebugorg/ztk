@@ -555,8 +555,8 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (argv.len == 2) return .{ .double = app.scaling };
         if (argv.len != 3) return it.wrongArgs("tk scaling ?-displayof window? ?factor?");
         const text = try it.str(argv[2]);
-        const v = std.fmt.parseFloat(f64, text) catch return it.fail("expected floating-point number but got \"{s}\"", .{text});
-        if (!(v > 0) or v > 100) return it.fail("expected floating-point number but got \"{s}\"", .{text});
+        const v = std.fmt.parseFloat(f64, text) catch return options.failCode(it, "TCL VALUE NUMBER", null, "expected floating-point number but got \"{s}\"", .{text});
+        if (!(v > 0) or v > 100) return options.failCode(it, "TCL VALUE NUMBER", null, "expected floating-point number but got \"{s}\"", .{text});
         app.scaling = v;
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
@@ -582,8 +582,8 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         // the system and the soft keyboard, from its last `insets` event.
         if (argv.len > 3) return it.wrongArgs("tk insets ?window?");
         const path = if (argv.len == 3) try it.str(argv[2]) else ".";
-        const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-        if (!w.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{path});
+        const w = app.find(path) orelse return options.failCode(it, "TK LOOKUP WINDOW", path, "bad window path name \"{s}\"", .{path});
+        if (!w.isToplevel()) return options.failCode(it, "TK LOOKUP TOPLEVEL", path, "window \"{s}\" isn't a top-level window", .{path});
         const st = app.wmOf(w);
         const text = try std.fmt.allocPrint(it.alloc(), "top {d} left {d} bottom {d} right {d} keyboard {d}", .{ st.insets.top, st.insets.left, st.insets.bottom, st.insets.right, st.keyboard });
         return .{ .str = text };
