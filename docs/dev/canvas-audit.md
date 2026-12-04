@@ -85,7 +85,7 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 | line `-smooth`: `true`, `raw`, or `0` | repaired here | probe `values` |
 | line, polygon `-splinesteps`: in [1, 100] | repaired here | probe `values` |
 | arc `-height` **9** | no | none |
-| text `-angle`: the drawing | no: the text draws level | none |
+| text `-angle`: the drawing, the box, the hit test, and `index @x,y` | yes: anticlockwise around the anchor, as in Tk 8.6.16; each glyph image is read under the turn, and the selection, the underline, and the cursor are turned boxes | unit |
 | `-stipple`, `-outlinestipple` and their active and disabled forms: the check of the name | yes: a bitmap of Tk or an @file, as in Tk | probe `values` |
 | The stipple of the fill and the outline of a rectangle, an oval, an arc, a polygon, and a line, after the state | yes: the pattern repeats from the origin of the canvas | unit |
 | The stipple of a text item | yes: each run of kept pixels of a glyph is a quad with its part of the atlas, and the underline keeps the stipple | unit |
@@ -99,8 +99,7 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 
 1. A build of Tk 9.1 as a second oracle, for the parts marked **9**.
 2. `rotate` and `image` (Tk 9).
-3. Text `-angle`.
-4. `postscript`.
+3. `postscript`.
 
 ## The reference
 
