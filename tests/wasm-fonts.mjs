@@ -21,4 +21,4 @@ export function giveFonts(ex) {
 
 /// The import of the module that waits for a font. With all fonts given
 /// first, the module never calls it.
-export const fontImports = { ztk_font_wait: () => {} };
+export const fontImports = { ztk_font_wait: () => {}, ztk_pick: () => 0 };

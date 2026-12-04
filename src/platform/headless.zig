@@ -142,6 +142,9 @@ pub const Headless = struct {
     /// The file dialog: the paths that the next dialog gives (null: a cancel),
     /// the filter that it gives, and the options of the last call.
     dialog_answer: ?[]const []const u8 = null,
+    /// The file dialogs of a host that has its own (the web page): each
+    /// `fileDialog` goes to it, in place of `dialog_answer`.
+    dialog_host: ?*const fn (gpa: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileDialogResult = null,
     /// The setting of the system for less motion that `reducedMotion` gives.
     reduced_motion: bool = false,
     dialog_filter: ?u32 = null,
@@ -653,6 +656,7 @@ pub const Headless = struct {
     /// Records the options of a dialog and gives the answer of the test.
     fn vFileDialog(ptr: *anyopaque, gpa: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileDialogResult {
         const h = self(ptr);
+        if (h.dialog_host) |f| return f(gpa, opts);
         h.dialog_kind = opts.kind;
         h.dialog_title.clearRetainingCapacity();
         h.dialog_title.appendSlice(h.gpa, opts.title) catch {};

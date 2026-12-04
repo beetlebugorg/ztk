@@ -437,9 +437,29 @@ export async function start(firstCanvas, options = {}) {
     });
     ex.ztk_bundle_images_done();
   };
+  // The browser picker for tk_getOpenFile (ztk#902): the files go to
+  // /picked of the files in memory. Gives their count, 0 for a cancel.
+  const pickFiles = (multiple, p, n) => new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = !!multiple;
+    const accept = dec.decode(new Uint8Array(ex.memory.buffer, p, n));
+    if (accept) input.accept = accept;
+    input.addEventListener("cancel", () => resolve(0));
+    input.addEventListener("change", async () => {
+      let count = 0;
+      for (const f of input.files) {
+        const data = new Uint8Array(await f.arrayBuffer());
+        if (withBytes(f.name, (pn, nn) => withBytes(data, (pd, nd) => ex.ztk_fs_pick(pn, nn, pd, nd, Math.floor(f.lastModified / 1000)))) === 0) count++;
+      }
+      resolve(count);
+    });
+    input.click();
+  });
   const imports = {
     env: {
       ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
+      ztk_pick: jspi ? new WebAssembly.Suspending(pickFiles) : () => 0,
       ztk_now_ms: () => performance.now(),
       ztk_print: (p, n) => log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))),
       ztk_wait: jspi ? new WebAssembly.Suspending(waitFrame) : () => performance.now(),
@@ -519,11 +539,78 @@ export async function start(firstCanvas, options = {}) {
     await Promise.all(now.map(giveFont));
   }
   if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? pageDark(), reduce.matches)) throw new Error("ztk_init failed");
+  ex.ztk_fs_epoch?.(Date.now() - performance.now());
   dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   document.addEventListener("themechange", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   reduce.addEventListener("change", () => ex.ztk_reduce_motion(reduce.matches), { signal });
   // A hidden page pauses the loop of ztk::game, as an app in the background does.
   document.addEventListener("visibilitychange", () => ex.ztk_visible?.(!document.hidden), { signal });
+
+  // The files in memory (ztk#902). /appdata (`tk appdata`) is saved in
+  // IndexedDB under the key options.storage (the default: the path of
+  // the page; false: no save), and a file of /downloads (`tk_getSaveFile`)
+  // is downloaded when the script closes it.
+  const storage = options.storage === false || typeof indexedDB === "undefined" ? null : String(options.storage ?? location.pathname);
+  let db = null;
+  const openDB = () => db || (db = new Promise((resolve, reject) => {
+    const req = indexedDB.open("ztk-files", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("files");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }));
+  const done = (req) => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+  // Puts the saved files of /appdata into memory, before the scripts run.
+  const loadFiles = async () => {
+    if (!storage || !ex.ztk_fs_load) return 0;
+    const store = (await openDB()).transaction("files").objectStore("files");
+    const range = IDBKeyRange.bound([storage, ""], [storage, "\uffff"]);
+    const [keys, values] = await Promise.all([done(store.getAllKeys(range)), done(store.getAll(range))]);
+    keys.forEach(([, path], i) => {
+      const v = values[i];
+      withBytes(path, (pp, pn) => v.dir ? ex.ztk_fs_load(pp, pn, 0, -1, 0) : withBytes(v.data, (pd, nd) => ex.ztk_fs_load(pp, pn, pd, nd, v.mtime)));
+    });
+    return keys.length;
+  };
+  let saving = Promise.resolve();
+  const download = (path, data) => {
+    const url = URL.createObjectURL(new Blob([data]));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = path.slice(path.lastIndexOf("/") + 1);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  // Reads the changes of the scripts: saves /appdata and downloads the
+  // files of /downloads.
+  const saveFiles = () => {
+    if (!ex.ztk_fs_changes || ex.ztk_fs_changes() === 0) return;
+    const paths = result().split("\n").filter((p) => p);
+    const writes = [];
+    for (const path of paths) {
+      const kind = withBytes(path, (p, n) => ex.ztk_fs_get(p, n));
+      const data = kind === 0 ? new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()).slice() : null;
+      if (path.startsWith("downloads/") && kind === 0) download(path, data);
+      if (!storage || !(path === "appdata" || path.startsWith("appdata/"))) continue;
+      const mtime = kind === 0 ? withBytes(path, (p, n) => ex.ztk_fs_mtime(p, n)) : 0;
+      writes.push({ path, kind, data, mtime });
+    }
+    if (writes.length === 0) return;
+    saving = saving.then(async () => {
+      const tx = (await openDB()).transaction("files", "readwrite");
+      const store = tx.objectStore("files");
+      for (const w of writes) {
+        if (w.kind < 0) {
+          store.delete([storage, w.path]);
+          store.delete(IDBKeyRange.bound([storage, w.path + "/"], [storage, w.path + "/\uffff"]));
+        } else {
+          store.put(w.kind === 0 ? { data: w.data, mtime: w.mtime } : { dir: true }, [storage, w.path]);
+        }
+      }
+      await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+    }).catch((e) => log("ztk: the save of the files: " + e));
+  };
+  // Turns on open, file, and glob, for a page script with no manifest.
+  const allowFiles = () => { if (ex.ztk_fs_allow && ex.ztk_fs_allow() !== 0) throw new Error("ztk_fs_allow: out of memory"); };
 
   // Puts a string (as UTF-8) or a Uint8Array into the memory of the module for f.
   const withBytes = (text, f) => {
@@ -538,6 +625,7 @@ export async function start(firstCanvas, options = {}) {
   const evalScript = (text, main = false) => {
     const code = withBytes(text, (p, n) => (main ? ex.ztk_eval_main : ex.ztk_eval)(p, n));
     const r = result();
+    saveFiles();
     if (code !== 0) log("error: " + r);
     return { ok: code === 0, result: r };
   };
@@ -556,6 +644,7 @@ export async function start(firstCanvas, options = {}) {
     wake();
     ex.ztk_free(p, Math.max(b.length, 1));
     const r = result();
+    saveFiles();
     if (code !== 0) log("error: " + r);
     return { ok: code === 0, result: r };
   };
@@ -947,6 +1036,7 @@ export async function start(firstCanvas, options = {}) {
     if (signal.aborted) return -1;
     if (n >= 0) draw(n);
     drawPops();
+    saveFiles();
     return n;
   };
   const loop = (t) => {
@@ -979,6 +1069,7 @@ export async function start(firstCanvas, options = {}) {
     const n = ex.ztk_frame(t);
     if (n >= 0) draw(n);
     drawPops();
+    saveFiles();
     return n;
   };
   // The window of the script gets a new logical size.
@@ -1013,7 +1104,7 @@ export async function start(firstCanvas, options = {}) {
     if (code !== 0) throw new Error(`ztk: the app of the bundle: ${r}`);
     return r;
   };
-  return { eval: evalScript, evalAsync, bundle, prepareImages, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
+  return { eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, loseDevice, signal };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
@@ -1032,6 +1123,12 @@ export async function start(firstCanvas, options = {}) {
 ///   transparent  true: the canvas has alpha, so where the toplevel has a
 ///             clear background (the style `Ztk { background: transparent; }`)
 ///             the page under the canvas shows. The default is false.
+///   allow     ["file"]: the scripts get open, file, and glob on files in
+///             memory, as an app with `allow file` in its manifest does.
+///             `tk appdata` is /appdata, and a dialog of files gives
+///             paths there.
+///   storage   The key of the saved files of /appdata in IndexedDB. The
+///             default is the path of the page. false: no save.
 ///   module, wasm, log  As for start().
 /// A script error destroys the app and rejects with the error text.
 export async function mount(el, options = {}) {
@@ -1045,7 +1142,7 @@ export async function mount(el, options = {}) {
     canvas.style.cssText = size === "fill" ? "display:block;touch-action:none;position:absolute;left:0;top:0;" : "display:block;touch-action:none;";
     el.appendChild(canvas);
   }
-  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent };
+  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent, storage: options.storage };
   if (theme !== "auto") opts.dark = theme === "dark";
   if (Array.isArray(size)) [opts.width, opts.height] = size;
   else if (size && typeof size === "object") ({ width: opts.width, height: opts.height } = size);
@@ -1075,6 +1172,8 @@ export async function mount(el, options = {}) {
   try {
     main = app.bundle();
     if (main != null) await app.prepareImages();
+    if ((options.allow || []).includes("file")) app.allowFiles();
+    if (app.filesOn()) await app.loadFiles();
   } catch (e) {
     app.destroy();
     throw e;
