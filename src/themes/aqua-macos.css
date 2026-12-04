@@ -359,24 +359,44 @@ Spinbox::buttonup, Spinbox::buttondown, Spinbox:hover::buttonup, Spinbox:hover::
   border-radius: 4px;
 }
 
-/* The segmented control (NSSegmentedControl, regular, capture): the
-   segments on the bezel fill with a corner of 6, the selected one the
-   accent with white text, 24 points high, no stroke. A row of
-   ttk::radiobutton with the class segmented. */
+/* The segmented control (NSSegmentedControl, regular, capture): one
+   track of the bezel fill with a corner of 6, 24 points high, no stroke;
+   the selected segment fills its own cell in the accent with a corner of
+   6 and white text, with no gap between the cells. A frame with the
+   class segmented is the track; its ttk::radiobutton children with the
+   class segmented are the cells. A segment outside such a frame draws
+   its own track. */
+Frame.segmented, TFrame.segmented {
+  background-color: var(--bezel);
+  border-radius: 6px;
+  padding: 0px;
+}
+
 Radiobutton.segmented {
   color: var(--fg);
   background-color: var(--bezel);
   border: 0;
   border-radius: 6px;
+  margin: 0px;
   padding: 4px 12px;
   min-height: 24px;
+}
+
+Frame.segmented > Radiobutton.segmented, TFrame.segmented > Radiobutton.segmented {
+  background-color: transparent;
 }
 
 Radiobutton.segmented:hover {
   background-color: var(--bezel);
 }
 
-Radiobutton.segmented:checked {
+Frame.segmented > Radiobutton.segmented:hover, TFrame.segmented > Radiobutton.segmented:hover {
+  background-color: transparent;
+}
+
+Radiobutton.segmented:checked, Radiobutton.segmented:checked:hover,
+Frame.segmented > Radiobutton.segmented:checked, TFrame.segmented > Radiobutton.segmented:checked,
+Frame.segmented > Radiobutton.segmented:checked:hover, TFrame.segmented > Radiobutton.segmented:checked:hover {
   color: var(--accent-fg);
   background-color: var(--accent);
 }

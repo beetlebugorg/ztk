@@ -73,7 +73,7 @@ const controls_script =
     \\ttk::menubutton .pull -text Actions -menu .pull.m; menu .pull.m -tearoff 0; .pull.m add command -label Open
     \\ttk::combobox .cb -values {Red Green Blue}; .cb set Green
     \\ttk::spinbox .sp -from 0 -to 10 -width 6; .sp set 3
-    \\ttk::frame .seg
+    \\ttk::frame .seg; ztk::class .seg add segmented
     \\ttk::radiobutton .seg.d -text Day -value d -variable seg; ttk::radiobutton .seg.w -text Week -value w -variable seg; set seg d
     \\ztk::class .seg.d add segmented; ztk::class .seg.w add segmented
     \\pack .seg.d .seg.w -side left -fill x -expand 1
@@ -121,6 +121,62 @@ fn controls(dark: bool, name: []const u8) !void {
         try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = path, .data = bytes });
     }
     try testing_h.expectGolden(name, img, .{ .max_level = 48, .max_fraction = 0.005 });
+}
+
+// The cells of a segmented control: the fill of the selected segment
+// stays inside its own cell, and the track runs on with no gap, for each
+// segment selected in turn, at the scale of 1 and of 2, light and dark.
+test "aqua look: a selected segment stays inside its cell" {
+    if (comptime builtin.os.tag != .macos or !@import("build_options").appkit) return error.SkipZigTest;
+    const ct = @import("../platform/macos/coretext.zig");
+    const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
+    defer c.deinit();
+    for ([_]bool{ false, true }) |dark| for ([_]f32{ 1, 2 }) |scale| for ([_][]const u8{ "d", "w" }) |sel| {
+        var h: Harness = undefined;
+        h.render_mode = .inline_draw;
+        h.animations = false;
+        h.dark = dark;
+        try h.initFull(null, "macos", c.backend());
+        defer h.deinit();
+        h.head.setScale(h.win, scale);
+        _ = try h.eval(
+            \\wm geometry . 220x40
+            \\ttk::frame .seg; ztk::class .seg add segmented
+            \\ttk::radiobutton .seg.d -text Day -value d -variable seg
+            \\ttk::radiobutton .seg.w -text Week -value w -variable seg
+            \\ztk::class .seg.d add segmented; ztk::class .seg.w add segmented
+            \\pack .seg.d .seg.w -side left -fill x -expand 1
+            \\place .seg -x 10 -y 8 -width 200
+        );
+        var buf: [32]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "set seg {s}", .{sel}));
+        try h.update();
+        const geo = try h.eval("list [winfo x .seg.w] [winfo y .seg.w] [winfo height .seg.w] [winfo x .seg.d] [winfo width .seg.d]");
+        var it = std.mem.tokenizeScalar(u8, geo, ' ');
+        var v: [5]f32 = undefined;
+        for (&v) |*x| x.* = try std.fmt.parseFloat(f32, it.next().?);
+        // The edge between the cells, in the pixels of the image.
+        const edge: usize = @intFromFloat((10 + v[0]) * scale);
+        const mid: usize = @intFromFloat((8 + v[1] + v[2] / 2) * scale);
+        const img = h.head.image(h.win).?;
+        const px = struct {
+            fn at(im: @TypeOf(img), x: usize, y: usize) [3]u8 {
+                const i = (y * im.width + x) * 4;
+                return im.pixels[i..][0..3].*;
+            }
+        }.at;
+        const accent = px(img, if (std.mem.eql(u8, sel, "d")) edge - 6 else edge + 6, mid);
+        const other = px(img, if (std.mem.eql(u8, sel, "d")) edge + 6 else edge - 6, mid);
+        const s: usize = @intFromFloat(scale);
+        // Each pixel of the other cell, up to its edge, is the track; each
+        // pixel of the selected cell next to the edge is the accent.
+        var x = if (std.mem.eql(u8, sel, "d")) edge else edge - 6;
+        const end = if (std.mem.eql(u8, sel, "d")) edge + 6 else edge;
+        while (x < end) : (x += 1) try t.expectEqual(other, px(img, x, mid));
+        const in_sel = if (std.mem.eql(u8, sel, "d")) edge - s else edge;
+        try t.expectEqual(accent, px(img, in_sel, mid));
+        try t.expect(!std.mem.eql(u8, &accent, &other));
+    };
 }
 
 test "aqua look: the other controls in light and dark" {

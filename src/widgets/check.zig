@@ -319,8 +319,11 @@ fn measure(w: *Widget) geom.Size {
 }
 
 /// The radii of a segmented radiobutton: round only at the ends of its row.
+/// In a parent with the class segmented, the parent draws the track, and
+/// each segment keeps its own corners (the selected cell of the macOS look).
 fn segmentRadii(w: *const Widget, st: *const style_mod.Style) [4]f32 {
     const parent = w.parent orelse return st.radius;
+    if (hasClass(parent, "segmented")) return st.radius;
     var left_join = false;
     var right_join = false;
     for (parent.children.items) |c| {
