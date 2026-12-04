@@ -209,7 +209,9 @@ pub fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
                     // A variable that does not exist gets the text of `-text`.
                     const it = app.it;
                     // Each step below can run a trace that deletes the widget.
-                    const missing = (try it.getVarOpt(new_name)) == null;
+                    // A read trace that fails counts as a missing variable, as in
+                    // Tk: the app can link a variable before it defines its trace.
+                    const missing = (it.getVarOpt(new_name) catch null) == null;
                     if (w.life == .dead) return;
                     if (missing) try it.setVar(new_name, .{ .str = textOption(w) });
                     if (w.life == .dead) return;

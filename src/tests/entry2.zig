@@ -199,3 +199,32 @@ test "entry2: the placeholder fades, and the clear button of the search style" {
     try t.expectEqualStrings(" ", try h.eval("return \"[.s get] $q\""));
     try t.expectEqualStrings("wheel", try h.eval("event generate .s <<Undo>>; .s get"));
 }
+
+test "entry: the variable and the validation, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each expected value is the output of wish 8.6.14.
+    const cases = [_][2][]const u8{
+        // A read trace that fails counts as a missing variable: the
+        // widget is made with no error.
+        .{ "set ::r {}; trace add variable ::r read nope; ttk::entry .t1 -textvariable ::r; entry .t2 -textvariable ::r; label .t3 -textvariable ::r", ".t3" },
+        // The entry reads its variable once when it links it.
+        .{ "set ::n 0; set ::x {}; trace add variable ::x read {apply {args {incr ::n; set ::x computed}}}; ttk::entry .e1 -textvariable ::x; list [.e1 get] $::n", "computed 1" },
+        // A ttk entry does not validate a change of its variable.
+        .{ "set ::log {}; set ::v {}; ttk::entry .e2 -textvariable ::v -validate all -validatecommand {lappend ::log %V; return 0}; set ::v hello; list $::log [.e2 get] [.e2 cget -validate]", "{} hello all" },
+        // A classic entry does, and an invalid result sets -validate none.
+        .{ "set ::log {}; set ::w {}; entry .e3 -textvariable ::w -validate all -validatecommand {lappend ::log %V; return 0}; set ::w hello; list $::log [.e3 get] [.e3 cget -validate]", "forced hello none" },
+        // A write of the variable in the validation of a focus change
+        // keeps -validate of a ttk entry and shows the new value.
+        .{ "set ::f {}; ttk::entry .e4 -textvariable ::f -validate focus -validatecommand {if {{%V} eq {focusout}} {set ::f changed}; return 1}; ttk::entry .e5; pack .e4 .e5; update; focus -force .e4; update; focus -force .e5; update; list $::f [.e4 get] [.e4 cget -validate]", "changed changed focus" },
+        // A classic entry sets -validate none and keeps its text.
+        .{ "set ::g {}; entry .e6 -textvariable ::g -validate focus -validatecommand {if {{%V} eq {focusout}} {set ::g changed}; return 1}; pack .e6; update; focus -force .e6; update; focus -force .e5; update; list $::g [.e6 get] [.e6 cget -validate]", "changed {} none" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}

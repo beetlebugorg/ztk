@@ -295,7 +295,13 @@ fn readVar(w: *Widget) void {
     const name = it.alloc().dupe(u8, d.var_name) catch return;
     const v = (it.getVarOpt(name) catch null) orelse return;
     if (w.life == .dead) return;
-    const s = it.str(v) catch return;
+    showValue(w, v);
+}
+
+/// Shows the value of the variable that the widget read.
+fn showValue(w: *Widget, v: Value) void {
+    const d = dataOf(w);
+    const s = w.app.it.str(v) catch return;
     if (std.mem.eql(u8, s, d.edit.text())) return;
     forgetHistory(w);
     setValue(w, s);
@@ -357,10 +363,13 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
             if (new_name.len > 0) {
                 d.var_name = try app.gpa.dupe(u8, new_name);
                 // Each step below can run a trace that deletes the widget.
-                const missing = (try app.it.getVarOpt(new_name)) == null;
+                // A read trace that fails counts as a missing variable, as in
+                // Tk: the app can link a variable before it defines its trace.
+                // One read, so a read trace runs once, as in wish.
+                const value = app.it.getVarOpt(new_name) catch null;
                 if (w.life == .dead) return;
                 // A `ttk` entry does not create a missing variable, as in `wish`.
-                if (!missing) readVar(w) else if (!w.class.ttk) writeVar(w);
+                if (value) |v| showValue(w, v) else if (!w.class.ttk) writeVar(w);
                 if (w.life == .dead) return;
                 const words = traceWords(w, d, "add");
                 _ = try app.callTrace(&words);
@@ -884,6 +893,9 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
     }
     if (d.validating) {
         validateOff(w);
+        // A classic entry keeps its text when the variable changes in a
+        // validation, as in wish.
+        if (var_validate) d.validate_abort = true;
         return if (var_validate) .err else .ok;
     }
     d.validating = true;
@@ -921,9 +933,13 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
 }
 
 /// `EntrySetValue` of Tk: a forced validation, then the new text. The
-/// text is set also when the validation fails.
+/// text is set also when the validation fails, except in a validation
+/// that runs.
 pub fn setValue(w: *Widget, value: []const u8) void {
     const d = dataOf(w);
+    // A ttk entry does not validate a change of its variable, as in
+    // wish: an app can write the variable in its -validatecommand.
+    if (w.class.ttk) return setText(w, value);
     if (d.validate_var) {
         d.validate_abort = true;
     } else {

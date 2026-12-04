@@ -122,7 +122,9 @@ test "life: a read trace that deletes the widget in the second read of configure
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    for ([_][]const u8{ "label", "entry" }) |class| {
+    // An entry reads its variable once, as wish does, so only a label has
+    // a second read. The next test deletes an entry in its first read.
+    for ([_][]const u8{"label"}) |class| {
         var buf: [256]u8 = undefined;
         const script = try std.fmt.bufPrint(&buf, "unset -nocomplain v; set v 1; set n 0; {s} .x; trace add variable v read {{if {{[incr ::n] == 2}} {{destroy .x}} ;#}}; .x configure -textvariable v; update", .{class});
         _ = try h.eval(script);
