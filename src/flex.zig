@@ -7,6 +7,9 @@
 //! (`flex .bar.x -grow 1`) or from the style of the container: a
 //! container with `display: flex` manages each child that has no manager,
 //! in the order of creation, when the layout pass measures it (`sync`).
+//! In such a container each item, also an item of the command, has its
+//! place in the order of creation of the children, as in CSS (#944); a
+//! container with no `display: flex` keeps the order of the command.
 //! An option of the command wins over the CSS value of the same property.
 //! The CSS items do not count as content for `layout.claim`, so `pack` or
 //! `grid` of a child becomes the manager of a container that has only CSS items. The
@@ -91,6 +94,9 @@ pub const Container = struct {
     /// The main size of the content box at the last solve, or -1 before
     /// the first. A container that wraps measures its cross size at it.
     main: i32 = -1,
+    /// True when an item joined the list since its last sort. With
+    /// `display: flex`, `sync` sorts the list by `Widget.serial`.
+    unsorted: bool = false,
 
     fn deinit(c: *Container, gpa: std.mem.Allocator) void {
         c.list.deinit(gpa);
@@ -187,11 +193,26 @@ pub fn sync(w: *Widget) void {
         if (entryOf(s)) |e| if (e.excluded) continue;
         const e = entryFor(s, w) catch return;
         c.list.append(w.app.gpa, s) catch return;
+        c.unsorted = true;
         e.* = .{ .in = w, .managed = true, .css = true, .grow = e.grow, .shrink = e.shrink, .basis = e.basis, .align_self = e.align_self, .order = e.order, .margin = e.margin };
         s.manager = &manager;
         s.dirty.layout = true;
         w.dirty.layout = true;
     }
+    // The items of the command and of the style follow the order of
+    // creation of the children, as in CSS, so an item that the command
+    // adds before the first style pass, or again after `flex forget`,
+    // keeps its place among its siblings (#944).
+    if (c.unsorted) {
+        c.unsorted = false;
+        std.mem.sort(*Widget, c.list.items, {}, bySerial);
+        c.stale = true;
+        w.dirty.layout = true;
+    }
+}
+
+fn bySerial(_: void, a: *Widget, b: *Widget) bool {
+    return a.serial < b.serial;
 }
 
 fn configOf(w: *Widget, c: *const Container) solve.Container {
@@ -593,6 +614,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         const e = try entryFor(w, container);
         if (!e.managed) {
             try cont.list.append(gpa, w);
+            cont.unsorted = true;
             e.managed = true;
         }
         e.in = container;

@@ -116,6 +116,8 @@ pub const App = struct {
     /// to the folder of the backend (`platform.app_data`).
     desktop_data: []const u8 = "",
     widgets: std.StringHashMapUnmanaged(*Widget) = .empty,
+    /// The serial of the next widget (`Widget.serial`).
+    widget_serial: u64 = 0,
     classes: std.StringHashMapUnmanaged(*const Class) = .empty,
     /// Each command handle. `deinit` frees them.
     handles: ?*widget.Handle = null,
