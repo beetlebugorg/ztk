@@ -65,7 +65,7 @@ usage: ztk [flags] script.tcl [arguments]
 usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
        ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
        ztk bundle -o app [--target T] [options]   (in a folder with a ztcl.project)
-       ztk bundle --target web -o Name.zip [--force] main.tcl [file or folder ...]
+       ztk bundle --target web -o Name.zip [--force] [--serve] main.tcl [file or folder ...]
        ztk bundle --target web --check main.tcl [file or folder ...]
   -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or
                     aarch64-macos), or an iOS app folder (--target aarch64-ios,
@@ -82,6 +82,12 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     README.txt; ztk.js and the fonts come from the
                     folder of --runner. With a finding it writes no zip.
   --force           with --target web: write the zip with the findings
+  --serve           with --target web: then serve the folder of the zip on
+                    127.0.0.1, open it in the browser, and print the
+                    console of the page here, until Ctrl-C
+  --port N          the port of --serve (default 8000; a free one when
+                    8000 is in use, and with 0)
+  --no-open         with --serve: print the URL and open no browser
   --target web --check  check the app for the web build: a scan of the
                     scripts and a headless run of a few seconds with
                     what a page has; it prints each finding with its
