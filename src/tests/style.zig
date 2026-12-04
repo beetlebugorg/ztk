@@ -374,3 +374,47 @@ test "style: selected text has a contrast of 4.5 on the selection" {
         }
     };
 }
+
+fn expectGradient(h: *Harness, value: []const u8, from: []const u8, to: []const u8, angle: f32) !void {
+    const script = try std.fmt.allocPrint(t.allocator, "catch {{destroy .f}}; ztk::style add {{#f {{ background: {s} }}}}; frame .f", .{value});
+    defer t.allocator.free(script);
+    _ = try h.eval(script);
+    try expectBg(h, ".f", from);
+    var buf: [7]u8 = undefined;
+    try t.expectEqualStrings(to, styleOf(h, ".f").background2.?.formatTk(&buf));
+    try t.expectEqual(angle, styleOf(h, ".f").gradient_angle_deg);
+}
+
+test "style: a gradient with three stops draws the first and the last color" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectGradient(&h, "linear-gradient(90deg, #ff0000, #00ff00, #0000ff)", "#ff0000", "#0000ff", 90);
+}
+
+test "style: a gradient with stop positions draws" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectGradient(&h, "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)", "#ff0000", "#0000ff", 90);
+    try expectGradient(&h, "linear-gradient(#ff0000 0px, #0000ff 50px)", "#ff0000", "#0000ff", 180);
+    try expectGradient(&h, "linear-gradient(to right, rgb(255, 0, 0) 0% 10%, #0000ff)", "#ff0000", "#0000ff", 90);
+}
+
+test "style: picture of a gradient with stop positions" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 220x220; ztk::style add {#f { background: linear-gradient(90deg, #ff0000 0%, #0000ff 100%) }}; frame .f -width 200 -height 200; place .f -x 0 -y 0");
+    try h.update();
+    const img = h.head.image(h.win).?;
+    const at = struct {
+        fn px(i: anytype, x: usize) [3]u8 {
+            return i.pixels[(100 * i.width + x) * 4 ..][0..3].*;
+        }
+    }.px;
+    const left = at(img, 3);
+    const right = at(img, 196);
+    try t.expect(left[0] > 200 and left[2] < 30);
+    try t.expect(right[2] > 200 and right[0] < 30);
+}

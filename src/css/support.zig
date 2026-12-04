@@ -4,8 +4,9 @@
 //! another way (`display: none` gives the normal layout) keeps the
 //! result of the cascade. A value with a function (`var()`, `calc()`)
 //! is not checked: the cascade resolves it. The check looks at each
-//! token of the value once: a percentage in a length property, or a word
-//! that is not a keyword of the property.
+//! token of the value once: a percentage in a length property, a word
+//! that is not a keyword of the property, or a `linear-gradient` with
+//! more than two stops or with stop positions.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -27,6 +28,10 @@ fn lengthKeywords(prop: parse.Prop) ?[]const []const u8 {
 /// The message of a value that ztk does not support, written into `buf`,
 /// or null. `name` is the name of the property in the sheet.
 pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token) ?[]const u8 {
+    if (prop == .background) {
+        for (value) |t| if (t == .function and std.ascii.eqlIgnoreCase(t.function, "var")) return null;
+        return gradient(value);
+    }
     for (value) |t| if (t == .function) return null;
     if (prop == .display) {
         var word: ?[]const u8 = null;
@@ -54,4 +59,66 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
         else => {},
     };
     return null;
+}
+
+/// A `linear-gradient` with more than two stops, or with a position other
+/// than 0% on the first stop or 100% on the last: ztk draws the first and
+/// the last color at the two ends (#753).
+fn gradient(value: []const Token) ?[]const u8 {
+    if (value.len < 2 or value[0] != .function or !std.ascii.eqlIgnoreCase(value[0].function, "linear-gradient")) return null;
+    // The parts between the commas at the top level of the function.
+    var parts: [64][]const Token = undefined;
+    var n: usize = 0;
+    var depth: usize = 0;
+    var start: usize = 1;
+    for (value[1..], 1..) |t, i| switch (t) {
+        .function, .lparen => depth += 1,
+        .rparen => {
+            if (depth == 0) {
+                if (n < parts.len) parts[n] = value[start..i];
+                n += 1;
+                break;
+            }
+            depth -= 1;
+        },
+        .comma => if (depth == 0) {
+            if (n < parts.len) parts[n] = value[start..i];
+            n += 1;
+            start = i + 1;
+        },
+        else => {},
+    };
+    if (n < 2 or n > parts.len) return null;
+    // The first part is a direction when it is an angle or starts with `to`.
+    const head = trim(parts[0]);
+    const first: usize = if (head.len > 0 and ((head[0] == .dimension and std.ascii.eqlIgnoreCase(head[0].dimension.unit, "deg")) or (head[0] == .ident and std.ascii.eqlIgnoreCase(head[0].ident, "to")))) 1 else 0;
+    const stops = parts[first..n];
+    if (stops.len > 2) return "linear-gradient: only 2 colors are supported; ztk draws the first and the last";
+    for (stops, 0..) |p, k| {
+        const want: f32 = if (k == 0) 0 else 100;
+        var count: usize = 0;
+        var t = trim(p);
+        while (t.len > 1) {
+            const last = t[t.len - 1];
+            const ok = switch (last) {
+                .percentage => |v| v == want,
+                .dimension => false,
+                .number => |v| v == 0 and want == 0,
+                else => break,
+            };
+            if (!ok) return "linear-gradient: color stop positions are not supported";
+            count += 1;
+            t = trim(t[0 .. t.len - 1]);
+            if (count == 2) break;
+        }
+    }
+    return null;
+}
+
+fn trim(t: []const Token) []const Token {
+    var a: usize = 0;
+    var b = t.len;
+    while (a < b and t[a] == .whitespace) a += 1;
+    while (b > a and t[b - 1] == .whitespace) b -= 1;
+    return t[a..b];
 }
