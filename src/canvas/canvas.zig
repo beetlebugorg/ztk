@@ -1609,26 +1609,31 @@ fn coordIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!u
     return c & ~@as(usize, 1);
 }
 
-/// The index `@x,y` of a line or a polygon, as Tk gives it: the index
-/// of the first point nearest to x,y, which are plain numbers. The last
-/// point of a closed polygon is the first one again, and is no candidate.
+/// The index `@x,y` of a line or a polygon: the even index of the point
+/// nearest to x,y, the earlier point on a tie, as runs of wish 8.6 give
+/// it. x and y are numbers of Tcl with no unit of screen distance.
 fn nearestPoint(item: *const ItemT, t: []const u8) ?usize {
-    const comma = std.mem.indexOfScalar(u8, t, ',') orelse return null;
-    const x = std.fmt.parseFloat(f64, std.mem.trim(u8, t[1..comma], " ")) catch return null;
-    const y = std.fmt.parseFloat(f64, std.mem.trim(u8, t[comma + 1 ..], " ")) catch return null;
+    var parts = std.mem.splitScalar(u8, t[1..], ',');
+    const x = plainNumber(parts.next() orelse return null) orelse return null;
+    const y = plainNumber(parts.next() orelse return null) orelse return null;
+    if (parts.next() != null) return null;
     const c = item.coords.items;
-    var points = c.len / 2;
-    if (item.type == .polygon and points > 1 and c[0] == c[c.len - 2] and c[1] == c[c.len - 1]) points -= 1;
-    var best: f64 = 1.0e36;
-    var at: usize = 0;
-    for (0..points) |i| {
-        const far = std.math.hypot(c[2 * i] - x, c[2 * i + 1] - y);
-        if (far < best) {
-            best = far;
-            at = 2 * i;
-        }
+    var found: ?struct { index: usize, d2: f64 } = null;
+    var k: usize = 0;
+    while (k + 1 < c.len) : (k += 2) {
+        const d2 = (c[k] - x) * (c[k] - x) + (c[k + 1] - y) * (c[k + 1] - y);
+        if (found == null or d2 < found.?.d2) found = .{ .index = k, .d2 = d2 };
     }
-    return at;
+    return if (found) |f| f.index else 0;
+}
+
+/// A real number, or an integer in a form of Tcl such as `0x10`.
+fn plainNumber(text: []const u8) ?f64 {
+    const s = std.mem.trim(u8, text, " \t");
+    if (s.len == 0) return null;
+    if (std.fmt.parseFloat(f64, s)) |v| return v else |_| {}
+    const n = std.fmt.parseInt(i64, s, 0) catch return null;
+    return @floatFromInt(n);
 }
 
 /// The character of a text item nearest to a canvas point.

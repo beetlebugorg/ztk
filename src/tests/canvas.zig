@@ -1112,3 +1112,55 @@ test "canvas: postscript draws the items, with the color modes, the maps, a file
     try t.expectEqualStrings("{} {} 1 1", try h.eval("list $r1 $r2 [expr {[body $got1] eq [body [ps]]}] [expr {[body $got2] eq \"[body [ps]]+\"}]"));
     try t.expectEqualStrings("can not find channel named \"absent\"", try h.evalError(".c postscript -channel absent"));
 }
+
+test "canvas: the arrowheads and the @x,y index give the points, boxes, and indices of wish 8.6 (#983)" {
+    const items = @import("../canvas/items.zig");
+    // Each case: the end, the point before it, -arrowshape, -width, the
+    // points that `.c postscript` of wish gives for the head, and the new
+    // end of the line.
+    const Case = struct { p: [2]f64, q: [2]f64, shape: [3]f64, width: f64, poly: [5][2]f64, neck: [2]f64 };
+    const cases = [_]Case{
+        .{ .p = .{ 110, 80 }, .q = .{ 10, 50 }, .shape = .{ 8, 10, 3 }, .width = 1, .poly = .{ .{ 110, 80 }, .{ 101.426784268871, 73.772883971892 }, .{ 102.206519349376, 77.139940479367 }, .{ 101.919171463809, 78.097766764588 }, .{ 99.4147743741355, 80.47958362101 } }, .neck = .{ 105.347388093292, 78.604216427988 } },
+        .{ .p = .{ 30, 150 }, .q = .{ 60, 20 }, .shape = .{ 12, 15, 5 }, .width = 3, .poly = .{ .{ 30, 150 }, .{ 39.7076346231988, 136.8449693264336 }, .{ 34.3157737537605, 137.9691457657676 }, .{ 31.3926001666767, 137.29456724567132 }, .{ 27.0386002967774, 133.9213460203364 } }, .neck = .{ 31.816239472263, 142.12962895352712 } },
+        .{ .p = .{ 110, 50 }, .q = .{ 10, 50 }, .shape = .{ 8, 10, 3 }, .width = 1, .poly = .{ .{ 110, 50 }, .{ 99.999, 46.499 }, .{ 101.713367323622, 49.5 }, .{ 101.713367323622, 50.5 }, .{ 99.999, 53.501 } }, .neck = .{ 105.142530562696, 50 } },
+    };
+    for (cases) |c| {
+        const r = items.arrowPoly(c.p[0], c.p[1], c.q[0], c.q[1], c.shape, c.width);
+        // The polygon closes on its first point; each point of wish is in it.
+        try t.expectApproxEqAbs(r.poly[0].x, r.poly[5].x, 1e-9);
+        for (c.poly) |want| {
+            var near: f64 = 1e9;
+            for (r.poly[0..5]) |got| near = @min(near, std.math.hypot(@as(f64, got.x) - want[0], @as(f64, got.y) - want[1]));
+            try t.expect(near < 1e-3);
+        }
+        try t.expect(std.math.hypot(@as(f64, r.neck.x) - c.neck[0], @as(f64, r.neck.y) - c.neck[1]) < 1e-3);
+    }
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 200");
+    try expectAll(&h, &.{
+        .{ ".c delete all; .c create line 10 50 110 50 -arrow last -width 1; .c bbox all", "8 45 112 55" },
+        .{ ".c delete all; .c create line 10 50 110 80 -arrow first -width 4; .c bbox all", "5 45 115 85" },
+        .{ ".c delete all; .c create line 30 150 60 20 -arrow both -width 3 -arrowshape {12 15 5}; .c bbox all", "26 16 64 154" },
+        .{ ".c delete all; .c create line 30 150 60 20 120 30 -arrow both -width 2 -arrowshape {5 5 2}; .c bbox all", "27 17 123 153" },
+        .{ ".c delete all; .c create line 50 50 60 60 -arrow last -width 0; .c bbox all", "48 48 62 62" },
+        .{ ".c delete all; .c create line 50 50 60 60 -arrow last -width 10 -arrowshape {20 10 1}; .c bbox all", "39 39 71 71" },
+        .{ ".c delete all; .c create line 100 100 40 100 -arrow last -width 1 -arrowshape {8 10 0}; .c bbox all", "38 98 102 102" },
+        .{ ".c delete all; .c create line 10 10 10 10 -arrow both; .c bbox all", "8 8 12 12" },
+        .{ ".c delete all; .c create line 0 0 3 4 -arrow last -arrowshape {0 0 0}; .c bbox all", "-2 -2 5 6" },
+    });
+    // @x,y: the nearest point, the earlier one on a tie, and numbers of
+    // Tcl with no unit.
+    _ = try h.eval(".c delete all; .c create line 0 0 10 0 20 0 30 0 -tags l; .c create polygon 0 0 10 0 10 10 0 10 -tags g");
+    try expectAll(&h, &.{
+        .{ "lmap i {@0,0 @5,0 @6,0 @15,0 @25,0 @100,100 @-50,-50 @5.5,0 @1e1,0 @0x10,0} {.c index l $i}", "0 0 2 2 4 6 0 2 2 4" },
+        .{ "lmap i {@0,0 @5,5 @6,4 @4,6 @9,9 @100,0} {.c index g $i}", "0 0 2 6 4 2" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".c index l @1", "bad index \"@1\"" },
+        .{ ".c index l @1,2,3", "bad index \"@1,2,3\"" },
+        .{ ".c index l @1,", "bad index \"@1,\"" },
+        .{ ".c index l @1c,0", "bad index \"@1c,0\"" },
+    });
+}
