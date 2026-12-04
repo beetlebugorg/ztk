@@ -58,7 +58,11 @@ pub const Dirty = packed struct(u8) {
     measure: bool = true,
     layout: bool = true,
     paint: bool = true,
-    _pad: u4 = 0,
+    /// The style is stale because the stylesheets changed: a sheet was
+    /// added or removed, or the scheme, the accent, or the scale of the
+    /// system changed. The new style shows at once, with no transition.
+    sheet: bool = false,
+    _pad: u3 = 0,
 
     pub const none: Dirty = .{ .style = false, .measure = false, .layout = false, .paint = false };
 

@@ -195,6 +195,11 @@ pub fn start(app: *App, w: *Widget, old: *const Style, new: *const Style, now_us
     if (find(app, w)) |i| app.anims.items[i] = a else try app.anims.append(app.gpa, a);
 }
 
+/// Ends the transition of a widget at once: its style shows as it is.
+pub fn cut(app: *App, w: *const Widget) void {
+    if (find(app, w)) |i| _ = app.anims.swapRemove(i);
+}
+
 /// The progress of each property of a transition at a time.
 pub fn progressOf(a: *const Anim, now_us: i64) [n_props]f32 {
     var t: [n_props]f32 = undefined;
