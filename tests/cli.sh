@@ -71,4 +71,9 @@ printf 'puts "[tk touchscreen] [winfo screenwidth .]x[winfo screenheight .]"\nup
 check "--touch --size: a touch screen and a window of 390x844 (#898)" "$($cap "$ztk" --headless --touch --size 390x844 "$work/phone.tcl" 2>/dev/null)" "$(printf '1 390x844\n390x844')"
 check "no --touch: no touch screen (#898)" "$($cap "$ztk" --headless "$work/phone.tcl" 2>/dev/null | head -1)" "0 1920x1080"
 check "--size with a bad value (#898)" "$($cap "$ztk" --headless --size 0x844 "$work/phone.tcl" 2>&1)" 'ztk: bad size "0x844": the size is WIDTHxHEIGHT, each from 1 to 16384'
+# 1,000 synchronous sends from a thread to the main thread, which waits in
+# vwait with no timer: each send wakes the loop (#827). With the poll of
+# 5 ms of before, they took more than 5 s.
+printf 'package require Thread\nset main [thread::id]\nset t0 [clock milliseconds]\nthread::create [list apply {{m} {for {set i 0} {$i < 1000} {incr i} {thread::send $m {incr ::n}}; thread::send -async $m {set ::done 1}}} $main]\nset n 0\nvwait ::done\nset ms [expr {[clock milliseconds] - $t0}]\nputs [list $n [expr {$ms < 3000 ? "fast" : "slow $ms ms"}]]\nexit\n' >"$work/sends.tcl"
+check "1000 sends of a thread wake the loop each time (#827)" "$($cap "$ztk" --headless --allow thread,clock "$work/sends.tcl" 2>&1)" "1000 fast"
 exit "$fail"

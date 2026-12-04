@@ -135,6 +135,9 @@ pub const Win32 = struct {
     windows: std.ArrayListUnmanaged(*WinRec) = .empty,
     timer: w32.HANDLE,
     timer_armed: bool = false,
+    /// An event of auto reset that another thread sets to end `vWait`
+    /// (#827). Null when the system gave none.
+    wake_event: ?w32.HANDLE = null,
     /// The keysym of each key that is down, by scan code with the extended bit, so a release has the keysym of its press.
     down_syms: [512]u32 = @splat(0),
     /// The first half of a surrogate pair of `WM_CHAR`.
@@ -185,6 +188,7 @@ pub const Win32 = struct {
         const b = try gpa.create(Win32);
         b.* = .{ .gpa = gpa, .opts = opts, .inst = inst, .timer = timer, .menus = .{ .gpa = gpa }, .trays = wintray.Trays.init(gpa), .taskbar = wintaskbar.Taskbar.init() };
         b.tsf = tsf.Tsf.init() catch null;
+        b.wake_event = w32.CreateEventW(null, 0, 0, null);
         return b;
     }
 
@@ -208,6 +212,7 @@ pub const Win32 = struct {
         b.ime_texts.deinit(b.gpa);
         b.ime_texts_old.deinit(b.gpa);
         _ = w32.CloseHandle(b.timer);
+        if (b.wake_event) |e| _ = w32.CloseHandle(e);
         b.gpa.destroy(b);
     }
 
@@ -225,6 +230,7 @@ pub const Win32 = struct {
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
         .wait = vWait,
+        .wake = vWake,
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
@@ -426,9 +432,23 @@ pub const Win32 = struct {
         const b = self(ptr);
         if (b.queue.items.len > 0) return;
         const ms: w32.DWORD = if (timeout_us) |t| @intCast(@min(@divFloor(@max(t, 0) + 999, 1000), 0x7fffffff)) else w32.INFINITE;
-        const handles = [_]w32.HANDLE{b.timer};
-        const n: w32.DWORD = if (b.timer_armed) 1 else 0;
+        // The timer when it is armed, and the wake of another thread. A
+        // set of the wake event ends the wait and resets it.
+        var handles: [2]w32.HANDLE = undefined;
+        var n: w32.DWORD = 0;
+        if (b.timer_armed) {
+            handles[n] = b.timer;
+            n += 1;
+        }
+        if (b.wake_event) |e| {
+            handles[n] = e;
+            n += 1;
+        }
         _ = w32.MsgWaitForMultipleObjectsEx(n, &handles, ms, w32.QS_ALLINPUT, w32.MWMO_INPUTAVAILABLE);
+    }
+
+    fn vWake(ptr: *anyopaque) void {
+        if (self(ptr).wake_event) |e| _ = w32.SetEvent(e);
     }
 
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {

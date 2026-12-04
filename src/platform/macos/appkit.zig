@@ -128,6 +128,9 @@ pub const AppKit = struct {
     waiting: bool = false,
     /// True when an empty event to end the wait is posted and not yet taken.
     woken: bool = false,
+    /// True from a wake of another thread (#827) to the dispatch of its
+    /// event: the sends of a thread before that post one event.
+    thread_woken: std.atomic.Value(bool) = .init(false),
     windows: u32 = 0,
     /// The windows that are open, for the events of the whole program.
     wins: std.ArrayListUnmanaged(*Win) = .empty,
@@ -222,6 +225,7 @@ pub const AppKit = struct {
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
         .wait = vWait,
+        .wake = vWake,
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
@@ -712,11 +716,23 @@ pub const AppKit = struct {
     fn dispatch(a: *AppKit, ev: Id) void {
         const kind = objc.call(fn (Id, Sel) callconv(.c) usize, ev, "type", .{});
         if (kind == event_application_defined) {
-            // The empty event of `push`.
+            // The empty event of `push`, or of `vWake`.
             a.woken = false;
+            a.thread_woken.store(false, .release);
             return;
         }
         objc.send(a.app, "sendEvent:", .{ev});
+    }
+
+    /// The wake of another thread (#827): an empty event in the queue of
+    /// the app ends `nextEventMatchingMask`. `postEvent:atStart:` is safe
+    /// from any thread; the pool frees the event of this thread.
+    fn vWake(ptr: *anyopaque) void {
+        const a = self(ptr);
+        if (a.thread_woken.swap(true, .acq_rel)) return;
+        const pool = objc.Pool.push();
+        defer pool.pop();
+        postWake(a.app);
     }
 
     fn postWake(app: Id) void {
