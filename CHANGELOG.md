@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **New:** the macOS look draws `ttk::notebook` as the tab view of AppKit: the tabs are a segmented control centered on the top edge of a rounded pane. `ttk::labelframe` and `labelframe` are the group box of AppKit, and labels and check boxes draw no background. The default button (`-default active`, of Tk or of ttk) has the accent fill in each look, from the new pseudo-class `:default` (#1071). `zig build native-ref` measures the tab view, the box, the combo box, the pull-down button, the scroller, and the spinner too.
 - **Fixes:** the ttk widgets of the modern look have room at their edges, as in the themes of Tk, so a script with little `-padx` of its own, such as the Login dialog of tkchat, is no longer crowded (#1070). The notebook insets its tabs and its client area, and its page; a button, a check button, a radio button, and a menu button keep a margin for the focus ring inside their window; a label and a label frame have padding. The sizes come from the new spacing scale of the theme (`--space-1` to `--space-5`). `ttk::style lookup` gives them, and `configure` of `-padding`, `-margin`, and `-tabmargins` changes them.
 - **Tests:** `ztk --headless --fake-native ios|android` runs a script with the fake native views of the headless backend, so a test of the native UI of an app runs in CI with no Simulator or emulator (#918).
 - **iOS, Android:** a `ListScreen` has `insertRows` and `deleteRows`: after a change of the data, the rows come and go with the animation of the system on iOS, and with fades on Android (#915).

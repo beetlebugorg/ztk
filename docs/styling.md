@@ -26,6 +26,7 @@ ztk::class .go add big
 | `Button.primary` | A style class on a classic widget gives the same look as a `ttk` style: `ztk::class .b add primary` on a `button` looks the same as `-style Primary.TButton` on a `ttk::button`, because the rules of `Button` also match `TButton`. |
 | `A B`, `A > B` | A descendant and a child in the widget tree. |
 | `:hover`, `:active`, `:focus`, `:disabled`, `:checked`, `:read-only`, `:invalid`, `:indeterminate`, `:placeholder-shown`, `:scrolling` | The states of the widget. |
+| `:default` | A button with `-default active`, of Tk or of ttk: the default button of a dialog. The themes draw it as `Button.primary`. |
 | `:state(user1)`, `:state(!hover)` | Any state flag of Tk, and its negation. |
 | `::indicator`, `::thumb`, `::trough`, `::slider`, `::tooltip`, `::placeholder` | A part of a widget. Each widget page names its parts. |
 | `--name` and `var(--name)` | Variables. They inherit down the tree. |
@@ -122,6 +123,7 @@ A theme of Tk puts space in some places, so a script with little `-padx` and `-p
 |---|---|---|---|
 | The tabs and the client area of a notebook, from its edge | `TNotebook { padding }` | `TNotebook -padding` | `8 4 8 8` |
 | Around the row of tabs | `TNotebook::tabs { padding }` | `TNotebook -tabmargins` | `4 0` |
+| The row of tabs centered, over the top edge of the client area | `TNotebook::tabs { justify-content: center; margin-bottom: -12px }` | | the macOS look |
 | The page, from the edge of the client area | `TNotebook::client { padding }` | | 8, inside a border of 1 |
 | Room for the focus ring of a button and a menu button | `TButton { margin }` | `TButton -margin` | `4 2` |
 | The same for a check button and a radio button | `TCheckbutton { margin }` | `TCheckbutton -margin` | `2` |

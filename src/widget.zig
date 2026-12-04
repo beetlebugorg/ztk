@@ -50,7 +50,9 @@ pub const State = packed struct(u16) {
     scrolling: bool = false,
     /// An entry shows its placeholder text (`:placeholder-shown`).
     placeholder: bool = false,
-    _pad: u5 = 0,
+    /// A button with `-default active` (`:default`).
+    default_button: bool = false,
+    _pad: u4 = 0,
 };
 
 pub const Dirty = packed struct(u8) {

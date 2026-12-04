@@ -30,6 +30,8 @@ pub const Pseudo = enum {
     scrolling,
     /// An entry with no text and a placeholder.
     placeholder_shown,
+    /// A button with `-default active`: the default button of a dialog.
+    default,
 };
 
 pub const Compound = struct {
@@ -238,6 +240,7 @@ const pseudo_names = [_]struct { []const u8, Pseudo }{
     .{ "root", .root },
     .{ "scrolling", .scrolling },
     .{ "placeholder-shown", .placeholder_shown },
+    .{ "default", .default },
 };
 
 const Err = std.mem.Allocator.Error;

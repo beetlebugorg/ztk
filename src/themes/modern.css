@@ -108,18 +108,18 @@ Button:disabled {
   opacity: 0.6;
 }
 
-Button.primary {
+Button.primary, Button:default {
   color: var(--accent-fg);
   background-color: var(--accent);
   border-color: var(--accent);
 }
 
-Button.primary:hover {
+Button.primary:hover, Button:default:hover {
   background-color: var(--accent-hover);
   border-color: var(--accent-hover);
 }
 
-Button.primary:active {
+Button.primary:active, Button:default:active {
   background-color: var(--accent-hover);
   border-color: var(--accent-hover);
 }

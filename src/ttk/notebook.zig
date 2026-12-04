@@ -24,7 +24,11 @@
 //! -padding`) insets the tabs and the client area from the edge of the
 //! notebook; the padding of the part `::tabs` (`-tabmargins`) is around
 //! the row of tabs; and the border and the padding of `::client` inset
-//! the page from the edge of the client area.
+//! the page from the edge of the client area. With `justify-content:
+//! center` the part `::tabs` centers the row, as the tab view of macOS
+//! does; its background, when it has one, is the track behind the row;
+//! and a negative `margin-bottom` moves the client area up under the row,
+//! so the tabs sit on its top edge.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -187,10 +191,15 @@ fn outer(w: *Widget) geom.Insets {
     return paint.insets(&w.style);
 }
 
+/// The style of the part `::tabs`: the row of tabs.
+fn tabsStyle(w: *Widget) style_mod.Style {
+    w.app.ensureStyle(w);
+    return w.app.styles.compute(w, "tabs", &w.style, w.app.env);
+}
+
 /// The margins of the row of tabs.
 fn tabMargins(w: *Widget) geom.Insets {
-    w.app.ensureStyle(w);
-    return w.app.styles.compute(w, "tabs", &w.style, w.app.env).padding;
+    return tabsStyle(w).padding;
 }
 
 /// The top of the row of tabs.
@@ -198,9 +207,12 @@ fn rowTop(w: *Widget) i32 {
     return outer(w).top + tabMargins(w).top;
 }
 
-/// The top of the client area: under the row of tabs and its margin.
+/// The top of the client area: under the row of tabs and its margin, or
+/// above the bottom of the row by the negative margin of `::tabs`.
 fn clientTop(w: *Widget) i32 {
-    return rowTop(w) + rowHeight(w) + tabMargins(w).bottom;
+    const ts = tabsStyle(w);
+    const top = rowTop(w);
+    return @max(top, top + rowHeight(w) + ts.padding.bottom + @min(ts.flex.margin.bottom, 0));
 }
 
 /// The inset of the page from the edge of the client area.
@@ -224,7 +236,17 @@ fn placeTabs(w: *Widget) i32 {
     w.app.ensureStyle(w);
     const st = tabStyle(w);
     const ins = paint.insets(&st);
-    const x0 = outer(w).left + tabMargins(w).left;
+    const o = outer(w);
+    const ts = tabsStyle(w);
+    var row_w: i32 = 0;
+    for (d.tabs.items) |t| {
+        if (t.state != .hidden) row_w += paint.textSize(w.app, t.text, st.font).w + ins.horizontal();
+    }
+    // A centered row: in the middle of the notebook, less its padding.
+    const x0 = if (ts.flex.justify == .center)
+        o.left + @divTrunc(w.geom.w - o.horizontal() - row_w, 2)
+    else
+        o.left + ts.padding.left;
     var x: i32 = x0;
     for (d.tabs.items) |t| {
         if (t.state == .hidden) {
@@ -472,14 +494,31 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
     const row = rowHeight(w);
     const client = app.styles.compute(w, "client", &w.style, app.env);
     try paint.styledBox(b, clientBox(w), &client);
+    // The track behind the row, as the segmented control of macOS has.
+    const track = tabsStyle(w);
+    if (track.background.a > 0) {
+        var first: ?geom.Rect = null;
+        var last: geom.Rect = .{};
+        for (d.tabs.items) |t| {
+            if (t.state == .hidden) continue;
+            const r: geom.Rect = .{ .x = t.x, .y = top, .w = t.w_px, .h = row };
+            if (first == null) first = r;
+            last = r;
+        }
+        if (first) |f| try paint.styledBox(b, .{ .x = f.x, .y = top, .w = last.x + last.w - f.x, .h = row }, &track);
+    }
     const tab = paint.partStyle(w, "tab", &d.tab_part).style;
     const sel = app.styles.compute(w, "tab-selected", &w.style, app.env);
     const hov = app.styles.compute(w, "tab-hover", &w.style, app.env);
     const dis = app.styles.compute(w, "tab-disabled", &w.style, app.env);
     for (d.tabs.items, 0..) |t, i| {
         if (t.state == .hidden) continue;
-        const r: geom.Rect = .{ .x = t.x, .y = top, .w = t.w_px, .h = row };
+        const cell: geom.Rect = .{ .x = t.x, .y = top, .w = t.w_px, .h = row };
         const ts: *const style_mod.Style = if (t.state == .disabled) &dis else if (d.current != null and d.current.? == i) &sel else if (d.hot != null and d.hot.? == i) &hov else &tab;
+        // The margin of a tab insets its box in its cell, as the selected
+        // segment of macOS sits inside the track.
+        const m = ts.flex.margin;
+        const r: geom.Rect = .{ .x = cell.x + m.left, .y = cell.y + m.top, .w = @max(cell.w - m.left - m.right, 1), .h = @max(cell.h - m.top - m.bottom, 1) };
         try paint.styledBox(b, r, ts);
         const ins = paint.insets(ts);
         try paint.label(w, b, .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() }, t.text, ts, .center, .center);

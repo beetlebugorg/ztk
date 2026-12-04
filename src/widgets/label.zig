@@ -183,7 +183,14 @@ pub fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
         // A variable trace of an earlier option can delete the widget.
         if (w.life == .dead) return;
         const name = w.class.specs[i].name;
-        if (std.mem.eql(u8, name, "-state")) {
+        if (std.mem.eql(u8, name, "-default")) {
+            // The default button of a dialog: `:default` in a sheet.
+            const on = std.mem.eql(u8, w.opts[i].text, "active");
+            if (on != w.state.default_button) {
+                w.state.default_button = on;
+                w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+            }
+        } else if (std.mem.eql(u8, name, "-state")) {
             w.state.disabled = w.opts[i].value == .word and w.opts[i].value.word == 1;
             // The state `active` shows the hover colors.
             const active = w.opts[i].value == .word and w.opts[i].value.word == 0;
