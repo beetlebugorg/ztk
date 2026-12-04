@@ -50,23 +50,27 @@ bind . <Command-Shift-s> {saveAs}
 bind . <Option-Left> {wordLeft}
 ```
 
-### Command-C and Command-V in text
+### The keys of text
 
-The entry and the text widget copy, cut, and paste with Control-C, Control-X, and Control-V, as on Linux and Windows. These bindings give them the Command keys of a Mac:
+The entry, the spinbox, the combobox, and the text widget (classic and ttk) have the keys of a text field of macOS, as the text system of Cocoa gives them:
 
-```tcl
-if {[tk windowingsystem] eq "aqua" || [ztk::has mac]} {
-    foreach class {Entry TEntry Spinbox TSpinbox TCombobox Text} {
-        bind $class <Command-c> {event generate %W <<Copy>>}
-        bind $class <Command-x> {event generate %W <<Cut>>}
-        bind $class <Command-v> {event generate %W <<Paste>>}
-        bind $class <Command-a> {event generate %W <<SelectAll>>}
-        bind $class <Command-z> {event generate %W <<Undo>>}
-    }
-}
-```
+| Keys | What they do |
+|---|---|
+| Command-C, Command-X, Command-V | Copy, cut, and paste |
+| Command-Z, Command-Shift-Z | Undo and redo |
+| Command-A | Select all |
+| Command-Left, Command-Right | The start or the end of the line |
+| Command-Up, Command-Down | The start or the end of the text (of the line in an entry) |
+| Option-Left, Option-Right | The word before or after |
+| Shift with each of the moves above | Select to the place |
+| Option-Delete, Command-Delete | Delete to the start of the word, or of the line |
+| Option-Forward Delete | Delete to the end of the word |
+| Control-A, Control-E | The start or the end of the line |
+| Control-F, Control-B, Control-N, Control-P | One character forward or back, one line down or up |
+| Control-D, Control-H | Delete the character after or before |
+| Control-K | Delete to the end of the line, or the newline at the end |
 
-`ztk::has mac` is 1 on macOS. `tk windowingsystem` gives `aqua` only with `ztk --windowingsystem aqua`, so the script tests both.
+A delete with Option or Command deletes the selection when there is one. The keys of Control-C, Control-X, and Control-V of the other platforms stay. The keys come with the macOS look: a program with `--headless` has the keys of Tk.
 
 ## The pointer and the trackpad
 

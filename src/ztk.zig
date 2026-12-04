@@ -172,6 +172,7 @@ test {
     _ = @import("tests/gesture.zig");
     _ = @import("tests/phone.zig");
     _ = @import("tests/appearance.zig");
+    _ = @import("tests/mackeys.zig");
     _ = @import("tests/materials.zig");
     _ = @import("tests/tray.zig");
     _ = @import("tests/dnd.zig");

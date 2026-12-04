@@ -453,7 +453,46 @@ const bindings =
     \\bind Text <FocusOut> {::ztk::priv::text focusout %W}
 ;
 
+/// The keys of the text system of Cocoa, for the macOS look (ztk#1075):
+/// Command is Mod1 and Option is Mod2. Command with Left and Right goes to
+/// an end of the line, with Up and Down to an end of the text, Option with
+/// an arrow by a word, and the keys of Emacs. A delete with Option or
+/// Command selects from the insert cursor to the word or the line start
+/// first, and a selection that is there goes alone. Control-k deletes to the end of the line, or
+/// the newline at the end.
+const mac_bindings =
+    \\bind Text <Command-Key-x> {event generate %W <<Cut>>}
+    \\bind Text <Command-Key-c> {event generate %W <<Copy>>}
+    \\bind Text <Command-Key-v> {event generate %W <<Paste>>}
+    \\bind Text <Command-Key-z> {event generate %W <<Undo>>}
+    \\bind Text <Command-Key-Z> {event generate %W <<Redo>>}
+    \\bind Text <Command-Key-a> {event generate %W <<SelectAll>>}
+    \\bind Text <Command-Key-Left> {::ztk::priv::text move %W home 0}
+    \\bind Text <Command-Key-Right> {::ztk::priv::text move %W end 0}
+    \\bind Text <Command-Key-Up> {::ztk::priv::text move %W docstart 0}
+    \\bind Text <Command-Key-Down> {::ztk::priv::text move %W docend 0}
+    \\bind Text <Command-Shift-Key-Left> {::ztk::priv::text move %W home 1}
+    \\bind Text <Command-Shift-Key-Right> {::ztk::priv::text move %W end 1}
+    \\bind Text <Command-Shift-Key-Up> {::ztk::priv::text move %W docstart 1}
+    \\bind Text <Command-Shift-Key-Down> {::ztk::priv::text move %W docend 1}
+    \\bind Text <Option-Key-Left> {::ztk::priv::text move %W wordleft 0}
+    \\bind Text <Option-Key-Right> {::ztk::priv::text move %W wordright 0}
+    \\bind Text <Option-Shift-Key-Left> {::ztk::priv::text move %W wordleft 1}
+    \\bind Text <Option-Shift-Key-Right> {::ztk::priv::text move %W wordright 1}
+    \\bind Text <Option-Key-BackSpace> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordleft 1}; ::ztk::priv::text backspace %W}
+    \\bind Text <Command-Key-BackSpace> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W home 1}; ::ztk::priv::text backspace %W}
+    \\bind Text <Option-Key-Delete> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordright 1}; ::ztk::priv::text delete %W}
+    \\bind Text <Control-Key-f> {::ztk::priv::text move %W right 0}
+    \\bind Text <Control-Key-b> {::ztk::priv::text move %W left 0}
+    \\bind Text <Control-Key-n> {::ztk::priv::text move %W down 0}
+    \\bind Text <Control-Key-p> {::ztk::priv::text move %W up 0}
+    \\bind Text <Control-Key-d> {::ztk::priv::text delete %W}
+    \\bind Text <Control-Key-h> {::ztk::priv::text backspace %W}
+    \\bind Text <Control-Key-k> {if {[%W tag ranges sel] eq "" && [%W compare insert != {insert lineend}]} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W end 1}; ::ztk::priv::text delete %W}
+;
+
 pub fn register(app: *App) !void {
     try app.it.register("ztk::priv::text", cmdText);
     _ = try app.it.eval(bindings);
+    if (std.mem.eql(u8, app.platform.nativeLook() orelse "", "macos")) _ = try app.it.eval(mac_bindings);
 }

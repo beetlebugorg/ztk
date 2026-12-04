@@ -1504,11 +1504,52 @@ const bindings =
     \\bind TAG <FocusOut> {::ztk::priv::entry focusout %W}
 ;
 
-/// Adds the class bindings of an entry to the tag.
+/// The keys of the text system of Cocoa, for the macOS look (ztk#1075):
+/// Command is Mod1 and Option is Mod2. Command with an arrow goes to an
+/// end of the line, Option with an arrow by a word, and the keys of Emacs
+/// that each text field of macOS has. A delete with Option or Command
+/// selects from the insert cursor to the word or the line start first,
+/// and a selection that is there goes alone.
+const mac_bindings =
+    \\bind TAG <Command-Key-x> {event generate %W <<Cut>>}
+    \\bind TAG <Command-Key-c> {event generate %W <<Copy>>}
+    \\bind TAG <Command-Key-v> {event generate %W <<Paste>>}
+    \\bind TAG <Command-Key-z> {event generate %W <<Undo>>}
+    \\bind TAG <Command-Key-Z> {event generate %W <<Redo>>}
+    \\bind TAG <Command-Key-a> {event generate %W <<SelectAll>>}
+    \\bind TAG <Command-Key-Left> {::ztk::priv::entry move %W line_start 0}
+    \\bind TAG <Command-Key-Right> {::ztk::priv::entry move %W line_end 0}
+    \\bind TAG <Command-Key-Up> {::ztk::priv::entry move %W line_start 0}
+    \\bind TAG <Command-Key-Down> {::ztk::priv::entry move %W line_end 0}
+    \\bind TAG <Command-Shift-Key-Left> {::ztk::priv::entry move %W line_start 1}
+    \\bind TAG <Command-Shift-Key-Right> {::ztk::priv::entry move %W line_end 1}
+    \\bind TAG <Command-Shift-Key-Up> {::ztk::priv::entry move %W line_start 1}
+    \\bind TAG <Command-Shift-Key-Down> {::ztk::priv::entry move %W line_end 1}
+    \\bind TAG <Option-Key-Left> {::ztk::priv::entry move %W prev_word 0}
+    \\bind TAG <Option-Key-Right> {::ztk::priv::entry move %W next_word 0}
+    \\bind TAG <Option-Shift-Key-Left> {::ztk::priv::entry move %W prev_word 1}
+    \\bind TAG <Option-Shift-Key-Right> {::ztk::priv::entry move %W next_word 1}
+    \\bind TAG <Option-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W prev_word 1}; ::ztk::priv::entry backspace %W}
+    \\bind TAG <Command-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W line_start 1}; ::ztk::priv::entry backspace %W}
+    \\bind TAG <Option-Key-Delete> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W next_word 1}; ::ztk::priv::entry delete %W}
+    \\bind TAG <Control-Key-f> {::ztk::priv::entry move %W next_char 0}
+    \\bind TAG <Control-Key-b> {::ztk::priv::entry move %W prev_char 0}
+    \\bind TAG <Control-Key-n> {::ztk::priv::entry move %W line_end 0}
+    \\bind TAG <Control-Key-p> {::ztk::priv::entry move %W line_start 0}
+    \\bind TAG <Control-Key-d> {::ztk::priv::entry delete %W}
+    \\bind TAG <Control-Key-h> {::ztk::priv::entry backspace %W}
+    \\bind TAG <Control-Key-k> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W line_end 1}; ::ztk::priv::entry delete %W}
+;
+
+/// Adds the class bindings of an entry to the tag, and the keys of Cocoa
+/// with the macOS look.
 pub fn bindClass(app: *App, tag: []const u8) !void {
-    const script = try std.mem.replaceOwned(u8, app.gpa, bindings, "TAG", tag);
-    defer app.gpa.free(script);
-    _ = try app.it.eval(script);
+    const mac = std.mem.eql(u8, app.platform.nativeLook() orelse "", "macos");
+    for ([_][]const u8{ bindings, if (mac) mac_bindings else "" }) |b| {
+        const script = try std.mem.replaceOwned(u8, app.gpa, b, "TAG", tag);
+        defer app.gpa.free(script);
+        _ = try app.it.eval(script);
+    }
 }
 
 pub fn register(app: *App) !void {

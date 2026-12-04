@@ -1,0 +1,86 @@
+//! Tests of the keys of the text system of Cocoa in the macOS look
+//! (ztk#1075): Command is Mod1 and Option is Mod2, as in Tk on macOS. The
+//! tests send the keys with `event generate` to an entry and a text, and
+//! read the insert cursor, the selection, and the text.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Harness = @import("../testing.zig").Harness;
+const t = std.testing;
+
+fn key(h: *Harness, w: []const u8, k: []const u8) !void {
+    var buf: [128]u8 = undefined;
+    _ = try h.eval(try std.fmt.bufPrint(&buf, "event generate {s} <{s}>", .{ w, k }));
+}
+
+test "mackeys: an entry has the keys of a text field of macOS" {
+    var h: Harness = undefined;
+    try h.initFull(null, "macos", null);
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; .e insert 0 {one two three}; focus -force .e; update");
+    _ = try h.eval(".e icursor 5");
+    try key(&h, ".e", "Command-Key-Left");
+    try t.expectEqualStrings("0", try h.eval(".e index insert"));
+    try key(&h, ".e", "Command-Key-Right");
+    try t.expectEqualStrings("13", try h.eval(".e index insert"));
+    try key(&h, ".e", "Option-Key-Left");
+    try t.expectEqualStrings("8", try h.eval(".e index insert"));
+    try key(&h, ".e", "Option-Shift-Key-Left");
+    try t.expectEqualStrings("4 8", try h.eval("list [.e index sel.first] [.e index sel.last]"));
+    // Option-BackSpace with a selection deletes the selection alone.
+    try key(&h, ".e", "Option-Key-BackSpace");
+    try t.expectEqualStrings("one three", try h.eval(".e get"));
+    try key(&h, ".e", "Option-Key-BackSpace");
+    try t.expectEqualStrings("three", try h.eval(".e get"));
+    try key(&h, ".e", "Option-Key-Delete");
+    try t.expectEqualStrings("", try h.eval(".e get"));
+    try key(&h, ".e", "Command-Key-z");
+    try t.expectEqualStrings("three", try h.eval(".e get"));
+    try key(&h, ".e", "Command-Key-a");
+    try t.expectEqualStrings("0 5", try h.eval("list [.e index sel.first] [.e index sel.last]"));
+    _ = try h.eval(".e selection clear; .e icursor 2");
+    try key(&h, ".e", "Control-Key-k");
+    try t.expectEqualStrings("th", try h.eval(".e get"));
+    try key(&h, ".e", "Control-Key-b");
+    try key(&h, ".e", "Control-Key-d");
+    try t.expectEqualStrings("t", try h.eval(".e get"));
+    try key(&h, ".e", "Command-Key-BackSpace");
+    try t.expectEqualStrings("", try h.eval(".e get"));
+}
+
+test "mackeys: a text has the keys of a text view of macOS" {
+    var h: Harness = undefined;
+    try h.initFull(null, "macos", null);
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert 1.0 \"one two\\nthree four\"; focus -force .t; .t mark set insert 2.4; update");
+    try key(&h, ".t", "Command-Key-Left");
+    try t.expectEqualStrings("2.0", try h.eval(".t index insert"));
+    try key(&h, ".t", "Command-Key-Up");
+    try t.expectEqualStrings("1.0", try h.eval(".t index insert"));
+    try key(&h, ".t", "Command-Key-Down");
+    try t.expectEqualStrings("2.10", try h.eval(".t index insert"));
+    try key(&h, ".t", "Option-Key-BackSpace");
+    try t.expectEqualStrings("one two\nthree ", try h.eval(".t get 1.0 end-1c"));
+    try key(&h, ".t", "Command-Key-BackSpace");
+    try t.expectEqualStrings("one two\n", try h.eval(".t get 1.0 end-1c"));
+    // Control-k at the end of a line deletes the newline.
+    _ = try h.eval(".t mark set insert 1.7");
+    try key(&h, ".t", "Control-Key-k");
+    try t.expectEqualStrings("one two", try h.eval(".t get 1.0 end-1c"));
+    _ = try h.eval(".t mark set insert 1.3");
+    try key(&h, ".t", "Control-Key-k");
+    try t.expectEqualStrings("one", try h.eval(".t get 1.0 end-1c"));
+    try key(&h, ".t", "Command-Key-a");
+    try t.expectEqualStrings("1.0 2.0", try h.eval(".t tag ranges sel"));
+}
+
+test "mackeys: the other looks keep the keys of Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; .e insert 0 {one two}; focus -force .e; .e icursor 4; update");
+    // Command is Alt there: Command-a types nothing and selects nothing.
+    try key(&h, ".e", "Command-Key-a");
+    try t.expectEqualStrings("one two", try h.eval(".e get"));
+    try t.expectEqualStrings("0", try h.eval(".e selection present"));
+}
