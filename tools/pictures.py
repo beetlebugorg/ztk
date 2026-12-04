@@ -194,7 +194,7 @@ def run(j, ztk, dest):
         args = [str(ROOT / a) if (ROOT / a).is_file() else a for a in j["args"]]
         if j["script"] is not None:
             path = Path(tmp) / "shot.tcl"
-            path.write_text(j["script"], encoding="utf-8")
+            path.write_text(j["script"], encoding="utf-8", newline="\n")
             args = [str(path), *args]
         shot = Path(tmp) / "shot.png"
         cmd = [str(ztk), "--headless", *(["--dark"] if j["scheme"] == "dark" else []), "--scale", str(j["scale"]),
