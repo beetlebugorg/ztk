@@ -318,14 +318,19 @@ test "loop: a message of another thread wakes the wait of the backend (#827)" {
     defer h.deinit();
     try h.it.allow(@backingInt(ztcl.interp.Capability.thread));
     _ = try h.eval("set t [thread::create {thread::wait}]");
-    // A wait of the loop sets the message hook of the main thread to the
-    // wake of the backend, and so sets no limit of 5 ms for the threads.
+    // A thread that waits idle in thread::wait asks for no wake of the
+    // main thread (ztcl 2b96954f), so the loop sets no hook for it.
+    try t.expect(!try h.app.doOneEvent(true));
+    try t.expect(h.app.hook_worker == null);
+    const w = h.head.wake orelse return error.SkipZigTest;
+    // A busy thread: a wait of the loop sets the message hook of the main
+    // thread to the wake of the backend, and so sets no limit of 5 ms
+    // for the threads.
+    _ = try h.eval("thread::send -async $t {for {set i 0} {$i < 3000000} {incr i} {}; expr {6*7}} r");
     try t.expect(!try h.app.doOneEvent(true));
     try t.expect(h.app.hook_worker != null);
-    const w = h.head.wake orelse return error.SkipZigTest;
     w.drain();
     // The answer of the other thread wakes the backend.
-    _ = try h.eval("thread::send -async $t {expr {6*7}} r");
     try t.expect(w.wait(5000));
     var n: u32 = 0;
     while (n < 5000) : (n += 1) {
