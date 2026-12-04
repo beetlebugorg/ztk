@@ -24,7 +24,7 @@ The release archives are data. `tools/fetch-apps.sh` checks the SHA-256 of each 
 | Tablelist demos | 7.12 | Yes | dirViewer, styles, embeddedWindows, config, browse, browseTree: a click selects a row, a click on a label sorts, a double click opens a folder. | Works | miscWidgets needs other packages (Iwidgets, combobox) |
 | tklib | 0.9 | Yes | 19 Plotchart examples draw their charts; tooltip on a hover, ctext colors a typed keyword, datefield takes a typed date. | Works | |
 | gitk | git 2.56.0 | Yes | The list shows three commits; a click on a commit shows its diff; the key Up selects the commit above. | Works | #258 snapshot after a long vwait |
-| TkDiff | 5.7 | Yes | The toolbar and the diff count show. | In progress | #253 the text panes do not show |
+| TkDiff | 5.7 | Yes | Two files show side by side with the grid of `wm grid`; the map shows the 3 differences; a resize redraws the map once; the key n moves to the next difference. Runs with `--tcl 8.6`. | Works | |
 | git gui | git 2.56.0 | Not tried | | In progress | #254 |
 
 ## Comparison with wish 8.6.16
@@ -35,10 +35,11 @@ The release archives are data. `tools/fetch-apps.sh` checks the SHA-256 of each 
 
 - ztk: the package Tk and `tk_version`; the commands `font`, `option` (the option database, a source of `ztk::debug why`), `selection` (inside the app), `bell`, `tk_optionMenu`, `tk_focusNext` and `tk_focusPrev` in Tcl, `event add`, `tk busy`, `tk fontchooser`, `tk appname`, and the helpers of the Tk library that apps call (`::tk::AmpMenuArgs`, `::tk::PlaceWindow`, `::ttk::cursor`, and others).
 - ztk: GIF, PPM, and all PNG color types for photos; `image create bitmap`; photo `read` and `put` of image data; the color names of Tk; the other subcommands of `winfo` and `wm`; the options of `label`, `button`, and `frame` that were missing, with `-wraplength`; prefixes of subcommands, anchors, and menu entry types; `pack -in` and panes that are not children; the Visibility event; `tkwait visibility`; `fileevent` in the loop of ztk.
+- ztk: the first text or listbox with `-setgrid 1` holds the grid of its toplevel, as in Tk, and `wm grid` reads it (#253). A canvas calls its scroll commands after a resize or a change of the view, and not after a change of an item (#253).
 - ztcl: msgcat, `auto_path` and `pkgIndex.tcl`, `auto_load`, `history`, the free form and relative items of `clock scan`, `~` in paths, `open wb`, and global names of `interp alias`.
 
 ## Next
 
-- git gui (#254) and TkDiff (#253).
+- git gui (#254).
 - The Tcl candidates of #222: the test suites of tcllib and tklib, TclHttpd, Wapp, tcltest.
 - The apps with C packages after the C package loader of ztcl.

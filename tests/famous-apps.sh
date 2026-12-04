@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the famous Tcl/Tk apps of tests/apps on the headless backend: the
 # widget demo of Tk, tkcon, the BWidget demo, the Tablelist demos, the
-# tklib examples, and gitk. Each script drives its app with ztk::inject
+# tklib examples, gitk, and TkDiff. Each script drives its app with ztk::inject
 # and prints "ok" or "FAIL" for each check. tools/fetch-apps.sh downloads
 # the pinned releases first. docs/dev/apps.md has the table of results.
 # Use: tests/famous-apps.sh [shots folder]      (after: zig build)
@@ -48,4 +48,7 @@ for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do
 done
 rm -rf "$work/repo" && mkdir "$work/repo"
 run "gitk" "$apps/gitk.tcl" "$src/git/git-2.56.0" "$work/repo" "$shots"
+# TkDiff 5.7 asks for Tk 8.5 or later before 9, so it runs on Tcl and Tk 8.6.
+rm -rf "$work/tkdiff" && mkdir "$work/tkdiff"
+run "TkDiff" --tcl 8.6 "$apps/tkdiff.tcl" "$src/tkdiff/tkdiff-5-7" "$work/tkdiff" "$shots"
 exit "$fail"

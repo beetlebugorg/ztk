@@ -218,6 +218,12 @@ const Data = struct {
     /// The origin with no scroll region: the canvas point at the top-left corner of the window.
     free_x: f64 = 0,
     free_y: f64 = 0,
+    /// The views that the scroll commands got last when the canvas has
+    /// no scroll region: always 0 1 (`reportViews`).
+    free_vx: scroll.View = .{},
+    free_vy: scroll.View = .{},
+    /// The size of the canvas at the last report of the views.
+    reported_size: geom.Size = .{ .w = -1, .h = -1 },
     region: ?[4]f64 = null,
     /// The last good text of `-scrollregion`, for a bad value. Owned.
     region_text: []u8 = &.{},
@@ -314,6 +320,8 @@ fn parseRegion(text: []const u8, scaling: f64) ?[4]f64 {
 fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
     const d = dataOf(w);
     const gpa = w.app.gpa;
+    // Tk calls the scroll commands after each configure of the canvas.
+    defer if (w.life != .dead) reportViews(w, true);
     for (list) |i| {
         if (w.life == .dead) return;
         const name = w.class.specs[i].name;
@@ -1825,6 +1833,7 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
         } else {
             _ = try scroll.command(w, it, argv, &tmp, st, false);
         }
+        reportViews(w, true);
         changed(w);
         return Value.empty;
     }
@@ -1836,23 +1845,30 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
         if (p != v.pos) {
             if (v.moving) v.pos = p else v.jump(p);
         }
-        reportViews(w);
+        reportViews(w, true);
         changed(w);
     }
     return r orelse Value.empty;
 }
 
-fn reportViews(w: *Widget) void {
+/// Calls the scroll commands with the views, as Tk does: after a change
+/// of the view (`force`) or of the size of the canvas, even with the same
+/// fractions, and else only when the fractions change. A change of an
+/// item does not call them when the fractions stay, so a command that
+/// redraws an item does not run again for its own redraw.
+fn reportViews(w: *Widget, force: bool) void {
     const d = dataOf(w);
-    if (d.region == null) {
-        var full: scroll.View = .{};
-        scroll.report(w, &full, "-xscrollcommand");
-        var full2: scroll.View = .{};
-        scroll.report(w, &full2, "-yscrollcommand");
-        return;
+    const size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h };
+    const again = force or size.w != d.reported_size.w or size.h != d.reported_size.h;
+    d.reported_size = size;
+    const vx = if (d.region == null) &d.free_vx else &d.vx;
+    const vy = if (d.region == null) &d.free_vy else &d.vy;
+    if (again) {
+        vx.reported = .{ -1, -1 };
+        vy.reported = .{ -1, -1 };
     }
-    scroll.report(w, &d.vx, "-xscrollcommand");
-    scroll.report(w, &d.vy, "-yscrollcommand");
+    scroll.report(w, vx, "-xscrollcommand");
+    scroll.report(w, vy, "-yscrollcommand");
 }
 
 /// Moves the origin at once, for `scan dragto`.
@@ -1868,7 +1884,7 @@ fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
         d.free_x = x;
         d.free_y = y;
     }
-    reportViews(w);
+    reportViews(w, true);
     changed(w);
 }
 
@@ -3086,7 +3102,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     try paint.box(w, b, st);
     const d = dataOf(w);
     syncViews(w);
-    reportViews(w);
+    reportViews(w, false);
     const i = inset(w);
     const content: geom.Rect = .{ .x = i, .y = i, .w = w.geom.w - 2 * i, .h = w.geom.h - 2 * i };
     if (content.w <= 0 or content.h <= 0) return;

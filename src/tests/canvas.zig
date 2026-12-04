@@ -1194,3 +1194,31 @@ test "canvas: postscript turns a text item with -angle around its anchor, and ke
     try t.expectEqualStrings("grestore", try h.eval("lindex $turned end"));
     try t.expectEqualStrings("0", try h.eval("llength [lsearch -all $level *rotate*]"));
 }
+
+test "canvas: the scroll command runs after a resize or a view change and skips an item change" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set log {}
+        \\proc cb {args} { lappend ::log $args }
+        \\canvas .c -width 50 -height 100 -yscrollcommand cb
+        \\pack .c -fill both -expand 1
+        \\proc calls {script} { set ::log {}; uplevel #0 $script; update; llength $::log }
+        \\update
+        \\image create photo p
+    );
+    // Each expected count is the output of wish 8.6.14. TkDiff 5.7 redraws
+    // a photo of its canvas in the scroll command, so a call after an
+    // item change makes a loop.
+    const cases = [_][2][]const u8{
+        .{ "calls {.c create image 1 1 -image p -anchor nw}", "0" },
+        .{ "calls {p put #000 -to 0 0 40 300}", "0" },
+        .{ "calls {.c create line 0 0 10 400}", "0" },
+        .{ "calls {.c configure -height 150}", "2" },
+        .{ "calls {wm geometry . 80x200}", "1" },
+        .{ "calls {.c yview moveto 0}", "1" },
+        .{ "set log", "{0.0 1.0}" },
+    };
+    try expectAll(&h, &cases);
+}
