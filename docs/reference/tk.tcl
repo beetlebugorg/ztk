@@ -42,6 +42,8 @@ command tk {
             The factor converts points and other units of length to pixels, such as the size of a font in points and a distance such as `1i`. The default is 1.3333333333333333: 96 pixels for each inch. The pixels are logical pixels, and the backend draws each one with the scale of the screen.
 
             With FACTOR, sets the factor and lays out each widget again. FACTOR must be more than 0 and at most 100.
+
+            Each change sets the variable `::tk::scalingPct` of Tk 9: FACTOR * 75 rounded to the nearest multiple of 25, and at least 100. `tk::ScaleNum NUM` gives NUM scaled by that percentage and rounded, as in the library of Tk 9; scripts for Tk 9 use it for sizes in pixels. The default factor gives 100, so a size is not scaled again on a screen that the backend scales.
         }
         returns {The factor, or an empty string after a change.}
         difference {`tk scaling -displayof WINDOW` is an error. Tk 8.6.16 accepts the option.}
@@ -52,6 +54,13 @@ command tk {
             tk scaling 2.0
             list $px [winfo pixels . 1i] [tk scaling]
         } {96 144 2.0}
+        example {
+            list $::tk::scalingPct [tk::ScaleNum 20]
+        } {150 30} -note {After `tk scaling 2.0`.}
+        example {
+            tk scaling 1.3333333333333333
+            list $::tk::scalingPct [tk::ScaleNum 20]
+        } {100 20}
         error {tk scaling big} {expected floating-point number but got "big"} NONE
         error {tk scaling 0} {expected floating-point number but got "0"} NONE
         error {tk scaling -displayof . 2} {wrong # args: should be "tk scaling ?-displayof window? ?factor?"} {TCL WRONGARGS}

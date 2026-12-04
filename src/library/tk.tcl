@@ -173,6 +173,26 @@ namespace eval ::tk {
 }
 namespace eval ::tk::unsupported {}
 
+# The scaling percentage of Tk 9 (the manual page tkvars): [tk scaling]
+# * 75 rounded to the nearest multiple of 25, and at least 100. ztk
+# scales the pixels of each size for the screen in its backend, as the
+# engine of aqua does, so the default `tk scaling` of 1.333 gives 100
+# and a size is not scaled two times. `tk scaling` updates the value.
+proc ::tk::ScalingPct {} {
+    variable scalingPct
+    set pct [expr {round([tk scaling] * 75 / 25.0) * 25}]
+    set scalingPct [expr {$pct < 100 ? 100 : $pct}]
+}
+
+# NUM scaled by the scaling percentage and rounded, as in the library of
+# Tk 9. At 100 the number is given back as it is.
+proc ::tk::ScaleNum {num} {
+    variable scalingPct
+    if {$scalingPct == 100} {return $num}
+    return [expr {round($num * $scalingPct / 100.0)}]
+}
+::tk::ScalingPct
+
 proc ::tk::unsupported::ExposePrivateVariable {args} {
     foreach name $args {
         if {$name eq "tkPriv"} {

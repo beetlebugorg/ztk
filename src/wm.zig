@@ -558,6 +558,9 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         const v = std.fmt.parseFloat(f64, text) catch return it.fail("expected floating-point number but got \"{s}\"", .{text});
         if (!(v > 0) or v > 100) return it.fail("expected floating-point number but got \"{s}\"", .{text});
         app.scaling = v;
+        // Tk updates ::tk::scalingPct at each `tk scaling`; the rule is in
+        // ::tk::ScalingPct of src/library/tk.tcl.
+        if (it.findCommand("::tk::ScalingPct") != null) _ = try it.eval("::tk::ScalingPct");
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         return Value.empty;
