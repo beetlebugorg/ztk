@@ -10,6 +10,14 @@ Tk, John Ousterhout and the Tcl Core Team. https://www.tcl-lang.org/ and https:/
 
 **How ztk uses it:** the manual pages `doc/*.n` define the commands, the options, the algorithms of the geometry managers, and the rules of `bind`. The authors run `wish` 8.6.16 to get the exact results and error messages. The authors do not read the C source or the Tcl library scripts of Tk for an implementation, and copy no code and no default binding script.
 
+## Tk 9.1: the manual pages and the test results
+
+Tk 9.1.0, the Tcl Core Team. https://www.tcl-lang.org/man/tcl9.1/TkCmd/ and the source release `tk9.1.0`.
+
+**License:** Tcl/Tk License (BSD style)
+
+**How ztk uses it:** the parts of Tk 9 that ztk has (`<TouchpadScroll>` and its `%D`, `tk::PreciseScrollDeltas`, `canvas rotate`) follow the manual pages of 9.1 (`bind.n`, `canvas.n`) and the results that the test files of 9.1 record for `wish` (`tests/canvas.test`, canvas-21 and canvas-22). No build of `wish` 9.1 runs here yet. The C source and the library scripts of 9.1 are no source for ztk: `tk::PreciseScrollDeltas` came in once from `library/tk.tcl` of 9.1, and a new body from the text of `bind.n` replaced it.
+
 ## The test files
 
 The `tests/*.test` and `tests/ttk/*.test` files of the Tk source. https://github.com/tcltk/tk/tree/core-8-6-16/tests

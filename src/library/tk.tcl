@@ -107,15 +107,16 @@ proc ::tk::PlaceWindow {w {place ""} {anchor ""}} {
     wm deiconify $w
 }
 
-# Moves the focus to a widget, and selects all the text of an entry.
-# The deltas of the %D of <TouchpadScroll>, as Tk 9 packs them.
-proc ::tk::PreciseScrollDeltas {dxdy} {
-    set deltaX [expr {$dxdy >> 16}]
-    set low [expr {$dxdy & 0xffff}]
-    set deltaY [expr {$low < 0x8000 ? $low : $low - 0x10000}]
-    return [list $deltaX $deltaY]
+# The two deltas in the %D of <TouchpadScroll>, as a list: the manual
+# page of bind in Tk 9 puts X in the high 16 bits and Y in the low 16
+# bits, each with its sign.
+proc ::tk::PreciseScrollDeltas {packed} {
+    # The flip of the top bit turns the low half into an offset from 0x8000.
+    set y [expr {(($packed & 0xffff) ^ 0x8000) - 0x8000}]
+    return [list [expr {$packed >> 16}] $y]
 }
 
+# Moves the focus to a widget, and selects all the text of an entry.
 proc ::tk::TabToWindow {w} {
     focus $w
     if {[winfo class $w] in {Entry TEntry Spinbox TSpinbox TCombobox}} {
