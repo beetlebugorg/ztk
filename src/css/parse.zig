@@ -132,6 +132,9 @@ pub const Media = struct {
     max_width: ?f32 = null,
     /// pointer: coarse is true (a touch screen), fine is false.
     coarse: ?bool = null,
+    /// -ztk-scrollbars: always is true (the scroll bars of the system
+    /// always show), overlay is false.
+    legacy_scrollbars: ?bool = null,
 };
 
 pub const Rule = struct {
@@ -506,6 +509,8 @@ const Parser = struct {
                 if (std.ascii.eqlIgnoreCase(value, "dark")) m.dark = true else if (std.ascii.eqlIgnoreCase(value, "light")) m.dark = false else return false;
             } else if (std.ascii.eqlIgnoreCase(feature, "-ztk-platform")) {
                 m.platform = value;
+            } else if (std.ascii.eqlIgnoreCase(feature, "-ztk-scrollbars")) {
+                if (std.ascii.eqlIgnoreCase(value, "always")) m.legacy_scrollbars = true else if (std.ascii.eqlIgnoreCase(value, "overlay")) m.legacy_scrollbars = false else return false;
             } else return false;
             any = true;
         }

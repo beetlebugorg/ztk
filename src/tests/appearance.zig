@@ -6,6 +6,7 @@
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
+const paint = @import("../paint.zig");
 
 test "appearance: the scheme follows the dark mode of the system" {
     var h: Harness = undefined;
@@ -83,4 +84,32 @@ test "appearance: wm attributes -topmost and -fullscreen take booleans" {
     _ = try h.eval("wm attributes . -topmost 1 -fullscreen yes");
     try t.expectEqualStrings("1 yes", try h.eval("list [wm attributes . -topmost] [wm attributes . -fullscreen]"));
     try t.expectEqualStrings("expected boolean value but got \"x\"", try h.evalError("wm attributes . -topmost x"));
+}
+
+test "appearance: the scroll bars of macOS follow the setting Show scroll bars" {
+    // ztk#1074: an overlay scroller shows only while its view scrolls; with
+    // "Show scroll bars: Always" the legacy scroller always shows.
+    var h: Harness = undefined;
+    try h.initFull(null, "macos", null);
+    defer h.deinit();
+    _ = try h.eval("scrollbar .s; pack .s -fill y; .s set 0.2 0.5; update");
+    const s = h.app.find(".s").?;
+    var slot: paint.PartAnim = .{};
+    // The thumb shows for a moment after `set`, then fades out.
+    h.head.advance(5000);
+    try h.update();
+    try t.expect(!s.state.scrolling);
+    slot = .{};
+    try t.expectEqual(@as(f32, 0), paint.partStyle(s, "trough", &slot).style.opacity);
+    h.head.setAppearance(h.win, .{ .dark = false, .legacy_scrollbars = true });
+    try h.update();
+    try t.expect(h.app.env.legacy_scrollbars);
+    slot = .{};
+    try t.expectEqual(@as(f32, 1), paint.partStyle(s, "trough", &slot).style.opacity);
+    slot = .{};
+    try t.expectEqual(@as(f32, 1), paint.partStyle(s, "thumb", &slot).style.opacity);
+    h.head.setAppearance(h.win, .{ .dark = false });
+    try h.update();
+    slot = .{};
+    try t.expectEqual(@as(f32, 0), paint.partStyle(s, "trough", &slot).style.opacity);
 }

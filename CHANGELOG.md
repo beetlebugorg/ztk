@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **New:** the macOS look draws the scroll bar as the NSScroller of macOS 27 (#1074): a track of 11 points with round ends and a knob as wide as the track, in the colors of a capture, light and dark. With "Show scroll bars: Always" in the settings, the scroll bar always shows, as the legacy scroller does; else the track and the knob show while the view scrolls and on hover, and fade out after. The media feature `@media (-ztk-scrollbars: always)` gives a style sheet the setting.
 - **Fixes:** on iOS a two-finger scroll of a trackpad and a mouse wheel reach the app (#1008): an iPad with a trackpad or a mouse, and the trackpad of the Mac in the iOS Simulator. They come as `<TouchpadScroll>`, or as `<MouseWheel>` with 120 for each 100 pixels. They gave no event before.
 - **New:** the web build has `clock`, with the time and the time zone of the page, and the IANA zone data of the build for `-timezone` (#1057). The check of `ztk bundle --target web` no longer reports `clock`. The module grows by 71 KB, which is the zone data.
 - **New:** an app of the web build reads its own files with `open`, `read`, `gets`, `eof`, and `close` (#1047). `open` reads with the mode `r` or `rb`; a mode that writes and a pipe give an error. The check of `ztk bundle --target web` finds only those, and `examples/observe-mock` reads `app.css` on the web as on the desktop.

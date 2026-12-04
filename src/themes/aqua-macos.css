@@ -40,6 +40,8 @@
   --unemphasized: #dcdcdc;                          /* unemphasizedSelectedContentBackgroundColor (capture) */
   --header-bg: transparent;                         /* NSTableHeaderView: the window color shows (capture) */
   --header-separator: rgba(0, 0, 0, 0.102);         /* NSTableHeaderView: the line between columns (capture) */
+  --scroller-track: rgba(0, 0, 0, 0.047);           /* NSScroller, regular: the track (capture) */
+  --scroller-knob: rgba(0, 0, 0, 0.5);              /* NSScroller, regular: the knob (capture) */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -68,6 +70,8 @@
     --unemphasized: #464646;                        /* unemphasizedSelectedContentBackgroundColor (capture) */
     --header-bg: rgba(255, 255, 255, 0.031);        /* NSTableHeaderView (capture) */
     --header-separator: rgba(255, 255, 255, 0.173); /* NSTableHeaderView: the line between columns (capture) */
+    --scroller-track: rgba(255, 255, 255, 0.046);
+    --scroller-knob: rgba(255, 255, 255, 0.55);
   }
 }
 
@@ -448,4 +452,34 @@ Treeview:focus::selection, Listbox:focus::selection {
 /* macOS draws no size grip: a window resizes at each edge. */
 TSizegrip {
   color: transparent;
+}
+
+/* NSScroller, regular (capture, macOS 27): a track of 11 points with
+   round ends, and a knob as wide as the track. An overlay scroller shows
+   the same track and knob while the view scrolls and on hover, and fades
+   out after the scroll (the timing of the modern theme). With "Show
+   scroll bars: Always", or a mouse with no trackpad when the setting is
+   automatic, the legacy scroller always shows (-ztk-scrollbars: always). */
+Scrollbar::thumb {
+  background-color: var(--scroller-knob);
+  padding: 0;
+}
+Scrollbar:hover::thumb, Scrollbar:active::thumb {
+  background-color: var(--scroller-knob);
+}
+Scrollbar::trough {
+  opacity: 0;
+  background-color: var(--scroller-track);
+  transition: opacity 300ms ease 700ms;
+}
+Scrollbar:scrolling::trough, Scrollbar:hover::trough, Scrollbar:active::trough {
+  opacity: 1;
+  background-color: var(--scroller-track);
+  transition: opacity 120ms ease;
+}
+@media (-ztk-scrollbars: always) {
+  Scrollbar::thumb, Scrollbar::trough {
+    opacity: 1;
+    transition: none;
+  }
 }

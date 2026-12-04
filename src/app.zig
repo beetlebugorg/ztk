@@ -702,6 +702,13 @@ pub const App = struct {
             if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
             for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         }
+        if (a.legacy_scrollbars != app.env.legacy_scrollbars) {
+            // The scroll bars follow the setting of the system at once.
+            app.env.legacy_scrollbars = a.legacy_scrollbars;
+            app.styles.generation +%= 1;
+            if (app.root) |r| r.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+            for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+        }
         const same_accent = if (app.accent) |x| (if (a.accent) |y| x.r == y.r and x.g == y.g and x.b == y.b else false) else a.accent == null;
         app.accent = a.accent;
         if (!same_accent) {

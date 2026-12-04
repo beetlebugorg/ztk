@@ -1113,6 +1113,10 @@ pub const AppKit = struct {
         // Options 0 and a null context: the observer reads the new value itself.
         objc.call(fn (Id, Sel, Id, Id, usize, ?*anyopaque) callconv(.c) void, a.app, "addObserver:forKeyPath:options:context:", .{ o, key, 0, null });
         objc.call(fn (Id, Sel, Id, Sel, Id, ?Id) callconv(.c) void, notificationCenter(), "addObserver:selector:name:object:", .{ o, objc.sel("ztkColors:"), NSSystemColorsDidChangeNotification, null });
+        // The setting "Show scroll bars", and a mouse that comes or goes.
+        const scrollers = objc.nsString("NSPreferredScrollerStyleDidChangeNotification");
+        defer objc.release(scrollers);
+        objc.call(fn (Id, Sel, Id, Sel, Id, ?Id) callconv(.c) void, notificationCenter(), "addObserver:selector:name:object:", .{ o, objc.sel("ztkColors:"), scrollers, null });
         // A change of Reduce motion in the settings of Accessibility is an
         // `appearance` event too: the core reads `reducedMotion` again.
         const ws = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSWorkspace").?, "sharedWorkspace", .{});
@@ -1269,7 +1273,9 @@ pub const AppKit = struct {
             if (objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, ap, "bestMatchFromAppearancesWithNames:", .{list})) |best|
                 dark = objc.call(fn (Id, Sel, Id) callconv(.c) bool, best, "isEqualToString:", .{NSAppearanceNameDarkAqua});
         }
-        return .{ .dark = dark, .accent = accentColor(appearance) };
+        // NSScrollerStyleLegacy 0, NSScrollerStyleOverlay 1.
+        const scroller = objc.call(fn (Class, Sel) callconv(.c) isize, objc.class("NSScroller").?, "preferredScrollerStyle", .{});
+        return .{ .dark = dark, .accent = accentColor(appearance), .legacy_scrollbars = scroller == 0 };
     }
 
     /// `controlAccentColor` in sRGB. It is a dynamic color, so it resolves

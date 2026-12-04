@@ -512,6 +512,10 @@ pub const Appearance = struct {
     /// of Android, Dynamic Type of iOS. The core scales the named fonts
     /// and the root font size of the styles with it.
     font_scale: f32 = 1,
+    /// The scroll bars of the system always show (the legacy scrollers of
+    /// macOS, the setting "Show scroll bars: Always"), in place of overlay
+    /// scroll bars that show while a view scrolls.
+    legacy_scrollbars: bool = false,
 };
 
 /// The pointer shapes, with the names of the CSS `cursor` property.

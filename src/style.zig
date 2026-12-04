@@ -196,6 +196,8 @@ pub const Env = struct {
     /// Android). A `font-size` in px or pt grows with it, so the text of a
     /// theme follows the system.
     font_scale: f32 = 1,
+    /// The scroll bars of the system always show (`-ztk-scrollbars: always`).
+    legacy_scrollbars: bool = false,
 };
 
 const Sheet = struct {
@@ -452,7 +454,7 @@ pub const StyleSet = struct {
     /// The key of the rules that match a widget. Two widgets with the
     /// same key match the same rules.
     fn matchKey(s: *const StyleSet, w: *const Widget, part: ?[]const u8, env: Env, out: *std.ArrayListUnmanaged(u8), buf: std.mem.Allocator) !void {
-        try out.append(buf, @as(u8, @intFromBool(env.dark)) | @as(u8, @intFromBool(env.coarse)) << 1);
+        try out.append(buf, @as(u8, @intFromBool(env.dark)) | @as(u8, @intFromBool(env.coarse)) << 1 | @as(u8, @intFromBool(env.legacy_scrollbars)) << 2);
         if (s.width_conds.items.len > 0) {
             var sig: [8]u8 = undefined;
             std.mem.writeInt(u64, &sig, s.widthSignature(env.width), .little);
@@ -651,6 +653,7 @@ pub const StyleSet = struct {
     fn mediaOk(m: css_parse.Media, env: Env) bool {
         if (m.dark) |d| if (d != env.dark) return false;
         if (m.coarse) |c| if (c != env.coarse) return false;
+        if (m.legacy_scrollbars) |v| if (v != env.legacy_scrollbars) return false;
         if (m.min_width) |v| if (env.width < v) return false;
         if (m.max_width) |v| if (env.width > v) return false;
         if (m.platform) |p| if (!std.mem.eql(u8, p, env.platform)) return false;

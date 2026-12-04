@@ -141,6 +141,19 @@ test "css: media blocks" {
     try t.expectEqual(@as(u32, 1), s.rules[1].order);
 }
 
+test "css: the media feature of the scroll bars of the system" {
+    var s = try parse.parse(t.allocator,
+        \\@media (-ztk-scrollbars: always) { Scrollbar { color: red } }
+        \\@media (-ztk-scrollbars: overlay) { Scrollbar { color: blue } }
+        \\@media (-ztk-scrollbars: maybe) { Scrollbar { color: green } }
+    );
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 2), s.rules.len);
+    try t.expectEqual(@as(?bool, true), s.rules[0].media.legacy_scrollbars);
+    try t.expectEqual(@as(?bool, false), s.rules[1].media.legacy_scrollbars);
+    try t.expectEqual(@as(usize, 1), s.diagnostics.len);
+}
+
 test "css: width and pointer media" {
     var s = try parse.parse(t.allocator,
         \\@media (min-width: 600px) { Label { color: red } }
