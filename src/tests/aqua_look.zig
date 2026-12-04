@@ -62,6 +62,72 @@ fn login(dark: bool, name: []const u8) !void {
     try testing_h.expectGolden(name, img, .{ .max_level = 48, .max_fraction = 0.005 });
 }
 
+/// The other controls of ztk#1071, in the order of the window of AppKit
+/// that `tools/native-ref/macos/controls.swift` shows: a pop-up button,
+/// a pull-down button, a combo box, a stepper, a segmented control, a
+/// progress bar, a spinner, a separator, a table with a scroller, and a
+/// size grip.
+const controls_script =
+    \\wm geometry . 360x330
+    \\ttk::menubutton .pop -text Medium -menu .pop.m; menu .pop.m -tearoff 0; .pop.m add command -label Medium
+    \\ttk::menubutton .pull -text Actions -menu .pull.m; menu .pull.m -tearoff 0; .pull.m add command -label Open
+    \\ttk::combobox .cb -values {Red Green Blue}; .cb set Green
+    \\ttk::spinbox .sp -from 0 -to 10 -width 6; .sp set 3
+    \\ttk::frame .seg
+    \\ttk::radiobutton .seg.d -text Day -value d -variable seg; ttk::radiobutton .seg.w -text Week -value w -variable seg; set seg d
+    \\ztk::class .seg.d add segmented; ztk::class .seg.w add segmented
+    \\pack .seg.d .seg.w -side left -fill x -expand 1
+    \\ttk::progressbar .pb -value 40 -length 320
+    \\ttk::progressbar .spin -mode indeterminate -length 32
+    \\ttk::separator .sep -orient horizontal
+    \\ttk::frame .tf
+    \\ttk::treeview .tf.tv -columns size -height 4 -yscrollcommand {.tf.sb set}
+    \\.tf.tv heading #0 -text Name; .tf.tv heading size -text Size
+    \\foreach {n s} {Notes 12 Photos 340 Music 1200 Mail 56 Code 88 Books 7} { .tf.tv insert {} end -text $n -values $s }
+    \\.tf.tv selection set [lindex [.tf.tv children {}] 1]
+    \\ttk::scrollbar .tf.sb -orient vertical -command {.tf.tv yview}
+    \\pack .tf.sb -side right -fill y; pack .tf.tv -side left -fill both -expand 1
+    \\ttk::sizegrip .grip
+    \\grid .pop .pull -padx 8 -pady 4 -sticky w
+    \\grid .cb .sp -padx 8 -pady 4 -sticky w
+    \\grid .seg - -padx 8 -pady 4 -sticky ew
+    \\grid .pb - -padx 8 -pady 4 -sticky ew
+    \\grid .spin -padx 8 -pady 4 -sticky w
+    \\grid .sep - -padx 8 -pady 4 -sticky ew
+    \\grid .tf - -padx 8 -pady 4 -sticky nsew
+    \\place .grip -relx 1 -rely 1 -anchor se
+;
+
+fn controls(dark: bool, name: []const u8) !void {
+    if (comptime builtin.os.tag != .macos or !@import("build_options").appkit) return error.SkipZigTest;
+    const ct = @import("../platform/macos/coretext.zig");
+    const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
+    defer c.deinit();
+    var h: Harness = undefined;
+    h.render_mode = .inline_draw;
+    h.animations = false;
+    h.dark = dark;
+    try h.initFull(null, "macos", c.backend());
+    defer h.deinit();
+    h.head.setScale(h.win, 2);
+    _ = try h.eval(controls_script);
+    try h.update();
+    const img = h.head.image(h.win).?;
+    if (t.environ.contains(t.allocator, "ZTK_AQUA_LOOK") catch false) {
+        const bytes = try png.encode(t.allocator, img);
+        defer t.allocator.free(bytes);
+        const path = try std.fmt.allocPrint(t.allocator, ".zig-cache/{s}.png", .{name});
+        defer t.allocator.free(path);
+        try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = path, .data = bytes });
+    }
+    try testing_h.expectGolden(name, img, .{ .max_level = 48, .max_fraction = 0.005 });
+}
+
+test "aqua look: the other controls in light and dark" {
+    try controls(false, "aqua-controls-light");
+    try controls(true, "aqua-controls-dark");
+}
+
 test "aqua look: the Login dialog of tkchat in light and dark" {
     try login(false, "aqua-login-light");
     try login(true, "aqua-login-dark");

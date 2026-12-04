@@ -20,6 +20,9 @@
 //! of the tool says it is the key window, so the active state draws with
 //! no window on the screen. The app has the activation
 //! policy Prohibited, so it has no Dock icon, no menu bar, and no window.
+//! AppKit draws some parts only on the screen (the tabs of a tab view, the
+//! glass of a window): `controls.swift` in this folder shows the Login
+//! dialog and the other controls in a real window, for `screencapture -l`.
 //! The renders are references for the pixel harness and the measures are
 //! the sources of `aqua-macos.css`; neither goes into the repository. The
 //! accent is the accent of the machine (blue on a CI runner).

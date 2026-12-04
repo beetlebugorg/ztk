@@ -36,6 +36,10 @@
   --segment: #f8f8f8;                               /* NSTabView: the selected tab (capture) */
   --segment-border: rgba(0, 0, 0, 0.1);             /* NSTabView: the stroke of the selected tab (capture) */
   --field-border: rgba(0, 0, 0, 0.077);             /* NSTextField, regular: the stroke of 1 point (capture) */
+  --track: rgba(0, 0, 0, 0.059);                    /* NSProgressIndicator bar, regular: the track (capture) */
+  --unemphasized: #dcdcdc;                          /* unemphasizedSelectedContentBackgroundColor (capture) */
+  --header-bg: transparent;                         /* NSTableHeaderView: the window color shows (capture) */
+  --header-separator: rgba(0, 0, 0, 0.102);         /* NSTableHeaderView: the line between columns (capture) */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -60,6 +64,10 @@
     --segment: rgba(255, 255, 255, 0.137);          /* NSTabView: the selected tab (capture) */
     --segment-border: rgba(255, 255, 255, 0.1);     /* NSTabView: the stroke of the selected tab (capture) */
     --field-border: rgba(255, 255, 255, 0.04);      /* NSTextField: the stroke (capture) */
+    --track: rgba(255, 255, 255, 0.071);            /* NSProgressIndicator bar: the track (capture) */
+    --unemphasized: #464646;                        /* unemphasizedSelectedContentBackgroundColor (capture) */
+    --header-bg: rgba(255, 255, 255, 0.031);        /* NSTableHeaderView (capture) */
+    --header-separator: rgba(255, 255, 255, 0.173); /* NSTableHeaderView: the line between columns (capture) */
   }
 }
 
@@ -291,4 +299,133 @@ Scale::slider {
 Entry::selection, Spinbox::selection, Text::selection, Listbox::selection,
 Treeview::selection, Canvas::selection, Terminal::selection {
   background-color: var(--selection);
+}
+
+/* The pop-up and the pull-down button (NSPopUpButton, regular, capture
+   on macOS 27): 24 points high, the bezel fill with a corner of 6 and no
+   stroke, as the push button; the chevron in labelColor. ttk::menubutton,
+   menubutton, and tk_optionMenu. */
+Menubutton {
+  color: var(--fg);
+  background-color: var(--bezel);
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 28px 4px 12px;
+  min-height: 24px;
+}
+
+Menubutton:hover {
+  border-color: transparent;
+}
+
+Menubutton:active {
+  background-color: var(--bezel-pressed);
+}
+
+Menubutton:focus {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 0px;
+}
+
+Menubutton:disabled {
+  color: var(--disabled-fg);
+  opacity: 1;
+}
+
+Menubutton::indicator {
+  color: var(--fg);
+}
+
+/* The combo box (NSComboBox, regular, capture): a text field with the
+   stroke and the corner of the field, and a button of the bezel fill with
+   a corner of 4 inside its right edge, with the chevron. */
+TCombobox {
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+}
+
+TCombobox::arrow, TCombobox:hover::arrow, TCombobox:active::arrow {
+  color: var(--fg);
+  background-color: var(--bezel);
+  border-radius: 4px;
+}
+
+/* The stepper (NSStepper, regular, capture): the arrows of a spinbox on
+   the bezel fill. */
+Spinbox::buttonup, Spinbox::buttondown, Spinbox:hover::buttonup, Spinbox:hover::buttondown {
+  color: var(--fg);
+  background-color: var(--bezel);
+  border-radius: 4px;
+}
+
+/* The segmented control (NSSegmentedControl, regular, capture): the
+   segments on the bezel fill with a corner of 6, the selected one the
+   accent with white text, 24 points high, no stroke. A row of
+   ttk::radiobutton with the class segmented. */
+Radiobutton.segmented {
+  color: var(--fg);
+  background-color: var(--bezel);
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 12px;
+  min-height: 24px;
+}
+
+Radiobutton.segmented:hover {
+  background-color: var(--bezel);
+}
+
+Radiobutton.segmented:checked {
+  color: var(--accent-fg);
+  background-color: var(--accent);
+}
+
+/* The progress bar (NSProgressIndicator, bar, capture): a round track and
+   the bar in the accent. */
+TProgressbar::trough {
+  background-color: var(--track);
+}
+
+/* The table and the outline view (NSTableView in an NSScrollView,
+   capture): no stroke around the view, rows of 24 points, the header in
+   the system font of 11 points and labelColor on the window color, with
+   a line between the columns. The selection is the accent while the view
+   has the focus, else unemphasizedSelectedContentBackgroundColor with
+   labelColor, as AppKit draws it, with no corner. */
+Treeview, Listbox {
+  border: 0;
+  border-radius: 0px;
+  padding: 0px;
+}
+
+Treeview:focus, Listbox:focus {
+  outline: 0px solid transparent;
+}
+
+Treeview::heading {
+  color: var(--fg);
+  background-color: var(--header-bg);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+Treeview::separator {
+  background-color: var(--header-separator);
+}
+
+Treeview::selection, Listbox::selection {
+  color: var(--fg);
+  background-color: var(--unemphasized);
+  border-radius: 0px;
+}
+
+Treeview:focus::selection, Listbox:focus::selection {
+  color: var(--accent-fg);
+  background-color: var(--selection);
+}
+
+/* macOS draws no size grip: a window resizes at each edge. */
+TSizegrip {
+  color: transparent;
 }
