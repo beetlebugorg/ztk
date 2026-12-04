@@ -832,6 +832,10 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
             }
         } else if (std.mem.eql(u8, n, "-padding")) {
             if (parsePadding(slot.text)) |p| st.padding = p;
+        } else if (std.mem.eql(u8, n, "-indicatoron")) {
+            // A classic menubutton with -indicatoron 0 has no chevron, so
+            // the space of the chevron at its right goes too.
+            if (slot.value == .boolean and !slot.value.boolean and !w.class.ttk and std.mem.eql(u8, w.class.tk_class, "Menubutton")) st.padding.right = st.padding.left;
         }
     }
 }

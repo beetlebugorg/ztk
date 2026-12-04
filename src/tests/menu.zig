@@ -702,3 +702,18 @@ test "menu: with native lists, a combobox posts a native menu of its values" {
     try h.update();
     try expectEval(&h, "list $log [.c get] [.c current]", "{post Plums} Plums 2");
 }
+
+test "menu: menubutton -indicatoron 0 drops the chevron and its padding" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("menubutton .a -text Hello; menubutton .b -text Hello -indicatoron 1; menubutton .c -text Hello -indicatoron 0; pack .a .b .c; update");
+    const wa = try std.fmt.parseInt(i32, try h.eval("winfo reqwidth .a"), 10);
+    const wb = try std.fmt.parseInt(i32, try h.eval("winfo reqwidth .b"), 10);
+    const wc = try std.fmt.parseInt(i32, try h.eval("winfo reqwidth .c"), 10);
+    try t.expectEqual(wa, wb);
+    try t.expect(wc <= wb - 10);
+    _ = try h.eval(".c configure -indicatoron 1; update");
+    try t.expectEqualStrings(try h.eval("winfo reqwidth .b"), try h.eval("winfo reqwidth .c"));
+    try t.expectEqualStrings("", h.err.items);
+}

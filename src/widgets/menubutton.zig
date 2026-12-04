@@ -106,6 +106,9 @@ fn teardown(w: *Widget) void {
 
 fn paintButton(w: *Widget, b: *scene.Builder) anyerror!void {
     try label.paintLabel(w, b);
+    // The chevron shows unless the script set -indicatoron 0.
+    const ind = options.get(w, "-indicatoron");
+    if (!w.class.ttk and ind.set and ind.value == .boolean and !ind.value.boolean) return;
     const app = w.app;
     const st = app.styles.compute(w, "indicator", &w.style, app.env);
     const ins = paint.insets(&w.style);

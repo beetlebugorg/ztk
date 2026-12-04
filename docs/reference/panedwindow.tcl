@@ -28,7 +28,7 @@ command panedwindow {
     difference {`forget` of a widget that does not exist gives the error `bad window path name`. Tk 8.6.16 gives the message as the result, with no error.}
     difference {`-sashcursor` accepts a name that is not a cursor. Tk 8.6.16 gives the error `bad cursor spec`.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PANEDWINDOW UNMANAGED`, `TK VALUE STICKY`, or `TCL WRONGARGS`.}
-    difference {`-proxybackground`, `-proxyborderwidth`, `-proxyrelief`, and `-sashrelief` are stored with no effect. The theme draws the sashes.}
+    difference {`-proxybackground`, `-proxyborderwidth`, and `-proxyrelief` are stored with no effect. The theme draws the sashes, unless the script sets `-sashrelief` to a value other than `flat`.}
     see {frame {panedwindow add} {panedwindow paneconfigure} {panedwindow configure}}
     example {
         panedwindow .split
@@ -293,7 +293,7 @@ command panedwindow {
         dbclass Relief
         summary {The relief of the sashes.}
         description {
-            In Tk, each sash has this 3-D look. ztk stores the value with no effect: the theme draws the sashes.
+            Each sash has this 3-D look, with a border of 1 pixel in the shades of `-background`. When the script does not set the option, or sets `flat`, the theme draws each sash as a line. The sash under the pointer and the sash of a drag keep the look of the theme.
         }
         values {flat groove raised ridge solid sunken}
         example {

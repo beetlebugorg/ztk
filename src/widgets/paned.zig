@@ -755,6 +755,19 @@ fn paintPaned(w: *Widget, b: *scene.Builder) anyerror!void {
         if (fading != null and fading.? == i and t > 0) {
             const mixed = anim.mix(&sash, &active, t);
             try paint.styledBox(b, r, &mixed);
+        } else if (sashRelief(w)) |rel| {
+            // -sashrelief from the script: the whole sash as a box with
+            // a border of 1 pixel in that relief, as in Tk.
+            var box = sash;
+            box.background = st.background;
+            box.background2 = null;
+            box.border_width = .{ 1, 1, 1, 1 };
+            box.border_color = sash.background;
+            box.radius = .{ 0, 0, 0, 0 };
+            box.outline_width = 0;
+            box.shadow = null;
+            box.relief = rel;
+            try paint.styledBox(b, r, &box);
         } else {
             try paint.styledBox(b, lineOf(r, hz), &sash);
         }
@@ -774,6 +787,16 @@ fn paintPaned(w: *Widget, b: *scene.Builder) anyerror!void {
         const r: geom.Rect = if (hz) .{ .x = d.proxy[0], .y = d.proxy[1], .w = g.width, .h = w.geom.h - 2 * bw(w) } else .{ .x = d.proxy[0], .y = d.proxy[1], .w = w.geom.w - 2 * bw(w), .h = g.width };
         try paint.styledBox(b, r, &active);
     }
+}
+
+/// The relief of `-sashrelief` when the script set one other than flat,
+/// on a classic panedwindow. Else the theme draws the sash.
+fn sashRelief(w: *const Widget) ?style_mod.Relief {
+    if (w.class.ttk) return null;
+    const slot = options.get(w, "-sashrelief");
+    if (!slot.set) return null;
+    const name = if (slot.value == .relief) @tagName(slot.value.relief) else slot.text;
+    return style_mod.reliefOf(name);
 }
 
 fn opaqueDrag(w: *const Widget) bool {

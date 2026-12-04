@@ -15,7 +15,8 @@ command menubutton {
         The theme draws the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0, and a value of the script overrides the theme.
     }
     returns {PATHNAME.}
-    difference {`-indicatoron`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
+    difference {`-highlightbackground` and `-highlightcolor` are stored with no effect.}
+    difference {A menubutton draws its chevron when the script does not set `-indicatoron`, although the default is 0. Tk 8.6.16 draws no indicator by default.}
     difference {The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. In Tk 8.6.16 the defaults are 1, `4p`, and `3p`.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
     see {button label {menubutton configure}}
@@ -314,7 +315,7 @@ command menubutton {
         dbclass IndicatorOn
         summary {Whether the menubutton draws an indicator of its menu.}
         description {
-            In Tk, a true value draws a small box at the right side of the menubutton, as in an option menu. ztk stores the value with no effect.
+            In Tk, a true value draws a small box at the right side of the menubutton, as in an option menu. ztk draws a chevron at the right side when the script does not set the option or sets 1. `-indicatoron 0` from the script removes the chevron and its space.
         }
         example {
             menubutton .indicatoron -indicatoron 1

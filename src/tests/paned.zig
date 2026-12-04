@@ -341,3 +341,24 @@ test "ttk::panedwindow: weights at the edge of 64 bits share the space as equal 
     );
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "paned: -sashrelief draws a 3-D sash" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\panedwindow .p -sashwidth 8 -sashrelief raised -bg #d9d9d9
+        \\.p add [frame .p.a -width 40 -height 40 -bg white] [frame .p.b -width 40 -height 40 -bg white]
+        \\pack .p; update
+        \\set x [lindex [.p sash coord 0] 0]
+        \\proc px {dx} { catch {image delete shot}; image create photo shot -data [ztk::snapshot .p]; shot get [expr {$::x + $dx}] 20 }
+    );
+    // The light shade of #d9d9d9 at the left, the dark shade at the right.
+    try t.expectEqualStrings("255 255 255 130 130 130", try h.eval("concat [px 0] [px 7]"));
+    _ = try h.eval(".p configure -sashrelief sunken; update");
+    try t.expectEqualStrings("130 130 130 255 255 255", try h.eval("concat [px 0] [px 7]"));
+    // flat keeps the line of the theme.
+    _ = try h.eval(".p configure -sashrelief flat; update");
+    try t.expectEqualStrings("217 217 217", try h.eval("px 0"));
+    try t.expectEqualStrings("", h.err.items);
+}
