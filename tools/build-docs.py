@@ -1420,7 +1420,7 @@ class Build:
         fd, path = tempfile.mkstemp(suffix=".json")
         os.close(fd)
         try:
-            r = subprocess.run([str(exe), "--headless", "--allow", "interp,exec", str(ROOT / "tools" / "refdoc.tcl"), "pages", path],
+            r = subprocess.run([str(exe), "--headless", "--allow", "interp,exec", (ROOT / "tools" / "refdoc.tcl").as_posix(), "pages", path],
                                capture_output=True, timeout=600, cwd=ROOT)
             if r.returncode != 0:
                 raise SystemExit(f"tools/refdoc.tcl pages: {r.stdout.decode('utf-8', 'replace')}{r.stderr.decode('utf-8', 'replace')}")
@@ -1436,7 +1436,7 @@ class Build:
         exe = next(ROOT / "zig-out" / "bin" / n for n in ("ztk", "ztk.exe") if (ROOT / "zig-out" / "bin" / n).exists())
         folder = Path(tempfile.mkdtemp(prefix="ztk-looks-"))
         listing = folder / "looks.txt"
-        steps = [[str(exe), "--headless", "--allow", "interp,exec", str(ROOT / "tools" / "refdoc.tcl"), "looks", str(listing)]]
+        steps = [[str(exe), "--headless", "--allow", "interp,exec", (ROOT / "tools" / "refdoc.tcl").as_posix(), "looks", (listing).as_posix()]]
         for scheme in ("light", "dark"):
             steps.append([str(exe), "--headless", "--scale", "2", *(["--dark"] if scheme == "dark" else []),
                           "--allow", "file,channels,event", str(ROOT / "tools" / "ref-looks.tcl"), str(listing), str(folder / "png"), scheme])
@@ -1463,7 +1463,7 @@ class Build:
         (folder / "cursors.txt").write_text("".join(f"* {x}\n" for x in shapes) + "".join(f"{n} {x}\n" for n, x in names), encoding="utf-8")
         for scheme in ("light", "dark"):
             cmd = [str(exe), "--headless", "--scale", "2", *(["--dark"] if scheme == "dark" else []), "--allow", "file,channels",
-                   str(ROOT / "tools" / "sheets.tcl"), str(folder / "cursors.txt"), str(folder / "png"), scheme]
+                   (ROOT / "tools" / "sheets.tcl").as_posix(), (folder / "cursors.txt").as_posix(), (folder / "png").as_posix(), scheme]
             r = subprocess.run(cmd, capture_output=True, timeout=600, cwd=ROOT)
             if r.returncode != 0:
                 raise SystemExit(f"tools/sheets.tcl {scheme}: {r.stdout.decode('utf-8', 'replace')}{r.stderr.decode('utf-8', 'replace')}")
@@ -1527,7 +1527,7 @@ class Build:
             raise SystemExit("zig-out/bin/ztk is missing: run `zig build` first")
         folder = Path(tempfile.mkdtemp(prefix="ztk-why-"))
         r = subprocess.run([str(exe), "--headless", "--scale", "2", "--allow", "file,channels",
-                            str(ROOT / "docs" / "why" / "measure.tcl"), str(folder)], capture_output=True, timeout=600, cwd=ROOT)
+                            (ROOT / "docs" / "why" / "measure.tcl").as_posix(), folder.as_posix()], capture_output=True, timeout=600, cwd=ROOT)
         if r.returncode != 0:
             raise SystemExit(f"docs/why/measure.tcl: {r.stdout.decode('utf-8', 'replace')}{r.stderr.decode('utf-8', 'replace')}")
         values = {}
@@ -1544,7 +1544,7 @@ class Build:
             shot = folder / f"start{k}.png"
             t0 = time.perf_counter()
             subprocess.run([str(exe), "--headless", "--scale", "2", "--exit-after-frames", "1", "--screenshot", str(shot),
-                            str(ROOT / "docs" / "why" / "form.tcl")], capture_output=True, timeout=60, cwd=ROOT)
+                            (ROOT / "docs" / "why" / "form.tcl").as_posix()], capture_output=True, timeout=60, cwd=ROOT)
             times.append(time.perf_counter() - t0)
             pictures.append(hashlib.sha256(shot.read_bytes()).hexdigest() if shot.is_file() else "")
         values["start_ms"] = f"{sorted(times)[len(times) // 2] * 1000:.0f}"
