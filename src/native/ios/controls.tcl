@@ -84,7 +84,7 @@ oo::class create ztk::ios::TextField {
     superclass ztk::ios::Object
     mixin ztk::ios::TextInput
     constructor {args} {
-        next textfield [dict merge $::ztk::ios::viewOptions $::ztk::ios::textOptions {-text {} -placeholder {} -secure 0 -enabled 1 -command {} -changecommand {}}] {-text} {*}$args
+        next textfield [dict merge $::ztk::ios::viewOptions $::ztk::ios::textOptions {-text {} -placeholder {} -secure 0 -keyboard text -enabled 1 -command {} -changecommand {}}] {-text} {*}$args
     }
 }
 

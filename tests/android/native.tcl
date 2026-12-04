@@ -106,6 +106,17 @@ $note blur
 $field configure -accessory {Next Done} -accessorycommand {apply {{view label} {set ::fieldLabel $label}}}
 $field tapAccessory 0
 check textfield-tap {set ::fieldLabel} Next
+# The keyboard of a text field (ztk#917): the view reads its kind back.
+set year [$s add textfield -placeholder Year -keyboard number]
+check keyboard-number {ztk::android::_view get [$year _handle] keyboard} number
+foreach kind {decimal email url text} {
+    $year configure -keyboard $kind
+    check keyboard-$kind {ztk::android::_view get [$year _handle] keyboard} $kind
+}
+$year configure -keyboard number -secure 1
+check keyboard-cget {$year cget -keyboard} number
+checkError keyboard-bad {$year configure -keyboard phone} {bad keyboard "phone": must be decimal, email, number, text, or url}
+$year destroy
 $field configure -accessory {}
 # The example of docs/commands/android/textview.md.
 set docView [$s add textview -text "A note" -accessory {Indent Done} \

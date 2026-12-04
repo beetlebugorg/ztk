@@ -177,6 +177,18 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
                 send(o, "setSecureTextEntry:", .{b});
                 return true;
             }
+            if (eql(prop, "keyboard")) {
+                const k = keyboardKind(value) orelse return fail(gpa, out, "bad keyboard \"{s}\": must be decimal, email, number, text, or url", .{value});
+                send(o, "setKeyboardType:", .{k.type});
+                // An address needs no capital and no correction.
+                const plain = k.type == 7 or k.type == 3;
+                // UITextAutocapitalizationTypeNone 0, Sentences 2; UITextAutocorrectionTypeNo 1, Default 0.
+                send(o, "setAutocapitalizationType:", .{@as(isize, if (plain) 0 else 2)});
+                send(o, "setAutocorrectionType:", .{@as(isize, if (plain) 1 else 0)});
+                // A field that has the keyboard shows the new one.
+                send(o, "reloadInputViews", .{});
+                return true;
+            }
         },
         .stack => {
             if (eql(prop, "axis")) {
@@ -242,6 +254,14 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
     if (e.kind == .image) {
         if (@import("image.zig").get(gpa, o, prop, out)) |r| return r;
     }
+    if (e.kind == .textfield and eql(prop, "keyboard")) {
+        const t = objc.call(fn (Id, Sel) callconv(.c) isize, o, "keyboardType", .{});
+        for (keyboards) |k| if (k.type == t) {
+            out.appendSlice(gpa, k.name) catch return false;
+            return true;
+        };
+        return true;
+    }
     if (e.kind == .tabs and eql(prop, "selected")) {
         out.print(gpa, "{d}", .{objc.call(fn (Id, Sel) callconv(.c) usize, o, "selectedIndex", .{})}) catch return false;
         return true;
@@ -251,6 +271,21 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
         return true;
     }
     return fail(gpa, out, "property \"{s}\" of a {s} cannot be read", .{ prop, @tagName(e.kind) });
+}
+
+/// The kinds of keyboard of `-keyboard` and their `UIKeyboardType`:
+/// default 0, URL 3, numberPad 4, emailAddress 7, decimalPad 8.
+const keyboards = [_]struct { name: []const u8, type: isize }{
+    .{ .name = "text", .type = 0 },
+    .{ .name = "number", .type = 4 },
+    .{ .name = "decimal", .type = 8 },
+    .{ .name = "email", .type = 7 },
+    .{ .name = "url", .type = 3 },
+};
+
+fn keyboardKind(name: []const u8) ?@TypeOf(keyboards[0]) {
+    for (keyboards) |k| if (eql(k.name, name)) return k;
+    return null;
 }
 
 fn badBool(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8), value: []const u8) bool {
