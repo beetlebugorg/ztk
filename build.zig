@@ -426,6 +426,9 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
     ztk.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
+    // Only the tests read the variable face until it replaces the two
+    // static faces (docs/dev/variable-fonts.md, step 4).
+    ztk.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
 
     // Android links bionic of the NDK, and its binaries link with LLVM and LLD (`androidLink`).
     const libc_on = vulkan_on or appkit_on or uikit_on or target.result.abi.isAndroid();

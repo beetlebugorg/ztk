@@ -1428,3 +1428,49 @@ test "@font-face loads the font files of a sheet, and its family selects them (#
     try t.expect(std.mem.indexOf(u8, diags, "@font-face Out: url \"../x.ttf\" is outside the app folder") != null);
     try t.expect(std.mem.indexOf(u8, diags, "@font-face has no font-family") != null);
 }
+
+const variable = @embedFile("inter_variable");
+
+/// The box of the points of an outline, in font units.
+fn outlineBox(o: ttf.Outline) [4]f32 {
+    var b: [4]f32 = .{ std.math.inf(f32), std.math.inf(f32), -std.math.inf(f32), -std.math.inf(f32) };
+    for (o.points) |p| {
+        b[0] = @min(b[0], p.x);
+        b[1] = @min(b[1], p.y);
+        b[2] = @max(b[2], p.x);
+        b[3] = @max(b[3], p.y);
+    }
+    return b;
+}
+
+test "variable Inter: the outline at wght 400 and 700 has the box of the static faces" {
+    const gpa = t.allocator;
+    const v = try ttf.Face.initVariable(variable);
+    try t.expectEqual(@as(u8, 2), v.axes.count);
+    try t.expect(v.gvar != null);
+    // A face with fvar stays refused by init.
+    try t.expectError(error.Unsupported, ttf.Face.init(variable));
+    const reg = try ttf.Face.init(regular);
+    const bld = try ttf.Face.init(bold);
+    var at700: [4]i16 = undefined;
+    v.axes.normalize(&.{ std.math.nan(f64), 700 }, &at700);
+    var worst: f32 = 0;
+    // a, g, n, W, 0, and the composite glyphs é and Å.
+    for ([_]u21{ 'a', 'g', 'n', 'W', '0', 0xe9, 0xc5 }) |cp| {
+        const g = v.glyphIndex(cp);
+        for ([_]struct { face: *const ttf.Face, coords: []const i16 }{
+            .{ .face = &reg, .coords = &.{ 0, 0 } },
+            .{ .face = &bld, .coords = at700[0..2] },
+        }) |c| {
+            const want = try c.face.outline(gpa, c.face.glyphIndex(cp));
+            defer want.deinit(gpa);
+            const got = try v.outlineAt(gpa, g, c.coords);
+            defer got.deinit(gpa);
+            const a = outlineBox(want);
+            const b = outlineBox(got);
+            for (a, b) |x, y| worst = @max(worst, @abs(x - y));
+            if (tst.verbose()) std.debug.print("U+{X:0>4} {any} {any}\n", .{ cp, a, b });
+        }
+    }
+    try t.expect(worst <= 1);
+}
