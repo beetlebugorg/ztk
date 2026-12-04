@@ -1,0 +1,149 @@
+# Put an app on the web
+
+This guide puts an app that runs with the `ztk` program on a web page, from the first check to a page on a server. The example is the mock-up of the observe panel in `examples/observe-mock`: four files, a main script, two scripts that it sources, and a style sheet. The site of ztk runs it the same way on [the page of the live panel](observe-live.md).
+
+The result is three parts:
+
+- `observe.wasm`: the web build of ztk with the files of the app inside it.
+- `ztk.js` and `webgpu.js`: the module of the page, which starts the app on a canvas.
+- `fonts/`: the font files, which the page fetches at their first use.
+
+## 1. Run the app on the desktop
+
+```sh
+ztk examples/observe-mock/main.tcl
+```
+
+The app must run there first. The web build has the same widgets, layout, and style sheets as the desktop, so a window that looks right on the desktop looks the same in a browser, with the fonts of ztk (Inter and JetBrains Mono).
+
+## 2. Change what the web build does not have
+
+A page gives the app no file system, no channels, and no processes. The web build has the parts of Tcl that need none of them:
+
+| The app uses | In the web build |
+|---|---|
+| `source`, `image create photo -file`, `ztk::style load` | Read the files of the app. Give `ztk::style load` the name of the file relative to the app, such as `app.css`. |
+| `file` | `dirname`, `tail`, `join`, `split`, `extension`, `rootname`, and `exists` and `isfile` for the files of the app. No `normalize`, `readable`, or `mtime`. |
+| `info script` | `//zipfs:/app/main.tcl` for the main script, so `[file dirname [info script]]` is the folder of the app. |
+| `open`, `read` of a file, `glob`, `pwd`, `cd` | Not there. |
+| `exec`, `socket`, `env` | Not there. |
+| `clock seconds`, `clock format` | The error `the embedder gave no clock`. `ztk::clock get` gives the time of the frame in milliseconds. |
+| `after`, `vwait`, `tkwait`, dialogs | There. A wait needs a browser with the JavaScript Promise Integration ([Dialogs and waits](web.md#dialogs-and-waits)). |
+| `argv`, `argc`, `argv0` | Set, with no arguments. |
+| `tk_getOpenFile`, `tk_getSaveFile` | The error `the file dialogs need the file capability`. |
+| A second `toplevel` | No canvas. The page shows only the window of `.`. |
+
+The observe mock-up needed two changes. It found its folder with `file normalize`:
+
+```tcl
+set here [file dirname [info script]]
+source [file join $here data.tcl]
+source [file join $here charts.tcl]
+```
+
+It read the colors of `app.css` with `open`. On the web the page reads the file and gives its text to the app in a variable, and the desktop keeps the old path:
+
+```tcl
+if {[info exists ::app_css]} {
+    set css $::app_css
+} else {
+    set f [open [file join $::here app.css]]
+    set css [read $f]
+    close $f
+}
+```
+
+Data that a desktop app reads from a file or from the network comes the same way: the page fetches it and gives it to the app through the option `script` of `mount` (step 5).
+
+## 3. Get `ztk.wasm`
+
+`ztk bundle` puts the app into a copy of the web build, `ztk.wasm`. The release archives of the `ztk` program have no `ztk.wasm`. Take it from one of these:
+
+- The npm package of the same version: `npm install @beetlebug/ztk`, then `node_modules/@beetlebug/ztk/ztk.wasm`. From 1.0.0-beta.9 the package also has `fonts/` next to it.
+- A build from the source: `zig build wasm` writes `zig-out/web/ztk.wasm` and `zig-out/web/fonts/`.
+
+Use the `ztk.wasm` of the version of your `ztk` program. A module of another version can have no bundle slot, and `ztk bundle` then fails with `no bundle slot`.
+
+## 4. Bundle the app
+
+```sh
+mkdir -p site
+cd examples/observe-mock
+ztk bundle --target wasm --runner ../../zig-out/web/ztk.wasm \
+    -o ../../site/observe.wasm main.tcl data.tcl charts.tcl app.css
+```
+
+The folder of `-o` must exist. The first file is the main script. Name each file that the app reads: a file that is not on the line is not in the module. The files go into the module at `//zipfs:/app/`, read-only, with their paths relative to the folder of the command. `ztk bundle` also copies the folder `fonts/` from next to the runner to next to the output file.
+
+The module of the observe mock-up is 4.7 MB, or 1.7 MB with `gzip -9`. A server that compresses `.wasm` files sends the smaller size.
+
+## 5. Write the page
+
+Copy `ztk.js` and `webgpu.js` from the folder of the runner (`zig-out/web/` or the npm package) next to the module, and the style sheet, which the page reads for `::app_css`. Then the folder `site/` has:
+
+```
+site/
+  index.html
+  observe.wasm
+  app.css
+  ztk.js
+  webgpu.js
+  fonts/
+```
+
+`index.html`:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observe</title>
+<style>html, body, #app { margin: 0; width: 100%; height: 100%; }</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import { mount } from "./ztk.js";
+
+const css = await (await fetch("app.css")).text();
+await mount(document.getElementById("app"), {
+  wasm: "observe.wasm",
+  size: "fill",
+  script: `set ::app_css {${css}}`,
+  log: (text) => console.log(text),
+});
+</script>
+</body>
+</html>
+```
+
+`mount` loads the module, runs the text of `script`, and then starts the app. So the variables of `script` are there when `main.tcl` runs. Text in braces must have balanced braces: a style sheet has them. For other text, quote it as a Tcl word first.
+
+`size: "fill"` gives the window the size of the element, and the app follows a resize of the page. `log` gets the output of `puts` and the error messages: with no `log`, they go to the console of the browser. The other options of `mount` are in [mount](web.md#mount).
+
+The fonts come from `fonts/` next to the module. When the page and the module are in different folders, give the folder with the option `fonts`, such as `fonts: "/static/ztk-fonts/"`.
+
+## 6. Serve it and check it
+
+A browser runs a module only from a server, so a page from `file://` does not work:
+
+```sh
+python3 -m http.server --bind 127.0.0.1 --directory site 8000
+```
+
+Open `http://127.0.0.1:8000/index.html`. The panel fills the window. When the page stays empty, the console of the browser has the error of the script.
+
+On a real server, send `.wasm` files with the type `application/wasm`. A browser compiles the module while it downloads only with that type.
+
+## Limits of the web build
+
+- One window, `.`, on one canvas. The menus of a menu bar draw inside the window.
+- No file system, channels, processes, sockets, or environment. The app reads only its own files.
+- No date: `clock` gives no time. `ztk::clock get` and `time` use the clock of the page.
+- `vwait`, `tkwait`, and the dialogs need the JavaScript Promise Integration. A browser with no JSPI ends a wait with an error.
+- The clipboard is local to the app. A drop of files and text from the desktop works ([Drag and drop](drag-and-drop.md)).
+- Images in JPEG, WebP, AVIF, and HEIF are decoded by the page before the script starts, up to 64 MiB of pixels in all.
+
+[On the web](web.md) has the other parts of the API of the page: a layer over a page, the frame loop, the renderers, and the npm package.
