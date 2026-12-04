@@ -33,6 +33,21 @@ ztk::class .go add big
 | `@media (max-width: 600px)`, `(min-width: 601px)` | The width of the toplevel of the widget, in logical pixels. A resize of the window applies the rules again. Only `px` is a unit. |
 | `@media (pointer: coarse)`, `(pointer: fine)` | A touch screen (`tk touchscreen`), or a mouse. |
 
+## Fonts of the app
+
+A `@font-face` rule reads a font file of the app, as `font load` does, and its `font-family` names the faces:
+
+```css
+@font-face {
+  font-family: "Brand Sans";
+  src: url(fonts/brand.woff2) format("woff2"), url(fonts/brand.ttf) format("truetype");
+  font-weight: 400;
+}
+Label { font-family: "Brand Sans" }
+```
+
+The rule reads the first url of `src` that loads: a TrueType or OpenType file, or a collection, of up to 32 MiB. A url of `ztk::style load` is beside the sheet, and a url of `ztk::style add` is in the folder of the app. A url with `..`, a path from the root, or a scheme such as `https://` is an error. `font-weight` and `font-style` replace the weight and the slant of the file. ztk reads no WOFF or WOFF2 file, so a `src` lists a `.ttf` or `.otf` file too. A rule with no file that loads adds a line to `ztk::style diagnostics`. The faces stay after `ztk::style remove`.
+
 ## Properties
 
 `color`, `background` (a color or a `linear-gradient`), `border`, `border-radius`, `border-style` (with `raised`, `sunken`, `groove`, and `ridge`), `padding`, `font-family`, `font-size`, `opacity`, `box-shadow`, `outline`, `min-width`, `min-height`, `caret-color`, `cursor`, `text-align`, `transition`, and `animation`. `display: flex` and the flex properties lay out the children of a container ([Flex layout](flex.md)). `grid` is not in the subset.

@@ -441,7 +441,7 @@ fn load(app: *App, args: []const Value) ztcl.Error!Value {
         if (e == error.StreamTooLong) return it.fail("font file \"{s}\" is larger than 32 MiB", .{name});
         return it.fail("cannot read \"{s}\": {s}", .{ name, @errorName(e) });
     };
-    const fam = app.fonts.addFile(data, family) catch |e| switch (e) {
+    const fam = app.fonts.addFile(data, family, null, null) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.TooManyFonts => return it.fail("too many fonts: \"{s}\" is not loaded", .{name}),
         error.NoFamily => return it.fail("font file \"{s}\" has no family name: use -family", .{name}),

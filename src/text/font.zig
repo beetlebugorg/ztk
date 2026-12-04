@@ -252,8 +252,10 @@ pub const Fonts = struct {
     /// Adds the faces of a font file of the app: each font of a collection
     /// (up to 16), or the one font. `data` comes from `gpa`, and `Fonts`
     /// owns it, after an error too. `family` names each face, or else the
-    /// name table of each face does. Gives the family of the first face.
-    pub fn addFile(f: *Fonts, data: []u8, family: ?[]const u8) ![]const u8 {
+    /// name table of each face does. `weight` and `italic` replace those
+    /// of `OS/2` when given (`@font-face`). Gives the family of the first
+    /// face.
+    pub fn addFile(f: *Fonts, data: []u8, family: ?[]const u8, weight: ?u16, italic: ?bool) ![]const u8 {
         var kept = false;
         defer if (!kept) f.gpa.free(data);
         const collection = data.len >= 12 and std.mem.eql(u8, data[0..4], "ttcf");
@@ -292,7 +294,7 @@ pub const Fonts = struct {
                 f.gpa.destroy(face);
                 return e;
             };
-            f.app_faces.append(f.gpa, .{ .family = owned, .weight = face.weight, .italic = face.italic, .idx = @intCast(f.faces.items.len - 1) }) catch |e| {
+            f.app_faces.append(f.gpa, .{ .family = owned, .weight = weight orelse face.weight, .italic = italic orelse face.italic, .idx = @intCast(f.faces.items.len - 1) }) catch |e| {
                 _ = f.faces.pop();
                 f.gpa.free(owned);
                 f.gpa.destroy(face);

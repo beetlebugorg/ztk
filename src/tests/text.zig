@@ -1378,7 +1378,7 @@ test "font fuzz: changed and cut font files of the app never trap, and a bad one
         }
         const before = fonts.faces.items.len;
         // `addFile` owns `copy` either way.
-        _ = fonts.addFile(copy, if (k % 2 == 0) "Fuzz" else null) catch {
+        _ = fonts.addFile(copy, if (k % 2 == 0) "Fuzz" else null, null, null) catch {
             try t.expectEqual(before, fonts.faces.items.len);
             continue;
         };
@@ -1391,4 +1391,40 @@ test "font fuzz: changed and cut font files of the app never trap, and a bad one
     }
     try t.expect(loaded > 0);
     try t.expect(fonts.faces.items.len > faces0);
+}
+
+test "@font-face loads the font files of a sheet, and its family selects them (#756)" {
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.createDirPath(t.io, "app/css/fonts");
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "app/css/fonts/brand.ttf", .data = regular });
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "app/heavy.ttf", .data = regular });
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "app/css/brand.css", .data =
+        \\@font-face { font-family: "Brand Sans"; src: url(missing.woff2) format("woff2"), url( fonts/brand.ttf ) format("truetype"); }
+        \\Label { font-family: "Brand Sans" }
+    });
+    var buf: [512]u8 = undefined;
+    const n = try tmp.dir.realPathFile(t.io, "app", &buf);
+    var h: testing_h.Harness = undefined;
+    try h.initWith(buf[0..n]);
+    defer h.deinit();
+    // A url is beside the sheet; the first url that loads counts.
+    const id = try h.eval("ztk::style load css/brand.css");
+    var cmd: [64]u8 = undefined;
+    try t.expectEqualStrings("", try h.eval(try std.fmt.bufPrint(&cmd, "ztk::style diagnostics {s}", .{id})));
+    try t.expectEqualStrings("Brand Sans", try h.eval("font actual {{Brand Sans} 12} -family"));
+    // A sheet of text has its urls in the folder of the app; font-weight
+    // replaces the weight of the file.
+    _ = try h.eval("ztk::style add {@font-face { font-family: Heavy; src: url('heavy.ttf'); font-weight: 800 }}");
+    const heavy = try h.app.fonts.get(.{ .family = "Heavy", .size = 12, .weight = 800 }, 1);
+    try t.expectEqual(@as(u16, 400), heavy.face.weight);
+    try t.expectEqual(@as(usize, 1), for (h.app.fonts.app_faces.items) |af| {
+        if (std.mem.eql(u8, af.family, "Heavy")) break @as(usize, if (af.weight == 800) 1 else 0);
+    } else 0);
+    // The diagnostics of a rule with no file.
+    const bad = try h.eval("ztk::style add {@font-face { font-family: Gone; src: url(gone.ttf) }\n@font-face { font-family: Out; src: url(../x.ttf) }\n@font-face { src: url(a.ttf) }}");
+    const diags = try h.eval(try std.fmt.bufPrint(&cmd, "ztk::style diagnostics {s}", .{bad}));
+    try t.expect(std.mem.indexOf(u8, diags, "@font-face Gone: cannot read") != null);
+    try t.expect(std.mem.indexOf(u8, diags, "@font-face Out: url \"../x.ttf\" is outside the app folder") != null);
+    try t.expect(std.mem.indexOf(u8, diags, "@font-face has no font-family") != null);
 }

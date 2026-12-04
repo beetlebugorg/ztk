@@ -221,7 +221,7 @@ command font {
 
             Each face of the file gets the family of its name table, or `NAME` with `-family`. A description with that family, such as `{Brand 12 bold}`, then draws with the face of the same slant and the nearest weight, on each platform, before an installed font or a font of the system with the same name. A family of several files, such as a regular and a bold file, is one family.
 
-            A font file is data of the app: a bad or a cut file gives an error and adds no face.
+            A font file is data of the app: a bad or a cut file gives an error and adds no face. A `@font-face` rule of a sheet of `ztk::style` reads a font file too (docs/styling.md).
 
             An app with the files `fonts/brand-regular.ttf` and `fonts/brand-bold.ttf` beside its script makes one family of them with `font load fonts/brand-regular.ttf -family Brand` and `font load fonts/brand-bold.ttf -family Brand`, and then `font create Heading -family Brand -size 16 -weight bold` draws with the bold file.
         }

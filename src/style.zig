@@ -539,6 +539,25 @@ pub const StyleSet = struct {
         return st;
     }
 
+    /// Adds a diagnostic to the sheet `id`, after its parse.
+    pub fn addDiagnostic(s: *StyleSet, id: u32, line: u32, message: []const u8) !void {
+        for (s.sheets.items) |*sh| if (sh.id == id) {
+            const a = sh.sheet.arena.allocator();
+            const old = sh.sheet.diagnostics;
+            const list = try a.alloc(css_parse.Diagnostic, old.len + 1);
+            @memcpy(list[0..old.len], old);
+            list[old.len] = .{ .line = line, .message = try a.dupe(u8, message) };
+            sh.sheet.diagnostics = list;
+            return;
+        };
+    }
+
+    /// The `@font-face` rules of the sheet `id`.
+    pub fn fontFaces(s: *const StyleSet, id: u32) []const css_parse.FontFace {
+        for (s.sheets.items) |sh| if (sh.id == id) return sh.sheet.font_faces;
+        return &.{};
+    }
+
     pub fn diagnostics(s: *const StyleSet, id: u32) []const css_parse.Diagnostic {
         for (s.sheets.items) |sh| if (sh.id == id) return sh.sheet.diagnostics;
         return &.{};
@@ -1602,6 +1621,44 @@ const Ctx = struct {
 
 // ---- the commands ----
 
+/// Reads the font files of the `@font-face` rules of the sheet `id`: each
+/// url is a file of the folder of the app, beside the sheet (`dir`). The
+/// first url of a rule that loads gives its faces; a rule with none gets
+/// a diagnostic.
+fn loadFontFaces(app: *@import("app.zig").App, id: u32, dir: []const u8) ztcl.Error!void {
+    const faces = app.styles.fontFaces(id);
+    if (faces.len == 0) return;
+    const a = app.it.alloc();
+    for (faces) |ff| {
+        var why: []const u8 = "";
+        const loaded = for (ff.srcs) |src| {
+            const root = app.style_root orelse {
+                why = "font files are not allowed";
+                break false;
+            };
+            if (src.len == 0 or src[0] == '/' or std.mem.indexOf(u8, src, "..") != null or std.mem.indexOf(u8, src, "://") != null) {
+                why = try std.fmt.allocPrint(a, "url \"{s}\" is outside the app folder", .{src});
+                continue;
+            }
+            const path = if (dir.len == 0) try std.fmt.allocPrint(a, "{s}/{s}", .{ root, src }) else try std.fmt.allocPrint(a, "{s}/{s}/{s}", .{ root, dir, src });
+            const data = app.readAppFile(path, app.gpa, @import("text/font.zig").Fonts.max_file_bytes) catch |e| {
+                if (e == error.OutOfMemory) return error.OutOfMemory;
+                why = try std.fmt.allocPrint(a, "cannot read \"{s}\": {s}", .{ src, @errorName(e) });
+                continue;
+            };
+            _ = app.fonts.addFile(data, ff.family, ff.weight, ff.italic) catch |e| {
+                if (e == error.OutOfMemory) return error.OutOfMemory;
+                why = try std.fmt.allocPrint(a, "\"{s}\" is not a font file that ztk reads", .{src});
+                continue;
+            };
+            break true;
+        } else false;
+        if (!loaded) app.styles.addDiagnostic(id, ff.line, try std.fmt.allocPrint(a, "@font-face {s}: {s}", .{ ff.family, why })) catch return error.OutOfMemory;
+    }
+    app.styles.generation +%= 1;
+    app.requestFrame();
+}
+
 fn stringResult(it: *ztcl.Interp, text: []const u8) ztcl.Error!ztcl.Value {
     return .{ .str = try it.alloc().dupe(u8, text) };
 }
@@ -1617,6 +1674,7 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     if (std.mem.eql(u8, sub, "add")) {
         if (argv.len != 3) return it.wrongArgs("ztk::style add cssText");
         const id = app.styles.add(.app, "script", try it.str(argv[2])) catch return error.OutOfMemory;
+        try loadFontFaces(app, id, "");
         return stringResult(it, try std.fmt.allocPrint(a, "style{d}", .{id}));
     }
     if (std.mem.eql(u8, sub, "load")) {
@@ -1632,6 +1690,7 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
             return it.fail("cannot read \"{s}\": {s}", .{ name, @errorName(e) });
         };
         const id = app.styles.add(.app, name, text) catch return error.OutOfMemory;
+        try loadFontFaces(app, id, std.fs.path.dirname(name) orelse "");
         return stringResult(it, try std.fmt.allocPrint(a, "style{d}", .{id}));
     }
     if (std.mem.eql(u8, sub, "remove") or std.mem.eql(u8, sub, "diagnostics")) {

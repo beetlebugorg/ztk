@@ -51,6 +51,20 @@ pub const Tokenizer = struct {
     /// For the resolved text of strings with escapes.
     alloc: ?std.mem.Allocator = null,
 
+    /// After `url(`: the text up to `)` when it has no quote, with the
+    /// spaces around it trimmed, or null for a quoted url.
+    fn unquotedUrl(t: *Tokenizer) ?[]const u8 {
+        var i = t.pos;
+        while (i < t.src.len and (t.src[i] == ' ' or t.src[i] == '\t')) i += 1;
+        if (i < t.src.len and (t.src[i] == '"' or t.src[i] == '\'')) return null;
+        const start = i;
+        while (i < t.src.len and t.src[i] != ')' and t.src[i] != '\n' and t.src[i] != '"' and t.src[i] != '\'') i += 1;
+        if (i >= t.src.len or t.src[i] != ')') return null;
+        const text = std.mem.trimEnd(u8, t.src[start..i], " \t");
+        t.pos = i + 1;
+        return text;
+    }
+
     fn peek(t: *const Tokenizer, off: usize) u8 {
         return if (t.pos + off < t.src.len) t.src[t.pos + off] else 0;
     }
@@ -231,6 +245,8 @@ pub const Tokenizer = struct {
             const name = t.consumeName();
             if (t.peek(0) == '(') {
                 t.pos += 1;
+                // An unquoted `url(...)` is one string, with its `)`.
+                if (std.ascii.eqlIgnoreCase(name, "url")) if (t.unquotedUrl()) |u| return .{ .string = u };
                 return .{ .function = name };
             }
             return .{ .ident = name };
