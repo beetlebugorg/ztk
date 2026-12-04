@@ -98,7 +98,7 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     notarytool and this keychain profile, wait, and staple
                     the ticket (xcrun notarytool store-credentials PROFILE)
   --sign-dry-run     print the commands of --mac-identity and --notarize and
-                    run none, on any host; the app keeps no signature
+                    run none, on any host; the app folder stays unsigned
   --console          a Windows program with a console window (default: the GUI
                     subsystem, with the console of the terminal that starts it)
   --sign-cert FILE   sign a Windows program (Authenticode) or an Android app (APK
