@@ -1577,6 +1577,8 @@ pub const App = struct {
         const root = it.fs.path;
         const mapped = scriptpaths.toScript(it, host) catch return null;
         if (it.fs.host or root.len == 0 or mapped.ptr != host.ptr) return app.gpa.dupe(u8, mapped) catch null;
+        // The web build has no file system, and no app opens a file in it.
+        if (comptime @import("builtin").cpu.arch.isWasm()) return null;
         const io = app.io orelse return null;
         const base = std.fs.path.basename(host);
         if (base.len == 0 or std.mem.eql(u8, base, "..")) return null;
