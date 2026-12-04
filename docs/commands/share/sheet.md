@@ -56,7 +56,7 @@ An empty string.
 | Windows | No |
 | Linux, Wayland | No |
 | Linux, X11 | No |
-| Web | No |
+| Web | Text and links: `navigator.share`, where the browser has it (Chrome and Edge on Windows, ChromeOS, and Android, and Safari). The browser allows it only after an input of the user, so call `show` from a click or a key. The end of its promise gives `done`, and a close or a refusal gives `cancelled`. A file is not supported yet. |
 | Headless | Yes: the backend keeps the items, and a test ends the sheet. |
 
 ## Example

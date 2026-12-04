@@ -30,6 +30,7 @@ async function load(waitFont) {
     ztk_wait: () => 0,
     ztk_print: () => {},
     ztk_font_wait: waitFont ? new WebAssembly.Suspending(async (slot) => waitFont(ex, slot)) : () => {},
+    ztk_share: () => 1,
   };
   for (const imp of WebAssembly.Module.imports(mod)) if (imp.kind === "function" && !(imp.name in env)) env[imp.name] = () => 0;
   ex = (await WebAssembly.instantiate(mod, { env })).exports;

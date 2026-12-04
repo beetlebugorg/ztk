@@ -437,9 +437,25 @@ export async function start(firstCanvas, options = {}) {
     });
     ex.ztk_bundle_images_done();
   };
+  // The share sheet of ztk::share::sheet (ztk#1004): navigator.share,
+  // with the end of its promise for the module.
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const share = (tp, tn, up, un) => {
+    const data = {};
+    if (tn) data.text = dec.decode(new Uint8Array(ex.memory.buffer, tp, tn));
+    if (un) data.url = dec.decode(new Uint8Array(ex.memory.buffer, up, un));
+    if (typeof navigator.canShare === "function" && !navigator.canShare(data)) return 1;
+    const end = (status) => { ex.ztk_share_end(status); wake(); };
+    navigator.share(data).then(() => end(0), (e) => {
+      if (!e || e.name !== "AbortError") log("ztk: navigator.share: " + e);
+      end(1);
+    });
+    return 0;
+  };
   const imports = {
     env: {
       ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
+      ztk_share: share,
       ztk_now_ms: () => performance.now(),
       ztk_print: (p, n) => log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))),
       ztk_wait: jspi ? new WebAssembly.Suspending(waitFrame) : () => performance.now(),
@@ -518,6 +534,7 @@ export async function start(firstCanvas, options = {}) {
     const now = jspi && options.loop !== false ? [0] : [0, 1, 2];
     await Promise.all(now.map(giveFont));
   }
+  ex.ztk_share_has?.(canShare);
   if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? pageDark(), reduce.matches)) throw new Error("ztk_init failed");
   dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   document.addEventListener("themechange", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
