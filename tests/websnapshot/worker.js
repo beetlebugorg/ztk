@@ -22,7 +22,8 @@ const ev = (t) => {
 try {
   const { instance } = await WebAssembly.instantiateStreaming(fetch("ztk.wasm"), { env });
   ex = instance.exports;
-  for (const [slot, name] of ["Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf"].entries()) {
+  // The font files of the web build, in the slots of FONT_FILES of ztk.js.
+  for (const [slot, name] of ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"].entries()) {
     const b = new Uint8Array(await (await fetch(`fonts/${name}`)).arrayBuffer());
     if (!ex.ztk_font_set(slot, put(b), b.length)) throw new Error(`font ${slot}`);
   }
