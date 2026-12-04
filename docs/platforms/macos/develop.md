@@ -96,6 +96,9 @@ The words of the command line of the app go to `$argv`, so a flag cannot add a c
 | `--menu-bar-only` | No Dock icon and no menu bar, for an app that lives in a menu bar icon ([macOS features](features.md#an-icon-in-the-menu-bar)). |
 | `--target T` | `aarch64-macos` or `x86_64-macos`, for an app of the other kind of Mac. |
 | `--no-sign` | Leaves the app unsigned. |
+| `--mac-identity ID` | Signs the app with this identity for another Mac, below. |
+| `--notarize PROFILE` | Notarizes the signed app and staples the ticket, below. |
+| `--sign-dry-run` | Prints the commands of the signature and of the notarization, and runs none. |
 
 `ZTK_HEADLESS=1` runs the app with no window, for a test of the app itself:
 
@@ -109,33 +112,45 @@ A Linux or a Windows computer can also make a Mac app. Give `--target aarch64-ma
 
 `ztk bundle` gives the app an ad hoc signature, so it runs on the Mac that made it. Another Mac opens only an app with a Developer ID signature and a notarization from Apple. Both steps need an Apple Developer account.
 
-1. Sign the app with your Developer ID and the hardened runtime. Give the entitlement `com.apple.security.cs.allow-jit` in a plist, because the Tcl interpreter of ztk has a JIT compiler:
+### Open an app with an ad hoc signature
 
-   ```sh
-   codesign --force --options runtime --timestamp \
-     --entitlements jit.plist \
-     --sign "Developer ID Application: Your Name (TEAMID)" Notes.app
-   ```
+A browser marks a file that it downloads, and Gatekeeper then refuses an app with an ad hoc signature: the Finder says that it cannot check the app. A user who trusts the app opens it in one of two ways:
 
-2. Send a zip of the app to Apple, wait for the answer, and staple the ticket to the app:
+- Open the app one time, then click **Open Anyway** in **System Settings > Privacy & Security**, and confirm.
+- Remove the mark in a terminal, then open the app:
 
-   ```sh
-   ditto -c -k --keepParent Notes.app Notes.zip
-   xcrun notarytool submit Notes.zip --keychain-profile notary --wait
-   xcrun stapler staple Notes.app
-   ```
+  ```sh
+  xattr -d com.apple.quarantine Notes.app
+  ```
 
-   `xcrun notarytool store-credentials notary` saves the profile one time.
+A copy by `cp`, `scp`, or a USB disk has no mark, so it opens with no step.
 
-The file `jit.plist` has one key:
+### Sign with a Developer ID
 
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>com.apple.security.cs.allow-jit</key><true/>
-</dict></plist>
+Give the identity of your certificate, as `security find-identity -v -p codesigning` names it, and the keychain profile of `notarytool`:
+
+```sh
+xcrun notarytool store-credentials notary     # one time: saves the profile
+ztk bundle -o Notes.app --mac-identity "Developer ID Application: Your Name (TEAMID)" \
+    --notarize notary notes.tcl lib/
 ```
+
+`ztk bundle` then runs these commands, and stops at the first that fails:
+
+```sh
+codesign --force --options runtime --timestamp --entitlements Notes.app.entitlements \
+    --sign 'Developer ID Application: Your Name (TEAMID)' Notes.app
+ditto -c -k --keepParent Notes.app Notes.zip
+xcrun notarytool submit Notes.zip --keychain-profile notary --wait
+xcrun stapler staple Notes.app
+```
+
+- `--options runtime` turns on the hardened runtime, which the notarization needs.
+- The entitlements file has `com.apple.security.cs.allow-jit`, because the Tcl interpreter of ztk has a JIT compiler.
+- Without `--notarize`, only `codesign` runs.
+- `ZTK_MAC_SIGN_IDENTITY` gives the identity when there is no `--mac-identity`.
+
+`--sign-dry-run` prints the commands and runs none, on any computer, so a CI job checks them with no certificate. The certificate and the password of `notarytool` stay in the keychain of the Mac that signs, and never in the project. Check the result with `spctl -a -vv Notes.app`: it says `accepted` and `source=Notarized Developer ID`.
 
 Give the app to other people as the stapled `Notes.app` in a zip or a disk image. They drag it to the Applications folder.
 

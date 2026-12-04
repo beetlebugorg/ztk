@@ -76,6 +76,15 @@ pub const usage =
     \\                     (`ztk runtime`; ZTK_RUNTIME_DOWNLOAD=1 does the same)
     \\  --no-sign          leave the app folder unsigned (default: an ad hoc signature
     \\                    with the JIT entitlement, from codesign on macOS)
+    \\  --mac-identity ID  sign a Mac app with this identity of codesign, such as
+    \\                    "Developer ID Application: NAME (TEAM)", with the hardened
+    \\                    runtime, a secure timestamp, and the JIT entitlement
+    \\                    (default: ZTK_MAC_SIGN_IDENTITY)
+    \\  --notarize PROFILE after --mac-identity: send the app to Apple with xcrun
+    \\                    notarytool and this keychain profile, wait, and staple
+    \\                    the ticket (xcrun notarytool store-credentials PROFILE)
+    \\  --sign-dry-run     print the commands of --mac-identity and --notarize and
+    \\                    run none, on any host; the app folder stays unsigned
     \\  --console          a Windows program with a console window (default: the GUI
     \\                    subsystem, with the console of the terminal that starts it)
     \\  --sign-cert FILE   sign a Windows program (Authenticode) or an Android app (APK
@@ -724,6 +733,9 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var ios_privacy: ?[]const u8 = null;
     var target: ?[]const u8 = null;
     var sign = true;
+    var mac_identity: ?[]const u8 = null;
+    var notary: ?[]const u8 = null;
+    var sign_dry = false;
     var console = false;
     var desktop = false;
     var version_code: u32 = 1;
@@ -733,7 +745,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const arg: []const u8 = args[i];
         const value: ?[]const u8 = if (i + 1 < args.len) args[i + 1] else null;
         if (try strip.parse(a, args, &i)) continue;
-        const slot: ?*?[]const u8 = if (std.mem.eql(u8, arg, "-o")) &output else if (std.mem.eql(u8, arg, "--target")) &target else if (std.mem.eql(u8, arg, "--name")) &name else if (std.mem.eql(u8, arg, "--id")) &id else if (std.mem.eql(u8, arg, "--icon")) &icon else if (std.mem.eql(u8, arg, "--runner")) &runner else if (std.mem.eql(u8, arg, "--sign-cert")) &sign_cert else if (std.mem.eql(u8, arg, "--sign-key")) &sign_key else if (std.mem.eql(u8, arg, "--ios-identity")) &sign_identity else if (std.mem.eql(u8, arg, "--ios-profile")) &profile else if (std.mem.eql(u8, arg, "--ios-plist")) &ios_plist else if (std.mem.eql(u8, arg, "--ios-privacy")) &ios_privacy else null;
+        const slot: ?*?[]const u8 = if (std.mem.eql(u8, arg, "-o")) &output else if (std.mem.eql(u8, arg, "--target")) &target else if (std.mem.eql(u8, arg, "--name")) &name else if (std.mem.eql(u8, arg, "--id")) &id else if (std.mem.eql(u8, arg, "--icon")) &icon else if (std.mem.eql(u8, arg, "--runner")) &runner else if (std.mem.eql(u8, arg, "--sign-cert")) &sign_cert else if (std.mem.eql(u8, arg, "--sign-key")) &sign_key else if (std.mem.eql(u8, arg, "--ios-identity")) &sign_identity else if (std.mem.eql(u8, arg, "--ios-profile")) &profile else if (std.mem.eql(u8, arg, "--ios-plist")) &ios_plist else if (std.mem.eql(u8, arg, "--ios-privacy")) &ios_privacy else if (std.mem.eql(u8, arg, "--mac-identity")) &mac_identity else if (std.mem.eql(u8, arg, "--notarize")) &notary else null;
         if (slot) |s| {
             s.* = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             i += 1;
@@ -751,6 +763,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             rt.consent = .yes;
         } else if (std.mem.eql(u8, arg, "--no-sign")) {
             sign = false;
+        } else if (std.mem.eql(u8, arg, "--sign-dry-run")) {
+            sign_dry = true;
         } else if (std.mem.eql(u8, arg, "--console")) {
             console = true;
         } else if (std.mem.eql(u8, arg, "--desktop")) {
@@ -836,6 +850,13 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         return desktopFiles(io, a, err, out_path, name, icon);
     }
     if (strip.on) return usageError(err, "ztk bundle: --strip makes one program file: leave out .app\n", .{});
+    const mac_sign: MacSign = .{ .identity = mac_identity orelse env.get("ZTK_MAC_SIGN_IDENTITY"), .notary = notary, .dry = sign_dry };
+    if (mac_sign.identity != null or notary != null or sign_dry) {
+        if (target) |tg| if (isIosTarget(tg)) return usageError(err, "ztk bundle: --mac-identity, --notarize, and --sign-dry-run are for a Mac app; an iOS app has --ios-identity\n", .{});
+        if (!sign) return usageError(err, "ztk bundle: --no-sign leaves the app unsigned, so it goes with no --mac-identity, --notarize, or --sign-dry-run\n", .{});
+        if (mac_sign.identity == null) return usageError(err, "ztk bundle: --notarize and --sign-dry-run need --mac-identity (or ZTK_MAC_SIGN_IDENTITY)\n", .{});
+        if (!sign_dry and @import("builtin").os.tag != .macos) return usageError(err, "ztk bundle: --mac-identity runs codesign, which only macOS has; --sign-dry-run prints the commands\n", .{});
+    }
     if (target) |tg| if (!std.mem.endsWith(u8, tg, "-macos") and !isIosTarget(tg)) {
         return usageError(err, "ztk bundle: a .app folder is for a macOS or an iOS target. Leave out .app for one program file of {s}.\n", .{tg});
     };
@@ -900,6 +921,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     // the resources. macOS signs with codesign. The other hosts sign with
     // `machosign.zig`, which writes the same parts.
     if (!sign) return 0;
+    if (mac_sign.identity) |identity| return macSign(io, a, err, out_path, identity, mac_sign);
     if (@import("builtin").os.tag != .macos) {
         signApp(io, a, app, exe_path, exe, opts.id) catch |e| {
             try err.print("ztk bundle: {s}: the signature: {s}\n", .{ runner_path, @errorName(e) });
@@ -921,6 +943,77 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         return 1;
     }
     return 0;
+}
+
+/// The signature of a Mac app with an identity: `--mac-identity`,
+/// `--notarize`, and `--sign-dry-run` (#954).
+const MacSign = struct {
+    identity: ?[]const u8 = null,
+    notary: ?[]const u8 = null,
+    dry: bool = false,
+};
+
+/// The commands that sign the app `app` with `identity` and, with a
+/// keychain profile, notarize it: codesign with the hardened runtime, a
+/// secure timestamp, and the entitlements `ents`; then a zip by ditto,
+/// `notarytool submit --wait`, and `stapler staple`. Gatekeeper opens an
+/// app from another Mac only with all of them.
+fn macSignSteps(a: std.mem.Allocator, app: []const u8, identity: []const u8, ents: []const u8, zip: []const u8, notary: ?[]const u8) ![]const []const []const u8 {
+    var steps: std.ArrayList([]const []const u8) = .empty;
+    try steps.append(a, try a.dupe([]const u8, &.{ "codesign", "--force", "--options", "runtime", "--timestamp", "--entitlements", ents, "--sign", identity, app }));
+    if (notary) |profile| {
+        try steps.append(a, try a.dupe([]const u8, &.{ "ditto", "-c", "-k", "--keepParent", app, zip }));
+        try steps.append(a, try a.dupe([]const u8, &.{ "xcrun", "notarytool", "submit", zip, "--keychain-profile", profile, "--wait" }));
+        try steps.append(a, try a.dupe([]const u8, &.{ "xcrun", "stapler", "staple", app }));
+    }
+    return steps.items;
+}
+
+/// Runs the steps of `macSignSteps`, or with `dry` prints them, one line
+/// each, quoted for a shell. A dry run keeps the entitlements file next
+/// to the app, so the lines run as they are.
+fn macSign(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, identity: []const u8, ms: MacSign) !u8 {
+    const app = std.mem.trimEnd(u8, out_path, "/");
+    const ents = try std.fmt.allocPrint(a, "{s}.entitlements", .{app});
+    const zip = try std.fmt.allocPrint(a, "{s}.zip", .{app[0 .. app.len - ".app".len]});
+    const cwd = Io.Dir.cwd();
+    try cwd.writeFile(io, .{ .sub_path = ents, .data = entitlements });
+    const steps = try macSignSteps(a, app, identity, ents, zip, ms.notary);
+    if (ms.dry) {
+        for (steps) |argv| {
+            for (argv, 0..) |w, k| {
+                if (k > 0) try err.writeByte(' ');
+                try shellWord(err, w);
+            }
+            try err.writeByte('\n');
+        }
+        return 0;
+    }
+    defer cwd.deleteFile(io, ents) catch {};
+    defer if (ms.notary != null) cwd.deleteFile(io, zip) catch {};
+    for (steps) |argv| {
+        const r = std.process.run(a, io, .{ .argv = argv }) catch |e| {
+            try err.print("ztk bundle: {s}: {s}\n", .{ argv[0], @errorName(e) });
+            return 1;
+        };
+        if (r.term != .exited or r.term.exited != 0) {
+            try err.print("ztk bundle: {s} {s} failed:\n{s}{s}", .{ argv[0], argv[1], r.stdout, r.stderr });
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/// Writes `w` as one word of a POSIX shell: bare when it has only safe
+/// characters, else in single quotes.
+fn shellWord(out: *Io.Writer, w: []const u8) !void {
+    const safe = w.len > 0 and for (w) |c| {
+        if (!(std.ascii.isAlphanumeric(c) or std.mem.indexOfScalar(u8, "-_./=:@+,", c) != null)) break false;
+    } else true;
+    if (safe) return out.writeAll(w);
+    try out.writeByte('\'');
+    for (w) |c| if (c == '\'') try out.writeAll("'\\''") else try out.writeByte(c);
+    try out.writeByte('\'');
 }
 
 /// Signs the app in `app` with `machosign`: writes
@@ -1657,3 +1750,27 @@ fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u
 /// The font files of the web build, which `ztk bundle --target wasm`
 /// copies next to the module, with their licenses.
 const web_fonts = [_][]const u8{ "Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" };
+
+test "the signature of a Mac app with an identity: codesign, then notarytool and stapler (#954)" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const only = try macSignSteps(a, "Notes.app", "Developer ID Application: A (T)", "Notes.app.entitlements", "Notes.zip", null);
+    try std.testing.expectEqual(@as(usize, 1), only.len);
+    try std.testing.expectEqualDeep(@as([]const []const u8, &.{ "codesign", "--force", "--options", "runtime", "--timestamp", "--entitlements", "Notes.app.entitlements", "--sign", "Developer ID Application: A (T)", "Notes.app" }), only[0]);
+    const all = try macSignSteps(a, "Notes.app", "X", "Notes.app.entitlements", "Notes.zip", "notary");
+    try std.testing.expectEqual(@as(usize, 4), all.len);
+    try std.testing.expectEqualDeep(@as([]const []const u8, &.{ "ditto", "-c", "-k", "--keepParent", "Notes.app", "Notes.zip" }), all[1]);
+    try std.testing.expectEqualDeep(@as([]const []const u8, &.{ "xcrun", "notarytool", "submit", "Notes.zip", "--keychain-profile", "notary", "--wait" }), all[2]);
+    try std.testing.expectEqualDeep(@as([]const []const u8, &.{ "xcrun", "stapler", "staple", "Notes.app" }), all[3]);
+}
+
+test "a word of a dry run is quoted for a shell" {
+    var buf: [128]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    for ([_][]const u8{ "Notes.app", "Developer ID Application: A (T)", "it's", "" }) |x| {
+        try shellWord(&w, x);
+        try w.writeByte('|');
+    }
+    try std.testing.expectEqualStrings("Notes.app|'Developer ID Application: A (T)'|'it'\\''s'|''|", w.buffered());
+}

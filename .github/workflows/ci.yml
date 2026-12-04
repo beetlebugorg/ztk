@@ -344,6 +344,8 @@ jobs:
           codesign --verify --strict "$RUNNER_TEMP/Hello.app"
           out=$(perl -e 'alarm 60; exec @ARGV' "$RUNNER_TEMP/Hello.app/Contents/MacOS/Hello" --allow exec)
           test "$out" = "args: --allow exec"
+      - name: Check the commands of a Developer ID signature
+        run: sh tests/bundle-sign.sh
 
   cross-macos-run:
     # A macOS ztk from Linux, with the AppKit backend linked through the
@@ -363,6 +365,7 @@ jobs:
         run: |
           zig build -Dbackends=headless -Dvulkan=false -p linux
           linux/bin/ztk bundle -o Demo.app --target aarch64-macos --runner zig-out/bin/ztk examples/demo.tcl examples/demo.css
+          sh tests/bundle-sign.sh linux/bin/ztk zig-out/bin/ztk
           tar cf zig-out/bin/Demo.app.tar Demo.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
