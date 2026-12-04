@@ -125,8 +125,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (std.mem.eql(u8, sub, "identify")) {
         const x = try it.int(argv[2]);
         const y = try it.int(argv[3]);
-        if (x < 0 or y < 0 or x >= w.geom.w or y >= w.geom.h) return Value.empty;
         w.app.ensureStyle(w);
+        // The margin around the field has no element.
+        const f = entry.frameRect(w);
+        if (x < f.x or y < f.y or x >= f.x + f.w or y >= f.y + f.h) return Value.empty;
         const ar = entry.areas(w, &w.style);
         if (ar.arrow) |r| if (x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h) return .{ .str = "downarrow" };
         return .{ .str = "textarea" };

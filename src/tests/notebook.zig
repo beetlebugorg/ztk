@@ -247,7 +247,7 @@ test "notebook: the Login dialog of tkchat has room at each edge (ztk#1070)" {
         .{ "lindex [room .l.nb.a.lnm .l.nb.a] 0", "2" },
         // The button: the -padx of the script, and the margin of TButton inside its window.
         .{ "lrange [room .l.bf.cancel .l.bf] 2 3", "3 3" },
-        .{ "winfo reqheight .l.bf.ok", "35" },
+        .{ "winfo reqheight .l.bf.ok", "31" },
         // lookup gives the values of the theme.
         .{ "ttk::style lookup TNotebook -padding", "8 4 8 8" },
         .{ "ttk::style lookup TNotebook -tabmargins", "4 0" },
@@ -257,7 +257,7 @@ test "notebook: the Login dialog of tkchat has room at each edge (ztk#1070)" {
         // configure changes them, and lookup gives the new value.
         .{ "ttk::style configure TNotebook -padding 0; update; lrange [room .l.nb.a .l] 0 0", "9" },
         .{ "ttk::style lookup TNotebook -padding", "0" },
-        .{ "ttk::style configure TButton -margin 0; update; winfo reqheight .l.bf.ok", "31" },
+        .{ "ttk::style configure TButton -margin 0; update; winfo reqheight .l.bf.ok", "27" },
         // The classic theme keeps the values of wish.
         .{ "ttk::style theme use classic; ttk::style lookup TButton -padding", "3m 1m" },
     };

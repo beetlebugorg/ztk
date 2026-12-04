@@ -115,7 +115,7 @@ test "ttk: style configure, map, lookup, layout, and element" {
     try expectAll(&h, &.{
         .{ "ttk::style theme names", "clam alt default classic" },
         .{ "ttk::style theme use", "default" },
-        .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {12 6} #d9d9d9 dflt" },
+        .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {12 4} #d9d9d9 dflt" },
         .{ "ttk::style lookup TButton -foreground disabled", "#a3a3a3" },
         .{ "ttk::style configure Accent.TButton -foreground red; list [ttk::style configure Accent.TButton] [ttk::style configure Accent.TButton -foreground] [ttk::style lookup Accent.TButton -foreground]", "{-foreground red} red red" },
         .{ "ttk::style map Accent.TButton -foreground {active blue disabled gray}; list [ttk::style map Accent.TButton] [ttk::style lookup Accent.TButton -foreground active]", "{-foreground {active blue disabled gray}} blue" },
@@ -231,4 +231,31 @@ test "ttk: an image with -compound, and a separator and a size grip" {
     try t.expectEqualStrings("1", try h.eval("winfo reqheight .s"));
     _ = try h.eval("ttk::sizegrip .g; pack .g -side right; update");
     try t.expectEqualStrings("16", try h.eval("winfo reqwidth .g"));
+}
+
+test "ttk: the classic paddings, the combobox margin, and the Treeview cells from the spacing scale (ztk#1091)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("button .b -text Go; label .l -text L; checkbutton .c -text C; labelframe .lf -text F; entry .e; pack .b .l .c .lf .e; update");
+    const cases = [_][2][]const u8{
+        // cget gives the padding of the style and the width of the focus ring.
+        .{ "lmap o {-padx -pady -highlightthickness} {.b cget $o}", "12 4 2" },
+        .{ "lmap o {-padx -pady -highlightthickness} {.l cget $o}", "0 0 0" },
+        .{ "lmap o {-padx -pady -highlightthickness} {.c cget $o}", "2 2 2" },
+        .{ "lmap o {-padx -pady -highlightthickness} {.lf cget $o}", "12 8 0" },
+        .{ ".e cget -highlightthickness", "2" },
+        // A value of the script wins.
+        .{ ".b configure -padx 3; .b cget -padx", "3" },
+        // The cells and the headings of a Treeview.
+        .{ "list [ttk::style lookup Item -padding] [ttk::style lookup Heading -padding] [ttk::style lookup Treeview.Heading -padding]", "{8 4} {8 4} {8 4}" },
+        .{ "ttk::treeview .t -columns a; .t insert {} end -text x; pack .t; update; set h0 [.t bbox [lindex [.t children {}] 0]]; lindex $h0 3", "25" },
+        .{ "ttk::style configure Item -padding {8 10}; update; list [ttk::style lookup Item -padding] [lindex [.t bbox [lindex [.t children {}] 0]] 3]", "{8 10} 37" },
+        // The combobox keeps its margin inside its window, and the arrow
+        // is inside the margin.
+        .{ "ttk::style lookup TCombobox -margin", "2" },
+        .{ "ttk::combobox .cb; pack .cb; update; expr {[winfo reqheight .cb] - [winfo reqheight .e]}", "4" },
+        .{ "list [.cb identify [expr {[winfo width .cb] - 1}] 10] [.cb identify [expr {[winfo width .cb] - 8}] 10]", "{} downarrow" },
+    };
+    for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(c[0]));
 }

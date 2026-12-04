@@ -127,7 +127,20 @@ A theme of Tk puts space in some places, so a script with little `-padx` and `-p
 | The same for a check button and a radio button | `TCheckbutton { margin }` | `TCheckbutton -margin` | `2` |
 | Around the text of a label | `TLabel { padding }` | `TLabel -padding` | `2` |
 | The content of a label frame | `TLabelframe { padding }` | `TLabelframe -padding` | `8` |
+| Room for the focus ring of a combobox | `TCombobox { margin }` | `TCombobox -margin` | `2` |
+| The cells of a Treeview | `Treeview::item { padding }` | `Item -padding` | `8 4` |
+| The headings of a Treeview | `Treeview::heading { padding }` | `Heading -padding` | `8 4` |
 
-The margin of a button is inside its window, as in Tk: the request size grows, and the button is drawn inside it. In a flex container the margin stays outside, as flex places it. The values are in the order of Tk: left, top, right, bottom. The `classic` theme keeps the values of `wish`.
+The classic widgets take their space from the same scale, and `cget` gives the value that the look draws when the script did not set the option:
+
+| Widget | CSS | `-padx` | `-pady` | `-highlightthickness` |
+|---|---|---|---|---|
+| `button` | `Button { padding: var(--space-2) var(--space-4) }` | 12 | 4 | 2, the focus ring |
+| `label` | no padding | 0 | 0 | 0 |
+| `entry` | `Entry { padding: var(--space-2) var(--space-3) }` | | | 2, the focus ring |
+| `checkbutton`, `radiobutton` | `Checkbutton { padding: var(--space-1) }` | 2 | 2 | 2, the focus ring |
+| `labelframe` | `Labelframe { padding: var(--space-3) var(--space-4) }` | 12 | 8 | 0 |
+
+The margin of a button or a combobox is inside its window, as in Tk: the request size grows, and the widget is drawn inside it. In a flex container the margin stays outside, as flex places it. The values are in the order of Tk: left, top, right, bottom. The `classic` theme keeps the values of `wish`.
 
 The style `.` is the root: `ttk::style configure . -font {Inter 12}` applies to each `ttk` widget. [Differences from Tk](differences.md#styles-and-themes) has the rules that differ from `wish`.

@@ -33,12 +33,12 @@ Then it lists each mapped widget whose box has the point of the click, from `ztk
 count 0
 event .banner <Button-1>
 event .banner <ButtonRelease-1>
-at 45,72: . Ztk 0 0 91 96
-at 45,72: .add Button 20 57 51 31
-at 45,72: .banner Frame 0 68 91 28
+at 45,70: . Ztk 0 0 91 92
+at 45,70: .add Button 20 57 51 27
+at 45,70: .banner Frame 0 64 91 28
 ```
 
-The press and the release went to `.banner`, so the `-command` of Add did not run. The tree gives the reason: the box of `.banner` covers the point 45,72, the center of Add. The script made `.banner` after `.add`, so `.banner` is above `.add` in the stacking order, and it gets the click.
+The press and the release went to `.banner`, so the `-command` of Add did not run. The tree gives the reason: the box of `.banner` covers the point 45,70, the center of Add. The script made `.banner` after `.add`, so `.banner` is above `.add` in the stacking order, and it gets the click.
 
 ## The fix
 
@@ -57,8 +57,8 @@ event .add <FocusIn>
 event .add <ButtonRelease-1>
 command .add incr count
 event .n <Configure>
-at 45,72: . Ztk 0 0 91 96
-at 45,72: .add Button 20 57 51 31
+at 45,70: . Ztk 0 0 91 92
+at 45,70: .add Button 20 57 51 27
 ```
 
 ## The commands

@@ -19,7 +19,8 @@ test "entry2: the new options and the messages of wish" {
     _ = try h.eval("entry .e");
     const cases = [_][2][]const u8{
         .{ ".e configure -disabledbackground", "-disabledbackground disabledBackground DisabledBackground #d9d9d9 #d9d9d9" },
-        .{ ".e configure -highlightthickness", "-highlightthickness highlightThickness HighlightThickness 1 1" },
+        // The default is the 1 of wish; the value is the width of the focus ring of the modern look (ztk#1091).
+        .{ ".e configure -highlightthickness", "-highlightthickness highlightThickness HighlightThickness 1 2" },
         .{ ".e configure -invcmd", "-invalidcommand invalidCommand InvalidCommand {} {}" },
         .{ ".e configure -readonlybackground", "-readonlybackground readonlyBackground ReadonlyBackground #d9d9d9 #d9d9d9" },
         .{ ".e configure -validate", "-validate validate Validate none none" },
