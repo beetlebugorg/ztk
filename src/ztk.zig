@@ -172,6 +172,7 @@ test {
     _ = @import("tests/density.zig");
     _ = @import("tests/svgphoto.zig");
     _ = @import("tests/wasmapp.zig");
+    _ = @import("tests/native_views.zig");
     _ = @import("wasmapp.zig");
     _ = @import("tests/iconphoto.zig");
     _ = @import("tests/filedialog.zig");

@@ -25,6 +25,7 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::ios::ListScreen`](listscreen.md) | class | | A page of rows in sections (`UITableView`). |
 | [`ztk::ios::TkScreen`](tkscreen.md) | class | | The Tk window of the app as a screen of a navigation stack or a tab screen. |
 | [`ztk::ios::Label`](label.md) | class | | A text (`UILabel`). |
+| [`ztk::ios::Image`](image.md) | class | | A Tk photo in an image view (`UIImageView`). |
 | [`ztk::ios::Button`](button.md) | class | | A button (`UIButton`). |
 | [`ztk::ios::Switch`](switch.md) | class | | An on and off switch (`UISwitch`). |
 | [`ztk::ios::DatePicker`](datepicker.md) | class | | A picker of a date, a time, or both (`UIDatePicker`). |

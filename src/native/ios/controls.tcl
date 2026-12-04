@@ -1,7 +1,7 @@
 # ztk::ios: the controls, objects with options as Tk widgets.
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# A label, a button, a switch, a text field, and a text view: each one is a
+# A label, an image, a button, a switch, a text field, and a text view: each one is a
 # ztk::ios::Object with the options of its view. The first list of each
 # constructor has the options and their defaults, and the second list has
 # the options that cget reads from UIKit.
@@ -15,6 +15,19 @@ oo::class create ztk::ios::Label {
     superclass ztk::ios::Object
     constructor {args} {
         next label [dict merge $::ztk::ios::viewOptions {-text {} -font body -color label -lines 0 -align natural}] {-text} {*}$args
+    }
+}
+
+# An image view: a photo of image create photo, which the view copies
+# when -image is set, so a later change of the photo shows after the
+# next configure -image. -fit is fit (all of the photo, with bars), fill
+# (the view full, the photo cut), or stretch. -height is the height in
+# points; 0 gives the view the shape of the photo at the width of the
+# column.
+oo::class create ztk::ios::Image {
+    superclass ztk::ios::Object
+    constructor {args} {
+        next image [dict merge $::ztk::ios::viewOptions {-image {} -fit fit -height 0}] {} {*}$args
     }
 }
 

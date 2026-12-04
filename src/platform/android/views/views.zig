@@ -27,6 +27,7 @@
 //!               `FrameLayout` that shows the top screen. The arrow of the
 //!               toolbar and the back gesture pop the stack with no script.
 //!   label       `TextView`
+//!   image       `ImageView` (`image.zig`)
 //!   button      `Button`, its style a tint of the accent of the theme
 //!   switch      `Switch`
 //!   textfield   `EditText` of one line
@@ -60,6 +61,7 @@ const event = @import("../../../base/event.zig");
 const What = @import("../../../bundle/dexztk.zig").What;
 const lists = @import("list.zig");
 const photos = @import("photos.zig");
+const images = @import("image.zig");
 const tabs = @import("tabs.zig");
 const menus = @import("../menus.zig");
 
@@ -72,6 +74,8 @@ pub const Kind = enum {
     list,
     navigation,
     label,
+    /// An image view (`image.zig`).
+    image,
     button,
     @"switch",
     /// A date picker: a field that opens a dialog, or the pickers of the
@@ -551,6 +555,10 @@ pub const Views = struct {
             .@"switch" => {
                 const s = j.new("android/widget/Switch", ctx_sig, &c) orelse return null;
                 e.obj = j.keep(s);
+            },
+            .image => {
+                const im = images.make(j, ctx) orelse return null;
+                e.obj = j.keep(im);
             },
             .textfield => {
                 const t = j.new("android/widget/EditText", ctx_sig, &c) orelse return null;
@@ -1089,7 +1097,12 @@ pub const Views = struct {
             const fill = e.alignment == .fill;
             // MATCH_PARENT -1, WRAP_CONTENT -2.
             const w: i32 = if (e.vertical) (if (fill) -1 else -2) else -2;
-            const h: i32 = if (e.vertical) -2 else (if (fill) -1 else -2);
+            var h: i32 = if (e.vertical) -2 else (if (fill) -1 else -2);
+            // An image view with a height (`image.zig`) keeps it.
+            if (j.isInstance(child, "android/widget/ImageView")) {
+                const fixed = j.int(child, "getMinimumHeight", "()I", &.{});
+                if (fixed > 0) h = fixed;
+            }
             const lp = j.new("android/widget/LinearLayout$LayoutParams", "(II)V", &.{ .{ .i = w }, .{ .i = h } });
             defer j.drop(lp);
             const before = if (i == 0) 0 else gap;
@@ -1770,6 +1783,7 @@ pub const Views = struct {
                 }
             },
             .datepicker, .photos => {},
+            .image => if (images.set(j, gpa, o, v.density, prop, value, out)) |r| return r,
             .@"switch" => if (eql(prop, "on")) {
                 const b = parseBool(value) orelse return badBool(gpa, out, value);
                 // A change from the script gives no action, as on iOS.
@@ -1853,6 +1867,9 @@ pub const Views = struct {
             defer j.drop(t);
             j.utf8(gpa, t, out) catch return false;
             return true;
+        }
+        if (e.kind == .image) {
+            if (images.get(j, gpa, o, v.density, prop, out)) |r| return r;
         }
         const b: ?bool = if (e.kind == .@"switch" and eql(prop, "on"))
             j.boolean(o, "isChecked", "()Z", &.{})

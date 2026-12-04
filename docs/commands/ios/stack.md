@@ -32,7 +32,7 @@ $screen add stack ?OPTION VALUE ...?
 | `bad axis "X": must be horizontal or vertical` | `-axis` has another value. |
 | `expected number but got "X"` | `-spacing` is no number. |
 | `bad alignment "X": must be center, fill, leading, or trailing` | `-alignment` has another value. |
-| `bad kind "KIND": must be button, datepicker, label, stack, switch, textfield, or textview` | `add` has another kind. |
+| `bad kind "KIND": must be button, datepicker, image, label, stack, switch, textfield, or textview` | `add` has another kind. |
 | `unknown option "-X": must be ...` | Another option. |
 
 ## Platforms

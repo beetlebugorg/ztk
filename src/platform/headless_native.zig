@@ -16,7 +16,8 @@
 //! - `select`, `swipe`, `press`, `pick`, `search`, and `move` ask the
 //!   question of the request, as a tap does.
 //!
-//! The fake does not draw. Android has no `tkscreen`.
+//! The fake does not draw. Android has no `tkscreen`. The pixels of an
+//! image view are `WxH@DENSITY` in the log and in the table.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -42,7 +43,7 @@ pub const Fake = struct {
         stack: std.ArrayListUnmanaged(u32) = .empty,
     };
 
-    const kinds = [_][]const u8{ "screen", "list", "tkscreen", "navigation", "tabs", "label", "button", "switch", "datepicker", "textfield", "textview", "stack", "alert", "photos" };
+    const kinds = [_][]const u8{ "screen", "list", "tkscreen", "navigation", "tabs", "label", "image", "button", "switch", "datepicker", "textfield", "textview", "stack", "alert", "photos" };
 
     pub fn deinit(f: *Fake) void {
         for (f.views.items) |*v| if (v.*) |*x| f.freeView(x);
@@ -124,7 +125,17 @@ pub const Fake = struct {
         return false;
     }
 
-    fn run(f: *Fake, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) !bool {
+    fn run(f: *Fake, gpa: std.mem.Allocator, args_in: []const []const u8, out: *std.ArrayListUnmanaged(u8)) !bool {
+        // The pixels of an image view are in the log and in the table as
+        // `WxH@DENSITY`, or as `bad` for a word of no image.
+        var size_buf: [48]u8 = undefined;
+        var shown: [4][]const u8 = undefined;
+        var args = args_in;
+        if (args.len == 4 and std.mem.eql(u8, args[0], "set") and std.mem.eql(u8, args[2], "image") and args[3].len > 0) {
+            @memcpy(&shown, args);
+            shown[3] = if (plat.NativeImage.parse(args[3])) |im| try std.fmt.bufPrint(&size_buf, "{d}x{d}@{d}", .{ im.width, im.height, im.density }) else "bad";
+            args = &shown;
+        }
         for (args, 0..) |w, i| {
             if (i > 0) try f.log.append(f.gpa, ' ');
             try f.log.appendSlice(f.gpa, w);

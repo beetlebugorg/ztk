@@ -61,6 +61,7 @@ ztk::android::app root [ztk::android::NavigationStack new [Fruit new]]
 |---|---|
 | [`Label`](../../commands/android/label.md), [`Button`](../../commands/android/button.md), [`Switch`](../../commands/android/switch.md) | A text, a button with the styles of iOS, and an on and off switch. |
 | [`TextField`](../../commands/android/textfield.md), [`TextView`](../../commands/android/textview.md) | A field of one line, and a text of many lines, each with an optional row of buttons over the keyboard. |
+| [`Image`](../../commands/android/image.md) | A Tk photo at the width of the column, or at a height in dp. |
 | [`Stack`](../../commands/android/stack.md) | A row or a column of controls. |
 | [`DatePicker`](../../commands/android/datepicker.md) | A date, a time, or both: a field that opens the calendar or the clock, or the calendar in the page. |
 

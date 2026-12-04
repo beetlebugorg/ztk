@@ -31,6 +31,8 @@ pub const Kind = enum {
     /// A tab screen (`tabs.zig`).
     tabs,
     label,
+    /// An image view (`image.zig`).
+    image,
     button,
     @"switch",
     /// A date picker (`UIDatePicker`).
@@ -134,6 +136,7 @@ pub fn make(kind: Kind, root: ?Id) Entry {
             e.obj = objc.call(fn (Id, Sel) callconv(.c) Id, b, "retain", .{});
         },
         .@"switch" => e.obj = objc.new(objc.class("UISwitch").?),
+        .image => e.obj = @import("image.zig").make(),
         .datepicker => {
             e.obj = objc.new(objc.class("UIDatePicker").?);
             // UIDatePickerModeDate and UIDatePickerStyleCompact.

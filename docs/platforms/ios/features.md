@@ -4,7 +4,7 @@ This page shows the parts of iOS that a ztk app reaches: the native views of UIK
 
 ## Native views of UIKit
 
-The classes of `ztk::ios` make the real views of UIKit from a script: a navigation stack with a navigation bar and a back button, screens, labels, buttons, switches, text fields, and stacks. They follow the dark mode, Dynamic Type, and the safe areas with no script, and VoiceOver reads them. The namespace exists only in an app on iOS, so test it first:
+The classes of `ztk::ios` make the real views of UIKit from a script: a navigation stack with a navigation bar and a back button, screens, labels, images, buttons, switches, text fields, and stacks. They follow the dark mode, Dynamic Type, and the safe areas with no script, and VoiceOver reads them. The namespace exists only in an app on iOS, so test it first:
 
 ```tcl
 if {[namespace exists ztk::ios]} {

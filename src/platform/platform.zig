@@ -163,6 +163,43 @@ pub const AccessTree = struct {
     set_value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, text: []const u8) bool = null,
 };
 
+/// The word of the property `image` of a native image view (ztk#919):
+/// the width, the height, and the density of a photo, each a u32 in
+/// little endian, then its RGBA pixels, rows from the top, with straight
+/// alpha. `ztk::ios::_view set H image PHOTO` gets the word from the
+/// photo of that name (`native/command.zig`), so each backend makes its
+/// image from the pixels with no decoder. An empty word clears the image.
+pub const NativeImage = struct {
+    width: u32,
+    height: u32,
+    density: u32,
+    pixels: []const u8,
+
+    pub const header = 12;
+
+    /// The image of a word, or null for an empty or a bad word.
+    pub fn parse(word: []const u8) ?NativeImage {
+        if (word.len < header) return null;
+        const w = std.mem.readInt(u32, word[0..4], .little);
+        const h = std.mem.readInt(u32, word[4..8], .little);
+        const d = std.mem.readInt(u32, word[8..12], .little);
+        if (w == 0 or h == 0 or d == 0) return null;
+        if (word.len - header != @as(u64, w) * h * 4) return null;
+        return .{ .width = w, .height = h, .density = d, .pixels = word[header..] };
+    }
+
+    /// The word of `pixels` with the size and the density. The caller
+    /// frees it.
+    pub fn encode(gpa: std.mem.Allocator, w: u32, h: u32, density: u32, pixels: []const u8) ![]u8 {
+        const word = try gpa.alloc(u8, header + pixels.len);
+        std.mem.writeInt(u32, word[0..4], w, .little);
+        std.mem.writeInt(u32, word[4..8], h, .little);
+        std.mem.writeInt(u32, word[8..12], density, .little);
+        @memcpy(word[header..], pixels);
+        return word;
+    }
+};
+
 /// A question of a native view to the script (`Platform.nativeQuery`).
 /// `args` are the words of the question, such as `{rows 0}`. The answer
 /// goes to `out` with `gpa`. False: the script gave an error, which went

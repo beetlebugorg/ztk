@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Tests:** `ztk --headless --fake-native ios|android` runs a script with the fake native views of the headless backend, so a test of the native UI of an app runs in CI with no Simulator or emulator (#918).
+- **iOS, Android:** a `ListScreen` has `insertRows` and `deleteRows`: after a change of the data, the rows come and go with the animation of the system on iOS, and with fades on Android (#915).
+- **iOS, Android:** `$screen add image -image PHOTO` shows a Tk photo in a native image view of a screen or a stack (`UIImageView`, `ImageView`), at the width of the column or at `-height`, with `-fit` `fit`, `fill`, or `stretch` (#919).
+- **iOS, Android:** a native text field has `-keyboard text|number|decimal|email|url` (#917).
+- **iOS, Android:** `$screen add segmented` and `$screen add picker` choose one item of `-items`: a segmented control, and a pop-up button on iOS or a drop-down list on Android (#916).
 - **`ztk bundle` signs a Mac app for other Macs** (#954): `--mac-identity` signs with a Developer ID, the hardened runtime, a secure timestamp, and the JIT entitlement, and `--notarize PROFILE` sends the app to Apple with `notarytool`, waits, and staples the ticket. `--sign-dry-run` prints the commands on any host, for a CI job with no certificate. The macOS docs say how a user opens an app with an ad hoc signature.
 - **Fixes:** in a container with `display: flex`, the items follow the order of creation of the children, as in CSS (#944). An item that `flex` added before the first style pass went first, and an item that `flex forget` left and `flex` added again went last, so a row of a sidebar could show its parts out of order. `raise` and `lower` keep the order. A container of the `flex` command alone keeps the order of the command.
 - **Fixes:** a headless run ends when only the caret timer of a focused entry, spinbox, or text is left, so a screenshot run needs no `--exit-after-frames`.
