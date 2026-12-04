@@ -43,7 +43,7 @@ pub const Fake = struct {
         stack: std.ArrayListUnmanaged(u32) = .empty,
     };
 
-    const kinds = [_][]const u8{ "screen", "list", "tkscreen", "navigation", "tabs", "label", "image", "button", "switch", "datepicker", "textfield", "textview", "stack", "alert", "photos" };
+    const kinds = [_][]const u8{ "screen", "list", "tkscreen", "navigation", "tabs", "label", "image", "button", "switch", "segmented", "picker", "datepicker", "textfield", "textview", "stack", "alert", "photos" };
 
     pub fn deinit(f: *Fake) void {
         for (f.views.items) |*v| if (v.*) |*x| f.freeView(x);

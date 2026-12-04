@@ -170,6 +170,7 @@ test {
     _ = @import("tests/dnd.zig");
     _ = @import("tests/aqua_look.zig");
     _ = @import("tests/density.zig");
+    _ = @import("tests/native_choice.zig");
     _ = @import("tests/svgphoto.zig");
     _ = @import("tests/wasmapp.zig");
     _ = @import("tests/native_views.zig");

@@ -69,9 +69,9 @@ oo::class create ztk::ios::Object {
         }
         foreach {opt value} $args {
             set opt [my _option $opt]
-            if {$opt eq "-accessory"} {
-                # The backend reads one label on each line.
-                ztk::ios::_view set $H accessory [join $value \n]
+            if {$opt in {-accessory -items}} {
+                # The backend reads one label or item on each line.
+                ztk::ios::_view set $H [string range $opt 1 end] [join $value \n]
             } elseif {$opt ni {-command -changecommand -accessorycommand}} {
                 ztk::ios::_view set $H [string range $opt 1 end] $value
             }

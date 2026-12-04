@@ -117,6 +117,29 @@ $year configure -keyboard number -secure 1
 check keyboard-cget {$year cget -keyboard} number
 checkError keyboard-bad {$year configure -keyboard phone} {bad keyboard "phone": must be decimal, email, number, text, or url}
 $year destroy
+# A segmented control and a picker (ztk#916): -selected reads the view,
+# and invoke runs -command through the native event.
+set seg [$s add segmented -selected 1 -items {Raw Graded Sealed} -command {apply {{c} {set ::segPicked [$c cget -selected]}}}]
+check segmented-selected {$seg cget -selected} 1
+$seg invoke 2
+update
+check segmented-command {set ::segPicked} 2
+$seg configure -items {Raw Graded}
+check segmented-keep {$seg cget -selected} 0
+$seg configure -selected -1
+check segmented-none {$seg cget -selected} -1
+checkError segmented-bad {$seg configure -selected 5} {bad selected "5": must be -1 or an index from 0 to 1}
+set grade [$s add picker -items {10 9.5 9 8.5} -selected 2 -command {apply {{p} {set ::gradePicked [$p cget -selected]}}}]
+check picker-selected {$grade cget -selected} 2
+$grade invoke 3
+update
+check picker-command {set ::gradePicked} 3
+$grade configure -items {10 9.5}
+check picker-keep {$grade cget -selected} 0
+checkError picker-bad {$grade configure -selected -1} {bad selected "-1": must be an index from 0 to 1}
+checkError picker-empty {[ztk::android::Picker new] configure -selected 3} {bad selected "3": the list of items is empty}
+$seg destroy
+$grade destroy
 $field configure -accessory {}
 # The example of docs/commands/android/textview.md.
 set docView [$s add textview -text "A note" -accessory {Indent Done} \

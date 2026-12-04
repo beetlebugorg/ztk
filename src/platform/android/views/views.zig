@@ -30,6 +30,8 @@
 //!   image       `ImageView` (`image.zig`)
 //!   button      `Button`, its style a tint of the accent of the theme
 //!   switch      `Switch`
+//!   segmented   a row of buttons (`choice.zig`)
+//!   picker      `Spinner` (`choice.zig`)
 //!   textfield   `EditText` of one line
 //!   stack       `LinearLayout`, with the gap as margins of its children
 //!
@@ -62,6 +64,7 @@ const What = @import("../../../bundle/dexztk.zig").What;
 const lists = @import("list.zig");
 const photos = @import("photos.zig");
 const images = @import("image.zig");
+const choice = @import("choice.zig");
 const tabs = @import("tabs.zig");
 const menus = @import("../menus.zig");
 
@@ -78,6 +81,9 @@ pub const Kind = enum {
     image,
     button,
     @"switch",
+    /// A segmented control and a picker of one item (`choice.zig`).
+    segmented,
+    picker,
     /// A date picker: a field that opens a dialog, or the pickers of the
     /// framework in the page (`DatePicker`, `TimePicker`).
     datepicker,
@@ -101,7 +107,7 @@ pub const Kind = enum {
         return k == .screen or k == .list;
     }
     pub fn isControl(k: Kind) bool {
-        return k == .button or k == .@"switch" or k == .textfield or k == .datepicker;
+        return k == .button or k == .@"switch" or k == .textfield or k == .datepicker or k == .segmented or k == .picker;
     }
 };
 
@@ -120,7 +126,8 @@ const Entry = struct {
     /// The screens of a navigation stack, the root first; the screens and
     /// the stacks of the tabs of a tab screen, in their order.
     screens: std.ArrayListUnmanaged(u32) = .empty,
-    /// The index of the selected tab of a tab screen.
+    /// The index of the selected tab of a tab screen, or of the selected
+    /// item of a picker.
     selected: usize = 0,
     /// The row of buttons over the keyboard of a text field or a text
     /// view (a `LinearLayout`), or null.
@@ -325,6 +332,15 @@ pub const Views = struct {
             switch (e.kind) {
                 // performClick runs the listener, as a tap does.
                 .button, .@"switch" => _ = j.boolean(e.obj, "performClick", "()Z", &.{}),
+                // A click of the selected item of a segmented control.
+                .segmented => {
+                    const i = choice.segmentedSelected(j, e.obj);
+                    const b = if (i >= 0) j.object(e.obj, "getChildAt", "(I)Landroid/view/View;", &.{.{ .i = i }}) else null;
+                    defer j.drop(b);
+                    if (b != null) {
+                        _ = j.boolean(b, "performClick", "()Z", &.{});
+                    } else v.sink.f(v.sink.ctx, @intCast(index(handle).? + 1), .action);
+                },
                 else => v.sink.f(v.sink.ctx, @intCast(index(handle).? + 1), .action),
             }
             return true;
@@ -505,7 +521,7 @@ pub const Views = struct {
         return null;
     }
 
-    fn dp(v: *const Views, n: f32) i32 {
+    pub fn dp(v: *const Views, n: f32) i32 {
         return @intFromFloat(@round(n * v.density));
     }
 
@@ -563,6 +579,14 @@ pub const Views = struct {
             .image => {
                 const im = images.make(j, ctx) orelse return null;
                 e.obj = j.keep(im);
+            },
+            .segmented => {
+                const row = choice.makeSegmented(j, ctx) orelse return null;
+                e.obj = j.keep(row);
+            },
+            .picker => {
+                const p = choice.makePicker(j, ctx) orelse return null;
+                e.obj = j.keep(p);
             },
             .textfield => {
                 const t = j.new("android/widget/EditText", ctx_sig, &c) orelse return null;
@@ -652,6 +676,7 @@ pub const Views = struct {
                 .button => j.call(e.obj, "setOnClickListener", "(Landroid/view/View$OnClickListener;)V", &l),
                 .@"switch" => j.call(e.obj, "setOnCheckedChangeListener", "(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V", &l),
                 .datepicker => v.buildPicker(j, &e),
+                .picker => j.call(e.obj, "setOnItemSelectedListener", "(Landroid/widget/AdapterView$OnItemSelectedListener;)V", &l),
                 .textfield => {
                     j.call(e.obj, "addTextChangedListener", "(Landroid/text/TextWatcher;)V", &l);
                     j.call(e.obj, "setOnEditorActionListener", "(Landroid/widget/TextView$OnEditorActionListener;)V", &l);
@@ -1788,6 +1813,8 @@ pub const Views = struct {
             },
             .datepicker, .photos => {},
             .image => if (images.set(j, gpa, o, v.density, prop, value, out)) |r| return r,
+            .segmented => if (choice.setSegmented(v, j, o, e.listener, prop, value, out)) |r| return r,
+            .picker => if (choice.setPicker(v, j, o, &e.selected, prop, value, out)) |r| return r,
             .@"switch" => if (eql(prop, "on")) {
                 const b = parseBool(value) orelse return badBool(gpa, out, value);
                 // A change from the script gives no action, as on iOS.
@@ -1877,6 +1904,11 @@ pub const Views = struct {
             };
             return true;
         }
+        if ((e.kind == .segmented or e.kind == .picker) and eql(prop, "selected")) {
+            const i = if (e.kind == .picker) j.int(o, "getSelectedItemPosition", "()I", &.{}) else choice.segmentedSelected(j, o);
+            out.print(gpa, "{d}", .{i}) catch return false;
+            return true;
+        }
         const text_getter: ?[*:0]const u8 = switch (e.kind) {
             .label, .textfield, .textview, .button => if (eql(prop, "text")) "getText" else if (e.kind == .textfield and eql(prop, "placeholder")) "getHint" else null,
             else => null,
@@ -1959,7 +1991,7 @@ pub const Views = struct {
     /// (the accent with the text of the window), tinted (a light accent),
     /// gray and bordered (the gray of the buttons of the theme,
     /// `colorButtonNormal`), plain (only the text).
-    fn setButtonStyle(v: *Views, j: J, o: Obj, name: []const u8) void {
+    pub fn setButtonStyle(v: *Views, j: J, o: Obj, name: []const u8) void {
         const accent = v.color(j, "tint") orelse @as(i32, @bitCast(@as(u32, 0xff1a73e8)));
         const text = v.color(j, "label") orelse @as(i32, @bitCast(@as(u32, 0xff000000)));
         const bg = v.color(j, "systemBackground") orelse @as(i32, @bitCast(@as(u32, 0xffffffff)));
@@ -2233,6 +2265,20 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
             _ = v.ask(handle, &.{ "accessory", fmtInt(&b, i) }, &reply);
             return false;
         }
+    }
+    // A tap on an item of a segmented control selects it; a new item of
+    // a picker. Each gives the event action.
+    if (e.kind == .segmented) {
+        if (w != .click) return false;
+        const i = j.int(e.obj, "indexOfChild", "(Landroid/view/View;)I", &.{.{ .l = obj }});
+        if (i < 0) return false;
+        choice.selectSegment(v, j, e.obj, i);
+        v.sink.f(v.sink.ctx, handle, .action);
+        return false;
+    }
+    if (e.kind == .picker) {
+        if (w == .item_selected and choice.pickerSelected(&e.selected, n)) v.sink.f(v.sink.ctx, handle, .action);
+        return false;
     }
     // A date picker: a tap on its button opens the pickers, and a change
     // of a picker sets the date.

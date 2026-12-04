@@ -275,10 +275,12 @@ COMMANDS = [
     ("iOS", ["ztk::ios", "ztk::ios::app", "ztk::ios::alert", "ztk::ios::photos", "ztk::ios::NavigationStack", "ztk::ios::TabScreen",
              "ztk::ios::Screen",
              "ztk::ios::ListScreen", "ztk::ios::Label", "ztk::ios::Image", "ztk::ios::Button", "ztk::ios::Switch",
+             "ztk::ios::Segmented", "ztk::ios::Picker",
              "ztk::ios::TextField", "ztk::ios::TextView", "ztk::ios::Stack", "ztk::ios::TkScreen", "ztk::ios::DatePicker"]),
     ("Android", ["ztk::android", "ztk::android::app", "ztk::android::alert", "ztk::android::NavigationStack",
                  "ztk::android::Screen", "ztk::android::ListScreen",
-                 "ztk::android::Label", "ztk::android::Image", "ztk::android::Button", "ztk::android::Switch", "ztk::android::TextField",
+                 "ztk::android::Label", "ztk::android::Image", "ztk::android::Button", "ztk::android::Switch",
+                 "ztk::android::Segmented", "ztk::android::Picker", "ztk::android::TextField",
                  "ztk::android::Stack"]),
 ]
 

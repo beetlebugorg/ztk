@@ -70,6 +70,8 @@ These classes make the native views of UIKit. The namespace exists only in an ap
 - [`ztk::ios::Image`](ios/image.md): makes an image view (`UIImageView`) that shows a Tk photo at the width of its column.
 - [`ztk::ios::Button`](ios/button.md): makes a button (`UIButton` with a configuration of iOS 15) that runs a script at a tap.
 - [`ztk::ios::Switch`](ios/switch.md): makes an on and off switch (`UISwitch`).
+- [`ztk::ios::Segmented`](ios/segmented.md): makes a segmented control (`UISegmentedControl`).
+- [`ztk::ios::Picker`](ios/picker.md): makes a picker of one item from a list (a pop-up button (`UIButton` with a `UIMenu`)).
 - [`ztk::ios::TkScreen`](ios/tkscreen.md): makes a screen of the Tk window of the app, so a navigation stack or a tab screen holds the Tk widgets as one of its screens.
 - [`ztk::ios::DatePicker`](ios/datepicker.md): makes a picker of a date, a time, or both (`UIDatePicker`).
 - [`ztk::ios::TextField`](ios/textfield.md): makes a field of one line of text (`UITextField`) with a rounded border.
@@ -92,6 +94,8 @@ These classes make the native views of Android, with the names and options of th
 - [`ztk::android::Image`](android/image.md): makes an image view (`ImageView`) that shows a Tk photo at the width of its column.
 - [`ztk::android::Button`](android/button.md): makes a button (`Button`) that runs a script at a tap, with its text as written and no capitals of the theme.
 - [`ztk::android::Switch`](android/switch.md): makes an on and off switch (`Switch`).
+- [`ztk::android::Segmented`](android/segmented.md): makes a segmented control (a row of buttons of equal width).
+- [`ztk::android::Picker`](android/picker.md): makes a picker of one item from a list (a drop-down list (`Spinner`)).
 - [`ztk::android::DatePicker`](android/datepicker.md): makes a picker of a date, a time, or both (`DatePicker` and `TimePicker`).
 - [`ztk::android::TextField`](android/textfield.md): makes a field of one line of text (`EditText`) with the line of the theme under it.
 - [`ztk::android::TextView`](android/textview.md): makes a text of many lines (`EditText`) that grows with its text, with a row of buttons over the keyboard.
