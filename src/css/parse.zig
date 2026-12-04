@@ -147,9 +147,20 @@ pub const KeyStop = struct { offset: f32, decls: []const Decl };
 /// A `@keyframes` rule. The stops are sorted by offset.
 pub const Keyframes = struct { name: []const u8, stops: []const KeyStop };
 
+/// A `@font-face` rule: a family, the urls of `src` in their order, and
+/// the weight and the slant when the rule gives them.
+pub const FontFace = struct {
+    family: []const u8,
+    srcs: []const []const u8,
+    weight: ?u16 = null,
+    italic: ?bool = null,
+    line: u32,
+};
+
 pub const Sheet = struct {
     rules: []const Rule,
     keyframes: []const Keyframes = &.{},
+    font_faces: []const FontFace = &.{},
     diagnostics: []const Diagnostic,
     arena: std.heap.ArenaAllocator,
 
@@ -238,6 +249,7 @@ const Parser = struct {
     pos: usize = 0,
     rules: std.ArrayListUnmanaged(Rule) = .empty,
     keyframes: std.ArrayListUnmanaged(Keyframes) = .empty,
+    font_faces: std.ArrayListUnmanaged(FontFace) = .empty,
     diags: std.ArrayListUnmanaged(Diagnostic) = .empty,
     order: u32 = 0,
 
@@ -306,6 +318,11 @@ const Parser = struct {
             const inner_end = if (block_end > block_open + 1 and p.toks[block_end - 1] == .rbrace) block_end - 1 else block_end;
             return p.keyframesRule(trimWs(prelude), block_open + 1, inner_end, line);
         }
+        if (std.ascii.eqlIgnoreCase(name, "font-face")) {
+            if (!has_block) return p.diag(line, "@font-face has no block", .{});
+            const inner_end = if (block_end > block_open + 1 and p.toks[block_end - 1] == .rbrace) block_end - 1 else block_end;
+            return p.fontFaceRule(block_open + 1, inner_end, line);
+        }
         if (!std.ascii.eqlIgnoreCase(name, "media")) {
             return p.diag(line, "unsupported at-rule @{s}", .{name});
         }
@@ -320,6 +337,80 @@ const Parser = struct {
         p.pos = block_open + 1;
         try p.parseRules(m, inner_end);
         p.pos = saved;
+    }
+
+    /// `@font-face { font-family: F; src: url(f.ttf), url(f.otf); font-weight: bold; font-style: italic }`
+    fn fontFaceRule(p: *Parser, start: usize, end: usize, line: u32) Err!void {
+        var face: FontFace = .{ .family = "", .srcs = &.{}, .line = line };
+        var srcs: std.ArrayListUnmanaged([]const u8) = .empty;
+        var i = start;
+        while (i < end) {
+            var stop = i;
+            while (stop < end and p.toks[stop] != .semicolon) stop += 1;
+            const decl = trimWs(p.toks[i..stop]);
+            const dline = p.lineAt(i);
+            i = stop + 1;
+            if (decl.len == 0) continue;
+            const after = if (decl.len > 1) trimWs(decl[1..]) else decl[0..0];
+            if (decl[0] != .ident or after.len == 0 or after[0] != .colon) {
+                try p.diag(dline, "bad declaration in @font-face", .{});
+                continue;
+            }
+            const prop = decl[0].ident;
+            const value = trimWs(after[1..]);
+            if (std.ascii.eqlIgnoreCase(prop, "font-family")) {
+                if (value.len == 1 and value[0] == .string) {
+                    face.family = value[0].string;
+                } else {
+                    // An unquoted family is its words with one space between.
+                    var words: std.ArrayListUnmanaged(u8) = .empty;
+                    for (value) |t| switch (t) {
+                        .ident => |w| {
+                            if (words.items.len > 0) try words.append(p.a, ' ');
+                            try words.appendSlice(p.a, w);
+                        },
+                        .whitespace => {},
+                        else => {
+                            words.clearRetainingCapacity();
+                            break;
+                        },
+                    };
+                    face.family = words.items;
+                }
+            } else if (std.ascii.eqlIgnoreCase(prop, "src")) {
+                var k: usize = 0;
+                while (k < value.len) : (k += 1) switch (value[k]) {
+                    .string => |s| try srcs.append(p.a, s),
+                    .function => |f| if (std.ascii.eqlIgnoreCase(f, "url")) {
+                        var j = k + 1;
+                        while (j < value.len and value[j] == .whitespace) j += 1;
+                        if (j < value.len and value[j] == .string) try srcs.append(p.a, value[j].string);
+                        while (j < value.len and value[j] != .rparen) j += 1;
+                        k = j;
+                    } else {
+                        // `format(...)` and `local(...)`: the url before it counts.
+                        while (k < value.len and value[k] != .rparen) k += 1;
+                    },
+                    else => {},
+                };
+            } else if (std.ascii.eqlIgnoreCase(prop, "font-weight")) {
+                face.weight = if (value.len == 1) switch (value[0]) {
+                    .number => |n| if (n >= 1 and n <= 1000) @intFromFloat(n) else null,
+                    .ident => |w| if (std.ascii.eqlIgnoreCase(w, "bold")) 700 else if (std.ascii.eqlIgnoreCase(w, "normal")) 400 else null,
+                    else => null,
+                } else null;
+                if (face.weight == null) try p.diag(dline, "bad font-weight in @font-face", .{});
+            } else if (std.ascii.eqlIgnoreCase(prop, "font-style")) {
+                face.italic = if (value.len == 1 and value[0] == .ident) (if (std.ascii.eqlIgnoreCase(value[0].ident, "italic") or std.ascii.eqlIgnoreCase(value[0].ident, "oblique")) true else if (std.ascii.eqlIgnoreCase(value[0].ident, "normal")) false else null) else null;
+                if (face.italic == null) try p.diag(dline, "bad font-style in @font-face", .{});
+            } else {
+                try p.diag(dline, "unsupported property {s} in @font-face", .{prop});
+            }
+        }
+        if (face.family.len == 0) return p.diag(line, "@font-face has no font-family", .{});
+        if (srcs.items.len == 0) return p.diag(line, "@font-face has no url in src", .{});
+        face.srcs = srcs.items;
+        try p.font_faces.append(p.a, face);
     }
 
     /// `@keyframes name { from { ... } 50% { ... } to { ... } }`
@@ -717,5 +808,5 @@ pub fn parse(gpa: std.mem.Allocator, src: []const u8) std.mem.Allocator.Error!Sh
     }
     var p: Parser = .{ .a = a, .toks = toks.items, .lines = lines.items };
     try p.parseSheet();
-    return .{ .rules = p.rules.items, .keyframes = p.keyframes.items, .diagnostics = p.diags.items, .arena = arena };
+    return .{ .rules = p.rules.items, .keyframes = p.keyframes.items, .font_faces = p.font_faces.items, .diagnostics = p.diags.items, .arena = arena };
 }
