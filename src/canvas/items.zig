@@ -286,7 +286,7 @@ pub fn parseDist(text: []const u8, scaling: f64) ?f64 {
 
 fn parseColor(text: []const u8, buf: []u8) union(enum) { ok: ?geom.Color, err: []const u8 } {
     if (text.len == 0) return .{ .ok = null };
-    if (geom.Color.parseTk(text)) |c| return .{ .ok = c };
+    if (geom.Color.parseTkAlpha(text)) |c| return .{ .ok = c };
     const m = std.fmt.bufPrint(buf, "{s} color name \"{s}\"", .{ if (text[0] == '#') "invalid" else "unknown", text }) catch "bad color";
     return .{ .err = m };
 }

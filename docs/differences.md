@@ -63,6 +63,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - The theme gives the border and the padding. So `-borderwidth`, `-padx`, and `-pady` of a label, a button, and a check button default to 0. A value of the script still applies ([Styling and themes](styling.md)).
 - Options for looks that the modern theme does not draw are stored and have no effect: for example `-highlightthickness`, `-activebackground`, `-overrelief`, `-troughcolor`, `-repeatdelay` of a scale, and the canvas stipples. The theme `classic` has the look of Tk on X11.
 - The modern scrollbar has no arrows, so `identify` never gives `arrow1` or `arrow2`, and `fraction` and `delta` count from the ends of the trough.
+- A color of a canvas item can be `#rrggbbaa`, with the alpha in the last two digits, for `-fill`, `-outline`, and their active and disabled forms. Tk 8.6 gives `invalid color name`. The other widgets take the color forms of Tk.
 - Canvas items that keep the default black of Tk render with the text color of the theme, so they stay visible in the dark scheme. `itemcget` still gives `#000000`.
 
 ### Menus
