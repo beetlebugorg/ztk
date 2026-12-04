@@ -122,6 +122,15 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     signed with --sign-cert and --sign-key, or with the
                     debug key of this computer (made at the first use)
   --version-code N   the version code of an Android app (default: 1)
+
+A program file of ztk bundle reads no flag of ztk: each word after the
+program goes to the script. The app reads these environment variables:
+  ZTK_HEADLESS=1     the headless backend, with no window or display, for
+                    the tests and the pictures of an app
+  ZTK_NO_ANIMATION=1 each transition and animation shows its end at once
+  ZTK_RENDERER=R     the output: cpu, vulkan, or auto on Wayland; cpu,
+                    d3d12, or warp on Windows
+  ZTK_FRAME_STATS=1  the time of each stage of a frame, on stderr at the exit
 ```
 
 ## ztk runtime
