@@ -724,32 +724,45 @@ pub fn anchorOrigin(an: options.Anchor, x: f64, y: f64, w: f64, h: f64) [2]f64 {
 
 pub const ArrowPoly = struct { poly: [6]Pt, neck: Pt };
 
-/// The arrowhead of Tk at the point (px, py), for a line that comes from
-/// (qx, qy): the polygon and the new end of the line inside it.
+/// The arrowhead at the end (px, py) of a line that comes from (qx, qy),
+/// and the new end of the line inside it. `shape` is `-arrowshape`, as
+/// the manual page of canvas gives it: the distance along the line from
+/// the neck to the tip, the distance along the line from the wing points
+/// to the tip, and the distance from the edge of the line out to the wing
+/// points. The points of `.c postscript` of wish 8.6 fit this shape with
+/// 0.001 more on each distance, so the polygon has that too.
 pub fn arrowPoly(px: f64, py: f64, qx: f64, qy: f64, shape: [3]f64, width: f64) ArrowPoly {
-    const sa = shape[0] + 0.001;
-    const sb = shape[1] + 0.001;
-    const sc = shape[2] + width / 2 + 0.001;
-    const frac = (width / 2) / sc;
-    const backup = frac * sb + sa * (1 - frac) / 2;
+    const neck = shape[0] + 0.001;
+    const wing = shape[1] + 0.001;
+    const out = shape[2] + 0.001;
+    const half = width / 2;
+    // A unit vector toward the tip, and one to its side.
     const dx = px - qx;
     const dy = py - qy;
     const len = @sqrt(dx * dx + dy * dy);
-    const cs: f64 = if (len == 0) 0 else dx / len;
-    const sn: f64 = if (len == 0) 0 else dy / len;
-    var p: [6][2]f64 = undefined;
-    p[0] = .{ px, py };
-    p[5] = p[0];
-    const vx = px - sa * cs;
-    const vy = py - sa * sn;
-    p[1] = .{ px - sb * cs + sc * sn, py - sb * sn - sc * cs };
-    p[4] = .{ p[1][0] - 2 * sc * sn, p[1][1] + 2 * sc * cs };
-    p[2] = .{ p[1][0] * frac + vx * (1 - frac), p[1][1] * frac + vy * (1 - frac) };
-    p[3] = .{ p[4][0] * frac + vx * (1 - frac), p[4][1] * frac + vy * (1 - frac) };
-    var out: ArrowPoly = undefined;
-    for (p, 0..) |q, i| out.poly[i] = .{ .x = @floatCast(q[0]), .y = @floatCast(q[1]) };
-    out.neck = .{ .x = @floatCast(px - backup * cs), .y = @floatCast(py - backup * sn) };
-    return out;
+    const u: [2]f64 = if (len == 0) .{ 0, 0 } else .{ dx / len, dy / len };
+    const side: [2]f64 = .{ -u[1], u[0] };
+    const At = struct {
+        fn f(tip: [2]f64, dir: [2]f64, nrm: [2]f64, back: f64, off: f64) Pt {
+            return .{ .x = @floatCast(tip[0] - back * dir[0] + off * nrm[0]), .y = @floatCast(tip[1] - back * dir[1] + off * nrm[1]) };
+        }
+    };
+    const tip: [2]f64 = .{ px, py };
+    // A back edge runs from a wing point to the neck on the middle of the
+    // line, and crosses the edge of the line at this distance from the tip.
+    const back_cross = wing + out / (half + out) * (neck - wing);
+    // A front edge runs from the tip to a wing point, and crosses the edge
+    // of the line here. The line ends halfway between the two crossings.
+    const front_cross = wing * half / (half + out);
+    var r: ArrowPoly = undefined;
+    r.poly[0] = .{ .x = @floatCast(px), .y = @floatCast(py) };
+    r.poly[1] = At.f(tip, u, side, wing, -(half + out));
+    r.poly[2] = At.f(tip, u, side, back_cross, -half);
+    r.poly[3] = At.f(tip, u, side, back_cross, half);
+    r.poly[4] = At.f(tip, u, side, wing, half + out);
+    r.poly[5] = r.poly[0];
+    r.neck = At.f(tip, u, side, (back_cross + front_cross) / 2, 0);
+    return r;
 }
 
 /// The points of a smooth line through the coordinates (Tk's

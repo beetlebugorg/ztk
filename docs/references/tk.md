@@ -49,3 +49,7 @@ The section "THE GRID ALGORITHM" of `doc/grid.n` gives the three steps and the r
 ## The text widget
 
 The section "INDICES" of `doc/text.n` gives the forms of an index and its modifiers, and the sections on marks and on `delete` give the gravity of a mark and the rule for the last newline. The prefixes that a modifier accepts, the base of the line numbers, and the messages come from runs of `wish` 8.6.16. The cases are in `src/tests/textw.zig` and `src/text_widget/index.zig`. The authors did not read `tkTextIndex.c` or `tkText.c`.
+
+## The arrowheads and the indices of a canvas line
+
+The section on line items of `doc/canvas.n` defines `-arrowshape` by three distances. The points of the head, the new end of the line, and the boxes come from the points that `.c postscript` and `.c bbox` of `wish` 8.6 give, which also show 0.001 more on each distance; `src/tests/canvas.zig` keeps those results. The index `@x,y` of a line or a polygon (the section INDICES) is the nearest point, the earlier one on a tie, from runs of `wish` 8.6. A first version of `arrowPoly` and of the `@x,y` index followed the C code of Tk; #983 wrote them again without it.
