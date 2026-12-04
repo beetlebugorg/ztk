@@ -64,6 +64,8 @@ const attr_ids = std.StaticStringMap(u32).initComptime(.{
     .{ "screenOrientation", 0x0101001e },
     .{ "configChanges", 0x0101001f },
     .{ "value", 0x01010024 },
+    .{ "mimeType", 0x01010026 },
+    .{ "scheme", 0x01010027 },
     .{ "minSdkVersion", 0x0101020c },
     .{ "versionCode", 0x0101021b },
     .{ "versionName", 0x0101021c },

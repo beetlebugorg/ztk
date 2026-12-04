@@ -165,11 +165,28 @@ pub const AppKit = struct {
         defer pool.pop();
         const app = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication") orelse return error.NoAppKit, "sharedApplication", .{});
         _ = objc.call(fn (Id, Sel, isize) callconv(.c) bool, app, "setActivationPolicy:", .{activation_regular});
+        // The arguments of the program are no files to open: `ztk app.tcl`
+        // gives no `<<OpenFile>>` of app.tcl.
+        {
+            const k = objc.tempString("NSTreatUnknownArgumentsAsOpen");
+            const v = objc.tempString("NO");
+            const dict = objc.call(fn (Class, Sel, Id, Id) callconv(.c) Id, objc.class("NSDictionary").?, "dictionaryWithObject:forKey:", .{ v, k });
+            const defaults = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSUserDefaults").?, "standardUserDefaults", .{});
+            objc.call(fn (Id, Sel, Id) callconv(.c) void, defaults, "registerDefaults:", .{dict});
+        }
+        // The delegate gets the URLs and the files that the system opens
+        // in the app (ztk#904). AppKit gives the URLs only to a delegate
+        // that it has at `finishLaunching`; the launch gives them from the
+        // run loop, after this.
+        const delegate = objc.new(appDelegateClass());
+        objc.send(app, "setDelegate:", .{delegate});
         objc.call(fn (Id, Sel) callconv(.c) void, app, "finishLaunching", .{});
         const a = try gpa.create(AppKit);
         errdefer gpa.destroy(a);
         a.* = .{ .gpa = gpa, .app = app, .view_class = viewClass(), .delegate_class = delegateClass(), .clip = Pasteboard.general() };
         a.observe();
+        objc.setData(delegate, a);
+        a.app_delegate = delegate;
         a.menus = try nsmenu.Menus.init(gpa, .{ .ctx = a, .menu = menuEvent, .command = appCommand, .key = menuKey });
         a.menus.show(0);
         errdefer a.menus.deinit();
@@ -314,12 +331,6 @@ pub const AppKit = struct {
     fn vDockMenu(ptr: *anyopaque, id: plat.MenuId) void {
         const a = self(ptr);
         a.dock_menu = id;
-        if (a.app_delegate == null) {
-            const d = objc.new(appDelegateClass());
-            objc.setData(d, a);
-            a.app_delegate = d;
-            objc.send(a.app, "setDelegate:", .{d});
-        }
     }
 
     fn onDockMenu(delegate: Id, _: Sel, _: Id) callconv(.c) ?Id {
@@ -328,11 +339,28 @@ pub const AppKit = struct {
         return m.ns;
     }
 
+    /// The URLs of a scheme of the app, and the files of its types, that
+    /// the system opens in the app: an `open` event for each, with the
+    /// path of a file URL.
+    fn onOpenURLs(delegate: Id, _: Sel, _: Id, urls: Id) callconv(.c) void {
+        const a: *AppKit = @ptrCast(@alignCast(objc.getData(delegate) orelse return));
+        const n = objc.call(fn (Id, Sel) callconv(.c) usize, urls, "count", .{});
+        var i: usize = 0;
+        while (i < n) : (i += 1) {
+            const url = objc.call(fn (Id, Sel, usize) callconv(.c) Id, urls, "objectAtIndex:", .{i});
+            const file = objc.call(fn (Id, Sel) callconv(.c) bool, url, "isFileURL", .{});
+            const s = objc.call(fn (Id, Sel) callconv(.c) ?Id, url, if (file) "path" else "absoluteString", .{}) orelse continue;
+            const text = a.keepText(objc.utf8(s)) orelse continue;
+            a.push(.{ .open = .{ .text = text, .file = file } });
+        }
+    }
+
     fn appDelegateClass() Class {
         if (objc.class("ZtkAppDelegate")) |c| return c;
         const b = objc.ClassBuilder.begin("NSObject", "ZtkAppDelegate").?;
         _ = b.protocol("NSApplicationDelegate");
         b.method("applicationDockMenu:", @ptrCast(&onDockMenu), "@@:@");
+        b.method("application:openURLs:", @ptrCast(&onOpenURLs), "v@:@@");
         return b.finish();
     }
 

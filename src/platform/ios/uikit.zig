@@ -125,6 +125,10 @@ var start_body: ?*const fn () u8 = null;
 var scene: ?Id = null;
 var in_background = false;
 var backend: ?*UIKit = null;
+/// The URLs that the system opens in the app before the backend exists,
+/// as at the launch of the app from a link (ztk#904).
+var early_opens: std.ArrayListUnmanaged(Open) = .empty;
+const Open = struct { text: []u8, file: bool };
 
 /// Starts UIKit and runs `body` when the first scene connects. It does
 /// not return: the process ends with the exit code of `body`.
@@ -204,6 +208,9 @@ pub const UIKit = struct {
         if (std.c.getenv("ZTK_STATS")) |v| stats_on = std.mem.eql(u8, std.mem.span(v), "1");
         backend = a;
         access.resolve = accessCtx;
+        for (early_opens.items) |o| a.pushOpen(o.text, o.file);
+        for (early_opens.items) |o| std.heap.c_allocator.free(o.text);
+        early_opens.clearAndFree(std.heap.c_allocator);
         return a;
     }
 
@@ -938,6 +945,17 @@ pub const UIKit = struct {
         insertText(w, objc.utf8(text));
     }
 
+    /// An `open` event with a copy of the text, which lives as the text of
+    /// a `commit`.
+    fn pushOpen(a: *UIKit, text: []const u8, file: bool) void {
+        const copy = a.gpa.dupe(u8, text) catch return;
+        a.texts.append(a.gpa, copy) catch {
+            a.gpa.free(copy);
+            return;
+        };
+        a.push(.{ .open = .{ .text = copy, .file = file } });
+    }
+
     /// A new line is the key Return, for the bindings of an entry; other
     /// text is a `commit`.
     fn insertText(w: *Win, text: []const u8) void {
@@ -1047,16 +1065,48 @@ fn sceneDelegateClass() Class {
     b.method("sceneDidEnterBackground:", @ptrCast(&onBackground), "v@:@");
     b.method("sceneDidBecomeActive:", @ptrCast(&onActive), "v@:@");
     b.method("sceneWillEnterForeground:", @ptrCast(&onForeground), "v@:@");
+    b.method("scene:openURLContexts:", @ptrCast(&onOpenURLs), "v@:@@");
     b.method("ztkStart", @ptrCast(&onStart), "v@:");
     return b.finish();
 }
 
-fn onConnect(delegate: Id, _: Sel, s: Id, _: Id, _: Id) callconv(.c) void {
+fn onConnect(delegate: Id, _: Sel, s: Id, _: Id, options: Id) callconv(.c) void {
     if (scene != null) return;
     scene = objc.call(fn (Id, Sel) callconv(.c) Id, s, "retain", .{});
+    // A launch from a link or a file has its URLs in the options.
+    if (objc.call(fn (Id, Sel) callconv(.c) ?Id, options, "URLContexts", .{})) |set| openContexts(set);
     // The body runs after this callback, from the run loop, so the scene
     // is ready for its first window.
     objc.call(fn (Id, Sel, Sel, ?Id, f64) callconv(.c) void, delegate, "performSelector:withObject:afterDelay:", .{ objc.sel("ztkStart"), null, 0 });
+}
+
+/// The system opens URLs of a scheme of the app, or files of its types
+/// (copied to Documents/Inbox, or opened in place), in a running app.
+fn onOpenURLs(_: Id, _: Sel, _: Id, set: Id) callconv(.c) void {
+    openContexts(set);
+}
+
+/// An `open` event for each `UIOpenURLContext` of the set: the path of a
+/// file URL, or else the URL.
+fn openContexts(set: Id) void {
+    const all = objc.call(fn (Id, Sel) callconv(.c) Id, set, "allObjects", .{});
+    const n = objc.call(fn (Id, Sel) callconv(.c) usize, all, "count", .{});
+    var i: usize = 0;
+    while (i < n) : (i += 1) {
+        const ctx = objc.call(fn (Id, Sel, usize) callconv(.c) Id, all, "objectAtIndex:", .{i});
+        const url = objc.call(fn (Id, Sel) callconv(.c) ?Id, ctx, "URL", .{}) orelse continue;
+        const file = objc.call(fn (Id, Sel) callconv(.c) bool, url, "isFileURL", .{});
+        // A file opened in place stays readable while the app runs.
+        if (file) _ = objc.call(fn (Id, Sel) callconv(.c) bool, url, "startAccessingSecurityScopedResource", .{});
+        const s = objc.call(fn (Id, Sel) callconv(.c) ?Id, url, if (file) "path" else "absoluteString", .{}) orelse continue;
+        const text = objc.utf8(s);
+        if (backend) |a| {
+            a.pushOpen(text, file);
+        } else {
+            const copy = std.heap.c_allocator.dupe(u8, text) catch continue;
+            early_opens.append(std.heap.c_allocator, .{ .text = copy, .file = file }) catch std.heap.c_allocator.free(copy);
+        }
+    }
 }
 
 fn onStart(_: Id, _: Sel) callconv(.c) void {

@@ -93,6 +93,8 @@ The words of the command line of the app go to `$argv`, so a flag cannot add a c
 | `--version V` | The version. The default is 1.0. |
 | `--icon FILE` | The icon: a square 8-bit RGBA PNG, 1,024 pixels or less, or an SVG. An SVG file (the subset of `image create photo -format svg`) is drawn at each size, so each size is sharp. |
 | `--allow CAPS` | The capabilities of the app. The default is `file,channels,clock`. |
+| `--url-scheme NAME` | A URL scheme of the app. A link of it opens the app with `<<OpenURL>>` ([Open a link or a file](../phones.md#open-a-link-or-a-file-in-the-app)). |
+| `--file-type EXT` | A file extension of the app. Finder opens such a file with the app, with `<<OpenFile>>`. |
 | `--menu-bar-only` | No Dock icon and no menu bar, for an app that lives in a menu bar icon ([macOS features](features.md#an-icon-in-the-menu-bar)). |
 | `--target T` | `aarch64-macos` or `x86_64-macos`, for an app of the other kind of Mac. |
 | `--no-sign` | Leaves the app unsigned. |

@@ -75,7 +75,29 @@ pub const Options = struct {
     icon: ?Icon = null,
     /// The other entries, such as assets/app/main.tcl.
     files: []const zipw.Entry = &.{},
+    /// The URL schemes of `--url-scheme` and the file types of
+    /// `--file-type` (ztk#904). With one, the activity is `org.ztk.Main`
+    /// of the dex, with the launch mode `singleTask`, and has an intent
+    /// filter of VIEW for each.
+    schemes: []const []const u8 = &.{},
+    file_types: []const []const u8 = &.{},
 };
+
+/// The MIME type of a file extension for the intent filter of a file type
+/// (`--file-type`): a known type, or `application/octet-stream`, which a
+/// file manager gives for an extension that it does not know.
+pub fn mimeOf(ext: []const u8) []const u8 {
+    const known = [_][2][]const u8{
+        .{ "pdf", "application/pdf" }, .{ "json", "application/json" }, .{ "zip", "application/zip" },
+        .{ "txt", "text/plain" },      .{ "csv", "text/csv" },          .{ "html", "text/html" },
+        .{ "md", "text/markdown" },    .{ "xml", "text/xml" },          .{ "png", "image/png" },
+        .{ "jpg", "image/jpeg" },      .{ "jpeg", "image/jpeg" },       .{ "gif", "image/gif" },
+        .{ "webp", "image/webp" },     .{ "svg", "image/svg+xml" },     .{ "mp3", "audio/mpeg" },
+        .{ "mp4", "video/mp4" },       .{ "tcl", "text/x-tcl" },
+    };
+    for (known) |k| if (std.ascii.eqlIgnoreCase(k[0], ext)) return k[1];
+    return "application/octet-stream";
+}
 
 /// The ABI folder of a Zig target name, or null for a target that is
 /// not Android.
@@ -111,12 +133,18 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
         .{ .name = "roundIcon", .value = .{ .ref = ic.id } },
     });
     if (o.debuggable) try app_attrs.append(ar, .{ .name = "debuggable", .value = .{ .boolean = true } });
-    const activity: axml.Node = .{ .name = "activity", .attrs = &.{
-        .{ .name = "name", .value = .{ .str = "android.app.NativeActivity" } },
+    const opens = o.dex != null and (o.schemes.len > 0 or o.file_types.len > 0);
+    var act_attrs: std.ArrayList(axml.Attr) = .empty;
+    try act_attrs.appendSlice(ar, &.{
+        .{ .name = "name", .value = .{ .str = if (opens) "org.ztk.Main" else "android.app.NativeActivity" } },
         .{ .name = "label", .value = .{ .str = o.label } },
         .{ .name = "exported", .value = .{ .boolean = true } },
         .{ .name = "configChanges", .value = .{ .hex = config_changes } },
-    }, .children = &.{
+    });
+    // singleTask (2): a link to a running app goes to its activity.
+    if (opens) try act_attrs.append(ar, .{ .name = "launchMode", .value = .{ .int = 2 } });
+    var act_children: std.ArrayList(axml.Node) = .empty;
+    try act_children.appendSlice(ar, &.{
         .{ .name = "meta-data", .attrs = &.{
             .{ .name = "name", .value = .{ .str = "android.app.lib_name" } },
             .{ .name = "value", .value = .{ .str = o.lib_name } },
@@ -125,7 +153,21 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
             .{ .name = "action", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.action.MAIN" } }} },
             .{ .name = "category", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.category.LAUNCHER" } }} },
         } },
-    } };
+    });
+    if (opens) {
+        const view: axml.Node = .{ .name = "action", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.action.VIEW" } }} };
+        const default: axml.Node = .{ .name = "category", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.category.DEFAULT" } }} };
+        const browsable: axml.Node = .{ .name = "category", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.category.BROWSABLE" } }} };
+        for (o.schemes) |s| {
+            const data = try ar.dupe(axml.Attr, &.{.{ .name = "scheme", .value = .{ .str = s } }});
+            try act_children.append(ar, .{ .name = "intent-filter", .children = try ar.dupe(axml.Node, &.{ view, default, browsable, .{ .name = "data", .attrs = data } }) });
+        }
+        for (o.file_types) |ext| {
+            const data = try ar.dupe(axml.Attr, &.{ .{ .name = "scheme", .value = .{ .str = "content" } }, .{ .name = "mimeType", .value = .{ .str = mimeOf(ext) } } });
+            try act_children.append(ar, .{ .name = "intent-filter", .children = try ar.dupe(axml.Node, &.{ view, default, .{ .name = "data", .attrs = data } }) });
+        }
+    }
+    const activity: axml.Node = .{ .name = "activity", .attrs = act_attrs.items, .children = act_children.items };
     // org.ztk.Picker of classes.dex, which gets the result of the photo
     // picker of the system for native code (dexztk.zig).
     const picker: axml.Node = .{ .name = "activity", .attrs = &.{
@@ -212,4 +254,19 @@ test "apk app: the library is at lib/ABI with an alignment of 16 KiB, and the AP
     _ = try apksign.verify(apk);
     try std.testing.expect(std.mem.indexOf(u8, apk, "lib/arm64-v8a/libztk.so") != null);
     try std.testing.expectEqual(@as(usize, 0), std.mem.indexOf(u8, apk, "LIBRARY BYTES").? % 16384);
+}
+
+test "apk app: a URL scheme and a file type give org.ztk.Main and intent filters of VIEW (#904)" {
+    const a = std.testing.allocator;
+    const bin = try manifest(a, .{ .label = "Cards", .id = "org.ztk.cards", .abi = "x86_64", .lib = "", .dex = "", .schemes = &.{"cards"}, .file_types = &.{ "cards", "pdf" } });
+    defer a.free(bin);
+    const text = try axml.dump(a, bin);
+    defer a.free(text);
+    try std.testing.expect(std.mem.indexOf(u8, text, "android:name(0x01010003)=\"org.ztk.Main\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, "android:launchMode(0x0101001d)=2") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, "<data android:scheme(0x01010027)=\"cards\">") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, "android.intent.category.BROWSABLE") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, "android:mimeType(0x01010026)=\"application/octet-stream\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, "android:mimeType(0x01010026)=\"application/pdf\"") != null);
+    try std.testing.expectEqualStrings("image/jpeg", mimeOf("JPG"));
 }

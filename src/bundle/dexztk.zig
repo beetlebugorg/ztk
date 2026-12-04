@@ -317,6 +317,26 @@ const permit_methods = [_]dex.MethodDef{
     } } },
 };
 
+/// The activity of an app with URL schemes or file types (ztk#904): a
+/// `NativeActivity` that keeps the intent of `onNewIntent`, which the
+/// launch mode `singleTask` gives to a running app, so the native code
+/// reads it at the next resume (`platform/android/opened.zig`).
+pub const main_activity = "Lorg/ztk/Main;";
+const native_activity = "Landroid/app/NativeActivity;";
+
+const main_methods = [_]dex.MethodDef{
+    .{ .name = "<init>", .ret = "V", .flags = dex.acc_public | dex.acc_constructor, .code = .{ .registers = 1, .ins = 1, .outs = 1, .insns = &.{
+        .{ .invoke_direct = .{ .m = .{ .class = native_activity, .name = "<init>", .ret = "V" }, .regs = &.{0} } },
+        .return_void,
+    } } },
+    // onNewIntent: super.onNewIntent(intent), then setIntent(intent).
+    .{ .name = "onNewIntent", .ret = "V", .params = &.{"Landroid/content/Intent;"}, .flags = dex.acc_protected, .code = .{ .registers = 2, .ins = 2, .outs = 2, .insns = &.{
+        .{ .invoke_super = .{ .m = .{ .class = native_activity, .name = "onNewIntent", .ret = "V", .params = &.{"Landroid/content/Intent;"} }, .regs = &.{ 0, 1 } } },
+        .{ .invoke_virtual_range = .{ .m = .{ .class = "Landroid/app/Activity;", .name = "setIntent", .ret = "V", .params = &.{"Landroid/content/Intent;"} }, .first = 0, .count = 2 } },
+        .return_void,
+    } } },
+};
+
 const private_final = dex.acc_private | dex.acc_final;
 
 pub const classes = [_]dex.ClassDef{
@@ -325,6 +345,7 @@ pub const classes = [_]dex.ClassDef{
     .{ .name = back, .interfaces = &.{"Landroid/window/OnBackInvokedCallback;"}, .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &back_methods },
     .{ .name = picker, .super = "Landroid/app/Activity;", .flags = dex.acc_public, .methods = &picker_methods },
     .{ .name = permit, .super = "Landroid/app/Activity;", .flags = dex.acc_public, .methods = &permit_methods },
+    .{ .name = main_activity, .super = native_activity, .flags = dex.acc_public, .methods = &main_methods },
 };
 
 /// The bytes of `classes.dex`.
@@ -339,6 +360,6 @@ test "dexztk: the classes make a dex file, the same bytes each time" {
     const y = try bytes(a);
     defer a.free(y);
     try std.testing.expectEqualSlices(u8, x, y);
-    try std.testing.expectEqual(@as(u32, 5), std.mem.readInt(u32, x[96..100], .little));
+    try std.testing.expectEqual(@as(u32, 6), std.mem.readInt(u32, x[96..100], .little));
     try std.testing.expect(x.len < 8192);
 }

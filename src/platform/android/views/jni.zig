@@ -205,6 +205,17 @@ pub const J = struct {
         return arr;
     }
 
+    /// An array of the class `cls_name` with the objects `items`.
+    pub fn objectArray(j: J, cls_name: [*:0]const u8, items: []const Obj) Obj {
+        const cls = j.class(cls_name);
+        defer j.drop(cls);
+        if (cls == null) return null;
+        const arr = j.fun(*const fn (*a.JNIEnv, i32, Obj, Obj) callconv(.c) Obj, a.jni.NewObjectArray)(j.env, @intCast(items.len), cls, null);
+        if (j.failed() or arr == null) return null;
+        for (items, 0..) |x, i| j.setElement(arr, @intCast(i), x);
+        return arr;
+    }
+
     /// A static int field, such as `android.os.Build$VERSION.SDK_INT`.
     pub fn staticInt(j: J, cls_name: [*:0]const u8, name: [*:0]const u8) ?i32 {
         const cls = j.class(cls_name);
