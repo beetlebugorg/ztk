@@ -1769,6 +1769,18 @@ fn loadFontFaces(app: *@import("app.zig").App, id: u32, dir: []const u8) ztcl.Er
     app.requestFrame();
 }
 
+/// The name of a style sheet relative to the style folder `root`, for
+/// `ztk::style load` (ztk#1023). A script often gives the path of the
+/// file from `[file dirname [info script]]`: a path under `root`, or
+/// under `//zipfs:/app/`, the files of a bundled app, also on the web.
+/// Another name is the same name.
+pub fn loadName(root: []const u8, name: []const u8) []const u8 {
+    if (name.len > root.len and std.mem.startsWith(u8, name, root) and name[root.len] == '/') return name[root.len + 1 ..];
+    const app_dir = "//zipfs:/app/";
+    if (std.mem.startsWith(u8, name, app_dir)) return name[app_dir.len..];
+    return name;
+}
+
 fn stringResult(it: *ztcl.Interp, text: []const u8) ztcl.Error!ztcl.Value {
     return .{ .str = try it.alloc().dupe(u8, text) };
 }
@@ -1790,14 +1802,15 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     if (std.mem.eql(u8, sub, "load")) {
         if (argv.len != 3) return it.wrongArgs("ztk::style load fileName");
         const root = app.style_root orelse return it.fail("ztk::style load is not allowed", .{});
-        const name = try it.str(argv[2]);
+        const given = try it.str(argv[2]);
+        const name = loadName(root, given);
         if (name.len == 0 or name[0] == '/' or std.mem.indexOf(u8, name, "..") != null) {
-            return it.fail("file \"{s}\" is outside the style folder", .{name});
+            return it.fail("file \"{s}\" is outside the style folder", .{given});
         }
         const path = try std.fmt.allocPrint(a, "{s}/{s}", .{ root, name });
         const text = app.readFile(path, a) catch |e| {
-            if (e == error.OutsideStyleFolder) return it.fail("file \"{s}\" is outside the style folder", .{name});
-            return it.fail("cannot read \"{s}\": {s}", .{ name, @errorName(e) });
+            if (e == error.OutsideStyleFolder) return it.fail("file \"{s}\" is outside the style folder", .{given});
+            return it.fail("cannot read \"{s}\": {s}", .{ given, @errorName(e) });
         };
         const id = app.styles.add(.app, name, text) catch return error.OutOfMemory;
         try loadFontFaces(app, id, std.fs.path.dirname(name) orelse "");

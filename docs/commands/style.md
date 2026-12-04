@@ -19,7 +19,7 @@ ztk::style scheme
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `add CSS` | subcommand | | Adds a stylesheet from the text `CSS`. |
-| `load FILE` | subcommand | | Adds the stylesheet of a file in the folder of the main script. `FILE` is a relative path with no `..`. |
+| `load FILE` | subcommand | | Adds the stylesheet of a file in the folder of the main script. `FILE` is a relative path with no `..`, or a path in that folder, such as `[file join [file dirname [info script]] app.css]`. In a bundled app, also on the web, a path under `//zipfs:/app/` is a file of the app. |
 | `remove ID` | subcommand | | Removes the stylesheet `ID`. |
 | `diagnostics ID` | subcommand | | Gives the problems of stylesheet `ID`: the parts that the parser dropped, and each declaration whose value has no effect, such as `color: nocolor`. |
 | `theme ?NAME?` | subcommand | `modern` | Sets the look to `modern` or `classic`, the same as `ttk::style theme use default` or `classic`. With no name, gives the current look. |
@@ -35,7 +35,7 @@ ztk::style scheme
 | Error | When |
 |---|---|
 | `ztk::style load is not allowed` | The embedder gave no style folder. |
-| `file "FILE" is outside the style folder` | `FILE` is empty, starts with `/`, has `..`, or leaves the folder. |
+| `file "FILE" is outside the style folder` | `FILE` is empty, is an absolute path outside the folder, has `..`, or leaves the folder. |
 | `cannot read "FILE": ERROR` | The file does not open. |
 | `bad style id "X"` | `remove` or `diagnostics` of a word that is no style id. |
 | `bad theme "X": must be classic or modern` | An unknown theme. |
