@@ -628,6 +628,53 @@ fn hasFill(h: *Harness, rgb: [3]f32) bool {
     return false;
 }
 
+/// The red quads of the last scene, and the sum of their areas.
+fn redQuads(h: *Harness) struct { n: usize, area: f32 } {
+    var n: usize = 0;
+    var area: f32 = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] > 0) {
+            n += 1;
+            area += q.rect[2] * q.rect[3] * q.fill[3];
+        }
+    }
+    return .{ .n = n, .area = area };
+}
+
+test "canvas: a stipple paints the set bits of its bitmap, and the state picks it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 100 -height 100 -highlightthickness 0 -background #ffffff
+        \\pack .c
+        \\.c create rectangle 10 10 26 26 -fill #ff0000 -outline {} -tags r
+        \\update
+    );
+    const plain = redQuads(&h);
+    try t.expect(plain.area > 0);
+    // gray50 keeps half of the pixels, in a checker: a quad for each run.
+    _ = try h.eval(".c itemconfigure r -stipple gray50; update");
+    const half = redQuads(&h);
+    try t.expect(half.n > plain.n);
+    try t.expectApproxEqAbs(plain.area / 2, half.area, plain.area * 0.03);
+    // gray25 keeps a quarter: a disabled item uses -disabledstipple.
+    _ = try h.eval(".c itemconfigure r -disabledstipple gray25 -state disabled; update");
+    try t.expectApproxEqAbs(plain.area / 4, redQuads(&h).area, plain.area * 0.03);
+    // An ellipse (a path, as a circle is a box) keeps half too, and an
+    // empty stipple keeps all.
+    _ = try h.eval(
+        \\.c delete r
+        \\.c create oval 10 10 70 40 -fill #ff0000 -outline {} -tags o
+        \\update
+    );
+    const oval = redQuads(&h);
+    _ = try h.eval(".c itemconfigure o -stipple gray50; update");
+    try t.expectApproxEqAbs(oval.area / 2, redQuads(&h).area, oval.area * 0.05);
+    _ = try h.eval(".c itemconfigure o -stipple {}; update");
+    try t.expectApproxEqAbs(oval.area, redQuads(&h).area, oval.area * 0.01);
+}
+
 test "canvas: the cache of a shape gives the same quads, and a change paints it again" {
     var h: Harness = undefined;
     try h.init();

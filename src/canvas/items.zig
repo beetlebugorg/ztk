@@ -2,8 +2,8 @@
 //! names and defaults of `wish` 8.6.16, the parse of an option into the
 //! attributes that the paint reads, the bounding box of `bbox` with the
 //! rules of Tk, and the distance from a point to an item for `find
-//! closest` and for the current item. The stipple options and `-offset`
-//! are kept as text and have no effect.
+//! closest` and for the current item. A stipple names a bitmap, and
+//! `-offset` moves its pattern (the paint in canvas.zig).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

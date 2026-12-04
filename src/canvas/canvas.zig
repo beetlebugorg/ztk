@@ -2014,7 +2014,15 @@ fn visibleClip(r: [4]f32, clip: [4]f32) bool {
     return r[0] < clip[0] + clip[2] and r[1] < clip[1] + clip[3] and r[0] + r[2] > clip[0] and r[1] + r[3] > clip[1];
 }
 
-const Colors = struct { fill: ?geom.Color, outline: ?geom.Color, width: f64, dash: items.Dash };
+const Colors = struct {
+    fill: ?geom.Color,
+    outline: ?geom.Color,
+    width: f64,
+    dash: items.Dash,
+    /// The stipples of the fill and of the outline, after the state.
+    fill_mask: ?path.Mask = null,
+    outline_mask: ?path.Mask = null,
+};
 
 fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
     const a = &item.attr;
@@ -2025,16 +2033,46 @@ fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
     if (item.fill_theme and fill != null) fill = fg;
     if (item.outline_theme and outline != null) outline = fg;
     var dash = a.dash;
+    var stipple = a.stipple;
+    var outline_stipple = a.outline_stipple;
     if (st == .disabled) {
         if (a.disabled_fill) |c| fill = c;
         if (a.disabled_outline) |c| outline = c;
         if (a.disabled_dash.n > 0) dash = a.disabled_dash;
+        if (a.disabled_stipple.len > 0) stipple = a.disabled_stipple;
+        if (a.disabled_outline_stipple.len > 0) outline_stipple = a.disabled_outline_stipple;
     } else if (active) {
         if (a.active_fill) |c| fill = c;
         if (a.active_outline) |c| outline = c;
         if (a.active_dash.n > 0) dash = a.active_dash;
+        if (a.active_stipple.len > 0) stipple = a.active_stipple;
+        if (a.active_outline_stipple.len > 0) outline_stipple = a.active_outline_stipple;
     }
-    return .{ .fill = fill, .outline = outline, .width = shownWidth(w, item), .dash = dash };
+    return .{
+        .fill = fill,
+        .outline = outline,
+        .width = shownWidth(w, item),
+        .dash = dash,
+        .fill_mask = stippleMask(w, item, stipple, a.offset),
+        .outline_mask = stippleMask(w, item, outline_stipple, a.outline_offset),
+    };
+}
+
+/// The mask of the stipple `name` of an item, with its origin in canvas
+/// units: the origin of the canvas, moved by the offset, or a side of the
+/// box of the item. The painter moves it to device pixels.
+fn stippleMask(w: *Widget, item: *const ItemT, name: []const u8, off: items.Offset) ?path.Mask {
+    if (name.len == 0) return null;
+    const bm = findBitmap(w.app, name) orelse return null;
+    var ox: f32 = @floatFromInt(off.x);
+    var oy: f32 = @floatFromInt(off.y);
+    if (off.side.len > 0 and !std.mem.eql(u8, off.side, "end")) {
+        const b = item.extent;
+        const s = off.side;
+        ox = @floatCast(if (std.mem.indexOfScalar(u8, s, 'w') != null) b[0] else if (std.mem.indexOfScalar(u8, s, 'e') != null) b[2] else (b[0] + b[2]) / 2);
+        oy = @floatCast(if (s[0] == 'n') b[1] else if (s[0] == 's') b[3] else (b[1] + b[3]) / 2);
+    }
+    return .{ .bits = bm.bits, .w = bm.w, .h = bm.h, .ox = ox, .oy = oy };
 }
 
 /// Splits a polyline into the pieces of a dash pattern.
@@ -2149,8 +2187,16 @@ const Painter = struct {
         try p.b.scene.quads.append(p.gpa, q);
     }
 
-    fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color) !void {
-        try path.fill(p.gpa, &p.b.scene.quads, s, p.xf.clip, colorF(c), 1);
+    fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
+        var m = mask;
+        // The origin of a mask goes from canvas units to device pixels;
+        // a cell of the pattern is one pixel of the canvas.
+        if (m) |*x| {
+            x.ox = p.xf.x(x.ox);
+            x.oy = p.xf.y(x.oy);
+            x.cell = @floatCast(@max(p.xf.s, 1e-3));
+        }
+        try path.fillMasked(p.gpa, &p.b.scene.quads, s, p.xf.clip, colorF(c), 1, m);
     }
 
     fn stroke(p: *Painter, pts: []const path.Pt, col: Colors, cap: items.Cap, join: items.Join, closed: bool) !void {
@@ -2172,7 +2218,7 @@ const Painter = struct {
             try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, 0, &pieces);
             for (pieces.items) |x| try strokeInto(p.gpa, &s, x, wd, cap, join, false);
         } else try strokeInto(p.gpa, &s, pts, wd, cap, join, closed);
-        try p.fillShape(&s, c);
+        try p.fillShape(&s, c, col.outline_mask);
     }
 
     /// The device points of the coordinates. A stroke of an odd width moves by half a pixel, so it covers whole pixels as in Tk.
@@ -2220,6 +2266,14 @@ const Painter = struct {
         h.update(std.mem.asBytes(&col.width));
         h.update(&.{ col.dash.n, @intFromBool(col.dash.chars) });
         h.update(std.mem.sliceAsBytes(col.dash.v[0..col.dash.n]));
+        // The stipples after the state, and their origins.
+        for ([_]?path.Mask{ col.fill_mask, col.outline_mask }) |m| {
+            if (m) |x| {
+                h.update(&.{1});
+                h.update(std.mem.asBytes(&x.bits.ptr));
+                for ([_]f32{ x.ox, x.oy }) |v| h.update(std.mem.asBytes(&v));
+            } else h.update(&.{0});
+        }
         for ([_]f64{ p.xf.ox, p.xf.oy, p.xf.s }) |v| h.update(std.mem.asBytes(&v));
         h.update(std.mem.sliceAsBytes(&p.xf.clip));
         const k = h.final();
@@ -2238,10 +2292,18 @@ const Painter = struct {
                 const k = items.corners(c);
                 const has_out = col.outline != null and col.width > 0;
                 const circle = it.type == .oval and @abs((k[2] - k[0]) - (k[3] - k[1])) < 0.5;
+                const stippled = col.fill_mask != null or col.outline_mask != null;
                 if (it.type == .rectangle or circle) {
-                    if (col.dash.n >= 2 and has_out) {
-                        // A dashed outline: the fill box and the dashes of a stroke.
-                        if (col.fill) |f| try p.add(quad(.{ p.xf.x(k[0]), p.xf.y(k[1]), @floatCast((k[2] - k[0]) * s), @floatCast((k[3] - k[1]) * s) }, p.xf.clip, colorF(f)));
+                    if ((col.dash.n >= 2 and has_out) or stippled) {
+                        // A dashed or stippled outline: the fill and the dashes of a stroke.
+                        const fr: [4]f32 = .{ p.xf.x(k[0]), p.xf.y(k[1]), @floatCast((k[2] - k[0]) * s), @floatCast((k[3] - k[1]) * s) };
+                        if (col.fill) |f| if (col.fill_mask != null) {
+                            var sh: path.Shape = .{};
+                            defer sh.deinit(p.gpa);
+                            if (circle) try sh.ellipse(p.gpa, fr[0] + fr[2] / 2, fr[1] + fr[3] / 2, fr[2] / 2, fr[3] / 2) else try sh.contour(p.gpa, &.{ .{ .x = fr[0], .y = fr[1] }, .{ .x = fr[0] + fr[2], .y = fr[1] }, .{ .x = fr[0] + fr[2], .y = fr[1] + fr[3] }, .{ .x = fr[0], .y = fr[1] + fr[3] } });
+                            try p.fillShape(&sh, f, col.fill_mask);
+                        } else try p.add(quad(fr, p.xf.clip, colorF(f)));
+                        if (!has_out) return;
                         var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
                         defer pts.deinit(p.gpa);
                         if (circle) {
@@ -2282,7 +2344,7 @@ const Painter = struct {
                 const ry: f32 = @floatCast((k[3] - k[1]) / 2 * s);
                 if (col.fill) |f| {
                     try sh.ellipse(p.gpa, cx, cy, rx, ry);
-                    try p.fillShape(&sh, f);
+                    try p.fillShape(&sh, f, col.fill_mask);
                 }
                 if (has_out) {
                     var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
@@ -2303,7 +2365,7 @@ const Painter = struct {
                     var sh: path.Shape = .{};
                     defer sh.deinit(p.gpa);
                     try sh.contour(p.gpa, pts.items);
-                    try p.fillShape(&sh, f);
+                    try p.fillShape(&sh, f, col.fill_mask);
                 };
                 try p.stroke(pts.items, col, .butt, .miter, it.attr.arc_style != .arc);
             },
@@ -2314,7 +2376,7 @@ const Painter = struct {
                 defer tmp.deinit(p.gpa);
                 var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
                 defer pts.deinit(p.gpa);
-                const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash } else col;
+                const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash, .outline_mask = col.fill_mask } else col;
                 // The arrowheads shorten the line.
                 var heads: [2]?items.ArrowPoly = .{ null, null };
                 if (it.type == .line and it.attr.arrow != .none) {
@@ -2345,7 +2407,7 @@ const Painter = struct {
                         var sh: path.Shape = .{};
                         defer sh.deinit(p.gpa);
                         try sh.contour(p.gpa, pts.items);
-                        try p.fillShape(&sh, f);
+                        try p.fillShape(&sh, f, col.fill_mask);
                     }
                     if (col.outline != null and col.width > 0) {
                         var opts: std.ArrayListUnmanaged(path.Pt) = .empty;
@@ -2362,7 +2424,7 @@ const Painter = struct {
                     var hp: [5]path.Pt = undefined;
                     for (0..5) |i| hp[i] = .{ .x = p.xf.x(h.poly[i].x), .y = p.xf.y(h.poly[i].y) };
                     try sh.contour(p.gpa, &hp);
-                    try p.fillShape(&sh, f);
+                    try p.fillShape(&sh, f, lcol.outline_mask);
                 };
             },
             .text => try p.text(it, col),
