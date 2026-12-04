@@ -315,6 +315,11 @@ pub const Face = struct {
     axes: vary.Axes = .{},
     /// The point deltas of a variable face, or null.
     gvar: ?vary.Gvar = null,
+    /// The deltas of the advances, of the metrics, and of the device
+    /// tables of `GPOS` (the store of `GDEF`) of a variable face.
+    hvar: ?vary.Hvar = null,
+    mvar: ?vary.Mvar = null,
+    gdef_store: ?vary.Store = null,
 
     /// The table `tag` of the font whose table directory is at `dir`.
     fn table(data: []const u8, dir: usize, tag: *const [4]u8) Err!?[]const u8 {
@@ -433,8 +438,47 @@ pub const Face = struct {
         if (fvar) |fv| {
             f.axes = try vary.Axes.parse(fv, try table(data, dir, "avar"));
             if (try table(data, dir, "gvar")) |g| f.gvar = try vary.Gvar.parse(g, f.axes.count);
+            if (try table(data, dir, "HVAR")) |h| f.hvar = try vary.Hvar.parse(h);
+            if (try table(data, dir, "MVAR")) |m| f.mvar = try vary.Mvar.parse(m);
+            // GDEF 1.3 has the store of the device tables at byte 14.
+            if (try table(data, dir, "GDEF")) |g| if ((be16(g, 0) catch 0) == 1 and (be16(g, 2) catch 0) >= 3) {
+                const at = try be32(g, 14);
+                if (at != 0) f.gdef_store = vary.Store.parse(g, at) catch null;
+            };
         }
         return f;
+    }
+
+    /// The advance of a glyph at the normalized coordinates `coords`, in
+    /// font units: the advance of `hmtx` and the delta of `HVAR`.
+    pub fn advanceAt(f: *const Face, glyph: u16, coords: []const i16) f32 {
+        const base: f32 = @floatFromInt(f.advance(glyph));
+        const h = f.hvar orelse return base;
+        return base + h.advance(glyph, coords);
+    }
+
+    /// The delta of a metric of `MVAR` (such as `xhgt`, `unds`, or
+    /// `hasc`) at `coords`, in font units.
+    pub fn metricDelta(f: *const Face, tag: *const [4]u8, coords: []const i16) f32 {
+        const m = f.mvar orelse return 0;
+        return m.delta(tag, coords);
+    }
+
+    /// The kerning between two glyphs at `coords`, in font units, with
+    /// the deltas of the device tables of the value records.
+    pub fn kerningAt(f: *const Face, left: u16, right: u16, coords: []const i16) f32 {
+        const store: ?*const vary.Store = if (f.gdef_store) |*s| s else null;
+        var total: f32 = 0;
+        var done_lookup: ?u16 = null;
+        for (f.kern[0..f.kern_count]) |ks| {
+            if (done_lookup != null and done_lookup.? == ks.lookup) continue;
+            const r = pairAdjustAt(f.gpos, ks.off, left, right, store, coords) catch continue;
+            if (r) |v| {
+                total += v;
+                done_lookup = ks.lookup;
+            }
+        }
+        return total;
     }
 
     fn chooseCmap(f: *Face, cmap: []const u8) Err!void {
@@ -956,8 +1000,9 @@ pub const Face = struct {
         return be16s(g, off + @as(usize, idx) * 2);
     }
 
-    /// The result of one pair subtable: null when it does not match the pair.
-    fn pairAdjust(g: []const u8, sub: usize, left: u16, right: u16) Err!?i16 {
+    /// The value record of the first glyph of a pair in one pair
+    /// subtable, and its format: null when the subtable does not match.
+    fn pairRecord(g: []const u8, sub: usize, left: u16, right: u16) Err!?[2]usize {
         const format = try be16(g, sub);
         const cov = sub + try be16(g, sub + 2);
         const idx = (try coverageIndex(g, cov, left)) orelse return null;
@@ -977,7 +1022,7 @@ pub const Face = struct {
                 const mid = lo + (hi - lo) / 2;
                 const rec = set + 2 + mid * rec_size;
                 const second = try be16(g, rec);
-                if (second == right) return try xAdvance(g, rec + 2, fmt1);
+                if (second == right) return .{ rec + 2, fmt1 };
                 if (second < right) lo = mid + 1 else hi = mid;
             }
             return null;
@@ -991,9 +1036,32 @@ pub const Face = struct {
             const c2 = try classOf(g, cd2, right);
             if (c1 >= n1 or c2 >= n2) return error.BadFont;
             const rec = sub + 16 + (@as(usize, c1) * n2 + c2) * (s1 + s2);
-            return try xAdvance(g, rec, fmt1);
+            return .{ rec, fmt1 };
         }
         return error.BadFont;
+    }
+
+    /// The result of one pair subtable: null when it does not match the pair.
+    fn pairAdjust(g: []const u8, sub: usize, left: u16, right: u16) Err!?i16 {
+        const r = (try pairRecord(g, sub, left, right)) orelse return null;
+        return try xAdvance(g, r[0], @intCast(r[1]));
+    }
+
+    /// As `pairAdjust`, with the delta of the device table of the x
+    /// advance (`XAdvDevice`) when it is a variation index of `store`.
+    fn pairAdjustAt(g: []const u8, sub: usize, left: u16, right: u16, store: ?*const vary.Store, coords: []const i16) Err!?f32 {
+        const r = (try pairRecord(g, sub, left, right)) orelse return null;
+        const fmt: u16 = @intCast(r[1]);
+        var v: f32 = @floatFromInt(try xAdvance(g, r[0], fmt));
+        if (fmt & 0x40 != 0) if (store) |st| {
+            // The offset of the device table is from the start of the subtable.
+            const dev = try be16(g, r[0] + @as(usize, @popCount(fmt & 0x3f)) * 2);
+            if (dev != 0) {
+                const at = sub + dev;
+                if (try be16(g, at + 4) == 0x8000) v += st.delta(try be16(g, at), try be16(g, at + 2), coords);
+            }
+        };
+        return v;
     }
 
     /// The kerning between two glyphs, from the GPOS table. In each lookup
