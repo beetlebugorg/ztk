@@ -1810,6 +1810,7 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W}
         \\bind Treeview <Key-space> {if {[%W focus] ne ""} {%W selection toggle [list [%W focus]]}}
         \\bind Treeview <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
+        \\bind Treeview <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
         \\bind Treeview <Shift-MouseWheel> {%W xview scroll [expr {-%D / 4.0}] units}
         \\bind Treeview <Button-4> {%W yview scroll -5 units}
         \\bind Treeview <Button-5> {%W yview scroll 5 units}

@@ -1715,10 +1715,7 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
             const t = try it.str(argv[3]);
             const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected integer but got \"{s}\"", .{t});
             const what = try it.str(argv[4]);
-            const units = what.len > 0 and std.mem.startsWith(u8, "units", what);
-            const pages = what.len > 0 and std.mem.startsWith(u8, "pages", what);
-            if (!units and !pages) return it.fail("bad argument \"{s}\": must be units or pages", .{what});
-            o.* += n * (if (units) st.unit else st.page);
+            o.* += n * try scroll.scrollUnit(it, what, st);
         } else if (std.mem.eql(u8, op, "moveto") and argv.len == 4) {
             _ = try dbl(it, argv[3]);
             o.* = -@as(f64, @floatFromInt(inset(w))) * 0;
@@ -3001,6 +2998,7 @@ pub fn register(app: *App) !void {
     _ = try it.eval(
         \\bind Canvas <MouseWheel> {%W yview scroll [expr {-%D / 60.0}] units}
         \\bind Canvas <Shift-MouseWheel> {%W xview scroll [expr {-%D / 60.0}] units}
+        \\bind Canvas <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
     );
 }
 

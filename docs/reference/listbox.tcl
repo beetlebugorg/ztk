@@ -763,7 +763,7 @@ command listbox {
         synopsis {PATHNAME xview scroll N WHAT}
         summary {Reads or changes the horizontal view of items wider than the listbox.}
         description {
-            With no argument, gives two fractions: the first and the last visible part of the width of the longest item, from 0 to 1. With a number, shows the text from that count of characters. `moveto` shows the items from FRACTION of the width. `scroll` moves the view by N `units` (characters) or N `pages` (widths of the listbox).
+            With no argument, gives two fractions: the first and the last visible part of the width of the longest item, from 0 to 1. With a number, shows the text from that count of characters. `moveto` shows the items from FRACTION of the width. `scroll` moves the view by N `units` (characters), N `pages` (widths of the listbox), or N `pixels`.
         }
         returns {Two fractions with no argument, else an empty string.}
         see {{listbox yview}}
@@ -784,7 +784,7 @@ command listbox {
         synopsis {PATHNAME yview scroll N WHAT}
         summary {Reads or changes the vertical view of the items.}
         description {
-            With no argument, gives two fractions: the first and the last visible part of the list, from 0 to 1. With INDEX, shows that item at the top. `moveto` shows the list from FRACTION. `scroll` moves the view by N `units` (items) or N `pages` (heights of the listbox). A scrollbar calls these forms with its `-command`.
+            With no argument, gives two fractions: the first and the last visible part of the list, from 0 to 1. With INDEX, shows that item at the top. `moveto` shows the list from FRACTION. `scroll` moves the view by N `units` (items), N `pages` (heights of the listbox), or N `pixels`, as a trackpad does. A scrollbar calls these forms with its `-command`.
         }
         returns {Two fractions with no argument, else an empty string.}
         see {{listbox see} {listbox xview}}

@@ -17,7 +17,7 @@ command bind {
 
         A SEQUENCE is one or more events. Each event is `<MODIFIER-MODIFIER-TYPE-DETAIL>`, with any count of modifiers and an optional detail. A single character such as `a` is the key with that character. `<<NAME>>` is a virtual event of `event`.
 
-        - **Types**: `ButtonPress` (or `Button`), `ButtonRelease`, `Motion`, `Enter`, `Leave`, `KeyPress` (or `Key`), `KeyRelease`, `FocusIn`, `FocusOut`, `Configure`, `Destroy`, `Map`, `Unmap`, `MouseWheel`, `Activate`, `Deactivate`, and `Expose`. `Visibility`, `Create`, `Reparent`, `Gravity`, `Circulate`, `Property`, `Colormap`, and `TouchpadScroll` are valid types too, and this page does not check when they occur. A detail with no type is a button number, such as `<1>`, or a key name, such as `<a>`.
+        - **Types**: `ButtonPress` (or `Button`), `ButtonRelease`, `Motion`, `Enter`, `Leave`, `KeyPress` (or `Key`), `KeyRelease`, `FocusIn`, `FocusOut`, `Configure`, `Destroy`, `Map`, `Unmap`, `MouseWheel`, `TouchpadScroll`, `Activate`, `Deactivate`, and `Expose`. A scroll of a trackpad in pixels (a precision touchpad of Windows) is `TouchpadScroll`, as in Tk 9; when no tag of the widget binds `TouchpadScroll`, it is `MouseWheel` with 120 for each 100 pixels, so a script for Tk 8.6 scrolls as before. `Visibility`, `Create`, `Reparent`, `Gravity`, `Circulate`, `Property`, and `Colormap` are valid types too, and this page does not check when they occur. A detail with no type is a button number, such as `<1>`, or a key name, such as `<a>`.
         - **Modifiers**: `Control`, `Shift`, `Lock`, `Alt`, `Meta`, `Command`, `Option`, `Mod1` to `Mod5` (`M1` to `M5`), `Button1` to `Button5` (`B1` to `B5`), `Double`, `Triple`, `Quadruple`, and `Any`. `Double` matches the second of two quick presses of the same button or key.
         - **Details**: a button number from 1 to 5 for a button event, and a key name such as `a`, `Return`, or `F9` for a key event.
 
@@ -25,7 +25,7 @@ command bind {
 
         - **`%W`**: the widget of the event.
         - **`%x`**, **`%y`**: the position of the pointer in the widget. **`%X`**, **`%Y`**: the position on the screen.
-        - **`%b`**: the button number. **`%D`**: the distance of a `MouseWheel` event.
+        - **`%b`**: the button number. **`%D`**: the distance of a `MouseWheel` event, and for `TouchpadScroll` the pixels across and down in one number, each positive toward the start of the view: `tk::PreciseScrollDeltas %D` gives them as a list.
         - **`%K`**: the key name. **`%A`**: the text of the key. **`%N`**: the number of the key name. **`%k`**: the key code.
         - **`%s`**: the state of the modifiers. **`%t`**: the time in milliseconds. **`%T`**: the number of the event type.
         - **`%w`**, **`%h`**: the width and the height of a `Configure` event.

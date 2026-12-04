@@ -850,7 +850,7 @@ command entry {
         synopsis {PATHNAME xview scroll N WHAT}
         summary {Reads or changes the horizontal view of a text longer than the entry.}
         description {
-            With no argument, gives two fractions: the first and the last visible part of the text, from 0 to 1. With INDEX, shows that character at the left side. `moveto` shows the text from FRACTION. `scroll` moves the view by N `units` (characters) or N `pages` (widths of the entry). A scrollbar calls these forms with its `-command`.
+            With no argument, gives two fractions: the first and the last visible part of the text, from 0 to 1. With INDEX, shows that character at the left side. `moveto` shows the text from FRACTION. `scroll` moves the view by N `units` (characters), N `pages` (widths of the entry), or N `pixels`. A scrollbar calls these forms with its `-command`.
         }
         returns {Two fractions with no argument, else an empty string.}
         see {scrollbar {entry scan}}

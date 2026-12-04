@@ -209,7 +209,18 @@ pub const WidgetEvent = struct {
     /// The wheel delta of `%D`: 120 for one step up, and a fraction of it
     /// for a touchpad or a wheel with fine steps.
     delta: f32 = 0,
+    /// The `%D` of `<TouchpadScroll>`, as Tk 9 packs it: the pixels across
+    /// in the high 16 bits and the pixels down in the low 16 bits, each
+    /// positive toward the start of the view (`tk::PreciseScrollDeltas`).
+    touch: i32 = 0,
 };
+
+/// The `%D` of `<TouchpadScroll>` for deltas in pixels.
+pub fn packTouch(dx: i32, dy: i32) i32 {
+    const x = std.math.clamp(dx, -0x8000, 0x7fff);
+    const y = std.math.clamp(dy, -0x8000, 0x7fff);
+    return @bitCast((@as(u32, @bitCast(x)) << 16) | (@as(u32, @bitCast(y)) & 0xffff));
+}
 
 // ---- Parsing ----
 
@@ -733,7 +744,7 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
         const f = script[i];
         const is_key = isKeyType(ev.type);
         const is_button = isButtonType(ev.type);
-        const wheel = ev.type == .mouse_wheel;
+        const wheel = ev.type == .mouse_wheel or ev.type == .touchpad_scroll;
         const has_xy = is_button or is_key or wheel or ev.type == .motion or ev.type == .enter or ev.type == .leave or ev.type == .configure or ev.type == .virtual;
         const has_state = is_button or is_key or wheel or ev.type == .motion or ev.type == .enter or ev.type == .leave;
         switch (f) {
@@ -761,7 +772,9 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
             // The focus field of an Enter or Leave event.
             'f' => if (ev.type == .enter or ev.type == .leave) try out.append(gpa, '0') else try out.appendSlice(gpa, "??"),
             'N' => if (is_key) try out.print(gpa, "{d}", .{ev.keysym}) else try out.appendSlice(gpa, "??"),
-            'D' => if (wheel) {
+            'D' => if (ev.type == .touchpad_scroll) {
+                try out.print(gpa, "{d}", .{ev.touch});
+            } else if (wheel) {
                 if (ev.delta == @trunc(ev.delta)) try out.print(gpa, "{d}", .{@as(i64, @intFromFloat(ev.delta))}) else try out.print(gpa, "{d}", .{ev.delta});
             } else if (ev.type == .virtual) try appendQuoted(gpa, &out, ev.data) else try out.appendSlice(gpa, "??"),
             'd' => if (ev.type == .virtual) try appendQuoted(gpa, &out, ev.data) else try out.appendSlice(gpa, "??"),
@@ -838,6 +851,15 @@ pub fn tagsOf(w: *const Widget, buf: *[4][]const u8) []const []const u8 {
     buf[n] = "all";
     n += 1;
     return buf[0..n];
+}
+
+/// True when a tag of the widget of `ev` has a binding that matches it.
+pub fn bound(app: *App, ev: *const WidgetEvent) bool {
+    var buf: [4][]const u8 = undefined;
+    for (tagsOf(ev.widget, &buf)) |tag| {
+        if (app.bindings.matchEntry(tag, ev) != null) return true;
+    }
+    return false;
 }
 
 /// Runs the bindings of an event for each tag of the widget.

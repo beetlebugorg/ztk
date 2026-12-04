@@ -223,6 +223,9 @@ pub const App = struct {
     part_end: bool = false,
     /// The drag of a scrollbar thumb, for the view that it scrolls.
     scroll_link: ?@import("scroll.zig").Link = null,
+    /// The fractions of a pixel of the trackpad scrolls that no
+    /// `<TouchpadScroll>` gave yet, across and down (#830).
+    touch_rest: [2]f32 = .{ 0, 0 },
     /// The contents of the clipboard (`clipboard append`).
     clipboard: @import("clipboard.zig").Store = .{},
     /// True for an app from a URL (wasmapp.zig): the clipboard of the

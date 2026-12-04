@@ -108,6 +108,14 @@ proc ::tk::PlaceWindow {w {place ""} {anchor ""}} {
 }
 
 # Moves the focus to a widget, and selects all the text of an entry.
+# The deltas of the %D of <TouchpadScroll>, as Tk 9 packs them.
+proc ::tk::PreciseScrollDeltas {dxdy} {
+    set deltaX [expr {$dxdy >> 16}]
+    set low [expr {$dxdy & 0xffff}]
+    set deltaY [expr {$low < 0x8000 ? $low : $low - 0x10000}]
+    return [list $deltaX $deltaY]
+}
+
 proc ::tk::TabToWindow {w} {
     focus $w
     if {[winfo class $w] in {Entry TEntry Spinbox TSpinbox TCombobox}} {

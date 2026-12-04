@@ -89,7 +89,9 @@ pub const Event = union(enum) {
     motion: struct { window: *Window, x: f32, y: f32, mods: Mods, time_ms: u32 },
     button: struct { window: *Window, button: u8, pressed: bool, x: f32, y: f32, mods: Mods, time_ms: u32 },
     leave: struct { window: *Window },
-    scroll: struct { window: *Window, dx: f32, dy: f32, x: f32, y: f32, mods: Mods, time_ms: u32 },
+    /// Steps of a wheel, with down and right positive. With `pixels`,
+    /// logical pixels of a trackpad (#830).
+    scroll: struct { window: *Window, dx: f32, dy: f32, x: f32, y: f32, mods: Mods, time_ms: u32, pixels: bool = false },
     key: struct {
         window: *Window,
         keysym: u32,

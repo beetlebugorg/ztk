@@ -1,6 +1,6 @@
 //! The scroll protocol of Tk, shared by each widget that scrolls: the
 //! subcommands `xview` and `yview` (`moveto fraction`, `scroll number
-//! units|pages`), the fractions for `-xscrollcommand` and
+//! units|pages|pixels`), the fractions for `-xscrollcommand` and
 //! `-yscrollcommand`, the smooth scroll, and the momentum.
 //!
 //! A `View` keeps the offset of one axis in logical pixels. `pos` is the
@@ -141,6 +141,17 @@ pub const View = struct {
     }
 
     /// Scrolls by `d` pixels. A fine step adds momentum.
+    /// Moves the view by `d` pixels at once, with no glide: the pixels
+    /// of a trackpad, whose system gives the momentum in its steps (#830).
+    pub fn scrollPixels(v: *View, w: *Widget, d: f64) void {
+        _ = v.shown(w);
+        const base = if (v.moving) v.pos - v.glide else v.pos;
+        v.glide = 0;
+        v.last_us = -1;
+        v.speed = 0;
+        v.jump(v.clampPos(base + d));
+    }
+
     pub fn scrollBy(v: *View, w: *Widget, d: f64, fine: bool) void {
         const now = w.app.platform.nowUs();
         _ = v.shown(w);
@@ -212,16 +223,22 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
         const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected integer but got \"{s}\"", .{t});
         if (!std.math.isFinite(n)) return it.fail("expected integer but got \"{s}\"", .{t});
         const what = try it.str(argv[4]);
-        const units = what.len > 0 and std.mem.startsWith(u8, "units", what);
-        const pages = what.len > 0 and std.mem.startsWith(u8, "pages", what);
-        if (!units and !pages) return it.fail("bad argument \"{s}\": must be units or pages", .{what});
-        const d = if (units) n * steps.unit else n * steps.page;
-        v.scrollBy(w, d, n != @trunc(n));
+        const d = (try scrollUnit(it, what, steps)) * n;
+        if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) v.scrollPixels(w, d) else v.scrollBy(w, d, n != @trunc(n));
         changed(w);
         return Value.empty;
     }
     if (index_form and argv.len == 3) return null;
     return it.fail("unknown option \"{s}\": must be moveto or scroll", .{op});
+}
+
+/// The pixels of one unit of `xview scroll` and `yview scroll`: units,
+/// pages, or pixels (#830), each by a prefix as in Tk.
+pub fn scrollUnit(it: *ztcl.Interp, what: []const u8, steps: Steps) ztcl.Error!f64 {
+    if (what.len > 0 and std.mem.startsWith(u8, "units", what)) return steps.unit;
+    if (what.len > 0 and std.mem.startsWith(u8, "pages", what)) return steps.page;
+    if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) return 1;
+    return it.fail("bad argument \"{s}\": must be units or pages", .{what});
 }
 
 fn changed(w: *Widget) void {

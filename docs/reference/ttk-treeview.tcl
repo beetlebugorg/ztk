@@ -694,7 +694,7 @@ command ttk::treeview {
     subcommand xview {
         synopsis {PATHNAME xview}
         synopsis {PATHNAME xview moveto FRACTION}
-        synopsis {PATHNAME xview scroll COUNT units|pages}
+        synopsis {PATHNAME xview scroll COUNT units|pages|pixels}
         summary {Gives or moves the horizontal view of the columns.}
         description {With no argument, gives two fractions: the start and the end of the visible part of the width of the columns. `moveto` and `scroll` move the view, as for the other widgets that scroll.}
         returns {Two fractions, or an empty string.}
@@ -710,7 +710,7 @@ command ttk::treeview {
     subcommand yview {
         synopsis {PATHNAME yview}
         synopsis {PATHNAME yview moveto FRACTION}
-        synopsis {PATHNAME yview scroll COUNT units|pages}
+        synopsis {PATHNAME yview scroll COUNT units|pages|pixels}
         summary {Gives or moves the vertical view of the rows.}
         description {With no argument, gives two fractions: the start and the end of the visible part of the rows. `moveto` puts that fraction of the rows at the top. `scroll` moves by COUNT rows or COUNT pages.}
         returns {Two fractions, or an empty string.}
