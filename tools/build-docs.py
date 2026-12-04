@@ -118,11 +118,14 @@ COMMAND_PAGES = {
 
 # Source file, page folder, sidebar group, sidebar title. Plans, task
 # lists, and reports are in docs/dev/ and are not part of the site.
-# The apps of the site that run from a bundle (`<!-- app: NAME; size:
-# WxH -->`): the folder, the files of `ztk bundle` with the main script
-# first, the style sheet for ::app_css, the text of the still picture,
-# and the pictures of the folder that become NAME-live-light.png and
-# NAME-live-dark.png of assets/shots.
+# The apps of the site that run from a bundle: the folder, the files of
+# `ztk bundle` with the main script first, the style sheet for ::app_css,
+# the text of the still picture, and the pictures of the folder that
+# become NAME-live-light.png and NAME-live-dark.png of assets/shots. Each
+# app has a page of its own that it fills (app_page, assets/app.js,
+# #965): its folder, title, and meta description, the page it links
+# back to, and the text of the link to it under the still picture
+# (`<!-- app: NAME; size: WxH -->`, app_figure).
 APPS = {
     "observe": {
         "dir": "examples/observe-mock",
@@ -130,6 +133,11 @@ APPS = {
         "css": "app.css",
         "alt": "The observe panel of a made-up program: a toolbar, tiles of the event loop, memory, and the network, the list of views, a table of the interpreters and threads with sparklines, and a timeline at the bottom.",
         "still": "shots/observe-overview-live-{scheme}.png",
+        "page": "observe/app/",
+        "title": "The observe panel, live (made-up data)",
+        "description": "The model of the observe panel of ztk as one WebAssembly file, with made-up data, in the whole window.",
+        "back": ("observe/live/", "The observe panel, live"),
+        "link": "Open the live panel",
     },
 }
 
@@ -517,7 +525,8 @@ class Build:
                 return self.live_figure(t.meta, t.content, env["root"])
             return command_block(tokens, idx) or plain(tokens, idx, options, env)
         self.md.renderer.rules["fence"] = fence
-        self.anchors = {}
+        # The pages of the apps of APPS (app_page) have no anchors.
+        self.anchors = {app["page"]: set() for app in APPS.values()}
         self.tab_groups = 0
         self.links = []
         # The links to a URL of the site: (source, path, anchor).
@@ -746,26 +755,49 @@ class Build:
 
     @staticmethod
     def app_figure(src, m, root):
-        """`<!-- app: NAME; size: WxH -->` makes a showcase of an app of
-        APPS: the bundle apps/NAME/NAME.wasm of the site build, at a
-        logical size of W by H, over the still picture NAME-live of
-        assets/shots until its first frame (assets/showcase.js, #923)."""
+        """`<!-- app: NAME; size: WxH -->` makes the still picture NAME-live
+        of assets/shots, at W by H, a link to the page of the app of APPS
+        that fills the window (app_page, #965), with a link under it."""
         name, w, h = m.group(1), m.group(2), m.group(3)
         if name not in APPS:
             raise SystemExit(f"{src}: no app {name} in APPS of tools/build-docs.py")
-        alt = html.escape(APPS[name]["alt"])
-        return (f'<figure class="showcase sc-app" data-app="{name}" data-size="{w}x{h}" style="--ar: {w} / {h}; --nar: {w} / {h}">'
-                    f'<div class="sc-stage"><picture class="sc-still">'
-                    f'<source srcset="{root}assets/shots/{name}-live-dark.png" media="(prefers-color-scheme: dark)">'
-                    f'<img src="{root}assets/shots/{name}-live-light.png" width="{w}" height="{h}" alt="{alt}"></picture>'
-                    f'<p class="sc-poster" role="status">The live app starts when it comes into view. It needs JavaScript and WebAssembly.</p></div></figure>'
-                    # The width of fit() in assets/showcase.js, before the
-                    # first paint: a later change of the width moves the text
-                    # under the figure, a layout shift.
-                    '<script>(f => { const cw = document.documentElement.clientWidth; if (cw < 640) return; '
-                    'const col = f.getBoundingClientRect(); const w = Math.max(col.width, Math.min(1600, cw - 48)); '
-                    'f.style.width = w + "px"; f.style.marginLeft = ((cw - w) / 2 - col.left) + "px"; })'
-                    '(document.currentScript.previousElementSibling)</script>\n')
+        app = APPS[name]
+        alt = html.escape(app["alt"])
+        href = root + app["page"]
+        return (f'<figure class="app-link"><a href="{href}"><picture>'
+                f'<source srcset="{root}assets/shots/{name}-live-dark.png" media="(prefers-color-scheme: dark)">'
+                f'<img src="{root}assets/shots/{name}-live-light.png" width="{w}" height="{h}" alt="{alt}"></picture></a>'
+                f'<figcaption><a href="{href}">{html.escape(app["link"])}</a></figcaption></figure>\n')
+
+    @staticmethod
+    def app_page(name):
+        """The page of an app of APPS that fills the window (#965): a bar
+        with a link back and the title, and the stage of assets/app.js,
+        which shows the still picture until the first frame and keeps it
+        in a window narrower than 760 CSS pixels. Gives the folder of the
+        page and its HTML."""
+        app = APPS[name]
+        page = app["page"]
+        root = rel(page, "")
+        title = html.escape(app["title"])
+        back, back_title = app["back"]
+        alt = html.escape(app["alt"])
+        return page, ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+                      '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+                      f'<title>{title} · ztk</title>\n'
+                      f'<meta name="description" content="{html.escape(app["description"], quote=True)}">\n'
+                      f'<link rel="canonical" href="{html.escape(SITE + page, quote=True)}">\n'
+                      f'<link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">\n'
+                      f'<link rel="stylesheet" href="{root}assets/site.css">\n'
+                      f'<script type="module" src="{root}assets/app.js"></script>\n'
+                      '</head>\n<body class="app-body">\n'
+                      f'<main class="app-page" data-app="{name}">\n'
+                      f'<div class="ap-bar"><a href="{root}{back}">&larr; {html.escape(back_title)}</a><h1>{title}</h1></div>\n'
+                      '<div class="ap-stage">'
+                      f'<picture class="ap-still"><source srcset="{root}assets/shots/{name}-live-dark.png" media="(prefers-color-scheme: dark)">'
+                      f'<img src="{root}assets/shots/{name}-live-light.png" alt="{alt}"></picture>'
+                      '<p class="ap-note" role="status">The live app starts. It needs JavaScript and WebAssembly.</p></div>\n'
+                      '</main>\n</body>\n</html>\n')
 
     @staticmethod
     def more(src, body):
@@ -1696,8 +1728,12 @@ class Build:
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "index.html").write_text(self.document(page, title, body, ref_meta.get(page)), encoding="utf-8")
         (out / "index.html").write_text(landing, encoding="utf-8")
+        for name in APPS:
+            page, text = self.app_page(name)
+            (out / page).mkdir(parents=True, exist_ok=True)
+            (out / page / "index.html").write_text(text, encoding="utf-8")
         (out / "assets").mkdir()
-        for name in ("site.css", "reference.css", "favicon.svg", "theme.js", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js"):
+        for name in ("site.css", "reference.css", "favicon.svg", "theme.js", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js", "app.js"):
             shutil.copy(SITE_DIR / name, out / "assets" / name)
         # The pictures of tools/pictures.py and the stored pictures.
         shutil.copytree(SHOTS, out / "assets" / "shots")
@@ -1732,7 +1768,7 @@ class Build:
                 encoding="utf-8")
         self.agents(out, self.ref_tops)
         (out / ".nojekyll").write_text("", encoding="utf-8")
-        self.sitemap(out, [""] + [p for p, _, _ in rendered])
+        self.sitemap(out, [""] + [p for p, _, _ in rendered] + [a["page"] for a in APPS.values()])
         self.theme(out)
         checked = self.check_pages(out)
         self.check_site_links(out)
