@@ -214,7 +214,7 @@ const Data = struct {
     sel_anchor: usize = 0,
     /// The view of each axis when a scroll region is set.
     vx: scroll.View = .{ .fit_inside = true },
-    vy: scroll.View = .{ .fit_inside = true },
+    vy: scroll.View = .{ .fit_inside = true, .elastic = true },
     /// The origin with no scroll region: the canvas point at the top-left corner of the window.
     free_x: f64 = 0,
     free_y: f64 = 0,

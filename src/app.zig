@@ -243,6 +243,9 @@ pub const App = struct {
     /// The fractions of a pixel of the trackpad scrolls that no
     /// `<TouchpadScroll>` gave yet, across and down (#830).
     touch_rest: [2]f32 = .{ 0, 0 },
+    /// True while the bindings of a `<TouchpadScroll>` of the system run:
+    /// a view with an elastic edge stretches under its pixels (#1074).
+    in_touchpad: bool = false,
     /// The contents of the clipboard (`clipboard append`).
     clipboard: @import("clipboard.zig").Store = .{},
     /// True for an app from a URL (wasmapp.zig): the clipboard of the

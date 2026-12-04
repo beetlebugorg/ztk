@@ -159,7 +159,7 @@ const Data = struct {
     anchor: ?*Item = null,
     hover: ?*Item = null,
     vx: scroll.View = .{},
-    vy: scroll.View = .{},
+    vy: scroll.View = .{ .elastic = true },
     /// The column of a resize drag, and the heading of a press.
     drag_col: ?usize = null,
     pressed_heading: ?usize = null,

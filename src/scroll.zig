@@ -14,6 +14,14 @@
 //! steps (`Platform.systemMomentum`: a browser, AppKit), a fine step
 //! moves the view at once, and the view adds no glide.
 //!
+//! A view with `elastic` (a list, a text, a tree, a canvas) stretches past
+//! an end under the pixel steps of a trackpad whose system gives the
+//! momentum (`<TouchpadScroll>`, or a fine step of a wheel), as the elastic edge of AppKit does: `stretch` sums the pixels
+//! past the end, and the view shows `band(stretch)`, which grows slower
+//! than the stretch and never reaches the length of the window. When no
+//! step comes for `settle_us`, the band springs back to the end in
+//! `spring_us`. Reduce motion turns the band off.
+//!
 //! A drag of a scrollbar thumb sets `App.scroll_link`. The view that the
 //! thumb scrolls jumps with no ease during the drag, and its paint adds
 //! its quads to the frame as a drag (`scene.FrameDrag`) with a negative
@@ -38,6 +46,12 @@ pub const step_us: i64 = 160_000;
 pub const glide_us: i64 = 450_000;
 /// The glide is the speed times this time, in seconds.
 const glide_s: f64 = 0.18;
+/// The elastic edge: the band is (1 - 1 / (s * band_k / d + 1)) * d for a
+/// stretch s in a window of length d. The band springs back when no step
+/// came for `settle_us`, in `spring_us`.
+const band_k: f64 = 0.55;
+pub const settle_us: i64 = 80_000;
+pub const spring_us: i64 = 300_000;
 
 /// A drag of a scrollbar thumb. `base` is the pointer position on the
 /// axis in logical pixels of the window when the UI thread last moved the
@@ -68,6 +82,13 @@ pub const View = struct {
     visible: f64 = 0,
     /// The fractions that the scroll command got last.
     reported: [2]f64 = .{ -1, -1 },
+
+    /// The view stretches past an end (the elastic edge of AppKit).
+    elastic: bool = false,
+    /// The pixels past the end, and the time of the last step that
+    /// changed them.
+    stretch: f64 = 0,
+    stretch_us: i64 = 0,
 
     /// True for the view of a canvas: content shorter than the window
     /// can move inside the window, as in wish, so `pos` can be negative.
@@ -102,8 +123,32 @@ pub const View = struct {
         }
     }
 
-    /// The offset that the paint shows now.
+    /// The offset that the paint shows now: the eased offset, and the
+    /// band of the elastic edge.
     pub fn shown(v: *View, w: *Widget) f64 {
+        const p = v.eased(w);
+        if (v.stretch == 0) return p;
+        const app = w.app;
+        const since = app.platform.nowUs() - v.stretch_us - settle_us;
+        app.anim_more = true;
+        if (since <= 0) return p + v.band();
+        if (since >= spring_us) {
+            v.stretch = 0;
+            return p;
+        }
+        const k = easing.Timing.ease_out.eval(@as(f32, @floatFromInt(since)) / @as(f32, @floatFromInt(spring_us)));
+        return p + v.band() * (1 - k);
+    }
+
+    /// The pixels that the view shows past the end for its stretch.
+    pub fn band(v: *const View) f64 {
+        const d = @max(v.visible, 1);
+        const s = @abs(v.stretch);
+        const b = (1 - 1 / (s * band_k / d + 1)) * d;
+        return if (v.stretch < 0) -b else b;
+    }
+
+    fn eased(v: *View, w: *Widget) f64 {
         if (!v.moving) return v.pos;
         const app = w.app;
         const since = app.platform.nowUs() - v.start_us;
@@ -124,6 +169,7 @@ pub const View = struct {
         v.pos = v.clampPos(p);
         v.moving = false;
         v.glide = 0;
+        v.stretch = 0;
     }
 
     /// Moves the view to `p` with an ease from the shown offset, in `len_us`.
@@ -134,6 +180,7 @@ pub const View = struct {
         if (to == v.pos and v.moving) return;
         if (to == from) return v.jump(to);
         v.from = from;
+        v.stretch = 0;
         v.start_us = w.app.platform.nowUs();
         v.len_us = len_us;
         v.moving = true;
@@ -149,6 +196,9 @@ pub const View = struct {
         v.glide = 0;
         v.last_us = -1;
         v.speed = 0;
+        const app = w.app;
+        if (v.elastic and app.in_touchpad and app.platform.systemMomentum() and !anim.reduced(app))
+            return stretchBy(v, base, d, app.platform.nowUs());
         v.jump(v.clampPos(base + d));
     }
 
@@ -169,7 +219,8 @@ pub const View = struct {
         if (w.app.platform.systemMomentum()) {
             v.last_us = -1;
             v.speed = 0;
-            return v.jump(base + d);
+            if (!v.elastic or anim.reduced(w.app)) return v.jump(base + d);
+            return stretchBy(v, base, d, now);
         }
         const dt = now - v.last_us;
         const inst = if (v.last_us >= 0 and dt > 0 and dt < 100_000) d / (@as(f64, @floatFromInt(dt)) / 1e6) else d / 0.016;
@@ -184,6 +235,30 @@ pub const View = struct {
         v.glide = end - to;
     }
 };
+
+/// A pixel step at an end goes into the stretch. A step back toward the
+/// content uses up the stretch first, and the rest moves the view.
+fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
+    if (v.stretch != 0) {
+        // The band shows now: the step changes it.
+        const s = v.stretch + d;
+        if (std.math.sign(s) == std.math.sign(v.stretch)) {
+            v.stretch = s;
+            v.stretch_us = now;
+            return;
+        }
+        v.stretch = 0;
+        v.jump(base + s);
+        return;
+    }
+    const to = base + d;
+    v.jump(to);
+    const past = to - v.pos;
+    if (past != 0) {
+        v.stretch = past;
+        v.stretch_us = now;
+    }
+}
 
 /// The pixels of one unit and of one page of a view.
 pub const Steps = struct { unit: f64, page: f64 };

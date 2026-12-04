@@ -293,3 +293,77 @@ test "scrollbar: a scroll shows the thumb, and a change of the size of the view 
     _ = try h.eval(".s set 0.2 0.8");
     try t.expect(w.state.scrolling);
 }
+
+test "scrollbar: a list stretches past its end under a trackpad and springs back" {
+    // ztk#1074: the elastic edge of AppKit. The pixels past the top show
+    // as a band that grows slower than the steps, and the band springs
+    // back when the steps stop.
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("listbox .l -height 5; pack .l; for {set i 0} {$i < 50} {incr i} {.l insert end item$i}; update");
+    const scroll = @import("../scroll.zig");
+    const w = h.app.find(".l").?;
+    var view: scroll.View = .{ .total = 1000, .visible = 100, .elastic = true };
+    const v = &view;
+    h.head.system_momentum = true;
+    var last: f64 = 0;
+    for (0..6) |_| {
+        v.scrollBy(w, -20, true);
+        const s = v.shown(w);
+        try t.expectEqual(@as(f64, 0), v.pos);
+        try t.expect(s < last and s > -v.visible);
+        last = s;
+        h.head.advance(16);
+    }
+    // The band grows slower than the steps.
+    try t.expect(last > -120);
+    // A step back uses up the stretch first.
+    v.scrollBy(w, 10, true);
+    try t.expect(v.shown(w) > last and v.pos == 0);
+    h.head.advance(scroll.settle_us / 1000 + scroll.spring_us / 2000);
+    const mid = v.shown(w);
+    try t.expect(mid < 0 and mid > last);
+    h.head.advance(scroll.spring_us / 1000);
+    try t.expectEqual(@as(f64, 0), v.shown(w));
+    // Reduce motion stops the view at the end.
+    _ = try h.eval("ztk::animate reduce 1");
+    v.scrollBy(w, -50, true);
+    try t.expectEqual(@as(f64, 0), v.shown(w));
+}
+
+/// The first row of the image with dark text in the box of a widget.
+fn firstInk(h: *Harness, path: []const u8) usize {
+    const img = h.head.image(h.win).?;
+    const g = h.app.find(path).?.geom;
+    var y: usize = @intCast(g.y);
+    while (y < @as(usize, @intCast(g.y + g.h))) : (y += 1) {
+        var x: usize = @intCast(g.x);
+        while (x < @as(usize, @intCast(g.x + g.w))) : (x += 1) {
+            if (img.pixels[(y * img.width + x) * 4] < 0x80) return y;
+        }
+    }
+    return 0;
+}
+
+test "scrollbar: a listbox stretches under <TouchpadScroll> and stops for yview" {
+    // ztk#1074: the pixels of a trackpad stretch a list past its top, and
+    // `yview scroll` from a script stops at the top.
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("listbox .l -height 5 -borderwidth 0 -highlightthickness 0; pack .l; for {set i 0} {$i < 50} {incr i} {.l insert end item$i}; update");
+    h.head.system_momentum = true;
+    const ink = firstInk(&h, ".l");
+    _ = try h.eval(".l yview scroll -40 pixels; update");
+    try t.expectEqual(ink, firstInk(&h, ".l"));
+    _ = try h.eval("ztk::inject . pan 10 10 0 -40");
+    try h.update();
+    try t.expect(!h.app.in_touchpad);
+    try t.expectEqualStrings("0.0 0.1", try h.eval(".l yview"));
+    const down = firstInk(&h, ".l");
+    try t.expect(down > ink + 5 and down < ink + 40);
+    h.head.advance(1000);
+    try h.update();
+    try t.expectEqual(ink, firstInk(&h, ".l"));
+}

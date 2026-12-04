@@ -126,7 +126,7 @@ pub const Data = struct {
     /// The heights of the lines, and the views.
     view: textview.Heights = .{},
     vx: scroll.View = .{},
-    vy: scroll.View = .{},
+    vy: scroll.View = .{ .elastic = true },
     caret_on: bool = true,
     /// The caret timer: its id and the time that the next blink is due.
     timer: ?u64 = null,

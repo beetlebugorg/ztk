@@ -131,7 +131,7 @@ pub const Data = struct {
     active: i64 = 0,
     anchor: i64 = 0,
     vx: scroll.View = .{},
-    vy: scroll.View = .{},
+    vy: scroll.View = .{ .elastic = true },
     var_name: []u8 = &.{},
     /// True while the listbox writes its variable.
     writing: bool = false,

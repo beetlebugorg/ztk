@@ -376,7 +376,11 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 var e = pointerEvent(app, .touchpad_scroll, target, sc.x, sc.y, sc.mods, sc.time_ms);
                 e.touch = bind.packTouch(px[0], px[1]);
                 if (bind.bound(app, &e)) {
-                    if (px[0] != 0 or px[1] != 0) bind.deliver(app, &e);
+                    if (px[0] != 0 or px[1] != 0) {
+                        app.in_touchpad = true;
+                        defer app.in_touchpad = false;
+                        bind.deliver(app, &e);
+                    }
                     return;
                 }
                 // A script for Tk 8.6 gets MouseWheel: 120 for each 100
