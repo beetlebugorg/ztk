@@ -16,6 +16,7 @@ $screen add textfield ?OPTION VALUE ...?
 | `-text` | text | empty | The text. `cget -text` gives the text that the user typed. |
 | `-placeholder` | text | empty | The gray text of an empty field. |
 | `-secure` | boolean | 0 | 1 hides the text, for a password. |
+| `-keyboard` | `text`, `number`, `decimal`, `email`, `url` | `text` | The keyboard of the field: letters, the digits 0 to 9, the digits with a decimal point, or the keyboard of an email address or of a web address. `email` and `url` turn off capitals and correction. |
 | `-enabled` | boolean | 1 | 0 dims the field, and it ignores taps. |
 | `-command` | script | empty | Runs at the global level at Return, with the field appended. |
 | `-changecommand` | script | empty | Runs at the global level at each change of the text by the user, with the field appended. |
@@ -37,6 +38,7 @@ $screen add textfield ?OPTION VALUE ...?
 | Error | When |
 |---|---|
 | `expected boolean value but got "X"` | `-secure` or `-enabled` is no boolean. |
+| `bad keyboard "X": must be decimal, email, number, text, or url` | `-keyboard` has another value. |
 | `unknown option "-X": must be ...` | Another option. |
 
 ## Platforms

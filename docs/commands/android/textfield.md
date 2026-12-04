@@ -16,6 +16,7 @@ $screen add textfield ?OPTION VALUE ...?
 | `-text` | text | empty | The text. `cget -text` gives the text that the user typed. |
 | `-placeholder` | text | empty | The gray text of an empty field: its hint. TalkBack reads it. |
 | `-secure` | boolean | 0 | 1 hides the text, for a password. |
+| `-keyboard` | `text`, `number`, `decimal`, `email`, `url` | `text` | The keyboard of the field: letters, the digits 0 to 9, the digits with a decimal point, or the keyboard of an email address or of a web address. With `-secure 1`, `number` and `decimal` keep the digits, and `email` and `url` give the password keyboard of letters. |
 | `-enabled` | boolean | 1 | 0 dims the field, and it ignores taps. |
 | `-command` | script | empty | Runs at the done key of the keyboard, with the field appended. |
 | `-changecommand` | script | empty | Runs at each change of the text, with the field appended. A change with `configure -text` runs it too. |
@@ -37,6 +38,7 @@ $screen add textfield ?OPTION VALUE ...?
 
 | Error | When |
 |---|---|
+| `bad keyboard "X": must be decimal, email, number, text, or url` | `-keyboard` has another value. |
 | `unknown option "-X": must be ...` | The class has no such option. The message lists the options. |
 | `value for "-X" missing` | `configure` has an option with no value. |
 | `expected boolean value but got "X"` | A bad value of `-secure` or `-enabled`. |

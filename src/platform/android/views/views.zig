@@ -138,6 +138,10 @@ const Entry = struct {
     date: i64 = 0,
     date_mode: u8 = 1,
     date_style: u8 = 0,
+    /// The keyboard of a text field (an index of `keyboards`), and its
+    /// `-secure`: both make its input type.
+    keyboard: u8 = 0,
+    secure: bool = false,
     /// The search field of a list (a `SearchView`), and the editing mode.
     search: Obj = null,
     editing: bool = false,
@@ -1801,9 +1805,16 @@ pub const Views = struct {
                     return true;
                 }
                 if (eql(prop, "secure")) {
-                    const b = parseBool(value) orelse return badBool(gpa, out, value);
-                    // InputType.TYPE_CLASS_TEXT 1, with TYPE_TEXT_VARIATION_PASSWORD 0x80.
-                    j.call(o, "setInputType", "(I)V", &.{.{ .i = if (b) 0x81 else 0x1 }});
+                    e.secure = parseBool(value) orelse return badBool(gpa, out, value);
+                    j.call(o, "setInputType", "(I)V", &.{.{ .i = inputType(e.keyboard, e.secure) }});
+                    return true;
+                }
+                if (eql(prop, "keyboard")) {
+                    const k = for (keyboards, 0..) |k, i| {
+                        if (eql(k.name, value)) break i;
+                    } else return fail(gpa, out, "bad keyboard \"{s}\": must be decimal, email, number, text, or url", .{value});
+                    e.keyboard = @intCast(k);
+                    j.call(o, "setInputType", "(I)V", &.{.{ .i = inputType(e.keyboard, e.secure) }});
                     return true;
                 }
             },
@@ -1856,6 +1867,14 @@ pub const Views = struct {
         }
         if (e.kind == .list and eql(prop, "editing")) {
             out.appendSlice(gpa, if (e.editing) "1" else "0") catch return false;
+            return true;
+        }
+        if (e.kind == .textfield and eql(prop, "keyboard")) {
+            const t = j.int(o, "getInputType", "()I", &.{});
+            for (keyboards) |k| if (k.input == t) {
+                out.appendSlice(gpa, k.name) catch return false;
+                return true;
+            };
             return true;
         }
         const text_getter: ?[*:0]const u8 = switch (e.kind) {
@@ -2288,6 +2307,28 @@ fn fail(gpa: std.mem.Allocator, out: *Out, comptime fmt: []const u8, args: anyty
     out.clearRetainingCapacity();
     out.print(gpa, fmt, args) catch {};
     return false;
+}
+
+/// The kinds of keyboard of `-keyboard` and their input types: the class
+/// TYPE_CLASS_TEXT 1 or TYPE_CLASS_NUMBER 2, with
+/// TYPE_NUMBER_FLAG_DECIMAL 0x2000, TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+/// 0x20, or TYPE_TEXT_VARIATION_URI 0x10.
+const keyboards = [_]struct { name: []const u8, input: i32 }{
+    .{ .name = "text", .input = 0x1 },
+    .{ .name = "number", .input = 0x2 },
+    .{ .name = "decimal", .input = 0x2002 },
+    .{ .name = "email", .input = 0x21 },
+    .{ .name = "url", .input = 0x11 },
+};
+
+/// The input type of a text field. A secure number adds
+/// TYPE_NUMBER_VARIATION_PASSWORD 0x10; another secure field is a text
+/// password (TYPE_TEXT_VARIATION_PASSWORD 0x80), as Android has no
+/// password variation of an address.
+fn inputType(keyboard: u8, secure: bool) i32 {
+    const k = keyboards[keyboard];
+    if (!secure) return k.input;
+    return if (k.input & 0xf == 2) k.input | 0x10 else 0x81;
 }
 
 fn badBool(gpa: std.mem.Allocator, out: *Out, value: []const u8) bool {
