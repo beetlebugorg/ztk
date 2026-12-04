@@ -164,6 +164,7 @@ PAGES = [
     ("docs/wasm-apps.md", "wasm-apps/", "Build an app", "Rust, Go, or JavaScript"),
     ("docs/python-tkinter.md", "python-tkinter/", "Build an app", "Python tkinter"),
     ("docs/web.md", "web/", "Build an app", "On the web"),
+    ("docs/web-port.md", "web-port/", "Build an app", "Put an app on the web"),
     ("docs/embedding.md", "embedding/", "Build an app", "Embed in Zig"),
     ("docs/widgets/geometry.md", "widgets/geometry/", "Layout", "pack, grid, and place"),
     ("docs/flex.md", "flex/", "Layout", "Flex layout"),
