@@ -483,3 +483,11 @@ Scrollbar:scrolling::trough, Scrollbar:hover::trough, Scrollbar:active::trough {
     transition: none;
   }
 }
+
+/* The sidebars (the class sidebar of a listbox and a treeview): the
+   sidebar material of NSVisualEffectView, as the sidebars of Finder and
+   Mail. With no materials (headless), the sidebar keeps the transparent
+   background of the modern sheet. */
+Listbox.sidebar, Treeview.sidebar {
+  backdrop: sidebar;
+}

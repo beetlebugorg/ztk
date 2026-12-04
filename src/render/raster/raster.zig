@@ -20,7 +20,9 @@
 
 const std = @import("std");
 
-pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3 };
+/// `hole` erases: each pixel under the rounded rect keeps 1 - coverage of
+/// itself, so a material of the system under the window shows there.
+pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3, hole = 4 };
 
 pub const Quad = extern struct {
     /// x, y, w, h
@@ -207,6 +209,25 @@ inline fn boxPixel(comptime alpha: bool, q: *const Quad, dst: []u8, x: i32, y: i
 ///
 /// The clip edges are whole numbers (the Builder rounds them), so each
 /// pixel of the bounds has its center in the clip.
+/// Erases the pixels of the rounded rect of a hole: "destination out",
+/// with the coverage of the edge at the center of each pixel.
+fn drawHole(q: *const Quad, img: Image) void {
+    const b = bounds(q, 1, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return;
+    const stride: usize = @as(usize, img.width) * 4;
+    var y = b[1];
+    while (y < b[3]) : (y += 1) {
+        var x = b[0];
+        while (x < b[2]) : (x += 1) {
+            const d = roundedDistance(@as(f32, @floatFromInt(x)) + 0.5, @as(f32, @floatFromInt(y)) + 0.5, q.rect, q.radii);
+            const cov = std.math.clamp(0.5 - d, 0, 1);
+            if (cov <= 0) continue;
+            const i = @as(usize, @intCast(y)) * stride + @as(usize, @intCast(x)) * 4;
+            for (img.pixels[i..][0..4]) |*c| c.* = byte(@as(f32, @floatFromInt(c.*)) * (1 - cov));
+        }
+    }
+}
+
 fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
     const b = bounds(q, 1, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return;
@@ -413,6 +434,7 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, clear: [4]f32, pages: P
             .shadow => drawShadow(alpha, q, out),
             .glyph => if (pages.glyphs.len > 0) drawGlyph(alpha, q, pages, out),
             .image => if (pages.images.len > 0) drawImage(alpha, q, pages, out),
+            .hole => drawHole(q, out),
         }
     }
 }
@@ -430,5 +452,6 @@ pub fn quadBounds(q: *const Quad, width: u32, height: u32) Rect {
         .box => bounds(q, 1, img),
         .shadow => bounds(q, @max(q.params[2], 1) + 1, img),
         .glyph, .image => bounds(q, 0, img),
+        .hole => bounds(q, 1, img),
     };
 }

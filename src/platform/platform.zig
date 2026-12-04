@@ -818,6 +818,12 @@ pub const Platform = struct {
         /// Sets the title bar of a window, and gives the height in points of
         /// the title bar over the content: 0 unless the content is full size.
         macTitlebar: ?*const fn (ptr: *anyopaque, w: *Window, tb: Titlebar) f32 = null,
+        /// The materials of the system under the holes of the last frame
+        /// of a window (the CSS property `backdrop`, ztk#1073), in device
+        /// pixels. The app calls it on the main thread after each paint;
+        /// the backend changes its views only when the list changes. With
+        /// this entry, the app paints a hole in place of the background.
+        setMaterials: ?*const fn (ptr: *anyopaque, w: *Window, list: []const @import("../scene.zig").Backdrop) void = null,
         /// The native views of a phone (`ztk::ios`, docs/dev/native-mobile-ui.md).
         /// `args` is one request of the low-level command, such as
         /// `{new Label}` or `{set 3 text Hello}`. The backend writes the

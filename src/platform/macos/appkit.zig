@@ -46,6 +46,7 @@ const Event = event.Event;
 const Window = plat.Window;
 const Platform = plat.Platform;
 const Frame = @import("../../scene.zig").Frame;
+const Backdrop = @import("../../scene.zig").Backdrop;
 const Target = @import("../../render/thread.zig").Target;
 const Atlas = @import("../../text/atlas.zig").Atlas;
 const mackeys = @import("mackeys.zig");
@@ -115,6 +116,13 @@ pub const Win = struct {
     bar: plat.MenuId = 0,
     /// The kinds of data that the window accepts from drags (ztk#62).
     drop_types: plat.DropTypes = .{},
+    /// The content view of the window: the views of the materials, and
+    /// the view of the layer above them (ztk#1073).
+    container: Id,
+    /// One NSVisualEffectView for each backdrop of the last frame, and
+    /// the backdrops that they show.
+    effects: std.ArrayListUnmanaged(Id) = .empty,
+    backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
 };
 
 pub const AppKit = struct {
@@ -269,6 +277,7 @@ pub const AppKit = struct {
         .macDockMenu = vDockMenu,
         .macTabbing = vTabbing,
         .macTitlebar = vTitlebar,
+        .setMaterials = vSetMaterials,
         .trayCreate = vTrayCreate,
         .traySet = vTraySet,
         .setIcon = vSetIcon,
@@ -397,6 +406,86 @@ pub const AppKit = struct {
         const frame = objc.callStruct(NSRect, w.view, "frame");
         const layout = objc.callStruct(NSRect, w.ns_window, "contentLayoutRect");
         return @floatCast(@max(frame.size.h - layout.size.h, 0));
+    }
+
+    /// The NSVisualEffectMaterial of each material of the scene.
+    fn nsMaterial(m: @import("../../scene.zig").Material) isize {
+        return switch (m) {
+            .none, .window => 12, // windowBackground
+            .titlebar => 3,
+            .selection => 4,
+            .menu => 5,
+            .popover => 6,
+            .sidebar => 7,
+            .header => 10,
+            .sheet => 11,
+            .hud => 13,
+            .tooltip => 17,
+            .content => 18,
+            .@"under-window" => 21,
+            .@"under-page" => 22,
+        };
+    }
+
+    /// The views of the materials under the holes of the last frame: one
+    /// NSVisualEffectView for each, under the view of the layer, with the
+    /// blending of behind-window and the state of the key window. The
+    /// layer and the window stop being opaque while a material shows.
+    /// Reduce transparency of the system turns a material into its solid
+    /// color in AppKit.
+    fn vSetMaterials(ptr: *anyopaque, win: *Window, list: []const Backdrop) void {
+        const a = self(ptr);
+        const w = winOf(win);
+        if (list.len == w.backdrops.items.len and std.mem.eql(u8, std.mem.sliceAsBytes(list), std.mem.sliceAsBytes(w.backdrops.items))) return;
+        const pool = objc.Pool.push();
+        defer pool.pop();
+        w.backdrops.clearRetainingCapacity();
+        w.backdrops.appendSlice(a.gpa, list) catch return;
+        while (w.effects.items.len > list.len) {
+            const e = w.effects.pop().?;
+            objc.send(e, "removeFromSuperview", .{});
+            objc.release(e);
+        }
+        const scale: f64 = @max(w.window.scale, 0.01);
+        const bounds = objc.callStruct(NSRect, w.container, "bounds");
+        for (list, 0..) |bd, i| {
+            if (i == w.effects.items.len) {
+                const e = objc.new(objc.class("NSVisualEffectView").?);
+                // NSVisualEffectBlendingModeBehindWindow 0, NSVisualEffectStateFollowsWindowActiveState 0.
+                objc.send(e, "setBlendingMode:", .{@as(isize, 0)});
+                objc.send(e, "setState:", .{@as(isize, 0)});
+                objc.send(e, "setWantsLayer:", .{true});
+                // NSWindowBelow -1: under the view of the layer.
+                objc.call(fn (Id, Sel, Id, isize, ?Id) callconv(.c) void, w.container, "addSubview:positioned:relativeTo:", .{ e, -1, w.view });
+                w.effects.append(a.gpa, e) catch {
+                    objc.send(e, "removeFromSuperview", .{});
+                    objc.release(e);
+                    return;
+                };
+            }
+            const e = w.effects.items[i];
+            objc.send(e, "setMaterial:", .{nsMaterial(bd.material)});
+            // The rect cut to the clip, in points from the bottom left.
+            const x0 = @max(bd.rect[0], bd.clip[0]);
+            const y0 = @max(bd.rect[1], bd.clip[1]);
+            const x1 = @min(bd.rect[0] + bd.rect[2], bd.clip[0] + bd.clip[2]);
+            const y1 = @min(bd.rect[1] + bd.rect[3], bd.clip[1] + bd.clip[3]);
+            const fw: f64 = @max(x1 - x0, 0) / scale;
+            const fh: f64 = @max(y1 - y0, 0) / scale;
+            const frame = NSRect{ .origin = .{ .x = x0 / scale, .y = bounds.size.h - y1 / scale }, .size = .{ .w = fw, .h = fh } };
+            objc.send(e, "setFrame:", .{frame});
+            if (objc.call(fn (Id, Sel) callconv(.c) ?Id, e, "layer", .{})) |layer| {
+                var r: f32 = 0;
+                for (bd.radii) |v| r = @max(r, v);
+                objc.send(layer, "setCornerRadius:", .{@as(f64, r) / scale});
+                objc.send(layer, "setMasksToBounds:", .{r > 0});
+            }
+        }
+        const opaque_ = list.len == 0;
+        objc.send(w.layer, "setOpaque:", .{opaque_});
+        objc.send(w.ns_window, "setOpaque:", .{opaque_});
+        const bg = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSColor").?, if (opaque_) "windowBackgroundColor" else "clearColor", .{});
+        objc.send(w.ns_window, "setBackgroundColor:", .{bg});
     }
 
     // ---- The native menus ----
@@ -573,7 +662,14 @@ pub const AppKit = struct {
         // A layer-hosting view: the layer first, then wantsLayer.
         objc.send(view, "setLayer:", .{layer});
         objc.send(view, "setWantsLayer:", .{true});
-        objc.send(ns_window, "setContentView:", .{view});
+        // The content view holds the views of the materials under the
+        // view of the layer: a layer-hosting view has no subviews.
+        const container_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSView").?, "alloc", .{});
+        const container = objc.call(fn (Id, Sel, NSRect) callconv(.c) Id, container_alloc, "initWithFrame:", .{rect});
+        // NSViewWidthSizable 2 | NSViewHeightSizable 16.
+        objc.send(view, "setAutoresizingMask:", .{@as(usize, 18)});
+        objc.send(container, "addSubview:", .{view});
+        objc.send(ns_window, "setContentView:", .{container});
         _ = objc.call(fn (Id, Sel, Id) callconv(.c) bool, ns_window, "makeFirstResponder:", .{view});
         addTracking(view);
 
@@ -585,6 +681,7 @@ pub const AppKit = struct {
             .window = .{ .size = opts.size },
             .ns_window = ns_window,
             .view = view,
+            .container = container,
             .delegate = delegate,
             .layer = layer,
             .renderer = renderer,
@@ -640,6 +737,10 @@ pub const AppKit = struct {
         objc.release(w.ns_window);
         objc.release(w.delegate);
         objc.release(w.view);
+        for (w.effects.items) |e| objc.release(e);
+        w.effects.deinit(a.gpa);
+        w.backdrops.deinit(a.gpa);
+        objc.release(w.container);
         objc.release(w.layer);
         w.renderer.deinit();
         w.atlas.deinit();

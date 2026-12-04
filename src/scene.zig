@@ -22,8 +22,23 @@ pub const Quad = @import("raster").Quad;
 /// of the coverage page, or of `w * 4` bytes of the image page (`rgba`).
 pub const AtlasPatch = struct { x: u32, y: u32, w: u32, h: u32, bytes: []const u8, rgba: bool = false };
 
+/// The materials of the system that the CSS property `backdrop` names
+/// (ztk#1073). A backend with materials shows the material under each
+/// hole of the scene; the AppKit backend maps them to NSVisualEffectView.
+pub const Material = enum(u8) { none, sidebar, menu, popover, titlebar, header, sheet, window, hud, tooltip, content, @"under-window", @"under-page", selection };
+
+/// A region of the scene where the material shows: device pixels.
+pub const Backdrop = struct {
+    rect: [4]f32,
+    clip: [4]f32,
+    radii: [4]f32,
+    material: Material,
+};
+
 pub const Scene = struct {
     quads: std.ArrayListUnmanaged(Quad) = .empty,
+    /// The holes of the scene with their materials, in paint order.
+    backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
     /// Device pixels.
     width: u32 = 0,
     height: u32 = 0,
@@ -31,12 +46,14 @@ pub const Scene = struct {
 
     pub fn reset(s: *Scene, width: u32, height: u32) void {
         s.quads.clearRetainingCapacity();
+        s.backdrops.clearRetainingCapacity();
         s.width = width;
         s.height = height;
     }
 
     pub fn deinit(s: *Scene, gpa: std.mem.Allocator) void {
         s.quads.deinit(gpa);
+        s.backdrops.deinit(gpa);
     }
 
     /// One line for each quad, with fixed number formats.
@@ -48,6 +65,7 @@ pub const Scene = struct {
                 .shadow => "shadow",
                 .glyph => "glyph",
                 .image => "image",
+                .hole => "hole",
             };
             try w.print("{s} rect {f} clip {f} radii {f} border {f} fill {s} fill2 {s} bcolor {s} params {f}", .{
                 name,             N4{ .v = q.rect }, N4{ .v = q.clip },        N4{ .v = q.radii },  N4{ .v = q.border },
@@ -129,6 +147,9 @@ pub const Builder = struct {
     /// quad outside the clip stays, so each set has the same quads in the
     /// same order. The clip of each quad still hides it.
     cull: bool = true,
+    /// The window shows materials under holes (`hole`): set by the app
+    /// for a backend with materials.
+    materials: bool = false,
 
     pub fn init(gpa: std.mem.Allocator, scene: *Scene, scale: f32) Builder {
         return .{
@@ -241,6 +262,22 @@ pub const Builder = struct {
         const a = style.gradient_angle_deg * std.math.pi / 180.0;
         q.params = .{ @sin(a), -@cos(a), 0, style.opacity };
         try b.scene.quads.append(b.gpa, q);
+    }
+
+    /// Erases a rounded rect, so the material under the window shows
+    /// there, and adds it to the backdrops of the scene. Logical pixels.
+    pub fn hole(b: *Builder, r: geom.Rect, radii: [4]f32, material: Material) !void {
+        if (b.failed) return error.NestingTooDeep;
+        const rect = b.deviceRect(r);
+        if (rect[2] <= 0 or rect[3] <= 0) return;
+        if (b.cull and (intersect(rect, b.clip)[2] <= 0 or intersect(rect, b.clip)[3] <= 0)) return;
+        var q = b.base(.hole, rect);
+        for (radii, 0..) |rad, i| q.radii[i] = rad * b.scale;
+        q.fill = .{ 0, 0, 0, 0 };
+        q.fill2 = q.fill;
+        q.params = .{ 0, 0, 0, 1 };
+        try b.scene.quads.append(b.gpa, q);
+        try b.scene.backdrops.append(b.gpa, .{ .rect = rect, .clip = q.clip, .radii = q.radii, .material = material });
     }
 
     /// An image of the image page of the atlas, stretched to `r` with a

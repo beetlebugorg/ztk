@@ -135,7 +135,15 @@ pub fn box(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
 pub fn boxIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.Rect) !void {
     const rad = radii(w, style);
     if (style.shadow) |sh| try b.shadow(r, rad, sh);
-    try fillAndBorder(b, r, style, rad);
+    if (style.backdrop != .none and b.materials) {
+        // The material of the system shows in place of the background:
+        // the background is the look of a backend with no materials.
+        try b.hole(r, rad, style.backdrop);
+        var st = style.*;
+        st.background = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+        st.background2 = null;
+        try fillAndBorder(b, r, &st, rad);
+    } else try fillAndBorder(b, r, style, rad);
     try outlineIn(w, b, style, r);
 }
 

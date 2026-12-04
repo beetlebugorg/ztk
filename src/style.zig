@@ -164,6 +164,9 @@ pub const Style = struct {
     animation: AnimationSpec = .{},
     caret_color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     text_align: options.Justify = .left,
+    /// The material of the system in place of the background
+    /// (`backdrop`), on a backend with materials.
+    backdrop: scene.Material = .none,
     cursor: []const u8 = "default",
     flex: Flex = .{},
 
@@ -1136,6 +1139,7 @@ const Ctx = struct {
                 .caret_color => st.caret_color = src.caret_color,
                 .cursor => st.cursor = src.cursor,
                 .text_align => st.text_align = src.text_align,
+                .backdrop => st.backdrop = src.backdrop,
                 .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
@@ -1244,6 +1248,12 @@ const Ctx = struct {
                 if (t.len == 1 and t[0] == .ident) {
                     const n = t[0].ident;
                     if (std.ascii.eqlIgnoreCase(n, "left")) st.text_align = .left else if (std.ascii.eqlIgnoreCase(n, "center")) st.text_align = .center else if (std.ascii.eqlIgnoreCase(n, "right")) st.text_align = .right;
+                }
+            },
+            .backdrop => {
+                const t = trim(v);
+                if (t.len == 1 and t[0] == .ident) {
+                    if (std.meta.stringToEnum(scene.Material, t[0].ident)) |m| st.backdrop = m;
                 }
             },
             .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height => c.applyFlex(&st.flex, d.prop, v, em),

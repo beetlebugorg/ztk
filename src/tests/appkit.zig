@@ -451,6 +451,22 @@ test "appkit: the menu of the Dock icon and the tabs of a window" {
     try t.expect(mask & (1 << 15) != 0);
     try t.expectEqual(@as(f32, 0), p.vtable.macTitlebar.?(p.ptr, win, .{}));
     try t.expect(objc.call(fn (objc.Id, objc.Sel) callconv(.c) usize, w.ns_window, "styleMask", .{}) & (1 << 15) == 0);
+
+    // The materials (ztk#1073): one view of the material under the view
+    // of the layer, then none again.
+    const scale: f32 = w.window.scale;
+    const bd: @import("../scene.zig").Backdrop = .{ .rect = .{ 0, 0, 50 * scale, 100 * scale }, .clip = .{ 0, 0, 200 * scale, 100 * scale }, .radii = @splat(0), .material = .sidebar };
+    p.vtable.setMaterials.?(p.ptr, win, &.{bd});
+    try t.expectEqual(@as(usize, 1), w.effects.items.len);
+    const e = w.effects.items[0];
+    try t.expectEqual(@as(isize, 7), objc.call(fn (objc.Id, objc.Sel) callconv(.c) isize, e, "material", .{}));
+    const subs = objc.call(fn (objc.Id, objc.Sel) callconv(.c) objc.Id, w.container, "subviews", .{});
+    try t.expectEqual(@as(usize, 2), objc.call(fn (objc.Id, objc.Sel) callconv(.c) usize, subs, "count", .{}));
+    try t.expect(objc.call(fn (objc.Id, objc.Sel, usize) callconv(.c) objc.Id, subs, "objectAtIndex:", .{0}) == e);
+    try t.expect(!objc.call(fn (objc.Id, objc.Sel) callconv(.c) bool, w.layer, "isOpaque", .{}));
+    p.vtable.setMaterials.?(p.ptr, win, &.{});
+    try t.expectEqual(@as(usize, 0), w.effects.items.len);
+    try t.expect(objc.call(fn (objc.Id, objc.Sel) callconv(.c) bool, w.layer, "isOpaque", .{}));
 }
 
 test {

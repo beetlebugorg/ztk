@@ -21,6 +21,7 @@ const std = @import("std");
 const objc = @import("../sys/objc.zig");
 const scene_mod = @import("../scene.zig");
 const renderer_mod = @import("renderer.zig");
+const Kind = scene_mod.Kind;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
@@ -36,6 +37,7 @@ extern fn MTLCreateSystemDefaultDevice() ?Id;
 const pixel_r8 = 10; // MTLPixelFormatR8Unorm
 const pixel_rgba8 = 70; // MTLPixelFormatRGBA8Unorm
 pub const pixel_bgra8 = 80; // MTLPixelFormatBGRA8Unorm
+const blend_zero = 0; // MTLBlendFactorZero
 const blend_one = 1; // MTLBlendFactorOne
 const blend_one_minus_src_alpha = 5; // MTLBlendFactorOneMinusSourceAlpha
 const usage_shader_read = 1; // MTLTextureUsageShaderRead
@@ -156,6 +158,9 @@ const shader_source =
     \\        int2 t = int2(q.uv.xy) + int2(floor(p)) - int2(q.rect.xy);
     \\        float a = q.fill.a * atlas.read(uint2(t)).r * opacity;
     \\        return float4(q.fill.rgb * a, a);
+    \\    } else if (q.kind == 4u) {
+    \\        // A hole: the pipeline of holes erases by the alpha.
+    \\        return float4(0.0, 0.0, 0.0, boxCoverage(p, q).x);
     \\    } else if (q.kind == 3u) {
     \\        // The bilinear filter of the CPU renderer, on four texels of the image page.
     \\        float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, 1022.0);
@@ -185,6 +190,9 @@ pub const Metal = struct {
     queue: Id,
     /// The pipelines for an RGBA8 target and for a BGRA8 drawable.
     pipeline: Id,
+    /// The pipelines of the holes (Kind.hole): "destination out".
+    pipeline_hole: Id,
+    pipeline_hole_bgra: Id,
     pipeline_bgra: Id,
     atlas_texture: Id,
     atlas_generation: ?u32 = null,
@@ -222,10 +230,14 @@ pub const Metal = struct {
         const ffn = call(Id, lib, "newFunctionWithName:", .{fname});
         defer objc.release(ffn);
 
-        const pipeline = try makePipeline(device, vfn, ffn, pixel_rgba8);
+        const pipeline = try makePipeline(device, vfn, ffn, pixel_rgba8, false);
         errdefer objc.release(pipeline);
-        const pipeline_bgra = try makePipeline(device, vfn, ffn, pixel_bgra8);
+        const pipeline_bgra = try makePipeline(device, vfn, ffn, pixel_bgra8, false);
         errdefer objc.release(pipeline_bgra);
+        const pipeline_hole = try makePipeline(device, vfn, ffn, pixel_rgba8, true);
+        errdefer objc.release(pipeline_hole);
+        const pipeline_hole_bgra = try makePipeline(device, vfn, ffn, pixel_bgra8, true);
+        errdefer objc.release(pipeline_hole_bgra);
 
         const tdesc = objc.call(fn (objc.Class, Sel, usize, usize, usize, bool) callconv(.c) Id, objc.class("MTLTextureDescriptor").?, "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{ pixel_r8, atlas_size, atlas_size, false });
         callVoid(tdesc, "setUsage:", .{@as(usize, usage_shader_read)});
@@ -236,7 +248,7 @@ pub const Metal = struct {
         const image_texture = call(Id, device, "newTextureWithDescriptor:", .{idesc});
 
         const m = try gpa.create(Metal);
-        m.* = .{ .gpa = gpa, .device = device, .queue = queue, .pipeline = pipeline, .pipeline_bgra = pipeline_bgra, .atlas_texture = atlas_texture, .image_texture = image_texture };
+        m.* = .{ .gpa = gpa, .device = device, .queue = queue, .pipeline = pipeline, .pipeline_bgra = pipeline_bgra, .pipeline_hole = pipeline_hole, .pipeline_hole_bgra = pipeline_hole_bgra, .atlas_texture = atlas_texture, .image_texture = image_texture };
         return m;
     }
 
@@ -247,6 +259,8 @@ pub const Metal = struct {
         objc.release(m.image_texture);
         objc.release(m.pipeline);
         objc.release(m.pipeline_bgra);
+        objc.release(m.pipeline_hole);
+        objc.release(m.pipeline_hole_bgra);
         objc.release(m.queue);
         objc.release(m.device);
         m.gpa.destroy(m);
@@ -313,7 +327,7 @@ pub const Metal = struct {
         const t = m.target orelse return error.NoTarget;
         const pool = objc.Pool.push();
         defer pool.pop();
-        try m.encode(t.texture, t.width, t.height, m.pipeline, null, scene, atlas);
+        try m.encode(t.texture, t.width, t.height, .{ m.pipeline, m.pipeline_hole }, null, scene, atlas);
     }
 
     /// Draws a scene into the next drawable of a `CAMetalLayer` of the
@@ -329,10 +343,10 @@ pub const Metal = struct {
         // Null when no drawable is free within one second.
         const drawable = call(?Id, layer, "nextDrawable", .{}) orelse return error.NoDrawable;
         const tex = call(Id, drawable, "texture", .{});
-        try m.encode(tex, scene.width, scene.height, m.pipeline_bgra, drawable, scene, atlas);
+        try m.encode(tex, scene.width, scene.height, .{ m.pipeline_bgra, m.pipeline_hole_bgra }, drawable, scene, atlas);
     }
 
-    fn encode(m: *Metal, texture: Id, width: u32, height: u32, pipeline: Id, drawable: ?Id, scene: *const Scene, atlas: *const Atlas) !void {
+    fn encode(m: *Metal, texture: Id, width: u32, height: u32, pipelines: [2]Id, drawable: ?Id, scene: *const Scene, atlas: *const Atlas) !void {
         const n = scene.quads.items.len;
         const need = @max(n * @sizeOf(Quad), @sizeOf(Quad));
         const buf = try m.ensureBuffer(&m.instances, &m.instances_size, need);
@@ -354,14 +368,24 @@ pub const Metal = struct {
         const cmd = call(Id, m.queue, "commandBuffer", .{});
         const enc = call(Id, cmd, "renderCommandEncoderWithDescriptor:", .{pass});
         if (n > 0) {
-            callVoid(enc, "setRenderPipelineState:", .{pipeline});
             objc.call(fn (Id, Sel, Id, usize, usize) callconv(.c) void, enc, "setVertexBuffer:offset:atIndex:", .{ buf, 0, 0 });
             objc.call(fn (Id, Sel, Id, usize, usize) callconv(.c) void, enc, "setFragmentBuffer:offset:atIndex:", .{ buf, 0, 0 });
             const size = [2]f32{ @floatFromInt(width), @floatFromInt(height) };
             objc.call(fn (Id, Sel, *const anyopaque, usize, usize) callconv(.c) void, enc, "setVertexBytes:length:atIndex:", .{ &size, @sizeOf([2]f32), 1 });
             objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.atlas_texture, 0 });
             objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.image_texture, 1 });
-            objc.call(fn (Id, Sel, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:", .{ primitive_triangle_strip, 0, 4, n });
+            // One draw for each run of quads of one pipeline: a hole
+            // erases with its own blend.
+            const hole: u32 = @backingInt(Kind.hole);
+            var start: usize = 0;
+            while (start < n) {
+                const is_hole = scene.quads.items[start].kind == hole;
+                var end = start + 1;
+                while (end < n and (scene.quads.items[end].kind == hole) == is_hole) end += 1;
+                callVoid(enc, "setRenderPipelineState:", .{pipelines[@intFromBool(is_hole)]});
+                objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle_strip, 0, 4, end - start, start });
+                start = end;
+            }
         }
         callVoid(enc, "endEncoding", .{});
         if (drawable) |d| callVoid(cmd, "presentDrawable:", .{d});
@@ -407,7 +431,7 @@ pub const Metal = struct {
     }
 };
 
-fn makePipeline(device: Id, vfn: Id, ffn: Id, format: usize) !Id {
+fn makePipeline(device: Id, vfn: Id, ffn: Id, format: usize, hole: bool) !Id {
     const desc = objc.new(objc.class("MTLRenderPipelineDescriptor").?);
     defer objc.release(desc);
     callVoid(desc, "setVertexFunction:", .{vfn});
@@ -417,9 +441,11 @@ fn makePipeline(device: Id, vfn: Id, ffn: Id, format: usize) !Id {
     callVoid(color, "setPixelFormat:", .{format});
     callVoid(color, "setBlendingEnabled:", .{true});
     // Premultiplied "source over", as in the Vulkan renderer.
-    callVoid(color, "setSourceRGBBlendFactor:", .{@as(usize, blend_one)});
+    // A hole: "destination out", the source adds nothing.
+    const src: usize = if (hole) blend_zero else blend_one;
+    callVoid(color, "setSourceRGBBlendFactor:", .{src});
     callVoid(color, "setDestinationRGBBlendFactor:", .{@as(usize, blend_one_minus_src_alpha)});
-    callVoid(color, "setSourceAlphaBlendFactor:", .{@as(usize, blend_one)});
+    callVoid(color, "setSourceAlphaBlendFactor:", .{src});
     callVoid(color, "setDestinationAlphaBlendFactor:", .{@as(usize, blend_one_minus_src_alpha)});
     var err: ?Id = null;
     return objc.call(fn (Id, Sel, Id, *?Id) callconv(.c) ?Id, device, "newRenderPipelineStateWithDescriptor:error:", .{ desc, &err }) orelse {
