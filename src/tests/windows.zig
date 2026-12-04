@@ -168,7 +168,7 @@ test "windows: a window of Direct3D 12 shows its swapchain through DirectComposi
     };
     defer app.deinit();
     // A clear toplevel: the backdrop of the system shows there.
-    _ = try it.eval("ztk::style add {Toplevel { background-color: transparent }}; label .l -text Mica; pack .l; update");
+    _ = try it.eval("ztk::style add {:root { background-color: transparent }}; label .l -text Mica; pack .l; update");
     app.render.flush();
     const hwnd = b.hwndOf(app.window.?).?;
     const ex: u32 = @truncate(@as(usize, @bitCast(w32.GetWindowLongPtrW(hwnd, w32.GWL_EXSTYLE))));
