@@ -2187,16 +2187,59 @@ const Painter = struct {
         try p.b.scene.quads.append(p.gpa, q);
     }
 
-    fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
+    /// A mask with its origin moved from canvas units to device pixels;
+    /// a cell of the pattern is one pixel of the canvas.
+    fn deviceMask(p: *Painter, mask: path.Mask) path.Mask {
         var m = mask;
-        // The origin of a mask goes from canvas units to device pixels;
-        // a cell of the pattern is one pixel of the canvas.
-        if (m) |*x| {
-            x.ox = p.xf.x(x.ox);
-            x.oy = p.xf.y(x.oy);
-            x.cell = @floatCast(@max(p.xf.s, 1e-3));
-        }
+        m.ox = p.xf.x(m.ox);
+        m.oy = p.xf.y(m.oy);
+        m.cell = @floatCast(@max(p.xf.s, 1e-3));
+        return m;
+    }
+
+    fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
+        const m = if (mask) |x| p.deviceMask(x) else null;
         try path.fillMasked(p.gpa, &p.b.scene.quads, s, p.xf.clip, colorF(c), 1, m);
+    }
+
+    /// Keeps the pixels of the glyph quads from `at` on where the stipple
+    /// `m` has a set bit: each run of such pixels in a row of a glyph is
+    /// a quad with its part of the glyph in the atlas.
+    fn stippleGlyphs(p: *Painter, at: usize, m: path.Mask) !void {
+        const quads = &p.b.scene.quads;
+        const glyphs = try p.gpa.dupe(scene.Quad, quads.items[at..]);
+        defer p.gpa.free(glyphs);
+        quads.shrinkRetainingCapacity(at);
+        for (glyphs) |q| {
+            if (q.kind != @backingInt(scene.Kind.glyph) or q.rect[2] <= 0 or q.rect[3] <= 0) {
+                try quads.append(p.gpa, q);
+                continue;
+            }
+            const cols: usize = @intFromFloat(@ceil(q.rect[2]));
+            const rows: usize = @intFromFloat(@ceil(q.rect[3]));
+            const sx = q.uv[2] / q.rect[2];
+            const sy = q.uv[3] / q.rect[3];
+            for (0..rows) |r| {
+                const fy = @as(f32, @floatFromInt(r));
+                const h = @min(1, q.rect[3] - fy);
+                const py: i32 = @intFromFloat(@floor(q.rect[1] + fy));
+                var c: usize = 0;
+                while (c < cols) {
+                    if (!m.on(@intFromFloat(@floor(q.rect[0] + @as(f32, @floatFromInt(c)))), py)) {
+                        c += 1;
+                        continue;
+                    }
+                    const c0 = c;
+                    while (c < cols and m.on(@intFromFloat(@floor(q.rect[0] + @as(f32, @floatFromInt(c)))), py)) c += 1;
+                    const x0: f32 = @floatFromInt(c0);
+                    const w = @min(@as(f32, @floatFromInt(c)), q.rect[2]) - x0;
+                    var s = q;
+                    s.rect = .{ q.rect[0] + x0, q.rect[1] + fy, w, h };
+                    s.uv = .{ q.uv[0] + x0 * sx, q.uv[1] + fy * sy, w * sx, h * sy };
+                    try quads.append(p.gpa, s);
+                }
+            }
+        }
     }
 
     fn stroke(p: *Painter, pts: []const path.Pt, col: Colors, cap: items.Cap, join: items.Join, closed: bool) !void {
@@ -2568,7 +2611,9 @@ const Painter = struct {
             }
             p.b.pushClip(.{ .x = -100000, .y = -100000, .w = 200000, .h = 200000 });
             p.b.clip = p.xf.clip;
+            const glyphs_at = p.b.scene.quads.items.len;
             try p.b.text(&app.atlas, run, bx, by, color);
+            if (col.fill_mask) |m| try p.stippleGlyphs(glyphs_at, p.deviceMask(m));
             p.b.popClip();
             if (it.attr.underline >= 0) {
                 const ub = byteOf(it.attr.text, @intCast(it.attr.underline));
@@ -2576,7 +2621,14 @@ const Painter = struct {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start))) / scale;
                     const nb = byteOf(it.attr.text, @as(usize, @intCast(it.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len)))) / scale;
-                    try p.add(quad(.{ p.xf.x(lx + x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) }, p.xf.clip, colorF(color)));
+                    const ur: [4]f32 = .{ p.xf.x(lx + x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) };
+                    if (col.fill_mask != null) {
+                        // The underline keeps the stipple of the text, as in Tk.
+                        var sh: path.Shape = .{};
+                        defer sh.deinit(p.gpa);
+                        try sh.contour(p.gpa, &.{ .{ .x = ur[0], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] + ur[3] }, .{ .x = ur[0], .y = ur[1] + ur[3] } });
+                        try p.fillShape(&sh, color, col.fill_mask);
+                    } else try p.add(quad(ur, p.xf.clip, colorF(color)));
                 }
             }
             // The insert cursor of the focus item, while the canvas has the focus.

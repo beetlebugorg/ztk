@@ -641,6 +641,44 @@ fn redQuads(h: *Harness) struct { n: usize, area: f32 } {
     return .{ .n = n, .area = area };
 }
 
+/// The glyph quads of the last scene, and the sum of their areas.
+fn glyphQuads(h: *Harness) struct { n: usize, area: f32 } {
+    var n: usize = 0;
+    var area: f32 = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @backingInt(@import("../scene.zig").Kind.glyph)) {
+            n += 1;
+            area += q.rect[2] * q.rect[3];
+        }
+    }
+    return .{ .n = n, .area = area };
+}
+
+test "canvas: a stipple keeps the pixels of a text item where its bits are set" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 60 -highlightthickness 0 -background #ffffff
+        \\pack .c
+        \\.c create text 10 10 -anchor nw -text "Hello, world" -fill #ff0000 -tags t
+        \\update
+    );
+    const plain = glyphQuads(&h);
+    try t.expect(plain.n > 0);
+    _ = try h.eval(".c itemconfigure t -stipple gray50; update");
+    const half = glyphQuads(&h);
+    try t.expect(half.n > plain.n);
+    try t.expectApproxEqAbs(plain.area / 2, half.area, plain.area * 0.1);
+    // The atlas part of each piece stays inside its glyph.
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind != @backingInt(@import("../scene.zig").Kind.glyph)) continue;
+        try t.expect(q.uv[2] > 0 and q.uv[3] > 0);
+    }
+    _ = try h.eval(".c itemconfigure t -stipple {}; update");
+    try t.expectEqual(plain.n, glyphQuads(&h).n);
+}
+
 test "canvas: a stipple paints the set bits of its bitmap, and the state picks it" {
     var h: Harness = undefined;
     try h.init();
