@@ -19,7 +19,7 @@ command button {
     returns {PATHNAME.}
     difference {`flash` gives an empty result and shows no change in ztk. In Tk 8.6.16 it shows the active and the normal colors in turn before it returns.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
-    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet, and `-underline` draws no line (ztk#744).}
+    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet (ztk#744).}
     see {label checkbutton radiobutton ttk::button {button invoke} {button configure}}
     binding <Enter> {The pointer is over the button: it shows the active colors. A button that a press armed, and that the pointer left, arms again.}
     binding <Leave> {The pointer leaves the button: a release then runs no script.}

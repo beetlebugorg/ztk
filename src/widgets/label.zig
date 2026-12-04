@@ -148,6 +148,40 @@ fn textOption(w: *const Widget) []const u8 {
     return if (s.set) s.text else "";
 }
 
+/// The value of `-underline`, or -1 for a widget with no such option.
+pub fn underlineOf(w: *const Widget) i64 {
+    const slot = options.maybe(w, "-underline") orelse return -1;
+    return switch (slot.value) {
+        .int => |n| n,
+        else => -1,
+    };
+}
+
+/// The index in `shown` of the character at index `i` of `orig`, where
+/// `shown` is `orig` with line breaks from `-wraplength`: a break in
+/// place of a space keeps the index, and a break that was added moves it.
+fn shownIndex(orig: []const u8, shown: []const u8, i: i64) i64 {
+    if (i < 0) return i;
+    var a: usize = 0;
+    var b: usize = 0;
+    var k: i64 = 0;
+    var out: i64 = 0;
+    while (a < orig.len and b < shown.len) {
+        if (shown[b] == '\n' and orig[a] != '\n' and orig[a] != ' ') {
+            b += 1;
+            out += 1;
+            continue;
+        }
+        if (k == i) return out;
+        const n = std.unicode.utf8ByteSequenceLength(orig[a]) catch 1;
+        a += n;
+        b += n;
+        k += 1;
+        out += 1;
+    }
+    return if (k == i) out else -1;
+}
+
 /// The text that the label shows.
 pub fn text(w: *const Widget) []const u8 {
     const d = dataOf(w);
@@ -302,7 +336,8 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
     const cs = contentSize(w, st);
     const shown_text = wrapped(w, st);
     defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
-    if (!cs.show_image) return paint.label(w, b, rect, shown_text.text, st, anchor, justify);
+    const under = shownIndex(text(w), shown_text.text, underlineOf(w));
+    if (!cs.show_image) return paint.labelUnder(w, b, rect, shown_text.text, st, anchor, justify, under);
     const blk = anchored(rect, cs.all, anchor);
     const c = compoundOf(w);
     var img_at: geom.Rect = .{ .x = blk.x + @divTrunc(blk.w - cs.img.w, 2), .y = blk.y + @divTrunc(blk.h - cs.img.h, 2), .w = cs.img.w, .h = cs.img.h };
@@ -327,7 +362,7 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
         else => {},
     }
     if (photo) |ph| try drawPhoto(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity);
-    if (cs.show_text) try paint.label(w, b, txt_at, shown_text.text, st, .center, justify);
+    if (cs.show_text) try paint.labelUnder(w, b, txt_at, shown_text.text, st, .center, justify, under);
 }
 
 /// The text of the widget with a line break where a line gets longer

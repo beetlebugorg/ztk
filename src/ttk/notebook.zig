@@ -521,7 +521,7 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
         const r: geom.Rect = .{ .x = cell.x + m.left, .y = cell.y + m.top, .w = @max(cell.w - m.left - m.right, 1), .h = @max(cell.h - m.top - m.bottom, 1) };
         try paint.styledBox(b, r, ts);
         const ins = paint.insets(ts);
-        try paint.label(w, b, .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() }, t.text, ts, .center, .center);
+        try paint.labelUnder(w, b, .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() }, t.text, ts, .center, .center, t.underline);
     }
     if (d.current != null) {
         const ind = app.styles.compute(w, "indicator", &w.style, app.env);
@@ -910,8 +910,9 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             const key = try it.str(argv[3]);
             if (key.len != 1) return Value.empty;
             for (d.tabs.items, 0..) |t, i| {
-                if (t.state != .normal or t.underline < 0 or t.underline >= t.text.len) continue;
-                if (std.ascii.toLower(t.text[@intCast(t.underline)]) == std.ascii.toLower(key[0])) {
+                if (t.state != .normal) continue;
+                const at = paint.byteOfChar(t.text, t.underline) orelse continue;
+                if (std.ascii.toLower(t.text[at]) == std.ascii.toLower(key[0])) {
                     select(w, i);
                     return .{ .int = 1 };
                 }

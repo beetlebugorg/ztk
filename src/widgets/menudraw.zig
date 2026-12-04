@@ -477,8 +477,7 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
         const r: geom.Rect = .{ .x = x, .y = ins.top, .w = wd, .h = h - ins.vertical() };
         if (on) try paint.styledBox(b, r, &st);
         const inner = r.inset(paint.insets(&st));
-        try paint.label(w, b, inner, en.get(.label), &st, .w, .left);
-        try paintUnderline(w, b, inner, en, &st);
+        try paint.labelUnder(w, b, inner, en.get(.label), &st, .w, .left, underlineOf(en));
     }
 }
 
@@ -626,8 +625,7 @@ fn paintMenu(w: *Widget, b: *scene.Builder, r0: geom.Rect, p: f32, active_entry:
             x += c.ind;
         }
         const text = en.get(.label);
-        try paint.label(w, b, .{ .x = x, .y = inner.y, .w = c.label, .h = inner.h }, text, &st, .w, .left);
-        try paintUnderline(w, b, .{ .x = x, .y = inner.y, .w = c.label, .h = inner.h }, en, &st);
+        try paint.labelUnder(w, b, .{ .x = x, .y = inner.y, .w = c.label, .h = inner.h }, text, &st, .w, .left, underlineOf(en));
         const acc = en.get(.accelerator);
         if (acc.len > 0) {
             var ast = faded(raw.accel, p);
@@ -664,34 +662,11 @@ fn paintIndicator(app: *App, b: *scene.Builder, r: geom.Rect, kind: menu.Kind, c
     try paint.fillShape(b, &sh, color, opacity);
 }
 
-/// A line under the letter of `-underline`.
-fn paintUnderline(w: *Widget, b: *scene.Builder, r: geom.Rect, en: *const menu.Entry, st: *const Style) !void {
-    const app = w.app;
-    const text = en.get(.label);
-    const u = std.fmt.parseInt(i64, en.get(.underline), 0) catch return;
-    const at = byteOfChar(text, u) orelse return;
-    const len = std.unicode.utf8ByteSequenceLength(text[at]) catch return;
-    if (at + len > text.len) return;
-    const before = paint.textSize(app, text[0..at], st.font).w;
-    const cw = paint.textSize(app, text[at .. at + len], st.font).w;
-    const line = paint.lineHeight(app, st.font);
-    const y = r.y + @divTrunc(r.h + line, 2) - 1;
-    const ln: Style = .{ .background = st.color, .opacity = st.opacity };
-    try paint.styledBox(b, .{ .x = r.x + before, .y = y, .w = @max(cw, 1), .h = 1 }, &ln);
-}
-
-/// The byte offset of the character at index `i`, or null.
-fn byteOfChar(text: []const u8, i: i64) ?usize {
-    if (i < 0) return null;
-    var view = std.unicode.Utf8View.init(text) catch return null;
-    var it = view.iterator();
-    var k: i64 = 0;
-    var at: usize = 0;
-    while (it.nextCodepointSlice()) |cs| : (k += 1) {
-        if (k == i) return at;
-        at += cs.len;
-    }
-    return null;
+/// The index of the `-underline` letter of an entry, or -1. AppKit draws
+/// no letter in a menu, so a build for macOS draws none.
+fn underlineOf(en: *const menu.Entry) i64 {
+    if (@import("builtin").os.tag == .macos) return -1;
+    return std.fmt.parseInt(i64, en.get(.underline), 0) catch -1;
 }
 
 /// Paints the posted chain of the toplevel `top`, over its widgets.
@@ -978,7 +953,7 @@ fn underlineIndex(w: *Widget, ch: []const u8) ?i64 {
         if (!en.usable()) continue;
         const text = en.get(.label);
         const u = std.fmt.parseInt(i64, en.get(.underline), 0) catch continue;
-        const at = byteOfChar(text, u) orelse continue;
+        const at = paint.byteOfChar(text, u) orelse continue;
         const len = std.unicode.utf8ByteSequenceLength(text[at]) catch continue;
         if (at + len > text.len or len != ch.len) continue;
         if (std.ascii.eqlIgnoreCase(text[at .. at + len], ch)) return @intCast(i);

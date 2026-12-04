@@ -279,7 +279,16 @@ pub fn lineHeight(app: *App, desc: font_mod.FontDesc) i32 {
 
 /// Draws lines of text in a rectangle with an anchor and a justification.
 pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify) !void {
+    return labelUnder(w, b, r, text, style, anchor, justify, -1);
+}
+
+/// Like `label`, with a line of 1 pixel under the character at index
+/// `underline` of `text` (`-underline`), 1 pixel below the baseline and
+/// as wide as the character in the shaped run. A line end counts as one
+/// character. A negative index, or one past the end, draws no line.
+pub fn labelUnder(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify, underline: i64) !void {
     const app = w.app;
+    const ub: ?usize = byteOfChar(text, underline);
     if (text.len == 0 or r.w <= 0 or r.h <= 0) return;
     const win_scale: f32 = b.scale;
     const mfont = measureFont(app, style.font) orelse return;
@@ -310,8 +319,31 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
         };
         var run = try shape.shape(app.gpa, pfont, line);
         defer run.deinit(app.gpa);
-        try b.text(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, style.color);
+        const base = by + i * m.line_height + m.ascent;
+        try b.text(&app.atlas, &run, lx, base, style.color);
+        const start = @intFromPtr(line.ptr) - @intFromPtr(text.ptr);
+        if (ub) |u| if (u >= start and u < start + line.len) {
+            const at = u - start;
+            const n = std.unicode.utf8ByteSequenceLength(line[at]) catch 1;
+            const x0 = run.caretX(line, at);
+            const x1 = run.caretX(line, @min(at + n, line.len));
+            const ln: Style = .{ .background = style.color, .opacity = style.opacity };
+            try styledBox(b, .{ .x = lx + @min(x0, x1), .y = base + 1, .w = @max(@as(i32, @intCast(@abs(x1 - x0))), 1), .h = 1 }, &ln);
+        };
     }
+}
+
+/// The byte offset of the character at index `i` of `text`, or null for
+/// a negative index or one past the end.
+pub fn byteOfChar(text: []const u8, i: i64) ?usize {
+    if (i < 0) return null;
+    var k: i64 = 0;
+    var at: usize = 0;
+    while (at < text.len) : (k += 1) {
+        if (k == i) return at;
+        at += std.unicode.utf8ByteSequenceLength(text[at]) catch 1;
+    }
+    return null;
 }
 
 const path = @import("path.zig");

@@ -114,7 +114,7 @@ A `ttk` widget gets its colors, fonts, and reliefs from its style. It has no `-b
 | `-class` | all | The class for the option database and for CSS. |
 | `-padding` | button, checkbutton, radiobutton, label, frame, labelframe | The inner space: one to four distances. |
 | `-image`, `-compound` | button, label | An image and its place beside the text. |
-| `-underline` | button, label, labelframe | Stored. It has no effect on the look yet. |
+| `-underline` | button, label, labelframe | A line under the letter at that index, as in Tk. |
 
 ## state and instate
 

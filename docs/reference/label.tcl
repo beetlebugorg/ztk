@@ -18,7 +18,7 @@ command label {
     }
     returns {PATHNAME.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
-    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet, and `-underline` draws no line (ztk#744).}
+    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet (ztk#744).}
     see {button {label configure}}
     example {
         label .name -text Name

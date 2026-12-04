@@ -162,7 +162,7 @@ fn paintFrame(w: *Widget, b: *scene.Builder) anyerror!void {
             else => .center,
         },
     };
-    try paint.label(w, b, tr, text(w), &ls, anchor, .left);
+    try paint.labelUnder(w, b, tr, text(w), &ls, anchor, .left, @import("label.zig").underlineOf(w));
 }
 
 pub fn register(app: *App) !void {
