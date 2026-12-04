@@ -14,7 +14,7 @@ command ztk::photo {
 
         A photo from a phone: `set o [ztk::photo orientation $bytes]; image create photo p -data $bytes; ztk::photo orient p p $o; ztk::photo resize p thumb 200 0`. A photo that reads a file leaves its orientation alone, as in Tk.
     }
-    see {{image create} {ztk::snapshot}}
+    see {{image create}}
     example {
         image create photo s -width 2 -height 1
         s put {{red blue}}
