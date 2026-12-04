@@ -26,6 +26,7 @@ const scene = @import("scene.zig");
 const widget_mod = @import("widget.zig");
 const Widget = widget_mod.Widget;
 const Token = @import("css/token.zig").Token;
+const css_support = @import("css/support.zig");
 const flex_solve = @import("flex_solve.zig");
 
 pub const Origin = enum(u8) { base, theme, platform, option_db, ttk, app, widget };
@@ -541,6 +542,9 @@ pub const StyleSet = struct {
         if (d.prop == .custom) return;
         for (d.value) |t| if (t == .function and std.ascii.eqlIgnoreCase(t.function, "var")) return;
         if (d.prop == .color and Ctx.isKeyword(d.value, "currentcolor")) return;
+        // The parser named a value that ztk does not support.
+        var buf: [160]u8 = undefined;
+        if (css_support.check(&buf, d.name, d.prop, d.value) != null) return;
         var x = base.*;
         ctx.apply(&x, d);
         if (!x.eql(base)) return;

@@ -50,7 +50,7 @@ The rule reads the first url of `src` that loads: a TrueType or OpenType file, o
 
 ## Properties
 
-`color`, `background` (a color or a `linear-gradient`), `border`, `border-radius`, `border-style` (with `raised`, `sunken`, `groove`, and `ridge`), `padding`, `font-family`, `font-size`, `opacity`, `box-shadow`, `outline`, `min-width`, `min-height`, `caret-color`, `cursor`, `text-align`, `transition`, and `animation`. `display: flex` and the flex properties lay out the children of a container ([Flex layout](flex.md)). `grid` is not in the subset.
+`color`, `background` (a color or a `linear-gradient`), `border`, `border-radius`, `border-style` (with `raised`, `sunken`, `groove`, and `ridge`), `padding`, `font-family`, `font-size`, `opacity`, `box-shadow`, `outline`, `min-width`, `min-height`, `caret-color`, `cursor`, `text-align`, `transition`, and `animation`. `display: flex` and the flex properties lay out the children of a container ([Flex layout](flex.md)). `grid` is not in the subset. Lengths in percent are only supported in `font-size`, `border-radius`, and `opacity`. `ztk::style diagnostics` names each value that ztk does not support.
 
 The modern theme sets the variables `--bg`, `--fg`, `--muted`, `--accent`, `--accent-fg`, `--accent-hover`, `--border`, `--field-bg`, `--radius`, and `--shadow`. Set them on `:root` to change the colors of each widget at once.
 
