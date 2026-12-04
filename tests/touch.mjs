@@ -163,6 +163,19 @@ const view = async (dev, landscape) => {
   await wait(900);
 };
 
+// The box of an element once it is the same in two reads 200 ms apart,
+// or after 5 seconds.
+const steady = async (sel) => {
+  let r = await value(rect(sel));
+  for (let t = 0; t < 5000; t += 200) {
+    await wait(200);
+    const n = await value(rect(sel));
+    if (n && r && ["x", "y", "w", "h"].every((k) => Math.abs(n[k] - r[k]) < 0.5)) return n;
+    r = n;
+  }
+  return r;
+};
+
 // The checks that hold in each view: the fit, the place of a tap, and
 // the backing store.
 const viewChecks = async (tag, g) => {
@@ -178,8 +191,10 @@ const viewChecks = async (tag, g) => {
   check(v.x >= -0.5 && v.x + v.w <= vw + 0.5 && v.h <= vh, `${tag}: the frame fits the viewport (${Math.round(v.w)}x${Math.round(v.h)} in ${vw}x${vh})`);
   // No touch buttons: the game reads touch on its canvas.
   check(await noPad(), `${tag}: the page shows no touch buttons (${await padState()})`);
-  // A tap goes to the place under the finger.
-  const c = await value(rect(`${fig}.querySelector(".ld-frame canvas")`));
+  // A tap goes to the place under the finger. After a turn of the phone
+  // a loaded host still resizes the frame, and a tap in that time is
+  // lost, so the tap waits until the box of the canvas holds still.
+  const c = await steady(`${fig}.querySelector(".ld-frame canvas")`);
   await value(tcl("bind . <ButtonPress-1> {+set ::touchtest [list %X %Y]}; set ::touchtest {}"));
   const fx = 0.3, fy = 0.35;
   const W = Number(await value(tcl("winfo width .")));
@@ -187,6 +202,9 @@ const viewChecks = async (tag, g) => {
   const ox = Number(await value(tcl("winfo rootx .")));
   const oy = Number(await value(tcl("winfo rooty .")));
   await tap(c.x + c.w * fx, c.y + c.h * fy);
+  // The page gives the press to the app at its next animation frame,
+  // which a loaded host draws late (ztk#785).
+  await until(`${tcl("set ::touchtest")} !== ""`, 3000);
   const got = String(await value(tcl("set ::touchtest"))).split(" ").map(Number);
   const ex = W * fx, ey = H * fy;
   check(got.length === 2 && Math.abs(got[0] - ox - ex) <= 2 && Math.abs(got[1] - oy - ey) <= 2,
