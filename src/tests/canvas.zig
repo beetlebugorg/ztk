@@ -906,3 +906,39 @@ test "canvas: -angle turns a text item around its anchor, for its box, its hit t
     }
     try t.expectEqual(@as(usize, 5), glyphs);
 }
+
+test "canvas: rotate gives the coordinates of the canvas-21 and canvas-22 tests of Tk 9.1 (#853)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("proc f {id} { lmap c [.c coords $id] {format %.2f $c} }");
+    // Each case: the setup, the rotate, and the result that the test of
+    // Tk 9.1 records for wish.
+    const cases = [_][3][]const u8{
+        .{ "canvas .c; .c create line 50 50 50 100 100 100", ".c rotate all 75 75 90", "50.00 100.00 100.00 100.00 100.00 50.00" },
+        .{ "canvas .c; .c create line 50 50 50 100 100 100", ".c rotate all 75 75 -10", "54.72 46.04 46.04 95.28 95.28 103.96" },
+        .{ "canvas .c; .c create arc 50 50 75 75 -start 45 -extent 90", ".c rotate all 100 100 90", "50.00 125.00 75.00 150.00" },
+        .{ "canvas .c; .c create bitmap 50 50 -bitmap info -anchor se", ".c rotate all 100 100 90", "50.00 150.00" },
+        .{ "canvas .c; .c create line 50 50 75 50 50 75 75 75", ".c rotate all 100 100 90", "50.00 150.00 50.00 125.00 75.00 150.00 75.00 125.00" },
+        .{ "canvas .c; .c create oval 50 50 65 85", ".c rotate all 100 100 90", "60.00 125.00 75.00 160.00" },
+        .{ "canvas .c; .c create polygon 50 50 75 50 50 75 75 75", ".c rotate all 100 100 90", "50.00 150.00 50.00 125.00 75.00 150.00 75.00 125.00" },
+        .{ "canvas .c; .c create rectangle 50 50 75 75", ".c rotate all 100 100 90", "50.00 125.00 75.00 150.00" },
+        .{ "canvas .c; .c create text 50 50 -text foo -angle 45", ".c rotate all 100 100 90", "50.00 150.00" },
+        .{ "canvas .c; .c create window 50 50 -window [frame .c.f -width 25 -height 25] -anchor se", ".c rotate all 100 100 90", "50.00 150.00" },
+    };
+    for (cases) |cs| {
+        _ = try h.eval(cs[0]);
+        _ = try h.eval(cs[1]);
+        try t.expectEqualStrings(cs[2], try h.eval("f all"));
+        _ = try h.eval("destroy .c");
+    }
+    _ = try h.eval("canvas .c; .c create line 50 50 50 100 -tag a; .c create line 50 50 100 50 -tag b; .c rotate all 75 75 45");
+    try t.expectEqualStrings("{39.64 75.00 75.00 110.36} {39.64 75.00 75.00 39.64}", try h.eval("list [f a] [f b]"));
+    // The text keeps its -angle; the arc keeps -start and -extent.
+    _ = try h.eval(".c create text 50 50 -text foo -angle 45 -tags tx; .c create arc 50 50 75 75 -start 45 -extent 90 -tags ar; .c rotate tx||ar 100 100 90");
+    try t.expectEqualStrings("45.0 45.0 90.0", try h.eval("list [.c itemcget tx -angle] [.c itemcget ar -start] [.c itemcget ar -extent]"));
+    try t.expectEqualStrings("", try h.eval("destroy .c; canvas .c; .c rotate all 75 75 10"));
+    try t.expectEqualStrings("wrong # args: should be \".c rotate tagOrId x y angle\"", try h.evalError(".c rotate all 75 75"));
+    try t.expectEqualStrings("wrong # args: should be \".c rotate tagOrId x y angle\"", try h.evalError(".c rotate all 75 75 123 123"));
+    try t.expectEqualStrings("expected floating-point number but got \"x\"", try h.evalError(".c rotate all 1 1 x"));
+}

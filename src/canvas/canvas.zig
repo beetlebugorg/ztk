@@ -1088,6 +1088,46 @@ fn textFrame(item: *const ItemT, x: f64, y: f64) [2]f64 {
     return turn(x, y, c[0], c[1], -item.attr.angle);
 }
 
+/// A turn of `rotate`: the manual page of Tk 9 gives the angle in degrees,
+/// anticlockwise on the screen, where y grows down.
+const Spin = struct {
+    cos: f64,
+    sin: f64,
+
+    fn degrees(deg: f64) Spin {
+        const rad = std.math.degreesToRadians(deg);
+        return .{ .cos = @cos(rad), .sin = @sin(rad) };
+    }
+
+    /// The point `p` turned around `center`.
+    fn point(s: Spin, p: [2]f64, center: [2]f64) [2]f64 {
+        const rel: [2]f64 = .{ p[0] - center[0], p[1] - center[1] };
+        // Anticlockwise on a screen whose y axis points down: the sign of
+        // the sine flips from the textbook turn.
+        return .{ center[0] + s.cos * rel[0] + s.sin * rel[1], center[1] - s.sin * rel[0] + s.cos * rel[1] };
+    }
+
+    /// Turns the coordinates of one item. A rectangle, an oval, or an arc
+    /// keeps its shape and moves with its middle point, as wish 9.1 does
+    /// (the canvas-22 tests of Tk). Each other item turns each point.
+    fn item(s: Spin, it: *ItemT, center: [2]f64) void {
+        const c = it.coords.items;
+        if ((it.type == .rectangle or it.type == .oval or it.type == .arc) and c.len >= 4) {
+            const mid: [2]f64 = .{ (c[0] + c[2]) / 2, (c[1] + c[3]) / 2 };
+            const to = s.point(mid, center);
+            const shift: [2]f64 = .{ to[0] - mid[0], to[1] - mid[1] };
+            for (c, 0..) |*v, k| v.* += shift[k & 1];
+            return;
+        }
+        var k: usize = 0;
+        while (k + 1 < c.len) : (k += 2) {
+            const to = s.point(.{ c[k], c[k + 1] }, center);
+            c[k] = to[0];
+            c[k + 1] = to[1];
+        }
+    }
+};
+
 fn touch(w: *Widget, item: *ItemT) void {
     item.box_ok = false;
     changed(w);
@@ -1208,6 +1248,16 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
                 c[i] = ox + (c[i] - ox) * sx;
                 c[i + 1] = oy + (c[i + 1] - oy) * sy;
             }
+            touch(w, item);
+        }
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "rotate")) {
+        if (args.len != 4) return it.fail("wrong # args: should be \"{s} rotate tagOrId x y angle\"", .{w.path});
+        const center: [2]f64 = .{ try dist(w, it, args[1]), try dist(w, it, args[2]) };
+        const spin = Spin.degrees(try dbl(it, args[3]));
+        for (try matching(w, it, args[0])) |item| {
+            spin.item(item, center);
             touch(w, item);
         }
         return Value.empty;
@@ -2882,7 +2932,6 @@ const Turn = struct {
         return .{ t.px + dx * t.cs - dy * t.sn, t.py + dx * t.sn + dy * t.cs };
     }
 };
-
 
 fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
