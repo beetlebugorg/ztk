@@ -53,7 +53,7 @@ have no probe.
 | `itemcget`, `itemconfigure` | yes | probe `commands`, `values` |
 | `lower`, `raise` | yes | probe `commands` |
 | `move`, `moveto` | yes | probe `commands` |
-| `postscript` | no: an error | none |
+| `postscript` | yes: the options and the box from the manual page and runs of wish 8.6.16; the prolog and the drawing are ztk's own | unit |
 | `rotate` **9** | yes: from the manual page of Tk 9.1 and the results of its tests canvas-21 and canvas-22; no run of wish 9.1 yet | unit |
 | `scale` | yes | probe `commands` |
 | `scan` | yes | unit |

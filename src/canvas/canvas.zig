@@ -734,7 +734,7 @@ fn indexOf(d: *Data, item: *const ItemT) usize {
     return 0;
 }
 
-fn effState(w: *const Widget, item: *const ItemT) items.State {
+pub fn effState(w: *const Widget, item: *const ItemT) items.State {
     if (item.attr.state != .inherit) return item.attr.state;
     return if (canvasDisabled(w)) .disabled else .normal;
 }
@@ -1028,7 +1028,7 @@ fn bitmapName(w: *const Widget, item: *const ItemT) []const u8 {
 }
 
 /// The bounding box of an item, from the cache.
-fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
+pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     if (item.box_ok) return item.box;
     var extra: [4]f64 = .{ 0, 0, 0, 0 };
     const c = item.coords.items;
@@ -1135,7 +1135,7 @@ fn touch(w: *Widget, item: *ItemT) void {
 
 // ---- The subcommands ----
 
-const unsupported = [_][]const u8{"postscript"};
+const unsupported = [_][]const u8{};
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     const sub = try it.str(argv[1]);
@@ -1145,6 +1145,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const args = argv[2..];
     for (unsupported) |u| if (std.mem.eql(u8, sub, u)) return it.fail("{s} is not supported in this stage", .{u});
     if (std.mem.eql(u8, sub, "create")) return try createItem(w, it, argv);
+    if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
     if (std.mem.eql(u8, sub, "coords")) {
         if (args.len < 1) return it.fail("wrong # args: should be \"{s} coords tagOrId ?x y x y ...?\"", .{w.path});
@@ -2128,7 +2129,7 @@ fn visibleClip(r: [4]f32, clip: [4]f32) bool {
     return r[0] < clip[0] + clip[2] and r[1] < clip[1] + clip[3] and r[0] + r[2] > clip[0] and r[1] + r[3] > clip[1];
 }
 
-const Colors = struct {
+pub const Colors = struct {
     fill: ?geom.Color,
     outline: ?geom.Color,
     width: f64,
@@ -3010,6 +3011,68 @@ fn factor(it: *ztcl.Interp, v: Value) ztcl.Error!u32 {
     const n = std.fmt.parseInt(i64, std.mem.trim(u8, text, " \t"), 10) catch return it.fail("expected integer but got \"{s}\"", .{text});
     if (n < 1 or n > 64) return it.fail("bad factor \"{s}\": must be 1 to 64", .{text});
     return @intCast(n);
+}
+
+// ---- For postscript.zig ----
+
+/// The canvas point at the top-left corner of the window.
+pub fn viewOrigin(w: *Widget) [2]f64 {
+    return origin(w);
+}
+
+/// The color of the theme for the default black of Tk.
+pub fn foreground(w: *Widget) geom.Color {
+    return anim.shown(w.app, w).color;
+}
+
+/// The items, bottom first.
+pub fn itemList(w: *Widget) []const *ItemT {
+    return dataOf(w).list.items;
+}
+
+/// The colors and the width of an item, after its state.
+pub fn itemColors(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
+    return colorsOf(w, item, fg);
+}
+
+/// The text that the script gave an option of an item, or null.
+pub fn optionText(item: *const ItemT, name: []const u8) ?[]const u8 {
+    for (items.optsOf(item.type), 0..) |o, i| if (std.mem.eql(u8, o.name, name)) return item.vals[i];
+    return null;
+}
+
+pub fn imageNameOf(w: *const Widget, item: *const ItemT) []const u8 {
+    return imageName(w, item);
+}
+
+pub fn bitmapOf(w: *const Widget, item: *const ItemT) ?*const bitmaps.Bitmap {
+    return findBitmap(w.app, bitmapName(w, item));
+}
+
+pub fn itemFontDesc(w: *Widget, item: *const ItemT) font_mod.FontDesc {
+    return itemFont(w, item);
+}
+
+/// A line of a text item, in canvas units: its text, its left edge, its
+/// width in the layout of ztk, and its base line.
+pub const TextLine = struct { text: []const u8, x: f64, width: f64, baseline: f64 };
+
+/// The lines of a text item at scale 1, in the arena of the interpreter.
+pub fn textLines(w: *Widget, item: *ItemT) !struct { lines: []TextLine } {
+    const tc = try textLayout(w, item, 1);
+    _ = itemBox(w, item);
+    const e = item.extent;
+    const lh: f64 = @floatFromInt(tc.line_h);
+    const out = try w.app.it.alloc().alloc(TextLine, tc.runs.len);
+    for (tc.runs, 0..) |run, li| {
+        out[li] = .{
+            .text = tc.lines[li],
+            .x = e[0] + lineShift(item, tc, li),
+            .width = @as(f64, @floatFromInt(run.width)) / tc.scale,
+            .baseline = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent)),
+        };
+    }
+    return .{ .lines = out };
 }
 
 fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {

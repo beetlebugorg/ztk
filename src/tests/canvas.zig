@@ -77,7 +77,6 @@ test "canvas: options and the messages of wish" {
         .{ ".c find withtag {a &&}", "missing tag in tag search expression" },
         .{ ".c find withtag {!}", "missing tag in tag search expression" },
         .{ ".c xview bogus", "unknown option \"bogus\": must be moveto or scroll" },
-        .{ ".c postscript", "postscript is not supported in this stage" },
         .{ ".c create rectangle 0 0 10 10 -fill bogus", "unknown color name \"bogus\"" },
         .{ ".c create rectangle 0 0 10 10 -width x", "bad screen distance \"x\"" },
         .{ ".c create rectangle 0 0 10 10 -state x", "bad state value \"x\": must be normal, hidden, or disabled" },
@@ -1007,4 +1006,109 @@ test "canvas: image draws the scroll region into a photo, as the canvas-23 tests
     try t.expectEqualStrings("wrong # args: should be \".c image imagename ?subsample? ?zoom?\"", try h.evalError(".c image"));
     try t.expectEqualStrings("image \"absent\" doesn't exist", try h.evalError(".c image absent"));
     try t.expectEqualStrings("expected integer but got \"x\"", try h.evalError(".c image p x"));
+}
+
+test "canvas: postscript puts the area on the page as wish 8.6 does (#181)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\tk scaling 2.0
+        \\canvas .c -width 200 -height 100
+        \\proc box {args} { regexp {%%BoundingBox: ([^\n]*)} [.c postscript {*}$args] -> b; return $b }
+        \\proc orient {args} { regexp {%%Orientation: (\S+)} [.c postscript {*}$args] -> o; return $o }
+    );
+    // Each case: the options, and the box that wish 8.6.16 gives with the
+    // same `tk scaling`. A page size fixes the scale, so the screen of
+    // wish has no part in it.
+    const cases = [_][2][]const u8{
+        .{ "-x 10 -y 10 -width 50 -height 30 -pagewidth 25", "293 388 319 404" },
+        .{ "-width 11 -height 7 -pagewidth 22", "296 390 319 405" },
+        .{ "-height 11 -pageheight 11 -width 9", "302 391 312 403" },
+        .{ "-width 11 -height 7 -pagewidth 11 -rotate 1", "302 391 310 403" },
+        .{ "-width 11 -height 7 -pagewidth 11 -rotate 1 -pageanchor w -pagex 50 -pagey 50", "46 50 54 62" },
+        .{ "-width 11 -height 7 -pagewidth 11 -rotate 1 -pageanchor se -pagex 50 -pagey 50", "43 39 51 51" },
+        .{ "-width 11 -height 7 -pagewidth 11 -pageanchor ne -pagex 50 -pagey 50", "39 43 51 51" },
+        .{ "-width 11 -height 7 -pagewidth 11 -pageanchor s -pagex 50 -pagey 50", "45 50 57 58" },
+        .{ "-width 11 -height 7 -pagewidth 11 -pageanchor e -pagex 50.5 -pagey 50.5", "39 47 51 55" },
+        .{ "-width 13 -height 9 -pagewidth 26 -rotate 1 -pageanchor sw -pagex 1i -pagey 1i", "54 72 73 99" },
+        .{ "-width 204 -height 104 -pagewidth 3i -pageheight 1i", "198 340 415 452" },
+        .{ "-width 204 -height 104 -pageheight 2i", "164 324 448 469" },
+        .{ "-width 204 -height 104 -pagewidth 300", "156 319 457 473" },
+        .{ "-width 204 -height 104 -pagex 2c -pagey 10m", "5 2 108 55" },
+        .{ "-width 204 -height 104 -pagex 0 -pagey 0 -pageanchor nw", "0 -52 103 1" },
+        .{ "-width 204 -height 104 -pagewidth 0", "306 396 307 397" },
+    };
+    for (cases) |cs| {
+        const cmd = try std.fmt.allocPrint(t.allocator, "box {s}", .{cs[0]});
+        defer t.allocator.free(cmd);
+        try t.expectEqualStrings(cs[1], try h.eval(cmd));
+    }
+    try t.expectEqualStrings("Portrait Landscape Landscape", try h.eval("list [orient] [orient -rotate 1] [orient -rot yes]"));
+    // The messages of wish 8.6.16, and its result for a bad distance on
+    // the page: the message, with no error.
+    try t.expectEqualStrings("unknown option \"-bogus\"", try h.evalError(".c postscript -bogus 1"));
+    try t.expectEqualStrings("ambiguous option \"-page\"", try h.evalError(".c postscript -page 1"));
+    try t.expectEqualStrings("value for \"-width\" missing", try h.evalError(".c postscript -width"));
+    try t.expectEqualStrings("bad screen distance \"bad\"", try h.evalError(".c postscript -x bad"));
+    try t.expectEqualStrings("expected boolean value but got \"bad\"", try h.evalError(".c postscript -rotate bad"));
+    try t.expectEqualStrings("bad color mode \"bad\": must be monochrome, gray, or color", try h.evalError(".c postscript -colormode bad"));
+    try t.expectEqualStrings("bad anchor position \"q\": must be n, ne, e, se, s, sw, w, nw, or center", try h.evalError(".c postscript -pageanchor q"));
+    try t.expectEqualStrings("bad distance \"bad\"", try h.eval(".c postscript -pagex bad"));
+    try t.expectEqualStrings("bad distance \"bad\"", try h.eval(".c postscript -pagewidth bad"));
+}
+
+test "canvas: postscript draws the items, with the color modes, the maps, a file, and a channel (#181)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\tk scaling 2.0
+        \\canvas .c -width 200 -height 100
+        \\.c create rectangle 10 10 50 40 -fill red -outline blue -width 2
+        \\.c create oval 60 10 90 40 -fill #00ff00
+        \\.c create arc 100 10 140 50 -start 30 -extent 120 -fill yellow
+        \\.c create line 10 60 60 90 110 60 -arrow last -width 3 -dash {6 2}
+        \\.c create polygon 120 60 150 90 180 60 -fill gray50
+        \\.c create text 150 20 -text "Gr\u00f6\u00dfe (x)\nline 2" -font myfont -fill black
+        \\.c create rectangle 0 0 5 5 -state hidden
+        \\.c create rectangle 500 500 510 510
+        \\proc ps {args} { .c postscript -width 200 -height 100 {*}$args }
+        \\set ps [ps -pagewidth 200]
+    );
+    try t.expectEqualStrings("1 1 1", try h.eval("list [string match {%!PS-Adobe-3.0 EPSF-3.0\n*} $ps] [string match {*\n%%EOF\n} $ps] [string match {*%%DocumentData: Clean7Bit*} $ps]"));
+    // Items 1 to 6; the hidden item and the item out of the area are absent.
+    try t.expectEqualStrings("1 2 3 4 5 6", try h.eval("lmap {- n} [regexp -all -inline {% item (\\d+)} $ps] {set n}"));
+    try t.expectEqualStrings("1 1 1 1 1 1", try h.eval(
+        \\list [string match {*1 0 0 setrgbcolor*} $ps] [string match {*\[6 2\] 0 setdash stroke*} $ps] \
+        \\    [string match {*ztkEllipse*} $ps] [string match {*120 30 20 20 30 150 ztkArc*} $ps] \
+        \\    [string match {*gsave eofill grestore*} $ps] [string match "*(Gr\\\\366\\\\337e \\\\(x\\\\)) * ztkShow*" $ps]
+    ));
+    try t.expectEqualStrings("1", try h.eval("expr {[regexp -all {gsave} $ps] == [regexp -all {grestore} $ps]}"));
+    // Each byte of the text is 7-bit.
+    try t.expectEqualStrings("0", try h.eval("regexp {[^\\x09\\x0a\\x20-\\x7e]} $ps"));
+    // The modes of color.
+    try t.expectEqualStrings("0 1", try h.eval("set g [ps -colormode gray]; list [string match *setrgbcolor* $g] [string match {*0.3 setgray*} $g]"));
+    try t.expectEqualStrings("0 1", try h.eval("set m [ps -colormode mono]; list [string match *setrgbcolor* $m] [string match {*\n0 setgray*} $m]"));
+    // -colormap gives the PostScript of a color name; -fontmap the font
+    // and its size in points.
+    try t.expectEqualStrings("1", try h.eval("set cm(red) {0.25 setgray}; string match {*\n0.25 setgray\ngsave fill*} [ps -colormap ::cm]"));
+    try t.expectEqualStrings("1 1", try h.eval("set fm(myfont) {Courier 10}; set f [ps -fontmap ::fm]; list [string match {*20 /Courier ztkFont*} $f] [string match {*%%DocumentNeededResources: font Courier\n*} $f]"));
+    // -file and -channel write the text and give an empty result.
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [512]u8 = undefined;
+    const dn = try tmp.dir.realPathFile(t.io, ".", &buf);
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setHost(&h.it);
+    _ = try h.eval(try std.fmt.allocPrint(h.it.alloc(), "set p {{{s}/page.eps}}", .{buf[0..dn]}));
+    _ = try h.eval(
+        \\proc body {text} { regsub {%%CreationDate: [^\n]*\n} $text {} }
+        \\set r1 [ps -file $p]
+        \\set f [open $p r]; set got1 [read $f]; close $f
+        \\set f [open $p w]; set r2 [ps -channel $f]; puts -nonewline $f +; close $f
+        \\set f [open $p r]; set got2 [read $f]; close $f
+    );
+    try t.expectEqualStrings("{} {} 1 1", try h.eval("list $r1 $r2 [expr {[body $got1] eq [body [ps]]}] [expr {[body $got2] eq \"[body [ps]]+\"}]"));
+    try t.expectEqualStrings("can not find channel named \"absent\"", try h.evalError(".c postscript -channel absent"));
 }
