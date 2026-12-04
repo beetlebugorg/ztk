@@ -265,6 +265,7 @@ PAGES = [
     ("docs/games/tinmoon/yours.md", "toys/tinmoon/yours/", "Learn with games", "5. Make it yours"),
     ("docs/performance.md", "performance/", "Project", "Performance"),
     ("docs/faq.md", "faq/", "Project", "FAQ"),
+    ("docs/mascot.md", "mascot/", "Project", "The mascot"),
     ("docs/hangar-floor.md", "hangar-floor/", "Project", "How the project is run"),
     ("CHANGELOG.md", "changelog/", "Project", "Changelog"),
     ("CONTRIBUTING.md", "contributing/", "Project", "Contributing"),
@@ -579,6 +580,12 @@ class Build:
                              + self.live_figure({"live": True, "name": None, "id": f"live-replay-{m.group(1)}"}, first, root)
                              + f'<script type="module" src="{root}assets/replay.js"></script>\n')
                 continue
+            if t.type == "inline" and t.content.strip() == "<!-- mascot -->":
+                tokens[i - 1].type = tokens[i + 1].type = "html_block"
+                tokens[i - 1].content, tokens[i + 1].content = "", ""
+                t.type, t.children = "html_block", None
+                t.content = self.mascot_cards(rel(page, ""))
+                continue
             m = re.match(r"^<!-- app: ([a-z-]+); size: (\d+)x(\d+) -->$", t.content.strip()) if t.type == "inline" else None
             if m:
                 tokens[i - 1].type = tokens[i + 1].type = "html_block"
@@ -800,6 +807,25 @@ class Build:
                       f'<img src="{root}assets/shots/{name}-live-light.png" alt="{alt}"></picture>'
                       '<p class="ap-note" role="status">The live app starts. It needs JavaScript and WebAssembly.</p></div>\n'
                       '</main>\n</body>\n</html>\n')
+
+    @staticmethod
+    def mascot_cards(root):
+        """`<!-- mascot -->` makes the download cards of the mascot page: for
+        each SVG of docs/site/mascot, the picture, a link to the SVG, and a
+        PNG of a size that the reader selects (assets/mascot/mascot.js)."""
+        cards = []
+        for name, title in (("lamplighter", "The lamplighter"), ("lamplighter-badge", "The badge")):
+            svg = f"{root}assets/mascot/{name}.svg"
+            sizes = "".join(f'<option value="{n}"{" selected" if n == 512 else ""}>{n} px</option>'
+                            for n in (16, 32, 48, 64, 128, 256, 512, 1024, 2048))
+            cards.append(f'<figure class="mascot-card" data-svg="{svg}" data-name="{name}">'
+                         f'<img src="{svg}" width="192" height="192" alt="{html.escape(title)}: a figure in a blue cloak and a dark hat, with a flame on a pole">'
+                         f'<figcaption><strong>{html.escape(title)}</strong> '
+                         f'<a href="{svg}" download>SVG</a> '
+                         f'<label>PNG <select aria-label="The size of the PNG">{sizes}</select></label> '
+                         f'<button type="button">Download PNG</button></figcaption></figure>')
+        return (f'<div class="mascot-cards">{"".join(cards)}</div>'
+                f'<script type="module" src="{root}assets/mascot/mascot.js"></script>\n')
 
     @staticmethod
     def more(src, body):
@@ -1748,6 +1774,8 @@ class Build:
         shutil.rmtree(self.looks.parent)
         # The IBM Plex fonts of site.css, with their license.
         shutil.copytree(SITE_DIR / "fonts", out / "assets" / "fonts")
+        # The mascot: its SVG files, the script of its downloads, and its license note.
+        shutil.copytree(SITE_DIR / "mascot", out / "assets" / "mascot")
         shutil.copytree(SITE_DIR / "replays", out / "assets" / "replays")
         # The live demos and the playground: the files of `zig build wasm`, when they exist.
         if self.live is not None:
