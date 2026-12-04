@@ -19,6 +19,7 @@ ztk credits each source of an idea, a table, a method, or a library here. Each p
 | [Printdeck](printdeck.md) | What ztk learned from the UI framework of Printdeck |
 | [Dark menus of Windows](windows-dark-menus.md) | The calls and the messages of the dark menu bar and menus of Windows |
 | [GIF](gif.md) | The specification that the GIF decoder and encoder follow |
+| [Photo operations](photo-operations.md) | The specifications of the EXIF orientation and the methods of `ztk::photo` |
 | [Games](games.md) | The methods of the loop and of the random generator of `ztk::game` |
 | [Fonts](fonts.md) | The fonts of the docs site, their release, and their license |
 | [Not used](not-used.md) | Sources that ztk does not use, and why |

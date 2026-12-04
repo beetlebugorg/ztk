@@ -420,7 +420,7 @@ fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8, svg_opts: imagefile
 
 /// The bytes of a binary string of Tcl: each character below 256 is one
 /// byte. The string keeps the characters as UTF-8.
-fn binaryBytes(it: *ztcl.Interp, v: Value) ztcl.Error![]const u8 {
+pub fn binaryBytes(it: *ztcl.Interp, v: Value) ztcl.Error![]const u8 {
     const t = try it.str(v);
     const out = try it.alloc().alloc(u8, t.len);
     var n: usize = 0;
@@ -726,6 +726,20 @@ pub fn setSize(app: *App, p: *Photo, w: u32, h: u32) !void {
     p.set_w = w;
     p.set_h = h;
     try p.resize(pixelGpa(app), if (w > 0) w else p.width, if (h > 0) h else p.height);
+    changed(app, p);
+}
+
+/// Gives `p` the pixels `px`, `w` by `h`, from `pixelGpa`; `p` owns them.
+/// The sizes that the script set go back to 0, so the photo has the size
+/// of its pixels.
+pub fn replacePixels(app: *App, p: *Photo, w: u32, h: u32, px: []u8, density: u8) void {
+    pixelGpa(app).free(p.pixels);
+    p.pixels = px;
+    p.width = w;
+    p.height = h;
+    p.set_w = 0;
+    p.set_h = 0;
+    p.density = density;
     changed(app, p);
 }
 
