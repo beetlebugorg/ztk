@@ -141,6 +141,28 @@ pub const Color = struct {
         return null;
     }
 
+    /// `parseTk` with one more form, #rrggbbaa: the last two digits are
+    /// the alpha, from 00 (clear) to ff (opaque), as in CSS. The canvas
+    /// items take it.
+    pub fn parseTkAlpha(text: []const u8) ?Color {
+        if (text.len == 9 and text[0] == '#') {
+            for (text[1..]) |ch| if (!std.ascii.isHex(ch)) return null;
+            const v = std.fmt.parseInt(u32, text[1..], 16) catch return null;
+            return .{ .r = @truncate(v >> 24), .g = @truncate(v >> 16), .b = @truncate(v >> 8), .a = @truncate(v) };
+        }
+        return parseTk(text);
+    }
+
+    /// "#rrggbb" for an opaque color, else "#rrggbbaa", lower case.
+    pub fn formatTkAlpha(c: Color, buf: *[9]u8) []const u8 {
+        _ = c.formatTk(buf[0..7]);
+        if (c.a == 255) return buf[0..7];
+        const hex = "0123456789abcdef";
+        buf[7] = hex[c.a >> 4];
+        buf[8] = hex[c.a & 15];
+        return buf[0..9];
+    }
+
     fn withAlpha(c: Color, a: u8) Color {
         return .{ .r = c.r, .g = c.g, .b = c.b, .a = a };
     }
@@ -199,6 +221,18 @@ test "geom: Color.parseTk forms are equal" {
     try std.testing.expectEqual(a, b);
     try std.testing.expectEqual(b, c);
     try std.testing.expectEqual(Color{ .r = 0x12, .g = 0x56, .b = 0x9a }, Color.parseTk("#123456789abc").?.withAlpha(255));
+}
+
+test "geom: Color.parseTkAlpha" {
+    try std.testing.expectEqual(Color{ .r = 0x12, .g = 0x34, .b = 0x56, .a = 0x80 }, Color.parseTkAlpha("#12345680").?);
+    try std.testing.expectEqual(Color.parseTk("#123456").?, Color.parseTkAlpha("#123456").?);
+    try std.testing.expectEqual(Color.parseTk("red").?, Color.parseTkAlpha("red").?);
+    try std.testing.expect(Color.parseTk("#12345680") == null);
+    try std.testing.expect(Color.parseTkAlpha("#1234568g") == null);
+    try std.testing.expect(Color.parseTkAlpha("#+2345680") == null);
+    var buf: [9]u8 = undefined;
+    try std.testing.expectEqualStrings("#12345680", Color.parseTkAlpha("#12345680").?.formatTkAlpha(&buf));
+    try std.testing.expectEqualStrings("#123456", Color.parseTkAlpha("#123456FF").?.formatTkAlpha(&buf));
 }
 
 test "geom: Color.parseTk names" {

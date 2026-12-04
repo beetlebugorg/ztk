@@ -2790,8 +2790,8 @@ fn applyTracks(w: *Widget, item: *ItemT, tracks: []const Track, p: f32) bool {
             var v: [4]f64 = undefined;
             for (&v, tr.from, tr.to) |*x, f, t| x.* = f + (t - f) * p;
             const col: geom.Color = .{ .r = byte(v[0]), .g = byte(v[1]), .b = byte(v[2]), .a = byte(v[3]) };
-            var cb: [7]u8 = undefined;
-            break :blk std.fmt.bufPrint(&buf, "{s}", .{col.formatTk(&cb)}) catch continue;
+            var cb: [9]u8 = undefined;
+            break :blk std.fmt.bufPrint(&buf, "{s}", .{col.formatTkAlpha(&cb)}) catch continue;
         } else std.fmt.bufPrint(&buf, "{d}", .{tr.from[0] + (tr.to[0] - tr.from[0]) * p}) catch continue;
         if (item.vals[k]) |s| if (std.mem.eql(u8, s, text)) continue;
         const copy = gpa.dupe(u8, text) catch continue;
@@ -2931,8 +2931,8 @@ pub fn animateItems(w: *Widget, it: *ztcl.Interp, target: Value, args: []const V
                 else => false,
             };
             if (is_color) {
-                const to = geom.Color.parseTk(text) orelse return it.fail("can't animate {s} to \"{s}\"", .{ opts[i].name, text });
-                var cur = geom.Color.parseTk(try itemOptText(item, it, i)) orelse to;
+                const to = geom.Color.parseTkAlpha(text) orelse return it.fail("can't animate {s} to \"{s}\"", .{ opts[i].name, text });
+                var cur = geom.Color.parseTkAlpha(try itemOptText(item, it, i)) orelse to;
                 if (item.vals[i] == null and std.mem.eql(u8, opts[i].default, item_color)) {
                     app.ensureStyle(w);
                     cur = w.style.color;

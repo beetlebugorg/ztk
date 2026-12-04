@@ -799,3 +799,54 @@ test "canvas: the cache of a shape gives the same quads, and a change paints it 
     defer t.allocator.free(scrolled);
     try t.expect(!std.mem.eql(u8, first, scrolled));
 }
+
+fn canvasPixel(h: *Harness, x: usize, y: usize) [3]u8 {
+    const img = h.head.image(h.win).?;
+    const c = h.app.find(".c").?;
+    const px = img.pixels[((@as(usize, @intCast(c.geom.y)) + y) * img.width + @as(usize, @intCast(c.geom.x)) + x) * 4 ..][0..3];
+    return px.*;
+}
+
+test "canvas: a fill and an outline of #rrggbbaa blend with their alpha" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 100 -height 60 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create rectangle 0 0 50 30 -fill #ff0000 -outline {}
+        \\.c create rectangle 25 0 100 30 -fill #0000ff80 -outline {}
+        \\.c create line 0 45 100 45 -width 10 -fill #00000040
+        \\update
+    );
+    try t.expectEqualStrings("#0000ff80", try h.eval(".c itemcget 2 -fill"));
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 10, 15));
+    // 0x80 of blue over red and over white.
+    const over_red = canvasPixel(&h, 40, 15);
+    try t.expect(@abs(@as(i16, over_red[0]) - 127) <= 1 and over_red[1] == 0 and @abs(@as(i16, over_red[2]) - 128) <= 1);
+    const over_white = canvasPixel(&h, 80, 15);
+    try t.expect(@abs(@as(i16, over_white[0]) - 127) <= 1 and over_white[2] == 255);
+    // 0x40 of black over white.
+    const line = canvasPixel(&h, 50, 45);
+    try t.expect(@abs(@as(i16, line[0]) - 191) <= 1 and line[0] == line[1] and line[1] == line[2]);
+    // The other widgets keep the color forms of Tk.
+    try t.expectEqualStrings("invalid color name \"#0000ff80\"", try h.evalError(".c configure -bg #0000ff80"));
+    try t.expectEqualStrings("invalid color name \"#0000ff8\"", try h.evalError(".c itemconfigure 2 -fill #0000ff8"));
+}
+
+test "canvas: ztk::animate fades a fill to #rrggbbaa" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 100 -height 100 -highlightthickness 0 -bd 0; pack .c
+        \\.c create rectangle 0 0 10 10 -fill #ff0000 -outline {} -tags r
+        \\update
+        \\set t0 [ztk::clock get]
+        \\ztk::animate {.c r} -fill #ff000000 -duration 100 -easing linear
+        \\update
+        \\ztk::clock set [expr {$t0 + 50}]; update
+    );
+    try t.expectEqualStrings("#ff000080", try h.eval(".c itemcget 1 -fill"));
+    _ = try h.eval("ztk::clock set [expr {$t0 + 300}]; update; update");
+    try t.expectEqualStrings("#ff000000", try h.eval(".c itemcget 1 -fill"));
+}
