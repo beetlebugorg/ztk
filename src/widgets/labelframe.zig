@@ -119,6 +119,7 @@ fn measure(w: *Widget) geom.Size {
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
+    try @import("frame.zig").checkCreate(w, changed);
     for (changed) |i| {
         if (std.mem.eql(u8, w.class.specs[i].name, "-class")) w.tk_class = w.opts[i].text;
     }
