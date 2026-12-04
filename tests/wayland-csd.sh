@@ -11,6 +11,9 @@
 #    close button of the drawn bar must run WM_DELETE_WINDOW.
 # 4. sway with ZTK_WAYLAND_CSD=1: `wm minsize` and `wm resizable` limit a
 #    drag of the corner (tests/scripts/csd-limits.tcl).
+# 5. sway with ZTK_WAYLAND_CSD=1: a floating window has a shadow in the
+#    margin around its geometry, and a tiled one has no margin
+#    (tests/scripts/csd-margin.tcl). It needs grim and swaybg.
 #
 # With the word "shots", the test also writes linux-csd-light.png and
 # linux-csd-dark.png of examples/platform-gallery.tcl on weston at scale
@@ -157,6 +160,61 @@ if command -v sway >/dev/null 2>&1 && command -v dbus-run-session >/dev/null 2>&
             echo "FAIL: the limits: want min 300 $want_h and fixed 300 $want_h"
             fail=1
         fi
+    fi
+    # 5. The margin: a floating window has a shadow outside its geometry,
+    #    and the content starts at the geometry. A tiled window has no
+    #    margin: its content reaches the left edge of the output. sway
+    #    gives no pointer input outside the geometry, so the resize from
+    #    the margin has a unit test (src/tests/titlebar.zig).
+    if command -v grim >/dev/null 2>&1 && command -v swaybg >/dev/null 2>&1; then
+        sock="$(ls "$rt"/sway-ipc*)"
+        msg() { env XDG_RUNTIME_DIR="$rt" SWAYSOCK="$sock" swaymsg "$@" >/dev/null 2>&1; }
+        msg 'for_window [title="ztk margin"] floating enable'
+        msg 'output HEADLESS-1 bg #ffffff solid_color'
+        env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 ZTK_WAYLAND_CSD=1 timeout 30 "$ztk" "$root/tests/scripts/csd-margin.tcl" >"$rt/margin" 2>&1 &
+        app=$!
+        sleep 1.5
+        env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 grim -t ppm "$rt/floating.ppm"
+        msg '[title="ztk margin"] floating disable'
+        sleep 1.5
+        env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 grim -t ppm "$rt/tiled.ppm"
+        wait "$app" 2>/dev/null
+        res="$(python3 -I - "$rt/floating.ppm" "$rt/tiled.ppm" "$(sed -n 's/^start //p' "$rt/margin")" <<'PY'
+import sys
+def load(path):
+    d = open(path, "rb").read()
+    head = d.split(b"\n", 3)
+    w, h = map(int, head[1].split())
+    return w, h, head[3]
+def px(img, x, y):
+    w, _, data = img
+    i = (y * w + x) * 3
+    return tuple(data[i:i + 3])
+ww, wh = map(int, sys.argv[3].split())
+fl = load(sys.argv[1])
+# sway puts the geometry in the middle of the 800x600 output.
+x0 = (800 - ww) // 2
+y0 = (600 - wh) // 2
+mid = y0 + wh // 2
+shadow = px(fl, x0 - 3, mid)[0]
+far = px(fl, x0 - 30, mid)
+inside = px(fl, x0 + 2, mid)
+ok = 0 < shadow < 255 and far == (255, 255, 255) and inside == (0x33, 0x66, 0xcc)
+ti = load(sys.argv[2])
+edge = px(ti, 1, 300)
+ok = ok and edge == (0x33, 0x66, 0xcc)
+print("ok" if ok else "bad", "shadow", shadow, "far", far, "inside", inside, "tiled edge", edge)
+PY
+)"
+        echo "sway margin: $res"
+        if [ "${res%% *}" = ok ]; then
+            echo "PASS: a floating window has a shadow in its margin, and a tiled window has no margin"
+        else
+            echo "FAIL: the margin of the drawn frame"
+            fail=1
+        fi
+    else
+        echo "SKIP: the margin: grim or swaybg is not on the path"
     fi
 else
     echo "SKIP: sway parts: sway or dbus-run-session is not on the path"

@@ -825,6 +825,11 @@ Menu::bar-item-active {
   min-height: 36px;
 }
 
+/* The shadow around a window with the title bar that ztk draws. */
+:root::frame, Toplevel::frame {
+  box-shadow: 0px 2px 14px var(--shadow);
+}
+
 :root::titlebar-button, Toplevel::titlebar-button {
   color: var(--fg);
   background-color: var(--track);

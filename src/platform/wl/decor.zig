@@ -5,6 +5,10 @@
 //! (version 5) in the same form: a compositor that sends the event offers
 //! only the actions in it. `clampToBounds` keeps a size that the client
 //! chooses inside the size of `xdg_toplevel.configure_bounds` (version 4).
+//! `margin` gives the margin of the surface around the window geometry
+//! (the shadow and the outer resize area, as `SHADOW_MARGIN` of the
+//! cairo plugin of libdecor 0.2.5): none when maximized or in full
+//! screen, and none on a tiled edge.
 //! `requestOf` gives the opcode and the argument form of the
 //! `xdg_toplevel` request of each `WindowAction`. The bits of
 //! `plat.Edges` are the values of `xdg_toplevel.resize_edge`, so a
@@ -13,6 +17,7 @@
 
 const std = @import("std");
 const plat = @import("../platform.zig");
+const geom = @import("../../base/geom.zig");
 const native = @import("builtin").cpu.arch.endian();
 
 /// The modes of `zxdg_toplevel_decoration_v1`.
@@ -48,6 +53,23 @@ pub fn states(array: []const u8) plat.Decorations {
     }
     d.tiled = @as(u4, @bitCast(d.tiled_edges)) != 0;
     return d;
+}
+
+/// The margin of each side of a window with a drawn frame, in logical pixels.
+pub const shadow_margin: i32 = 24;
+
+/// The margin of the surface around the window geometry. `client` is
+/// false for a window that the compositor frames, and `opaque_buffer`
+/// true for a buffer with no alpha channel: both have no margin.
+pub fn margin(client: bool, d: plat.Decorations, opaque_buffer: bool) geom.Insets {
+    if (!client or opaque_buffer or d.maximized or d.fullscreen) return .{};
+    const t = d.tiled_edges;
+    return .{
+        .top = if (t.top) 0 else shadow_margin,
+        .right = if (t.right) 0 else shadow_margin,
+        .bottom = if (t.bottom) 0 else shadow_margin,
+        .left = if (t.left) 0 else shadow_margin,
+    };
 }
 
 /// The actions of `xdg_toplevel.wm_capabilities`: 1 the window menu,
@@ -147,6 +169,18 @@ test "titlebar decor: the capabilities of a toplevel" {
     // A compositor that does not send the event offers each action.
     const all: plat.Caps = .{};
     try t.expect(all.window_menu and all.maximize and all.fullscreen and all.minimize);
+}
+
+test "titlebar decor: the margin of each state" {
+    const t = std.testing;
+    try t.expectEqual(geom.Insets.all(24), margin(true, .{}, false));
+    try t.expectEqual(geom.Insets{}, margin(false, .{}, false));
+    try t.expectEqual(geom.Insets{}, margin(true, .{}, true));
+    try t.expectEqual(geom.Insets{}, margin(true, .{ .maximized = true }, false));
+    try t.expectEqual(geom.Insets{}, margin(true, .{ .fullscreen = true }, false));
+    // Tiled at the left and the top: the margin stays on the free edges.
+    const m = margin(true, .{ .tiled = true, .tiled_edges = .{ .left = true, .top = true } }, false);
+    try t.expectEqual(geom.Insets{ .top = 0, .right = 24, .bottom = 24, .left = 0 }, m);
 }
 
 test "titlebar decor: the bounds of a configure" {

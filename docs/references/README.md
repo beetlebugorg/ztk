@@ -12,6 +12,7 @@ ztk credits each source of an idea, a table, a method, or a library here. Each p
 | [Terminal](terminal.md) | The specifications that `ztk::terminal` follows |
 | [Dependencies](dependencies.md) | The libraries and tools, with their licenses |
 | [Wayland](wayland.md) | The protocol documents that the Wayland client follows, and the key symbol table |
+| [libdecor](libdecor.md) | The design of the client-side title bar on Wayland |
 | [Authenticode](authenticode.md) | The formats of the signature of a Windows program |
 | [macOS signature](macos-signature.md) | The formats of the ad hoc signature of an app |
 | [Android APK](android-apk.md) | The formats of an Android app and of its signature |

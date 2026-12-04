@@ -1287,8 +1287,12 @@ pub const App = struct {
             return false;
         }
         const scale = win.scale;
-        const dw0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.w)) * scale), 0));
-        const dh0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.h)) * scale), 0));
+        // The margin of a drawn frame is outside the geometry of the toplevel.
+        const fm = @import("titlebar.zig").margin(app, top);
+        win.margin = fm;
+        const has_margin = !std.meta.eql(fm, geom.Insets{});
+        const dw0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.w + fm.left + fm.right)) * scale), 0));
+        const dh0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.h + fm.top + fm.bottom)) * scale), 0));
         const dw = @min(dw0, max_frame);
         const dh = @min(dh0, max_frame);
         app.stats.begin(.paint, wall.*());
@@ -1304,9 +1308,14 @@ pub const App = struct {
         while (true) : (tries += 1) {
             fr.reset(app.gpa);
             fr.scene.reset(@max(dw, 1), @max(dh, 1));
-            fr.scene.clear = colorF(top.style.background);
+            fr.scene.clear = if (has_margin) .{ 0, 0, 0, 0 } else colorF(top.style.background);
             var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
             app.anim_more = false;
+            if (has_margin) {
+                try @import("titlebar.zig").paintFrame(app, top, &b, fm);
+                b.pushOffset(fm.left, fm.top);
+            }
+            defer if (has_margin) b.popOffset();
             try app.paintNode(top, &b);
             try @import("titlebar.zig").paintBar(app, top, &b);
             try @import("widgets/menudraw.zig").paintBar(app, top, &b);

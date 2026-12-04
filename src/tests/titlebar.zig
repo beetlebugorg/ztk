@@ -1,7 +1,7 @@
 //! Tests of the title bar that the core draws (`titlebar.zig`) on the
 //! headless backend: the content below the bar, the menu bar below the
 //! bar, the requests of a press on each part, the close button, the
-//! cursor of an edge, and the pixels of the bar.
+//! cursor of an edge, the pixels of the bar, and the margin of the shadow.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -203,4 +203,74 @@ test "titlebar: the bar paints with its style" {
         }
     }
     try t.expect(other);
+}
+
+test "titlebar: the margin has the shadow and the outer resize area" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const geom = @import("../base/geom.zig");
+    h.head.decor = .{ .client = true, .margin = geom.Insets.all(24) };
+    _ = try h.eval(
+        \\ztk::style add { :root::frame { box-shadow: 0px 0px 12px rgba(0, 0, 0, 0.5); } }
+        \\. configure -background #3366cc
+        \\set got {}
+        \\bind . <ButtonPress> {lappend got %W}
+        \\update
+    );
+    const bh = barH(&h);
+    // The frame has the margin on each side, and the content starts at
+    // the margin and the bar.
+    const img = h.head.image(h.win).?;
+    try t.expectEqual(@as(u32, 400 + 48), img.width);
+    try t.expectEqual(@as(u32, @intCast(300 + bh + 48)), img.height);
+    const px = struct {
+        fn at(i: anytype, x: usize, y: usize) []const u8 {
+            return i.pixels[(y * i.width + x) * 4 ..][0..4];
+        }
+    }.at;
+    const content = px(img, 24 + 200, @intCast(24 + bh + 100));
+    try t.expectEqualSlices(u8, &.{ 0x33, 0x66, 0xcc, 0xff }, content);
+    // The shadow near the edge: some alpha, but not opaque. The corner of
+    // the surface is clear.
+    const near = px(img, 24 + 200, 22)[3];
+    try t.expect(near > 0 and near < 255);
+    try t.expectEqual(@as(u8, 0), px(img, 0, 0)[3]);
+    // A press in the margin, 10 pixels right of the geometry, resizes
+    // the right edge. The widgets do not get it.
+    h.head.pointerMove(h.win, 410, 150);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction{ .resize = .{ .right = true } }, lastAction(&h).?);
+    // The corner zone reaches as far as the margin along the edge.
+    h.head.pointerMove(h.win, 410, @floatFromInt(300 + bh - 20));
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction{ .resize = .{ .right = true, .bottom = true } }, lastAction(&h).?);
+    // With no resize, a press in the margin goes nowhere.
+    _ = try h.eval("wm resizable . 0 0; update");
+    const n = h.head.actions.items.len;
+    h.head.pointerMove(h.win, -10, 150);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(n, h.head.actions.items.len);
+    try t.expectEqualStrings("", try h.eval("set got"));
+    // A tiled edge does not resize, and the margin there is 0.
+    _ = try h.eval("wm resizable . 1 1; update");
+    h.head.decor = .{ .client = true, .tiled = true, .tiled_edges = .{ .right = true }, .margin = .{ .top = 24, .bottom = 24, .left = 24 } };
+    try h.update();
+    const n2 = h.head.actions.items.len;
+    h.head.pointerMove(h.win, 398, 150);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(n2, h.head.actions.items.len);
+    h.head.pointerMove(h.win, -10, 150);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction{ .resize = .{ .left = true } }, lastAction(&h).?);
 }

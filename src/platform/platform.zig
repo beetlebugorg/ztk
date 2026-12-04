@@ -396,6 +396,11 @@ pub const Decorations = struct {
     suspended: bool = false,
     /// The actions of the window that the compositor offers.
     caps: Caps = .{},
+    /// The margin of the surface around the window geometry: the core
+    /// paints the shadow of the frame into it, and it is the outer part
+    /// of the resize area. 0 when maximized or in full screen, and on a
+    /// tiled edge.
+    margin: geom.Insets = .{},
 };
 /// The actions that a compositor offers for a window
 /// (`xdg_toplevel.wm_capabilities`). A compositor that does not tell
@@ -566,6 +571,12 @@ pub const Window = struct {
     user: ?*anyopaque = null,
     /// The data of the backend.
     impl: ?*anyopaque = null,
+    /// The margin around the window geometry of the last frame of a
+    /// toplevel (`Decorations.margin`). The core sets it when it sizes a
+    /// frame, so the backend places the geometry and the pointer as the
+    /// frame has them. The coordinates of the core start at the corner of
+    /// the geometry.
+    margin: geom.Insets = .{},
     /// For a popup: the place of the top-left corner of its surface (with
     /// the margin) in the surface of its parent window, in logical pixels. The backend sets it, and sends `resize` when the
     /// place changes after a flip or a slide.

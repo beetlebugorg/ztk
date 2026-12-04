@@ -436,6 +436,11 @@ Menu::indicator {
   min-height: 30px;
 }
 
+/* The shadow around a window with the title bar that ztk draws. */
+:root::frame, Toplevel::frame {
+  box-shadow: 0px 2px 10px rgba(0, 0, 0, 0.35);
+}
+
 :root::titlebar-button, Toplevel::titlebar-button {
   color: var(--fg);
   background-color: var(--bg);

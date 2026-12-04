@@ -60,7 +60,13 @@
 //! the compositor answers `client_side`, `decorations` tells the core to
 //! draw the title bar (`titlebar.zig`), and `windowAction` sends its
 //! move, resize, maximize, minimize, and window menu requests
-//! (`wl/decor.zig`). The window geometry is then the whole surface.
+//! (`wl/decor.zig`). The surface then has a margin around the window
+//! geometry for the shadow (`decor.margin`), except with the Vulkan path,
+//! whose dma-buf has no alpha. The core sizes each frame with the margin
+//! and keeps it in `Window.margin`: the backend sets the geometry at the
+//! margin, gives the viewport the size with the margin, uses ARGB8888 in
+//! the CPU path, and moves each pointer position by the margin, so the
+//! core counts from the corner of the geometry.
 //!
 //! The requests and events come from the protocol XML files: wayland.xml,
 //! xdg-shell, xdg-decoration, viewporter, fractional-scale, cursor-shape,
@@ -218,7 +224,7 @@ pub const Options = struct {
 /// The decorations of one toplevel: the decoration object (0: the core
 /// draws the title bar), the mode of its last configure, the states of
 /// the last configure of the toplevel, and the size of the last
-/// `xdg_surface.set_window_geometry`. `caps` holds the actions of the
+/// `xdg_surface.set_window_geometry` and its margin. `caps` holds the actions of the
 /// last `wm_capabilities`, and `bounds` the size of the last
 /// `configure_bounds` (0: none).
 const Csd = struct {
@@ -228,6 +234,7 @@ const Csd = struct {
     caps: plat.Caps = .{},
     bounds: [2]i32 = .{ 0, 0 },
     geom_set: geom.Size = .{},
+    geom_margin: geom.Insets = .{},
 
     fn client(c: *const Csd) bool {
         return c.deco == 0 or c.mode == decor.mode_client;
@@ -1138,10 +1145,15 @@ pub const Wayland = struct {
     /// (no manager, or ZTK_WAYLAND_CSD=1), or when the compositor answers
     /// `client_side`.
     fn vDecorations(ptr: *anyopaque, win: *Window) plat.Decorations {
-        const x = self(ptr).csdOf(win) orelse return .{};
+        const w = self(ptr);
+        const x = w.csdOf(win) orelse return .{};
         var d = x.c.states;
         d.client = x.c.client();
         d.caps = x.c.caps;
+        // The dma-buf of the Vulkan path has no alpha: the main window
+        // drawn with Vulkan has no margin.
+        const gpu = vk_on and win == w.window and w.gpu != null;
+        d.margin = decor.margin(d.client, d, gpu);
         return d;
     }
 
@@ -1178,12 +1190,20 @@ pub const Wayland = struct {
         w.flush();
     }
 
-    /// A window with a drawn title bar has no shadow, so its window
-    /// geometry is the whole surface. The request applies at the next commit.
-    fn setGeometry(w: *Wayland, c: *Csd, xdg_surface: u32, size: geom.Size) void {
-        if (!c.client() or (c.geom_set.w == size.w and c.geom_set.h == size.h)) return;
-        w.req(xdg_surface, 3, .{ @as(i32, 0), @as(i32, 0), size.w, size.h });
+    /// The window geometry of a window with a drawn title bar: the
+    /// surface without the margin of the shadow. The request applies at
+    /// the next commit.
+    fn setGeometry(w: *Wayland, c: *Csd, xdg_surface: u32, size: geom.Size, m: geom.Insets) void {
+        if (!c.client() or (std.meta.eql(c.geom_set, size) and std.meta.eql(c.geom_margin, m))) return;
+        w.req(xdg_surface, 3, .{ m.left, m.top, size.w, size.h });
         c.geom_set = size;
+        c.geom_margin = m;
+    }
+
+    /// The size of the surface of a window: its geometry and the margin.
+    fn surfaceSize(win: *const Window) geom.Size {
+        const m = win.margin;
+        return .{ .w = win.size.w + m.left + m.right, .h = win.size.h + m.top + m.bottom };
     }
 
     /// The limits are state of the next commit, as the window geometry
@@ -1349,9 +1369,11 @@ pub const Wayland = struct {
                 for (w.pops.items) |p| if (p.surface == surf) {
                     w.ptr_win = p.win;
                 };
+                const m = if (w.ptr_win) |x| x.margin else geom.Insets{};
                 w.lock.unlock();
-                w.px = a.fixed();
-                w.py = a.fixed();
+                // The core counts from the corner of the window geometry.
+                w.px = a.fixed() - @as(f32, @floatFromInt(m.left));
+                w.py = a.fixed() - @as(f32, @floatFromInt(m.top));
                 w.pointer_serial = serial;
                 var shape: plat.Cursor = if (surf == w.surface) w.cursor else .default;
                 for (w.pops.items) |p| if (p.surface == surf and p.top) {
@@ -1369,8 +1391,9 @@ pub const Wayland = struct {
             },
             2 => {
                 _ = a.uint();
-                w.px = a.fixed();
-                w.py = a.fixed();
+                const m = if (w.pointerWindow()) |x| x.margin else geom.Insets{};
+                w.px = a.fixed() - @as(f32, @floatFromInt(m.left));
+                w.py = a.fixed() - @as(f32, @floatFromInt(m.top));
                 w.motion();
             },
             3 => {
@@ -1617,7 +1640,7 @@ pub const Wayland = struct {
                 _ = a.uint();
                 const x = a.fixed();
                 const y = a.fixed();
-                if (w.window) |win| w.push(.{ .drop = .{ .window = win, .phase = .over, .x = x, .y = y } });
+                if (w.window) |win| w.push(.{ .drop = .{ .window = win, .phase = .over, .x = x - @as(f32, @floatFromInt(win.margin.left)), .y = y - @as(f32, @floatFromInt(win.margin.top)) } });
             },
             // The offer of a drag ends with leave or drop.
             2 => {
@@ -2103,7 +2126,9 @@ pub const Wayland = struct {
         const t1 = nowUs();
         w.cpu_seq += 1;
         w.cpu_hist[w.cpu_seq % w.cpu_hist.len] = damage;
-        const format = if (w.shm_xbgr) shm_xbgr8888 else shm_xrgb8888;
+        // A window with a margin has a shadow in it, so its buffer has alpha.
+        const alpha = !std.meta.eql(win.margin, geom.Insets{});
+        const format = if (alpha) shm_argb8888 else if (w.shm_xbgr) shm_xbgr8888 else shm_xrgb8888;
         const buf = try w.freeBufferFor(&w.bufs, width, height, format);
         const t2 = nowUs();
         // The pixels that the buffer lacks: the damage of each frame after its own.
@@ -2112,7 +2137,7 @@ pub const Wayland = struct {
             var k = buf.seq + 1;
             while (k <= w.cpu_seq) : (k += 1) for (w.cpu_hist[k % w.cpu_hist.len].items()) |r| copy.add(r);
         } else copy.add(whole);
-        for (copy.items()) |r| copyRect(buf.data, back, r, w.shm_xbgr);
+        for (copy.items()) |r| copyRect(buf.data, back, r, if (alpha) .argb else if (w.shm_xbgr) .xbgr else .xrgb);
         buf.seq = w.cpu_seq;
         w.last_image = null;
         @atomicStore(bool, &buf.busy, true, .release);
@@ -2129,10 +2154,13 @@ pub const Wayland = struct {
         return @intCast(@min(n, cpu.max_bands));
     }
 
-    /// Copies a rectangle of an RGBA image into an shm buffer of the same
-    /// size: as it is for XBGR8888 (bytes R, G, B, X), else to XRGB8888
-    /// (bytes B, G, R, X).
-    fn copyRect(dst: []u8, src: Image, r: renderer.Rect, xbgr: bool) void {
+    /// The pixel formats of the copy of the CPU path.
+    const CopyFormat = enum { xbgr, xrgb, argb };
+
+    /// Copies a rectangle of an RGBA image (premultiplied alpha) into an
+    /// shm buffer of the same size: as it is for XBGR8888 (bytes R, G, B,
+    /// X), to XRGB8888 (bytes B, G, R, X), or to ARGB8888 with the alpha.
+    fn copyRect(dst: []u8, src: Image, r: renderer.Rect, format: CopyFormat) void {
         const stride: usize = @as(usize, src.width) * 4;
         const x0: usize = @intCast(r[0]);
         const x1: usize = @intCast(r[2]);
@@ -2140,15 +2168,16 @@ pub const Wayland = struct {
         while (y < @as(usize, @intCast(r[3]))) : (y += 1) {
             const from = src.pixels[y * stride + x0 * 4 .. y * stride + x1 * 4];
             const to = dst[y * stride + x0 * 4 .. y * stride + x1 * 4];
-            if (xbgr) {
+            if (format == .xbgr) {
                 @memcpy(to, from);
                 continue;
             }
             const s32 = std.mem.bytesAsSlice(u32, from);
             const d32 = std.mem.bytesAsSlice(u32, to);
+            const a_mask: u32 = if (format == .argb) 0 else 0xff000000;
             for (s32, d32) |v, *o| {
                 // Little-endian RGBA is 0xAABBGGRR; XRGB8888 is 0xXXRRGGBB.
-                o.* = 0xff000000 | (v & 0x0000ff00) | ((v & 0xff) << 16) | ((v >> 16) & 0xff);
+                o.* = a_mask | (v & 0xff00ff00) | ((v & 0xff) << 16) | ((v >> 16) & 0xff);
             }
         }
     }
@@ -2157,10 +2186,11 @@ pub const Wayland = struct {
     /// commits it. No damage range means the whole buffer.
     fn commit(w: *Wayland, win: *Window, buffer: u32, width: u32, height: u32, damage: []const renderer.Rect) void {
         const surface = w.surface;
-        w.setGeometry(&w.csd, w.xdg_surface, win.size);
+        w.setGeometry(&w.csd, w.xdg_surface, win.size, win.margin);
         // The scale: a viewport for the fractional scale, or the integer buffer scale.
         if (w.viewport != 0) {
-            w.req(w.viewport, 2, .{ win.size.w, win.size.h });
+            const s = surfaceSize(win);
+            w.req(w.viewport, 2, .{ s.w, s.h });
         } else if (w.compositor_version >= 3) {
             w.req(surface, 8, .{@as(i32, @intCast(w.int_scale))});
         }
@@ -2920,11 +2950,12 @@ pub const Wayland = struct {
             buf.data[i + 3] = img[i + 3];
         }
         if (p.viewport != 0) {
-            w.req(p.viewport, 2, .{ p.win.size.w, p.win.size.h });
+            const s = surfaceSize(p.win);
+            w.req(p.viewport, 2, .{ s.w, s.h });
         } else if (w.compositor_version >= 3) {
             w.req(p.surface, 8, .{@as(i32, @intCast(w.int_scale))});
         }
-        if (p.top) w.setGeometry(&p.csd, p.xdg_surface, p.win.size);
+        if (p.top) w.setGeometry(&p.csd, p.xdg_surface, p.win.size, p.win.margin);
         w.req(p.surface, 1, .{ buf.buffer, @as(i32, 0), @as(i32, 0) });
         w.req(p.surface, 9, .{ @as(i32, 0), @as(i32, 0), @as(i32, @intCast(cur.width)), @as(i32, @intCast(cur.height)) });
         @atomicStore(bool, &buf.busy, true, .release);

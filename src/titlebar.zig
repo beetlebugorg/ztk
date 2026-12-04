@@ -13,11 +13,18 @@
 //! parts `::titlebar`, `::titlebar-button`, `::titlebar-button-hover`,
 //! and `::titlebar-close-hover` of the class `Toplevel` (and `:root` for ".").
 //!
-//! `hit` is a pure function of the window size, the bar height, and the
-//! state. A band of `edge` logical pixels inside each side of the window
-//! starts a resize, and a corner zone of `corner` pixels along each edge
-//! starts a resize of two edges. A maximized, full screen, or tiled
-//! window, or a window with `wm resizable` off, has no band. The rest of
+//! The surface can have a margin around the window geometry
+//! (`Decorations.margin`): the frame paints the `box-shadow` of the part
+//! `::frame` into it, and the content starts at the margin. The core
+//! counts from the corner of the geometry, so a point in the margin has a
+//! negative coordinate or one past the size.
+//!
+//! `hitIn` is a pure function of the window size, the bar height, the
+//! margin, and the state. The margin and a band of `edge` logical pixels
+//! inside each side of the window start a resize, and a corner zone of
+//! `corner` pixels, or of the margin when it is larger, along each edge
+//! starts a resize of two edges. A maximized or full screen window, or a
+//! window with `wm resizable` off, has no band, and a tiled edge has none. The rest of
 //! the bar starts a move. A double click toggles the maximized state,
 //! button 3 shows the window menu of the compositor, and a button acts at
 //! the release over the same button. `pointer` handles each pointer event
@@ -142,7 +149,18 @@ pub const Layout = struct {
 /// The part of the frame at a point of the window. `edges` is false for a
 /// window with no resize band.
 pub fn hit(l: Layout, window_h: i32, edges: bool, x: i32, y: i32) Hit {
-    if (x < 0 or y < 0 or x >= l.width or y >= window_h) return .none;
+    return hitIn(l, window_h, edges, .{}, x, y);
+}
+
+/// The part of the frame at a point, with the margin `m` of the surface
+/// around the window geometry. The point counts from the corner of the
+/// geometry, so a point in the margin has a negative coordinate or one
+/// past the size. The margin is the outer part of the resize area, and a
+/// corner zone reaches as far as the margin along each edge, at least
+/// `corner`. A point in the margin of a window with no edges is `none`.
+pub fn hitIn(l: Layout, window_h: i32, edges: bool, m: geom.Insets, x: i32, y: i32) Hit {
+    if (x < -m.left or y < -m.top or x >= l.width + m.right or y >= window_h + m.bottom) return .none;
+    const inside = x >= 0 and y >= 0 and x < l.width and y < window_h;
     if (edges) {
         var e: plat.Edges = .{};
         const near_l = x < edge;
@@ -150,14 +168,18 @@ pub fn hit(l: Layout, window_h: i32, edges: bool, x: i32, y: i32) Hit {
         const near_t = y < edge;
         const near_b = y >= window_h - edge;
         if (near_l or near_r or near_t or near_b) {
-            e.left = near_l or ((near_t or near_b) and x < corner);
-            e.right = near_r or ((near_t or near_b) and x >= l.width - corner);
-            e.top = near_t or ((near_l or near_r) and y < corner);
-            e.bottom = near_b or ((near_l or near_r) and y >= window_h - corner);
+            const cl = @max(corner, m.left);
+            const cr = @max(corner, m.right);
+            const ct = @max(corner, m.top);
+            const cb = @max(corner, m.bottom);
+            e.left = near_l or ((near_t or near_b) and x < cl);
+            e.right = near_r or ((near_t or near_b) and x >= l.width - cr);
+            e.top = near_t or ((near_l or near_r) and y < ct);
+            e.bottom = near_b or ((near_l or near_r) and y >= window_h - cb);
             return .{ .edge = e };
         }
     }
-    if (y >= l.height) return .none;
+    if (!inside or y >= l.height) return .none;
     for (l.buttons, 0..) |r, i| if (r) |b| {
         if (x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h) return .{ .button = @fromBackingInt(@intCast(i)) };
     };
@@ -241,7 +263,43 @@ fn layoutOf(top: *Widget) ?struct { l: Layout, d: plat.Decorations } {
 }
 
 fn hasEdges(app: *App, top: *Widget, d: plat.Decorations) bool {
-    return !d.maximized and !d.tiled and resizable(app, top);
+    return !d.maximized and resizable(app, top);
+}
+
+/// The part of the frame at a point of a toplevel. A tiled edge does not
+/// resize: the compositor places it.
+fn hitTop(top: *Widget, lo: anytype, edges: bool, x: i32, y: i32) Hit {
+    const h = hitIn(lo.l, top.geom.h, edges, lo.d.margin, x, y);
+    if (h != .edge) return h;
+    const e: u4 = @as(u4, @bitCast(h.edge)) & ~@as(u4, @bitCast(lo.d.tiled_edges));
+    if (e == 0) return hitIn(lo.l, top.geom.h, false, lo.d.margin, x, y);
+    return .{ .edge = @bitCast(e) };
+}
+
+fn inGeometry(top: *Widget, x: i32, y: i32) bool {
+    return x >= 0 and y >= 0 and x < top.geom.w and y < top.geom.h;
+}
+
+/// The margin of the surface of a toplevel around its geometry, or none
+/// when the core draws no frame for it.
+pub fn margin(app: *App, top: *Widget) geom.Insets {
+    const d = decorations(app, top) orelse return .{};
+    return d.margin;
+}
+
+/// Paints the shadow of the frame of a toplevel into the margin `m`: the
+/// `box-shadow` of the part `::frame`. A tiled window has no shadow. The
+/// background of the toplevel fills the geometry, as the clear color
+/// does for a window with no margin.
+pub fn paintFrame(app: *App, top: *Widget, b: *scene.Builder, m: geom.Insets) !void {
+    const d = decorations(app, top) orelse return;
+    const r: geom.Rect = .{ .x = m.left, .y = m.top, .w = top.geom.w, .h = top.geom.h };
+    if (!d.tiled) {
+        app.ensureStyle(top);
+        const fs = app.styles.compute(top, "frame", &top.style, app.env);
+        if (fs.shadow) |sh| try b.shadow(r, .{ 0, 0, 0, 0 }, sh);
+    }
+    try b.box(r, .{ .fill = top.style.background });
 }
 
 /// Checks the decorations of the window of a toplevel. A change lays out
@@ -292,36 +350,34 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
     const edges = hasEdges(app, top, lo.d);
     switch (ev) {
         .motion => |m| {
-            const h = hit(lo.l, top.geom.h, edges, floor(m.x), floor(m.y));
+            const h = hitTop(top, lo, edges, floor(m.x), floor(m.y));
             if (st.pressed != null) {
                 setHover(top, st, if (h == .button and h.button == st.pressed.?) st.pressed else null);
                 return true;
             }
             if (h == .none) {
                 setHover(top, st, null);
-                return false;
+                // The margin outside the geometry has no widget.
+                if (inGeometry(top, floor(m.x), floor(m.y))) return false;
+                setShape(app, win, .default);
+                return true;
             }
             setHover(top, st, if (h == .button) h.button else null);
-            const shape = cursorOf(h);
-            const ds = &app.dispatch;
-            if (ds.cursor == null or ds.cursor.? != shape or ds.cursor_win != @as(*const anyopaque, win)) {
-                ds.cursor = shape;
-                ds.cursor_win = win;
-                app.platform.setCursor(win, shape);
-            }
+            setShape(app, win, cursorOf(h));
             return true;
         },
         .button => |b| {
-            const h = hit(lo.l, top.geom.h, edges, floor(b.x), floor(b.y));
+            const h = hitTop(top, lo, edges, floor(b.x), floor(b.y));
+            const outside = !inGeometry(top, floor(b.x), floor(b.y));
             if (!b.pressed) {
-                const p = st.pressed orelse return h != .none;
+                const p = st.pressed orelse return h != .none or outside;
                 st.pressed = null;
                 repaint(top);
                 if (b.button == 1 and h == .button and h.button == p) act(app, top, win, lo.d, p);
                 return true;
             }
             switch (h) {
-                .none => return false,
+                .none => return outside,
                 .edge => |e| if (b.button == 1) app.platform.windowAction(win, .{ .resize = e }),
                 .button => |which| if (b.button == 1) {
                     st.pressed = which;
@@ -347,6 +403,15 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
             return false;
         },
         else => return false,
+    }
+}
+
+fn setShape(app: *App, win: *plat.Window, shape: plat.Cursor) void {
+    const ds = &app.dispatch;
+    if (ds.cursor == null or ds.cursor.? != shape or ds.cursor_win != @as(*const anyopaque, win)) {
+        ds.cursor = shape;
+        ds.cursor_win = win;
+        app.platform.setCursor(win, shape);
     }
 }
 
