@@ -15,8 +15,7 @@ command spinbox {
         The commands of the text, such as `insert`, `delete`, `index`, and `selection`, are the commands of [`entry`](reference/entry/), with the same forms of an index. A change of the text from a script runs the validation of `-validate`.
     }
     returns {PATHNAME.}
-    difference {An error of a widget command, such as a bad index, a bad element, or a wrong count of arguments, has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL LOOKUP INDEX element bogus` or `TCL WRONGARGS`.}
-    difference {`-buttoncursor` accepts a name that is not a cursor. Tk 8.6.16 gives the error `bad cursor spec`.}
+    difference {The errors of `identify`, `invoke`, `selection element`, `set`, `-format`, and `-from` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL LOOKUP INDEX element bogus` or `TCL WRONGARGS`.}
     difference {`-activebackground`, `-buttonbackground`, `-buttoncursor`, `-buttondownrelief`, `-buttonuprelief`, `-exportselection`, `-insertborderwidth`, `-selectborderwidth`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. The theme gives the look of the arrows.}
     difference {The selection of a spinbox is not the `PRIMARY` selection, so `selection get` gives an error.}
     difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 has no such options.}
@@ -454,7 +453,7 @@ command spinbox {
             spinbox .insertofftime -insertofftime 5
             .insertofftime cget -insertofftime
         } 5
-        error {spinbox .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {spinbox .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -insertontime {
         value N
@@ -470,7 +469,7 @@ command spinbox {
             spinbox .insertontime -insertontime 5
             .insertontime cget -insertontime
         } 5
-        error {spinbox .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {spinbox .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -insertwidth {
         value DISTANCE
@@ -569,7 +568,7 @@ command spinbox {
             spinbox .repeatdelay -repeatdelay 5
             .repeatdelay cget -repeatdelay
         } 5
-        error {spinbox .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {spinbox .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -repeatinterval {
         value N
@@ -585,7 +584,7 @@ command spinbox {
             spinbox .repeatinterval -repeatinterval 5
             .repeatinterval cget -repeatinterval
         } 5
-        error {spinbox .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {spinbox .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -selectbackground {
         value COLOR
@@ -774,7 +773,7 @@ command spinbox {
             spinbox .width -width 5
             .width cget -width
         } 5
-        error {spinbox .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {spinbox .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -wrap {
         value BOOLEAN
@@ -857,8 +856,8 @@ command spinbox {
             .bb insert 0 abc
             llength [.bb bbox 1]
         } 4
-        error {spinbox .bb2; .bb2 bbox foo} {bad spinbox index "foo"} {NONE}
-        error {spinbox .bb3; .bb3 bbox} {wrong # args: should be ".bb3 bbox index"} {NONE}
+        error {spinbox .bb2; .bb2 bbox foo} {bad spinbox index "foo"} {TK SPINBOX BAD_INDEX}
+        error {spinbox .bb3; .bb3 bbox} {wrong # args: should be ".bb3 bbox index"} {TCL WRONGARGS}
     }
 
     subcommand delete {
@@ -881,8 +880,8 @@ command spinbox {
             .de2 delete 1
             .de2 get
         } ac
-        error {spinbox .de3; .de3 delete} {wrong # args: should be ".de3 delete firstIndex ?lastIndex?"} {NONE}
-        error {spinbox .de4; .de4 delete foo} {bad spinbox index "foo"} {NONE}
+        error {spinbox .de3; .de3 delete} {wrong # args: should be ".de3 delete firstIndex ?lastIndex?"} {TCL WRONGARGS}
+        error {spinbox .de4; .de4 delete foo} {bad spinbox index "foo"} {TK SPINBOX BAD_INDEX}
     }
 
     subcommand get {
@@ -897,7 +896,7 @@ command spinbox {
             spinbox .ge -from 5 -to 10
             .ge get
         } 5
-        error {spinbox .ge2; .ge2 get x} {wrong # args: should be ".ge2 get"} {NONE}
+        error {spinbox .ge2; .ge2 get x} {wrong # args: should be ".ge2 get"} {TCL WRONGARGS}
     }
 
     subcommand icursor {
@@ -914,8 +913,8 @@ command spinbox {
             .ic icursor 2
             .ic index insert
         } 2
-        error {spinbox .ic2; .ic2 icursor} {wrong # args: should be ".ic2 icursor pos"} {NONE}
-        error {spinbox .ic3; .ic3 icursor foo} {bad spinbox index "foo"} {NONE}
+        error {spinbox .ic2; .ic2 icursor} {wrong # args: should be ".ic2 icursor pos"} {TCL WRONGARGS}
+        error {spinbox .ic3; .ic3 icursor foo} {bad spinbox index "foo"} {TK SPINBOX BAD_INDEX}
     }
 
     subcommand identify {
@@ -953,9 +952,9 @@ command spinbox {
             .ix2 insert 0 hello
             .ix2 index 99
         } 5
-        error {spinbox .ix3; .ix3 index foo} {bad spinbox index "foo"} {NONE}
-        error {spinbox .ix4; .ix4 index sel.first} {selection isn't in widget .ix4} {NONE}
-        error {spinbox .ix5; .ix5 index} {wrong # args: should be ".ix5 index string"} {NONE}
+        error {spinbox .ix3; .ix3 index foo} {bad spinbox index "foo"} {TK SPINBOX BAD_INDEX}
+        error {spinbox .ix4; .ix4 index sel.first} {selection isn't in widget .ix4} {TK SPINBOX NO_SELECTION}
+        error {spinbox .ix5; .ix5 index} {wrong # args: should be ".ix5 index string"} {TCL WRONGARGS}
     }
 
     subcommand insert {
@@ -977,8 +976,8 @@ command spinbox {
             .in2 insert 0 abc
             .in2 get
         } {} -note {A readonly spinbox keeps its text.}
-        error {spinbox .in3; .in3 insert} {wrong # args: should be ".in3 insert index text"} {NONE}
-        error {spinbox .in4; .in4 insert foo x} {bad spinbox index "foo"} {NONE}
+        error {spinbox .in3; .in3 insert} {wrong # args: should be ".in3 insert index text"} {TCL WRONGARGS}
+        error {spinbox .in4; .in4 insert foo x} {bad spinbox index "foo"} {TK SPINBOX BAD_INDEX}
     }
 
     subcommand invoke {
@@ -1019,8 +1018,8 @@ command spinbox {
             .sc scan mark 0
             .sc scan dragto 10
         } {}
-        error {spinbox .sc2; .sc2 scan bogus 1} {bad scan option "bogus": must be mark or dragto} {NONE}
-        error {spinbox .sc3; .sc3 scan mark} {wrong # args: should be ".sc3 scan mark|dragto x"} {NONE}
+        error {spinbox .sc2; .sc2 scan bogus 1} {bad scan option "bogus": must be mark or dragto} {TCL LOOKUP INDEX {scan option} bogus}
+        error {spinbox .sc3; .sc3 scan mark} {wrong # args: should be ".sc3 scan mark|dragto x"} {TCL WRONGARGS}
     }
 
     subcommand selection {
@@ -1070,7 +1069,7 @@ command spinbox {
             .se5 selection element buttonup
             .se5 selection element
         } buttonup
-        error {spinbox .se4; .se4 selection bogus} {bad selection option "bogus": must be adjust, clear, element, from, present, range, or to} {NONE}
+        error {spinbox .se4; .se4 selection bogus} {bad selection option "bogus": must be adjust, clear, element, from, present, range, or to} {TCL LOOKUP INDEX {selection option} bogus}
         error {spinbox .se6; .se6 selection element bogus} {bad selection element "bogus": must be none, buttondown, or buttonup} {NONE}
     }
 
@@ -1113,7 +1112,7 @@ command spinbox {
             .va2 configure -validate all -vcmd {string is digit %P}
             .va2 validate
         } 0
-        error {spinbox .va3; .va3 validate x} {wrong # args: should be ".va3 validate"} {NONE}
+        error {spinbox .va3; .va3 validate x} {wrong # args: should be ".va3 validate"} {TCL WRONGARGS}
     }
 
     subcommand xview {
@@ -1135,7 +1134,7 @@ command spinbox {
             spinbox .xv2
             .xv2 xview moveto 0.5
         } {}
-        error {spinbox .xv3; .xv3 xview bogus} {bad spinbox index "bogus"} {NONE}
+        error {spinbox .xv3; .xv3 xview bogus} {bad spinbox index "bogus"} {TK SPINBOX BAD_INDEX}
     }
 
     subcommand cget {

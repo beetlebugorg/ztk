@@ -249,7 +249,7 @@ command label {
             label .he3 -text Save -height 3
             expr {[winfo reqheight .he3] > 2 * [winfo reqheight .he]}
         } 1
-        error {label .he2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {label .he2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -highlightbackground {
         value COLOR
@@ -477,7 +477,7 @@ command label {
             label .un -text Save -underline 0
             .un cget -underline
         } 0
-        error {label .un2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {label .un2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -width {
         look {0 8 14} -with {-text Name}
@@ -495,7 +495,7 @@ command label {
             label .wi10 -text Hi -width 10
             expr {[winfo reqwidth .wi10] > [winfo reqwidth .wi]}
         } 1
-        error {label .wi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {label .wi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -wraplength {
         look {0 60} -with {-text {A text that is long enough to wrap}}

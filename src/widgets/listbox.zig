@@ -296,7 +296,7 @@ fn measure(w: *Widget) geom.Size {
 }
 
 /// The offset of a view now: its offset, or a point of its smooth move.
-/// It has no side effect, for the pointer and `nearest`.
+/// It has no side effect, for the pointer.
 fn viewNow(w: *Widget, v: *const scroll.View) f64 {
     if (!v.moving) return v.pos;
     const since = w.app.platform.nowUs() - v.start_us;
@@ -306,14 +306,17 @@ fn viewNow(w: *Widget, v: *const scroll.View) f64 {
 }
 
 /// The row nearest to the y coordinate of the widget, or -1 for no rows.
-fn nearest(w: *Widget, y: i64) i64 {
+/// With `shown`, the row under the y coordinate on the screen during a
+/// smooth move of the view, for the pointer. Without it, the row in the
+/// final view, as a script sees it at once after `yview` (ztk#692).
+fn nearest(w: *Widget, y: i64, shown: bool) i64 {
     sync(w);
     const n = count(w);
     if (n == 0) return -1;
     const c = content(w);
     const rh = rowH(w);
     const yy = std.math.clamp(y, c.y, c.y + @max(c.h, 1) - 1);
-    const off = viewNow(w, &data(w).vy);
+    const off = if (shown) viewNow(w, &data(w).vy) else data(w).vy.pos;
     const row: i64 = @intFromFloat(@floor((@as(f64, @floatFromInt(yy - c.y)) + off) / @as(f64, @floatFromInt(rh))));
     return std.math.clamp(row, 0, n - 1);
 }
@@ -336,7 +339,7 @@ fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value, end_is_size: bool) ztcl.Erro
         const comma = std.mem.indexOfScalar(u8, t, ',') orelse return badIndex(it, t);
         _ = std.fmt.parseInt(i64, t[1..comma], 10) catch return badIndex(it, t);
         const y = std.fmt.parseInt(i64, t[comma + 1 ..], 10) catch return badIndex(it, t);
-        return nearest(w, y);
+        return nearest(w, y, false);
     }
     const s = std.mem.trim(u8, t, " \t\n");
     return std.fmt.parseInt(i64, s, 0) catch badIndex(it, t);
@@ -599,7 +602,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, sub, "nearest")) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} nearest y\"", .{w.path});
-        return .{ .int = nearest(w, try it.int(argv[2])) };
+        return .{ .int = nearest(w, try it.int(argv[2]), false) };
     }
     if (std.mem.eql(u8, sub, "scan")) {
         if (argv.len != 5) return it.fail("wrong # args: should be \"{s} scan mark|dragto x y\"", .{w.path});
@@ -1146,7 +1149,7 @@ fn cmdListbox(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     const arg: ?Value = if (argv.len > 3) argv[3] else null;
     const y: i64 = if (argv.len > 4) try it.int(argv[4]) else 0;
     switch (act) {
-        .press => if (argv.len > 4) try beginSelect(w, nearest(w, y), true),
+        .press => if (argv.len > 4) try beginSelect(w, nearest(w, y, true), true),
         .motion => if (argv.len > 4) {
             // The pointer above or below the window scrolls one row toward it.
             const c = content(w);
@@ -1157,10 +1160,10 @@ fn cmdListbox(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
                 report(w);
                 repaint(w);
             }
-            try motion(w, nearest(w, y));
+            try motion(w, nearest(w, y, true));
         },
-        .shift => if (argv.len > 4) try beginExtend(w, nearest(w, y)),
-        .control => if (argv.len > 4) try beginToggle(w, nearest(w, y)),
+        .shift => if (argv.len > 4) try beginExtend(w, nearest(w, y, true)),
+        .control => if (argv.len > 4) try beginToggle(w, nearest(w, y, true)),
         .updown, .extend => {
             const amount: i64 = if (arg) |v| try it.int(v) else 1;
             if (act == .updown) try upDown(w, amount) else try extendUpDown(w, amount);

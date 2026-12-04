@@ -883,6 +883,13 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
             if (parsePadding(slot.text)) |p| st.padding = p;
         }
     }
+    // A frame, a labelframe, or a toplevel with an empty -background
+    // draws no background and no border, as its manual page says.
+    if (options.maybe(w, "-background")) |slot| if (slot.set and slot.text.len == 0) {
+        st.background = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+        st.background2 = null;
+        st.border_width = .{ 0, 0, 0, 0 };
+    };
 }
 
 /// Changes each field of a value, for the check of a declaration: a
