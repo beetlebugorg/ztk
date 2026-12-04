@@ -20,6 +20,8 @@
 //!     ztk::inject top pan x y dx dy        (a trackpad: pixels, with down and right positive)
 //!     ztk::inject top key keysym ?press|release?
 //!     ztk::inject top text string
+//!     ztk::inject top url URL          (the system opens a URL of the app)
+//!     ztk::inject top file PATH        (the system opens a file in the app)
 //!
 //! `-state mods` after the form gives the modifier bits, as for
 //! `event generate`. `key` with no third word gives a press and a
@@ -35,7 +37,7 @@ const keysym = @import("base/keysym.zig");
 const App = app_mod.App;
 const Value = ztcl.Value;
 
-const usage = "ztk::inject toplevel motion|press|release|wheel|pan|key|text ?arg ...? ?-state mods?";
+const usage = "ztk::inject toplevel motion|press|release|wheel|pan|key|text|url|file ?arg ...? ?-state mods?";
 
 pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::inject", cmdInject);
@@ -93,12 +95,15 @@ fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (press) app.handleEvent(k);
         k.key.pressed = false;
         if (release) app.handleEvent(k);
+    } else if (eq(u8, form, "url") or eq(u8, form, "file")) {
+        if (args.len != 1) return it.fail("wrong # args: should be \"ztk::inject toplevel {s} {s}\"", .{ form, if (eq(u8, form, "url")) "URL" else "PATH" });
+        app.handleEvent(.{ .open = .{ .text = try it.str(args[0]), .file = eq(u8, form, "file") } });
     } else if (eq(u8, form, "text")) {
         if (args.len != 1) return it.wrongArgs("ztk::inject toplevel text string");
         const text = try it.str(args[0]);
         if (!std.unicode.utf8ValidateSlice(text)) return it.fail("the text is not valid UTF-8", .{});
         app.handleEvent(.{ .commit = .{ .window = win, .text = text } });
-    } else return it.fail("bad form \"{s}\": must be motion, press, release, wheel, pan, key, or text", .{form});
+    } else return it.fail("bad form \"{s}\": must be motion, press, release, wheel, pan, key, text, url, or file", .{form});
     return Value.empty;
 }
 

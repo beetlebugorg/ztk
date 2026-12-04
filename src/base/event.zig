@@ -156,6 +156,11 @@ pub const Event = union(enum) {
     delete_surrounding: struct { window: *Window, before: u32, after: u32 },
     /// The input method moves the insert cursor by `offset` characters.
     cursor_move: struct { window: *Window, offset: i32 },
+    /// The system opens a URL of a scheme of the app, or a file of one of
+    /// its types, in the app (ztk#904): `text` is the URL, or the path for
+    /// `file`. The backend keeps `text` until the next event. It has no
+    /// window.
+    open: struct { window: ?*Window = null, text: []const u8, file: bool },
 
     /// The window of the event, or null for an `app_command` with no
     /// window. The pointer is never dereferenced by the caller when the

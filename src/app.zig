@@ -7,6 +7,7 @@
 const std = @import("std");
 const num = @import("base/num.zig");
 const compact = @import("compact.zig");
+const scriptpaths = @import("scriptpaths.zig");
 const ztcl = @import("ztcl");
 const widget = @import("widget.zig");
 const style_mod = @import("style.zig");
@@ -1447,6 +1448,7 @@ pub const App = struct {
     pub fn handleEvent(app: *App, ev: event.Event) void {
         if (ev == .app_command) return app.appCommand(ev.app_command.command);
         if (ev == .lifecycle) return app.lifecycle(ev.lifecycle.state);
+        if (ev == .open) return app.openEvent(ev.open.text, ev.open.file);
         if (ev == .native) return if (app.on_native) |f| f(app, ev.native.handle, ev.native.kind);
         // A window that is gone has no events. Compare the pointer only.
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
@@ -1502,15 +1504,51 @@ pub const App = struct {
             .thumb => |th| @import("winapi.zig").handleThumb(app, th.window, th.index),
             .drop => |dr| @import("dnd.zig").handleEvent(app, dr, top),
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
-            .app_command, .native => {},
+            .app_command, .native, .open => {},
         }
     }
 
     /// Sends the virtual event `<<name>>` to a widget.
     pub fn virtualEvent(app: *App, w: *Widget, name: []const u8) void {
+        app.virtualEventData(w, name, "");
+    }
+
+    /// Sends the virtual event `<<name>>` with `data` (`%d`) to a widget.
+    pub fn virtualEventData(app: *App, w: *Widget, name: []const u8, data: []const u8) void {
         if (!w.alive()) return;
-        const ev: bind.WidgetEvent = .{ .type = .virtual, .widget = w, .virtual = name, .serial = dispatch.nextSerial(app) };
+        const ev: bind.WidgetEvent = .{ .type = .virtual, .widget = w, .virtual = name, .data = data, .serial = dispatch.nextSerial(app) };
         bind.deliver(app, &ev);
+    }
+
+    /// A URL or a file that the system opens in the app (ztk#904): the
+    /// virtual event `<<OpenURL>>` or `<<OpenFile>>` on `.` with the URL or
+    /// the path in `%d`. A script of Tk for macOS has the procs
+    /// `::tk::mac::LaunchURL` and `::tk::mac::OpenDocument`, and the core
+    /// calls the one that the script has, with the URL or the path.
+    ///
+    /// The backend gives the path of the host of a file. The script gets
+    /// the path of its file commands (`scriptpaths.zig`). In the jail of a
+    /// root folder, a file out of the root, such as a file of Finder or of
+    /// the Inbox of an iOS app, is first copied to `/ztk-opened` of the
+    /// root, so the script can read it; a copy replaces the last one of
+    /// the same name.
+    pub fn openEvent(app: *App, host_text: []const u8, file: bool) void {
+        var owned: ?[]u8 = null;
+        defer if (owned) |o| app.gpa.free(o);
+        const text = if (file) blk: {
+            owned = app.openedPath(host_text) orelse return;
+            break :blk owned.?;
+        } else host_text;
+        const proc = if (file) "::tk::mac::OpenDocument" else "::tk::mac::LaunchURL";
+        if (app.it.findCommand(proc) != null) {
+            var script: std.ArrayList(u8) = .empty;
+            defer script.deinit(app.gpa);
+            script.appendSlice(app.gpa, proc) catch return;
+            script.append(app.gpa, ' ') catch return;
+            bind.appendQuoted(app.gpa, &script, text) catch return;
+            app.callback(script.items);
+        }
+        if (app.root) |r| app.virtualEventData(r, if (file) "OpenFile" else "OpenURL", text);
     }
 
     /// A step of the life of a mobile app: a virtual event on `.`, and a
@@ -1530,6 +1568,28 @@ pub const App = struct {
             for (app.tops.items) |t| t.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         }
         if (name) |n| if (app.root) |r| app.virtualEvent(r, n);
+    }
+
+    /// The path of the script of the file `host` that the system opens,
+    /// owned: the path in the root, or the path of a copy in the root.
+    fn openedPath(app: *App, host: []const u8) ?[]u8 {
+        const it = app.it;
+        const root = it.fs.path;
+        const mapped = scriptpaths.toScript(it, host) catch return null;
+        if (it.fs.host or root.len == 0 or mapped.ptr != host.ptr) return app.gpa.dupe(u8, mapped) catch null;
+        const io = app.io orelse return null;
+        const base = std.fs.path.basename(host);
+        if (base.len == 0 or std.mem.eql(u8, base, "..")) return null;
+        const cwd = std.Io.Dir.cwd();
+        const dir = std.fmt.allocPrint(app.gpa, "{s}/ztk-opened", .{root}) catch return null;
+        defer app.gpa.free(dir);
+        cwd.createDirPath(io, dir) catch return null;
+        const data = cwd.readFileAlloc(io, host, app.gpa, .limited(1 << 30)) catch return null;
+        defer app.gpa.free(data);
+        const dest = std.fmt.allocPrint(app.gpa, "{s}/{s}", .{ dir, base }) catch return null;
+        defer app.gpa.free(dest);
+        cwd.writeFile(io, .{ .sub_path = dest, .data = data }) catch return null;
+        return std.fmt.allocPrint(app.gpa, "/ztk-opened/{s}", .{base}) catch null;
     }
 
     /// Runs the `WM_DELETE_WINDOW` script of a toplevel, or destroys it.

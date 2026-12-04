@@ -31,6 +31,7 @@ const svg = @import("base/svg.zig");
 const iosicon = @import("bundle/iosicon.zig");
 const iosplist = @import("bundle/iosplist.zig");
 const plistxml = @import("bundle/plist.zig");
+const opentypes = @import("bundle/opentypes.zig");
 const peres = @import("peres.zig");
 const Image = @import("render/renderer.zig").Image;
 const ztcl = @import("ztcl");
@@ -68,6 +69,12 @@ pub const usage =
     \\  --threads N        the limit of threads of the app, as for ztk; each other
     \\                    limit flag of threads of ztk --help goes to the app too
     \\  --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
+    \\  --url-scheme NAME  a URL scheme of the app, such as cards for cards://...;
+    \\                    a link opens the app with <<OpenURL>> (macOS, iOS,
+    \\                    Android; one flag for each scheme)
+    \\  --file-type EXT    a file extension of the app; the system opens such a
+    \\                    file with the app, with <<OpenFile>> (macOS, iOS,
+    \\                    Android; one flag for each type)
     \\  --runner FILE      the ztk program to copy (default: this program, or for one
     \\                    program file of another target lib/ztk/runtime/T/ next to it)
     \\  --desktop          with one program file of a Linux target: also write NAME.desktop
@@ -132,6 +139,8 @@ pub const Options = struct {
     /// The privacy manifest of `--ios-privacy`, or null for the default
     /// of `bundle/iosplist.zig`.
     ios_privacy: ?[]const u8 = null,
+    /// The URL schemes and file types of `--url-scheme` and `--file-type`.
+    opens: opentypes.Opens = .{},
 };
 
 /// The start of a program in a bundle: the main script and the root.
@@ -274,6 +283,9 @@ pub fn plist(gpa: std.mem.Allocator, o: Options, has_icon: bool) ![]u8 {
     if (has_icon) try plistxml.key(w, "CFBundleIconFile", "AppIcon");
     try w.writeAll("\t<key>NSHighResolutionCapable</key>\n\t<true/>\n");
     if (o.menu_bar_only) try w.writeAll("\t<key>LSUIElement</key>\n\t<true/>\n");
+    const open_keys = try opentypes.appleKeys(gpa, o.id, o.opens);
+    defer gpa.free(open_keys);
+    try w.writeAll(open_keys);
     try w.writeAll("</dict>\n</plist>\n");
     return out.toOwnedSlice();
 }
@@ -325,7 +337,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     if (opts.ios_icon) |icon_png| {
         icon_keys = try iosicon.compile(io, a, env, err, icon_png, out_path, simulator) orelse return 1;
     }
-    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosplist.info(a, .{ .name = opts.name, .id = opts.id, .version = opts.version }, simulator, icon_keys, opts.ios_plist_keys) });
+    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosplist.info(a, .{ .name = opts.name, .id = opts.id, .version = opts.version }, simulator, icon_keys, try std.mem.concat(a, u8, &.{ opts.ios_plist_keys, try opentypes.appleKeys(a, opts.id, opts.opens) })) });
     try app.writeFile(io, .{ .sub_path = "PrivacyInfo.xcprivacy", .data = opts.ios_privacy orelse iosplist.privacy_manifest });
     const how = sign orelse return 0;
     if (@import("builtin").os.tag != .macos) {
@@ -748,6 +760,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var console = false;
     var desktop = false;
     var version_code: u32 = 1;
+    var schemes: std.ArrayList([]const u8) = .empty;
+    var file_types: std.ArrayList([]const u8) = .empty;
     var files: std.ArrayList([]const u8) = .empty;
     var i: usize = 0;
     while (i < args.len) : (i += 1) {
@@ -778,6 +792,16 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             console = true;
         } else if (std.mem.eql(u8, arg, "--desktop")) {
             desktop = true;
+        } else if (std.mem.eql(u8, arg, "--url-scheme") or std.mem.eql(u8, arg, "--file-type")) {
+            const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
+            if (arg[2] == 'u') {
+                if (!opentypes.checkScheme(v)) return usageError(err, "ztk bundle: bad URL scheme \"{s}\": lowercase letters, digits, +, -, and ., from a letter\n", .{v});
+                try schemes.append(a, v);
+            } else {
+                if (!opentypes.checkType(v)) return usageError(err, "ztk bundle: bad file type \"{s}\": an extension of letters and digits, with no dot\n", .{v});
+                try file_types.append(a, v);
+            }
+            i += 1;
         } else if (std.mem.eql(u8, arg, "--version-code")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             version_code = std.fmt.parseInt(u32, v, 10) catch return usageError(err, "ztk bundle: --version-code needs a number from 1 to 2100000000\n", .{});
@@ -816,6 +840,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             .sign_key = sign_key,
             .sign = sign,
             .icon = icon,
+            .schemes = schemes.items,
+            .file_types = file_types.items,
         });
     }
     const ios_sign: IosSign = .{
@@ -829,13 +855,15 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const base = std.fs.path.basename(out_path);
         const app_name = name orelse base[0 .. base.len - 4];
         if (app_name.len == 0) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version };
+        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
         return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, limits, files.items, ios_sign);
     }
     if ((ios_plist != null or ios_privacy != null) and !(if (target) |tg| isIosTarget(tg) else false))
         return usageError(err, "ztk bundle: --ios-plist and --ios-privacy are for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
+    if ((schemes.items.len > 0 or file_types.items.len > 0) and (!std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app") or (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false)))
+        return usageError(err, "ztk bundle: --url-scheme and --file-type are for a macOS app (Name.app), an iOS app, or an Android app (.apk)\n", .{});
     if (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no wasm target yet\n", .{});
         return wasmBundle(io, a, err, out_path, runner, allow, tcl, limits, files.items);
@@ -872,7 +900,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const base = std.fs.path.basename(std.mem.trimEnd(u8, out_path, "/"));
     const app_name = name orelse (if (std.mem.endsWith(u8, base, ".app")) base[0 .. base.len - 4] else base);
     if (app_name.len == 0 or std.mem.indexOfAny(u8, app_name, "/\\") != null) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only };
+    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
     if (target) |tg| if (isIosTarget(tg)) {
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
@@ -1363,6 +1391,8 @@ const AndroidOptions = struct {
     sign: bool,
     /// The PNG of `--icon`.
     icon: ?[]const u8 = null,
+    schemes: []const []const u8 = &.{},
+    file_types: []const []const u8 = &.{},
 };
 
 /// True when `b` is an ELF shared library for the ABI folder `abi`.
@@ -1496,6 +1526,8 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     const opts: apk.Options = .{
         .dex = dex_bytes,
         .icon = icon,
+        .schemes = o.schemes,
+        .file_types = o.file_types,
         .label = app_name,
         .id = app_id,
         .version_name = o.version,

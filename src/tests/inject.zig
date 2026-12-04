@@ -47,7 +47,53 @@ test "inject: bad arguments" {
     try h.init();
     defer h.deinit();
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::inject .nope motion 1 1"));
-    try t.expectEqualStrings("bad form \"jump\": must be motion, press, release, wheel, pan, key, or text", try h.evalError("ztk::inject . jump"));
+    try t.expectEqualStrings("bad form \"jump\": must be motion, press, release, wheel, pan, key, text, url, or file", try h.evalError("ztk::inject . jump"));
     try t.expectEqualStrings("bad keysym \"nosuch\"", try h.evalError("ztk::inject . key nosuch"));
     try t.expectEqualStrings("expected number but got \"a\"", try h.evalError("ztk::inject . motion a 1"));
+}
+
+test "inject: a URL and a file that the system opens give <<OpenURL>> and <<OpenFile>> (#904)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set got {}; bind . <<OpenURL>> {lappend got url %d}; bind . <<OpenFile>> {lappend got file %d}; update");
+    _ = try h.eval("ztk::inject . url {cards://card/42?q=a b}; ztk::inject . file {/tmp/My Cards.cards}");
+    try t.expectEqualStrings("url {cards://card/42?q=a b} file {/tmp/My Cards.cards}", try h.eval("set got"));
+    // The procs of Tk for macOS run first, with the URL or the path.
+    _ = try h.eval("set got {}; proc ::tk::mac::LaunchURL {u} {lappend ::got launch $u}; proc ::tk::mac::OpenDocument {args} {lappend ::got doc {*}$args}");
+    _ = try h.eval("ztk::inject . url x:y; ztk::inject . file /a");
+    try t.expectEqualStrings("launch x:y url x:y doc /a file /a", try h.eval("set got"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::inject toplevel url URL\"", try h.evalError("ztk::inject . url"));
+}
+
+test "inject: a file out of the root folder is copied to /ztk-opened (#904)" {
+    const io = std.testing.io;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var root = std.testing.tmpDir(.{});
+    defer root.cleanup();
+    var other = std.testing.tmpDir(.{});
+    defer other.cleanup();
+    try other.dir.writeFile(io, .{ .sub_path = "deck.cards", .data = "ace" });
+    const root_path = try root.dir.realPathFileAlloc(io, ".", t.allocator);
+    defer t.allocator.free(root_path);
+    const other_path = try other.dir.realPathFileAlloc(io, "deck.cards", t.allocator);
+    defer t.allocator.free(other_path);
+    const ztcl = @import("ztcl");
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setRoot(&h.it, root_path);
+    _ = try h.eval("set got {}; bind . <<OpenFile>> {lappend got %d}; update");
+    const script = try std.fmt.allocPrint(t.allocator, "ztk::inject . file {{{s}}}", .{other_path});
+    defer t.allocator.free(script);
+    _ = try h.eval(script);
+    try t.expectEqualStrings("/ztk-opened/deck.cards", try h.eval("set got"));
+    try t.expectEqualStrings("ace", try h.eval("set f [open /ztk-opened/deck.cards]; set d [read $f]; close $f; set d"));
+    // A file in the root keeps its path of the script, with no copy.
+    _ = try h.eval("set got {}");
+    const inside = try std.fmt.allocPrint(t.allocator, "ztk::inject . file {{{s}/ztk-opened/deck.cards}}", .{root_path});
+    defer t.allocator.free(inside);
+    _ = try h.eval(inside);
+    try t.expectEqualStrings("/ztk-opened/deck.cards", try h.eval("set got"));
 }

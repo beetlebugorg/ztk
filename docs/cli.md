@@ -83,6 +83,12 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
   --threads N        the limit of threads of the app, as for ztk; each other
                     limit flag of threads of ztk --help goes to the app too
   --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
+  --url-scheme NAME  a URL scheme of the app, such as cards for cards://...;
+                    a link opens the app with <<OpenURL>> (macOS, iOS,
+                    Android; one flag for each scheme)
+  --file-type EXT    a file extension of the app; the system opens such a
+                    file with the app, with <<OpenFile>> (macOS, iOS,
+                    Android; one flag for each type)
   --runner FILE      the ztk program to copy (default: this program, or for one
                     program file of another target lib/ztk/runtime/T/ next to it)
   --desktop          with one program file of a Linux target: also write NAME.desktop
