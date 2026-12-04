@@ -280,7 +280,7 @@ command scrollbar {
             scrollbar .repeatdelay -repeatdelay 5
             .repeatdelay cget -repeatdelay
         } 5
-        error {scrollbar .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {scrollbar .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -repeatinterval {
         value N
@@ -296,7 +296,7 @@ command scrollbar {
             scrollbar .repeatinterval -repeatinterval 5
             .repeatinterval cget -repeatinterval
         } 5
-        error {scrollbar .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {scrollbar .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -takefocus {
         value TEXT

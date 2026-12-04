@@ -21,7 +21,7 @@ command ttk::spinbox {
     difference {An error of `-validatecommand` goes to the error output, and the `insert` or `delete` gives no error. Tk 8.6.16 gives the error of the script. In both, the error sets `-validate` to `none`.}
     difference {An `insert` scrolls the field to show the insert cursor. Tk 8.6.16 does not scroll the field.}
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
-    difference {The errors of the widget commands, such as a bad index or a wrong count of arguments, have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK ENTRY INDEX` or `TCL WRONGARGS`. The error of `-width` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
+    difference {The errors of `state`, `instate`, `identify`, and of a read-only option have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL WRONGARGS`.}
     difference {A bad `-format` gives the error `bad spinbox format specifier`. Tk 8.6.16 accepts each value of `-format`.}
     difference {A bad index gives the error `bad spinbox index`, and `selection` has `element`, as the classic `spinbox` has. Tk 8.6.16 gives `bad entry index`, and its `selection` has no `element`.}
     see {ttk::entry ttk::combobox {ttk::spinbox set}}
@@ -498,7 +498,7 @@ command ttk::spinbox {
             ttk::spinbox .tsbwi30 -width 30
             expr {[winfo reqwidth .tsbwi30] > [winfo reqwidth .tsbwi]}
         } 1
-        error {ttk::spinbox .tsbwi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {ttk::spinbox .tsbwi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -wrap {
         value BOOLEAN
@@ -549,7 +549,7 @@ command ttk::spinbox {
             .tsbbb insert 0 abc
             llength [.tsbbb bbox 0]
         } 4
-        error {ttk::spinbox .tsbbb2; .tsbbb2 bbox} {wrong # args: should be ".tsbbb2 bbox index"} NONE
+        error {ttk::spinbox .tsbbb2; .tsbbb2 bbox} {wrong # args: should be ".tsbbb2 bbox index"} {TCL WRONGARGS}
     }
     subcommand delete {
         synopsis {PATHNAME delete FIRST ?LAST?}
@@ -571,7 +571,7 @@ command ttk::spinbox {
             .tsbde2 delete 0 end
             .tsbde2 get
         } {}
-        error {ttk::spinbox .tsbde3; .tsbde3 delete} {wrong # args: should be ".tsbde3 delete firstIndex ?lastIndex?"} NONE
+        error {ttk::spinbox .tsbde3; .tsbde3 delete} {wrong # args: should be ".tsbde3 delete firstIndex ?lastIndex?"} {TCL WRONGARGS}
     }
     subcommand get {
         synopsis {PATHNAME get}
@@ -584,7 +584,7 @@ command ttk::spinbox {
             .tsbge insert 0 hello
             .tsbge get
         } hello
-        error {ttk::spinbox .tsbge2; .tsbge2 get x} {wrong # args: should be ".tsbge2 get"} NONE
+        error {ttk::spinbox .tsbge2; .tsbge2 get x} {wrong # args: should be ".tsbge2 get"} {TCL WRONGARGS}
     }
     subcommand icursor {
         synopsis {PATHNAME icursor INDEX}
@@ -598,7 +598,7 @@ command ttk::spinbox {
             .tsbic2 icursor 2
             .tsbic2 index insert
         } 2
-        error {ttk::spinbox .tsbic3; .tsbic3 icursor} {wrong # args: should be ".tsbic3 icursor pos"} NONE
+        error {ttk::spinbox .tsbic3; .tsbic3 icursor} {wrong # args: should be ".tsbic3 icursor pos"} {TCL WRONGARGS}
     }
     subcommand index {
         synopsis {PATHNAME index INDEX}
@@ -613,7 +613,7 @@ command ttk::spinbox {
             .tsbix insert 0 hello
             list [.tsbix index end] [.tsbix index 2] [.tsbix index 99]
         } {5 2 5}
-        error {ttk::spinbox .tsbix2; .tsbix2 index bogus} {bad spinbox index "bogus"} NONE
+        error {ttk::spinbox .tsbix2; .tsbix2 index bogus} {bad entry index "bogus"} {TTK ENTRY INDEX}
     }
     subcommand insert {
         synopsis {PATHNAME insert INDEX TEXT}
@@ -630,7 +630,7 @@ command ttk::spinbox {
             .tsbin insert end !
             .tsbin get
         } {hello world!}
-        error {ttk::spinbox .tsbin2; .tsbin2 insert 0} {wrong # args: should be ".tsbin2 insert index text"} NONE
+        error {ttk::spinbox .tsbin2; .tsbin2 insert 0} {wrong # args: should be ".tsbin2 insert index text"} {TCL WRONGARGS}
     }
     subcommand selection {
         synopsis {PATHNAME selection clear}
@@ -662,8 +662,8 @@ command ttk::spinbox {
             .tsbse selection clear
             .tsbse selection present
         } 0
-        error {ttk::spinbox .tsbse2; .tsbse2 selection range 0} {wrong # args: should be ".tsbse2 selection range start end"} NONE
-        error {ttk::spinbox .tsbse3; .tsbse3 selection bogus} {bad selection option "bogus": must be adjust, clear, element, from, present, range, or to} NONE
+        error {ttk::spinbox .tsbse2; .tsbse2 selection range 0} {wrong # args: should be ".tsbse2 selection range start end"} {TCL WRONGARGS}
+        error {ttk::spinbox .tsbse3; .tsbse3 selection bogus} {bad command "bogus": must be clear, present, or range} {TCL LOOKUP INDEX command bogus}
     }
     subcommand set {
         synopsis {PATHNAME set VALUE}
@@ -697,7 +697,7 @@ command ttk::spinbox {
             ttk::spinbox .tsbvd2
             .tsbvd2 validate
         } 1
-        error {ttk::spinbox .tsbvd3; .tsbvd3 validate x} {wrong # args: should be ".tsbvd3 validate"} NONE
+        error {ttk::spinbox .tsbvd3; .tsbvd3 validate x} {wrong # args: should be ".tsbvd3 validate"} {TCL WRONGARGS}
     }
     subcommand xview {
         synopsis {PATHNAME xview}
@@ -722,7 +722,7 @@ command ttk::spinbox {
             update
             lindex [.tsbxv2 xview] 0
         } 0.0
-        error {ttk::spinbox .tsbxv3; .tsbxv3 xview foo} {bad spinbox index "foo"} NONE
+        error {ttk::spinbox .tsbxv3; .tsbxv3 xview foo} {bad entry index "foo"} {TTK ENTRY INDEX}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

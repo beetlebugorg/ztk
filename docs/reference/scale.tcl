@@ -13,7 +13,6 @@ command scale {
         The parent of PATHNAME must exist, and PATHNAME must not. A scale is a `Scale` in CSS and for the option database, and `ztk::class` gives it a style class for a stylesheet. The default `-orient` is `vertical`.
     }
     returns {PATHNAME.}
-    difference {`-to` and `-tickinterval` keep a value that is not a multiple of `-resolution`: `scale .s -to 2.5` gives 2.5 for `cget -to`. Tk 8.6.16 rounds the value, and gives 3.0.}
     difference {A scale runs `-command` at once after a change of the user. Tk 8.6.16 runs it as an idle callback.}
     difference {A press on the trough moves one step. Holding the button does not repeat, so `-repeatdelay` and `-repeatinterval` have no effect.}
     difference {An error of a wrong count of arguments of a widget command, or of a bad number in `set`, has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`.}
@@ -160,7 +159,7 @@ command scale {
             scale .digits -digits 5
             .digits cget -digits
         } 5
-        error {scale .digits2 -digits x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {scale .digits2 -digits x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -font {
         look {TkDefaultFont {Helvetica 16 bold}} -with {-variable ::ref::level -to 100}
@@ -343,7 +342,7 @@ command scale {
             scale .repeatdelay -repeatdelay 5
             .repeatdelay cget -repeatdelay
         } 5
-        error {scale .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {scale .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -repeatinterval {
         value N
@@ -359,7 +358,7 @@ command scale {
             scale .repeatinterval -repeatinterval 5
             .repeatinterval cget -repeatinterval
         } 5
-        error {scale .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {scale .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -resolution {
         value NUMBER
@@ -476,7 +475,7 @@ command scale {
         example {
             scale .tickinterval -tickinterval 2.5
             .tickinterval cget -tickinterval
-        } 2.5
+        } 3.0 -note {The scale rounds the value to a whole count of steps of `-resolution`, as Tk 8.6.16 does.}
         error {scale .tickinterval2 -tickinterval x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -to {

@@ -356,7 +356,7 @@ command ttk::label {
             ttk::label .tlun -text Save -underline 0
             .tlun cget -underline
         } 0
-        error {ttk::label .tlun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {ttk::label .tlun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -width {
         look {{} 8 16} -with {-text Name -relief solid -borderwidth 1}

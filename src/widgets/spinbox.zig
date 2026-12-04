@@ -38,7 +38,7 @@ pub const specs = [_]Spec{
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1", .from_style = true, .style_prop = .border_width },
     .{ .name = "-buttonbackground", .db_name = "buttonBackground", .db_class = "Background", .type = .color, .default = "#d9d9d9" },
-    .{ .name = "-buttoncursor", .db_name = "buttonCursor", .db_class = "Cursor", .type = .string, .allow_empty = true },
+    .{ .name = "-buttoncursor", .db_name = "buttonCursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
     .{ .name = "-buttondownrelief", .db_name = "buttonDownRelief", .db_class = "Relief", .type = .relief, .default = "raised" },
     .{ .name = "-buttonuprelief", .db_name = "buttonUpRelief", .db_class = "Relief", .type = .relief, .default = "raised" },
     .{ .name = "-command", .db_name = "command", .db_class = "Command", .type = .script, .allow_empty = true },

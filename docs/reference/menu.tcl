@@ -32,10 +32,8 @@ command menu {
     }
     returns {PATHNAME.}
     difference {A tearoff entry shows as a line. A click on it does not tear off the menu, so `-tearoffcommand` has no effect.}
-    difference {A tearoff entry has the one option `-background`. In Tk 8.6.16 it also has `-state`.}
     difference {The entry options `-image`, `-bitmap`, `-compound`, `-hidemargin`, and `-columnbreak` are stored and have no effect on a menu that ztk renders. `-activeborderwidth` is stored with no effect.}
-    difference {An error of a widget command, such as a bad index or a wrong count of arguments, has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK MENU INDEX` or `TCL WRONGARGS`.}
-    difference {The error of a bad type of `clone` is `bad type "NAME"`. Tk 8.6.16 gives `bad menu type "NAME"`.}
+    difference {The errors of a bad index and of a bad entry type have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK MENU INDEX`.}
     see {menubutton toplevel {menu add} {menu invoke} {menu entryconfigure}}
     example {
         menu .file -tearoff 0
@@ -351,7 +349,7 @@ command menu {
             .ac activate 0
             .ac index active
         } 0
-        error {menu .ac2; .ac2 activate} {wrong # args: should be ".ac2 activate index"} {NONE}
+        error {menu .ac2; .ac2 activate} {wrong # args: should be ".ac2 activate index"} {TCL WRONGARGS}
     }
 
     subcommand add {
@@ -383,7 +381,7 @@ command menu {
         } {2 checkbutton}
         error {menu .ad2; .ad2 add bogus} {bad menu entry type "bogus": must be cascade, checkbutton, command, radiobutton, or separator} {NONE}
         error {menu .ad3; .ad3 add command -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
-        error {menu .ad4; .ad4 add} {wrong # args: should be ".ad4 add type ?-option value ...?"} {NONE}
+        error {menu .ad4; .ad4 add} {wrong # args: should be ".ad4 add type ?-option value ...?"} {TCL WRONGARGS}
     }
 
     subcommand clone {
@@ -400,8 +398,8 @@ command menu {
             .cl clone .cl.copy tearoff
             list [.cl.copy index end] [.cl.copy cget -type]
         } {0 tearoff}
-        error {menu .cl2; .cl2 clone} {wrong # args: should be ".cl2 clone newMenuName ?menuType?"} {NONE}
-        error {menu .cl3; .cl3 clone .cl3.x bogus} {bad type "bogus": must be normal, tearoff, or menubar} {TCL LOOKUP INDEX type bogus}
+        error {menu .cl2; .cl2 clone} {wrong # args: should be ".cl2 clone newMenuName ?menuType?"} {TCL WRONGARGS}
+        error {menu .cl3; .cl3 clone .cl3.x bogus} {bad menu type "bogus": must be normal, tearoff, or menubar} {TCL LOOKUP INDEX {menu type} bogus}
     }
 
     subcommand delete {
@@ -420,7 +418,7 @@ command menu {
             .de delete 0 1
             .de entrycget 0 -label
         } C
-        error {menu .de2; .de2 delete} {wrong # args: should be ".de2 delete first ?last?"} {NONE}
+        error {menu .de2; .de2 delete} {wrong # args: should be ".de2 delete first ?last?"} {TCL WRONGARGS}
     }
 
     subcommand entrycget {
@@ -437,7 +435,7 @@ command menu {
             .ec entrycget 0 -accelerator
         } Ctrl+P
         error {menu .ec2 -tearoff 0; .ec2 add command; .ec2 entrycget 0 -foo} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
-        error {menu .ec3; .ec3 entrycget 1} {wrong # args: should be ".ec3 entrycget index option"} {NONE}
+        error {menu .ec3; .ec3 entrycget 1} {wrong # args: should be ".ec3 entrycget index option"} {TCL WRONGARGS}
     }
 
     subcommand entryconfigure {
@@ -481,7 +479,7 @@ command menu {
             .ix2 index end
         } none
         error {menu .ix3; .ix3 index bogus} {bad menu entry index "bogus"} {NONE}
-        error {menu .ix4; .ix4 index} {wrong # args: should be ".ix4 index string"} {NONE}
+        error {menu .ix4; .ix4 index} {wrong # args: should be ".ix4 index string"} {TCL WRONGARGS}
     }
 
     subcommand insert {
@@ -498,7 +496,7 @@ command menu {
             .in insert 0 command -label First
             .in entrycget 0 -label
         } First
-        error {menu .in2; .in2 insert} {wrong # args: should be ".in2 insert index type ?-option value ...?"} {NONE}
+        error {menu .in2; .in2 insert} {wrong # args: should be ".in2 insert index type ?-option value ...?"} {TCL WRONGARGS}
     }
 
     subcommand invoke {
@@ -520,7 +518,7 @@ command menu {
             .iv2 invoke Grid
             set grid
         } on
-        error {menu .iv3; .iv3 invoke} {wrong # args: should be ".iv3 invoke index"} {NONE}
+        error {menu .iv3; .iv3 invoke} {wrong # args: should be ".iv3 invoke index"} {TCL WRONGARGS}
     }
 
     subcommand post {
@@ -536,7 +534,7 @@ command menu {
             .po add command -label Copy
             .po post 100 100
         } {}
-        error {menu .po2; .po2 post} {wrong # args: should be ".po2 post x y ?index?"} {NONE}
+        error {menu .po2; .po2 post} {wrong # args: should be ".po2 post x y ?index?"} {TCL WRONGARGS}
     }
 
     subcommand postcascade {
@@ -553,7 +551,7 @@ command menu {
             .pc add cascade -label More -menu .pc.sub
             .pc postcascade 0
         } {}
-        error {menu .pc2; .pc2 postcascade} {wrong # args: should be ".pc2 postcascade index"} {NONE}
+        error {menu .pc2; .pc2 postcascade} {wrong # args: should be ".pc2 postcascade index"} {TCL WRONGARGS}
     }
 
     subcommand type {
@@ -568,7 +566,7 @@ command menu {
             menu .ty
             .ty type 0
         } tearoff
-        error {menu .ty2; .ty2 type} {wrong # args: should be ".ty2 type index"} {NONE}
+        error {menu .ty2; .ty2 type} {wrong # args: should be ".ty2 type index"} {TCL WRONGARGS}
     }
 
     subcommand unpost {
@@ -584,7 +582,7 @@ command menu {
             .up post 0 0
             .up unpost
         } {}
-        error {menu .up2; .up2 unpost x} {wrong # args: should be ".up2 unpost"} {NONE}
+        error {menu .up2; .up2 unpost x} {wrong # args: should be ".up2 unpost"} {TCL WRONGARGS}
     }
 
     subcommand xposition {
@@ -600,7 +598,7 @@ command menu {
             .xp add command -label A
             string is integer [.xp xposition 0]
         } 1
-        error {menu .xp2; .xp2 xposition} {wrong # args: should be ".xp2 xposition index"} {NONE}
+        error {menu .xp2; .xp2 xposition} {wrong # args: should be ".xp2 xposition index"} {TCL WRONGARGS}
     }
 
     subcommand yposition {
@@ -617,7 +615,7 @@ command menu {
             .yp add command -label B
             expr {[.yp yposition 1] > [.yp yposition 0]}
         } 1
-        error {menu .yp2; .yp2 yposition} {wrong # args: should be ".yp2 yposition index"} {NONE}
+        error {menu .yp2; .yp2 yposition} {wrong # args: should be ".yp2 yposition index"} {TCL WRONGARGS}
     }
 
     subcommand cget {

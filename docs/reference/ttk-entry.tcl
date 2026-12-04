@@ -21,7 +21,7 @@ command ttk::entry {
     difference {An error of `-validatecommand` goes to the error output, and the `insert` or `delete` gives no error. Tk 8.6.16 gives the error of the script. In both, the error sets `-validate` to `none`.}
     difference {An `insert` scrolls the field to show the insert cursor. Tk 8.6.16 does not scroll the field.}
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
-    difference {The errors of the widget commands, such as a bad index or a wrong count of arguments, have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK ENTRY INDEX` or `TCL WRONGARGS`. The error of `-width` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
+    difference {The errors of `state`, `instate`, `identify`, and of a read-only option have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL WRONGARGS`.}
     see {ttk::button ttk::label {ttk::entry insert} {ttk::entry get}}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
     binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
@@ -386,7 +386,7 @@ command ttk::entry {
             ttk::entry .tewi30 -width 30
             expr {[winfo reqwidth .tewi30] > [winfo reqwidth .tewi]}
         } 1
-        error {ttk::entry .tewi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {ttk::entry .tewi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -xscrollcommand {
         value PREFIX
@@ -421,7 +421,7 @@ command ttk::entry {
             .tebb insert 0 abc
             llength [.tebb bbox 0]
         } 4
-        error {ttk::entry .tebb2; .tebb2 bbox} {wrong # args: should be ".tebb2 bbox index"} NONE
+        error {ttk::entry .tebb2; .tebb2 bbox} {wrong # args: should be ".tebb2 bbox index"} {TCL WRONGARGS}
     }
     subcommand delete {
         synopsis {PATHNAME delete FIRST ?LAST?}
@@ -443,7 +443,7 @@ command ttk::entry {
             .tede2 delete 0 end
             .tede2 get
         } {}
-        error {ttk::entry .tede3; .tede3 delete} {wrong # args: should be ".tede3 delete firstIndex ?lastIndex?"} NONE
+        error {ttk::entry .tede3; .tede3 delete} {wrong # args: should be ".tede3 delete firstIndex ?lastIndex?"} {TCL WRONGARGS}
     }
     subcommand get {
         synopsis {PATHNAME get}
@@ -456,7 +456,7 @@ command ttk::entry {
             .tege insert 0 hello
             .tege get
         } hello
-        error {ttk::entry .tege2; .tege2 get x} {wrong # args: should be ".tege2 get"} NONE
+        error {ttk::entry .tege2; .tege2 get x} {wrong # args: should be ".tege2 get"} {TCL WRONGARGS}
     }
     subcommand icursor {
         synopsis {PATHNAME icursor INDEX}
@@ -470,7 +470,7 @@ command ttk::entry {
             .teic2 icursor 2
             .teic2 index insert
         } 2
-        error {ttk::entry .teic3; .teic3 icursor} {wrong # args: should be ".teic3 icursor pos"} NONE
+        error {ttk::entry .teic3; .teic3 icursor} {wrong # args: should be ".teic3 icursor pos"} {TCL WRONGARGS}
     }
     subcommand index {
         synopsis {PATHNAME index INDEX}
@@ -485,7 +485,7 @@ command ttk::entry {
             .teix insert 0 hello
             list [.teix index end] [.teix index 2] [.teix index 99]
         } {5 2 5}
-        error {ttk::entry .teix2; .teix2 index bogus} {bad entry index "bogus"} NONE
+        error {ttk::entry .teix2; .teix2 index bogus} {bad entry index "bogus"} {TTK ENTRY INDEX}
     }
     subcommand insert {
         synopsis {PATHNAME insert INDEX TEXT}
@@ -502,7 +502,7 @@ command ttk::entry {
             .tein insert end !
             .tein get
         } {hello world!}
-        error {ttk::entry .tein2; .tein2 insert 0} {wrong # args: should be ".tein2 insert index text"} NONE
+        error {ttk::entry .tein2; .tein2 insert 0} {wrong # args: should be ".tein2 insert index text"} {TCL WRONGARGS}
     }
     subcommand selection {
         synopsis {PATHNAME selection clear}
@@ -529,8 +529,8 @@ command ttk::entry {
             .tese selection clear
             .tese selection present
         } 0
-        error {ttk::entry .tese2; .tese2 selection range 0} {wrong # args: should be ".tese2 selection range start end"} NONE
-        error {ttk::entry .tese3; .tese3 selection bogus} {bad selection option "bogus": must be adjust, clear, from, present, range, or to} NONE
+        error {ttk::entry .tese2; .tese2 selection range 0} {wrong # args: should be ".tese2 selection range start end"} {TCL WRONGARGS}
+        error {ttk::entry .tese3; .tese3 selection bogus} {bad command "bogus": must be clear, present, or range} {TCL LOOKUP INDEX command bogus}
     }
     subcommand validate {
         synopsis {PATHNAME validate}
@@ -549,7 +549,7 @@ command ttk::entry {
             ttk::entry .tevd2
             .tevd2 validate
         } 1
-        error {ttk::entry .tevd3; .tevd3 validate x} {wrong # args: should be ".tevd3 validate"} NONE
+        error {ttk::entry .tevd3; .tevd3 validate x} {wrong # args: should be ".tevd3 validate"} {TCL WRONGARGS}
     }
     subcommand xview {
         synopsis {PATHNAME xview}
@@ -574,7 +574,7 @@ command ttk::entry {
             update
             lindex [.texv2 xview] 0
         } 0.0
-        error {ttk::entry .texv3; .texv3 xview foo} {bad entry index "foo"} NONE
+        error {ttk::entry .texv3; .texv3 xview foo} {bad entry index "foo"} {TTK ENTRY INDEX}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

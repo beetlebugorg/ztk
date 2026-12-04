@@ -21,7 +21,7 @@ command ttk::combobox {
     difference {An error of `-validatecommand` goes to the error output, and the `insert` or `delete` gives no error. Tk 8.6.16 gives the error of the script. In both, the error sets `-validate` to `none`.}
     difference {An `insert` scrolls the field to show the insert cursor. Tk 8.6.16 does not scroll the field.}
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
-    difference {The errors of the widget commands, such as a bad index or a wrong count of arguments, have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK ENTRY INDEX` or `TCL WRONGARGS`. The error of `-width` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
+    difference {The errors of `state`, `instate`, `identify`, and of a read-only option have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL WRONGARGS`.}
     difference {ztk draws the list in the window of the combobox. No toplevel `$cb.popdown` and no listbox exist, and the procedures of Tk such as `ttk::combobox::Post` do not exist. A combobox with no values does not open its list.}
     difference {The requested width differs from Tk 8.6.16 by the width of the arrow and the padding of the theme.}
     see {ttk::entry ttk::label {ttk::combobox current} {ttk::combobox set}}
@@ -451,7 +451,7 @@ command ttk::combobox {
             ttk::combobox .tcbwi30 -width 30
             expr {[winfo reqwidth .tcbwi30] > [winfo reqwidth .tcbwi]}
         } 1
-        error {ttk::combobox .tcbwi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {ttk::combobox .tcbwi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -xscrollcommand {
         value PREFIX
@@ -486,7 +486,7 @@ command ttk::combobox {
             .tcbbb insert 0 abc
             llength [.tcbbb bbox 0]
         } 4
-        error {ttk::combobox .tcbbb2; .tcbbb2 bbox} {wrong # args: should be ".tcbbb2 bbox index"} NONE
+        error {ttk::combobox .tcbbb2; .tcbbb2 bbox} {wrong # args: should be ".tcbbb2 bbox index"} {TCL WRONGARGS}
     }
     subcommand current {
         synopsis {PATHNAME current ?INDEX?}
@@ -529,7 +529,7 @@ command ttk::combobox {
             .tcbde2 delete 0 end
             .tcbde2 get
         } {}
-        error {ttk::combobox .tcbde3; .tcbde3 delete} {wrong # args: should be ".tcbde3 delete firstIndex ?lastIndex?"} NONE
+        error {ttk::combobox .tcbde3; .tcbde3 delete} {wrong # args: should be ".tcbde3 delete firstIndex ?lastIndex?"} {TCL WRONGARGS}
     }
     subcommand get {
         synopsis {PATHNAME get}
@@ -542,7 +542,7 @@ command ttk::combobox {
             .tcbge insert 0 hello
             .tcbge get
         } hello
-        error {ttk::combobox .tcbge2; .tcbge2 get x} {wrong # args: should be ".tcbge2 get"} NONE
+        error {ttk::combobox .tcbge2; .tcbge2 get x} {wrong # args: should be ".tcbge2 get"} {TCL WRONGARGS}
     }
     subcommand icursor {
         synopsis {PATHNAME icursor INDEX}
@@ -556,7 +556,7 @@ command ttk::combobox {
             .tcbic2 icursor 2
             .tcbic2 index insert
         } 2
-        error {ttk::combobox .tcbic3; .tcbic3 icursor} {wrong # args: should be ".tcbic3 icursor pos"} NONE
+        error {ttk::combobox .tcbic3; .tcbic3 icursor} {wrong # args: should be ".tcbic3 icursor pos"} {TCL WRONGARGS}
     }
     subcommand index {
         synopsis {PATHNAME index INDEX}
@@ -571,7 +571,7 @@ command ttk::combobox {
             .tcbix insert 0 hello
             list [.tcbix index end] [.tcbix index 2] [.tcbix index 99]
         } {5 2 5}
-        error {ttk::combobox .tcbix2; .tcbix2 index bogus} {bad entry index "bogus"} NONE
+        error {ttk::combobox .tcbix2; .tcbix2 index bogus} {bad entry index "bogus"} {TTK ENTRY INDEX}
     }
     subcommand insert {
         synopsis {PATHNAME insert INDEX TEXT}
@@ -588,7 +588,7 @@ command ttk::combobox {
             .tcbin insert end !
             .tcbin get
         } {hello world!}
-        error {ttk::combobox .tcbin2; .tcbin2 insert 0} {wrong # args: should be ".tcbin2 insert index text"} NONE
+        error {ttk::combobox .tcbin2; .tcbin2 insert 0} {wrong # args: should be ".tcbin2 insert index text"} {TCL WRONGARGS}
     }
     subcommand selection {
         synopsis {PATHNAME selection clear}
@@ -615,8 +615,8 @@ command ttk::combobox {
             .tcbse selection clear
             .tcbse selection present
         } 0
-        error {ttk::combobox .tcbse2; .tcbse2 selection range 0} {wrong # args: should be ".tcbse2 selection range start end"} NONE
-        error {ttk::combobox .tcbse3; .tcbse3 selection bogus} {bad selection option "bogus": must be adjust, clear, from, present, range, or to} NONE
+        error {ttk::combobox .tcbse2; .tcbse2 selection range 0} {wrong # args: should be ".tcbse2 selection range start end"} {TCL WRONGARGS}
+        error {ttk::combobox .tcbse3; .tcbse3 selection bogus} {bad command "bogus": must be clear, present, or range} {TCL LOOKUP INDEX command bogus}
     }
     subcommand set {
         synopsis {PATHNAME set VALUE}
@@ -650,7 +650,7 @@ command ttk::combobox {
             ttk::combobox .tcbvd2
             .tcbvd2 validate
         } 1
-        error {ttk::combobox .tcbvd3; .tcbvd3 validate x} {wrong # args: should be ".tcbvd3 validate"} NONE
+        error {ttk::combobox .tcbvd3; .tcbvd3 validate x} {wrong # args: should be ".tcbvd3 validate"} {TCL WRONGARGS}
     }
     subcommand xview {
         synopsis {PATHNAME xview}
@@ -675,7 +675,7 @@ command ttk::combobox {
             update
             lindex [.tcbxv2 xview] 0
         } 0.0
-        error {ttk::combobox .tcbxv3; .tcbxv3 xview foo} {bad entry index "foo"} NONE
+        error {ttk::combobox .tcbxv3; .tcbxv3 xview foo} {bad entry index "foo"} {TTK ENTRY INDEX}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

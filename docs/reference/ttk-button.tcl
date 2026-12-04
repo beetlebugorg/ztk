@@ -286,7 +286,7 @@ command ttk::button {
             ttk::button .tbun -text Save -underline 0
             .tbun cget -underline
         } 0
-        error {ttk::button .tbun2 -underline x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {ttk::button .tbun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -width {
         look {{} 4 12} -with {-text Save}

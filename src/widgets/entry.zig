@@ -711,8 +711,21 @@ fn indexAtX(w: *Widget, x: i32) usize {
     return chars;
 }
 
+/// Fails with the code `TK ENTRY WHAT` or `TK SPINBOX WHAT` of wish. A
+/// ttk widget gives `TTK ENTRY INDEX` for a bad index, and `NONE` for
+/// the other errors.
+fn failKind(it: *ztcl.Interp, w: *const Widget, comptime what: []const u8, word: ?[]const u8, comptime fmt: []const u8, args: anytype) ztcl.Error {
+    if (w.class.ttk) {
+        if (comptime std.mem.eql(u8, what, "BAD_INDEX")) return options.failCode(it, "TTK ENTRY INDEX", word, fmt, args);
+        return it.fail(fmt, args);
+    }
+    const code = if (dataOf(w).spin) "TK SPINBOX " ++ what else "TK ENTRY " ++ what;
+    return options.failCode(it, code, word, fmt, args);
+}
+
 fn kind(w: *const Widget) []const u8 {
-    return if (dataOf(w).spin) "spinbox" else "entry";
+    // A ttk::spinbox names an entry index, as in wish.
+    return if (dataOf(w).spin and !w.class.ttk) "spinbox" else "entry";
 }
 
 pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
@@ -722,14 +735,14 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     if (std.mem.eql(u8, text, "insert")) return d.edit.caret;
     if (std.mem.eql(u8, text, "anchor")) return @min(d.edit.anchor, d.edit.len());
     if (std.mem.eql(u8, text, "sel.first") or std.mem.eql(u8, text, "sel.last")) {
-        if (!d.edit.hasSelection()) return it.fail("selection isn't in widget {s}", .{w.path});
+        if (!d.edit.hasSelection()) return failKind(it, w, "NO_SELECTION", null, "selection isn't in widget {s}", .{w.path});
         return if (text[4] == 'f') d.edit.sel_first else d.edit.sel_last;
     }
     if (text.len > 1 and text[0] == '@') {
-        const x = std.fmt.parseInt(i64, text[1..], 10) catch return it.fail("bad {s} index \"{s}\"", .{ kind(w), text });
+        const x = std.fmt.parseInt(i64, text[1..], 10) catch return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
         return indexAtX(w, num.px(x));
     }
-    const n = std.fmt.parseInt(i64, text, 0) catch return it.fail("bad {s} index \"{s}\"", .{ kind(w), text });
+    const n = std.fmt.parseInt(i64, text, 0) catch return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
     if (n < 0) return 0;
     return @min(@as(usize, @intCast(n)), d.edit.len());
 }
@@ -1042,11 +1055,11 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "xview")) return try xview(w, it, argv);
     if (std.mem.eql(u8, sub, "get")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} get\"", .{w.path});
+        if (argv.len != 2) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} get\"", .{w.path});
         return .{ .str = try a.dupe(u8, d.edit.text()) };
     }
     if (std.mem.eql(u8, sub, "insert")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} insert index text\"", .{w.path});
+        if (argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} insert index text\"", .{w.path});
         const index = try parseIndex(w, it, argv[2]);
         if (!isNormal(w)) return Value.empty;
         forgetHistory(w);
@@ -1054,7 +1067,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "delete")) {
-        if (argv.len != 3 and argv.len != 4) return it.fail("wrong # args: should be \"{s} delete firstIndex ?lastIndex?\"", .{w.path});
+        if (argv.len != 3 and argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} delete firstIndex ?lastIndex?\"", .{w.path});
         const first = try parseIndex(w, it, argv[2]);
         const last = if (argv.len == 4) try parseIndex(w, it, argv[3]) else first + 1;
         if (!isNormal(w)) return Value.empty;
@@ -1063,18 +1076,18 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "icursor")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} icursor pos\"", .{w.path});
+        if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} icursor pos\"", .{w.path});
         d.edit.caret = try parseIndex(w, it, argv[2]);
         restartCaret(w);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "index")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} index string\"", .{w.path});
+        if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} index string\"", .{w.path});
         return .{ .int = @intCast(try parseIndex(w, it, argv[2])) };
     }
     if (std.mem.eql(u8, sub, "selection")) return try selection(w, it, argv);
     if (std.mem.eql(u8, sub, "bbox")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} bbox index\"", .{w.path});
+        if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} bbox index\"", .{w.path});
         var index = try parseIndex(w, it, argv[2]);
         if (index == d.edit.len() and index > 0) index -= 1;
         w.app.ensureStyle(w);
@@ -1089,7 +1102,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return try ztcl.value.newList(a, &.{ .{ .int = content.x + x0 - left + shift }, .{ .int = y }, .{ .int = x1 - x0 }, .{ .int = lh } });
     }
     if (std.mem.eql(u8, sub, "scan")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} scan mark|dragto x\"", .{w.path});
+        if (argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} scan mark|dragto x\"", .{w.path});
         const opt = try it.str(argv[2]);
         const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1000000, 1000000));
         if (opt.len > 0 and std.mem.startsWith(u8, "mark", opt)) {
@@ -1103,11 +1116,11 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             d.view.jump(d.scan_pos - 10 * @as(f64, @floatFromInt(x - d.scan_x)));
             scroll.report(w, &d.view, "-xscrollcommand");
             changed(w);
-        } else return it.fail("bad scan option \"{s}\": must be mark or dragto", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX {scan option}", opt, "bad scan option \"{s}\": must be mark or dragto", .{opt});
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "validate")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} validate\"", .{w.path});
+        if (argv.len != 2) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} validate\"", .{w.path});
         // Tk validates in the mode `all` and then gives the mode back.
         const saved = d.mode;
         d.mode = .all;
@@ -1120,12 +1133,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
 
 fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = dataOf(w);
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} selection option ?index?\"", .{w.path});
+    if (argv.len < 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection option ?index?\"", .{w.path});
     const opt = try it.str(argv[2]);
     const e = &d.edit;
     const names = if (d.spin) "adjust, clear, element, from, present, range, or to" else "adjust, clear, from, present, range, or to";
     if (std.mem.eql(u8, opt, "present")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} selection present\"", .{w.path});
+        if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection present\"", .{w.path});
         return .{ .int = @intFromBool(e.hasSelection()) };
     }
     if (d.spin and std.mem.eql(u8, opt, "element")) return spinbox.selectionElement(w, it, argv);
@@ -1134,24 +1147,28 @@ fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
     for (known) |k| if (std.mem.eql(u8, opt, k)) {
         found = true;
     };
-    if (!found) return it.fail("bad selection option \"{s}\": must be {s}", .{ opt, names });
+    if (!found) {
+        if (w.class.ttk) return options.failCode(it, "TCL LOOKUP INDEX command", opt, "bad command \"{s}\": must be clear, present, or range", .{opt});
+        return options.failCode(it, "TCL LOOKUP INDEX {selection option}", opt, "bad selection option \"{s}\": must be {s}", .{ opt, names });
+    }
     if (std.mem.eql(u8, opt, "clear")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} selection clear\"", .{w.path});
+        if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection clear\"", .{w.path});
         if (w.state.disabled) return Value.empty;
         e.clearSelection();
         changed(w);
         return Value.empty;
     }
     if (std.mem.eql(u8, opt, "range")) {
-        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} selection range start end\"", .{w.path});
-        const a1 = try parseIndex(w, it, argv[3]);
+        if (argv.len != 5) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection range start end\"", .{w.path});
+        // wish reads the end first, so a bad end is the error.
         const b1 = try parseIndex(w, it, argv[4]);
+        const a1 = try parseIndex(w, it, argv[3]);
         if (w.state.disabled) return Value.empty;
         e.select(a1, b1);
         changed(w);
         return Value.empty;
     }
-    if (argv.len != 4) return it.fail("wrong # args: should be \"{s} selection {s} index\"", .{ w.path, opt });
+    if (argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection {s} index\"", .{ w.path, opt });
     const index = try parseIndex(w, it, argv[3]);
     if (w.state.disabled) return Value.empty;
     if (std.mem.eql(u8, opt, "from")) {

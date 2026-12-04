@@ -15,9 +15,7 @@ command labelframe {
         `-class`, `-colormap`, `-container`, and `-visual` take a value only at the creation of the labelframe. `configure` of one of them gives an error.
     }
     returns {PATHNAME.}
-    difference {`-labelwidget` accepts the name of a widget that does not exist. Tk 8.6.16 gives the error `bad window path name`.}
     difference {`winfo manager` of the widget of `-labelwidget` gives an empty string. Tk 8.6.16 gives `labelframe`.}
-    difference {An empty `-background` gives the error `unknown color name ""`. In Tk 8.6.16 an empty value is valid.}
     difference {`-container`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-colormap` and `-visual` are checked as in Tk and have no effect: ztk draws in true color only, so a visual class such as `pseudocolor` gives `couldn't find an appropriate visual`, and a colormap of a window is not checked against its visual. `-highlightthickness` has no effect on the size.}
     difference {The theme gives the border and the padding, so the size of a labelframe differs from Tk. The default `-borderwidth` is 0, and in Tk 8.6.16 it is 2.}
     see {frame label checkbutton {labelframe configure}}
@@ -192,7 +190,10 @@ command labelframe {
             .background cget -background
         } {#336699}
         error {labelframe .background2 -background nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
-        error {labelframe .background3 -background {}} {unknown color name ""} {TK LOOKUP COLOR {}} -note {Tk 8.6.16 accepts an empty value and draws no background.}
+        example {
+            labelframe .background3 -background {}
+            .background3 cget -background
+        } {} -note {An empty value draws no background and no border.}
     }
     option -colormap {
         value TEXT

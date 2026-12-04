@@ -64,7 +64,7 @@ test "button: the codes of the errors" {
         .{ "button .a1 -anchor middle", "1 {bad anchor \"middle\": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}" },
         .{ "button .a2 -anchor {}", "1 {ambiguous anchor \"\": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor {}}" },
         .{ "button .b1 -borderwidth x", "1 {bad screen distance \"x\"} {TK VALUE PIXELS}" },
-        .{ "button .h1 -height x", "1 {expected integer but got \"x\"} {TCL VALUE NUMBER}" },
+        .{ "button .h1 -height x", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
         .{ "button .i1 -image noimage", "1 {image \"noimage\" doesn't exist} {TK LOOKUP IMAGE noimage}" },
         .{ ".b invoke x", "1 {wrong # args: should be \".b invoke\"} {TCL WRONGARGS}" },
         .{ ".b configure -text a -width", "1 {value for \"-width\" missing} {TK VALUE_MISSING}" },

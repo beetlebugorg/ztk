@@ -24,7 +24,6 @@ command entry {
         A change of the text from a script runs the validation of `-validate`, as a change of the user does. ztk adds `-placeholder`, a hint text for an empty entry, and an undo of the edits of the user.
     }
     returns {PATHNAME.}
-    difference {An error of a widget command, such as a bad index or a wrong count of arguments, has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK ENTRY BAD_INDEX` or `TCL WRONGARGS`.}
     difference {`-insertborderwidth` is stored with no effect, and `cget` gives the value of the script. Tk 8.6.16 limits the value to half of `-insertwidth`.}
     difference {`-exportselection`, `-highlightbackground`, `-highlightcolor`, and `-selectborderwidth` are stored with no effect.}
     difference {The selection of an entry is not the `PRIMARY` selection, so `selection get` gives an error. In Tk 8.6.16, with `-exportselection 1`, `selection get` gives the selected text.}
@@ -311,7 +310,7 @@ command entry {
             entry .insertofftime -insertofftime 5
             .insertofftime cget -insertofftime
         } 5
-        error {entry .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {entry .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -insertontime {
         value N
@@ -327,7 +326,7 @@ command entry {
             entry .insertontime -insertontime 5
             .insertontime cget -insertontime
         } 5
-        error {entry .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {entry .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -insertwidth {
         value DISTANCE
@@ -587,7 +586,7 @@ command entry {
             entry .width -width 5
             .width cget -width
         } 5
-        error {entry .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {entry .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -xscrollcommand {
         value SCRIPT
@@ -653,8 +652,8 @@ command entry {
             .bb insert 0 abc
             llength [.bb bbox 1]
         } 4
-        error {entry .bb2; .bb2 bbox foo} {bad entry index "foo"} {NONE}
-        error {entry .bb3; .bb3 bbox} {wrong # args: should be ".bb3 bbox index"} {NONE}
+        error {entry .bb2; .bb2 bbox foo} {bad entry index "foo"} {TK ENTRY BAD_INDEX}
+        error {entry .bb3; .bb3 bbox} {wrong # args: should be ".bb3 bbox index"} {TCL WRONGARGS}
     }
 
     subcommand delete {
@@ -677,8 +676,8 @@ command entry {
             .de2 delete 1
             .de2 get
         } ac
-        error {entry .de3; .de3 delete} {wrong # args: should be ".de3 delete firstIndex ?lastIndex?"} {NONE}
-        error {entry .de4; .de4 delete foo} {bad entry index "foo"} {NONE}
+        error {entry .de3; .de3 delete} {wrong # args: should be ".de3 delete firstIndex ?lastIndex?"} {TCL WRONGARGS}
+        error {entry .de4; .de4 delete foo} {bad entry index "foo"} {TK ENTRY BAD_INDEX}
     }
 
     subcommand get {
@@ -694,7 +693,7 @@ command entry {
             .ge insert 0 secret
             .ge get
         } secret
-        error {entry .ge2; .ge2 get x} {wrong # args: should be ".ge2 get"} {NONE}
+        error {entry .ge2; .ge2 get x} {wrong # args: should be ".ge2 get"} {TCL WRONGARGS}
     }
 
     subcommand icursor {
@@ -711,8 +710,8 @@ command entry {
             .ic icursor 2
             .ic index insert
         } 2
-        error {entry .ic2; .ic2 icursor} {wrong # args: should be ".ic2 icursor pos"} {NONE}
-        error {entry .ic3; .ic3 icursor foo} {bad entry index "foo"} {NONE}
+        error {entry .ic2; .ic2 icursor} {wrong # args: should be ".ic2 icursor pos"} {TCL WRONGARGS}
+        error {entry .ic3; .ic3 icursor foo} {bad entry index "foo"} {TK ENTRY BAD_INDEX}
     }
 
     subcommand index {
@@ -733,9 +732,9 @@ command entry {
             .ix2 insert 0 hello
             .ix2 index 99
         } 5
-        error {entry .ix3; .ix3 index foo} {bad entry index "foo"} {NONE}
-        error {entry .ix4; .ix4 index sel.first} {selection isn't in widget .ix4} {NONE}
-        error {entry .ix5; .ix5 index} {wrong # args: should be ".ix5 index string"} {NONE}
+        error {entry .ix3; .ix3 index foo} {bad entry index "foo"} {TK ENTRY BAD_INDEX}
+        error {entry .ix4; .ix4 index sel.first} {selection isn't in widget .ix4} {TK ENTRY NO_SELECTION}
+        error {entry .ix5; .ix5 index} {wrong # args: should be ".ix5 index string"} {TCL WRONGARGS}
     }
 
     subcommand insert {
@@ -757,8 +756,8 @@ command entry {
             .in2 insert 0 abc
             .in2 get
         } {} -note {A readonly entry keeps its text.}
-        error {entry .in3; .in3 insert} {wrong # args: should be ".in3 insert index text"} {NONE}
-        error {entry .in4; .in4 insert foo x} {bad entry index "foo"} {NONE}
+        error {entry .in3; .in3 insert} {wrong # args: should be ".in3 insert index text"} {TCL WRONGARGS}
+        error {entry .in4; .in4 insert foo x} {bad entry index "foo"} {TK ENTRY BAD_INDEX}
     }
 
     subcommand scan {
@@ -775,8 +774,8 @@ command entry {
             .sc scan mark 0
             .sc scan dragto 10
         } {}
-        error {entry .sc2; .sc2 scan bogus 1} {bad scan option "bogus": must be mark or dragto} {NONE}
-        error {entry .sc3; .sc3 scan mark} {wrong # args: should be ".sc3 scan mark|dragto x"} {NONE}
+        error {entry .sc2; .sc2 scan bogus 1} {bad scan option "bogus": must be mark or dragto} {TCL LOOKUP INDEX {scan option} bogus}
+        error {entry .sc3; .sc3 scan mark} {wrong # args: should be ".sc3 scan mark|dragto x"} {TCL WRONGARGS}
     }
 
     subcommand selection {
@@ -819,7 +818,7 @@ command entry {
             .se3 selection clear
             .se3 selection present
         } 0
-        error {entry .se4; .se4 selection bogus} {bad selection option "bogus": must be adjust, clear, from, present, range, or to} {NONE}
+        error {entry .se4; .se4 selection bogus} {bad selection option "bogus": must be adjust, clear, from, present, range, or to} {TCL LOOKUP INDEX {selection option} bogus}
     }
 
     subcommand validate {
@@ -840,7 +839,7 @@ command entry {
             .va2 configure -validate all -vcmd {string is digit %P}
             .va2 validate
         } 0
-        error {entry .va3; .va3 validate x} {wrong # args: should be ".va3 validate"} {NONE}
+        error {entry .va3; .va3 validate x} {wrong # args: should be ".va3 validate"} {TCL WRONGARGS}
     }
 
     subcommand xview {
@@ -862,7 +861,7 @@ command entry {
             entry .xv2
             .xv2 xview moveto 0.5
         } {}
-        error {entry .xv3; .xv3 xview bogus} {bad entry index "bogus"} {NONE}
+        error {entry .xv3; .xv3 xview bogus} {bad entry index "bogus"} {TK ENTRY BAD_INDEX}
     }
 
     subcommand cget {
