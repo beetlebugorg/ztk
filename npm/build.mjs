@@ -43,8 +43,7 @@ const copies = [
   ["webgpu.js", "web/webgpu.js"],
   ["ztk.wasm", "zig-out/web/ztk.wasm"],
   // The module has no font of its own: ztk.js fetches these (ztk#845).
-  ["fonts/Inter-Regular.ttf", "assets/fonts/Inter-Regular.ttf"],
-  ["fonts/Inter-Bold.ttf", "assets/fonts/Inter-Bold.ttf"],
+  ["fonts/InterVariable.ttf", "assets/fonts/InterVariable.ttf"],
   ["fonts/JetBrainsMono-Regular.ttf", "assets/fonts/JetBrainsMono-Regular.ttf"],
   ["ztk.d.ts", "npm/ztk.d.ts"],
   ["NOTICE", "npm/NOTICE"],

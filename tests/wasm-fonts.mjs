@@ -1,11 +1,11 @@
-// Gives a ztk.wasm in Node.js its three built-in fonts before ztk_init,
+// Gives a ztk.wasm in Node.js its two built-in fonts before ztk_init,
 // as web/ztk.js does with no JSPI: the module has no font of its own
 // (ztk#845). A module of a build before that has no ztk_font_set and
 // gets nothing.
 // SPDX-License-Identifier: BSD-2-Clause
 import fs from "node:fs";
 
-const files = ["Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf"];
+const files = ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"];
 const root = new URL("../assets/fonts/", import.meta.url);
 
 /// Gives the fonts to the exports EX of a module.

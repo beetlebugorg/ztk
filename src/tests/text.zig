@@ -1528,3 +1528,24 @@ fn xHeightOf(data: []const u8) i16 {
     }
     return 0;
 }
+
+test "variable Inter: Fonts.get gives a font for each weight" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    var last: i32 = 0;
+    var seen: [4]*font_mod.Font = undefined;
+    for ([_]u16{ 400, 500, 600, 700 }, 0..) |w, k| {
+        const f = try fonts.get(.{ .family = "Inter", .size = 14, .weight = w }, 1);
+        try t.expect(f == try fonts.get(.{ .family = "Inter", .size = 14, .weight = w }, 1));
+        for (seen[0..k]) |s| try t.expect(s != f);
+        seen[k] = f;
+        // The advance of n grows with the weight.
+        const adv = f.advance(f.glyph('n'));
+        try t.expect(adv > last);
+        last = adv;
+    }
+    // 700 has the advance of Inter Bold, within one unit.
+    const bld = try ttf.Face.init(bold);
+    const want = bld.advance(bld.glyphIndex('n'));
+    try t.expect(@abs(last - want) <= 1);
+}

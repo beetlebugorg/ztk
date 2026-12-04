@@ -1825,7 +1825,7 @@ fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u
 
 /// The font files of the web build, which `ztk bundle --target wasm`
 /// copies next to the module, with their licenses.
-const web_fonts = [_][]const u8{ "Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" };
+const web_fonts = [_][]const u8{ "InterVariable.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" };
 
 test "the signature of a Mac app with an identity: codesign, then notarytool and stapler (#954)" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);

@@ -1,10 +1,10 @@
 // Checks the built-in fonts of the web build, which has no font of its
 // own (ztk#845): the page gives the bytes with ztk_font_set.
 // - With no font, ztk_init gives false, with no trap.
-// - With the regular font only, a script that needs the bold and the
-//   monospace font suspends in ztk_font_wait (JSPI) at their first use,
-//   one time for each, and measures the same widths as a module with
-//   the three fonts at the start.
+// - With the Inter font only, a script that needs the monospace font
+//   suspends in ztk_font_wait (JSPI) at its first use, one time, and
+//   measures the same widths as a module with both fonts at the start.
+//   Inter is a variable font, so its bold needs no file of its own.
 // - In a call that cannot suspend, a font that the page did not give
 //   has no glyphs: the text has the width 0, and no text is measured or
 //   drawn with another font in its place.
@@ -12,7 +12,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 import fs from "node:fs";
 
-const files = ["Inter-Regular.ttf", "Inter-Bold.ttf", "JetBrainsMono-Regular.ttf"];
+const files = ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"];
 const bytes = files.map((f) => fs.readFileSync(new URL(`../assets/fonts/${f}`, import.meta.url)));
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -36,7 +36,7 @@ async function load(waitFont) {
   return ex;
 }
 const give = (ex, slot) => {
-  const b = bytes[slot];
+  const b = bytes[slot] ?? bytes[0];
   const p = ex.ztk_alloc(b.length);
   new Uint8Array(ex.memory.buffer, p, b.length).set(b);
   return ex.ztk_font_set(slot, p, b.length);
@@ -61,14 +61,15 @@ check(!ex.ztk_init(320, 200, 1, false, false), "ztk_init with no font gives fals
 
 // Each font at the start: the reference.
 ex = await load(null);
-check([0, 1, 2].every((s) => give(ex, s)), "ztk_font_set accepts each slot");
+check([0, 1].every((s) => give(ex, s)), "ztk_font_set accepts each slot");
 check(!give(ex, 0), "ztk_font_set refuses a slot that has its bytes");
-check(ex.ztk_init(320, 200, 1, false, false), "ztk_init with the three fonts");
+check(!give(ex, 2), "ztk_font_set refuses a slot past the built-in fonts");
+check(ex.ztk_init(320, 200, 1, false, false), "ztk_init with the two fonts");
 const want = evalSync(ex, script).r;
 const parts = want.split(" ").map(Number);
-check(parts.length === 3 && parts[0] !== parts[1] && parts[0] !== parts[2], `three faces give three widths: ${want}`);
+check(parts.length === 3 && parts[0] !== parts[1] && parts[0] !== parts[2], `three fonts give three widths: ${want}`);
 
-// The regular font only; the others at their first use.
+// The Inter font only; the monospace font at its first use.
 const waited = [];
 ex = await load(async (ex, slot) => {
   waited.push(slot);
@@ -76,28 +77,28 @@ ex = await load(async (ex, slot) => {
   give(ex, slot);
 });
 give(ex, 0);
-check(ex.ztk_init(320, 200, 1, false, false), "ztk_init with the regular font");
+check(ex.ztk_init(320, 200, 1, false, false), "ztk_init with the Inter font");
 let r = await evalAsync(ex, script);
 check(r.code === 0 && r.r === want, `the widths with fonts at their first use: ${r.r}`);
-check(JSON.stringify(waited) === "[1,2]", `one wait for each font: ${JSON.stringify(waited)}`);
+check(JSON.stringify(waited) === "[1]", `one wait for the monospace font: ${JSON.stringify(waited)}`);
 r = await evalAsync(ex, script);
-check(JSON.stringify(waited) === "[1,2]", "no wait for a font that the module has");
+check(JSON.stringify(waited) === "[1]", "no wait for a font that the module has");
 
-// A call that cannot suspend, with no bold font.
+// A call that cannot suspend, with no monospace font.
 ex = await load(async () => {});
 give(ex, 0);
 ex.ztk_init(320, 200, 1, false, false);
+r = evalSync(ex, "font measure {{JetBrains Mono} 14} Hello");
+check(r.code !== 0 || r.r === "0", `no width from another font with no monospace font in a call that cannot suspend: ${r.r}`);
 r = evalSync(ex, "font measure {Inter 14 bold} Hello");
-check(r.code !== 0 || r.r === "0", `no width from another font with no bold font in a call that cannot suspend: ${r.r}`);
-r = evalSync(ex, "font measure {Inter 14} Hello");
-check(r.code === 0 && r.r === String(parts[0]), "the regular font still works");
+check(r.code === 0 && r.r === String(parts[1]), "the bold of Inter needs no other file");
 
 // A widget measured in a call that cannot suspend (a frame of the page,
-// a resize) with no bold font: the next call that can suspend reads the
-// font and measures the widget again, before a frame that can draw it.
-const label = "label .t -text Hello -font {Inter 20 bold}; pack .t; update; winfo reqheight .t";
+// a resize) with no monospace font: the next call that can suspend reads
+// the font and measures the widget again, before a frame that can draw it.
+const label = "label .t -text Hello -font {{JetBrains Mono} 20}; pack .t; update; winfo reqwidth .t";
 ex = await load(async () => {});
-[0, 1, 2].forEach((s) => give(ex, s));
+[0, 1].forEach((s) => give(ex, s));
 ex.ztk_init(320, 200, 1, false, false);
 const tall = evalSync(ex, label).r;
 let later = [];
@@ -105,10 +106,10 @@ ex = await load(async (e, slot) => { later.push(slot); give(e, slot); });
 give(ex, 0);
 ex.ztk_init(320, 200, 1, false, false);
 r = evalSync(ex, label);
-check(r.r !== tall, `a sync call measures the label with no bold font: ${r.r}`);
+check(r.r !== tall, `a sync call measures the label with no monospace font: ${r.r}`);
 check(ex.ztk_next_ms() === 0, "the module asks for a frame for the font");
 await WebAssembly.promising(ex.ztk_frame_async)(16);
-r = evalSync(ex, "winfo reqheight .t");
+r = evalSync(ex, "winfo reqwidth .t");
 check(r.r === tall && JSON.stringify(later) === "[1]", `the next frame reads the font and measures again: ${r.r}, want ${tall}`);
 
 process.exit(failed ? 1 : 0);
