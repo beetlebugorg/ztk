@@ -36,7 +36,7 @@ At the default (`wght` 400, `opsz` 14), the advance of each of the 2,852 code po
 
 These are closed. A change needs the owner.
 
-1. **The faces.** `InterVariable.ttf` replaces `Inter-Regular.ttf` and `Inter-Bold.ttf` in `assets/fonts/`, in the native program and in `ztk.wasm`. Slot 0 is Inter, slot 1 is free, and slot 2 stays JetBrains Mono. The italic file is not part of this work: an italic text stays upright, as today.
+1. **The faces.** `InterVariable.ttf` replaces `Inter-Regular.ttf` and `Inter-Bold.ttf` in `assets/fonts/`, in the native program and in `ztk.wasm`. The built-in slots are 0, Inter, and 1, JetBrains Mono, in the program and in the list of files of the web build. The static faces stay in `assets/fonts/` for the tests, which compare the two. The italic file is not part of this work: an italic text stays upright, as today.
 2. **The weight.** `FontDesc.weight` (100 to 900) is the value of `wght`, clamped to the axis. There is no step: 450 gives 450. Tk's `bold` stays 700 and `normal` stays 400.
 3. **The optical size.** `opsz` stays at its default, 14, for each size. So the weights 400 and 700 draw as the static faces of today. A later issue can follow `font-optical-sizing: auto` of CSS.
 4. **A font of the app.** `font create` and `ztk::font add` with a variable file give the same reading. A face of the app with `fvar` is no longer `error.Unsupported`. A face with `CFF2` stays unsupported.
