@@ -83,7 +83,7 @@ Button {
   background-color: var(--field-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 6px 12px;
+  padding: var(--space-2) var(--space-4);
   transition: all 120ms ease;
 }
 
@@ -129,7 +129,7 @@ Entry, Spinbox {
   background-color: var(--field-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 5px 8px;
+  padding: var(--space-2) var(--space-3);
   caret-color: var(--fg);
   cursor: text;
 }
@@ -213,7 +213,7 @@ Spinbox:disabled::buttonup, Spinbox:disabled::buttondown {
 Checkbutton, Radiobutton {
   color: var(--fg);
   background-color: var(--bg);
-  padding: 3px 2px;
+  padding: var(--space-1);
   border-radius: var(--radius);
 }
 
@@ -363,7 +363,7 @@ Labelframe {
   background-color: var(--bg);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-4);
 }
 
 Labelframe::label {

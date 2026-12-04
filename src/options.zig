@@ -99,7 +99,9 @@ pub fn withHidden(comptime visible: []const Spec, comptime base: []const Spec) [
     }
 }
 
-pub const StyleProp = enum { none, background, border_width };
+/// `padx` and `pady` are the padding of the computed style, and
+/// `focus_ring` is the width of its outline with the focus (ztk#1091).
+pub const StyleProp = enum { none, background, border_width, padx, pady, focus_ring };
 
 pub const Anchor = enum { n, ne, e, se, s, sw, w, nw, center };
 pub const Relief = enum { flat, groove, raised, ridge, solid, sunken };
@@ -449,6 +451,15 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
                 return try it.alloc().dupe(u8, w.style.background.formatTk(&buf));
             },
             .border_width => return try std.fmt.allocPrint(it.alloc(), "{d}", .{@as(i32, @intFromFloat(@round(w.style.border_width[0])))}),
+            .padx => return try std.fmt.allocPrint(it.alloc(), "{d}", .{w.style.padding.left}),
+            .pady => return try std.fmt.allocPrint(it.alloc(), "{d}", .{w.style.padding.top}),
+            .focus_ring => {
+                // The style of the widget with the focus, as a probe.
+                var probe = w.*;
+                probe.state.focus = true;
+                const st = w.app.styles.compute(&probe, null, null, w.app.env);
+                return try std.fmt.allocPrint(it.alloc(), "{d}", .{@as(i32, @intFromFloat(@ceil(st.outline_width)))});
+            },
             .none => {},
         }
     }
