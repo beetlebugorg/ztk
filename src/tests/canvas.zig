@@ -1164,3 +1164,33 @@ test "canvas: the arrowheads and the @x,y index give the points, boxes, and indi
         .{ ".c index l @1c,0", "bad index \"@1c,0\"" },
     });
 }
+
+test "canvas: postscript turns a text item with -angle around its anchor, and keeps its lines level inside the turn" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200
+        \\pack .c
+        \\set id [.c create text 100 100 -text "Hello\nWorld" -anchor w -font {Helvetica 12}]
+        \\update
+        \\proc body {} {
+        \\    set ps [.c postscript -x 0 -y 0 -width 200 -height 200]
+        \\    set out {}
+        \\    foreach ln [split [string range $ps [string first "%%Page:" $ps] end] \n] {
+        \\        if {[regexp {ztkShow|rotate|grestore} $ln]} { lappend out $ln }
+        \\    }
+        \\    return $out
+        \\}
+        \\set level [body]
+        \\.c itemconfigure $id -angle 30
+        \\update
+        \\set turned [body]
+    );
+    // The page has y down, so -30 is a turn of 30 degrees anticlockwise
+    // on the paper, as Tk turns the text.
+    try t.expectEqualStrings("{gsave 100 100 translate -30 rotate -100 -100 translate}", try h.eval("lrange $turned 0 0"));
+    try t.expectEqualStrings("1", try h.eval("expr {[lrange $turned 1 end-1] eq [lsearch -all -inline $level *ztkShow]}"));
+    try t.expectEqualStrings("grestore", try h.eval("lindex $turned end"));
+    try t.expectEqualStrings("0", try h.eval("llength [lsearch -all $level *rotate*]"));
+}
