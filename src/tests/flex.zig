@@ -242,19 +242,23 @@ test "flex: a resize of 1,000 items stays under a bound" {
     );
     const st = &h.app.stats;
     const li = @backingInt(@import("../stats.zig").Stage.layout);
-    var worst: i64 = 0;
+    // The fastest of 20 layouts: the load of the machine adds time to some
+    // of them, and a slower layout adds time to each one (#927).
+    var best: i64 = std.math.maxInt(i64);
     for (0..20) |i| {
         var buf: [64]u8 = undefined;
         const c0 = st.counts[li];
         _ = try h.eval(try std.fmt.bufPrint(&buf, "wm geometry . {d}x{d}; update", .{ 700 + i * 7, 500 + i * 5 }));
         try t.expect(st.counts[li] > c0);
         var k = c0;
-        while (k < st.counts[li]) : (k += 1) worst = @max(worst, st.samples[li][@intCast(k % 4096)]);
+        var frame: i64 = 0;
+        while (k < st.counts[li]) : (k += 1) frame = @max(frame, st.samples[li][@intCast(k % 4096)]);
+        best = @min(best, frame);
     }
-    // The bound is for a Debug build on a loaded machine. ReleaseFast
-    // needs about 0.4 ms (docs/flex.md).
-    if (worst > 8_000) {
-        std.debug.print("flex: the layout of 1,000 items took {d} us\n", .{worst});
+    // The bound is for a Debug build. ReleaseFast needs about 0.4 ms
+    // (docs/flex.md).
+    if (best > 8_000) {
+        std.debug.print("flex: the fastest layout of 1,000 items took {d} us\n", .{best});
         return error.TestUnexpectedResult;
     }
 }
