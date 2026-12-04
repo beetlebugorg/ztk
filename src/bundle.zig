@@ -48,6 +48,7 @@ const apk_sign = @import("bundle/apksign.zig");
 pub const usage =
     \\usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
     \\       ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
+    \\       ztk bundle -o app [--target T] [options]   (in a folder with a ztcl.project)
     \\  -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or
     \\                    aarch64-macos), or an iOS app folder (--target aarch64-ios,
     \\                    aarch64-ios-simulator, or x86_64-ios-simulator); without .app:
@@ -739,10 +740,10 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var output: ?[]const u8 = null;
     var name: ?[]const u8 = null;
     var id: ?[]const u8 = null;
-    var version: []const u8 = "1.0";
+    var version_flag: ?[]const u8 = null;
     var icon: ?[]const u8 = null;
-    var allow: []const u8 = "file,channels,clock";
-    var tcl: TclVersion = TclVersion.host_default;
+    var allow_flag: ?[]const u8 = null;
+    var tcl_flag: ?TclVersion = null;
     var limits: []const u8 = "";
     var menu_bar_only = false;
     var runner: ?[]const u8 = null;
@@ -774,11 +775,11 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             i += 1;
         } else if (std.mem.eql(u8, arg, "--version") or std.mem.eql(u8, arg, "--allow")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
-            if (arg[2] == 'v') version = v else allow = v;
+            if (arg[2] == 'v') version_flag = v else allow_flag = v;
             i += 1;
         } else if (std.mem.eql(u8, arg, "--tcl")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
-            tcl = TclVersion.parse(v) orelse return usageError(err, "ztk bundle: --tcl needs 8.6 or 9.1\n", .{});
+            tcl_flag = TclVersion.parse(v) orelse return usageError(err, "ztk bundle: --tcl needs 8.6 or 9.1\n", .{});
             i += 1;
         } else if (std.mem.eql(u8, arg, "--menu-bar-only")) {
             menu_bar_only = true;
@@ -820,7 +821,26 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         } else try files.append(a, arg);
     }
     const out_path = output orelse return usageError(err, "ztk bundle: needs -o Name.app\n", .{});
-    if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
+    // With no script, the project file of the current folder gives the
+    // script, the files, and the values that no flag gave (ztk#906).
+    if (files.items.len == 0) {
+        Io.Dir.cwd().access(io, "ztcl.project", .{}) catch return usageError(err, "ztk bundle: needs a main script, or a ztcl.project in this folder\n", .{});
+        const proj = try ztcl.runcmd.readProject(io, a, Io.Dir.cwd(), "ztk bundle", err) orelse return 1;
+        if (proj.kind == .library) return usageError(err, "ztk bundle: a library has no main script\n", .{});
+        const m = proj.main orelse return usageError(err, "ztk bundle: the project file has no main\n", .{});
+        try files.append(a, m);
+        try files.appendSlice(a, proj.files);
+        try files.appendSlice(a, proj.data);
+        if (name == null) name = proj.name;
+        if (id == null) id = proj.id;
+        if (icon == null) icon = proj.icon;
+        if (version_flag == null) version_flag = proj.version;
+        if (tcl_flag == null) tcl_flag = proj.tcl;
+        if (allow_flag == null) allow_flag = try std.mem.join(a, ",", proj.allow);
+    }
+    const allow = allow_flag orelse "file,channels,clock";
+    const version = version_flag orelse "1.0";
+    const tcl = tcl_flag orelse TclVersion.host_default;
     if (Capability.parse(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
     if (std.mem.endsWith(u8, out_path, ".apk")) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no Android target yet\n", .{});
