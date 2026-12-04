@@ -7,6 +7,7 @@ const std = @import("std");
 const tst = @import("../testing.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
+const anim = @import("../anim.zig");
 
 fn bg(h: *Harness, path: []const u8) !u24 {
     const img = h.head.image(h.win).?;
@@ -48,6 +49,27 @@ test "anim: a hover fades in 120 ms with three different frames" {
     try h.update();
     try t.expectEqual(drawn, h.head.frames_drawn);
     try t.expectEqual(requested, h.head.frames_requested);
+}
+
+test "anim: a new sheet asks for a frame, and its transition for the next" {
+    // ztk#938: `ztk::style add` drew no window with no other event, and a
+    // frame that starts a transition in its restyle (as the frame of
+    // `update` does) asked for no next frame, so the button kept the
+    // first color of its transition.
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    h.head.advance(1000);
+    try h.update();
+    const requested = h.head.frames_requested;
+    _ = try h.eval("ztk::style add {Button { background-color: #000000 }}");
+    try t.expect(h.head.frames_requested > requested);
+    _ = try h.app.frame(h.app.root.?);
+    try t.expect(anim.transitionOf(h.app, h.app.find(".b").?) != null);
+    try t.expectEqual(h.app.platform.nowUs(), h.app.anim_requested_us);
+    h.head.advance(200);
+    try h.update();
+    try t.expectEqual(@as(u24, 0x000000), try bg(&h, ".b"));
 }
 
 test "anim: a hover that ends goes back from the shown color" {

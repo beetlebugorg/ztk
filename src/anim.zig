@@ -370,6 +370,13 @@ pub fn tick(app: *App, now_us: i64) bool {
     return running;
 }
 
+/// True while a transition or a keyframe animation runs.
+pub fn anyRunning(app: *const App) bool {
+    if (app.anims.items.len > 0) return true;
+    for (app.key_anims.items) |k| if (!k.done) return true;
+    return false;
+}
+
 /// The style that the paint uses: a keyframe style, a transition style, or `w.style`.
 pub fn shown(app: *App, w: *const Widget) *const Style {
     if (app.paint_override) |o| if (o.widget == w) return o.style;

@@ -1671,6 +1671,9 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     if (argv.len < 2) return it.wrongArgs("ztk::style option ?arg ...?");
     const sub = try it.str(argv[1]);
     const a = it.alloc();
+    // A change of the sheets draws each window again, with no other event.
+    const gen0 = app.styles.generation;
+    defer if (app.styles.generation != gen0) app.requestFrame();
     if (std.mem.eql(u8, sub, "add")) {
         if (argv.len != 3) return it.wrongArgs("ztk::style add cssText");
         const id = app.styles.add(.app, "script", try it.str(argv[2])) catch return error.OutOfMemory;

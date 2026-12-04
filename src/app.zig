@@ -1241,7 +1241,7 @@ pub const App = struct {
         const rend = app.renderOf(top);
         const now = app.platform.nowUs();
         const opt_running = @import("animate.zig").tick(app, now);
-        const animating = anim.tick(app, now) or opt_running;
+        var animating = anim.tick(app, now) or opt_running;
         // A part that moved in the last frame paints again when the time moved on.
         if (app.anim_more and now != app.anim_more_us) top.dirty.paint = true;
         @import("titlebar.zig").sync(app, top);
@@ -1331,7 +1331,9 @@ pub const App = struct {
         if (app.frames == 1) app.stats.first_frame_us = wall.*() - app.start_us;
         app.stats.frameDone(wall.*());
         if (app.frame_hook) |f| f(app, wall.*());
-        // An animation asks for the next frame.
+        // An animation asks for the next frame. The restyle of this frame
+        // can start a transition after the tick above (ztk#938).
+        if (anim.anyRunning(app)) animating = true;
         // The time must move on, so a frame at the same time (a manual clock) does not loop.
         if ((animating or app.anim_more) and now != app.anim_requested_us) {
             app.anim_requested_us = now;
