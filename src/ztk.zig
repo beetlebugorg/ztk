@@ -151,6 +151,7 @@ test {
     _ = @import("css/colors.zig");
     _ = @import("tests/css.zig");
     _ = @import("tests/text.zig");
+    _ = @import("text/vary.zig");
     _ = @import("tests/scene.zig");
     _ = @import("tests/headless.zig");
     _ = @import("tests/cursor.zig");
