@@ -632,29 +632,40 @@ pub const App = struct {
         app.sweepAll();
     }
 
-    /// Reads a file for `ztk::style load`. The real path of the file, with each
-    /// symbolic link resolved, must be inside the real path of the style folder.
-    /// A path of a mount of ztcl, such as `//zipfs:/app/a.css`, comes from the mount.
+    /// Reads a file for `ztk::style load`, up to 1 MiB. See `readAppFile`.
     pub fn readFile(app: *App, path: []const u8, a: std.mem.Allocator) ![]u8 {
+        return app.readAppFile(path, a, 1 << 20);
+    }
+
+    /// Reads a file of the app, up to `limit` bytes. The real path of the
+    /// file, with each symbolic link resolved, must be inside the real path
+    /// of the style folder. A path of a mount of ztcl, such as
+    /// `//zipfs:/app/a.css`, comes from the mount.
+    pub fn readAppFile(app: *App, path: []const u8, a: std.mem.Allocator, limit: usize) ![]u8 {
         // The browser build has no files: the page gives each style sheet by its name.
         if (comptime @import("builtin").os.tag == .freestanding) {
             const f = app.virtual_file orelse return error.NoIo;
             const text = f(std.fs.path.basename(path)) orelse return error.FileNotFound;
+            if (text.len > limit) return error.StreamTooLong;
             return a.dupe(u8, text);
         }
         // An app in one file (`appbin.zig`) has its style sheets in its payload.
         if (ztcl.vfs.isOurs(path)) {
             const hit = (ztcl.vfs.find(app.it, path) catch return error.FileNotFound) orelse return error.FileNotFound;
-            return a.dupe(u8, ztcl.vfs.read(app.it, hit, "read", path) catch return error.FileNotFound);
+            const bytes = ztcl.vfs.read(app.it, hit, "read", path) catch return error.FileNotFound;
+            if (bytes.len > limit) return error.StreamTooLong;
+            return a.dupe(u8, bytes);
         }
         const io = app.io orelse return error.NoIo;
         const root = app.style_root orelse return error.NoIo;
         const dir = std.Io.Dir.cwd();
         const real_root = try dir.realPathFileAlloc(io, root, a);
+        defer a.free(real_root);
         const real = try dir.realPathFileAlloc(io, path, a);
+        defer a.free(real);
         const inside = real.len > real_root.len and std.mem.startsWith(u8, real, real_root) and std.fs.path.isSep(real[real_root.len]);
         if (!inside) return error.OutsideStyleFolder;
-        return dir.readFileAlloc(io, real, a, .limited(1 << 20));
+        return dir.readFileAlloc(io, real, a, .limited(limit));
     }
 
     /// Makes the style of a widget valid, and the styles of its ancestors first.

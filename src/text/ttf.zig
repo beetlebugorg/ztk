@@ -299,6 +299,10 @@ pub const Face = struct {
     cbdt: []const u8 = &.{},
     family_buf: [64]u8 = undefined,
     family_len: u8 = 0,
+    /// The weight (`usWeightClass` of `OS/2`), 1 to 1000.
+    weight: u16 = 400,
+    /// The italic bit of `fsSelection` of `OS/2`.
+    italic: bool = false,
 
     /// The table `tag` of the font whose table directory is at `dir`.
     fn table(data: []const u8, dir: usize, tag: *const [4]u8) Err!?[]const u8 {
@@ -398,6 +402,10 @@ pub const Face = struct {
         }
         if (try table(data, dir, "name")) |n| f.readFamily(n) catch {
             f.family_len = 0;
+        };
+        if (try table(data, dir, "OS/2")) |o| if (o.len >= 64) {
+            f.weight = std.math.clamp(be16(o, 4) catch 400, 1, 1000);
+            f.italic = ((be16(o, 62) catch 0) & 1) != 0;
         };
         return f;
     }

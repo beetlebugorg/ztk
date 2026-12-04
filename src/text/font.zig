@@ -124,6 +124,18 @@ pub const Fonts = struct {
     /// call measured with no face; `loadMissing` reads the face later.
     missing: [3]bool = @splat(false),
     loader: ?Loader = null,
+    /// The faces of the font files of the app (`font load`), by family.
+    app_faces: std.ArrayListUnmanaged(AppFace) = .empty,
+    /// The bytes of the font files of the app, owned.
+    app_data: std.ArrayListUnmanaged([]u8) = .empty,
+
+    /// A face of a font file of the app: its family, owned, and its
+    /// number in `faces`.
+    pub const AppFace = struct { family: []u8, weight: u16, italic: bool, idx: u8 };
+    /// The largest font file of the app.
+    pub const max_file_bytes = 32 << 20;
+    /// The most faces of one font collection.
+    const max_file_faces = 16;
 
     /// The web build has no font in the program: the page gives the
     /// bytes of each built-in face (ztk#845). `loader` reads them.
@@ -213,6 +225,10 @@ pub const Fonts = struct {
             f.gpa.destroy(face);
         }
         f.faces.deinit(f.gpa);
+        for (f.app_faces.items) |af| f.gpa.free(af.family);
+        f.app_faces.deinit(f.gpa);
+        for (f.app_data.items) |d| f.gpa.free(d);
+        f.app_data.deinit(f.gpa);
         for (f.fallbacks.items) |face| f.gpa.destroy(face);
         f.fallbacks.deinit(f.gpa);
         f.clearWidths();
@@ -231,6 +247,89 @@ pub const Fonts = struct {
         errdefer f.gpa.destroy(face);
         face.* = try ttf.Face.init(data);
         try f.faces.append(f.gpa, face);
+    }
+
+    /// Adds the faces of a font file of the app: each font of a collection
+    /// (up to 16), or the one font. `data` comes from `gpa`, and `Fonts`
+    /// owns it, after an error too. `family` names each face, or else the
+    /// name table of each face does. Gives the family of the first face.
+    pub fn addFile(f: *Fonts, data: []u8, family: ?[]const u8) ![]const u8 {
+        var kept = false;
+        defer if (!kept) f.gpa.free(data);
+        const collection = data.len >= 12 and std.mem.eql(u8, data[0..4], "ttcf");
+        const count: u32 = if (collection) @min(std.mem.readInt(u32, data[8..12], .big), max_file_faces) else 1;
+        if (count == 0) return error.BadFont;
+        try f.app_data.ensureUnusedCapacity(f.gpa, 1);
+        const first = f.app_faces.items.len;
+        errdefer {
+            // A failed file adds no face.
+            for (f.app_faces.items[first..]) |af| {
+                f.gpa.destroy(f.faces.items[af.idx]);
+                f.gpa.free(af.family);
+            }
+            f.faces.shrinkRetainingCapacity(f.faces.items.len - (f.app_faces.items.len - first));
+            f.app_faces.shrinkRetainingCapacity(first);
+        }
+        var k: u32 = 0;
+        while (k < count) : (k += 1) {
+            if (f.faces.items.len >= fallback_base) return error.TooManyFonts;
+            const face = try f.gpa.create(ttf.Face);
+            face.* = ttf.Face.initIndex(data, k) catch |e| {
+                f.gpa.destroy(face);
+                return e;
+            };
+            const name = family orelse face.family();
+            if (name.len == 0) {
+                f.gpa.destroy(face);
+                return error.NoFamily;
+            }
+            const owned = f.gpa.dupe(u8, name) catch |e| {
+                f.gpa.destroy(face);
+                return e;
+            };
+            f.faces.append(f.gpa, face) catch |e| {
+                f.gpa.free(owned);
+                f.gpa.destroy(face);
+                return e;
+            };
+            f.app_faces.append(f.gpa, .{ .family = owned, .weight = face.weight, .italic = face.italic, .idx = @intCast(f.faces.items.len - 1) }) catch |e| {
+                _ = f.faces.pop();
+                f.gpa.free(owned);
+                f.gpa.destroy(face);
+                return e;
+            };
+        }
+        f.app_data.appendAssumeCapacity(data);
+        kept = true;
+        f.clearWidths();
+        return f.app_faces.items[first].family;
+    }
+
+    /// The face of a font file of the app for a description: the face of
+    /// the family with the same slant and the nearest weight, or null.
+    fn appFace(f: *const Fonts, desc: FontDesc) ?*const AppFace {
+        var best: ?*const AppFace = null;
+        var cost: u32 = std.math.maxInt(u32);
+        for (f.app_faces.items) |*af| {
+            if (!std.ascii.eqlIgnoreCase(af.family, desc.family)) continue;
+            const c = @as(u32, if (af.italic != desc.italic) 2000 else 0) + @abs(@as(i32, af.weight) - @as(i32, desc.weight));
+            if (c < cost) {
+                cost = c;
+                best = af;
+            }
+        }
+        return best;
+    }
+
+    /// The families of the font files of the app, each once, in the
+    /// order of their files.
+    pub fn appFamilies(f: *const Fonts, a: std.mem.Allocator) ![]const []const u8 {
+        var out: std.ArrayListUnmanaged([]const u8) = .empty;
+        outer: for (f.app_faces.items) |af| {
+            for (out.items) |x| if (std.ascii.eqlIgnoreCase(x, af.family)) continue :outer;
+            try out.append(a, af.family);
+        }
+        return out.items;
     }
 
     /// Adds a fallback face from memory: the font `index` of a font
@@ -283,7 +382,12 @@ pub const Fonts = struct {
         var idx: usize = if (want_bold and f.faces.items.len > 1) 1 else 0;
         if (isMono(desc.family) and f.faces.items.len > mono_face) idx = mono_face;
         if (idx >= f.faces.items.len) idx = 0;
-        if (f.system == null) if (f.installed(desc)) |hit| {
+        // A family of a font file of the app comes first, then the
+        // installed fonts.
+        const app_face = f.appFace(desc);
+        if (app_face) |af| {
+            idx = af.idx;
+        } else if (f.system == null) if (f.installed(desc)) |hit| {
             idx = f.faceOf(hit) catch idx;
         };
         if (f.faces.items.len == 0) return error.NoFont;
@@ -297,7 +401,7 @@ pub const Fonts = struct {
         // The names of the faces of the package keep those faces: a system
         // without the family gives its default face for it, which can
         // lack the glyphs and the fixed width of the family of the script.
-        const sys_face: ?u32 = if (f.system) |s| (if (isPackaged(desc.family)) null else s.open(.{ .family = desc.family, .size = size, .weight = desc.weight, .italic = desc.italic })) else null;
+        const sys_face: ?u32 = if (app_face != null) null else if (f.system) |s| (if (isPackaged(desc.family)) null else s.open(.{ .family = desc.family, .size = size, .weight = desc.weight, .italic = desc.italic })) else null;
         const key: FontKey = if (sys_face) |id| .{ .face = 255, .size = @bitCast(size), .scale = @bitCast(safe_scale), .sys = id } else .{ .face = @intCast(idx), .size = @bitCast(size), .scale = @bitCast(safe_scale) };
         if (f.cache.get(key)) |font| return font;
         const font = try f.gpa.create(Font);
@@ -352,6 +456,7 @@ pub const Fonts = struct {
     pub fn actualFamily(f: *Fonts, desc: FontDesc) []const u8 {
         if (std.mem.eql(u8, desc.family, "monospace")) return "JetBrains Mono";
         if (std.mem.eql(u8, desc.family, "system-ui")) return "Inter";
+        if (f.appFace(desc)) |af| return af.family;
         if (f.system == null) if (f.installed(desc)) |hit| return hit.family;
         return desc.family;
     }
