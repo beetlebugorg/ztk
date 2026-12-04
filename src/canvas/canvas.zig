@@ -2072,7 +2072,7 @@ fn stippleMask(w: *Widget, item: *const ItemT, name: []const u8, off: items.Offs
         ox = @floatCast(if (std.mem.indexOfScalar(u8, s, 'w') != null) b[0] else if (std.mem.indexOfScalar(u8, s, 'e') != null) b[2] else (b[0] + b[2]) / 2);
         oy = @floatCast(if (s[0] == 'n') b[1] else if (s[0] == 's') b[3] else (b[1] + b[3]) / 2);
     }
-    return .{ .bits = bm.bits, .w = bm.w, .h = bm.h, .ox = ox, .oy = oy };
+    return .{ .bits = bm.bits, .w = bm.w, .h = bm.h, .ox = ox, .oy = oy, .window = off.rel and off.side.len == 0 };
 }
 
 /// Splits a polyline into the pieces of a dash pattern.
@@ -2187,12 +2187,15 @@ const Painter = struct {
         try p.b.scene.quads.append(p.gpa, q);
     }
 
-    /// A mask with its origin moved from canvas units to device pixels;
-    /// a cell of the pattern is one pixel of the canvas.
+    /// A mask with its origin moved from canvas units, or from the
+    /// logical pixels of the window for `#x,y`, to device pixels; a cell
+    /// of the pattern is one pixel of the canvas.
     fn deviceMask(p: *Painter, mask: path.Mask) path.Mask {
         var m = mask;
-        m.ox = p.xf.x(m.ox);
-        m.oy = p.xf.y(m.oy);
+        const s: f32 = @floatCast(p.xf.s);
+        m.ox = if (m.window) m.ox * s else p.xf.x(m.ox);
+        m.oy = if (m.window) m.oy * s else p.xf.y(m.oy);
+        m.window = false;
         m.cell = @floatCast(@max(p.xf.s, 1e-3));
         return m;
     }

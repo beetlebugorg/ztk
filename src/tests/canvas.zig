@@ -679,6 +679,39 @@ test "canvas: a stipple keeps the pixels of a text item where its bits are set" 
     try t.expectEqual(plain.n, glyphQuads(&h).n);
 }
 
+/// The rectangles of the red quads of the last scene, owned by the caller.
+fn redRects(h: *Harness) ![][4]f32 {
+    var out: std.ArrayListUnmanaged([4]f32) = .empty;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] > 0) try out.append(t.allocator, q.rect);
+    }
+    return out.toOwnedSlice(t.allocator);
+}
+
+test "canvas: -offset #x,y puts the origin of a stipple at a point of the toplevel" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\. configure -width 120 -height 60
+        \\canvas .c -width 100 -height 50 -highlightthickness 0 -borderwidth 0 -background #ffffff
+        \\place .c -x 7 -y 0
+        \\.c create rectangle 10 10 30 30 -fill #ff0000 -outline {} -stipple gray50 -offset 0,0 -tags r
+        \\update
+    );
+    const a = try redRects(&h);
+    defer t.allocator.free(a);
+    // The canvas is at 7,0 of the toplevel: #7,0 is its origin.
+    _ = try h.eval(".c itemconfigure r -offset #7,0; update");
+    const b = try redRects(&h);
+    defer t.allocator.free(b);
+    try t.expectEqualSlices([4]f32, a, b);
+    _ = try h.eval(".c itemconfigure r -offset #8,0; update");
+    const c = try redRects(&h);
+    defer t.allocator.free(c);
+    try t.expect(c.len != a.len or !std.mem.eql(u8, std.mem.sliceAsBytes(a), std.mem.sliceAsBytes(c)));
+}
+
 test "canvas: a stipple paints the set bits of its bitmap, and the state picks it" {
     var h: Harness = undefined;
     try h.init();
