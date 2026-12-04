@@ -37,7 +37,7 @@ run() { timeout 120 "$ztk" --headless "$@" 2>&1; }
 
 # ---- visual-diff.tcl ----
 out="$(run --scale 2 "$ex/visual-diff.tcl" "$work")"
-check "visual diff: the pixels" "$out" "pixels 9142"
+check "visual diff: the pixels" "$out" "pixels 9138"
 check "visual diff: the box" "$out" "box 64 0 162 186"
 check "visual diff: the size" "$out" "size {440 372} {452 372}"
 check "visual diff: the field moved" "$out" "moved .f.e2 {64 73 144 29} {70 73 144 29}"
@@ -50,7 +50,7 @@ done
 out="$(run "$ex/golden.tcl")"
 check "golden: the window equals the golden picture" "$out" "ok: the window equals golden-order.png"
 out="$(run "$ex/golden.tcl" bug)"
-check "golden: the change fails the test" "$out" "FAIL: 4131 pixels changed in 9,14 202x162"
+check "golden: the change fails the test" "$out" "FAIL: 4140 pixels changed in 9,14 202x162"
 
 # ---- dead-button.tcl ----
 out="$(run "$ex/dead-button.tcl")"

@@ -24,7 +24,7 @@ set d [ztk::debug diff before -image]
 `ztk --headless --scale 2 examples/debug/visual-diff.tcl out` prints these lines and writes the three pictures into the folder `out`. The script prints each item of `moved` on its own line:
 
 ```text
-pixels 9142
+pixels 9138
 box 64 0 162 186
 size {440 372} {452 372}
 moved . {0 0 220 186} {0 0 226 186}
@@ -108,7 +108,7 @@ if {[dict get $d pixels] == 0 && ![dict exists $d size]} {
 }
 ```
 
-`ztk --headless examples/debug/golden.tcl` prints `ok: the window equals golden-order.png`. With the change of padding (the argument `bug`), it prints `FAIL: 4131 pixels changed in 9,14 202x162` and exits with 1. The argument `update` writes the golden picture again.
+`ztk --headless examples/debug/golden.tcl` prints `ok: the window equals golden-order.png`. With the change of padding (the argument `bug`), it prints `FAIL: 4140 pixels changed in 9,14 202x162` and exits with 1. The argument `update` writes the golden picture again.
 
 Choose the tolerance with care:
 
