@@ -70,14 +70,22 @@ sleep 1
 # current command is marked and in view, and the open groups stay open
 # from page to page (ztk#815).
 timeout 120 node "$root/tests/site-rail.mjs" "$browser" "$work/profile-rail" "http://127.0.0.1:$port/" || failed_test rail
-# The observe panel as a live app of a bundle (#923): at a desktop width
-# it starts, a click on a view changes the main pane, the pause button
-# stops the values, and the page has no layout shift; at a phone width
-# the page keeps the still picture. The line gives the size of the
-# download and the time to the first frame.
-for vp in 1400x1000x1 390x844x3; do
+# The observe panel as a live app of a bundle (#923) on a page of its
+# own that it fills (#965): at a desktop width it starts, its window has
+# the size of the stage, a click on a view changes the main pane, the
+# pause button stops the values, and the page has no layout shift; at a
+# phone width the page keeps the still picture. The line gives the size
+# of the download and the time to the first frame. The page observe/live/
+# has the picture and loads no app.
+if grep -Eq 'assets/(showcase|live|app)\.js|\.wasm' "$work/site/observe/live/index.html"; then
+    echo "FAIL: observe/live/ loads an app"
+    failed_test observe-live
+else
+    echo "ok: observe/live/ loads no app"
+fi
+for vp in 1920x1080x1 1100x700x1 390x844x3; do
     ZTK_BROWSER_VIEWPORT=$vp ZTK_BROWSER_TIMEOUT_MS=110000 timeout 120 node "$root/tests/browser.mjs" "$browser" "$work/profile-observe-$vp" \
-        "http://127.0.0.1:$port/observe/live/?apptest" --use-angle=swiftshader --enable-unsafe-swiftshader >"$work/observe-$vp.json"
+        "http://127.0.0.1:$port/observe/app/?apptest" --use-angle=swiftshader --enable-unsafe-swiftshader >"$work/observe-$vp.json"
     "$py" -I - "$work/observe-$vp.json" "$vp" "$work/site/apps/observe/observe.wasm" <<'PY' || failed_test "observe-$vp"
 import gzip, json, sys
 r = json.loads(open(sys.argv[1]).read() or "{}")
@@ -92,7 +100,7 @@ elif phone:
 else:
     if r.get("error"):
         bad.append(f"the app did not start: {r['error']}")
-    for k in ("live", "view", "pause"):
+    for k in ("fill", "live", "view", "pause"):
         if not r.get("checks", {}).get(k):
             bad.append(f"check {k} failed")
 if r and r.get("shift", 0) > 0.01:
@@ -100,11 +108,11 @@ if r and r.get("shift", 0) > 0.01:
 data = open(wasm, "rb").read()
 size = f"{len(data):,} bytes, {len(gzip.compress(data, 9)):,} with gzip"
 if bad:
-    print(f"FAIL: observe/live/ {vp}: " + "; ".join(bad))
+    print(f"FAIL: observe/app/ {vp}: " + "; ".join(bad))
     sys.exit(1)
 first = f", first frame at {r['first_ms']} ms" if "first_ms" in r else ""
-what = "the still picture" if phone else "the app runs, a view and the pause work"
-print(f"ok: observe/live/ {vp}: {what}, no layout shift; observe.wasm {size}{first}")
+what = "the still picture" if phone else f"the app runs in a window of {r['window'][0]}x{r['window'][1]}, a view and the pause work"
+print(f"ok: observe/app/ {vp}: {what}, no layout shift; observe.wasm {size}{first}")
 PY
 done
 for scheme in light dark; do
