@@ -173,7 +173,7 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
                     // A sample of 1, 2, 4, or 8 bits, or the high byte of 16 bits.
                     var v: u16 = undefined;
                     if (depth == 16) {
-                        v = row[x * 2];
+                        v = @as(u16, row[x * 2]) << 8 | row[x * 2 + 1];
                     } else {
                         const bit = x * depth;
                         const shift: u3 = @intCast(8 - depth - (bit % 8));
@@ -189,19 +189,32 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
                         } else @memset(px[0..3], 0);
                         px[3] = if (k < trns.len) trns[k] else 255;
                     } else {
-                        const g: u8 = if (depth == 16) @intCast(v) else @intCast(v * 255 / ((@as(u16, 1) << @intCast(depth)) - 1));
+                        const g: u8 = if (depth == 16) @intCast(v >> 8) else @intCast(v * 255 / ((@as(u16, 1) << @intCast(depth)) - 1));
                         @memset(px[0..3], g);
-                        px[3] = 255;
+                        // tRNS of a gray image: the one sample that is clear.
+                        px[3] = if (trns.len >= 2 and v == (@as(u16, trns[0]) << 8 | trns[1])) 0 else 255;
                     }
                 },
                 else => {
                     const step: usize = if (depth == 16) 2 else 1;
                     const at = x * channels * step;
                     var ch: [4]u8 = undefined;
-                    for (0..channels) |k| ch[k] = row[at + k * step];
+                    // The full samples, for the key of tRNS.
+                    var full: [4]u16 = undefined;
+                    for (0..channels) |k| {
+                        ch[k] = row[at + k * step];
+                        full[k] = if (depth == 16) @as(u16, ch[k]) << 8 | row[at + k * step + 1] else ch[k];
+                    }
                     switch (color) {
                         4 => px.* = .{ ch[0], ch[0], ch[0], ch[1] },
-                        2 => px.* = .{ ch[0], ch[1], ch[2], 255 },
+                        2 => {
+                            // tRNS of an RGB image: the one color that is clear.
+                            var clear = trns.len >= 6;
+                            if (clear) for (0..3) |k| {
+                                if (full[k] != (@as(u16, trns[2 * k]) << 8 | trns[2 * k + 1])) clear = false;
+                            };
+                            px.* = .{ ch[0], ch[1], ch[2], if (clear) 0 else 255 };
+                        },
                         else => px.* = ch,
                     }
                 },

@@ -429,3 +429,32 @@ test "photo: the errors of copy" {
         };
     }
 }
+
+
+test "photo: the tRNS key of a gray or an RGB PNG makes its pixels clear" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each PNG is 2 by 1: pixel 0 has the color of the key of its tRNS
+    // chunk, and pixel 1 differs from it by one in the last sample.
+    const cases = [_][2][]const u8{
+        .{ "g4", "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABBAAAAAAUuc1XAAAAAnRSTlMAA++anIIAAAAKSURBVHicY7ACAAA8ADtGXRcXAAAAAElFTkSuQmCC" },
+        .{ "g16", "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABEAAAAACB2fwVAAAAAnRSTlMSNC/TSV4AAAANSURBVHicYxAyETIFAAFCAI47CDOaAAAAAElFTkSuQmCC" },
+        .{ "rgb8", "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAABnRSTlMACgAUAB7FNin/AAAAD0lEQVR4nGPgEpHjEpEHAAGEAHqcn8DWAAAAAElFTkSuQmCC" },
+        .{ "rgb16", "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABEAIAAAAr0DSeAAAABnRSTlMBAgMEBQZektEWAAAAEUlEQVR4nGNgZGJmYWUDk+wAAPwALBTKHEIAAAAASUVORK5CYII=" },
+    };
+    for (cases) |c| {
+        const script = try std.fmt.allocPrint(t.allocator, "image create photo {s} -data {s}", .{ c[0], c[1] });
+        defer t.allocator.free(script);
+        _ = try h.eval(script);
+        const p = h.app.images.find(c[0]).?;
+        t.expectEqual(@as(u8, 0), p.pixels[3]) catch |e| {
+            std.debug.print("png {s}: pixel 0 is not clear\n", .{c[0]});
+            return e;
+        };
+        t.expectEqual(@as(u8, 255), p.pixels[7]) catch |e| {
+            std.debug.print("png {s}: pixel 1 is not opaque\n", .{c[0]});
+            return e;
+        };
+    }
+}
