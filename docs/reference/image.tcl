@@ -128,12 +128,14 @@ command image {
             default 0
             summary {The width of a photo in pixels, or 0 for the width of its data.}
             description {
-                A width above 0 fixes the width: data that is wider is cut, and a `put` outside the width does not make the photo wider. The largest width is 8,192.
+                A width above 0 fixes the width: data that is wider is cut, and a `put` outside the width does not make the photo wider. The largest width is 8,192. While the other side of the size is 0, the photo has no pixels, as in Tk 8.6; a `put` then gives it the height of its data.
             }
             example {
                 image create photo wide -width 64
-                image width wide
-            } 64
+                set before [list [image width wide] [image height wide]]
+                wide put red -to 0 0 1 1
+                list $before [image width wide] [image height wide]
+            } {{0 0} 64 1}
             error {image create photo w2 -width x} {expected integer but got "x"} NONE
         }
         option -height {
@@ -145,7 +147,7 @@ command image {
                 A height above 0 fixes the height, as `-width` does for the width. The largest height is 8,192.
             }
             example {
-                image create photo tall -height 48
+                image create photo tall -width 10 -height 48
                 image height tall
             } 48
             error {image create photo h2 -height x} {expected integer but got "x"} NONE
@@ -525,7 +527,7 @@ command image {
         see {{image cget}}
         example {
             image create photo cf
-            cf configure -width 5
+            cf configure -width 5 -height 2
             list [image width cf] [cf configure -width]
         } {5 {-width {} {} {} 5}}
         example {

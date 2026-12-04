@@ -311,3 +311,40 @@ fn expectErrors(h: *Harness, cases: []const [2][]const u8) !void {
         return e;
     };
 }
+
+test "photo: a photo with no width has no height until a put, as in wish 8.6 (#962)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc sizes {o} {
+        \\    image create photo z {*}$o
+        \\    set r [list [image width z] [image height z] [z cget -width] [z cget -height]]
+        \\    z put red -to 0 0 1 1
+        \\    lappend r [image width z] [image height z]
+        \\    z configure -width 4
+        \\    lappend r [image width z] [image height z]
+        \\    z configure -height 0
+        \\    lappend r [image width z] [image height z]
+        \\    z configure -width 0 -height 0
+        \\    lappend r [image width z] [image height z]
+        \\    image delete z
+        \\    return $r
+        \\}
+    );
+    // Each case: the options, and the sizes that wish 8.6.18 gives.
+    const cases = [_][2][]const u8{
+        .{ "-width 0 -height 5", "0 0 0 5 1 5 4 5 4 5 4 5" },
+        .{ "-width 5 -height 0", "0 0 5 0 5 1 4 1 4 1 4 1" },
+        .{ "-width 0", "0 0 0 0 1 1 4 1 4 1 4 1" },
+        .{ "-height 5", "0 0 0 5 1 5 4 5 4 5 4 5" },
+        .{ "-width 3 -height 2", "3 2 3 2 3 2 4 2 4 2 4 2" },
+        .{ "", "0 0 0 0 1 1 4 1 4 1 4 1" },
+    };
+    for (cases) |c| {
+        const cmd = try std.fmt.allocPrint(t.allocator, "sizes {{{s}}}", .{c[0]});
+        defer t.allocator.free(cmd);
+        try t.expectEqualStrings(c[1], try h.eval(cmd));
+    }
+    try t.expectEqualStrings("2 5", try h.eval("image create photo y -width 0 -height 5; y put {{red green}}; list [image width y] [image height y]"));
+}
