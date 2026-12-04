@@ -128,7 +128,7 @@ test "css: media blocks" {
     var s = try parse.parse(t.allocator,
         \\@media (prefers-color-scheme: dark) { Label { color: white } }
         \\@media (-ztk-platform: linux) and (prefers-color-scheme: light) { Label { color: black } }
-        \\@media (min-width: 3px) { Label { color: red } }
+        \\@media (min-width: 3em) { Label { color: red } }
     );
     defer s.deinit();
     try t.expectEqual(@as(usize, 2), s.rules.len);
@@ -138,6 +138,25 @@ test "css: media blocks" {
     try t.expectEqual(@as(usize, 1), s.diagnostics.len);
     try t.expectEqual(@as(u32, 0), s.rules[0].order);
     try t.expectEqual(@as(u32, 1), s.rules[1].order);
+}
+
+test "css: width and pointer media" {
+    var s = try parse.parse(t.allocator,
+        \\@media (min-width: 600px) { Label { color: red } }
+        \\@media (max-width: 599.5px) and (pointer: coarse) { Label { color: blue } }
+        \\@media (pointer: fine) { Label { color: green } }
+        \\@media (max-width: 0) { Label { color: black } }
+        \\@media (min-width: -1px) { Label { color: red } }
+        \\@media (pointer: none) { Label { color: red } }
+    );
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 4), s.rules.len);
+    try t.expectEqual(@as(?f32, 600), s.rules[0].media.min_width);
+    try t.expectEqual(@as(?f32, 599.5), s.rules[1].media.max_width);
+    try t.expectEqual(@as(?bool, true), s.rules[1].media.coarse);
+    try t.expectEqual(@as(?bool, false), s.rules[2].media.coarse);
+    try t.expectEqual(@as(?f32, 0), s.rules[3].media.max_width);
+    try t.expectEqual(@as(usize, 2), s.diagnostics.len);
 }
 
 test "css: an at-rule is dropped" {

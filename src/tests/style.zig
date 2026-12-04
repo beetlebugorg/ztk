@@ -137,6 +137,41 @@ test "style: the dark scheme applies only with Env.dark" {
     try expectBg(&h, ".f", "#111111");
 }
 
+test "style: a width media query follows a resize of the window" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  @media (max-width: 400px) { Frame { background-color: #111111 } }
+        \\  @media (min-width: 401px) { Frame { background-color: #222222 } }
+        \\}
+        \\frame .f; pack .f
+        \\toplevel .t; frame .t.f; pack .t.f
+        \\wm geometry . 300x200; wm geometry .t 600x200; update
+    );
+    try expectBg(&h, ".f", "#111111");
+    try expectBg(&h, ".t.f", "#222222");
+    _ = try h.eval("wm geometry . 500x200; update");
+    try expectBg(&h, ".f", "#222222");
+    // The other toplevel keeps its own width.
+    try expectBg(&h, ".t.f", "#222222");
+    _ = try h.eval("wm geometry . 400x200; wm geometry .t 200x100; update");
+    try expectBg(&h, ".f", "#111111");
+    try expectBg(&h, ".t.f", "#111111");
+}
+
+test "style: pointer coarse follows the touch screen of the backend" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {@media (pointer: coarse) { Frame { background-color: #333333 } }}; frame .f; pack .f; update");
+    try expectBg(&h, ".f", "#f5f5f7");
+    h.app.platform.touch = true;
+    _ = try h.eval("event generate . <Configure>; update");
+    try expectBg(&h, ".f", "#333333");
+}
+
 test "style: ztk::class" {
     var h: Harness = undefined;
     try h.init();

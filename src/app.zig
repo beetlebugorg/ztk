@@ -1161,6 +1161,25 @@ pub const App = struct {
         _ = layout.run(top);
     }
 
+    /// Restyles a toplevel when its width crossed a `min-width` or
+    /// `max-width` of a media query. The restyle marks the measure flags,
+    /// so the relayout loop of `frame` lays the window out again.
+    fn mediaCheck(app: *App, top: *widget.Widget, wms: anytype) void {
+        if (app.styles.width_conds.items.len == 0) return;
+        const sig = app.styles.widthSignature(@floatFromInt(@max(top.geom.w, 0)));
+        if (wms.media_sig) |old| if (old == sig) return;
+        wms.media_sig = sig;
+        markStyleTree(top, true);
+        app.restyle();
+    }
+
+    fn markStyleTree(w: *widget.Widget, root: bool) void {
+        // Another toplevel has its own width.
+        if (!root and w.class.is_toplevel) return;
+        w.dirty.style = true;
+        for (w.children.items) |c| markStyleTree(c, false);
+    }
+
     /// The most layouts in one frame for the changes of Configure and Map
     /// bindings (`frame`).
     const max_relayouts = 4;
@@ -1177,6 +1196,11 @@ pub const App = struct {
         // A part that moved in the last frame paints again when the time moved on.
         if (app.anim_more and now != app.anim_more_us) top.dirty.paint = true;
         @import("titlebar.zig").sync(app, top);
+        // `@media (pointer: coarse)` follows the backend.
+        if (app.env.coarse != app.platform.touch) {
+            app.env.coarse = app.platform.touch;
+            app.styles.generation +%= 1;
+        }
         if (!top.dirty.any() and !app.style_pending and app.styles.generation == app.style_gen) return false;
         const wall = &app.wall;
         const wall0 = wall.*();
@@ -1187,6 +1211,7 @@ pub const App = struct {
         _ = layout.run(top);
         app.stats.end(.layout, wall.*());
         app.fitTop(top, wms);
+        app.mediaCheck(top, wms);
         top.dirty.style = false;
         top.dirty.measure = false;
         top.dirty.layout = false;
@@ -1201,6 +1226,7 @@ pub const App = struct {
         while (top.alive() and (top.dirty.measure or top.dirty.layout) and passes < max_relayouts) : (passes += 1) {
             _ = layout.run(top);
             app.fitTop(top, wms);
+            app.mediaCheck(top, wms);
             top.dirty.measure = false;
             top.dirty.layout = false;
             app.reportGeometry(top);
