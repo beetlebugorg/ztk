@@ -108,6 +108,9 @@ pub const App = struct {
     gpa: std.mem.Allocator,
     it: *ztcl.Interp,
     root: ?*Widget = null,
+    /// The size of the screen of `winfo screenwidth`, from the flag `--size`
+    /// of the ztk program. Null: 1920 by 1080, or the root window if larger.
+    screen_size: ?geom.Size = null,
     widgets: std.StringHashMapUnmanaged(*Widget) = .empty,
     classes: std.StringHashMapUnmanaged(*const Class) = .empty,
     /// Each command handle. `deinit` frees them.

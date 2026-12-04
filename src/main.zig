@@ -46,6 +46,8 @@ const usage =
     \\  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
     \\  --time MS               with --headless: draw the first frame, then move the clock to MS
     \\  --scale N                with --headless: the scale of the window
+    \\  --touch                  with --headless: a touch screen (tk touchscreen gives 1)
+    \\  --size WxH               with --headless: the size of the screen and of the window of .
     \\  --direct                 needs --direct-unsafe-test-device (the VT is not fully owned yet)
     \\  --direct-unsafe-test-device  with --direct: run on a device that is free to lose its console
     \\  --fb DEVICE              with --direct: the framebuffer (default /dev/fb0)
@@ -355,6 +357,23 @@ fn envGet(name: []const u8) ?[]const u8 {
     return m.get(name);
 }
 
+/// Parses the WIDTHxHEIGHT of --size, each from 1 to 16384.
+fn parseSize(text: []const u8) ?ztk.geom.Size {
+    const x = std.mem.indexOfScalar(u8, text, 'x') orelse return null;
+    const w = std.fmt.parseInt(i32, text[0..x], 10) catch return null;
+    const h = std.fmt.parseInt(i32, text[x + 1 ..], 10) catch return null;
+    if (w < 1 or h < 1 or w > 16384 or h > 16384) return null;
+    return .{ .w = w, .h = h };
+}
+
+test "main: parseSize" {
+    try std.testing.expectEqual(ztk.geom.Size{ .w = 390, .h = 844 }, parseSize("390x844").?);
+    try std.testing.expect(parseSize("390") == null);
+    try std.testing.expect(parseSize("0x844") == null);
+    try std.testing.expect(parseSize("390x+") == null);
+    try std.testing.expect(parseSize("20000x10") == null);
+}
+
 fn exitNow(code: u8) noreturn {
     ztk.observe.stop();
     // The end of mainHost prints the frames line and writes the picture
@@ -511,6 +530,8 @@ fn mainHost(init: std.process.Init) !void {
     var screenshot: ?[]const u8 = null;
     var time_ms: ?i64 = null;
     var scale: f32 = 1;
+    var touch = false;
+    var screen_size: ?ztk.geom.Size = null;
     var script: ?[]const u8 = null;
     var rest: []const [:0]const u8 = &.{};
     var harness = false;
@@ -678,6 +699,12 @@ fn mainHost(init: std.process.Init) !void {
             } else {
                 direct_opts.output = std.meta.stringToEnum(ztk.direct.Output, v) orelse fail(err, "ztk: the output is auto, vulkan, or framebuffer\n", .{});
             }
+        } else if (std.mem.eql(u8, a, "--touch")) {
+            touch = true;
+        } else if (std.mem.eql(u8, a, "--size")) {
+            i += 1;
+            if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            screen_size = parseSize(args[i]) orelse fail(err, "ztk: bad size \"{s}\": the size is WIDTHxHEIGHT, each from 1 to 16384\n", .{args[i]});
         } else if (std.mem.eql(u8, a, "--time")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
@@ -899,6 +926,8 @@ fn mainHost(init: std.process.Init) !void {
         // A thread works in real time, as the program of the harness of
         // `ztk code claude` does, so the timers follow the real clock.
         if (thread_on or shell_mode or mcp_window) head.?.real_clock = true;
+        head.?.touch_screen = touch;
+        if (screen_size) |s| head.?.screen = .{ .w = s.w, .h = s.h };
         platform = head.?.platform();
     } else if (ztk.uikit_enabled) {
         const ui = ztk.uikit.UIKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
@@ -1000,6 +1029,13 @@ fn mainHost(init: std.process.Init) !void {
         if (app.window) |win| {
             win.scale = scale;
             _ = h;
+        }
+        // A phone: the screen and the window of "." have the size of
+        // --size. A script can still change the window.
+        if (screen_size) |s| {
+            app.screen_size = s;
+            var buf: [64]u8 = undefined;
+            _ = it.eval(try std.fmt.bufPrint(&buf, "wm geometry . {d}x{d}", .{ s.w, s.h })) catch {};
         }
     }
 

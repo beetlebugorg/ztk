@@ -27,6 +27,8 @@ usage: ztk [flags] script.tcl [arguments]
   --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
   --time MS               with --headless: draw the first frame, then move the clock to MS
   --scale N                with --headless: the scale of the window
+  --touch                  with --headless: a touch screen (tk touchscreen gives 1)
+  --size WxH               with --headless: the size of the screen and of the window of .
   --direct                 needs --direct-unsafe-test-device (the VT is not fully owned yet)
   --direct-unsafe-test-device  with --direct: run on a device that is free to lose its console
   --fb DEVICE              with --direct: the framebuffer (default /dev/fb0)

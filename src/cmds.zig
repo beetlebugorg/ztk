@@ -213,6 +213,7 @@ const Winfo = enum { children, exists, parent, class, name, toplevel, manager, x
 /// The size of the screen that `winfo` gives: the size of a common
 /// monitor, or the root window when it is larger.
 fn screenSize(app: *App) geom.Size {
+    if (app.screen_size) |s| return s;
     var s: geom.Size = .{ .w = 1920, .h = 1080 };
     if (app.root) |r| {
         s.w = @max(s.w, r.geom.w);
