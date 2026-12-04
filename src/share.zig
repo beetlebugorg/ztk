@@ -62,6 +62,9 @@ pub fn cmdSheet(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             items.url = val;
         } else if (std.mem.eql(u8, opt, "-file")) {
             if (val.len == 0) continue;
+            // The web build has no file system and no share sheet.
+            if (comptime @import("builtin").cpu.arch.isWasm())
+                return it.failCode("ZTK SHARE SHEET FILE", "this platform cannot share a file yet", .{});
             if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0)
                 return it.failCode("ZTK SHARE SHEET FILE", "ztk::share::sheet -file needs the file commands", .{});
             items.file = try scriptpaths.toHost(it, val);
