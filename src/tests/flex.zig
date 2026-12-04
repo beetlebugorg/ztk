@@ -328,3 +328,28 @@ test "flex: a container that wraps in a scrolled canvas" {
     _ = try h.eval(".cv itemconfigure inner -width 120");
     try t.expectEqualStrings("100", try h.eval("update; winfo height .cv.f"));
 }
+
+test "flex: the items of a display: flex container follow the order of creation (#944)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {Frame.row { display: flex; }}
+        \\frame .r; ztk::class .r add row; place .r -x 0 -y 0 -width 300 -height 30
+        \\foreach n {g n c k} { frame .r.$n -width 20 -height 10 }
+        \\flex .r.c -grow 0
+        \\update
+    );
+    // An item of the command before the first style pass keeps its place.
+    try t.expectEqualStrings(".r.g .r.n .r.c .r.k", try h.eval("flex slaves .r"));
+    // A hide and a show keep the place too.
+    _ = try h.eval("flex forget .r.c; update; flex .r.c; update");
+    try t.expectEqualStrings(".r.g .r.n .r.c .r.k", try h.eval("flex slaves .r"));
+    try t.expectEqualStrings("40", try h.eval("winfo x .r.c"));
+    // raise changes the stacking order and keeps the flex order.
+    _ = try h.eval("raise .r.g; update");
+    try t.expectEqualStrings(".r.g .r.n .r.c .r.k", try h.eval("flex slaves .r"));
+    // -order still moves an item.
+    _ = try h.eval("flex .r.c -order -1; update");
+    try t.expectEqualStrings("0", try h.eval("winfo x .r.c"));
+}

@@ -112,6 +112,8 @@ pub const App = struct {
     /// of the ztk program. Null: 1920 by 1080, or the root window if larger.
     screen_size: ?geom.Size = null,
     widgets: std.StringHashMapUnmanaged(*Widget) = .empty,
+    /// The serial of the next widget (`Widget.serial`).
+    widget_serial: u64 = 0,
     classes: std.StringHashMapUnmanaged(*const Class) = .empty,
     /// Each command handle. `deinit` frees them.
     handles: ?*widget.Handle = null,

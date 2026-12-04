@@ -19,7 +19,7 @@ flex propagate WINDOW ?BOOLEAN?
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `WINDOW` | widget path | | `configure` makes each window an item of its parent, at the end of the list. A window that is an item keeps its place in the list. |
+| `WINDOW` | widget path | | `configure` makes each window an item of its parent. In a container with `display: flex`, the items follow the order of creation of the children, as in CSS, so a window that `flex forget` left and `flex` adds again gets its old place; `raise` and `lower` do not move an item. In a container of the command, a new item goes at the end of the list. A window that is an item keeps its place in the list. |
 | `-grow` | number | `0` | The share of the free space that the item gets. |
 | `-shrink` | number | `1` | The share of the missing space that the item gives up, scaled by its basis. |
 | `-basis` | `auto` or screen distance | `auto` | The size of the item on the main axis before it grows or shrinks. `auto` is the `width` or `height` of the style, else the requested size. |
@@ -36,7 +36,7 @@ flex propagate WINDOW ?BOOLEAN?
 | `-padding` | 1 to 4 screen distances | `0` | The space inside the border and the padding of the style of the container. |
 | `forget WINDOW ...` | subcommand | | Ends the management of each window. A container with `display: flex` does not manage the window again. |
 | `info WINDOW` | subcommand | | Gives `-in` and the item options with their used values. |
-| `slaves WINDOW`, `content WINDOW` | subcommand | | Gives the items of the container in list order. |
+| `slaves WINDOW`, `content WINDOW` | subcommand | | Gives the items of the container in list order: the order of creation in a container with `display: flex`. |
 | `propagate WINDOW ?BOOLEAN?` | subcommand | | As `pack propagate`: with 0 the content does not set the requested size of the container. |
 
 An option of the command wins over the CSS value of the same property. A container with `display: flex` in its style manages each child that has no manager, with no `flex` call ([Flex layout](../flex.md)).

@@ -92,6 +92,11 @@ pub const Widget = struct {
     tk_class: []const u8,
     parent: ?*Widget,
     children: std.ArrayListUnmanaged(*Widget) = .empty,
+    /// The order of creation in the app. `raise` and `lower` change the
+    /// order of `children` and keep this one. A container with
+    /// `display: flex` orders its items by it, as CSS orders the items
+    /// by the order of the document (#944).
+    serial: u64 = 0,
     /// Position in the parent, and size.
     geom: geom.Rect = .{},
     /// Requested size.
@@ -550,7 +555,8 @@ pub fn makeNode(app: *App, class: *const Class, path: []const u8, parent: ?*Widg
     const owned = try gpa.dupe(u8, path);
     errdefer gpa.free(owned);
     // Tk gives a new widget the size 1 by 1 until the first layout.
-    w.* = .{ .app = app, .path = owned, .class = class, .tk_class = class.tk_class, .parent = parent, .geom = .{ .w = 1, .h = 1 }, .cfg_geom = .{ .w = 1, .h = 1 }, .req = .{ .w = 1, .h = 1 } };
+    w.* = .{ .app = app, .path = owned, .class = class, .tk_class = class.tk_class, .parent = parent, .geom = .{ .w = 1, .h = 1 }, .cfg_geom = .{ .w = 1, .h = 1 }, .req = .{ .w = 1, .h = 1 }, .serial = app.widget_serial };
+    app.widget_serial +%= 1;
     if (parent == null) w.tk_class = app.root_class;
     if (parent) |p| try p.children.append(gpa, w);
     errdefer if (parent) |p| {

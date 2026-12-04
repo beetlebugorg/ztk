@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixes:** in a container with `display: flex`, the items follow the order of creation of the children, as in CSS (#944). An item that `flex` added before the first style pass went first, and an item that `flex forget` left and `flex` added again went last, so a row of a sidebar could show its parts out of order. `raise` and `lower` keep the order. A container of the `flex` command alone keeps the order of the command.
 - **Fixes:** a headless run ends when only the caret timer of a focused entry, spinbox, or text is left, so a screenshot run needs no `--exit-after-frames`.
 - **Threads:** a message of another thread wakes the window loop at once on X11, Wayland, macOS, and Windows, and in the headless backend on Linux and macOS (#827). The loop looked at the queue of messages each 5 ms while a thread ran: 1,000 synchronous `thread::send` calls to the main thread took 6.3 s in a window on macOS, and take 0.4 s. An idle program with one idle thread uses as much CPU as one with no thread. Android, iOS, and the direct backend keep the poll of 5 ms.
 - **Fixes:** a switch of the theme shows at once in each widget (#938). A button has a transition of its colors, so after a switch it showed the old colors until the transition ended. In the headless backend the clock moves only in a wait, so a script that switched the theme and took a snapshot after `update` got buttons of the old theme. A change of the stylesheets or of the scheme of the system now has no transition; a change of state, such as `:hover` or a class, keeps it.
