@@ -55,14 +55,23 @@ test "anim: a new sheet asks for a frame, and its transition for the next" {
     // ztk#938: `ztk::style add` drew no window with no other event, and a
     // frame that starts a transition in its restyle (as the frame of
     // `update` does) asked for no next frame, so the button kept the
-    // first color of its transition.
+    // first color of its transition. A change of the sheets shows at
+    // once with no transition (#943), so the transition here comes from a
+    // change of class.
     var h: Harness = undefined;
     try setup(&h);
     defer h.deinit();
     h.head.advance(1000);
     try h.update();
-    const requested = h.head.frames_requested;
-    _ = try h.eval("ztk::style add {Button { background-color: #000000 }}");
+    var requested = h.head.frames_requested;
+    _ = try h.eval("ztk::style add {Button.dark { background-color: #000000 }}");
+    try t.expect(h.head.frames_requested > requested);
+    try h.update();
+    try t.expect(anim.transitionOf(h.app, h.app.find(".b").?) == null);
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
+
+    requested = h.head.frames_requested;
+    _ = try h.eval("ztk::class .b add dark");
     try t.expect(h.head.frames_requested > requested);
     _ = try h.app.frame(h.app.root.?);
     try t.expect(anim.transitionOf(h.app, h.app.find(".b").?) != null);
