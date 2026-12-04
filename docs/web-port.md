@@ -8,6 +8,8 @@ The result is three parts:
 - `ztk.js` and `webgpu.js`: the module of the page, which starts the app on a canvas.
 - `fonts/`: the font files, which the page fetches at their first use.
 
+`ztk bundle --target web -o Name.zip main.tcl [files]` does steps 4 and 5 in one command, after the check of step 2. It writes a zip with the folder `Name/`: the module, a page, a `main.js` that starts the app, `ztk.js`, `webgpu.js`, `fonts/`, and a README. Serve that folder as in step 6. To give the app data, edit the call of `mount` in `main.js`. With a finding of the check it writes no zip, unless you give `--force`.
+
 ## 1. Run the app on the desktop
 
 ```sh
