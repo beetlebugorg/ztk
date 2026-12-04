@@ -191,6 +191,7 @@ test {
     _ = @import("bundle/zipw.zig");
     _ = @import("bundle/iosicon.zig");
     _ = @import("bundle/iosplist.zig");
+    _ = @import("bundle/opentypes.zig");
     _ = @import("bundle/runtimes.zig");
     _ = @import("bundle/plist.zig");
     _ = @import("bundle/axml.zig");
@@ -207,6 +208,7 @@ test {
     _ = @import("platform/android/views/photos.zig");
     _ = @import("platform/android/motion.zig");
     _ = @import("platform/android/location.zig");
+    _ = @import("platform/android/opened.zig");
     _ = @import("bundle/android_run.zig");
     _ = iosrun;
     _ = @import("platform/android_keys.zig");

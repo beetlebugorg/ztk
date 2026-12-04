@@ -11,6 +11,8 @@ ztk::inject PATHNAME release BUTTON X Y ?-state MODS?
 ztk::inject PATHNAME wheel X Y DELTA ?-state MODS?
 ztk::inject PATHNAME key KEYSYM ?press|release? ?-state MODS?
 ztk::inject PATHNAME text STRING ?-state MODS?
+ztk::inject PATHNAME url URL
+ztk::inject PATHNAME file PATH
 ```
 
 ## Arguments
@@ -24,6 +26,8 @@ ztk::inject PATHNAME text STRING ?-state MODS?
 | `wheel X Y DELTA` | form | | Turns the wheel at the point. `DELTA` is as in `<MouseWheel>`: 120 is one step up. |
 | `key KEYSYM` | form | press and release | A key, by its keysym name or by one character. `press` or `release` sends only that half. |
 | `text STRING` | form | | Sends the text as a commit of an input method: a press and a release of the keysym of each character. |
+| `url URL` | form | | Opens the URL in the app, as a link of a URL scheme of the app does: `<<OpenURL>>` on `.` ([Open a link or a file](../platforms/phones.md#open-a-link-or-a-file-in-the-app)). |
+| `file PATH` | form | | Opens the file of the host `PATH` in the app, as the system does: `<<OpenFile>>` on `.`. |
 | `-state` | integer | 0 | The modifier bits, as `-state` of `event generate`. It goes at the end of each form. |
 
 The dispatcher does the hit test, the hover state, `<Enter>` and `<Leave>`, the grab, the focus, and the click count, as for a real event. So a press and a release on a button invoke it.
@@ -38,7 +42,7 @@ An empty string.
 |---|---|
 | `bad window path name "W"` | No widget has the name. |
 | `window "W" is not shown` | The toplevel has no window. |
-| `bad form "X": must be motion, press, release, wheel, key, or text` | An unknown form. |
+| `bad form "X": must be motion, press, release, wheel, pan, key, text, url, or file` | An unknown form. |
 | `bad keysym "X"` | `key` with an unknown keysym. |
 | `bad key action "X": must be press or release` | `key` with a third word other than `press` or `release`. |
 | `the text is not valid UTF-8` | `text` with bytes that are not UTF-8. |

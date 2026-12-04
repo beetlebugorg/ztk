@@ -235,6 +235,36 @@ bind . <<AppBackground>> save_state
 
 These commands need the `file` and `channels` capabilities. An app of `ztk bundle` has them by default.
 
+## Open a link or a file in the app
+
+An app can own a URL scheme, such as `cards:` for the links `cards://...`, and file extensions, such as `.cards`. A tap on such a link, or on such a file in another app, opens the app and gives it the URL or the file. Give each one to `ztk bundle`, with one flag for each:
+
+```sh
+ztk bundle -o Cards.apk --target aarch64-linux-android --url-scheme cards --file-type cards main.tcl
+ztk bundle -o Cards.app --target aarch64-ios-simulator --url-scheme cards --file-type cards main.tcl
+```
+
+ztk sends a virtual event to `.`, with the URL or the path in `%d`:
+
+| Event | `%d` |
+|---|---|
+| `<<OpenURL>>` | The URL, such as `cards://card/42`. |
+| `<<OpenFile>>` | The path of the file for the file commands, such as `/ztk-opened/deck.cards`. |
+
+```tcl
+bind . <<OpenURL>> {show_link %d}
+bind . <<OpenFile>> {import_deck %d}
+```
+
+The event comes when the app runs, and when the link or the file starts the app: then it comes after the script has run, at the first `update` or in the event loop, so a binding of the main script gets it.
+
+- A scheme has lowercase letters, digits, `+`, `-`, and `.`, from a letter. A file type is an extension with no dot.
+- The file commands of an app of `ztk bundle` stay in the folder of the app, and the file comes from another app. So ztk copies the file to the folder `/ztk-opened` of the app, with its name, and the path names that copy. A copy replaces the last file of the same name. A desktop run with no root folder (`ztk main.tcl`) gets the path of the file itself.
+- On Android the name is the name that the content provider gives. The app owns the type of an extension that Android knows, such as `pdf`. For another extension the filter is the type `application/octet-stream`, which a file manager gives to a file of an unknown kind.
+- On macOS a script of Tk can define `::tk::mac::LaunchURL` and `::tk::mac::OpenDocument`, as Tk for macOS has them. ztk calls the one that the script has, then sends the event.
+
+`ztk::inject . url URL` and `ztk::inject . file PATH` send the same events in a test, with no system.
+
 ## An example: the games of the Toys page
 
 The games of the [Games](../toys.md) page run on a phone with no change, through a host written only with the commands of this page: `docs/toys/native/toyhost.tcl`. An app of a game is the game script and the host, with a main script of two lines that sources both (`docs/toys/native/NAME.tcl`):
