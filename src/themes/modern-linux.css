@@ -1,7 +1,8 @@
 /* The platform sheet of the modern theme for Linux, origin "platform".
    --system-accent is the accent color of the desktop, from the key
    accent-color of the Settings portal. With no accent, the colors of
-   modern.css stay. */
+   modern.css stay. The title bar that ztk draws has the look of the
+   header bar of GNOME (the end of this sheet). */
 :root {
   --accent: var(--system-accent, #2563eb);
   --accent-hover: var(--system-accent, #1d4ed8);
@@ -14,4 +15,63 @@
     --accent-hover: var(--system-accent, #6aa0ff);
     --focus-ring: var(--system-accent, #7aa2f7);
   }
+}
+
+/* The title bar that ztk draws on GNOME and weston, in the look of the
+   header bar of libadwaita 1.6: the colors of the variables
+   --headerbar-bg-color, --headerbar-fg-color, --headerbar-backdrop-color,
+   and --headerbar-shade-color, and the radius --window-radius
+   (doc/css-variables.md of libadwaita 1.6.0). The buttons are round and
+   flat, with a background of the text color at 10 percent, and 15
+   percent under the pointer. */
+:root {
+  --titlebar-bg: #ffffff;
+  --titlebar-fg: rgba(0, 0, 0, 0.8);
+  --titlebar-backdrop: #fafafa;
+  --titlebar-shade: rgba(0, 0, 0, 0.12);
+  --titlebar-button: rgba(0, 0, 0, 0.08);
+  --titlebar-button-hover: rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --titlebar-bg: #303030;
+    --titlebar-fg: #ffffff;
+    --titlebar-backdrop: #242424;
+    --titlebar-shade: rgba(0, 0, 0, 0.36);
+    --titlebar-button: rgba(255, 255, 255, 0.1);
+    --titlebar-button-hover: rgba(255, 255, 255, 0.15);
+  }
+}
+
+:root::frame, Toplevel::frame {
+  border-radius: 12px;
+}
+
+:root::titlebar, Toplevel::titlebar {
+  color: var(--titlebar-fg);
+  background-color: var(--titlebar-bg);
+  border-style: solid;
+  border-color: var(--titlebar-shade);
+  border-width: 0px 0px 1px 0px;
+  padding: 6px 8px;
+  font-weight: 700;
+  min-height: 46px;
+}
+
+:root::titlebar-backdrop, Toplevel::titlebar-backdrop {
+  background-color: var(--titlebar-backdrop);
+}
+
+:root::titlebar-button, Toplevel::titlebar-button {
+  color: var(--titlebar-fg);
+  background-color: var(--titlebar-button);
+  border-radius: 12px;
+}
+
+:root::titlebar-button-hover, Toplevel::titlebar-button-hover,
+:root::titlebar-close-hover, Toplevel::titlebar-close-hover {
+  color: var(--titlebar-fg);
+  background-color: var(--titlebar-button-hover);
+  border-radius: 12px;
 }

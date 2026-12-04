@@ -56,8 +56,17 @@ fn barInsets(w: *widget.Widget) geom.Insets {
     return @import("menudraw.zig").barInsets(w);
 }
 
+/// The box of a toplevel. With a drawn frame and a margin, its top
+/// corners have the radius of the frame, so the corners of the window
+/// stay clear.
 fn paintBox(w: *widget.Widget, b: *scene.Builder) anyerror!void {
-    try paint.box(w, b, anim.shown(w.app, w));
+    const shown = anim.shown(w.app, w);
+    const rad = if (w.class.is_toplevel) @import("../titlebar.zig").topRadii(w.app, w) else [2]f32{ 0, 0 };
+    if (rad[0] == 0 and rad[1] == 0) return paint.box(w, b, shown);
+    var s = shown.*;
+    s.radius[0] = @max(s.radius[0], rad[0]);
+    s.radius[1] = @max(s.radius[1], rad[1]);
+    try paint.box(w, b, &s);
 }
 
 fn measure(w: *widget.Widget) geom.Size {

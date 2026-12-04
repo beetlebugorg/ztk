@@ -10,7 +10,7 @@ These parts of Tk and ztk do not work on Linux, or work in a smaller form. Each 
 - The desktop gets no notification from ztk. `ztk::toast` shows a short message at the bottom of the window.
 - `tk_messageBox`, `tk_chooseColor`, and `tk fontchooser` show the dialogs that ztk draws, with the same look on each desktop.
 - `wm attributes -topmost` keeps its value on Wayland and does not change the window.
-- On GNOME and weston, the title bar that ztk draws has no round corners. A window that the Vulkan renderer draws has no shadow, and its resize area is the band of 4 pixels inside its edges: the dma-buf has no alpha. sway gives no pointer input in the margin of the shadow, so a window with `ZTK_WAYLAND_CSD=1` on sway resizes only from that band.
+- On GNOME and weston, a window that the Vulkan renderer draws has no shadow and no round corners, and its resize area is the band of 4 pixels inside its edges: the dma-buf has no alpha. sway gives no pointer input in the margin of the shadow, so a window with `ZTK_WAYLAND_CSD=1` on sway resizes only from that band.
 
 ## The look
 

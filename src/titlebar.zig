@@ -11,7 +11,10 @@
 //! quads. It has the `wm title` text in the middle and the buttons
 //! minimize, maximize, and close on the right. The style comes from the
 //! parts `::titlebar`, `::titlebar-button`, `::titlebar-button-hover`,
-//! and `::titlebar-close-hover` of the class `Toplevel` (and `:root` for ".").
+//! `::titlebar-close-hover`, and `::titlebar-backdrop` (the bar of a
+//! window that is not active) of the class `Toplevel` (and `:root` for
+//! "."). The `border-radius` of `::frame` rounds the top corners of a
+//! window with a margin.
 //!
 //! The surface can have a margin around the window geometry
 //! (`Decorations.margin`): the frame paints the `box-shadow` of the part
@@ -270,6 +273,7 @@ const Parts = struct {
     button: Style,
     hover: Style,
     close_hover: Style,
+    backdrop: Style,
 
     fn of(top: *Widget) Parts {
         const app = top.app;
@@ -279,6 +283,7 @@ const Parts = struct {
             .button = app.styles.compute(top, "titlebar-button", &bar, app.env),
             .hover = app.styles.compute(top, "titlebar-button-hover", &bar, app.env),
             .close_hover = app.styles.compute(top, "titlebar-close-hover", &bar, app.env),
+            .backdrop = app.styles.compute(top, "titlebar-backdrop", &bar, app.env),
         };
     }
 };
@@ -336,12 +341,29 @@ pub fn margin(app: *App, top: *Widget) geom.Insets {
 pub fn paintFrame(app: *App, top: *Widget, b: *scene.Builder, m: geom.Insets) !void {
     const d = decorations(app, top) orelse return;
     const r: geom.Rect = .{ .x = m.left, .y = m.top, .w = top.geom.w, .h = top.geom.h };
+    const rad = topRadii(app, top);
+    const radii = [4]f32{ rad[0], rad[1], 0, 0 };
     if (!d.tiled) {
-        app.ensureStyle(top);
-        const fs = app.styles.compute(top, "frame", &top.style, app.env);
-        if (fs.shadow) |sh| try b.shadow(r, .{ 0, 0, 0, 0 }, sh);
+        const fs = frameStyle(app, top);
+        if (fs.shadow) |sh| try b.shadow(r, radii, sh);
     }
-    try b.box(r, .{ .fill = top.style.background });
+    try b.box(r, .{ .fill = top.style.background, .radii = radii });
+}
+
+fn frameStyle(app: *App, top: *Widget) Style {
+    app.ensureStyle(top);
+    return app.styles.compute(top, "frame", &top.style, app.env);
+}
+
+/// The radii of the top corners of a window with a drawn frame: the
+/// `border-radius` of the part `::frame`, at the top left and the top
+/// right. A window with no margin (maximized, tiled, or with no alpha)
+/// has square corners: the corners outside the radius would show the
+/// clear color.
+pub fn topRadii(app: *App, top: *Widget) [2]f32 {
+    if (std.meta.eql(margin(app, top), geom.Insets{})) return .{ 0, 0 };
+    const fs = frameStyle(app, top);
+    return .{ @max(fs.radius[0], 0), @max(fs.radius[1], 0) };
 }
 
 /// Checks the decorations of the window of a toplevel. A change lays out
@@ -578,7 +600,13 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
     const st = &app.wmOf(top).titlebar;
     const ps = Parts.of(top);
     const l = lo.l;
-    try paint.styledBox(b, .{ .x = 0, .y = 0, .w = l.width, .h = l.height }, &ps.bar);
+    // The bar has the top corners of the window, and the colors of the
+    // part `::titlebar-backdrop` when the window is not active.
+    var bar = ps.bar;
+    const rad = topRadii(app, top);
+    bar.radius = .{ rad[0], rad[1], 0, 0 };
+    if (!lo.d.active and ps.backdrop.background.a != 0) bar.background = ps.backdrop.background;
+    try paint.styledBox(b, .{ .x = 0, .y = 0, .w = l.width, .h = l.height }, &bar);
     var text = ps.bar;
     if (!lo.d.active) text.color.a = @intFromFloat(@as(f32, @floatFromInt(text.color.a)) * 0.55);
     var buf: [max_title + 3]u8 = undefined;

@@ -407,3 +407,41 @@ test "titlebar: a long title ends with an ellipsis" {
     _ = try h.eval("wm title . Short; update");
     try t.expectEqualStrings("Short", titlebar.elidedForTest(h.app.root.?));
 }
+
+test "titlebar: the top corners follow the radius of the frame" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const geom = @import("../base/geom.zig");
+    h.head.decor = .{ .client = true, .margin = geom.Insets.all(24) };
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  :root::frame { border-radius: 12px; box-shadow: none; }
+        \\  :root::titlebar { background-color: #123456; }
+        \\  :root::titlebar-backdrop { background-color: #654321; }
+        \\}
+        \\update
+    );
+    const px = struct {
+        fn at(i: anytype, x: usize, y: usize) []const u8 {
+            return i.pixels[(y * i.width + x) * 4 ..][0..4];
+        }
+    }.at;
+    var img = h.head.image(h.win).?;
+    // Outside the radius at the top left and the top right: alpha 0.
+    try t.expectEqual(@as(u8, 0), px(img, 24, 24)[3]);
+    try t.expectEqual(@as(u8, 0), px(img, 24 + 399, 24)[3]);
+    // Inside the bar: its color, opaque. The bottom corners stay square.
+    try t.expectEqualSlices(u8, &.{ 0x12, 0x34, 0x56, 0xff }, px(img, 24 + 30, 24 + 5));
+    try t.expectEqual(@as(u8, 0xff), px(img, 24, @intCast(24 + 300 + barH(&h) - 1))[3]);
+    // A window that is not active has the backdrop color.
+    h.head.decor.active = false;
+    _ = try h.eval("update");
+    img = h.head.image(h.win).?;
+    try t.expectEqualSlices(u8, &.{ 0x65, 0x43, 0x21, 0xff }, px(img, 24 + 30, 24 + 5));
+    // A maximized window has no margin and square corners.
+    h.head.decor = .{ .client = true, .maximized = true };
+    _ = try h.eval("update");
+    img = h.head.image(h.win).?;
+    try t.expectEqualSlices(u8, &.{ 0x12, 0x34, 0x56, 0xff }, px(img, 0, 0));
+}
