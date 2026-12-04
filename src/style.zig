@@ -168,8 +168,24 @@ pub const Style = struct {
     }
 };
 
+/// A width condition of a media query: `min-width` holds from `v` on, and
+/// `max-width` up to `v`.
+pub const WidthCond = struct {
+    min: bool,
+    v: f32,
+
+    pub fn holds(c: WidthCond, width: f32) bool {
+        return if (c.min) width >= c.v else width <= c.v;
+    }
+};
+
 pub const Env = struct {
     dark: bool = false,
+    /// The pointer of the backend is coarse: a touch screen.
+    coarse: bool = false,
+    /// The width of the toplevel of the widget, in logical pixels. The
+    /// style set fills it from the widget (`forWidget`).
+    width: f32 = 0,
     platform: []const u8 = "linux",
     root_font_size: f32 = 13,
     /// The size of text of the system (Dynamic Type, the font scale of
@@ -332,6 +348,9 @@ pub const StyleSet = struct {
     has_combinators: bool = false,
     /// True when a selector has an id, so the name of the widget changes the match.
     has_ids: bool = false,
+    /// The width conditions of the media of the sheets, with no repeats:
+    /// the widths where the matched rules can change.
+    width_conds: std.ArrayListUnmanaged(WidthCond) = .empty,
 
     pub fn init(gpa: std.mem.Allocator) StyleSet {
         return .{ .gpa = gpa };
@@ -350,6 +369,7 @@ pub const StyleSet = struct {
         s.freeVars();
         s.vars.deinit(s.gpa);
         s.cache.deinit(s.gpa);
+        s.width_conds.deinit(s.gpa);
     }
 
     pub fn clearCache(s: *StyleSet) void {
@@ -362,12 +382,43 @@ pub const StyleSet = struct {
         s.cache.clearRetainingCapacity();
         s.has_combinators = false;
         s.has_ids = false;
+        s.width_conds.clearRetainingCapacity();
+        for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| {
+            if (rule.media.min_width) |v| s.addWidthCond(.{ .min = true, .v = v });
+            if (rule.media.max_width) |v| s.addWidthCond(.{ .min = false, .v = v });
+        };
         for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| for (rule.selectors) |sel| {
             if (sel.compounds.len > 1) s.has_combinators = true;
             for (sel.compounds) |c| if (c.id != null) {
                 s.has_ids = true;
             };
         };
+    }
+
+    fn addWidthCond(s: *StyleSet, c: WidthCond) void {
+        for (s.width_conds.items) |x| if (x.min == c.min and x.v == c.v) return;
+        // With no memory, a condition gets no bit of the signature: the
+        // cache can then keep a stale match until the sheets change.
+        s.width_conds.append(s.gpa, c) catch {};
+    }
+
+    /// The results of the first 64 width conditions at `width`: two
+    /// widths with the same signature match the same rules.
+    pub fn widthSignature(s: *const StyleSet, width: f32) u64 {
+        var sig: u64 = 0;
+        for (s.width_conds.items[0..@min(64, s.width_conds.items.len)], 0..) |c, i| {
+            if (c.holds(width)) sig |= @as(u64, 1) << @intCast(i);
+        }
+        return sig;
+    }
+
+    /// `env` with the width of the toplevel of `w`.
+    pub fn forWidget(env: Env, w: *const Widget) Env {
+        var e = env;
+        var x = w;
+        while (!x.class.is_toplevel) x = x.parent orelse break;
+        e.width = @floatFromInt(@max(x.geom.w, 0));
+        return e;
     }
 
     /// Writes the facts of one widget that a selector can test.
@@ -394,7 +445,12 @@ pub const StyleSet = struct {
     /// The key of the rules that match a widget. Two widgets with the
     /// same key match the same rules.
     fn matchKey(s: *const StyleSet, w: *const Widget, part: ?[]const u8, env: Env, out: *std.ArrayListUnmanaged(u8), buf: std.mem.Allocator) !void {
-        try out.append(buf, if (env.dark) 1 else 0);
+        try out.append(buf, @as(u8, @intFromBool(env.dark)) | @as(u8, @intFromBool(env.coarse)) << 1);
+        if (s.width_conds.items.len > 0) {
+            var sig: [8]u8 = undefined;
+            std.mem.writeInt(u64, &sig, s.widthSignature(env.width), .little);
+            try out.appendSlice(buf, &sig);
+        }
         try out.appendSlice(buf, env.platform);
         try out.append(buf, 0);
         if (part) |p| try out.appendSlice(buf, p);
@@ -491,7 +547,8 @@ pub const StyleSet = struct {
     /// The declaration that wins for one of `props` on `w`, for
     /// `ztk::debug why`. It sorts the matches as `compute` does and gives
     /// the last one. It reads no cache and runs only when a script asks.
-    pub fn explain(s: *const StyleSet, w: *const Widget, env: Env, props: []const css_parse.Prop) ?Explained {
+    pub fn explain(s: *const StyleSet, w: *const Widget, env0: Env, props: []const css_parse.Prop) ?Explained {
+        const env = forWidget(env0, w);
         var best: ?Explained = null;
         var best_key: Match = undefined;
         for (s.sheets.items, 0..) |sh, si| {
@@ -519,6 +576,9 @@ pub const StyleSet = struct {
 
     fn mediaOk(m: css_parse.Media, env: Env) bool {
         if (m.dark) |d| if (d != env.dark) return false;
+        if (m.coarse) |c| if (c != env.coarse) return false;
+        if (m.min_width) |v| if (env.width < v) return false;
+        if (m.max_width) |v| if (env.width > v) return false;
         if (m.platform) |p| if (!std.mem.eql(u8, p, env.platform)) return false;
         return true;
     }
@@ -533,7 +593,8 @@ pub const StyleSet = struct {
         return st;
     }
 
-    fn computeRaw(s: *StyleSet, w: *const Widget, part: ?[]const u8, parent: ?*const Style, env: Env) Style {
+    fn computeRaw(s: *StyleSet, w: *const Widget, part: ?[]const u8, parent: ?*const Style, env0: Env) Style {
+        const env = forWidget(env0, w);
         s.compute_calls += 1;
         var arena = std.heap.ArenaAllocator.init(s.gpa);
         defer arena.deinit();

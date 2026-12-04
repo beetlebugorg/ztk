@@ -27,6 +27,9 @@ pub const State = struct {
     withdrawn: bool = false,
     /// The requested size of `.` at the last window size request.
     last_req: geom.Size = .{},
+    /// The width signature of the style set at the last layout
+    /// (`StyleSet.widthSignature`): a change restyles the window.
+    media_sig: ?u64 = null,
     /// On a phone: the backend heard that the background of the window
     /// is dark, for the icons of the system bars over it.
     bars_dark: ?bool = null,

@@ -123,6 +123,12 @@ pub const Media = struct {
     dark: ?bool = null,
     /// -ztk-platform
     platform: ?[]const u8 = null,
+    /// min-width and max-width, in logical pixels: the width of the
+    /// toplevel of the widget.
+    min_width: ?f32 = null,
+    max_width: ?f32 = null,
+    /// pointer: coarse is true (a touch screen), fine is false.
+    coarse: ?bool = null,
 };
 
 pub const Rule = struct {
@@ -375,12 +381,32 @@ const Parser = struct {
             if (j >= prelude.len or prelude[j] != .colon) return false;
             j += 1;
             while (j < prelude.len and prelude[j] == .whitespace) j += 1;
-            if (j >= prelude.len or prelude[j] != .ident) return false;
-            const value = prelude[j].ident;
+            if (j >= prelude.len) return false;
+            const value_tok = prelude[j];
             j += 1;
             while (j < prelude.len and prelude[j] == .whitespace) j += 1;
             if (j >= prelude.len or prelude[j] != .rparen) return false;
             i = j + 1;
+            const is_min = std.ascii.eqlIgnoreCase(feature, "min-width");
+            if (is_min or std.ascii.eqlIgnoreCase(feature, "max-width")) {
+                // A length in px, or 0 with no unit.
+                const v: f32 = switch (value_tok) {
+                    .dimension => |d| if (std.ascii.eqlIgnoreCase(d.unit, "px")) d.value else return false,
+                    .number => |n| if (n == 0) 0 else return false,
+                    else => return false,
+                };
+                if (!std.math.isFinite(v) or v < 0) return false;
+                if (is_min) m.min_width = v else m.max_width = v;
+                any = true;
+                continue;
+            }
+            if (value_tok != .ident) return false;
+            const value = value_tok.ident;
+            if (std.ascii.eqlIgnoreCase(feature, "pointer")) {
+                if (std.ascii.eqlIgnoreCase(value, "coarse")) m.coarse = true else if (std.ascii.eqlIgnoreCase(value, "fine")) m.coarse = false else return false;
+                any = true;
+                continue;
+            }
             if (std.ascii.eqlIgnoreCase(feature, "prefers-color-scheme")) {
                 if (std.ascii.eqlIgnoreCase(value, "dark")) m.dark = true else if (std.ascii.eqlIgnoreCase(value, "light")) m.dark = false else return false;
             } else if (std.ascii.eqlIgnoreCase(feature, "-ztk-platform")) {

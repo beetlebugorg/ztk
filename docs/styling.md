@@ -30,6 +30,8 @@ ztk::class .go add big
 | `::indicator`, `::thumb`, `::trough`, `::slider`, `::tooltip`, `::placeholder` | A part of a widget. Each widget page names its parts. |
 | `--name` and `var(--name)` | Variables. They inherit down the tree. |
 | `@media (prefers-color-scheme: dark)` | The dark scheme. |
+| `@media (max-width: 600px)`, `(min-width: 601px)` | The width of the toplevel of the widget, in logical pixels. A resize of the window applies the rules again. Only `px` is a unit. |
+| `@media (pointer: coarse)`, `(pointer: fine)` | A touch screen (`tk touchscreen`), or a mouse. |
 
 ## Properties
 
