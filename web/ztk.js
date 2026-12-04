@@ -343,8 +343,10 @@ function cpu(canvas, ex, alpha = false) {
 /// color scheme of the page), width and height (a fixed logical size),
 /// scale (in place of devicePixelRatio), transparent (true: the canvas has
 /// alpha, so a clear background of the toplevel shows the page under it),
-/// log (gets the text of puts and the errors), and fonts (the URL of the
-/// folder of the font files, by default fonts/ next to ztk.wasm).
+/// log (gets the text of puts and the errors), fonts (the URL of the
+/// folder of the font files, by default fonts/ next to ztk.wasm), and
+/// touch (true or false for `tk touchscreen`; by default true when the
+/// browser reports touch points or a coarse pointer).
 export async function start(firstCanvas, options = {}) {
   let canvas = firstCanvas;
   const enc = new TextEncoder();
@@ -518,7 +520,9 @@ export async function start(firstCanvas, options = {}) {
     const now = jspi && options.loop !== false ? [0] : [0, 1, 2];
     await Promise.all(now.map(giveFont));
   }
-  if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? pageDark(), reduce.matches)) throw new Error("ztk_init failed");
+  // `tk touchscreen`: a phone or a tablet, or a screen with touch points.
+  const touch = options.touch ?? (navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches);
+  if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? pageDark(), reduce.matches, Boolean(touch))) throw new Error("ztk_init failed");
   dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   document.addEventListener("themechange", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   reduce.addEventListener("change", () => ex.ztk_reduce_motion(reduce.matches), { signal });
@@ -1032,6 +1036,7 @@ export async function start(firstCanvas, options = {}) {
 ///   transparent  true: the canvas has alpha, so where the toplevel has a
 ///             clear background (the style `Ztk { background: transparent; }`)
 ///             the page under the canvas shows. The default is false.
+///   touch     true or false for `tk touchscreen`, as for start().
 ///   module, wasm, log  As for start().
 /// A script error destroys the app and rejects with the error text.
 export async function mount(el, options = {}) {
@@ -1045,7 +1050,7 @@ export async function mount(el, options = {}) {
     canvas.style.cssText = size === "fill" ? "display:block;touch-action:none;position:absolute;left:0;top:0;" : "display:block;touch-action:none;";
     el.appendChild(canvas);
   }
-  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent };
+  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent, touch: options.touch };
   if (theme !== "auto") opts.dark = theme === "dark";
   if (Array.isArray(size)) [opts.width, opts.height] = size;
   else if (size && typeof size === "object") ({ width: opts.width, height: opts.height } = size);

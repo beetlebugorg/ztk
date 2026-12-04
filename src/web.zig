@@ -193,7 +193,9 @@ export fn ztk_badge() u32 {
 
 /// Makes the App with a window of `w` by `h` logical pixels at a scale.
 /// The page gives the regular font first (`ztk_font_set`).
-export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) bool {
+/// `touch`: the page has a touch screen or a coarse pointer, for `tk
+/// touchscreen`. A page of an older ztk.js gives no value, and the value is false.
+export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, touch: bool) bool {
     it.init(gpa) catch return false;
     // Tcl and Tk 9.1, as in the ztk program and the wasm builds of ztcl.
     it.setTclVersion(ztcl.interp.TclVersion.host_default) catch return false;
@@ -204,6 +206,9 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool) 
     // A browser gives the momentum of a touchpad fling in its wheel events.
     head.system_momentum = true;
     head.draw_popups = true;
+    head.touch_screen = touch;
+    // The page gives the first finger as the pointer and button 1 only.
+    head.finger_events = false;
     head.taskbar_ready = badge_on;
     app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader }) catch return false;
     app.reduce_motion = reduce_motion;

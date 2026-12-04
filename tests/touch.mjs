@@ -22,8 +22,9 @@
 // be the largest box of 16 by 9 that fits, with no touch buttons, and
 // the game must keep its state. Lamplighter in the first picture of the
 // landing page has no button Full screen. Then a pick of each game of the Toys
-// page must show the count of lines of that game. Last, the sign-in
-// example of the playground gets taps on its entry and a drag in
+// page must show the count of lines of that game. Last, the playground
+// must give `tk touchscreen` 1 and `ztk::platform form` phone, and the
+// sign-in example of the playground gets taps on its entry and a drag in
 // portrait and in landscape, and its window and its editor must fit the
 // page.
 // It prints one line for each check and
@@ -555,6 +556,9 @@ if (!only || only.split(",").includes("playground")) {
     await open(dev, base + "play/?example=signin");
     await until(`window.ztkResult?.ok === true`, 60000);
     await wait(800);
+    // The page has touch points, so the app has a touch screen (ztk#897).
+    const touchscreen = await value(tcl0("tk touchscreen")), form = await value(tcl0("ztk::platform form"));
+    check(touchscreen === "1" && form === "phone", `playground ${dev.name}: tk touchscreen is 1 and ztk::platform form is phone (${touchscreen}, ${form})`);
     const ta = `${pg}.parentElement.querySelector("textarea")`;
     check(await value(`${ta}.inputMode`) === "text", `playground ${dev.name}: the input has inputmode text while an entry has the focus (focus ${await value(tcl0("focus"))})`);
     await playChecks(`playground ${dev.name} portrait`, dev, false);

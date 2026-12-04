@@ -316,8 +316,9 @@ fn onEvent(app: *App, ev: *const bind.WidgetEvent) void {
     const w: f64 = @floatFromInt(if (g.size_w > 0) g.size_w else view.geom.w -| 2 * g.origin_x);
     const h: f64 = @floatFromInt(if (g.size_h > 0) g.size_h else view.geom.h -| 2 * g.origin_y);
     // On a touch screen the first finger also gives the button events:
-    // the fingers count, and the button events do not.
-    const mouse = !app.platform.touch;
+    // the fingers count, and the button events do not. A browser gives
+    // the first finger only as the buttons, so they count there.
+    const mouse = !app.platform.touch or !app.platform.finger_events;
     switch (ev.type) {
         .key_press => g.input.key(ev.keysym, true),
         .key_release => g.input.key(ev.keysym, false),

@@ -100,6 +100,8 @@ pub const Headless = struct {
     soft_keyboard: bool = false,
     /// True: the backend has a touch screen (`tk touchscreen`). A test sets it before `platform`.
     touch_screen: bool = false,
+    /// False: a finger comes only as the pointer and button 1 (the web build).
+    finger_events: bool = true,
     /// The frame that the core draws for each window (`decorations`), and
     /// the requests of that frame (`windowAction`), for the tests.
     decor: plat.Decorations = .{},
@@ -197,7 +199,7 @@ pub const Headless = struct {
             h.native = f;
         };
         const vt = if (h.fake_native != null) &vtable_native else if (h.soft_keyboard) &vtable_soft else &vtable;
-        return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .touch = h.touch_screen, .fake_native = h.fake_native orelse "" };
+        return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .touch = h.touch_screen, .finger_events = h.finger_events, .fake_native = h.fake_native orelse "" };
     }
 
     /// The table of a phone backend with the fake native views and a soft keyboard.
