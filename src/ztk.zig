@@ -177,6 +177,7 @@ test {
     _ = @import("tests/filedialog.zig");
     _ = @import("tests/taskbar.zig");
     _ = @import("tests/recent.zig");
+    _ = @import("tests/share.zig");
     _ = @import("tests/hotkey.zig");
     _ = @import("hotkey.zig");
     _ = @import("tests/dialogs.zig");
@@ -205,6 +206,7 @@ test {
     _ = @import("platform/android/views/photos.zig");
     _ = @import("platform/android/motion.zig");
     _ = @import("platform/android/location.zig");
+    _ = @import("platform/android/share.zig");
     _ = @import("bundle/android_run.zig");
     _ = iosrun;
     _ = @import("platform/android_keys.zig");

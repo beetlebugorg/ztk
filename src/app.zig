@@ -248,6 +248,8 @@ pub const App = struct {
     /// Runs an event of a native view: set by `native/command.zig` when
     /// the backend has native views, so the core imports no command file.
     on_native: ?*const fn (app: *App, handle: u32, kind: event.NativeEvent) void = null,
+    /// The open share sheet of `ztk::share::sheet` (ztk#903).
+    share: @import("share.zig").State = .{},
     /// The hooks of `ztk::game`: set by `game/game.zig` at the first call
     /// of the command, so the core imports no command file.
     game: ?*const GameHooks = null,
@@ -537,6 +539,7 @@ pub const App = struct {
             if (app.hook_worker != null) _ = ztcl.thread.setMessageHook(app.it, null, null);
         }
         app.dbg.deinit(app.gpa);
+        app.share.deinit(app.gpa);
         // The render thread draws no held frame into a window that goes away.
         if (app.render_ready) {
             if (app.window) |win| win.render.store(null, .release);
@@ -1429,6 +1432,7 @@ pub const App = struct {
     pub fn handleEvent(app: *App, ev: event.Event) void {
         if (ev == .app_command) return app.appCommand(ev.app_command.command);
         if (ev == .lifecycle) return app.lifecycle(ev.lifecycle.state);
+        if (ev == .shared) return @import("share.zig").handleEvent(app, ev.shared);
         if (ev == .native) return if (app.on_native) |f| f(app, ev.native.handle, ev.native.kind);
         // A window that is gone has no events. Compare the pointer only.
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
@@ -1484,7 +1488,7 @@ pub const App = struct {
             .thumb => |th| @import("winapi.zig").handleThumb(app, th.window, th.index),
             .drop => |dr| @import("dnd.zig").handleEvent(app, dr, top),
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
-            .app_command, .native => {},
+            .app_command, .native, .shared => {},
         }
     }
 

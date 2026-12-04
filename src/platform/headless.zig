@@ -55,6 +55,20 @@ const Surface = struct {
 
 const WinRec = struct { win: *Window, frame_wanted: bool = false, surface: *Surface, popup: ?plat.Popup = null };
 
+/// A share sheet of `shareShow`.
+pub const ShareRec = struct {
+    text: []u8 = &.{},
+    url: []u8 = &.{},
+    file: []u8 = &.{},
+    anchor: geom.Rect = .{},
+
+    fn deinit(r: *ShareRec, gpa: std.mem.Allocator) void {
+        gpa.free(r.text);
+        gpa.free(r.url);
+        gpa.free(r.file);
+    }
+};
+
 pub const Headless = struct {
     gpa: std.mem.Allocator,
     now_us: i64 = 0,
@@ -122,6 +136,9 @@ pub const Headless = struct {
     /// `recentClear`, and the count of the clears.
     recent: std.ArrayListUnmanaged([]u8) = .empty,
     recent_clears: u32 = 0,
+    /// The share sheets of `shareShow`: the items, with copies of the
+    /// strings, and the anchor. `shareAnswer` ends the last one.
+    shares: std.ArrayListUnmanaged(ShareRec) = .empty,
     tray_next: u32 = 1,
     /// The last `setIcon`: the widths of its images, its window, and
     /// whether it was the default.
@@ -253,6 +270,8 @@ pub const Headless = struct {
         h.dialog_title.deinit(h.gpa);
         for (h.recent.items) |p| h.gpa.free(p);
         h.recent.deinit(h.gpa);
+        for (h.shares.items) |*r| r.deinit(h.gpa);
+        h.shares.deinit(h.gpa);
         h.hotkeys.deinit(h.gpa);
         h.freeTexts(&h.ime_texts);
         h.freeTexts(&h.ime_texts_old);
@@ -316,6 +335,8 @@ pub const Headless = struct {
         .attention = vAttention,
         .recentAdd = vRecentAdd,
         .recentClear = vRecentClear,
+        // The page has no share sheet yet (navigator.share).
+        .shareShow = if (web) null else vShareShow,
         .hotkeyAdd = if (web) null else vHotkeyAdd,
         .hotkeyRemove = if (web) null else vHotkeyRemove,
         .dropTypes = vDropTypes,
@@ -493,6 +514,32 @@ pub const Headless = struct {
     fn indexOf(h: *Headless, w: *Window) i64 {
         for (h.windows.items, 0..) |r, k| if (r.win == w) return @intCast(k);
         return -1;
+    }
+
+    fn vShareShow(ptr: *anyopaque, _: ?*Window, anchor: geom.Rect, items: plat.ShareItems) plat.ShareResult {
+        const h = self(ptr);
+        var r: ShareRec = .{ .anchor = anchor };
+        if (dupeShare(h.gpa, &r, items)) |_| {
+            h.shares.append(h.gpa, r) catch {
+                r.deinit(h.gpa);
+                return .failed;
+            };
+            return .ok;
+        } else |_| {
+            r.deinit(h.gpa);
+            return .failed;
+        }
+    }
+
+    fn dupeShare(gpa: std.mem.Allocator, r: *ShareRec, items: plat.ShareItems) !void {
+        r.text = try gpa.dupe(u8, items.text);
+        r.url = try gpa.dupe(u8, items.url);
+        r.file = try gpa.dupe(u8, items.file);
+    }
+
+    /// Queues the end of the share sheet, as a tap of the user.
+    pub fn shareAnswer(h: *Headless, status: event.ShareStatus, service: []const u8) void {
+        h.queue.append(h.gpa, .{ .shared = .{ .status = status, .service = service } }) catch {};
     }
 
     /// Queues a command of the application menu with no window.

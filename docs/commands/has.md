@@ -17,6 +17,7 @@ ztk::has FEATURE
 | `taskbar` | feature | | [`ztk::taskbar`](taskbar.md) reaches the taskbar button or the Dock icon of the app. |
 | `recent` | feature | | [`ztk::recent`](recent.md) reaches the recent documents of the system. |
 | `native-menus` | feature | | Menus show as menus of the system. |
+| `share::sheet` | feature | | [`ztk::share::sheet`](share/sheet.md) shows the share sheet of the system. |
 | `mac` | feature | | The `ztk::mac::` commands work: [`dockmenu`](mac/dockmenu.md) and [`tabbing`](mac/tabbing.md). |
 | `win` | feature | | The `ztk::win::` commands work: [`backdrop`](win/backdrop.md), [`fileassoc`](win/fileassoc.md), [`jumplist`](win/jumplist.md), and [`thumbbar`](win/thumbbar.md). |
 
@@ -28,7 +29,7 @@ ztk::has FEATURE
 
 | Error | When |
 |---|---|
-| `bad feature "NAME": must be drag-out, mac, native-menus, recent, taskbar, tray, or win` | An unknown feature. |
+| `bad feature "NAME": must be drag-out, mac, native-menus, recent, share::sheet, taskbar, tray, or win` | An unknown feature. |
 | `wrong # args: should be "ztk::has feature"` | No feature, or more than one. |
 
 ## Platforms
@@ -36,17 +37,17 @@ ztk::has FEATURE
 | Platform | Works |
 |---|---|
 | Windows | Yes: 1 for `drag-out`, `tray`, `taskbar`, `recent`, `native-menus`, `win` |
-| macOS | Yes: 1 for `drag-out`, `tray`, `taskbar`, `native-menus`, `mac` |
+| macOS | Yes: 1 for `drag-out`, `tray`, `taskbar`, `native-menus`, `mac`, `share::sheet` |
 | Linux, Wayland | Yes: 1 for `drag-out` and `tray`. With no session bus, `ztk::tray create` fails. |
 | Linux, X11 | Yes: 0 for each feature |
 | Web | Yes: 0 for each feature, but 1 for `taskbar` where the browser has an app badge |
-| iOS, Android | Yes: 0 for each feature |
-| Headless | Yes: 1 for `tray`, `taskbar`, `recent` |
+| iOS, Android | Yes: 1 for `share::sheet`, and 0 for the other features |
+| Headless | Yes: 1 for `tray`, `taskbar`, `recent`, `share::sheet` |
 
 ## Example
 
 ```tcl
-foreach f {drag-out tray taskbar recent native-menus mac win} {
+foreach f {drag-out tray taskbar recent native-menus mac win share::sheet} {
     puts "$f: [ztk::has $f]"
 }
 ```

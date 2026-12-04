@@ -77,6 +77,7 @@ const ios_log = @import("log.zig");
 const access = @import("access.zig");
 const clipboard = @import("clipboard.zig");
 const dialogs = @import("dialogs.zig");
+const share = @import("share.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -174,6 +175,8 @@ pub const UIKit = struct {
     gpa: std.mem.Allocator,
     view_class: Class,
     events: std.ArrayListUnmanaged(Event) = .empty,
+    /// The service of the last `shared` event, until the next poll.
+    share_service: [128]u8 = undefined,
     /// True while `wait` runs the run loop.
     waiting: bool = false,
     wins: std.ArrayListUnmanaged(*Win) = .empty,
@@ -309,6 +312,7 @@ pub const UIKit = struct {
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
         .nativeQuery = vNativeQuery,
+        .shareShow = vShareShow,
     };
 
     /// The window of a dialog: the window of its parent, or the first one.
@@ -316,6 +320,19 @@ pub const UIKit = struct {
         if (parent) |p| return winOf(p).ui_window;
         if (a.wins.items.len == 0) return null;
         return a.wins.items[0].ui_window;
+    }
+
+    fn vShareShow(ptr: *anyopaque, win: ?*Window, anchor: geom.Rect, items: plat.ShareItems) plat.ShareResult {
+        const a = self(ptr);
+        return if (share.show(dialogWindow(a, win) orelse return .failed, anchor, items, ptr, &onShared)) .ok else .failed;
+    }
+
+    fn onShared(ptr: *anyopaque, service: ?[]const u8) void {
+        const a = self(ptr);
+        const name = service orelse "";
+        const n = @min(name.len, a.share_service.len);
+        @memcpy(a.share_service[0..n], name[0..n]);
+        a.push(.{ .shared = .{ .status = if (service != null) .done else .cancelled, .service = a.share_service[0..n] } });
     }
 
     fn vMessageBox(ptr: *anyopaque, opts: *const plat.MessageBox) ?plat.MessageBox.Button {

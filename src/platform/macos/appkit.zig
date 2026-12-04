@@ -57,6 +57,7 @@ const access = @import("access.zig");
 const mactray = @import("mactray.zig");
 const macdialog = @import("macdialog.zig");
 const macdrag = @import("macdrag.zig");
+const macshare = @import("macshare.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -124,6 +125,8 @@ pub const AppKit = struct {
     view_class: Class,
     delegate_class: Class,
     events: std.ArrayListUnmanaged(Event) = .empty,
+    /// The service of the last `shared` event, until the next poll.
+    share_service: [128]u8 = undefined,
     /// True while `wait` blocks in `nextEventMatchingMask`.
     waiting: bool = false,
     /// True when an empty event to end the wait is posted and not yet taken.
@@ -256,6 +259,7 @@ pub const AppKit = struct {
         .messageBox = vMessageBox,
         .colorDialog = vColorDialog,
         .dragStart = vDragStart,
+        .shareShow = vShareShow,
     };
 
     // ---- The tray ----
@@ -407,6 +411,19 @@ pub const AppKit = struct {
     fn vDragStart(ptr: *anyopaque, win: *Window, d: plat.DragData) plat.DragAction {
         const a = self(ptr);
         return macdrag.run(a.gpa, a.app, winOf(win).view, d);
+    }
+
+    fn vShareShow(ptr: *anyopaque, win: ?*Window, anchor: geom.Rect, items: plat.ShareItems) plat.ShareResult {
+        const w = win orelse return .failed;
+        return if (macshare.show(winOf(w).view, anchor, items, ptr, &onShared)) .ok else .failed;
+    }
+
+    fn onShared(ptr: *anyopaque, service: ?[]const u8) void {
+        const a = self(ptr);
+        const name = service orelse "";
+        const n = @min(name.len, a.share_service.len);
+        @memcpy(a.share_service[0..n], name[0..n]);
+        a.push(.{ .shared = .{ .status = if (service != null) .done else .cancelled, .service = a.share_service[0..n] } });
     }
 
     fn vFileDialog(_: *anyopaque, gpa: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileDialogResult {

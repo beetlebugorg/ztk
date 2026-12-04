@@ -214,6 +214,18 @@ pub const DragImage = struct {
 /// The answer of the target of a drag.
 pub const DragAction = enum { none, copy, move };
 /// The kinds of data that a window accepts from the drops of other apps.
+/// The items of a share sheet. An empty string is no item. `file` is a
+/// full host path.
+pub const ShareItems = struct {
+    text: []const u8 = "",
+    url: []const u8 = "",
+    file: []const u8 = "",
+};
+
+/// The start of a share sheet: shown, refused by the system, or refused
+/// because the backend cannot share a file.
+pub const ShareResult = enum { ok, failed, no_file };
+
 pub const DropTypes = packed struct(u8) {
     files: bool = false,
     text: bool = false,
@@ -794,7 +806,20 @@ pub const Platform = struct {
         /// apps (ztk#62). No kind stops the drops. The drags come as `drop`
         /// events.
         dropTypes: ?*const fn (ptr: *anyopaque, w: *Window, types: DropTypes) void = null,
+        /// Shows the share sheet of the system with `items` (ztk#903),
+        /// next to `anchor`, a box of `w` in logical pixels, or in the
+        /// middle of the screen with no window. The end comes as one
+        /// `shared` event, unless the result is not `ok`.
+        shareShow: ?*const fn (ptr: *anyopaque, w: ?*Window, anchor: geom.Rect, items: ShareItems) ShareResult = null,
     };
+
+    pub fn hasShare(p: Platform) bool {
+        return p.vtable.shareShow != null;
+    }
+    pub fn shareShow(p: Platform, w: ?*Window, anchor: geom.Rect, items: ShareItems) ShareResult {
+        const f = p.vtable.shareShow orelse return .failed;
+        return f(p.ptr, w, anchor, items);
+    }
 
     pub fn hasRecent(p: Platform) bool {
         return p.vtable.recentAdd != null and p.vtable.recentClear != null;

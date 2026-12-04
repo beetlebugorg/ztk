@@ -85,6 +85,10 @@ pub const TouchPhase = enum { began, moved, ended, cancelled };
 /// `surface_ready`.
 pub const Lifecycle = enum { foreground, background, surface_lost, surface_ready, low_memory, terminate };
 
+/// The end of a share sheet: the user picked a service, or closed the
+/// sheet. `shown` is for a system that gives no answer, such as Android.
+pub const ShareStatus = enum { done, cancelled, shown };
+
 pub const Event = union(enum) {
     motion: struct { window: *Window, x: f32, y: f32, mods: Mods, time_ms: u32 },
     button: struct { window: *Window, button: u8, pressed: bool, x: f32, y: f32, mods: Mods, time_ms: u32 },
@@ -156,6 +160,11 @@ pub const Event = union(enum) {
     delete_surrounding: struct { window: *Window, before: u32, after: u32 },
     /// The input method moves the insert cursor by `offset` characters.
     cursor_move: struct { window: *Window, offset: i32 },
+    /// The answer of the share sheet of `shareShow` (ztk#903): `done` with
+    /// the service that the user picked, such as `com.apple.share.Mail`,
+    /// or `cancelled`. The string lives until the next poll. It has no
+    /// window.
+    shared: struct { window: ?*Window = null, status: ShareStatus, service: []const u8 = "" },
 
     /// The window of the event, or null for an `app_command` with no
     /// window. The pointer is never dereferenced by the caller when the
