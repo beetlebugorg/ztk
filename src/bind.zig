@@ -28,6 +28,7 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const debug = @import("debug.zig");
+const options = @import("options.zig");
 const event = @import("base/event.zig");
 const keysym = @import("base/keysym.zig");
 const widget_mod = @import("widget.zig");
@@ -936,6 +937,10 @@ pub fn cmdBind(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     defer app.leave();
     if (argv.len < 2 or argv.len > 4) return it.wrongArgs("bind window ?pattern? ?command?");
     const tag = try it.str(argv[1]);
+    // A tag that starts with "." names a window, which must exist, as in
+    // Tk. A class or another name is valid with no window.
+    if (tag.len > 0 and tag[0] == '.' and app.lookup(tag) == null)
+        return options.failCode(it, "TK LOOKUP WINDOW", tag, "bad window path name \"{s}\"", .{tag});
     const a = it.alloc();
     if (argv.len == 2) {
         const pats = try app.bindings.list(tag, a);
