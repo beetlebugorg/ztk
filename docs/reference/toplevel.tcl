@@ -15,10 +15,9 @@ command toplevel {
         `-class`, `-colormap`, `-container`, `-screen`, `-use`, and `-visual` take a value only at the creation of the toplevel. `configure` of one of them gives an error. On the web, a second toplevel has no canvas of its own.
     }
     returns {PATHNAME.}
-    difference {`-use` accepts any value, and the toplevel is not embedded. Tk 8.6.16 gives the error `couldn't create child of window` for an ID that is not a window.}
-    difference {`-screen`, `-colormap`, `-container`, `-visual`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-highlightthickness` has no effect on the size.}
+    difference {ztk embeds no window of another program: each `-use` other than an empty string gives the error `couldn't create child of window`, which Tk 8.6.16 gives for an ID that is not a window.}
+    difference {`-screen`, `-container`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-colormap` and `-visual` are checked as in Tk and have no effect: ztk draws in true color only, so a visual class such as `pseudocolor` gives `couldn't find an appropriate visual`, and a colormap of a window is not checked against its visual. `-highlightthickness` has no effect on the size.}
     difference {An empty `-background` gives the error `unknown color name ""`. In Tk 8.6.16 an empty value is valid.}
-    difference {The error of a change of a create-only option after the creation has the `-errorcode` `NONE`. Tk 8.6.16 gives `TK FRAME CREATE_ONLY`.}
     difference {The menu bar that ztk renders on Linux and the web is part of the toplevel, so `winfo height` of the toplevel includes the bar.}
     see {frame {toplevel configure}}
     example {
@@ -68,7 +67,7 @@ command toplevel {
             toplevel .class -class Panel
             winfo class .class
         } Panel
-        error {toplevel .class2; .class2 configure -class Other} {can't modify -class option after widget is created} {NONE}
+        error {toplevel .class2; .class2 configure -class Other} {can't modify -class option after widget is created} {TK FRAME CREATE_ONLY}
     }
     option -menu {
         value MENU
@@ -119,7 +118,7 @@ command toplevel {
             toplevel .screen -screen {}
             .screen cget -screen
         } {}
-        error {toplevel .screen2; .screen2 configure -screen :0} {can't modify -screen option after widget is created} {NONE}
+        error {toplevel .screen2; .screen2 configure -screen :0} {can't modify -screen option after widget is created} {TK FRAME CREATE_ONLY}
     }
     option -use {
         value WINDOW
@@ -129,13 +128,15 @@ command toplevel {
         dbclass Use
         summary {The ID of a window of another application to embed the toplevel in.}
         description {
-            In Tk, the toplevel becomes a child of the window with this ID. Set it only at the creation of the toplevel. ztk stores the value with no effect.
+            In Tk, the toplevel becomes a child of the window with this ID. Set it only at the creation of the toplevel. ztk embeds no window of another program: an empty string is the only value that makes the toplevel.
         }
         example {
             toplevel .use -use {}
             .use cget -use
         } {}
-        error {toplevel .use2; .use2 configure -use 0x10} {can't modify -use option after widget is created} {NONE}
+        error {toplevel .use2; .use2 configure -use 0x10} {can't modify -use option after widget is created} {TK FRAME CREATE_ONLY}
+        error {toplevel .use3 -use 0x10} {couldn't create child of window "0x10"} {TK EMBED NO_TARGET}
+        error {toplevel .use4 -use abc} {expected integer but got "abc"} {TCL VALUE NUMBER}
     }
     option -background {
         value COLOR
@@ -162,13 +163,14 @@ command toplevel {
         dbclass Colormap
         summary {The colormap of the toplevel, a feature of X11.}
         description {
-            In Tk on X11, `new` gives the toplevel a colormap of its own. Set it only at the creation of the toplevel. ztk stores the value with no effect.
+            In Tk on X11, `new` gives the toplevel a colormap of its own. Set it only at the creation of the toplevel. ztk checks that a window name exists, and the value has no effect.
         }
         example {
             toplevel .colormap -colormap new
             .colormap cget -colormap
         } new
-        error {toplevel .colormap2; .colormap2 configure -colormap new} {can't modify -colormap option after widget is created} {NONE}
+        error {toplevel .colormap2; .colormap2 configure -colormap new} {can't modify -colormap option after widget is created} {TK FRAME CREATE_ONLY}
+        error {toplevel .colormap3 -colormap nowin} {bad window path name "nowin"} {TK LOOKUP WINDOW nowin}
     }
     option -container {
         value BOOLEAN
@@ -184,7 +186,7 @@ command toplevel {
             toplevel .container -container 0
             .container cget -container
         } 0
-        error {toplevel .container2; .container2 configure -container 1} {can't modify -container option after widget is created} {NONE}
+        error {toplevel .container2; .container2 configure -container 1} {can't modify -container option after widget is created} {TK FRAME CREATE_ONLY}
     }
     option -cursor {
         value CURSOR
@@ -322,13 +324,15 @@ command toplevel {
         dbclass Visual
         summary {The visual of the toplevel, a feature of X11.}
         description {
-            In Tk on X11, the visual sets the color model of the window. Set it only at the creation of the toplevel. ztk stores the value with no effect.
+            In Tk on X11, the visual sets the color model of the window. Set it only at the creation of the toplevel. ztk checks the value as Tk does and draws in true color: a class such as `pseudocolor` or `grayscale` is an error, and `truecolor`, `directcolor`, `best`, `default`, a visual ID, or a window are accepted with no effect.
         }
         example {
             toplevel .visual -visual {}
             .visual cget -visual
         } {}
-        error {toplevel .visual2; .visual2 configure -visual best} {can't modify -visual option after widget is created} {NONE}
+        error {toplevel .visual2; .visual2 configure -visual best} {can't modify -visual option after widget is created} {TK FRAME CREATE_ONLY}
+        error {toplevel .visual3 -visual pseudocolor} {couldn't find an appropriate visual} {TK VISUAL INAPPROPRIATE}
+        error {toplevel .visual4 -visual weird} {unknown or ambiguous visual name "weird": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgrey, truecolor, or default} {TK LOOKUP VISUAL weird}
     }
     option -width {
         value DISTANCE

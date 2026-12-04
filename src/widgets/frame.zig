@@ -53,7 +53,69 @@ fn measure(w: *widget.Widget) geom.Size {
 }
 
 fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
+    try checkCreate(w, changed);
     for (changed) |i| {
         if (std.mem.eql(u8, w.class.specs[i].name, "-class")) w.tk_class = w.opts[i].text;
     }
+}
+
+/// The classes of `visual`, with the shortest form of each name that
+/// `wish` 8.6 accepts, and whether ztk can draw with it. ztk draws in
+/// true color only, as on a display of 24 bits.
+const visual_classes = [_]struct { []const u8, usize, bool }{
+    .{ "best", 1, true },         .{ "directcolor", 2, true }, .{ "grayscale", 1, false },
+    .{ "greyscale", 1, false },   .{ "pseudocolor", 1, false }, .{ "staticcolor", 7, false },
+    .{ "staticgray", 7, false },  .{ "staticgrey", 7, false },  .{ "truecolor", 1, true },
+    .{ "default", 2, true },
+};
+
+/// Checks the values of `-colormap`, `-visual`, and `-use` of a frame,
+/// a labelframe, or a toplevel when it is made, with the messages and the
+/// error codes of `wish` 8.6. A value names a window, a class of visual
+/// with an optional depth, or a window of another program. ztk embeds no
+/// window of another program, so each `-use` other than "" is an error.
+pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
+    const it = w.app.it;
+    for (changed) |i| {
+        const name = w.class.specs[i].name;
+        const v = w.opts[i].text;
+        if (v.len == 0) continue;
+        if (std.mem.eql(u8, name, "-colormap")) {
+            if (std.mem.eql(u8, v, "new")) continue;
+            if (w.app.find(v) == null) return options.failCode(it, "TK LOOKUP WINDOW", v, "bad window path name \"{s}\"", .{v});
+        } else if (std.mem.eql(u8, name, "-visual")) {
+            try checkVisual(w, v);
+        } else if (std.mem.eql(u8, name, "-use")) {
+            _ = parseTclInt(std.mem.trim(u8, v, " \t\n")) orelse return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{v});
+            return it.failCode("TK EMBED NO_TARGET", "couldn't create child of window \"{s}\"", .{v});
+        }
+    }
+}
+
+fn checkVisual(w: *widget.Widget, v: []const u8) ztcl.Error!void {
+    const it = w.app.it;
+    if (v[0] == '.') {
+        if (w.app.find(v) == null) return options.failCode(it, "TK LOOKUP WINDOW", v, "bad window path name \"{s}\"", .{v});
+        return;
+    }
+    // A number is the id of a visual.
+    if (parseTclInt(v) != null) return;
+    const end = std.mem.indexOfAny(u8, v, " \t\n") orelse v.len;
+    const word = v[0..end];
+    var found: ?bool = null;
+    for (visual_classes) |c| {
+        if (word.len >= c[1] and std.mem.startsWith(u8, c[0], word)) {
+            found = c[2];
+            break;
+        }
+    }
+    const ok = found orelse return options.failCode(it, "TK LOOKUP VISUAL", word, "unknown or ambiguous visual name \"{s}\": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgrey, truecolor, or default", .{word});
+    const rest = std.mem.trim(u8, v[end..], " \t\n");
+    if (rest.len > 0 and parseTclInt(rest) == null) return it.failCode("TCL VALUE INTEGER", "expected integer but got \"{s}\"", .{rest});
+    if (!ok) return it.failCode("TK VISUAL INAPPROPRIATE", "couldn't find an appropriate visual", .{});
+}
+
+/// An integer as Tcl reads it: a sign, then decimal, 0x, 0o, or 0b.
+fn parseTclInt(s: []const u8) ?i64 {
+    return std.fmt.parseInt(i64, s, 0) catch null;
 }
