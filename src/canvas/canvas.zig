@@ -2995,10 +2995,14 @@ pub fn register(app: *App) !void {
     try it.register("tk::canvas", widget.classCommand(&class));
     try app.classes.put(app.gpa, "canvas", &class);
     try it.register("image", image_mod.cmdImage);
+    // Tk has no wheel binding for a canvas. ztk scrolls a canvas with a
+    // `-scrollregion` by the wheel and the touchpad. A canvas with no
+    // region has no range, so a wheel or a flick leaves it as it is
+    // (ztk#950).
     _ = try it.eval(
-        \\bind Canvas <MouseWheel> {%W yview scroll [expr {-%D / 60.0}] units}
-        \\bind Canvas <Shift-MouseWheel> {%W xview scroll [expr {-%D / 60.0}] units}
-        \\bind Canvas <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
+        \\bind Canvas <MouseWheel> {if {[%W cget -scrollregion] ne ""} {%W yview scroll [expr {-%D / 60.0}] units}}
+        \\bind Canvas <Shift-MouseWheel> {if {[%W cget -scrollregion] ne ""} {%W xview scroll [expr {-%D / 60.0}] units}}
+        \\bind Canvas <TouchpadScroll> {if {[%W cget -scrollregion] ne ""} {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}}
     );
 }
 

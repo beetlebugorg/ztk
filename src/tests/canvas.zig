@@ -246,6 +246,25 @@ test "canvas: the scroll protocol with a scroll region and increments" {
     });
 }
 
+test "canvas: a wheel and a touchpad leave a canvas with no scroll region" {
+    // ztk#950: with no -scrollregion a canvas has no range, so a flick
+    // moved the picture away with no limit.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 100 -highlightthickness 0 -bd 0; pack .c; update");
+    try expectAll(&h, &.{
+        .{ "event generate .c <MouseWheel> -delta -120 -x 50 -y 50; .c canvasy 0", "0.0" },
+        .{ "event generate .c <Shift-MouseWheel> -delta -120 -x 50 -y 50; .c canvasx 0", "0.0" },
+        .{ "event generate .c <TouchpadScroll> -delta [expr {(-30 << 16) | (-40 & 0xffff)}] -x 50 -y 50; list [.c canvasx 0] [.c canvasy 0]", "0.0 0.0" },
+        .{ "ztk::inject . pan 50 50 -30 -40; update; list [.c canvasx 0] [.c canvasy 0]", "0.0 0.0" },
+        // A script still scrolls it.
+        .{ ".c yview scroll 1 units; .c canvasy 0", "10.0" },
+        // With a region, the wheel scrolls.
+        .{ ".c yview moveto 0; .c configure -scrollregion {0 0 1000 500}; update; event generate .c <MouseWheel> -delta -120 -x 50 -y 50; .c canvasy 0", "20.0" },
+    });
+}
+
 test "canvas: item bindings, Enter and Leave, and the current item" {
     var h: Harness = undefined;
     try h.init();
