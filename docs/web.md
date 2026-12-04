@@ -42,6 +42,8 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 |---|---|
 | `script` | Tcl text with Tk commands. |
 | `files` | Files by name for `ztk::style load`. |
+| `allow` | `["file"]`: the script gets `open`, `file`, and `glob` on the files in memory of the page ([Files](#files)). With no `allow`, it has none of them. |
+| `storage` | The key of the saved files of `tk appdata` in IndexedDB. The default is the path of the page. `false`: no save. |
 | `theme` | `"auto"` (the color scheme of the page), `"light"`, or `"dark"`. |
 | `size` | `"auto"`: the size of the element at the start, and then the size that the toplevel computes. `"fill"`: the window follows the size of the element through a `ResizeObserver`. `[width, height]`: a fixed logical size. |
 | `renderer` | `"auto"`, `"webgl2"`, `"cpu"`, or `"webgpu"`. `"auto"` selects WebGPU when the browser gives an adapter, else WebGL 2, else the CPU renderer. With `"auto"`, a blank first WebGPU frame, a GPU error, or a lost device with no new device makes the app render with WebGL 2 on a new canvas in the place of the old one. Read `app.canvas` again after the first frame. A forced renderer that the browser does not have rejects. |
@@ -53,7 +55,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 
 The output of `puts` goes to the Output panel under the preview in the playground, to the `log` function of `mount` or `start` in a page of your own, and to `console.log` of the browser when the page gives no `log` option.
 
-The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `picture(path)` gives the PNG of [`ztk::snapshot`](commands/snapshot.md) of a widget as a `Uint8Array`, and `widgets(path)` gives the rows of [`ztk::tree`](commands/tree.md) as objects with `path`, `class`, `x`, `y`, `width`, `height`, and `mapped`. Both come from ztk, so they are the same with each renderer and on the desktop. `snapshot()` gives the pixels of the canvas as a data URL. `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `saved`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `picture(path)` gives the PNG of [`ztk::snapshot`](commands/snapshot.md) of a widget as a `Uint8Array`, and `widgets(path)` gives the rows of [`ztk::tree`](commands/tree.md) as objects with `path`, `class`, `x`, `y`, `width`, `height`, and `mapped`. Both come from ztk, so they are the same with each renderer and on the desktop. `snapshot()` gives the pixels of the canvas as a data URL. `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
 
 ## A layer over a page
 
@@ -93,9 +95,23 @@ The page shows only the window of ".", so each dialog of ztk is a frame of the c
 | `tk_messageBox` | A dialog in the window. It gives the name of the button. |
 | `tk_dialog` | A dialog in the window. It gives the number of the button. |
 | `tk_chooseColor` | A dialog in the window with the swatches, the sliders, and the hex field. |
-| `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | The error `the file dialogs need the file capability`. The build has no file access, and ztk does not use the file picker of the browser. |
+| `tk_getOpenFile` | The file picker of the browser, with the patterns of `-filetypes`. It gives the path of a copy in `/picked`. Only in `evalAsync` and `frameAsync`; with no capability `file`, the error `the file dialogs need the file capability`. |
+| `tk_getSaveFile` | A path in `/downloads`. The close of the file downloads it. |
+| `tk_chooseDirectory` | An empty result: a page cannot give a folder of the reader to the module. |
 
 `start(canvas, options)` is the API under `mount`. The playground and the landing page use it.
+
+## Files
+
+A browser gives a module no file system, so the script has a root folder in memory. With the option `allow: ["file"]`, or `--allow file,channels` of `ztk bundle`, `open`, `file`, `glob`, and `cd` work in it as in a root folder of a desktop: the script sees `/`, and `..` stays below it. The bytes count in the memory limit of the interpreter.
+
+| Folder | What it has |
+|---|---|
+| `/appdata` | `tk appdata`. The page saves each change in IndexedDB, under the key of the option `storage`, and puts the saved files back at the next start, before the script runs. |
+| `/picked` | The files that the reader picks in `tk_getOpenFile`. |
+| `/downloads` | The paths of `tk_getSaveFile`. When the script closes a file that it wrote there, the browser downloads it. |
+
+The time of a file is the time of its last change, from the clock of the page. `app.saved` is a promise of the end of the saves of the changes so far. `tests/web-files.sh` checks the capability, the save and the load of `/appdata`, the picker, and a download in a headless Chromium.
 
 ## Drag and drop
 
@@ -124,7 +140,7 @@ zig build wasm
 ztk bundle --target wasm --runner zig-out/web/ztk.wasm -o app.wasm main.tcl lib/data.tcl app.css
 ```
 
-The first file is the main script. With no `--runner`, ztk uses `../web/ztk.wasm` next to the `ztk` program, where `zig build wasm` writes it. The release archives have no `ztk.wasm`: give the `ztk.wasm` of the npm package of the same version with `--runner`. [Put an app on the web](web-port.md) has each step, with an example app. ztk also writes the folder `fonts/` next to the output file: serve it with the module. The files of the app are at `//zipfs:/app/`, read-only, so `source lib/data.tcl`, `[file dirname [info script]]`, and `ztk::style load app.css` find them. The web build has no file system: `file` has the path forms (`dirname`, `tail`, `join`, `split`, `extension`, `rootname`) and `exists` and `isfile` for the files of the app, and `source` reads only the files of the app.
+The first file is the main script. With no `--runner`, ztk uses `../web/ztk.wasm` next to the `ztk` program, where `zig build wasm` writes it. The release archives have no `ztk.wasm`: give the `ztk.wasm` of the npm package of the same version with `--runner`. [Put an app on the web](web-port.md) has each step, with an example app. ztk also writes the folder `fonts/` next to the output file: serve it with the module. The files of the app are at `//zipfs:/app/`, read-only, so `source lib/data.tcl`, `[file dirname [info script]]`, and `ztk::style load app.css` find them. With no capability `file`, `file` has the path forms (`dirname`, `tail`, `join`, `split`, `extension`, `rootname`) and `exists` and `isfile` for the files of the app, and `source` reads only the files of the app. With `--allow file,channels`, the app has the [files](#files) of the page too.
 
 The page decodes the JPEG, WebP, AVIF, and HEIF files of the app before the script starts, up to 64 MiB of pixels in all, so `image create photo -file` reads them at once in each browser, also with no JSPI. A page that calls `start` and then `bundle()` itself calls `await app.prepareImages()` before it runs the script.
 

@@ -18,7 +18,7 @@ const check = (ok, what) => { console.log(`${ok ? "ok" : "FAIL"}: ${what}`); if 
 
 // A module, with the badge of the page on or off.
 async function start(badge, touch = false) {
-  const env = { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: () => {}, ztk_font_wait: () => {} };
+  const env = { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: () => {}, ztk_font_wait: () => {}, ztk_pick: () => 0 };
   for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function" && !(i.name in env)) env[i.name] = () => 0;
   const ex = (await WebAssembly.instantiate(mod, { env })).exports;
   const put = (b) => { const p = ex.ztk_alloc(b.length || 1); new Uint8Array(ex.memory.buffer, p, b.length).set(b); return [p, b.length]; };

@@ -260,6 +260,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // The cursors that a reader of a web page expects (ztk#825).
     app.setWebCursors(true) catch {};
     app.wait_step = waitStep;
+    mountFiles() catch return false;
     _ = it.eval("set ::ztk::priv::dialogs_in_window 1") catch return false;
     // The library has no clock in a browser; `time` measures with the
     // clock of the page, so a page can time its own code.
@@ -963,4 +964,176 @@ fn cmdTime(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl
     if (@mod(us, count) == 0) return .{ .str = try std.fmt.allocPrint(a, "{d} microseconds per iteration", .{@divExact(us, count)}) };
     const per = @as(f64, @floatFromInt(us)) / @as(f64, @floatFromInt(count));
     return .{ .str = try std.fmt.allocPrint(a, "{d} microseconds per iteration", .{per}) };
+}
+
+// ---- Files in memory (ztk#902) ----
+//
+// A browser gives a module no file system, so the interpreter gets a
+// root folder in memory (`ztcl.memfs`). `open`, `file`, and `glob` need
+// the capability `file`, from the manifest of an app or from the page.
+// `tk appdata` is the folder /appdata, that the page saves (IndexedDB)
+// and loads at the start. `tk_getOpenFile` copies the files that the
+// reader picks into /picked, and `tk_getSaveFile` gives a path in
+// /downloads, that the page downloads when the script closes the file.
+
+const memfs = ztcl.memfs;
+const plat = @import("platform/platform.zig");
+
+var mem_fs: ?*memfs.Fs = null;
+/// The paths of the changes that the page has not read, one for each line.
+var fs_changes: std.ArrayListUnmanaged(u8) = .empty;
+/// The paths of the files of the last pick, one for each line.
+var fs_picked: std.ArrayListUnmanaged(u8) = .empty;
+/// The time of the page (Date.now) at the time 0 of performance.now, in
+/// ms. 0: each file has the time 0.
+var fs_epoch_ms: f64 = 0;
+
+/// The browser picker of files (a `WebAssembly.Suspending` function):
+/// the page gives each file with `ztk_fs_pick` and gives the count, or 0
+/// when the reader cancels. `accept` is the value of the attribute
+/// `accept` of an input of files.
+extern "env" fn ztk_pick(multiple: bool, accept_ptr: [*]const u8, accept_len: usize) i32;
+
+fn fsChanged(_: ?*anyopaque, path: []const u8) void {
+    fs_changes.appendSlice(gpa, path) catch return;
+    fs_changes.append(gpa, '\n') catch {};
+}
+
+fn fsNow(_: ?*anyopaque) i64 {
+    if (fs_epoch_ms == 0) return 0;
+    return @intFromFloat((fs_epoch_ms + @as(f64, @floatFromInt(head.now_us)) / 1000) / 1000);
+}
+
+fn mountFiles() !void {
+    const fs = try memfs.mount(&it, .{ .now = fsNow, .changed = fsChanged });
+    try memfs.loadDir(fs, "appdata");
+    mem_fs = fs;
+    app.platform.app_data = "/appdata";
+    head.dialog_host = webFileDialog;
+}
+
+/// Turns on `open`, `file`, and `glob` on the files in memory, for a page
+/// that asks for them. Gives 0, or 1 when the memory ends.
+export fn ztk_fs_allow() i32 {
+    const cap = ztcl.interp.Capability;
+    it.allow(@backingInt(cap.channels) | @backingInt(cap.file)) catch return 1;
+    return 0;
+}
+
+/// 1 when the scripts have the file commands.
+export fn ztk_fs_on() i32 {
+    return @intFromBool(it.capabilities & @backingInt(ztcl.interp.Capability.file) != 0);
+}
+
+/// The time of a change: Date.now() - performance.now() of the page.
+export fn ztk_fs_epoch(ms: f64) void {
+    fs_epoch_ms = ms;
+}
+
+/// Puts a file of the page into memory, with the folders above it:
+/// a saved file of /appdata at the start. A negative `len` puts a folder.
+/// Gives 0, or 1 for a bad path or when the memory ends.
+export fn ztk_fs_load(path_ptr: [*]const u8, path_len: usize, ptr: [*]const u8, len: i32, mtime: f64) i32 {
+    const fs = mem_fs orelse return 1;
+    const path = path_ptr[0..path_len];
+    if (len < 0) {
+        memfs.loadDir(fs, path) catch return 1;
+    } else {
+        memfs.load(fs, path, ptr[0..@intCast(len)], @intFromFloat(mtime)) catch return 1;
+    }
+    return 0;
+}
+
+/// A file that the reader picked, for `ztk_pick`: it goes to /picked.
+/// Gives 0, or 1 for a bad name or when the memory ends.
+export fn ztk_fs_pick(name_ptr: [*]const u8, name_len: usize, ptr: [*]const u8, len: usize, mtime: f64) i32 {
+    const fs = mem_fs orelse return 1;
+    const name = std.fs.path.basenamePosix(name_ptr[0..name_len]);
+    var buf: [512]u8 = undefined;
+    const path = std.fmt.bufPrint(&buf, "picked/{s}", .{name}) catch return 1;
+    memfs.load(fs, path, ptr[0..len], @intFromFloat(mtime)) catch return 1;
+    fs_picked.append(gpa, '/') catch return 1;
+    fs_picked.appendSlice(gpa, path) catch return 1;
+    fs_picked.append(gpa, '\n') catch return 1;
+    return 0;
+}
+
+/// Moves the paths of the changes since the last call to `ztk_result`,
+/// one for each line, with no leading `/`. Gives their count.
+export fn ztk_fs_changes() u32 {
+    result_buf.clearRetainingCapacity();
+    result_buf.appendSlice(gpa, fs_changes.items) catch return 0;
+    fs_changes.clearRetainingCapacity();
+    return @intCast(std.mem.count(u8, result_buf.items, "\n"));
+}
+
+/// The state of a path: -1 when it is gone, 0 for a file (its bytes in
+/// `ztk_result`), and 1 for a folder.
+export fn ztk_fs_get(ptr: [*]const u8, len: usize) i32 {
+    const fs = mem_fs orelse return -1;
+    const e = memfs.get(fs, ptr[0..len]) orelse return -1;
+    if (e.dir) return 1;
+    result_buf.clearRetainingCapacity();
+    result_buf.appendSlice(gpa, e.data) catch return -1;
+    return 0;
+}
+
+/// The time of the last change of a file, in seconds, for the save.
+export fn ztk_fs_mtime(ptr: [*]const u8, len: usize) f64 {
+    const fs = mem_fs orelse return 0;
+    const e = memfs.get(fs, ptr[0..len]) orelse return 0;
+    return @floatFromInt(e.mtime);
+}
+
+/// `Headless.dialog_host`: the file dialogs of a page.
+fn webFileDialog(a: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileDialogResult {
+    const fs = mem_fs orelse return null;
+    switch (opts.kind) {
+        // A page cannot give a folder of the reader to the module.
+        .folder => return null,
+        .save => {
+            var buf: [512]u8 = undefined;
+            const base = std.fs.path.basenamePosix(opts.initial_file);
+            const name = if (base.len == 0) "untitled" else base;
+            const ext = if (opts.default_ext.len > 0 and std.mem.indexOfScalar(u8, name, '.') == null) opts.default_ext else "";
+            const path = (if (ext.len > 0)
+                std.fmt.bufPrint(&buf, "/downloads/{s}.{s}", .{ name, ext })
+            else
+                std.fmt.bufPrint(&buf, "/downloads/{s}", .{name})) catch return null;
+            memfs.loadDir(fs, "downloads") catch return null;
+            return result(a, &.{path});
+        },
+        .open => {
+            // The picker waits for the reader, so it needs a call that can suspend.
+            if (!can_suspend) return null;
+            var accept: std.ArrayListUnmanaged(u8) = .empty;
+            defer accept.deinit(gpa);
+            each: for (opts.filters) |f| for (f.patterns) |pat| {
+                // `*` and `*.*` give any file, as an input with no accept does.
+                if (std.mem.eql(u8, pat, "*") or std.mem.eql(u8, pat, "*.*")) {
+                    accept.clearRetainingCapacity();
+                    break :each;
+                }
+                if (!std.mem.startsWith(u8, pat, "*.")) continue;
+                if (accept.items.len > 0) accept.append(gpa, ',') catch return null;
+                accept.appendSlice(gpa, pat[1..]) catch return null;
+            };
+            fs_picked.clearRetainingCapacity();
+            can_suspend = false;
+            const n = ztk_pick(opts.multiple, accept.items.ptr, accept.items.len);
+            can_suspend = true;
+            if (n <= 0 or fs_picked.items.len == 0) return null;
+            var list: std.ArrayListUnmanaged([]const u8) = .empty;
+            defer list.deinit(gpa);
+            var lines = std.mem.tokenizeScalar(u8, fs_picked.items, '\n');
+            while (lines.next()) |l| list.append(gpa, l) catch return null;
+            return result(a, list.items);
+        },
+    }
+}
+
+fn result(a: std.mem.Allocator, paths: []const []const u8) ?plat.FileDialogResult {
+    const out = a.alloc([]u8, paths.len) catch return null;
+    for (paths, out) |p, *o| o.* = a.dupe(u8, p) catch return null;
+    return .{ .paths = out };
 }

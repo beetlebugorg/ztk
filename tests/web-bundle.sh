@@ -31,6 +31,11 @@ printf 'set ::hangar 7\nset ::rows {{bay 1 ready} {bay 2 fueling} {bay 3 empty}}
 printf 'Label.big { font-size: 20px; font-weight: bold; }\n' >"$work/app/app.css"
 (cd "$work/app" && "$ztk" bundle --target wasm --runner "$wasm" -o "$work/app.wasm" main.tcl lib/data.tcl app.css)
 node "$root/tests/web-bundle.mjs" --app "$work/app.wasm" "rows 3 script //zipfs:/app/main.tcl"
+# An app with the capability file writes the folder of tk appdata, in memory.
+mkdir -p "$work/files"
+printf 'set f [open [tk appdata]/x.txt w]; puts $f hi; close $f\nputs "appdata [tk appdata] files [glob -tails -directory [tk appdata] *]"\n' >"$work/files/main.tcl"
+(cd "$work/files" && "$ztk" bundle --target wasm --allow file,channels --runner "$wasm" -o "$work/files.wasm" main.tcl)
+node "$root/tests/web-bundle.mjs" --app "$work/files.wasm" "appdata /appdata files x.txt"
 # A module that has an app already is no base.
 if "$ztk" bundle --target wasm --runner "$work/one.wasm" -o "$work/two.wasm" "$work/one.tcl" 2>"$work/err"; then
     echo "FAIL: a bundle as the base"; exit 1
