@@ -560,6 +560,8 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         try configurePhoto(app, it, p, argv[2..]);
         return Value.empty;
     }
+    if (std.mem.eql(u8, sub, "data")) return @import("photo_export.zig").data(it, p, name, argv[2..]);
+    if (std.mem.eql(u8, sub, "write")) return @import("photo_export.zig").write(it, p, name, argv[2..]);
     if (std.mem.eql(u8, sub, "get")) {
         if (argv.len != 4) return it.fail("wrong # args: should be \"{s} get x y\"", .{name});
         const x = try it.int(argv[2]);
