@@ -59,10 +59,10 @@ KDE Plasma, sway, Hyprland, and most other Wayland compositors draw the frame of
 - Drag the bar to move the window. Double-click the bar to maximize the window, and again to give it its size back.
 - The buttons on the right minimize, maximize, and close the window. When the window is maximized, the middle button gives the window its size back.
 - The close button runs the script of `wm protocol . WM_DELETE_WINDOW`, as the close of the desktop does. With no script, it closes the app.
-- Click the bar with mouse button 3 to open the window menu of the compositor.
+- Click the bar with mouse button 3 to open the window menu of the compositor. weston has no window menu, so the click does nothing there.
 - Drag an edge or a corner of the window to change its size. Over an edge, the pointer shows the arrows of a resize.
 
-The bar follows the scheme of the app, which `ztk::style scheme` gives, so `ztk --dark` gives a dark bar. The size of `wm geometry` does not include the bar, as it does not include the frame of a compositor. `wm resizable . 0 0` removes the maximize button and the resize edges. A full screen window and a window with `wm overrideredirect . 1` have no bar.
+The bar follows the scheme of the app, which `ztk::style scheme` gives, so `ztk --dark` gives a dark bar. The size of `wm geometry` does not include the bar, as it does not include the frame of a compositor. `wm resizable . 0 0` removes the maximize button and the resize edges. A compositor that does not offer maximize or minimize for a window (`xdg_toplevel.wm_capabilities`) gets no button for it. A window that the compositor hides or puts on another workspace draws nothing until it is shown again. The first size of a window fits the work area that the compositor gives (`configure_bounds`). A full screen window and a window with `wm overrideredirect . 1` have no bar.
 
 Set `ZTK_WAYLAND_CSD=1` to get the title bar of ztk on a compositor that draws frames.
 

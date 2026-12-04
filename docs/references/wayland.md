@@ -8,7 +8,7 @@ The Wayland backend (`src/platform/wayland.zig`) has its own client of the proto
 |---|---|---|
 | The section "Wire Format" of the Wayland protocol documentation (wayland.freedesktop.org) | MIT | The message header, the argument types, the padding, and file descriptors in `SCM_RIGHTS` (`src/platform/wl/wire.zig`) |
 | `wayland.xml` (package `wayland`) | MIT | The requests, events, and enums of `wl_display`, `wl_registry`, `wl_compositor`, `wl_surface`, `wl_shm`, `wl_seat`, `wl_pointer`, `wl_keyboard`, and the data device |
-| `stable/xdg-shell/xdg-shell.xml` | MIT | The toplevel, the popup, and the positioner |
+| `stable/xdg-shell/xdg-shell.xml` | MIT | The toplevel, the popup, and the positioner, up to version 6: `configure_bounds`, `wm_capabilities`, and the `suspended` state |
 | `unstable/xdg-decoration/xdg-decoration-unstable-v1.xml` | MIT | Server-side decorations |
 | `stable/viewporter/viewporter.xml`, `staging/fractional-scale/fractional-scale-v1.xml` | MIT | The fractional scale |
 | `staging/cursor-shape/cursor-shape-v1.xml` | MIT | The pointer shapes |

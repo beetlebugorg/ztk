@@ -218,11 +218,15 @@ pub const Options = struct {
 /// The decorations of one toplevel: the decoration object (0: the core
 /// draws the title bar), the mode of its last configure, the states of
 /// the last configure of the toplevel, and the size of the last
-/// `xdg_surface.set_window_geometry`.
+/// `xdg_surface.set_window_geometry`. `caps` holds the actions of the
+/// last `wm_capabilities`, and `bounds` the size of the last
+/// `configure_bounds` (0: none).
 const Csd = struct {
     deco: u32 = 0,
     mode: u32 = 0,
     states: plat.Decorations = .{},
+    caps: plat.Caps = .{},
+    bounds: [2]i32 = .{ 0, 0 },
     geom_set: geom.Size = .{},
 
     fn client(c: *const Csd) bool {
@@ -770,6 +774,7 @@ pub const Wayland = struct {
                     w.fullscreen_now = st.fullscreen;
                     var size: geom.Size = .{ .w = width, .h = height };
                     if ((width <= 0 or height <= 0) and was_big and !big and w.normal_size.w > 0) size = w.normal_size;
+                    if (width <= 0 and height <= 0 and !w.configured) size = clampFirst(win.size, w.csd.bounds);
                     if (size.w > 0 and size.h > 0 and (win.size.w != size.w or win.size.h != size.h)) {
                         win.size = size;
                         w.push(.{ .resize = .{ .window = win, .size = win.size } });
@@ -780,6 +785,8 @@ pub const Wayland = struct {
                     }
                 },
                 1 => if (w.window) |win| w.push(.{ .close = .{ .window = win } }),
+                2 => w.csd.bounds = .{ a.int(), a.int() },
+                3 => w.setCaps(&w.csd, w.window, a.array()),
                 else => {},
             },
             I.subtop => if (w.popById(e.id, .popup)) |p| switch (e.op) {
@@ -788,14 +795,18 @@ pub const Wayland = struct {
                     const height = a.int();
                     const was = p.csd.states;
                     p.csd.states = decor.states(a.array());
-                    if (width > 0 and height > 0 and (p.win.size.w != width or p.win.size.h != height)) {
-                        p.win.size = .{ .w = width, .h = height };
+                    var size: geom.Size = .{ .w = width, .h = height };
+                    if (width <= 0 and height <= 0 and !p.configured) size = clampFirst(p.win.size, p.csd.bounds);
+                    if (size.w > 0 and size.h > 0 and (p.win.size.w != size.w or p.win.size.h != size.h)) {
+                        p.win.size = size;
                         w.push(.{ .resize = .{ .window = p.win, .size = p.win.size } });
                     } else if (!std.meta.eql(was, p.csd.states)) {
                         w.push(.{ .resize = .{ .window = p.win, .size = p.win.size } });
                     }
                 },
                 1 => w.push(.{ .close = .{ .window = p.win } }),
+                2 => p.csd.bounds = .{ a.int(), a.int() },
+                3 => w.setCaps(&p.csd, p.win, a.array()),
                 else => {},
             },
             I.popup => if (w.popById(e.id, .popup)) |p| switch (e.op) {
@@ -889,7 +900,7 @@ pub const Wayland = struct {
             w.compositor_version = @min(version, 6);
             w.compositor = try w.bind(name, i, I.compositor, w.compositor_version, 0);
         } else if (std.mem.eql(u8, i, "xdg_wm_base")) {
-            w.wm_base = try w.bind(name, i, I.wm_base, @min(version, 2), 0);
+            w.wm_base = try w.bind(name, i, I.wm_base, @min(version, 6), 0);
         } else if (std.mem.eql(u8, i, "wl_seat") and w.seat == 0) {
             w.seat = try w.bind(name, i, I.seat, @min(version, 5), 0);
             w.makeDevices();
@@ -1129,7 +1140,24 @@ pub const Wayland = struct {
         const x = self(ptr).csdOf(win) orelse return .{};
         var d = x.c.states;
         d.client = x.c.client();
+        d.caps = x.c.caps;
         return d;
+    }
+
+    /// The actions of `wm_capabilities`. A change draws the title bar again.
+    fn setCaps(w: *Wayland, c: *Csd, win: ?*Window, array: []const u8) void {
+        const was = c.caps;
+        c.caps = decor.caps(array);
+        if (w.opts.debug) std.debug.print("wayland: wm_capabilities window_menu {} maximize {} fullscreen {} minimize {}\n", .{ c.caps.window_menu, c.caps.maximize, c.caps.fullscreen, c.caps.minimize });
+        if (std.meta.eql(was, c.caps)) return;
+        if (win) |x| w.push(.{ .resize = .{ .window = x, .size = x.size } });
+    }
+
+    /// The size of the first configure when the compositor leaves it to
+    /// the client: the requested size, inside the bounds.
+    fn clampFirst(size: geom.Size, bounds: [2]i32) geom.Size {
+        const r = decor.clampToBounds(.{ size.w, size.h }, bounds);
+        return .{ .w = r[0], .h = r[1] };
     }
 
     /// A request of the drawn title bar. A move, a resize, and the window
@@ -1177,15 +1205,17 @@ pub const Wayland = struct {
 
     fn vRequestFrame(ptr: *anyopaque, win: *Window) void {
         const w = self(ptr);
+        // A suspended toplevel is not on the screen: it gets no frame
+        // until a configure without the state draws it again.
         if (popOf(win)) |p| {
-            if (p.frame_cb != 0 or !p.configured) return;
+            if (p.frame_cb != 0 or !p.configured or p.csd.states.suspended) return;
             p.frame_cb = w.new(I.frame_cb, .main, 0) catch return;
             w.req(p.surface, 3, .{p.frame_cb});
             w.req(p.surface, 6, .{});
             w.flush();
             return;
         }
-        if (w.frame_cb != 0 or !w.configured or w.surface == 0) return;
+        if (w.frame_cb != 0 or !w.configured or w.surface == 0 or w.csd.states.suspended) return;
         w.frame_cb = w.new(I.frame_cb, .main, 0) catch return;
         w.req(w.surface, 3, .{w.frame_cb});
         w.req(w.surface, 6, .{});

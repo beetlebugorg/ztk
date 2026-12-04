@@ -388,6 +388,23 @@ pub const Decorations = struct {
     active: bool = true,
     /// The window is on an edge of a tiled layout: no resize at the edges.
     tiled: bool = false,
+    /// The edges of the window that touch another window or the edge of
+    /// the work area in a tiled layout.
+    tiled_edges: Edges = .{},
+    /// The compositor does not show the window: it is hidden, minimized,
+    /// or on another workspace. The backend sends no frame.
+    suspended: bool = false,
+    /// The actions of the window that the compositor offers.
+    caps: Caps = .{},
+};
+/// The actions that a compositor offers for a window
+/// (`xdg_toplevel.wm_capabilities`). A compositor that does not tell
+/// offers each one.
+pub const Caps = struct {
+    window_menu: bool = true,
+    maximize: bool = true,
+    fullscreen: bool = true,
+    minimize: bool = true,
 };
 /// The edges of a resize from the frame that the core draws. The bits
 /// are the values of `xdg_toplevel.resize_edge`.

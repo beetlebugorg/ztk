@@ -83,7 +83,7 @@ test "titlebar: a press on each part sends its request" {
     var h: Harness = undefined;
     try start(&h);
     defer h.deinit();
-    const l = titlebar.Layout.of(400, barH(&h), true);
+    const l = titlebar.Layout.of(400, barH(&h), true, true);
     // A press on the title starts a move, and the widgets do not see it.
     _ = try h.eval("set got {}; bind . <ButtonPress> {lappend got %W}");
     h.head.pointerMove(h.win, 200, 15);
@@ -172,7 +172,7 @@ test "titlebar: the close button runs WM_DELETE_WINDOW" {
     try start(&h);
     defer h.deinit();
     _ = try h.eval("set closed 0; wm protocol . WM_DELETE_WINDOW {set closed 1}");
-    const l = titlebar.Layout.of(400, barH(&h), true);
+    const l = titlebar.Layout.of(400, barH(&h), true, true);
     const close = l.buttons[@backingInt(titlebar.Button.close)].?;
     h.head.click(h.win, @floatFromInt(close.x + 12), @floatFromInt(close.y + 12));
     try h.update();

@@ -1,7 +1,11 @@
 //! The parts of xdg-shell and xdg-decoration for the title bar that the
 //! core draws (`titlebar.zig`). `states` reads the state array of
 //! `xdg_toplevel.configure`: an array of 32-bit values in the byte order
-//! of the host. `requestOf` gives the opcode and the argument form of the
+//! of the host. `caps` reads the array of `xdg_toplevel.wm_capabilities`
+//! (version 5) in the same form: a compositor that sends the event offers
+//! only the actions in it. `clampToBounds` keeps a size that the client
+//! chooses inside the size of `xdg_toplevel.configure_bounds` (version 4).
+//! `requestOf` gives the opcode and the argument form of the
 //! `xdg_toplevel` request of each `WindowAction`. The bits of
 //! `plat.Edges` are the values of `xdg_toplevel.resize_edge`, so a
 //! resize sends them with no table.
@@ -34,11 +38,43 @@ pub fn states(array: []const u8) plat.Decorations {
             1 => d.maximized = true,
             2 => d.fullscreen = true,
             4 => d.active = true,
-            5, 6, 7, 8 => d.tiled = true,
+            5 => d.tiled_edges.left = true,
+            6 => d.tiled_edges.right = true,
+            7 => d.tiled_edges.top = true,
+            8 => d.tiled_edges.bottom = true,
+            9 => d.suspended = true,
             else => {},
         }
     }
+    d.tiled = @as(u4, @bitCast(d.tiled_edges)) != 0;
     return d;
+}
+
+/// The actions of `xdg_toplevel.wm_capabilities`: 1 the window menu,
+/// 2 maximize, 3 full screen, 4 minimize.
+pub fn caps(array: []const u8) plat.Caps {
+    var c: plat.Caps = .{ .window_menu = false, .maximize = false, .fullscreen = false, .minimize = false };
+    var i: usize = 0;
+    while (i + 4 <= array.len) : (i += 4) {
+        switch (std.mem.readInt(u32, array[i..][0..4], native)) {
+            1 => c.window_menu = true,
+            2 => c.maximize = true,
+            3 => c.fullscreen = true,
+            4 => c.minimize = true,
+            else => {},
+        }
+    }
+    return c;
+}
+
+/// A size that the client chooses, kept inside the bounds of the
+/// compositor. A bound of 0 is no bound.
+pub fn clampToBounds(size: [2]i32, bounds: [2]i32) [2]i32 {
+    var r = size;
+    for (0..2) |i| if (bounds[i] > 0 and r[i] > bounds[i]) {
+        r[i] = bounds[i];
+    };
+    return r;
 }
 
 /// The argument form of a request: no argument, the seat and the serial,
@@ -91,7 +127,31 @@ test "titlebar decor: the states of a configure" {
     for ([_]u32{ 1, 4, 5, 99 }, 0..) |v, i| std.mem.writeInt(u32, buf[i * 4 ..][0..4], v, native);
     const d = states(&buf);
     try t.expect(d.maximized and d.active and d.tiled and !d.fullscreen);
+    try t.expectEqual(plat.Edges{ .left = true }, d.tiled_edges);
     const none = states(&.{});
     try t.expect(!none.maximized and !none.active);
     try t.expect(states(buf[0..3]).maximized == false);
+    std.mem.writeInt(u32, buf[0..4], 9, native);
+    try t.expect(states(buf[0..4]).suspended);
+    try t.expect(!d.suspended);
+}
+
+test "titlebar decor: the capabilities of a toplevel" {
+    const t = std.testing;
+    var buf: [12]u8 = undefined;
+    for ([_]u32{ 1, 4, 77 }, 0..) |v, i| std.mem.writeInt(u32, buf[i * 4 ..][0..4], v, native);
+    const c = caps(&buf);
+    try t.expect(c.window_menu and c.minimize and !c.maximize and !c.fullscreen);
+    const none = caps(&.{});
+    try t.expect(!none.window_menu and !none.maximize and !none.fullscreen and !none.minimize);
+    // A compositor that does not send the event offers each action.
+    const all: plat.Caps = .{};
+    try t.expect(all.window_menu and all.maximize and all.fullscreen and all.minimize);
+}
+
+test "titlebar decor: the bounds of a configure" {
+    const t = std.testing;
+    try t.expectEqual([2]i32{ 800, 600 }, clampToBounds(.{ 2000, 600 }, .{ 800, 900 }));
+    try t.expectEqual([2]i32{ 300, 200 }, clampToBounds(.{ 300, 200 }, .{ 800, 900 }));
+    try t.expectEqual([2]i32{ 2000, 1000 }, clampToBounds(.{ 2000, 1000 }, .{ 0, 0 }));
 }

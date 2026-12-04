@@ -74,7 +74,8 @@ pub const Layout = struct {
     /// The box of the title text.
     title: geom.Rect,
 
-    pub fn of(width: i32, bar_h: i32, maximize: bool) Layout {
+    /// `maximize` and `minimize` say which of those buttons the bar shows.
+    pub fn of(width: i32, bar_h: i32, maximize: bool, minimize: bool) Layout {
         var l: Layout = .{ .width = width, .height = bar_h, .buttons = .{ null, null, null }, .title = .{} };
         const side = @min(button_side, @max(bar_h - 4, 1));
         const y = @divTrunc(bar_h - side, 2);
@@ -83,6 +84,7 @@ pub const Layout = struct {
         const order = [_]Button{ .close, .maximize, .minimize };
         for (order) |b| {
             if (b == .maximize and !maximize) continue;
+            if (b == .minimize and !minimize) continue;
             l.buttons[@backingInt(b)] = .{ .x = x, .y = y, .w = side, .h = side };
             left = x;
             x -= side + button_gap;
@@ -192,7 +194,7 @@ fn layoutOf(top: *Widget) ?struct { l: Layout, d: plat.Decorations } {
     const app = top.app;
     const d = decorations(app, top) orelse return null;
     const bar = barStyle(top);
-    return .{ .l = Layout.of(top.geom.w, barHeight(top, &bar), resizable(app, top)), .d = d };
+    return .{ .l = Layout.of(top.geom.w, barHeight(top, &bar), resizable(app, top) and d.caps.maximize, d.caps.minimize), .d = d };
 }
 
 fn hasEdges(app: *App, top: *Widget, d: plat.Decorations) bool {
@@ -280,14 +282,14 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
                 },
                 .title => if (b.button == 1) {
                     const double = if (st.last_press_ms) |last| b.time_ms -% last <= double_ms else false;
-                    if (double and resizable(app, top)) {
+                    if (double and resizable(app, top) and lo.d.caps.maximize) {
                         st.last_press_ms = null;
                         app.platform.windowAction(win, if (lo.d.maximized) .unmaximize else .maximize);
                     } else {
                         st.last_press_ms = b.time_ms;
                         app.platform.windowAction(win, .move);
                     }
-                } else if (b.button == 3) {
+                } else if (b.button == 3 and lo.d.caps.window_menu) {
                     app.platform.windowAction(win, .{ .menu = .{ .x = floor(b.x), .y = floor(b.y) } });
                 },
             }
@@ -373,7 +375,7 @@ fn glyph(app: *App, b: *scene.Builder, r: geom.Rect, which: Button, maximized: b
 
 test "titlebar: hit finds the bar, the buttons, and the edges" {
     const t = std.testing;
-    const l = Layout.of(400, 36, true);
+    const l = Layout.of(400, 36, true, true);
     const close = l.buttons[@backingInt(Button.close)].?;
     const max = l.buttons[@backingInt(Button.maximize)].?;
     const min = l.buttons[@backingInt(Button.minimize)].?;
@@ -400,9 +402,14 @@ test "titlebar: hit finds the bar, the buttons, and the edges" {
     try t.expectEqual(Hit.title, hit(l, 300, false, 200, 0));
     try t.expectEqual(Hit.none, hit(l, 300, false, 0, 150));
     // A window that is not resizable has no maximize button.
-    const fixed = Layout.of(400, 36, false);
+    const fixed = Layout.of(400, 36, false, true);
     try t.expect(fixed.buttons[@backingInt(Button.maximize)] == null);
     try t.expect(fixed.buttons[@backingInt(Button.minimize)] != null);
+    // A compositor with no minimize in wm_capabilities: only the close button.
+    const bare = Layout.of(400, 36, false, false);
+    try t.expect(bare.buttons[@backingInt(Button.minimize)] == null);
+    try t.expect(bare.buttons[@backingInt(Button.close)] != null);
+    try t.expect(bare.title.w > fixed.title.w);
 }
 
 test "titlebar: the cursor of each edge" {
