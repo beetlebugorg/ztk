@@ -8,10 +8,15 @@
 //! `scan` reads each script for the words of the rules at the place of
 //! a command: the start of a line, after `;` or `[`, and after `{` when
 //! the brace starts a script (the body of a command, or the value of an
-//! option such as `-command`, but not of `-text`). A word in a comment
-//! is no finding. `$env(` and `::env` are findings at any place. For
-//! `file` and `clock`, the second word decides: the web build has the
-//! path forms of `file`, and `clock` with no time of the page.
+//! option such as `-command`, but not of `-text`). The braces of the
+//! value of `set`, `variable`, `list`, `lappend`, `dict`, `array`, and
+//! `string`, and of an option that is no script, hold text, also in the
+//! braces and brackets inside them. A word in a comment is no finding.
+//! `$env(` and `::env` are findings at any place. For `file` and
+//! `clock`, the second word decides: the web build has the path forms of
+//! `file`, and `clock` with no time of the page. For `open`, the
+//! arguments decide: the web build opens the files of the app to read
+//! (ztk#1047), so a pipe and a mode that writes are findings.
 //!
 //! The check also runs the app (`run` of `bundle.zig`). The run gives
 //! each error with its stack as a record, and `parseRun` makes a finding
@@ -31,6 +36,8 @@ pub const Rule = struct {
     /// with `allowed`, the second words that are no finding.
     subs: []const []const u8 = &.{},
     allowed: bool = false,
+    /// For `open`: the arguments decide (`openFinds`).
+    args: ?*const fn (text: []const u8, after: usize) bool = null,
     /// The cells of the row of `docs/web-port.md`.
     uses: []const u8,
     does: []const u8,
@@ -39,10 +46,17 @@ pub const Rule = struct {
 
 pub const rules = [_]Rule{
     .{
-        .words = &.{ "open", "read", "gets" },
-        .uses = "`open`, `read`, `gets`",
-        .does = "Not there: the web build has no channels.",
-        .fix = "Read the file in the page and give its text to the app with the option `script` of `mount` (step 5). Keep `open` for the desktop behind `[info exists ::VAR]`.",
+        .words = &.{"open"},
+        .args = openFinds,
+        .uses = "`open` of a file to write, `open |COMMAND`",
+        .does = "An error: `open` reads the files of the app, with the mode `r` or `rb`.",
+        .fix = "Keep what the app writes in a variable, which the page can get with `app.eval`. Do the work of a pipe in the page.",
+    },
+    .{
+        .words = &.{ "seek", "tell", "fconfigure", "fcopy", "fblocked", "fileevent", "flush", "chan" },
+        .uses = "`fconfigure`, `seek`, `tell`, `flush`, `chan`, and the other commands of channels",
+        .does = "Not there: a channel has `read`, `gets`, `eof`, and `close`.",
+        .fix = "Read the file with `read`, and work on its text. `puts` goes to the page at once, with no `flush`.",
     },
     .{
         .words = &.{ "glob", "pwd", "cd" },
@@ -142,6 +156,15 @@ fn braceStartsScript(text: []const u8, i: usize) bool {
     return true;
 }
 
+/// The commands whose braces hold a value, such as `set NAME {...}`.
+const data_commands = [_][]const u8{ "set", "variable", "list", "lappend", "dict", "array", "string" };
+
+fn isDataCommand(word: []const u8) bool {
+    const w = if (std.mem.startsWith(u8, word, "::")) word[2..] else word;
+    for (data_commands) |d| if (std.mem.eql(u8, d, w)) return true;
+    return false;
+}
+
 fn ruleOf(word: []const u8) ?usize {
     const w = if (std.mem.startsWith(u8, word, "::")) word[2..] else word;
     for (rules, 0..) |r, k| for (r.words) |x| if (std.mem.eql(u8, x, w)) return k;
@@ -152,6 +175,7 @@ fn ruleOf(word: []const u8) ?usize {
 /// second word decides for `file` and `clock`.
 fn subFinds(text: []const u8, after: usize, k: usize) bool {
     const r = rules[k];
+    if (r.args) |f| return f(text, after);
     if (r.subs.len == 0) return true;
     var j = after;
     while (j < text.len and (text[j] == ' ' or text[j] == '\t')) j += 1;
@@ -160,6 +184,54 @@ fn subFinds(text: []const u8, after: usize, k: usize) bool {
     if (sub.len == 0) return false;
     for (r.subs) |s| if (std.mem.eql(u8, s, sub)) return !r.allowed;
     return r.allowed;
+}
+
+/// The end of the word at `i`: braces, brackets, and quotes nest.
+fn wordEnd(text: []const u8, i: usize) usize {
+    var depth: usize = 0;
+    var quote = false;
+    var j = i;
+    while (j < text.len) : (j += 1) {
+        const c = text[j];
+        if (c == '\\') {
+            j += 1;
+            continue;
+        }
+        if (depth == 0 and !quote and (c == ' ' or c == '\t' or c == '\n' or c == ';' or c == ']')) break;
+        switch (c) {
+            '{', '[' => depth += 1,
+            '}' => depth -|= 1,
+            ']' => depth -|= 1,
+            '"' => if (depth == 0) {
+                quote = !quote;
+            },
+            else => {},
+        }
+    }
+    return j;
+}
+
+/// True for `open` with a pipe, or with a literal mode that writes: the
+/// web build reads the files of the app only. A mode that the scan cannot
+/// read, such as `$mode`, is no finding: the run finds it.
+fn openFinds(text: []const u8, after: usize) bool {
+    var j = after;
+    while (j < text.len and (text[j] == ' ' or text[j] == '\t')) j += 1;
+    if (j < text.len and text[j] == '|') return true;
+    if (j + 1 < text.len and (text[j] == '"' or text[j] == '{') and text[j + 1] == '|') return true;
+    j = wordEnd(text, j);
+    while (j < text.len and (text[j] == ' ' or text[j] == '\t')) j += 1;
+    if (j >= text.len or text[j] == '\n' or text[j] == ';' or text[j] == ']') return false;
+    var mode = text[j..wordEnd(text, j)];
+    if (mode.len >= 2 and ((mode[0] == '{' and mode[mode.len - 1] == '}') or (mode[0] == '"' and mode[mode.len - 1] == '"'))) mode = mode[1 .. mode.len - 1];
+    if (std.mem.indexOfAny(u8, mode, "$[\\") != null) return false;
+    if (std.mem.eql(u8, mode, "r") or std.mem.eql(u8, mode, "rb")) return false;
+    var rdonly = false;
+    var words = std.mem.tokenizeAny(u8, mode, " \t");
+    while (words.next()) |w| {
+        if (std.mem.eql(u8, w, "RDONLY")) rdonly = true else if (!std.mem.eql(u8, w, "BINARY")) return true;
+    }
+    return !rdonly;
 }
 
 fn lineAt(text: []const u8, i: usize) struct { n: u32, text: []const u8 } {
@@ -175,7 +247,7 @@ fn lineAt(text: []const u8, i: usize) struct { n: u32, text: []const u8 } {
 
 /// A level of braces or brackets: the command around it, and whether a
 /// guard is around it.
-const Level = struct { guarded: bool, cmd_start: usize, cmd_word: []const u8 };
+const Level = struct { guarded: bool, data: bool, cmd_start: usize, cmd_word: []const u8 };
 
 /// True when the command `word`, from `cmd_start` to `i`, guards the
 /// script of the brace or bracket at `i`: `catch` and `try`, and `if`
@@ -195,6 +267,8 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
     var levels: std.ArrayList(Level) = .empty;
     defer levels.deinit(a);
     var guarded = false;
+    // In braces that start no script: text, also in nested braces.
+    var data = false;
     var cmd_start: usize = 0;
     var cmd_word: []const u8 = "";
     var i: usize = 0;
@@ -209,9 +283,10 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
             continue;
         }
         if (c == '{' or c == '[') {
-            try levels.append(a, .{ .guarded = guarded, .cmd_start = cmd_start, .cmd_word = cmd_word });
+            try levels.append(a, .{ .guarded = guarded, .data = data, .cmd_start = cmd_start, .cmd_word = cmd_word });
             guarded = guarded or guards(text, cmd_start, i, cmd_word);
-            at_command = c == '[' or braceStartsScript(text, i);
+            if (!data) data = c == '{' and (!braceStartsScript(text, i) or isDataCommand(cmd_word));
+            at_command = !data;
             cmd_word = "";
             cmd_start = i + 1;
             i += 1;
@@ -220,6 +295,7 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
         if (c == '}' or c == ']') {
             if (levels.pop()) |l| {
                 guarded = l.guarded;
+                data = l.data;
                 cmd_start = l.cmd_start;
                 cmd_word = l.cmd_word;
             }
@@ -228,7 +304,7 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
             continue;
         }
         if (c == '\n' or c == ';') {
-            at_command = true;
+            at_command = !data;
             i += 1;
             continue;
         }
@@ -239,6 +315,10 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
         if (at_command and c == '#') {
             // A comment, to the end of the line.
             while (i < text.len and text[i] != '\n') i += 1;
+            continue;
+        }
+        if (data) {
+            i += 1;
             continue;
         }
         if (c == '$' or c == ':') {
@@ -482,11 +562,11 @@ fn expectScan(text: []const u8, want: []const u8) !void {
 }
 
 test "webcheck: the commands at the place of a command" {
-    try expectScan("set f [open x.txt]\nset d [read $f]", "1:open 2:read");
+    try expectScan("set f [open x.txt w]\nfconfigure $f -translation binary", "1:open 2:fconfigure");
     try expectScan("glob *; pwd\ncd /", "1:glob 1:pwd 2:cd");
     try expectScan("proc p {} {\n    exec ls\n}", "2:exec");
     try expectScan("button .b -command {socket localhost 80}", "1:socket");
-    try expectScan("::open x", "1:open");
+    try expectScan("::open x a", "1:open");
     try expectScan("toplevel .t\ntk_getOpenFile", "1:toplevel 2:tk_getOpenFile");
 }
 
@@ -506,21 +586,32 @@ test "webcheck: the second word of file and clock" {
     try expectScan("file $sub x", "");
 }
 
+test "webcheck: open of a file of the app to read is no finding" {
+    try expectScan("set f [open [file join $here app.css]]\nset d [read $f]\ngets $f line\nclose $f", "");
+    try expectScan("open x r\nopen x rb\nopen x {RDONLY BINARY}\nopen x $mode\nopen \"a b\" r", "");
+    try expectScan("open x w\nopen x {WRONLY CREAT}\nopen |ls\nopen \"|ls -l\"\nopen [file join a b] a+", "1:open 2:open 3:open 4:open 5:open");
+}
+
+test "webcheck: the text in braces of data is no finding" {
+    try expectScan("set src {\n    p {\n        \"if {[chan eof $s]} {\"\n        \"set f [open x w]\"\n    }\n}\nflush stdout", "7:flush");
+    try expectScan("set x {$env(HOME)}", "");
+}
+
 test "webcheck: the environment" {
     try expectScan("puts $env(HOME)\nputs $::env(PATH)\narray get ::env", "1:env 2:env 3:env");
     try expectScan("set environment 1; puts $envx", "");
 }
 
 test "webcheck: a guard of the script is no finding" {
-    try expectScan("if {[info exists ::app_css]} {\n    set css $::app_css\n} else {\n    set f [open app.css]\n    set css [read $f]\n}", "");
-    try expectScan("catch {exec ls}\nif {[catch {open x} f]} {}", "");
+    try expectScan("if {[info exists ::app_css]} {\n    set css $::app_css\n} else {\n    set f [open app.css w]\n    puts $f $css\n}", "");
+    try expectScan("catch {exec ls}\nif {[catch {open x w} f]} {}", "");
     try expectScan("if {[info commands exec] ne \"\"} { exec ls }", "");
-    try expectScan("if {$x} {\n    open y\n}\nopen z", "2:open 4:open");
-    try expectScan("if {[info exists a]} {}\nopen z", "2:open");
+    try expectScan("if {$x} {\n    open y w\n}\nopen z w", "2:open 4:open");
+    try expectScan("if {[info exists a]} {}\nopen z w", "2:open");
 }
 
 test "webcheck: one finding for each line and rule" {
-    try expectScan("set a [open x]; set b [open y]", "1:open");
+    try expectScan("set a [open x w]; set b [open y w]", "1:open");
 }
 
 test "webcheck: a finding of the run gets the line of the app" {

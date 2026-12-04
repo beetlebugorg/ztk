@@ -1312,9 +1312,9 @@ fn attachConsole() void {
     }
 }
 
-/// The script of `--web-check-run`: it removes `open`, which the web
-/// build does not have, sources the main script of the app, and writes
-/// each error, also of a binding or a timer, with its
+/// The script of `--web-check-run`: it removes the commands of the files
+/// and the channels that the web build does not have, sources the main
+/// script of the app, and writes each error, also of a binding or a timer, with its
 /// stack after the mark of a record, then ends the run after `ms`.
 fn webCheckDriver(a: std.mem.Allocator, main_script: []const u8, ms: u32) ![]const u8 {
     return std.fmt.allocPrint(a,
@@ -1324,8 +1324,12 @@ fn webCheckDriver(a: std.mem.Allocator, main_script: []const u8, ms: u32) ![]con
         \\    if {{![string match *\n* $info] && [info exists ::errorInfo]}} {{ set info $::errorInfo }}
         \\    ::ztk_webcheck_report $info
         \\}}}}]
-        \\# The page has no channels. Here `open` reads the files of the app.
-        \\rename open {{}}
+        \\# The commands of the files and the channels that the page does
+        \\# not have. `open`, `read`, `gets`, `eof`, and `close` are the
+        \\# ones of webapp.zig.
+        \\foreach c {{cd chan encoding fblocked fconfigure fcopy flush glob pwd seek tell zipfs}} {{
+        \\    catch {{rename $c {{}}}}
+        \\}}
         \\after {d} {{exit 0}}
         \\if {{[catch {{source {{{s}}}}} msg opts]}} {{
         \\    ::ztk_webcheck_report [dict get $opts -errorinfo]

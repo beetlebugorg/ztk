@@ -54,15 +54,9 @@ wm minsize . 760 560
 # The light set is the first :root block, and the dark set is the :root
 # block in the dark media query.
 proc read_tokens {} {
-    # The page of the site gives the text of app.css in ::app_css: an app
-    # of the web build has no channels (#923).
-    if {[info exists ::app_css]} {
-        set css $::app_css
-    } else {
-        set f [open [file join $::here app.css]]
-        set css [read $f]
-        close $f
-    }
+    set f [open [file join $::here app.css]]
+    set css [read $f]
+    close $f
     set i [string first ":root \{" $css]
     set light [string range $css [string first "\{" $css $i]+1 [string first "\}" $css $i]-1]
     set m [string first "prefers-color-scheme: dark" $css]

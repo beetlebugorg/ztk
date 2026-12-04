@@ -5,7 +5,7 @@
 set here [file dirname [info script]]
 source [file join $here lib/util.tcl]
 proc load {} {
-    set f [open [file join $::here data.txt]]
+    set f [open [file join $::here data.txt] w]
     if {[info exists ::data]} {
         return $::data
     } else {

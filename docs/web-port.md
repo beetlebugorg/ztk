@@ -27,7 +27,8 @@ A page gives the app no file system, no channels, and no processes. The web buil
 | `source`, `image create photo -file`, `ztk::style load` | Read the files of the app. Give `ztk::style load` the name of the file relative to the app, such as `app.css`. |
 | `file` | `dirname`, `tail`, `join`, `split`, `extension`, `rootname`, and `exists` and `isfile` for the files of the app. No `normalize`, `readable`, or `mtime`. |
 | `info script` | `//zipfs:/app/main.tcl` for the main script, so `[file dirname [info script]]` is the folder of the app. |
-| `open`, `read` of a file, `glob`, `pwd`, `cd` | Not there. |
+| `open`, `read`, `gets`, `eof`, `close` | Read the files of the app: `open` with the mode `r` or `rb`. No writes and no pipes. |
+| `glob`, `pwd`, `cd`, `fconfigure`, `seek`, `flush` | Not there. |
 | `exec`, `socket`, `env` | Not there. |
 | `clock seconds`, `clock format` | The error `the embedder gave no clock`. `ztk::clock get` gives the time of the frame in milliseconds. |
 | `after`, `vwait`, `tkwait`, dialogs | There. A wait needs a browser with the JavaScript Promise Integration ([Dialogs and waits](web.md#dialogs-and-waits)). |
@@ -39,7 +40,8 @@ A page gives the app no file system, no channels, and no processes. The web buil
 
 | The app uses | In the web build | The fix |
 |---|---|---|
-| `open`, `read`, `gets` | Not there: the web build has no channels. | Read the file in the page and give its text to the app with the option `script` of `mount` (step 5). Keep `open` for the desktop behind `[info exists ::VAR]`. |
+| `open` of a file to write, `open |COMMAND` | An error: `open` reads the files of the app, with the mode `r` or `rb`. | Keep what the app writes in a variable, which the page can get with `app.eval`. Do the work of a pipe in the page. |
+| `fconfigure`, `seek`, `tell`, `flush`, `chan`, and the other commands of channels | Not there: a channel has `read`, `gets`, `eof`, and `close`. | Read the file with `read`, and work on its text. `puts` goes to the page at once, with no `flush`. |
 | `glob`, `pwd`, `cd` | Not there: the web build has no file system. | Name the files of the app in the script, and make their paths from `[file dirname [info script]]`. |
 | `file normalize`, `file readable`, `file mtime`, and the other forms of `file` that read the disk | Not there: `file` has `dirname`, `tail`, `join`, `split`, `extension`, `rootname`, and `exists` and `isfile` for the files of the app. | Use `[file dirname [info script]]` for the folder of the app. |
 | `exec`, `socket` | Not there: a page runs no process and opens no socket. | Do the work in the page, and give the result to the app with `app.eval`. |
@@ -48,9 +50,9 @@ A page gives the app no file system, no channels, and no processes. The web buil
 | `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | The error `the file dialogs need the file capability`. | Take a file from a drop of the desktop (`<<Drop>>`), or from a file input of the page. |
 | `toplevel` | No canvas: the page shows only the window of `.`. | Show the content in a frame of `.`, or in a dialog of ztk. |
 
-An error of the run is a finding too, with its stack. The run has no page, so the variables that a page gives with the option `script` are not set: in the observe mock-up below, the `open` behind `[info exists ::app_css]` is a finding of the run. The check exits with 1 when it finds something.
+An error of the run is a finding too, with its stack. The check exits with 1 when it finds something.
 
-The observe mock-up needed two changes. It found its folder with `file normalize`:
+The observe mock-up needed one change. It found its folder with `file normalize`:
 
 ```tcl
 set here [file dirname [info script]]
@@ -58,19 +60,7 @@ source [file join $here data.tcl]
 source [file join $here charts.tcl]
 ```
 
-It read the colors of `app.css` with `open`. On the web the page reads the file and gives its text to the app in a variable, and the desktop keeps the old path:
-
-```tcl
-if {[info exists ::app_css]} {
-    set css $::app_css
-} else {
-    set f [open [file join $::here app.css]]
-    set css [read $f]
-    close $f
-}
-```
-
-Data that a desktop app reads from a file or from the network comes the same way: the page fetches it and gives it to the app through the option `script` of `mount` (step 5).
+It reads the colors of `app.css` with `open` and `read`, and that works on the web too: the file is in the bundle. Data that a desktop app reads from the network comes from the page: the page fetches it and gives it to the app through the option `script` of `mount` (step 5).
 
 ## 3. Get `ztk.wasm`
 
@@ -96,13 +86,12 @@ The module of the observe mock-up is 4.7 MB, or 1.7 MB with `gzip -9`. A server 
 
 ## 5. Write the page
 
-Copy `ztk.js` and `webgpu.js` from the folder of the runner (`zig-out/web/` or the npm package) next to the module, and the style sheet, which the page reads for `::app_css`. Then the folder `site/` has:
+Copy `ztk.js` and `webgpu.js` from the folder of the runner (`zig-out/web/` or the npm package) next to the module. Then the folder `site/` has:
 
 ```
 site/
   index.html
   observe.wasm
-  app.css
   ztk.js
   webgpu.js
   fonts/
@@ -124,11 +113,9 @@ site/
 <script type="module">
 import { mount } from "./ztk.js";
 
-const css = await (await fetch("app.css")).text();
 await mount(document.getElementById("app"), {
   wasm: "observe.wasm",
   size: "fill",
-  script: `set ::app_css {${css}}`,
   log: (text) => console.log(text),
 });
 </script>
@@ -136,7 +123,7 @@ await mount(document.getElementById("app"), {
 </html>
 ```
 
-`mount` loads the module, runs the text of `script`, and then starts the app. So the variables of `script` are there when `main.tcl` runs. Text in braces must have balanced braces: a style sheet has them. For other text, quote it as a Tcl word first.
+To give the app data from the page, add the option `script`, such as ``script: `set ::user {${name}}` ``. `mount` loads the module, runs the text of `script`, and then starts the app. So the variables of `script` are there when `main.tcl` runs. Text in braces must have balanced braces. For other text, quote it as a Tcl word first.
 
 `size: "fill"` gives the window the size of the element, and the app follows a resize of the page. `log` gets the output of `puts` and the error messages: with no `log`, they go to the console of the browser. The other options of `mount` are in [mount](web.md#mount).
 
