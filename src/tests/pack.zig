@@ -215,3 +215,19 @@ test "pack: a pack in a Configure binding of the toplevel works in the same fram
     _ = try h.eval("wm geometry . 400x800; update");
     try t.expectEqualStrings("1 0 150", try h.eval("list $::tall [winfo x .side] [winfo y .side]"));
 }
+
+test "pack and place: forget, the words of place configure, and the defaults, as in wish 8.6.16" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // A name that is not a widget is skipped, and the result is the message of the last one.
+    try t.expectEqualStrings("bad window path name \".y\"", try h.eval("pack forget .x .y"));
+    // A widget packed again after forget gets the defaults.
+    try t.expectEqualStrings("-in . -anchor center -expand 0 -fill none -ipadx 0 -ipady 0 -padx 0 -pady 0 -side top", try h.eval("frame .a; pack .a -side left -padx 3; pack forget .a; pack .a; pack info .a"));
+    // place configure gives the words of the script, and the doubles in the form of Tcl.
+    _ = try h.eval("frame .p; place .p -x 1c -width 2c -y 3 -relx 2");
+    try t.expectEqualStrings("{-anchor {} {} nw nw} {-bordermode {} {} inside inside} {-height {} {} {} {}} {-in {} {} {} .} {-relheight {} {} {} {}} {-relwidth {} {} {} {}} {-relx {} {} 0 2.0} {-rely {} {} 0 0.0} {-width {} {} {} 2c} {-x {} {} 0 1c} {-y {} {} 0 3}", try h.eval("place configure .p"));
+    try t.expectEqualStrings("-x {} {} 0 {}", try h.eval("place .p -x {}; place configure .p -x"));
+    // After forget, the options of place go back to the defaults.
+    try t.expectEqualStrings("-width {} {} {} {}", try h.eval("place forget .p; place .p -y 1; place configure .p -width"));
+}

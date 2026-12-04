@@ -207,27 +207,75 @@ fn cmdDestroy(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     return Value.empty;
 }
 
+/// The atoms that the X protocol defines, with the numbers 1 to 68.
+const x_atoms = [_][]const u8{
+    "PRIMARY",       "SECONDARY",     "ARC",                "ATOM",                "BITMAP",           "CARDINAL",          "COLORMAP",         "CURSOR",
+    "CUT_BUFFER0",   "CUT_BUFFER1",   "CUT_BUFFER2",        "CUT_BUFFER3",         "CUT_BUFFER4",      "CUT_BUFFER5",       "CUT_BUFFER6",      "CUT_BUFFER7",
+    "DRAWABLE",      "FONT",          "INTEGER",            "PIXMAP",              "POINT",            "RECTANGLE",         "RESOURCE_MANAGER", "RGB_COLOR_MAP",
+    "RGB_BEST_MAP",  "RGB_BLUE_MAP",  "RGB_DEFAULT_MAP",    "RGB_GRAY_MAP",        "RGB_GREEN_MAP",    "RGB_RED_MAP",       "STRING",           "VISUALID",
+    "WINDOW",        "WM_COMMAND",    "WM_HINTS",           "WM_CLIENT_MACHINE",   "WM_ICON_NAME",     "WM_ICON_SIZE",      "WM_NAME",          "WM_NORMAL_HINTS",
+    "WM_SIZE_HINTS", "WM_ZOOM_HINTS", "MIN_SPACE",          "NORM_SPACE",          "MAX_SPACE",        "END_SPACE",         "SUPERSCRIPT_X",    "SUPERSCRIPT_Y",
+    "SUBSCRIPT_X",   "SUBSCRIPT_Y",   "UNDERLINE_POSITION", "UNDERLINE_THICKNESS", "STRIKEOUT_ASCENT", "STRIKEOUT_DESCENT", "ITALIC_ANGLE",     "X_HEIGHT",
+    "QUAD_WIDTH",    "WEIGHT",        "POINT_SIZE",         "RESOLUTION",          "COPYRIGHT",        "NOTICE",            "FONT_NAME",        "FAMILY_NAME",
+    "FULL_NAME",     "CAP_HEIGHT",    "WM_CLASS",           "WM_TRANSIENT_FOR",
+};
+
+/// The number of an atom name: a predefined atom of X, or the next
+/// number after them at the first use of a name, as an X server does.
+fn atomOf(app: *App, name: []const u8) !i64 {
+    for (x_atoms, 1..) |n, i| if (std.mem.eql(u8, n, name)) return @intCast(i);
+    if (app.atoms.getIndex(name)) |i| return @intCast(x_atoms.len + 1 + i);
+    const own = try app.gpa.dupe(u8, name);
+    errdefer app.gpa.free(own);
+    try app.atoms.put(app.gpa, own, {});
+    return @intCast(x_atoms.len + app.atoms.count());
+}
+
+/// The name of an atom number, or null.
+fn atomName(app: *App, id: i64) ?[]const u8 {
+    if (id >= 1 and id <= x_atoms.len) return x_atoms[@intCast(id - 1)];
+    const k = std.math.cast(usize, id - @as(i64, x_atoms.len) - 1) orelse return null;
+    if (k < app.atoms.count()) return app.atoms.keys()[k];
+    return null;
+}
+
 const winfo_options = "cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable";
+
+/// The subcommands of winfo in the order of the list of wish, for a
+/// lookup by a unique prefix.
+const winfo_names = blk: {
+    @setEvalBranchQuota(20000);
+    var out: [std.enums.values(Winfo).len][]const u8 = undefined;
+    var it = std.mem.tokenizeAny(u8, winfo_options, ", ");
+    var n: usize = 0;
+    while (it.next()) |word| {
+        if (std.mem.eql(u8, word, "or")) continue;
+        out[n] = word;
+        n += 1;
+    }
+    break :blk out;
+};
 
 const Winfo = enum { children, exists, parent, class, name, toplevel, manager, x, y, width, height, reqwidth, reqheight, rootx, rooty, ismapped, viewable, geometry, rgb, cells, colormapfull, depth, id, pointerx, pointery, pointerxy, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, atom, atomname, containing, interps, pathname, fpixels, pixels, visualsavailable };
 
-/// The size of the screen that `winfo` gives: the size of a common
-/// monitor, or the root window when it is larger.
-fn screenSize(app: *App) geom.Size {
-    if (app.screen_size) |s| return s;
-    var s: geom.Size = .{ .w = 1920, .h = 1080 };
-    if (app.root) |r| {
-        s.w = @max(s.w, r.geom.w);
-        s.h = @max(s.h, r.geom.h);
-    }
-    return s;
+/// The words after `-displayof window`, for the subcommands of winfo
+/// that take that option. `n` is the count of the other words. As in
+/// Tk, the option may be short, and the window must exist.
+fn afterDisplayof(it: *ztcl.Interp, app: *App, words: []const Value, n: usize) ztcl.Error![]const Value {
+    if (words.len != n + 2) return words;
+    const opt = try it.str(words[0]);
+    if (opt.len < 2 or !std.mem.startsWith(u8, "-displayof", opt)) return words;
+    const p = try it.str(words[1]);
+    if (app.lookup(p) == null) return options.badWindow(it, p);
+    return words[2..];
 }
 
-/// The words after `-displayof window`, for the subcommands of winfo
-/// that take that option.
-fn afterDisplayof(it: *ztcl.Interp, words: []const Value) ztcl.Error![]const Value {
-    if (words.len >= 2 and std.mem.eql(u8, try it.str(words[0]), "-displayof")) return words[2..];
-    return words;
+/// The requested size of a widget as `winfo reqwidth` gives it.
+fn reqSize(app: *App, w: *widget.Widget) geom.Size {
+    if (w.isToplevel()) return @import("wm.zig").requested(app, w);
+    app.ensureStyle(w);
+    @import("layout.zig").measureNow(w);
+    return w.req;
 }
 
 fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -235,84 +283,85 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     app.enter();
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("winfo option ?arg?");
-    const sub = try it.str(argv[1]);
-    const which = std.meta.stringToEnum(Winfo, sub) orelse
-        return it.fail("bad option \"{s}\": must be " ++ winfo_options, .{sub});
+    const which = std.meta.stringToEnum(Winfo, winfo_names[try options.lookup(it, "option", &winfo_names, try it.str(argv[1]), .prefix)]).?;
+    const sub = @tagName(which);
     if (which == .rgb) {
         // `winfo rgb window color`: the color as three 16-bit values.
-        if (argv.len != 4) return it.fail("wrong # args: should be \"winfo rgb window colorName\"", .{});
+        if (argv.len != 4) return it.wrongArgs("winfo rgb window colorName");
         const p = try it.str(argv[2]);
-        if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+        if (app.lookup(p) == null) return options.badWindow(it, p);
         const name = try it.str(argv[3]);
-        const c = geom.Color.parseTk(name) orelse return it.fail("unknown color name \"{s}\"", .{name});
+        const c = geom.Color.parseTk(name) orelse {
+            if (name.len > 0 and name[0] == '#') return options.failCode(it, "TK VALUE COLOR", null, "invalid color name \"{s}\"", .{name});
+            return options.failCode(it, "TK LOOKUP COLOR", name, "unknown color name \"{s}\"", .{name});
+        };
         const vals = [_]Value{ .{ .int = @as(i64, c.r) * 257 }, .{ .int = @as(i64, c.g) * 257 }, .{ .int = @as(i64, c.b) * 257 } };
         return try ztcl.value.newList(it.alloc(), &vals);
     }
     const a0 = it.alloc();
     switch (which) {
         .fpixels, .pixels => {
-            if (argv.len != 4) return it.fail("wrong # args: should be \"winfo {s} window number\"", .{sub});
+            if (argv.len != 4) return if (which == .pixels) it.wrongArgs("winfo pixels window number") else it.wrongArgs("winfo fpixels window number");
             const p = try it.str(argv[2]);
-            if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+            if (app.lookup(p) == null) return options.badWindow(it, p);
             const t = std.mem.trim(u8, try it.str(argv[3]), " ");
-            const px = options.parsePixels(t, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{t});
-            return if (which == .pixels) .{ .int = px } else .{ .double = @floatFromInt(px) };
+            // The codes of wish 8.6.16.
+            if (which == .pixels) return .{ .int = try screenPixels(it, app, t) };
+            const d = options.parseDistance(t, app.scaling) orelse
+                return options.failCode(it, "TK VALUE SCREEN_DISTANCE", null, "bad screen distance \"{s}\"", .{t});
+            return .{ .double = d };
         },
         .containing => {
-            const rest = try afterDisplayof(it, argv[2..]);
+            const rest = try afterDisplayof(it, app, argv[2..], 2);
             if (rest.len != 2) return it.wrongArgs("winfo containing ?-displayof window? rootX rootY");
-            const x = try it.int(rest[0]);
-            const y = try it.int(rest[1]);
-            const root = app.root orelse return Value.empty;
-            if (x < 0 or y < 0 or x >= root.geom.w or y >= root.geom.h) return Value.empty;
-            const w = dispatch.widgetAt(root, @intCast(x), @intCast(y));
+            const x = try screenPixels(it, app, try it.str(rest[0]));
+            const y = try screenPixels(it, app, try it.str(rest[1]));
+            const w = containing(app, x, y) orelse return Value.empty;
             return .{ .str = try a0.dupe(u8, w.path) };
         },
         .interps => {
-            const rest = try afterDisplayof(it, argv[2..]);
+            const rest = try afterDisplayof(it, app, argv[2..], 0);
             if (rest.len != 0) return it.wrongArgs("winfo interps ?-displayof window?");
             return try ztcl.value.newList(a0, &.{.{ .str = try a0.dupe(u8, app.app_name) }});
         },
         .atom => {
-            const rest = try afterDisplayof(it, argv[2..]);
+            const rest = try afterDisplayof(it, app, argv[2..], 1);
             if (rest.len != 1) return it.wrongArgs("winfo atom ?-displayof window? name");
-            // A stable number for each name, as an X server gives.
-            return .{ .int = 1000 + @as(i64, std.hash.Crc32.hash(try it.str(rest[0])) % 100000) };
+            return .{ .int = try atomOf(app, try it.str(rest[0])) };
         },
         .atomname, .pathname => {
-            const rest = try afterDisplayof(it, argv[2..]);
-            if (rest.len != 1) return it.fail("wrong # args: should be \"winfo {s} ?-displayof window? id\"", .{sub});
+            const rest = try afterDisplayof(it, app, argv[2..], 1);
+            if (rest.len != 1) return if (which == .pathname) it.wrongArgs("winfo pathname ?-displayof window? id") else it.wrongArgs("winfo atomname ?-displayof window? id");
             const id = try it.str(rest[0]);
+            const n = try it.int(rest[0]);
             if (which == .pathname) {
-                var wi = app.widgets.valueIterator();
-                while (wi.next()) |w| {
-                    const mine = try std.fmt.allocPrint(a0, "0x{x}", .{@intFromPtr(w.*) & 0xffffff});
-                    if (std.mem.eql(u8, mine, id)) return .{ .str = try a0.dupe(u8, w.*.path) };
-                }
-                return it.fail("window id \"{s}\" doesn't exist in this application", .{id});
+                const w = if (std.math.cast(u32, n)) |k| app.ofId(k) else null;
+                if (w) |x| return .{ .str = try a0.dupe(u8, x.path) };
+                return options.failCode(it, "TK LOOKUP WINDOW", id, "window id \"{s}\" doesn't exist in this application", .{id});
             }
-            return it.fail("no atom exists with id \"{s}\"", .{id});
+            if (atomName(app, n)) |name| return .{ .str = try a0.dupe(u8, name) };
+            return options.failCode(it, "TK LOOKUP ATOM", id, "no atom exists with id \"{s}\"", .{id});
         },
         .visualsavailable => {
             if (argv.len != 3 and argv.len != 4) return it.wrongArgs("winfo visualsavailable window ?includeids?");
             const p = try it.str(argv[2]);
-            if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+            if (app.lookup(p) == null) return options.badWindow(it, p);
             return try ztcl.value.newList(a0, &.{.{ .str = "truecolor 24" }});
         },
         else => {},
     }
-    if (argv.len != 3) return it.fail("wrong # args: should be \"winfo {s} window\"", .{sub});
+    if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"winfo {s} window\"", .{sub});
     const path = try it.str(argv[2]);
     if (which == .exists) return .{ .int = @intFromBool(app.find(path) != null) };
     // `wish` answers for a widget that is being deleted, and `exists` gives 0.
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.lookup(path) orelse return options.badWindow(it, path);
     const a = it.alloc();
     switch (which) {
         .exists, .rgb, .fpixels, .pixels, .containing, .interps, .atom, .atomname, .pathname, .visualsavailable => unreachable,
         .cells, .screencells => return .{ .int = 256 },
         .colormapfull => return .{ .int = 0 },
         .depth, .screendepth => return .{ .int = 24 },
-        .id => return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@intFromPtr(w) & 0xffffff}) },
+        .id => return .{ .str = try std.fmt.allocPrint(a, "0x{x:0>8}", .{w.windowId()}) },
         .pointerx, .pointery, .pointerxy => {
             const p = app.dispatch.pointer;
             if (which == .pointerx) return .{ .int = p.x };
@@ -323,11 +372,11 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .server => return .{ .str = "ztk" },
         .visual, .screenvisual => return .{ .str = "truecolor" },
         .visualid => return .{ .str = "0x21" },
-        .screenwidth, .vrootwidth => return .{ .int = screenSize(app).w },
-        .screenheight, .vrootheight => return .{ .int = screenSize(app).h },
+        .screenwidth, .vrootwidth => return .{ .int = app.screenSize().w },
+        .screenheight, .vrootheight => return .{ .int = app.screenSize().h },
         .vrootx, .vrooty => return .{ .int = 0 },
         .screenmmwidth, .screenmmheight => {
-            const px: f64 = @floatFromInt(if (which == .screenmmwidth) screenSize(app).w else screenSize(app).h);
+            const px: f64 = @floatFromInt(if (which == .screenmmwidth) app.screenSize().w else app.screenSize().h);
             return .{ .int = @intFromFloat(@round(px / app.scaling / 72.0 * 25.4)) };
         },
         .children => {
@@ -345,9 +394,8 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .width => return .{ .int = w.geom.w },
         .height => return .{ .int = w.geom.h },
         .reqwidth, .reqheight => {
-            app.ensureStyle(w);
-            @import("layout.zig").measureNow(w);
-            return .{ .int = if (which == .reqwidth) w.req.w else w.req.h };
+            const r = reqSize(app, w);
+            return .{ .int = if (which == .reqwidth) r.w else r.h };
         },
         .rootx, .rooty => {
             var v: i32 = 0;
@@ -368,6 +416,36 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .geometry => return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ w.geom.w, w.geom.h, w.geom.x, w.geom.y }) },
         .manager => return .{ .str = if (w.manager) |m| m.name else if (w.parent == null) "wm" else "" },
     }
+}
+
+/// A screen distance of `winfo pixels` and `winfo containing`, with the
+/// error code of wish 8.6.16.
+fn screenPixels(it: *ztcl.Interp, app: *App, text: []const u8) ztcl.Error!i32 {
+    return options.parsePixels(text, app.scaling) orelse
+        options.failCode(it, "TK VALUE FRACTIONAL_PIXELS", null, "bad screen distance \"{s}\"", .{text});
+}
+
+/// The widget at a point of the screen: the deepest mapped widget of
+/// the mapped toplevel that holds the point. A toplevel made later is
+/// above an earlier one.
+fn containing(app: *App, x: i32, y: i32) ?*widget.Widget {
+    var best: ?*widget.Widget = null;
+    const root: []const *widget.Widget = if (app.root) |r| &.{r} else &.{};
+    for ([_][]const *widget.Widget{ root, app.tops.items }) |list| for (list) |top| {
+        if (!top.mapped or app.wmOf(top).withdrawn or app.wmOf(top).iconic) continue;
+        const rx = rootPos(top, true);
+        const ry = rootPos(top, false);
+        if (x < rx or y < ry or x >= rx + top.geom.w or y >= ry + top.geom.h) continue;
+        best = dispatch.widgetAt(top, x - rx, y - ry);
+    };
+    return best;
+}
+
+fn rootPos(w: *widget.Widget, horizontal: bool) i32 {
+    var v: i32 = 0;
+    var x: ?*widget.Widget = w;
+    while (x) |p| : (x = p.parent) v +|= if (horizontal) p.geom.x else p.geom.y;
+    return v;
 }
 
 // ---- raise and lower ----

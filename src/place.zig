@@ -35,7 +35,22 @@ pub const Entry = struct {
     anchor: options.Anchor = .nw,
     border_mode: BorderMode = .inside,
     managed: bool = false,
+    /// The words of -x, -y, -width, and -height as the script gave them,
+    /// owned by the allocator of the app. `place configure` shows them,
+    /// as Tk does: `-x 1c` is `1c`, and an option never set is empty.
+    texts: [4]?[]u8 = .{ null, null, null, null },
 };
+
+/// The index into `Entry.texts` of each option with a kept word.
+fn textSlot(idx: usize) ?usize {
+    return switch (idx) {
+        9 => 0,
+        10 => 1,
+        8 => 2,
+        2 => 3,
+        else => null,
+    };
+}
 
 fn entryOf(w: *const Widget) ?*Entry {
     return @ptrCast(@alignCast(w.place_data orelse return null));
@@ -125,6 +140,8 @@ fn forgetWidget(s: *Widget) void {
     s.toplevel().dirty.paint = true;
 }
 
+/// Ends the management of a widget and frees its options: for `forget`,
+/// for another manager that takes the widget, and at its deletion.
 fn forgetAtDelete(s: *Widget) void {
     forgetWidget(s);
     dropData(s);
@@ -134,6 +151,7 @@ fn forgetAtDelete(s: *Widget) void {
 pub fn dropData(s: *Widget) void {
     if (entryOf(s)) |e| {
         if (e.managed) unlink(e.in, s);
+        for (e.texts) |t| if (t) |x| s.app.gpa.free(x);
         s.app.gpa.destroy(e);
         s.place_data = null;
     }
@@ -159,13 +177,12 @@ pub const manager: layout.Manager = .{ .name = "place", .measure = noop, .arrang
 // ---- The command ----
 
 const subcommands = [_][]const u8{ "configure", "content", "forget", "info", "slaves" };
-const sub_list = "configure, content, forget, info, or slaves";
 const opt_names = [_][]const u8{ "-anchor", "-bordermode", "-height", "-in", "-relheight", "-relwidth", "-relx", "-rely", "-width", "-x", "-y" };
 const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
 const mode_words = [_][]const u8{ "inside", "outside", "ignore" };
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse options.badWindow(it, path);
 }
 
 /// `place option|pathName args`
@@ -179,12 +196,11 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         const w = try findWidget(it, app, first);
         return configure(it, app, w, argv[2..]);
     }
-    const found = grid.findPrefix(void, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
+    // As in Tk, the window is looked up before the subcommand.
     const w = try findWidget(it, app, try it.str(argv[2]));
+    const idx = try options.lookup(it, "option", &subcommands, first, .prefix);
     const rest = argv[3..];
-    switch (found.idx) {
+    switch (idx) {
         0 => {
             if (rest.len <= 1) {
                 const e = entryOf(w) orelse return Value.empty;
@@ -194,7 +210,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return configure(it, app, w, rest);
         },
         1, 4 => {
-            if (rest.len != 0) return it.wrongArgs("place slaves pathName");
+            if (rest.len != 0) return if (idx == 1) it.wrongArgs("place content pathName") else it.wrongArgs("place slaves pathName");
             const a = it.alloc();
             const items = try a.alloc(Value, w.placed.items.len);
             for (w.placed.items, items) |s, *v| v.* = .{ .str = try a.dupe(u8, s.path) };
@@ -202,7 +218,9 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         2 => {
             if (rest.len != 0) return it.wrongArgs("place forget pathName");
-            if (w.manager == &manager) forgetWidget(w);
+            // As in Tk, the options go with the management: a widget
+            // placed again gets the defaults.
+            if (w.manager == &manager) forgetAtDelete(w);
             return Value.empty;
         },
         3 => {
@@ -255,62 +273,66 @@ fn describe(it: *ztcl.Interp, e: *const Entry, one: ?[]const u8) ztcl.Error!Valu
         const cur: Value = switch (i) {
             0 => .{ .str = anchor_words[@backingInt(e.anchor)] },
             1 => .{ .str = mode_words[@backingInt(e.border_mode)] },
-            2 => optI(e.height),
+            2, 8, 9, 10 => if (e.texts[textSlot(i).?]) |t| .{ .str = try a.dupe(u8, t) } else Value.empty,
             3 => .{ .str = try a.dupe(u8, e.in.path) },
             4 => try optF(a, e.relheight),
             5 => try optF(a, e.relwidth),
-            6 => try fmtF(a, e.relx),
-            7 => try fmtF(a, e.rely),
-            8 => optI(e.width),
-            9 => .{ .int = e.x },
-            10 => .{ .int = e.y },
+            // `place configure` gives the values in the form of Tcl, such as 0.0.
+            6 => .{ .double = e.relx },
+            7 => .{ .double = e.rely },
             else => unreachable,
         };
         const item = try ztcl.value.newList(a, &.{ .{ .str = n }, Value.empty, Value.empty, .{ .str = defaults[i] }, cur });
         if (one != null) return item;
         try out.append(a, item);
     }
-    if (one) |o| return it.fail("unknown option \"{s}\"", .{o});
+    if (one) |o| return options.failCode(it, "TK LOOKUP OPTION", o, "unknown option \"{s}\"", .{o});
     return ztcl.value.wrapList(a, try out.toOwnedSlice(a));
 }
 
+/// A double as `Tcl_GetDoubleFromObj`: an integer or a floating-point
+/// number, and an infinity too. Not a Number is an error.
 fn parseDouble(it: *ztcl.Interp, text: []const u8) ztcl.Error!f64 {
-    const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch
-        return it.fail("expected floating-point number but got \"{s}\"", .{text});
-    if (std.math.isNan(v) or std.math.isInf(v)) return it.fail("expected floating-point number but got \"{s}\"", .{text});
+    const n = (Value{ .str = text }).asNumber() orelse
+        return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{text});
+    const v: f64 = if (n == .int) @floatFromInt(n.int) else n.double;
+    if (std.math.isNan(v)) return it.failCode("TCL VALUE DOUBLE NAN", "floating point value is Not a Number", .{});
     return v;
 }
 
 fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.Error!Value {
-    if (w.isToplevel()) return it.fail("can't use placer on top-level window \"{s}\"; use wm command instead", .{w.path});
+    if (w.isToplevel()) return options.failCode(it, "TK GEOMETRY TOPLEVEL", null, "can't use placer on top-level window \"{s}\"; use wm command instead", .{w.path});
     // Parse all pairs into a copy, so a bad value changes nothing.
     var e: Entry = if (entryOf(w)) |old| old.* else .{ .in = w.parent.? };
+    // The new words of the options of `Entry.texts`: null is no change.
+    var words: [4]?[]const u8 = .{ null, null, null, null };
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
         const found = grid.findPrefix(void, &opt_names, name);
-        if (found == null or found.?.ambiguous or name.len < 2) return it.fail("unknown option \"{s}\"", .{name});
-        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (found == null or found.?.ambiguous or name.len < 2) return options.failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
+        if (i + 1 >= args.len) return options.failCode(it, "TK VALUE_MISSING", null, "value for \"{s}\" missing", .{name});
         const text = try it.str(args[i + 1]);
+        if (textSlot(found.?.idx)) |k| words[k] = text;
         switch (found.?.idx) {
             0 => {
-                const k = options.anchorIndex(text) orelse return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+                const k = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
                 e.anchor = @fromBackingInt(@intCast(k));
             },
             1 => {
                 const k = for (mode_words, 0..) |wd, k| {
                     if (std.mem.startsWith(u8, wd, text) and text.len > 0) break k;
-                } else return it.fail("bad bordermode \"{s}\": must be inside, outside, or ignore", .{text});
+                } else return options.failCode(it, "TCL LOOKUP INDEX bordermode", text, "bad bordermode \"{s}\": must be inside, outside, or ignore", .{text});
                 e.border_mode = @fromBackingInt(@intCast(k));
             },
             2, 8 => {
-                const v: ?i32 = if (text.len == 0) null else options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
+                const v: ?i32 = if (text.len == 0) null else try options.pixelsArg(it, app.scaling, text);
                 if (found.?.idx == 2) e.height = v else e.width = v;
             },
             3 => {
                 const c = try findWidget(it, app, text);
-                if (c == w) return it.fail("can't place {s} relative to itself", .{w.path});
-                if (!grid.isDescendant(c, w.parent.?)) return it.fail("can't place {s} relative to {s}", .{ w.path, c.path });
+                if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place {s} relative to itself", .{w.path});
+                if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place {s} relative to {s}", .{ w.path, c.path });
                 e.in = c;
             },
             4, 5 => {
@@ -320,7 +342,8 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
             6 => e.relx = try parseDouble(it, text),
             7 => e.rely = try parseDouble(it, text),
             9, 10 => {
-                const v = options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
+                // An empty -x or -y is 0, as in Tk.
+                const v = if (text.len == 0) 0 else try options.pixelsArg(it, app.scaling, text);
                 if (found.?.idx == 9) e.x = v else e.y = v;
             },
             else => unreachable,
@@ -338,6 +361,12 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
         unlink(slot.in, w);
         slot.managed = false;
     }
+    for (words, 0..) |word, k| if (word) |t| {
+        const copy: ?[]u8 = if (t.len == 0) null else try gpa.dupe(u8, t);
+        if (slot.texts[k]) |old| gpa.free(old);
+        slot.texts[k] = copy;
+    };
+    e.texts = slot.texts;
     const was = slot.managed;
     slot.* = e;
     slot.managed = was;

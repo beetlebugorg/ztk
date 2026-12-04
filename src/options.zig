@@ -131,8 +131,8 @@ const max_pixels: f64 = 1 << 24;
 
 /// A number with an optional unit: c (centimeter), i (inch), m
 /// (millimeter), p (point). `scaling` is logical pixels for each point.
-/// The result is rounded, and limited to +-2^24.
-pub fn parsePixels(text: []const u8, scaling: f64) ?i32 {
+/// The result is not rounded, and is limited to +-2^24.
+pub fn parseDistance(text: []const u8, scaling: f64) ?f64 {
     if (text.len == 0) return null;
     var digits = text;
     var factor: f64 = 1;
@@ -151,8 +151,13 @@ pub fn parsePixels(text: []const u8, scaling: f64) ?i32 {
     };
     const v = std.fmt.parseFloat(f64, digits) catch return null;
     if (std.math.isNan(v)) return null;
-    const px = std.math.clamp(@round(v * factor), -max_pixels, max_pixels);
-    return num.px(@intFromFloat(px));
+    return std.math.clamp(v * factor, -max_pixels, max_pixels);
+}
+
+/// `parseDistance` rounded to whole pixels.
+pub fn parsePixels(text: []const u8, scaling: f64) ?i32 {
+    const v = parseDistance(text, scaling) orelse return null;
+    return num.px(@intFromFloat(@round(v)));
 }
 
 fn matchWord(text: []const u8, words: []const []const u8) ?usize {
@@ -329,6 +334,76 @@ pub fn failCode(it: *ztcl.Interp, code: []const u8, word: ?[]const u8, comptime 
     try out.append(a, ' ');
     try ztcl.value.appendElement(a, &out, last, false);
     return it.failCode(out.items, fmt, args);
+}
+
+/// How `lookup` matches a word: by its full name or a unique prefix, as
+/// most subcommands and options of Tk, or by its full name only.
+pub const Match = enum { prefix, exact };
+
+/// The index of `word` in `names`, as `Tcl_GetIndexFromObj`. With no
+/// match the error is "bad KIND" or, for a prefix of two or more names
+/// (the empty word too), "ambiguous KIND", with the list of `names` and
+/// the code `TCL LOOKUP INDEX KIND word`.
+pub fn lookup(it: *ztcl.Interp, comptime kind: []const u8, names: []const []const u8, word: []const u8, how: Match) ztcl.Error!usize {
+    var found: ?usize = null;
+    var count: usize = 0;
+    for (names, 0..) |n, i| {
+        if (std.mem.eql(u8, n, word)) return i;
+        if (how == .prefix and std.mem.startsWith(u8, n, word)) {
+            found = i;
+            count += 1;
+        }
+    }
+    if (count == 1) return found.?;
+    const adj = if (count > 1) "ambiguous" else "bad";
+    return failCode(it, "TCL LOOKUP INDEX " ++ kind, word, "{s} " ++ kind ++ " \"{s}\": must be {s}", .{ adj, word, try joinWords(it, names) });
+}
+
+/// A screen distance as `Tk_GetPixels`, rounded to logical pixels.
+pub fn pixelsArg(it: *ztcl.Interp, scaling: f64, text: []const u8) ztcl.Error!i32 {
+    return parsePixels(text, scaling) orelse failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{text});
+}
+
+/// A boolean as `Tcl_GetBooleanFromObj`.
+pub fn boolArg(it: *ztcl.Interp, v: ztcl.Value) ztcl.Error!bool {
+    const text = try it.str(v);
+    if (parseBool(text)) |b| return b;
+    // A number is true when it is not zero.
+    if ((ztcl.Value{ .str = text }).asNumber()) |n| return if (n == .int) n.int != 0 else n.double != 0;
+    if (looksOctal(text)) return failCode(it, "TCL VALUE NUMBER", null, "expected boolean value but got \"{s}\" (looks like invalid octal number)", .{text});
+    return failCode(it, "TCL VALUE NUMBER", null, "expected boolean value but got \"{s}\"", .{text});
+}
+
+/// A word of digits with a leading zero and an 8 or a 9, which Tcl
+/// reads as an octal number that is not valid.
+fn looksOctal(text: []const u8) bool {
+    var t = std.mem.trim(u8, text, " \t\n\r");
+    if (t.len > 0 and (t[0] == '-' or t[0] == '+')) t = t[1..];
+    if (t.len < 2 or t[0] != '0') return false;
+    for (t) |c| if (c < '0' or c > '9') return false;
+    return std.mem.indexOfAny(u8, t, "89") != null;
+}
+
+/// The error of a window path that names no widget.
+pub fn badWindow(it: *ztcl.Interp, path: []const u8) ztcl.Error {
+    return failCode(it, "TK LOOKUP WINDOW", path, "bad window path name \"{s}\"", .{path});
+}
+
+/// An integer as `Tcl_GetIntFromObj`: a word that is no integer gives
+/// the code `TCL VALUE INTEGER`.
+pub fn intArg(it: *ztcl.Interp, v: ztcl.Value) ztcl.Error!i64 {
+    return it.int(v) catch |e| {
+        if (e == error.TclError) {
+            const m = it.result.toStr(it.alloc()) catch return e;
+            if (std.mem.startsWith(u8, m, "expected integer but got")) it.error_code = .{ .str = "TCL VALUE INTEGER" };
+        }
+        return e;
+    };
+}
+
+/// True for the name of a built-in bitmap of Tk.
+pub fn isBitmapName(name: []const u8) bool {
+    return matchExact(name, &bitmap_names) != null;
 }
 
 /// The built-in bitmaps of Tk.

@@ -214,6 +214,12 @@ pub const Widget = struct {
         }
     }
 
+    /// The window id of `winfo id` and of `%i`: the low 24 bits of the
+    /// address, as ztk has no windows of X.
+    pub fn windowId(w: *const Widget) u32 {
+        return @truncate(@intFromPtr(w) & 0xffffff);
+    }
+
     pub fn toplevel(w: *Widget) *Widget {
         var x = w;
         while (!x.isToplevel()) x = x.parent orelse return x;

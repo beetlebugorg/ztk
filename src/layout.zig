@@ -204,7 +204,7 @@ pub fn propagates(w: *const Widget) bool {
 pub fn claim(c: *Widget, m: *const Manager) ztcl.Error!void {
     const old = c.container_manager orelse return;
     if (old == m) return;
-    if (hasContent(c)) return c.app.it.fail("cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
+    if (hasContent(c)) return c.app.it.failCode("TK GEOMETRY FIGHT", "cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
     old.release(c);
 }
 

@@ -22,7 +22,8 @@ test "iconphoto: the photos go to the backend, and the value stays" {
     try t.expectEqual(@as(u32, 16), h.head.icon_widths[1]);
     try t.expect(h.head.icon_default);
     try t.expect(h.head.icon_window == h.win);
-    try t.expectEqualStrings("big small", try h.eval("wm iconphoto ."));
+    // As in wish, a query with no image is an error of the count.
+    try t.expectEqualStrings("wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", try h.evalError("wm iconphoto ."));
     _ = try h.eval("wm iconphoto . small");
     try t.expectEqual(@as(usize, 1), h.head.icon_count);
     try t.expect(!h.head.icon_default);

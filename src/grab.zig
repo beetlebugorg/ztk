@@ -17,6 +17,7 @@ const paint = @import("paint.zig");
 const scene = @import("scene.zig");
 const anim = @import("anim.zig");
 const App = @import("app.zig").App;
+const options = @import("options.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 
@@ -43,37 +44,32 @@ pub fn forget(app: *App, w: *const Widget) void {
 }
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse options.badWindow(it, path);
 }
 
-/// `grab ?-global? window` and `grab current|release|set|status ...`
+/// `grab ?-global? window` and `grab current|release|set|status ...`,
+/// with the messages and the error codes of wish 8.6.16.
 pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     app.enter();
     defer app.leave();
-    const usage = "wrong # args: should be \"grab ?-global? window\" or \"grab option ?arg ...?\"";
-    if (argv.len < 2) return it.fail(usage, .{});
+    if (argv.len < 2) return it.wrongArgs("grab ?-global? window\" or \"grab option ?arg ...?");
     const first = try it.str(argv[1]);
     if (first.len > 0 and first[0] == '.') {
-        if (argv.len != 2) return it.fail(usage, .{});
-        return set(app, try findWidget(it, app, first), false);
+        if (argv.len != 2) return it.wrongArgs("grab ?-global? window");
+        return set(it, app, try findWidget(it, app, first), false);
     }
-    if (std.mem.eql(u8, first, "-global")) {
-        if (argv.len != 3) return it.fail(usage, .{});
-        return set(app, try findWidget(it, app, try it.str(argv[2])), true);
+    if (first.len > 0 and first[0] == '-') {
+        _ = try options.lookup(it, "option", &.{"-global"}, first, .prefix);
+        if (argv.len != 3) return it.wrongArgs("grab ?-global? window");
+        return set(it, app, try findWidget(it, app, try it.str(argv[2])), true);
     }
-    const subs = [_][]const u8{ "current", "release", "set", "status" };
-    const which = for (subs, 0..) |s, i| {
-        if (std.mem.eql(u8, s, first)) break i;
-    } else return it.fail("bad option \"{s}\": must be current, release, set, or status", .{first});
-    switch (which) {
+    switch (try options.lookup(it, "option", &.{ "current", "release", "set", "status" }, first, .prefix)) {
         0 => {
             if (argv.len > 3) return it.wrongArgs("grab current ?window?");
+            const w = if (argv.len == 3) try findWidget(it, app, try it.str(argv[2])) else null;
             const g = app.grab.widget orelse return Value.empty;
-            if (argv.len == 3) {
-                const w = try findWidget(it, app, try it.str(argv[2]));
-                if (w.toplevel() != g.toplevel()) return Value.empty;
-            }
+            if (w != null and w.?.toplevel() != g.toplevel()) return Value.empty;
             return .{ .str = try it.alloc().dupe(u8, g.path) };
         },
         1 => {
@@ -86,9 +82,9 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return Value.empty;
         },
         2 => {
-            if (argv.len == 4 and std.mem.eql(u8, try it.str(argv[2]), "-global")) return set(app, try findWidget(it, app, try it.str(argv[3])), true);
-            if (argv.len != 3) return it.wrongArgs("grab set ?-global? window");
-            return set(app, try findWidget(it, app, try it.str(argv[2])), false);
+            if (argv.len < 3 or argv.len > 4) return it.wrongArgs("grab set ?-global? window");
+            if (argv.len == 4) _ = try options.lookup(it, "option", &.{"-global"}, try it.str(argv[2]), .prefix);
+            return set(it, app, try findWidget(it, app, try it.str(argv[argv.len - 1])), argv.len == 4);
         },
         3 => {
             if (argv.len != 3) return it.wrongArgs("grab status window");
@@ -100,7 +96,22 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
 }
 
-fn set(app: *App, w: *Widget, global: bool) Value {
+fn viewable(w: *const Widget) bool {
+    var x: ?*const Widget = w;
+    while (x) |p| : (x = p.parent) if (!p.mapped) return false;
+    return true;
+}
+
+/// A global grab needs a window on the screen, as the pointer grab of
+/// X11 does. A local grab takes any window.
+fn set(it: *ztcl.Interp, app: *App, w: *Widget, global: bool) ztcl.Error!Value {
+    // As in Tk, a new grab first ends the old one, so a failed grab
+    // leaves none.
+    if (app.grab.widget == w and app.grab.global == global) return Value.empty;
+    if (global and !viewable(w)) {
+        app.grab.widget = null;
+        return it.failCode("TK GRAB UNVIEWABLE", "grab failed: window not viewable", .{});
+    }
     app.grab = .{ .widget = w, .global = global };
     if (app.dbg.trace.mask != 0) @import("debug.zig").grab(app, w, "set", global);
     return Value.empty;

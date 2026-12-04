@@ -552,7 +552,6 @@ fn propagates(w: *const Widget) bool {
 // ---- The command ----
 
 const subcommands = [_][]const u8{ "anchor", "bbox", "columnconfigure", "configure", "content", "forget", "info", "location", "propagate", "remove", "rowconfigure", "size", "slaves" };
-const sub_list = "anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves";
 
 const Sub = enum { anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, slaves };
 
@@ -576,7 +575,7 @@ fn strOf(it: *ztcl.Interp, v: Value) ztcl.Error![]const u8 {
 }
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse options.badWindow(it, path);
 }
 
 /// `grid option arg ?arg ...?`
@@ -590,10 +589,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         return configure(it, app, argv[1..]);
     }
     if (argv.len < 3) return it.wrongArgs("grid option arg ?arg ...?");
-    const found = findPrefix(Sub, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
-    const sub: Sub = @fromBackingInt(@intCast(found.idx));
+    const sub: Sub = @fromBackingInt(@intCast(try options.lookup(it, "option", &subcommands, first, .prefix)));
     const rest = argv[2..];
     return switch (sub) {
         .configure => configure(it, app, rest),
@@ -625,7 +621,6 @@ const Opts = struct {
 };
 
 const opt_names = [_][]const u8{ "-column", "-columnspan", "-in", "-ipadx", "-ipady", "-padx", "-pady", "-row", "-rowspan", "-sticky" };
-const opt_list = "-column, -columnspan, -in, -ipadx, -ipady, -padx, -pady, -row, -rowspan, or -sticky";
 
 fn parseSticky(it: *ztcl.Interp, text: []const u8) ztcl.Error!Sticky {
     var s: Sticky = .{};
@@ -635,7 +630,7 @@ fn parseSticky(it: *ztcl.Interp, text: []const u8) ztcl.Error!Sticky {
         's', 'S' => s.s = true,
         'w', 'W' => s.w = true,
         ' ', ',', '\t', '\n' => {},
-        else => return it.fail("bad stickyness value \"{s}\": must be a string containing n, e, s, and/or w", .{text}),
+        else => return options.failCode(it, "TK VALUE STICKY", null, "bad stickyness value \"{s}\": must be a string containing n, e, s, and/or w", .{text}),
     };
     return s;
 }
@@ -661,22 +656,47 @@ fn stickyText(s: Sticky, buf: *[4]u8) []const u8 {
     return buf[0..n];
 }
 
+/// A value of -column, -row, -columnspan, or -rowspan, with the codes
+/// of wish 8.6.16: TK VALUE COLUMN for -column, TK VALUE POSITIVE_INT
+/// for -row, and TK VALUE SPAN for a span. A cell must end before
+/// column or row 9999 (`checkBounds`), so a larger value is out of
+/// bounds.
 fn parseIndexValue(it: *ztcl.Interp, what: []const u8, text: []const u8, min: i64, kind: []const u8) ztcl.Error!i64 {
+    const code = if (min == 1) "TK VALUE SPAN" else if (what[0] == 'c') "TK VALUE COLUMN" else "TK VALUE POSITIVE_INT";
     const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch
-        return it.fail("bad {s} value \"{s}\": must be {s}", .{ what, text, kind });
-    if (v < min or v > 10000) return it.fail("bad {s} value \"{s}\": must be {s}", .{ what, text, kind });
+        return options.failCode(it, code, null, "bad {s} value \"{s}\": must be {s}", .{ what, text, kind });
+    if (v < min) return options.failCode(it, code, null, "bad {s} value \"{s}\": must be {s}", .{ what, text, kind });
+    if (v > max_index) return boundsError(it, what[0] == 'c');
     return v;
+}
+
+/// The end of the cells of a grid, as in Tk.
+const max_index = 9999;
+
+fn boundsError(it: *ztcl.Interp, column: bool) ztcl.Error {
+    return if (column)
+        options.failCode(it, "TK GRID BAD_COLUMN", null, "column out of bounds", .{})
+    else
+        options.failCode(it, "TK GRID BAD_ROW", null, "row out of bounds", .{});
+}
+
+fn checkBounds(it: *ztcl.Interp, cell: *const Cell) ztcl.Error!void {
+    if (@as(i64, cell.column) + cell.columnspan > max_index) return boundsError(it, true);
+    if (@as(i64, cell.row) + cell.rowspan > max_index) return boundsError(it, false);
 }
 
 pub fn parsePad1(it: *ztcl.Interp, app: *App, text: []const u8, which: []const u8) ztcl.Error!i32 {
     const v = options.parsePixels(text, app.scaling);
-    if (v == null or v.? < 0) return it.fail("bad {s} value \"{s}\": must be positive screen distance", .{ which, text });
+    if (v == null or v.? < 0) {
+        const code = if (which[0] == 'i') "TK VALUE INT_PAD" else "TK VALUE PADDING DIST";
+        return options.failCode(it, code, null, "bad {s} value \"{s}\": must be positive screen distance", .{ which, text });
+    }
     return v.?;
 }
 
 pub fn parsePad(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error![2]i32 {
     const parts = try it.list(v);
-    if (parts.len < 1 or parts.len > 2) return it.fail("wrong number of parts to pad specification", .{});
+    if (parts.len < 1 or parts.len > 2) return options.failCode(it, "TK VALUE PADDING PARTS", null, "wrong number of parts to pad specification", .{});
     const a = try parsePad1(it, app, try strOf(it, parts[0]), "pad");
     if (parts.len == 1) return .{ a, a };
     const b = try parsePad1(it, app, try strOf(it, parts[1]), "2nd pad");
@@ -688,9 +708,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const name = try strOf(it, args[i]);
-        const found = findPrefix(void, &opt_names, name) orelse
-            return it.fail("bad option \"{s}\": must be " ++ opt_list, .{name});
-        if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ opt_list, .{name});
+        const found: struct { idx: usize } = .{ .idx = try options.lookup(it, "option", &opt_names, name, .prefix) };
         const val = args[i + 1];
         const text = try strOf(it, val);
         switch (found.idx) {
@@ -736,44 +754,60 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
     while (n_words < args.len) : (n_words += 1) {
         const s = try strOf(it, args[n_words]);
         if (s.len > 1 and s[0] == '-') break;
-        if (s.len == 0 or !(s[0] == '.' or isRelative(s))) {
-            return it.fail("unexpected parameter \"{s}\" in configure list: should be window name or option", .{s});
-        }
+        if (s.len > 0 and (s[0] == '.' or isRelative(s))) continue;
+        // A word of one character or none is a shortcut that is not one.
+        if (s.len <= 1) return it.failCode("TK GRID SHORTCUT_USAGE", "invalid window shortcut, \"{s}\" should be '-', 'x', or '^'", .{s});
+        return it.failCode("TK GRID BAD_PARAMETER", "unexpected parameter \"{s}\" in configure list: should be window name or option", .{s});
     }
     const words = args[0..n_words];
     const opt_args = args[n_words..];
-    if (opt_args.len % 2 != 0) return it.fail("extra option or option with no value", .{});
+    if (opt_args.len % 2 != 0) return it.failCode("TK GRID BAD_PARAMETER", "extra option or option with no value", .{});
 
-    // The container: -in, or the parent of the first window.
+    // Each word in order: a window must exist, and "-" must follow a
+    // window or another "-".
     var first_window: ?*Widget = null;
+    var has_up = false;
+    var last: u8 = 0;
     for (words) |wd| {
         const s = try strOf(it, wd);
-        if (s[0] == '^' and first_window == null) return it.fail("can't use '^', cant find master", .{});
-        if (s[0] != '.') continue;
-        const w = try findWidget(it, app, s);
-        if (first_window == null) first_window = w;
+        switch (s[0]) {
+            '.' => {
+                const w = try findWidget(it, app, s);
+                if (first_window == null) first_window = w;
+            },
+            '-' => if (last != '.' and last != '-') return it.failCode("TK GRID SHORTCUT_USAGE", "must specify window before shortcut '-'", .{}),
+            '^' => has_up = true,
+            else => {},
+        }
+        last = s[0];
     }
-    if (first_window == null) return it.fail("can't determine master window", .{});
     // Check each window name before the options.
     for (words) |wd| {
         const s = try strOf(it, wd);
         if (s[0] == '.') {
             const w = try findWidget(it, app, s);
-            if (w.isToplevel()) return it.fail("can't manage \"{s}\": it's a top-level window", .{s});
+            if (w.isToplevel()) return options.failCode(it, "TK GEOMETRY TOPLEVEL", null, "can't manage \"{s}\": it's a top-level window", .{s});
         }
     }
     const o = try parseOpts(it, app, opt_args);
-    const container = o.in orelse (first_window.?.parent orelse return it.fail("can't manage \"{s}\": it's a top-level window", .{first_window.?.path}));
+    // The container: -in, or the parent of the first window. A "^" with
+    // neither has no row above it.
+    const container = o.in orelse if (first_window) |fw|
+        (fw.parent orelse return options.failCode(it, "TK GEOMETRY TOPLEVEL", null, "can't manage \"{s}\": it's a top-level window", .{fw.path}))
+    else if (has_up)
+        return it.failCode("TK GRID SHORTCUT_USAGE", "can't use '^', cant find master", .{})
+    else
+        return it.failCode("TK GRID SHORTCUT_USAGE", "can't determine master window", .{});
     for (words) |wd| {
         const s = try strOf(it, wd);
         if (s[0] != '.') continue;
         const w = app.find(s).?;
-        if (w == container) return it.fail("window can't be managed in itself", .{});
-        if (!isDescendant(container, w.parent.?)) return it.fail("can't put {s} inside {s}", .{ w.path, container.path });
+        if (w == container) return options.failCode(it, "TK GEOMETRY SELF", null, "window can't be managed in itself", .{});
+        if (!isDescendant(container, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't put {s} inside {s}", .{ w.path, container.path });
         // A management loop: the container is placed by this widget.
         var up: ?*Widget = container;
         while (up) |x| {
-            if (x == w) return it.fail("can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
+            if (x == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
             up = if (x.manager == &manager and x.manager_data != null) cellOf(x).?.in else null;
         }
     }
@@ -796,7 +830,8 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         switch (s[0]) {
             'x' => col += 1,
             '-' => {
-                const p = prev orelse return it.fail("can't use '-' as the first argument", .{});
+                // The check of the words above lets no "-" come first.
+                const p = prev.?;
                 const cell = cellOf(p).?;
                 if (cell.columnspan < 10000) cell.columnspan += 1;
                 col += 1;
@@ -810,7 +845,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
                     if (cell.column <= col and col < @as(i64, cell.column) + cell.columnspan and
                         cell.row < r and r - 1 < @as(i64, cell.row) + cell.rowspan) above = sl;
                 }
-                const a = above orelse return it.fail("can't find slave to extend with \"^\"", .{});
+                const a = above orelse return it.failCode("TK GRID SHORTCUT_USAGE", "can't find slave to extend with \"^\"", .{});
                 const cell = cellOf(a).?;
                 cell.rowspan = @intCast(@min(r - cell.row + 1, 10000));
                 col += 1;
@@ -851,6 +886,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
                 if (o.row) |v| cell.row = @intCast(v);
                 if (o.columnspan) |v| cell.columnspan = @intCast(v);
                 if (o.rowspan) |v| cell.rowspan = @intCast(v);
+                try checkBounds(it, cell);
                 if (o.padx) |v| cell.padx = v;
                 if (o.pady) |v| cell.pady = v;
                 if (o.ipadx) |v| cell.ipadx = v;
@@ -938,18 +974,16 @@ fn sizeCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
 }
 
 fn slavesCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1 or args.len % 2 == 0) return it.fail("wrong # args: should be \"grid slaves window ?-option value...?\"", .{});
+    if (args.len < 1 or args.len % 2 == 0) return it.wrongArgs("grid slaves window ?-option value ...?");
     const w = try containerArg(it, app, args[0]);
     var want_row: ?i64 = null;
     var want_col: ?i64 = null;
     var i: usize = 1;
     while (i < args.len) : (i += 2) {
-        const name = try strOf(it, args[i]);
-        if (std.mem.eql(u8, name, "-row")) {
-            want_row = try it.int(args[i + 1]);
-        } else if (std.mem.eql(u8, name, "-column")) {
-            want_col = try it.int(args[i + 1]);
-        } else return it.fail("bad option \"{s}\": must be -column or -row", .{name});
+        const k = try options.lookup(it, "option", &.{ "-column", "-row" }, try strOf(it, args[i]), .prefix);
+        const v = try options.intArg(it, args[i + 1]);
+        if (v < 0) return it.failCode("TK GRID NEG_INDEX", "{d} is an invalid value: should NOT be < 0", .{v});
+        if (k == 0) want_col = v else want_row = v;
     }
     const a = it.alloc();
     var list: std.ArrayListUnmanaged(Value) = .empty;
@@ -971,7 +1005,7 @@ pub fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
     const text = try strOf(it, v);
     if (options.parseBool(text)) |b| return b;
     if (std.fmt.parseInt(i64, text, 0)) |n| return n != 0 else |_| {}
-    return it.fail("expected boolean value but got \"{s}\"", .{text});
+    return options.failCode(it, "TCL VALUE NUMBER", null, "expected boolean value but got \"{s}\"", .{text});
 }
 
 fn propagateCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
@@ -999,7 +1033,7 @@ fn anchorCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
     }
     const text = try strOf(it, args[1]);
     const an: options.Anchor = @fromBackingInt(@intCast(options.anchorIndex(text) orelse
-        return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text})));
+        return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text})));
     const c = try ensureContainer(w);
     if (c.anchor != an) {
         c.anchor = an;
@@ -1014,21 +1048,21 @@ fn clampIdx(v: i64, n: usize) usize {
 }
 
 fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
-    if (args.len != 1 and args.len != 3 and args.len != 5) return it.fail("wrong # args: should be \"grid bbox master ?column row ?column row??\"", .{});
+    if (args.len != 1 and args.len != 3 and args.len != 5) return it.wrongArgs("grid bbox master ?column row ?column row??");
     const w = try containerArg(it, app, args[0]);
     var c1: ?i64 = null;
     var r1: ?i64 = null;
     var c2: ?i64 = null;
     var r2: ?i64 = null;
     if (args.len >= 3) {
-        c1 = try it.int(args[1]);
-        r1 = try it.int(args[2]);
+        c1 = try options.intArg(it, args[1]);
+        r1 = try options.intArg(it, args[2]);
         c2 = c1;
         r2 = r1;
     }
     if (args.len == 5) {
-        c2 = try it.int(args[3]);
-        r2 = try it.int(args[4]);
+        c2 = try options.intArg(it, args[3]);
+        r2 = try options.intArg(it, args[4]);
     }
     const zero: Value = .{ .str = "0 0 0 0" };
     const c = containerOf(w) orelse return zero;
@@ -1053,10 +1087,10 @@ fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
 }
 
 fn locationCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
-    if (args.len != 3) return it.fail("wrong # args: should be \"grid location master x y\"", .{});
+    if (args.len != 3) return it.wrongArgs("grid location master x y");
     const w = try containerArg(it, app, args[0]);
-    const x = options.parsePixels(try strOf(it, args[1]), app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{try strOf(it, args[1])});
-    const y = options.parsePixels(try strOf(it, args[2]), app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{try strOf(it, args[2])});
+    const x = try options.pixelsArg(it, app.scaling, try strOf(it, args[1]));
+    const y = try options.pixelsArg(it, app.scaling, try strOf(it, args[2]));
     const c = containerOf(w) orelse return .{ .str = "-1 -1" };
     var l = computeLayout(w, c, true) catch return error.OutOfMemory;
     defer l.deinit();
@@ -1073,7 +1107,6 @@ fn locate(off: []const i32, v: i32) i64 {
 }
 
 const line_names = [_][]const u8{ "-minsize", "-pad", "-uniform", "-weight" };
-const line_list = "-minsize, -pad, -uniform, or -weight";
 
 fn lineValue(it: *ztcl.Interp, l: Line, which: usize) ztcl.Error!Value {
     _ = it;
@@ -1086,14 +1119,33 @@ fn lineValue(it: *ztcl.Interp, l: Line, which: usize) ztcl.Error!Value {
 }
 
 fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Error!Value {
-    const cmdname = if (axis == .x) "columnconfigure" else "rowconfigure";
-    if (args.len < 2) return it.fail("wrong # args: should be \"grid {s} master index ?-option value ...?\"", .{cmdname});
+    if (args.len < 2) return lineUsage(it, axis);
     const w = try containerArg(it, app, args[0]);
     // The index: a list of numbers, `all`, or widget paths.
     const idx_items = try it.list(args[1]);
     const a = it.alloc();
     var indexes: std.ArrayListUnmanaged(usize) = .empty;
     const c0 = containerOf(w);
+    const opt_args = args[2..];
+    if (opt_args.len == 0 or opt_args.len == 1) {
+        // A retrieval takes one index, an integer. A negative one and
+        // one past the end give the defaults, as in Tk.
+        if (idx_items.len != 1) return options.failCode(it, "TK GRID USAGE", null, "must specify a single element on retrieval", .{});
+        const text = try strOf(it, idx_items[0]);
+        const k = options.intArg(it, idx_items[0]) catch return options.failCode(it, "TK GRID INDEX_FORMAT", null, "expected integer but got \"{s}\" (when retrieving options only integer indices are allowed)", .{text});
+        const l = if (c0 != null and k >= 0 and k <= max_index) lineAt(if (axis == .x) c0.?.cols.items else c0.?.rows.items, @intCast(k)) else Line{};
+        if (opt_args.len == 1) return lineValue(it, l, try options.lookup(it, "option", &line_names, try strOf(it, opt_args[0]), .prefix));
+        const items = try a.alloc(Value, 8);
+        for (line_names, 0..) |n, i| {
+            items[i * 2] = .{ .str = n };
+            items[i * 2 + 1] = try lineValue(it, l, i);
+        }
+        return ztcl.value.wrapList(a, items);
+    }
+    if (idx_items.len == 0) return if (axis == .x)
+        options.failCode(it, "TK GRID NO_INDEX", null, "no column indices specified", .{})
+    else
+        options.failCode(it, "TK GRID NO_INDEX", null, "no row indices specified", .{});
     for (idx_items) |iv| {
         const text = try strOf(it, iv);
         if (std.mem.eql(u8, text, "all")) {
@@ -1106,33 +1158,17 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
         } else if (text.len > 0 and text[0] == '.') {
             const sw = try findWidget(it, app, text);
             const cell = slaveCell(sw);
-            if (cell == null or cell.?.in != w) return it.fail("the window \"{s}\" is not managed by \"{s}\"", .{ text, w.path });
+            if (cell == null or cell.?.in != w) return options.failCode(it, "TK GRID NOT_MASTER", null, "the window \"{s}\" is not managed by \"{s}\"", .{ text, w.path });
             const first: usize = if (axis == .x) cell.?.column else cell.?.row;
             const span: usize = if (axis == .x) cell.?.columnspan else cell.?.rowspan;
             for (first..first + span) |k| try addUnique(&indexes, a, k);
         } else {
-            const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return it.fail("illegal index \"{s}\"", .{text});
-            if (v < 0 or v > 10000) return it.fail("\"{s}\" is out of range", .{text});
+            const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return options.failCode(it, "TK VALUE GRID_INDEX", null, "illegal index \"{s}\"", .{text});
+            if (v < 0 or v >= 10000) return options.failCode(it, "TK GRID INDEX_RANGE", null, "\"{s}\" is out of range", .{text});
             try addUnique(&indexes, a, @intCast(v));
         }
     }
-    const opt_args = args[2..];
-    if (opt_args.len == 0 or opt_args.len == 1) {
-        if (indexes.items.len != 1) return it.fail("must specify a single element on retrieval", .{});
-        const l = if (c0) |c| lineAt(if (axis == .x) c.cols.items else c.rows.items, indexes.items[0]) else Line{};
-        if (opt_args.len == 1) {
-            const name = try strOf(it, opt_args[0]);
-            const f = findPrefix(void, &line_names, name) orelse return it.fail("bad option \"{s}\": must be " ++ line_list, .{name});
-            return lineValue(it, l, f.idx);
-        }
-        const items = try a.alloc(Value, 8);
-        for (line_names, 0..) |n, i| {
-            items[i * 2] = .{ .str = n };
-            items[i * 2 + 1] = try lineValue(it, l, i);
-        }
-        return ztcl.value.wrapList(a, items);
-    }
-    if (opt_args.len % 2 != 0) return it.fail("wrong # args: should be \"grid {s} master index ?-option value ...?\"", .{cmdname});
+    if (opt_args.len % 2 != 0) return lineUsage(it, axis);
     // Parse all the options first, then apply.
     var set_minsize: ?i32 = null;
     var set_pad: ?i32 = null;
@@ -1141,19 +1177,19 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
     var i: usize = 0;
     while (i < opt_args.len) : (i += 2) {
         const name = try strOf(it, opt_args[i]);
-        const f = findPrefix(void, &line_names, name) orelse return it.fail("bad option \"{s}\": must be " ++ line_list, .{name});
+        const f = try options.lookup(it, "option", &line_names, name, .prefix);
         const text = try strOf(it, opt_args[i + 1]);
-        switch (f.idx) {
-            0 => set_minsize = options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text}),
+        switch (f) {
+            0 => set_minsize = try options.pixelsArg(it, app.scaling, text),
             1 => {
-                const v = options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
-                if (v < 0) return it.fail("invalid arg \"{s}\": should be non-negative", .{name});
+                const v = try options.pixelsArg(it, app.scaling, text);
+                if (v < 0) return options.failCode(it, "TK GRID NEG_INDEX", null, "invalid arg \"{s}\": should be non-negative", .{name});
                 set_pad = v;
             },
             2 => set_uniform = text,
             else => {
-                const v = try it.int(opt_args[i + 1]);
-                if (v < 0) return it.fail("invalid arg \"{s}\": should be non-negative", .{name});
+                const v = try options.intArg(it, opt_args[i + 1]);
+                if (v < 0) return options.failCode(it, "TK GRID NEG_INDEX", null, "invalid arg \"{s}\": should be non-negative", .{name});
                 set_weight = @intCast(@min(v, 1 << 20));
             },
         }
@@ -1174,6 +1210,13 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     return Value.empty;
+}
+
+fn lineUsage(it: *ztcl.Interp, axis: Axis) ztcl.Error {
+    return if (axis == .x)
+        it.wrongArgs("grid columnconfigure master index ?-option value ...?")
+    else
+        it.wrongArgs("grid rowconfigure master index ?-option value ...?");
 }
 
 fn addUnique(list: *std.ArrayListUnmanaged(usize), a: std.mem.Allocator, k: usize) !void {

@@ -14,10 +14,6 @@ command place {
         A first word that starts with a dot is the same as `place configure`. The container is the parent of the widget, or the value of `-in`. `place` does not change the requested size of the container. A toplevel cannot be placed.
     }
     see {{place configure} {place info} {place forget} pack grid winfo}
-    difference {The errors of `place` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK GEOMETRY LOOP` or `TK VALUE PIXELS`.}
-    difference {A widget that `place forget` removed keeps its old options in ztk. When it is placed again, each option that the call does not give has its old value. In Tk 8.6.16 the options go back to their defaults.}
-    difference {`place configure WINDOW` gives the value of `-relx` and `-rely` as `0` for zero. Tk 8.6.16 gives `0.0`.}
-    difference {A value of `-relx`, `-rely`, `-relwidth`, or `-relheight` that is not finite, such as `inf`, is an error in ztk. Tk 8.6.16 accepts it.}
     example {
         frame .box -width 200 -height 100
         pack .box
@@ -35,12 +31,12 @@ command place {
         list [winfo reqwidth .box2] [winfo manager .box2.a]
     } {50 place}
     error {place} {wrong # args: should be "place option|pathName args"} {TCL WRONGARGS}
-    error {place bogus .} {bad option "bogus": must be configure, content, forget, info, or slaves} NONE
-    error {place .nope -x 1} {bad window path name ".nope"} NONE
+    error {place bogus .} {bad option "bogus": must be configure, content, forget, info, or slaves} {TCL LOOKUP INDEX option bogus}
+    error {place .nope -x 1} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     error {
         toplevel .top
         place .top -x 1
-    } {can't use placer on top-level window ".top"; use wm command instead} NONE
+    } {can't use placer on top-level window ".top"; use wm command instead} {TK GEOMETRY TOPLEVEL}
 
     option -anchor {
         value ANCHOR
@@ -59,7 +55,7 @@ command place {
             update
             list [winfo x .an.a] [winfo y .an.a]
         } {30 40}
-        error {place .an.a -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} NONE
+        error {place .an.a -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -bordermode {
         value MODE
@@ -89,7 +85,7 @@ command place {
             update
             lappend r [winfo width .bm.a]
         } {80 100}
-        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, outside, or ignore} NONE
+        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, outside, or ignore} {TCL LOOKUP INDEX bordermode bad}
     }
     option -height {
         value DISTANCE
@@ -107,7 +103,7 @@ command place {
             update
             winfo height .he.a
         } 30
-        error {place .he.a -height x} {bad screen distance "x"} NONE
+        error {place .he.a -height x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -in {
         value CONTAINER
@@ -127,13 +123,13 @@ command place {
         error {
             frame .in2
             place .in2 -in .in2
-        } {can't place .in2 relative to itself} NONE
+        } {can't place .in2 relative to itself} {TK GEOMETRY LOOP}
         error {
             frame .in3
             frame .in4
             frame .in4.a
             place .in4.a -in .in3
-        } {can't place .in4.a relative to .in3} NONE
+        } {can't place .in4.a relative to .in3} {TK GEOMETRY HIERARCHY}
     }
     option -relheight {
         value FRACTION
@@ -151,7 +147,7 @@ command place {
             update
             winfo height .rh.a
         } 44
-        error {place .rh.a -relheight x} {expected floating-point number but got "x"} NONE
+        error {place .rh.a -relheight x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -relwidth {
         value FRACTION
@@ -169,7 +165,7 @@ command place {
             update
             winfo width .rw.a
         } 100
-        error {place .rw.a -relwidth x} {expected floating-point number but got "x"} NONE
+        error {place .rw.a -relwidth x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -relx {
         value FRACTION
@@ -187,7 +183,7 @@ command place {
             update
             winfo x .rx.a
         } 105
-        error {place .rx.a -relx x} {expected floating-point number but got "x"} NONE
+        error {place .rx.a -relx x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -rely {
         value FRACTION
@@ -205,7 +201,7 @@ command place {
             update
             winfo y .ry.a
         } 25
-        error {place .ry.a -rely x} {expected floating-point number but got "x"} NONE
+        error {place .ry.a -rely x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     option -width {
         value DISTANCE
@@ -223,7 +219,7 @@ command place {
             update
             winfo width .wi.a
         } 130
-        error {place .wi.a -width x} {bad screen distance "x"} NONE
+        error {place .wi.a -width x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -x {
         value DISTANCE
@@ -241,7 +237,7 @@ command place {
             update
             winfo x .xx.a
         } 15
-        error {place .xx.a -x x} {bad screen distance "x"} NONE
+        error {place .xx.a -x x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
     option -y {
         value DISTANCE
@@ -259,7 +255,7 @@ command place {
             update
             winfo y .yy.a
         } 5
-        error {place .yy.a -y z} {bad screen distance "z"} NONE
+        error {place .yy.a -y z} {bad screen distance "z"} {TK VALUE PIXELS}
     }
 
     subcommand configure {
@@ -287,11 +283,11 @@ command place {
         error {
             frame .cf3
             place .cf3 -x
-        } {value for "-x" missing} NONE
+        } {value for "-x" missing} {TK VALUE_MISSING}
         error {
             frame .cf4
             place .cf4 -bogus 1
-        } {unknown option "-bogus"} NONE
+        } {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
         error {place .cf5} {wrong # args: should be "place option|pathName args"} {TCL WRONGARGS}
     }
 
@@ -349,7 +345,7 @@ command place {
             place slaves .sl
         } .sl.a
         error {place slaves .sl x} {wrong # args: should be "place slaves pathName"} {TCL WRONGARGS}
-        error {place slaves .sl.none} {bad window path name ".sl.none"} NONE
+        error {place slaves .sl.none} {bad window path name ".sl.none"} {TK LOOKUP WINDOW .sl.none}
     }
 
     subcommand content {
@@ -366,6 +362,6 @@ command place {
             place .ct.a -x 0
             place content .ct
         } .ct.a
-        error {place content .ct x} {wrong # args: should be "place slaves pathName"} {TCL WRONGARGS}
+        error {place content .ct x} {wrong # args: should be "place content pathName"} {TCL WRONGARGS}
     }
 }

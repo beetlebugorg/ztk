@@ -18,11 +18,7 @@ command focus {
     }
     returns {The name of a widget, or an empty string.}
     see {destroy button}
-    difference {The errors of `focus` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW`.}
-    difference {The options need their full names in ztk. Tk 8.6.16 accepts a unique short form, such as `-l` for `-lastfor`.}
-    difference {`focus -lastfor` gives the focus widget of the application when it has one, also when that widget is in another toplevel. Tk 8.6.16 gives the last focus widget of the toplevel of WINDOW.}
     difference {`focus -force` does not ask the platform for the focus.}
-    difference {When the focus widget is destroyed, `focus` gives an empty string. Tk 8.6.16 moves the focus to the toplevel of the widget.}
     example {
         entry .e1
         entry .e2
@@ -40,8 +36,8 @@ command focus {
         focus {}
         focus
     } .e1 -note {An empty WINDOW leaves the focus as it is.}
-    error {focus .nope} {bad window path name ".nope"} NONE
-    error {focus a b c} {bad option "a": must be -displayof, -force, or -lastfor} NONE
+    error {focus .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
+    error {focus a b c} {bad option "a": must be -displayof, -force, or -lastfor} {TCL LOOKUP INDEX option a}
     option -displayof {
         value WINDOW
         type {window name}
@@ -55,8 +51,8 @@ command focus {
             focus .d1
             focus -displayof .
         } .d1
-        error {focus -displayof .nope} {bad window path name ".nope"} NONE
-        error {focus -displayof} {wrong # args: should be "focus -displayof window"} NONE
+        error {focus -displayof .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
+        error {focus -displayof} {wrong # args: should be "focus -displayof window"} {TCL WRONGARGS}
     }
     option -force {
         value WINDOW
@@ -71,14 +67,14 @@ command focus {
             focus -force .fo
             focus
         } .fo
-        error {focus -force .nope} {bad window path name ".nope"} NONE
+        error {focus -force .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
     option -lastfor {
         value WINDOW
         type {window name}
         summary {Gives the widget that gets the focus when the toplevel of WINDOW gets the focus.}
         description {
-            When the application has no focus widget, the result is the toplevel of WINDOW. When the application has a focus widget, ztk gives that widget, also when it is in another toplevel.
+            The result is the last widget in the toplevel of WINDOW that had the focus, or the toplevel when no widget in it has had the focus.
         }
         example {
             entry .lf
@@ -86,7 +82,7 @@ command focus {
             focus .lf
             focus -lastfor .
         } .lf
-        error {focus -lastfor .nope} {bad window path name ".nope"} NONE
-        error {focus -bogus .} {bad option "-bogus": must be -displayof, -force, or -lastfor} NONE
+        error {focus -lastfor .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
+        error {focus -bogus .} {bad option "-bogus": must be -displayof, -force, or -lastfor} {TCL LOOKUP INDEX option -bogus}
     }
 }

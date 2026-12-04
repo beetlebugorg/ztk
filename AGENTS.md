@@ -38,6 +38,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `zig build run -- file.tcl` | Runs a script. |
 | `tools/oracle.sh script.tcl args` | Runs a script in `wish` and in `ztk --headless`, and prints the difference. |
 | `tools/oracle.sh tools/oracle-pack.tcl seed count` | Compares random `pack` layouts with `wish`. `oracle-place.tcl` does the same for `place`. |
+| `tools/oracle.sh tools/oracle-errors.tcl` | Compares the results, the messages, and the error codes of `pack`, `grid`, `place`, `focus`, `bind`, `event`, `grab`, `winfo`, and `wm` with `wish`. The ids of windows and the sizes of fonts and of the screen differ. |
 | `zig-out/bin/ztk [flags] script.tcl` | Runs a script. See `ztk --version` and the flags in `docs/dev/tasks/17-wayland.md`. |
 | `ZTK_HEADLESS=1 ./app` | Runs a bundled app (`ztk bundle`) or `ztk` with the headless backend. A bundled app reads no flag. |
 | `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |

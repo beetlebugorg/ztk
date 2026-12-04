@@ -17,6 +17,7 @@ const bind = @import("bind.zig");
 const grab = @import("grab.zig");
 const event = @import("base/event.zig");
 const keysym = @import("base/keysym.zig");
+const keymap = @import("platform/keymap.zig");
 const widget_mod = @import("widget.zig");
 const App = @import("app.zig").App;
 const Widget = widget_mod.Widget;
@@ -476,19 +477,117 @@ pub fn collapse(list: *std.ArrayListUnmanaged(event.Event), start: usize) void {
 
 // ---- event generate ----
 
-const gen_options = [_][]const u8{ "-when", "-above", "-borderwidth", "-button", "-count", "-data", "-delta", "-detail", "-focus", "-height", "-keycode", "-keysym", "-mode", "-override", "-place", "-root", "-rootx", "-rooty", "-sendevent", "-serial", "-state", "-subwindow", "-time", "-warp", "-width", "-window", "-x", "-y" };
-const gen_list = "-when, -above, -borderwidth, -button, -count, -data, -delta, -detail, -focus, -height, -keycode, -keysym, -mode, -override, -place, -root, -rootx, -rooty, -sendevent, -serial, -state, -subwindow, -time, -warp, -width, -window, -x, or -y";
+/// The options of `event generate`, in the order of its error message.
+const GenOpt = enum { when, above, borderwidth, button, count, data, delta, detail, focus, height, keycode, keysym, mode, override, place, root, rootx, rooty, sendevent, serial, state, subwindow, time, warp, width, window, x, y };
+const gen_names = blk: {
+    const vals = std.enums.values(GenOpt);
+    var out: [vals.len][]const u8 = undefined;
+    for (vals, 0..) |v, k| out[k] = "-" ++ @tagName(v);
+    break :blk out;
+};
 
-fn genOption(name: []const u8) ?[]const u8 {
-    var found: ?[]const u8 = null;
-    for (gen_options) |o| {
-        if (std.mem.eql(u8, o, name)) return o;
-        if (std.mem.startsWith(u8, o, name)) {
-            if (found != null) return null;
-            found = o;
-        }
+/// The options that an event type takes, as `wish` 8.6.16 takes them.
+/// `-when` goes with each type.
+fn takes(t: bind.EventType, o: GenOpt) bool {
+    const Set = std.EnumSet(GenOpt);
+    const pointer = Set.initMany(&.{ .root, .rootx, .rooty, .sendevent, .serial, .state, .subwindow, .time, .warp, .x, .y });
+    const window = Set.initMany(&.{ .sendevent, .serial, .window });
+    const set: Set = switch (t) {
+        .key_press, .key_release => pointer.unionWith(Set.initMany(&.{ .keycode, .keysym })),
+        .button_press, .button_release => pointer.unionWith(Set.initOne(.button)),
+        .motion => pointer,
+        .mouse_wheel, .touchpad_scroll => pointer.unionWith(Set.initOne(.delta)),
+        .enter, .leave => pointer.differenceWith(Set.initOne(.warp)).unionWith(Set.initMany(&.{ .detail, .focus, .mode })),
+        .focus_in, .focus_out => Set.initMany(&.{ .detail, .mode, .sendevent, .serial }),
+        .expose => Set.initMany(&.{ .count, .height, .sendevent, .serial, .width, .x, .y }),
+        .visibility => Set.initMany(&.{ .sendevent, .serial, .state }),
+        .create => window.unionWith(Set.initMany(&.{ .borderwidth, .override, .width, .x, .y })),
+        .unmap => window,
+        .map => window.unionWith(Set.initOne(.override)),
+        .reparent => window.unionWith(Set.initMany(&.{ .override, .x, .y })),
+        .configure => window.unionWith(Set.initMany(&.{ .above, .borderwidth, .height, .override, .width, .x, .y })),
+        .gravity => window.unionWith(Set.initMany(&.{ .x, .y })),
+        .circulate => window.unionWith(Set.initOne(.place)),
+        .property => Set.initMany(&.{ .sendevent, .serial, .time }),
+        .colormap, .activate, .deactivate, .configure_request, .map_request, .resize_request => Set.initMany(&.{ .sendevent, .serial }),
+        .virtual => pointer.differenceWith(Set.initOne(.warp)).unionWith(Set.initOne(.data)),
+        // Tk takes any option for a Destroy event and reads none of them.
+        .destroy => Set.full,
+    };
+    return o == .when or set.contains(o);
+}
+
+/// A value of a fixed list of an option of `event generate`, by its full
+/// name, with the error of Tk: "bad -detail value ...".
+fn genWord(it: *ztcl.Interp, comptime opt: []const u8, names: []const []const u8, text: []const u8) ztcl.Error!u8 {
+    for (names, 0..) |n, k| if (std.mem.eql(u8, n, text)) return @intCast(k);
+    var list: std.ArrayList(u8) = .empty;
+    const a = it.alloc();
+    for (names, 0..) |n, k| {
+        if (k > 0) try list.appendSlice(a, ", ");
+        if (k + 1 == names.len) try list.appendSlice(a, "or ");
+        try list.appendSlice(a, n);
     }
-    return found;
+    return options.failCode(it, "TK LOOKUP " ++ opt, text, "bad " ++ opt ++ " value \"{s}\": must be {s}", .{ text, list.items });
+}
+
+/// The id of a window that an option names by its path or its id.
+fn genWindow(it: *ztcl.Interp, app: *App, text: []const u8) ztcl.Error!u32 {
+    if (text.len > 0 and text[0] == '.') return (app.lookup(text) orelse return options.badWindow(it, text)).windowId();
+    if ((Value{ .str = text }).asInt()) |n| {
+        if (std.math.cast(u32, n)) |id| if (app.ofId(id) != null) return id;
+    }
+    return options.failCode(it, "TK LOOKUP WINDOW_ID", text, "bad window name/identifier \"{s}\"", .{text});
+}
+
+/// A key symbol by its name or as a hexadecimal number "0x...".
+fn genKeysym(it: *ztcl.Interp, text: []const u8) ztcl.Error!u32 {
+    if (keysym.fromName(text)) |k| return k;
+    if (text.len > 2 and std.mem.startsWith(u8, text, "0x")) {
+        if (std.fmt.parseInt(u32, text[2..], 16)) |k| return k else |_| {}
+    }
+    return options.failCode(it, "TK LOOKUP KEYSYM", text, "unknown keysym \"{s}\"", .{text});
+}
+
+/// The key code of a key symbol in the US layout: the evdev code plus 8,
+/// as a key code of X. 0 for a symbol on no key.
+fn keycodeOf(sym: u32) u32 {
+    var code: u16 = 1;
+    while (code < 256) : (code += 1) {
+        const l = keymap.lookup(code) orelse continue;
+        if (l.plain == sym or l.shift == sym) return code + 8;
+    }
+    return 0;
+}
+
+/// The place of a widget on the screen, as `winfo rootx` and `rooty`.
+fn rootOf(w: *Widget) [2]i32 {
+    var p: [2]i32 = .{ 0, 0 };
+    var x: ?*Widget = w;
+    while (x) |q| : (x = q.parent) {
+        p[0] +|= q.geom.x;
+        p[1] +|= q.geom.y;
+    }
+    return p;
+}
+
+/// The text of `%A` of a generated key press: the character of the key
+/// symbol, or the control character of Return, Tab, BackSpace, Escape,
+/// and Delete.
+fn keyText(it: *ztcl.Interp, sym: u32) ztcl.Error![]const u8 {
+    const cp: u21 = switch (sym) {
+        0x20...0x7e, 0xa0...0xff => @intCast(sym),
+        0xff0d => '\r',
+        0xff09 => '\t',
+        0xff08 => 0x08,
+        0xff1b => 0x1b,
+        0xffff => 0x7f,
+        0x0100_0000...0x0110_ffff => std.math.cast(u21, sym - 0x0100_0000) orelse return "",
+        else => return "",
+    };
+    var buf: [4]u8 = undefined;
+    const n = std.unicode.utf8Encode(cp, &buf) catch return "";
+    return it.alloc().dupe(u8, buf[0..n]);
 }
 
 /// `event add|delete|info`: the sequences of the virtual events. A
@@ -498,7 +597,7 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
     const a = it.alloc();
     const list = &app.virtual_events;
     if (std.mem.eql(u8, sub, "info")) {
-        if (args.len > 1) return it.wrongArgs("event info ?<<virtual>>?");
+        if (args.len > 1) return it.wrongArgs("event info ?virtual?");
         var out: std.ArrayListUnmanaged(Value) = .empty;
         if (args.len == 0) {
             for (list.items) |d| {
@@ -514,7 +613,10 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
         }
         return ztcl.value.wrapList(a, out.items);
     }
-    if (args.len < 1) return it.fail("wrong # args: should be \"event {s} virtual ?sequence ...?\"", .{sub});
+    if (args.len < 1 or (args.len < 2 and std.mem.eql(u8, sub, "add"))) {
+        if (std.mem.eql(u8, sub, "add")) return it.wrongArgs("event add virtual sequence ?sequence ...?");
+        return it.wrongArgs("event delete virtual ?sequence ...?");
+    }
     const name = try virtualName(it, try it.str(args[0]));
     if (std.mem.eql(u8, sub, "delete")) {
         var k: usize = 0;
@@ -536,13 +638,12 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
         }
         return Value.empty;
     }
-    if (args.len < 2) return it.wrongArgs("event add <<virtual>> sequence ?sequence ...?");
     for (args[1..]) |v| {
         // `event info` gives each sequence in the form of `bind`, as in wish: <1> is <Button-1>.
         const pat = try bind.parsePattern(it, try it.str(v));
         var buf: [128]u8 = undefined;
         const text = bind.formatPattern(pat, &buf);
-        if (pat.type == .virtual) return it.fail("virtual event not allowed in definition of another virtual event", .{});
+        if (pat.type == .virtual) return options.failCode(it, "TK EVENT VIRTUAL INNER", null, "virtual event not allowed in definition of another virtual event", .{});
         var dup = false;
         for (list.items) |d| if (std.mem.eql(u8, d.name, name) and std.mem.eql(u8, d.text, text)) {
             dup = true;
@@ -561,7 +662,7 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
 
 fn virtualName(it: *ztcl.Interp, text: []const u8) ztcl.Error![]const u8 {
     if (text.len < 5 or !std.mem.startsWith(u8, text, "<<") or !std.mem.endsWith(u8, text, ">>"))
-        return it.fail("virtual event \"{s}\" is badly formed", .{text});
+        return options.failCode(it, "TK EVENT VIRTUAL MALFORMED", null, "virtual event \"{s}\" is badly formed", .{text});
     return text[2 .. text.len - 2];
 }
 
@@ -571,86 +672,123 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const app = App.of(it);
     app.enter();
     defer app.leave();
-    if (argv.len < 2) return it.wrongArgs("event option ?arg1 arg2 ...?");
-    const sub = try it.str(argv[1]);
-    if (std.mem.eql(u8, sub, "add") or std.mem.eql(u8, sub, "delete") or std.mem.eql(u8, sub, "info")) {
-        return virtualCmd(app, it, sub, argv[2..]);
-    }
-    if (!std.mem.eql(u8, sub, "generate")) return it.fail("bad option \"{s}\": must be add, delete, generate, or info", .{sub});
-    if (argv.len < 4) return it.fail("wrong # args: should be \"event generate window event ?-option value ...?\"", .{});
+    if (argv.len < 2) return it.wrongArgs("event option ?arg?");
+    const subs = [_][]const u8{ "add", "delete", "generate", "info" };
+    const which = try options.lookup(it, "option", &subs, try it.str(argv[1]), .prefix);
+    if (which != 2) return virtualCmd(app, it, subs[which], argv[2..]);
+    if (argv.len < 4) return it.wrongArgs("event generate window event ?-option value ...?");
     const path = try it.str(argv[2]);
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-    // `wish` delivers no event to a widget that is being deleted.
-    if (!w.alive()) return Value.empty;
+    const w = app.lookup(path) orelse return options.badWindow(it, path);
     const ptext = try it.str(argv[3]);
     const pat = try bind.parsePattern(it, ptext);
-    if (pat.prefix.len > 0) return it.fail("only one event specification allowed", .{});
-    if (pat.count > 1) return it.fail("Double, Triple, or Quadruple modifier not allowed", .{});
+    if (pat.prefix.len > 0) return it.failCode("TK EVENT MULTIPLE", "only one event specification allowed", .{});
+    if (pat.count > 1) return it.failCode("TK EVENT BAD_MODIFIER", "Double, Triple, or Quadruple modifier not allowed", .{});
+    // `wish` delivers no event to a widget that is being deleted.
+    if (!w.alive()) return Value.empty;
     var ev: WidgetEvent = .{ .type = pat.type, .widget = w, .mods = pat.mods, .virtual = pat.virtual, .serial = nextSerial(app) };
     if (pat.type == .key_press or pat.type == .key_release) ev.keysym = pat.detail;
     if (pat.type == .button_press or pat.type == .button_release) ev.button = std.math.cast(u8, pat.detail) orelse 0;
     var state_bits: ?u16 = null;
+    var keycode_given = false;
+    var x_given = false;
+    var y_given = false;
+    var rootx_given = false;
+    var rooty_given = false;
     var i: usize = 4;
-    while (i < argv.len) : (i += 1) {
+    // Tk reads no option of a Destroy event.
+    if (pat.type == .destroy) i = argv.len;
+    while (i < argv.len) : (i += 2) {
         const name = try it.str(argv[i]);
-        const opt = genOption(name) orelse return it.fail("bad option \"{s}\": must be " ++ gen_list, .{name});
-        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{name});
-        i += 1;
-        const val = try it.str(argv[i]);
-        if (std.mem.eql(u8, opt, "-x")) {
-            ev.x = num.px(try it.int(argv[i]));
-        } else if (std.mem.eql(u8, opt, "-y")) {
-            ev.y = num.px(try it.int(argv[i]));
-        } else if (std.mem.eql(u8, opt, "-rootx")) {
-            ev.root_x = num.px(try it.int(argv[i]));
-        } else if (std.mem.eql(u8, opt, "-rooty")) {
-            ev.root_y = num.px(try it.int(argv[i]));
-        } else if (std.mem.eql(u8, opt, "-button")) {
-            ev.button = @intCast(std.math.clamp(try it.int(argv[i]), 0, 255));
-        } else if (std.mem.eql(u8, opt, "-keycode")) {
-            ev.keycode = @intCast(std.math.clamp(try it.int(argv[i]), 0, 1 << 30));
-        } else if (std.mem.eql(u8, opt, "-keysym")) {
-            ev.keysym = keysym.fromName(val) orelse blk: {
-                if (val.len > 0) {
-                    const view = std.unicode.Utf8View.init(val) catch break :blk 0;
-                    var cps = view.iterator();
-                    if (cps.nextCodepoint()) |cp| break :blk keysym.fromCodepoint(cp);
-                }
-                break :blk 0;
-            };
-        } else if (std.mem.eql(u8, opt, "-state")) {
-            state_bits = @intCast(std.math.clamp(try it.int(argv[i]), 0, 0xffff));
-        } else if (std.mem.eql(u8, opt, "-time")) {
-            ev.time_ms = @intCast(std.math.clamp(try it.int(argv[i]), 0, std.math.maxInt(u32)));
-        } else if (std.mem.eql(u8, opt, "-data")) {
-            ev.data = try it.alloc().dupe(u8, val);
-        } else if (std.mem.eql(u8, opt, "-delta")) {
-            ev.delta = @floatCast(std.fmt.parseFloat(f64, val) catch return it.fail("expected integer but got \"{s}\"", .{val}));
-            // The packed deltas of <TouchpadScroll>.
-            ev.touch = @truncate(std.math.clamp(@as(i64, @intFromFloat(@trunc(ev.delta))), std.math.minInt(i32), std.math.maxInt(i32)));
-        } else if (std.mem.eql(u8, opt, "-width")) {
-            ev.width = num.px(try it.int(argv[i]));
-        } else if (std.mem.eql(u8, opt, "-height")) {
-            ev.height = num.px(try it.int(argv[i]));
-        } else if (std.mem.eql(u8, opt, "-when")) {
-            if (!std.mem.eql(u8, val, "now")) {
-                if (std.mem.eql(u8, val, "head") or std.mem.eql(u8, val, "mark") or std.mem.eql(u8, val, "tail")) {
-                    return it.fail("event generate option \"-when {s}\" is not supported in this stage", .{val});
-                }
-                return it.fail("bad -when value \"{s}\": must be now, head, mark, or tail", .{val});
-            }
-        } else {
-            return it.fail("event generate option \"{s}\" is not supported in this stage", .{opt});
+        const opt: GenOpt = @fromBackingInt(@intCast(try options.lookup(it, "option", &gen_names, name, .exact)));
+        if (i == 4 and (argv.len - 4) % 2 != 0) return options.failCode(it, "TK EVENT MISSING_VALUE", null, "value for \"{s}\" missing", .{name});
+        // As in wish, the value of an option is checked before the type
+        // of the event, but for -data and -state.
+        const refused = !takes(pat.type, opt);
+        if (refused and (opt == .data or opt == .state))
+            return it.failCode("TK EVENT BAD_OPTION", "{s} event doesn't accept \"{s}\" option", .{ ptext, name });
+        const v = argv[i + 1];
+        const val = try it.str(v);
+        switch (opt) {
+            .when => {
+                const k = try genWord(it, "-when", &.{ "now", "head", "mark", "tail" }, val);
+                if (k != 0) return it.fail("event generate option \"-when {s}\" is not supported in this stage", .{val});
+            },
+            .above => ev.above = try genWindow(it, app, val),
+            .root => ev.root = try genWindow(it, app, val),
+            .subwindow => ev.subwindow = try genWindow(it, app, val),
+            .window => _ = try genWindow(it, app, val),
+            .borderwidth => ev.border = try options.pixelsArg(it, app.scaling, val),
+            .width => ev.width = try options.pixelsArg(it, app.scaling, val),
+            .height => ev.height = try options.pixelsArg(it, app.scaling, val),
+            .x => {
+                ev.x = try options.pixelsArg(it, app.scaling, val);
+                x_given = true;
+            },
+            .y => {
+                ev.y = try options.pixelsArg(it, app.scaling, val);
+                y_given = true;
+            },
+            .rootx => {
+                ev.root_x = try options.pixelsArg(it, app.scaling, val);
+                rootx_given = true;
+            },
+            .rooty => {
+                ev.root_y = try options.pixelsArg(it, app.scaling, val);
+                rooty_given = true;
+            },
+            .button => ev.button = @intCast(std.math.clamp(try options.intArg(it, v), 0, 255)),
+            .count => ev.expose_count = @intCast(std.math.clamp(try options.intArg(it, v), std.math.minInt(i32), std.math.maxInt(i32))),
+            .keycode => {
+                ev.keycode = @intCast(std.math.clamp(try options.intArg(it, v), 0, 1 << 30));
+                keycode_given = true;
+            },
+            .serial => ev.serial = @truncate(@as(u64, @bitCast(try options.intArg(it, v)))),
+            .time => ev.time_ms = @truncate(@as(u64, @bitCast(try options.intArg(it, v)))),
+            .state => if (pat.type == .visibility) {
+                ev.visibility = try genWord(it, "-state", &bind.visibilities, val);
+            } else {
+                state_bits = @intCast(std.math.clamp(try options.intArg(it, v), 0, 0xffff));
+            },
+            .delta => {
+                const d = try options.intArg(it, v);
+                ev.delta = @floatFromInt(d);
+                // The packed deltas of <TouchpadScroll>.
+                ev.touch = @truncate(std.math.clamp(d, std.math.minInt(i32), std.math.maxInt(i32)));
+            },
+            .data => ev.data = try it.alloc().dupe(u8, val),
+            .detail => ev.notify_detail = try genWord(it, "-detail", &bind.notify_details, val),
+            .mode => ev.notify_mode = try genWord(it, "-mode", &bind.notify_modes, val),
+            .place => ev.place = try genWord(it, "-place", &bind.places, val),
+            .focus => ev.focus = try options.boolArg(it, v),
+            .override => ev.override = try options.boolArg(it, v),
+            .sendevent => ev.send_event = try options.boolArg(it, v),
+            // ztk moves no pointer of the system.
+            .warp => _ = try options.boolArg(it, v),
+            .keysym => ev.keysym = try genKeysym(it, val),
         }
+        if (refused) return it.failCode("TK EVENT BAD_OPTION", "{s} event doesn't accept \"{s}\" option", .{ ptext, name });
     }
-    if (state_bits) |s| {
-        const given: event.Mods = @bitCast(s);
+    if (state_bits) |st| {
+        const given: event.Mods = @bitCast(st);
         ev.mods = @bitCast(@as(u16, @bitCast(given)) | @as(u16, @bitCast(ev.mods)));
     }
-    if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 0x20 and ev.keysym < 0x7f) {
-        const ch = try it.alloc().alloc(u8, 1);
-        ch[0] = @intCast(ev.keysym);
-        ev.text = ch;
+    // A point in the window without a point on the screen gives the
+    // point on the screen, as in Tk.
+    if (takes(pat.type, .rootx) and pat.type != .destroy) {
+        const r = rootOf(w);
+        if (x_given and !rootx_given) ev.root_x = ev.x +| r[0];
+        if (y_given and !rooty_given) ev.root_y = ev.y +| r[1];
+        // A key event without a point in the window takes it from the
+        // point on the screen, -1 when the script gives none.
+        if (ev.type == .key_press or ev.type == .key_release) {
+            if (!x_given) ev.x = ev.root_x -| r[0];
+            if (!y_given) ev.y = ev.root_y -| r[1];
+        }
+    }
+    if (ev.type == .key_press or ev.type == .key_release) {
+        if (!keycode_given) ev.keycode = keycodeOf(ev.keysym);
+        // A key release has no text, as in Tk.
+        if (ev.type == .key_press) ev.text = try keyText(it, ev.keysym);
     }
     if (ev.type == .button_press or ev.type == .button_release or ev.type == .key_press or ev.type == .key_release) {
         ev.count = if (ev.type == .button_press) clickCount(app, ev.button, ev.x, ev.y, ev.time_ms) else app.dispatch.click.count;

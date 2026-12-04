@@ -13,15 +13,8 @@ command event {
         `event generate` sends an event to a widget at once, as if it came from the platform. A test drives the bindings of a widget with it, also in `ztk --headless`.
     }
     see {{event generate} {event add} bind bindtags}
-    difference {The errors of `event` have the `-errorcode` `NONE`, except the errors of the count of arguments and of an integer. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
-    difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `i` for `info`.}
     difference {ztk defines no standard virtual events, such as `<<Copy>>` or `<<SelectAll>>`, so `event info` lists only the virtual events of the script. Tk 8.6.16 defines more than 30 of them.}
-    difference {Some messages of a wrong count of arguments differ: `event option ?arg1 arg2 ...?`, `event add <<virtual>> sequence ?sequence ...?`, and `event info ?<<virtual>>?`. Tk 8.6.16 gives `event option ?arg?`, `event add virtual sequence ?sequence ...?`, and `event info ?virtual?`.}
-    difference {`event generate` does not have the options `-above`, `-borderwidth`, `-count`, `-detail`, `-focus`, `-mode`, `-override`, `-place`, `-root`, `-sendevent`, `-serial`, `-subwindow`, `-warp`, and `-window`. Each one gives the error `event generate option "OPTION" is not supported in this stage`.}
     difference {`event generate -when` has only `now`. Tk 8.6.16 also puts the event in the queue with `head`, `mark`, or `tail`.}
-    difference {`-x`, `-y`, `-rootx`, `-rooty`, `-width`, and `-height` of `event generate` need an integer. Tk 8.6.16 accepts a screen distance, such as `1c`.}
-    difference {`-delta` of `event generate` accepts a fraction. Tk 8.6.16 needs an integer.}
-    difference {`-keysym` of `event generate` gives no error for an unknown key name. Tk 8.6.16 gives `unknown keysym "NAME"`.}
     example {
         frame .f -width 20 -height 20
         pack .f
@@ -32,8 +25,8 @@ command event {
         event generate .f <Key-F5>
         set go
     } 1 -note {The key F5 is a sequence of `<<Go>>`, so the binding of `<<Go>>` runs.}
-    error {event} {wrong # args: should be "event option ?arg1 arg2 ...?"} {TCL WRONGARGS}
-    error {event bogus} {bad option "bogus": must be add, delete, generate, or info} NONE
+    error {event} {wrong # args: should be "event option ?arg?"} {TCL WRONGARGS}
+    error {event bogus} {bad option "bogus": must be add, delete, generate, or info} {TCL LOOKUP INDEX option bogus}
 
     subcommand add {
         synopsis {event add VIRTUAL SEQUENCE ?SEQUENCE ...?}
@@ -48,10 +41,10 @@ command event {
             event add <<Copy2>> <1>
             event info <<Copy2>>
         } {<Control-Key-c> <Key-F5> <Button-1>}
-        error {event add <<A>>} {wrong # args: should be "event add <<virtual>> sequence ?sequence ...?"} {TCL WRONGARGS}
-        error {event add A <1>} {virtual event "A" is badly formed} NONE
-        error {event add <<A>> <<B>>} {virtual event not allowed in definition of another virtual event} NONE
-        error {event add <<A>> <Bad>} {bad event type or keysym "Bad"} NONE
+        error {event add <<A>>} {wrong # args: should be "event add virtual sequence ?sequence ...?"} {TCL WRONGARGS}
+        error {event add A <1>} {virtual event "A" is badly formed} {TK EVENT VIRTUAL MALFORMED}
+        error {event add <<A>> <<B>>} {virtual event not allowed in definition of another virtual event} {TK EVENT VIRTUAL INNER}
+        error {event add <<A>> <Bad>} {bad event type or keysym "Bad"} {TK EVENT KEYSYM}
     }
 
     subcommand delete {
@@ -71,7 +64,7 @@ command event {
             event delete <<Cut2>>
             event info <<Cut2>>
         } {}
-        error {event delete} {wrong # args: should be "event delete virtual ?sequence ...?"} NONE
+        error {event delete} {wrong # args: should be "event delete virtual ?sequence ...?"} {TCL WRONGARGS}
     }
 
     subcommand info {
@@ -87,8 +80,8 @@ command event {
             expr {"<<Open2>>" in [event info]}
         } 1
         example {event info <<Nope>>} {}
-        error {event info x} {virtual event "x" is badly formed} NONE
-        error {event info a b} {wrong # args: should be "event info ?<<virtual>>?"} {TCL WRONGARGS}
+        error {event info x} {virtual event "x" is badly formed} {TK EVENT VIRTUAL MALFORMED}
+        error {event info a b} {wrong # args: should be "event info ?virtual?"} {TCL WRONGARGS}
     }
 
     subcommand generate {
@@ -107,12 +100,12 @@ command event {
             event generate .gf <Button-1> -x 3 -y 4
             set hit
         } 3,4
-        error {event generate .gf} {wrong # args: should be "event generate window event ?-option value ...?"} NONE
-        error {event generate .nope <1>} {bad window path name ".nope"} NONE
-        error {event generate .gf <1><2>} {only one event specification allowed} NONE
-        error {event generate .gf <Double-1>} {Double, Triple, or Quadruple modifier not allowed} NONE
-        error {event generate .gf <1> -x} {value for "-x" missing} NONE
-        error {event generate .gf <1> -count 1} {event generate option "-count" is not supported in this stage} NONE -note {Each option of Tk that ztk does not have gives this error.}
+        error {event generate .gf} {wrong # args: should be "event generate window event ?-option value ...?"} {TCL WRONGARGS}
+        error {event generate .nope <1>} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
+        error {event generate .gf <1><2>} {only one event specification allowed} {TK EVENT MULTIPLE}
+        error {event generate .gf <Double-1>} {Double, Triple, or Quadruple modifier not allowed} {TK EVENT BAD_MODIFIER}
+        error {event generate .gf <1> -x} {value for "-x" missing} {TK EVENT MISSING_VALUE}
+        error {event generate .gf <1> -count 1} {<1> event doesn't accept "-count" option} {TK EVENT BAD_OPTION} -note {Each option of Tk that ztk does not have gives this error.}
         option -button {
             value N
             type integer
@@ -126,7 +119,7 @@ command event {
                 event generate .gf <ButtonPress> -button 3
                 set btn
             } 3
-            error {event generate .gf <1> -button x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -button x} {expected integer but got "x"} {TCL VALUE INTEGER}
         }
         option -data {
             value TEXT
@@ -149,14 +142,14 @@ command event {
             default 0
             summary {The distance of a `MouseWheel` event, for `%D`.}
             description {
-                A positive value is a turn away from the user. ztk accepts a fraction for a precise touchpad.
+                A positive value is a turn away from the user. The value is an integer, as in Tk.
             }
             example {
                 bind .gf <MouseWheel> {set ::d %D}
                 event generate .gf <MouseWheel> -delta 120
                 set d
             } 120
-            error {event generate .gf <MouseWheel> -delta x} {expected integer but got "x"} NONE
+            error {event generate .gf <MouseWheel> -delta x} {expected integer but got "x"} {TCL VALUE INTEGER}
         }
         option -height {
             value N
@@ -169,7 +162,7 @@ command event {
                 event generate .gf <Configure> -width 77 -height 5
                 set cf
             } 77x5
-            error {event generate .gf <Configure> -height x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <Configure> -height x} {bad screen distance "x"} {TK VALUE PIXELS}
         }
         option -keycode {
             value N
@@ -183,7 +176,7 @@ command event {
                 event generate .gf <KeyPress> -keycode 38
                 set code
             } 38
-            error {event generate .gf <KeyPress> -keycode x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <KeyPress> -keycode x} {expected integer but got "x"} {TCL VALUE INTEGER}
         }
         option -keysym {
             value NAME
@@ -191,9 +184,9 @@ command event {
             default {the key of EVENT}
             summary {The key name of a key event, for `%K`.}
             description {
-                A key name such as `Return` or `a`. A name that ztk does not know uses the first character of NAME, or no key for an empty NAME.
+                A key name such as `Return` or `a`, or a code such as `U20AC`.
             }
-            noerrors {ztk gives no error for a key name that it does not know.}
+            error {event generate .gf <Key> -keysym nosuch} {unknown keysym "nosuch"} {TK LOOKUP KEYSYM nosuch}
             example {
                 bind .gf <KeyPress> {set ::key %K}
                 focus .gf
@@ -212,7 +205,7 @@ command event {
                 event generate .gf <ButtonRelease-1> -rootx 5 -rooty 6
                 set root
             } 5,6
-            error {event generate .gf <1> -rootx x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -rootx x} {bad screen distance "x"} {TK VALUE PIXELS}
         }
         option -rooty {
             value N
@@ -225,7 +218,7 @@ command event {
                 event generate .gf <ButtonRelease-2> -rooty 9
                 set ry
             } 9
-            error {event generate .gf <1> -rooty x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -rooty x} {bad screen distance "x"} {TK VALUE PIXELS}
         }
         option -state {
             value N
@@ -240,7 +233,7 @@ command event {
                 event generate .gf <Motion> -state 256
                 set drag
             } 256
-            error {event generate .gf <1> -state x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -state x} {expected integer but got "x"} {TCL VALUE INTEGER}
         }
         option -time {
             value MS
@@ -253,7 +246,7 @@ command event {
                 event generate .gf <ButtonRelease-3> -time 99
                 set t
             } 99
-            error {event generate .gf <1> -time x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -time x} {expected integer but got "x"} {TCL VALUE INTEGER}
         }
         option -when {
             value WHEN
@@ -268,7 +261,7 @@ command event {
                 event generate .gf <1> -when now
             } {}
             error {event generate .gf <1> -when tail} {event generate option "-when tail" is not supported in this stage} NONE
-            error {event generate .gf <1> -when soon} {bad -when value "soon": must be now, head, mark, or tail} NONE
+            error {event generate .gf <1> -when soon} {bad -when value "soon": must be now, head, mark, or tail} {TK LOOKUP -when soon}
         }
         option -width {
             value N
@@ -281,7 +274,7 @@ command event {
                 event generate .gf <Configure> -width 40
                 list $cw [winfo width .gf]
             } {40 20}
-            error {event generate .gf <Configure> -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <Configure> -width x} {bad screen distance "x"} {TK VALUE PIXELS}
         }
         option -x {
             value N
@@ -294,7 +287,7 @@ command event {
                 event generate .gf <Motion> -x 7
                 set mx
             } 7
-            error {event generate .gf <1> -x a} {expected integer but got "a"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -x a} {bad screen distance "a"} {TK VALUE PIXELS}
         }
         option -y {
             value N
@@ -307,7 +300,7 @@ command event {
                 event generate .gf <Motion> -y 8
                 set my
             } 8
-            error {event generate .gf <1> -y a} {expected integer but got "a"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -y a} {bad screen distance "a"} {TK VALUE PIXELS}
         }
     }
 }

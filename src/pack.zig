@@ -211,7 +211,7 @@ fn unlink(c: *Container, s: *Widget) void {
     };
 }
 
-/// Ends the management of a widget. Its options stay until it is deleted.
+/// Ends the management of a widget.
 fn forgetWidget(s: *Widget) void {
     const e = entryOf(s) orelse return;
     if (e.managed) {
@@ -223,6 +223,8 @@ fn forgetWidget(s: *Widget) void {
     s.mapped = false;
 }
 
+/// Ends the management of a widget and frees its options: for `forget`,
+/// for another manager that takes the widget, and at its deletion.
 fn forgetAtDelete(s: *Widget) void {
     forgetWidget(s);
     dropData(s);
@@ -258,15 +260,13 @@ fn containerWidget(w: *const Widget) ?*Widget {
 
 // ---- The command ----
 
-const sub_list = "configure, content, forget, info, propagate, or slaves";
 const subcommands = [_][]const u8{ "configure", "content", "forget", "info", "propagate", "slaves" };
 const opt_names = [_][]const u8{ "-after", "-anchor", "-before", "-expand", "-fill", "-in", "-ipadx", "-ipady", "-padx", "-pady", "-side" };
-const opt_list = "-after, -anchor, -before, -expand, -fill, -in, -ipadx, -ipady, -padx, -pady, or -side";
 const side_words = [_][]const u8{ "top", "bottom", "left", "right" };
 const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse options.badWindow(it, path);
 }
 
 /// `pack option arg ?arg ...?`
@@ -279,14 +279,12 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
     const first = try it.str(argv[1]);
     if (first.len > 0 and first[0] == '.') return configure(it, app, argv[1..]);
-    const found = grid.findPrefix(void, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
+    const idx = try options.lookup(it, "option", &subcommands, first, .prefix);
     const rest = argv[2..];
-    switch (found.idx) {
+    switch (idx) {
         0 => return configure(it, app, rest),
         1, 5 => {
-            if (rest.len != 1) return it.fail("wrong # args: should be \"pack {s} window\"", .{subcommands[found.idx]});
+            if (rest.len != 1) return if (idx == 1) it.wrongArgs("pack content window") else it.wrongArgs("pack slaves window");
             const w = try findWidget(it, app, try it.str(rest[0]));
             const a = it.alloc();
             const c = containerOf(w) orelse return Value.empty;
@@ -295,19 +293,25 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return ztcl.value.wrapList(a, items);
         },
         2 => {
-            for (rest) |v| _ = try findWidget(it, app, try it.str(v));
+            // As in wish, a name that is not a widget is skipped, and the
+            // result is the message of the last one, with no error.
+            var result = Value.empty;
             for (rest) |v| {
-                const w = app.find(try it.str(v)).?;
-                if (w.manager == &manager) forgetWidget(w);
+                const p = try it.str(v);
+                const w = app.find(p) orelse {
+                    result = .{ .str = try std.fmt.allocPrint(it.alloc(), "bad window path name \"{s}\"", .{p}) };
+                    continue;
+                };
+                // As in Tk, the options go with the management: a
+                // widget packed again gets the defaults.
+                if (w.manager == &manager) forgetAtDelete(w);
             }
-            return Value.empty;
+            return result;
         },
         3 => {
             if (rest.len != 1) return it.wrongArgs("pack info window");
             const w = try findWidget(it, app, try it.str(rest[0]));
-            const e = entryOf(w) orelse return it.fail("window \"{s}\" isn't packed", .{w.path});
-            if (!e.managed or w.manager != &manager) return it.fail("window \"{s}\" isn't packed", .{w.path});
-            return info(it, e);
+            return info(it, try packedEntry(it, w));
         },
         4 => {
             if (rest.len < 1 or rest.len > 2) return it.wrongArgs("pack propagate window ?boolean?");
@@ -357,9 +361,13 @@ const Opts = struct {
 };
 
 fn packedEntry(it: *ztcl.Interp, w: *Widget) ztcl.Error!*Entry {
-    const e = entryOf(w) orelse return it.fail("window \"{s}\" isn't packed", .{w.path});
-    if (!e.managed or w.manager != &manager) return it.fail("window \"{s}\" isn't packed", .{w.path});
+    const e = entryOf(w) orelse return notPacked(it, w);
+    if (!e.managed or w.manager != &manager) return notPacked(it, w);
     return e;
+}
+
+fn notPacked(it: *ztcl.Interp, w: *Widget) ztcl.Error {
+    return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
 }
 
 fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
@@ -367,11 +375,9 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
-        if (i + 1 >= args.len) return it.fail("extra option \"{s}\" (option with no value?)", .{name});
-        if (name.len == 0 or name[0] != '-') return it.fail("extra option \"{s}\" (option with no value?)", .{name});
-        const found = grid.findPrefix(void, &opt_names, name) orelse
-            return it.fail("bad option \"{s}\": must be " ++ opt_list, .{name});
-        if (found.ambiguous) return it.fail("bad option \"{s}\": must be " ++ opt_list, .{name});
+        if (i + 1 >= args.len or name.len == 0 or name[0] != '-')
+            return options.failCode(it, "TK PACK BAD_PARAMETER", null, "extra option \"{s}\" (option with no value?)", .{name});
+        const found: struct { idx: usize } = .{ .idx = try options.lookup(it, "option", &opt_names, name, .prefix) };
         const v = args[i + 1];
         const text = try it.str(v);
         switch (found.idx) {
@@ -381,12 +387,12 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
                 if (found.idx == 0) o.after = other else o.before = other;
             },
             1 => {
-                const k = options.anchorIndex(text) orelse return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+                const k = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
                 o.anchor = @fromBackingInt(@intCast(k));
             },
             3 => o.expand = try grid.boolArg(it, v),
             4 => {
-                const f: Fill = if (std.mem.eql(u8, text, "none")) .{} else if (std.mem.eql(u8, text, "x")) .{ .x = true } else if (std.mem.eql(u8, text, "y")) .{ .y = true } else if (std.mem.eql(u8, text, "both")) .{ .x = true, .y = true } else return it.fail("bad fill style \"{s}\": must be none, x, y, or both", .{text});
+                const f: Fill = if (std.mem.eql(u8, text, "none")) .{} else if (std.mem.eql(u8, text, "x")) .{ .x = true } else if (std.mem.eql(u8, text, "y")) .{ .y = true } else if (std.mem.eql(u8, text, "both")) .{ .x = true, .y = true } else return options.failCode(it, "TK VALUE FILL", null, "bad fill style \"{s}\": must be none, x, y, or both", .{text});
                 o.fill = f;
             },
             5 => o.in = try findWidget(it, app, text),
@@ -395,9 +401,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
             8 => o.padx = try grid.parsePad(it, app, v),
             9 => o.pady = try grid.parsePad(it, app, v),
             10 => {
-                const k = for (side_words, 0..) |wd, k| {
-                    if (std.mem.eql(u8, wd, text)) break k;
-                } else return it.fail("bad side \"{s}\": must be top, bottom, left, or right", .{text});
+                const k = try options.lookup(it, "side", &side_words, text, .exact);
                 o.side = @fromBackingInt(@intCast(k));
             },
             else => unreachable,
@@ -416,7 +420,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
     const words = args[0..n];
     for (words) |wd| {
         const w = try findWidget(it, app, try it.str(wd));
-        if (w.isToplevel()) return it.fail("can't pack \"{s}\": it's a top-level window", .{w.path});
+        if (w.isToplevel()) return options.failCode(it, "TK GEOMETRY TOPLEVEL", null, "can't pack \"{s}\": it's a top-level window", .{w.path});
     }
     const o = try parseOpts(it, app, args[n..]);
     const gpa = app.gpa;
@@ -426,11 +430,11 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
     for (words) |wd| {
         const w = app.find(try it.str(wd)).?;
         const container = o.in orelse if (anchor_widget) |aw| entryOf(aw).?.in else if (entryOf(w)) |e| (if (e.managed and w.manager == &manager) e.in else w.parent.?) else w.parent.?;
-        if (container == w) return it.fail("can't pack {s} inside itself", .{w.path});
-        if (!grid.isDescendant(container, w.parent.?)) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
+        if (container == w) return options.failCode(it, "TK GEOMETRY SELF", null, "can't pack {s} inside itself", .{w.path});
+        if (!grid.isDescendant(container, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't pack {s} inside {s}", .{ w.path, container.path });
         var up: ?*Widget = container;
         while (up) |x| {
-            if (x == w) return it.fail("can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
+            if (x == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
             up = if (x.manager == &manager) entryOf(x).?.in else null;
         }
         // The old manager lets go first, so a container that it leaves empty can change its manager.

@@ -20,10 +20,6 @@ command grid {
         By default the container changes its requested size to the size of the table. `grid propagate` turns this off. A toplevel cannot be in a grid. A widget has one geometry manager at a time. A container with widgets of `pack` cannot also have widgets of `grid`.
     }
     see {{grid configure} {grid columnconfigure} {grid info} pack place winfo label button}
-    difference {Most errors of `grid` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK VALUE STICKY` or `TK GEOMETRY TOPLEVEL`.}
-    difference {A `^` before the first WINDOW of a call gives the error `can't use '^', cant find master` in ztk. In Tk 8.6.16 it extends the widget above, as a `^` after a WINDOW does.}
-    difference {A word that is not a widget, an option, `-`, `x`, or `^` gives the error `unexpected parameter "WORD" in configure list: should be window name or option` in ztk. Tk 8.6.16 gives `invalid window shortcut, "WORD" should be '-', 'x', or '^'`.}
-    difference {`grid slaves` with a negative `-row` or `-column` gives an empty list in ztk. Tk 8.6.16 gives an error.}
     example {
         frame .tb
         foreach n {a b c d} { frame .tb.$n -width 20 -height 10 }
@@ -52,9 +48,9 @@ command grid {
         dict get [grid info .up.b] -rowspan
     } 2
     error {grid} {wrong # args: should be "grid option arg ?arg ...?"} {TCL WRONGARGS}
-    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} NONE
-    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} NONE
-    error {grid .} {can't manage ".": it's a top-level window} NONE
+    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} {TCL LOOKUP INDEX option bogus}
+    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} {TCL LOOKUP INDEX option c}
+    error {grid .} {can't manage ".": it's a top-level window} {TK GEOMETRY TOPLEVEL}
 
     option -column {
         value N
@@ -73,7 +69,7 @@ command grid {
         error {
             frame .co2
             grid .co2 -column -1
-        } {bad column value "-1": must be a non-negative integer} NONE
+        } {bad column value "-1": must be a non-negative integer} {TK VALUE COLUMN}
     }
     option -columnspan {
         value N
@@ -92,7 +88,7 @@ command grid {
         error {
             frame .cs2
             grid .cs2 -columnspan 0
-        } {bad columnspan value "0": must be a positive integer} NONE
+        } {bad columnspan value "0": must be a positive integer} {TK VALUE SPAN}
     }
     option -in {
         value CONTAINER
@@ -111,13 +107,13 @@ command grid {
         error {
             frame .gi3
             grid .gi3 -in .gi3
-        } {window can't be managed in itself} NONE
+        } {window can't be managed in itself} {TK GEOMETRY SELF}
         error {
             frame .gi4
             frame .gi5
             button .gi5.b
             grid .gi5.b -in .gi4
-        } {can't put .gi5.b inside .gi4} NONE
+        } {can't put .gi5.b inside .gi4} {TK GEOMETRY HIERARCHY}
     }
     option -ipadx {
         value DISTANCE
@@ -138,7 +134,7 @@ command grid {
         error {
             frame .ix2
             grid .ix2 -ipadx -1
-        } {bad ipadx value "-1": must be positive screen distance} NONE
+        } {bad ipadx value "-1": must be positive screen distance} {TK VALUE INT_PAD}
     }
     option -ipady {
         value DISTANCE
@@ -159,7 +155,7 @@ command grid {
         error {
             frame .iy2
             grid .iy2 -ipady x
-        } {bad ipady value "x": must be positive screen distance} NONE
+        } {bad ipady value "x": must be positive screen distance} {TK VALUE INT_PAD}
     }
     option -padx {
         value PAD
@@ -180,7 +176,7 @@ command grid {
         error {
             frame .px2
             grid .px2 -padx {1 2 3}
-        } {wrong number of parts to pad specification} NONE
+        } {wrong number of parts to pad specification} {TK VALUE PADDING PARTS}
     }
     option -pady {
         value PAD
@@ -201,7 +197,7 @@ command grid {
         error {
             frame .py2
             grid .py2 -pady -2
-        } {bad pad value "-2": must be positive screen distance} NONE
+        } {bad pad value "-2": must be positive screen distance} {TK VALUE PADDING DIST}
     }
     option -row {
         value N
@@ -222,7 +218,7 @@ command grid {
         error {
             frame .ro2
             grid .ro2 -row x
-        } {bad row value "x": must be a non-negative integer} NONE
+        } {bad row value "x": must be a non-negative integer} {TK VALUE POSITIVE_INT}
     }
     option -rowspan {
         value N
@@ -241,7 +237,7 @@ command grid {
         error {
             frame .rs2
             grid .rs2 -rowspan 0
-        } {bad rowspan value "0": must be a positive integer} NONE
+        } {bad rowspan value "0": must be a positive integer} {TK VALUE SPAN}
     }
     option -sticky {
         value SIDES
@@ -270,7 +266,7 @@ command grid {
         error {
             frame .st3
             grid .st3 -sticky q
-        } {bad stickyness value "q": must be a string containing n, e, s, and/or w} NONE
+        } {bad stickyness value "q": must be a string containing n, e, s, and/or w} {TK VALUE STICKY}
     }
 
     subcommand configure {
@@ -292,11 +288,11 @@ command grid {
         error {
             frame .cf2
             grid .cf2 -row
-        } {extra option or option with no value} NONE
+        } {extra option or option with no value} {TK GRID BAD_PARAMETER}
         error {
             frame .cf3
             grid .cf3 -bogus 1
-        } {bad option "-bogus": must be -column, -columnspan, -in, -ipadx, -ipady, -padx, -pady, -row, -rowspan, or -sticky} NONE
+        } {bad option "-bogus": must be -column, -columnspan, -in, -ipadx, -ipady, -padx, -pady, -row, -rowspan, or -sticky} {TCL LOOKUP INDEX option -bogus}
     }
 
     subcommand forget {
@@ -315,7 +311,7 @@ command grid {
             grid .fg.a
             lrange [grid info .fg.a] 2 5
         } {-column 0 -row 0}
-        error {grid forget .fg.none} {bad window path name ".fg.none"} NONE
+        error {grid forget .fg.none} {bad window path name ".fg.none"} {TK LOOKUP WINDOW .fg.none}
     }
 
     subcommand remove {
@@ -335,7 +331,7 @@ command grid {
             grid .rm.a
             list $out [lrange [grid info .rm.a] 2 5]
         } {{} {-column 1 -row 1}}
-        error {grid remove .rm.none} {bad window path name ".rm.none"} NONE
+        error {grid remove .rm.none} {bad window path name ".rm.none"} {TK LOOKUP WINDOW .rm.none}
     }
 
     subcommand info {
@@ -374,8 +370,8 @@ command grid {
             grid .sl.c .sl.d
             list [grid slaves .sl] [grid slaves .sl -row 0] [grid slaves .sl -column 1]
         } {{.sl.d .sl.c .sl.b .sl.a} {.sl.b .sl.a} {.sl.d .sl.b}}
-        error {grid slaves .sl -foo 1} {bad option "-foo": must be -column or -row} NONE
-        error {grid slaves .sl -row x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {grid slaves .sl -foo 1} {bad option "-foo": must be -column or -row} {TCL LOOKUP INDEX option -foo}
+        error {grid slaves .sl -row x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
 
     subcommand content {
@@ -392,7 +388,7 @@ command grid {
             grid .ct.a
             grid content .ct
         } .ct.a
-        error {grid content .ct -bad 1} {bad option "-bad": must be -column or -row} NONE
+        error {grid content .ct -bad 1} {bad option "-bad": must be -column or -row} {TCL LOOKUP INDEX option -bad}
     }
 
     subcommand size {
@@ -413,7 +409,7 @@ command grid {
             frame .sz2
             grid size .sz2
         } {0 0}
-        error {grid size .sz.none} {bad window path name ".sz.none"} NONE
+        error {grid size .sz.none} {bad window path name ".sz.none"} {TK LOOKUP WINDOW .sz.none}
         error {grid size .sz x} {wrong # args: should be "grid size window"} {TCL WRONGARGS}
     }
 
@@ -434,8 +430,8 @@ command grid {
             update
             list [grid bbox .bb] [grid bbox .bb 1 0] [grid bbox .bb 0 0 1 1]
         } {{0 0 40 20} {20 0 20 10} {0 0 40 20}}
-        error {grid bbox .bb 0} {wrong # args: should be "grid bbox master ?column row ?column row??"} NONE
-        error {grid bbox .bb.none} {bad window path name ".bb.none"} NONE
+        error {grid bbox .bb 0} {wrong # args: should be "grid bbox master ?column row ?column row??"} {TCL WRONGARGS}
+        error {grid bbox .bb.none} {bad window path name ".bb.none"} {TK LOOKUP WINDOW .bb.none}
     }
 
     subcommand location {
@@ -455,8 +451,8 @@ command grid {
             update
             list [grid location .lo 25 15] [grid location .lo -5 -5]
         } {{1 1} {-1 -1}}
-        error {grid location .lo x 1} {bad screen distance "x"} NONE
-        error {grid location .lo 1} {wrong # args: should be "grid location master x y"} NONE
+        error {grid location .lo x 1} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {grid location .lo 1} {wrong # args: should be "grid location master x y"} {TCL WRONGARGS}
     }
 
     subcommand anchor {
@@ -478,7 +474,7 @@ command grid {
             update
             list $a [winfo x .an.a] [winfo y .an.a]
         } {nw 90 30}
-        error {grid anchor .an middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} NONE
+        error {grid anchor .an middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
         error {grid anchor .an se x} {wrong # args: should be "grid anchor window ?anchor?"} {TCL WRONGARGS}
     }
 
@@ -498,7 +494,7 @@ command grid {
             update
             list [grid propagate .pr] [winfo reqwidth .pr] [winfo reqheight .pr]
         } {0 50 30}
-        error {grid propagate .pr x} {expected boolean value but got "x"} NONE
+        error {grid propagate .pr x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
         error {grid propagate .pr 0 1} {wrong # args: should be "grid propagate window ?boolean?"} {TCL WRONGARGS}
     }
 
@@ -524,11 +520,11 @@ command grid {
             grid columnconfigure .cc2 .cc2.a -pad 3
             list [grid columnconfigure .cc2 1 -weight] [grid columnconfigure .cc2 0 -pad]
         } {2 3}
-        error {grid columnconfigure .cc x -weight 1} {illegal index "x"} NONE
-        error {grid columnconfigure .cc -1 -weight 1} {"-1" is out of range} NONE
-        error {grid columnconfigure .cc {0 1}} {must specify a single element on retrieval} NONE
-        error {grid columnconfigure .cc 0 -bogus 1} {bad option "-bogus": must be -minsize, -pad, -uniform, or -weight} NONE
-        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure master index ?-option value ...?"} NONE
+        error {grid columnconfigure .cc x -weight 1} {illegal index "x"} {TK VALUE GRID_INDEX}
+        error {grid columnconfigure .cc -1 -weight 1} {"-1" is out of range} {TK GRID INDEX_RANGE}
+        error {grid columnconfigure .cc {0 1}} {must specify a single element on retrieval} {TK GRID USAGE}
+        error {grid columnconfigure .cc 0 -bogus 1} {bad option "-bogus": must be -minsize, -pad, -uniform, or -weight} {TCL LOOKUP INDEX option -bogus}
+        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure master index ?-option value ...?"} {TCL WRONGARGS}
         option -minsize {
             value DISTANCE
             type {screen distance}
@@ -546,7 +542,7 @@ command grid {
                 update
                 winfo reqwidth .mn
             } 50
-            error {grid columnconfigure .mn 0 -minsize x} {bad screen distance "x"} NONE
+            error {grid columnconfigure .mn 0 -minsize x} {bad screen distance "x"} {TK VALUE PIXELS}
         }
         option -pad {
             value DISTANCE
@@ -565,7 +561,7 @@ command grid {
                 update
                 list [winfo reqwidth .pd] [winfo x .pd.a]
             } {16 3}
-            error {grid columnconfigure .pd 0 -pad -1} {invalid arg "-pad": should be non-negative} NONE
+            error {grid columnconfigure .pd 0 -pad -1} {invalid arg "-pad": should be non-negative} {TK GRID NEG_INDEX}
         }
         option -uniform {
             value GROUP
@@ -605,7 +601,7 @@ command grid {
                 update
                 winfo x .wt.a
             } 45 -note {The column is 100 pixels wide, and the widget is at its center.}
-            error {grid columnconfigure .wt 0 -weight -1} {invalid arg "-weight": should be non-negative} NONE
+            error {grid columnconfigure .wt 0 -weight -1} {invalid arg "-weight": should be non-negative} {TK GRID NEG_INDEX}
         }
     }
 
@@ -624,8 +620,8 @@ command grid {
             grid rowconfigure .rc 0 -weight 2 -minsize 30 -pad 4 -uniform u
             grid rowconfigure .rc 0
         } {-minsize 30 -pad 4 -uniform u -weight 2}
-        error {grid rowconfigure .rc x -weight 1} {illegal index "x"} NONE
-        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure master index ?-option value ...?"} NONE
+        error {grid rowconfigure .rc x -weight 1} {illegal index "x"} {TK VALUE GRID_INDEX}
+        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure master index ?-option value ...?"} {TCL WRONGARGS}
         option -minsize {
             value DISTANCE
             type {screen distance}
@@ -643,7 +639,7 @@ command grid {
                 update
                 winfo reqheight .rmn
             } 40
-            error {grid rowconfigure .rmn 0 -minsize x} {bad screen distance "x"} NONE
+            error {grid rowconfigure .rmn 0 -minsize x} {bad screen distance "x"} {TK VALUE PIXELS}
         }
         option -pad {
             value DISTANCE
@@ -662,7 +658,7 @@ command grid {
                 update
                 winfo reqheight .rpd
             } 16
-            error {grid rowconfigure .rpd 0 -pad -1} {invalid arg "-pad": should be non-negative} NONE
+            error {grid rowconfigure .rpd 0 -pad -1} {invalid arg "-pad": should be non-negative} {TK GRID NEG_INDEX}
         }
         option -uniform {
             value GROUP
@@ -701,7 +697,7 @@ command grid {
                 grid rowconfigure .rwt .rwt.a -weight 4
                 grid rowconfigure .rwt 0 -weight
             } 4
-            error {grid rowconfigure .rwt 0 -weight -1} {invalid arg "-weight": should be non-negative} NONE
+            error {grid rowconfigure .rwt 0 -weight -1} {invalid arg "-weight": should be non-negative} {TK GRID NEG_INDEX}
         }
     }
 }

@@ -25,6 +25,10 @@ pub const Focus = struct {
     current: ?*Widget = null,
     /// True when the platform window has the keyboard.
     window_focused: bool = true,
+    /// The toplevel that got the focus when its focus widget was deleted.
+    /// Its FocusIn comes from a timer after the deletion, as the event of
+    /// X comes in Tk.
+    dead_to: ?*Widget = null,
 };
 
 fn markStyle(w: *Widget) void {
@@ -43,6 +47,11 @@ pub fn set(app: *App, w: ?*Widget) void {
     if (f.current == w) return;
     const old = f.current;
     f.current = w;
+    f.dead_to = null;
+    // `focus -lastfor` gives the last focus widget of each toplevel.
+    if (old) |o| if (o.alive()) {
+        app.wmOf(o.toplevel()).focus_last = o;
+    };
     if (app.dbg.trace.mask != 0) @import("debug.zig").focus(app, old, w);
     if (!f.window_focused) return;
     if (old) |o| {
@@ -177,9 +186,23 @@ pub fn prev(app: *App, w: *Widget) *Widget {
     return w;
 }
 
-/// Clears the focus of a widget that is deleted. No event runs.
+/// Clears the focus of a widget that is deleted. As in Tk, the focus
+/// goes to the toplevel of the widget, and its FocusIn, with the detail
+/// NotifyInferior, comes from a timer after the deletion.
 pub fn forget(app: *App, w: *Widget) void {
-    if (app.focus.current == w) app.focus.current = null;
+    const f = &app.focus;
+    if (f.dead_to == w) f.dead_to = null;
+    if (f.current == w) {
+        f.current = null;
+        if (!w.isToplevel()) {
+            const top = w.toplevel();
+            if (top.alive()) {
+                f.current = top;
+                f.dead_to = top;
+                _ = app.loop.addNative(0, deadFocus, app) catch {};
+            }
+        }
+    }
     if (app.root) |r| if (app.wmOf(r).focus_last == w) {
         app.wmOf(r).focus_last = null;
     };
@@ -188,7 +211,19 @@ pub fn forget(app: *App, w: *Widget) void {
     };
 }
 
-const focus_opts = "-displayof, -force, or -lastfor";
+fn deadFocus(ctx: ?*anyopaque) void {
+    const app: *App = @ptrCast(@alignCast(ctx.?));
+    const f = &app.focus;
+    const top = f.dead_to orelse return;
+    f.dead_to = null;
+    if (f.current != top or !top.alive() or !f.window_focused) return;
+    top.state.focus = true;
+    markStyle(top);
+    var ev: bind.WidgetEvent = .{ .type = .focus_in, .widget = top, .serial = 0, .notify_detail = 2 };
+    bind.deliver(app, &ev);
+}
+
+const focus_opts = [_][]const u8{ "-displayof", "-force", "-lastfor" };
 
 /// `focus ?-option value ...?`
 pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -202,34 +237,41 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         return .{ .str = try a.dupe(u8, c.path) };
     }
     const first = try it.str(argv[1]);
-    if (first.len > 0 and first[0] == '-') {
-        const which: u8 = if (std.mem.eql(u8, first, "-displayof")) 0 else if (std.mem.eql(u8, first, "-force")) 1 else if (std.mem.eql(u8, first, "-lastfor")) 2 else return it.fail("bad option \"{s}\": must be " ++ focus_opts, .{first});
-        if (argv.len != 3) return it.fail("wrong # args: should be \"focus {s} window\"", .{first});
-        const path = try it.str(argv[2]);
-        const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-        switch (which) {
-            0 => {
-                const c = app.focus.current orelse return Value.empty;
-                if (!app.focus.window_focused) return Value.empty;
-                return .{ .str = try a.dupe(u8, c.path) };
-            },
-            1 => {
-                if (w.alive()) set(app, w);
-                return Value.empty;
-            },
-            else => {
-                const top = w.toplevel();
-                const c = app.focus.current orelse top;
-                return .{ .str = try a.dupe(u8, c.path) };
-            },
-        }
+    // One word that names a window, or none, gives the focus.
+    if (argv.len == 2 and first.len == 0) return Value.empty;
+    if (argv.len == 2 and first[0] == '.') {
+        const w = app.lookup(first) orelse return options.badWindow(it, first);
+        // `wish` ignores a focus request for a widget that is being deleted.
+        if (w.alive()) set(app, w);
+        return Value.empty;
     }
-    if (argv.len != 2) return it.fail("bad option \"{s}\": must be " ++ focus_opts, .{first});
-    if (first.len == 0) return Value.empty;
-    const w = app.lookup(first) orelse return it.fail("bad window path name \"{s}\"", .{first});
-    // `wish` ignores a focus request for a widget that is being deleted.
-    if (w.alive()) set(app, w);
-    return Value.empty;
+    const which = try options.lookup(it, "option", &focus_opts, first, .prefix);
+    if (argv.len != 3) return switch (which) {
+        0 => it.wrongArgs("focus -displayof window"),
+        1 => it.wrongArgs("focus -force window"),
+        else => it.wrongArgs("focus -lastfor window"),
+    };
+    const path = try it.str(argv[2]);
+    const w = app.lookup(path) orelse return options.badWindow(it, path);
+    switch (which) {
+        0 => {
+            const c = app.focus.current orelse return Value.empty;
+            if (!app.focus.window_focused) return Value.empty;
+            return .{ .str = try a.dupe(u8, c.path) };
+        },
+        1 => {
+            if (w.alive()) set(app, w);
+            return Value.empty;
+        },
+        else => {
+            // The focus widget of the toplevel of the window, else the
+            // last one, else the toplevel.
+            const top = w.toplevel();
+            if (app.focus.current) |c| if (c.alive() and c.toplevel() == top) return .{ .str = try a.dupe(u8, c.path) };
+            if (app.wmOf(top).focus_last) |l| if (l.alive() and l.toplevel() == top) return .{ .str = try a.dupe(u8, l.path) };
+            return .{ .str = try a.dupe(u8, top.path) };
+        },
+    }
 }
 
 fn cmdMove(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {

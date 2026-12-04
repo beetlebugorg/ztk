@@ -116,6 +116,9 @@ pub const App = struct {
     /// to the folder of the backend (`platform.app_data`).
     desktop_data: []const u8 = "",
     widgets: std.StringHashMapUnmanaged(*Widget) = .empty,
+    /// The names of `winfo atom` after the predefined atoms of X, in
+    /// the order of their first use. The App owns each name.
+    atoms: std.StringArrayHashMapUnmanaged(void) = .empty,
     /// The serial of the next widget (`Widget.serial`).
     widget_serial: u64 = 0,
     classes: std.StringHashMapUnmanaged(*const Class) = .empty,
@@ -562,6 +565,8 @@ pub const App = struct {
         for (app.render_pool.items) |r| r.deinit();
         app.render_pool.deinit(app.gpa);
         app.widgets.deinit(app.gpa);
+        for (app.atoms.keys()) |k| app.gpa.free(k);
+        app.atoms.deinit(app.gpa);
         app.menu_ids.deinit(app.gpa);
         app.classes.deinit(app.gpa);
         app.clipboard.deinit(app.gpa);
@@ -615,6 +620,13 @@ pub const App = struct {
     /// The widget of a path, also when it is in the state `destroying`.
     pub fn lookup(app: *App, path: []const u8) ?*Widget {
         return app.widgets.get(path);
+    }
+
+    /// The widget of a window id of `winfo id`, or null.
+    pub fn ofId(app: *App, id: u32) ?*Widget {
+        var it = app.widgets.valueIterator();
+        while (it.next()) |w| if (w.*.windowId() == id) return w.*;
+        return null;
     }
 
     /// Starts a stretch of Zig code that holds widget pointers across a
@@ -809,6 +821,18 @@ pub const App = struct {
     pub fn renderOf(app: *App, top: *const Widget) *render_thread.RenderThread {
         if (app.topOf(top)) |t| return t.render;
         return app.render;
+    }
+
+    /// The size of the screen that `winfo` gives: the size of a common
+    /// monitor, or the root window when it is larger.
+    pub fn screenSize(app: *const App) geom.Size {
+        if (app.screen_size) |s| return s;
+        var s: geom.Size = .{ .w = 1920, .h = 1080 };
+        if (app.root) |r| {
+            s.w = @max(s.w, r.geom.w);
+            s.h = @max(s.h, r.geom.h);
+        }
+        return s;
     }
 
     pub fn wmOf(app: *App, top: *const Widget) *wm_mod.State {
@@ -1196,12 +1220,17 @@ pub const App = struct {
     /// A toplevel with no `wm geometry` gets the size that its content
     /// requests, within its `wm minsize` and `wm maxsize`, after a layout.
     fn fitTop(app: *App, top: *widget.Widget, wms: anytype) void {
-        if (wms.geometry != null or !layout.propagates(top)) return;
+        if (wms.geometry != null) return;
+        const req = wm_mod.requested(app, top);
+        // With no content that sets the size, the window keeps its size,
+        // as after a resize of the user, until the toplevel asks again.
+        if (!layout.propagates(top) and !wms.req_new) return;
+        wms.req_new = false;
         const m = wms.minsize;
         const x = wms.maxsize;
         const want: geom.Size = .{
-            .w = std.math.clamp(top.req.w, @max(m.w, 1), @max(x.w, m.w, 1)),
-            .h = std.math.clamp(top.req.h, @max(m.h, 1), @max(x.h, m.h, 1)),
+            .w = std.math.clamp(req.w, @max(m.w, 1), @max(x.w, m.w, 1)),
+            .h = std.math.clamp(req.h, @max(m.h, 1), @max(x.h, m.h, 1)),
         };
         if (want.w == wms.last_req.w and want.h == wms.last_req.h) return;
         wms.last_req = want;

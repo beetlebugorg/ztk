@@ -81,17 +81,17 @@ test "bind-subst: the fields of a press" {
     defer h.deinit();
     const w = h.app.find(".f").?;
     var ev: bind.WidgetEvent = .{ .type = .button_press, .widget = w, .x = 5, .y = 6, .button = 2 };
-    const out = try bind.substitute(t.allocator, "%x,%y,%b,%W,%T,%%", &ev);
+    const out = try bind.substitute(t.allocator, "%x,%y,%b,%W,%T,%%", &ev, 0);
     defer t.allocator.free(out);
     try t.expectEqualStrings("5,6,2,.f,4,%", out);
-    const out2 = try bind.substitute(t.allocator, "%k %K %w %d %Z", &ev);
+    const out2 = try bind.substitute(t.allocator, "%k %K %w %d %Z", &ev, 0);
     defer t.allocator.free(out2);
     try t.expectEqualStrings("?? ?? ?? ?? Z", out2);
     // A path with a space is quoted as a list element.
     var ev2: bind.WidgetEvent = .{ .type = .virtual, .widget = w, .data = "a b" };
-    const out3 = try bind.substitute(t.allocator, "%d", &ev2);
+    const out3 = try bind.substitute(t.allocator, "%d", &ev2, 0);
     defer t.allocator.free(out3);
-    try t.expectEqualStrings("{a b}", out3);
+    try t.expectEqualStrings("a\\ b", out3);
 }
 
 test "bind: the tags run in order, and break stops them" {
@@ -162,7 +162,8 @@ test "bind: virtual events and bindtags" {
     try t.expectEqualStrings(". Ztk all", try h.eval("bindtags ."));
     try t.expectEqualStrings("bad window path name \".zz\"", try h.evalError("event generate .zz <1>"));
     try t.expectEqualStrings("bad window path name \".zz\"", try h.evalError("bindtags .zz"));
-    try t.expectEqualStrings("event generate option \"-warp\" is not supported in this stage", try h.evalError("event generate .f <1> -warp 1"));
+    // ztk moves no pointer of the system, and takes -warp as wish does.
+    try t.expectEqualStrings("", try h.eval("event generate .f <1> -warp 1"));
     try t.expectEqualStrings("bad option \"-bogus\": must be -when, -above, -borderwidth, -button, -count, -data, -delta, -detail, -focus, -height, -keycode, -keysym, -mode, -override, -place, -root, -rootx, -rooty, -sendevent, -serial, -state, -subwindow, -time, -warp, -width, -window, -x, or -y", try h.evalError("event generate .f <1> -bogus 1"));
     try t.expectEqualStrings("value for \"-x\" missing", try h.evalError("event generate .f <1> -x"));
     try t.expectEqualStrings("wrong # args: should be \"event generate window event ?-option value ...?\"", try h.evalError("event generate .f"));
@@ -479,7 +480,7 @@ test "bind: the event TouchpadScroll of Tk 9.0 is a known event type" {
     try t.expectEqualStrings("", try h.eval("bind . <Shift-TouchpadScroll> {set x 1}; bind all <TouchpadScroll> {set y 1}"));
     try t.expectEqualStrings("<TouchpadScroll> <Shift-TouchpadScroll>", try h.eval("lsort -decreasing [bind .]"));
     // A name that is no event type still has the error.
-    try t.expectEqualStrings("bad event type or keysym \"TouchpadScrol\"", try h.evalError("bind . <TouchpadScrol> {}"));
+    try t.expectEqualStrings("bad event type or keysym \"TouchpadScrol\"", try h.evalError("bind . <TouchpadScrol> {set x 1}"));
 }
 
 test "bind-focus: the keyboard moves between toplevels and each keeps its focus" {
@@ -550,4 +551,59 @@ test "bind: the deltas of a trackpad fling move the content by their sum (#830)"
     // canvas can stop one pixel short.
     _ = try h.eval("set ::fling [lmap v $::fling {expr {-$v}}]; replay .c; replay .l");
     try t.expectEqualStrings("1 0", try h.eval("list [expr {[.c canvasy 0] <= 1}] [.l nearest 0]"));
+}
+
+test "bind: patterns, their canonical text, and their errors as in wish 8.6.16" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .h
+        \\proc t {p} {
+        \\    if {[catch {bind .h $p x} m o]} { return "[dict get $o -errorcode]: $m" }
+        \\    set q [bind .h]; foreach b $q { bind .h $b {} }; return $q
+        \\}
+    );
+    const cases = [_][2][]const u8{
+        .{ "<Extended-Mod5-Mod4-Mod3-Mod2-Mod1-Alt-Meta-Lock-Shift-Control-Double-Key-a>", "<Double-Control-Shift-Lock-Meta-Alt-Extended-Mod1-Mod2-Mod3-Mod4-Mod5-Key-a>" },
+        .{ "<Quadruple-Triple-Double-B5-B4-B3-B2-B1-ButtonPress-1>", "<Double-B1-B2-B3-B4-B5-Button-1>" },
+        .{ "<Alt-Meta-M-a>", "<Meta-Alt-Key-a>" },
+        .{ "<Command-a>", "<Mod1-Key-a>" },
+        .{ "<Option-a>", "<Mod2-Key-a>" },
+        .{ "<Any-a>", "a" },
+        .{ "{a b}", "ab" },
+        .{ "<Control-M>", "<Control-Key-M>" },
+        .{ "<Control--a>", "<Control-Key-a>" },
+        .{ "<Key-->", "<Key>" },
+        .{ "<Control-6>", "<Control-Key-6>" },
+        .{ "<6>", "6" },
+        .{ "<1>", "<Button-1>" },
+        .{ "<less>", "<Key-less>" },
+        .{ "<0x7e>", "~" },
+        .{ "<0x1000430>", "<Key-U0430>" },
+        .{ "<U00e9>", "<Key-eacute>" },
+        .{ "<ConfigureRequest>", "<ConfigureRequest>" },
+        .{ "{<<a b>>}", "{<<a b>>}" },
+        .{ "\\t", "TK EVENT NO_EVENTS: no events specified in binding" },
+        .{ "<a", "TK EVENT MALFORMED: missing \">\" in binding" },
+        .{ "<<a>b>>", "TK EVENT MALFORMED: missing \">\" in virtual binding" },
+        .{ "<<>>", "TK EVENT MALFORMED: virtual event \"<<>>\" is badly formed" },
+        .{ "<<a>>b", "TK EVENT VIRTUAL COMPOSITION: virtual events may not be composed" },
+        .{ "<Control-->", "TK EVENT UNMODIFIABLE: no event type or button # or keysym" },
+        .{ "<CirculateRequest>", "TK EVENT UNMODIFIABLE: no event type or button # or keysym" },
+        .{ "<Control>", "TK EVENT KEYSYM: bad event type or keysym \"Control\"" },
+        .{ "<Key-0X61>", "TK EVENT KEYSYM: bad event type or keysym \"0X61\"" },
+        .{ "<Button-05>", "TK EVENT BUTTON: bad button number \"05\"" },
+        .{ "<Enter-1>", "TK EVENT NON_BUTTON: specified button \"1\" for non-button event" },
+        .{ "<Enter-9>", "TK EVENT NON_KEY: specified keysym \"9\" for non-key event" },
+        .{ "<Key-a-b>", "TK EVENT PAST_DETAIL: extra characters after detail in binding" },
+        .{ "\\x7f", "TK EVENT BAD_CHAR: bad ASCII character 0x7f" },
+    };
+    for (cases) |c| {
+        var buf: [256]u8 = undefined;
+        const script = try std.fmt.bufPrint(&buf, "t {s}", .{c[0]});
+        try t.expectEqualStrings(c[1], try h.eval(script));
+    }
+    // A query or a delete of a bad pattern gives "", as in wish.
+    try t.expectEqualStrings("", try h.eval("bind .h <Foo>; bind .h <Bar> {}"));
 }

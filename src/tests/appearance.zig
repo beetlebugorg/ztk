@@ -81,6 +81,7 @@ test "appearance: wm attributes -topmost and -fullscreen take booleans" {
     try h.init();
     defer h.deinit();
     _ = try h.eval("wm attributes . -topmost 1 -fullscreen yes");
-    try t.expectEqualStrings("1 yes", try h.eval("list [wm attributes . -topmost] [wm attributes . -fullscreen]"));
+    // As in Tk, the values are kept as 0 and 1.
+    try t.expectEqualStrings("1 1", try h.eval("list [wm attributes . -topmost] [wm attributes . -fullscreen]"));
     try t.expectEqualStrings("expected boolean value but got \"x\"", try h.evalError("wm attributes . -topmost x"));
 }

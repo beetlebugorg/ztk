@@ -13,13 +13,7 @@ command winfo {
         ztk has one display, with a true color visual of 24 bits and 96 pixels for each inch. The subcommands of the colormap, the visuals, and the virtual root of X11 give fixed values. `-displayof` is accepted where Tk has it, and has no effect.
     }
     see {{winfo children} {winfo exists} {winfo geometry} wm pack grid place destroy}
-    difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `ch` for `children`.}
-    difference {Most errors of `winfo` have the `-errorcode` `NONE`, also the error of the count of arguments of a subcommand with one WINDOW. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
-    difference {`winfo atomname` gives the error `no atom exists with id` for each number of `winfo atom`. In Tk 8.6.16, `winfo atomname [winfo atom NAME]` gives NAME.}
-    difference {`winfo fpixels` rounds its result to an integer, such as `1.0` for `1.4`. Tk 8.6.16 gives the exact value, such as `1.3999999999999997`.}
-    difference {`-displayof` of `winfo atom` and `winfo containing` accepts a name that is not a widget. Tk 8.6.16 gives the error `bad window path name`.}
-    difference {`winfo visualsavailable` gives one visual and no identifiers with `includeids`, and accepts any word in place of `includeids`. Tk 8.6.16 lists each visual of the X server.}
-    difference {`winfo pathname` with an ID that is not a number gives `window id "ID" doesn't exist in this application`. Tk 8.6.16 gives `expected integer but got "ID"`.}
+    difference {`winfo visualsavailable` gives one visual and no identifiers with `includeids`. Tk 8.6.16 lists each visual of the X server.}
     difference {`winfo server` gives `ztk`, and `winfo pointerx` and `winfo pointery` give the position of the last pointer event of the application.}
     example {
         frame .f -width 40 -height 30
@@ -28,13 +22,12 @@ command winfo {
         list [winfo width .f] [winfo height .f] [winfo manager .f] [winfo class .f]
     } {40 30 pack Frame}
     error {winfo} {wrong # args: should be "winfo option ?arg?"} {TCL WRONGARGS}
-    error {winfo bogus} {bad option "bogus": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} NONE
-    error {winfo ch .} {bad option "ch": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} NONE
+    error {winfo bogus} {bad option "bogus": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} {TCL LOOKUP INDEX option bogus}
 
     subcommand atom {
         synopsis {winfo atom ?-displayof WINDOW? NAME}
         summary {Gives the number of an atom name.}
-        description {An atom is a number for a name, as in X11. The same NAME gives the same number in the application. ztk accepts `-displayof` with any WINDOW.}
+        description {An atom is a number for a name, as in X11. The same NAME gives the same number in the application.}
         returns {An integer.}
         example {expr {[winfo atom foo] == [winfo atom foo]}} {1}
         error {winfo atom a b c} {wrong # args: should be "winfo atom ?-displayof window? name"} {TCL WRONGARGS}
@@ -43,10 +36,10 @@ command winfo {
     subcommand atomname {
         synopsis {winfo atomname ?-displayof WINDOW? ID}
         summary {Gives the name of an atom number.}
-        description {ztk keeps no table of the numbers of `winfo atom`, so each ID gives an error.}
+        description {Gives the name of an ID of `winfo atom`.}
         returns {An atom name.}
-        example {catch {winfo atomname [winfo atom foo]}} {1} -note {The number of `winfo atom` gives an error in ztk.}
-        error {winfo atomname 99999} {no atom exists with id "99999"} NONE
+        example {winfo atomname [winfo atom foo]} {foo}
+        error {winfo atomname 99999} {no atom exists with id "99999"} {TK LOOKUP ATOM 99999}
     }
 
     subcommand cells {
@@ -55,8 +48,8 @@ command winfo {
         description {ztk draws with true color and has no colormap. The result is 256, the value of a true color visual of 24 bits on X11.}
         returns {An integer.}
         example {winfo cells .} {256}
-        error {winfo cells} {wrong # args: should be "winfo cells window"} NONE
-        error {winfo cells .nope} {bad window path name ".nope"} NONE
+        error {winfo cells} {wrong # args: should be "winfo cells window"} {TCL WRONGARGS}
+        error {winfo cells .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand children {
@@ -74,8 +67,8 @@ command winfo {
             frame .p2
             winfo children .p2
         } {}
-        error {winfo children} {wrong # args: should be "winfo children window"} NONE
-        error {winfo children .nope} {bad window path name ".nope"} NONE
+        error {winfo children} {wrong # args: should be "winfo children window"} {TCL WRONGARGS}
+        error {winfo children .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand class {
@@ -91,8 +84,8 @@ command winfo {
             frame .fc -class Panel
             winfo class .fc
         } {Panel}
-        error {winfo class} {wrong # args: should be "winfo class window"} NONE
-        error {winfo class .nope} {bad window path name ".nope"} NONE
+        error {winfo class} {wrong # args: should be "winfo class window"} {TCL WRONGARGS}
+        error {winfo class .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand colormapfull {
@@ -101,8 +94,8 @@ command winfo {
         description {ztk has no colormap, so the result is always 0.}
         returns {0.}
         example {winfo colormapfull .} {0}
-        error {winfo colormapfull} {wrong # args: should be "winfo colormapfull window"} NONE
-        error {winfo colormapfull .nope} {bad window path name ".nope"} NONE
+        error {winfo colormapfull} {wrong # args: should be "winfo colormapfull window"} {TCL WRONGARGS}
+        error {winfo colormapfull .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand containing {
@@ -120,7 +113,7 @@ command winfo {
         } {.f.b}
         example {winfo containing -100000 -100000} {}
         error {winfo containing 1 2 3} {wrong # args: should be "winfo containing ?-displayof window? rootX rootY"} {TCL WRONGARGS}
-        error {winfo containing x 1} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {winfo containing x 1} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS}
     }
 
     subcommand depth {
@@ -129,8 +122,8 @@ command winfo {
         description {ztk draws with 24 bits of color for each pixel.}
         returns {An integer.}
         example {winfo depth .} {24}
-        error {winfo depth} {wrong # args: should be "winfo depth window"} NONE
-        error {winfo depth .nope} {bad window path name ".nope"} NONE
+        error {winfo depth} {wrong # args: should be "winfo depth window"} {TCL WRONGARGS}
+        error {winfo depth .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand exists {
@@ -142,7 +135,7 @@ command winfo {
             frame .ex
             list [winfo exists .ex] [winfo exists .nope] [winfo exists {}]
         } {1 0 0}
-        error {winfo exists} {wrong # args: should be "winfo exists window"} NONE
+        error {winfo exists} {wrong # args: should be "winfo exists window"} {TCL WRONGARGS}
     }
 
     subcommand fpixels {
@@ -151,8 +144,8 @@ command winfo {
         description {DISTANCE is a number of pixels, or a number with `c`, `i`, `m`, or `p` for centimeters, inches, millimeters, or points. ztk has 96 pixels for each inch. The result has the form of a floating-point number, and ztk rounds it to an integer.}
         returns {A floating-point number.}
         example {winfo fpixels . 1i} {96.0}
-        example {winfo fpixels . 1.4} {1.0} -note {ztk rounds the result.}
-        error {winfo fpixels . x} {bad screen distance "x"} NONE
+        example {winfo fpixels . 1.4} {1.4}
+        error {winfo fpixels . x} {bad screen distance "x"} {TK VALUE SCREEN_DISTANCE}
     }
 
     subcommand geometry {
@@ -172,8 +165,8 @@ command winfo {
             frame .g1
             winfo geometry .g1
         } {1x1+0+0}
-        error {winfo geometry} {wrong # args: should be "winfo geometry window"} NONE
-        error {winfo geometry .nope} {bad window path name ".nope"} NONE
+        error {winfo geometry} {wrong # args: should be "winfo geometry window"} {TCL WRONGARGS}
+        error {winfo geometry .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand height {
@@ -187,8 +180,8 @@ command winfo {
             update
             winfo height .h
         } {30}
-        error {winfo height} {wrong # args: should be "winfo height window"} NONE
-        error {winfo height .nope} {bad window path name ".nope"} NONE
+        error {winfo height} {wrong # args: should be "winfo height window"} {TCL WRONGARGS}
+        error {winfo height .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand id {
@@ -200,8 +193,8 @@ command winfo {
             frame .i
             string match 0x* [winfo id .i]
         } {1}
-        error {winfo id} {wrong # args: should be "winfo id window"} NONE
-        error {winfo id .nope} {bad window path name ".nope"} NONE
+        error {winfo id} {wrong # args: should be "winfo id window"} {TCL WRONGARGS}
+        error {winfo id .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand interps {
@@ -228,8 +221,8 @@ command winfo {
             frame .m2
             winfo ismapped .m2
         } {0}
-        error {winfo ismapped} {wrong # args: should be "winfo ismapped window"} NONE
-        error {winfo ismapped .nope} {bad window path name ".nope"} NONE
+        error {winfo ismapped} {wrong # args: should be "winfo ismapped window"} {TCL WRONGARGS}
+        error {winfo ismapped .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand manager {
@@ -243,8 +236,8 @@ command winfo {
             frame .mg2
             list [winfo manager .mg] [winfo manager .mg2] [winfo manager .]
         } {pack {} wm}
-        error {winfo manager} {wrong # args: should be "winfo manager window"} NONE
-        error {winfo manager .nope} {bad window path name ".nope"} NONE
+        error {winfo manager} {wrong # args: should be "winfo manager window"} {TCL WRONGARGS}
+        error {winfo manager .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand name {
@@ -257,8 +250,8 @@ command winfo {
             frame .n1.inner
             winfo name .n1.inner
         } {inner}
-        error {winfo name} {wrong # args: should be "winfo name window"} NONE
-        error {winfo name .nope} {bad window path name ".nope"} NONE
+        error {winfo name} {wrong # args: should be "winfo name window"} {TCL WRONGARGS}
+        error {winfo name .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand parent {
@@ -271,8 +264,8 @@ command winfo {
             frame .pa.ch
             list [winfo parent .pa.ch] [winfo parent .]
         } {.pa {}}
-        error {winfo parent} {wrong # args: should be "winfo parent window"} NONE
-        error {winfo parent .nope} {bad window path name ".nope"} NONE
+        error {winfo parent} {wrong # args: should be "winfo parent window"} {TCL WRONGARGS}
+        error {winfo parent .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand pathname {
@@ -284,7 +277,7 @@ command winfo {
             frame .pn
             winfo pathname [winfo id .pn]
         } {.pn}
-        error {winfo pathname 0x1} {window id "0x1" doesn't exist in this application} NONE
+        error {winfo pathname 0x1} {window id "0x1" doesn't exist in this application} {TK LOOKUP WINDOW 0x1}
     }
 
     subcommand pixels {
@@ -294,8 +287,8 @@ command winfo {
         returns {An integer.}
         example {winfo pixels . 1i} {96}
         example {winfo pixels . 2.6} {3}
-        error {winfo pixels . x} {bad screen distance "x"} NONE
-        error {winfo pixels .nope 1} {bad window path name ".nope"} NONE
+        error {winfo pixels . x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS}
+        error {winfo pixels .nope 1} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand pointerx {
@@ -304,8 +297,8 @@ command winfo {
         description {The position comes from the last pointer event of the application. ztk does not read the pointer of the platform at other times. With no pointer event, the result is 0.}
         returns {An integer.}
         example {string is integer [winfo pointerx .]} {1}
-        error {winfo pointerx} {wrong # args: should be "winfo pointerx window"} NONE
-        error {winfo pointerx .nope} {bad window path name ".nope"} NONE
+        error {winfo pointerx} {wrong # args: should be "winfo pointerx window"} {TCL WRONGARGS}
+        error {winfo pointerx .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand pointerxy {
@@ -314,8 +307,8 @@ command winfo {
         description {The same values as `winfo pointerx` and `winfo pointery`, in one list.}
         returns {A list of two integers.}
         example {llength [winfo pointerxy .]} {2}
-        error {winfo pointerxy} {wrong # args: should be "winfo pointerxy window"} NONE
-        error {winfo pointerxy .nope} {bad window path name ".nope"} NONE
+        error {winfo pointerxy} {wrong # args: should be "winfo pointerxy window"} {TCL WRONGARGS}
+        error {winfo pointerxy .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand pointery {
@@ -324,8 +317,8 @@ command winfo {
         description {The position comes from the last pointer event of the application. With no pointer event, the result is 0.}
         returns {An integer.}
         example {string is integer [winfo pointery .]} {1}
-        error {winfo pointery} {wrong # args: should be "winfo pointery window"} NONE
-        error {winfo pointery .nope} {bad window path name ".nope"} NONE
+        error {winfo pointery} {wrong # args: should be "winfo pointery window"} {TCL WRONGARGS}
+        error {winfo pointery .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand reqheight {
@@ -337,8 +330,8 @@ command winfo {
             frame .rh -height 25
             winfo reqheight .rh
         } {25}
-        error {winfo reqheight} {wrong # args: should be "winfo reqheight window"} NONE
-        error {winfo reqheight .nope} {bad window path name ".nope"} NONE
+        error {winfo reqheight} {wrong # args: should be "winfo reqheight window"} {TCL WRONGARGS}
+        error {winfo reqheight .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand reqwidth {
@@ -350,8 +343,8 @@ command winfo {
             frame .rw -width 35
             winfo reqwidth .rw
         } {35}
-        error {winfo reqwidth} {wrong # args: should be "winfo reqwidth window"} NONE
-        error {winfo reqwidth .nope} {bad window path name ".nope"} NONE
+        error {winfo reqwidth} {wrong # args: should be "winfo reqwidth window"} {TCL WRONGARGS}
+        error {winfo reqwidth .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand rgb {
@@ -361,7 +354,7 @@ command winfo {
         returns {A list of three integers.}
         example {winfo rgb . red} {65535 0 0}
         example {winfo rgb . #123} {4369 8738 13107}
-        error {winfo rgb . nocolor} {unknown color name "nocolor"} NONE
+        error {winfo rgb . nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
 
     subcommand rootx {
@@ -377,8 +370,8 @@ command winfo {
             update
             expr {[winfo rootx .f.b] - [winfo rootx .]}
         } {5}
-        error {winfo rootx} {wrong # args: should be "winfo rootx window"} NONE
-        error {winfo rootx .nope} {bad window path name ".nope"} NONE
+        error {winfo rootx} {wrong # args: should be "winfo rootx window"} {TCL WRONGARGS}
+        error {winfo rootx .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand rooty {
@@ -394,8 +387,8 @@ command winfo {
             update
             expr {[winfo rooty .f.b] - [winfo rooty .]}
         } {6}
-        error {winfo rooty} {wrong # args: should be "winfo rooty window"} NONE
-        error {winfo rooty .nope} {bad window path name ".nope"} NONE
+        error {winfo rooty} {wrong # args: should be "winfo rooty window"} {TCL WRONGARGS}
+        error {winfo rooty .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand screen {
@@ -404,8 +397,8 @@ command winfo {
         description {The name has the form of X11, `DISPLAY.SCREEN`, such as `:0.0`.}
         returns {A screen name.}
         example {string match *.* [winfo screen .]} {1}
-        error {winfo screen} {wrong # args: should be "winfo screen window"} NONE
-        error {winfo screen .nope} {bad window path name ".nope"} NONE
+        error {winfo screen} {wrong # args: should be "winfo screen window"} {TCL WRONGARGS}
+        error {winfo screen .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand screencells {
@@ -414,8 +407,8 @@ command winfo {
         description {ztk has no colormap. The result is 256.}
         returns {An integer.}
         example {winfo screencells .} {256}
-        error {winfo screencells} {wrong # args: should be "winfo screencells window"} NONE
-        error {winfo screencells .nope} {bad window path name ".nope"} NONE
+        error {winfo screencells} {wrong # args: should be "winfo screencells window"} {TCL WRONGARGS}
+        error {winfo screencells .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand screendepth {
@@ -424,8 +417,8 @@ command winfo {
         description {ztk gives 24.}
         returns {An integer.}
         example {winfo screendepth .} {24}
-        error {winfo screendepth} {wrong # args: should be "winfo screendepth window"} NONE
-        error {winfo screendepth .nope} {bad window path name ".nope"} NONE
+        error {winfo screendepth} {wrong # args: should be "winfo screendepth window"} {TCL WRONGARGS}
+        error {winfo screendepth .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand screenheight {
@@ -434,8 +427,8 @@ command winfo {
         description {The height of the screen of the toplevel of WINDOW.}
         returns {An integer.}
         example {expr {[winfo screenheight .] > 0}} {1}
-        error {winfo screenheight} {wrong # args: should be "winfo screenheight window"} NONE
-        error {winfo screenheight .nope} {bad window path name ".nope"} NONE
+        error {winfo screenheight} {wrong # args: should be "winfo screenheight window"} {TCL WRONGARGS}
+        error {winfo screenheight .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand screenmmheight {
@@ -444,8 +437,8 @@ command winfo {
         description {The value comes from the size in pixels and the pixels for each millimeter of ztk.}
         returns {An integer.}
         example {expr {[winfo screenmmheight .] > 0}} {1}
-        error {winfo screenmmheight} {wrong # args: should be "winfo screenmmheight window"} NONE
-        error {winfo screenmmheight .nope} {bad window path name ".nope"} NONE
+        error {winfo screenmmheight} {wrong # args: should be "winfo screenmmheight window"} {TCL WRONGARGS}
+        error {winfo screenmmheight .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand screenmmwidth {
@@ -454,8 +447,8 @@ command winfo {
         description {The value comes from the size in pixels and the pixels for each millimeter of ztk.}
         returns {An integer.}
         example {expr {[winfo screenmmwidth .] > 0}} {1}
-        error {winfo screenmmwidth} {wrong # args: should be "winfo screenmmwidth window"} NONE
-        error {winfo screenmmwidth .nope} {bad window path name ".nope"} NONE
+        error {winfo screenmmwidth} {wrong # args: should be "winfo screenmmwidth window"} {TCL WRONGARGS}
+        error {winfo screenmmwidth .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand screenvisual {
@@ -464,8 +457,8 @@ command winfo {
         description {ztk gives `truecolor`.}
         returns {A visual class.}
         example {winfo screenvisual .} {truecolor}
-        error {winfo screenvisual} {wrong # args: should be "winfo screenvisual window"} NONE
-        error {winfo screenvisual .nope} {bad window path name ".nope"} NONE
+        error {winfo screenvisual} {wrong # args: should be "winfo screenvisual window"} {TCL WRONGARGS}
+        error {winfo screenvisual .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand screenwidth {
@@ -474,8 +467,8 @@ command winfo {
         description {The width of the screen of the toplevel of WINDOW.}
         returns {An integer.}
         example {expr {[winfo screenwidth .] > 0}} {1}
-        error {winfo screenwidth} {wrong # args: should be "winfo screenwidth window"} NONE
-        error {winfo screenwidth .nope} {bad window path name ".nope"} NONE
+        error {winfo screenwidth} {wrong # args: should be "winfo screenwidth window"} {TCL WRONGARGS}
+        error {winfo screenwidth .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand server {
@@ -484,8 +477,8 @@ command winfo {
         description {ztk gives `ztk`. Tk on X11 gives the version and the vendor of the X server.}
         returns {A string.}
         example {winfo server .} {ztk}
-        error {winfo server} {wrong # args: should be "winfo server window"} NONE
-        error {winfo server .nope} {bad window path name ".nope"} NONE
+        error {winfo server} {wrong # args: should be "winfo server window"} {TCL WRONGARGS}
+        error {winfo server .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand toplevel {
@@ -498,8 +491,8 @@ command winfo {
             frame .tt.in
             list [winfo toplevel .tt.in] [winfo toplevel .tt]
         } {.tt .tt}
-        error {winfo toplevel} {wrong # args: should be "winfo toplevel window"} NONE
-        error {winfo toplevel .nope} {bad window path name ".nope"} NONE
+        error {winfo toplevel} {wrong # args: should be "winfo toplevel window"} {TCL WRONGARGS}
+        error {winfo toplevel .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand viewable {
@@ -519,8 +512,8 @@ command winfo {
             update
             winfo viewable .vt
         } {0}
-        error {winfo viewable} {wrong # args: should be "winfo viewable window"} NONE
-        error {winfo viewable .nope} {bad window path name ".nope"} NONE
+        error {winfo viewable} {wrong # args: should be "winfo viewable window"} {TCL WRONGARGS}
+        error {winfo viewable .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand visual {
@@ -529,8 +522,8 @@ command winfo {
         description {ztk gives `truecolor`.}
         returns {A visual class.}
         example {winfo visual .} {truecolor}
-        error {winfo visual} {wrong # args: should be "winfo visual window"} NONE
-        error {winfo visual .nope} {bad window path name ".nope"} NONE
+        error {winfo visual} {wrong # args: should be "winfo visual window"} {TCL WRONGARGS}
+        error {winfo visual .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand visualid {
@@ -539,8 +532,8 @@ command winfo {
         description {ztk gives `0x21`, the value of a true color visual of X11.}
         returns {A hexadecimal string.}
         example {winfo visualid .} {0x21}
-        error {winfo visualid} {wrong # args: should be "winfo visualid window"} NONE
-        error {winfo visualid .nope} {bad window path name ".nope"} NONE
+        error {winfo visualid} {wrong # args: should be "winfo visualid window"} {TCL WRONGARGS}
+        error {winfo visualid .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand visualsavailable {
@@ -558,8 +551,8 @@ command winfo {
         description {ztk has no virtual root window, so the result is the height of the screen.}
         returns {An integer.}
         example {expr {[winfo vrootheight .] == [winfo screenheight .]}} {1}
-        error {winfo vrootheight} {wrong # args: should be "winfo vrootheight window"} NONE
-        error {winfo vrootheight .nope} {bad window path name ".nope"} NONE
+        error {winfo vrootheight} {wrong # args: should be "winfo vrootheight window"} {TCL WRONGARGS}
+        error {winfo vrootheight .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand vrootwidth {
@@ -568,8 +561,8 @@ command winfo {
         description {ztk has no virtual root window, so the result is the width of the screen.}
         returns {An integer.}
         example {expr {[winfo vrootwidth .] == [winfo screenwidth .]}} {1}
-        error {winfo vrootwidth} {wrong # args: should be "winfo vrootwidth window"} NONE
-        error {winfo vrootwidth .nope} {bad window path name ".nope"} NONE
+        error {winfo vrootwidth} {wrong # args: should be "winfo vrootwidth window"} {TCL WRONGARGS}
+        error {winfo vrootwidth .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand vrootx {
@@ -578,8 +571,8 @@ command winfo {
         description {ztk has no virtual root window, so the result is 0.}
         returns {An integer.}
         example {winfo vrootx .} {0}
-        error {winfo vrootx} {wrong # args: should be "winfo vrootx window"} NONE
-        error {winfo vrootx .nope} {bad window path name ".nope"} NONE
+        error {winfo vrootx} {wrong # args: should be "winfo vrootx window"} {TCL WRONGARGS}
+        error {winfo vrootx .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand vrooty {
@@ -588,8 +581,8 @@ command winfo {
         description {ztk has no virtual root window, so the result is 0.}
         returns {An integer.}
         example {winfo vrooty .} {0}
-        error {winfo vrooty} {wrong # args: should be "winfo vrooty window"} NONE
-        error {winfo vrooty .nope} {bad window path name ".nope"} NONE
+        error {winfo vrooty} {wrong # args: should be "winfo vrooty window"} {TCL WRONGARGS}
+        error {winfo vrooty .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand width {
@@ -603,8 +596,8 @@ command winfo {
             update
             winfo width .w
         } {30}
-        error {winfo width} {wrong # args: should be "winfo width window"} NONE
-        error {winfo width .nope} {bad window path name ".nope"} NONE
+        error {winfo width} {wrong # args: should be "winfo width window"} {TCL WRONGARGS}
+        error {winfo width .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand x {
@@ -620,8 +613,8 @@ command winfo {
             update
             winfo x .f.b
         } {5}
-        error {winfo x} {wrong # args: should be "winfo x window"} NONE
-        error {winfo x .nope} {bad window path name ".nope"} NONE
+        error {winfo x} {wrong # args: should be "winfo x window"} {TCL WRONGARGS}
+        error {winfo x .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand y {
@@ -637,7 +630,7 @@ command winfo {
             update
             winfo y .f.b
         } {6}
-        error {winfo y} {wrong # args: should be "winfo y window"} NONE
-        error {winfo y .nope} {bad window path name ".nope"} NONE
+        error {winfo y} {wrong # args: should be "winfo y window"} {TCL WRONGARGS}
+        error {winfo y .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 }

@@ -35,13 +35,6 @@ command bind {
     }
     returns {A list of sequences, a script, or an empty string.}
     see {bindtags event focus destroy button}
-    difference {The errors of `bind` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
-    difference {A query of a SEQUENCE that is not valid gives an error in ztk. Tk 8.6.16 gives an empty string.}
-    difference {A TAG that starts with a dot and is not a widget is a valid tag in ztk. Tk 8.6.16 gives the error `bad window path name`.}
-    difference {The fields `%a`, `%B`, `%c`, `%i`, `%m`, `%o`, `%p`, `%P`, `%R`, `%S`, and `%v` give their letter in ztk, such as `c` for `%c`. Tk 8.6.16 gives the value of the event or `??`.}
-    difference {`%k` is 0 for a key of `event generate` in ztk. Tk 8.6.16 gives the key code of the X server.}
-    difference {The list of sequences shows `Mod1` and `Meta` as `Alt`. Tk 8.6.16 keeps the name of the script.}
-    difference {An empty SEQUENCE gives the error `no event type or button # or keysym`, and `<<NAME` with no `>>` gives `virtual events may not be composed`. Tk 8.6.16 gives `no events specified in binding` and `missing ">" in virtual binding`.}
     example {
         frame .f -width 20 -height 20
         pack .f
@@ -92,9 +85,9 @@ command bind {
         set size
     } 33x20
     error {bind} {wrong # args: should be "bind window ?pattern? ?command?"} {TCL WRONGARGS}
-    error {bind .f <Foo> x} {bad event type or keysym "Foo"} NONE
-    error {bind .f <Button-9> x} {bad button number "9"} NONE
-    error {bind .f <Key-nokey> x} {bad event type or keysym "nokey"} NONE
-    error {bind .f <Key-a x} {missing ">" in binding} NONE
-    error {bind .f <<A>><<B>> x} {virtual events may not be composed} NONE
+    error {bind .f <Foo> x} {bad event type or keysym "Foo"} {TK EVENT KEYSYM}
+    error {bind .f <Button-9> x} {bad button number "9"} {TK EVENT BUTTON}
+    error {bind .f <Key-nokey> x} {bad event type or keysym "nokey"} {TK EVENT KEYSYM}
+    error {bind .f <Key-a x} {missing ">" in binding} {TK EVENT MALFORMED}
+    error {bind .f <<A>><<B>> x} {virtual events may not be composed} {TK EVENT VIRTUAL COMPOSITION}
 }
