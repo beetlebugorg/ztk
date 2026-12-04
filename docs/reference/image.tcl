@@ -22,7 +22,7 @@ command image {
         A widget that shows an image draws again when the pixels change. The sizes of an image are in logical pixels.
     }
     difference {The photo commands `copy`, `redither`, and `transparency` do not exist. The message of a bad subcommand of a photo lists them, but a call of them gives the same error.}
-    difference {`data` and `write` know the formats `ppm` and `png`. Tk 8.6.16 also writes `gif`. The PNG of ztk has no `sBIT` or `tEXt` chunk, so its bytes differ from the PNG of Tk with the same pixels.}
+    difference {The PNG that `data` and `write` give has no `sBIT` or `tEXt` chunk, so its bytes differ from the PNG of Tk with the same pixels. The PPM and the GIF have the bytes of Tk 8.6.}
     difference {`image inuse` gives 0, also when a widget shows the image. Tk 8.6.16 gives 1 for an image that a widget shows.}
     difference {`image names` does not give the icons `::tk::icons::error`, `::tk::icons::information`, `::tk::icons::question`, and `::tk::icons::warning` of Tk 8.6.16.}
     difference {The `-foreground` of a bitmap is an empty string by default. Tk 8.6.16 gives `#000000`. A bitmap file that does not open gives the message of `open`, `couldn't open "FILE"`. Tk 8.6.16 gives `couldn't read bitmap file "FILE"`.}
@@ -403,9 +403,11 @@ command image {
         synopsis {IMAGENAME data ?-background COLOR? ?-format FORMAT? ?-from X1 Y1 ?X2 Y2?? ?-grayscale?}
         summary {A command of a photo: gives its pixels as colors or in a format.}
         description {
-            With no `-format`, gives a list of rows, each a text of colors as `#rrggbb`. With `-format ppm` or `-format png`, gives the bytes of that format; the words after the name of the format are ignored.
+            With no `-format`, gives a list of rows, each a text of colors as `#rrggbb`. With `-format ppm`, `-format png`, or `-format gif`, gives the bytes of that format. The text of `-format` starts with the name of the format, in any case, and the rest is ignored: `gif89a` names GIF.
 
-            `-from` gives the region: from X1 Y1 to the edges, or to X2 Y2 with the end not counted. A missing Y is the X of its corner, as in Tk 8.6. `-background` puts each pixel on COLOR by its alpha. `-grayscale` turns each color to a gray, for a region of two or more columns, as in Tk 8.6. An option name can be the start of one name.
+            A GIF has a table of up to 256 colors, in the order of their first pixel, and a region with more gives the error `too many colors`. Index 0 of the table is for the pixels with an alpha of 0, and a pixel with some alpha keeps its color, unless the result has no alpha left (see below).
+
+            `-from` gives the region: from X1 Y1 to the edges, or to X2 Y2 with the end not counted. A missing Y is the X of its corner, as in Tk 8.6. `-background` puts each pixel on COLOR by its alpha, and `-grayscale` turns each color to a gray, with the pixel and COLOR gray before the blend. As in Tk 8.6, the region decides which of the two apply: a region with a pixel of alpha below 255 gets the background and the gray, and a region with none gets only the gray; a region of one column gets the gray only when it has such a pixel and no `-background`, and gets neither option when both are given. A GIF of a region with no alpha left, from the background or from the gray of a region with no alpha, has no index for clear pixels. An option name can be the start of one name.
         }
         returns {A list of rows of colors, or the bytes of the format.}
         see {{image write} {image get} {image put}}
@@ -420,7 +422,12 @@ command image {
             list [d2 data -grayscale] [binary encode hex [d2 data -format ppm]]
         } {{{#585858 #282828}} 50360a3220310a3235350aff00000000ff}
         error {image create photo d3 -width 2 -height 2; d3 data -from 0 0 5 5} {coordinates for -from option extend outside image} NONE
-        error {image create photo d4; d4 data -format gif} {image string format "gif" is unknown} NONE
+        example {
+            image create photo d5 -width 2 -height 1
+            d5 put {{#ff0000 #0000ff}}
+            binary encode hex [d5 data -format gif]
+        } {47494638396102000100910000d9d9d9ff00000000ffffffff21f90401000000002c00000000020001000002028c0a003b}
+        error {image create photo d4; d4 data -format bmp} {image string format "bmp" is unknown} NONE
     }
 
     subcommand write {
@@ -428,7 +435,7 @@ command image {
         synopsis {IMAGENAME write FILENAME ?-background COLOR? ?-format FORMAT? ?-from X1 Y1 ?X2 Y2?? ?-grayscale?}
         summary {A command of a photo: writes its pixels to a file.}
         description {
-            Writes the bytes that `data` gives for the same options, in the PPM format unless `-format png` names the PNG format; the name of the file has no part in the choice. The file opens through the file commands of the script, as for `read`.
+            Writes the bytes that `data` gives for the same options, in the PPM format unless `-format` names PNG or GIF; the name of the file has no part in the choice. The file opens through the file commands of the script, as for `read`.
         }
         returns {An empty string.}
         see {{image data} {image read}}
