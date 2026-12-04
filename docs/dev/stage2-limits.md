@@ -232,6 +232,7 @@ This page lists what a command or a widget of the [widget stage](stage2-tasks/RE
 - The class bindings are in Zig (`::ztk::priv::treeview`): a click, Shift and Control with a click, a double click, a click on the arrow, the drag of a heading border, a click on a heading, Up, Down, Shift with Up and Down, Left, Right, Home, End, Prior, Next, Return, space, and the wheel. `<<TreeviewSelect>>` comes in an idle call after a change of the selection. The pointer does not scroll the rows during a drag past the edge.
 - An item that opens or closes moves the rows below it in 200 ms, and its arrow turns. `bbox`, `identify`, and the other subcommands use the end state.
 - `zig build bench`, ReleaseFast, 2026-11-26, development machine: `treeview-10000-scroll` (10,000 rows in 100 open folders, wheel steps) has a median of 0.35 ms and a 99th percentile of 0.53 ms, and `treeview-open` (a folder of 99 rows opens and closes) has a median of 0.70 ms and a 99th percentile of 1.11 ms. The gate is 8 ms.
+- `zig build bench`, ReleaseFast, 2026-12-04, Windows 11 x86-64, headless with the CPU draw skipped: `treeview-2000-live` (#925: 2,000 rows of 10 columns at 1280 x 800, sorted by CPU; each second each row gets new values and the rows are sorted and moved again) has a frame p50 of 0.001 ms, a p99 of 10.2 ms, and a largest frame of 11.8 ms. The budget is a p99 under 16.7 ms. The script of the change (2,000 `item -values`, the sort, and 2,000 `move`) is 10.3 ms of the frame; the update after it is under 0.5 ms.
 
 ## The dialogs (task 17)
 

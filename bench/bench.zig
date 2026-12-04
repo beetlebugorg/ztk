@@ -89,7 +89,7 @@ fn flexResize(io: std.Io, mode: []const u8, n: u32) !void {
     var lay: [runs]i64 = undefined;
     var tot: [runs]i64 = undefined;
     const st = &w.app.stats;
-    const li = @intFromEnum(ztk.stats.Stage.layout);
+    const li = @backingInt(ztk.stats.Stage.layout);
     for (0..runs) |i| {
         const text = try std.fmt.bufPrint(&cmd, "wm geometry . {d}x{d}; update", .{ 900 + (i % 60) * 5, 650 + (i % 40) * 4 });
         const c0 = st.counts[li];
@@ -607,6 +607,62 @@ pub fn main(init: std.process.Init) !void {
             slot.* = nowNs() - t0;
         }
         report("treeview-open", buf[0..runs]);
+    }
+    // treeview-2000-live (#925): a table of 2,000 processes in a ttk::treeview
+    // of 10 columns at 1280 x 800, sorted by CPU, as a system monitor shows
+    // it. Each 60 frames (one second at 16 ms), each row gets new values,
+    // and the rows are sorted and moved again: about 60 rows are in view,
+    // and the rest are hidden. The time of a frame is the script of the
+    // change and the update after it. The budget is a p99 under 16.7 ms on
+    // a ReleaseFast build. The CPU draw is skipped, as in the other cases.
+    {
+        var tv: World = undefined;
+        try tv.init(io);
+        defer tv.deinit();
+        tv.head.skip_draw = true;
+        tv.eval(
+            \\wm geometry . 1280x800
+            \\set cols {pid user cpu mem rss threads state started time command}
+            \\ttk::treeview .t -columns $cols -show headings
+            \\foreach c $cols { .t heading $c -text $c; .t column $c -width 120 }
+            \\pack .t -fill both -expand 1
+            \\set ::seed 1
+            \\proc rnd {n} { set ::seed [expr {($::seed * 1103515245 + 12345) % 2147483648}]; expr {($::seed >> 8) % $n} }
+            \\proc row {i} {
+            \\  list [expr {1000 + $i}] user[expr {$i % 7}] [expr {[rnd 1000] / 10.0}] [expr {[rnd 500] / 10.0}] [rnd 900000] [rnd 64] S 10:[format %02d [expr {$i % 60}]] [rnd 99999] /usr/bin/proc$i
+            \\}
+            \\for {set i 0} {$i < 2000} {incr i} { .t insert {} end -id p$i -values [row $i] }
+            \\proc resort {} {
+            \\  set k 0
+            \\  foreach r [lsort -real -decreasing -index 1 [lmap id [.t children {}] {list $id [.t set $id cpu]}]] {
+            \\    .t move [lindex $r 0] {} $k
+            \\    incr k
+            \\  }
+            \\}
+            \\proc tick {} {
+            \\  for {set i 0} {$i < 2000} {incr i} { .t item p$i -values [row $i] }
+            \\  resort
+            \\}
+            \\resort
+            \\update
+        );
+        const runs = 360;
+        var change_buf: [6]i64 = undefined;
+        var changes: usize = 0;
+        for (buf[0..runs], 0..) |*slot, i| {
+            tv.head.advance(16);
+            const t0 = nowNs();
+            if (i % 60 == 0) {
+                tv.eval("tick");
+                change_buf[changes] = nowNs() - t0;
+                changes += 1;
+            }
+            tv.eval("update");
+            slot.* = nowNs() - t0;
+        }
+        const f = stat3(buf[0..runs]);
+        const c = stat3(change_buf[0..changes]);
+        std.debug.print("treeview-2000-live frames {d} frame ms p50 {d:.3} p99 {d:.3} max {d:.3}  change script ms p50 {d:.3} max {d:.3}\n", .{ runs, f[0], f[1], f[2], c[0], c[2] });
     }
     // dialog-open: a message box opens over the window and fades in. Each
     // frame of the fade is measured, then the box closes, 10 times.
