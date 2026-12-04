@@ -194,6 +194,110 @@ test "photo: data and write give the colors, the PPM, and the PNG of wish 8.6 (#
     try t.expectEqualStrings("1", try h.eval("catch {p write $dir/none/x.png -format png}"));
 }
 
+test "photo: data -format gif gives the bytes of wish 8.6, and -background and -grayscale its colors" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\image create photo p -width 3 -height 2
+        \\p put {{#ff0000 #00ff00 #0000ff} {#808080 #ffffff #000000}}
+        \\proc hex {args} { binary encode hex [uplevel 1 $args] }
+        \\proc gifhead {img args} {
+        \\    set g [$img data -format gif {*}$args]
+        \\    return "[string range $g 0 5] [binary encode hex [string range $g 13 15]]"
+        \\}
+    );
+    // Red with the alphas 1, 127, 128, and 254, and blue with alpha 0.
+    _ = try h.eval("image create photo a -data iVBORw0KGgoAAAANSUhEUgAAAAUAAAABCAYAAAAW/mTzAAAAGUlEQVR4nGP4z8DACMT1QNwAxP8YGP4zAABJ1Qb6i6/iHQAAAABJRU5ErkJggg==");
+    // Two pixels in one column (p1, c1, o1) or in one row (p2, c2, o2):
+    // red and then green with alpha 100, a clear pixel, or opaque green.
+    _ = try h.eval("image create photo p1 -data iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAADklEQVR4nGP4z8AARikAElwDYpUp9fsAAAAASUVORK5CYII=");
+    _ = try h.eval("image create photo p2 -data iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP4z8DwHwhTABBdA2K1LfSlAAAAAElFTkSuQmCC");
+    _ = try h.eval("image create photo c1 -data iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAAD0lEQVR4nGP4z8AAREAAAA77Af8H0hXtAAAAAElFTkSuQmCC");
+    _ = try h.eval("image create photo c2 -data iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP4z8AARAwMAAz8Af9c/RSVAAAAAElFTkSuQmCC");
+    _ = try h.eval("image create photo o1 -data iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAADklEQVR4nGP4z8AARv8BEvcD/dmzHy0AAAAASUVORK5CYII=");
+    _ = try h.eval("image create photo o2 -data iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8DwHwQBEPgD/U6VwW8AAAAASUVORK5CYII=");
+    // (255, 200, 7) with the alphas 1, 2, 50, 100, 127, 128, 200, and 254.
+    _ = try h.eval("image create photo z -data iVBORw0KGgoAAAANSUhEUgAAAAgAAAABCAYAAADjAO9DAAAAH0lEQVR4nGP4f4KdEYiZgNgIiFOAuB6IG4D4BBD/AwAYRhHPz9SBMgAAAABJRU5ErkJggg==");
+    // Each case: the command, and the result of wish 8.6.18.
+    try expectAll(&h, &.{
+        .{ "hex p data -format gif", "47494638396103000200a20000d9d9d9ff000000ff000000ff808080ffffff000000ffffff21f90401000000002c000000000300020000030418325496003b" },
+        .{ "hex a data -format gif", "47494638396105000100910000d9d9d9ff0000ffffffffffff21f90401000000002c00000000050001000002038c0305003b" },
+        .{ "hex a data -format gif -background white", "47494638376105000100a20000fffefeff8080ff7f7fff0101ffffffffffffffffffffffff2c000000000500010000030408214309003b" },
+        .{ "hex a data -format gif -grayscale", "47494638396105000100910000d9d9d9585858ffffffffffff21f90401000000002c00000000050001000002038c0305003b" },
+        .{ "hex a data -format gif -from 1 0 3 1", "47494638396102000100910000d9d9d9ff0000ffffffffffff21f90401000000002c00000000020001000002024c0a003b" },
+        .{ "hex p data -format {GIF89a -x 1}", "47494638396103000200a20000d9d9d9ff000000ff000000ff808080ffffff000000ffffff21f90401000000002c000000000300020000030418325496003b" },
+        .{ "p1 data ", "{#ff0000} #00ff00" },
+        .{ "gifhead p1 ", "GIF89a d9d9d9" },
+        .{ "p1 data -background white", "{#ff0000} #9bff9b" },
+        .{ "gifhead p1 -background white", "GIF87a ff0000" },
+        .{ "p1 data -grayscale", "{#585858} #808080" },
+        .{ "gifhead p1 -grayscale", "GIF89a d9d9d9" },
+        .{ "p1 data -grayscale -background white", "{#ff0000} #00ff00" },
+        .{ "gifhead p1 -grayscale -background white", "GIF89a d9d9d9" },
+        .{ "p2 data ", "{#ff0000 #00ff00}" },
+        .{ "gifhead p2 ", "GIF89a d9d9d9" },
+        .{ "p2 data -background white", "{#ff0000 #9bff9b}" },
+        .{ "gifhead p2 -background white", "GIF87a ff0000" },
+        .{ "p2 data -grayscale", "{#585858 #808080}" },
+        .{ "gifhead p2 -grayscale", "GIF89a d9d9d9" },
+        .{ "p2 data -grayscale -background white", "{#585858 #cdcdcd}" },
+        .{ "gifhead p2 -grayscale -background white", "GIF87a 585858" },
+        .{ "c1 data ", "{#ff0000} #000000" },
+        .{ "gifhead c1 ", "GIF89a d9d9d9" },
+        .{ "c1 data -background white", "{#ff0000} #ffffff" },
+        .{ "gifhead c1 -background white", "GIF87a ff0000" },
+        .{ "c1 data -grayscale", "{#585858} #000000" },
+        .{ "gifhead c1 -grayscale", "GIF89a d9d9d9" },
+        .{ "c1 data -grayscale -background white", "{#ff0000} #000000" },
+        .{ "gifhead c1 -grayscale -background white", "GIF89a d9d9d9" },
+        .{ "c2 data ", "{#ff0000 #000000}" },
+        .{ "gifhead c2 ", "GIF89a d9d9d9" },
+        .{ "c2 data -background white", "{#ff0000 #ffffff}" },
+        .{ "gifhead c2 -background white", "GIF87a ff0000" },
+        .{ "c2 data -grayscale", "{#585858 #000000}" },
+        .{ "gifhead c2 -grayscale", "GIF89a d9d9d9" },
+        .{ "c2 data -grayscale -background white", "{#585858 #ffffff}" },
+        .{ "gifhead c2 -grayscale -background white", "GIF87a 585858" },
+        .{ "o1 data ", "{#ff0000} #00ff00" },
+        .{ "gifhead o1 ", "GIF89a d9d9d9" },
+        .{ "o1 data -background white", "{#ff0000} #00ff00" },
+        .{ "gifhead o1 -background white", "GIF89a d9d9d9" },
+        .{ "o1 data -grayscale", "{#ff0000} #00ff00" },
+        .{ "gifhead o1 -grayscale", "GIF89a d9d9d9" },
+        .{ "o1 data -grayscale -background white", "{#ff0000} #00ff00" },
+        .{ "gifhead o1 -grayscale -background white", "GIF89a d9d9d9" },
+        .{ "o2 data ", "{#ff0000 #00ff00}" },
+        .{ "gifhead o2 ", "GIF89a d9d9d9" },
+        .{ "o2 data -background white", "{#ff0000 #00ff00}" },
+        .{ "gifhead o2 -background white", "GIF89a d9d9d9" },
+        .{ "o2 data -grayscale", "{#585858 #808080}" },
+        .{ "gifhead o2 -grayscale", "GIF87a 585858" },
+        .{ "o2 data -grayscale -background white", "{#585858 #808080}" },
+        .{ "gifhead o2 -grayscale -background white", "GIF87a 585858" },
+        .{ "z data -background #000000", "{#010101 #020201 #322802 #644f03 #7f6404 #806504 #c89d06 #fec807}" },
+        .{ "z data -background #000000 -grayscale", "{#010101 #020202 #262626 #4b4b4b #5f5f5f #5f5f5f #959595 #bdbdbd}" },
+        .{ "z data -background #ffffff", "{#fffefe #fffefd #fff4ce #ffe99d #ffe383 #ffe382 #ffd33c #ffc807}" },
+        .{ "z data -background #ffffff -grayscale", "{#fefefe #fefefe #f2f2f2 #e5e5e5 #dedede #dddddd #cbcbcb #bdbdbd}" },
+        .{ "z data -background #204080", "{#21417f #22427f #4c5b68 #787650 #908443 #908543 #cfab21 #ffc807}" },
+        .{ "z data -background #204080 -grayscale", "{#404040 #404040 #585858 #717171 #7e7e7e #7f7f7f #a2a2a2 #bdbdbd}" },
+        .{ "z data -grayscale", "{#bdbdbd #bdbdbd #bdbdbd #bdbdbd #bdbdbd #bdbdbd #bdbdbd #bdbdbd}" },
+    });
+    // 255 colors and the clear index fill the table of 256; one more is too many.
+    _ = try h.eval(
+        \\image create photo m -width 256 -height 1
+        \\for {set x 0} {$x < 256} {incr x} { m put [format #%02x0000 $x] -to $x 0 }
+    );
+    try expectErrors(&h, &.{
+        .{ "m data -format gif", "too many colors" },
+        .{ "p data -format gi", "image string format \"gi\" is unknown" },
+    });
+    try expectAll(&h, &.{
+        .{ "string range [m data -format gif -from 1 0] 0 5", "GIF89a" },
+        .{ "image create photo back -data [p data -format gif]; back data", "{#ff0000 #00ff00 #0000ff} {#808080 #ffffff #000000}" },
+    });
+}
+
 fn expectAll(h: *Harness, cases: []const [2][]const u8) !void {
     for (cases) |c| t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
         std.debug.print("command: {s}\n", .{c[0]});

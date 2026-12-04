@@ -2,7 +2,9 @@
 //! decoder reads the first image of the file: the global or the local
 //! color table, the LZW data, the interlace, and the transparent index of
 //! a graphic control block. The PPM decoder reads the binary forms P5
-//! (gray) and P6 (color) with a maximum value up to 255.
+//! (gray) and P6 (color) with a maximum value up to 255. The GIF encoder
+//! writes one image with a global color table, from the GIF89a
+//! specification.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -267,6 +269,156 @@ pub fn decodePpm(gpa: std.mem.Allocator, bytes: []const u8) !Image {
         pixels[i * 4 + 3] = 255;
     }
     return .{ .width = w, .height = h, .pixels = pixels };
+}
+
+/// What `encode` writes.
+pub const Picture = struct {
+    width: u16,
+    height: u16,
+    /// One index into `palette` for each pixel, row by row.
+    indices: []const u8,
+    /// 2 to 256 colors, a power of two.
+    palette: []const [3]u8,
+    /// The index of a clear pixel, in a graphic control block of GIF89a.
+    /// Null writes GIF87a with no block.
+    transparent: ?u8,
+};
+
+/// The bytes of a GIF file of one image.
+pub fn encode(gpa: std.mem.Allocator, pic: Picture) ![]u8 {
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    errdefer out.deinit(gpa);
+    // The size of the table is 2^(bits).
+    var bits: u3 = 1;
+    while ((@as(usize, 1) << (@as(u4, bits) + 1)) < pic.palette.len) bits += 1;
+    const size = @as(usize, 1) << (@as(u4, bits) + 1);
+    try out.appendSlice(gpa, if (pic.transparent != null) "GIF89a" else "GIF87a");
+    try put16(gpa, &out, pic.width);
+    try put16(gpa, &out, pic.height);
+    // A global table; the color resolution has the size of the table.
+    try out.append(gpa, 0x80 | (@as(u8, bits) << 4) | bits);
+    try out.appendSlice(gpa, &.{ 0, 0 });
+    for (0..size) |i| try out.appendSlice(gpa, &(if (i < pic.palette.len) pic.palette[i] else [3]u8{ 255, 255, 255 }));
+    if (pic.transparent) |t| try out.appendSlice(gpa, &.{ 0x21, 0xf9, 4, 1, 0, 0, t, 0 });
+    try out.append(gpa, 0x2c);
+    try put16(gpa, &out, 0);
+    try put16(gpa, &out, 0);
+    try put16(gpa, &out, pic.width);
+    try put16(gpa, &out, pic.height);
+    try out.append(gpa, 0);
+    const min: u4 = @max(2, @as(u4, bits) + 1);
+    try out.append(gpa, min);
+    try lzwEncode(gpa, &out, pic.indices, min);
+    try out.append(gpa, 0x3b);
+    return out.toOwnedSlice(gpa);
+}
+
+fn put16(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8), v: u16) !void {
+    try out.appendSlice(gpa, &.{ @truncate(v), @truncate(v >> 8) });
+}
+
+/// The LZW data of the indices, in blocks of up to 254 bytes (the size
+/// that wish 8.6 writes; the format allows 255) and an
+/// empty block at the end. Codes grow from min + 1 bits up to 12; a full
+/// table of 4,096 codes starts over with a clear code.
+fn lzwEncode(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8), indices: []const u8, min: u4) !void {
+    const clear: u16 = @as(u16, 1) << min;
+    const end = clear + 1;
+    // The table: a code for each string, found by its prefix code and
+    // its last index.
+    var table: std.AutoHashMapUnmanaged(u32, u16) = .empty;
+    defer table.deinit(gpa);
+    var w: Bits = .{};
+    defer w.data.deinit(gpa);
+    var width: u5 = @as(u5, min) + 1;
+    var next: u16 = end + 1;
+    try w.put(gpa, clear, width);
+    if (indices.len > 0) {
+        var prefix: u16 = indices[0];
+        for (indices[1..]) |k| {
+            const key = (@as(u32, prefix) << 8) | k;
+            if (table.get(key)) |code| {
+                prefix = code;
+                continue;
+            }
+            try w.put(gpa, prefix, width);
+            if (next == 4096) {
+                try w.put(gpa, clear, width);
+                table.clearRetainingCapacity();
+                width = @as(u5, min) + 1;
+                next = end + 1;
+            } else {
+                try table.put(gpa, key, next);
+                // The decoder grows the width when the code after this
+                // one needs one more bit.
+                if (next == (@as(u16, 1) << @as(u4, @intCast(width))) and width < 12) width += 1;
+                next += 1;
+            }
+            prefix = k;
+        }
+        try w.put(gpa, prefix, width);
+    }
+    try w.put(gpa, end, width);
+    try w.flush(gpa);
+    var at: usize = 0;
+    while (at < w.data.items.len) {
+        const n = @min(254, w.data.items.len - at);
+        try out.append(gpa, @intCast(n));
+        try out.appendSlice(gpa, w.data.items[at..][0..n]);
+        at += n;
+    }
+    try out.append(gpa, 0);
+}
+
+/// Codes packed with the low bit first.
+const Bits = struct {
+    data: std.ArrayListUnmanaged(u8) = .empty,
+    acc: u32 = 0,
+    n: u5 = 0,
+
+    fn put(b: *Bits, gpa: std.mem.Allocator, code: u16, width: u5) !void {
+        b.acc |= @as(u32, code) << b.n;
+        b.n += width;
+        while (b.n >= 8) {
+            try b.data.append(gpa, @truncate(b.acc));
+            b.acc >>= 8;
+            b.n -= 8;
+        }
+    }
+
+    fn flush(b: *Bits, gpa: std.mem.Allocator) !void {
+        if (b.n > 0) try b.data.append(gpa, @truncate(b.acc));
+        b.acc = 0;
+        b.n = 0;
+    }
+};
+
+test "encode then decode gives the pixels, with a clear index" {
+    const gpa = std.testing.allocator;
+    var prng = std.Random.DefaultPrng.init(7);
+    const r = prng.random();
+    for ([_]usize{ 2, 4, 16, 256 }) |colors| {
+        const pal = try gpa.alloc([3]u8, colors);
+        defer gpa.free(pal);
+        for (pal, 0..) |*c, i| c.* = .{ @truncate(i), @truncate(i *% 7), @truncate(i *% 13) };
+        const w: u16 = 61;
+        const h: u16 = 97;
+        const idx = try gpa.alloc(u8, @as(usize, w) * h);
+        defer gpa.free(idx);
+        // Runs and noise, so the table fills and starts over.
+        for (idx, 0..) |*v, i| v.* = if (i % 5 == 0) @intCast(r.uintLessThan(usize, colors)) else @truncate((i / 17) % colors);
+        const bytes = try encode(gpa, .{ .width = w, .height = h, .indices = idx, .palette = pal, .transparent = 0 });
+        defer gpa.free(bytes);
+        const img = try decodeGif(gpa, bytes);
+        defer gpa.free(img.pixels);
+        try std.testing.expectEqual(@as(u32, w), img.width);
+        for (idx, 0..) |v, i| {
+            const px = img.pixels[i * 4 ..][0..4];
+            if (v == 0) {
+                try std.testing.expectEqual(@as(u8, 0), px[3]);
+            } else try std.testing.expectEqualSlices(u8, &pal[v], px[0..3]);
+        }
+    }
 }
 
 test "a 2 by 2 GIF with a transparent index" {

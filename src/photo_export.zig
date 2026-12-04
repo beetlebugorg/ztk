@@ -1,6 +1,6 @@
 //! `PHOTO data ?-option value ...?` and `PHOTO write fileName ?-option
 //! value ...?`: the pixels of a photo as a list of rows of colors, or in
-//! the PPM or PNG format. The options, the region of `-from`, the gray of
+//! the PPM, PNG, or GIF format. The options, the region of `-from`, the gray of
 //! `-grayscale`, and the messages follow the manual page of photo and
 //! runs of wish 8.6.
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -10,6 +10,7 @@ const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const geom = @import("base/geom.zig");
 const png = @import("base/png.zig");
+const gif = @import("base/gif.zig");
 const Photo = @import("image.zig").Photo;
 
 const Opts = struct {
@@ -95,42 +96,73 @@ fn region(it: *ztcl.Interp, p: *const Photo, o: Opts) ztcl.Error![4]u32 {
     return .{ @intCast(x1), @intCast(y1), @intCast(x2), @intCast(y2) };
 }
 
-/// -grayscale, which wish 8.6 skips for a region of one column.
-fn grayOf(o: Opts, r: [4]u32) bool {
-    return o.gray and r[2] - r[0] > 1;
+/// What -background and -grayscale do to a region. Runs of wish 8.6 on
+/// regions of one and more columns, with and without alpha, give these
+/// rules. `alpha` is a pixel of the region with an alpha below 255.
+const Plan = struct {
+    /// Each pixel on the background by its alpha.
+    blend: bool,
+    gray: bool,
+    /// A GIF keeps index 0 for the pixels with an alpha of 0.
+    clear: bool,
+
+    fn of(p: *const Photo, o: Opts, r: [4]u32) Plan {
+        const wide = r[2] - r[0] > 1;
+        const alpha = regionAlpha(p, r);
+        const blend = o.background != null and alpha and (wide or !o.gray);
+        const gray = o.gray and (wide or (alpha and o.background == null));
+        return .{ .blend = blend, .gray = gray, .clear = !blend and !(gray and !alpha) };
+    }
+};
+
+fn regionAlpha(p: *const Photo, r: [4]u32) bool {
+    for (r[1]..r[3]) |y| for (r[0]..r[2]) |x| {
+        if (p.pixels[(y * p.width + x) * 4 + 3] != 255) return true;
+    };
+    return false;
 }
 
-/// The color of a pixel for the output: on the background by its alpha,
-/// when there is a background, and then as a gray.
-fn pixel(p: *const Photo, x: u32, y: u32, o: Opts, gray: bool) [4]u8 {
+/// The color of a pixel for the output. With -grayscale the pixel and the
+/// background turn gray first; then the pixel goes on the background by
+/// its alpha. The rounding of each step is the one that fits the results
+/// of wish 8.6 at alphas from 1 to 254 on three backgrounds.
+fn pixel(p: *const Photo, x: u32, y: u32, o: Opts, pl: Plan) [4]u8 {
     const i = (@as(usize, y) * p.width + x) * 4;
     var c = p.pixels[i..][0..4].*;
-    if (o.background) |bg| {
-        const a: u32 = c[3];
-        const bgc = [3]u8{ bg.r, bg.g, bg.b };
-        for (0..3) |k| c[k] = @intCast((@as(u32, c[k]) * a + @as(u32, bgc[k]) * (255 - a) + 127) / 255);
-        c[3] = 255;
+    var bgc: [3]u8 = if (o.background) |bg| .{ bg.r, bg.g, bg.b } else .{ 0, 0, 0 };
+    if (pl.gray) {
+        c = grayOf(c);
+        bgc = grayOf(bgc ++ [1]u8{255})[0..3].*;
     }
-    if (gray) {
-        // The weights 11, 16, and 5 of 32, rounded: the grays that wish
-        // 8.6 gives for -grayscale.
-        const l: u8 = @intCast((@as(u32, c[0]) * 11 + @as(u32, c[1]) * 16 + @as(u32, c[2]) * 5 + 16) / 32);
-        c[0] = l;
-        c[1] = l;
-        c[2] = l;
+    if (pl.blend) {
+        // The distance to the background, by the part that is clear, with
+        // the fraction dropped toward zero.
+        const clear: i32 = 255 - @as(i32, c[3]);
+        for (0..3) |k| {
+            const d: i32 = @as(i32, c[k]) - bgc[k];
+            c[k] = @intCast(@as(i32, c[k]) - @divTrunc(d * clear, 255));
+        }
+        c[3] = 255;
     }
     return c;
 }
 
-const Format = enum { ppm, png };
+/// The weights 11, 16, and 5 of 32, rounded: the grays that wish 8.6
+/// gives for -grayscale.
+fn grayOf(c: [4]u8) [4]u8 {
+    const l: u8 = @intCast((@as(u32, c[0]) * 11 + @as(u32, c[1]) * 16 + @as(u32, c[2]) * 5 + 16) / 32);
+    return .{ l, l, l, c[3] };
+}
 
-/// The format of the first word of `-format`; the other words are
-/// options of the format, which these formats have none of.
+const Format = enum { ppm, png, gif };
+
+/// The format whose name starts `-format`, with any case: wish 8.6
+/// accepts `gif89a`, `ppmx`, and `png -alpha 1`, and ignores the rest of the
+/// text, as these formats have no options for output.
 fn formatOf(text: []const u8) ?Format {
-    var words = std.mem.tokenizeAny(u8, text, " \t\n");
-    const first = words.next() orelse return null;
-    if (std.ascii.eqlIgnoreCase(first, "ppm")) return .ppm;
-    if (std.ascii.eqlIgnoreCase(first, "png")) return .png;
+    inline for (.{ .{ "ppm", Format.ppm }, .{ "png", Format.png }, .{ "gif", Format.gif } }) |f| {
+        if (std.ascii.startsWithIgnoreCase(text, f[0])) return f[1];
+    }
     return null;
 }
 
@@ -139,7 +171,7 @@ fn encode(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, f: Format) ztcl
     const a = it.alloc();
     const w = r[2] - r[0];
     const h = r[3] - r[1];
-    const gray = grayOf(o, r);
+    const pl = Plan.of(p, o, r);
     switch (f) {
         .ppm => {
             const head = try std.fmt.allocPrint(a, "P6\n{d} {d}\n255\n", .{ w, h });
@@ -147,7 +179,7 @@ fn encode(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, f: Format) ztcl
             @memcpy(out[0..head.len], head);
             var n = head.len;
             for (r[1]..r[3]) |y| for (r[0]..r[2]) |x| {
-                const c = pixel(p, @intCast(x), @intCast(y), o, gray);
+                const c = pixel(p, @intCast(x), @intCast(y), o, pl);
                 @memcpy(out[n..][0..3], c[0..3]);
                 n += 3;
             };
@@ -157,7 +189,7 @@ fn encode(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, f: Format) ztcl
             const px = try a.alloc(u8, @as(usize, w) * h * 4);
             var n: usize = 0;
             for (r[1]..r[3]) |y| for (r[0]..r[2]) |x| {
-                px[n..][0..4].* = pixel(p, @intCast(x), @intCast(y), o, gray);
+                px[n..][0..4].* = pixel(p, @intCast(x), @intCast(y), o, pl);
                 n += 4;
             };
             const bytes = png.encode(a, .{ .width = w, .height = h, .pixels = px }) catch |e| {
@@ -166,7 +198,52 @@ fn encode(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, f: Format) ztcl
             };
             return bytes;
         },
+        .gif => return encodeGif(it, p, o, r, pl),
     }
+}
+
+/// The color of a clear pixel in the table of a GIF, as wish 8.6 writes it.
+const clear_color = [3]u8{ 0xd9, 0xd9, 0xd9 };
+
+/// A GIF of the region, as runs of wish 8.6 give it. With `Plan.clear`,
+/// index 0 of the table is for the pixels with an alpha of 0, in a
+/// GIF89a; without it, the file is a GIF87a with no clear index. The
+/// colors follow in the order of their first pixel; a pixel with some
+/// alpha keeps its color.
+fn encodeGif(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, pl: Plan) ztcl.Error![]const u8 {
+    const a = it.alloc();
+    const w = r[2] - r[0];
+    const h = r[3] - r[1];
+    if (w > std.math.maxInt(u16) or h > std.math.maxInt(u16)) return it.fail("image too large for the GIF format", .{});
+    const clear = pl.clear;
+    var palette: std.ArrayListUnmanaged([3]u8) = .empty;
+    var seen: std.AutoHashMapUnmanaged([3]u8, u8) = .empty;
+    if (clear) try palette.append(a, clear_color);
+    const indices = try a.alloc(u8, @as(usize, w) * h);
+    var n: usize = 0;
+    for (r[1]..r[3]) |y| for (r[0]..r[2]) |x| {
+        const c = pixel(p, @intCast(x), @intCast(y), o, pl);
+        if (clear and c[3] == 0) {
+            indices[n] = 0;
+        } else {
+            const rgb = [3]u8{ c[0], c[1], c[2] };
+            const got = try seen.getOrPut(a, rgb);
+            if (!got.found_existing) {
+                if (palette.items.len == 256) return it.fail("too many colors", .{});
+                got.value_ptr.* = @intCast(palette.items.len);
+                try palette.append(a, rgb);
+            }
+            indices[n] = got.value_ptr.*;
+        }
+        n += 1;
+    };
+    return gif.encode(a, .{
+        .width = @intCast(w),
+        .height = @intCast(h),
+        .indices = indices,
+        .palette = palette.items,
+        .transparent = if (clear) 0 else null,
+    });
 }
 
 /// `PHOTO data ?-option value ...?`.
@@ -180,12 +257,12 @@ pub fn data(it: *ztcl.Interp, p: *const Photo, name: []const u8, args: []const V
     // between them. An empty region gives an empty list.
     if (r[2] == r[0] or r[3] == r[1]) return Value.empty;
     const a = it.alloc();
-    const gray = grayOf(o, r);
+    const pl = Plan.of(p, o, r);
     const rows = try a.alloc(Value, r[3] - r[1]);
     for (rows, r[1]..) |*row, y| {
         var text: std.ArrayListUnmanaged(u8) = .empty;
         for (r[0]..r[2]) |x| {
-            const c = pixel(p, @intCast(x), @intCast(y), o, gray);
+            const c = pixel(p, @intCast(x), @intCast(y), o, pl);
             if (x > r[0]) try text.append(a, ' ');
             try text.print(a, "#{x:0>2}{x:0>2}{x:0>2}", .{ c[0], c[1], c[2] });
         }
