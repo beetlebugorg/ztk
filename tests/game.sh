@@ -39,8 +39,8 @@ puts "check: place [.c coords ball]"
 puts "check: errors [llength $::errors]"
 exit
 TCL
-mkdir -p "$work/home" "$work/data"
-run() { (cd "$work" && HOME="$work/home" XDG_DATA_HOME="$work/data" timeout 60 "$ztk" --headless game.tcl) 2>&1 | grep '^check: ' | tr -d '\r'; }
+mkdir -p "$work/h" "$work/data"
+run() { (cd "$work" && HOME="$work/h" XDG_DATA_HOME="$work/data" timeout 60 "$ztk" --headless game.tcl) 2>&1 | grep '^check: ' | tr -d '\r'; }
 first="$(run)"
 second="$(run)"
 want="check: jump 1 1
@@ -59,7 +59,7 @@ case "$second" in
 *"check: errors 0"*) ;;
 *) echo "FAIL: the second run"; printf '%s\n' "$second" | sed 's/^/  /'; fail=1 ;;
 esac
-if [ ! -f "$work/data/game/game-saves/jumper.save" ] || [ -e "$work/home/.local/share/game" ]; then
+if [ ! -f "$work/data/game/game-saves/jumper.save" ] || [ -e "$work/h/.local/share/game" ]; then
     echo "FAIL: the save is not in XDG_DATA_HOME/game/game-saves"; fail=1
 fi
 # With no folder of the data of a game, a save gives the cause, and no file

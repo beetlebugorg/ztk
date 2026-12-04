@@ -399,9 +399,9 @@ test "main: gameDataDir gives the folder of the saves of a game" {
     defer arena.deinit();
     const a = arena.allocator();
     const eq = std.testing.expectEqualStrings;
-    try eq("/x/data/jumper", (try gameDataDir(a, .linux, .{ .home = "/home/u", .xdg_data_home = "/x/data" }, "jumper.tcl")).dir);
-    try eq("/home/u/.local/share/jumper", (try gameDataDir(a, .linux, .{ .home = "/home/u" }, "jumper.tcl")).dir);
-    try eq("/Users/u/Library/Application Support/jumper", (try gameDataDir(a, .macos, .{ .home = "/Users/u" }, "jumper")).dir);
+    try eq("/x/data/jumper", (try gameDataDir(a, .linux, .{ .home = "/h/u", .xdg_data_home = "/x/data" }, "jumper.tcl")).dir);
+    try eq("/h/u/.local/share/jumper", (try gameDataDir(a, .linux, .{ .home = "/h/u" }, "jumper.tcl")).dir);
+    try eq("/h/u/Library/Application Support/jumper", (try gameDataDir(a, .macos, .{ .home = "/h/u" }, "jumper")).dir);
     try eq("C:\\Users\\u\\Saved Games\\jumper", (try gameDataDir(a, .windows, .{ .appdata = "C:\\Users\\u\\AppData\\Roaming", .saved_games = "C:\\Users\\u\\Saved Games" }, "jumper.tcl")).dir);
     try eq("HOME is not set, so the data folder of the user is not known", (try gameDataDir(a, .linux, .{}, "jumper")).missing);
     try eq("the system gives no folder Saved Games", (try gameDataDir(a, .windows, .{ .appdata = "C:\\x" }, "jumper")).missing);
