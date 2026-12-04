@@ -2,7 +2,7 @@
 # ztcl (docs/dev/reference-format.md in the ztcl repository).
 
 command bindtags {
-    area widgets
+    area events
     kind command
     since 1.0.0-beta.1
     synopsis {bindtags WINDOW ?TAGLIST?}

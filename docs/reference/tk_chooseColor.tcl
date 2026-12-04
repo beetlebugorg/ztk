@@ -2,7 +2,7 @@
 # of ztcl (docs/dev/reference-format.md in the ztcl repository).
 
 command tk_chooseColor {
-    area widgets
+    area dialogs
     kind command
     since 1.0.0-beta.1
     synopsis {tk_chooseColor ?-option VALUE ...?}

@@ -2,7 +2,7 @@
 # (docs/dev/reference-format.md in the ztcl repository).
 
 command ttk::panedwindow {
-    area widgets
+    area ttk
     kind widget
     since 1.0.0-beta.1
     synopsis {ttk::panedwindow PATHNAME ?OPTION VALUE ...?}
