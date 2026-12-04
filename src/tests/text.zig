@@ -1474,3 +1474,57 @@ test "variable Inter: the outline at wght 400 and 700 has the box of the static 
     }
     try t.expect(worst <= 1);
 }
+
+test "variable Inter: advances, kerning, and the x height at wght 700 equal Inter Bold" {
+    const v = try ttf.Face.initVariable(variable);
+    const bld = try ttf.Face.init(bold);
+    var at: [4]i16 = undefined;
+    v.axes.normalize(&.{ std.math.nan(f64), 700 }, &at);
+    const coords = at[0..2];
+    // The advance of each code point of the Basic Latin and Latin-1 blocks.
+    var worst: f32 = 0;
+    var cp: u21 = 0x20;
+    while (cp < 0x100) : (cp += 1) {
+        const g = v.glyphIndex(cp);
+        if (g == 0) continue;
+        const want: f32 = @floatFromInt(bld.advance(bld.glyphIndex(cp)));
+        worst = @max(worst, @abs(v.advanceAt(g, coords) - want));
+    }
+    if (tst.verbose()) std.debug.print("advance: worst {d}\n", .{worst});
+    // The static face comes from the sources of the design, rounded to
+    // whole units, so the two can differ by one unit.
+    try t.expect(worst <= 1);
+    // At the default the advance has no delta.
+    try t.expectEqual(@as(f32, @floatFromInt(v.advance(v.glyphIndex('W')))), v.advanceAt(v.glyphIndex('W'), &.{ 0, 0 }));
+    // The kerning of some pairs.
+    var kern_worst: f32 = 0;
+    var kerned: usize = 0;
+    for ([_][2]u21{ .{ 'A', 'V' }, .{ 'T', 'o' }, .{ 'T', 'y' }, .{ 'L', 'T' }, .{ 'F', 'a' }, .{ 'V', 'a' }, .{ 'y', '.' }, .{ 'r', ',' } }) |pair| {
+        const want: f32 = @floatFromInt(bld.kerning(bld.glyphIndex(pair[0]), bld.glyphIndex(pair[1])));
+        const got = v.kerningAt(v.glyphIndex(pair[0]), v.glyphIndex(pair[1]), coords);
+        const plain: f32 = @floatFromInt(v.kerning(v.glyphIndex(pair[0]), v.glyphIndex(pair[1])));
+        if (tst.verbose()) std.debug.print("kern {u}{u}: bold {d} at 700 {d} default {d}\n", .{ pair[0], pair[1], want, got, plain });
+        if (want != 0) kerned += 1;
+        kern_worst = @max(kern_worst, @abs(got - want));
+    }
+    try t.expect(kerned >= 4);
+    try t.expect(kern_worst <= 0.5);
+    // The x height of OS/2 (sxHeight, byte 86) and the delta of MVAR.
+    const want_x: f32 = @floatFromInt(xHeightOf(bold));
+    const got_x = @as(f32, @floatFromInt(xHeightOf(variable))) + v.metricDelta("xhgt", coords);
+    if (tst.verbose()) std.debug.print("x height: bold {d} at 700 {d}\n", .{ want_x, got_x });
+    try t.expect(@abs(got_x - want_x) <= 1);
+    try t.expectEqual(@as(f32, 0), v.metricDelta("hasc", coords));
+}
+
+/// sxHeight of the OS/2 table of a font file.
+fn xHeightOf(data: []const u8) i16 {
+    const n = std.mem.readInt(u16, data[4..6], .big);
+    for (0..n) |i| {
+        const rec = data[12 + i * 16 ..][0..16];
+        if (!std.mem.eql(u8, rec[0..4], "OS/2")) continue;
+        const off = std.mem.readInt(u32, rec[8..12], .big);
+        return std.mem.readInt(i16, data[off + 86 ..][0..2], .big);
+    }
+    return 0;
+}

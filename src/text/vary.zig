@@ -14,6 +14,10 @@
 //! packed point numbers and deltas of each tuple, times its scalar. A
 //! tuple that names only some points of a simple glyph gives the other
 //! points of each contour the inferred deltas of the specification.
+//! `Store` is an item variation store: the delta of an item is the sum
+//! over its regions of the scalar times the delta of the region. `HVAR`
+//! maps a glyph to an item for its advance, `MVAR` maps a tag of a
+//! metric to one, and a device table of `GPOS` names one.
 //! Each read checks its offset against the length of the table, so a
 //! bad table gives `error.BadFont`, and a font with more axes than
 //! `max_axes` or a version 2 `avar` gives `error.Unsupported`.
@@ -329,6 +333,161 @@ pub const Gvar = struct {
     }
 };
 
+/// An item variation store: the regions, and the delta sets that give a
+/// delta for each region. `t` is the table that holds the store.
+pub const Store = struct {
+    t: []const u8 = &.{},
+    at: usize = 0,
+    regions_at: usize = 0,
+    region_count: u16 = 0,
+    axis_count: u16 = 0,
+    data_count: u16 = 0,
+
+    pub fn parse(t: []const u8, at: usize) error{BadFont}!Store {
+        if (try be16(t, at) != 1) return error.BadFont;
+        const list = at + try be32(t, at + 2);
+        const data_count = try be16(t, at + 6);
+        if (at + 8 + @as(usize, data_count) * 4 > t.len) return error.BadFont;
+        const axis_count = try be16(t, list);
+        const region_count = try be16(t, list + 2);
+        if (axis_count > max_axes) return error.BadFont;
+        if (list + 4 + @as(usize, region_count) * axis_count * 6 > t.len) return error.BadFont;
+        return .{ .t = t, .at = at, .regions_at = list + 4, .region_count = region_count, .axis_count = axis_count, .data_count = data_count };
+    }
+
+    /// The delta of the item `inner` of the data set `outer` at `coords`.
+    /// A bad index or a cut table gives 0.
+    pub fn delta(s: *const Store, outer: u16, inner: u16, coords: []const i16) f32 {
+        return s.deltaOf(outer, inner, coords) catch 0;
+    }
+
+    fn deltaOf(s: *const Store, outer: u16, inner: u16, coords: []const i16) error{BadFont}!f32 {
+        if (outer >= s.data_count or s.t.len == 0) return 0;
+        const ac: usize = s.axis_count;
+        if (coords.len < ac) return 0;
+        const d = s.at + try be32(s.t, s.at + 8 + @as(usize, outer) * 4);
+        const items = try be16(s.t, d);
+        const word_field = try be16(s.t, d + 2);
+        const long = word_field & 0x8000 != 0;
+        const words: usize = word_field & 0x7fff;
+        const nregions: usize = try be16(s.t, d + 4);
+        if (inner >= items or words > nregions) return 0;
+        const big: usize = if (long) 4 else 2;
+        const small: usize = if (long) 2 else 1;
+        const row = words * big + (nregions - words) * small;
+        var pos = d + 6 + nregions * 2 + @as(usize, inner) * row;
+        if (pos + row > s.t.len) return error.BadFont;
+        var sum: f32 = 0;
+        var lo: [max_axes]i16 = undefined;
+        var peak: [max_axes]i16 = undefined;
+        var hi: [max_axes]i16 = undefined;
+        for (0..nregions) |k| {
+            const v: i32 = if (k < words)
+                (if (long) @as(i32, @bitCast(try be32(s.t, pos))) else try be16s(s.t, pos))
+            else
+                (if (long) try be16s(s.t, pos) else @as(i8, @bitCast(s.t[pos])));
+            pos += if (k < words) big else small;
+            if (v == 0) continue;
+            const r = try be16(s.t, d + 6 + k * 2);
+            if (r >= s.region_count) return error.BadFont;
+            const ra = s.regions_at + @as(usize, r) * ac * 6;
+            for (0..ac) |a| {
+                lo[a] = try be16s(s.t, ra + a * 6);
+                peak[a] = try be16s(s.t, ra + a * 6 + 2);
+                hi[a] = try be16s(s.t, ra + a * 6 + 4);
+            }
+            sum += scalar(coords[0..ac], lo[0..ac], peak[0..ac], hi[0..ac]) * @as(f32, @floatFromInt(v));
+        }
+        return sum;
+    }
+};
+
+/// A delta set index map: the outer and the inner index of an item for
+/// each glyph. An index past the end of the map uses its last entry.
+pub const DeltaMap = struct {
+    t: []const u8,
+    at: usize,
+    count: u32,
+    size: u8,
+    inner_bits: u5,
+
+    pub fn parse(t: []const u8, at: usize) error{BadFont}!DeltaMap {
+        const format = try byteAt(t, at);
+        const entry = try byteAt(t, at + 1);
+        const count: u32 = switch (format) {
+            0 => try be16(t, at + 2),
+            1 => try be32(t, at + 2),
+            else => return error.BadFont,
+        };
+        const head: usize = if (format == 0) 4 else 6;
+        const size: u8 = ((entry & 0x30) >> 4) + 1;
+        if (at + head + @as(usize, count) * size > t.len) return error.BadFont;
+        return .{ .t = t, .at = at + head, .count = count, .size = size, .inner_bits = @intCast((entry & 0x0f) + 1) };
+    }
+
+    pub fn get(m: *const DeltaMap, i: u32) [2]u16 {
+        if (m.count == 0) return .{ 0, 0 };
+        const k = @min(i, m.count - 1);
+        var v: u32 = 0;
+        for (m.t[m.at + @as(usize, k) * m.size ..][0..m.size]) |b| v = (v << 8) | b;
+        return .{ @truncate(v >> m.inner_bits), @truncate(v & ((@as(u32, 1) << m.inner_bits) - 1)) };
+    }
+};
+
+fn byteAt(t: []const u8, at: usize) error{BadFont}!u8 {
+    if (at >= t.len) return error.BadFont;
+    return t[at];
+}
+
+/// The `HVAR` table: the deltas of the advances.
+pub const Hvar = struct {
+    store: Store,
+    advances: ?DeltaMap,
+
+    pub fn parse(t: []const u8) error{BadFont}!Hvar {
+        if (try be16(t, 0) != 1) return error.BadFont;
+        const store_at = try be32(t, 4);
+        const map_at = try be32(t, 8);
+        return .{ .store = try Store.parse(t, store_at), .advances = if (map_at != 0) try DeltaMap.parse(t, map_at) else null };
+    }
+
+    /// The delta of the advance of a glyph, in font units.
+    pub fn advance(h: *const Hvar, glyph: u16, coords: []const i16) f32 {
+        const idx: [2]u16 = if (h.advances) |m| m.get(glyph) else .{ 0, glyph };
+        return h.store.delta(idx[0], idx[1], coords);
+    }
+};
+
+/// The `MVAR` table: the deltas of the metrics of the face, by tag.
+pub const Mvar = struct {
+    t: []const u8,
+    store: Store,
+    rec_size: u16,
+    count: u16,
+
+    pub fn parse(t: []const u8) error{BadFont}!Mvar {
+        if (try be16(t, 0) != 1) return error.BadFont;
+        const rec_size = try be16(t, 6);
+        const count = try be16(t, 8);
+        const store_at = try be16(t, 10);
+        if (rec_size < 8 or 12 + @as(usize, count) * rec_size > t.len) return error.BadFont;
+        return .{ .t = t, .store = if (store_at != 0) try Store.parse(t, store_at) else .{}, .rec_size = rec_size, .count = count };
+    }
+
+    /// The delta of the metric `tag` (such as `xhgt` or `unds`) in font
+    /// units, or 0 when the table does not vary it.
+    pub fn delta(m: *const Mvar, tag: *const [4]u8, coords: []const i16) f32 {
+        for (0..m.count) |i| {
+            const r = 12 + i * @as(usize, m.rec_size);
+            if (!std.mem.eql(u8, m.t[r..][0..4], tag)) continue;
+            const outer = be16(m.t, r + 4) catch return 0;
+            const inner = be16(m.t, r + 6) catch return 0;
+            return m.store.delta(outer, inner, coords);
+        }
+        return 0;
+    }
+};
+
 fn be32(d: []const u8, o: usize) error{BadFont}!u32 {
     if (o > d.len or d.len - o < 4) return error.BadFont;
     return std.mem.readInt(u32, d[o..][0..4], .big);
@@ -535,4 +694,32 @@ test "vary: the scalar of a region" {
     try std.testing.expectEqualSlices(i16, &.{ -one, 0 }, &lo);
     try std.testing.expectEqualSlices(i16, &.{ 0, h }, &hi);
     try std.testing.expectEqual(@as(f32, 0.5), scalar(&.{ -h, h }, &lo, &.{ -one, h }, &hi));
+}
+
+test "vary: an item variation store, a delta set index map, and cut tables" {
+    // One axis, one region from 0 to 1 with its peak at 1, and one data
+    // set of two items with byte deltas 10 and -20.
+    const store = hex("00010000000c000100000016" ++ "0001000100004000" ++ "4000" ++ "0002000000010000" ++ "0aec");
+    const s = try Store.parse(&store, 0);
+    try std.testing.expectEqual(@as(f32, 5), s.delta(0, 0, &.{one / 2}));
+    try std.testing.expectEqual(@as(f32, -20), s.delta(0, 1, &.{one}));
+    try std.testing.expectEqual(@as(f32, 0), s.delta(0, 1, &.{-one}));
+    // An index past the data gives 0.
+    try std.testing.expectEqual(@as(f32, 0), s.delta(0, 2, &.{one}));
+    try std.testing.expectEqual(@as(f32, 0), s.delta(1, 0, &.{one}));
+    // A cut store gives an error at parse or 0 at a read.
+    for (0..store.len) |n| {
+        if (Store.parse(store[0..n], 0)) |c| {
+            try std.testing.expectEqual(@as(f32, 0), c.delta(0, 1, &.{one}));
+        } else |_| {}
+    }
+    // A map of format 0 with one byte for each entry and one bit for the
+    // inner index: glyph 0 gives (0, 1), glyph 1 gives (1, 0), and a glyph
+    // past the end gives the last entry.
+    const map = hex("00000002" ++ "0102");
+    const m = try DeltaMap.parse(&map, 0);
+    try std.testing.expectEqual([2]u16{ 0, 1 }, m.get(0));
+    try std.testing.expectEqual([2]u16{ 1, 0 }, m.get(1));
+    try std.testing.expectEqual([2]u16{ 1, 0 }, m.get(7));
+    try std.testing.expectError(error.BadFont, DeltaMap.parse(map[0..5], 0));
 }
