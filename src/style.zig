@@ -1460,11 +1460,27 @@ const Ctx = struct {
             first_color = 1;
         }
         if (parts.len < first_color + 2) return;
-        const c1 = c.color(st, parts[first_color]) orelse return;
-        const c2 = c.color(st, parts[first_color + 1]) orelse return;
+        // ztk draws two colors: the first stop and the last. A stop can
+        // have positions after its color, which ztk does not draw (#753).
+        const c1 = c.color(st, stopColor(parts[first_color])) orelse return;
+        const c2 = c.color(st, stopColor(parts[parts.len - 1])) orelse return;
         st.background = c1;
         st.background2 = c2;
         st.gradient_angle_deg = angle;
+    }
+
+    /// The color of a stop of a gradient: the tokens before its
+    /// positions, at most two lengths or percentages at its end.
+    fn stopColor(part: []const Token) []const Token {
+        var t = trim(part);
+        var n: usize = 0;
+        while (n < 2 and t.len > 1) : (n += 1) {
+            const last = t[t.len - 1];
+            const pos = last == .percentage or last == .dimension or (last == .number and last.number == 0);
+            if (!pos) break;
+            t = trim(t[0 .. t.len - 1]);
+        }
+        return t;
     }
 
     fn applyBorder(c: Ctx, st: *Style, v: []const Token) void {

@@ -314,3 +314,28 @@ test "css: supported values give no diagnostic" {
         };
     }
 }
+
+test "css: gradient stops give a diagnostic" {
+    const rows = [_][2][]const u8{
+        .{ "linear-gradient(90deg, #ff0000, #00ff00, #0000ff)", "only 2 colors" },
+        .{ "linear-gradient(#f00 20%, #00f 100%)", "positions" },
+        .{ "linear-gradient(to right, #f00 0%, #00f 80%)", "positions" },
+        .{ "linear-gradient(#f00 0%, #00f 100%)", "" },
+        .{ "linear-gradient(#f00, #00f)", "" },
+        .{ "linear-gradient(180deg, rgb(255, 0, 0) 0%, #00f)", "" },
+        .{ "linear-gradient(var(--a), #00f, #0f0)", "" },
+    };
+    for (rows) |r| {
+        const src = try std.fmt.allocPrint(t.allocator, "Frame {{ background: {s} }}", .{r[0]});
+        defer t.allocator.free(src);
+        var s = try parse.parse(t.allocator, src);
+        defer s.deinit();
+        const want: usize = if (r[1].len > 0) 1 else 0;
+        t.expectEqual(want, s.diagnostics.len) catch |e| {
+            std.debug.print("row: {s}\n", .{r[0]});
+            return e;
+        };
+        if (want == 1) try t.expect(std.mem.indexOf(u8, s.diagnostics[0].message, r[1]) != null);
+        try t.expectEqual(@as(usize, 1), s.rules[0].decls.len);
+    }
+}
