@@ -1262,6 +1262,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         }
         return Value.empty;
     }
+
+    if (std.mem.eql(u8, sub, "image")) return try toPhoto(w, it, args);
     if (std.mem.eql(u8, sub, "addtag")) {
         if (args.len < 2) return it.fail("wrong # args: should be \"{s} addtag tag searchCommand ?arg ...?\"", .{w.path});
         const tag = try it.str(args[0]);
@@ -2932,6 +2934,83 @@ const Turn = struct {
         return .{ t.px + dx * t.cs - dy * t.sn, t.py + dx * t.sn + dy * t.cs };
     }
 };
+
+// ---- The canvas into a photo ----
+
+/// `PATHNAME image IMAGENAME ?SUBSAMPLE? ?ZOOM?` of Tk 9: draws the items
+/// into a photo. The region is the scroll region, both ends counted, as
+/// the canvas-23 tests of Tk 9.1 record (`0 0 9 9` gives 10 by 10), or
+/// else the size of the widget from 0,0. The background is the color of
+/// the canvas. A subsample keeps each Nth pixel, and a zoom repeats each
+/// pixel N times. The CPU renderer draws at one pixel for each point.
+fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    if (args.len < 1 or args.len > 3) return it.fail("wrong # args: should be \"{s} image imagename ?subsample? ?zoom?\"", .{w.path});
+    const app = w.app;
+    const name = try it.str(args[0]);
+    const photo = app.images.find(name) orelse return it.fail("image \"{s}\" doesn't exist", .{name});
+    const sub: u32 = if (args.len >= 2) try factor(it, args[1]) else 1;
+    const zoom: u32 = if (args.len >= 3) try factor(it, args[2]) else 1;
+    const d = dataOf(w);
+    var x0: f64 = 0;
+    var y0: f64 = 0;
+    // A canvas with no place yet in its parent has the size it asks for.
+    const placed = w.geom.w > 1 or w.geom.h > 1;
+    if (!placed) {
+        app.ensureStyle(w);
+        @import("../layout.zig").measureNow(w);
+    }
+    var wd: u32 = @intCast(std.math.clamp(if (placed) w.geom.w else w.req.w, 1, 8192));
+    var ht: u32 = @intCast(std.math.clamp(if (placed) w.geom.h else w.req.h, 1, 8192));
+    if (d.region) |r| {
+        x0 = r[0];
+        y0 = r[1];
+        wd = @intFromFloat(std.math.clamp(@floor(r[2] - r[0]) + 1, 1, 8192));
+        ht = @intFromFloat(std.math.clamp(@floor(r[3] - r[1]) + 1, 1, 8192));
+    }
+    const gpa = app.gpa;
+    var sc: scene.Scene = .{};
+    defer sc.deinit(gpa);
+    sc.reset(wd, ht);
+    const st = anim.shown(app, w);
+    sc.clear = colorF(st.background);
+    var b = scene.Builder.init(gpa, &sc, 1);
+    var pt: Painter = .{ .w = w, .b = &b, .xf = .{ .ox = -x0, .oy = -y0, .s = 1, .clip = b.clip }, .fg = st.color, .gpa = gpa };
+    for (d.list.items) |item| {
+        if (effState(w, item) == .hidden) continue;
+        _ = itemBox(w, item) orelse continue;
+        pt.item(item) catch |e| {
+            if (e == error.OutOfMemory) return error.OutOfMemory;
+            return it.fail("cannot draw the canvas: {s}", .{@errorName(e)});
+        };
+    }
+    var full: @import("../render/renderer.zig").Image = .{ .width = wd, .height = ht, .pixels = try gpa.alloc(u8, @as(usize, wd) * ht * 4) };
+    defer gpa.free(full.pixels);
+    @import("../render/cpu.zig").render(&sc, &app.atlas, &full);
+    // The subsample and the zoom.
+    const ow = (wd + sub - 1) / sub * zoom;
+    const oh = (ht + sub - 1) / sub * zoom;
+    const out = try gpa.alloc(u8, @as(usize, ow) * oh * 4);
+    defer gpa.free(out);
+    for (0..oh) |oy| {
+        const sy = oy / zoom * sub;
+        for (0..ow) |ox| {
+            const sx = ox / zoom * sub;
+            @memcpy(out[(oy * ow + ox) * 4 ..][0..4], full.pixels[(sy * wd + sx) * 4 ..][0..4]);
+        }
+    }
+    const image = @import("../image.zig");
+    try image.setSize(app, photo, ow, oh);
+    try image.putBlock(app, photo, .{ .pixels = out.ptr, .width = @intCast(ow), .height = @intCast(oh), .pitch = @intCast(ow * 4), .pixel_size = 4, .offset = .{ 0, 1, 2, 3 } }, 0, 0, @intCast(ow), @intCast(oh), false);
+    return Value.empty;
+}
+
+/// A subsample or a zoom: a whole number of 1 or more.
+fn factor(it: *ztcl.Interp, v: Value) ztcl.Error!u32 {
+    const text = try it.str(v);
+    const n = std.fmt.parseInt(i64, std.mem.trim(u8, text, " \t"), 10) catch return it.fail("expected integer but got \"{s}\"", .{text});
+    if (n < 1 or n > 64) return it.fail("bad factor \"{s}\": must be 1 to 64", .{text});
+    return @intCast(n);
+}
 
 fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;

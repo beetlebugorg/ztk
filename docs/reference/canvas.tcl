@@ -779,6 +779,31 @@ command canvas {
         error {canvas .ic3; .ic3 icursor} {wrong # args: should be ".ic3 icursor tagOrId index"} {NONE}
     }
 
+    subcommand image {
+        since 1.0.0-beta.10
+        synopsis {PATHNAME image IMAGENAME ?SUBSAMPLE? ?ZOOM?}
+        summary {Draws the canvas into a photo image.}
+        description {
+            Draws the items into the photo IMAGENAME, as in Tk 9. With a `-scrollregion`, the photo covers that region, both ends counted; else it covers the widget from 0,0. The background of the canvas fills the rest. A SUBSAMPLE keeps each Nth pixel, and a ZOOM repeats each pixel N times. The canvas draws at one pixel for each point, with no scale of the screen.
+        }
+        returns {An empty string.}
+        see {{image create photo}}
+        example {
+            canvas .ci -background #c0c0c0 -scrollregion {0 0 9 9}
+            .ci create rectangle 0 0 0 9 -fill #000080 -outline #000080
+            image create photo ci_shot
+            .ci image ci_shot
+            list [image width ci_shot] [image height ci_shot] [ci_shot get 0 0] [ci_shot get 5 5]
+        } {10 10 {0 0 128} {192 192 192}}
+        example {
+            canvas .ci2 -background #c0c0c0 -scrollregion {0 0 9 9}
+            image create photo ci_small
+            .ci2 image ci_small 2
+            list [image width ci_small] [image height ci_small]
+        } {5 5} -note {A subsample of 2 halves each side.}
+        error {canvas .ci3; .ci3 image} {wrong # args: should be ".ci3 image imagename ?subsample? ?zoom?"} {NONE}
+    }
+
     subcommand imove {
         synopsis {PATHNAME imove TAGORID INDEX X Y}
         summary {Moves one point of a line or a polygon.}

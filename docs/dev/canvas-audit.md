@@ -48,7 +48,7 @@ have no probe.
 | `delete`, `dtag`, `gettags`, `type` | yes | probe `commands` |
 | `find` (the same searches as `addtag`) | yes | probe `commands` |
 | `focus` | yes | probe `commands` |
-| `image` **9** | no | none |
+| `image` **9** | yes: from the manual page of Tk 9.1 and the results of its tests canvas-23.1 to 23.3; no run of wish 9.1 yet | unit |
 | `imove` | yes | probe `commands` |
 | `itemcget`, `itemconfigure` | yes | probe `commands`, `values` |
 | `lower`, `raise` | yes | probe `commands` |
