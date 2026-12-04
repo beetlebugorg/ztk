@@ -412,14 +412,14 @@ test "main: appDataDir gives the data folder of each system" {
     defer arena.deinit();
     const a = arena.allocator();
     const eq = std.testing.expectEqualStrings;
-    try eq("/x/data/notes", (try appDataDir(a, .linux, .{ .home = "/home/u", .xdg_data_home = "/x/data" }, "notes.tcl")).?);
-    try eq("/home/u/.local/share/notes", (try appDataDir(a, .linux, .{ .home = "/home/u" }, "notes.tcl")).?);
-    try eq("/home/u/.local/share/notes", (try appDataDir(a, .linux, .{ .home = "/home/u", .xdg_data_home = "rel" }, "notes")).?);
-    try eq("/Users/u/Library/Application Support/notes", (try appDataDir(a, .macos, .{ .home = "/Users/u" }, "notes.tcl")).?);
+    try eq("/x/data/notes", (try appDataDir(a, .linux, .{ .home = "/h/u", .xdg_data_home = "/x/data" }, "notes.tcl")).?);
+    try eq("/h/u/.local/share/notes", (try appDataDir(a, .linux, .{ .home = "/h/u" }, "notes.tcl")).?);
+    try eq("/h/u/.local/share/notes", (try appDataDir(a, .linux, .{ .home = "/h/u", .xdg_data_home = "rel" }, "notes")).?);
+    try eq("/u/me/Library/Application Support/notes", (try appDataDir(a, .macos, .{ .home = "/u/me" }, "notes.tcl")).?);
     try eq("C:\\Users\\u\\AppData\\Roaming\\notes", (try appDataDir(a, .windows, .{ .appdata = "C:\\Users\\u\\AppData\\Roaming" }, "notes")).?);
-    try eq("/home/u/.local/share/ztk", (try appDataDir(a, .freebsd, .{ .home = "/home/u" }, "ztk")).?);
+    try eq("/h/u/.local/share/ztk", (try appDataDir(a, .freebsd, .{ .home = "/h/u" }, "ztk")).?);
     try std.testing.expect((try appDataDir(a, .linux, .{}, "notes")) == null);
-    try std.testing.expect((try appDataDir(a, .windows, .{ .home = "/home/u" }, "notes")) == null);
+    try std.testing.expect((try appDataDir(a, .windows, .{ .home = "/h/u" }, "notes")) == null);
 }
 
 fn exitNow(code: u8) noreturn {
