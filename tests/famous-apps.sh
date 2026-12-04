@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the famous Tcl/Tk apps of tests/apps on the headless backend: the
 # widget demo of Tk, tkcon, the BWidget demo, the Tablelist demos, the
-# tklib examples, gitk, and TkDiff. Each script drives its app with ztk::inject
+# tklib examples, gitk, TkDiff, danmaku.tcl, Featherweight, and the tiny
+# spreadsheet of the Tcler's Wiki. Each script drives its app with ztk::inject
 # and prints "ok" or "FAIL" for each check. tools/fetch-apps.sh downloads
 # the pinned releases first. docs/dev/apps.md has the table of results.
 # Use: tests/famous-apps.sh [shots folder]      (after: zig build)
@@ -51,4 +52,8 @@ run "gitk" "$apps/gitk.tcl" "$src/git/git-2.56.0" "$work/repo" "$shots"
 # TkDiff 5.7 asks for Tk 8.5 or later before 9, so it runs on Tcl and Tk 8.6.
 rm -rf "$work/tkdiff" && mkdir "$work/tkdiff"
 run "TkDiff" --tcl 8.6 "$apps/tkdiff.tcl" "$src/tkdiff/tkdiff-5-7" "$work/tkdiff" "$shots"
+run "danmaku.tcl" "$apps/danmaku.tcl" "$src/danmaku/danmaku.tcl-d8a2a1b348cae9b2e9fdd16be18d23fb0c0ce546" "$shots"
+rm -rf "$work/featherweight" && mkdir "$work/featherweight"
+run "Featherweight" "$apps/featherweight.tcl" "$src/featherweight/featherweight-v0.2.0" "$src/tcllib/tcllib-2.0" "$work/featherweight" "$shots"
+run "tiny spreadsheet" "$apps/tinyexcel.tcl" "$src/tinyexcel/tinyexcel.tcl" "$shots"
 exit "$fail"

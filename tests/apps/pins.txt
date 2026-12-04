@@ -1,6 +1,13 @@
 # The pinned release of each app in tests/apps: the name, the version,
 # the URL of the release archive, and its SHA-256. tools/fetch-apps.sh
 # downloads each archive and unpacks it into .apps-src/NAME.
+# Two other kinds of pin:
+# - wiki:PAGE#N: the code block N, from 0, of a page of the Tcler's Wiki.
+#   The version is the revision of the page, and the sum is the SHA-256
+#   of the extracted code (tools/wiki-code.py), in .apps-src/NAME/NAME.tcl.
+# - git:URL: a tag of a git repository, the version, and the sum is the
+#   commit of the tag. A git commit names the whole tree, and a host can
+#   make the archive of a tag again with other bytes.
 tk 8.6.16 https://prdownloads.sourceforge.net/tcl/tk8.6.16-src.tar.gz be9f94d3575d4b3099d84bc3c10de8994df2d7aa405208173c709cc404a7e5fe
 tkcon 2.5 https://downloads.sourceforge.net/project/tkcon/tkcon/2.5/tkcon-2.5.tar.gz 3ff3eb7198b060d2c3bdc195c1f7d8532e63742447179fbb6091a3886bab42a9
 bwidget 1.10.1 https://downloads.sourceforge.net/project/tcllib/BWidget/1.10.1/bwidget-1.10.1.tar.gz 4aea02f38cf92fa4aa44732d4ed98648df839e6537d6f0417c3fe18e1a34f880
@@ -9,3 +16,7 @@ tklib 0.9 https://downloads.sourceforge.net/project/tcllib/tklib/0.9/tklib-0.9.t
 tkdiff 5.7 https://downloads.sourceforge.net/project/tkdiff/tkdiff/5.7/tkdiff-5-7.zip e2dec98e4c2f7c79a1e31290d3deaaa5915f53c8220c05728f282336bb2e405d
 git 2.56.0 https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.56.0.tar.xz 26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3
 savi 1.6.0 http://savi.sourceforge.io/download/savi1.6.0-release.tar.gz 3aa7385ee6ed2e52ed07689afa433e13b199705f37a0579be62ae6cae2c955db
+danmaku d8a2a1b https://gitlab.com/dbohdan/danmaku.tcl/-/archive/d8a2a1b348cae9b2e9fdd16be18d23fb0c0ce546/danmaku.tcl-d8a2a1b348cae9b2e9fdd16be18d23fb0c0ce546.tar.gz 50c34383d44322dd6bb9b58231c4df70e1c72d0ef10285ca469257f51c24220a
+tinyexcel 52 wiki:https://wiki.tcl-lang.org/page/Tiny+Excel%2Dlike+app+in+plain+Tcl%2FTk#0 683e7cea53dfd8714026a5c637afd9d2127e9b54241c8f176ef66b4050ac565f
+featherweight v0.2.0 git:https://github.com/dbohdan/featherweight 6dcbc5c065ffd3dce9ffc7cfdf8bfa8357e5c3b9
+tcllib 2.0 https://downloads.sourceforge.net/project/tcllib/tcllib/2.0/tcllib-2.0.tar.gz 590263de0832ac801255501d003441a85fb180b8ba96265d50c4a9f92fde2534

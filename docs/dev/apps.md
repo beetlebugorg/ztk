@@ -12,7 +12,7 @@ tests/famous-apps.sh shots   # each app, with its PNG images in shots/
 
 The program runs each app as `ztk --headless --windowingsystem x11 --allow package,clock,event,env,exec,interp`. The flag `--windowingsystem x11` is necessary: these apps test `tk windowingsystem` for `x11`, `win32`, or `aqua`.
 
-The release archives are data. `tools/fetch-apps.sh` checks the SHA-256 of each archive (`tests/apps/pins.txt`) and runs no file of it. gitk, git gui, and TkDiff have the GPL: the scripts only run them, and no code of them goes into ztk or ztcl.
+The release archives and the code of a wiki page are data. `tools/fetch-apps.sh` checks the SHA-256 of each archive (`tests/apps/pins.txt`), the SHA-256 of the extracted code of a wiki page, and the commit of a git tag, and runs no file of them. A wiki page that changes after its pinned revision fails the fetch, so the test does not change with it. gitk, git gui, and TkDiff have the GPL: the scripts only run them, and no code of them goes into ztk or ztcl.
 
 ## The table
 
@@ -26,6 +26,9 @@ The release archives are data. `tools/fetch-apps.sh` checks the SHA-256 of each 
 | gitk | git 2.56.0 | Yes | The list shows three commits; a click on a commit shows its diff; the key Up selects the commit above. | Works | #258 snapshot after a long vwait |
 | TkDiff | 5.7 | Yes | Two files show side by side with the grid of `wm grid`; the map shows the 3 differences; a resize redraws the map once; the key n moves to the next difference. Runs with `--tcl 8.6`. | Works | |
 | git gui | git 2.56.0 | Not tried | | In progress | #254 |
+| danmaku.tcl | commit d8a2a1b | Yes | Level 1 with key events: the field and the player, a held key Right moves the player, the patterns put 25 shots on the field by frame 220, and the panel shows the lives. The same state as wish at frame 220. | Works | |
+| Featherweight | 0.2.0 | Yes | The chat, the debug log, and the input; `/model` changes the model in the title; `/eval` shows its result; a message with no API key shows in the chat with the error of the key. Needs Tcllib 2.0. | Works | |
+| Tiny Excel-like app (Tcler's Wiki) | revision 52 | Yes | Typed values and the formulas =B1+B2 and =B3*2 compute; a new value changes them; a focus shows the formula again. | Works | |
 
 ## Comparison with wish 8.6.16
 

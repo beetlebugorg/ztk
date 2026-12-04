@@ -630,9 +630,12 @@ jobs:
   famous-apps:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real
     # interactions on the headless backend: the widget demo of Tk, tkcon,
-    # BWidget, Tablelist, tklib, and gitk. git runs the commits of gitk.
-    # The apps are code of other people from the network, so the job runs
-    # only on request: a manual run with the input apps (the owner's rule).
+    # BWidget, Tablelist, tklib, gitk, TkDiff, danmaku.tcl, Featherweight,
+    # and the tiny spreadsheet of the Tcler's Wiki. git runs the commits of
+    # gitk and fetches Featherweight. The pictures of the apps are an
+    # artifact of the job. The apps are code of other people from the
+    # network, so the job runs only on request: a manual run with the input
+    # apps (the owner's rule).
     name: Famous apps
     if: github.event_name == 'workflow_dispatch' && inputs.apps
     runs-on: ubuntu-latest
@@ -648,7 +651,15 @@ jobs:
       - name: Build
         run: zig build
       - name: Run the apps
-        run: tests/famous-apps.sh
+        run: |
+          mkdir -p "$RUNNER_TEMP/app-shots"
+          tests/famous-apps.sh "$RUNNER_TEMP/app-shots"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: app-shots
+          path: ${{ runner.temp }}/app-shots
+          if-no-files-found: ignore
 
   # A failure of the scheduled full run opens an issue, so it is fixed
   # in the next batch of work.
