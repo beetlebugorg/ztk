@@ -3,7 +3,8 @@
 // ztk_init. `clock milliseconds` grows, `clock seconds` is the time of
 // the host, `clock format` gives the year and the hour of the host in
 // the zone of the page, and a zone of `-timezone` comes from the IANA
-// data of the build. Runs ztk.wasm in Node.js with the clock of Node.
+// data of the build. msgcat starts in the language that the page gives
+// (`ztk_locale`, from navigator.languages; ztk#1068). Runs ztk.wasm in Node.js with the clock of Node.
 // Use: TZ=America/New_York node tests/web-clock.mjs zig-out/web/ztk.wasm
 // SPDX-License-Identifier: BSD-2-Clause
 import { giveFonts, fontImports } from "./wasm-fonts.mjs";
@@ -40,6 +41,9 @@ ex.ztk_time_origin(performance.timeOrigin);
 const [zp, zn] = put(zone);
 ex.ztk_zone(zp, zn);
 ex.ztk_free(zp, zn);
+const [lp, ln] = put("de-CH");
+ex.ztk_locale(lp, ln);
+ex.ztk_free(lp, ln);
 ex.ztk_init(320, 200, 1, false, false);
 
 const a = ev("clock milliseconds");
@@ -62,4 +66,6 @@ const ny = ev(`clock format ${t} -format {%Y-%m-%d %H:%M %Z} -timezone :America/
 check(ny.r === "2023-11-14 17:13 EST", `a zone of the IANA data: ${ny.r}`);
 const tk = ev(`clock format ${t} -format {%H:%M %Z} -timezone :Asia/Tokyo`);
 check(tk.r === "07:13 JST", `another zone: ${tk.r}`);
+const mc = ev("package require msgcat; list [msgcat::mclocale] [msgcat::mcpreferences]");
+check(mc.r === "de_ch {de_ch de {}}", `msgcat has the language of the page: ${mc.r}`);
 process.exit(failed ? 1 : 0);

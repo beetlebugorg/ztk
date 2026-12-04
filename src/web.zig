@@ -215,6 +215,17 @@ export fn ztk_zone(ptr: [*]const u8, len: usize) void {
     zone_name = gpa.dupe(u8, ptr[0..len]) catch null;
 }
 
+/// The first language of the page (`navigator.languages`), such as
+/// `de-CH`, for the locale of msgcat (ztk#1068).
+var page_lang: ?[]u8 = null;
+
+/// The page gives its first language before `ztk_init`, in memory of
+/// `ztk_alloc` that it frees after the call.
+export fn ztk_locale(ptr: [*]const u8, len: usize) void {
+    if (page_lang) |l| gpa.free(l);
+    page_lang = gpa.dupe(u8, ptr[0..len]) catch null;
+}
+
 fn clockNow(_: ?*anyopaque) i64 {
     const host = @import("sys/host.zig");
     return @as(i64, @intFromFloat(time_origin_ms.? * 1000)) + host.nowUs();
@@ -267,6 +278,14 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     const win = app.window orelse return false;
     win.scale = scale;
     head.resize(win, .{ .w = w, .h = h });
+    // msgcat, which comes with the clock, starts in the language of the
+    // page. With no language, it stays in the locale c.
+    if (page_lang) |l| {
+        const locale = @import("sys/locale.zig");
+        var lbuf: [128]u8 = undefined;
+        var cbuf: [200]u8 = undefined;
+        if (locale.script(locale.fromTag(l, &lbuf), &cbuf)) |mc| _ = it.eval(mc) catch {};
+    }
     ready = true;
     return true;
 }

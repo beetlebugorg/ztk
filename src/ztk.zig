@@ -29,6 +29,8 @@ pub const uikit_enabled = @import("build_options").uikit;
 pub const objc = if (appkit_enabled or uikit_enabled) @import("sys/objc.zig") else struct {};
 /// The time zones of `clock` (`sys/timezone.zig`).
 pub const timezone = @import("sys/timezone.zig");
+/// The locale of the system for msgcat (`sys/locale.zig`).
+pub const locale = @import("sys/locale.zig");
 /// `ztcl::open` on iOS (`platform/ios/openurl.zig`).
 pub const ios_open = if (uikit_enabled) @import("platform/ios/openurl.zig") else struct {};
 pub const apple_device = if (uikit_enabled or appkit_enabled) @import("platform/apple/device.zig") else struct {};
@@ -237,6 +239,7 @@ test {
     _ = vkdisplay;
     _ = @import("sys/host.zig");
     _ = @import("sys/crash.zig");
+    _ = @import("sys/locale.zig");
     _ = @import("sys/wake.zig");
     if (appkit_enabled) _ = objc;
     _ = metal;

@@ -463,7 +463,7 @@ export async function start(firstCanvas, options = {}) {
   const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
     "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
-    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock", "ztk_time_origin", "ztk_zone"]);
+    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale"]);
   let wake = () => {};
   // While the loop rests, the clock of the module stays at the last
   // frame: a call first sets it to now. A page that calls frame() itself
@@ -532,6 +532,16 @@ export async function start(firstCanvas, options = {}) {
       new Uint8Array(ex.memory.buffer, p, zone.length).set(zone);
       ex.ztk_zone(p, zone.length);
       ex.ztk_free(p, zone.length);
+    }
+  }
+  // msgcat starts in the first language of the page (ztk#1068).
+  if (ex.ztk_locale) {
+    const lang = new TextEncoder().encode((navigator.languages && navigator.languages[0]) || navigator.language || "");
+    if (lang.length > 0) {
+      const p = ex.ztk_alloc(lang.length);
+      new Uint8Array(ex.memory.buffer, p, lang.length).set(lang);
+      ex.ztk_locale(p, lang.length);
+      ex.ztk_free(p, lang.length);
     }
   }
   if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? pageDark(), reduce.matches, Boolean(touch))) throw new Error("ztk_init failed");

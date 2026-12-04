@@ -38,4 +38,11 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 printf 'puts [expr {[clock seconds] > 1700000000}]\nputs [llength [info commands socket]]\nexit\n' > "$work/caps.tcl"
 check "the clock is on with no flag, and socket is off" "$("$ztk" --headless "$work/caps.tcl" 2>/dev/null | tr '\n' ' ')" "1 0 "
+# The locale of msgcat (ztk#1068): the environment, as in Tcl, with no
+# env capability for the script, and an en.msg loads for en_US.
+mkdir "$work/msgs"
+printf 'msgcat::mcset en hello "Hello from en.msg"\n' > "$work/msgs/en.msg"
+printf 'package require msgcat\nputs "[msgcat::mclocale] | [msgcat::mcpreferences]"\nmsgcat::mcload [lindex $argv 0]\nputs [msgcat::mc hello]\nexit\n' > "$work/mc.tcl"
+check "LANG=en_US.UTF-8 gives en_us and the message of en.msg" "$(env -u LC_ALL -u LC_MESSAGES LANG=en_US.UTF-8 "$ztk" --headless "$work/mc.tcl" "$work/msgs" 2>/dev/null | tr '\n' '/')" "en_us | en_us en {}/Hello from en.msg/"
+check "LC_ALL comes before LANG" "$(env LC_ALL=de_CH LANG=en_US.UTF-8 "$ztk" --headless "$work/mc.tcl" "$work/msgs" 2>/dev/null | head -1)" "de_ch | de_ch de {}"
 exit $fail

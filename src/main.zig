@@ -995,6 +995,16 @@ fn mainHost(init: std.process.Init) !void {
     // The page gives the web build a clock (ztk#1057), so the check has one.
     if (web_check_ms != null) allow_bits |= @backingInt(ztcl.interp.Capability.clock);
     try it.allow(allow_bits);
+    // msgcat takes its locale from the environment, then the language of
+    // the system (ztk#1068). The program reads them, so the script needs
+    // no env capability, and a script with no msgcat sees no change.
+    {
+        env_map = init.environ_map;
+        var lbuf: [128]u8 = undefined;
+        const loc = ztk.locale.system(envGet, &lbuf);
+        var cbuf: [200]u8 = undefined;
+        if (ztk.locale.script(loc, &cbuf)) |mc| _ = it.eval(mc) catch {};
+    }
     if (net_text) |n| it.net = (try ztcl.sock.parsePolicy(arena, n)).?;
     if (web_check_ms != null) {
         // The commands of the files are the ones of the web build.
