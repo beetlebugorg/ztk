@@ -240,6 +240,106 @@ namespace ensemble create -command ::tk -map {
     appdata ::tk::appdata insets ::tk::insets touchscreen ::tk::touchscreen
 }
 
+# `tk systray` and `tk sysnotify` of Tk 9 (the manual pages systray and
+# sysnotify of Tk 9.0), only with Tcl 9: a script for Tk 8.6 adds its
+# own to the map. The icon of `tk systray` is a `ztk::tray` where the
+# platform has a tray (`ztk::has tray`); elsewhere the options are kept
+# with no icon. Button 1 runs -button1 and the menu click runs -button3.
+# `tk sysnotify` checks its words and shows nothing yet (#1065).
+namespace eval ::ztk::priv {
+    # The options of the icon, and the name of its ztk::tray, or {}.
+    variable systray {}
+    variable systray_tray {}
+}
+
+proc ::ztk::priv::systray_options {words} {
+    if {[llength $words] % 2} {
+        return -level 2 -code error -errorcode {TK VALUE_MISSING} "value for \"[lindex $words end]\" missing"
+    }
+    set out {}
+    foreach {k v} $words {
+        set k [tcl::prefix match -message option {-button1 -button3 -image -text} $k]
+        if {$k eq "-image" && $v ni [image names]} {
+            return -level 2 -code error -errorcode [list TK LOOKUP IMAGE $v] "image \"$v\" doesn't exist"
+        }
+        dict set out $k $v
+    }
+    return $out
+}
+
+proc ::ztk::priv::systray_event {action} {
+    variable systray
+    set key [dict get {click -button1 double -button1 menu -button3} $action]
+    if {[dict exists $systray $key] && [dict get $systray $key] ne ""} {
+        uplevel #0 [dict get $systray $key]
+    }
+}
+
+proc ::ztk::priv::systray_apply {} {
+    variable systray
+    variable systray_tray
+    if {$systray_tray eq ""} return
+    ztk::tray configure $systray_tray -image [dict get $systray -image] -tooltip [dict get $systray -text]
+}
+
+proc ::tk::systray {args} {
+    variable ::ztk::priv::systray
+    variable ::ztk::priv::systray_tray
+    if {[llength $args] == 0} {::ztk::priv::wrongargs "tk systray subcommand ?arg ...?"}
+    set sub [tcl::prefix match -message subcommand {configure create destroy exists} [lindex $args 0]]
+    set words [lrange $args 1 end]
+    switch -- $sub {
+        create {
+            if {[dict size $systray]} {
+                return -code error -errorcode {TK SYSTRAY EXISTS} "only one system tray icon is supported for each interpreter"
+            }
+            set opts [::ztk::priv::systray_options $words]
+            if {![dict exists $opts -image]} {
+                ::ztk::priv::wrongargs "tk systray create -image image ?-text text? ?-button1 callback? ?-button3 callback?"
+            }
+            set systray [dict merge {-image {} -text {} -button1 {} -button3 {}} $opts]
+            if {[ztk::has tray]} {
+                set systray_tray [ztk::tray create -image [dict get $systray -image] \
+                    -tooltip [dict get $systray -text] -command {::ztk::priv::systray_event %a}]
+            }
+            return
+        }
+        configure {
+            if {![dict size $systray]} {
+                return -code error -errorcode {TK SYSTRAY NONE} "no system tray icon exists"
+            }
+            if {[llength $words] == 0} {return $systray}
+            if {[llength $words] == 1} {
+                return [dict get $systray [tcl::prefix match -message option {-button1 -button3 -image -text} [lindex $words 0]]]
+            }
+            set systray [dict merge $systray [::ztk::priv::systray_options $words]]
+            ::ztk::priv::systray_apply
+            return
+        }
+        exists {
+            if {[llength $words]} {::ztk::priv::wrongargs "tk systray exists"}
+            return [expr {[dict size $systray] > 0}]
+        }
+        destroy {
+            if {[llength $words]} {::ztk::priv::wrongargs "tk systray destroy"}
+            if {$systray_tray ne ""} {ztk::tray destroy $systray_tray}
+            set systray {}
+            set systray_tray {}
+            return
+        }
+    }
+}
+
+proc ::tk::sysnotify {args} {
+    if {[llength $args] != 2} {::ztk::priv::wrongargs "tk sysnotify title message"}
+    return
+}
+
+if {[string match 9.* [info tclversion]]} {
+    namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] \
+        {systray ::tk::systray sysnotify ::tk::sysnotify}]
+}
+
 proc ::ztk::priv::tk_appname {args} {
     variable tkstate
     if {[llength $args] > 1} {::ztk::priv::wrongargs "tk appname ?newName?"}

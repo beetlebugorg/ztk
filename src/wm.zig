@@ -71,6 +71,8 @@ pub const State = struct {
 };
 
 const names = [_][]const u8{ "aspect", "attributes", "client", "colormapwindows", "command", "deiconify", "focusmodel", "forget", "frame", "geometry", "grid", "group", "iconbitmap", "iconify", "iconmask", "iconname", "iconphoto", "iconposition", "iconwindow", "manage", "maxsize", "minsize", "overrideredirect", "positionfrom", "protocol", "resizable", "sizefrom", "stackorder", "state", "title", "transient", "withdraw" };
+/// The subcommands of Tk 9 also have iconbadge (`wm iconbadge`).
+const option_list_9 = "aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbadge, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw";
 const option_list = "aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw";
 
 fn findName(text: []const u8) ?usize {
@@ -150,6 +152,30 @@ fn gridOf(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!?[4]i32 {
     return g;
 }
 
+/// `wm iconbadge WINDOW BADGE` of Tk 9: a count of 1 or more on the
+/// taskbar or dock button of the app (`ztk::taskbar badge`), "!" for a
+/// request of attention, and "" for no badge. The button belongs to the
+/// app, so the last call wins, as on the dock of macOS in Tk.
+fn iconBadge(it: *ztcl.Interp, app: *App, argv: []const Value) ztcl.Error!Value {
+    if (argv.len != 4) return it.wrongArgs("wm iconbadge window badge");
+    const path = try it.str(argv[2]);
+    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    if (!w.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{path});
+    const badge = try it.str(argv[3]);
+    const taskbar = @import("taskbar.zig");
+    if (badge.len == 0) {
+        taskbar.setBadge(app, 0);
+    } else if (eq(badge, "!")) {
+        taskbar.setBadge(app, 0);
+        if (app.window) |win| app.platform.attention(win, false);
+    } else {
+        const n = std.fmt.parseInt(u32, badge, 10) catch 0;
+        if (n == 0) return it.fail("badge must be a positive integer, \"!\", or an empty string, not \"{s}\"", .{badge});
+        taskbar.setBadge(app, n);
+    }
+    return Value.empty;
+}
+
 /// `wm option window ?arg ...?`
 pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
@@ -157,7 +183,17 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     defer app.leave();
     if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const sub = try it.str(argv[1]);
-    const which = findName(sub) orelse return it.fail("bad option \"{s}\": must be " ++ option_list, .{sub});
+    // With Tcl 9, iconbadge of Tk 9 comes before the subcommands of Tk
+    // 8.6. "iconb" is then a short form of two subcommands.
+    const tk9 = it.tcl == .v9_1;
+    if (tk9 and sub.len >= 5 and std.mem.startsWith(u8, "iconbadge", sub)) {
+        if (sub.len == 5) return it.fail("bad option \"{s}\": must be " ++ option_list_9, .{sub});
+        return iconBadge(it, app, argv);
+    }
+    const which = findName(sub) orelse return if (tk9)
+        it.fail("bad option \"{s}\": must be " ++ option_list_9, .{sub})
+    else
+        it.fail("bad option \"{s}\": must be " ++ option_list, .{sub});
     const path = try it.str(argv[2]);
     const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     if (!w.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{path});

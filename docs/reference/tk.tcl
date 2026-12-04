@@ -16,7 +16,7 @@ command tk {
 
         `tk` is a namespace ensemble, as in Tk. Each subcommand is a command of the namespace `::tk`, such as `::tk::appname`, and a script can add a subcommand to the map of the ensemble.
     }
-    difference {`tk print`, `tk sysnotify`, and `tk systray` of Tk 9 do not exist, also with `--tcl 9.1`.}
+    difference {`tk print` of Tk 9 does not exist. With `--tcl 8.6`, `tk systray` and `tk sysnotify` do not exist, as in Tk 8.6.16.}
     difference {`tk a` and `tk app` are errors, because `appdata` is a subcommand too. In Tk 8.6.16 they are `tk appname`.}
     difference {A wrong count of arguments of a subcommand gives the usage with `tk`, such as `tk appname ?newName?`, also when a script calls `::tk::appname` itself. Tk 8.6.16 gives `::tk::appname ?newName?` for such a call.}
     see {{tk scaling} {tk windowingsystem} {tk appname}}
@@ -29,8 +29,50 @@ command tk {
         set r [tk systray create]
         namespace ensemble configure ::tk -map $map
         set r
-    } ok -note {A script adds a subcommand to the map, as tkchat does for Tk 8.6.}
-    error {tk print .} {unknown or ambiguous subcommand "print": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print}
+    } ok -tcl 8.6 -note {A script adds a subcommand to the map, as tkchat does for Tk 8.6.}
+    error {tk print .} {unknown or ambiguous subcommand "print": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, sysnotify, systray, touchscreen, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print} -tcl 9.1
+    error {tk print .} {unknown or ambiguous subcommand "print": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print} -tcl 8.6
+
+    subcommand systray {
+        tcl 9.1
+        synopsis {tk systray create -image IMAGE ?-text TEXT? ?-button1 SCRIPT? ?-button3 SCRIPT?}
+        synopsis {tk systray configure ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {tk systray exists}
+        synopsis {tk systray destroy}
+        summary {Puts one icon of the app in the tray of the system, as in Tk 9.}
+        description {
+            `create` makes the icon with a photo image, a tooltip TEXT, and the scripts of a click of button 1 and of button 3. An app has one icon. `configure` gives all the options, gives one, or changes some. `exists` gives 1 when the icon exists. `destroy` removes it.
+
+            The icon is a tray of `ztk::tray`, where the platform has a tray (`ztk::has tray`). A click runs -button1, and the click that opens the menu of a tray runs -button3. Where the platform has no tray, the options are kept and no icon shows. `ztk::tray` has more: a menu of the icon and a template image.
+        }
+        returns {An empty string, the options, or a boolean.}
+        difference {The messages of the errors are of ztk. Tk 9 is not on the test machine to compare them.}
+        example {
+            image create photo trayicon -width 16 -height 16
+            tk systray create -image trayicon -text Ready -button1 {set ::clicked 1}
+            list [tk systray exists] [tk systray configure -text]
+        } {1 Ready}
+        example {
+            tk systray destroy
+            tk systray exists
+        } 0
+        error {tk systray create -text Ready} {wrong # args: should be "tk systray create -image image ?-text text? ?-button1 callback? ?-button3 callback?"} {TCL WRONGARGS}
+        error {tk systray configure} {no system tray icon exists} {TK SYSTRAY NONE}
+        error {tk systray bogus} {bad subcommand "bogus": must be configure, create, destroy, or exists} {TCL LOOKUP INDEX subcommand bogus}
+    }
+
+    subcommand sysnotify {
+        tcl 9.1
+        synopsis {tk sysnotify TITLE MESSAGE}
+        summary {Shows a notification of the system, as in Tk 9.}
+        description {
+            ztk checks the words and shows no notification yet: a script of Tk 9 that calls it runs on. The notifications of each platform are the second step of issue 1065.
+        }
+        returns {An empty string.}
+        difference {No notification shows. Tk 9 shows one on each platform.}
+        example {tk sysnotify Done {The file is saved.}} {}
+        error {tk sysnotify Done} {wrong # args: should be "tk sysnotify title message"} {TCL WRONGARGS}
+    }
 
     subcommand appname {
         synopsis {tk appname ?NEWNAME?}

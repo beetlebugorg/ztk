@@ -38,7 +38,8 @@ command wm {
         list [wm title .dlg] [winfo width .dlg] [winfo height .dlg]
     } {Settings 300 200}
     error {wm} {wrong # args: should be "wm option window ?arg ...?"} {TCL WRONGARGS}
-    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} NONE
+    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbadge, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} NONE -tcl 9.1
+    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} NONE -tcl 8.6
     error {
         frame .f
         wm title .f
@@ -319,6 +320,28 @@ command wm {
             wm group .t
         } {.}
         error {wm group .t a b} {wrong # args: should be "wm group window ?value?"} NONE
+    }
+
+    subcommand iconbadge {
+        tcl 9.1
+        synopsis {wm iconbadge WINDOW BADGE}
+        summary {Sets the badge of the icon of the app, as in Tk 9.}
+        description {
+            BADGE is a count of 1 or more, such as the count of unread messages, `!` for a request of attention, or an empty string for no badge. The count goes on the button of the app in the taskbar or the dock (`ztk::taskbar badge`), and `!` asks the platform for attention (`ztk::taskbar attention`). The button belongs to the app, so the last call wins for each WINDOW, as on the dock of macOS in Tk.
+        }
+        returns {An empty string.}
+        difference {`!` asks for attention, and shows no `!` on the button. Tk 9 draws a `!` on the icon.}
+        difference {The message of a bad BADGE is of ztk. Tk 9 is not on the test machine to compare it.}
+        example {
+            wm iconbadge . 3
+            ztk::taskbar badge
+        } 3
+        example {
+            wm iconbadge . {}
+            ztk::taskbar badge
+        } 0
+        error {wm iconbadge . x} {badge must be a positive integer, "!", or an empty string, not "x"} NONE
+        error {wm iconbadge .} {wrong # args: should be "wm iconbadge window badge"} {TCL WRONGARGS}
     }
 
     subcommand iconbitmap {

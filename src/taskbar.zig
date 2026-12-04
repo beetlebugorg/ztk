@@ -74,6 +74,12 @@ pub fn cmdTaskbar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     return it.fail("bad option \"{s}\": must be attention, badge, or progress", .{sub});
 }
 
+/// Sets the badge of the button of the app, for `wm iconbadge` of Tk 9.
+pub fn setBadge(app: *App, n: u32) void {
+    app.taskbar.badge = n;
+    send(app);
+}
+
 fn send(app: *App) void {
     const w = app.window orelse return;
     app.platform.taskbarSet(w, app.taskbar);

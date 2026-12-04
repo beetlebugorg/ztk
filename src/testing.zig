@@ -124,7 +124,7 @@ pub const Harness = struct {
     /// `initWith` with the native look and the text engine of the headless
     /// backend, for a test of a native look.
     pub fn initFull(h: *Harness, style_root: ?[]const u8, look: ?[]const u8, text: ?@import("text/system.zig").System) !void {
-        return h.initAll(style_root, look, text, null);
+        return h.initAll(style_root, look, text, null, null);
     }
 
     /// Like `init`, with the fake native views of the headless backend
@@ -134,12 +134,23 @@ pub const Harness = struct {
         h.render_mode = .inline_draw;
         h.animations = false;
         h.dark = false;
-        return h.initAll(null, null, null, ns);
+        return h.initAll(null, null, null, ns, null);
     }
 
-    fn initAll(h: *Harness, style_root: ?[]const u8, look: ?[]const u8, text: ?@import("text/system.zig").System, fake_native: ?[]const u8) !void {
+    /// Like `init`, with the interp at Tcl 9.1 before the library of ztk
+    /// loads, as the `ztk` program runs a script by default: the library
+    /// then gives Tk 9.1 and its subcommands.
+    pub fn initTcl9(h: *Harness) !void {
+        h.render_mode = .inline_draw;
+        h.animations = false;
+        h.dark = false;
+        return h.initAll(null, null, null, null, .v9_1);
+    }
+
+    fn initAll(h: *Harness, style_root: ?[]const u8, look: ?[]const u8, text: ?@import("text/system.zig").System, fake_native: ?[]const u8, tcl: ?ztcl.interp.TclVersion) !void {
         try h.it.init(std.testing.allocator);
         errdefer h.it.deinit();
+        if (tcl) |v| try h.it.setTclVersion(v);
         // The JIT is off in the tests. The testing allocator records a
         // stack trace for each allocation, and a stack with a frame of
         // JIT code has an address in no module, so std.debug lists the

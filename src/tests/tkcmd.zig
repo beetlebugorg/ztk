@@ -73,3 +73,51 @@ test "tk: the messages and the error codes of wish 8.6.16" {
         .{ "err {tk inactive a b c}", "{wrong # args: should be \"tk inactive ?-displayof window? ?reset?\"} {TCL WRONGARGS}" },
     });
 }
+
+test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 on the tray and the taskbar" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "set tk_version", "9.1" },
+        .{ "image create photo ic -width 16 -height 16; tk systray exists", "0" },
+        .{ "tk systray create -image ic -text hello -button1 {set ::b 1} -button3 {set ::b 3}; tk systray exists", "1" },
+        .{ "tk systray configure", "-image ic -text hello -button1 {set ::b 1} -button3 {set ::b 3}" },
+        .{ "ztk::tray names", "tray1" },
+    });
+    try t.expectEqualStrings("hello", h.head.tray(1).?.tooltip.items);
+    h.head.trayAction(h.win, 1, .click);
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("set ::b"));
+    h.head.trayAction(h.win, 1, .menu);
+    try h.update();
+    try t.expectEqualStrings("3", try h.eval("set ::b"));
+    _ = try h.eval("tk systray configure -text bye");
+    try t.expectEqualStrings("bye", h.head.tray(1).?.tooltip.items);
+    _ = try h.eval("proc err {s} {catch {uplevel #0 $s} m o; list $m [dict get $o -errorcode]}");
+    try expectEvals(&h, &.{
+        .{ "err {tk systray create -image ic}", "{only one system tray icon is supported for each interpreter} {TK SYSTRAY EXISTS}" },
+        .{ "err {tk systray configure -bogus 1}", "{bad option \"-bogus\": must be -button1, -button3, -image, or -text} {TCL LOOKUP INDEX option -bogus}" },
+        .{ "tk systray destroy; list [tk systray exists] [ztk::tray names]", "0 {}" },
+        .{ "err {tk systray create -text x}", "{wrong # args: should be \"tk systray create -image image ?-text text? ?-button1 callback? ?-button3 callback?\"} {TCL WRONGARGS}" },
+        .{ "tk sysnotify Title Message", "" },
+        .{ "err {tk sysnotify Title}", "{wrong # args: should be \"tk sysnotify title message\"} {TCL WRONGARGS}" },
+        .{ "wm iconbadge . 3; ztk::taskbar badge", "3" },
+        .{ "wm iconbadge . {}; ztk::taskbar badge", "0" },
+        .{ "err {wm iconbadge . x}", "{badge must be a positive integer, \"!\", or an empty string, not \"x\"} NONE" },
+    });
+    const attentions = h.head.attentions;
+    _ = try h.eval("wm iconbadge . !");
+    try t.expectEqual(attentions + 1, h.head.attentions);
+}
+
+test "tk systray and wm iconbadge are absent with Tcl 8.6, as in wish 8.6.16" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "set tk_version", "8.6" },
+        .{ "catch {tk systray exists} m; set m", "unknown or ambiguous subcommand \"systray\": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem" },
+        .{ "catch {wm iconbadge . 1} m; string match {bad option \"iconbadge\"*} $m", "1" },
+    });
+}
