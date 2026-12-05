@@ -17,6 +17,7 @@ const byteOf = @import("create.zig").byteOf;
 const changed = @import("canvas.zig").changed;
 const charLen = @import("create.zig").charLen;
 const dataOf = @import("canvas.zig").dataOf;
+const setCoords = @import("create.zig").setCoords;
 const itemBox = @import("extent.zig").itemBox;
 const matching = @import("search.zig").matching;
 const readCoords = @import("create.zig").readCoords;
@@ -134,7 +135,12 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
         var cs: std.ArrayListUnmanaged(f64) = .empty;
         try readCoords(w, it, &.{sv}, &cs);
         if (cs.items.len % 2 == 1) return it.fail("odd number of coordinates specified", .{});
-        try item.coords.insertSlice(w.app.gpa, i, cs.items);
+        const old = item.coords.items;
+        const new = try it.alloc().alloc(f64, old.len + cs.items.len);
+        @memcpy(new[0..i], old[0..i]);
+        @memcpy(new[i..][0..cs.items.len], cs.items);
+        @memcpy(new[i + cs.items.len ..], old[i..]);
+        try setCoords(w, item, new);
         touch(w, item);
         return;
     }
@@ -159,9 +165,11 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
         const f = try coordIndex(w, it, item, fv);
         const l = @min(try coordIndex(w, it, item, lv) + 2, item.coords.items.len);
         if (l <= f) return;
-        const c = &item.coords;
-        std.mem.copyForwards(f64, c.items[f..], c.items[l..]);
-        c.shrinkRetainingCapacity(c.items.len - (l - f));
+        const old = item.coords.items;
+        const new = try it.alloc().alloc(f64, old.len - (l - f));
+        @memcpy(new[0..f], old[0..f]);
+        @memcpy(new[f..], old[l..]);
+        try setCoords(w, item, new);
         touch(w, item);
         return;
     }
