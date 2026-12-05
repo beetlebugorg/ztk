@@ -55,7 +55,7 @@ const usage =
     \\  --direct-unsafe-test-device  with --direct: run on a device that is free to lose its console
     \\  --fb DEVICE              with --direct: the framebuffer (default /dev/fb0)
     \\  --rotate 0|90|180|270    with --direct: the rotation of the panel
-    \\  --touch-debounce MS      with --direct: the debounce time of a touch panel
+    \\  --touch-debounce MS      with --direct: the debounce time of a touch panel (default: 150 for a panel with one touch, 0 for multitouch)
     \\  --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input)
     \\  --output NAME            with --direct: auto, vulkan, or framebuffer (vulkan is not available yet)
     \\  --dark                   the dark color scheme
