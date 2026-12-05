@@ -1492,3 +1492,24 @@ test "windows: wm geometry places the window, and winfo rootx is on the screen" 
     _ = w32.GetWindowRect(hwnd, &r);
     try t.expectEqual(@as(i32, @intFromFloat(@round(120 * win.scale))), r.left);
 }
+
+// ztk#1096: a hidden window keeps the state of wm iconify, and shows
+// no window. The tests open no window that shows.
+test "windows: wm iconify on a hidden window keeps the state" {
+    if (!enabled()) return;
+    const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    const app = try menuApp(b, &it);
+    defer it.deinit();
+    defer app.deinit();
+    _ = try it.eval("update");
+    const hwnd = b.hwndOf(app.window.?).?;
+    _ = try it.eval("wm iconify .");
+    try t.expectEqualStrings("iconic", try it.str(try it.eval("wm state .")));
+    try t.expectEqual(@as(i32, 0), IsWindowVisible(hwnd));
+    _ = try it.eval("wm deiconify .");
+    try t.expectEqualStrings("normal", try it.str(try it.eval("wm state .")));
+}
+
+extern "user32" fn IsWindowVisible(hwnd: w32.HWND) callconv(.winapi) i32;

@@ -204,3 +204,23 @@ test "titlebar: the bar paints with its style" {
     }
     try t.expect(other);
 }
+
+// ztk#1096: wm iconify and wm state iconic ask the backend to minimize
+// the window. A backend with no icons keeps the state for `wm state`.
+test "titlebar: wm iconify and wm state iconic ask to minimize the window" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const n0 = h.head.actions.items.len;
+    _ = try h.eval("wm iconify .");
+    try t.expectEqual(n0 + 1, h.head.actions.items.len);
+    try t.expectEqual(plat.WindowAction.minimize, lastAction(&h).?);
+    try t.expectEqualStrings("iconic", try h.eval("wm state ."));
+    try t.expectEqualStrings("0", try h.eval("winfo ismapped ."));
+    _ = try h.eval("wm deiconify .");
+    try t.expectEqualStrings("normal", try h.eval("wm state ."));
+    try t.expectEqual(n0 + 1, h.head.actions.items.len);
+    _ = try h.eval("wm state . iconic");
+    try t.expectEqual(n0 + 2, h.head.actions.items.len);
+    try t.expectEqual(plat.WindowAction.minimize, lastAction(&h).?);
+}
