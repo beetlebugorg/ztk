@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows:** under a contrast theme, the Fluent look draws with the colors of the theme, such as Desert or Dusk, in place of black and white. The styles get them as `--system-canvas`, `--system-canvas-text`, and the other system colors of CSS (#1308).
 - **Fixes:** in the macOS look, the strip of the tabs of `ttk::notebook` has the opaque fill of `NSTabView` (light `#ececec`, dark `#333333`, captured on macOS 27), so the stroke of the pane no longer shows through it in dark (#1304).
 - **New:** `text` has peers: `peer create` makes a text that shares the content, the tags, the marks, and the undo stack, with its own `insert`, `current`, and selection, and `peer names` gives the other peers (#1205). `-startline` and `-endline` stay stored with no effect.
 

@@ -76,43 +76,67 @@
   }
 }
 
-/* High contrast of Windows (prefers-contrast: more): the text at full
-   strength, and the strokes, the dividers, and the thumbs at the color
-   of the text, so each control has an edge to see. The scheme follows
-   the window color of the contrast theme. */
+/* High contrast of Windows (prefers-contrast: more): the colors of the
+   contrast theme, which the app sets from the backend as --system-canvas
+   and the other system colors of CSS. The text, the strokes, the
+   dividers, and the thumbs take the text color, so each control has an
+   edge to see. With no colors from the system, black and white, and the
+   scheme follows the window color of the contrast theme. */
 @media (prefers-contrast: more) {
   :root {
-    --fg: #000000;
-    --muted: #000000;
-    --disabled-fg: rgba(0, 0, 0, 0.6);
-    --border: #000000;
-    --border-bottom: #000000;
-    --strong-stroke: #000000;
-    --card-stroke: #000000;
-    --flyout-stroke: #000000;
-    --divider: #000000;
-    --focus-ring: #000000;
-    --thumb: #000000;
-    --thumb-hover: #000000;
-    --tip-fg: #000000;
+    --bg: var(--system-canvas, #f3f3f3);
+    --field-bg: var(--system-button-face, #fbfbfb);
+    --field-hover: var(--system-button-face, #f6f6f6);
+    --field-pressed: var(--system-button-face, #f5f5f5);
+    --field-active: var(--system-canvas, #ffffff);
+    --card-bg: var(--system-canvas, #fbfbfb);
+    --layer: var(--system-canvas, #f9f9f9);
+    --tip-bg: var(--system-canvas, #f9f9f9);
+    --accent: var(--system-highlight, var(--system-accent, #005fb8));
+    --accent-hover: var(--system-highlight, var(--system-accent, #005fb8));
+    --accent-fg: var(--system-highlight-text, #ffffff);
+    --fg: var(--system-canvas-text, #000000);
+    --muted: var(--system-canvas-text, #000000);
+    --disabled-fg: var(--system-gray-text, rgba(0, 0, 0, 0.6));
+    --border: var(--system-canvas-text, #000000);
+    --border-bottom: var(--system-canvas-text, #000000);
+    --strong-stroke: var(--system-canvas-text, #000000);
+    --card-stroke: var(--system-canvas-text, #000000);
+    --flyout-stroke: var(--system-canvas-text, #000000);
+    --divider: var(--system-canvas-text, #000000);
+    --focus-ring: var(--system-canvas-text, #000000);
+    --thumb: var(--system-canvas-text, #000000);
+    --thumb-hover: var(--system-canvas-text, #000000);
+    --tip-fg: var(--system-canvas-text, #000000);
   }
 }
 
 @media (prefers-color-scheme: dark) and (prefers-contrast: more) {
   :root {
-    --fg: #ffffff;
-    --muted: #ffffff;
-    --disabled-fg: rgba(255, 255, 255, 0.6);
-    --border: #ffffff;
-    --border-bottom: #ffffff;
-    --strong-stroke: #ffffff;
-    --card-stroke: #ffffff;
-    --flyout-stroke: #ffffff;
-    --divider: #ffffff;
-    --focus-ring: #ffffff;
-    --thumb: #ffffff;
-    --thumb-hover: #ffffff;
-    --tip-fg: #ffffff;
+    --bg: var(--system-canvas, #202020);
+    --field-bg: var(--system-button-face, #2d2d2d);
+    --field-hover: var(--system-button-face, #323232);
+    --field-pressed: var(--system-button-face, #272727);
+    --field-active: var(--system-canvas, #1f1f1f);
+    --card-bg: var(--system-canvas, #2b2b2b);
+    --layer: var(--system-canvas, #282828);
+    --tip-bg: var(--system-canvas, #2c2c2c);
+    --accent: var(--system-highlight, var(--system-accent, #60cdff));
+    --accent-hover: var(--system-highlight, var(--system-accent, #60cdff));
+    --accent-fg: var(--system-highlight-text, #000000);
+    --fg: var(--system-canvas-text, #ffffff);
+    --muted: var(--system-canvas-text, #ffffff);
+    --disabled-fg: var(--system-gray-text, rgba(255, 255, 255, 0.6));
+    --border: var(--system-canvas-text, #ffffff);
+    --border-bottom: var(--system-canvas-text, #ffffff);
+    --strong-stroke: var(--system-canvas-text, #ffffff);
+    --card-stroke: var(--system-canvas-text, #ffffff);
+    --flyout-stroke: var(--system-canvas-text, #ffffff);
+    --divider: var(--system-canvas-text, #ffffff);
+    --focus-ring: var(--system-canvas-text, #ffffff);
+    --thumb: var(--system-canvas-text, #ffffff);
+    --thumb-hover: var(--system-canvas-text, #ffffff);
+    --tip-fg: var(--system-canvas-text, #ffffff);
   }
 }
 

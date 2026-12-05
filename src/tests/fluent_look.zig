@@ -205,3 +205,37 @@ test "fluent look: high contrast strokes each control with the text color" {
     try t.expectEqual(@as(u8, 255), b.style.border_color.r);
     try t.expectEqual(@as(u8, 255), b.style.border_color.a);
 }
+
+test "fluent look: a contrast theme gives its colors to the controls" {
+    var h: Harness = undefined;
+    h.render_mode = .inline_draw;
+    h.animations = false;
+    h.dark = false;
+    try h.initFull(null, "windows", null);
+    defer h.deinit();
+    _ = try h.eval("button .b -text c; ttk::entry .e; pack .b .e");
+    try h.update();
+    // The colors of the theme Desert.
+    const desert: @import("../platform/platform.zig").Appearance.ContrastColors = .{
+        .canvas = .{ .r = 0xff, .g = 0xfa, .b = 0xef },
+        .canvas_text = .{ .r = 0x3d, .g = 0x3d, .b = 0x3d },
+        .highlight = .{ .r = 0x90, .g = 0x39, .b = 0x09 },
+        .highlight_text = .{ .r = 0xff, .g = 0xf5, .b = 0xe3 },
+        .link_text = .{ .r = 0x1c, .g = 0x5e, .b = 0x75 },
+        .gray_text = .{ .r = 0x67, .g = 0x67, .b = 0x67 },
+        .button_face = .{ .r = 0xff, .g = 0xfa, .b = 0xef },
+        .button_text = .{ .r = 0x20, .g = 0x20, .b = 0x20 },
+    };
+    h.head.setAppearance(h.win, .{ .dark = false, .more_contrast = true, .contrast_colors = desert, .reads = .{ .contrast = true } });
+    try h.update();
+    const b = h.app.find(".b").?;
+    try t.expectEqual(@as(u8, 0x3d), b.style.border_color.r);
+    try t.expectEqual(@as(u8, 0x3d), b.style.color.r);
+    try t.expectEqual(@as(u8, 0xef), b.style.background.b);
+    try t.expectEqual(@as(u8, 0xef), h.app.root.?.style.background.b);
+    // The theme goes: the sheet of its colors goes too.
+    h.head.setAppearance(h.win, .{ .dark = false, .reads = .{ .contrast = true } });
+    try h.update();
+    try t.expect(b.style.border_color.a < 255);
+    try t.expectEqual(@as(u32, 0), h.app.contrast_sheet);
+}
