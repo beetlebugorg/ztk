@@ -146,7 +146,7 @@ pub fn tickAnims(app: *App, now_us: i64) bool {
     while (i < l.items.len) {
         const a = &l.items[i];
         const w = a.canvas;
-        const item = if (w.alive()) dataOf(w).ids.get(a.item) else null;
+        const item = if (w.alive()) dataOf(w).store.get(a.item) else null;
         if (item == null) {
             a.deinit(app.gpa);
             _ = l.orderedRemove(i);

@@ -62,7 +62,7 @@ pub fn matching(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error![]*ItemT {
     const s = try search(w, it, v);
     const d = dataOf(w);
     if (s.q == .id) {
-        const one = d.ids.get(s.q.id) orelse return &.{};
+        const one = d.store.get(s.q.id) orelse return &.{};
         const out = try it.alloc().alloc(*ItemT, 1);
         out[0] = one;
         return out;

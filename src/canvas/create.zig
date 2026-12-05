@@ -260,18 +260,23 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     var cs: std.ArrayListUnmanaged(f64) = .empty;
     try readCoords(w, it, argv[3..end], &cs);
     try expectCoords(it, t, cs.items.len);
-    const item = try gpa.create(ItemT);
     const nopts = items.optsOf(t).len;
-    item.* = .{ .id = id, .type = t, .vals = try gpa.alloc(?[]u8, nopts) };
-    @memset(item.vals, null);
-    try item.coords.appendSlice(gpa, cs.items);
-    reparse(w, item);
-    configureItem(w, it, item, argv[end..]) catch |e| {
-        item.free(gpa);
+    const vals = try gpa.alloc(?[]u8, nopts);
+    @memset(vals, null);
+    const item = d.store.add(gpa, .{ .id = id, .type = t, .vals = vals }) catch |e| {
+        gpa.free(vals);
         return e;
     };
+    errdefer {
+        item.free(gpa);
+        d.store.remove(gpa, item);
+    }
+    try item.coords.appendSlice(gpa, cs.items);
+    reparse(w, item);
+    try configureItem(w, it, item, argv[end..]);
     try d.list.append(gpa, item);
-    try d.ids.put(gpa, item.id, item);
+    errdefer _ = d.list.pop();
+    try d.store.bind(gpa, item);
     if (item.type == .window) d.windows += 1;
     changed(w);
     return .{ .int = item.id };
@@ -289,10 +294,10 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
     }
     var buf: [16]u8 = undefined;
     d.bindings.removeTag(std.fmt.bufPrint(&buf, "{d}", .{item.id}) catch "");
-    _ = d.ids.remove(item.id);
     for (d.list.items, 0..) |x, i| if (x == item) {
         _ = d.list.orderedRemove(i);
         break;
     };
     item.free(gpa);
+    d.store.remove(gpa, item);
 }
