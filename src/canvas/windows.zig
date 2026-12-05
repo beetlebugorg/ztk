@@ -51,7 +51,8 @@ pub fn setWindow(w: *Widget, item: *ItemT, name: []const u8) ztcl.Error!void {
     w.container_manager = &manager;
     if (child.manager) |m| if (m != &manager) m.forget(child);
     // A window in another item leaves it.
-    for (dataOf(w).list.items) |x| if (x.ex().win == child) {
+    var oi8 = dataOf(w).order.iterator();
+    while (oi8.next()) |x| if (x.ex().win == child) {
         x.exm().win = null;
     };
     child.manager = &manager;
@@ -72,7 +73,8 @@ fn arrange(container: *Widget) void {
     const d = dataOf(container);
     const o = shownOrigin(container);
     const i = inset(container);
-    for (d.list.items) |item| {
+    var oi9 = d.order.iterator();
+    while (oi9.next()) |item| {
         const c = item.ex().win orelse continue;
         if (!c.alive()) continue;
         const s = pixSize(container, item);
@@ -97,7 +99,8 @@ fn arrange(container: *Widget) void {
 fn forget(c: *Widget) void {
     const w: *Widget = @ptrCast(@alignCast(c.manager_data orelse return));
     if (w.data == null) return;
-    for (dataOf(w).list.items) |item| if (item.ex().win == c) {
+    var oi10 = dataOf(w).order.iterator();
+    while (oi10.next()) |item| if (item.ex().win == c) {
         item.exm().win = null;
         const k = item.optIndex(.window).?;
         // With no memory for a copy of the style, the name stays: the
@@ -113,7 +116,8 @@ fn forget(c: *Widget) void {
 
 fn release(container: *Widget) void {
     const d = dataOf(container);
-    for (d.list.items) |item| if (item.ex().win) |c| {
+    var oi11 = d.order.iterator();
+    while (oi11.next()) |item| if (item.ex().win) |c| {
         unmanage(c);
         item.exm().win = null;
     };

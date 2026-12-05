@@ -374,7 +374,8 @@ fn drawPage(w: *Widget, it: *ztcl.Interp, o: Opts, page: Page, out: *Out) !void 
     const area: [4]f64 = .{ page.x0, page.y0, page.x0 + page.w, page.y0 + page.h };
     const fg = canvas.foreground(w);
     var pen: Pen = .{ .w = w, .it = it, .o = o, .out = out, .fg = fg };
-    for (canvas.itemList(w)) |item| {
+    var oi = canvas.itemIter(w);
+    while (oi.next()) |item| {
         if (canvas.effState(w, item) == .hidden) continue;
         const b = canvas.itemBox(w, item) orelse continue;
         const bx: [4]f64 = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };

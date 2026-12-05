@@ -1,0 +1,1 @@
+- **A raise, a lower, a delete, and `find above` of one canvas item no longer scan all the items** (ztk#1236). The display order is a list of chunks of 512 items, and each item knows its chunk. With 100,000 items, a raise of 20,000 items by their IDs takes 3 ms, from 381 ms, and 20,000 deletes take 3 ms, from 407 ms.

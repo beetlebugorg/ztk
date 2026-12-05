@@ -326,8 +326,8 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     // its `reparse` then shares it.
     parseStyle(w, item.style);
     try configureItem(w, it, item, argv[end..]);
-    try d.list.append(gpa, item);
-    errdefer _ = d.list.pop();
+    try d.order.append(gpa, item);
+    errdefer d.order.remove(gpa, item);
     try d.store.bind(gpa, item);
     if (item.type == .window) d.windows += 1;
     changed(w);
@@ -346,10 +346,7 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
     }
     var buf: [16]u8 = undefined;
     d.bindings.removeTag(std.fmt.bufPrint(&buf, "{d}", .{item.id}) catch "");
-    for (d.list.items, 0..) |x, i| if (x == item) {
-        _ = d.list.orderedRemove(i);
-        break;
-    };
+    d.order.remove(gpa, item);
     dropCoords(w, item);
     d.styles.release(gpa, item.style);
     d.tagsets.release(gpa, item.tags);
@@ -387,7 +384,8 @@ fn compactCoords(w: *Widget) void {
     if (!d.coords.wasteful()) return;
     const gpa = w.app.gpa;
     var q = coords_mod.Pool.initCapacity(gpa, d.coords.live) catch return;
-    for (d.list.items) |x| {
+    var oi3 = d.order.iterator();
+    while (oi3.next()) |x| {
         const s = q.take(x.coords().len);
         @memcpy(s, x.coords());
         x.setCoordSlice(s);

@@ -631,6 +631,8 @@ Each ticket is one PR with its tests, its docs of the reference (`docs/reference
 | A9 | `CANVAS bulk create` and `CANVAS bulk configure`. | A4 | 90 |
 | A10 | The bench of A2 in the performance check, with limits. | A8 | 60 |
 
+A6 (ztk#1236) is a list of chunks of up to 512 item pointers (`src/canvas/order.zig`) in place of keys in a tree. An item keeps the 32-bit id of its chunk in the padding of its record, which stays 72 bytes. A neighbor, a delete, and a move of one item touch one chunk and the table of chunk places, and a restack of many items builds the chunks again. With 100,000 items, 20,000 raises by ID take 3 ms (381 before), 20,000 deletes 3 ms (407), and 20,000 `find above` 6 ms (595).
+
 ### B. The drawing model
 
 | Ticket | Work | After | Minutes |

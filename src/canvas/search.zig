@@ -68,7 +68,8 @@ pub fn matching(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error![]*ItemT {
         return out;
     }
     var out: std.ArrayListUnmanaged(*ItemT) = .empty;
-    for (d.list.items) |item| if (s.matches(item)) try out.append(it.alloc(), item);
+    var oi5 = d.order.iterator();
+    while (oi5.next()) |item| if (s.matches(item)) try out.append(it.alloc(), item);
     return out.items;
 }
 
@@ -83,11 +84,6 @@ pub fn idsValue(it: *ztcl.Interp, list: []const *ItemT) ztcl.Error!Value {
     const vals = try a.alloc(Value, list.len);
     for (list, vals) |item, *s| s.* = .{ .int = item.id };
     return try ztcl.value.wrapList(a, vals);
-}
-
-fn indexOf(d: *Data, item: *const ItemT) usize {
-    for (d.list.items, 0..) |x, i| if (x == item) return i;
-    return 0;
 }
 
 pub fn effState(w: *const Widget, item: *const ItemT) items.State {
@@ -116,27 +112,28 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
             const m = try matching(w, it, argv[1]);
             if (m.len == 0) return &.{};
             const base = if (k == 0) m[m.len - 1] else m[0];
-            const i = indexOf(d, base);
-            if (k == 0 and i + 1 < d.list.items.len) try out.append(a, d.list.items[i + 1]);
-            if (k == 2 and i > 0) try out.append(a, d.list.items[i - 1]);
+            const next = if (k == 0) d.order.above(base) else d.order.below(base);
+            if (next) |x| try out.append(a, x);
         },
-        1 => try out.appendSlice(a, d.list.items),
+        1 => return try d.order.toSlice(a),
         6 => return matching(w, it, argv[1]),
         3 => {
             const x = try dist(w, it, argv[1]);
             const y = try dist(w, it, argv[2]);
             const halo: f64 = if (argv.len > 3) @max(try dist(w, it, argv[3]), 0) else 0;
-            var start_i: usize = d.list.items.len;
+            const all = try d.order.toSlice(a);
+            var start_i: usize = all.len;
             if (argv.len > 4) if (try first(w, it, argv[4])) |s| {
-                start_i = indexOf(d, s);
+                start_i = std.mem.indexOfScalar(*ItemT, all, s) orelse 0;
             };
-            if (closest(w, x, y, halo, start_i)) |c| try out.append(a, c);
+            if (closest(w, all, x, y, halo, start_i)) |c| try out.append(a, c);
         },
         4, 5 => {
             var r: [4]f64 = undefined;
             for (0..4) |i| r[i] = try dist(w, it, argv[1 + i]);
             if (r[0] > r[2] or r[1] > r[3]) return it.fail("area specified is invalid", .{});
-            for (d.list.items) |item| {
+            var oi6 = d.order.iterator();
+            while (oi6.next()) |item| {
                 if (effState(w, item) == .hidden) continue;
                 const b = itemBox(w, item) orelse continue;
                 const fb = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
@@ -157,17 +154,16 @@ pub fn dist(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
 
 /// The top item nearest to a point within the halo. With `before`, the
 /// search goes down from the item below that index, and wraps.
-fn closest(w: *Widget, x: f64, y: f64, halo: f64, before: usize) ?*ItemT {
-    const d = dataOf(w);
+fn closest(w: *Widget, all: []const *ItemT, x: f64, y: f64, halo: f64, before: usize) ?*ItemT {
     var best: ?*ItemT = null;
     var best_d: f64 = std.math.inf(f64);
-    const n = d.list.items.len;
+    const n = all.len;
     if (n == 0) return null;
     var k: usize = 0;
     while (k < n) : (k += 1) {
         // From the top down, starting below `before`.
         const i = (before + 2 * n - 1 - k) % n;
-        const item = d.list.items[i];
+        const item = all[i];
         if (effState(w, item) == .hidden) continue;
         const dd = itemDist(w, item, x, y);
         if (dd <= halo and best_d > halo) return item;

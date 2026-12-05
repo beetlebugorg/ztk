@@ -42,6 +42,7 @@ const bitmaps = @import("bitmaps.zig");
 const store_mod = @import("store.zig");
 const coords_mod = @import("coords.zig");
 const styles_mod = @import("styles.zig");
+const order_mod = @import("order.zig");
 const tagsets_mod = @import("tagsets.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
@@ -205,6 +206,8 @@ pub const ItemT = struct {
     /// The option texts and their parse, shared by the items with equal
     /// options (`styles.zig`).
     style: *styles_mod.Style,
+    /// The chunk of the item in `Data.order`.
+    chunk: u32 = 0,
     /// True only while `raise` or `lower` moves the item.
     moving: bool = false,
     /// The bounding box of `bbox` when `box_state` is `some`.
@@ -298,7 +301,8 @@ pub const ItemT = struct {
 
 pub const Data = struct {
     /// Bottom first.
-    list: std.ArrayListUnmanaged(*ItemT) = .empty,
+    /// The display order of the items (`order.zig`).
+    order: order_mod.Order(ItemT) = .{},
     /// The items in their slots, and the map of ids (`store.zig`).
     store: store_mod.Store(ItemT) = .{},
     /// The coordinates of the items (`coords.zig`).
@@ -373,12 +377,13 @@ pub fn freePix(gpa: std.mem.Allocator, d: *Data) void {
 pub fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     const d = dataOf(w);
-    for (d.list.items) |it| {
+    var oi1 = d.order.iterator();
+    while (oi1.next()) |it| {
         d.styles.release(gpa, it.style);
         d.tagsets.release(gpa, it.tags);
         it.free(gpa);
     }
-    d.list.deinit(gpa);
+    d.order.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
     d.styles.deinit(gpa);
@@ -489,8 +494,8 @@ pub fn foreground(w: *Widget) geom.Color {
 }
 
 /// The items, bottom first.
-pub fn itemList(w: *Widget) []const *ItemT {
-    return dataOf(w).list.items;
+pub fn itemIter(w: *Widget) order_mod.Order(ItemT).Iterator {
+    return dataOf(w).order.iterator();
 }
 
 /// The colors and the width of an item, after its state.
@@ -565,7 +570,8 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
     const can_anim = fr != null and app.paint_override == null and !app.part_end and app.part_move != .blocked and !anim.reduced(app);
-    for (d.list.items) |item| {
+    var oi2 = d.order.iterator();
+    while (oi2.next()) |item| {
         if (effState(w, item) == .hidden) continue;
         const bx = itemBox(w, item) orelse continue;
         if (@as(f64, @floatFromInt(bx[2])) < vx0 or @as(f64, @floatFromInt(bx[0])) > vx1 or @as(f64, @floatFromInt(bx[3])) < vy0 or @as(f64, @floatFromInt(bx[1])) > vy1) continue;

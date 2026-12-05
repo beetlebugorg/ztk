@@ -57,7 +57,8 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     sc.clear = colorF(st.background);
     var b = scene.Builder.init(gpa, &sc, 1);
     var pt: Painter = .{ .w = w, .b = &b, .xf = .{ .ox = -x0, .oy = -y0, .s = 1, .clip = b.clip }, .fg = st.color, .gpa = gpa };
-    for (d.list.items) |item| {
+    var oi4 = d.order.iterator();
+    while (oi4.next()) |item| {
         if (effState(w, item) == .hidden) continue;
         _ = itemBox(w, item) orelse continue;
         pt.item(item) catch |e| {
