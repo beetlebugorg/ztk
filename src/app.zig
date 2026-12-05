@@ -993,7 +993,7 @@ pub const App = struct {
         b.pushOffset(w.geom.x, w.geom.y);
         defer b.popOffset();
         const outer = b.clip;
-        const ov = paint.overflow(&w.style);
+        const ov = paint.reach(w, &w.style);
         b.pushClip(.{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
         defer b.popClip();
         // A widget outside the clip draws no pixel, and its children are
@@ -1050,9 +1050,9 @@ pub const App = struct {
     /// descendants can reach out of the box of the widget, in logical
     /// pixels. A descendant inside a class with `clips_children` stays in
     /// its box.
-    fn reach(w: *const widget.Widget) i32 {
+    fn reach(w: *widget.Widget) i32 {
         if (!w.mapped) return 0;
-        var r = paint.overflow(&w.style);
+        var r = paint.reach(w, &w.style);
         if (w.class.clips_children) return r;
         for (w.children.items) |c| if (!c.isToplevel()) {
             r = @max(r, reach(c));
