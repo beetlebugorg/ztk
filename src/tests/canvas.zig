@@ -54,7 +54,7 @@ test "canvas: options and the messages of wish" {
         .{ "llength [.c configure]", "29" },
     });
     try expectErrors(&h, &.{
-        .{ ".c bogus", "bad option \"bogus\": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview" },
+        .{ ".c bogus", "bad option \"bogus\": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, image, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, rotate, scale, scan, select, type, xview, or yview" },
         .{ ".c create", "wrong # args: should be \".c create type coords ?arg ...?\"" },
         .{ ".c create foo 1 2", "unknown or ambiguous item type \"foo\"" },
         .{ ".c create rect 1 2", "wrong # coordinates: expected 0 or 4, got 2" },
@@ -134,7 +134,7 @@ test "canvas: the defaults of each item type" {
     defer h.deinit();
     _ = try h.eval("canvas .c; image create photo p1 -width 4 -height 4");
     const cases = [_][2][]const u8{
-        .{ "arc {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -extent 90 -fill {} -offset 0,0 -outline black -outlineoffset 0,0 -outlinestipple {} -start 0 -state {} -stipple {} -style {} -tags {} -width 1.0" },
+        .{ "arc {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -extent 90 -fill {} -height {} -offset 0,0 -outline black -outlineoffset 0,0 -outlinestipple {} -start 0 -state {} -stipple {} -style {} -tags {} -width 1.0" },
         .{ "bitmap {5 5}", "-activebackground {} -activebitmap {} -activeforeground {} -anchor center -background {} -bitmap {} -disabledbackground {} -disabledbitmap {} -disabledforeground {} -foreground black -state {} -tags {}" },
         .{ "image {5 5}", "-activeimage {} -anchor center -disabledimage {} -image {} -state {} -tags {}" },
         .{ "line {0 0 10 10}", "-activedash {} -activefill {} -activestipple {} -activewidth 0.0 -arrow none -arrowshape {8 10 3} -capstyle butt -fill black -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledstipple {} -disabledwidth 0.0 -joinstyle round -offset 0,0 -smooth 0 -splinesteps 12 -state {} -stipple {} -tags {} -width 1.0" },

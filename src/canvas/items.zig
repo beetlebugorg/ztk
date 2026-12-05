@@ -30,6 +30,7 @@ pub const Dash = struct {
 };
 
 pub const Field = enum {
+    arc_height,
     dash,
     active_dash,
     disabled_dash,
@@ -103,8 +104,81 @@ pub const Offset = struct {
 
 const offset_sides = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw" };
 
+/// An index of `-underline` in Tk 9: empty for none, `N`, `N+M`, `N-M`,
+/// `end`, `end+M`, or `end-M`. With `end`, `n` is the offset from the
+/// last character.
+pub fn parseUnderline(text: []const u8) ?struct { n: i64, end: bool } {
+    const t = std.mem.trim(u8, text, " \t");
+    if (t.len == 0) return .{ .n = -1, .end = false };
+    var rest = t;
+    var end = false;
+    var n: i64 = 0;
+    if (std.mem.startsWith(u8, t, "end")) {
+        end = true;
+        rest = t[3..];
+    } else {
+        var k: usize = 0;
+        if (k < t.len and (t[k] == '-' or t[k] == '+')) k += 1;
+        while (k < t.len and std.ascii.isDigit(t[k])) k += 1;
+        n = std.fmt.parseInt(i64, t[0..k], 10) catch return null;
+        rest = t[k..];
+    }
+    if (rest.len > 0) {
+        if (rest[0] != '+' and rest[0] != '-') return null;
+        if (rest.len < 2 or !std.ascii.isDigit(rest[1])) return null;
+        const m = std.fmt.parseInt(i64, rest[1..], 10) catch return null;
+        n = if (rest[0] == '+') n +| m else n -| m;
+    }
+    return .{ .n = n, .end = end };
+}
+
+/// The character of the underline of a text item, or null for none.
+pub fn underlineChar(a: *const Attr) ?usize {
+    var n = a.underline;
+    if (a.underline_end) {
+        const len: i64 = @intCast(std.unicode.utf8CountCodepoints(a.text) catch a.text.len);
+        n = len - 1 + n;
+    }
+    return if (n >= 0) @intCast(n) else null;
+}
+
+/// The arc of `-height` (Tk 9): `c` holds the two ends of the chord, and
+/// `h` the distance of the middle of the arc from the chord. A positive
+/// `h` goes clockwise on the screen from the first end to the second.
+/// The circle has the radius r = (q*q + h*h) / (2|h|), with q half the
+/// chord, and its center is on the normal of the chord through its
+/// middle. The result is the box of the circle, and the start and the
+/// extent of the arc in the degrees of Tk (anticlockwise, y up).
+pub fn arcFromHeight(c: [4]f64, h: f64) ?struct { box: [4]f64, start: f64, extent: f64 } {
+    const dx = c[2] - c[0];
+    const dy = c[3] - c[1];
+    const len = @sqrt(dx * dx + dy * dy);
+    if (h == 0 or len == 0) return null;
+    const q = len / 2;
+    const ah = @abs(h);
+    const r = (q * q + ah * ah) / (2 * ah);
+    // The unit normal (-dy, dx) points to the center for a positive h.
+    const sgn: f64 = if (h > 0) 1 else -1;
+    const k = sgn * (r - ah) / len;
+    const cx = (c[0] + c[2]) / 2 - dy * k;
+    const cy = (c[1] + c[3]) / 2 + dx * k;
+    var span = 2 * std.math.asin(@min(q / r, 1)) * 180 / std.math.pi;
+    if (ah > q) span = 360 - span;
+    var start = std.math.atan2(-(c[1] - cy), c[0] - cx) * 180 / std.math.pi;
+    start = start - @floor(start / 360) * 360;
+    if (start >= 360) start = 0;
+    return .{ .box = .{ cx - r, cy - r, cx + r, cy + r }, .start = start, .extent = -sgn * span };
+}
+
+/// The message of a bad screen distance: the form of Tk 9 when `tk9`,
+/// else the form of Tk 8.6.
+pub fn distMsg(tk9: bool, buf: []u8, text: []const u8) []const u8 {
+    const f = if (tk9) std.fmt.bufPrint(buf, "expected screen distance but got \"{s}\"", .{text}) else std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text});
+    return f catch "bad screen distance";
+}
+
 /// An offset as Tk reads it. Null and a message in `msg` for a bad one.
-pub fn parseOffset(text: []const u8, scaling: f64, buf: []u8, msg: *[]const u8) ?Offset {
+pub fn parseOffset(text: []const u8, scaling: f64, tk9: bool, buf: []u8, msg: *[]const u8) ?Offset {
     if (text.len == 0) return .{ .side = "center" };
     for (offset_sides) |n| if (std.mem.eql(u8, text, n)) return .{ .side = n };
     if (std.mem.eql(u8, text, "end")) return .{ .side = "end" };
@@ -121,7 +195,7 @@ pub fn parseOffset(text: []const u8, scaling: f64, buf: []u8, msg: *[]const u8) 
     };
     inline for (.{ t[0..comma], t[comma + 1 ..] }, 0..) |part, i| {
         const v = parseDist(part, scaling) orelse {
-            msg.* = std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{part}) catch "bad";
+            msg.* = distMsg(tk9, buf, part);
             return null;
         };
         const n: i32 = @intFromFloat(std.math.clamp(if (v < 0) v - 0.5 else v + 0.5, -1e9, 1e9));
@@ -159,12 +233,13 @@ const rect_opts = shape_common ++ [_]Opt{
 };
 
 const arc_opts = shape_common ++ [_]Opt{
-    o("-extent", "90", .extent),                 o("-fill", "", .fill),
-    o("-offset", "0,0", .offset),                o("-outline", "black", .outline),
-    o("-outlineoffset", "0,0", .outline_offset), o("-outlinestipple", "", .outline_stipple),
-    o("-start", "0", .start),                    o("-state", "", .state),
-    o("-stipple", "", .stipple),                 o("-style", "", .arc_style),
-    o("-tags", "", .tags),                       o("-width", "1.0", .width),
+    o("-extent", "90", .extent),                o("-fill", "", .fill),
+    o("-height", "", .arc_height),              o("-offset", "0,0", .offset),
+    o("-outline", "black", .outline),           o("-outlineoffset", "0,0", .outline_offset),
+    o("-outlinestipple", "", .outline_stipple), o("-start", "0", .start),
+    o("-state", "", .state),                    o("-stipple", "", .stipple),
+    o("-style", "", .arc_style),                o("-tags", "", .tags),
+    o("-width", "1.0", .width),
 };
 
 const polygon_opts = shape_common ++ [_]Opt{
@@ -222,6 +297,19 @@ const window_opts = [_]Opt{
     o("-width", "0", .win_width),    o("-window", "", .window),
 };
 
+/// The default of an option in the Tk release: the tables above hold
+/// the defaults of Tk 8.6.16. Tk 9 gives the default color as
+/// `#000000`, draws a polygon with an outline and no fill, and has no
+/// underline as an empty index.
+pub fn defaultOf(t: Type, opt: Opt, tk9: bool) []const u8 {
+    if (!tk9) return opt.default;
+    if (t == .polygon and opt.field == .fill) return "";
+    if (t == .polygon and opt.field == .outline) return "#000000";
+    if (opt.field == .underline) return "";
+    if (std.mem.eql(u8, opt.default, "black")) return "#000000";
+    return opt.default;
+}
+
 pub fn optsOf(t: Type) []const Opt {
     return switch (t) {
         .arc => &arc_opts,
@@ -270,6 +358,11 @@ pub const Attr = struct {
     font: []const u8 = "TkDefaultFont",
     text: []const u8 = "",
     underline: i64 = -1,
+    /// The `-height` of an arc (Tk 9): the distance of the middle of the
+    /// arc from the chord. The canvas reads it once, at `itemconfigure`.
+    arc_height: f64 = 0,
+    /// The underline counts from the last character (`end-1` in Tk 9).
+    underline_end: bool = false,
     text_width: f64 = 0,
     image: []const u8 = "",
     active_image: []const u8 = "",
@@ -430,6 +523,9 @@ pub const Names = struct {
     /// Gives an error message for a bad bitmap name.
     bitmap: *const fn (ctx: *anyopaque, name: []const u8) ?[]const u8,
     window: *const fn (ctx: *anyopaque, name: []const u8) ?[]const u8,
+    /// The values and messages of Tk 9 (an interp of Tcl 9.1), else
+    /// those of Tk 8.6.
+    tk9: bool = false,
 };
 
 /// Parses one option into the attributes. Returns an error message, or null.
@@ -444,7 +540,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             };
             if (!parseDash(text, d)) return std.fmt.bufPrint(buf, "expected integer in the range 1..255 but got \"{s}\"", .{badDash(text)}) catch "bad dash";
         },
-        .dash_offset => a.dash_offset = @floatCast(parseDist(text, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad"),
+        .dash_offset => a.dash_offset = @floatCast(parseDist(text, scaling) orelse return distMsg(names.tk9, buf, text)),
         .fill, .active_fill, .disabled_fill, .outline, .active_outline, .disabled_outline, .foreground, .active_foreground, .disabled_foreground, .background, .active_background, .disabled_background => {
             const r = parseColor(text, buf);
             const c = switch (r) {
@@ -467,11 +563,11 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             }
         },
         .width, .active_width, .disabled_width, .text_width, .win_width, .win_height => {
-            const v = parseDist(text, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad";
-            // A negative width of an outline is an error in Tk, and the
-            // others stay at 0.
-            if (v < 0 and (field == .width or field == .active_width or field == .disabled_width))
-                return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad";
+            const v = parseDist(text, scaling) orelse return distMsg(names.tk9, buf, text);
+            // A negative width of an outline is an error in Tk, and in
+            // Tk 9 also a negative width of a text. The others stay at 0.
+            if (v < 0 and (field == .width or field == .active_width or field == .disabled_width or (names.tk9 and field == .text_width)))
+                return distMsg(names.tk9, buf, text);
             switch (field) {
                 .width => a.width = @max(v, 0),
                 .active_width => a.active_width = @max(v, 0),
@@ -493,15 +589,13 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             var it = std.mem.tokenizeAny(u8, text, " \t");
             var v: [3]f64 = undefined;
             var n: usize = 0;
+            const bad = std.fmt.bufPrint(buf, "bad arrow shape \"{s}\": must be list with three numbers", .{text}) catch "bad arrow shape";
             while (it.next()) |w| {
-                if (n == 3) {
-                    n = 4;
-                    break;
-                }
-                v[n] = parseDist(w, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{w}) catch "bad";
+                if (n == 3) return bad;
+                v[n] = parseDist(w, scaling) orelse return bad;
                 n += 1;
             }
-            if (n != 3) return "bad arrow shape \"" ++ "\": must be list with three numbers";
+            if (n != 3) return bad;
             a.arrow_shape = v;
         },
         .cap => a.cap = word(Cap, text, &.{ "butt", "projecting", "round" }) orelse
@@ -518,9 +612,23 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 a.smooth = if (b) .bezier else .none;
             }
         },
-        .spline_steps, .underline => {
+        .underline => if (names.tk9) {
+            const r = parseUnderline(text) orelse return std.fmt.bufPrint(buf, "bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text}) catch "bad";
+            a.underline = r.n;
+            a.underline_end = r.end;
+        } else {
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return std.fmt.bufPrint(buf, "expected integer but got \"{s}\"", .{text}) catch "bad";
-            if (field == .underline) a.underline = v else a.spline_steps = @intCast(std.math.clamp(v, 1, 100));
+            a.underline = v;
+            a.underline_end = false;
+        },
+        .spline_steps => {
+            const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return std.fmt.bufPrint(buf, "expected integer but got \"{s}\"", .{text}) catch "bad";
+            a.spline_steps = @intCast(std.math.clamp(v, 1, 100));
+        },
+        .arc_height => {
+            const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
+            if (!std.math.isFinite(v)) return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
+            a.arc_height = v;
         },
         .start, .extent, .angle => {
             const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
@@ -553,7 +661,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
         .font => a.font = text,
         .text => a.text = text,
         .image, .active_image, .disabled_image => {
-            if (text.len > 0 and !names.image(names.ctx, text)) return std.fmt.bufPrint(buf, "image \"{s}\" doesn't exist", .{text}) catch "bad";
+            if (text.len > 0 and !names.image(names.ctx, text)) return std.fmt.bufPrint(buf, "image \"{s}\" {s}", .{ text, if (names.tk9) "does not exist" else "doesn't exist" }) catch "bad";
             switch (field) {
                 .image => a.image = text,
                 .active_image => a.active_image = text,
@@ -573,7 +681,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
         },
         .offset, .outline_offset => {
             var msg: []const u8 = "bad offset";
-            const f = parseOffset(text, scaling, buf, &msg) orelse return msg;
+            const f = parseOffset(text, scaling, names.tk9, buf, &msg) orelse return msg;
             if (field == .offset) a.offset = f else a.outline_offset = f;
         },
         .bitmap, .active_bitmap, .disabled_bitmap => {
@@ -660,15 +768,28 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
         .arc => {
             if (coords.len < 4) return null;
             const c = corners(coords);
-            var pts: std.ArrayListUnmanaged(Pt) = .empty;
-            var buf: [8192]u8 = undefined;
-            var fba = std.heap.FixedBufferAllocator.init(&buf);
-            arcPoints(fba.allocator(), &pts, c, a.start, a.extent, 1, 1, 0, 0) catch {};
-            var b: Box = .{ fl((c[0] + c[2]) / 2), fl((c[1] + c[3]) / 2), fl((c[0] + c[2]) / 2), fl((c[1] + c[3]) / 2) };
-            if (a.arc_style != .pieslice and pts.items.len > 0) b = .{ fl(pts.items[0].x), fl(pts.items[0].y), fl(pts.items[0].x), fl(pts.items[0].y) };
-            for (pts.items) |p| include(&b, p.x, p.y);
-            const wd: i32 = if (a.outline == null) 0 else @intFromFloat(@floor((width + 1) / 2));
-            return .{ b[0] - wd - 1, b[1] - wd - 1, b[2] + wd + 1, b[3] + wd + 1 };
+            // As Tk: the first end of the arc truncates to a pixel, and the
+            // other end, the center of a pieslice, and each end of an axis
+            // inside the arc round to a pixel.
+            const cx = (c[0] + c[2]) / 2;
+            const cy = (c[1] + c[3]) / 2;
+            const rx = (c[2] - c[0]) / 2;
+            const ry = (c[3] - c[1]) / 2;
+            const r1 = std.math.degreesToRadians(a.start);
+            const r2 = std.math.degreesToRadians(a.start + a.extent);
+            const x1: i32 = @intFromFloat(std.math.clamp(@trunc(cx + @cos(r1) * rx), -1e9, 1e9));
+            const y1: i32 = @intFromFloat(std.math.clamp(@trunc(cy - @sin(r1) * ry), -1e9, 1e9));
+            var b: Box = .{ x1, y1, x1, y1 };
+            include(&b, cx + @cos(r2) * rx, cy - @sin(r2) * ry);
+            if (a.arc_style == .pieslice) include(&b, cx, cy);
+            const axes = [4][3]f64{ .{ 0, c[2], cy }, .{ 90, cx, c[1] }, .{ 180, c[0], cy }, .{ 270, cx, c[3] } };
+            for (axes) |ax| {
+                var d = ax[0] - a.start;
+                if (d < 0) d += 360;
+                if (d < a.extent or d - 360 > a.extent) include(&b, ax[1], ax[2]);
+            }
+            const wd: i32 = if (a.outline == null) 1 else @intFromFloat(@trunc((@max(width, 1) + 1) / 2 + 1));
+            return .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
         },
         .line => {
             if (coords.len < 4) return null;
@@ -683,10 +804,11 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         .polygon => {
-            if (coords.len < 4) return null;
+            if (coords.len < 2) return null;
             var b = boxOfPoints(coords);
             if (a.outline != null) {
-                const wd: i32 = @intFromFloat(@floor(width + 0.5));
+                // Half the width of the outline, as Tk and wish 9.1 give it.
+                const wd: i32 = @intFromFloat(@trunc((@max(width, 0) + 1) / 2));
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };

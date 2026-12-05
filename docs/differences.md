@@ -60,11 +60,23 @@ Each platform has a native backend of its own, with no toolkit library between z
 ### The look
 
 - The theme gives the border and the padding. So `-borderwidth`, `-padx`, and `-pady` of a label, a button, and a check button default to 0. A value of the script still applies ([Styling and themes](styling.md)).
-- Options for looks that the modern theme does not draw are stored and have no effect: for example `-highlightthickness`, `-activebackground`, `-overrelief`, `-troughcolor`, `-repeatdelay` of a scale, and the canvas stipples. The theme `classic` has the look of Tk on X11.
+- Options for looks that the modern theme does not draw are stored and have no effect: for example `-highlightthickness`, `-activebackground`, `-overrelief`, `-troughcolor`, `-repeatdelay` of a scale. The theme `classic` has the look of Tk on X11.
 - The modern scrollbar has no arrows, so `identify` never gives `arrow1` or `arrow2`, and `fraction` and `delta` count from the ends of the trough.
 - A color of a canvas item can be `#rrggbbaa`, with the alpha in the last two digits, for `-fill`, `-outline`, and their active and disabled forms. Tk 8.6 gives `invalid color name`. The other widgets take the color forms of Tk.
 - A canvas with a `-scrollregion` scrolls by the wheel (`<MouseWheel>`, `<Shift-MouseWheel>`) and the touchpad (`<TouchpadScroll>`) with bindings of the class `Canvas`. Tk 8.6 and 9 have no such bindings. A canvas with no `-scrollregion` does not scroll by them, and `bind .c <MouseWheel> break` turns them off for one canvas.
 - Canvas items that keep the default black of Tk render with the text color of the theme, so they stay visible in the dark scheme. `itemcget` still gives `#000000`.
+
+### The canvas
+
+The canvas follows the manual page and the results of `wish` 9.1.0 on Tcl 9.1, and those of `wish` 8.6.16 on Tcl 8.6 ([the audit](dev/canvas-audit.md)). These differences stay:
+
+- ztk draws the edges of curves and slants with antialiasing. Tk on X11 draws aliased edges, and a wide arc with gaps. The straight edges of each item type cover the same pixels as in `wish`.
+- The units `c`, `i`, `m`, and `p` count 96 logical pixels to the inch. `wish` on X11 counts the dots of the X server, so `5c` gives another number of pixels.
+- `pathName image NAME` with no photo NAME gives the error `image "NAME" does not exist`. Tk 9.1 gives an error with an empty message.
+- `pathName image NAME SUBSAMPLE ZOOM` with a zoom above 64 gives an error, so that a script cannot ask for a photo of gigabytes. Tk has no limit.
+- `pathName rotate` gives exact coordinates, such as `6.0`. Tk 9.1 gives a value with a small error, such as `5.999999860769378`.
+- `pathName postscript` takes the options of Tk and gives the same bounding box. The prolog and the drawing commands of the PostScript are ztk's own.
+- The other widgets give the messages of Tk 8.6.16 also on Tcl 9.1, such as `bad screen distance "x"`. The canvas, and `xview scroll` and `yview scroll` of each widget, give the messages of the release.
 
 ### Menus
 

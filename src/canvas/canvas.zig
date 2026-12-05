@@ -86,11 +86,14 @@ pub const specs = [_]Spec{
     .{ .name = "-yscrollincrement", .db_name = "yScrollIncrement", .db_class = "ScrollIncrement", .type = .pixels, .default = "0" },
 };
 
-const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";
+const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, image, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, rotate, scale, scan, select, type, xview, or yview";
 
-/// The default color of the items (`items.zig`), as Tk on X11 gives it.
-/// An item with this default gets the color of the theme.
-const item_color = "black";
+/// The default color of the items (`items.zig`), as Tk on X11 gives it:
+/// `black` in Tk 8.6 and `#000000` in Tk 9. An item with this default
+/// gets the color of the theme.
+fn isItemColor(text: []const u8) bool {
+    return std.mem.eql(u8, text, "black") or std.mem.eql(u8, text, "#000000");
+}
 
 pub const class: widget.Class = .{
     .drag_items = @import("../dragimage.zig").canvas,
@@ -359,6 +362,20 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
             w.state.disabled = canvasDisabled(w);
         }
     }
+    // As in Tk, a new region or increment puts the left and the top edge
+    // of the window on a multiple of the increment again.
+    for (list) |i| {
+        const name = w.class.specs[i].name;
+        if (!std.mem.eql(u8, name, "-scrollregion") and !std.mem.eql(u8, name, "-xscrollincrement") and !std.mem.eql(u8, name, "-yscrollincrement")) continue;
+        if (d.region == null) break;
+        syncViews(w);
+        for ([_]bool{ false, true }) |y| {
+            const v = if (y) &d.vy else &d.vx;
+            const p = v.clampPos(snap(w, y, v.pos));
+            if (p != v.pos) v.jump(p);
+        }
+        break;
+    }
 }
 
 // ---- Size and view ----
@@ -464,7 +481,7 @@ const NameCheck = struct {
     }
 
     fn names(c: *NameCheck) items.Names {
-        return .{ .ctx = c, .image = image, .bitmap = bitmap, .window = window };
+        return .{ .ctx = c, .image = image, .bitmap = bitmap, .window = window, .tk9 = tk9(c.w.app.it) };
     }
 };
 
@@ -475,14 +492,15 @@ fn reparse(w: *Widget, item: *ItemT) void {
     var a: items.Attr = .{};
     const opts = items.optsOf(item.type);
     for (opts, item.vals) |o, v| {
-        const text = v orelse o.default;
+        const text = v orelse items.defaultOf(item.type, o, nc.names().tk9);
         // A name that went away (a deleted image) keeps its text, and the item draws no quad.
         _ = items.parse(&a, o.field, text, w.app.scaling, nc.names(), &buf);
     }
     item.attr = a;
     item.fill_theme = false;
     item.outline_theme = false;
-    for (opts, item.vals) |o, v| if (v == null and std.mem.eql(u8, o.default, item_color)) {
+    const t9 = nc.names().tk9;
+    for (opts, item.vals) |o, v| if (v == null and isItemColor(items.defaultOf(item.type, o, t9))) {
         if (o.field == .fill or o.field == .foreground) item.fill_theme = true;
         if (o.field == .outline) item.outline_theme = true;
     };
@@ -526,8 +544,41 @@ fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         if (item.vals[i]) |old| gpa.free(old);
         item.vals[i] = @constCast(keep);
     }
+    if (item.type == .arc) try applyArcHeight(w, it, item);
     reparse(w, item);
     if (item.type == .text) item.insert = @min(item.insert, charLen(item.attr.text));
+}
+
+/// The `-height` of an arc (Tk 9): a value that is not 0 turns the
+/// coordinates, as the two ends of a chord, into the box of the circle,
+/// and sets `-start` and `-extent`. The option then reads 0 again.
+fn applyArcHeight(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!void {
+    const gpa = w.app.gpa;
+    const opts = items.optsOf(.arc);
+    const hi = optIndex(opts, .arc_height) orelse return;
+    const text = item.vals[hi] orelse return;
+    var a: items.Attr = .{};
+    var buf: [64]u8 = undefined;
+    var nc: NameCheck = .{ .w = w };
+    _ = items.parse(&a, .arc_height, text, w.app.scaling, nc.names(), &buf);
+    gpa.free(text);
+    item.vals[hi] = null;
+    const c = item.coords.items;
+    if (c.len < 4) return;
+    const r = items.arcFromHeight(.{ c[0], c[1], c[2], c[3] }, a.arc_height) orelse return;
+    @memcpy(c[0..4], &r.box);
+    inline for (.{ .{ items.Field.start, r.start }, .{ items.Field.extent, r.extent } }) |fv| {
+        const i = optIndex(opts, fv[0]).?;
+        const s = try options.formatDouble(gpa, fv[1]);
+        if (item.vals[i]) |old| gpa.free(old);
+        item.vals[i] = @constCast(s);
+    }
+    _ = it;
+}
+
+fn optIndex(opts: []const items.Opt, f: items.Field) ?usize {
+    for (opts, 0..) |o, i| if (o.field == f) return i;
+    return null;
 }
 
 fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Error!usize {
@@ -547,7 +598,9 @@ fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Err
 fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     const o = items.optsOf(item.type)[i];
     if (o.field == .tags) return try listText(it, item);
-    return item.vals[i] orelse o.default;
+    // As in Tk 9, `-height` of an arc always reads 0.
+    if (o.field == .arc_height) return "0.0";
+    return item.vals[i] orelse items.defaultOf(item.type, o, tk9(it));
 }
 
 fn listText(it: *ztcl.Interp, item: *const ItemT) ztcl.Error![]const u8 {
@@ -579,6 +632,18 @@ fn byteOf(s: []const u8, chars: usize) usize {
     return s.len;
 }
 
+/// Puts the corners of a rectangle, an oval, or an arc in order, as Tk
+/// does: the first corner is the top left one.
+fn orderCorners(t: items.Type, c: []f64) void {
+    switch (t) {
+        .rectangle, .oval, .arc => if (c.len == 4) {
+            if (c[0] > c[2]) std.mem.swap(f64, &c[0], &c[2]);
+            if (c[1] > c[3]) std.mem.swap(f64, &c[1], &c[3]);
+        },
+        else => {},
+    }
+}
+
 fn expectCoords(it: *ztcl.Interp, t: items.Type, n: usize) ztcl.Error!void {
     switch (t) {
         .rectangle, .oval, .arc => if (n != 4) return it.fail("wrong # coordinates: expected {s}4, got {d}", .{ if (n == 0) "" else "0 or ", n }),
@@ -588,7 +653,8 @@ fn expectCoords(it: *ztcl.Interp, t: items.Type, n: usize) ztcl.Error!void {
         },
         .polygon => {
             if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
-            if (n < 6) return it.fail("wrong # coordinates: expected at least 6, got {d}", .{n});
+            // Tk takes a polygon of one or two points.
+            if (n < 2) return it.fail("wrong # coordinates: expected at least 2, got {d}", .{n});
         },
         else => if (n != 2) return it.fail("wrong # coordinates: expected 2, got {d}", .{n}),
     }
@@ -600,7 +666,7 @@ fn readCoords(w: *Widget, it: *ztcl.Interp, args: []const Value, out: *std.Array
     if (args.len == 1) vals = try it.list(args[0]);
     for (vals) |v| {
         const t = try it.str(v);
-        const f = items.parseDist(t, w.app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{t});
+        const f = items.parseDist(t, w.app.scaling) orelse return distFail(it, t);
         try out.append(it.alloc(), f);
     }
 }
@@ -623,6 +689,7 @@ fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     };
     if (hits != 1) return it.fail("unknown or ambiguous item type \"{s}\"", .{tname});
     const t = ty.?;
+    if (argv.len == 3) return it.fail("wrong # args: should be \"{s} create {s} coords ?arg ...?\"", .{ w.path, items.type_names[@backingInt(t)] });
     // The id goes to the item before its coordinates and options: a
     // create that fails on them uses an id, as in Tk.
     const id = d.next_id;
@@ -636,6 +703,7 @@ fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     var cs: std.ArrayListUnmanaged(f64) = .empty;
     try readCoords(w, it, argv[3..end], &cs);
     try expectCoords(it, t, cs.items.len);
+    orderCorners(t, cs.items);
     const item = try gpa.create(ItemT);
     const nopts = items.optsOf(t).len;
     item.* = .{ .id = id, .type = t, .vals = try gpa.alloc(?[]u8, nopts) };
@@ -793,7 +861,11 @@ fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const u8)
                 const b = itemBox(w, item) orelse continue;
                 const fb = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
                 if (k == 4) {
-                    if (fb[0] >= r[0] and fb[1] >= r[1] and fb[2] <= r[2] and fb[3] <= r[3]) try out.append(a, item);
+                    // Tk finds a polygon of one point in no area.
+                    if (item.type == .polygon and item.coords.items.len < 4) continue;
+                    // Tk tests the shape, so a line of width 1 from 1,2 is inside 0 0 9 9.
+                    const sb = shapeBounds(w, item) orelse fb;
+                    if (sb[0] >= r[0] and sb[1] >= r[1] and sb[2] <= r[2] and sb[3] <= r[3]) try out.append(a, item);
                 } else if (overlaps(w, item, r)) try out.append(a, item);
             }
         },
@@ -804,7 +876,19 @@ fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const u8)
 
 fn dist(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
     const t = try it.str(v);
-    return items.parseDist(t, w.app.scaling) orelse it.fail("bad screen distance \"{s}\"", .{t});
+    return items.parseDist(t, w.app.scaling) orelse distFail(it, t);
+}
+
+/// True in an interp of Tcl 9.1: the canvas gives the values and the
+/// messages of Tk 9.1 there, and those of Tk 8.6.16 in Tcl 8.6.
+pub fn tk9(it: *const ztcl.Interp) bool {
+    return it.tcl == .v9_1;
+}
+
+/// The error of a bad screen distance, in the form of the Tk release.
+pub fn distFail(it: *ztcl.Interp, text: []const u8) ztcl.Error {
+    var buf: [256]u8 = undefined;
+    return it.fail("{s}", .{items.distMsg(tk9(it), &buf, text)});
 }
 
 /// The top item nearest to a point within the halo. With `before`, the
@@ -831,17 +915,146 @@ fn closest(w: *Widget, x: f64, y: f64, halo: f64, before: usize) ?*ItemT {
     return best;
 }
 
+/// The outline of a line, a polygon, an arc, or an oval as points of
+/// the canvas, with the half width of its stroke, and whether it is
+/// closed and filled. Null for the other types.
+const Outline = struct {
+    pts: []const [2]f64,
+    half: f64,
+    closed: bool,
+    filled: bool,
+};
+
+fn outlineOf(w: *Widget, item: *ItemT, gpa: std.mem.Allocator) !?Outline {
+    const c = item.coords.items;
+    const a = &item.attr;
+    const wd = shownWidth(w, item);
+    var pts: std.ArrayListUnmanaged([2]f64) = .empty;
+    switch (item.type) {
+        .line, .polygon => {
+            var i: usize = 0;
+            while (i + 1 < c.len) : (i += 2) try pts.append(gpa, .{ c[i], c[i + 1] });
+            if (item.type == .line) return .{ .pts = pts.items, .half = @max(wd, 1) / 2, .closed = false, .filled = false };
+            return .{ .pts = pts.items, .half = if (a.outline != null) wd / 2 else 0, .closed = true, .filled = a.fill != null };
+        },
+        .arc, .oval => {
+            if (c.len < 4) return null;
+            const k = items.corners(c);
+            var tmp: std.ArrayListUnmanaged(path.Pt) = .empty;
+            const pie = item.type == .arc and a.arc_style == .pieslice;
+            if (item.type == .oval) try items.arcPoints(gpa, &tmp, k, 0, 360, 1, 1, 0, 0) else try items.arcPoints(gpa, &tmp, k, a.start, a.extent, 1, 1, 0, 0);
+            for (tmp.items) |q| try pts.append(gpa, .{ q.x, q.y });
+            if (pie) try pts.append(gpa, .{ (k[0] + k[2]) / 2, (k[1] + k[3]) / 2 });
+            const closed = item.type == .oval or a.arc_style != .arc;
+            return .{ .pts = pts.items, .half = if (a.outline != null) wd / 2 else 0, .closed = closed, .filled = closed and a.fill != null };
+        },
+        else => return null,
+    }
+}
+
+/// The bounds of the shape of an item in canvas units, for `enclosed`:
+/// the points with the half width of the stroke, and the arrowheads of
+/// a line. Null for an item with no shape.
+fn shapeBounds(w: *Widget, item: *ItemT) ?[4]f64 {
+    const c = item.coords.items;
+    const a = &item.attr;
+    if (item.type == .rectangle) {
+        if (c.len < 4) return null;
+        const k = items.corners(c);
+        const h = if (a.outline != null) shownWidth(w, item) / 2 else 0;
+        return .{ k[0] - h, k[1] - h, k[2] + h, k[3] + h };
+    }
+    var buf: [65536]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buf);
+    const o = (outlineOf(w, item, fba.allocator()) catch return null) orelse return null;
+    if (o.pts.len == 0) return null;
+    // An arrowhead ends the stroke at its neck.
+    const pts: [][2]f64 = @constCast(o.pts);
+    var heads: [2]?items.ArrowPoly = .{ null, null };
+    if (item.type == .line and a.arrow != .none and c.len >= 4) {
+        const n = c.len;
+        if (a.arrow == .first or a.arrow == .both) heads[0] = items.arrowPoly(c[0], c[1], c[2], c[3], a.arrow_shape, shownWidth(w, item));
+        if (a.arrow == .last or a.arrow == .both) heads[1] = items.arrowPoly(c[n - 2], c[n - 1], c[n - 4], c[n - 3], a.arrow_shape, shownWidth(w, item));
+        if (heads[0]) |h| pts[0] = .{ h.neck.x, h.neck.y };
+        if (heads[1]) |h| pts[pts.len - 1] = .{ h.neck.x, h.neck.y };
+    }
+    var b: [4]f64 = .{ o.pts[0][0], o.pts[0][1], o.pts[0][0], o.pts[0][1] };
+    for (o.pts) |q| b = .{ @min(b[0], q[0]), @min(b[1], q[1]), @max(b[2], q[0]), @max(b[3], q[1]) };
+    b = .{ b[0] - o.half, b[1] - o.half, b[2] + o.half, b[3] + o.half };
+    for (heads) |hd| if (hd) |h| for (h.poly) |q| {
+        b = .{ @min(b[0], q.x), @min(b[1], q.y), @max(b[2], q.x), @max(b[3], q.y) };
+    };
+    return b;
+}
+
+/// The distance from the segment (x0, y0)-(x1, y1) to the box r: 0 when
+/// they meet.
+fn segBoxDist(x0: f64, y0: f64, x1: f64, y1: f64, r: [4]f64) f64 {
+    // Clip the segment to the box (Liang and Barsky): a part inside is a meet.
+    var t0: f64 = 0;
+    var t1: f64 = 1;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const ps = [4]f64{ -dx, dx, -dy, dy };
+    const qs = [4]f64{ x0 - r[0], r[2] - x0, y0 - r[1], r[3] - y0 };
+    var meet = true;
+    for (ps, qs) |pp, qq| {
+        if (pp == 0) {
+            if (qq < 0) meet = false;
+            continue;
+        }
+        const t = qq / pp;
+        if (pp < 0) t0 = @max(t0, t) else t1 = @min(t1, t);
+    }
+    if (meet and t0 <= t1) return 0;
+    var best = @min(items.boxDist(r, x0, y0), items.boxDist(r, x1, y1));
+    for ([_][2]f64{ .{ r[0], r[1] }, .{ r[2], r[1] }, .{ r[2], r[3] }, .{ r[0], r[3] } }) |q| best = @min(best, items.segDist(q[0], q[1], x0, y0, x1, y1));
+    return best;
+}
+
 fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
     const b = itemBox(w, item) orelse return false;
     if (@as(f64, @floatFromInt(b[2])) < r[0] or @as(f64, @floatFromInt(b[0])) > r[2] or @as(f64, @floatFromInt(b[3])) < r[1] or @as(f64, @floatFromInt(b[1])) > r[3]) return false;
-    // A line or a polygon: a sample grid of the area must be near the shape.
+    const a = &item.attr;
     switch (item.type) {
+        .rectangle => {
+            const c = item.coords.items;
+            if (c.len < 4) return false;
+            const k = items.corners(c);
+            const h = if (a.outline != null) shownWidth(w, item) / 2 else 0;
+            if (r[2] < k[0] - h or r[0] > k[2] + h or r[3] < k[1] - h or r[1] > k[3] + h) return false;
+            // An empty rectangle: an area inside the hole meets nothing.
+            if (a.fill == null and r[0] > k[0] + h and r[2] < k[2] - h and r[1] > k[1] + h and r[3] < k[3] - h) return false;
+            return true;
+        },
         .line, .polygon, .arc, .oval => {
-            const cx = std.math.clamp((r[0] + r[2]) / 2, r[0], r[2]);
-            const cy = std.math.clamp((r[1] + r[3]) / 2, r[1], r[3]);
-            const half = @max(r[2] - r[0], r[3] - r[1]) / 2;
-            const dd = itemDist(w, item, cx, cy);
-            if (dd <= half * std.math.sqrt2) return true;
+            var buf: [65536]u8 = undefined;
+            var fba = std.heap.FixedBufferAllocator.init(&buf);
+            const o = (outlineOf(w, item, fba.allocator()) catch return true) orelse return true;
+            const n = o.pts.len;
+            if (n == 0 or (item.type == .polygon and n < 2)) return false;
+            if (n == 1) return segBoxDist(o.pts[0][0], o.pts[0][1], o.pts[0][0], o.pts[0][1], r) <= o.half;
+            var i: usize = 0;
+            while (i < n) : (i += 1) {
+                if (i + 1 == n and !o.closed) break;
+                const p0 = o.pts[i];
+                const p1 = o.pts[(i + 1) % n];
+                if (segBoxDist(p0[0], p0[1], p1[0], p1[1], r) <= o.half) return true;
+            }
+            if (o.filled and items.inPolygon(o.pts, r[0], r[1])) return true;
+            if (item.type == .line and a.arrow != .none) {
+                const c = item.coords.items;
+                const m = c.len;
+                var heads: [2]?items.ArrowPoly = .{ null, null };
+                if (a.arrow == .first or a.arrow == .both) heads[0] = items.arrowPoly(c[0], c[1], c[2], c[3], a.arrow_shape, shownWidth(w, item));
+                if (a.arrow == .last or a.arrow == .both) heads[1] = items.arrowPoly(c[m - 2], c[m - 1], c[m - 4], c[m - 3], a.arrow_shape, shownWidth(w, item));
+                for (heads) |hd| if (hd) |h| {
+                    var poly: [6][2]f64 = undefined;
+                    for (h.poly, 0..) |q, k| poly[k] = .{ q.x, q.y };
+                    for (0..6) |k| if (segBoxDist(poly[k][0], poly[k][1], poly[(k + 1) % 6][0], poly[(k + 1) % 6][1], r) == 0) return true;
+                    if (items.inPolygon(&poly, r[0], r[1])) return true;
+                };
+            }
             return false;
         },
         else => return true,
@@ -930,13 +1143,23 @@ fn itemDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
             }
             return @max(best - (if (a.outline != null) wd / 2 else 0), 0);
         },
-        .text => if (a.angle != 0) {
+        .text => {
+            // As Tk: the distance to the box of the text of each line,
+            // after the justification, in the frame of the turned text.
             _ = itemBox(w, item) orelse return std.math.inf(f64);
             const q = textFrame(item, x, y);
-            return items.boxDist(item.extent, q[0], q[1]);
-        } else {
-            const b = itemBox(w, item) orelse return std.math.inf(f64);
-            return items.boxDist(.{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, x, y);
+            const tc = textLayout(w, item, 1) catch return items.boxDist(item.extent, q[0], q[1]);
+            const e = item.extent;
+            const lh: f64 = @floatFromInt(@max(tc.line_h, 1));
+            var best: f64 = std.math.inf(f64);
+            for (0..tc.lines.len) |li| {
+                const lw = @as(f64, @floatFromInt(tc.runs[li].width)) / tc.scale;
+                const x0 = e[0] + lineShift(item, tc, li);
+                const y0 = e[1] + lh * @as(f64, @floatFromInt(li));
+                best = @min(best, items.boxDist(.{ x0, y0, x0 + @max(lw, 1), y0 + lh }, q[0], q[1]));
+            }
+            if (tc.lines.len == 0) best = items.boxDist(item.extent, q[0], q[1]);
+            return best;
         },
         else => {
             const b = itemBox(w, item) orelse return std.math.inf(f64);
@@ -1013,6 +1236,12 @@ fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
         },
         .window => {
             const c = item.win orelse return .{ 0, 0 };
+            // A window that has no size yet gets its requested size, as
+            // in Tk, where the window asks for it at once.
+            if (c.dirty.measure and (a.win_width <= 0 or a.win_height <= 0)) {
+                w.app.ensureStyle(c);
+                @import("../layout.zig").measureNow(c);
+            }
             return .{ if (a.win_width > 0) a.win_width else @floatFromInt(c.req.w), if (a.win_height > 0) a.win_height else @floatFromInt(c.req.h) };
         },
         else => return .{ 0, 0 },
@@ -1166,6 +1395,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         var cs: std.ArrayListUnmanaged(f64) = .empty;
         try readCoords(w, it, args[1..], &cs);
         try expectCoords(it, item.type, cs.items.len);
+        orderCorners(item.type, cs.items);
         item.coords.clearRetainingCapacity();
         try item.coords.appendSlice(gpa, cs.items);
         touch(w, item);
@@ -1249,6 +1479,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const oy = try dist(w, it, args[2]);
         const sx = try dbl(it, args[3]);
         const sy = try dbl(it, args[4]);
+        if (sx == 0 or sy == 0) return it.fail("scale factor cannot be zero", .{});
         for (try matching(w, it, args[0])) |item| {
             const c = item.coords.items;
             var i: usize = 0;
@@ -1330,7 +1561,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         var ref: ?*ItemT = null;
         if (args.len == 2) {
             const r = try matching(w, it, args[1]);
-            if (r.len == 0) return it.fail("tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
+            // Tk 9 moves nothing when the second tag has no item; Tk 8.6
+            // gives an error.
+            if (r.len == 0) {
+                if (tk9(it)) return Value.empty;
+                return it.fail("tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
+            }
             ref = if (up) r[r.len - 1] else r[0];
         }
         // One item by its ID moves with no pass over the other items.
@@ -1459,7 +1695,7 @@ fn dbl(it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
 fn optEntry(it: *ztcl.Interp, item: *const ItemT, i: usize) ztcl.Error!Value {
     const a = it.alloc();
     const o = items.optsOf(item.type)[i];
-    return try ztcl.value.newList(a, &.{ .{ .str = o.name }, Value.empty, Value.empty, .{ .str = o.default }, .{ .str = try a.dupe(u8, try itemOptText(item, it, i)) } });
+    return try ztcl.value.newList(a, &.{ .{ .str = o.name }, Value.empty, Value.empty, .{ .str = items.defaultOf(item.type, o, tk9(it)) }, .{ .str = try a.dupe(u8, try itemOptText(item, it, i)) } });
 }
 
 fn moveItem(item: *ItemT, dx: f64, dy: f64) void {
@@ -2403,6 +2639,42 @@ const Painter = struct {
         try p.fillShape(&s, c, col.outline_mask);
     }
 
+    /// The corners of a rectangle, an oval, or an arc, each on a whole
+    /// pixel of the canvas as Tk draws them (half away from zero).
+    fn pixelCorners(c: []const f64) [4]f64 {
+        var k = items.corners(c);
+        for (&k) |*v| v.* = if (v.* >= 0) @floor(v.* + 0.5) else @ceil(v.* - 0.5);
+        return k;
+    }
+
+    /// Takes back the part of the half-pixel shift (h, h) of the end
+    /// point `e` that lies along the segment from `o` to `e`.
+    fn unshiftEnd(e: *path.Pt, o: path.Pt, h: f32) void {
+        const dx = e.x - o.x;
+        const dy = e.y - o.y;
+        const len = @sqrt(dx * dx + dy * dy);
+        if (len == 0) return;
+        const along = (h * dx + h * dy) / len;
+        e.x -= along * dx / len;
+        e.y -= along * dy / len;
+    }
+
+    /// The points of an arc in device pixels: its curve, and the center of
+    /// a pieslice. `half` moves them by half a pixel, for a stroke.
+    fn arcPath(p: *Painter, pts: *std.ArrayListUnmanaged(path.Pt), k: [4]f64, it: *const ItemT, half: bool) !void {
+        const s = p.xf.s;
+        const kk = halfCorners(k, half);
+        pts.clearRetainingCapacity();
+        try items.arcPoints(p.gpa, pts, kk, it.attr.start, it.attr.extent, s, s, p.xf.ox * s, p.xf.oy * s);
+        if (it.attr.arc_style == .pieslice) try pts.append(p.gpa, .{ .x = p.xf.x((kk[0] + kk[2]) / 2), .y = p.xf.y((kk[1] + kk[3]) / 2) });
+    }
+
+    /// The corners moved by half a pixel for the stroke of an odd width.
+    fn halfCorners(k: [4]f64, half: bool) [4]f64 {
+        if (!half) return k;
+        return .{ k[0] + 0.5, k[1] + 0.5, k[2] + 0.5, k[3] + 0.5 };
+    }
+
     /// The device points of the coordinates. A stroke of an odd width moves by half a pixel, so it covers whole pixels as in Tk.
     fn points(p: *Painter, c: []const f64, half: bool, out: *std.ArrayListUnmanaged(path.Pt)) !void {
         const off: f64 = if (half) 0.5 else 0;
@@ -2471,7 +2743,7 @@ const Painter = struct {
         switch (it.type) {
             .rectangle, .oval => {
                 if (c.len < 4) return;
-                const k = items.corners(c);
+                const k = pixelCorners(c);
                 const has_out = col.outline != null and col.width > 0;
                 const circle = it.type == .oval and @abs((k[2] - k[0]) - (k[3] - k[1])) < 0.5;
                 const stippled = col.fill_mask != null or col.outline_mask != null;
@@ -2491,7 +2763,7 @@ const Painter = struct {
                         if (circle) {
                             var tmp: std.ArrayListUnmanaged(path.Pt) = .empty;
                             defer tmp.deinit(p.gpa);
-                            try items.arcPoints(p.gpa, &tmp, k, 0, 360, s, s, p.xf.ox * s, p.xf.oy * s);
+                            try items.arcPoints(p.gpa, &tmp, halfCorners(k, odd), 0, 360, s, s, p.xf.ox * s, p.xf.oy * s);
                             try pts.appendSlice(p.gpa, tmp.items);
                         } else try p.points(&.{ k[0], k[1], k[2], k[1], k[2], k[3], k[0], k[3] }, odd, &pts);
                         try p.stroke(pts.items, col, .butt, .miter, true);
@@ -2531,24 +2803,27 @@ const Painter = struct {
                 if (has_out) {
                     var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
                     defer pts.deinit(p.gpa);
-                    try items.arcPoints(p.gpa, &pts, k, 0, 360, s, s, p.xf.ox * s, p.xf.oy * s);
+                    try items.arcPoints(p.gpa, &pts, halfCorners(k, odd), 0, 360, s, s, p.xf.ox * s, p.xf.oy * s);
                     _ = pts.pop();
                     try p.stroke(pts.items, col, .butt, .round, true);
                 }
             },
             .arc => {
                 if (c.len < 4) return;
-                const k = items.corners(c);
+                const k = pixelCorners(c);
                 var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
                 defer pts.deinit(p.gpa);
-                try items.arcPoints(p.gpa, &pts, k, it.attr.start, it.attr.extent, s, s, p.xf.ox * s, p.xf.oy * s);
-                if (it.attr.arc_style == .pieslice) try pts.append(p.gpa, .{ .x = p.xf.x((k[0] + k[2]) / 2), .y = p.xf.y((k[1] + k[3]) / 2) });
+                // The fill covers the box, and a stroke of an odd width
+                // lies half a pixel in, on the pixels of the box edge, as
+                // in Tk: the fill and the outline share the same pixels.
+                try p.arcPath(&pts, k, it, false);
                 if (it.attr.arc_style != .arc) if (col.fill) |f| {
                     var sh: path.Shape = .{};
                     defer sh.deinit(p.gpa);
                     try sh.contour(p.gpa, pts.items);
                     try p.fillShape(&sh, f, col.fill_mask);
                 };
+                if (odd) try p.arcPath(&pts, k, it, true);
                 try p.stroke(pts.items, col, .butt, .miter, it.attr.arc_style != .arc);
             },
             .line, .polygon => {
@@ -2583,7 +2858,18 @@ const Painter = struct {
                     try items.smoothPoints(p.gpa, &sm, cs, it.attr.spline_steps, it.attr.smooth == .raw, it.type == .polygon);
                     const half: f64 = if (it.type == .line and odd) 0.5 else 0;
                     for (sm.items) |q| try pts.append(p.gpa, .{ .x = p.xf.x(q[0] + half), .y = p.xf.y(q[1] + half) });
-                } else try p.points(cs, it.type == .line and odd, &pts);
+                } else {
+                    try p.points(cs, it.type == .line and odd, &pts);
+                    // A butt end of an odd stroke keeps the half pixel only
+                    // across the line, so that the end is on a pixel edge,
+                    // as Tk ends a line from 20 to 100 at pixel 99.
+                    if (it.type == .line and odd and it.attr.cap == .butt and pts.items.len >= 2) {
+                        const h: f32 = @floatCast(0.5 * p.xf.s);
+                        const q = pts.items;
+                        if (heads[0] == null) unshiftEnd(&q[0], q[1], h);
+                        if (heads[1] == null) unshiftEnd(&q[q.len - 1], q[q.len - 2], h);
+                    }
+                }
                 if (it.type == .polygon) {
                     if (col.fill) |f| {
                         var sh: path.Shape = .{};
@@ -2604,7 +2890,9 @@ const Painter = struct {
                     var sh: path.Shape = .{};
                     defer sh.deinit(p.gpa);
                     var hp: [5]path.Pt = undefined;
-                    for (0..5) |i| hp[i] = .{ .x = p.xf.x(h.poly[i].x), .y = p.xf.y(h.poly[i].y) };
+                    // The head lies on the pixels of the line, as the line does.
+                    const hh: f64 = if (odd) 0.5 else 0;
+                    for (0..5) |i| hp[i] = .{ .x = p.xf.x(h.poly[i].x + hh), .y = p.xf.y(h.poly[i].y + hh) };
                     try sh.contour(p.gpa, &hp);
                     try p.fillShape(&sh, f, lcol.outline_mask);
                 };
@@ -2765,11 +3053,11 @@ const Painter = struct {
                 const iy = @round(oy) + g.y + @as(f64, @floatFromInt(bm.top));
                 try p.turnedImage(t, bm, ix, iy, color, mask);
             }
-            if (it.attr.underline >= 0) {
-                const ub = byteOf(it.attr.text, @intCast(it.attr.underline));
+            if (items.underlineChar(&it.attr)) |uc| {
+                const ub = byteOf(it.attr.text, uc);
                 if (ub >= start and ub < start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start))) / scale;
-                    const nb = byteOf(it.attr.text, @as(usize, @intCast(it.attr.underline)) + 1);
+                    const nb = byteOf(it.attr.text, uc + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len)))) / scale;
                     try p.turnedBox(t, lx + x0, base + 1, @max(x1 - x0, 1), @max(1, 1 / p.xf.s), color, col.fill_mask);
                 }
@@ -2895,11 +3183,11 @@ const Painter = struct {
             try p.b.text(&app.atlas, run, bx, by, color);
             if (col.fill_mask) |m| try p.stippleGlyphs(glyphs_at, p.deviceMask(m));
             p.b.popClip();
-            if (it.attr.underline >= 0) {
-                const ub = byteOf(it.attr.text, @intCast(it.attr.underline));
+            if (items.underlineChar(&it.attr)) |uc| {
+                const ub = byteOf(it.attr.text, uc);
                 if (ub >= start and ub < start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start))) / scale;
-                    const nb = byteOf(it.attr.text, @as(usize, @intCast(it.attr.underline)) + 1);
+                    const nb = byteOf(it.attr.text, uc + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len)))) / scale;
                     const ur: [4]f32 = .{ p.xf.x(lx + x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) };
                     if (col.fill_mask != null) {
@@ -2970,8 +3258,13 @@ fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     const app = w.app;
     const name = try it.str(args[0]);
     const photo = app.images.find(name) orelse return it.fail("image \"{s}\" doesn't exist", .{name});
-    const sub: u32 = if (args.len >= 2) try factor(it, args[1]) else 1;
-    const zoom: u32 = if (args.len >= 3) try factor(it, args[2]) else 1;
+    const sub_n: i64 = if (args.len >= 2) try factor(it, args[1], false) else 1;
+    const zoom_n: i64 = if (args.len >= 3) try factor(it, args[2], true) else 1;
+    if (sub_n == 0) return it.fail("subsample cannot be zero", .{});
+    // As in Tk, a negative subsample and a zoom below 1 give an empty photo.
+    const sub: u32 = @intCast(@max(sub_n, 1));
+    const zoom: u32 = @intCast(@max(zoom_n, 1));
+    const empty = sub_n < 0 or zoom_n < 1;
     const d = dataOf(w);
     var x0: f64 = 0;
     var y0: f64 = 0;
@@ -3008,9 +3301,10 @@ fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     var full: @import("../render/renderer.zig").Image = .{ .width = wd, .height = ht, .pixels = try gpa.alloc(u8, @as(usize, wd) * ht * 4) };
     defer gpa.free(full.pixels);
     @import("../render/cpu.zig").render(&sc, &app.atlas, &full);
-    // The subsample and the zoom.
-    const ow = (wd + sub - 1) / sub * zoom;
-    const oh = (ht + sub - 1) / sub * zoom;
+    // The subsample and the zoom: each Nth pixel, so a part of N
+    // pixels at the end drops, as in Tk.
+    const ow = if (empty) 0 else wd / sub * zoom;
+    const oh = if (empty) 0 else ht / sub * zoom;
     const out = try gpa.alloc(u8, @as(usize, ow) * oh * 4);
     defer gpa.free(out);
     for (0..oh) |oy| {
@@ -3022,16 +3316,18 @@ fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     }
     const image = @import("../image.zig");
     try image.setSize(app, photo, ow, oh);
+    if (ow == 0 or oh == 0) return Value.empty;
     try image.putBlock(app, photo, .{ .pixels = out.ptr, .width = @intCast(ow), .height = @intCast(oh), .pitch = @intCast(ow * 4), .pixel_size = 4, .offset = .{ 0, 1, 2, 3 } }, 0, 0, @intCast(ow), @intCast(oh), false);
     return Value.empty;
 }
 
-/// A subsample or a zoom: a whole number of 1 or more.
-fn factor(it: *ztcl.Interp, v: Value) ztcl.Error!u32 {
+/// A subsample or a zoom: an integer. A zoom above 64 is an error, so
+/// that a script cannot ask for a photo of gigabytes; Tk has no limit.
+fn factor(it: *ztcl.Interp, v: Value, zoom: bool) ztcl.Error!i64 {
     const text = try it.str(v);
-    const n = std.fmt.parseInt(i64, std.mem.trim(u8, text, " \t"), 10) catch return it.fail("expected integer but got \"{s}\"", .{text});
-    if (n < 1 or n > 64) return it.fail("bad factor \"{s}\": must be 1 to 64", .{text});
-    return @intCast(n);
+    const n = std.fmt.parseInt(i32, std.mem.trim(u8, text, " \t"), 10) catch return it.fail("expected integer but got \"{s}\"", .{text});
+    if (zoom and n > 64) return it.fail("bad zoom \"{s}\": must be at most 64", .{text});
+    return n;
 }
 
 // ---- For postscript.zig ----
@@ -3380,7 +3676,7 @@ pub fn animateItems(w: *Widget, it: *ztcl.Interp, target: Value, args: []const V
             if (is_color) {
                 const to = geom.Color.parseTkAlpha(text) orelse return it.fail("can't animate {s} to \"{s}\"", .{ opts[i].name, text });
                 var cur = geom.Color.parseTkAlpha(try itemOptText(item, it, i)) orelse to;
-                if (item.vals[i] == null and std.mem.eql(u8, opts[i].default, item_color)) {
+                if (item.vals[i] == null and isItemColor(items.defaultOf(item.type, opts[i], tk9(it)))) {
                     app.ensureStyle(w);
                     cur = w.style.color;
                 }

@@ -1,0 +1,67 @@
+rotate-args: error: wrong # args: should be ".c rotate tagOrId x y angle"
+rotate-few: error: wrong # args: should be ".c rotate tagOrId x y angle"
+rotate-bad-x: error: expected screen distance but got "x"
+rotate-bad-y: error: expected screen distance but got "y"
+rotate-bad-angle: error: expected floating-point number but got "z"
+rotate-none: 
+rotate-units: 30.00 20.00 30.00 10.00
+rotate-arc-90: 10.00 10.00 50.00 30.00
+rotate-arc-30: 15.98 -7.68 55.98 12.32
+rotate-arc-neg: 8.80 15.01 48.80 35.01
+rotate-bitmap-90: 30.00 20.00
+rotate-bitmap-30: 35.98 2.32
+rotate-bitmap-neg: 28.80 25.01
+rotate-line-90: 20.00 40.00 40.00 0.00 70.00 10.00
+rotate-line-30: 37.32 24.64 34.64 -20.00 65.62 -26.34
+rotate-line-neg: 13.97 41.74 43.64 8.28 70.03 25.71
+rotate-oval-90: 10.00 10.00 50.00 30.00
+rotate-oval-30: 15.98 -7.68 55.98 12.32
+rotate-oval-neg: 8.80 15.01 48.80 35.01
+rotate-polygon-90: 20.00 40.00 40.00 0.00 70.00 10.00
+rotate-polygon-30: 37.32 24.64 34.64 -20.00 65.62 -26.34
+rotate-polygon-neg: 13.97 41.74 43.64 8.28 70.03 25.71
+rotate-rectangle-90: 10.00 10.00 50.00 30.00
+rotate-rectangle-30: 15.98 -7.68 55.98 12.32
+rotate-rectangle-neg: 8.80 15.01 48.80 35.01
+rotate-text-90: 30.00 20.00
+rotate-text-30: 35.98 2.32
+rotate-text-neg: 28.80 25.01
+rotate-image-90: 30.00 20.00
+rotate-image-30: 35.98 2.32
+rotate-image-neg: 28.80 25.01
+rotate-many: {-10.00 -10.00 0.00 0.00} {-30.00 -10.00 -20.00 0.00}
+image-args: error: wrong # args: should be ".c image imagename ?subsample? ?zoom?"
+image-bad-photo: 1
+image-size: 200 100
+image-pixel: {255 0 0} {255 255 255} {255 255 255}
+image-sub: 100 50
+image-sub-zoom: 300 150
+image-sub-bad: error: expected integer but got "x"
+image-factor 3: 66 33
+image-factor -1: 0 0
+image-factor 1 -2: 0 0
+image-factor 1 0: 0 0
+image-factor 300: 0 0
+image-factor 2 3: 300 150
+image-zoom-bad: 
+image-sub-zero: error: subsample cannot be zero
+image-extra: error: wrong # args: should be ".c image imagename ?subsample? ?zoom?"
+image-scrollregion: 301 301
+arc-height-get: 0.0
+arc-height-coords: 0.00 -10.00 100.00 90.00
+arc-height-start: 143.13 -106.26
+arc-height-neg: {0.00 -70.00 100.00 30.00} 216.87 106.26
+arc-height-zero: {10.00 10.00 90.00 90.00} 10.0 30.0
+arc-height-bad: error: expected floating-point number but got "x"
+arc-height-units: error: expected floating-point number but got "5m"
+arc-height-config: {-224.60 -5.40 105.40 324.60} 65.05 -40.10
+poly-defaults: {} #000000
+text-underline: 
+text-underline-end: end
+text-underline-endm: end-1
+text-underline-bad: error: bad index "foo": must be integer?[+-]integer?, end?[+-]integer?, or ""
+text-underline-none: 
+text-angle-get: 10.0
+text-angle-neg: 330.0
+text-width-neg: error: expected screen distance but got "-5"
+line-width-bad: error: expected screen distance but got "x"

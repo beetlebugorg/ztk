@@ -1,11 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs each probe of the canvas, tests/canvas/NAME.tcl, in ztk --headless
-# and compares its output with NAME.out, the output of Tk 8.6.18 for the
-# same script (docs/dev/canvas-audit.md).
+# and compares its output with NAME.out, the output of wish 9.1.0 on X11
+# for the same script (docs/dev/canvas-audit.md).
 # Use: tests/canvas-diff.sh                  (after: zig build)
-#      tests/canvas-diff.sh --oracle TCLSH   writes each NAME.out again
-#                                            from a tclsh with Tk
+#      tests/canvas-diff.sh --oracle WISH    writes each NAME.out again
+#                                            from a wish 9.1, or a tclsh
+#                                            with Tk 9.1
 # Exit status: 0 pass, 1 fail, 77 when the build is missing.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"

@@ -102,4 +102,57 @@ t delete {.c delete $p nothere; .c find all}
 t delete-tag {.c delete b; .c find all}
 t cget {.c cget -scrollregion}
 t configure-one {.c configure -confine}
+# ztk#853: the checks of coordinates and of the factors.
+.c delete all
+t corners-rect {.c coords [.c create rectangle 10 10 5 5]}
+t corners-oval {.c coords [.c create oval 10 5 5 10]}
+t corners-arc {.c coords [.c create arc 10 10 5 5]}
+t corners-set {set q [.c create rectangle 1 1 2 2]; .c coords $q 9 9 3 3; .c coords $q}
+t poly-one {.c coords [.c create polygon 5 5]}
+t poly-two {.c coords [.c create polygon 0 0 40 0]}
+t poly-none {.c create polygon}
+t poly-odd {.c create polygon 0}
+t scale-zero-x {.c scale all 0 0 0 1}
+t scale-zero-y {.c scale all 0 0 1 0}
+t raise-nothing {.c raise all nothing}
+t lower-nothing {.c lower all nothing}
+t coords-bad {.c coords $q x 1 2 3}
+t move-bad {.c move all x 1}
+t arrowshape-two {.c create line 0 0 1 1 -arrowshape {1 2}}
+t arrowshape-bad {.c create line 0 0 1 1 -arrowshape {1 2 x}}
+foreach wd {0 1 2 3 4 5 7.5} {
+    t "bbox-poly-width $wd" {.c bbox [.c create polygon 10 10 50 10 30 40 -outline black -width $wd]}
+    t "bbox-line-width $wd" {.c bbox [.c create line 10 10 50 10 30 40 -width $wd]}
+}
+t bbox-poly-nooutline {.c bbox [.c create polygon 10 10 50 10 30 40 -outline {} -fill red -width 5]}
+foreach {st ex style wd} {30 120 pieslice 3 30 120 chord 1 30 120 arc 1 0 90 pieslice 1 45 270 arc 2 300 -100 chord 4 200 -330 pieslice 1 10 0 arc 1} {
+    t "bbox-arc $st $ex $style $wd" {.c bbox [.c create arc 10 10 90 70 -start $st -extent $ex -style $style -width $wd]}
+}
+t bbox-arc-nooutline {.c bbox [.c create arc 10 10 90 90 -start 30 -extent 120 -outline {} -fill red]}
+frame .c.f -width 30 -height 20
+t bbox-window-unmapped {.c bbox [.c create window 100 100 -window .c.f -anchor center -width 50]}
+frame .c.g -width 30 -height 20
+t bbox-window-height {.c bbox [.c create window 100 100 -window .c.g -anchor nw -height 40]}
+canvas .v -width 300 -height 200
+pack .v
+update
+t view-region {.v configure -scrollregion {0 0 1000 800}; .v xview}
+t view-increment {.v configure -xscrollincrement 10 -yscrollincrement 7; list [.v xview] [.v yview] [.v canvasx 0] [.v canvasy 0]}
+t view-all {.v configure -scrollregion {0 0 900 700} -xscrollincrement 20 -confine 1; list [.v xview] [.v canvasx 0]}
+destroy .v
+.c delete all
+.c create line 1 2 3 4 -tags e1
+.c create line 10 10 100 10 -arrow both -arrowshape {12 15 5} -width 4 -tags e2
+.c create polygon 5 5 -tags e3
+.c create polygon 0 0 40 0 -tags e4
+.c create rectangle 10 10 50 50 -tags e5
+.c create oval 60 60 90 90 -fill red -tags e6
+t find-enclosed {.c find enclosed 0 0 100 100}
+t find-enclosed-tight {.c find enclosed 9.5 9.5 50.5 50.5}
+t find-overlapping {.c find overlapping 0 0 20 20}
+t find-overlapping-hole {.c find overlapping 20 20 30 30}
+t find-overlapping-fill {.c find overlapping 70 70 72 72}
+t find-overlapping-near {.c find overlapping 88 60 89 61}
+t find-overlapping-all {.c find overlapping -1000 -1000 1000 1000}
+t arrowshape-four {.c create line 0 0 1 1 -arrowshape {1 2 3 4}}
 exit

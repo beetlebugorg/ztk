@@ -1,0 +1,41 @@
+rect-w1 10 40 90 40: 0-9:white 10-10:black 11-69:white 70-70:black 71-80:white
+rect-w1 50 10 50 70: 0-9:white 10-10:black 11-49:white 50-50:black 51-60:white
+rect-w1-fill 10 40 90 40: 0-9:white 10-10:black 11-69:red 70-70:black 71-80:white
+rect-w1-fill 50 10 50 70: 0-9:white 10-10:black 11-49:red 50-50:black 51-60:white
+rect-w2 10 40 90 40: 0-8:white 9-10:black 11-68:white 69-70:black 71-80:white
+rect-w3-fill 10 40 90 40: 0-8:white 9-11:black 12-68:red 69-71:black 72-80:white
+rect-nooutline 10 40 90 40: 0-9:white 10-69:red 70-80:white
+rect-frac 10 40 90 40: 0-9:white 10-10:black 11-70:red 71-71:black 72-80:white
+rect-frac 50 10 50 70: 0-10:white 11-11:black 12-50:red 51-51:black 52-60:white
+poly-square 10 40 90 40: 0-9:white 10-10:black 11-69:red 70-70:black 71-80:white
+poly-square 50 10 50 70: 0-9:white 10-10:black 11-49:red 50-50:black 51-60:white
+poly-square-w3 10 40 90 40: 0-8:white 9-11:black 12-68:red 69-71:black 72-80:white
+poly-default 10 40 90 40: 0-9:white 10-10:black 11-69:white 70-70:black 71-80:white
+oval-w1-fill 10 50 110 50: 0-9:white 10-10:black 11-89:blue 90-90:black 91-100:white
+oval-w1-fill 60 10 60 90: 0-9:white 10-10:black 11-69:blue 70-70:black 71-80:white
+oval-w1 10 50 110 50: 0-9:white 10-10:black 11-89:white 90-90:black 91-100:white
+oval-w1 60 10 60 90: 0-9:white 10-10:black 11-69:white 70-70:black 71-80:white
+oval-w3 10 50 110 50: 0-8:white 9-11:black 12-88:white 89-91:black 92-100:white
+circle-w1 10 50 90 50: 0-9:white 10-10:black 11-69:red 70-70:black 71-80:white
+arc-pieslice 55 10 55 60: 0-50:white
+arc-pieslice 60 50 95 50: 0-35:black
+arc-chord 10 50 70 50: 0-9:white 10-10:black 11-49:red 50-50:black 51-60:white
+arc-arc 60 40 60 90: 0-39:white 40-40:black 41-50:white
+line-h1 60 20 60 40: 0-9:white 10-10:black 11-20:white
+line-h1 10 30 110 30: 0-9:white 10-89:black 90-100:white
+line-h2 60 20 60 40: 0-8:white 9-10:black 11-20:white
+line-h3 60 20 60 40: 0-8:white 9-11:black 12-20:white
+line-h3 10 30 110 30: 0-9:white 10-89:black 90-100:white
+line-v1 20 50 40 50: 0-9:white 10-10:black 11-20:white
+line-v1 30 10 30 95: 0-9:white 10-79:black 80-85:white
+line-cap 10 30 110 30: 0-5:white 6-94:black 95-100:white
+line-round 10 30 110 30: 0-5:white 6-94:black 95-100:white
+line-dash 5 30 115 30: 0-4:white 5-10:black 11-14:white 15-20:black 21-24:white 25-30:black 31-34:white 35-40:black 41-44:white 45-50:black 51-54:white 55-60:black 61-64:white 65-70:black 71-74:white 75-80:black 81-84:white 85-90:black 91-94:white 95-100:black 101-110:white
+line-arrow 30 50 90 50: 0-60:black
+line-arrow 24 40 24 60: 0-8:white 9-11:black 12-20:white
+bitmap 50 50 70 50: 0-1:white 2-2:blue 3-3:yellow 4-4:blue 5-5:yellow 6-6:blue 7-7:yellow 8-8:blue 9-9:yellow 10-10:blue 11-11:yellow 12-12:blue 13-13:yellow 14-14:blue 15-15:yellow 16-16:blue 17-17:yellow 18-20:white
+bitmap 60 40 60 60: 0-1:white 2-2:blue 3-3:yellow 4-4:blue 5-5:yellow 6-6:blue 7-7:yellow 8-8:blue 9-9:yellow 10-10:blue 11-11:yellow 12-12:blue 13-13:yellow 14-14:blue 15-15:yellow 16-16:blue 17-17:yellow 18-20:white
+image 55 49 65 49: 0-2:white 3-4:red 5-6:blue 7-10:white
+image 55 51 65 51: 0-2:white 3-4:green 5-6:yellow 7-10:white
+stipple 15 40 35 40: 0-4:white 5-5:black 6-6:white 7-7:black 8-8:white 9-9:black 10-10:white 11-11:black 12-12:white 13-13:black 14-14:white 15-15:black 16-16:white 17-17:black 18-18:white 19-19:black 20-20:white
+rotate 10 40 90 40: 0-9:white 10-10:black 11-69:red 70-70:black 71-80:white

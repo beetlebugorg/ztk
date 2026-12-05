@@ -313,6 +313,8 @@ pub fn scrollUnit(it: *ztcl.Interp, what: []const u8, steps: Steps) ztcl.Error!f
     if (what.len > 0 and std.mem.startsWith(u8, "units", what)) return steps.unit;
     if (what.len > 0 and std.mem.startsWith(u8, "pages", what)) return steps.page;
     if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) return 1;
+    // Tk 9 lists the words in the order of the alphabet.
+    if (it.tcl == .v9_1) return it.fail("bad argument \"{s}\": must be pages or units", .{what});
     return it.fail("bad argument \"{s}\": must be units or pages", .{what});
 }
 

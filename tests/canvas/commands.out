@@ -1,4 +1,4 @@
-sub-bad: error: bad option "frob": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview
+sub-bad: error: bad option "frob": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, image, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, rotate, scale, scan, select, type, xview, or yview
 create-bad: error: unknown or ambiguous item type "blob"
 create-few: error: wrong # coordinates: expected at least 4, got 2
 create-odd: error: wrong # coordinates: expected an even number, got 5
@@ -77,7 +77,7 @@ xview-moveto: 0.25 0.75
 yview-scroll: 0.03333333333333333 0.36666666666666664
 xview-scroll-pages: 0.5 1.0
 canvasx-scrolled: 200.0
-xview-bad: error: bad argument "lines": must be units or pages
+xview-bad: error: bad argument "lines": must be pages or units
 bind-list: <Button-1>
 bind-get: puts hi
 bind-tag: 
@@ -86,3 +86,56 @@ delete: 4 3 7 5
 delete-tag: 4 3 7
 cget: 0 0 400 300
 configure-one: -confine confine Confine 1 1
+corners-rect: 5.0 5.0 10.0 10.0
+corners-oval: 5.0 5.0 10.0 10.0
+corners-arc: 5.0 5.0 10.0 10.0
+corners-set: 3.0 3.0 9.0 9.0
+poly-one: 5.0 5.0
+poly-two: 0.0 0.0 40.0 0.0
+poly-none: error: wrong # args: should be ".c create polygon coords ?arg ...?"
+poly-odd: error: wrong # coordinates: expected an even number, got 1
+scale-zero-x: error: scale factor cannot be zero
+scale-zero-y: error: scale factor cannot be zero
+raise-nothing: 
+lower-nothing: 
+coords-bad: error: expected screen distance but got "x"
+move-bad: error: expected screen distance but got "x"
+arrowshape-two: error: bad arrow shape "1 2": must be list with three numbers
+arrowshape-bad: error: bad arrow shape "1 2 x": must be list with three numbers
+bbox-poly-width 0: 9 9 51 41
+bbox-line-width 0: 8 8 52 42
+bbox-poly-width 1: 8 8 52 42
+bbox-line-width 1: 8 8 52 42
+bbox-poly-width 2: 8 8 52 42
+bbox-line-width 2: 7 7 53 43
+bbox-poly-width 3: 7 7 53 43
+bbox-line-width 3: 6 6 54 44
+bbox-poly-width 4: 7 7 53 43
+bbox-line-width 4: 5 5 55 45
+bbox-poly-width 5: 6 6 54 44
+bbox-line-width 5: 4 4 56 46
+bbox-poly-width 7.5: 5 5 55 45
+bbox-line-width 7.5: 1 1 59 49
+bbox-poly-nooutline: 9 9 51 41
+bbox-arc 30 120 pieslice 3: 12 7 87 43
+bbox-arc 30 120 chord 1: 13 8 86 27
+bbox-arc 30 120 arc 1: 13 8 86 27
+bbox-arc 0 90 pieslice 1: 48 8 92 42
+bbox-arc 45 270 arc 2: 8 8 80 72
+bbox-arc 300 -100 chord 4: 9 47 73 73
+bbox-arc 200 -330 pieslice 1: 8 8 92 72
+bbox-arc 10 0 arc 1: 87 32 91 37
+bbox-arc-nooutline: 14 9 85 51
+bbox-window-unmapped: 75 90 125 110
+bbox-window-height: 100 100 130 140
+view-region: 0.001 0.301
+view-increment: {0.0 0.3} {0.0 0.25} -1.0 -1.0
+view-all: {0.0 0.3333333333333333} -1.0
+find-enclosed: 43 44 47 48
+find-enclosed-tight: 47
+find-overlapping: 43 44 46 47
+find-overlapping-hole: 
+find-overlapping-fill: 48
+find-overlapping-near: 
+find-overlapping-all: 43 44 46 47 48
+arrowshape-four: error: bad arrow shape "1 2 3 4": must be list with three numbers

@@ -111,7 +111,7 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
             if (std.mem.eql(u8, name, "-pagex")) o.pagex = p else if (std.mem.eql(u8, name, "-pagey")) o.pagey = p else if (std.mem.eql(u8, name, "-pagewidth")) o.pagewidth = p else o.pageheight = p;
         } else {
             // -x, -y, -width, -height: screen distances, in whole pixels.
-            const d = @round(items.parseDist(v, w.app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{v}));
+            const d = @round(items.parseDist(v, w.app.scaling) orelse return canvas.distFail(it, v));
             switch (name[1]) {
                 'x' => o.x = d,
                 'y' => o.y = d,
