@@ -94,6 +94,8 @@ After ticket A4 (the slots, the pool of coordinates, and the text cache of text 
 
 After ticket A5 (the shared styles), the same run gives 259, 232, and 209 bytes for each item, and 13, 129, and 1,260 ms for the create. An item keeps a pointer to its style. The 128 bytes of the target then need a smaller record of the item (168 bytes) and a smaller draw (147 bytes for each rectangle in Debug).
 
+After ztk#1351, the record of an item is 72 bytes: the fields of a text, an image, a bitmap, or a window are in a record of their own, the tags are a pointer to a list that the items with the same tags share, the coordinates and the cached paint have 32-bit counts, and the store finds the slot of an item from its address. The same run gives 170, 145, and 121 bytes for each item, with the same times.
+
 Each function grows with N, also the ones that touch one item or a small part of the view: the paint tests the box of each item, and the searches test each item. A frame at 1,000,000 items takes about 130 ms, so 60 frames a second stops near 100,000 items. The tickets A4 to A8 lower these numbers, and A10 puts limits on them.
 
 ### The tools of an editor

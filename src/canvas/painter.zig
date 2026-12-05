@@ -148,7 +148,7 @@ fn stippleMask(w: *Widget, item: *const ItemT, name: []const u8, off: items.Offs
     var ox: f32 = @floatFromInt(off.x);
     var oy: f32 = @floatFromInt(off.y);
     if (off.side.len > 0 and !std.mem.eql(u8, off.side, "end")) {
-        const b = item.extent;
+        const b = item.ex().extent;
         const s = off.side;
         ox = @floatCast(if (std.mem.indexOfScalar(u8, s, 'w') != null) b[0] else if (std.mem.indexOfScalar(u8, s, 'e') != null) b[2] else (b[0] + b[2]) / 2);
         oy = @floatCast(if (s[0] == 'n') b[1] else if (s[0] == 's') b[3] else (b[1] + b[3]) / 2);
@@ -362,17 +362,14 @@ pub const Painter = struct {
         }
         const quads = &p.b.scene.quads;
         const key = shapeKey(p, it);
-        const c = &it.shape_cache;
-        if (key == c.key and c.key != 0) {
-            try quads.appendSlice(p.gpa, c.quads);
+        if (key == it.shapeKey() and key != 0) {
+            try quads.appendSlice(p.gpa, it.shapeQuads());
             return;
         }
         const at = quads.items.len;
         try p.itemPaint(it);
         const gpa = p.w.app.gpa;
-        c.free(gpa);
-        c.quads = try gpa.dupe(scene.Quad, quads.items[at..]);
-        c.key = key;
+        it.setShape(gpa, key, quads.items[at..]);
     }
 
     /// The key of the paint of a shape: each input of `itemPaint` for the
@@ -380,7 +377,7 @@ pub const Painter = struct {
     fn shapeKey(p: *Painter, it: *const ItemT) u64 {
         var h = std.hash.Wyhash.init(0x689);
         h.update(std.mem.asBytes(&it.type));
-        h.update(std.mem.sliceAsBytes(it.coords.items));
+        h.update(std.mem.sliceAsBytes(it.coords()));
         for (it.style.vals) |v| {
             if (v) |s| h.update(s);
             h.update(&.{0xff});
@@ -409,7 +406,7 @@ pub const Painter = struct {
 
     fn itemPaint(p: *Painter, it: *ItemT) !void {
         const w = p.w;
-        const c = it.coords.items;
+        const c = it.coords();
         const col = colorsOf(w, it, p.fg);
         const s = p.xf.s;
         const odd = @mod(@round(@max(col.width, 1)), 2) == 1;
@@ -669,7 +666,7 @@ pub const Painter = struct {
         const scale: f32 = @floatCast(p.xf.s);
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
-        const e = it.extent;
+        const e = it.ex().extent;
         const color = col.fill orelse return;
         const d = dataOf(w);
         const t = Turn.of(p, it);
@@ -720,7 +717,7 @@ pub const Painter = struct {
                 }
             }
             if (d.focus_item == it and w.state.focus) {
-                const ib = byteOf(it.style.attr.text, it.insert);
+                const ib = byteOf(it.style.attr.text, it.ex().insert);
                 if (ib >= start and ib <= start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start))) / scale;
                     const iw: f64 = @floatFromInt(@max(optInt(w, "-insertwidth"), 1));
@@ -801,13 +798,13 @@ pub const Painter = struct {
     fn text(p: *Painter, it: *ItemT, col: Colors) !void {
         const w = p.w;
         const app = w.app;
-        const c = it.coords.items;
+        const c = it.coords();
         if (c.len < 2) return;
         if (it.style.attr.angle != 0) return p.turnedText(it, col);
         const scale: f32 = @floatCast(p.xf.s);
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
-        const e = it.extent;
+        const e = it.ex().extent;
         const color = col.fill orelse return;
         const d = dataOf(w);
         const lh: f64 = @floatFromInt(tc.line_h);
@@ -858,7 +855,7 @@ pub const Painter = struct {
             }
             // The insert cursor of the focus item, while the canvas has the focus.
             if (d.focus_item == it and w.state.focus) {
-                const ib = byteOf(it.style.attr.text, it.insert);
+                const ib = byteOf(it.style.attr.text, it.ex().insert);
                 if (ib >= start and ib <= start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start))) / scale;
                     const iw: f64 = @floatFromInt(@max(optInt(w, "-insertwidth"), 1));
@@ -882,7 +879,7 @@ const Turn = struct {
     sn: f64,
 
     fn of(p: *const Painter, it: *const ItemT) Turn {
-        const c = it.coords.items;
+        const c = it.coords();
         const r = std.math.degreesToRadians(it.style.attr.angle);
         return .{ .px = p.xf.x(c[0]), .py = p.xf.y(c[1]), .cs = @cos(r), .sn = @sin(r) };
     }

@@ -1,0 +1,1 @@
+- **Speed:** a canvas item takes about 120 bytes at 1,000,000 rectangles, from 210: the items with the same tags share one list, and only a text, image, bitmap, or window item has the fields of its own place and size (#1351).

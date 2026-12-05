@@ -364,6 +364,7 @@ test {
     _ = @import("canvas/store.zig");
     _ = @import("canvas/coords.zig");
     _ = @import("canvas/styles.zig");
+    _ = @import("canvas/tagsets.zig");
     _ = @import("path.zig");
     _ = @import("base/easing.zig");
     _ = @import("tests/review.zig");

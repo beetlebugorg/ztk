@@ -43,20 +43,20 @@ fn hasContent(c: *const Widget) bool {
 }
 
 pub fn setWindow(w: *Widget, item: *ItemT, name: []const u8) ztcl.Error!void {
-    if (item.win) |old| unmanage(old);
-    item.win = null;
+    if (item.ex().win) |old| unmanage(old);
+    item.exm().win = null;
     if (name.len == 0) return;
     const child = w.app.find(name).?;
     try layout.claim(w, &manager);
     w.container_manager = &manager;
     if (child.manager) |m| if (m != &manager) m.forget(child);
     // A window in another item leaves it.
-    for (dataOf(w).list.items) |x| if (x.win == child) {
-        x.win = null;
+    for (dataOf(w).list.items) |x| if (x.ex().win == child) {
+        x.exm().win = null;
     };
     child.manager = &manager;
     child.manager_data = w;
-    item.win = child;
+    item.exm().win = child;
     w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
 }
 
@@ -73,10 +73,10 @@ fn arrange(container: *Widget) void {
     const o = shownOrigin(container);
     const i = inset(container);
     for (d.list.items) |item| {
-        const c = item.win orelse continue;
+        const c = item.ex().win orelse continue;
         if (!c.alive()) continue;
         const s = pixSize(container, item);
-        const p = item.coords.items;
+        const p = item.coords();
         if (p.len < 2) continue;
         const at = items.anchorPixel(item.style.attr.anchor, p[0] - o[0], p[1] - o[1], s[0], s[1]);
         var r: geom.Rect = .{ .x = num.pxRound(at[0]), .y = num.pxRound(at[1]), .w = num.pxRound(s[0]), .h = num.pxRound(s[1]) };
@@ -90,15 +90,15 @@ fn arrange(container: *Widget) void {
             r.y +|= x.geom.y;
         }
         _ = layout.setGeom(c, r, visible and container.mapped);
-        item.box_ok = false;
+        item.box_state = .stale;
     }
 }
 
 fn forget(c: *Widget) void {
     const w: *Widget = @ptrCast(@alignCast(c.manager_data orelse return));
     if (w.data == null) return;
-    for (dataOf(w).list.items) |item| if (item.win == c) {
-        item.win = null;
+    for (dataOf(w).list.items) |item| if (item.ex().win == c) {
+        item.exm().win = null;
         const k = item.optIndex(.window).?;
         // With no memory for a copy of the style, the name stays: the
         // window is gone, and the item draws nothing.
@@ -113,9 +113,9 @@ fn forget(c: *Widget) void {
 
 fn release(container: *Widget) void {
     const d = dataOf(container);
-    for (d.list.items) |item| if (item.win) |c| {
+    for (d.list.items) |item| if (item.ex().win) |c| {
         unmanage(c);
-        item.win = null;
+        item.exm().win = null;
     };
     container.container_manager = null;
 }

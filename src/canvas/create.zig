@@ -93,8 +93,8 @@ const NameCheck = struct {
 /// gives it the shared style with those texts. A shared style already has
 /// the parse of its texts.
 pub fn reparse(w: *Widget, item: *ItemT) void {
-    item.box_ok = false;
-    if (item.text_cache) |c| c.free(w.app.gpa);
+    item.box_state = .stale;
+    if (item.ex().text_cache) |c| c.free(w.app.gpa);
     const s = item.style;
     // A style that items share has no change of its texts.
     if (s.interned or s.refs > 1) return;
@@ -157,12 +157,13 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
         const i = try findOpt(it, opts, try it.str(pairs[k]));
         const text = try it.str(pairs[k + 1]);
         if (opts[i].field == .tags) {
-            for (item.tags.items) |t| gpa.free(t);
-            item.tags.clearRetainingCapacity();
-            for (try it.list(pairs[k + 1])) |tv| {
+            var list: std.ArrayListUnmanaged([]const u8) = .empty;
+            outer: for (try it.list(pairs[k + 1])) |tv| {
                 const t = try it.str(tv);
-                if (!item.hasTag(t)) try item.tags.append(gpa, try gpa.dupe(u8, t));
+                for (list.items) |x| if (std.mem.eql(u8, x, t)) continue :outer;
+                try list.append(it.alloc(), t);
             }
+            try setTags(w, item, list.items);
             continue;
         }
         if (opts[i].field == .window) try setWindow(w, item, text);
@@ -174,7 +175,16 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
         vals[i] = @constCast(keep);
     }
     reparse(w, item);
-    if (item.type == .text) item.insert = @min(item.insert, charLen(item.style.attr.text));
+    if (item.type == .text) item.exm().insert = @min(item.ex().insert, charLen(item.style.attr.text));
+}
+
+/// Gives `item` the tags of `names`, a list with no name twice.
+pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
+    const d = dataOf(w);
+    const gpa = w.app.gpa;
+    const new = try d.tagsets.intern(gpa, names);
+    d.tagsets.release(gpa, item.tags);
+    item.tags = new;
 }
 
 pub fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Error!usize {
@@ -210,7 +220,7 @@ pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]
 fn listText(it: *ztcl.Interp, item: *const ItemT) ztcl.Error![]const u8 {
     const a = it.alloc();
     var out: std.ArrayList(u8) = .empty;
-    for (item.tags.items, 0..) |t, k| {
+    for (item.tagNames(), 0..) |t, k| {
         if (k > 0) try out.append(a, ' ');
         try ztcl.value.appendElement(a, &out, t, k == 0);
     }
@@ -301,11 +311,17 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     errdefer {
         dropCoords(w, item);
         d.styles.release(gpa, item.style);
+        d.tagsets.release(gpa, item.tags);
         item.free(gpa);
         d.store.remove(gpa, item);
     }
-    item.coords.items = try d.coords.alloc(gpa, cs.items.len);
-    @memcpy(item.coords.items, cs.items);
+    if (@import("canvas.zig").hasExtra(t)) {
+        const e = try gpa.create(@import("canvas.zig").Extra);
+        e.* = .{};
+        item.extra = e;
+    }
+    item.setCoordSlice(try d.coords.alloc(gpa, cs.items.len));
+    @memcpy(item.coords(), cs.items);
     // The style stays private until `configureItem` sets the options, and
     // its `reparse` then shares it.
     parseStyle(w, item.style);
@@ -325,7 +341,7 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
     if (d.focus_item == item) d.focus_item = null;
     if (d.sel_item == item) d.sel_item = null;
     if (item.type == .window) {
-        if (item.win) |c| unmanage(c);
+        if (item.ex().win) |c| unmanage(c);
         d.windows -|= 1;
     }
     var buf: [16]u8 = undefined;
@@ -336,6 +352,7 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
     };
     dropCoords(w, item);
     d.styles.release(gpa, item.style);
+    d.tagsets.release(gpa, item.tags);
     item.free(gpa);
     d.store.remove(gpa, item);
     compactCoords(w);
@@ -345,21 +362,21 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
 /// else in new room of the pool. The item is in the list of the canvas.
 pub fn setCoords(w: *Widget, item: *ItemT, new: []const f64) !void {
     const d = dataOf(w);
-    if (new.len == item.coords.items.len) {
-        std.mem.copyForwards(f64, item.coords.items, new);
+    if (new.len == item.coords().len) {
+        std.mem.copyForwards(f64, item.coords(), new);
         return;
     }
     const s = try d.coords.alloc(w.app.gpa, new.len);
     @memcpy(s, new);
-    d.coords.release(item.coords.items);
-    item.coords.items = s;
+    d.coords.release(item.coords());
+    item.setCoordSlice(s);
     compactCoords(w);
 }
 
 /// Gives the coordinates of `item` back to the pool.
 fn dropCoords(w: *Widget, item: *ItemT) void {
-    dataOf(w).coords.release(item.coords.items);
-    item.coords.items = &.{};
+    dataOf(w).coords.release(item.coords());
+    item.setCoordSlice(&.{});
 }
 
 /// Copies the coordinates of each item of the list into one new page
@@ -371,9 +388,9 @@ fn compactCoords(w: *Widget) void {
     const gpa = w.app.gpa;
     var q = coords_mod.Pool.initCapacity(gpa, d.coords.live) catch return;
     for (d.list.items) |x| {
-        const s = q.take(x.coords.items.len);
-        @memcpy(s, x.coords.items);
-        x.coords.items = s;
+        const s = q.take(x.coords().len);
+        @memcpy(s, x.coords());
+        x.setCoordSlice(s);
     }
     d.coords.deinit(gpa);
     d.coords = q;

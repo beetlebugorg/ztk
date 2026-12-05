@@ -465,7 +465,7 @@ const Pen = struct {
     fn draw(p: *Pen, item_: *ItemT) !void {
         const w = p.w;
         const gpa = w.app.gpa;
-        const c = item_.coords.items;
+        const c = item_.coords();
         const col = canvas.itemColors(w, item_, p.fg);
         const a = &item_.style.attr;
         switch (item_.type) {
@@ -633,7 +633,7 @@ const Pen = struct {
     fn text(p: *Pen, item_: *ItemT, fill_color: geom.Color) !void {
         const w = p.w;
         const a = &item_.style.attr;
-        const c = item_.coords.items;
+        const c = item_.coords();
         if (c.len < 2 or a.text.len == 0) return;
         const lay = try canvas.textLines(w, item_);
         const fd = canvas.itemFontDesc(w, item_);

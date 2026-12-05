@@ -42,6 +42,7 @@ const bitmaps = @import("bitmaps.zig");
 const store_mod = @import("store.zig");
 const coords_mod = @import("coords.zig");
 const styles_mod = @import("styles.zig");
+const tagsets_mod = @import("tagsets.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -161,60 +162,131 @@ pub const TextCache = struct {
 /// same quads with no new spans of `path.fill` (issue 689): a filled
 /// shape costs in proportion to its area, and most items of a canvas
 /// rest from one frame to the next.
-const ShapeCache = struct {
-    key: u64 = 0,
-    quads: []scene.Quad = &.{},
+/// The cached paint of a shape: this head, then its quads, in one
+/// allocation, so an item has one pointer for it and a shape with no paint
+/// yet (off the view) has none.
+pub const ShapeHead = struct { key: u64, len: u32 };
+const shape_align = std.mem.Alignment.max(.of(ShapeHead), .of(scene.Quad));
+const shape_head = std.mem.alignForward(usize, @sizeOf(ShapeHead), @alignOf(scene.Quad));
 
-    pub fn free(c: *ShapeCache, gpa: std.mem.Allocator) void {
-        gpa.free(c.quads);
-        c.* = .{};
-    }
+/// The state of the box of an item: not known, known, or no area.
+pub const BoxState = enum(u8) { stale, some, none };
+
+/// The fields of the items that have a place and a size of their own: a
+/// text, an image, a bitmap, or a window.
+pub const Extra = struct {
+    /// The extent: x1, y1, x2, y2.
+    extent: [4]f64 = .{ 0, 0, 0, 0 },
+    /// The shaped lines of a text item, made at its first layout.
+    text_cache: ?*TextCache = null,
+    /// The insert cursor of a text item, as a character index.
+    insert: usize = 0,
+    /// The window of a window item.
+    win: ?*Widget = null,
 };
 
-/// The coordinates of an item: a slice of the pool of the canvas, which
-/// `create.setCoords` changes.
-pub const Coords = struct { items: []f64 = &.{} };
+const no_extra: Extra = .{};
+
+pub fn hasExtra(t: items.Type) bool {
+    return switch (t) {
+        .text, .image, .bitmap, .window => true,
+        else => false,
+    };
+}
 
 pub const ItemT = struct {
     id: u32,
-    /// The slot of the item in `Data.store`.
-    slot: u32 = 0,
     type: items.Type,
-    /// The coordinates, a slice of the pool `Data.coords`.
-    coords: Coords = .{},
-    tags: std.ArrayListUnmanaged([]u8) = .empty,
+    /// The coordinates, a slice of the pool `Data.coords`: `coords()`.
+    coord_ptr: [*]f64 = undefined,
+    coord_len: u32 = 0,
+    /// The tags, shared by the items with the same list (`tagsets.zig`).
+    tags: ?*tagsets_mod.TagSet = null,
     /// The option texts and their parse, shared by the items with equal
     /// options (`styles.zig`).
     style: *styles_mod.Style,
     /// True only while `raise` or `lower` moves the item.
     moving: bool = false,
-    /// The bounding box of `bbox`, or null for no area. Valid when `box_ok`.
-    box: ?items.Box = null,
-    box_ok: bool = false,
-    /// The extent of a text, image, bitmap, or window item: x1, y1, x2, y2.
-    extent: [4]f64 = .{ 0, 0, 0, 0 },
-    /// The shaped lines of a text item, made at its first layout. Other
-    /// items have none, so they do not carry its bytes.
-    text_cache: ?*TextCache = null,
-    shape_cache: ShapeCache = .{},
-    /// The insert cursor of a text item, as a character index.
-    insert: usize = 0,
-    /// The window of a window item.
-    win: ?*Widget = null,
+    /// The bounding box of `bbox` when `box_state` is `some`.
+    box: items.Box = .{ 0, 0, 0, 0 },
+    box_state: BoxState = .stale,
+    /// The fields of a text, image, bitmap, or window item (`Extra`).
+    /// The shapes have none, so they do not carry its bytes.
+    extra: ?*Extra = null,
+    /// The quads of the last paint of a shape, and the key of that
+    /// paint (`painter.zig`).
+    shape: ?*ShapeHead = null,
     deleted: bool = false,
 
+    /// The fields of `Extra` to read. A shape gives the defaults.
+    pub fn ex(it: *const ItemT) *const Extra {
+        return it.extra orelse &no_extra;
+    }
+
+    /// The fields of `Extra` to change. Only an item of `hasExtra` has them.
+    pub fn exm(it: *ItemT) *Extra {
+        return it.extra.?;
+    }
+
     pub fn free(it: *ItemT, gpa: std.mem.Allocator) void {
-        for (it.tags.items) |t| gpa.free(t);
-        it.tags.deinit(gpa);
-        if (it.text_cache) |c| {
-            c.free(gpa);
-            gpa.destroy(c);
+        if (it.extra) |e| {
+            if (e.text_cache) |c| {
+                c.free(gpa);
+                gpa.destroy(c);
+            }
+            gpa.destroy(e);
         }
-        it.shape_cache.free(gpa);
+        it.freeShape(gpa);
+    }
+
+    pub fn coords(it: *const ItemT) []f64 {
+        return it.coord_ptr[0..it.coord_len];
+    }
+
+    /// The count fits: the pool of coordinates gives no slice of more
+    /// than 4 G numbers.
+    pub fn setCoordSlice(it: *ItemT, s: []f64) void {
+        it.coord_ptr = s.ptr;
+        it.coord_len = @intCast(s.len);
+    }
+
+    /// The key of the cached paint, or 0 for none.
+    pub fn shapeKey(it: *const ItemT) u64 {
+        return if (it.shape) |h| h.key else 0;
+    }
+
+    pub fn shapeQuads(it: *const ItemT) []scene.Quad {
+        const h = it.shape orelse return &.{};
+        const base: [*]u8 = @ptrCast(h);
+        const q: [*]scene.Quad = @ptrCast(@alignCast(base + shape_head));
+        return q[0..h.len];
+    }
+
+    pub fn freeShape(it: *ItemT, gpa: std.mem.Allocator) void {
+        const h = it.shape orelse return;
+        const base: [*]u8 = @ptrCast(h);
+        gpa.rawFree(base[0 .. shape_head + h.len * @sizeOf(scene.Quad)], shape_align, @returnAddress());
+        it.shape = null;
+    }
+
+    /// Keeps a copy of `quads`, the paint of the key `key`. With no
+    /// memory, the item has no cache and paints again the next time.
+    pub fn setShape(it: *ItemT, gpa: std.mem.Allocator, key: u64, quads: []const scene.Quad) void {
+        it.freeShape(gpa);
+        if (quads.len == 0 or quads.len > std.math.maxInt(u32)) return;
+        const base = gpa.rawAlloc(shape_head + quads.len * @sizeOf(scene.Quad), shape_align, @returnAddress()) orelse return;
+        const h: *ShapeHead = @ptrCast(@alignCast(base));
+        h.* = .{ .key = key, .len = @intCast(quads.len) };
+        it.shape = h;
+        @memcpy(it.shapeQuads(), quads);
+    }
+
+    pub fn tagNames(it: *const ItemT) []const []const u8 {
+        return tagsets_mod.namesOf(it.tags);
     }
 
     pub fn hasTag(it: *const ItemT, t: []const u8) bool {
-        for (it.tags.items) |x| if (std.mem.eql(u8, x, t)) return true;
+        for (it.tagNames()) |x| if (std.mem.eql(u8, x, t)) return true;
         return false;
     }
 
@@ -233,6 +305,8 @@ pub const Data = struct {
     coords: coords_mod.Pool = .{},
     /// The shared styles of the items (`styles.zig`).
     styles: styles_mod.Table = .{},
+    /// The shared tag lists of the items (`tagsets.zig`).
+    tagsets: tagsets_mod.Table = .{},
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The current item (`current`), and whether a button holds it.
@@ -301,12 +375,14 @@ pub fn deinit(w: *Widget) void {
     const d = dataOf(w);
     for (d.list.items) |it| {
         d.styles.release(gpa, it.style);
+        d.tagsets.release(gpa, it.tags);
         it.free(gpa);
     }
     d.list.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
     d.styles.deinit(gpa);
+    d.tagsets.deinit(gpa);
     d.bindings.deinit();
     gpa.free(d.region_text);
     freePix(gpa, d);
@@ -448,7 +524,7 @@ pub const TextLine = struct { text: []const u8, x: f64, width: f64, baseline: f6
 pub fn textLines(w: *Widget, item: *ItemT) !struct { lines: []TextLine } {
     const tc = try textLayout(w, item, 1);
     _ = itemBox(w, item);
-    const e = item.extent;
+    const e = item.ex().extent;
     const lh: f64 = @floatFromInt(tc.line_h);
     const out = try w.app.it.alloc().alloc(TextLine, tc.runs.len);
     for (tc.runs, 0..) |run, li| {
@@ -540,7 +616,7 @@ fn pan(w: *Widget, x: i32, y: i32) ?scroll.Pan {
     for (tags) |t| {
         if (d.bindings.match(t, &press) != null or gesture.bindsDrag(&d.bindings, t, w)) p.own = true;
     }
-    for (item.tags.items) |t| {
+    for (item.tagNames()) |t| {
         if (d.bindings.match(t, &press) != null or gesture.bindsDrag(&d.bindings, t, w)) p.own = true;
     }
     return p;
