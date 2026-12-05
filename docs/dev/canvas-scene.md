@@ -75,10 +75,22 @@ The facts come from ztk `origin/main` at 164c4dc5 (2026-12-05). The paths are in
 | Spatial index | Absent | `pick` (`canvas.zig:1910`), `closest` (`canvas.zig:812`), and `overlaps` (`canvas.zig:834`) test each item. |
 | Display order | An array of pointers | `raise` and `lower` rebuild the list (`restack` at `canvas.zig:1479`), or move the items between two places for one item (`restackOne` at `canvas.zig:1519`). `indexOf` is a linear search (`canvas.zig:740`). `delete` removes from the array with a linear search (`canvas.zig:669`). |
 | Tags | A list of strings in each item | `hasTag` compares each string (`canvas.zig:187`). A tag search visits each item (`matching` at `canvas.zig:713`). An id search uses the hash map. |
-| Memory of one item | Not measured | `ItemT` has `Attr` (`items.zig:240`) with 3 dash patterns of 16 floats, 15 slices, and 12 optional colors, and `vals` has one slice for each option of the type. A count of the fields gives about 1 KiB for `ItemT` and its `vals` before the coordinates. Ticket A2 measures it. |
+| Memory of one item | Not measured | `ItemT` has `Attr` (`items.zig:240`) with 3 dash patterns of 16 floats, 15 slices, and 12 optional colors, and `vals` has one slice for each option of the type. A count of the fields gives about 1 KiB for `ItemT` and its `vals` before the coordinates. Measured: about 1,530 bytes for a rectangle with a fill and no outline (`canvas-scale`, and the test "canvas: the bytes of one rectangle"). |
 | GPU drawing | One instanced draw for each frame | `vulkan.zig:1`: each quad is one instance. A quad has 160 bytes (`raster.zig:27`). The scene is built again at each frame. |
 | Bulk create | Absent | One `create` for each item. |
-| Bench | 10,000 items | `canvas-10000-scroll` and `canvas-drag` in `bench/bench.zig:472`. |
+| Bench | 10,000 to 1,000,000 items | `canvas-10000-scroll` and `canvas-drag`, and `canvas-scale` (ticket A2) in `bench/bench.zig`. The numbers are below. |
+
+#### The numbers of today
+
+`zig build bench -- canvas` (ticket A2) on an Apple M1 with 16 GB, in ReleaseFast with the headless backend and no CPU draw, on 2026-12-05. A canvas of 800 by 600 holds N rectangles of 8 by 8 on a grid of 1,000 columns, 10 points apart. Each time but the first is the median of 6 to 40 runs, in ms. A pan, a zoom, and a change include the frame after them; the two `find` searches have no frame.
+
+| N | Create and first frame | Bytes of one item | Pan | Zoom (`scale all`) | Change one item | `find closest` | `find overlapping` |
+|---|---|---|---|---|---|---|---|
+| 10,000 | 26 | 1,546 | 0.83 | 1.0 | 0.62 | 0.55 | 0.46 |
+| 100,000 | 138 | 1,533 | 13.2 | 13.8 | 12.7 | 15.1 | 12.7 |
+| 1,000,000 | 1,442 | 1,526 | 128 | 132 | 127 | 171 | 128 |
+
+Each function grows with N, also the ones that touch one item or a small part of the view: the paint tests the box of each item, and the searches test each item. A frame at 1,000,000 items takes about 130 ms, so 60 frames a second stops near 100,000 items. The tickets A4 to A8 lower these numbers, and A10 puts limits on them.
 
 ### The tools of an editor
 

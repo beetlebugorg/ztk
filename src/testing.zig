@@ -43,6 +43,9 @@ pub const Watchdog = struct {
     }
 };
 
+/// The allocator of the next `initAll`, from `initAllocator`.
+var next_gpa: ?std.mem.Allocator = null;
+
 pub const Harness = struct {
     it: ztcl.Interp,
     app: *App,
@@ -55,6 +58,9 @@ pub const Harness = struct {
     animations: bool = false,
     /// True: the dark color scheme.
     dark: bool = false,
+    /// The allocator of the interpreter, the backend, and the App: the
+    /// testing allocator, or the one of `initAllocator`.
+    gpa: std.mem.Allocator,
     /// The text that the error output got.
     err: std.ArrayListUnmanaged(u8) = .empty,
 
@@ -64,6 +70,13 @@ pub const Harness = struct {
         h.animations = false;
         h.dark = false;
         return h.initWith(null);
+    }
+
+    /// Like `init`, on `gpa`: for a test that counts the bytes in use.
+    pub fn initAllocator(h: *Harness, gpa: std.mem.Allocator) !void {
+        next_gpa = gpa;
+        defer next_gpa = null;
+        return h.init();
     }
 
     /// Like `init`, with the folder `examples/` as the root of `ztk::style load`.
@@ -146,7 +159,8 @@ pub const Harness = struct {
     }
 
     fn initAll(h: *Harness, style_root: ?[]const u8, look: ?[]const u8, text: ?@import("text/system.zig").System, fake_native: ?[]const u8) !void {
-        try h.it.init(std.testing.allocator);
+        h.gpa = next_gpa orelse std.testing.allocator;
+        try h.it.init(h.gpa);
         errdefer h.it.deinit();
         // The JIT is off in the tests. The testing allocator records a
         // stack trace for each allocation, and a stack with a frame of
@@ -156,12 +170,12 @@ pub const Harness = struct {
         // allocation under a compiled proc, and 6 GB by the 200th test.
         h.it.disableJit();
         h.err = .empty;
-        h.head = try Headless.init(std.testing.allocator);
+        h.head = try Headless.init(h.gpa);
         h.head.native_look = look;
         h.head.text_system = text;
         h.head.fake_native = fake_native;
         errdefer h.head.deinit();
-        h.app = try App.init(std.testing.allocator, &h.it, .{
+        h.app = try App.init(h.gpa, &h.it, .{
             .render_mode = h.render_mode,
             .dark = h.dark,
             .animations = h.animations,
@@ -175,11 +189,11 @@ pub const Harness = struct {
 
     fn errWrite(ctx: ?*anyopaque, bytes: []const u8) void {
         const h: *Harness = @ptrCast(@alignCast(ctx.?));
-        h.err.appendSlice(std.testing.allocator, bytes) catch {};
+        h.err.appendSlice(h.gpa, bytes) catch {};
     }
 
     pub fn deinit(h: *Harness) void {
-        h.err.deinit(std.testing.allocator);
+        h.err.deinit(h.gpa);
         h.app.deinit();
         h.head.deinit();
         h.it.deinit();

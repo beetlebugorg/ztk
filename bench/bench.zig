@@ -106,6 +106,96 @@ fn flexResize(io: std.Io, mode: []const u8, n: u32) !void {
     std.debug.print("{s}-resize-{d:<5} widgets {d:<5} layout ms p50 {d:.3} p99 {d:.3} max {d:.3}  frame ms p50 {d:.3} p99 {d:.3} max {d:.3}\n", .{ mode, n, widgets, l[0], l[1], l[2], f[0], f[1], f[2] });
 }
 
+/// An allocator that counts the bytes in use, for the bytes of an item.
+const Counting = struct {
+    child: std.mem.Allocator,
+    live: std.atomic.Value(usize) = .init(0),
+
+    fn allocator(c: *Counting) std.mem.Allocator {
+        return .{ .ptr = c, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+    fn alloc(ctx: *anyopaque, n: usize, a: std.mem.Alignment, ra: usize) ?[*]u8 {
+        const c: *Counting = @ptrCast(@alignCast(ctx));
+        const p = c.child.rawAlloc(n, a, ra) orelse return null;
+        _ = c.live.fetchAdd(n, .monotonic);
+        return p;
+    }
+    fn resize(ctx: *anyopaque, m: []u8, a: std.mem.Alignment, n: usize, ra: usize) bool {
+        const c: *Counting = @ptrCast(@alignCast(ctx));
+        if (!c.child.rawResize(m, a, n, ra)) return false;
+        _ = c.live.fetchAdd(n, .monotonic);
+        _ = c.live.fetchSub(m.len, .monotonic);
+        return true;
+    }
+    fn remap(ctx: *anyopaque, m: []u8, a: std.mem.Alignment, n: usize, ra: usize) ?[*]u8 {
+        const c: *Counting = @ptrCast(@alignCast(ctx));
+        const p = c.child.rawRemap(m, a, n, ra) orelse return null;
+        _ = c.live.fetchAdd(n, .monotonic);
+        _ = c.live.fetchSub(m.len, .monotonic);
+        return p;
+    }
+    fn free(ctx: *anyopaque, m: []u8, a: std.mem.Alignment, ra: usize) void {
+        const c: *Counting = @ptrCast(@alignCast(ctx));
+        c.child.rawFree(m, a, ra);
+        _ = c.live.fetchSub(m.len, .monotonic);
+    }
+};
+
+/// canvas-scale-N: a canvas with N rectangles on a grid of 1 000 columns,
+/// 10 points apart, over a scroll region that holds them all. It times
+/// the create of the N items and the first frame, and then a pan
+/// (`xview moveto`), a zoom by `scale all`, a change of the fill of one
+/// item, and a hit test (`find closest` and `find overlapping`), each with
+/// the frame after it. It also gives the bytes in use for each item.
+fn canvasScale(io: std.Io, n: u32) !void {
+    var counter: Counting = .{ .child = gpa };
+    const ca = counter.allocator();
+    var w: World = undefined;
+    try w.it.init(ca);
+    w.head = try ztk.headless.Headless.init(ca);
+    w.app = try ztk.App.init(ca, &w.it, .{ .platform = w.head.platform(), .io = io, .animations = false });
+    defer w.deinit();
+    w.head.skip_draw = true;
+    const side = 10 * @as(u64, @min(n, 1000));
+    const rows = (n + 999) / 1000;
+    var cmd: [256]u8 = undefined;
+    w.eval(try std.fmt.bufPrint(&cmd, "canvas .c -width 800 -height 600 -scrollregion {{0 0 {d} {d}}}; pack .c; update", .{ side, 10 * rows }));
+    w.eval("proc fill {n} { for {set i 0} {$i < $n} {incr i} { set x [expr {($i % 1000) * 10}]; set y [expr {($i / 1000) * 10}];" ++
+        " .c create rectangle $x $y [expr {$x + 8}] [expr {$y + 8}] -fill #4080c0 -outline {} } }");
+    const before = counter.live.load(.monotonic);
+    const t0 = nowNs();
+    w.eval(try std.fmt.bufPrint(&cmd, "fill {d}; update", .{n}));
+    const create_ms = @as(f64, @floatFromInt(nowNs() - t0)) / 1e6;
+    const bytes = (counter.live.load(.monotonic) -| before) / n;
+    std.debug.print("canvas-scale-{d:<8} create+frame ms {d:.1}  bytes/item {d}\n", .{ n, create_ms, bytes });
+
+    const mid = n / 2 + 1;
+    const Case = struct { name: []const u8, runs: usize };
+    const cases = [_]Case{ .{ .name = "pan", .runs = 40 }, .{ .name = "zoom", .runs = if (n >= 1_000_000) 6 else 20 }, .{ .name = "change", .runs = 40 }, .{ .name = "closest", .runs = if (n >= 1_000_000) 10 else 40 }, .{ .name = "overlapping", .runs = 40 } };
+    var s: [40]i64 = undefined;
+    for (cases) |c| {
+        for (s[0..c.runs], 0..) |*slot, i| {
+            const x = (i * 97) % @max(side, 1);
+            const y = (i * 31) % (10 * rows);
+            const text = if (std.mem.eql(u8, c.name, "pan"))
+                try std.fmt.bufPrint(&cmd, ".c xview moveto {d:.3}; .c yview moveto {d:.3}; update", .{ @as(f64, @floatFromInt(i % 20)) / 20.0, @as(f64, @floatFromInt(i % 7)) / 7.0 })
+            else if (std.mem.eql(u8, c.name, "zoom"))
+                try std.fmt.bufPrint(&cmd, ".c scale all 0 0 {s} {s}; update", .{ if (i % 2 == 0) "1.25" else "0.8", if (i % 2 == 0) "1.25" else "0.8" })
+            else if (std.mem.eql(u8, c.name, "change"))
+                try std.fmt.bufPrint(&cmd, ".c itemconfigure {d} -fill {s}; update", .{ mid, if (i % 2 == 0) "#c04040" else "#4080c0" })
+            else if (std.mem.eql(u8, c.name, "closest"))
+                try std.fmt.bufPrint(&cmd, ".c find closest {d} {d}", .{ x, y })
+            else
+                try std.fmt.bufPrint(&cmd, ".c find overlapping {d} {d} {d} {d}", .{ x, y, x + 25, y + 25 });
+            const t1 = nowNs();
+            w.eval(text);
+            slot.* = nowNs() - t1;
+        }
+        const st = stat3(s[0..c.runs]);
+        std.debug.print("canvas-scale-{d:<8} {s:<12} ms p50 {d:.3} p99 {d:.3} max {d:.3}\n", .{ n, c.name, st[0], st[1], st[2] });
+    }
+}
+
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     var buf: [400]i64 = undefined;
@@ -113,11 +203,18 @@ pub fn main(init: std.process.Init) !void {
     // `zig build bench -- flex` runs only the resize cases of flex and grid.
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     const only_flex = args.len > 1 and std.mem.eql(u8, args[1], "flex");
+    // `zig build bench -- canvas` runs only canvas-scale, with 1 000 000
+    // items too; the full run has 10 000 and 100 000.
+    if (args.len > 1 and std.mem.eql(u8, args[1], "canvas")) {
+        for ([_]u32{ 10_000, 100_000, 1_000_000 }) |n| try canvasScale(io, n);
+        return;
+    }
     for ([_]u32{ 100, 1000, 5000 }) |n| {
         try flexResize(io, "flex", n);
         try flexResize(io, "grid", n);
     }
     if (only_flex) return;
+    for ([_]u32{ 10_000, 100_000 }) |n| try canvasScale(io, n);
 
     // build-1000: the script makes 1 000 widgets and the first frame draws.
     {

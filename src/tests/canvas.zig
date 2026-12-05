@@ -1222,3 +1222,57 @@ test "canvas: the scroll command runs after a resize or a view change and skips 
     };
     try expectAll(&h, &cases);
 }
+
+/// An allocator that counts the bytes in use.
+const Counting = struct {
+    child: std.mem.Allocator,
+    live: usize = 0,
+
+    fn allocator(c: *Counting) std.mem.Allocator {
+        return .{ .ptr = c, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+    fn alloc(ctx: *anyopaque, n: usize, a: std.mem.Alignment, ra: usize) ?[*]u8 {
+        const c: *Counting = @ptrCast(@alignCast(ctx));
+        const p = c.child.rawAlloc(n, a, ra) orelse return null;
+        c.live += n;
+        return p;
+    }
+    fn resize(ctx: *anyopaque, m: []u8, a: std.mem.Alignment, n: usize, ra: usize) bool {
+        const c: *Counting = @ptrCast(@alignCast(ctx));
+        if (!c.child.rawResize(m, a, n, ra)) return false;
+        c.live = c.live + n - m.len;
+        return true;
+    }
+    fn remap(ctx: *anyopaque, m: []u8, a: std.mem.Alignment, n: usize, ra: usize) ?[*]u8 {
+        const c: *Counting = @ptrCast(@alignCast(ctx));
+        const p = c.child.rawRemap(m, a, n, ra) orelse return null;
+        c.live = c.live + n - m.len;
+        return p;
+    }
+    fn free(ctx: *anyopaque, m: []u8, a: std.mem.Alignment, ra: usize) void {
+        const c: *Counting = @ptrCast(@alignCast(ctx));
+        c.child.rawFree(m, a, ra);
+        c.live -= m.len;
+    }
+};
+
+// The bytes in use for one rectangle with a fill and no outline: the mean
+// over 1 000 of them. The item store in arrays (ticket A4 of #808,
+// docs/dev/canvas-scene.md) lowers this bound; it is today's count, about
+// 1 530 bytes in the bench, with a margin (ztk#1232).
+test "canvas: the bytes of one rectangle" {
+    var c: Counting = .{ .child = t.allocator };
+    var h: Harness = undefined;
+    try h.initAllocator(c.allocator());
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; update; .c create rectangle 0 0 8 8; .c delete all; update");
+    _ = try h.eval("proc fill {} { for {set i 0} {$i < 1000} {incr i} { .c create rectangle $i 0 [expr {$i + 8}] 8 -fill #4080c0 -outline {} } }");
+    _ = try h.eval("fill; update");
+    _ = try h.eval(".c delete all; update");
+    const before = c.live;
+    _ = try h.eval("fill; update");
+    const per = (c.live -| before) / 1000;
+    if (@import("../testing.zig").verbose()) std.debug.print("bytes of one rectangle: {d}\n", .{per});
+    try t.expect(per > 0);
+    try t.expect(per <= 1800);
+}
