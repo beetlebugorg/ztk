@@ -929,8 +929,18 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const z = try getIndex(w, it, argv[3]);
         if (z.lt(p)) return it.fail("index \"{s}\" before \"{s}\" in the text", .{ try it.str(argv[3]), try it.str(argv[2]) });
         if (disabled(w)) return Value.empty;
+        // The delete and the insert are one action of the undo stack, with
+        // the separators of `-autoseparators` around it (text.test 8.24).
+        const d = data(w);
+        const sep = autoSep(w);
+        if (sep) d.undo.separator(w.app.gpa) catch {};
+        d.compound = true;
+        defer {
+            d.compound = false;
+            if (sep) d.undo.separator(w.app.gpa) catch {};
+        }
         deleteRange(w, p, z);
-        try insertChars(w, data(w).buf.clamp(p), argv[4..], it);
+        try insertChars(w, d.buf.clamp(p), argv[4..], it);
         return Value.empty;
     }
     if (eq(u8, sub, "xview") or eq(u8, sub, "yview")) return try textview.cmdView(w, it, argv, if (sub[0] == 'x') 0 else 1);
