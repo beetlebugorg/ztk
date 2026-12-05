@@ -37,6 +37,16 @@ const Device = struct {
     touching: bool = false,
     was_touching: bool = false,
     moved: bool = false,
+    /// A panel of the multitouch protocol B: its first `ABS_MT_SLOT` or
+    /// `ABS_MT_TRACKING_ID` sets it, and from then the slots give the
+    /// fingers, and `ABS_X`, `ABS_Y`, and `BTN_TOUCH` (the copy of the
+    /// first finger for old programs) are not read.
+    mt: bool = false,
+    slot: u8 = 0,
+    slots: [touch_mod.max_fingers]Slot = @splat(.{}),
+    /// The range of `ABS_MT_POSITION_X` and `_Y`, when the device gives it.
+    amx: ?Axis = null,
+    amy: ?Axis = null,
     rel_x: i32 = 0,
     rel_y: i32 = 0,
     /// One bit for each entry of `modifier_codes`.
@@ -46,6 +56,10 @@ const Device = struct {
     keys: [8]u16 = @splat(0),
     key_count: u8 = 0,
 };
+
+/// One finger of a multitouch panel: its tracking id, or -1 with no
+/// finger, and the id at the last report.
+const Slot = struct { id: i32 = -1, prev: i32 = -1, x: i32 = 0, y: i32 = 0, moved: bool = false };
 
 /// Left and right shift, control, alt, and super.
 const modifier_codes = [_]u16{ 42, 54, 29, 97, 56, 100, 125, 126 };
@@ -177,6 +191,11 @@ pub const Input = struct {
                 _ = linux.close(fd);
                 return e;
             };
+            if (kind == .touch) {
+                const d = &i.devices.items[i.devices.items.len - 1];
+                d.amx = absRange(fd, sys.ABS_MT_POSITION_X);
+                d.amy = absRange(fd, sys.ABS_MT_POSITION_Y);
+            }
         }
     }
 
@@ -281,9 +300,11 @@ pub const Input = struct {
             d.buttons_down &= ~bit;
             i.updateButtons();
         }
-        if (d.kind == .touch and d.was_touching) {
-            try i.touch.feed(.{ .kind = .up, .x = norm(d.x, d.ax), .y = norm(d.y, d.ay), .time_ms = now_ms }, out, i.gpa, window);
+        if (d.kind == .touch and (d.was_touching or d.mt)) {
+            // The panel is gone: each finger ends with no tap.
+            try i.touch.cancelAll(now_ms, out, i.gpa, window);
             d.was_touching = false;
+            for (&d.slots) |*sl| sl.* = .{};
         }
     }
 
@@ -314,6 +335,14 @@ pub const Input = struct {
         } else if (i.repeat_code == code) i.repeat_code = null;
     }
 
+    /// The range of an axis of a device, or null when it has none.
+    fn absRange(fd: i32, code: u16) ?Axis {
+        var info: sys.InputAbsinfo = undefined;
+        if (linux.ioctl(fd, sys.eviocgabs(code), @intFromPtr(&info)) != 0) return null;
+        if (info.maximum <= info.minimum) return null;
+        return .{ .min = info.minimum, .max = info.maximum };
+    }
+
     fn norm(v: i32, a: Axis) f32 {
         // A device gives any 32-bit range, so the differences need 64 bits.
         const span: f32 = @floatFromInt(@max(@as(i64, a.max) - a.min, 1));
@@ -332,7 +361,26 @@ pub const Input = struct {
                 try out.append(i.gpa, .{ .motion = .{ .window = window, .x = i.px, .y = i.py, .mods = i.mods(), .time_ms = @truncate(now_ms) } });
                 window.feedPointer(i.px, i.py);
             },
-            .touch => {
+            .touch => if (d.mt) {
+                const ax = d.amx orelse d.ax;
+                const ay = d.amy orelse d.ay;
+                for (&d.slots, 0..) |*sl, k| {
+                    const slot: u8 = @intCast(k);
+                    const x = norm(sl.x, ax);
+                    const y = norm(sl.y, ay);
+                    if (sl.prev >= 0 and sl.id != sl.prev) {
+                        // The finger left, or a new finger took its slot in one report.
+                        try i.touch.feed(.{ .slot = slot, .kind = .up, .x = x, .y = y, .time_ms = now_ms }, out, i.gpa, window);
+                    }
+                    if (sl.id >= 0 and sl.id != sl.prev) {
+                        try i.touch.feed(.{ .slot = slot, .kind = .down, .x = x, .y = y, .time_ms = now_ms }, out, i.gpa, window);
+                    } else if (sl.id >= 0 and sl.moved) {
+                        try i.touch.feed(.{ .slot = slot, .kind = .move, .x = x, .y = y, .time_ms = now_ms }, out, i.gpa, window);
+                    }
+                    sl.prev = sl.id;
+                    sl.moved = false;
+                }
+            } else {
                 const x = norm(d.x, d.ax);
                 const y = norm(d.y, d.ay);
                 if (d.touching and !d.was_touching) {
@@ -360,15 +408,30 @@ pub const Input = struct {
                 if (ev.code == sys.REL_X) d.rel_x +|= ev.value;
                 if (ev.code == sys.REL_Y) d.rel_y +|= ev.value;
             },
-            sys.EV_ABS => {
-                if (ev.code == sys.ABS_X or ev.code == sys.ABS_MT_POSITION_X) {
+            sys.EV_ABS => switch (ev.code) {
+                sys.ABS_MT_SLOT => {
+                    d.mt = true;
+                    // A slot past the last finger keeps its records out of the others.
+                    d.slot = @intCast(std.math.clamp(ev.value, 0, touch_mod.max_fingers));
+                },
+                sys.ABS_MT_TRACKING_ID => {
+                    d.mt = true;
+                    if (d.slot < touch_mod.max_fingers) d.slots[d.slot].id = if (ev.value < 0) -1 else ev.value;
+                },
+                sys.ABS_MT_POSITION_X, sys.ABS_MT_POSITION_Y => if (d.slot < touch_mod.max_fingers) {
+                    const sl = &d.slots[d.slot];
+                    if (ev.code == sys.ABS_MT_POSITION_X) sl.x = ev.value else sl.y = ev.value;
+                    sl.moved = true;
+                },
+                sys.ABS_X => {
                     d.x = ev.value;
                     d.moved = true;
-                }
-                if (ev.code == sys.ABS_Y or ev.code == sys.ABS_MT_POSITION_Y) {
+                },
+                sys.ABS_Y => {
                     d.y = ev.value;
                     d.moved = true;
-                }
+                },
+                else => {},
             },
             sys.EV_SYN => if (ev.code == sys.SYN_REPORT) try i.sync(d, now_ms, out, window),
             else => {},
@@ -517,10 +580,12 @@ test "evdev: an unplug during a touch ends the touch" {
     var out: std.ArrayListUnmanaged(Event) = .empty;
     defer out.deinit(t.allocator);
     try inp.read(0, &out, &win);
-    try t.expect(inp.touch.down);
+    try t.expect(inp.touch.anyDown());
     inp.read_fn = goneRead;
     try inp.read(10, &out, &win);
-    try t.expect(!inp.touch.down);
+    try t.expect(!inp.touch.anyDown());
+    // The finger ends with a cancel: no tap at the unplug.
+    try t.expectEqual(event.TouchPhase.cancelled, out.items[out.items.len - 1].touch.phase);
 }
 
 test "evdev: key repeat works past 49.7 days of the clock" {
@@ -709,11 +774,60 @@ test "evdev: a touch panel goes through Touch" {
     var out: std.ArrayListUnmanaged(Event) = .empty;
     defer out.deinit(t.allocator);
     try inp.read(10, &out, &win);
-    try t.expect(out.items[0] == .motion);
-    try t.expect(out.items[1].button.pressed);
-    try t.expect(!out.items[2].button.pressed);
-    try t.expect(out.items[3] == .leave);
-    try t.expect(@abs(out.items[0].motion.x - 400) < 1);
+    try t.expectEqual(@as(usize, 2), out.items.len);
+    try t.expectEqual(event.TouchPhase.began, out.items[0].touch.phase);
+    try t.expectEqual(event.TouchPhase.ended, out.items[1].touch.phase);
+    try t.expect(@abs(out.items[0].touch.x - 400) < 1);
+}
+
+test "evdev: a multitouch panel gives a finger for each slot" {
+    const p = try pipePair();
+    defer _ = linux.close(p[1]);
+    var win: Window = .{ .size = .{ .w = 720, .h = 1280 } };
+    var inp = Input.init(t.allocator, .{}, win.size);
+    defer inp.deinit();
+    try inp.addFd(p[0], .touch, .{ .{ .min = 0, .max = 719 }, .{ .min = 0, .max = 1279 } });
+    // As the Goodix panel of the Raspberry Pi Touch Display 2 sends it:
+    // the slots, then the copy of the first finger for old programs.
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_SLOT, 0);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_TRACKING_ID, 7);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_POSITION_X, 100);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_POSITION_Y, 200);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_SLOT, 1);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_TRACKING_ID, 8);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_POSITION_X, 600);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_POSITION_Y, 1000);
+    try rec(p[1], sys.EV_KEY, sys.BTN_TOUCH, 1);
+    try rec(p[1], sys.EV_ABS, sys.ABS_X, 100);
+    try rec(p[1], sys.EV_ABS, sys.ABS_Y, 200);
+    try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    // Finger 1 moves; slot 1 is still the current slot.
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_POSITION_Y, 900);
+    try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    // Finger 0 lifts, then finger 1.
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_SLOT, 0);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_TRACKING_ID, -1);
+    try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_SLOT, 1);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_TRACKING_ID, -1);
+    try rec(p[1], sys.EV_KEY, sys.BTN_TOUCH, 0);
+    try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    try inp.read(10, &out, &win);
+    const want = [_]struct { id: u32, phase: event.TouchPhase, x: f32, y: f32 }{
+        .{ .id = 0, .phase = .began, .x = 100, .y = 200 },
+        .{ .id = 1, .phase = .began, .x = 600, .y = 1000 },
+        .{ .id = 1, .phase = .moved, .x = 600, .y = 900 },
+        .{ .id = 0, .phase = .ended, .x = 100, .y = 200 },
+        .{ .id = 1, .phase = .ended, .x = 600, .y = 900 },
+    };
+    try t.expectEqual(want.len, out.items.len);
+    for (want, out.items) |w, e| {
+        try t.expectEqual(w.id, e.touch.id);
+        try t.expectEqual(w.phase, e.touch.phase);
+        try t.expect(@abs(e.touch.x - w.x) < 1.5 and @abs(e.touch.y - w.y) < 1.5);
+    }
 }
 
 test "evdev: a device that is gone is removed, and a quiet device stays" {

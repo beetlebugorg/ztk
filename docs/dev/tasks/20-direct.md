@@ -15,7 +15,7 @@ The automatic tests of this task use memory and pipes in place of the devices. A
 - `src/platform/vkdisplay.zig`: the Vulkan output on a display
 - `src/platform/evdev.zig`: keyboard, pointer, and touch input
 - `src/platform/keymap.zig`: from a key code to a key symbol, with no library
-- `src/platform/touch.zig`: from raw touches to pointer events
+- `src/platform/touch.zig`: from the raw fingers of a panel to the `touch` events of the core
 - `src/sys/linux.zig`: the `ioctl` numbers and the kernel structures that the backend uses
 - `src/main.zig`: the `--direct` flag
 - `build.zig`: the `-Dbackends` and `-Dvulkan` options
@@ -82,7 +82,7 @@ pub const TouchOptions = struct {
 };
 pub const Touch = struct {
     pub fn init(opts: TouchOptions, size: geom.Size) Touch;
-    /// Turns one raw touch into backend events (motion and button 1).
+    /// Turns one raw record of a finger into `touch` events.
     pub fn feed(t: *Touch, raw: Raw, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window) !void;
     /// Ends a touch whose debounce time passed. Call it with the time.
     pub fn tick(t: *Touch, now_ms: u32, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window) !void;
@@ -129,14 +129,14 @@ pub const Touch = struct {
     - Read `struct input_event` records without blocking. `Platform.wait` polls all devices.
     - A keyboard: `keymap.lookup` gives the key symbols. Keep the state of Shift, Control, Alt, the logo key, and Caps Lock. The key code of the event is the `evdev` code plus 8, as on X11. The backend repeats a held key with a delay of 400 ms and a rate of 25 in each second, with `Loop.addNative`.
     - A mouse: add the relative motion to a pointer position, limit it to the window, and send `motion` and `button` events. Draw a small pointer: quads that the backend adds to the scene after the widgets. A device with only a touch panel shows no pointer.
-    - A touch panel: scale the absolute values to 0..1 with the minimum and the maximum of each axis (`EVIOCGABS`), and give them to `Touch.feed`.
+    - A touch panel: scale the absolute values to 0..1 with the minimum and the maximum of each axis (`EVIOCGABS`), and give them to `Touch.feed`. A panel of the multitouch protocol B (`ABS_MT_SLOT`, `ABS_MT_TRACKING_ID`) gives one finger for each slot, and its `ABS_X`, `ABS_Y`, and `BTN_TOUCH` are not read (#1337).
 14. `keymap.zig` has the US layout: the letters, the digits, the punctuation keys, space, Return, Tab, Escape, BackSpace, Delete, the arrows, Home, End, Page Up, Page Down, the modifiers, and F1 to F12. The key codes are the `KEY_` numbers of `linux/input-event-codes.h`. The key symbols are those of `src/base/keysym.zig`. Other layouts are Stage 2. Write this limit in `docs/dev/stage1-limits.md`.
 15. `touch.zig`:
-    - `down` sends a `motion` to the point and then a press of button 1. `move` sends a `motion`. `up` sends a release of button 1 and then a `leave`, because a finger has no hover.
+    - Each finger sends `touch` events with its slot as the id: `began`, `moved`, then `ended`, or `cancelled` at the unplug of the panel. The core makes the pointer of the first finger, a tap, and the pan of a view with its glide from them (`gesture.zig`), as on Wayland and the phones. (Before #1337, a touch was a press of button 1, so a drag did not scroll, and the slots of a multitouch panel were one point.)
     - Map the point through the rotation to logical pixels.
     - With `debounce_ms` above 0, an `up` waits. A `down` in that time continues the same touch. `tick` sends the release when the time passed. The default is 0. A resistive panel needs about 80.
     - Keep the newest `move` when the program is busy. Never drop a `down` or an `up`.
-    - Scroll gestures and the fling of a list are Stage 2, with the first widget that scrolls. Write the numbers of the lessons in a comment at that place: a move of more than 12 pixels is a scroll and not a tap, and a fling starts at 250 pixels in each second and slows with a time constant of 0.35 seconds.
+    - Scroll gestures and the fling of a list are in `gesture.zig` and `scroll.zig`, the same for each backend that gives `touch` events.
 
 ### The program
 

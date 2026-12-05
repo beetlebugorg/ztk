@@ -1,10 +1,10 @@
-//! From raw touches to pointer events. A touch panel has no hover, so a
-//! touch gives a `motion` to the point, then a press of button 1; a move
-//! gives a `motion`; the end gives a release and a `leave`. The panel
-//! gives 0..1 values, and the rotation maps them to logical pixels. With
-//! a debounce time, the end of a touch waits, and a new touch in that time
-//! continues the same touch. The fingers of a phone backend (Android,
-//! iOS) go through `gesture.zig`, which also scrolls a view.
+//! From the raw fingers of a touch panel to the `touch` events of the
+//! core. Each finger gives `began`, `moved`, and `ended` (or `cancelled`)
+//! with its slot as the id, as the backends of Wayland, Android, and iOS
+//! do, and `gesture.zig` makes the pointer of the first finger, a tap, and
+//! the pan of a view from them. The panel gives 0..1 values, and the
+//! rotation maps them to logical pixels. With a debounce time, the end of
+//! a finger waits, and the same finger in that time continues its touch.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -16,7 +16,12 @@ const Window = plat.Window;
 
 pub const Rotation = enum(u16) { r0 = 0, r90 = 90, r180 = 180, r270 = 270 };
 
-pub const Raw = struct { kind: enum { down, move, up }, x: f32, y: f32, time_ms: u64 };
+/// One record of a finger of a panel: `slot` is the finger (0 for a panel
+/// with one touch), and `x` and `y` are 0..1 of the panel.
+pub const Raw = struct { slot: u8 = 0, kind: enum { down, move, up, cancel }, x: f32, y: f32, time_ms: u64 };
+
+/// The fingers that a panel tracks at once. A slot past the last is dropped.
+pub const max_fingers = 10;
 
 pub const TouchOptions = struct {
     rotation: Rotation = .r0,
@@ -25,14 +30,26 @@ pub const TouchOptions = struct {
     tap_slop: f32 = 12,
 };
 
-pub const Touch = struct {
-    opts: TouchOptions,
-    size: geom.Size,
+const Finger = struct {
     down: bool = false,
     /// Set when `up` waits for the debounce time.
     /// The time is on a 64-bit clock, so it does not wrap.
     pending_up_ms: ?u64 = null,
     last: [2]f32 = .{ 0, 0 },
+};
+
+/// The fingers of a touch panel. Each finger gives the `touch` events of a
+/// phone backend (`began`, `moved`, `ended`, `cancelled`) with its slot as
+/// the id, so the core makes the pointer of the first finger, the tap, the
+/// pan of a view with its glide, and the events of the fingers
+/// (`gesture.zig`). The first finger also moves the pointer of the render
+/// thread (`Window.feedPointer`), so a held drag follows it at once.
+pub const Touch = struct {
+    opts: TouchOptions,
+    size: geom.Size,
+    fingers: [max_fingers]Finger = @splat(.{}),
+    /// The finger that feeds the pointer of the render thread.
+    lead: ?u8 = null,
 
     pub fn init(opts: TouchOptions, size: geom.Size) Touch {
         return .{ .opts = opts, .size = size };
@@ -51,66 +68,87 @@ pub const Touch = struct {
         };
     }
 
-    /// Turns one raw touch into backend events (motion and button 1).
+    /// A finger is on the panel, or waits for its debounce time.
+    pub fn anyDown(t: *const Touch) bool {
+        for (t.fingers) |f| if (f.down) return true;
+        return false;
+    }
+
+    /// Turns one raw record of a finger into `touch` events.
     pub fn feed(t: *Touch, raw: Raw, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window) !void {
+        if (raw.slot >= max_fingers) return;
+        const f = &t.fingers[raw.slot];
         const p = t.map(raw.x, raw.y);
         switch (raw.kind) {
             .down => {
-                if (t.pending_up_ms != null) {
+                if (f.pending_up_ms != null) {
                     // The finger came back in the debounce time: the same touch goes on.
-                    t.pending_up_ms = null;
-                    try t.motion(out, gpa, window, p, raw.time_ms);
+                    f.pending_up_ms = null;
+                    try t.emit(out, gpa, window, raw.slot, .moved, p, raw.time_ms);
                     return;
                 }
-                t.down = true;
-                try t.motion(out, gpa, window, p, raw.time_ms);
-                try out.append(gpa, .{ .button = .{ .window = window, .button = 1, .pressed = true, .x = p[0], .y = p[1], .mods = .{}, .time_ms = @truncate(raw.time_ms) } });
+                if (f.down) return;
+                f.down = true;
+                if (t.lead == null) t.lead = raw.slot;
+                try t.emit(out, gpa, window, raw.slot, .began, p, raw.time_ms);
             },
             .move => {
-                if (!t.down) return;
-                // Keep the newest move: a move at the end of the list replaces the one before it.
+                if (!f.down or f.pending_up_ms != null) return;
+                // Keep the newest move of a finger: the moves of one read give one
+                // event, so a slow frame does not queue each step of the finger.
                 if (out.items.len > 0) {
                     const last = out.items[out.items.len - 1];
-                    if (last == .motion and last.motion.window == window and last.motion.mods.button1) {
-                        out.items.len -= 1;
-                    }
+                    if (last == .touch and last.touch.window == window and last.touch.id == raw.slot and last.touch.phase == .moved) out.items.len -= 1;
                 }
-                try t.motion(out, gpa, window, p, raw.time_ms);
+                try t.emit(out, gpa, window, raw.slot, .moved, p, raw.time_ms);
             },
             .up => {
-                if (!t.down) return;
-                t.last = p;
+                if (!f.down or f.pending_up_ms != null) return;
+                f.last = p;
                 if (t.opts.debounce_ms > 0) {
-                    t.pending_up_ms = raw.time_ms + t.opts.debounce_ms;
+                    f.pending_up_ms = raw.time_ms + t.opts.debounce_ms;
                     return;
                 }
-                try t.release(out, gpa, window, raw.time_ms);
+                try t.end(out, gpa, window, raw.slot, .ended, raw.time_ms);
             },
+            .cancel => if (f.down) try t.end(out, gpa, window, raw.slot, .cancelled, raw.time_ms),
         }
     }
 
-    fn motion(t: *Touch, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window, p: [2]f32, ms: u64) !void {
-        t.last = p;
-        try out.append(gpa, .{ .motion = .{ .window = window, .x = p[0], .y = p[1], .mods = .{ .button1 = t.down }, .time_ms = @truncate(ms) } });
-        window.feedPointer(p[0], p[1]);
+    /// Ends each finger with `cancelled`, as at the unplug of the panel.
+    pub fn cancelAll(t: *Touch, ms: u64, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window) !void {
+        for (&t.fingers, 0..) |*f, k| if (f.down) try t.end(out, gpa, window, @intCast(k), .cancelled, ms);
     }
 
-    fn release(t: *Touch, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window, ms: u64) !void {
-        t.down = false;
-        t.pending_up_ms = null;
-        try out.append(gpa, .{ .button = .{ .window = window, .button = 1, .pressed = false, .x = t.last[0], .y = t.last[1], .mods = .{ .button1 = true }, .time_ms = @truncate(ms) } });
-        try out.append(gpa, .{ .leave = .{ .window = window } });
+    fn emit(t: *Touch, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window, slot: u8, phase: event.TouchPhase, p: [2]f32, ms: u64) !void {
+        t.fingers[slot].last = p;
+        try out.append(gpa, .{ .touch = .{ .window = window, .id = slot, .phase = phase, .x = p[0], .y = p[1], .time_ms = @truncate(ms) } });
+        if (t.lead == slot) window.feedPointer(p[0], p[1]);
     }
 
-    /// Ends a touch whose debounce time passed. Call it with the time.
+    fn end(t: *Touch, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window, slot: u8, phase: event.TouchPhase, ms: u64) !void {
+        const f = &t.fingers[slot];
+        f.down = false;
+        f.pending_up_ms = null;
+        try out.append(gpa, .{ .touch = .{ .window = window, .id = slot, .phase = phase, .x = f.last[0], .y = f.last[1], .time_ms = @truncate(ms) } });
+        if (t.lead == slot) t.lead = null;
+    }
+
+    /// Ends each finger whose debounce time passed. Call it with the time.
     pub fn tick(t: *Touch, now_ms: u64, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window) !void {
-        const due = t.pending_up_ms orelse return;
-        if (now_ms >= due) try t.release(out, gpa, window, now_ms);
+        for (&t.fingers, 0..) |*f, k| {
+            const due = f.pending_up_ms orelse continue;
+            if (now_ms >= due) try t.end(out, gpa, window, @intCast(k), .ended, now_ms);
+        }
     }
 
     /// The time of the next debounce, for the wait of the backend.
     pub fn nextDue(t: *const Touch) ?u64 {
-        return t.pending_up_ms;
+        var due: ?u64 = null;
+        for (t.fingers) |f| if (f.pending_up_ms) |d| {
+            due = if (due) |x| @min(x, d) else d;
+        };
+        return due;
     }
 };
 
@@ -120,27 +158,62 @@ fn drain(list: *std.ArrayListUnmanaged(Event)) void {
     list.clearRetainingCapacity();
 }
 
-test "touch: down, move, up give the pointer events" {
+fn expectTouch(e: Event, id: u32, phase: event.TouchPhase, x: f32, y: f32) !void {
+    try testing.expect(e == .touch);
+    try testing.expectEqual(id, e.touch.id);
+    try testing.expectEqual(phase, e.touch.phase);
+    try testing.expectEqual(x, e.touch.x);
+    try testing.expectEqual(y, e.touch.y);
+}
+
+test "touch: down, move, up give the events of a finger" {
     var win: Window = .{ .size = .{ .w = 100, .h = 50 } };
     var t = Touch.init(.{}, win.size);
     var out: std.ArrayListUnmanaged(Event) = .empty;
     defer out.deinit(testing.allocator);
     try t.feed(.{ .kind = .down, .x = 0.5, .y = 0.5, .time_ms = 0 }, &out, testing.allocator, &win);
-    try testing.expectEqual(@as(usize, 2), out.items.len);
-    try testing.expectEqual(@as(f32, 50), out.items[0].motion.x);
-    try testing.expectEqual(@as(f32, 25), out.items[0].motion.y);
-    try testing.expect(out.items[1].button.pressed);
+    try testing.expectEqual(@as(usize, 1), out.items.len);
+    try expectTouch(out.items[0], 0, .began, 50, 25);
     drain(&out);
     try t.feed(.{ .kind = .move, .x = 0.6, .y = 0.5, .time_ms = 5 }, &out, testing.allocator, &win);
     try t.feed(.{ .kind = .move, .x = 0.7, .y = 0.5, .time_ms = 6 }, &out, testing.allocator, &win);
-    // Only the newest move stays.
+    // Only the newest move of the finger stays.
     try testing.expectEqual(@as(usize, 1), out.items.len);
-    try testing.expectEqual(@as(f32, 70), out.items[0].motion.x);
+    try expectTouch(out.items[0], 0, .moved, 70, 25);
     drain(&out);
     try t.feed(.{ .kind = .up, .x = 0.7, .y = 0.5, .time_ms = 10 }, &out, testing.allocator, &win);
-    try testing.expectEqual(@as(usize, 2), out.items.len);
-    try testing.expect(!out.items[0].button.pressed);
-    try testing.expect(out.items[1] == .leave);
+    try testing.expectEqual(@as(usize, 1), out.items.len);
+    try expectTouch(out.items[0], 0, .ended, 70, 25);
+    try testing.expect(!t.anyDown());
+}
+
+test "touch: two fingers have their own ids, moves, and ends" {
+    var win: Window = .{ .size = .{ .w = 100, .h = 100 } };
+    var t = Touch.init(.{}, win.size);
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(testing.allocator);
+    try t.feed(.{ .slot = 0, .kind = .down, .x = 0.1, .y = 0.1, .time_ms = 0 }, &out, testing.allocator, &win);
+    try t.feed(.{ .slot = 1, .kind = .down, .x = 0.9, .y = 0.9, .time_ms = 0 }, &out, testing.allocator, &win);
+    try t.feed(.{ .slot = 0, .kind = .move, .x = 0.2, .y = 0.1, .time_ms = 5 }, &out, testing.allocator, &win);
+    try t.feed(.{ .slot = 1, .kind = .move, .x = 0.8, .y = 0.9, .time_ms = 5 }, &out, testing.allocator, &win);
+    // A move of finger 1 does not take the place of a move of finger 0.
+    try testing.expectEqual(@as(usize, 4), out.items.len);
+    try expectTouch(out.items[1], 1, .began, 90, 90);
+    try expectTouch(out.items[2], 0, .moved, 20, 10);
+    try expectTouch(out.items[3], 1, .moved, 80, 90);
+    try testing.expectEqual(@as(?u8, 0), t.lead);
+    drain(&out);
+    try t.feed(.{ .slot = 0, .kind = .up, .x = 0.2, .y = 0.1, .time_ms = 9 }, &out, testing.allocator, &win);
+    try testing.expectEqual(@as(?u8, null), t.lead);
+    try testing.expect(t.anyDown());
+    // The unplug of the panel cancels the finger that stays.
+    try t.cancelAll(10, &out, testing.allocator, &win);
+    try expectTouch(out.items[1], 1, .cancelled, 80, 90);
+    try testing.expect(!t.anyDown());
+    // A slot past the last finger is dropped.
+    drain(&out);
+    try t.feed(.{ .slot = max_fingers, .kind = .down, .x = 0.5, .y = 0.5, .time_ms = 11 }, &out, testing.allocator, &win);
+    try testing.expectEqual(@as(usize, 0), out.items.len);
 }
 
 test "touch: the rotation maps the corner" {
@@ -164,16 +237,19 @@ test "touch: the debounce time keeps the touch" {
     try t.feed(.{ .kind = .down, .x = 0.5, .y = 0.5, .time_ms = 0 }, &out, testing.allocator, &win);
     drain(&out);
     try t.feed(.{ .kind = .up, .x = 0.5, .y = 0.5, .time_ms = 100 }, &out, testing.allocator, &win);
+    try testing.expectEqual(@as(?u64, 180), t.nextDue());
     try t.feed(.{ .kind = .down, .x = 0.5, .y = 0.5, .time_ms = 120 }, &out, testing.allocator, &win);
-    for (out.items) |e| try testing.expect(!(e == .button));
     try t.tick(300, &out, testing.allocator, &win);
-    // The finger came back, so the touch goes on: one motion, and no release.
+    // The finger came back, so the touch goes on: one move, and no end.
     try testing.expectEqual(@as(usize, 1), out.items.len);
-    try testing.expect(out.items[0] == .motion);
+    try expectTouch(out.items[0], 0, .moved, 50, 25);
     drain(&out);
-    // The end of a touch: up at 400 and a tick at 481 give the release.
+    // The end of a touch: up at 400 and a tick at 481 give the end.
     try t.feed(.{ .kind = .up, .x = 0.5, .y = 0.5, .time_ms = 400 }, &out, testing.allocator, &win);
     try testing.expectEqual(@as(usize, 0), out.items.len);
+    try t.tick(479, &out, testing.allocator, &win);
+    try testing.expectEqual(@as(usize, 0), out.items.len);
     try t.tick(481, &out, testing.allocator, &win);
-    try testing.expect(out.items[0] == .button);
+    try expectTouch(out.items[0], 0, .ended, 50, 25);
+    try testing.expectEqual(@as(?u64, null), t.nextDue());
 }
