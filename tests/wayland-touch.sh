@@ -1,0 +1,60 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
+# Checks the touch screen on Wayland: ztk runs on the small server of
+# tests/wayland/icon-server.py with TOUCH=1, which has a seat with only
+# wl_touch. The server sends a finger that goes down, moves, and goes
+# up, and a second finger that the compositor cancels; then the seat
+# loses the touch screen. The test compares the events of the script
+# and checks that ztk got and released the wl_touch.
+# Use: tests/wayland-touch.sh [ztk]
+# Exit status: 0 passed, 1 failed, 77 when ztk is not built.
+set -u
+root="$(cd "$(dirname "$0")/.." && pwd)"
+ztk="${1:-$root/zig-out/bin/ztk}"
+[ -x "$ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
+rt="$(mktemp -d /tmp/ztkrt.XXXX)"
+chmod 700 "$rt"
+srv=""
+cleanup() {
+    [ -n "$srv" ] && kill "$srv" 2>/dev/null
+    rm -rf "$rt"
+}
+trap cleanup EXIT
+TOUCH=1 python3 -I "$root/tests/wayland/icon-server.py" "$rt/wayland-touch" "$rt/touch.json" &
+srv=$!
+n=0
+while [ ! -S "$rt/wayland-touch" ] && [ "$n" -lt 50 ]; do
+    sleep 0.1
+    n=$((n + 1))
+done
+cat >"$rt/touch.tcl" <<'TCL'
+wm geometry . 200x150
+foreach e {<<TouchBegan>> <<TouchMoved>> <<TouchEnded>>} {
+    bind . $e [list puts "$e %d %x %y"]
+}
+bind . <ButtonPress-1> {puts "press %x %y"}
+bind . <B1-Motion> {puts "motion %x %y"}
+bind . <ButtonRelease-1> {puts "release %x %y"}
+update
+wm title . touch
+after 500 exit
+TCL
+env -u DISPLAY XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-touch ZTK_RENDERER=cpu ZTK_NO_ANIMATION=1 \
+    timeout 20 "$ztk" "$rt/touch.tcl" >"$rt/ztk.log" 2>&1 || { cat "$rt/ztk.log"; echo "FAIL: ztk"; exit 1; }
+wait "$srv"
+srv=""
+cat >"$rt/want.txt" <<'TXT'
+<<TouchBegan>> 0 50 80
+press 50 80
+<<TouchMoved>> 0 90 110
+motion 90 110
+<<TouchEnded>> 0 90 110
+release 90 110
+<<TouchBegan>> 1 120 100
+press 120 100
+<<TouchEnded>> 1 120 100
+release 120 100
+TXT
+diff "$rt/want.txt" "$rt/ztk.log" || { echo "FAIL: the events of the fingers"; exit 1; }
+grep -q '"touch": {"get": 1, "release": 1}' "$rt/touch.json" || { cat "$rt/touch.json"; echo "FAIL: get and release of wl_touch"; exit 1; }
+echo "PASS: wl_touch gives the touch and pointer events of 2 fingers, a cancel, and a release"
