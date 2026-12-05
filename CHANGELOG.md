@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Speed:** a canvas item takes about 1,300 bytes, from 1,530: the items live in slots, the coordinates in one pool, and only a text item has a text cache (#1234).
 - **The documentation and the website use CC BY-NC-SA 4.0** (`LICENSE-docs`): no commercial use, such as a printed copy for sale. The code, and each code example of the documentation, stay BSD-2-Clause. The mascot keeps its own license.
 - **Fixes:** `-activebackground` and `-activeforeground` win over `-background` and `-foreground` under the pointer and with `-state active`, and `-disabledforeground` wins over `-foreground` while disabled, as in Tk. Before, a `-background` of the script hid `-activebackground` (#1320).
 - **Tools:** `zig build bench -- canvas` runs `canvas-scale`: create, pan, zoom, change one item, and hit test on a canvas of 10,000, 100,000, and 1,000,000 items, with the bytes of one item (#1232).
