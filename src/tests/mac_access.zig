@@ -56,19 +56,54 @@ fn elementOf(list: Id, path: []const u8) ?Element {
     return null;
 }
 
-// The role of each widget for VoiceOver. A frame, a panedwindow, and a
-// ttk::frame have no text: a plain group gives no element.
-const roles = [_][]const u8{
-    "AXButton",      "AXCheckBox",   "AXRadioButton", "AXStaticText",  "AXStaticText",        "AXButton",
-    "AXGroup",       "",             "AXTextField",   "AXIncrementor", "AXSlider",            "AXScrollBar",
-    "AXList",        "AXTextArea",   "AXGroup",       "",              "AXButton",            "AXCheckBox",
-    "AXRadioButton", "AXStaticText", "AXButton",      "AXGroup",       "",                    "AXTextField",
-    "AXIncrementor", "AXComboBox",   "AXSlider",      "AXScrollBar",   "AXProgressIndicator", "AXTabGroup",
-    "AXOutline",     "AXSplitter",   "",
+// The role of each widget for VoiceOver, by the command of the widget.
+// A frame, a panedwindow, and a ttk::frame have no text: a plain group
+// gives no element. The check below keeps the rows in the order of
+// `shared.widgets`, so a widget added there needs its row here.
+const roles = [_]struct { []const u8, []const u8 }{
+    .{ "button", "AXButton" },
+    .{ "checkbutton", "AXCheckBox" },
+    .{ "radiobutton", "AXRadioButton" },
+    .{ "label", "AXStaticText" },
+    .{ "message", "AXStaticText" },
+    .{ "menubutton", "AXButton" },
+    .{ "labelframe", "AXGroup" },
+    .{ "frame", "" },
+    .{ "entry", "AXTextField" },
+    .{ "spinbox", "AXIncrementor" },
+    .{ "scale", "AXSlider" },
+    .{ "scrollbar", "AXScrollBar" },
+    .{ "listbox", "AXList" },
+    .{ "text", "AXTextArea" },
+    .{ "canvas", "AXGroup" },
+    .{ "panedwindow", "" },
+    .{ "ttk::button", "AXButton" },
+    .{ "ttk::checkbutton", "AXCheckBox" },
+    .{ "ttk::radiobutton", "AXRadioButton" },
+    .{ "ttk::label", "AXStaticText" },
+    .{ "ttk::menubutton", "AXButton" },
+    .{ "ttk::labelframe", "AXGroup" },
+    .{ "ttk::frame", "" },
+    .{ "ttk::entry", "AXTextField" },
+    .{ "ttk::spinbox", "AXIncrementor" },
+    .{ "ttk::combobox", "AXComboBox" },
+    .{ "ttk::scale", "AXSlider" },
+    .{ "ttk::scrollbar", "AXScrollBar" },
+    .{ "ttk::progressbar", "AXProgressIndicator" },
+    .{ "ttk::notebook", "AXTabGroup" },
+    .{ "ttk::treeview", "AXOutline" },
+    .{ "ttk::separator", "AXSplitter" },
+    .{ "ttk::panedwindow", "" },
 };
 
+comptime {
+    std.debug.assert(roles.len == shared.widgets.len);
+    for (roles, shared.widgets) |r, wd| {
+        if (!std.mem.eql(u8, r[0], wd.cmd)) @compileError("the row of " ++ r[0] ++ " is not the row of " ++ wd.cmd);
+    }
+}
+
 test "mac access: each widget has its role, its label, and its enabled state" {
-    comptime std.debug.assert(roles.len == shared.widgets.len);
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
@@ -92,7 +127,8 @@ test "mac access: each widget has its role, its label, and its enabled state" {
     var buf: [16]u8 = undefined;
     var bad: u32 = 0;
     var list = access.children(view) orelse return error.NoList;
-    for (shared.widgets, roles, 0..) |wd, want, i| {
+    for (shared.widgets, roles, 0..) |wd, row, i| {
+        const want = row[1];
         const path = try std.fmt.bufPrint(&buf, ".w{d}", .{i});
         const e = elementOf(list, path) orelse {
             if (want.len > 0) {
