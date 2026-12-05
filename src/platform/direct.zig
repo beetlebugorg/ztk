@@ -23,7 +23,9 @@ const console = @import("console.zig");
 const num = @import("../base/num.zig");
 const evdev = @import("evdev.zig");
 const cpu = @import("../render/cpu.zig");
-const Image = @import("../render/renderer.zig").Image;
+const renderer = @import("../render/renderer.zig");
+const Image = renderer.Image;
+const Quad = @import("../scene.zig").Quad;
 const Frame = @import("../scene.zig").Frame;
 const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
@@ -86,12 +88,21 @@ pub const Direct = struct {
     /// The pieces that the render thread owns.
     atlas: Atlas,
     image: ?Image = null,
+    /// The quads and the clear color of the image, for the damage of the next frame.
+    prev_quads: std.ArrayListUnmanaged(Quad) = .empty,
+    prev_clear: [4]f32 = .{ 0, 0, 0, 0 },
+    /// The CPU threads for a large damage, at most `cpu.max_bands`.
+    threads: u32 = 1,
     /// The picture at the size of the panel, when the scene has another size.
     panel: ?Image = null,
     /// The rows that the last present wrote, and the sum for the statistics.
     last_rows: u32 = 0,
     rows_sum: u64 = 0,
     frames: u64 = 0,
+    /// The parts of each draw for the statistics: the CPU renderer, the wait
+    /// for a flip, and the write to the display.
+    part_us: [3][1024]i64 = undefined,
+    part_count: u32 = 0,
     /// The pointer for the overlay of a mouse, in device pixels.
     ptr_x: std.atomic.Value(i32) = .init(-1),
     ptr_y: std.atomic.Value(i32) = .init(-1),
@@ -190,6 +201,7 @@ pub const Direct = struct {
             .scale = opts.scale,
             .frame_clock = opts.frame_clock,
             .atlas = Atlas.init(gpa),
+            .threads = @intCast(@min(std.Thread.getCpuCount() catch 1, cpu.max_bands)),
         };
         return d;
     }
@@ -200,6 +212,7 @@ pub const Direct = struct {
         d.events.deinit(d.gpa);
         if (d.image) |im| d.gpa.free(im.pixels);
         if (d.panel) |im| d.gpa.free(im.pixels);
+        d.prev_quads.deinit(d.gpa);
         d.atlas.deinit();
         if (d.fb) |f| f.close();
         if (d.kms) |k| k.close();
@@ -385,18 +398,44 @@ pub const Direct = struct {
         for (frame.patches.items) |p| try d.atlas.applyPatch(p);
         const s = &frame.scene;
         const need = @as(usize, s.width) * s.height * 4;
+        const px = d.ptr_x.load(.monotonic);
+        // Only the damage draws again: the quads that changed since the last
+        // frame and those that read a changed patch of the atlas. A new size, a
+        // new clear color, or the pointer of a mouse (drawn over the image) draws all.
+        var damage: renderer.Damage = .{};
+        const whole: renderer.Rect = .{ 0, 0, @intCast(s.width), @intCast(s.height) };
         if (d.image == null or d.image.?.pixels.len != need or d.image.?.width != s.width) {
             if (d.image) |im| d.gpa.free(im.pixels);
             d.image = null;
             d.image = .{ .width = s.width, .height = s.height, .pixels = try d.gpa.alloc(u8, need) };
+            damage.add(whole);
+        } else if (px >= 0 or !std.mem.eql(f32, &d.prev_clear, &s.clear)) {
+            damage.add(whole);
+        } else {
+            renderer.sceneDamage(d.prev_quads.items, s.quads.items, s.width, s.height, &damage);
+            renderer.patchDamage(s.quads.items, frame.patches.items, s.width, s.height, &damage);
         }
+        try d.prev_quads.resize(d.gpa, s.quads.items.len);
+        @memcpy(d.prev_quads.items, s.quads.items);
+        d.prev_clear = s.clear;
         const size = d.outSize();
-        cpu.render(s, &d.atlas, &d.image.?);
-        const px = d.ptr_x.load(.monotonic);
+        const t0 = vNowUs(undefined);
+        for (damage.items()) |r| {
+            // A large damage draws in bands on several threads.
+            const area: u64 = @as(u64, @intCast(r[2] - r[0])) * @as(u64, @intCast(r[3] - r[1]));
+            cpu.renderBands(s, &d.atlas, &d.image.?, r, if (area >= 128 * 1024) d.threads else 1);
+        }
+        const t1 = vNowUs(undefined);
         if (px >= 0) drawPointer(d.image.?, px, d.ptr_y.load(.monotonic));
         // A scene of another size (a scale that does not divide the panel) is cut or padded with black.
         var shown = d.image.?;
         if (s.width != size[0] or s.height != size[1]) shown = try d.fitToPanel(size);
+        if (damage.n == 0 and d.frames >= 2) {
+            // Nothing changed: no write and no flip. An input of this frame showed nothing.
+            d.last_rows = 0;
+            d.frames += 1;
+            return;
+        }
         if (d.kms) |k| {
             d.last_rows = try k.present(shown, frame.input_us);
             // The lead: the time of this frame from its start, without the wait for
@@ -410,6 +449,13 @@ pub const Direct = struct {
                 d.lead_us.store(if (want > old) want else old - @max(@divTrunc(old - want, 8), 50), .monotonic);
             }
         } else d.last_rows = d.fb.?.present(shown);
+        const t2 = vNowUs(undefined);
+        const waited = if (d.kms) |k| k.waited_us else 0;
+        const at = d.part_count % d.part_us[0].len;
+        d.part_us[0][at] = t1 - t0;
+        d.part_us[1][at] = waited;
+        d.part_us[2][at] = t2 - t1 - waited;
+        d.part_count += 1;
         d.rows_sum += d.last_rows;
         d.frames += 1;
     }

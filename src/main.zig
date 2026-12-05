@@ -1313,6 +1313,13 @@ fn mainHost(init: std.process.Init) !void {
             const sh = k.shown_us[0..@min(k.shown_count, k.shown_us.len)];
             err.print("input to vblank: count {d}, p50 {d} us, p99 {d} us, max {d} us; period {d} us, lead {d} us, flip timeouts {d}\n", .{ k.shown_count, pc(sh, 50), pc(sh, 99), pc(sh, 100), k.period_us.load(.monotonic), dbe.lead_us.load(.monotonic), k.flip_timeouts }) catch {};
         };
+        if (direct_be) |dbe| {
+            const n = @min(dbe.part_count, dbe.part_us[0].len);
+            const r = dbe.part_us[0][0..n];
+            const w = dbe.part_us[1][0..n];
+            const o = dbe.part_us[2][0..n];
+            err.print("direct draw: cpu render p50 {d} us, p99 {d} us; wait for a flip p50 {d} us, p99 {d} us; write p50 {d} us, p99 {d} us\n", .{ pc(r, 50), pc(r, 99), pc(w, 50), pc(w, 99), pc(o, 50), pc(o, 99) }) catch {};
+        }
         if (direct_be) |dbe| err.print("output: {s} {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.kms) |k| k.name() else "", if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
     }
     writeScreenshot();
