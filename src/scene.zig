@@ -563,6 +563,11 @@ pub const Frame = struct {
     /// system time when the UI thread handed it over.
     time_us: i64 = 0,
     wall_us: i64 = 0,
+    /// The system time when the first input event that this frame shows
+    /// came to the app, or 0 when no input event came since the last
+    /// frame. The render thread gives the time from it to the end of the
+    /// draw (`ZTK_FRAME_STATS`).
+    input_us: i64 = 0,
 
     /// Frees the patches and clears the quads. The capacity stays.
     pub fn reset(f: *Frame, gpa: std.mem.Allocator) void {
