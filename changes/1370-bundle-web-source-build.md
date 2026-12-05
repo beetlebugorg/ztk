@@ -1,0 +1,1 @@
+- **`ztk bundle --target web` on a source build**: a `ztk` built from the source makes its web build with `zig build wasm` on the first bundle, and again after each new build of `ztk`. With no web build and no source tree, the error is one short sentence (#1370).

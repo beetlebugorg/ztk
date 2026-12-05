@@ -81,7 +81,10 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     fonts/, the icon of --icon (.png or .svg), and
                     README.txt; ztk.js and the fonts come from the
                     web build: web/ next to ztk, or the folder of
-                    --runner. With a finding it writes no zip.
+                    --runner. A ztk built from the source makes its
+                    web build (zig build wasm) on the first bundle,
+                    and again after each new build of ztk. With a
+                    finding it writes no zip.
   --force           with --target web: write the zip with the findings
   --serve           with --target web: then serve the folder of the zip on
                     127.0.0.1, open it in the browser, and print the

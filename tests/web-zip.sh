@@ -5,7 +5,8 @@
 # the start, ztk.js, webgpu.js, the fonts, the icon, and the README. The
 # module of the zip runs the app in Node.js (tests/web-bundle.mjs). The
 # app of tests/webcheck has findings, so it gives no zip, and one with
-# --force.
+# --force. With no --runner, the ztk of the source tree makes its web
+# build.
 # Use: tests/web-zip.sh      (after: zig build, zig build wasm)
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,4 +39,13 @@ fi
 grep -q 'no zip written' "$work/log"
 (cd "$root/tests/webcheck" && "$ztk" bundle --target web --force --runner "$wasm" -o "$work/bad/Bad.zip" main.tcl lib) >"$work/log" 2>&1
 grep -q "2 findings in 2 files; wrote $work/bad/Bad.zip" "$work/log" && [ -s "$work/bad/Bad.zip" ]
+# With no --runner, a ztk of the source tree makes its web build when the
+# stamp of the program is not there (ztk#1370).
+rm -f "$root/zig-out/web/ztk-program.txt"
+(cd "$root/tests/webzip" && "$ztk" bundle --target web -o "$work/src/Hangar.zip" main.tcl lib app.css) >"$work/log" 2>&1 || {
+    cat "$work/log" >&2
+    exit 1
+}
+grep -q '^ztk bundle: building the web build of ztk (zig build wasm), one time only$' "$work/log"
+[ -s "$work/src/Hangar.zip" ] && [ -f "$root/zig-out/web/ztk-program.txt" ]
 echo "web-zip: ok"

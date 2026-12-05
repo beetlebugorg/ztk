@@ -65,7 +65,10 @@ pub const usage =
     \\                    fonts/, the icon of --icon (.png or .svg), and
     \\                    README.txt; ztk.js and the fonts come from the
     \\                    web build: web/ next to ztk, or the folder of
-    \\                    --runner. With a finding it writes no zip.
+    \\                    --runner. A ztk built from the source makes its
+    \\                    web build (zig build wasm) on the first bundle,
+    \\                    and again after each new build of ztk. With a
+    \\                    finding it writes no zip.
     \\  --force           with --target web: write the zip with the findings
     \\  --serve           with --target web: then serve the folder of the zip on
     \\                    127.0.0.1, open it in the browser, and print the
@@ -1983,26 +1986,80 @@ pub fn webDirs(a: std.mem.Allocator, exe_dir: []const u8) ![3][]const u8 {
     };
 }
 
-/// `ztk.wasm` of `runner`, or of the first folder of `webDirs` that has
-/// one, with the app of `files` in its bundle slot. Null after an error.
+/// The name of the stamp in the web build of a source tree: the size and
+/// the time of change of the program that made it (ztk#1370).
+const web_stamp = "ztk-program.txt";
+
+/// Makes the web build of a source tree: `zig build wasm` in `root`, with
+/// its output on the terminal. False: it failed, and it printed why.
+pub const WebBuilder = *const fn (io: Io, err: *Io.Writer, root: []const u8) anyerror!bool;
+
+fn zigBuildWasm(io: Io, err: *Io.Writer, root: []const u8) !bool {
+    try err.flush();
+    var child = std.process.spawn(io, .{ .argv = &.{ "zig", "build", "wasm" }, .cwd = .{ .path = root } }) catch |e| {
+        try err.print("ztk bundle: cannot run zig ({s}); run \"zig build wasm\" in {s}\n", .{ @errorName(e), root });
+        return false;
+    };
+    const term = try child.wait(io);
+    if (term == .exited and term.exited == 0) return true;
+    try err.print("ztk bundle: \"zig build wasm\" failed in {s}\n", .{root});
+    return false;
+}
+
+/// The source tree of ztk of a program in `zig-out/bin`: the folder two
+/// levels up, when it has `build.zig` and the `build.zig.zon` of ztk.
+/// Null for a program of a release.
+pub fn sourceRoot(io: Io, a: std.mem.Allocator, exe_dir: []const u8) !?[]const u8 {
+    const out = std.fs.path.dirname(exe_dir) orelse return null;
+    const root = std.fs.path.dirname(out) orelse return null;
+    Io.Dir.cwd().access(io, try std.fs.path.join(a, &.{ root, "build.zig" }), .{}) catch return null;
+    const zon = Io.Dir.cwd().readFileAlloc(io, try std.fs.path.join(a, &.{ root, "build.zig.zon" }), a, .limited(1 << 20)) catch return null;
+    if (std.mem.indexOf(u8, zon, ".name = .ztk,") == null) return null;
+    return root;
+}
+
+/// The `ztk.wasm` of the web build for the program `exe_path`, or null
+/// after an error. A program of a source tree makes its web build with
+/// `build` when there is none, or when the web build is from another
+/// build of the program (`web_stamp`). Another program uses the first
+/// folder of `webDirs` with a `ztk.wasm`.
+pub fn webBuild(io: Io, a: std.mem.Allocator, err: *Io.Writer, exe_path: []const u8, build: WebBuilder) !?[]const u8 {
+    const exe_dir = std.fs.path.dirname(exe_path) orelse ".";
+    const ds = try webDirs(a, exe_dir);
+    if (try sourceRoot(io, a, exe_dir)) |root| {
+        const wasm = try std.fs.path.join(a, &.{ ds[1], "ztk.wasm" });
+        const stamp_path = try std.fs.path.join(a, &.{ ds[1], web_stamp });
+        const st = try Io.Dir.cwd().statFile(io, exe_path, .{});
+        const stamp = try std.fmt.allocPrint(a, "{d} {d}\n", .{ st.size, st.mtime.nanoseconds });
+        const have = Io.Dir.cwd().readFileAlloc(io, stamp_path, a, .limited(256)) catch "";
+        const has_wasm = if (Io.Dir.cwd().access(io, wasm, .{})) |_| true else |_| false;
+        if (!has_wasm or !std.mem.eql(u8, have, stamp)) {
+            try err.writeAll("ztk bundle: building the web build of ztk (zig build wasm), one time only\n");
+            if (!try build(io, err, root)) return null;
+            Io.Dir.cwd().access(io, wasm, .{}) catch {
+                try err.print("ztk bundle: \"zig build wasm\" in {s} made no {s}\n", .{ root, wasm });
+                return null;
+            };
+            try Io.Dir.cwd().writeFile(io, .{ .sub_path = stamp_path, .data = stamp });
+        }
+        return wasm;
+    }
+    for (ds) |d| {
+        const p = try std.fs.path.join(a, &.{ d, "ztk.wasm" });
+        if (Io.Dir.cwd().access(io, p, .{})) |_| return p else |_| {}
+    }
+    try err.writeAll("ztk bundle: this ztk has no web build; run \"zig build wasm\" in the ztk source folder, or install a release of ztk\n");
+    return null;
+}
+
+/// `ztk.wasm` of `runner`, or of the web build of this program
+/// (`webBuild`), with the app of `files` in its bundle slot. Null after
+/// an error.
 fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?WasmModule {
     const wb = ztcl.wasmbundle;
-    var dirs: ?[3][]const u8 = null;
-    const base_path = runner orelse blk: {
-        const ds = try webDirs(a, try std.process.executableDirPathAlloc(io, a));
-        dirs = ds;
-        for (ds) |d| {
-            const p = try std.fs.path.join(a, &.{ d, "ztk.wasm" });
-            if (Io.Dir.cwd().access(io, p, .{})) |_| break :blk p else |_| {}
-        }
-        break :blk try std.fs.path.join(a, &.{ ds[0], "ztk.wasm" });
-    };
+    const base_path = runner orelse try webBuild(io, a, err, try std.process.executablePathAlloc(io, a), zigBuildWasm) orelse return null;
     const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
-        if (dirs) |ds| {
-            try err.print("ztk bundle: no web build of ztk (ztk.wasm) in {s}, {s}, or {s}: a release of ztk has it in web/ next to the program, or give the ztk.wasm of `zig build wasm` with --runner\n", .{ ds[0], ds[1], ds[2] });
-        } else {
-            try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of `zig build wasm` with --runner\n", .{ base_path, @errorName(e) });
-        }
+        try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of `zig build wasm` with --runner\n", .{ base_path, @errorName(e) });
         return null;
     };
     const zip = appbin.payloadFor(a, files, allow, null, tcl, limits) catch |e| {
@@ -2073,6 +2130,76 @@ test "the web build is next to the program, in ../web, or in ../share/ztk/web (z
     try std.testing.expectEqualStrings("ztk-1.0" ++ s ++ "web", ds[0]);
     try std.testing.expectEqualStrings("ztk-1.0" ++ s ++ ".." ++ s ++ "web", ds[1]);
     try std.testing.expectEqualStrings("ztk-1.0" ++ s ++ ".." ++ s ++ "share" ++ s ++ "ztk" ++ s ++ "web", ds[2]);
+}
+
+/// A stand-in for `zig build wasm` in the tests of `webBuild`: it counts
+/// its runs and writes a `ztk.wasm` in `zig-out/web` of the tree.
+const FakeWasmBuild = struct {
+    var runs: usize = 0;
+    fn build(io: Io, err: *Io.Writer, root: []const u8) anyerror!bool {
+        _ = err;
+        runs += 1;
+        var dir = try Io.Dir.cwd().openDir(io, root, .{});
+        defer dir.close(io);
+        try dir.createDirPath(io, "zig-out/web");
+        try dir.writeFile(io, .{ .sub_path = "zig-out/web/ztk.wasm", .data = "\x00asm" });
+        return true;
+    }
+};
+
+test "bundle: a program of a source tree makes its web build, and again after a new build of it (ztk#1370)" {
+    const io = std.testing.io;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "build.zig", .data = "" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "build.zig.zon", .data = ".{\n    .name = .ztk,\n}\n" });
+    try tmp.dir.createDirPath(io, "zig-out/bin");
+    try tmp.dir.writeFile(io, .{ .sub_path = "zig-out/bin/ztk", .data = "one" });
+    const root = try tmp.dir.realPathFileAlloc(io, ".", a);
+    const exe = try std.fs.path.join(a, &.{ root, "zig-out", "bin", "ztk" });
+    var buf: [512]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    FakeWasmBuild.runs = 0;
+    const p = (try webBuild(io, a, &w, exe, FakeWasmBuild.build)).?;
+    try std.testing.expectEqualStrings("ztk.wasm", std.fs.path.basename(p));
+    try std.testing.expectEqual(@as(usize, 1), FakeWasmBuild.runs);
+    try std.testing.expectEqualStrings("ztk bundle: building the web build of ztk (zig build wasm), one time only\n", w.buffered());
+    // The same program: no build.
+    w = .fixed(&buf);
+    _ = (try webBuild(io, a, &w, exe, FakeWasmBuild.build)).?;
+    try std.testing.expectEqual(@as(usize, 1), FakeWasmBuild.runs);
+    try std.testing.expectEqualStrings("", w.buffered());
+    // A new build of the program: the web build is made again.
+    try tmp.dir.writeFile(io, .{ .sub_path = "zig-out/bin/ztk", .data = "two, longer" });
+    _ = (try webBuild(io, a, &w, exe, FakeWasmBuild.build)).?;
+    try std.testing.expectEqual(@as(usize, 2), FakeWasmBuild.runs);
+}
+
+test "bundle: a program outside a source tree with no web build gives one short error (ztk#1370)" {
+    const io = std.testing.io;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.createDirPath(io, "ztk-1.0");
+    try tmp.dir.writeFile(io, .{ .sub_path = "ztk-1.0/ztk", .data = "one" });
+    const root = try tmp.dir.realPathFileAlloc(io, ".", a);
+    const exe = try std.fs.path.join(a, &.{ root, "ztk-1.0", "ztk" });
+    var buf: [512]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    FakeWasmBuild.runs = 0;
+    try std.testing.expectEqual(@as(?[]const u8, null), try webBuild(io, a, &w, exe, FakeWasmBuild.build));
+    try std.testing.expectEqual(@as(usize, 0), FakeWasmBuild.runs);
+    try std.testing.expectEqualStrings("ztk bundle: this ztk has no web build; run \"zig build wasm\" in the ztk source folder, or install a release of ztk\n", w.buffered());
+    // A release has the web build next to the program.
+    try tmp.dir.createDirPath(io, "ztk-1.0/web");
+    try tmp.dir.writeFile(io, .{ .sub_path = "ztk-1.0/web/ztk.wasm", .data = "\x00asm" });
+    const p = (try webBuild(io, a, &w, exe, FakeWasmBuild.build)).?;
+    try std.testing.expectEqualStrings(try std.fs.path.join(a, &.{ root, "ztk-1.0", "web", "ztk.wasm" }), p);
 }
 
 test "a word of a dry run is quoted for a shell" {

@@ -89,7 +89,7 @@ observe/
 
 The module of the observe mock-up is 4.7 MB, or 1.7 MB with `gzip -9`. A server that compresses `.wasm` files sends the smaller size.
 
-`ztk bundle` uses the web build of ztk in the folder `web/` next to the `ztk` program. The release archives have it, at the version of the program, and so do Scoop, winget, and Homebrew. A `ztk` built from the source finds `zig-out/web` after `zig build wasm`. `--runner` gives another `ztk.wasm`. A module of another version can have no bundle slot, and `ztk bundle` then fails with `no bundle slot`.
+`ztk bundle` uses the web build of ztk in the folder `web/` next to the `ztk` program. The release archives have it, at the version of the program, and so do Scoop, winget, and Homebrew. A `ztk` built from the source runs `zig build wasm` on the first bundle, and again after each new build of `ztk`, and uses `zig-out/web`. `--runner` gives another `ztk.wasm`. A module of another version can have no bundle slot, and `ztk bundle` then fails with `no bundle slot`.
 
 ## Write a page of your own
 
