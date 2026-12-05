@@ -492,9 +492,9 @@ proc refdoc::run {runner flags release items {setup {}}} {
     set here [pwd]
     cd $dir
     # The data folders of the user are in the folder of the run, so an
-    # example of `ztk::game save` or `tk appdata` writes there. Without
-    # the capability env, the runner gives exec no environment, and the
-    # child has no HOME.
+    # example that writes to the data folder of the user writes there.
+    # Without the capability env, the runner gives exec no environment,
+    # and the child has no HOME.
     set saved {}
     if {[array exists ::env]} {
         foreach k {HOME XDG_DATA_HOME} {
