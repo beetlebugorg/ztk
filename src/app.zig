@@ -699,7 +699,10 @@ pub const App = struct {
         if (real.len <= real_root.len or !std.mem.startsWith(u8, real, real_root)) return null;
         if (!root_sep and !std.fs.path.isSep(real[real_root.len])) return null;
         const from = if (root_sep) real_root.len else real_root.len + 1;
-        return try a.dupe(u8, real[from..]);
+        const rel = try a.dupe(u8, real[from..]);
+        // The name of a sheet has slashes on each system.
+        if (comptime @import("builtin").os.tag == .windows) std.mem.replaceScalar(u8, rel, '\\', '/');
+        return rel;
     }
 
     /// Reads a file of the app, up to `limit` bytes. The real path of the
