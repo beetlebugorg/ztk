@@ -1,0 +1,117 @@
+//! Window items (`canvas.zig`): the canvas is the geometry manager of the
+//! child of each window item. It places the child at the coordinates of the
+//! item, with its anchor, width, and height, in the view of the canvas, and
+//! does not propagate the size of the children to the canvas.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const ztcl = @import("ztcl");
+const num = @import("../base/num.zig");
+const geom = @import("../base/geom.zig");
+const widget = @import("../widget.zig");
+const layout = @import("../layout.zig");
+const items = @import("items.zig");
+const Widget = widget.Widget;
+const ItemT = @import("canvas.zig").ItemT;
+const dataOf = @import("canvas.zig").dataOf;
+const effState = @import("search.zig").effState;
+const inset = @import("view.zig").inset;
+const pixSize = @import("extent.zig").pixSize;
+const reparse = @import("create.zig").reparse;
+const shownOrigin = @import("view.zig").shownOrigin;
+
+// ---- Window items: the canvas as a geometry manager ----
+
+pub const manager: layout.Manager = .{
+    .name = "canvas",
+    .measure = managerMeasure,
+    .arrange = arrange,
+    .forget = forget,
+    .release = release,
+    .has_content = hasContent,
+    .propagates = noPropagate,
+};
+
+fn managerMeasure(_: *Widget) void {}
+
+fn noPropagate(_: *const Widget) bool {
+    return false;
+}
+
+fn hasContent(c: *const Widget) bool {
+    return dataOf(c).windows > 0;
+}
+
+pub fn setWindow(w: *Widget, item: *ItemT, name: []const u8) ztcl.Error!void {
+    if (item.win) |old| unmanage(old);
+    item.win = null;
+    if (name.len == 0) return;
+    const child = w.app.find(name).?;
+    try layout.claim(w, &manager);
+    w.container_manager = &manager;
+    if (child.manager) |m| if (m != &manager) m.forget(child);
+    // A window in another item leaves it.
+    for (dataOf(w).list.items) |x| if (x.win == child) {
+        x.win = null;
+    };
+    child.manager = &manager;
+    child.manager_data = w;
+    item.win = child;
+    w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
+}
+
+pub fn unmanage(c: *Widget) void {
+    if (c.manager == &manager) {
+        c.manager = null;
+        c.manager_data = null;
+        if (c.alive()) layout.setMapped(c, false);
+    }
+}
+
+fn arrange(container: *Widget) void {
+    const d = dataOf(container);
+    const o = shownOrigin(container);
+    const i = inset(container);
+    for (d.list.items) |item| {
+        const c = item.win orelse continue;
+        if (!c.alive()) continue;
+        const s = pixSize(container, item);
+        const p = item.coords.items;
+        if (p.len < 2) continue;
+        const at = items.anchorPixel(item.attr.anchor, p[0] - o[0], p[1] - o[1], s[0], s[1]);
+        var r: geom.Rect = .{ .x = num.pxRound(at[0]), .y = num.pxRound(at[1]), .w = num.pxRound(s[0]), .h = num.pxRound(s[1]) };
+        const visible = effState(container, item) != .hidden and r.x + r.w > i and r.y + r.h > i and r.x < container.geom.w - i and r.y < container.geom.h - i;
+        // A window that is a child of an ancestor of the canvas gets the
+        // offset of the canvas in that ancestor.
+        var up: ?*Widget = container;
+        while (up) |x| : (up = x.parent) {
+            if (x == c.parent) break;
+            r.x +|= x.geom.x;
+            r.y +|= x.geom.y;
+        }
+        _ = layout.setGeom(c, r, visible and container.mapped);
+        item.box_ok = false;
+    }
+}
+
+fn forget(c: *Widget) void {
+    const w: *Widget = @ptrCast(@alignCast(c.manager_data orelse return));
+    if (w.data == null) return;
+    for (dataOf(w).list.items) |item| if (item.win == c) {
+        item.win = null;
+        const k = item.optIndex(.window).?;
+        if (item.vals[k]) |s| w.app.gpa.free(s);
+        item.vals[k] = null;
+        reparse(w, item);
+    };
+    c.manager = null;
+    c.manager_data = null;
+}
+
+fn release(container: *Widget) void {
+    const d = dataOf(container);
+    for (d.list.items) |item| if (item.win) |c| {
+        unmanage(c);
+        item.win = null;
+    };
+    container.container_manager = null;
+}
