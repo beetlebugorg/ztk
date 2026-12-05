@@ -1564,11 +1564,33 @@ const mac_bindings =
     \\bind TAG <Control-Key-k> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W line_end 1}; ::ztk::priv::entry delete %W}
 ;
 
-/// Adds the class bindings of an entry to the tag, and the keys of Cocoa
-/// with the macOS look.
+/// The keys of a text box of Windows, for the Windows look (ztk#1080):
+/// Control-a selects all, Control with Shift and an arrow selects by a
+/// word, Control-BackSpace and Control-Delete delete a word, and the keys
+/// of the clipboard with Insert and Delete. A delete of a word selects
+/// from the insert cursor to the word first, and a selection that is
+/// there goes alone.
+const win_bindings =
+    \\bind TAG <Control-Key-a> {event generate %W <<SelectAll>>}
+    \\bind TAG <Control-Key-Home> {::ztk::priv::entry move %W line_start 0}
+    \\bind TAG <Control-Key-End> {::ztk::priv::entry move %W line_end 0}
+    \\bind TAG <Control-Shift-Key-Home> {::ztk::priv::entry move %W line_start 1}
+    \\bind TAG <Control-Shift-Key-End> {::ztk::priv::entry move %W line_end 1}
+    \\bind TAG <Control-Shift-Key-Left> {::ztk::priv::entry move %W prev_word 1}
+    \\bind TAG <Control-Shift-Key-Right> {::ztk::priv::entry move %W next_word 1}
+    \\bind TAG <Control-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W prev_word 1}; ::ztk::priv::entry backspace %W}
+    \\bind TAG <Control-Key-Delete> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W next_word 1}; ::ztk::priv::entry delete %W}
+    \\bind TAG <Shift-Key-Delete> {event generate %W <<Cut>>}
+    \\bind TAG <Control-Key-Insert> {event generate %W <<Copy>>}
+    \\bind TAG <Shift-Key-Insert> {event generate %W <<Paste>>}
+;
+
+/// Adds the class bindings of an entry to the tag, and the keys of the
+/// platform with the macOS or the Windows look.
 pub fn bindClass(app: *App, tag: []const u8) !void {
-    const mac = std.mem.eql(u8, app.platform.nativeLook() orelse "", "macos");
-    for ([_][]const u8{ bindings, if (mac) mac_bindings else "" }) |b| {
+    const look = app.platform.nativeLook() orelse "";
+    const extra: []const u8 = if (std.mem.eql(u8, look, "macos")) mac_bindings else if (std.mem.eql(u8, look, "windows")) win_bindings else "";
+    for ([_][]const u8{ bindings, extra }) |b| {
         const script = try std.mem.replaceOwned(u8, app.gpa, b, "TAG", tag);
         defer app.gpa.free(script);
         _ = try app.it.eval(script);

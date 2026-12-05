@@ -57,6 +57,27 @@ bind . <Control-Shift-s> {puts "save as"}
 
 The entry and the text widget copy, cut, and paste with Control-C, Control-X, and Control-V through the clipboard of Windows. The text of an input method goes into an entry or a spinbox through the Text Services Framework.
 
+### The keys of text
+
+The entry, the spinbox, the combobox, and the text widget (classic and ttk) have the keys of a text box of Windows:
+
+| Keys | What they do |
+|---|---|
+| Control-C, Control-X, Control-V | Copy, cut, and paste |
+| Control-Insert, Shift-Delete, Shift-Insert | Copy, cut, and paste |
+| Control-Z, Control-Y | Undo and redo |
+| Control-A | Select all |
+| Control-Left, Control-Right | The word before or after |
+| Control-Shift-Left, Control-Shift-Right | Select to the word before or after |
+| Control-Home, Control-End | The start or the end of the text |
+| Control-Backspace, Control-Delete | Delete to the start or the end of the word |
+
+A delete with Control deletes the selection when there is one.
+
+A right click on text shows the menu of text of Windows: Undo, Cut, Copy, Paste, Delete, and Select All, with their keys. A command that cannot act is gray, such as Cut with no selection or Paste with no text on the clipboard. The click keeps the selection. Shift-F10 and the Menu key show the menu at the insert cursor.
+
+The keys and the menu come with the Windows look: a program with `--headless` has the keys of Tk and no menu.
+
 | Pointer | Event |
 |---|---|
 | The left, middle, and right buttons | Buttons 1, 2, and 3. |
