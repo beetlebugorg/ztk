@@ -8,7 +8,7 @@ The result is three parts:
 - `ztk.js` and `webgpu.js`: the module of the page, which starts the app on a canvas.
 - `fonts/`: the font files, which the page fetches at their first use.
 
-`ztk bundle --target web -o Name.zip main.tcl [files]` does steps 4 and 5 in one command, after the check of step 2. It writes a zip with the folder `Name/`: the module, a page, a `main.js` that starts the app, `ztk.js`, `webgpu.js`, `fonts/`, and a README. Serve that folder as in step 6. To give the app data, edit the call of `mount` in `main.js`. With a finding of the check it writes no zip, unless you give `--force`. Add `--serve` to try the zip at once: ztk serves its folder on `127.0.0.1`, opens it in the browser, and prints the console of the page in the terminal, with the output of `puts` and each error of the script, until Ctrl-C.
+`ztk bundle --target web` makes all three in one zip, with a page that starts the app (step 3). Step 4 is for a page of your own.
 
 ## Run the app on the desktop
 
@@ -59,43 +59,47 @@ source [file join $here data.tcl]
 source [file join $here charts.tcl]
 ```
 
-It reads the colors of `app.css` with `open` and `read`, and that works on the web too: the file is in the bundle. Data that a desktop app reads from the network comes from the page: the page fetches it and gives it to the app through the option `script` of `mount` (step 5).
-
-## Get `ztk.wasm`
-
-`ztk bundle` puts the app into a copy of the web build, `ztk.wasm`. The release archives of the `ztk` program have no `ztk.wasm`. Install it from npm into the folder of your app, at the version of your `ztk` program (`ztk version` prints it):
-
-```sh
-cd examples/observe-mock
-V=1.0.0-beta.9          # the version of your ztk program
-npm install --no-save @beetlebug/ztk@$V
-```
-
-npm puts the files in `node_modules/@beetlebug/ztk/`: `ztk.wasm`, `ztk.js`, `webgpu.js`, and the folder `fonts/`. A module of another version can have no bundle slot, and `ztk bundle` then fails with `no bundle slot`.
-
-To build the web build from the source in place of npm, run `zig build wasm` in the ztk repository, and use `zig-out/web/` in place of `node_modules/@beetlebug/ztk/` in the commands below.
+It reads the colors of `app.css` with `open` and `read`, and that works on the web too: the file is in the bundle. Data that a desktop app reads from the network comes from the page: the page fetches it and gives it to the app through the option `script` of `mount` (step 4).
 
 ## Bundle the app
 
-In the same folder:
+In the folder of the app:
 
 ```sh
-mkdir -p site
-ztk bundle --target wasm --runner node_modules/@beetlebug/ztk/ztk.wasm \
-    -o site/observe.wasm main.tcl data.tcl charts.tcl app.css
+cd examples/observe-mock
+ztk bundle --target web -o observe.zip main.tcl data.tcl charts.tcl app.css
 ```
 
-The folder of `-o` must exist. The first file is the main script. Name each file that the app reads: a file that is not on the line is not in the module. The files go into the module at `//zipfs:/app/`, read-only, with their paths relative to the folder of the command. `ztk bundle` also copies the folder `fonts/` from next to the runner to `site/fonts/`.
+The first file is the main script. Name each file that the app reads: a file that is not on the line is not in the module. The files go into the module at `//zipfs:/app/`, read-only, with their paths relative to the folder of the command. `ztk bundle` first runs the check of step 2, and with a finding it writes no zip, unless you give `--force`.
+
+The zip has the folder `observe/`:
+
+```
+observe/
+  index.html
+  main.js
+  observe.wasm
+  ztk.js
+  webgpu.js
+  fonts/
+  README.txt
+```
+
+`main.js` starts the app on the page. To give the app data, edit the call of `mount` in it, as in step 4. Add `--serve` to try the zip at once: ztk serves its folder on `127.0.0.1`, opens it in the browser, and prints the console of the page in the terminal, with the output of `puts` and each error of the script, until Ctrl-C.
 
 The module of the observe mock-up is 4.7 MB, or 1.7 MB with `gzip -9`. A server that compresses `.wasm` files sends the smaller size.
 
-## Write the page
+`ztk bundle` uses the web build of ztk in the folder `web/` next to the `ztk` program. The release archives have it, at the version of the program, and so do Scoop, winget, and Homebrew. A `ztk` built from the source finds `zig-out/web` after `zig build wasm`. `--runner` gives another `ztk.wasm`. A module of another version can have no bundle slot, and `ztk bundle` then fails with `no bundle slot`.
 
-Copy the two scripts of the package next to the module:
+## Write a page of your own
+
+`--target wasm` writes the module alone:
 
 ```sh
-cp node_modules/@beetlebug/ztk/ztk.js node_modules/@beetlebug/ztk/webgpu.js site/
+ztk bundle --target wasm -o site/observe.wasm main.tcl data.tcl charts.tcl app.css
 ```
+
+It makes the folder `site/`, and copies the folder `fonts/` of the web build to `site/fonts/`. Copy `ztk.js` and `webgpu.js` from the zip of step 3 next to the module. A page that loads them from npm installs the package `@beetlebug/ztk` at the version of the `ztk` program (`ztk version` prints it).
 
 Then write `site/index.html`. The folder `site/` has:
 
@@ -142,10 +146,11 @@ The fonts come from `fonts/` next to the module. When the page and the module ar
 
 ## Serve it and check it
 
-A browser runs a module only from a server, so a page from `file://` does not work:
+A browser runs a module only from a server, so a page from `file://` does not work. Unzip the zip of step 3 and serve its folder, or serve `site/` of step 4:
 
 ```sh
-python3 -m http.server --bind 127.0.0.1 --directory site 8000
+unzip observe.zip
+python3 -m http.server --bind 127.0.0.1 --directory observe 8000
 ```
 
 Open `http://127.0.0.1:8000/index.html`. The panel fills the window. When the page stays empty, the console of the browser has the error of the script.

@@ -64,7 +64,8 @@ pub const usage =
     \\                    Name.wasm, index.html, main.js, ztk.js, webgpu.js,
     \\                    fonts/, the icon of --icon (.png or .svg), and
     \\                    README.txt; ztk.js and the fonts come from the
-    \\                    folder of --runner. With a finding it writes no zip.
+    \\                    web build: web/ next to ztk, or the folder of
+    \\                    --runner. With a finding it writes no zip.
     \\  --force           with --target web: write the zip with the findings
     \\  --serve           with --target web: then serve the folder of the zip on
     \\                    127.0.0.1, open it in the browser, and print the
@@ -1965,21 +1966,43 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
 /// payload of the slot (the form of `ztcl.wasmbundle`) has one file, the
 /// zip and the manifest of the app as in a program of `ztk bundle`; the
 /// page mounts it at `//zipfs:/app` (src/web.zig, web/ztk.js). The base
-/// is `--runner`, or `../web/ztk.wasm` next to this program, as `zig
-/// build wasm` writes it.
+/// is `--runner`, or the `ztk.wasm` of the web build next to this
+/// program (`webDirs`).
 const WasmModule = struct { bytes: []u8, base_path: []const u8 };
 
-/// `ztk.wasm` of `runner`, or of `../web/` next to this program, with the
-/// app of `files` in its bundle slot. Null after an error.
+/// The folders where the web build of ztk (`ztk.wasm`, `ztk.js`,
+/// `webgpu.js`, and `fonts/`) can be, from the folder of this program:
+/// `web/` next to it, as in a release archive (also Scoop and winget);
+/// `../web/`, as `zig build wasm` writes `zig-out/web`; and
+/// `../share/ztk/web/`, as the formula of Homebrew installs it (ztk#1329).
+pub fn webDirs(a: std.mem.Allocator, exe_dir: []const u8) ![3][]const u8 {
+    return .{
+        try std.fs.path.join(a, &.{ exe_dir, "web" }),
+        try std.fs.path.join(a, &.{ exe_dir, "..", "web" }),
+        try std.fs.path.join(a, &.{ exe_dir, "..", "share", "ztk", "web" }),
+    };
+}
+
+/// `ztk.wasm` of `runner`, or of the first folder of `webDirs` that has
+/// one, with the app of `files` in its bundle slot. Null after an error.
 fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?WasmModule {
     const wb = ztcl.wasmbundle;
+    var dirs: ?[3][]const u8 = null;
     const base_path = runner orelse blk: {
-        const exe = try std.process.executablePathAlloc(io, a);
-        const dir = std.fs.path.dirname(std.fs.path.dirname(exe) orelse ".") orelse ".";
-        break :blk try std.fs.path.join(a, &.{ dir, "web", "ztk.wasm" });
+        const ds = try webDirs(a, try std.process.executableDirPathAlloc(io, a));
+        dirs = ds;
+        for (ds) |d| {
+            const p = try std.fs.path.join(a, &.{ d, "ztk.wasm" });
+            if (Io.Dir.cwd().access(io, p, .{})) |_| break :blk p else |_| {}
+        }
+        break :blk try std.fs.path.join(a, &.{ ds[0], "ztk.wasm" });
     };
     const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
-        try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of `zig build wasm` with --runner\n", .{ base_path, @errorName(e) });
+        if (dirs) |ds| {
+            try err.print("ztk bundle: no web build of ztk (ztk.wasm) in {s}, {s}, or {s}: a release of ztk has it in web/ next to the program, or give the ztk.wasm of `zig build wasm` with --runner\n", .{ ds[0], ds[1], ds[2] });
+        } else {
+            try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of `zig build wasm` with --runner\n", .{ base_path, @errorName(e) });
+        }
         return null;
     };
     const zip = appbin.payloadFor(a, files, allow, null, tcl, limits) catch |e| {
@@ -2040,6 +2063,16 @@ test "the signature of a Mac app with an identity: codesign, then notarytool and
     try std.testing.expectEqualDeep(@as([]const []const u8, &.{ "ditto", "-c", "-k", "--keepParent", "Notes.app", "Notes.zip" }), all[1]);
     try std.testing.expectEqualDeep(@as([]const []const u8, &.{ "xcrun", "notarytool", "submit", "Notes.zip", "--keychain-profile", "notary", "--wait" }), all[2]);
     try std.testing.expectEqualDeep(@as([]const []const u8, &.{ "xcrun", "stapler", "staple", "Notes.app" }), all[3]);
+}
+
+test "the web build is next to the program, in ../web, or in ../share/ztk/web (ztk#1329)" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const ds = try webDirs(arena.allocator(), "ztk-1.0");
+    const s = std.fs.path.sep_str;
+    try std.testing.expectEqualStrings("ztk-1.0" ++ s ++ "web", ds[0]);
+    try std.testing.expectEqualStrings("ztk-1.0" ++ s ++ ".." ++ s ++ "web", ds[1]);
+    try std.testing.expectEqualStrings("ztk-1.0" ++ s ++ ".." ++ s ++ "share" ++ s ++ "ztk" ++ s ++ "web", ds[2]);
 }
 
 test "a word of a dry run is quoted for a shell" {

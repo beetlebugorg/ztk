@@ -79,6 +79,15 @@ fi
 # The commit that `ztk version` prints.
 commit=$(git rev-parse --short=7 HEAD 2>/dev/null || true)
 
+# The web build, the same in each archive: web/ next to the program has
+# what `ztk bundle --target wasm` and `--target web` need with no
+# --runner (ztk#1329): ztk.wasm, ztk.js, webgpu.js, and fonts/.
+zig build wasm --prefix "$work/wasm"
+web="$work/web"
+mkdir -p "$web/fonts"
+cp "$work/wasm/web/ztk.wasm" "$work/wasm/web/ztk.js" "$work/wasm/web/webgpu.js" "$web/"
+cp "$work/wasm/web/fonts/"* "$web/fonts/"
+
 for t in $targets; do
     # shellcheck disable=SC2046
     zig build -Dtarget="$t" -Doptimize=ReleaseFast -Dcommit="$commit" --prefix "$work/out/$t" $(flags "$t")
@@ -96,6 +105,7 @@ for t in $targets; do
     if [ -d assets/fonts ]; then
         find assets/fonts -name 'LICENSE*' -exec cp {} "$pkg/licenses/" \;
     fi
+    cp -r "$web" "$pkg/web"
     # The symbols of the target: a text file with one line for each
     # symbol (the address, the type, the name, by address), or the .pdb
     # of Windows.
