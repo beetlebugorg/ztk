@@ -306,7 +306,7 @@ pub fn cmdDump(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
             }
             if (textembed.at(w, p)) |e| {
                 if (e.kind == .window and want_window) {
-                    const name: []const u8 = if (e.win) |cw| cw.path else "";
+                    const name: []const u8 = if (textembed.winOf(e, w)) |cw| cw.path else "";
                     try out.appendSlice(a, &.{ .{ .str = "window" }, .{ .str = name }, .{ .str = at } });
                 }
                 if (e.kind == .image and want_image) try out.appendSlice(a, &.{ .{ .str = "image" }, .{ .str = e.id }, .{ .str = at } });

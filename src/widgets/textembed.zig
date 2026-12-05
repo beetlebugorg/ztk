@@ -68,13 +68,13 @@ pub const Embed = struct {
     create: []u8 = &.{},
     image: []u8 = &.{},
     name: []u8 = &.{},
-    win: ?*Widget = null,
-    /// The peer that manages `win`.
-    owner: ?*Widget = null,
-    /// True after `-create` ran for the embed with no window.
-    created: bool = false,
+    /// The window of the embed in each peer that has one, or that ran
+    /// `-create` for it: `-window` belongs to one peer, and `-create` runs
+    /// in each peer.
+    clients: std.ArrayListUnmanaged(Client) = .empty,
 
     fn free(e: *Embed, gpa: std.mem.Allocator) void {
+        e.clients.deinit(gpa);
         gpa.free(e.id);
         gpa.free(e.create);
         gpa.free(e.image);
@@ -82,6 +82,33 @@ pub const Embed = struct {
         gpa.destroy(e);
     }
 };
+
+/// The window of an embed in one peer.
+pub const Client = struct {
+    peer: *Widget,
+    win: ?*Widget = null,
+    /// True after `-create` ran in the peer with no window.
+    created: bool = false,
+};
+
+/// The client of the peer `w`, or null.
+fn clientOf(e: *const Embed, w: *const Widget) ?*Client {
+    for (e.clients.items) |*c| if (c.peer == w) return c;
+    return null;
+}
+
+/// The client of the peer `w`, new when it has none.
+fn clientFor(e: *Embed, w: *Widget) !*Client {
+    if (clientOf(e, w)) |c| return c;
+    try e.clients.append(w.app.gpa, .{ .peer = w });
+    return &e.clients.items[e.clients.items.len - 1];
+}
+
+/// The window of the embed in the peer `w`.
+pub fn winOf(e: *const Embed, w: *const Widget) ?*Widget {
+    const c = clientOf(e, w) orelse return null;
+    return c.win;
+}
 
 fn optName(o: Opt) []const u8 {
     return switch (o) {
@@ -104,14 +131,14 @@ fn optDefault(o: Opt) []const u8 {
     };
 }
 
-fn optValue(a: std.mem.Allocator, e: *const Embed, o: Opt) ![]const u8 {
+fn optValue(a: std.mem.Allocator, w: *const Widget, e: *const Embed, o: Opt) ![]const u8 {
     return switch (o) {
         .valign => align_words[@backingInt(e.valign)],
         .create => e.create,
         .padx => try std.fmt.allocPrint(a, "{d}", .{e.padx}),
         .pady => try std.fmt.allocPrint(a, "{d}", .{e.pady}),
         .stretch => if (e.stretch) "1" else "0",
-        .window => if (e.win) |c| c.path else "",
+        .window => if (winOf(e, w)) |c| c.path else "",
         .image => e.image,
         .name => e.name,
     };
@@ -150,7 +177,7 @@ pub fn isEmbed(w: *const Widget, p: Pos) bool {
 /// The position of an embedded window by its path, or of an image by its name.
 pub fn named(w: *const Widget, name: []const u8) ?Pos {
     for (text.data(w).embeds.items) |e| switch (e.kind) {
-        .window => if (e.win) |c| if (std.mem.eql(u8, c.path, name)) return e.pos,
+        .window => if (winOf(e, w)) |c| if (std.mem.eql(u8, c.path, name)) return e.pos,
         .image => if (std.mem.eql(u8, e.id, name)) return e.pos,
     };
     return null;
@@ -172,11 +199,12 @@ pub fn deleteIn(w: *Widget, a: Pos, z: Pos) void {
         const e = d.embeds.items[i];
         if (!e.pos.lt(a) and e.pos.lt(z)) {
             _ = d.embeds.orderedRemove(i);
-            if (e.win) |c| {
+            // The window of each peer goes away with the embed. The
+            // destroy of one can run a script that destroys another.
+            while (e.clients.pop()) |cl| if (cl.win) |c| {
                 unmanage(c);
-                e.win = null;
                 widget.destroy(c);
-            }
+            };
             e.free(w.app.gpa);
             continue;
         }
@@ -189,17 +217,18 @@ pub fn shiftDelete(w: *Widget, a: Pos, z: Pos) void {
     for (text.data(w).embeds.items) |x| x.pos = buffer.shiftDelete(x.pos, a, z);
 }
 
-/// Frees the embeds when the text widget goes away.
-/// Frees the embeds with the last peer of a text, or else lets go of
-/// the windows that `w` manages.
+/// Frees the embeds with the last peer of a text, or else drops the
+/// clients of `w`.
 pub fn deinit(w: *Widget, last: bool) void {
     const d = text.viewData(w);
     for (d.embeds.items) |e| {
-        if (!last and e.owner != w) continue;
-        if (e.win) |c| unmanage(c);
-        e.win = null;
-        e.owner = null;
-        if (last) e.free(w.app.gpa);
+        if (last) {
+            for (e.clients.items) |cl| if (cl.win) |c| unmanage(c);
+            e.free(w.app.gpa);
+        } else if (clientOf(e, w)) |cl| {
+            if (cl.win) |c| unmanage(c);
+            _ = e.clients.swapRemove(cl - e.clients.items.ptr);
+        }
     }
     if (last) d.embeds.deinit(w.app.gpa);
     if (d.create_idle) |id| _ = w.app.loop.cancel(id);
@@ -232,7 +261,7 @@ pub fn getText(w: *Widget, a: Pos, z: Pos, out: *std.ArrayList(u8), gpa: std.mem
 pub fn contentSize(w: *Widget, e: *const Embed) geom.Size {
     switch (e.kind) {
         .window => {
-            const c = e.win orelse return .{};
+            const c = winOf(e, w) orelse return .{};
             return .{ .w = c.req.w, .h = c.req.h };
         },
         .image => {
@@ -275,17 +304,17 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
             if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} cget index option\"", .{ w.path, word });
             const e = try embedAt(w, it, argv[3], kind);
             const o = try findOpt(it, kind, try it.str(argv[4]));
-            return .{ .str = try a.dupe(u8, try optValue(a, e, o)) };
+            return .{ .str = try a.dupe(u8, try optValue(a, w, e, o)) };
         },
         1 => {
             if (argv.len < 4) return it.fail("wrong # args: should be \"{s} {s} configure index ?-option value ...?\"", .{ w.path, word });
             const e = try embedAt(w, it, argv[3], kind);
             if (argv.len == 4) {
                 var out: std.ArrayList(Value) = .empty;
-                for (optsOf(kind)) |o| try out.append(a, try optList(a, e, o));
+                for (optsOf(kind)) |o| try out.append(a, try optList(a, w, e, o));
                 return try ztcl.value.newList(a, out.items);
             }
-            if (argv.len == 5) return try optList(a, e, try findOpt(it, kind, try it.str(argv[4])));
+            if (argv.len == 5) return try optList(a, w, e, try findOpt(it, kind, try it.str(argv[4])));
             try apply(w, it, e, argv[4..]);
             text.repaintView(w);
             return Value.empty;
@@ -298,7 +327,7 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
             if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} names\"", .{ w.path, word });
             var out: std.ArrayList(Value) = .empty;
             for (text.data(w).embeds.items) |e| if (e.kind == kind) switch (kind) {
-                .window => if (e.win) |c| try out.append(a, .{ .str = c.path }),
+                .window => if (winOf(e, w)) |c| try out.append(a, .{ .str = c.path }),
                 .image => try out.append(a, .{ .str = e.id }),
             };
             return try ztcl.value.newList(a, out.items);
@@ -306,8 +335,8 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
     }
 }
 
-fn optList(a: std.mem.Allocator, e: *const Embed, o: Opt) !Value {
-    const vals = [_]Value{ .{ .str = optName(o) }, Value.empty, Value.empty, .{ .str = optDefault(o) }, .{ .str = try a.dupe(u8, try optValue(a, e, o)) } };
+fn optList(a: std.mem.Allocator, w: *const Widget, e: *const Embed, o: Opt) !Value {
+    const vals = [_]Value{ .{ .str = optName(o) }, Value.empty, Value.empty, .{ .str = optDefault(o) }, .{ .str = try a.dupe(u8, try optValue(a, w, e, o)) } };
     return try ztcl.value.newList(a, &vals);
 }
 
@@ -391,13 +420,17 @@ fn store(w: *Widget, e: *Embed, p: Pending) ztcl.Error!void {
     if (p.stretch) |v| e.stretch = v;
     if (p.create) |v| {
         setText(gpa, &e.create, v) catch return error.OutOfMemory;
-        e.created = false;
+        for (e.clients.items) |*cl| cl.created = false;
     }
     if (p.image) |v| setText(gpa, &e.image, v) catch return error.OutOfMemory;
     if (p.name) |v| setText(gpa, &e.name, v) catch return error.OutOfMemory;
     if (p.window) |v| try setWindow(w, e, v);
-    if (e.kind == .window and e.win == null and e.create.len > 0 and !e.created) scheduleCreate(w);
-    textview.noteEdit(w, e.pos.line, 1, 1);
+    // `-create` runs in each peer with no window of the embed.
+    if (e.kind == .window and e.create.len > 0) for (text.viewData(w).sh.peers.items) |peer| {
+        const cl = clientOf(e, peer);
+        if (cl == null or (cl.?.win == null and !cl.?.created)) scheduleCreate(peer);
+    };
+    for (text.viewData(w).sh.peers.items) |peer| textview.noteEdit(peer, e.pos.line, 1, 1);
 }
 
 fn create(w: *Widget, it: *ztcl.Interp, iv: Value, pairs: []const Value, kind: Kind) ztcl.Error!Value {
@@ -444,8 +477,16 @@ fn uniqueId(w: *Widget, base: []const u8) ![]u8 {
 
 // ---- `-create` ----
 
+/// Runs `-create` in a new peer for each embed with no window in it.
+pub fn initPeer(w: *Widget) void {
+    for (text.viewData(w).embeds.items) |e| if (e.kind == .window and e.create.len > 0) {
+        scheduleCreate(w);
+        return;
+    };
+}
+
 fn scheduleCreate(w: *Widget) void {
-    const d = text.data(w);
+    const d = text.viewData(w);
     if (d.create_idle != null) return;
     d.create_idle = w.app.loop.addNativeIdle(runCreate, w) catch null;
 }
@@ -458,9 +499,11 @@ fn runCreate(ctx: ?*anyopaque) void {
     var k: usize = 0;
     while (k < d.embeds.items.len) : (k += 1) {
         const e = d.embeds.items[k];
-        if (e.kind != .window or e.win != null or e.create.len == 0 or e.created) continue;
-        e.created = true;
-        // `%W` is the path of the text widget, and `%%` is one `%`.
+        if (e.kind != .window or e.create.len == 0) continue;
+        const cl = clientFor(e, w) catch return;
+        if (cl.win != null or cl.created) continue;
+        cl.created = true;
+        // `%W` is the path of the peer, and `%%` is one `%`.
         var script: std.ArrayList(u8) = .empty;
         defer script.deinit(app.gpa);
         var i: usize = 0;
@@ -509,26 +552,30 @@ fn noPropagate(_: *const Widget) bool {
 }
 
 fn hasContent(c: *const Widget) bool {
-    for (text.viewData(c).embeds.items) |e| if (e.win != null and e.owner == c) return true;
+    for (text.viewData(c).embeds.items) |e| if (winOf(e, c) != null) return true;
     return false;
 }
 
+/// Sets the window of the embed in the peer `w`. An empty name drops the
+/// window, and `-create` then runs again in the peer.
 fn setWindow(w: *Widget, e: *Embed, name: []const u8) ztcl.Error!void {
-    if (e.win) |old| unmanage(old);
-    e.win = null;
+    const cl = clientFor(e, w) catch return error.OutOfMemory;
+    if (cl.win) |old| unmanage(old);
+    cl.win = null;
+    cl.created = false;
     if (name.len == 0) return;
     const child = w.app.find(name).?;
     try layout.claim(w, &manager);
     w.container_manager = &manager;
     if (child.manager) |m| if (m != &manager) m.forget(child);
-    // A window in another embed leaves it.
-    for (text.data(w).embeds.items) |x| if (x.win == child) {
-        x.win = null;
+    // A window in another embed, or in another peer, leaves it.
+    for (text.viewData(w).embeds.items) |x| for (x.clients.items) |*o| if (o.win == child) {
+        o.win = null;
+        textview.noteEdit(o.peer, x.pos.line, 1, 1);
     };
     child.manager = &manager;
     child.manager_data = w;
-    e.win = child;
-    e.owner = w;
+    cl.win = child;
     w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
 }
 
@@ -556,8 +603,8 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
     const xf = if (shown) d.vx.shown(container) else d.vx.pos;
     const xoff: i32 = num.pxRound(xf);
     for (d.embeds.items) |e| {
-        const child = e.win orelse continue;
-        if (!child.alive() or e.owner != container) continue;
+        const child = winOf(e, container) orelse continue;
+        if (!child.alive()) continue;
         _ = arena.reset(.retain_capacity);
         const r = placeOf(container, e, a) orelse {
             _ = layout.setGeom(child, child.geom, false);
@@ -587,9 +634,8 @@ fn placeOf(w: *Widget, e: *const Embed, a: std.mem.Allocator) ?geom.Rect {
 fn forget(c: *Widget) void {
     const w: *Widget = @ptrCast(@alignCast(c.manager_data orelse return));
     if (w.data == null) return;
-    for (text.viewData(w).embeds.items) |e| if (e.win == c) {
-        e.win = null;
-        e.owner = null;
+    for (text.viewData(w).embeds.items) |e| if (clientOf(e, w)) |cl| if (cl.win == c) {
+        cl.win = null;
         textview.noteEdit(w, e.pos.line, 1, 1);
     };
     c.manager = null;
@@ -597,19 +643,34 @@ fn forget(c: *Widget) void {
     text.repaintView(w);
 }
 
+/// The text goes away: its windows go away with it, as in Tk, but for
+/// the windows inside it: the destroy of the text destroys those.
 fn release(container: *Widget) void {
-    for (text.viewData(container).embeds.items) |e| if (e.owner == container) if (e.win) |c| {
+    const gpa = container.app.gpa;
+    var gone: std.ArrayListUnmanaged(*Widget) = .empty;
+    defer gone.deinit(gpa);
+    for (text.viewData(container).embeds.items) |e| if (clientOf(e, container)) |cl| if (cl.win) |c| {
         unmanage(c);
-        e.win = null;
-        e.owner = null;
+        cl.win = null;
+        if (!within(c, container)) gone.append(gpa, c) catch {};
     };
     container.container_manager = null;
+    for (gone.items) |c| widget.destroy(c);
+}
+
+/// True when `c` is `w` or a widget inside it.
+fn within(c: *const Widget, w: *const Widget) bool {
+    var x: ?*const Widget = c;
+    while (x) |y| : (x = y.parent) {
+        if (y == w) return true;
+    }
+    return false;
 }
 
 /// The count of embeds with a window, for the paint of a smooth scroll.
 pub fn windowCount(w: *const Widget) usize {
     var n: usize = 0;
-    for (text.viewData(w).embeds.items) |e| if (e.win != null and e.owner == w) {
+    for (text.viewData(w).embeds.items) |e| if (winOf(e, w) != null) {
         n += 1;
     };
     return n;
