@@ -372,4 +372,17 @@ test "appearance: -activebackground and -disabledforeground win over -background
     try t.expect(c.state.hover);
     try t.expectEqual(@as(u8, 0), c.style.color.g);
     try t.expectEqual(@as(u8, 0x88), h.app.find(".d").?.style.color.r);
+    // -state active shows the active fill with no pointer, and a disabled
+    // button shows none under the pointer, as in Tk.
+    _ = try h.eval(
+        \\button .x -text A -state active -background #1e293b -activebackground #fde68a
+        \\button .y -text B -state disabled -background #1e293b -activebackground #fde68a
+        \\pack .x .y
+        \\update
+    );
+    try t.expectEqual(@as(u8, 0xfd), h.app.find(".x").?.style.background.r);
+    const y = h.app.find(".y").?;
+    h.head.pointerMove(h.win, @floatFromInt(y.geom.x + 3), @floatFromInt(y.geom.y + 3));
+    try h.update();
+    try t.expectEqual(@as(u8, 0x1e), y.style.background.r);
 }
