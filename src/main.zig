@@ -1037,6 +1037,10 @@ fn mainHost(init: std.process.Init) !void {
             it.setVar(name, .{ .str = e.value_ptr.* }) catch {};
         }
     }
+    // msgcat starts in the locale of the environment, else of the settings of
+    // the user, as in wish, also with no array env (ztk#1068).
+    var locale_buf: [96]u8 = undefined;
+    if (ztk.locale.ofSystem(&locale_buf, init.environ_map)) |l| ztk.locale.apply(&it, l);
     // `info nameofexecutable` gives the path of this program, as in wish;
     // `ztk code claude` starts its window with it.
     it.exe_name = std.process.executablePathAlloc(io, arena) catch "";

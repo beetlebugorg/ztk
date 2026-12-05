@@ -9,6 +9,7 @@ pub const geom = @import("base/geom.zig");
 pub const app = @import("app.zig");
 pub const complete = @import("complete.zig");
 pub const options = @import("options.zig");
+pub const locale = @import("locale.zig");
 pub const loop = @import("loop.zig");
 pub const event = @import("base/event.zig");
 pub const keysym = @import("base/keysym.zig");
@@ -192,6 +193,7 @@ test {
     _ = @import("tests/hotkey.zig");
     _ = @import("hotkey.zig");
     _ = @import("tests/dialogs.zig");
+    _ = @import("tests/locale.zig");
     _ = @import("a11y.zig");
     _ = @import("tests/a11y.zig");
     _ = @import("textinput.zig");

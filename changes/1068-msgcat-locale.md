@@ -1,0 +1,1 @@
+- **msgcat** starts in the locale of the user (#1068). ztk gives msgcat the first of `LC_ALL`, `LC_MESSAGES`, and `LANG` of the environment, also with no capability `env`, and on Windows with none of them the language of the user (`GetUserDefaultLocaleName`, `en-US` gives `en_us`). So `mcload` of a folder with `en.msg` loads it on an English system.
