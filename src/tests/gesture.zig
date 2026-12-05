@@ -307,3 +307,36 @@ test "gesture: a change of the dark mode of the system sends <<SchemeChanged>> t
     try h.update();
     try t.expectEqualStrings("dark", try h.eval("set log"));
 }
+
+test "gesture: a finger drag on a canvas moves the widgets of its window items" {
+    // The scene of #1298: rows in a frame in a canvas window item. The drag
+    // moves the view, and the frame must move with it, or the display stays.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -yscrollincrement 1 -highlightthickness 0
+        \\pack .c -fill both -expand 1
+        \\frame .c.f
+        \\for {set i 0} {$i < 40} {incr i} { label .c.f.r$i -text "Row $i"; pack .c.f.r$i -anchor w }
+        \\update
+        \\.c create window 0 0 -window .c.f -anchor nw
+        \\update
+        \\.c configure -scrollregion [.c bbox all]
+        \\update
+    );
+    const y0 = try std.fmt.parseInt(i32, try h.eval("winfo y .c.f"), 10);
+    const scene0 = std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(h.app.lastScene().quads.items));
+    drag(&h, 1, 100, 150, 50, 10);
+    h.head.now_us += 200_000;
+    h.head.touch(h.win, 1, .moved, 100, 50);
+    h.head.now_us += 200_000;
+    h.head.touch(h.win, 1, .ended, 100, 50);
+    try h.update();
+    try t.expect(try top(&h, ".c") > 0);
+    const y1 = try std.fmt.parseInt(i32, try h.eval("winfo y .c.f"), 10);
+    try t.expect(y1 < y0);
+    const scene1 = std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(h.app.lastScene().quads.items));
+    try t.expect(scene1 != scene0);
+}
