@@ -112,8 +112,8 @@ fn applyTracks(w: *Widget, item: *ItemT, tracks: []const Track, p: f32) bool {
     var moved = false;
     for (tracks) |tr| {
         if (tr.opt == null) {
-            if (item.coords.items.len != tr.to.len) continue;
-            for (item.coords.items, tr.from, tr.to) |*c, f, t| {
+            if (item.coords().len != tr.to.len) continue;
+            for (item.coords(), tr.from, tr.to) |*c, f, t| {
                 const v = f + (t - f) * p;
                 if (c.* != v) moved = true;
                 c.* = v;
@@ -192,7 +192,7 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     if (n == 0) return true;
     // The paint at the end: the item with the end values, then its own values again.
     const gpa = app.gpa;
-    const saved_coords = try gpa.dupe(f64, item.coords.items);
+    const saved_coords = try gpa.dupe(f64, item.coords());
     defer gpa.free(saved_coords);
     // The style of now stays with one more count, and comes back after.
     const styles = &dataOf(p.w).styles;
@@ -201,10 +201,10 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     var restored = false;
     defer if (!restored) styles.release(gpa, saved_style);
     _ = applyTracks(p.w, item, a.tracks, 1);
-    item.box_ok = false;
+    item.box_state = .stale;
     try p.item(item);
     // Put the values of now back.
-    @memcpy(item.coords.items, saved_coords);
+    @memcpy(item.coords(), saved_coords);
     styles.release(gpa, item.style);
     item.style = saved_style;
     restored = true;
@@ -259,8 +259,8 @@ pub fn animateItems(w: *Widget, it: *ztcl.Interp, target: Value, args: []const V
             if (std.mem.eql(u8, name, "-coords")) {
                 var cs: std.ArrayListUnmanaged(f64) = .empty;
                 try readCoords(w, it, &.{args[k + 1]}, &cs);
-                if (cs.items.len != item.coords.items.len) return it.fail("-coords needs {d} numbers for item {d}", .{ item.coords.items.len, item.id });
-                try tracks.append(gpa, .{ .opt = null, .color = false, .from = try gpa.dupe(f64, item.coords.items), .to = try gpa.dupe(f64, cs.items) });
+                if (cs.items.len != item.coords().len) return it.fail("-coords needs {d} numbers for item {d}", .{ item.coords().len, item.id });
+                try tracks.append(gpa, .{ .opt = null, .color = false, .from = try gpa.dupe(f64, item.coords()), .to = try gpa.dupe(f64, cs.items) });
                 continue;
             }
             const opts = items.optsOf(item.type);

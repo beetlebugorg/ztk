@@ -2,6 +2,8 @@
 //!
 //! The items live in slots of a segmented array: a slot does not move when
 //! the array grows, so a pointer to an item stays good until its delete.
+//! An item does not keep its slot: a binary search over the segments in
+//! the order of their addresses finds it from the pointer (`slotOf`).
 //! The segments hold 8, 16, and so on up to 1,024 slots, and then 1,024
 //! each, so a canvas of a few items has one segment of 8, and a large
 //! canvas has at most 1,023 slots that are not in use at its end. A deleted item frees its slot to
@@ -30,11 +32,19 @@ fn segmentSize(k: usize) usize {
     return if (k < doubling) first_segment << @intCast(k) else max_segment;
 }
 
+/// The first slot of segment k.
+fn segmentStart(k: usize) usize {
+    if (k < doubling) return first_segment * ((@as(usize, 1) << @intCast(k)) - 1);
+    return doubling_slots + (k - doubling) * max_segment;
+}
+
 pub fn Store(comptime Item: type) type {
     return struct {
         const Self = @This();
 
         segments: std.ArrayListUnmanaged([*]Item) = .empty,
+        /// The segments in the order of their addresses, for `slotOf`.
+        by_addr: std.ArrayListUnmanaged(u32) = .empty,
         count: u32 = 0,
         free_slots: std.ArrayListUnmanaged(u32) = .empty,
         /// The slot of each id from `first_id`, plus 1; 0 for none.
@@ -45,24 +55,32 @@ pub fn Store(comptime Item: type) type {
         /// The count of the ids with an item.
         live: u32 = 0,
 
-        /// A slot with `item` in it; the item gets its index in `slot`.
-        /// The caller then maps its id with `bind`.
+        /// A slot with `item` in it. The caller then maps its id with
+        /// `bind`.
         pub fn add(s: *Self, gpa: std.mem.Allocator, item: Item) !*Item {
             const slot: u32 = if (s.free_slots.pop()) |k| k else blk: {
                 const k = s.count;
                 if (segmentOf(k)[0] == s.segments.items.len) {
-                    const seg = try gpa.alloc(Item, segmentSize(s.segments.items.len));
-                    s.segments.append(gpa, seg.ptr) catch |e| {
+                    const n = s.segments.items.len;
+                    const seg = try gpa.alloc(Item, segmentSize(n));
+                    s.segments.ensureUnusedCapacity(gpa, 1) catch |e| {
                         gpa.free(seg);
                         return e;
                     };
+                    s.by_addr.ensureUnusedCapacity(gpa, 1) catch |e| {
+                        gpa.free(seg);
+                        return e;
+                    };
+                    s.segments.appendAssumeCapacity(seg.ptr);
+                    var pos: usize = s.by_addr.items.len;
+                    while (pos > 0 and @intFromPtr(s.segments.items[s.by_addr.items[pos - 1]]) > @intFromPtr(seg.ptr)) pos -= 1;
+                    s.by_addr.insertAssumeCapacity(pos, @intCast(n));
                 }
                 s.count += 1;
                 break :blk k;
             };
             const p = s.at(slot);
             p.* = item;
-            p.slot = slot;
             return p;
         }
 
@@ -70,7 +88,7 @@ pub fn Store(comptime Item: type) type {
         pub fn bind(s: *Self, gpa: std.mem.Allocator, item: *const Item) !void {
             const i = item.id - s.first_id;
             if (i >= s.by_id.items.len) try s.by_id.appendNTimes(gpa, 0, i + 1 - s.by_id.items.len);
-            s.by_id.items[i] = item.slot + 1;
+            s.by_id.items[i] = s.slotOf(item) + 1;
             s.live += 1;
         }
 
@@ -95,6 +113,22 @@ pub fn Store(comptime Item: type) type {
             return .{ k, slot - start };
         }
 
+        /// The slot of an item of the store, from its address: the last
+        /// segment that starts at or before it, by a binary search.
+        pub fn slotOf(s: *const Self, item: *const Item) u32 {
+            const addr = @intFromPtr(item);
+            var lo: usize = 0;
+            var hi: usize = s.by_addr.items.len;
+            while (hi - lo > 1) {
+                const mid = (lo + hi) / 2;
+                if (@intFromPtr(s.segments.items[s.by_addr.items[mid]]) <= addr) lo = mid else hi = mid;
+            }
+            const k = s.by_addr.items[lo];
+            const i = (addr - @intFromPtr(s.segments.items[k])) / @sizeOf(Item);
+            std.debug.assert(i < segmentSize(k));
+            return @intCast(segmentStart(k) + i);
+        }
+
         fn at(s: *const Self, slot: u32) *Item {
             const so = segmentOf(slot);
             return &s.segments.items[so[0]][so[1]];
@@ -103,16 +137,17 @@ pub fn Store(comptime Item: type) type {
         /// Frees the slot of `item` and its id. The caller frees the data
         /// of the item first.
         pub fn remove(s: *Self, gpa: std.mem.Allocator, item: *Item) void {
+            const slot = s.slotOf(item);
             if (item.id >= s.first_id) {
                 const i = item.id - s.first_id;
-                if (i < s.by_id.items.len and s.by_id.items[i] == item.slot + 1) {
+                if (i < s.by_id.items.len and s.by_id.items[i] == slot + 1) {
                     s.by_id.items[i] = 0;
                     s.live -= 1;
                 }
             } else if (s.old_ids.remove(item.id)) s.live -= 1;
             s.shrinkIds(gpa);
             // With no room on the free list the slot stays unused.
-            s.free_slots.append(gpa, item.slot) catch {};
+            s.free_slots.append(gpa, slot) catch {};
         }
 
         /// Keeps the array of ids about the size of the live ids: when it
@@ -142,6 +177,7 @@ pub fn Store(comptime Item: type) type {
             s.old_ids.deinit(gpa);
             for (s.segments.items, 0..) |seg, k| gpa.free(seg[0..segmentSize(k)]);
             s.segments.deinit(gpa);
+            s.by_addr.deinit(gpa);
             s.free_slots.deinit(gpa);
             s.by_id.deinit(gpa);
         }
@@ -149,7 +185,7 @@ pub fn Store(comptime Item: type) type {
 }
 
 test "store: slots stay in place, ids map to slots, and a delete frees its slot" {
-    const T = struct { id: u32, slot: u32 = 0, v: u64 = 0 };
+    const T = struct { id: u32, v: u64 = 0 };
     const gpa = std.testing.allocator;
     var s: Store(T) = .{};
     defer s.deinit(gpa);
@@ -174,7 +210,7 @@ test "store: slots stay in place, ids map to slots, and a delete frees its slot"
 }
 
 test "store: the map of ids stays small when items come and go" {
-    const T = struct { id: u32, slot: u32 = 0 };
+    const T = struct { id: u32 };
     const gpa = std.testing.allocator;
     var s: Store(T) = .{};
     defer s.deinit(gpa);

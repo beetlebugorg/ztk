@@ -1259,8 +1259,8 @@ const Counting = struct {
 // The bytes in use for one rectangle with a fill and no outline: the mean
 // over 1 000 new ones, with their draw. Ticket A4 of #808
 // (docs/dev/canvas-scene.md) took it from about 1,690 to 1,459 in Debug,
-// and the shared styles of ticket A5 to 367: 220 for the item and 147 for
-// its draw (ztk#1234, ztk#1235).
+// the shared styles of ticket A5 to 367, and the record of 72 bytes of
+// ztk#1351 to 277 (ztk#1234, ztk#1235).
 test "canvas: the bytes of one rectangle" {
     var c: Counting = .{ .child = t.allocator };
     var h: Harness = undefined;
@@ -1275,7 +1275,7 @@ test "canvas: the bytes of one rectangle" {
     const per = (c.live -| before) / 1000;
     if (@import("../testing.zig").verbose()) std.debug.print("bytes of one rectangle: {d}\n", .{per});
     try t.expect(per > 0);
-    try t.expect(per <= 400);
+    try t.expect(per <= 300);
 }
 
 // Ticket A5 (ztk#1235): the items with equal options share one style, a
@@ -1302,6 +1302,34 @@ test "canvas: items with equal options share one style" {
     try t.expectEqualStrings("abc", try h.eval(".c itemcget $x -text"));
     _ = try h.eval(".c delete all");
     try t.expectEqual(@as(usize, 0), d.styles.count());
+}
+
+// ztk#1351: the record of an item stays small; a new field goes to `Extra`
+// or to a shared record when only some items need it.
+test "canvas: the record of an item is at most 72 bytes" {
+    try t.expect(@sizeOf(@import("../canvas/canvas.zig").ItemT) <= 72);
+}
+
+// ztk#1351: the items with the same tags share one list, and addtag and
+// dtag change only their items.
+test "canvas: items with the same tags share one list" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval("canvas .c; set a [.c create line 0 0 5 5 -tags {n e}]; set b [.c create line 1 1 5 5 -tags {n e}]");
+    const d = cv.dataOf(h.app.find(".c").?);
+    try t.expectEqual(@as(usize, 1), d.tagsets.count());
+    _ = try h.eval(".c addtag x withtag $a");
+    try t.expectEqualStrings("n e x", try h.eval(".c gettags $a"));
+    try t.expectEqualStrings("n e", try h.eval(".c gettags $b"));
+    _ = try h.eval(".c dtag $b e");
+    try t.expectEqualStrings("n", try h.eval(".c gettags $b"));
+    try t.expectEqualStrings("n e x", try h.eval(".c gettags $a"));
+    try t.expectEqual(@as(usize, 2), d.tagsets.count());
+    _ = try h.eval(".c itemconfigure $b -tags {}; .c delete $a");
+    try t.expectEqual(@as(usize, 0), d.tagsets.count());
+    try t.expectEqualStrings("", try h.eval(".c gettags $b"));
 }
 
 // The parse of a shared style keeps a name that does not exist at that

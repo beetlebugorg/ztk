@@ -40,7 +40,7 @@ pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Erro
     const t = try it.str(v);
     const n = charLen(item.style.attr.text);
     if (std.mem.eql(u8, t, "end")) return n;
-    if (std.mem.eql(u8, t, "insert")) return item.insert;
+    if (std.mem.eql(u8, t, "insert")) return item.ex().insert;
     if (std.mem.eql(u8, t, "sel.first") or std.mem.eql(u8, t, "sel.last")) {
         if (d.sel_item != item) return it.fail("selection isn't in item", .{});
         return if (t[4] == 'f') d.sel_first else d.sel_last;
@@ -60,7 +60,7 @@ pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Erro
 pub fn coordIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!usize {
     _ = w;
     const t = try it.str(v);
-    const n = item.coords.items.len;
+    const n = item.coords().len;
     if (std.mem.eql(u8, t, "end")) return n;
     if (t.len > 1 and t[0] == '@') return nearestPoint(item, t) orelse it.fail("bad index \"{s}\"", .{t});
     const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("bad index \"{s}\"", .{t});
@@ -76,7 +76,7 @@ fn nearestPoint(item: *const ItemT, t: []const u8) ?usize {
     const x = plainNumber(parts.next() orelse return null) orelse return null;
     const y = plainNumber(parts.next() orelse return null) orelse return null;
     if (parts.next() != null) return null;
-    const c = item.coords.items;
+    const c = item.coords();
     var found: ?struct { index: usize, d2: f64 } = null;
     var k: usize = 0;
     while (k + 1 < c.len) : (k += 2) {
@@ -102,7 +102,7 @@ fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
     const y = q[1];
     const tc = textLayout(w, item, 1) catch return 0;
     _ = itemBox(w, item);
-    const e = item.extent;
+    const e = item.ex().extent;
     if (tc.lines.len == 0) return 0;
     const li: usize = @intFromFloat(std.math.clamp(@floor((y - e[1]) / @as(f64, @floatFromInt(@max(tc.line_h, 1)))), 0, @as(f64, @floatFromInt(tc.lines.len - 1))));
     const lx = x - e[0] - lineShift(item, tc, li);
@@ -140,7 +140,7 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
         var cs: std.ArrayListUnmanaged(f64) = .empty;
         try readCoords(w, it, &.{sv}, &cs);
         if (cs.items.len % 2 == 1) return it.fail("odd number of coordinates specified", .{});
-        const old = item.coords.items;
+        const old = item.coords();
         const new = try it.alloc().alloc(f64, old.len + cs.items.len);
         @memcpy(new[0..i], old[0..i]);
         @memcpy(new[i..][0..cs.items.len], cs.items);
@@ -156,7 +156,7 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
     const b = byteOf(old, i);
     const text = try std.mem.concat(it.alloc(), u8, &.{ old[0..b], s, old[b..] });
     const n = charLen(s);
-    if (item.insert >= i) item.insert += n;
+    if (item.ex().insert >= i) item.exm().insert += n;
     if (d.sel_item == item) {
         if (d.sel_first >= i) d.sel_first += n;
         if (d.sel_last >= i) d.sel_last += n;
@@ -168,9 +168,9 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
     const d = dataOf(w);
     if (item.type == .line or item.type == .polygon) {
         const f = try coordIndex(w, it, item, fv);
-        const l = @min(try coordIndex(w, it, item, lv) + 2, item.coords.items.len);
+        const l = @min(try coordIndex(w, it, item, lv) + 2, item.coords().len);
         if (l <= f) return;
-        const old = item.coords.items;
+        const old = item.coords();
         const new = try it.alloc().alloc(f64, old.len - (l - f));
         @memcpy(new[0..f], old[0..f]);
         @memcpy(new[f..], old[l..]);
@@ -195,7 +195,7 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
             return x;
         }
     }.f2;
-    item.insert = fix(item.insert, f, l, cnt);
+    item.exm().insert = fix(item.ex().insert, f, l, cnt);
     if (d.sel_item == item) {
         d.sel_first = fix(d.sel_first, f, l, cnt);
         d.sel_last = fix(d.sel_last, f, l, cnt);

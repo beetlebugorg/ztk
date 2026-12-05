@@ -23,7 +23,7 @@ const origin = @import("view.zig").origin;
 fn itemTags(item: *const ItemT, current: bool, a: std.mem.Allocator) ![]const []const u8 {
     var out: std.ArrayListUnmanaged([]const u8) = .empty;
     try out.append(a, "all");
-    for (item.tags.items) |t| try out.append(a, try a.dupe(u8, t));
+    for (item.tagNames()) |t| try out.append(a, try a.dupe(u8, t));
     if (current) try out.append(a, "current");
     try out.append(a, try std.fmt.allocPrint(a, "{d}", .{item.id}));
     return out.items;

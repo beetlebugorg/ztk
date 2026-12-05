@@ -207,7 +207,7 @@ pub fn shownWidth(w: *const Widget, item: *const ItemT) f64 {
 
 /// The distance from a point to an item, 0 inside.
 pub fn itemDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
-    const c = item.coords.items;
+    const c = item.coords();
     const a = &item.style.attr;
     const wd = shownWidth(w, item);
     switch (item.type) {
@@ -281,7 +281,7 @@ pub fn itemDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
         .text => if (a.angle != 0) {
             _ = itemBox(w, item) orelse return std.math.inf(f64);
             const q = textFrame(item, x, y);
-            return items.boxDist(item.extent, q[0], q[1]);
+            return items.boxDist(item.ex().extent, q[0], q[1]);
         } else {
             const b = itemBox(w, item) orelse return std.math.inf(f64);
             return items.boxDist(.{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, x, y);

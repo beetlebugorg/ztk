@@ -21,6 +21,7 @@ const coordIndex = @import("textedit.zig").coordIndex;
 const createItem = @import("create.zig").createItem;
 const dataOf = @import("canvas.zig").dataOf;
 const setCoords = @import("create.zig").setCoords;
+const setTags = @import("create.zig").setTags;
 const deleteChars = @import("textedit.zig").deleteChars;
 const deleteItem = @import("create.zig").deleteItem;
 const dist = @import("search.zig").dist;
@@ -53,7 +54,6 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     const sub = try it.str(argv[1]);
     const d = dataOf(w);
     const a = it.alloc();
-    const gpa = w.app.gpa;
     const args = argv[2..];
     for (unsupported) |u| if (std.mem.eql(u8, sub, u)) return it.fail("{s} is not supported in this stage", .{u});
     if (std.mem.eql(u8, sub, "create")) return try createItem(w, it, argv);
@@ -63,8 +63,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (args.len < 1) return it.fail("wrong # args: should be \"{s} coords tagOrId ?x y x y ...?\"", .{w.path});
         const item = (try first(w, it, args[0])) orelse return Value.empty;
         if (args.len == 1) {
-            const vals = try a.alloc(Value, item.coords.items.len);
-            for (item.coords.items, vals) |c, *s| s.* = .{ .str = try options.formatDouble(a, c) };
+            const vals = try a.alloc(Value, item.coords().len);
+            for (item.coords(), vals) |c, *s| s.* = .{ .str = try options.formatDouble(a, c) };
             return try ztcl.value.wrapList(a, vals);
         }
         var cs: std.ArrayListUnmanaged(f64) = .empty;
@@ -123,7 +123,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             const tx = try it.str(args[1]);
             const ty = try it.str(args[2]);
             // An empty value keeps the axis. The first coordinates of the first item go to the point.
-            const c = list[0].coords.items;
+            const c = list[0].coords();
             if (c.len < 2) return Value.empty;
             dx = if (tx.len == 0) 0 else (try dist(w, it, args[1])) - c[0];
             dy = if (ty.len == 0) 0 else (try dist(w, it, args[2])) - c[1];
@@ -153,7 +153,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const sx = try dbl(it, args[3]);
         const sy = try dbl(it, args[4]);
         for (try matching(w, it, args[0])) |item| {
-            const c = item.coords.items;
+            const c = item.coords();
             var i: usize = 0;
             // A text, image, bitmap, or window item moves its point only.
             while (i + 1 < c.len) : (i += 2) {
@@ -180,19 +180,20 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (args.len < 2) return it.fail("wrong # args: should be \"{s} addtag tag searchCommand ?arg ...?\"", .{w.path});
         const tag = try it.str(args[0]);
         const list = try findItems(w, it, args[1..], "addtag");
-        for (list) |item| if (!item.hasTag(tag)) try item.tags.append(gpa, try gpa.dupe(u8, tag));
+        for (list) |item| if (!item.hasTag(tag)) {
+            const names = try std.mem.concat(a, []const u8, &.{ item.tagNames(), &.{tag} });
+            try setTags(w, item, names);
+        };
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "dtag")) {
         if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} dtag tagOrId ?tagToDelete?\"", .{w.path});
         const tag = try it.str(args[if (args.len == 2) 1 else 0]);
         for (try matching(w, it, args[0])) |item| {
-            var i: usize = 0;
-            while (i < item.tags.items.len) {
-                if (std.mem.eql(u8, item.tags.items[i], tag)) {
-                    gpa.free(item.tags.orderedRemove(i));
-                } else i += 1;
-            }
+            if (!item.hasTag(tag)) continue;
+            var names: std.ArrayListUnmanaged([]const u8) = .empty;
+            for (item.tagNames()) |t| if (!std.mem.eql(u8, t, tag)) try names.append(a, t);
+            try setTags(w, item, names.items);
         }
         return Value.empty;
     }
@@ -200,12 +201,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (args.len != 1) return it.fail("wrong # args: should be \"{s} gettags tagOrId\"", .{w.path});
         const item = (try first(w, it, args[0])) orelse return Value.empty;
         var out: std.ArrayList(u8) = .empty;
-        for (item.tags.items, 0..) |t, k| {
+        for (item.tagNames(), 0..) |t, k| {
             if (k > 0) try out.append(a, ' ');
             try ztcl.value.appendElement(a, &out, t, k == 0);
         }
         if (d.current == item) {
-            if (item.tags.items.len > 0) try out.append(a, ' ');
+            if (item.tagNames().len > 0) try out.append(a, ' ');
             try out.appendSlice(a, "current");
         }
         return .{ .str = out.items };
@@ -302,7 +303,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "icursor")) {
         if (args.len != 2) return it.fail("wrong # args: should be \"{s} icursor tagOrId index\"", .{w.path});
         for (try matching(w, it, args[0])) |item| if (item.type == .text) {
-            item.insert = try textIndex(w, it, item, args[1]);
+            item.exm().insert = try textIndex(w, it, item, args[1]);
         };
         changed(w);
         return Value.empty;
@@ -341,9 +342,9 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         for (try matching(w, it, args[0])) |item| {
             if (item.type != .line and item.type != .polygon) continue;
             const i = try coordIndex(w, it, item, args[1]);
-            if (i + 1 < item.coords.items.len) {
-                item.coords.items[i] = x;
-                item.coords.items[i + 1] = y;
+            if (i + 1 < item.coords().len) {
+                item.coords()[i] = x;
+                item.coords()[i + 1] = y;
             }
             touch(w, item);
         }
@@ -366,7 +367,7 @@ fn optEntry(it: *ztcl.Interp, item: *const ItemT, i: usize) ztcl.Error!Value {
 }
 
 fn moveItem(item: *ItemT, dx: f64, dy: f64) void {
-    const c = item.coords.items;
+    const c = item.coords();
     var i: usize = 0;
     while (i + 1 < c.len) : (i += 2) {
         c[i] += dx;

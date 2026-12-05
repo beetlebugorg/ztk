@@ -30,10 +30,10 @@ pub fn itemFont(w: *Widget, item: *const ItemT) font_mod.FontDesc {
 /// Shapes the lines of a text item for a scale, when the cache has another scale.
 pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     const gpa = w.app.gpa;
-    const c = item.text_cache orelse blk: {
+    const c = item.ex().text_cache orelse blk: {
         const n = try gpa.create(TextCache);
         n.* = .{};
-        item.text_cache = n;
+        item.exm().text_cache = n;
         break :blk n;
     };
     if (c.scale == scale and c.runs.len > 0) return c;
@@ -92,7 +92,7 @@ pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
             return .{ @floatFromInt(bm.w), @floatFromInt(bm.h) };
         },
         .window => {
-            const c = item.win orelse return .{ 0, 0 };
+            const c = item.ex().win orelse return .{ 0, 0 };
             return .{ if (a.win_width > 0) a.win_width else @floatFromInt(c.req.w), if (a.win_height > 0) a.win_height else @floatFromInt(c.req.h) };
         },
         else => return .{ 0, 0 },
@@ -117,9 +117,13 @@ pub fn bitmapName(w: *const Widget, item: *const ItemT) []const u8 {
 
 /// The bounding box of an item, from the cache.
 pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
-    if (item.box_ok) return item.box;
+    switch (item.box_state) {
+        .some => return item.box,
+        .none => return null,
+        .stale => {},
+    }
     var extra: [4]f64 = .{ 0, 0, 0, 0 };
-    const c = item.coords.items;
+    const c = item.coords();
     switch (item.type) {
         .text => if (c.len >= 2) {
             const tc = textLayout(w, item, 1) catch null;
@@ -137,13 +141,14 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         },
         else => {},
     }
-    item.extent = extra;
+    if (item.extra) |e| e.extent = extra;
     // A text at an angle: the box holds the four turned corners.
     const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    item.box = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
+    const b = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
+    if (b) |v| item.box = v;
     // The extent of an image or a window can change with no change of the item.
-    item.box_ok = item.type != .image and item.type != .window;
-    return item.box;
+    item.box_state = if (item.type == .image or item.type == .window) .stale else if (b != null) .some else .none;
+    return b;
 }
 
 /// Turns the point (x, y) by `deg` degrees anticlockwise on the screen
@@ -171,7 +176,7 @@ fn turnedBounds(e: [4]f64, px: f64, py: f64, deg: f64) [4]f64 {
 /// A point of the canvas in the frame of a text item at an angle: the
 /// point turned back around the anchor.
 pub fn textFrame(item: *const ItemT, x: f64, y: f64) [2]f64 {
-    const c = item.coords.items;
+    const c = item.coords();
     if (item.style.attr.angle == 0 or c.len < 2) return .{ x, y };
     return turn(x, y, c[0], c[1], -item.style.attr.angle);
 }
@@ -199,7 +204,7 @@ pub const Spin = struct {
     /// keeps its shape and moves with its middle point, as wish 9.1 does
     /// (the canvas-22 tests of Tk). Each other item turns each point.
     pub fn item(s: Spin, it: *ItemT, center: [2]f64) void {
-        const c = it.coords.items;
+        const c = it.coords();
         if ((it.type == .rectangle or it.type == .oval or it.type == .arc) and c.len >= 4) {
             const mid: [2]f64 = .{ (c[0] + c[2]) / 2, (c[1] + c[3]) / 2 };
             const to = s.point(mid, center);
@@ -217,6 +222,6 @@ pub const Spin = struct {
 };
 
 pub fn touch(w: *Widget, item: *ItemT) void {
-    item.box_ok = false;
+    item.box_state = .stale;
     changed(w);
 }
