@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Tools:** `zig build bench -- canvas` runs `canvas-scale`: create, pan, zoom, change one item, and hit test on a canvas of 10,000, 100,000, and 1,000,000 items, with the bytes of one item (#1232).
 - **Fixes:** a widget with a `-background` of the script and no text color of the script (no `-foreground`, and no `color` from a rule of `ztk::style`, `ttk::style`, or the option database) keeps text that can be read on it: when the text color of the theme has less than 4.5 to 1 on that fill, as the light text of the dark scheme on `#fde68a`, the text is black or white, whichever has more contrast. A disabled widget keeps 3 to 1 with a part of its fade, and the placeholder of an entry keeps 4.5 to 1 (#1315).
 - **Windows:** `ztk::style load` takes the full path of a file of the style folder with a drive, such as `C:/app/look.css` from `info script`, and refuses one outside the folder, as it does on the other systems (#1219).
 - **Fixes:** on each platform, a `text` with `-state disabled` has the state `disabled`, as the other widgets do: the rule `Text:disabled` of the theme and any other `:disabled` rule apply, a screen reader gets the text as not enabled, and Tab skips it, as the option `-takefocus` of Tk describes for a disabled widget (#1227).
