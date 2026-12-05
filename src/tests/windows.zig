@@ -1371,3 +1371,102 @@ test "windows: an OLE drop of files on a window is a drop event" {
     p.dropTypes(o.w, .{});
     try t.expect(o.b.recOf(o.w).?.drop == null);
 }
+
+// Each widget of Tk and ttk gives UI Automation a node with a control
+// type of its own (not Custom), the name of its text, and its disabled
+// state (ztk#1227).
+test "windows: each widget has a control type, its name, and its state" {
+    const uia = @import("../platform/winuia.zig");
+    const a11y = @import("../a11y.zig");
+    const W = struct { cmd: []const u8, text: bool, state: bool };
+    const widgets = [_]W{
+        .{ .cmd = "button", .text = true, .state = true },
+        .{ .cmd = "checkbutton", .text = true, .state = true },
+        .{ .cmd = "radiobutton", .text = true, .state = true },
+        .{ .cmd = "label", .text = true, .state = true },
+        .{ .cmd = "message", .text = true, .state = false },
+        .{ .cmd = "menubutton", .text = true, .state = true },
+        .{ .cmd = "labelframe", .text = true, .state = false },
+        .{ .cmd = "frame", .text = false, .state = false },
+        .{ .cmd = "entry", .text = false, .state = true },
+        .{ .cmd = "spinbox", .text = false, .state = true },
+        .{ .cmd = "scale", .text = false, .state = true },
+        .{ .cmd = "scrollbar", .text = false, .state = false },
+        .{ .cmd = "listbox", .text = false, .state = true },
+        .{ .cmd = "text", .text = false, .state = true },
+        .{ .cmd = "canvas", .text = false, .state = true },
+        .{ .cmd = "panedwindow", .text = false, .state = false },
+        .{ .cmd = "ttk::button", .text = true, .state = true },
+        .{ .cmd = "ttk::checkbutton", .text = true, .state = true },
+        .{ .cmd = "ttk::radiobutton", .text = true, .state = true },
+        .{ .cmd = "ttk::label", .text = true, .state = true },
+        .{ .cmd = "ttk::menubutton", .text = true, .state = true },
+        .{ .cmd = "ttk::labelframe", .text = true, .state = false },
+        .{ .cmd = "ttk::frame", .text = false, .state = false },
+        .{ .cmd = "ttk::entry", .text = false, .state = true },
+        .{ .cmd = "ttk::spinbox", .text = false, .state = true },
+        .{ .cmd = "ttk::combobox", .text = false, .state = true },
+        .{ .cmd = "ttk::scale", .text = false, .state = true },
+        .{ .cmd = "ttk::scrollbar", .text = false, .state = true },
+        .{ .cmd = "ttk::progressbar", .text = false, .state = false },
+        .{ .cmd = "ttk::notebook", .text = false, .state = false },
+        .{ .cmd = "ttk::treeview", .text = false, .state = false },
+        .{ .cmd = "ttk::separator", .text = false, .state = false },
+        .{ .cmd = "ttk::panedwindow", .text = false, .state = false },
+    };
+    var h: tst.Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var buf: [128]u8 = undefined;
+    for (widgets, 0..) |wd, i| {
+        const s = if (wd.text)
+            try std.fmt.bufPrint(&buf, "{s} .w{d} -text T{d}; pack .w{d}", .{ wd.cmd, i, i, i })
+        else
+            try std.fmt.bufPrint(&buf, "{s} .w{d}; pack .w{d}", .{ wd.cmd, i, i });
+        _ = h.eval(s) catch |e| {
+            tst.note("{s}: {s}", .{ s, h.it.str(h.it.result) catch "?" });
+            return e;
+        };
+    }
+    try h.update();
+    var nodes: std.ArrayListUnmanaged(plat.AccessNode) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    for (widgets, 0..) |wd, i| {
+        const path = try std.fmt.bufPrint(&buf, ".w{d}", .{i});
+        const n = for (nodes.items) |n| {
+            if (n.id == a11y.idOf(path)) break n;
+        } else {
+            tst.note("no node: {s}", .{wd.cmd});
+            return error.TestUnexpectedResult;
+        };
+        if (uia.controlType(n.role) == 50025) {
+            tst.note("Custom control type: {s} (role \"{s}\")", .{ wd.cmd, n.role });
+            return error.TestUnexpectedResult;
+        }
+        if (wd.text) {
+            var want: [16]u8 = undefined;
+            try t.expectEqualStrings(try std.fmt.bufPrint(&want, "T{d}", .{i}), n.name);
+        }
+    }
+    var bad: u32 = 0;
+    // A disabled widget gives a disabled node.
+    for (widgets, 0..) |wd, i| {
+        if (!wd.state) continue;
+        const ttk = std.mem.startsWith(u8, wd.cmd, "ttk::");
+        const s = if (ttk) try std.fmt.bufPrint(&buf, ".w{d} state disabled", .{i}) else try std.fmt.bufPrint(&buf, ".w{d} configure -state disabled", .{i});
+        _ = try h.eval(s);
+    }
+    try h.update();
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    for (widgets, 0..) |wd, i| {
+        if (!wd.state) continue;
+        const path = try std.fmt.bufPrint(&buf, ".w{d}", .{i});
+        for (nodes.items) |n| if (n.id == a11y.idOf(path)) {
+            tst.noteIf(!n.disabled, "not disabled: {s}", .{wd.cmd});
+            if (!n.disabled) bad += 1;
+        };
+    }
+    try t.expectEqual(@as(u32, 0), bad);
+}
