@@ -241,7 +241,8 @@ fn paintScrollbar(w: *Widget, b: *scene.Builder) anyerror!void {
     const hz = horizontal(w);
     const i = inset(w);
     const trough = paint.partStyle(w, "trough", &d.trough).style;
-    const th = paint.partStyle(w, "thumb", &d.thumb).style;
+    var th = paint.partStyle(w, "thumb", &d.thumb).style;
+    th.background = thumbColor(w, &trough, th.background);
     const tr: geom.Rect = if (hz) .{ .x = i, .y = i, .w = g.len, .h = g.across } else .{ .x = i, .y = i, .w = g.across, .h = g.len };
     try paint.styledBox(b, tr, &trough);
     const f = shownFractions(w);
@@ -264,6 +265,28 @@ fn paintScrollbar(w: *Widget, b: *scene.Builder) anyerror!void {
         const hi: f32 = @floatCast(@as(f64, @floatFromInt(g.len)) - t[1]);
         try app.addDrag(b, at, if (hz) 0 else 1, false, origin, lo, hi);
     }
+}
+
+/// The thumb on a -background of the script keeps 3 to 1 on its
+/// trough, as text keeps 4.5 to 1 (ztk#1315): the light thumb of the
+/// dark scheme on a light fill, such as #fde68a, is black then.
+fn thumbColor(w: *const Widget, trough: *const @import("../style.zig").Style, c: geom.Color) geom.Color {
+    const st = @import("../style.zig");
+    const set = for (w.class.specs, 0..) |s, k| {
+        if (std.mem.eql(u8, s.name, "-background")) break w.opts[k].set;
+    } else false;
+    if (!set or w.style.background.a != 255 or c.a == 0) return c;
+    return st.readableOn(st.over(trough.background, w.style.background), c, 110, 3);
+}
+
+/// The color of the thumb and the color under it, as the paint draws
+/// them: for the tests.
+pub fn thumbColors(w: *Widget) [2]geom.Color {
+    const d = data(w);
+    const trough = paint.partStyle(w, "trough", &d.trough).style;
+    const th = paint.partStyle(w, "thumb", &d.thumb).style;
+    const st = @import("../style.zig");
+    return .{ thumbColor(w, &trough, th.background), st.over(trough.background, w.style.background) };
 }
 
 // ---- The fractions ----
