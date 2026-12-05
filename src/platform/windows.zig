@@ -980,6 +980,7 @@ pub const Win32 = struct {
             .accent = accentFill(dark),
             .font_scale = winstate.textScale(),
             .more_contrast = contrast,
+            .contrast_colors = if (contrast) winstate.contrastColors() else null,
             .less_transparency = winstate.lessTransparency(),
             .reads = .{ .contrast = true, .transparency = true, .text_scale = true },
         };

@@ -155,6 +155,9 @@ pub const App = struct {
     web_cursor_sheet: u32 = 0,
     /// The sheet of `--system-accent` (0: none).
     accent_sheet: u32 = 0,
+    /// The sheet of the colors of a contrast theme (0: none), and the colors.
+    contrast_sheet: u32 = 0,
+    contrast_colors: ?platform_mod.Appearance.ContrastColors = null,
     classic_look: bool = false,
     env: style_mod.Env = .{},
     /// The state of `ztk::debug`.
@@ -513,6 +516,26 @@ pub const App = struct {
         app.accent_sheet = app.styles.add(.platform, "system-accent", text) catch 0;
     }
 
+    /// Gives the colors of a contrast theme to the styles as the variables
+    /// `--system-canvas`, `--system-canvas-text`, and the others, after
+    /// the system colors of CSS. With no colors, the sheet goes.
+    fn setContrastSheet(app: *App, colors: ?platform_mod.Appearance.ContrastColors) void {
+        if (app.contrast_sheet != 0) app.styles.remove(app.contrast_sheet);
+        app.contrast_sheet = 0;
+        const cc = colors orelse return;
+        var buf: [512]u8 = undefined;
+        var w: std.Io.Writer = .fixed(&buf);
+        w.writeAll(":root {") catch return;
+        inline for (@typeInfo(platform_mod.Appearance.ContrastColors).@"struct".field_names) |field| {
+            const c = @field(cc, field);
+            var name: [field.len]u8 = field[0..].*;
+            std.mem.replaceScalar(u8, &name, '_', '-');
+            w.print(" --system-{s}: #{x:0>2}{x:0>2}{x:0>2};", .{ &name, c.r, c.g, c.b }) catch return;
+        }
+        w.writeAll(" }") catch return;
+        app.contrast_sheet = app.styles.add(.platform, "system-contrast", w.buffered()) catch 0;
+    }
+
     /// Changes the theme sheets to the classic look or the modern look.
     pub fn setLook(app: *App, classic: bool) !void {
         if (classic == app.classic_look) return;
@@ -733,6 +756,13 @@ pub const App = struct {
             for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         }
         app.system_reads = a.reads;
+        if (!std.meta.eql(a.contrast_colors, app.contrast_colors)) {
+            // The colors of a contrast theme apply at once.
+            app.contrast_colors = a.contrast_colors;
+            app.setContrastSheet(a.contrast_colors);
+            if (app.root) |r| r.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+            for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+        }
         if (a.more_contrast != app.env.more_contrast or a.less_transparency != app.env.less_transparency) {
             // The rules of `prefers-contrast` and
             // `prefers-reduced-transparency` apply at once.

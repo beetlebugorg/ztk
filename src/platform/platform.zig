@@ -521,9 +521,24 @@ pub const Appearance = struct {
     more_contrast: bool = false,
     /// Reduce transparency: `prefers-reduced-transparency: reduce`.
     less_transparency: bool = false,
+    /// The colors of a contrast theme of Windows, while one is on. The
+    /// core gives them to the styles as `--system-canvas` and the other
+    /// variables that the system colors of CSS name.
+    contrast_colors: ?ContrastColors = null,
     /// The settings above that the backend reads from the system, for
     /// `ztk::has`. A setting that it does not read stays at its default.
     reads: Reads = .{},
+
+    pub const ContrastColors = struct {
+        canvas: geom.Color,
+        canvas_text: geom.Color,
+        highlight: geom.Color,
+        highlight_text: geom.Color,
+        link_text: geom.Color,
+        gray_text: geom.Color,
+        button_face: geom.Color,
+        button_text: geom.Color,
+    };
 
     pub const Reads = packed struct {
         contrast: bool = false,

@@ -20,6 +20,7 @@
 const std = @import("std");
 const w32 = @import("win32.zig");
 const plat = @import("platform.zig");
+const geom = @import("../base/geom.zig");
 
 pub const GWL_STYLE: c_int = -16;
 pub const GWL_EXSTYLE: c_int = -20;
@@ -139,6 +140,29 @@ pub fn highContrast() bool {
 
 extern "user32" fn GetSysColor(index: c_int) callconv(.winapi) u32;
 const COLOR_WINDOW: c_int = 5;
+
+/// The colors of the high contrast theme: GetSysColor gives them while
+/// the theme is on (0x00BBGGRR).
+pub fn contrastColors() plat.Appearance.ContrastColors {
+    const of = struct {
+        fn c(index: c_int) geom.Color {
+            const v = GetSysColor(index);
+            return .{ .r = @truncate(v), .g = @truncate(v >> 8), .b = @truncate(v >> 16) };
+        }
+    }.c;
+    // COLOR_WINDOWTEXT 8, COLOR_HIGHLIGHT 13, COLOR_HIGHLIGHTTEXT 14,
+    // COLOR_HOTLIGHT 26, COLOR_GRAYTEXT 17, COLOR_BTNFACE 15, COLOR_BTNTEXT 18
+    return .{
+        .canvas = of(COLOR_WINDOW),
+        .canvas_text = of(8),
+        .highlight = of(13),
+        .highlight_text = of(14),
+        .link_text = of(26),
+        .gray_text = of(17),
+        .button_face = of(15),
+        .button_text = of(18),
+    };
+}
 
 /// True when the window color of the high contrast theme is dark, as in
 /// "Night sky" and "Aquatic".
