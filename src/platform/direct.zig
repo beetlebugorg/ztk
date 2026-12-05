@@ -82,6 +82,11 @@ pub const Direct = struct {
     vk_rotation: Rotation = .r0,
     /// The two buffers of KMS as targets of the GPU, when `vk` and `kms` are set.
     vk_targets: [2]?*vulkan.Target = .{ null, null },
+    /// The damage of the last frame of the GPU, and the size of its scene:
+    /// a buffer holds the frame before the last, so a frame draws its own
+    /// damage and that of the last.
+    gpu_last: renderer.Damage = .{},
+    gpu_size: [2]u32 = .{ 0, 0 },
     input: evdev.Input,
     console: console.Console = .{},
     window: ?*Window = null,
@@ -530,10 +535,30 @@ pub const Direct = struct {
             // that flips next, or into the swapchain of a display plane.
             const t0 = vNowUs(undefined);
             if (d.kms) |k| {
+                const sc = &frame.scene;
+                var damage: renderer.Damage = .{};
+                if (d.gpu_size[0] != sc.width or d.gpu_size[1] != sc.height or !std.mem.eql(f32, &d.prev_clear, &sc.clear)) {
+                    damage.add(.{ 0, 0, @intCast(sc.width), @intCast(sc.height) });
+                } else {
+                    renderer.sceneDamage(d.prev_quads.items, sc.quads.items, sc.width, sc.height, &damage);
+                    renderer.patchDamage(sc.quads.items, frame.patches.items, sc.width, sc.height, &damage);
+                }
+                try d.prev_quads.resize(d.gpa, sc.quads.items.len);
+                @memcpy(d.prev_quads.items, sc.quads.items);
+                d.prev_clear = sc.clear;
+                d.gpu_size = .{ sc.width, sc.height };
+                if (damage.n == 0 and d.frames >= 2) {
+                    // Nothing changed: no draw and no flip.
+                    d.frames += 1;
+                    return;
+                }
+                var both = damage;
+                for (d.gpu_last.items()) |r| both.add(r);
+                d.gpu_last = damage;
                 const i = k.beginGpu();
                 const t1 = vNowUs(undefined);
                 v.setTarget(d.vk_targets[i].?);
-                try v.draw(&frame.scene, &d.atlas);
+                try v.drawDamage(sc, &d.atlas, both.items());
                 try k.showGpu(frame.input_us);
                 d.learnLead(k, frame);
                 const at = d.part_count % d.part_us[0].len;

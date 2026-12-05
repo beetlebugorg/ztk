@@ -381,3 +381,98 @@ test "vulkan-speed: the demo at 800x480 into an optimal and a linear target" {
         tst.note("vulkan-speed: {d:.3} ms for one draw of {d} quads at {d}x{d} into an {s} target", .{ @as(f64, @floatFromInt(ns)) / 1e6 / runs, s.quads.items.len, s.width, s.height, kind });
     }
 }
+
+test "vulkan: a turned rect covers the places of its pixels in Fbdev" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    const fbdev = @import("../platform/fbdev.zig");
+    const sw: u32 = 7;
+    const sh: u32 = 5;
+    const rect: r.Rect = .{ 1, 2, 4, 5 };
+    const rots = [_]fbdev.Rotation{ .r0, .r90, .r180, .r270 };
+    for (rots, 0..) |rot, turns| {
+        const odd = turns & 1 == 1;
+        const pw = if (odd) sh else sw;
+        const ph = if (odd) sw else sh;
+        var mem: [7 * 5 * 4]u8 = undefined;
+        @memset(&mem, 0);
+        var view = fbdev.Fbdev.view(&mem, pw, ph, pw * 4, .xrgb8888, rot);
+        // A white rect on a black scene: its panel pixels must be the turned rect.
+        var row: [7 * 4]u8 = undefined;
+        for (0..sh) |y| {
+            for (0..sw) |x| {
+                const in = x >= rect[0] and x < rect[2] and y >= rect[1] and y < rect[3];
+                @memset(row[x * 4 ..][0..4], if (in) 255 else 0);
+            }
+            view.writeRow(@intCast(y), row[0 .. sw * 4]);
+        }
+        const q = vk.Vulkan.turnRect(rect, @intCast(turns), pw, ph);
+        for (0..ph) |y| for (0..pw) |x| {
+            const white = mem[(y * pw + x) * 4] == 255;
+            const in = x >= q[0] and x < q[2] and y >= q[1] and y < q[3];
+            try t.expectEqual(white, in);
+        };
+    }
+}
+
+test "vulkan: a draw of the damage into an imported target equals a whole draw" {
+    // The GPU path of --direct keeps the image of each buffer and draws the
+    // damage of the last two frames, turned.
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    if (!v.canExport()) return tst.skip("the device has no dma-buf export", .{});
+    var h: testing_h.Harness = undefined;
+    try h.initExamples(false);
+    defer h.deinit();
+    try h.loadFile("examples/demo.tcl");
+    try h.update();
+    for (0..4) |turns| {
+        _ = try h.eval("set msg {Type a name, then press Enter.}; update");
+        const s0 = h.app.lastScene();
+        const odd = turns & 1 == 1;
+        const pw = if (odd) s0.height else s0.width;
+        const ph = if (odd) s0.width else s0.height;
+        const src = v.createExported(pw, ph, &.{vk.drm_mod_linear}) catch |e| {
+            if (e == error.NoExport) return tst.skip("no linear export: {s}", .{vk.reason()});
+            return e;
+        };
+        defer v.destroyTarget(src);
+        const fd = std.os.linux.dup(src.fd);
+        const target = v.importDmabuf(@intCast(fd), pw, ph, src.stride, @intCast(turns)) catch |e| {
+            _ = std.os.linux.close(@intCast(fd));
+            if (e == error.NoExport) return tst.skip("no dma-buf import: {s}", .{vk.reason()});
+            return e;
+        };
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        try v.draw(s0, &h.app.atlas);
+        const before = try t.allocator.dupe(scene_mod.Quad, s0.quads.items);
+        defer t.allocator.free(before);
+        _ = try h.eval("set msg {Hello, Ada! A longer line.}; update");
+        const s1 = h.app.lastScene();
+        var damage: r.Damage = .{};
+        r.sceneDamage(before, s1.quads.items, s1.width, s1.height, &damage);
+        try t.expect(damage.n > 0);
+        try v.drawDamage(s1, &h.app.atlas, damage.items());
+        var got = try newImage(pw, ph);
+        defer t.allocator.free(got.pixels);
+        try v.readPixels(target, &got);
+        // The whole draw of the same scene into a second target.
+        const whole = try v.createOffscreen(pw, ph);
+        defer v.destroyTarget(whole);
+        whole.turns = @intCast(turns);
+        v.setTarget(whole);
+        try v.draw(s1, &h.app.atlas);
+        var want = try newImage(pw, ph);
+        defer t.allocator.free(want.pixels);
+        try v.readPixels(whole, &want);
+        var count: usize = 0;
+        var i: usize = 0;
+        while (i < want.pixels.len) : (i += 4) {
+            if (!std.mem.eql(u8, got.pixels[i..][0..3], want.pixels[i..][0..3])) count += 1;
+        }
+        tst.noteIf(count > 0, "turn {d}: {d} pixels differ", .{ turns, count });
+        try t.expectEqual(@as(usize, 0), count);
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}

@@ -41,6 +41,7 @@ const Atlas = @import("../text/atlas.zig").Atlas;
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
 const Image = renderer_mod.Image;
+const Rect = renderer_mod.Rect;
 
 pub const c = @import("vulkan_c");
 
@@ -215,6 +216,7 @@ const DeviceFns = struct {
     vkCmdPipelineBarrier: c.PFN_vkCmdPipelineBarrier = null,
     vkGetImageSubresourceLayout: c.PFN_vkGetImageSubresourceLayout = null,
     vkGetMemoryFdKHR: c.PFN_vkGetMemoryFdKHR = null,
+    vkCmdClearAttachments: c.PFN_vkCmdClearAttachments = null,
     vkGetMemoryFdPropertiesKHR: c.PFN_vkGetMemoryFdPropertiesKHR = null,
     vkGetImageDrmFormatModifierPropertiesEXT: c.PFN_vkGetImageDrmFormatModifierPropertiesEXT = null,
     vkCreateSwapchainKHR: c.PFN_vkCreateSwapchainKHR = null,
@@ -282,6 +284,8 @@ pub const Target = struct {
     /// The quarter turns that `draw` gives the scene: the target has the
     /// size of the turned scene.
     turns: u32 = 0,
+    /// The target has a whole image (a draw ended): `drawDamage` may keep it.
+    drawn: bool = false,
 
     fn external(t: *const Target) bool {
         return t.fd >= 0 or t.imported;
@@ -380,6 +384,8 @@ pub const Vulkan = struct {
     /// The render pass of a swapchain image: as `render_pass`, with the
     /// image ready to present at the end.
     present_pass: c.VkRenderPass = null,
+    /// The render pass of `drawDamage`: it keeps the pixels of the image.
+    load_pass: c.VkRenderPass = null,
     swap: Swap = .{},
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Vulkan {
@@ -431,6 +437,7 @@ pub const Vulkan = struct {
             if (v.desc_pool != null) v.dfn.vkDestroyDescriptorPool.?(v.device, v.desc_pool, null);
             if (v.set_layout != null) v.dfn.vkDestroyDescriptorSetLayout.?(v.device, v.set_layout, null);
             if (v.render_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.render_pass, null);
+            if (v.load_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.load_pass, null);
             if (v.pool != null) v.dfn.vkDestroyCommandPool.?(v.device, v.pool, null);
             v.dfn.vkDestroyDevice.?(v.device, null);
             v.device = null;
@@ -859,6 +866,16 @@ pub const Vulkan = struct {
         rp.subpassCount = 1;
         rp.pSubpasses = &sub;
         try check(v.dfn.vkCreateRenderPass.?(v.device, &rp, null, &v.render_pass));
+        {
+            // The same attachment with its pixels kept: a pass that is
+            // compatible with the framebuffers and the pipeline of the first.
+            var keep = att;
+            keep.loadOp = c.VK_ATTACHMENT_LOAD_OP_LOAD;
+            keep.initialLayout = c.VK_IMAGE_LAYOUT_GENERAL;
+            var rk = rp;
+            rk.pAttachments = &keep;
+            try check(v.dfn.vkCreateRenderPass.?(v.device, &rk, null, &v.load_pass));
+        }
         if (v.swapchain_on) {
             // The same attachment, so the pipeline fits both passes.
             att.finalLayout = c.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
@@ -1303,16 +1320,60 @@ pub const Vulkan = struct {
     /// Draws a scene to the current target.
     pub fn draw(v: *Vulkan, scene: *const Scene, atlas: *const Atlas) !void {
         const t = v.target orelse return error.NoTarget;
-        try v.record(scene, atlas, v.render_pass, t.framebuffer, .{ .width = t.width, .height = t.height }, t.turns);
+        try v.record(scene, atlas, v.render_pass, t.framebuffer, .{ .width = t.width, .height = t.height }, t.turns, null);
+        try v.finishDraw(t);
+    }
+
+    /// Draws only the rects of the scene in `rects` (scene pixels) and keeps
+    /// the rest of the image of the target: the GPU work grows with the
+    /// damage, not with the panel. A target with no whole image yet (or one
+    /// that is not external) draws whole.
+    pub fn drawDamage(v: *Vulkan, scene: *const Scene, atlas: *const Atlas, rects: []const Rect) !void {
+        const t = v.target orelse return error.NoTarget;
+        if (!t.drawn or !t.external() or rects.len > max_damage_rects) return v.draw(scene, atlas);
+        var turned: [max_damage_rects]c.VkRect2D = undefined;
+        var n: usize = 0;
+        for (rects) |r| {
+            const q = turnRect(r, t.turns, t.width, t.height);
+            if (q[2] <= q[0] or q[3] <= q[1]) continue;
+            turned[n] = .{ .offset = .{ .x = q[0], .y = q[1] }, .extent = .{ .width = @intCast(q[2] - q[0]), .height = @intCast(q[3] - q[1]) } };
+            n += 1;
+        }
+        if (n == 0) return;
+        try v.record(scene, atlas, v.load_pass, t.framebuffer, .{ .width = t.width, .height = t.height }, t.turns, turned[0..n]);
+        try v.finishDraw(t);
+    }
+
+    pub const max_damage_rects = 8;
+
+    /// A rect of the scene ([x0, y0, x1, y1), scene pixels) in the pixels
+    /// of a target that is turned by `quarter_turns` and is `w` x `h`:
+    /// the mapping of `Fbdev.place`, clipped to the target.
+    pub fn turnRect(r: Rect, quarter_turns: u32, w: u32, h: u32) Rect {
+        const W: i32 = @intCast(w);
+        const H: i32 = @intCast(h);
+        const q: Rect = switch (quarter_turns & 3) {
+            0 => r,
+            1 => .{ W - r[3], r[0], W - r[1], r[2] },
+            2 => .{ W - r[2], H - r[3], W - r[0], H - r[1] },
+            else => .{ r[1], H - r[2], r[3], H - r[0] },
+        };
+        return .{ std.math.clamp(q[0], 0, W), std.math.clamp(q[1], 0, H), std.math.clamp(q[2], 0, W), std.math.clamp(q[3], 0, H) };
+    }
+
+    fn finishDraw(v: *Vulkan, t: *Target) !void {
         // An exported or imported image goes to the compositor or the
         // display in the general layout.
         if (t.external()) v.barrier(t.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_GENERAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_ACCESS_MEMORY_READ_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
         try v.submitAndWait();
+        t.drawn = true;
     }
 
     /// Begins the command buffer and records the draw of a scene into a
     /// framebuffer of `extent` pixels, turned by `rot` quarter turns.
-    fn record(v: *Vulkan, scene: *const Scene, atlas: *const Atlas, pass: c.VkRenderPass, fb: c.VkFramebuffer, extent: c.VkExtent2D, rot: u32) !void {
+    /// Records the draw of a scene. With `rects` (target pixels) the pass
+    /// keeps the image, and only the rects clear and draw.
+    fn record(v: *Vulkan, scene: *const Scene, atlas: *const Atlas, pass: c.VkRenderPass, fb: c.VkFramebuffer, extent: c.VkExtent2D, rot: u32, rects: ?[]const c.VkRect2D) !void {
         const n = scene.quads.items.len;
         const need: u64 = @as(u64, n) * @sizeOf(Quad);
         if (need > v.instances.size) {
@@ -1333,12 +1394,18 @@ pub const Vulkan = struct {
         rb.clearValueCount = 1;
         rb.pClearValues = &clear;
         v.dfn.vkCmdBeginRenderPass.?(v.cmd, &rb, c.VK_SUBPASS_CONTENTS_INLINE);
+        if (rects) |rs| {
+            var cr: [max_damage_rects]c.VkClearRect = undefined;
+            for (rs, cr[0..rs.len]) |r, *o| o.* = .{ .rect = r, .baseArrayLayer = 0, .layerCount = 1 };
+            const ca = c.VkClearAttachment{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .colorAttachment = 0, .clearValue = clear };
+            v.dfn.vkCmdClearAttachments.?(v.cmd, 1, &ca, @intCast(rs.len), &cr);
+        }
         if (n > 0) {
             v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
             const viewport = c.VkViewport{ .x = 0, .y = 0, .width = @floatFromInt(extent.width), .height = @floatFromInt(extent.height), .minDepth = 0, .maxDepth = 1 };
             v.dfn.vkCmdSetViewport.?(v.cmd, 0, 1, &viewport);
             const sc = c.VkRect2D{ .offset = .{ .x = 0, .y = 0 }, .extent = extent };
-            v.dfn.vkCmdSetScissor.?(v.cmd, 0, 1, &sc);
+            const scissors: []const c.VkRect2D = rects orelse &.{sc};
             v.dfn.vkCmdBindDescriptorSets.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipe_layout, 0, 1, &v.desc_set, 0, null);
             const offset: u64 = 0;
             v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
@@ -1350,7 +1417,10 @@ pub const Vulkan = struct {
                 .rot = rot,
             };
             v.dfn.vkCmdPushConstants.?(v.cmd, v.pipe_layout, push_stages, 0, @sizeOf(Push), &push);
-            v.dfn.vkCmdDraw.?(v.cmd, 4, @intCast(n), 0, 0);
+            for (scissors) |r| {
+                v.dfn.vkCmdSetScissor.?(v.cmd, 0, 1, &r);
+                v.dfn.vkCmdDraw.?(v.cmd, 4, @intCast(n), 0, 0);
+            }
         }
         v.dfn.vkCmdEndRenderPass.?(v.cmd);
     }
@@ -1644,7 +1714,7 @@ pub const Vulkan = struct {
                 continue;
             }
             if (ar != c.VK_SUCCESS and ar != c.VK_SUBOPTIMAL_KHR) return error.VulkanFailed;
-            try v.record(scene, atlas, v.present_pass, v.swap.fbs[index], v.swap.extent, v.swap.rot);
+            try v.record(scene, atlas, v.present_pass, v.swap.fbs[index], v.swap.extent, v.swap.rot, null);
             try check(v.dfn.vkEndCommandBuffer.?(v.cmd));
             const wait_stage: c.VkPipelineStageFlags = c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
             var si = zero(c.VkSubmitInfo, c.VK_STRUCTURE_TYPE_SUBMIT_INFO);
