@@ -106,6 +106,10 @@ pub const D3D12 = struct {
     warp: bool = false,
     /// True for an adapter that draws on the CPU.
     software: bool = false,
+    /// The microseconds of the last draw in `ExecuteCommandLists`, and in
+    /// the wait for its fence (ztk#1356).
+    submit_us: i64 = 0,
+    wait_us: i64 = 0,
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*D3D12 {
         const lib = try api.load();
@@ -470,8 +474,12 @@ pub const D3D12 = struct {
     fn submitAndWait(v: *D3D12) !void {
         try check(call(api.HRESULT, v.list, slot.list_close, .{}));
         const lists = [_]*api.GraphicsCommandList{v.list};
+        const t0 = host.nowUs();
         call(void, v.queue, slot.queue_execute, .{ @as(u32, 1), &lists });
+        const t1 = host.nowUs();
         v.waitIdle();
+        v.submit_us = t1 - t0;
+        v.wait_us = host.nowUs() - t1;
         try check(call(api.HRESULT, v.device, slot.device_removed_reason, .{}));
     }
 
