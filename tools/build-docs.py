@@ -162,6 +162,8 @@ PAGES = [
     ("docs/i18n.md", "i18n/", "Build an app", "Translations"),
     ("SECURITY.md", "security/", "Build an app", "Security model"),
     ("docs/wasm-apps.md", "wasm-apps/", "Build an app", "Rust, Go, or JavaScript"),
+    ("docs/wasm/abi.md", "wasm/abi/", "Build an app", "The tk interface of wasm"),
+    ("docs/wasm/native.md", "wasm/native/", "Build an app", "The native interface of wasm"),
     ("docs/python-tkinter.md", "python-tkinter/", "Build an app", "Python tkinter"),
     ("docs/web.md", "web/", "Build an app", "On the web"),
     ("docs/web-port.md", "web-port/", "Build an app", "Put an app on the web"),
@@ -232,8 +234,6 @@ PAGES = [
     ("docs/code-claude.md", "code-claude/", "Tools", "Claude Code in a window"),
     ("docs/replay.md", "replay/", "Tools", "Watch it get built"),
     ("docs/commands/README.md", "commands/", "Commands", "All commands"),
-    ("docs/wasm/abi.md", "wasm/abi/", "Commands/WebAssembly", "tk interface"),
-    ("docs/wasm/native.md", "wasm/native/", "Commands/WebAssembly", "native interface"),
     ("docs/usecases/README.md", "usecases/", "Use cases", "All use cases"),
     ("docs/usecases/outliner.md", "usecases/outliner/", "Use cases", "A large desktop app"),
     ("docs/usecases/everywhere.md", "usecases/everywhere/", "Use cases", "Desktop, web, and phones"),
@@ -276,7 +276,7 @@ PAGES = [
 # registered command has a page and that each page has the same headings.
 COMMANDS = [
     ("Geometry managers", ["flex"]),
-    ("All platforms", ["ztk::has", "ztk::platform", "ztk::limit", "ztk::clock", "ztk::game", "ztk::animate", "ztk::style", "ztk::class",
+    ("The ztk module", ["ztk::has", "ztk::platform", "ztk::limit", "ztk::clock", "ztk::game", "ztk::animate", "ztk::style", "ztk::class",
                        "ztk::tooltip", "ztk::toast", "ztk::terminal", "ztk::dnd", "tkdnd::drop_target",
                        "ztk::debug", "ztk::tree", "ztk::snapshot", "ztk::photo", "ztk::inject", "ztk::wasm::run",
                        "ztk::wasm::widget", "ztk::wasm::item", "ztk::wasm::view"]),
@@ -315,6 +315,25 @@ def command_page(name):
 
 at = next(i for i, p in enumerate(PAGES) if p[0] == "docs/commands/README.md") + 1
 PAGES[at:at] = [(command_source(n), command_page(n), f"Commands/{section}", n) for section, names in COMMANDS for n in names]
+# One command reference (ztk#1214): the rail and the index page reference/
+# show the commands of docs/commands/ in the list of the reference. flex is
+# in the area "Geometry managers" with pack, grid, and place; the ztk::
+# commands of all platforms are in the area "The ztk module"; the commands of one
+# platform come last, in one list "Platform commands" (the platform names
+# are in the part Platforms of the rail). The pages keep their URLs; the rail has no part "Commands".
+ZTK_GROUPS = [(section, [(n, command_page(n)) for n in names]) for section, names in COMMANDS if section != "Geometry managers"]
+REF_EXTRA_AREA = {"flex": "geometry", **{n: "ztk" for n, _ in ZTK_GROUPS[0][1]}}
+CMD_PAGES = {command_page(n) for _, names in COMMANDS for n in names} | {"commands/"}
+
+
+def command_summaries():
+    """The summary of each command of docs/commands/README.md, by page."""
+    out = {}
+    for m in re.finditer(r"^- \[`([^`]+)`\]\(([^)]+)\)[^:]*: (.+)$", (ROOT / "docs/commands/README.md").read_text(encoding="utf-8"), re.M):
+        out[m.group(1)] = m.group(3).strip()
+    return out
+
+
 PAGES.append(("docs/references/README.md", "references/", "References", "All references"))
 for ref in sorted((ROOT / "docs/references").glob("*.md")):
     if ref.name != "README.md":
@@ -336,7 +355,7 @@ REF_AREAS = [
     ("styles", "Fonts, options, and styles"),
     ("dialogs", "Dialogs"),
     ("system", "Platform and system"),
-    ("ztk", "ztk extensions"),
+    ("ztk", "The ztk module"),
 ]
 
 
@@ -1105,9 +1124,11 @@ class Build:
     def nav(self, page):
         out, group, part = [], None, None
         # A page of the reference (refdoc.tcl) is in the group of reference/.
-        home = "reference/" if page.startswith("reference/") else page
+        home = "reference/" if page.startswith("reference/") or page in CMD_PAGES else page
         active = next(section for _, other, section, _ in PAGES if other == home)
         for _, other, section, label in PAGES:
+            if other in CMD_PAGES:
+                continue
             if section != group:
                 if group in FOLDED or "/" in (group or ""):
                     out.append("</details>")
@@ -1135,14 +1156,33 @@ class Build:
                 # place on a reference page: the command of the page (or of
                 # its subcommand) is the current entry (ztk#815).
                 titles, last = dict(REF_AREAS), None
-                for title, top in getattr(self, "ref_tops", []):
-                    area = self.ref_area_of[top]
+                tops = list(getattr(self, "ref_tops", []))
+                have = {t for t, _ in tops}
+                area_of = dict(self.ref_area_of)
+                for name, area in REF_EXTRA_AREA.items():
+                    # A command of docs/commands/ goes after the last
+                    # command of its area, unless the reference has it.
+                    if name in have:
+                        continue
+                    at = max((i for i, (_, t) in enumerate(tops) if area_of.get(t) == area), default=len(tops) - 1) + 1
+                    tops.insert(at, (name, command_page(name)))
+                    area_of[command_page(name)] = area
+                for title, top in tops:
+                    area = area_of[top]
                     if area != last:
                         # One heading for each area, as on the index page.
                         out.append(f'<p class="cmd-area">{html.escape(titles[area])}</p>')
                         last = area
                     mark = ' aria-current="page"' if top == page else ' aria-current="true"' if page.startswith(top) else ""
                     out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
+                # The platform names are in the part Platforms of the rail,
+                # so "Platform commands" is one list with no heading for
+                # each platform: each name has its prefix.
+                out.append('<p class="cmd-area">Platform commands</p>')
+                for _, items in ZTK_GROUPS[1:]:
+                    for title, top in items:
+                        mark = ' aria-current="page"' if top == page else ""
+                        out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
         if group in FOLDED or "/" in (group or ""):
             out.append("</details>")
         out.append("<h2>Source</h2>")
@@ -1454,13 +1494,23 @@ class Build:
         tops = [p for p in pages if re.fullmatch(r"reference/[^/]+/", p["page"])]
         sections = []
         order = ref_order(tops)
+        summary = command_summaries()
+
+        def row(name, page, text):
+            return (f'<li data-name="{html.escape(name.lower())}"><a href="{rel("reference/", page)}"><code>{html.escape(name)}</code></a> '
+                    f'{html.escape(text)}</li>')
         for key, label in REF_AREAS:
             items = [p for area, p in order if area == key]
-            if not items:
+            have = {p["title"] for p in items}
+            extra = [n for n, a in REF_EXTRA_AREA.items() if a == key and n not in have]
+            if not items and not extra:
                 continue
-            rows = "".join(f'<li data-name="{html.escape(p["title"].lower())}"><a href="{rel("reference/", p["page"])}"><code>{html.escape(p["title"])}</code></a> '
-                           f'{html.escape(p["description"])}</li>' for p in items)
+            rows = "".join(row(p["title"], p["page"], p["description"]) for p in items)
+            rows += "".join(row(n, command_page(n), summary.get(n, "")) for n in extra)
             sections.append(f'<section class="ref-area"><h2 id="{key}">{html.escape(label)}</h2><ul class="ref-list">{rows}</ul></section>')
+        for key, head, groups in (("platform", "Platform commands", ZTK_GROUPS[1:]),):
+            rows = "".join(row(t, pg, summary.get(t, "")) for _, items in groups for t, pg in items)
+            sections.append(f'<section class="ref-area"><h2 id="{key}">{html.escape(head)}</h2><ul class="ref-list">{rows}</ul></section>')
         index = ('<p class="ref-search"><label>Find a command <input type="search" id="ref-q" autocomplete="off" spellcheck="false" placeholder="grid, ttk::entry, wm"></label></p>'
                  '<p class="ref-none" hidden>No command matches.</p>' + "".join(sections) +
                  '<script>{const q=document.getElementById("ref-q"),none=document.querySelector(".ref-none");'

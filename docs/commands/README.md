@@ -8,7 +8,7 @@ This command places widgets in a container, beside the geometry managers `pack`,
 
 - [`flex`](flex.md) (also `ztk::flex`): lays out the children of a container in a row or a column with the flexible box layout of CSS.
 
-## All platforms
+## The ztk module
 
 These commands exist on each backend. The table Platforms of each page gives the parts that work.
 
