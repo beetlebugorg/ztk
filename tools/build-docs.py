@@ -1188,10 +1188,10 @@ class Build:
                 if last is not None:
                     out.append("</details>")
                 platform = sorted((e for _, items in ZTK_GROUPS[1:] for e in items), key=lambda e: e[0].lower())
-                here = any(top == page for _, top in platform)
+                here = any(top == page or page.startswith(top) for _, top in platform)
                 out.append(f'<details class="cmd-area"{" open" if here else ""}><summary>Platform commands</summary>')
                 for title, top in platform:
-                    mark = ' aria-current="page"' if top == page else ""
+                    mark = ' aria-current="page"' if top == page else ' aria-current="true"' if page.startswith(top) else ""
                     out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
                 out.append("</details>")
         if group in FOLDED or "/" in (group or ""):
