@@ -149,3 +149,47 @@ test "a11y: the action and the text value of a node run the commands of the widg
     try t.expect(App.accessValue(h.app, win, a11y.idOf(".b"), t.allocator) == null);
     try t.expect(!App.accessSetValue(h.app, win, a11y.idOf(".b"), "x"));
 }
+
+fn disabledNode(h: *Harness, path: []const u8) !bool {
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    for (nodes.items) |n| if (n.id == a11y.idOf(path)) return n.disabled;
+    return error.NoNode;
+}
+
+test "a11y: each widget with a state gives a disabled node when disabled (ztk#1227)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const tk = [_][]const u8{ "button", "checkbutton", "radiobutton", "label", "menubutton", "entry", "spinbox", "scale", "listbox", "text", "canvas" };
+    const ttk = [_][]const u8{ "ttk::button", "ttk::checkbutton", "ttk::radiobutton", "ttk::label", "ttk::menubutton", "ttk::entry", "ttk::spinbox", "ttk::combobox", "ttk::scale", "ttk::scrollbar" };
+    var buf: [96]u8 = undefined;
+    for (tk, 0..) |cmd, i| _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} .k{d}; pack .k{d}; .k{d} configure -state disabled", .{ cmd, i, i, i }));
+    for (ttk, 0..) |cmd, i| _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} .t{d}; pack .t{d}; .t{d} state disabled", .{ cmd, i, i, i }));
+    try h.update();
+    var bad: u32 = 0;
+    for (tk, 0..) |cmd, i| {
+        const off = try disabledNode(&h, try std.fmt.bufPrint(&buf, ".k{d}", .{i}));
+        if (!off) std.debug.print("not disabled: {s}\n", .{cmd});
+        if (!off) bad += 1;
+    }
+    for (ttk, 0..) |cmd, i| {
+        const off = try disabledNode(&h, try std.fmt.bufPrint(&buf, ".t{d}", .{i}));
+        if (!off) std.debug.print("not disabled: {s}\n", .{cmd});
+        if (!off) bad += 1;
+    }
+    try t.expectEqual(@as(u32, 0), bad);
+}
+
+test "a11y: a text has the state disabled from its creation, and loses it with -state normal" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .x -state disabled; pack .x; update");
+    try t.expect(h.app.find(".x").?.state.disabled);
+    try t.expect(try disabledNode(&h, ".x"));
+    _ = try h.eval(".x configure -state normal; update");
+    try t.expect(!h.app.find(".x").?.state.disabled);
+    try t.expect(!try disabledNode(&h, ".x"));
+}

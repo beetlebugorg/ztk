@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fixes:** a `text` with `-state disabled` has the state `disabled`, so the rule `Text:disabled` of the modern theme shows it, and a screen reader gets it as not enabled (#1227).
+- **Fixes:** on each platform, a `text` with `-state disabled` has the state `disabled`, as the other widgets do: the rule `Text:disabled` of the theme and any other `:disabled` rule apply, a screen reader gets the text as not enabled, and Tab skips it, as the option `-takefocus` of Tk describes for a disabled widget (#1227).
 - **Windows:** under a contrast theme, the Fluent look draws with the colors of the theme, such as Desert or Dusk, in place of black and white. The styles get them as `--system-canvas`, `--system-canvas-text`, and the other system colors of CSS (#1308).
 - **Fixes:** in the macOS look, the strip of the tabs of `ttk::notebook` has the opaque fill of `NSTabView` (light `#ececec`, dark `#333333`, captured on macOS 27), so the stroke of the pane no longer shows through it in dark (#1304).
 - **New:** `ztk::style scheme light` or `dark` sets the color scheme from a script, and keeps it at a change of the system; `ztk::style scheme system` follows the system again. The "Dark mode" switch of `examples/gallery.tcl` uses it, and `::tk::colorscheme` in Tk on Wayland (#1212).
