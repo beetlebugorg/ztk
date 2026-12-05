@@ -439,25 +439,47 @@ export async function start(firstCanvas, options = {}) {
     });
     ex.ztk_bundle_images_done();
   };
-  // The browser picker for tk_getOpenFile (ztk#902): the files go to
-  // /picked of the files in memory. Gives their count, 0 for a cancel.
-  const pickFiles = (multiple, p, n) => new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.multiple = !!multiple;
-    const accept = dec.decode(new Uint8Array(ex.memory.buffer, p, n));
-    if (accept) input.accept = accept;
-    input.addEventListener("cancel", () => resolve(0));
-    input.addEventListener("change", async () => {
-      let count = 0;
-      for (const f of input.files) {
-        const data = new Uint8Array(await f.arrayBuffer());
-        if (withBytes(f.name, (pn, nn) => withBytes(data, (pd, nd) => ex.ztk_fs_pick(pn, nn, pd, nd, Math.floor(f.lastModified / 1000)))) === 0) count++;
+  // The browser pickers of the file dialogs (ztk#902, ztk#786). The kind:
+  // 0 one file and 1 more files (tk_getOpenFile), 2 a folder
+  // (tk_chooseDirectory), 3 a save (tk_getSaveFile). The files of an open
+  // go to /picked of the files in memory, with their folder for kind 2;
+  // the count of the files, 0 for a cancel. A save opens
+  // showSaveFilePicker where the browser has it, and keeps its file for
+  // the close of /downloads/NAME; -1 for a cancel, 0 with no such dialog
+  // (the close then downloads the file).
+  const saveHandles = new Map();
+  const pickFiles = async (kind, p, n) => {
+    const text = dec.decode(new Uint8Array(ex.memory.buffer, p, n));
+    if (kind === 3) {
+      if (typeof globalThis.showSaveFilePicker !== "function") return 0;
+      try {
+        saveHandles.set("downloads/" + text, await globalThis.showSaveFilePicker({ suggestedName: text }));
+        return 1;
+      } catch (e) {
+        if (e && e.name === "AbortError") return -1;
+        log("ztk: showSaveFilePicker: " + e);
+        return 0;
       }
-      resolve(count);
+    }
+    return new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.multiple = kind === 1;
+      if (kind === 2) input.webkitdirectory = true;
+      else if (text) input.accept = text;
+      input.addEventListener("cancel", () => resolve(0));
+      input.addEventListener("change", async () => {
+        let count = 0;
+        for (const f of input.files) {
+          const name = kind === 2 && f.webkitRelativePath ? f.webkitRelativePath : f.name;
+          const data = new Uint8Array(await f.arrayBuffer());
+          if (withBytes(name, (pn, nn) => withBytes(data, (pd, nd) => ex.ztk_fs_pick(pn, nn, pd, nd, Math.floor(f.lastModified / 1000)))) === 0) count++;
+        }
+        resolve(count);
+      });
+      input.click();
     });
-    input.click();
-  });
+  };
   // The share sheet of ztk::share::sheet (ztk#1004): navigator.share,
   // with the end of its promise for the module.
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -582,7 +604,8 @@ export async function start(firstCanvas, options = {}) {
   // The files in memory (ztk#902). /appdata (`tk appdata`) is saved in
   // IndexedDB under the key options.storage (the default: the path of
   // the page; false: no save), and a file of /downloads (`tk_getSaveFile`)
-  // is downloaded when the script closes it.
+  // goes to the file of the save dialog, or is downloaded, when the script
+  // closes it.
   const storage = options.storage === false || typeof indexedDB === "undefined" ? null : String(options.storage ?? location.pathname);
   let db = null;
   const openDB = () => db || (db = new Promise((resolve, reject) => {
@@ -613,8 +636,23 @@ export async function start(firstCanvas, options = {}) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  // Reads the changes of the scripts: saves /appdata and downloads the
-  // files of /downloads.
+  // Writes a file of /downloads to the file of its save dialog. A failed
+  // write downloads it.
+  const writeSaved = (path, data) => {
+    const h = saveHandles.get(path);
+    saving = saving.then(async () => {
+      try {
+        const w = await h.createWritable();
+        await w.write(data);
+        await w.close();
+      } catch (e) {
+        log("ztk: the save of " + path + ": " + e);
+        download(path, data);
+      }
+    });
+  };
+  // Reads the changes of the scripts: saves /appdata, and writes or
+  // downloads the files of /downloads.
   const saveFiles = () => {
     if (!ex.ztk_fs_changes || ex.ztk_fs_changes() === 0) return;
     const paths = result().split("\n").filter((p) => p);
@@ -622,7 +660,7 @@ export async function start(firstCanvas, options = {}) {
     for (const path of paths) {
       const kind = withBytes(path, (p, n) => ex.ztk_fs_get(p, n));
       const data = kind === 0 ? new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()).slice() : null;
-      if (path.startsWith("downloads/") && kind === 0) download(path, data);
+      if (path.startsWith("downloads/") && kind === 0) (saveHandles.has(path) ? writeSaved : download)(path, data);
       if (!storage || !(path === "appdata" || path.startsWith("appdata/"))) continue;
       const mtime = kind === 0 ? withBytes(path, (p, n) => ex.ztk_fs_mtime(p, n)) : 0;
       writes.push({ path, kind, data, mtime });

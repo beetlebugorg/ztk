@@ -33,7 +33,7 @@ A page gives the app no file system, no channels, and no processes. The web buil
 | `clock` | The time and the time zone of the page, as `Date.now()` and `Intl` give them. `clock format -timezone` has each IANA zone. |
 | `after`, `vwait`, `tkwait`, dialogs | There. A wait needs a browser with the JavaScript Promise Integration ([Dialogs and waits](web.md#dialogs-and-waits)). |
 | `argv`, `argc`, `argv0` | Set, with no arguments. |
-| `tk_getOpenFile`, `tk_getSaveFile` | The error `the file dialogs need the file capability`. |
+| `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | The dialogs of the browser, with the capability `file` (`--allow file,channels` of `ztk bundle`). With no such capability, the error `the file dialogs need the file capability`. |
 | A second `toplevel` | No canvas. The page shows only the window of `.`. |
 
 `ztk bundle --target web --check main.tcl [files]` finds these in the scripts of an app, and runs the app headless for a few seconds with only what the web build has. It prints each finding with its file, its line, and the fix of this table:
@@ -46,7 +46,7 @@ A page gives the app no file system, no channels, and no processes. The web buil
 | `file normalize`, `file readable`, `file mtime`, and the other forms of `file` that read the disk | Not there: `file` has `dirname`, `tail`, `join`, `split`, `extension`, `rootname`, and `exists` and `isfile` for the files of the app. | Use `[file dirname [info script]]` for the folder of the app. |
 | `exec`, `socket` | Not there: a page runs no process and opens no socket. | Do the work in the page, and give the result to the app with `app.eval`. |
 | `env`, `$env(NAME)`, `::env` | Not there: a page has no environment. | Give each setting to the app with the option `script` of `mount`. |
-| `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | The error `the file dialogs need the file capability`. | Take a file from a drop of the desktop (`<<Drop>>`), or from a file input of the page. |
+| `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory` | With no capability `file`, the error `the file dialogs need the file capability`. | Give the app the capability `file`: `--allow file,channels` of `ztk bundle`, or `allow: ["file"]` of `mount`. |
 | `toplevel` | No canvas: the page shows only the window of `.`. | Show the content in a frame of `.`, or in a dialog of ztk. |
 
 An error of the run is a finding too, with its stack. The check exits with 1 when it finds something.

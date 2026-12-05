@@ -18,6 +18,9 @@ command -v node >/dev/null 2>&1 || { echo "SKIP: node is not on the path"; exit 
 work="$(mktemp -d)"
 mkdir -p "$work/downloads"
 printf 'picked line\n' > "$work/notes.txt"
+mkdir -p "$work/folder/sub"
+printf 'a\n' > "$work/folder/a.txt"
+printf 'b\n' > "$work/folder/sub/b.txt"
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 python3 -I "$root/tools/serve.py" "$port" "$root/zig-out/web" >/dev/null 2>&1 &
 server=$!

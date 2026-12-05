@@ -96,8 +96,8 @@ The page shows only the window of ".", so each dialog of ztk is a frame of the c
 | `tk_dialog` | A dialog in the window. It gives the number of the button. |
 | `tk_chooseColor` | A dialog in the window with the swatches, the sliders, and the hex field. |
 | `tk_getOpenFile` | The file picker of the browser, with the patterns of `-filetypes`. It gives the path of a copy in `/picked`. Only in `evalAsync` and `frameAsync`; with no capability `file`, the error `the file dialogs need the file capability`. |
-| `tk_getSaveFile` | A path in `/downloads`. The close of the file downloads it. |
-| `tk_chooseDirectory` | An empty result: a page cannot give a folder of the reader to the module. |
+| `tk_getSaveFile` | `showSaveFilePicker` where the browser has it (Chromium), with `-initialfile` and `-defaultextension` as the name, and a path in `/downloads`. The close of the file writes the file of the dialog. A browser with no such dialog downloads the file at the close. A cancel gives an empty string. Outside `evalAsync` and `frameAsync`, no dialog opens, and the close downloads the file. |
+| `tk_chooseDirectory` | The picker of a folder of the browser. It gives the path of a copy in `/picked`, with the files and the folders in it. Only in `evalAsync` and `frameAsync`. |
 
 `start(canvas, options)` is the API under `mount`. The playground and the landing page use it.
 
@@ -108,10 +108,10 @@ A browser gives a module no file system, so the script has a root folder in memo
 | Folder | What it has |
 |---|---|
 | `/appdata` | `tk appdata`. The page saves each change in IndexedDB, under the key of the option `storage`, and puts the saved files back at the next start, before the script runs. |
-| `/picked` | The files that the reader picks in `tk_getOpenFile`. |
-| `/downloads` | The paths of `tk_getSaveFile`. When the script closes a file that it wrote there, the browser downloads it. |
+| `/picked` | The files that the reader picks in `tk_getOpenFile`, and the folders of `tk_chooseDirectory`. |
+| `/downloads` | The paths of `tk_getSaveFile`. When the script closes a file that it wrote there, the page writes the file of the save dialog, or downloads it. |
 
-The time of a file is the time of its last change, from the clock of the page. `app.saved` is a promise of the end of the saves of the changes so far. `tests/web-files.sh` checks the capability, the save and the load of `/appdata`, the picker, and a download in a headless Chromium.
+The time of a file is the time of its last change, from the clock of the page. `app.saved` is a promise of the end of the saves of the changes so far. `tests/web-files.sh` checks the capability, the save and the load of `/appdata`, the pickers of a file and of a folder, a download, and a save dialog in a headless Chromium. `examples/web-notepad` opens, edits, and saves a text file.
 
 ## Drag and drop
 

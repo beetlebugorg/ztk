@@ -87,8 +87,8 @@ pub const rules = [_]Rule{
     .{
         .words = &.{ "tk_getOpenFile", "tk_getSaveFile", "tk_chooseDirectory" },
         .uses = "`tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory`",
-        .does = "The error `the file dialogs need the file capability`.",
-        .fix = "Take a file from a drop of the desktop (`<<Drop>>`), or from a file input of the page.",
+        .does = "With no capability `file`, the error `the file dialogs need the file capability`.",
+        .fix = "Give the app the capability `file`: `--allow file,channels` of `ztk bundle`, or `allow: [\"file\"]` of `mount`.",
     },
     .{
         .words = &.{"toplevel"},

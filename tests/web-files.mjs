@@ -10,13 +10,20 @@
 //    a delete removes it from IndexedDB.
 // 4. tk_getOpenFile opens the picker of the browser with the patterns of
 //    -filetypes, and gives the path in /picked of the file of the reader.
-// 5. tk_getSaveFile gives a path in /downloads, and the close of the
-//    file downloads it.
+// 5. tk_getSaveFile gives a path in /downloads. In a page with no
+//    showSaveFilePicker, the close of the file downloads it.
+// 6. tk_chooseDirectory opens a picker of a folder, and gives the path
+//    of the folder in /picked, with each file of the folder.
+// 7. With a showSaveFilePicker of the test, tk_getSaveFile gives the
+//    name to the dialog, and the close writes the file of the dialog.
+//    A cancel of the dialog gives an empty string.
 //
 // Use: node tests/web-files.mjs <browser> <profile dir> <url of a page of zig-out/web> <file to pick> <download dir> [flag ...]
+// The folder of 6 is the folder `folder` beside the file to pick, with
+// the files a.txt and sub/b.txt.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const [browser, profile, url, pickFile, downloads, ...flags] = process.argv.slice(2);
 const child = spawn(browser, [
@@ -119,6 +126,7 @@ if (chooser) {
 }
 
 // 5.
+await value("window.showSaveFilePicker = undefined; 1");
 const s = await tcl("set p [tk_getSaveFile -initialfile report -defaultextension .txt]; set f [open $p w]; puts -nonewline $f {the report}; close $f; set p");
 expect("tk_getSaveFile gives a path in /downloads", s === "/downloads/report.txt", s);
 let file = null;
@@ -128,6 +136,38 @@ for (let i = 0; i < 100; i++) {
   await wait(100);
 }
 expect("the close downloads the file", file != null && existsSync(file) && readFileSync(file, "utf8") === "the report", file);
+
+// 6.
+events.length = 0;
+const dir = value(`window.app.evalAsync("set d [tk_chooseDirectory]; list $d [lsort [glob -directory $d -tails *]] [file isdirectory $d/sub]").then((r) => r.result)`);
+chooser = null;
+for (let i = 0; i < 100 && !(chooser = events.find((e) => e.method === "Page.fileChooserOpened")); i++) await wait(100);
+expect("tk_chooseDirectory opens a picker", chooser != null, events.map((e) => e.method));
+if (chooser) {
+  await send("DOM.setFileInputFiles", { files: [join(dirname(pickFile), "folder")], backendNodeId: chooser.params.backendNodeId });
+  const got = await dir;
+  expect("the folder is in /picked, with its files", got === "/picked/folder {a.txt sub} 1", got);
+}
+
+// 7.
+await value(`window.showSaveFilePicker = async ({ suggestedName }) => ({
+  createWritable: async () => {
+    const parts = [];
+    return { write: async (d) => parts.push(new TextDecoder().decode(d)), close: async () => { window.savedFile = [suggestedName, parts.join("")]; } };
+  },
+}); 1`);
+const s2 = await tcl("set p [tk_getSaveFile -initialfile notes.txt]; set f [open $p w]; puts -nonewline $f {saved by the dialog}; close $f; set p");
+expect("tk_getSaveFile with the dialog gives a path in /downloads", s2 === "/downloads/notes.txt", s2);
+let sf = null;
+for (let i = 0; i < 50; i++) {
+  sf = await value("JSON.stringify(window.savedFile ?? null)");
+  if (sf !== "null") break;
+  await wait(100);
+}
+expect("the close writes the file of the dialog", sf === JSON.stringify(["notes.txt", "saved by the dialog"]), sf);
+await value(`window.showSaveFilePicker = async () => { throw new DOMException("cancel", "AbortError"); }; 1`);
+const s3 = await tcl("tk_getSaveFile -initialfile other.txt");
+expect("a cancel of the save dialog gives an empty string", s3 === "", s3);
 
 clearTimeout(timer);
 child.kill();

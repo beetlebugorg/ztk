@@ -974,8 +974,10 @@ fn cmdTime(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl
 // the capability `file`, from the manifest of an app or from the page.
 // `tk appdata` is the folder /appdata, that the page saves (IndexedDB)
 // and loads at the start. `tk_getOpenFile` copies the files that the
-// reader picks into /picked, and `tk_getSaveFile` gives a path in
-// /downloads, that the page downloads when the script closes the file.
+// reader picks into /picked, and `tk_chooseDirectory` copies the files of
+// the folder that the reader picks. `tk_getSaveFile` gives a path in
+// /downloads. When the script closes the file, the page writes it to the
+// file of the save dialog of the browser, or downloads it.
 
 const memfs = ztcl.memfs;
 const plat = @import("platform/platform.zig");
@@ -989,11 +991,17 @@ var fs_picked: std.ArrayListUnmanaged(u8) = .empty;
 /// ms. 0: each file has the time 0.
 var fs_epoch_ms: f64 = 0;
 
-/// The browser picker of files (a `WebAssembly.Suspending` function):
-/// the page gives each file with `ztk_fs_pick` and gives the count, or 0
-/// when the reader cancels. `accept` is the value of the attribute
-/// `accept` of an input of files.
-extern "env" fn ztk_pick(multiple: bool, accept_ptr: [*]const u8, accept_len: usize) i32;
+/// The kinds of `ztk_pick`.
+const Pick = enum(i32) { one = 0, many = 1, folder = 2, save = 3 };
+
+/// The browser pickers (a `WebAssembly.Suspending` function). For `one`,
+/// `many`, and `folder`, the page gives each file with `ztk_fs_pick` and
+/// gives the count, or 0 when the reader cancels; `text` is the value of
+/// the attribute `accept` of an input of files. For `save`, `text` is the
+/// name of the file: the page opens its save dialog, and gives -1 when
+/// the reader cancels, or 0 or more. A page with no save dialog gives 0,
+/// and downloads the file.
+extern "env" fn ztk_pick(kind: Pick, text_ptr: [*]const u8, text_len: usize) i32;
 
 fn fsChanged(_: ?*anyopaque, path: []const u8) void {
     fs_changes.appendSlice(gpa, path) catch return;
@@ -1046,10 +1054,11 @@ export fn ztk_fs_load(path_ptr: [*]const u8, path_len: usize, ptr: [*]const u8, 
 }
 
 /// A file that the reader picked, for `ztk_pick`: it goes to /picked.
-/// Gives 0, or 1 for a bad name or when the memory ends.
+/// The name of a file of a picked folder has the folders above it, such
+/// as `notes/a.txt`. Gives 0, or 1 for a bad name or when the memory ends.
 export fn ztk_fs_pick(name_ptr: [*]const u8, name_len: usize, ptr: [*]const u8, len: usize, mtime: f64) i32 {
     const fs = mem_fs orelse return 1;
-    const name = std.fs.path.basenamePosix(name_ptr[0..name_len]);
+    const name = std.mem.trimStart(u8, name_ptr[0..name_len], "/");
     var buf: [512]u8 = undefined;
     const path = std.fmt.bufPrint(&buf, "picked/{s}", .{name}) catch return 1;
     memfs.load(fs, path, ptr[0..len], @intFromFloat(mtime)) catch return 1;
@@ -1090,8 +1099,18 @@ export fn ztk_fs_mtime(ptr: [*]const u8, len: usize) f64 {
 fn webFileDialog(a: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileDialogResult {
     const fs = mem_fs orelse return null;
     switch (opts.kind) {
-        // A page cannot give a folder of the reader to the module.
-        .folder => return null,
+        // The files of the folder go to /picked/FOLDER.
+        .folder => {
+            if (!can_suspend) return null;
+            fs_picked.clearRetainingCapacity();
+            can_suspend = false;
+            const n = ztk_pick(.folder, "", 0);
+            can_suspend = true;
+            if (n <= 0 or fs_picked.items.len == 0) return null;
+            const first = fs_picked.items[0 .. std.mem.indexOfScalar(u8, fs_picked.items, '\n') orelse fs_picked.items.len];
+            const top = std.mem.indexOfScalarPos(u8, first, "/picked/".len, '/') orelse return null;
+            return result(a, &.{first[0..top]});
+        },
         .save => {
             var buf: [512]u8 = undefined;
             const base = std.fs.path.basenamePosix(opts.initial_file);
@@ -1102,6 +1121,14 @@ fn webFileDialog(a: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileD
             else
                 std.fmt.bufPrint(&buf, "/downloads/{s}", .{name})) catch return null;
             memfs.loadDir(fs, "downloads") catch return null;
+            // The save dialog of the browser waits for the reader too.
+            if (can_suspend) {
+                const file = path["/downloads/".len..];
+                can_suspend = false;
+                const n = ztk_pick(.save, file.ptr, file.len);
+                can_suspend = true;
+                if (n < 0) return null;
+            }
             return result(a, &.{path});
         },
         .open => {
@@ -1121,7 +1148,7 @@ fn webFileDialog(a: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileD
             };
             fs_picked.clearRetainingCapacity();
             can_suspend = false;
-            const n = ztk_pick(opts.multiple, accept.items.ptr, accept.items.len);
+            const n = ztk_pick(if (opts.multiple) .many else .one, accept.items.ptr, accept.items.len);
             can_suspend = true;
             if (n <= 0 or fs_picked.items.len == 0) return null;
             var list: std.ArrayListUnmanaged([]const u8) = .empty;
