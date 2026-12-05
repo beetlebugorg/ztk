@@ -126,9 +126,12 @@ pub fn Store(comptime Item: type) type {
             if (n < 1024 or n / 4 < s.live) return;
             const keep = @min(n, 2 * @as(usize, s.live) + 64);
             const cut = n - keep;
+            var moving: u32 = 0;
+            for (s.by_id.items[0..cut]) |k| moving += @intFromBool(k != 0);
+            // With no memory for the map, the array stays as it is.
+            s.old_ids.ensureUnusedCapacity(gpa, moving) catch return;
             for (s.by_id.items[0..cut], 0..) |k, i| if (k != 0) {
-                // With no memory for the map, the array stays as it is.
-                s.old_ids.put(gpa, s.first_id + @as(u32, @intCast(i)), k - 1) catch return;
+                s.old_ids.putAssumeCapacityNoClobber(s.first_id + @as(u32, @intCast(i)), k - 1);
             };
             std.mem.copyForwards(u32, s.by_id.items[0..keep], s.by_id.items[cut..]);
             s.by_id.shrinkAndFree(gpa, keep);
