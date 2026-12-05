@@ -1,6 +1,6 @@
 # The result of each test of Tk 8.6.16 on ztk: file, kind, name,
 # detail. Made by `tools/tksuite.sh -p` in the same run as
-# docs/dev/tksuite-files.tsv. TESTS is the copy of the tests folder.
+# docs/dev/tksuite-files.tsv. TESTS is the copy of the tests folder, and WORK the folder of the run.
 bell.test	pass	bell-1.1	
 bell.test	pass	bell-1.2	
 bell.test	fail	bell-1.3	code 0/1:  | want: bad window path name "gorp"
@@ -12,7 +12,550 @@ bell.test	pass	bell-1.8
 bgerror.test	fail	bgerror-1.1	code 1/0,2: can't wait for variable "errRes": would wait forever | want: err1
 bgerror.test	fail	bgerror-1.2	code 2/0,2:  | want: err1 err2 err3
 bgerror.test	fail	bgerror-1.3	code 2/0,2:  | want: err1
-bind.test	blocked	*	544: event generate option "-warp" is not supported in this stage
+bind.test	pass	bind-1.1	
+bind.test	pass	bind-1.2	
+bind.test	pass	bind-1.3	
+bind.test	pass	bind-1.4	
+bind.test	fail	bind-1.5	code 1/0: bad event type or keysym "gorp" | want: 
+bind.test	pass	bind-1.6	
+bind.test	pass	bind-1.7	
+bind.test	pass	bind-1.8	
+bind.test	pass	bind-1.9	
+bind.test	fail	bind-1.10	code 1/0: bad event type or keysym "gorp" | want: 
+bind.test	pass	bind-1.11	
+bind.test	pass	bind-2.1	
+bind.test	pass	bind-2.2	
+bind.test	pass	bind-2.3	
+bind.test	pass	bind-2.4	
+bind.test	pass	bind-2.5	
+bind.test	pass	bind-2.6	
+bind.test	pass	bind-2.7	
+bind.test	pass	bind-2.8	
+bind.test	pass	bind-2.9	
+bind.test	fail	bind-2.10	code 0/0,2: a b c | want: .t.f Frame .t all
+bind.test	pass	bind-2.11	
+bind.test	pass	bind-2.12	
+bind.test	pass	bind-3.1	
+bind.test	pass	bind-3.2	
+bind.test	pass	bind-4.1	
+bind.test	pass	bind-4.2	
+bind.test	pass	bind-4.3	
+bind.test	pass	bind-4.4	
+bind.test	pass	bind-4.5	
+bind.test	pass	bind-5.1	
+bind.test	pass	bind-6.1	
+bind.test	fail	bind-7.1	code 1/1: missing ">" in binding | want: no event type or button # or keysym
+bind.test	pass	bind-7.3	
+bind.test	pass	bind-7.4	
+bind.test	pass	bind-8.1	
+bind.test	fail	bind-9.1	code 1/0: missing ">" in binding | want: 
+bind.test	pass	bind-9.2	
+bind.test	fail	bind-9.3	code 2/0,2: {<Alt-Button-1> <Alt-Double-Button-1> <Button-1>} {<Alt-Button-1> <Button-1>} <Alt-Button-1> {} | want: {<Button-1> <Double-Alt-Button-1> <Meta-Button-1>} {<Button-1> <Meta-Button-1>} <Meta-Button-1> {}
+bind.test	fail	bind-10.1	code 1/1: missing ">" in binding | want: no event type or button # or keysym
+bind.test	pass	bind-10.2	
+bind.test	fail	bind-11.1	code 0/0,2: <<Paste>> <Alt-Key-a> <Key-Acircumflex> <Key-Delete> <Key-Linefeed> <Key-Tab> <Key-asciitilde> <Key-braceleft> <Key-exclam> <Key-less> <Key- | want: ! <<Paste>> <Key-Acircumflex> <Key-Delete> <Key-Linefeed> <Key-Tab> <Key-less> <Key-space> <Meta-Key-a> a \{ ~
+bind.test	fail	bind-11.2	code 0/0,2: <Alt-Double-Enter> <Button-1> <Control-Alt-Key-a> <Double-Button-1> <Triple-Button-1> | want: <Button-1> <Control-Meta-Key-a> <Double-Alt-Enter> <Double-Button-1> <Triple-Button-1>
+bind.test	pass	bind-11.3	
+bind.test	pass	bind-12.1	
+bind.test	pass	bind-12.2	
+bind.test	pass	bind-13.1	
+bind.test	pass	bind-13.2	
+bind.test	fail	bind-13.3	code 0/0,2: {{.t.f colon .t.f pressed colon} {.t.f colon Test press any}} {Test     while executing "error Test"} | want: {{.t.f colon .t.f pressed colon} {.t.f colon Test press any}} {Test     while executing "error Test"     (command bound to event)}
+bind.test	pass	bind-13.4	
+bind.test	pass	bind-13.5	
+bind.test	pass	bind-13.6	
+bind.test	pass	bind-13.7	
+bind.test	pass	bind-13.8	
+bind.test	pass	bind-13.9	
+bind.test	fail	bind-13.10	code 1/0,2: event generate option "-serial" is not supported in this stage | want: Enter100 Enter101 Leave102 Leave103
+bind.test	fail	bind-13.11	code 1/0,2: event generate option "-serial" is not supported in this stage | want: Motion100(100,200) Motion102(300,400)
+bind.test	fail	bind-13.12	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 
+bind.test	pass	bind-13.13	
+bind.test	fail	bind-13.14	code 2/0,2: Key0 Release0 | want: Key?? Release??
+bind.test	pass	bind-13.15	
+bind.test	pass	bind-13.16	
+bind.test	pass	bind-13.17	
+bind.test	pass	bind-13.18	
+bind.test	pass	bind-13.19	
+bind.test	pass	bind-13.20	
+bind.test	pass	bind-13.21	
+bind.test	pass	bind-13.22	
+bind.test	pass	bind-13.23	
+bind.test	pass	bind-13.24	
+bind.test	pass	bind-13.25	
+bind.test	pass	bind-13.26	
+bind.test	pass	bind-13.27	
+bind.test	pass	bind-13.28	
+bind.test	pass	bind-13.29	
+bind.test	pass	bind-13.30	
+bind.test	pass	bind-13.31	
+bind.test	pass	bind-13.32	
+bind.test	pass	bind-13.33	
+bind.test	pass	bind-13.34	
+bind.test	pass	bind-13.35	
+bind.test	pass	bind-13.38	
+bind.test	pass	bind-13.41	
+bind.test	pass	bind-13.43	
+bind.test	pass	bind-13.45	
+bind.test	pass	bind-15.1	
+bind.test	pass	bind-15.2	
+bind.test	pass	bind-15.3	
+bind.test	pass	bind-15.4	
+bind.test	pass	bind-15.5	
+bind.test	fail	bind-15.6	code 2/0,2: 1 | want: 0
+bind.test	pass	bind-15.7	
+bind.test	pass	bind-15.8	
+bind.test	pass	bind-15.9	
+bind.test	pass	bind-15.10	
+bind.test	pass	bind-15.11	
+bind.test	skip	bind-15.12	nonPortable
+bind.test	pass	bind-15.13	
+bind.test	pass	bind-15.14	
+bind.test	pass	bind-15.15	
+bind.test	pass	bind-15.16	
+bind.test	pass	bind-15.17	
+bind.test	pass	bind-15.18	
+bind.test	pass	bind-15.19	
+bind.test	pass	bind-15.20	
+bind.test	pass	bind-15.21	
+bind.test	pass	bind-15.22	
+bind.test	fail	bind-15.23	code 2/0,2: 1 | want: 0
+bind.test	pass	bind-15.24	
+bind.test	pass	bind-15.25	
+bind.test	fail	bind-15.26	code 1/0,2: event generate option "-serial" is not supported in this stage | want: V2102 V2103 V2105 Shift-Button-1
+bind.test	pass	bind-15.27	
+bind.test	pass	bind-15.28	
+bind.test	pass	bind-15.29	
+bind.test	pass	bind-15.30	
+bind.test	pass	bind-15.31	
+bind.test	pass	bind-15.32	
+bind.test	fail	bind-15.33	code 0/0,2: single double(Test) single double(Test) single double(Test) | want: single single(Test) single double(Test) single double(Test)
+bind.test	pass	bind-16.1	
+bind.test	fail	bind-16.2	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 1234
+bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xee6ab8
+bind.test	pass	bind-16.4	
+bind.test	fail	bind-16.5	code 1/0,2: event generate option "-count" is not supported in this stage | want: 47
+bind.test	fail	bind-16.6	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyAncestor
+bind.test	fail	bind-16.7	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyVirtual
+bind.test	fail	bind-16.8	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyNonlinear
+bind.test	fail	bind-16.9	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyNonlinearVirtual
+bind.test	fail	bind-16.10	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyPointer
+bind.test	fail	bind-16.11	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyPointerRoot
+bind.test	fail	bind-16.12	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyDetailNone
+bind.test	fail	bind-16.13	code 1/0,2: event generate option "-focus" is not supported in this stage | want: 1
+bind.test	fail	bind-16.14	code 0/0,2: ?? ?? ?? ?? | want: 24 18 147 61
+bind.test	fail	bind-16.15	code 1/0,2: event generate option "-window" is not supported in this stage | want: 24 18 147 61
+bind.test	pass	bind-16.16	
+bind.test	fail	bind-16.17	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyNormal
+bind.test	fail	bind-16.18	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyGrab
+bind.test	fail	bind-16.19	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyUngrab
+bind.test	fail	bind-16.20	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyWhileGrabbed
+bind.test	fail	bind-16.21	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
+bind.test	fail	bind-16.22	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
+bind.test	fail	bind-16.23	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
+bind.test	fail	bind-16.24	code 1/0,2: event generate option "-place" is not supported in this stage | want: PlaceOnTop
+bind.test	fail	bind-16.25	code 1/0,2: event generate option "-place" is not supported in this stage | want: PlaceOnBottom
+bind.test	pass	bind-16.26	
+bind.test	pass	bind-16.27	
+bind.test	fail	bind-16.28	code 1/0,2: expected integer but got "VisibilityPartiallyObscured" | want: VisibilityPartiallyObscured
+bind.test	fail	bind-16.29	code 1/0,2: expected integer but got "VisibilityUnobscured" | want: VisibilityUnobscured
+bind.test	fail	bind-16.30	code 1/0,2: expected integer but got "VisibilityFullyObscured" | want: VisibilityFullyObscured
+bind.test	pass	bind-16.31	
+bind.test	pass	bind-16.32	
+bind.test	fail	bind-16.33	code 1/0,2: event generate option "-window" is not supported in this stage | want: 882 431
+bind.test	pass	bind-16.34	
+bind.test	skip	bind-16.35	nonPortable
+bind.test	fail	bind-16.36	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 24
+bind.test	fail	bind-16.37	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
+bind.test	skip	bind-16.38	nonPortable
+bind.test	pass	bind-16.39	
+bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0xee6ab8
+bind.test	pass	bind-16.41	
+bind.test	pass	bind-16.42	
+bind.test	pass	bind-16.43	
+bind.test	fail	bind-16.44	code 0/0,2: R S | want: ?? ??
+bind.test	fail	bind-16.45	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 0 1 2
+bind.test	fail	bind-16.46	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 0 1 2
+bind.test	fail	bind-17.1	code 1/1: wrong # args: should be "event option ?arg1 arg2 ...?" | want: wrong # args: should be "event option ?arg?"
+bind.test	pass	bind-17.2	
+bind.test	fail	bind-17.3	code 1/1: wrong # args: should be "event add virtual ?sequence ...?" | want: wrong # args: should be "event add virtual sequence ?sequence ...?"
+bind.test	pass	bind-17.4	
+bind.test	pass	bind-17.5	
+bind.test	pass	bind-17.6	
+bind.test	pass	bind-17.7	
+bind.test	pass	bind-17.8	
+bind.test	pass	bind-17.9	
+bind.test	pass	bind-17.10	
+bind.test	pass	bind-17.11	
+bind.test	pass	bind-17.12	
+bind.test	pass	bind-17.13	
+bind.test	fail	bind-17.14	code 1/1: wrong # args: should be "event info ?<<virtual>>?" | want: wrong # args: should be "event info ?virtual?"
+bind.test	pass	bind-17.15	
+bind.test	pass	bind-17.16	
+bind.test	pass	bind-17.17	
+bind.test	pass	bind-17.18	
+bind.test	pass	bind-18.1	
+bind.test	pass	bind-18.2	
+bind.test	pass	bind-18.3	
+bind.test	pass	bind-18.4	
+bind.test	pass	bind-18.5	
+bind.test	pass	bind-18.6	
+bind.test	pass	bind-18.7	
+bind.test	pass	bind-19.1	
+bind.test	pass	bind-19.2	
+bind.test	pass	bind-19.3	
+bind.test	pass	bind-19.4	
+bind.test	pass	bind-19.5	
+bind.test	fail	bind-19.6	code 0/1:  | want: virtual event not allowed in definition of another virtual event
+bind.test	pass	bind-19.7	
+bind.test	pass	bind-19.8	
+bind.test	pass	bind-19.9	
+bind.test	pass	bind-19.10	
+bind.test	fail	bind-19.11	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 101
+bind.test	pass	bind-19.12	
+bind.test	pass	bind-19.13	
+bind.test	pass	bind-19.14	
+bind.test	pass	bind-19.15	
+bind.test	pass	bind-19.16	
+bind.test	pass	bind-19.17	
+bind.test	pass	bind-20.1	
+bind.test	pass	bind-20.2	
+bind.test	pass	bind-20.3	
+bind.test	pass	bind-20.4	
+bind.test	pass	bind-21.1	
+bind.test	pass	bind-21.2	
+bind.test	pass	bind-21.3	
+bind.test	pass	bind-22.1	
+bind.test	fail	bind-22.2	code 1/1: bad window path name "zzz" | want: bad window name/identifier "zzz"
+bind.test	fail	bind-22.3	code 1/1: bad window path name "47" | want: bad window name/identifier "47"
+bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0xa67410" | want: 260 1
+bind.test	pass	bind-22.5	
+bind.test	pass	bind-22.6	
+bind.test	pass	bind-22.7	
+bind.test	pass	bind-22.8	
+bind.test	pass	bind-22.9	
+bind.test	pass	bind-22.10	
+bind.test	fail	bind-22.11	code 0/0,2: ?? | want: 1
+bind.test	pass	bind-22.12	
+bind.test	fail	bind-22.13	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 100
+bind.test	fail	bind-22.14	code 1/0,2: event generate option "-when head" is not supported in this stage | want: foo 102 101 100
+bind.test	fail	bind-22.15	code 1/0,2: event generate option "-when head" is not supported in this stage | want: foo 100 101 102 99
+bind.test	fail	bind-22.16	code 1/0,2: event generate option "-when head" is not supported in this stage | want: foo 99 100 101 102
+bind.test	pass	bind-22.17	
+bind.test	fail	bind-22.18	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "98765"
+bind.test	fail	bind-22.19	code 1/1: event generate option "-above" is not supported in this stage | want: bad window path name ".xyz"
+bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xee6ab8
+bind.test	fail	bind-22.21	code 1/1: event generate option "-above" is not supported in this stage | want: bad window name/identifier "xyz"
+bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xee6ab8
+bind.test	fail	bind-22.23	code 1/1: event generate option "-above" is not supported in this stage | want: <Key> event doesn't accept "-above" option
+bind.test	fail	bind-22.24	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: bad screen distance "xyz"
+bind.test	fail	bind-22.25	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 1
+bind.test	fail	bind-22.26	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: <Key> event doesn't accept "-borderwidth" option
+bind.test	pass	bind-22.27	
+bind.test	pass	bind-22.28	
+bind.test	pass	bind-22.29	
+bind.test	fail	bind-22.30	code 0/1:  | want: <Key> event doesn't accept "-button" option
+bind.test	fail	bind-22.31	code 1/1: event generate option "-count" is not supported in this stage | want: expected integer but got "xyz"
+bind.test	fail	bind-22.32	code 1/0,2: event generate option "-count" is not supported in this stage | want: 20
+bind.test	fail	bind-22.33	code 1/1: event generate option "-count" is not supported in this stage | want: <Key> event doesn't accept "-count" option
+bind.test	fail	bind-22.34	code 1/1: event generate option "-detail" is not supported in this stage | want: bad -detail value "xyz": must be NotifyAncestor, NotifyVirtual, NotifyInferior, NotifyNonlinear, NotifyNonlinearVirtual, NotifyPointer, Noti
+bind.test	fail	bind-22.35	code 1/0,2: event generate option "-detail" is not supported in this stage | want: FocusIn NotifyVirtual
+bind.test	fail	bind-22.35.1	code 1/0,2: event generate option "-detail" is not supported in this stage | want: FocusOut NotifyVirtual
+bind.test	fail	bind-22.36	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyVirtual
+bind.test	fail	bind-22.37	code 1/1: event generate option "-detail" is not supported in this stage | want: <Key> event doesn't accept "-detail" option
+bind.test	fail	bind-22.38	code 1/1: event generate option "-focus" is not supported in this stage | want: expected boolean value but got "xyz"
+bind.test	fail	bind-22.39	code 1/0,2: event generate option "-focus" is not supported in this stage | want: 1
+bind.test	fail	bind-22.40	code 1/1: event generate option "-focus" is not supported in this stage | want: <Key> event doesn't accept "-focus" option
+bind.test	fail	bind-22.41	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
+bind.test	fail	bind-22.42	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.43	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.44	code 1/1: expected integer but got "2i" | want: <Key> event doesn't accept "-height" option
+bind.test	pass	bind-22.45	
+bind.test	pass	bind-22.46	
+bind.test	fail	bind-22.47	code 0/1:  | want: <Button> event doesn't accept "-keycode" option
+bind.test	fail	bind-22.48	code 0/1:  | want: unknown keysym "xyz"
+bind.test	pass	bind-22.49	
+bind.test	fail	bind-22.50	code 0/1:  | want: <Button> event doesn't accept "-keysym" option
+bind.test	fail	bind-22.51	code 1/1: event generate option "-mode" is not supported in this stage | want: bad -mode value "xyz": must be NotifyNormal, NotifyGrab, NotifyUngrab, or NotifyWhileGrabbed
+bind.test	fail	bind-22.52	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyNormal
+bind.test	fail	bind-22.53	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyNormal
+bind.test	fail	bind-22.54	code 1/1: event generate option "-mode" is not supported in this stage | want: <Key> event doesn't accept "-mode" option
+bind.test	fail	bind-22.55	code 1/1: event generate option "-override" is not supported in this stage | want: expected boolean value but got "xyz"
+bind.test	fail	bind-22.56	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
+bind.test	fail	bind-22.57	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
+bind.test	fail	bind-22.58	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
+bind.test	fail	bind-22.59	code 1/1: event generate option "-override" is not supported in this stage | want: <Key> event doesn't accept "-override" option
+bind.test	fail	bind-22.60	code 1/1: event generate option "-place" is not supported in this stage | want: bad -place value "xyz": must be PlaceOnTop, or PlaceOnBottom
+bind.test	fail	bind-22.61	code 1/0,2: event generate option "-place" is not supported in this stage | want: PlaceOnTop
+bind.test	fail	bind-22.62	code 1/1: event generate option "-place" is not supported in this stage | want: <Key> event doesn't accept "-place" option
+bind.test	fail	bind-22.63	code 1/1: event generate option "-root" is not supported in this stage | want: bad window path name ".xyz"
+bind.test	fail	bind-22.64	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
+bind.test	fail	bind-22.65	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "xyz"
+bind.test	fail	bind-22.66	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
+bind.test	fail	bind-22.67	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
+bind.test	fail	bind-22.68	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
+bind.test	fail	bind-22.69	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
+bind.test	fail	bind-22.70	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
+bind.test	fail	bind-22.71	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
+bind.test	fail	bind-22.72	code 1/1: event generate option "-root" is not supported in this stage | want: <Configure> event doesn't accept "-root" option
+bind.test	fail	bind-22.73	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
+bind.test	fail	bind-22.74	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.75	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.76	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.77	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.78	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.79	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.80	code 1/1: expected integer but got "2i" | want: <Configure> event doesn't accept "-rootx" option
+bind.test	fail	bind-22.81	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
+bind.test	fail	bind-22.82	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.83	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.84	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.85	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.86	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.87	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.88	code 1/1: expected integer but got "2i" | want: <Configure> event doesn't accept "-rooty" option
+bind.test	fail	bind-22.89	code 1/1: event generate option "-sendevent" is not supported in this stage | want: expected boolean value but got "xyz"
+bind.test	fail	bind-22.90	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
+bind.test	fail	bind-22.91	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
+bind.test	fail	bind-22.92	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
+bind.test	fail	bind-22.93	code 1/1: event generate option "-serial" is not supported in this stage | want: expected integer but got "xyz"
+bind.test	fail	bind-22.94	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 100
+bind.test	pass	bind-22.95	
+bind.test	pass	bind-22.96	
+bind.test	pass	bind-22.97	
+bind.test	pass	bind-22.98	
+bind.test	pass	bind-22.99	
+bind.test	fail	bind-22.100	code 2/0,2: ?? | want: 1
+bind.test	pass	bind-22.101	
+bind.test	fail	bind-22.102	code 1/1: expected integer but got "xyz" | want: bad -state value "xyz": must be VisibilityUnobscured, VisibilityPartiallyObscured, or VisibilityFullyObscured
+bind.test	fail	bind-22.103	code 1/0,2: expected integer but got "VisibilityUnobscured" | want: VisibilityUnobscured
+bind.test	fail	bind-22.104	code 1/1: expected integer but got "xyz" | want: <Configure> event doesn't accept "-state" option
+bind.test	fail	bind-22.105	code 1/1: event generate option "-subwindow" is not supported in this stage | want: bad window path name ".xyz"
+bind.test	fail	bind-22.106	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
+bind.test	fail	bind-22.107	code 1/1: event generate option "-subwindow" is not supported in this stage | want: bad window name/identifier "xyz"
+bind.test	fail	bind-22.108	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
+bind.test	fail	bind-22.109	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
+bind.test	fail	bind-22.110	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
+bind.test	fail	bind-22.111	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
+bind.test	fail	bind-22.112	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
+bind.test	fail	bind-22.113	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
+bind.test	fail	bind-22.114	code 1/1: event generate option "-subwindow" is not supported in this stage | want: <Configure> event doesn't accept "-subwindow" option
+bind.test	pass	bind-22.115	
+bind.test	pass	bind-22.116	
+bind.test	pass	bind-22.117	
+bind.test	pass	bind-22.118	
+bind.test	pass	bind-22.119	
+bind.test	fail	bind-22.120	code 2/0,2: ?? | want: 100
+bind.test	pass	bind-22.121	
+bind.test	fail	bind-22.122	code 2/0,2: ?? | want: 100
+bind.test	fail	bind-22.123	code 0/1:  | want: <Configure> event doesn't accept "-time" option
+bind.test	fail	bind-22.124	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
+bind.test	fail	bind-22.125	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.126	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.127	code 1/1: expected integer but got "2i" | want: <Key> event doesn't accept "-width" option
+bind.test	fail	bind-22.128	code 1/1: event generate option "-window" is not supported in this stage | want: bad window path name ".xyz"
+bind.test	fail	bind-22.129	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
+bind.test	fail	bind-22.130	code 1/1: event generate option "-window" is not supported in this stage | want: bad window name/identifier "xyz"
+bind.test	fail	bind-22.131	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
+bind.test	fail	bind-22.132	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
+bind.test	fail	bind-22.133	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
+bind.test	fail	bind-22.134	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
+bind.test	fail	bind-22.135	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
+bind.test	fail	bind-22.136	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
+bind.test	fail	bind-22.137	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
+bind.test	fail	bind-22.138	code 1/1: event generate option "-window" is not supported in this stage | want: <Key> event doesn't accept "-window" option
+bind.test	fail	bind-22.139	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
+bind.test	fail	bind-22.140	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.141	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.142	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.143	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.144	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.145	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.146	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.147	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.148	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.149	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.150	code 1/1: expected integer but got "2i" | want: <Map> event doesn't accept "-x" option
+bind.test	fail	bind-22.151	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
+bind.test	fail	bind-22.152	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.153	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.154	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.155	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.156	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.157	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.158	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.159	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.160	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.161	code 1/0,2: expected integer but got "2i" | want: 1
+bind.test	fail	bind-22.162	code 1/1: expected integer but got "2i" | want: <Map> event doesn't accept "-y" option
+bind.test	pass	bind-22.163	
+bind.test	pass	bind-23.1	
+bind.test	pass	bind-23.2	
+bind.test	pass	bind-23.3	
+bind.test	pass	bind-23.4	
+bind.test	fail	bind-24.1	code 1/1: no event type or button # or keysym | want: no events specified in binding
+bind.test	pass	bind-24.2	
+bind.test	pass	bind-24.3	
+bind.test	pass	bind-24.4	
+bind.test	pass	bind-24.5	
+bind.test	pass	bind-24.6	
+bind.test	pass	bind-24.7	
+bind.test	pass	bind-24.8	
+bind.test	pass	bind-24.9	
+bind.test	fail	bind-24.10	code 0/0,2: 2-2 2-2 | want: d-2 2-2
+bind.test	pass	bind-24.11	
+bind.test	pass	bind-24.12	
+bind.test	pass	bind-24.13	
+bind.test	pass	bind-24.14	
+bind.test	pass	bind-25.1	
+bind.test	fail	bind-25.2	code 0/0,2: <Alt-Key-M> <Control-Key-M> | want: <Control-Key-M> <Meta-Key-M>
+bind.test	fail	bind-25.3	code 1/0,2: extra characters after detail in binding | want: a
+bind.test	pass	bind-25.4	
+bind.test	fail	bind-25.5	code 0/1:  | want: bad ASCII character 0x7
+bind.test	fail	bind-25.6	code 0/1:  | want: bad ASCII character 0x7f
+bind.test	fail	bind-25.7	code 0/1:  | want: bad ASCII character 0x4
+bind.test	pass	bind-25.8	
+bind.test	fail	bind-25.9	code 1/1: virtual events may not be composed | want: missing ">" in virtual binding
+bind.test	fail	bind-25.10	code 1/1: virtual events may not be composed | want: missing ">" in virtual binding
+bind.test	pass	bind-25.11	
+bind.test	pass	bind-25.12	
+bind.test	pass	bind-25.13	
+bind.test	pass	bind-25.14	
+bind.test	fail	bind-25.15	code 1/1: virtual events may not be composed | want: missing ">" in virtual binding
+bind.test	fail	bind-25.16	code 1/1: virtual events may not be composed | want: missing ">" in virtual binding
+bind.test	pass	bind-25.17	
+bind.test	fail	bind-25.18	code 1/0,2: bad event type or keysym " a" | want: <Control-Key-a>
+bind.test	pass	bind-25.19	
+bind.test	pass	bind-25.20	
+bind.test	fail	bind-25.21	code 0/0,2: <Alt-Key-a> | want: <Meta-Key-a>
+bind.test	fail	bind-25.22	code 0/0,2: <Alt-Key-a> | want: <Meta-Key-a>
+bind.test	pass	bind-25.23	
+bind.test	pass	bind-25.24	
+bind.test	pass	bind-25.25	
+bind.test	pass	bind-25.26	
+bind.test	pass	bind-25.27	
+bind.test	pass	bind-25.28	
+bind.test	pass	bind-25.29	
+bind.test	pass	bind-25.30	
+bind.test	pass	bind-25.31	
+bind.test	pass	bind-25.32	
+bind.test	pass	bind-25.33	
+bind.test	fail	bind-25.34	code 0/0,2: <Alt-Key-a> | want: <Mod1-Key-a>
+bind.test	pass	bind-25.35	
+bind.test	pass	bind-25.36	
+bind.test	pass	bind-25.37	
+bind.test	pass	bind-25.38	
+bind.test	fail	bind-25.39	code 0/0,2: <Alt-Key-a> | want: <Mod1-Key-a>
+bind.test	pass	bind-25.40	
+bind.test	pass	bind-25.41	
+bind.test	pass	bind-25.42	
+bind.test	pass	bind-25.43	
+bind.test	pass	bind-25.44	
+bind.test	pass	bind-25.45	
+bind.test	fail	bind-25.46	code 1/0,2: bad event type or keysym "Double 1" | want: <Double-Button-1>
+bind.test	pass	bind-25.47	
+bind.test	fail	bind-25.48	code 1/0,2: bad event type or keysym "M2 M3" | want: <Control-B1-Mod1-Mod2-Mod3-Mod4-Key-a>
+bind.test	fail	bind-25.49	code 1/0,2: bad event type or keysym "Extended" | want: <Extended-Key-Return>
+bind.test	pass	bind-26.1	
+bind.test	pass	bind-26.2	
+bind.test	pass	bind-26.3	
+bind.test	pass	bind-26.4	
+bind.test	pass	bind-26.5	
+bind.test	pass	bind-26.6	
+bind.test	pass	bind-26.7	
+bind.test	pass	bind-26.8	
+bind.test	pass	bind-26.9	
+bind.test	pass	bind-26.10	
+bind.test	pass	bind-26.11	
+bind.test	pass	bind-26.12	
+bind.test	pass	bind-26.13	
+bind.test	pass	bind-26.14	
+bind.test	pass	bind-26.15	
+bind.test	pass	bind-26.16	
+bind.test	pass	bind-26.17	
+bind.test	pass	bind-26.18	
+bind.test	pass	bind-26.19	
+bind.test	pass	bind-26.20	
+bind.test	pass	bind-26.21	
+bind.test	pass	bind-26.22	
+bind.test	pass	bind-26.23	
+bind.test	pass	bind-26.24	
+bind.test	fail	bind-27.1	code 1/1: extra characters after detail in binding | want: specified button "1" for non-button event
+bind.test	pass	bind-27.2	
+bind.test	pass	bind-27.3	
+bind.test	pass	bind-27.4	
+bind.test	pass	bind-27.5	
+bind.test	pass	bind-27.6	
+bind.test	pass	bind-27.7	
+bind.test	fail	bind-28.1	code 1/1: extra characters after detail in binding | want: specified keysym "a" for non-key event
+bind.test	pass	bind-28.2	
+bind.test	pass	bind-28.3	
+bind.test	pass	bind-28.4	
+bind.test	fail	bind-28.5	code 0/0,2: <Key-colon> <Key-underscore> {keysym received} | want: : _ {keysym received}
+bind.test	pass	bind-28.6	
+bind.test	pass	bind-28.7	
+bind.test	pass	bind-28.8	
+bind.test	pass	bind-28.9	
+bind.test	pass	bind-28.10	
+bind.test	fail	bind-28.11	code 1/0,2: bad event type or keysym "gcedilla" | want: <Key-gcedilla>
+bind.test	fail	bind-28.12	code 1/0,2: bad event type or keysym "Greek_IOTAdiaeresis" | want: <Key-Greek_IOTAdieresis>
+bind.test	fail	bind-29.1	code 0/0,2: {This is a test} {This is a test     while executing "error "This is a test""} | want: {This is a test} {This is a test     while executing "error "This is a test""     (command bound to event)}
+bind.test	fail	bind-29.2	code 0/0,2: Message2 {Message2     while executing "error Message2"} | want: Message2 {Message2     while executing "error Message2"     (command bound to event)}
+bind.test	pass	bind-30.1	
+bind.test	pass	bind-30.2	
+bind.test	pass	bind-30.3	
+bind.test	fail	bind-31.1	code 0/1:  | want: <FocusIn> event doesn't accept "-data" option
+bind.test	pass	bind-31.2	
+bind.test	fail	bind-31.3	code 0/0,2: TestUserData >{foo bar}< | want: TestUserData >foo bar<
+bind.test	pass	bind-31.4	
+bind.test	fail	bind-31.5	code 1/0,2: event generate option "-when head" is not supported in this stage | want: {} {} {TestUserData >{}<}
+bind.test	fail	bind-31.6	code 1/0,2: event generate option "-when head" is not supported in this stage | want: {} {} {TestUserData >foo bar<}
+bind.test	fail	bind-31.7	code 1/0,2: event generate option "-when head" is not supported in this stage | want: {} {} {TestUserData >b<}
+bind.test	pass	bind-32.1	
+bind.test	pass	bind-32.2	
+bind.test	fail	bind-32.3	code 0/0,2: Alt-Control | want: Shift-Control
+bind.test	fail	bind-32.4	code 1/0,2: expected integer but got "current" | want: 
+bind.test	pass	bind-32.5	
+bind.test	fail	bind-32.6	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: sendevent=1
+bind.test	pass	bind-32.7	
+bind.test	fail	bind-32.8	code 0/0,2:  | want: Double
+bind.test	pass	bind-32.9	
+bind.test	fail	bind-32.10	code 0/0,2: AA | want: A
+bind.test	pass	bind-32.11	
+bind.test	fail	bind-32.12	code 0/0,2: 11 | want: 1
+bind.test	fail	bind-32.13	code 0/0,2: AA | want: A
+bind.test	fail	bind-32.14	code 0/0,2: 11 | want: 1
+bind.test	fail	bind-32.15	code 0/0,2: 11 | want: 1
+bind.test	fail	bind-33.1	code 0/0,2: Double a11 | want: a11
+bind.test	fail	bind-33.2	code 0/0,2: Double 11 | want: 11
+bind.test	pass	bind-33.3	
+bind.test	fail	bind-33.4	code 0/0,2: Double 11 | want: 11
+bind.test	pass	bind-33.5	
+bind.test	pass	bind-33.6	
+bind.test	fail	bind-33.7	code 0/0,2: Any | want: 1
+bind.test	fail	bind-33.8	code 0/0,2: Any | want: 1
+bind.test	fail	bind-33.9	code 0/0,2:  | want: last
+bind.test	fail	bind-33.10	code 0/0,2:  | want: last
+bind.test	fail	bind-33.11	code 0/0,2:  | want: last
+bind.test	pass	bind-33.12	
+bind.test	fail	bind-33.13	code 0/0,2: first | want: last
+bind.test	pass	bind-33.14	
+bind.test	fail	bind-33.15	code 0/0,2: first | want: last
+bind.test	pass	bind-33.16	
+bind.test	pass	bind-33.17	
+bind.test	pass	bind-33.18	
+bind.test	pass	bind-33.19	
+bind.test	pass	bind-33.20	
+bind.test	pass	bind-33.21	
+bind.test	fail	bind-34.1	code 0/0,2: {20 20} {20 20} | want: 1
+bind.test	pass	bind-34.2	
+bind.test	pass	bind-34.3	
+bind.test	skip	bind-35.0	aqua
+bind.test	skip	bind-35.1	aqua
+bind.test	skip	bind-35.2	aqua
+bind.test	skip	bind-35.3	aqua
+bind.test	pass	bind-36.1	
+bind.test	pass	bind-37.1	
 bitmap.test	skip	bitmap-1.1	testbitmap
 bitmap.test	skip	bitmap-1.2	testbitmap
 bitmap.test	skip	bitmap-1.3	testbitmap
@@ -245,9 +788,9 @@ button.test	pass	button-1.152
 button.test	skip	button-1.153	testImageType
 button.test	pass	button-1.154	
 button.test	skip	button-1.155	testImageType
-button.test	fail	button-1.156	code 0/1:  | want: image "bogus" doesn't exist
+button.test	pass	button-1.156	
 button.test	skip	button-1.157	testImageType
-button.test	fail	button-1.158	code 0/1:  | want: image "bogus" doesn't exist
+button.test	pass	button-1.158	
 button.test	fail	button-1.159	code 0/0,2: yes | want: 1
 button.test	pass	button-1.160	
 button.test	fail	button-1.161	code 0/0,2: yes | want: 1
@@ -305,9 +848,9 @@ button.test	pass	button-1.212
 button.test	pass	button-1.213	
 button.test	pass	button-1.214	
 button.test	skip	button-1.215	testImageType
-button.test	fail	button-1.216	code 0/1:  | want: image "bogus" doesn't exist
+button.test	pass	button-1.216	
 button.test	skip	button-1.217	testImageType
-button.test	fail	button-1.218	code 0/1:  | want: image "bogus" doesn't exist
+button.test	pass	button-1.218	
 button.test	pass	button-1.219	
 button.test	pass	button-1.220	
 button.test	pass	button-1.221	
@@ -329,9 +872,9 @@ button.test	pass	button-1.236
 button.test	pass	button-1.237	
 button.test	pass	button-1.238	
 button.test	skip	button-1.239	testImageType
-button.test	fail	button-1.240	code 0/1:  | want: image "bogus" doesn't exist
+button.test	pass	button-1.240	
 button.test	skip	button-1.241	testImageType
-button.test	fail	button-1.242	code 0/1:  | want: image "bogus" doesn't exist
+button.test	pass	button-1.242	
 button.test	pass	button-1.243	
 button.test	pass	button-1.244	
 button.test	pass	button-1.245	
@@ -1333,13 +1876,13 @@ dialog.test	fail	dialog-1.3	code 1/1: can't wait for variable "::ztk::dialog::an
 dialog.test	fail	dialog-2.1	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: 0
 dialog.test	fail	dialog-2.2	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: 1
 dialog.test	fail	dialog-2.3	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: -1
-embed.test	fail	embed-1.1	code 0/1: .t | want: expected integer but got "xyz"
+embed.test	pass	embed-1.1	
 embed.test	pass	embed-1.2	
-embed.test	fail	embed-1.3	code 0/1: .t | want: windows cannot have both the -use and the -container option set
+embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0xf86a48" | want: windows cannot have both the -use and the -container option set
 embed.test	skip	embed-1.4.win	win
 embed.test	skip	embed-1.5.win	win
-embed.test	fail	embed-1.4.nonwin	code 0/1: .embd | want: window ".container" doesn't have -container option set
-embed.test	fail	embed-1.5.nonwin	code 0/1: .embd | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0xf704e0" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0xf6e210" | want: window ".container" doesn't have -container option set
 entry.test	pass	entry-1.1	
 entry.test	pass	entry-1.2	
 entry.test	pass	entry-1.3	
@@ -1651,11 +2194,116 @@ event.test	pass	event-6.1(button-state)
 event.test	fail	event-7.1(double-click)	code 2/0,2: 1.4 {} 1.4 {} | want: 1.3 A 1.3 A
 event.test	fail	event-7.2(double-click)	code 2/0,2: 11 {} 5 {} | want: 4 A 4 A
 event.test	skip	event-8	nonPortable
-event.test	fail	event-9.1	code 1/0,2: event generate option "-warp" is not supported in this stage | want: .
-event.test	fail	event-9.2	code 1/0,2: event generate option "-warp" is not supported in this stage | want: .top1
+event.test	fail	event-9.1	code 0/0,2:  | want: .
+event.test	fail	event-9.2	code 0/0,2:  | want: .top1
 filebox.test	fail	fileDialog-0.1	code 0/0,2: 0 {} | want: 1 {bad Macintosh file type "\0\0\0\0\0"}
 filebox.test	fail	fileDialog-0.2	code 0/0,2: 0 {} | want: 1 {bad Macintosh file type "\0\0"}
-filebox.test	blocked	*	102: can't read "tk_strictMotif": no such variable
+filebox.test	fail	filebox-1.1.1-0	code 1/1: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable | want: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -multiple, -parent, -title, or -typevariable
+filebox.test	skip	filebox-1.1.2-0	aqua
+filebox.test	pass	filebox-1.2-0-defaultextension	
+filebox.test	pass	filebox-1.2-0-filetypes	
+filebox.test	pass	filebox-1.2-0-initialdir	
+filebox.test	pass	filebox-1.2-0-initialfile	
+filebox.test	pass	filebox-1.2-0-message	
+filebox.test	pass	filebox-1.2-0-multiple	
+filebox.test	pass	filebox-1.2-0-parent	
+filebox.test	pass	filebox-1.2-0-title	
+filebox.test	pass	filebox-1.2-0-typevariable	
+filebox.test	fail	filebox-1.3.1-0	code 1/1: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable | want: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -multiple, -parent, -title, or -typevariable
+filebox.test	skip	filebox-1.3.2-0	aqua
+filebox.test	pass	filebox-1.4-0	
+filebox.test	pass	filebox-1.5-0	
+filebox.test	pass	filebox-1.6-0	
+filebox.test	pass	filebox-2.1-0	
+filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp WORK/run/filebo
+filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	pass	filebox-3.4-0	
+filebox.test	fail	filebox-3.5-0	code 0/0,2: -unset- | want: Text files
+filebox.test	fail	filebox-4.1.1-0	code 1/1: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typev | want: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable
+filebox.test	skip	filebox-4.1.2-0	aqua
+filebox.test	pass	filebox-4.2-0-confirmoverwrite	
+filebox.test	pass	filebox-4.2-0-defaultextension	
+filebox.test	pass	filebox-4.2-0-filetypes	
+filebox.test	pass	filebox-4.2-0-initialdir	
+filebox.test	pass	filebox-4.2-0-initialfile	
+filebox.test	pass	filebox-4.2-0-message	
+filebox.test	pass	filebox-4.2-0-parent	
+filebox.test	pass	filebox-4.2-0-title	
+filebox.test	pass	filebox-4.2-0-typevariable	
+filebox.test	fail	filebox-4.3.1-0	code 1/1: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typev | want: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable
+filebox.test	skip	filebox-4.3.2-0	aqua
+filebox.test	pass	filebox-4.4-0	
+filebox.test	pass	filebox-4.5-0	
+filebox.test	pass	filebox-4.6-0	
+filebox.test	pass	filebox-5.1-0	
+filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {WORK/run/filebox.t
+filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
+filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
+filebox.test	fail	filebox-7.1-0	code 0/0,2:  | want: *NOTREADABLE*
+filebox.test	fail	filebox-7.2-0	code 0/0,2:  | want: *RUBBISH*
+filebox.test	fail	filebox-1.1.1-1	code 1/1: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable | want: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -multiple, -parent, -title, or -typevariable
+filebox.test	skip	filebox-1.1.2-1	aqua
+filebox.test	pass	filebox-1.2-1-defaultextension	
+filebox.test	pass	filebox-1.2-1-filetypes	
+filebox.test	pass	filebox-1.2-1-initialdir	
+filebox.test	pass	filebox-1.2-1-initialfile	
+filebox.test	pass	filebox-1.2-1-message	
+filebox.test	pass	filebox-1.2-1-multiple	
+filebox.test	pass	filebox-1.2-1-parent	
+filebox.test	pass	filebox-1.2-1-title	
+filebox.test	pass	filebox-1.2-1-typevariable	
+filebox.test	fail	filebox-1.3.1-1	code 1/1: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable | want: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -multiple, -parent, -title, or -typevariable
+filebox.test	skip	filebox-1.3.2-1	aqua
+filebox.test	pass	filebox-1.4-1	
+filebox.test	pass	filebox-1.5-1	
+filebox.test	pass	filebox-1.6-1	
+filebox.test	pass	filebox-2.1-1	
+filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp WORK/run/filebo
+filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	pass	filebox-3.4-1	
+filebox.test	fail	filebox-3.5-1	code 0/0,2: -unset- | want: Text files
+filebox.test	fail	filebox-4.1.1-1	code 1/1: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typev | want: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable
+filebox.test	skip	filebox-4.1.2-1	aqua
+filebox.test	pass	filebox-4.2-1-confirmoverwrite	
+filebox.test	pass	filebox-4.2-1-defaultextension	
+filebox.test	pass	filebox-4.2-1-filetypes	
+filebox.test	pass	filebox-4.2-1-initialdir	
+filebox.test	pass	filebox-4.2-1-initialfile	
+filebox.test	pass	filebox-4.2-1-message	
+filebox.test	pass	filebox-4.2-1-parent	
+filebox.test	pass	filebox-4.2-1-title	
+filebox.test	pass	filebox-4.2-1-typevariable	
+filebox.test	fail	filebox-4.3.1-1	code 1/1: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typev | want: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable
+filebox.test	skip	filebox-4.3.2-1	aqua
+filebox.test	pass	filebox-4.4-1	
+filebox.test	pass	filebox-4.5-1	
+filebox.test	pass	filebox-4.6-1	
+filebox.test	pass	filebox-5.1-1	
+filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {WORK/run/filebox.t
+filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
 focus.test	blocked	*	58: couldn't open "|ztk -geometry +0+0 -name tktest ": command pipelines are not available
 focusTcl.test	pass	focusTcl-1.1	
 focusTcl.test	pass	focusTcl-1.2	
@@ -2055,18 +2703,18 @@ frame.test	pass	frame-2.3
 frame.test	pass	frame-2.4	
 frame.test	pass	frame-2.5	
 frame.test	pass	frame-2.6	
-frame.test	fail	frame-2.7	code 0/1: .t | want: bad window path name "bogus"
+frame.test	pass	frame-2.7	
 frame.test	skip	frame-2.8	win
 frame.test	skip	frame-2.9	win
 frame.test	pass	frame-2.10	
 frame.test	pass	frame-2.11	
 frame.test	pass	frame-2.12	
 frame.test	pass	frame-2.13	
-frame.test	fail	frame-2.14	code 0/1: .t | want: unknown or ambiguous visual name "who_knows?": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, 
+frame.test	pass	frame-2.14	
 frame.test	skip	frame-2.15	haveDISPLAY
 frame.test	skip	frame-2.16	haveDISPLAY
 frame.test	fail	frame-2.17	code 0/1: .t | want: couldn't connect to display "bogus"
-frame.test	fail	frame-2.18	code 0/1: .x | want: windows cannot have both the -use and the -container option set
+frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0xa4d0d0" | want: windows cannot have both the -use and the -container option set
 frame.test	pass	frame-2.19	
 frame.test	pass	frame-2.20	
 frame.test	pass	frame-2.21	
@@ -2099,7 +2747,7 @@ frame.test	pass	frame-3.4
 frame.test	fail	frame-3.5	code 0/0,2: #000000 | want: #123456
 frame.test	pass	frame-3.7	
 frame.test	pass	frame-3.8	
-frame.test	fail	frame-3.9	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
+frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x7cf8c0" | want: 0 0 140 300
 frame.test	fail	frame-3.10	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
 frame.test	skip	frame-3.11	defaultPseudocolor8
 frame.test	skip	frame-3.12	defaultPseudocolor8
@@ -2886,7 +3534,7 @@ listbox.test	pass	listbox-3.69
 listbox.test	pass	listbox-3.70	
 listbox.test	pass	listbox-3.71	
 listbox.test	pass	listbox-3.72	
-listbox.test	fail	listbox-3.73	code 0/0,2: 4 | want: 7
+listbox.test	pass	listbox-3.73	
 listbox.test	pass	listbox-3.74	
 listbox.test	pass	listbox-3.75	
 listbox.test	pass	listbox-3.76	
@@ -2896,15 +3544,15 @@ listbox.test	pass	listbox-3.79
 listbox.test	pass	listbox-3.80	
 listbox.test	pass	listbox-3.81	
 listbox.test	pass	listbox-3.82	
-listbox.test	fail	listbox-3.83	code 0/0,2: 0 | want: 7
-listbox.test	fail	listbox-3.84	code 0/0,2: 0 | want: 7
-listbox.test	fail	listbox-3.85	code 0/0,2: 0 | want: 6
-listbox.test	fail	listbox-3.86	code 0/0,2: 0 | want: 3
-listbox.test	fail	listbox-3.87	code 0/0,2: 0 | want: 8
-listbox.test	fail	listbox-3.88	code 0/0,2: 0 | want: 11
+listbox.test	pass	listbox-3.83	
+listbox.test	pass	listbox-3.84	
+listbox.test	pass	listbox-3.85	
+listbox.test	pass	listbox-3.86	
+listbox.test	pass	listbox-3.87	
+listbox.test	pass	listbox-3.88	
 listbox.test	pass	listbox-3.89	
-listbox.test	fail	listbox-3.90	code 0/0,2: 0 | want: 13
-listbox.test	fail	listbox-3.91	code 0/0,2: 0 | want: 13
+listbox.test	pass	listbox-3.90	
+listbox.test	pass	listbox-3.91	
 listbox.test	fail	listbox-3.92	code 0/0,2: 0 | want: 1
 listbox.test	pass	listbox-3.93	
 listbox.test	pass	listbox-3.94	
@@ -2979,8 +3627,8 @@ listbox.test	pass	listbox-5.6
 listbox.test	pass	listbox-6.1	
 listbox.test	pass	listbox-6.2	
 listbox.test	pass	listbox-6.3	
-listbox.test	fail	listbox-6.4	code 0/0,2: 0 | want: 5
-listbox.test	fail	listbox-6.5	code 0/0,2: 0 | want: 3
+listbox.test	fail	listbox-6.4	code 0/0,2: 3 | want: 5
+listbox.test	pass	listbox-6.5	
 listbox.test	pass	listbox-6.6	
 listbox.test	pass	listbox-6.7	
 listbox.test	pass	listbox-6.8	
@@ -2999,9 +3647,9 @@ listbox.test	pass	listbox-7.5
 listbox.test	pass	listbox-7.6	
 listbox.test	pass	listbox-7.7	
 listbox.test	pass	listbox-7.8	
-listbox.test	fail	listbox-7.9	code 0/0,2: 0 | want: 1
-listbox.test	fail	listbox-7.10	code 0/0,2: 0 | want: 3
-listbox.test	fail	listbox-7.11	code 0/0,2: 0 | want: 3
+listbox.test	fail	listbox-7.9	code 0/0,2: 3 | want: 1
+listbox.test	pass	listbox-7.10	
+listbox.test	pass	listbox-7.11	
 listbox.test	pass	listbox-7.12	
 listbox.test	fail	listbox-7.13	code 0/0,2: 6 | want: 7
 listbox.test	pass	listbox-7.14	
@@ -3037,12 +3685,12 @@ listbox.test	pass	listbox-10.17
 listbox.test	pass	listbox-10.18	
 listbox.test	pass	listbox-10.19	
 listbox.test	pass	listbox-10.20	
-listbox.test	fail	listbox-11.1	code 0/0,2: 0 0 | want: 3 0
-listbox.test	fail	listbox-11.2	code 0/0,2: 0 0 | want: 3 5
+listbox.test	pass	listbox-11.1	
+listbox.test	pass	listbox-11.2	
 listbox.test	pass	listbox-11.3	
 listbox.test	pass	listbox-11.4	
 listbox.test	pass	listbox-11.5	
-listbox.test	fail	listbox-11.6	code 0/0,2: 0 | want: 11
+listbox.test	fail	listbox-11.6	code 0/0,2: 10 | want: 11
 listbox.test	skip	listbox-12.1	fonts
 listbox.test	skip	listbox-12.2	fonts
 listbox.test	skip	listbox-12.3	fonts
@@ -3350,7 +3998,7 @@ menu.test	pass	menu-2.195
 menu.test	pass	menu-2.196	
 menu.test	pass	menu-2.197	
 menu.test	pass	menu-2.198	
-menu.test	fail	menu-2.199	code 1/0,2: unknown option "-state" | want: normal
+menu.test	pass	menu-2.199	
 menu.test	pass	menu-2.200	
 menu.test	pass	menu-2.201	
 menu.test	pass	menu-2.202	
@@ -3601,7 +4249,7 @@ menu.test	pass	menu-20.1
 menu.test	pass	menu-20.2	
 menu.test	pass	menu-20.3	
 menu.test	pass	menu-20.4	
-menu.test	fail	menu-20.5	code 1/1: bad type "foo": must be normal, tearoff, or menubar | want: bad menu type "foo": must be normal, tearoff, or menubar
+menu.test	pass	menu-20.5	
 menu.test	pass	menu-20.6	
 menu.test	pass	menu-20.7	
 menu.test	pass	menu-20.8	
@@ -3669,7 +4317,7 @@ menu.test	fail	menu-33.1	code 0/0,2: 0 | want: 1
 menu.test	skip	menu-34.1	altDisplay
 menu.test	fail	menu-35.1	code 1/0,2: invalid command name "tk::TraverseToMenu" | want: 
 menu.test	fail	menu-37.1	code 0/0,2: 0 {} | want: 1 {a menubar menu cannot be posted}
-menu.test	fail	menu-38.1	code 1/0,2: event generate option "-warp" is not supported in this stage | want: 0
+menu.test	pass	menu-38.1	
 menu.test	pass	menu-39.1	
 menu.test	pass	menu-39.2	
 menu.test	skip	menu-40.1	pressbutton
@@ -3964,41 +4612,111 @@ obj.test	pass	obj-1.1
 obj.test	pass	obj-2.1	
 obj.test	pass	obj-3.1	
 obj.test	pass	obj-4.1	
-oldpack.test	fail	oldpack-1.1	code 1/0,2: bad option "ap": must be configure, content, forget, info, propagate, or slaves | want: 10x20+45+0
-oldpack.test	fail	oldpack-1.2	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+45+80
-oldpack.test	fail	oldpack-1.3	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+0+40
-oldpack.test	fail	oldpack-1.4	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+90+40
-oldpack.test	fail	oldpack-2.1	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+45+0
-oldpack.test	fail	oldpack-2.2	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+45+10
-oldpack.test	fail	oldpack-2.3	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+10+40
-oldpack.test	fail	oldpack-2.4	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+0+40
-oldpack.test	fail	oldpack-3.1	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+45+65
-oldpack.test	fail	oldpack-3.2	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+45+50
-oldpack.test	fail	oldpack-3.3	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+90+50
-oldpack.test	fail	oldpack-3.4	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+90+65
-oldpack.test	fail	oldpack-3.5	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+90+80
-oldpack.test	fail	oldpack-3.6	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+45+80
-oldpack.test	fail	oldpack-3.7	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+0+80
-oldpack.test	fail	oldpack-3.8	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+0+65
-oldpack.test	fail	oldpack-3.9	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+0+50
-oldpack.test	fail	oldpack-3.10	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+45+65
-oldpack.test	fail	oldpack-3.11	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+80+40
-oldpack.test	fail	oldpack-3.12	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+80+0
-oldpack.test	fail	oldpack-3.13	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+90+0
-oldpack.test	fail	oldpack-3.14	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+90+40
-oldpack.test	fail	oldpack-3.15	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+90+80
-oldpack.test	fail	oldpack-3.16	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+80+80
-oldpack.test	fail	oldpack-3.17	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+70+80
-oldpack.test	fail	oldpack-3.18	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+70+40
-oldpack.test	fail	oldpack-3.19	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+70+0
-oldpack.test	fail	oldpack-3.20	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x20+80+40
-oldpack.test	fail	oldpack-4.1	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 100x20+0+65
-oldpack.test	fail	oldpack-4.2	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x50+45+50
-oldpack.test	fail	oldpack-4.3	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 100x50+0+50
-oldpack.test	fail	oldpack-4.4	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 30x20+70+40
-oldpack.test	fail	oldpack-4.5	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 10x100+80+0
-oldpack.test	fail	oldpack-4.6	code 1/0,2: bad option "append": must be configure, content, forget, info, propagate, or slaves | want: 30x100+70+0
-oldpack.test	blocked	*	71: bad option "append": must be configure, content, forget, info, propagate, or slaves
+oldpack.test	pass	oldpack-1.1	
+oldpack.test	pass	oldpack-1.2	
+oldpack.test	pass	oldpack-1.3	
+oldpack.test	pass	oldpack-1.4	
+oldpack.test	pass	oldpack-2.1	
+oldpack.test	pass	oldpack-2.2	
+oldpack.test	pass	oldpack-2.3	
+oldpack.test	pass	oldpack-2.4	
+oldpack.test	pass	oldpack-3.1	
+oldpack.test	pass	oldpack-3.2	
+oldpack.test	pass	oldpack-3.3	
+oldpack.test	pass	oldpack-3.4	
+oldpack.test	pass	oldpack-3.5	
+oldpack.test	pass	oldpack-3.6	
+oldpack.test	pass	oldpack-3.7	
+oldpack.test	pass	oldpack-3.8	
+oldpack.test	pass	oldpack-3.9	
+oldpack.test	pass	oldpack-3.10	
+oldpack.test	pass	oldpack-3.11	
+oldpack.test	pass	oldpack-3.12	
+oldpack.test	pass	oldpack-3.13	
+oldpack.test	pass	oldpack-3.14	
+oldpack.test	pass	oldpack-3.15	
+oldpack.test	pass	oldpack-3.16	
+oldpack.test	pass	oldpack-3.17	
+oldpack.test	pass	oldpack-3.18	
+oldpack.test	pass	oldpack-3.19	
+oldpack.test	pass	oldpack-3.20	
+oldpack.test	pass	oldpack-4.1	
+oldpack.test	pass	oldpack-4.2	
+oldpack.test	pass	oldpack-4.3	
+oldpack.test	pass	oldpack-4.4	
+oldpack.test	pass	oldpack-4.5	
+oldpack.test	pass	oldpack-4.6	
+oldpack.test	pass	oldpack-5.1	
+oldpack.test	pass	oldpack-5.2	
+oldpack.test	pass	oldpack-5.3	
+oldpack.test	pass	oldpack-5.4	
+oldpack.test	pass	oldpack-5.5	
+oldpack.test	pass	oldpack-5.6	
+oldpack.test	pass	oldpack-5.7	
+oldpack.test	pass	oldpack-5.8	
+oldpack.test	pass	oldpack-5.9	
+oldpack.test	pass	oldpack-5.10	
+oldpack.test	pass	oldpack-5.11	
+oldpack.test	pass	oldpack-5.12	
+oldpack.test	pass	oldpack-5.13	
+oldpack.test	pass	oldpack-5.14	
+oldpack.test	pass	oldpack-5.15	
+oldpack.test	pass	oldpack-5.16	
+oldpack.test	pass	oldpack-5.17	
+oldpack.test	pass	oldpack-5.18	
+oldpack.test	pass	oldpack-5.19	
+oldpack.test	pass	oldpack-5.20	
+oldpack.test	pass	oldpack-5.21	
+oldpack.test	pass	oldpack-5.22	
+oldpack.test	pass	oldpack-5.23	
+oldpack.test	pass	oldpack-5.24	
+oldpack.test	pass	oldpack-5.25	
+oldpack.test	pass	oldpack-5.26	
+oldpack.test	pass	oldpack-5.27	
+oldpack.test	pass	oldpack-5.28	
+oldpack.test	pass	oldpack-5.29	
+oldpack.test	pass	oldpack-5.30	
+oldpack.test	pass	oldpack-5.31	
+oldpack.test	pass	oldpack-5.32	
+oldpack.test	pass	oldpack-6.1	
+oldpack.test	pass	oldpack-6.2	
+oldpack.test	pass	oldpack-6.3	
+oldpack.test	pass	oldpack-6.4	
+oldpack.test	pass	oldpack-6.5	
+oldpack.test	pass	oldpack-6.6	
+oldpack.test	pass	oldpack-6.7	
+oldpack.test	pass	oldpack-6.8	
+oldpack.test	pass	oldpack-7.1	
+oldpack.test	pass	oldpack-7.2	
+oldpack.test	pass	oldpack-7.3	
+oldpack.test	pass	oldpack-7.4	
+oldpack.test	pass	oldpack-7.5	
+oldpack.test	pass	oldpack-7.6	
+oldpack.test	pass	oldpack-8.1	
+oldpack.test	pass	oldpack-8.2	
+oldpack.test	pass	oldpack-8.3	
+oldpack.test	pass	oldpack-8.4	
+oldpack.test	pass	oldpack-8.5	
+oldpack.test	pass	oldpack-8.6	
+oldpack.test	pass	oldpack-8.7	
+oldpack.test	pass	oldpack-8.8	
+oldpack.test	pass	oldpack-8.9	
+oldpack.test	pass	oldpack-8.10	
+oldpack.test	pass	oldpack-8.11	
+oldpack.test	pass	oldpack-8.12	
+oldpack.test	pass	oldpack-8.13	
+oldpack.test	pass	oldpack-8.14	
+oldpack.test	pass	oldpack-8.15	
+oldpack.test	pass	oldpack-8.16	
+oldpack.test	pass	oldpack-8.17	
+oldpack.test	pass	oldpack-8.18	
+oldpack.test	pass	oldpack-8.19	
+oldpack.test	pass	oldpack-8.20	
+oldpack.test	pass	oldpack-8.21	
+oldpack.test	pass	oldpack-8.22	
+oldpack.test	pass	oldpack-9.1	
+oldpack.test	pass	oldpack-9.2	
+oldpack.test	pass	oldpack-9.3	
 option.test	pass	option-1.1	
 option.test	pass	option-1.2	
 option.test	pass	option-1.3	
@@ -4341,7 +5059,7 @@ panedwindow.test	pass	panedwindow-1.24
 panedwindow.test	pass	panedwindow-1.25	
 panedwindow.test	pass	panedwindow-1.26	
 panedwindow.test	pass	panedwindow-1.27	
-panedwindow.test	fail	panedwindow-1.28	code 0/1:  | want: bad cursor spec "badValue"
+panedwindow.test	pass	panedwindow-1.28	
 panedwindow.test	pass	panedwindow-1.29	
 panedwindow.test	pass	panedwindow-1.30	
 panedwindow.test	pass	panedwindow-1.31	
@@ -4484,36 +5202,36 @@ panedwindow.test	fail	panedwindow-17.2	code 0/0,2: 20 0 | want: 40 0
 panedwindow.test	pass	panedwindow-17.3	
 panedwindow.test	pass	panedwindow-17.4	
 panedwindow.test	fail	panedwindow-17.5	code 0/0,2: 20 0 | want: 30 0
-panedwindow.test	fail	panedwindow-17.6	code 1/0,2: unknown color name "" | want: 40 0
-panedwindow.test	fail	panedwindow-17.7	code 1/0,2: unknown color name "" | want: 62 0
-panedwindow.test	fail	panedwindow-17.8	code 1/0,2: unknown color name "" | want: 52 0
-panedwindow.test	fail	panedwindow-17.9	code 1/0,2: unknown color name "" | want: 50 0
-panedwindow.test	fail	panedwindow-17.10	code 1/0,2: unknown color name "" | want: {50 0} {52 0}
+panedwindow.test	fail	panedwindow-17.6	code 0/0,2: 30 0 | want: 40 0
+panedwindow.test	fail	panedwindow-17.7	code 0/0,2: 42 0 | want: 62 0
+panedwindow.test	fail	panedwindow-17.8	code 0/0,2: 42 0 | want: 52 0
+panedwindow.test	fail	panedwindow-17.9	code 0/0,2: 40 0 | want: 50 0
+panedwindow.test	fail	panedwindow-17.10	code 0/0,2: {40 0} {42 0} | want: {50 0} {52 0}
 panedwindow.test	fail	panedwindow-17.11	code 0/0,2: 4 22 {10 0} | want: 42 42 {10 0}
 panedwindow.test	pass	panedwindow-17.12	
 panedwindow.test	pass	panedwindow-17.13	
-panedwindow.test	fail	panedwindow-17.14	code 1/0,2: unknown color name "" | want: 22 0
-panedwindow.test	fail	panedwindow-17.15	code 1/0,2: unknown color name "" | want: 0 0
-panedwindow.test	fail	panedwindow-17.16	code 1/0,2: unknown color name "" | want: 10 0
-panedwindow.test	fail	panedwindow-17.17	code 1/0,2: unknown color name "" | want: 42 0
+panedwindow.test	pass	panedwindow-17.14	
+panedwindow.test	pass	panedwindow-17.15	
+panedwindow.test	pass	panedwindow-17.16	
+panedwindow.test	pass	panedwindow-17.17	
 panedwindow.test	pass	panedwindow-17.18	
 panedwindow.test	fail	panedwindow-18.1	code 0/0,2: 4 22 {0 20} | want: 42 42 {0 30}
 panedwindow.test	fail	panedwindow-18.2	code 0/0,2: 0 20 | want: 0 40
 panedwindow.test	pass	panedwindow-18.3	
 panedwindow.test	pass	panedwindow-18.4	
 panedwindow.test	fail	panedwindow-18.5	code 0/0,2: 0 20 | want: 0 30
-panedwindow.test	fail	panedwindow-18.6	code 1/0,2: unknown color name "" | want: 0 40
-panedwindow.test	fail	panedwindow-18.7	code 1/0,2: unknown color name "" | want: 0 62
-panedwindow.test	fail	panedwindow-18.8	code 1/0,2: unknown color name "" | want: 0 52
-panedwindow.test	fail	panedwindow-18.9	code 1/0,2: unknown color name "" | want: 0 50
-panedwindow.test	fail	panedwindow-18.10	code 1/0,2: unknown color name "" | want: {0 50} {0 52}
+panedwindow.test	fail	panedwindow-18.6	code 0/0,2: 0 30 | want: 0 40
+panedwindow.test	fail	panedwindow-18.7	code 0/0,2: 0 42 | want: 0 62
+panedwindow.test	fail	panedwindow-18.8	code 0/0,2: 0 42 | want: 0 52
+panedwindow.test	fail	panedwindow-18.9	code 0/0,2: 0 40 | want: 0 50
+panedwindow.test	fail	panedwindow-18.10	code 0/0,2: {0 40} {0 42} | want: {0 50} {0 52}
 panedwindow.test	fail	panedwindow-18.11	code 0/0,2: 4 22 {0 10} | want: 42 42 {0 10}
 panedwindow.test	pass	panedwindow-18.12	
 panedwindow.test	pass	panedwindow-18.13	
-panedwindow.test	fail	panedwindow-18.14	code 1/0,2: unknown color name "" | want: 0 22
-panedwindow.test	fail	panedwindow-18.15	code 1/0,2: unknown color name "" | want: 0 0
-panedwindow.test	fail	panedwindow-18.16	code 1/0,2: unknown color name "" | want: 0 10
-panedwindow.test	fail	panedwindow-18.17	code 1/0,2: unknown color name "" | want: 0 42
+panedwindow.test	pass	panedwindow-18.14	
+panedwindow.test	pass	panedwindow-18.15	
+panedwindow.test	pass	panedwindow-18.16	
+panedwindow.test	pass	panedwindow-18.17	
 panedwindow.test	pass	panedwindow-18.18	
 panedwindow.test	fail	panedwindow-19.1	code 0/0,2: {3 1} {3 1} | want: {60 20} {60 40}
 panedwindow.test	fail	panedwindow-19.2	code 0/0,2: {3 1} {3 40} | want: {60 20} {60 40}
@@ -4960,9 +5678,9 @@ scale.test	fail	scale-1.55	code 0/0,2: d | want: disabled
 scale.test	pass	scale-1.56	
 scale.test	fail	scale-1.57	code 0/0,2: n | want: normal
 scale.test	pass	scale-1.59	
-scale.test	fail	scale-1.61	code 0/0,2: 4.3 | want: 4.0
+scale.test	pass	scale-1.61	
 scale.test	pass	scale-1.62	
-scale.test	fail	scale-1.63	code 0/0,2: 14.9 | want: 15.0
+scale.test	pass	scale-1.63	
 scale.test	pass	scale-1.64	
 scale.test	pass	scale-1.65	
 scale.test	pass	scale-1.66	
@@ -5012,7 +5730,7 @@ scale.test	pass	scale-5.2
 scale.test	fail	scale-5.3	code 1/0,2: can't read "x": no such variable | want: 0 0 92 3 3
 scale.test	pass	scale-5.4	
 scale.test	pass	scale-5.5	
-scale.test	fail	scale-5.6	code 0/0,2: -2.0 2.0 | want: 2.0 -2.0
+scale.test	pass	scale-5.6	
 scale.test	pass	scale-5.7	
 scale.test	pass	scale-6.1	
 scale.test	pass	scale-6.2	
@@ -5031,10 +5749,10 @@ scale.test	pass	scale-6.14
 scale.test	pass	scale-6.15	
 scale.test	fail	scale-6.16	code 0/0,2: 0 | want: 1
 scale.test	pass	scale-6.17	
-scale.test	fail	scale-6.18	code 0/0,2: 0 | want: 0.11
-scale.test	fail	scale-6.19	code 0/0,2: 1001 | want: 1001.23
-scale.test	fail	scale-6.20	code 0/0,2: 1001 | want: 1001.235
-scale.test	fail	scale-6.21	code 0/0,2: 0 | want: 1001.235
+scale.test	pass	scale-6.18	
+scale.test	pass	scale-6.19	
+scale.test	pass	scale-6.20	
+scale.test	fail	scale-6.21	code 0/0,2: 1001.23456788999999389489 | want: 1001.235
 scale.test	skip	scale-7.1	nonPortable
 scale.test	skip	scale-7.2	fonts
 scale.test	skip	scale-7.3	fonts
@@ -5080,13 +5798,13 @@ scale.test	fail	scale-14.5	code 0/0,2: -24 | want: -28
 scale.test	pass	scale-14.6	
 scale.test	fail	scale-14.7	code 0/0,2: -76 | want: -72
 scale.test	pass	scale-14.8	
-scale.test	fail	scale-14.9	code 0/0,2: 2 | want: 1.64
-scale.test	fail	scale-14.10	code 0/0,2: 2 | want: 1.69
+scale.test	fail	scale-14.9	code 0/0,2: 1.67 | want: 1.64
+scale.test	fail	scale-14.10	code 0/0,2: 1.72 | want: 1.69
 scale.test	fail	scale-14.11	code 0/0,2: 167.01 | want: 164.25
 scale.test	fail	scale-14.12	code 0/0,2: 171.65 | want: 168.75
 scale.test	pass	scale-14.13	
-scale.test	fail	scale-14a.1	code 0/0,2: 4 | want: 5
-scale.test	fail	scale-14a.2	code 0/0,2: 0.0 | want: 0.5
+scale.test	pass	scale-14a.1	
+scale.test	pass	scale-14a.2	
 scale.test	pass	scale-15.1	
 scale.test	pass	scale-15.2	
 scale.test	fail	scale-15.3	code 0/1: 40q | want: can't set "y": can't assign non-numeric value to scale variable
@@ -5490,7 +6208,7 @@ spinbox.test	pass	spinbox-1.10
 spinbox.test	pass	spinbox-1.11	
 spinbox.test	pass	spinbox-1.12	
 spinbox.test	pass	spinbox-1.13	
-spinbox.test	fail	spinbox-1.14	code 0/1:  | want: bad cursor spec "badValue"
+spinbox.test	pass	spinbox-1.14	
 spinbox.test	pass	spinbox-1.15	
 spinbox.test	pass	spinbox-1.16	
 spinbox.test	pass	spinbox-1.17	
@@ -5868,7 +6586,7 @@ text.test	pass	text-1.68
 text.test	fail	text-1.69	code 0/0,2: d | want: disabled
 text.test	pass	text-1.70	
 text.test	pass	text-1.71	
-text.test	fail	text-1.72	code 0/1:  | want: *
+text.test	pass	text-1.72	
 text.test	pass	text-1.73	
 text.test	pass	text-1.74	
 text.test	pass	text-1.75	
@@ -6060,8 +6778,8 @@ text.test	pass	text-14.1
 text.test	fail	text-14.2	code 0/0,2: -2 1 1 | want: 0 1 1
 text.test	fail	text-14.3	code 0/0,2: 1 -1 1 | want: 1 0 1
 text.test	fail	text-14.4	code 0/0,2: 1 1 -3 | want: 1 1 0
-text.test	fail	text-14.5	code 0/1:  | want: bad tab alignment "foo": must be left, right, center, or numeric
-text.test	fail	text-14.6	code 2/0,2: bad state "foobar": must be disabled or normal     while executing ".t configure -state foobar"     ("uplevel" body line 2)     invoked from | want: bad tab alignment "foo": must be left, right, center, or numeric     (while processing -tabs option)     invoked from within ".t configure 
+text.test	pass	text-14.5	
+text.test	fail	text-14.6	code 2/0,2: bad tab alignment "foo": must be left, right, center, or numeric     while executing ".t configure -tabs {30 foo}" | want: bad tab alignment "foo": must be left, right, center, or numeric     (while processing -tabs option)     invoked from within ".t configure -
 text.test	pass	text-14.7	
 text.test	pass	text-14.8	
 text.test	pass	text-14.9	
@@ -6074,8 +6792,8 @@ text.test	fail	text-14.15	code 1/0,2: PRIMARY selection doesn't exist or form "S
 text.test	pass	text-14.16	
 text.test	fail	text-14.17	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: 1234
 text.test	skip	text-14.18	fonts
-text.test	pass	text-14.19	
-text.test	pass	text-14.20	
+text.test	fail	text-14.19	code 0/0,2: 166x176+0+0 | want: 20x10+0+0
+text.test	fail	text-14.20	code 0/0,2: 166x176+0+0 15x8+0+0 15x8+0+0 | want: 20x10+0+0 15x8+0+0 15x8+0+0
 text.test	skip	text-15.1	fonts
 text.test	pass	text-16.1	
 text.test	fail	text-17.1	code 0/0,2: {} 1 | want: {} 0
@@ -6363,13 +7081,13 @@ text.test	pass	text-22.247
 text.test	pass	text-22.248	
 text.test	pass	text-22.249	
 text.test	pass	text-22.250	
-text.test	fail	text-23.1	code 0/1:  | want: unmatched open brace in list
-text.test	fail	text-23.2	code 0/1:  | want: bad screen distance "xyz"
+text.test	pass	text-23.1	
+text.test	pass	text-23.2	
 text.test	pass	text-23.3	
 text.test	fail	text-23.4	code 0/0,2: 107 200 303 414 | want: 100 200 300 400
 text.test	fail	text-23.5	code 0/0,2: 112 205 308 419 | want: 105 205 305 405
-text.test	fail	text-23.6	code 0/1:  | want: bad tab alignment "lork": must be left, right, center, or numeric
-text.test	fail	text-23.7	code 0/1:  | want: bad screen distance "!44"
+text.test	pass	text-23.6	
+text.test	fail	text-23.7	code 1/1: bad tab alignment "!44": must be left, right, center, or numeric | want: bad screen distance "!44"
 text.test	pass	text-24.1	
 text.test	pass	text-24.2	
 text.test	pass	text-24.3	
@@ -6431,7 +7149,62 @@ text.test	pass	text-27.19
 text.test	fail	text-27.20	code 0/0,2: is an | want: HELLO
 text.test	fail	text-27.21	code 0/0,2: This is an example text | want: This WORLD is an example text
 text.test	fail	text-27.22	code 0/0,2: This Ais an example text | want: This A an example text
-text.test	blocked	*	56: exit 134
+text.test	fail	text-27.23	code 0/0,2: This Ais an example text | want: This A an example text
+text.test	pass	text-27.24	
+text.test	fail	text-27.25	code 0/0,2: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 | want: 0 0 1 2 3 4 4 5 6 6 7 8 8 9
+text.test	pass	text-27.26	
+text.test	pass	text-28.1	
+text.test	pass	text-29.1	
+text.test	pass	text-29.2	
+text.test	skip	text-29.3	knownBug
+text.test	pass	text-29.4	
+text.test	pass	text-30.1	
+text.test	pass	text-30.2	
+text.test	pass	text-30.3	
+text.test	pass	text-30.4	
+text.test	fail	text-31.1	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 
+text.test	fail	text-31.2	code 1/0,2: window name "t" already exists in parent | want: 
+text.test	fail	text-31.3	code 1/0,2: window name "top1" already exists in parent | want: 
+text.test	fail	text-31.4	code 1/0,2: window name "top" already exists in parent | want: 
+text.test	fail	text-31.5	code 1/0,2: window name "top" already exists in parent | want: 7.0 7.0
+text.test	fail	text-31.6	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 7.0 21.0
+text.test	fail	text-31.7	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 1
+text.test	fail	text-31.8	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 6.0
+text.test	fail	text-31.9	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 4.0
+text.test	fail	text-31.10	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 1.0
+text.test	fail	text-31.11	code 2/0,2: {1.0 100.0} {1.0 100.0} | want: {1.0 100.0} {1.0 11.0}
+text.test	fail	text-31.12	code 2/0,2: {1.0 100.0} {1.0 100.0} | want: {1.0 100.0} {1.0 90.0}
+text.test	fail	text-31.13	code 2/0,2: {1.0 100.0} {1.0 100.0} | want: {1.0 100.0} {1.0 90.0}
+text.test	fail	text-31.14	code 2/0,2: {} {1.0 3.0 5.0 7.0 9.0 11.0 13.0 15.0 17.0 19.0} next {5.0 7.0} {5.0 7.0} {9.0 11.0} {9.0 11.0} prev {} {1.0 3.0} {1.0 3.0} {1.0 3.0} | want: {} {1.0 2.0 4.0 6.0} next {4.0 6.0} {} {} {} prev {} {1.0 2.0} {1.0 2.0} {1.0 2.0}
+text.test	fail	text-31.15	code 2/0,2: {1.0 3.0 9.0 11.0 13.0 15.0 17.0 19.0} next {9.0 11.0} {9.0 11.0} {9.0 11.0} {9.0 11.0} prev {} {1.0 3.0} {1.0 3.0} {1.0 3.0} | want: {4.0 6.0} next {4.0 6.0} {} {} {} prev {} {} {} {}
+text.test	fail	text-31.16	code 2/0,2: {1.0 7.0 9.0 11.0 13.0 15.0 17.0 19.0} next {9.0 11.0} {9.0 11.0} {9.0 11.0} {9.0 11.0} prev {} {1.0 7.0} {1.0 7.0} {1.0 7.0} | want: {1.0 2.0 4.0 6.0} next {4.0 6.0} {} {} {} prev {} {1.0 2.0} {1.0 2.0} {1.0 2.0}
+text.test	fail	text-31.17	code 2/0,2: {1.0 11.0} 0 {1.0 11.0} {1.0 11.0} {1.0 11.0} | want: {1.0 11.0} 1 {1.0 11.0} {1.0 6.0} {1.0 11.0}
+text.test	pass	text-31.18	
+text.test	pass	text-31.19	
+text.test	pass	text-32.1	
+text.test	fail	text-32.2	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 1
+text.test	fail	text-32.3	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 4 3 {Line 5}
+text.test	fail	text-32.4	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 5 11 8 10 5 8 6 8 22 27 38 44 55 60 57 57
+text.test	pass	text-33.1	
+text.test	pass	text-33.2	
+text.test	pass	text-33.3	
+text.test	pass	text-33.4	
+text.test	fail	text-33.5	code 1/1: the text subcommand "peer create" is not in ztk | want: bad window path name "foo"
+text.test	fail	text-33.6	code 1/0,2: the text subcommand "peer create" is not in ztk | want: .t2 .t {}
+text.test	pass	text-33.7	
+text.test	fail	text-33.8	code 0/1:  | want: -startline must be less than or equal to -endline
+text.test	pass	text-33.9	
+text.test	pass	text-33.10	
+text.test	fail	text-33.11	code 2/0,2: 101.0 0 101.0 0 101.0 101.0 | want: 101.0 0 11.0 0 31.0 101.0
+text.test	fail	text-34.1	code 2/0,2: {10.0 20.0} {10.0 20.0} {10.0 20.0} {10.0 20.0} {10.0 20.0} {10.0 20.0} {10.0 20.0} | want: {10.0 20.0} {6.0 16.0} {6.0 11.0} {1.0 6.0} {1.0 2.0} {} {10.0 20.0}
+text.test	pass	text-35.1	
+text.test	pass	text-35.2	
+text.test	pass	text-35.3	
+text.test	pass	text-36.1	
+text.test	pass	text-36.2	
+text.test	pass	text-36.3	
+text.test	pass	text-37.1	
+text.test	fail	text-38.1	code 0/0,2: 1.6 | want: 1.0
 textBTree.test	pass	btree-1.1	
 textBTree.test	pass	btree-1.2	
 textBTree.test	pass	btree-1.3	
@@ -6846,7 +7619,7 @@ textDisp.test	pass	textDisp-19.11.24
 textDisp.test	pass	textDisp-19.12	
 textDisp.test	pass	textDisp-19.13	
 textDisp.test	pass	textDisp-19.14	
-textDisp.test	fail	textDisp-19.15	code 0/0,2: {{scrolling error}} {scrolling error} NONE | want: {{scrolling error}} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from wit
+textDisp.test	fail	textDisp-19.15	code 0/0,2: {{scrolling error}} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from wit | want: {{scrolling error}} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from wi
 textDisp.test	fail	textDisp-19.16	code 1/0,2: bad text index "16.0 displaylineend +1c" | want: 340 340 17 34 17 51
 textDisp.test	fail	textDisp-19.17	code 0/0,2: 85 85 51 0 204 34 255 0 340 -340 34 51 340 | want: 68 51 0 0 0 0 0 0 85 -85 34 51 85
 textDisp.test	fail	textDisp-19.18	code 0/0,2: 340 340 | want: 85 85
@@ -7346,19 +8119,19 @@ textTag.test	pass	textTag-14.1
 textTag.test	pass	textTag-14.2	
 textTag.test	pass	textTag-14.3	
 textTag.test	pass	textTag-14.4	
-textTag.test	fail	textTag-15.1	setup: bad window path name ""
-textTag.test	fail	textTag-15.2	setup: bad window path name ""
-textTag.test	fail	textTag-15.3	setup: bad window path name ""
-textTag.test	fail	textTag-15.4	code 1/0,2: event generate option "-warp" is not supported in this stage | want: a
-textTag.test	fail	textTag-16.1	setup: bad window path name ""
-textTag.test	fail	textTag-16.2	setup: bad window path name ""
-textTag.test	fail	textTag-16.3	setup: bad window path name ""
-textTag.test	fail	textTag-16.4	setup: bad window path name ""
-textTag.test	fail	textTag-16.5	setup: bad window path name ""
-textTag.test	fail	textTag-16.6	setup: bad window path name ""
-textTag.test	fail	textTag-16.7	setup: bad window path name ""
+textTag.test	fail	textTag-15.1	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: x-up up up y-up up
+textTag.test	fail	textTag-15.2	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: x-enter | x-down | | x-up x-leave y-enter
+textTag.test	fail	textTag-15.3	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: x-enter | x-down | | | x-up | x-leave y-enter
+textTag.test	pass	textTag-15.4	
+textTag.test	fail	textTag-16.1	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 2.1 3.2 3.2 3.2 3.2 3.2 4.3
+textTag.test	fail	textTag-16.2	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 3.2 3.1
+textTag.test	fail	textTag-16.3	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: enter-a enter-b | leave-b enter-c | leave-a leave-c
+textTag.test	fail	textTag-16.4	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: enter-a enter-b enter-c | leave-c leave-b
+textTag.test	fail	textTag-16.5	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 3.2
+textTag.test	fail	textTag-16.6	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 3.1
+textTag.test	fail	textTag-16.7	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 3.1
 textTag.test	pass	textTag-17.1	
-textTag.test	fail	textTag-18.1	setup: bad window path name ""
+textTag.test	fail	textTag-18.1	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: Enter {25 25 tag-Enter} {20 20 tag-Leave} {25 25 tag-Enter}
 textWind.test	fail	textWind-1.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1 3x3+21+29 {21 29 3 3} {-window {} {} {} .f}
 textWind.test	fail	textWind-1.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1 3x3+21+22 {21 22 3 3} {-align {} {} center top}
 textWind.test	pass	textWind-1.3	
@@ -7747,20 +8520,264 @@ unixWm.test	pass	unixWm-6.2
 unixWm.test	fail	unixWm-6.3	code 0/0,2: 250x60+100+0 | want: 170x140+100+0
 unixWm.test	skip	unixWm-6.4	nonPortable
 unixWm.test	skip	unixWm-6.5	nonPortable
-unixWm.test	blocked	*	245: bad window path name ".m."
+unixWm.test	fail	unixWm-7.1	code 0/0,2: 1 normal 0 0 | want: 1 normal 100 200
+unixWm.test	fail	unixWm-7.2	code 0/0,2: 1 normal 0 0 | want: 1 normal 150 210
+unixWm.test	pass	unixWm-7.3	
+unixWm.test	fail	unixWm-8.1	code 0/0,2: 0 {} | want: 1 {can't withdraw .icon: it is an icon for .t}
+unixWm.test	pass	unixWm-8.2	
+unixWm.test	fail	unixWm-8.3	code 0/0,2: 1 {wrong # args: should be "wm iconwindow window ?value?"} | want: 1 {wrong # args: should be "wm iconwindow window ?pathName?"}
+unixWm.test	fail	unixWm-8.4	code 0/0,2: .icon normal {} normal 1 1 0 1 | want: .icon icon {} withdrawn 1 0 0 0
+unixWm.test	fail	unixWm-8.5	code 0/0,2: 0 {} | want: 1 {bad window path name ".gorp"}
+unixWm.test	fail	unixWm-8.6	code 0/0,2: 0 {} | want: 1 {can't use .t.icon as icon window: not at top level}
+unixWm.test	fail	unixWm-8.7	code 0/0,2: .icon normal normal .icon2 normal normal | want: .icon icon normal .icon2 withdrawn icon
+unixWm.test	fail	unixWm-8.8	code 0/0,2: 1 1 1 | want: 1 1 0
+unixWm.test	skip	unixWm-8.9	nonPortable
+unixWm.test	pass	unixWm-8.10.1	
+unixWm.test	pass	unixWm-8.10.2	
+unixWm.test	skip	unixWm-9.1	testwrapper
+unixWm.test	skip	unixWm-9.2	testwrapper
+unixWm.test	pass	unixWm-9.3	
+unixWm.test	fail	unixWm-9.4	code 0/0,2: 1 | want: 0
+unixWm.test	pass	unixWm-9.5	
+unixWm.test	pass	unixWm-10.1	
+unixWm.test	skip	unixWm-10.2	testmenubar
+unixWm.test	pass	unixWm-11.1	
+unixWm.test	pass	unixWm-11.2	
+unixWm.test	pass	unixWm-11.3	
+unixWm.test	pass	unixWm-11.4	
+unixWm.test	fail	unixWm-12.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"}
+unixWm.test	fail	unixWm-12.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"}
+unixWm.test	fail	unixWm-12.3	code 0/0,2: {12 13 14 15 16} {3 4 10 2} {{} {} {} {}} | want: {} {3 4 10 2} {}
+unixWm.test	fail	unixWm-12.4	code 0/0,2: 0 {} | want: 1 {expected integer but got "bad"}
+unixWm.test	fail	unixWm-12.5	code 0/0,2: 0 {} | want: 1 {expected integer but got "foo"}
+unixWm.test	fail	unixWm-12.6	code 0/0,2: 0 {} | want: 1 {expected integer but got "bar"}
+unixWm.test	fail	unixWm-12.7	code 0/0,2: 0 {} | want: 1 {expected integer but got "baz"}
+unixWm.test	fail	unixWm-12.8	code 0/0,2: 0 {} | want: 1 {aspect number can't be <= 0}
+unixWm.test	fail	unixWm-12.9	code 0/0,2: 0 {} | want: 1 {aspect number can't be <= 0}
+unixWm.test	fail	unixWm-12.10	code 0/0,2: 0 {} | want: 1 {aspect number can't be <= 0}
+unixWm.test	fail	unixWm-12.11	code 0/0,2: 0 {} | want: 1 {aspect number can't be <= 0}
+unixWm.test	fail	unixWm-13.1	code 0/0,2: 1 {wrong # args: should be "wm client window ?value?"} | want: 1 {wrong # args: should be "wm client window ?name?"}
+unixWm.test	skip	unixWm-13.2	testwrapper
+unixWm.test	pass	unixWm-13.3	
+unixWm.test	fail	unixWm-14.1	code 0/0,2: 1 {wrong # args: should be "wm colormapwindows window ?value?"} | want: 1 {wrong # args: should be "wm colormapwindows window ?windowList?"}
+unixWm.test	fail	unixWm-14.2	code 0/0,2: {} {} | want: {.t2.b .t2} {.t2.b .t2.c .t2}
+unixWm.test	fail	unixWm-14.3	code 0/0,2: 0 {} | want: 1 {unmatched open brace in list}
+unixWm.test	fail	unixWm-14.4	code 0/0,2: 0 {} | want: 1 {bad window path name "foo"}
+unixWm.test	pass	unixWm-14.5	
+unixWm.test	pass	unixWm-14.6	
+unixWm.test	pass	unixWm-14.7	
+unixWm.test	pass	unixWm-15.1	
+unixWm.test	pass	unixWm-15.2	
+unixWm.test	skip	unixWm-15.3	testwrapper
+unixWm.test	pass	unixWm-15.4	
+unixWm.test	fail	unixWm-15.5	code 0/0,2: 0 {} | want: 1 {unmatched open brace in list}
+unixWm.test	pass	unixWm-16.1	
+unixWm.test	fail	unixWm-16.2	code 0/0,2: 0 {} | want: 1 {can't deiconify .icon: it is an icon for .t}
+unixWm.test	pass	unixWm-16.3	
+unixWm.test	fail	unixWm-17.1	code 0/0,2: 1 {bad argument "12": must be active or passive} | want: 1 {wrong # args: should be "wm focusmodel window ?active|passive?"}
+unixWm.test	pass	unixWm-17.2	
+unixWm.test	pass	unixWm-17.3	
+unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0x2f92f0 | want: 1 {wrong # args: should be "wm frame window"}
+unixWm.test	skip	unixWm-18.2	nonPortable
+unixWm.test	skip	unixWm-18.3	nonPortable
+unixWm.test	pass	unixWm-19.1	
+unixWm.test	skip	unixWm-19.2	nonPortable
+unixWm.test	skip	unixWm-19.3	nonPortable
+unixWm.test	skip	unixWm-19.4	nonPortable
+unixWm.test	skip	unixWm-19.5	nonPortable
+unixWm.test	pass	unixWm-19.6	
+unixWm.test	fail	unixWm-20.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm grid window ?baseWidth baseHeight widthInc heightInc?"}
+unixWm.test	fail	unixWm-20.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm grid window ?baseWidth baseHeight widthInc heightInc?"}
+unixWm.test	fail	unixWm-20.3	code 0/0,2: {12 13 14 15 16} {5 6 20 10} {} | want: {} {5 6 20 10} {}
+unixWm.test	fail	unixWm-20.4	code 0/0,2: 0 {} | want: 1 {expected integer but got "bad"}
+unixWm.test	fail	unixWm-20.5	code 0/0,2: 0 {} | want: 1 {baseWidth can't be < 0}
+unixWm.test	fail	unixWm-20.6	code 0/0,2: 0 {} | want: 1 {expected integer but got "foo"}
+unixWm.test	fail	unixWm-20.7	code 0/0,2: 0 {} | want: 1 {baseHeight can't be < 0}
+unixWm.test	fail	unixWm-20.8	code 0/0,2: 0 {} | want: 1 {expected integer but got "bar"}
+unixWm.test	fail	unixWm-20.9	code 0/0,2: 0 {} | want: 1 {widthInc can't be <= 0}
+unixWm.test	fail	unixWm-20.10	code 0/0,2: 0 {} | want: 1 {expected integer but got "bogus"}
+unixWm.test	fail	unixWm-20.11	code 0/0,2: 0 {} | want: 1 {heightInc can't be <= 0}
+unixWm.test	fail	unixWm-21.1	code 0/0,2: 1 {wrong # args: should be "wm group window ?value?"} | want: 1 {wrong # args: should be "wm group window ?pathName?"}
+unixWm.test	fail	unixWm-21.2	code 0/0,2: 0 {} | want: 1 {bad window path name "bogus"}
+unixWm.test	skip	unixWm-21.3	testwrapper
+unixWm.test	skip	unixWm-21.4	testwrapper
+unixWm.test	skip	unixWm-21.5	testwrapper
+unixWm.test	fail	unixWm-22.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconbitmap window ?bitmap?"}
+unixWm.test	skip	unixWm-22.2	testwrapper
+unixWm.test	fail	unixWm-22.3	code 0/0,2: 0 {} | want: 1 {bitmap "bad-bitmap" not defined}
+unixWm.test	pass	unixWm-23.1	
+unixWm.test	fail	unixWm-23.2	code 0/0,2: 0 {} | want: 1 {can't iconify ".t2": override-redirect flag is set}
+unixWm.test	fail	unixWm-23.3	code 0/0,2: 0 {} | want: 1 {can't iconify ".t2": it is a transient}
+unixWm.test	fail	unixWm-23.4	code 0/0,2: 0 {} | want: 1 {can't iconify .t2: it is an icon for .t}
+unixWm.test	pass	unixWm-23.5	
+unixWm.test	pass	unixWm-23.6	
+unixWm.test	fail	unixWm-24.1	code 0/0,2: 1 {wrong # args: should be "wm iconmask window ?value?"} | want: 1 {wrong # args: should be "wm iconmask window ?bitmap?"}
+unixWm.test	skip	unixWm-24.2	testwrapper
+unixWm.test	fail	unixWm-24.3	code 0/0,2: 0 {} | want: 1 {bitmap "bogus" not defined}
+unixWm.test	fail	unixWm-25.1	code 0/0,2: 1 {bad option "icon": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, gr | want: 1 {ambiguous option "icon": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, g
+unixWm.test	fail	unixWm-25.2	code 0/0,2: 1 {wrong # args: should be "wm iconname window ?value?"} | want: 1 {wrong # args: should be "wm iconname window ?newName?"}
+unixWm.test	skip	unixWm-25.3	testwrapper
+unixWm.test	fail	unixWm-26.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconposition window ?x y?"}
+unixWm.test	fail	unixWm-26.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconposition window ?x y?"}
+unixWm.test	skip	unixWm-26.3	testwrapper
+unixWm.test	fail	unixWm-26.4	code 0/0,2: 0 {} | want: 1 {expected integer but got "bad"}
+unixWm.test	fail	unixWm-26.5	code 0/0,2: 0 {} | want: 1 {expected integer but got "lousy"}
+unixWm.test	fail	unixWm-27.1	code 0/0,2: 1 {wrong # args: should be "wm iconwindow window ?value?"} | want: 1 {wrong # args: should be "wm iconwindow window ?pathName?"}
+unixWm.test	skip	unixWm-27.2	testwrapper
+unixWm.test	fail	unixWm-27.3	code 0/0,2: 0 {} | want: 1 {bad window path name "bogus"}
+unixWm.test	fail	unixWm-27.4	code 0/0,2: 0 {} | want: 1 {can't use .b as icon window: not at top level}
+unixWm.test	fail	unixWm-27.5	code 0/0,2: 0 {} | want: 1 {.icon is already an icon for .t2}
+unixWm.test	fail	unixWm-27.6	code 0/0,2: normal normal normal normal | want: icon normal withdrawn icon
+unixWm.test	fail	unixWm-27.7	code 0/0,2: normal 1 normal 1 | want: normal 1 icon 0
+unixWm.test	skip	unixWm-28.1	testwrapper
+unixWm.test	skip	unixWm-28.2	testwrapper
+unixWm.test	skip	unixWm-28.3	testwrapper
+unixWm.test	skip	unixWm-29.1	testwrapper
+unixWm.test	skip	unixWm-29.2	testwrapper
+unixWm.test	skip	unixWm-29.3	testwrapper
+unixWm.test	fail	unixWm-30.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm overrideredirect window ?boolean?"}
+unixWm.test	pass	unixWm-30.2	
+unixWm.test	fail	unixWm-30.3	code 0/0,2: 1 1 0 | want: 0 1 0
+unixWm.test	fail	unixWm-31.1	code 0/0,2: 1 {wrong # args: should be "wm positionfrom window ?value?"} | want: 1 {wrong # args: should be "wm positionfrom window ?user/program?"}
+unixWm.test	skip	unixWm-31.2	testwrapper
+unixWm.test	fail	unixWm-31.3	code 0/0,2: 0 {} | want: 1 {bad argument "none": must be program or user}
+unixWm.test	pass	unixWm-32.1	
+unixWm.test	fail	unixWm-32.2	code 0/0,2:  | want: bar {foo a}
+unixWm.test	skip	unixWm-32.3	testwrapper
+unixWm.test	fail	unixWm-32.4	code 0/0,2: {} {} {} {} | want: {a b c} {test script for bar} {} {}
+unixWm.test	fail	unixWm-32.5	code 0/0,2:  | want: test script
+unixWm.test	pass	unixWm-33.1	
+unixWm.test	pass	unixWm-33.2	
+unixWm.test	pass	unixWm-33.3	
+unixWm.test	pass	unixWm-33.4	
+unixWm.test	pass	unixWm-33.5	
+unixWm.test	pass	unixWm-33.6	
+unixWm.test	fail	unixWm-34.1	code 0/0,2: 1 {wrong # args: should be "wm sizefrom window ?value?"} | want: 1 {wrong # args: should be "wm sizefrom window ?user|program?"}
+unixWm.test	skip	unixWm-34.2	testwrapper
+unixWm.test	fail	unixWm-34.3	code 0/0,2: 0 {} | want: 1 {bad argument "none": must be program or user}
+unixWm.test	fail	unixWm-35.1	code 0/0,2: 1 {bad argument "1": must be normal, iconic, withdrawn, or zoomed} | want: 1 {bad argument "1": must be normal, iconic, or withdrawn}
+unixWm.test	fail	unixWm-35.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm state window ?state?"}
+unixWm.test	fail	unixWm-35.3	code 0/0,2: normal normal withdrawn withdrawn normal | want: normal normal withdrawn iconic normal
+unixWm.test	fail	unixWm-35.4	code 0/0,2: normal normal withdrawn withdrawn normal | want: normal normal withdrawn iconic normal
+unixWm.test	pass	unixWm-36.1	
+unixWm.test	skip	unixWm-36.2	testwrapper
+unixWm.test	skip	unixWm-37.3	testwrapper
+unixWm.test	skip	unixWm-37.4	testwrapper
+unixWm.test	skip	unixWm-37.5	testwrapper
+unixWm.test	pass	unixWm-38.1	
+unixWm.test	fail	unixWm-38.2	code 0/0,2: 0 {} | want: 1 {can't withdraw .t2: it is an icon for .t}
+unixWm.test	pass	unixWm-38.3	
+unixWm.test	pass	unixWm-39.1	
+unixWm.test	skip	unixWm-40.1	nonPortable
+unixWm.test	fail	unixWm-40.2	code 0/0,2: 200x100+100+0 | want: 20x20+100+0
+unixWm.test	fail	unixWm-41.1	code 0/0,2: 200 200 200 200 | want: 400 150 200 300
+unixWm.test	skip	unixWm-41.2	nonPortable
+unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
+unixWm.test	pass	unixWm-41.4	
+unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
+unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x203400" | want: 70 120 70 120
+unixWm.test	skip	unixWm-43.2	nonPortable
+unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
+unixWm.test	pass	unixWm-44.2	
+unixWm.test	pass	unixWm-44.3	
+unixWm.test	pass	unixWm-44.4	
+unixWm.test	pass	unixWm-44.5	
+unixWm.test	pass	unixWm-44.6	
+unixWm.test	fail	unixWm-44.7	code 0/0,2: 0 0 | want: 5 1010
+unixWm.test	fail	unixWm-44.8	code 0/0,2: 0 0 | want: 1810 2
+unixWm.test	skip	unixWm-44.9	testwrapper
+unixWm.test	skip	unixWm-44.10	testmenubar
+unixWm.test	skip	unixWm-45.1	testwrapper
+unixWm.test	skip	unixWm-45.2	testwrapper
+unixWm.test	skip	unixWm-45.3	testmenubar
+unixWm.test	skip	unixWm-45.4	testmenubar
+unixWm.test	pass	unixWm-46.1	
+unixWm.test	skip	unixWm-47.1	nonPortable
+unixWm.test	pass	unixWm-48.1	
+unixWm.test	fail	unixWm-48.2	code 0/0,2: 1 {bad geometry specifier "10zx120"} | want: 1 {bad geometry specifier "=10zx120"}
+unixWm.test	pass	unixWm-48.3	
+unixWm.test	fail	unixWm-48.4	code 0/0,2: 1 {bad geometry specifier "100x120a"} | want: 1 {bad geometry specifier "=100x120a"}
+unixWm.test	pass	unixWm-48.5	
+unixWm.test	pass	unixWm-48.6	
+unixWm.test	pass	unixWm-48.7	
+unixWm.test	pass	unixWm-48.8	
+unixWm.test	pass	unixWm-48.9	
+unixWm.test	pass	unixWm-48.10	
+unixWm.test	pass	unixWm-48.11	
+unixWm.test	pass	unixWm-48.12	
+unixWm.test	fail	unixWm-48.13	code 0/0,2: 0 0 150 300 | want: 50 -100 150 300
+unixWm.test	fail	unixWm-49.1	code 0/0,2: 162 142 | want: 202 192
+unixWm.test	skip	unixWm-49.2	testmenubar
+unixWm.test	fail	unixWm-50.1	code 0/0,2: {} {} . . . . . . . | want: {} {} .t {} .t2 {} .t2 {} .t
+unixWm.test	fail	unixWm-50.2	code 0/0,2: {} {} . {} . . . {} | want: {} {} .t .t .t2 .t2 .t {}
+unixWm.test	fail	unixWm-50.3	code 1/0,2: invalid command name "load" | want: {} .x .t .t.f
+unixWm.test	fail	unixWm-50.4	code 1/0,2: invalid command name "load" | want: {} .
+unixWm.test	skip	unixWm-50.5	testmenubar
+unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xdd21c0" | want: .t .t2 .t2 .t
+unixWm.test	fail	unixWm-50.7	code 0/0,2: . . . . {} | want: .t .t.f .t.f.f .t {}
+unixWm.test	fail	unixWm-50.8	code 0/0,2: . . . . . | want: .t .t.f .t.f.f .t {}
+unixWm.test	fail	unixWm-50.9	code 0/0,2: . . | want: .t2 .t
+unixWm.test	fail	unixWm-50.10	code 0/0,2: . . | want: .t.f .t
+unixWm.test	skip	unixWm-51.1	nonPortable
+unixWm.test	skip	unixWm-51.2	nonPortable
+unixWm.test	skip	unixWm-51.3	nonPortable
+unixWm.test	skip	unixWm-51.4	nonPortable
+unixWm.test	skip	unixWm-51.5	nonPortable
+unixWm.test	fail	unixWm-51.6	code 0/0,2: . | want: .t
+unixWm.test	fail	unixWm-51.7	code 0/0,2: . . | want: .t3 .t
+unixWm.test	fail	unixWm-51.8	code 0/0,2: . . . | want: .t2 .t .t2
+unixWm.test	fail	unixWm-51.9	code 0/0,2: . . | want: .t2 .t3
+unixWm.test	pass	unixWm-51.10	
+unixWm.test	pass	unixWm-51.11	
+unixWm.test	pass	unixWm-51.12	
+unixWm.test	pass	unixWm-51.13	
+unixWm.test	pass	unixWm-52.1	
+unixWm.test	fail	unixWm-52.2	code 0/0,2:  | want: .t.f .t
+unixWm.test	fail	unixWm-52.3	code 0/0,2:  | want: .t.f .t.f2 .t
+unixWm.test	pass	unixWm-52.4	
+unixWm.test	fail	unixWm-53.1	code 0/0,2:  | want: .t.f .t
+unixWm.test	fail	unixWm-53.2	code 0/0,2: .t.f2 | want: 
+unixWm.test	pass	unixWm-54.1	
+unixWm.test	fail	unixWm-54.2	code 1/0,2: window ".m" isn't a top-level window | want: 1
+unixWm.test	skip	unixWm-55.1	testmenubar
+unixWm.test	skip	unixWm-55.2	testmenubar
+unixWm.test	skip	unixWm-55.3	testmenubar
+unixWm.test	skip	unixWm-55.4	testmenubar
+unixWm.test	skip	unixWm-55.5	testmenubar
+unixWm.test	skip	unixWm-55.6	testmenubar
+unixWm.test	skip	unixWm-55.7	testmenubar
+unixWm.test	skip	unixWm-56.1	testmenubar
+unixWm.test	skip	unixWm-57.1	testmenubar
+unixWm.test	skip	unixWm-57.2	testmenubar
+unixWm.test	skip	unixWm-58.1	testwrapper
+unixWm.test	fail	unixWm-59.1	code 0/0,2: 1 {invalid command name "exec"} | want: 0 {}
+unixWm.test	fail	unixWm-59.2	code 0/0,2: 1 {invalid command name "exec"} | want: 0 {}
+unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {invalid command name "exec"} | want: 0 {}
+unixWm.test	fail	unixWm-60.1	code 0/0,2: -alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {} -orientation any -zoom 1.0 | want: -alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {}
+unixWm.test	pass	unixWm-60.2	
+unixWm.test	pass	unixWm-60.3	
+unixWm.test	pass	unixWm-60.4	
+unixWm.test	pass	unixWm-60.5	
+unixWm.test	fail	unixWm-61.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"}
+unixWm.test	pass	unixWm-61.2	
+unixWm.test	pass	unixWm-62.0	
+unixWm.test	pass	unixWm-62.1	
+unixWm.test	pass	unixWm-62.2	
+unixWm.test	pass	unixWm-62.3	
+unixWm.test	pass	unixWm-62.4	
 util.test	pass	util-1.1	
 util.test	pass	util-1.2	
 util.test	pass	util-1.3	
 util.test	pass	util-1.4	
 util.test	pass	util-1.5	
 util.test	pass	util-1.6	
-util.test	fail	util-1.7	code 0/0,2: 0 | want: 6
-util.test	fail	util-1.8	code 0/0,2: 0 | want: 9
-util.test	fail	util-1.9	code 0/0,2: 0 | want: 2
-util.test	fail	util-1.10	code 0/0,2: 0 | want: 13
+util.test	pass	util-1.7	
+util.test	pass	util-1.8	
+util.test	pass	util-1.9	
+util.test	pass	util-1.10	
 util.test	pass	util-1.11	
 util.test	pass	util-1.12	
-visual.test	fail	visual-1.1	code 0/1: .t | want: bad window path name ".foo.bar"
+visual.test	pass	visual-1.1	
 visual.test	skip	visual-1.2	haveOtherVisual
 visual.test	skip	visual-1.3	haveOtherVisual
 visual.test	skip	visual-1.4	haveOtherVisual
@@ -7782,15 +8799,15 @@ visual.test	skip	visual-2.14	nonPortable
 visual.test	skip	visual-2.15	nonPortable
 visual.test	skip	visual-2.16	nonPortable
 visual.test	skip	visual-2.17	nonPortable
-visual.test	pass	visual-3.1	
-visual.test	fail	visual-3.2	code 0/1:  | want: unknown or ambiguous visual name "goop20": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, stat
-visual.test	fail	visual-3.3	code 0/1:  | want: unknown or ambiguous visual name "d": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgre
-visual.test	fail	visual-3.4	code 0/1:  | want: unknown or ambiguous visual name "static": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, stat
-visual.test	fail	visual-3.5	code 0/1:  | want: expected integer but got "48x"
+visual.test	fail	visual-3.1	code 1/0,2: unknown or ambiguous visual name "truecolor24": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, | want: truecolor 24
+visual.test	pass	visual-3.2	
+visual.test	pass	visual-3.3	
+visual.test	pass	visual-3.4	
+visual.test	pass	visual-3.5	
 visual.test	skip	visual-4.1	haveOtherVisual
-visual.test	fail	visual-4.2	code 0/1: .t1 | want: bad X identifier for visual: "12xyz"
+visual.test	fail	visual-4.2	code 1/1: unknown or ambiguous visual name "12xyz": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, stati | want: bad X identifier for visual: "12xyz"
 visual.test	fail	visual-4.3	code 0/1: .t1 | want: couldn't find an appropriate visual
-visual.test	fail	visual-5.1	code 0/1:  | want: couldn't find an appropriate visual
+visual.test	pass	visual-5.1	
 visual.test	skip	visual-6.1	havePseudocolorVisual
 visual.test	skip	visual-7.1	defaultPseudocolor8
 visual.test	skip	visual-7.2	defaultPseudocolor8
@@ -8165,7 +9182,7 @@ winWm.test	skip	winWm-8.1	win
 winWm.test	skip	winWm-8.2	win
 winWm.test	skip	winWm-9.0	win
 winWm.test	skip	winWm-9.1	win
-winWm.test	fail	winWm-9.2	code 0/0,2: timeout | want: ok
+winWm.test	fail	winWm-9.2	code 0/0,2: failed | want: ok
 window.test	fail	window-1.1	code 0/0,2: {can't create window: parent has been destroyed} {can't create window: parent has been destroyed     while executing "button .t.b -text hell | want: {can't create window: parent has been destroyed} {can't create window: parent has been destroyed     while executing "button .t.b -text hel
 window.test	pass	window-2.1	
 window.test	pass	window-2.2	
@@ -8247,10 +9264,10 @@ winfo.test	fail	winfo-11.5	code 1/0,2: bad option "visualsa": must be cells, chi
 winfo.test	fail	winfo-11.6	code 1/0,2: bad option "visualsa": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, | want: 2
 winfo.test	pass	winfo-12.1	
 winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
-winfo.test	pass	winfo-13.1	
-winfo.test	fail	winfo-13.2	code 0/0,2: embedded 0 container 1 | want: embedded 0 container 0
-winfo.test	fail	winfo-13.3	code 0/0,2: child 1 parent 1 | want: child 0 parent 0
-winfo.test	fail	winfo-13.4	code 0/0,2: 1 | want: 0
+winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x4bca10" | want: rootx 1 rooty 1
+winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0x4baa08" | want: embedded 0 container 0
+winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0x4b8750" | want: child 0 parent 0
+winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0x4b6520" | want: 0
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
 winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
@@ -8318,7 +9335,7 @@ wm.test	pass	wm-deiconify-1.2
 wm.test	pass	wm-deiconify-1.3	
 wm.test	fail	wm-deiconify-1.4	code 0/1:  | want: can't deiconify .icon: it is an icon for .t
 wm.test	skip	wm-deiconify-1.5	win
-wm.test	fail	wm-deiconify-1.6	code 0/1:  | want: can't deiconify .embed: it is an embedded window
+wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0x5cce78" | want: can't deiconify .embed: it is an embedded window
 wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
@@ -8328,7 +9345,7 @@ wm.test	fail	wm-focusmodel-1.2	code 1/1: bad argument "_": must be active or pas
 wm.test	pass	wm-focusmodel-1.3	
 wm.test	pass	wm-focusmodel-2.1	
 wm.test	pass	wm-frame-1.1	
-wm.test	fail	wm-frame-1.2	code 0/1: 0x462378 | want: wrong # args: should be "wm frame window"
+wm.test	fail	wm-frame-1.2	code 0/1: 0xe40bb8 | want: wrong # args: should be "wm frame window"
 wm.test	pass	wm-geometry-1.1	
 wm.test	pass	wm-geometry-1.2	
 wm.test	pass	wm-geometry-1.3	
@@ -8362,7 +9379,7 @@ wm.test	fail	wm-iconify-2.1	code 0/1:  | want: can't iconify ".t2": override-red
 wm.test	fail	wm-iconify-2.2	code 0/1:  | want: can't iconify ".t2": it is a transient
 wm.test	fail	wm-iconify-2.3	code 0/1:  | want: can't iconify .t2: it is an icon for .t
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 0/1:  | want: can't iconify .t2: it is an embedded window
+wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xe0a810" | want: can't iconify .t2: it is an embedded window
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
 wm.test	fail	wm-iconmask-1.2	code 1/1: wrong # args: should be "wm iconmask window ?value?" | want: wrong # args: should be "wm iconmask window ?bitmap?"
@@ -8469,7 +9486,7 @@ wm.test	fail	wm-stackorder-5.1	code 0/0,2: . .t | want: .t .
 wm.test	fail	wm-stackorder-5.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
 wm.test	fail	wm-stackorder-5.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-6.1	code 0/0,2: . .real .embd | want: . .real
+wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0x9e29f8" | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
 wm.test	fail	wm-title-2.1	code 0/0,2: t Apa t | want: t Apa {}
@@ -8527,19 +9544,19 @@ wm.test	pass	wm-withdraw-1.2
 wm.test	fail	wm-withdraw-2.1	code 0/1:  | want: can't withdraw .t2: it is an icon for .t
 wm.test	pass	wm-withdraw-3.1	
 wm.test	skip	wm-deletion-epoch-1.1	altDisplay
-wm.test	fail	wm-manage-1.1	code 1/0,2: window ".t.f" isn't a top-level window | want: wm .t.f
+wm.test	fail	wm-manage-1.1	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: wm .t.f
 wm.test	fail	wm-manage-1.2	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: wm .t
-wm.test	fail	wm-manage-1.3	code 1/0,2: window ".t.f" isn't a top-level window | want: wm .t.f
-wm.test	fail	wm-manage-1.4	code 1/1: window ".t.f" isn't a top-level window | want: window ".t.f" is not manageable: must be a frame, labelframe or toplevel
-wm.test	fail	wm-manage-1.5	code 1/1: window ".t.f" isn't a top-level window | want: window ".t.f" is not manageable: must be a frame, labelframe or toplevel
-wm.test	fail	wm-manage-1.6	code 1/1: window ".t.f" isn't a top-level window | want: window ".t.f" is not manageable: must be a frame, labelframe or toplevel
+wm.test	fail	wm-manage-1.3	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: wm .t.f
+wm.test	pass	wm-manage-1.4	
+wm.test	pass	wm-manage-1.5	
+wm.test	pass	wm-manage-1.6	
 wm.test	fail	wm-manage-1.7	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: pack .t wm .t.f pack .t
 wm.test	fail	wm-manage-1.8	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: wm .t.t pack .t wm .t.t
 wm.test	pass	wm-forget-1.1	
 wm.test	pass	wm-forget-1.2	
 wm.test	pass	wm-forget-1.3	
 wm.test	pass	wm-forget-1.4	
-wm.test	fail	wm-forget-2	code 1/0,2: window ".f" isn't a top-level window | want: pack {} wm {}
+wm.test	pass	wm-forget-2	
 xmfbox.test	fail	xmfbox-1.1	code 1/0,2: invalid command name "tk::MotifFDialog_Create" | want: .foo
 xmfbox.test	fail	xmfbox-1.2	code 1/0,2: invalid command name "tk::MotifFDialog_Create" | want: .bar.foo
 xmfbox.test	fail	xmfbox-2.1	code 1/0,2: invalid command name "tk::MotifFDialog_Create" | want: TESTS/~nosuchuser1 *
@@ -8583,7 +9600,7 @@ ttk/entry.test	pass	entry-2.1
 ttk/entry.test	fail	entry-2.1.1	code 0/0,2: 0 | want: 1
 ttk/entry.test	fail	entry-2.2	code 0/0,2: 0.4594594594594595 1.0 | want: 0.0 0.5
 ttk/entry.test	pass	entry-3.0	
-ttk/entry.test	fail	entry-3.1	code 0/0,2: 9 6 0 18 | want: 3 3 0 17
+ttk/entry.test	fail	entry-3.1	code 0/0,2: 9 5 0 18 | want: 3 3 0 17
 ttk/entry.test	fail	entry-3.2	code 0/0,2: 0.0 0.5095541401273885 | want: 0.0 0.5
 ttk/entry.test	fail	entry-3.3	code 0/0,2: 5 | want: 7
 ttk/entry.test	fail	entry-3.4	code 0/0,2: 5 | want: 7
@@ -8632,7 +9649,7 @@ ttk/labelframe.test	fail	labelframe-4.5	code 0/0,2: 1 pack .cb | want: 1 labelfr
 ttk/labelframe.test	fail	labelframe-4.6	code 0/0,2: .cb | want: 
 ttk/labelframe.test	pass	labelframe-5.0	
 ttk/labelframe.test	fail	labelframe-6.1	code 0/0,2: .t.x1 .t.lb .t.lf .t.x2 | want: .t.x1 .t.lf .t.lb .t.x2
-ttk/layout.test	fail	layout-1.1	code 0/0,2: 26 31 | want: 24 24
+ttk/layout.test	fail	layout-1.1	code 0/0,2: 26 27 | want: 24 24
 ttk/layout.test	fail	layout-2	code 0/1:  | want: Invalid -children value
 ttk/notebook.test	pass	notebook-1.0	
 ttk/notebook.test	pass	notebook-1.1	

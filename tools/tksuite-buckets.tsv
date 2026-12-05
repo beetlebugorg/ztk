@@ -1,0 +1,47 @@
+# The bucket of each test of the Tk 8.6.16 suite that does not pass on
+# ztk. tools/tksuite-bucket.py reads this file. The first rule that
+# matches a test is its bucket. Columns: kind (skip, fail, blocked, or
+# *), a glob for `file/test name`, a regular expression for the detail
+# (the constraint of a skip, the start of the result of a failure, or
+# the reason of a blocked file), the bucket, and the reason.
+#
+# Buckets:
+#   bug        a bug in ztk
+#   feature    a missing feature or option
+#   message    an error message or code differs
+#   platform   another platform only (Windows, Aqua), or a property of a
+#              real X11 display
+#   internals  needs a C test command of the Tk test binary
+#   fonts      needs exact X fonts or the metrics of a specific font
+#   tcl        skipped by real wish too
+#
+# With no rule, a test that wish skips or fails too is tcl, another skip
+# is feature, and another failure is bug.
+#
+# Other platforms, and the properties of a real X11 display.
+skip	*	^(win|nt|aqua|winSend|aquaOrWin32|aquaKnownBug|xpnative|macOrWin)$	platform	a constraint of Windows or Aqua
+skip	*	^(altDisplay|haveDISPLAY|colorsFree|pseudocolor8|defaultPseudocolor8|havePseudocolorVisual|haveOtherVisual|haveTruecolor24|cliboardManagerPresent|secureserver)$	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+# The C test commands and the test image types of the Tk test binary.
+skip	*	^(test[A-Za-z]+|testOldImageType)$	internals	a C test command of the Tk test binary
+fail	*	(tk_textRelayout|tk_textRedraw)	internals	the trace variables of the text layout of the Tk test binary
+fail	*	invalid command name "load"	internals	`load` of the Tk library into a child interpreter
+# The fonts of the X server.
+skip	*	^(fonts|have[A-Za-z0-9]*Font[A-Za-z0-9]*)$	fonts	the metrics of the fonts of an X server
+# Skips of tcltest that wish has too.
+skip	*	^(nonPortable|emptyTest|knownBug|userInteraction|nyi|NA|memory|interactive)$	tcl	tcltest skips it in wish too
+# A second wish: constraints.tcl starts one through a pipe, and some
+# tests start their own. ztk runs no child process.
+*	*	command pipelines are not available	feature	a second wish through a pipe; the runs of ztk start no child process
+fail	*	invalid command name "exec"	feature	a second wish through `exec`; the runs of ztk start no child process
+skip	*	^stdio$	feature	a second wish through a pipe
+# Commands, subcommands, and options that ztk does not have.
+*	*	(is not supported|is not in ztk)	feature	a command, a subcommand, or an option that ztk does not have
+fail	*	^code 1/[^:]*: invalid command name "(::)?(tk|ttk|safe)::	feature	a procedure of the library of Tk that ztk does not have
+fail	*	^code 1/[^:]*: can't find package Tk	feature	`package require Tk` in a child interpreter
+fail	*	^code 1/0[^:]*: bad option "[^"]*": must be	feature	a subcommand or an option that ztk does not have
+fail	*	^code 1/0[^:]*: unknown option	feature	an option that ztk does not have
+# The error of ztk differs, or one of the two gives no error.
+fail	*	^code 1/1:	message	the error message differs from wish
+fail	*	^code 0/1:	message	wish gives an error and ztk does not
+fail	*	^code 2/1:	message	wish gives an error and ztk does not
+fail	*	^errorcode:	message	the error code differs from wish

@@ -30,8 +30,9 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tools/fetch-tk.sh [tag]` | Downloads a Tk release into the ignored folder `.tk-src/`. |
 | `python3 -I tools/tk-count.py .tk-src/core-8-6-16` | Counts the manual pages and the tests of Tk. |
 | `xvfb-run -a wish tools/tk-introspect.tcl` | Counts the commands and the options of a real `wish`. |
-| `xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 <work folder>` | Runs the tests of Tk on a real `wish`. |
+| `xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 <work folder> [log folder]` | Runs the tests of Tk on a real `wish`. With a log folder, it keeps the output of each file with `-verbose pse`. |
 | `tools/tksuite.sh [-j jobs] [-o files.tsv] [-p tests.tsv] [file.test ...]` | Runs the test files of Tk 8.6.16 on `ztk --headless` with the classic theme, and prints the pass, fail, skip, and blocked counts of each file. It fetches the pinned Tk source and checks its hash. |
+| `python3 -I tools/tksuite-bucket.py [-o docs/dev/tksuite-open.tsv]` | Gives each test of the Tk suite that does not pass on ztk a bucket, with the rules of `tools/tksuite-buckets.tsv`, and prints the count of each bucket. `--wish LOGS` makes `tools/tksuite-wish-tests.tsv` from the logs of `tools/tk-run.sh`. `--self-test` checks the tool. |
 
 | `zig build` | Builds `zig-out/bin/ztk`. |
 | `zig build test` | Runs all unit tests. `-Dtest-filter=<text>` runs the tests with that text in the name. A run that passes writes no line to stderr. `ZTK_TEST_VERBOSE=1` prints the times, the counts, and the reason of each skip. |
