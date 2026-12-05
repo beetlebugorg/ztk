@@ -58,6 +58,8 @@ Read the table:
 
 The last line, `input to draw`, is the latency of the app: for each drawn frame that shows an input event (a key, a pointer move, a press, a wheel step, a finger), the time from that event to the end of the draw of the frame. Its start is the time of the event that the backend gives, on the monotonic clock of the system, when it is in the last second, and else the time when the app got the event, as for `ztk::inject`. The time from the device to the backend and from the end of the draw to the light of the screen is not in it. This run has no input, so the count is 0. A drag of a finger on a scrolled view gives one count for each frame of the drag.
 
+With `--direct` on the KMS output two lines follow. `input to vblank` is the time from the same input event to the vertical blank at which the frame that shows it appears, from the time stamp of the flip in the kernel: the latency to the light of the screen, but for the scan of the panel. It also gives the period of the blanks, the lead (how long before a blank a frame starts, learned from the time that frames take), and the flips that did not end in 200 ms. The last line names the output and its connector. During a drag the input of a frame is its oldest event, which came about one period before the frame, so a drag gives about one period and the lead.
+
 A line `ztk: slow frame` comes at most once in each second, so a run with many slow frames prints fewer lines than frames.
 
 ## The fix

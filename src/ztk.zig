@@ -17,6 +17,7 @@ pub const headless = @import("platform/headless.zig");
 /// True on the one system that has the framebuffer and the event devices.
 pub const direct_enabled = @import("builtin").os.tag == .linux;
 pub const fbdev = if (direct_enabled) @import("platform/fbdev.zig") else struct {};
+pub const kms = if (direct_enabled) @import("platform/kms.zig") else struct {};
 pub const evdev = if (direct_enabled) @import("platform/evdev.zig") else struct {};
 pub const console = if (direct_enabled) @import("platform/console.zig") else @import("platform/console_off.zig");
 pub const touch = @import("platform/touch.zig");
@@ -229,6 +230,7 @@ test {
     _ = @import("tests/loop.zig");
     _ = grid;
     _ = fbdev;
+    _ = kms;
     _ = evdev;
     _ = console;
     _ = touch;

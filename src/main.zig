@@ -57,7 +57,9 @@ const usage =
     \\  --rotate 0|90|180|270    with --direct: the rotation of the panel
     \\  --touch-debounce MS      with --direct: the debounce time of a touch panel (default: 150 for a panel with one touch, 0 for multitouch)
     \\  --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input)
-    \\  --output NAME            with --direct: auto, vulkan, or framebuffer (vulkan is not available yet)
+    \\  --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)
+    \\  --connector NAME         with --direct: the display for kms, as HDMI-A-1 or DSI-2 (default: the first connected)
+    \\  --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
     \\  --dark                   the dark color scheme
     \\  --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
     \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
@@ -789,7 +791,7 @@ fn mainHost(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(usage);
             return;
-        } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--tty")) {
+        } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--tty") or std.mem.eql(u8, a, "--connector") or std.mem.eql(u8, a, "--frame-clock")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             const v: []const u8 = args[i];
@@ -797,6 +799,10 @@ fn mainHost(init: std.process.Init) !void {
                 direct_opts.fb_device = v;
             } else if (std.mem.eql(u8, a, "--tty")) {
                 direct_opts.tty = v;
+            } else if (std.mem.eql(u8, a, "--connector")) {
+                direct_opts.connector = v;
+            } else if (std.mem.eql(u8, a, "--frame-clock")) {
+                direct_opts.frame_clock = std.meta.stringToEnum(ztk.direct.FrameClock, v) orelse fail(err, "ztk: the frame clock is vblank or timer\n", .{});
             } else if (std.mem.eql(u8, a, "--rotate")) {
                 const deg = std.fmt.parseInt(u16, v, 10) catch fail(err, "ztk: bad rotation \"{s}\"\n", .{v});
                 direct_opts.rotation = switch (deg) {
@@ -809,7 +815,7 @@ fn mainHost(init: std.process.Init) !void {
             } else if (std.mem.eql(u8, a, "--touch-debounce")) {
                 direct_opts.touch_debounce_ms = std.fmt.parseInt(u32, v, 10) catch fail(err, "ztk: bad debounce time \"{s}\"\n", .{v});
             } else {
-                direct_opts.output = std.meta.stringToEnum(ztk.direct.Output, v) orelse fail(err, "ztk: the output is auto, vulkan, or framebuffer\n", .{});
+                direct_opts.output = std.meta.stringToEnum(ztk.direct.Output, v) orelse fail(err, "ztk: the output is auto, vulkan, kms, or framebuffer\n", .{});
             }
         } else if (std.mem.eql(u8, a, "--touch")) {
             touch = true;
@@ -1299,7 +1305,11 @@ fn mainHost(init: std.process.Init) !void {
         err.print("draw: count {d}, replaced {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ rt.draw_count, rt.replaced.load(.monotonic), pc(ds, 50), pc(ds, 99), pc(ds, 100) }) catch {};
         const is = rt.input_us[0..@min(rt.input_count, rt.input_us.len)];
         err.print("input to draw: count {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ rt.input_count, pc(is, 50), pc(is, 99), pc(is, 100) }) catch {};
-        if (direct_be) |dbe| err.print("output: {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
+        if (direct_be) |dbe| if (dbe.kms) |k| {
+            const sh = k.shown_us[0..@min(k.shown_count, k.shown_us.len)];
+            err.print("input to vblank: count {d}, p50 {d} us, p99 {d} us, max {d} us; period {d} us, lead {d} us, flip timeouts {d}\n", .{ k.shown_count, pc(sh, 50), pc(sh, 99), pc(sh, 100), k.period_us.load(.monotonic), dbe.lead_us.load(.monotonic), k.flip_timeouts }) catch {};
+        };
+        if (direct_be) |dbe| err.print("output: {s} {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.kms) |k| k.name() else "", if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
     }
     writeScreenshot();
     out.flush() catch {};
