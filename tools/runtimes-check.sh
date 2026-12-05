@@ -34,7 +34,7 @@ fail=0 count=0
 for d in "$rt"/*/; do
     t=$(basename "$d")
     f=
-    for n in libztk.so ztk.exe ztk; do [ -f "$d$n" ] && { f=$n; break; }; done
+    for n in libztk.so ztk.exe ztk ztk.wasm; do [ -f "$d$n" ] && { f=$n; break; }; done
     [ -n "$f" ] || { echo "FAIL $t: no runtime in $d"; fail=1; continue; }
     count=$((count + 1))
     if ! HOME="$user" XDG_CACHE_HOME="$user/.cache" LOCALAPPDATA="$user" ZTK_RUNTIME_URL="http://127.0.0.1:$port" \
@@ -47,6 +47,10 @@ for d in "$rt"/*/; do
     got=$(sed -n "s/^$t: installed //p" "$tmp/out")
     if [ "$(basename "$got")" != "$f" ] || ! cmp -s "$got" "$d$f"; then
         echo "FAIL $t: the installed file $got is not $d$f"; fail=1; continue
+    fi
+    # The web runtime is a folder: ztk.js comes with ztk.wasm.
+    if [ "$f" = ztk.wasm ] && ! cmp -s "$(dirname "$got")/ztk.js" "${d}ztk.js"; then
+        echo "FAIL $t: no ztk.js next to $got"; fail=1; continue
     fi
     echo "ok $t $f $(wc -c < "$d$f" | tr -d ' ') bytes"
 done

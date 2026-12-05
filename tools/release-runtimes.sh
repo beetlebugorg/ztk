@@ -4,11 +4,12 @@
 #   tools/release-runtimes.sh build OUT TARGET...
 #       builds the runtime of each target into OUT/TARGET/FILE: the
 #       targets of Linux, macOS, and Windows with `zig build runtimes`,
-#       of iOS too (on macOS, with Xcode), and of Android with
-#       `zig build android` (with ANDROID_NDK_HOME).
+#       of iOS too (on macOS, with Xcode), of Android with
+#       `zig build android` (with ANDROID_NDK_HOME), and web: the folder
+#       of the web build (ztk.wasm, ztk.js, webgpu.js, fonts/).
 #   tools/release-runtimes.sh pack VERSION RUNTIMES DIST
 #       writes DIST/ztk-runtime-VERSION-TARGET.gz for each runtime of
-#       RUNTIMES, and the manifest and its signature with
+#       RUNTIMES (for web, of OUT/web/web.zip, a zip of the folder), and the manifest and its signature with
 #       tools/runtime-sign.zig and the secret key of
 #       ZTK_RUNTIME_SIGNING_KEY.
 # SPDX-License-Identifier: BSD-2-Clause
@@ -50,10 +51,16 @@ pack)
     fi
     for d in "$rt"/*/; do
         t=$(basename "$d")
-        # The runtime of the folder: libztk.so, ztk.exe, or ztk (a folder
-        # of Windows also has ztk.pdb).
+        # The folder of the web build is one zip (src/bundle/runtimes.zig).
+        if [ -f "${d}ztk.wasm" ]; then
+            rm -f "${d}web.zip"
+            (cd "$d" && python3 -I -m zipfile -c ../.web.zip ztk.wasm ztk.js webgpu.js fonts)
+            mv "$rt/.web.zip" "${d}web.zip"
+        fi
+        # The runtime of the folder: libztk.so, ztk.exe, ztk, or web.zip (a
+        # folder of Windows also has ztk.pdb).
         f=
-        for n in libztk.so ztk.exe ztk; do [ -f "$d$n" ] && { f=$n; break; }; done
+        for n in libztk.so ztk.exe ztk web.zip; do [ -f "$d$n" ] && { f=$n; break; }; done
         [ -n "$f" ] || { echo "release-runtimes.sh: no runtime in $d" >&2; exit 1; }
         # Each DLL that a runtime of Windows loads at its start is in
         # each Windows (ci/windows-imports.txt).

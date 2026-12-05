@@ -3,7 +3,9 @@
 //! from the release of this version of ztk (`ztk runtime`, ztk#570).
 //!
 //! A runtime is one file for each target (`ztk`, `ztk.exe`, or
-//! `libztk.so`, `targets`). `bundle.zig` looks for it in this order: the
+//! `libztk.so`, `targets`), or for `web` a folder: `ztk.wasm`, `ztk.js`,
+//! `webgpu.js`, and `fonts/`, the web build of `ztk bundle --target web`
+//! (ztk#1370). Its asset is a zip of the folder (`web.zip`). `bundle.zig` looks for it in this order: the
 //! file of `--runner`, `lib/ztk/runtime/TARGET/` next to the program (a
 //! build of `zig build runtimes`, or a package), the cache of the user
 //! (`cacheDir`), and this program for the target of this computer.
@@ -58,6 +60,7 @@ pub const targets = [_]Target{
     .{ .name = "x86_64-ios-simulator", .file = "ztk", .kind = "iOS Simulator" },
     .{ .name = "aarch64-linux-android", .file = "libztk.so", .kind = "Android" },
     .{ .name = "x86_64-linux-android", .file = "libztk.so", .kind = "Android" },
+    .{ .name = "web", .file = "ztk.wasm", .kind = "Web" },
 };
 
 pub fn find(name: []const u8) ?Target {
@@ -220,11 +223,45 @@ pub fn install(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map
     Sha256.hash(bytes, &digest, .{});
     const hex = std.fmt.bytesToHex(digest, .lower);
     if (!std.ascii.eqlIgnoreCase(&hex, e.sha256) or bytes.len != e.size) return error.BadChecksum;
+    if (std.mem.endsWith(u8, e.file, ".zip")) return unpack(io, a, bytes, dest);
     const dir = std.fs.path.dirname(dest) orelse return error.NoCacheFolder;
     Io.Dir.cwd().createDirPath(io, dir) catch return error.NoCacheFolder;
     const part = try std.fmt.allocPrint(a, "{s}.part", .{dest});
     Io.Dir.cwd().writeFile(io, .{ .sub_path = part, .data = bytes, .flags = .{ .permissions = .executable_file } }) catch return error.NoCacheFolder;
     Io.Dir.rename(.cwd(), part, .cwd(), dest, io) catch return error.NoCacheFolder;
+}
+
+/// Writes the folder of a runtime from its zip `bytes`: the folder of
+/// `dest`, through `FOLDER.part` next to it, so a stopped install leaves
+/// no folder.
+pub fn unpack(io: Io, a: std.mem.Allocator, bytes: []const u8, dest: []const u8) Error!void {
+    const cwd = Io.Dir.cwd();
+    const dir = std.fs.path.dirname(dest) orelse return error.NoCacheFolder;
+    const part = try std.fmt.allocPrint(a, "{s}.part", .{dir});
+    const zip_path = try std.fmt.allocPrint(a, "{s}.zip.part", .{dir});
+    cwd.deleteTree(io, part) catch {};
+    cwd.createDirPath(io, part) catch return error.NoCacheFolder;
+    defer cwd.deleteFile(io, zip_path) catch {};
+    cwd.writeFile(io, .{ .sub_path = zip_path, .data = bytes }) catch return error.NoCacheFolder;
+    {
+        var file = cwd.openFile(io, zip_path, .{}) catch return error.NoCacheFolder;
+        defer file.close(io);
+        var buf: [4096]u8 = undefined;
+        var reader = file.reader(io, &buf);
+        var out = cwd.openDir(io, part, .{}) catch return error.NoCacheFolder;
+        defer out.close(io);
+        std.zip.extract(out, &reader, .{}) catch {
+            cwd.deleteTree(io, part) catch {};
+            return error.BadChecksum;
+        };
+    }
+    const rel = std.fs.path.basename(dest);
+    if (!exists(io, try std.fs.path.join(a, &.{ part, rel }))) {
+        cwd.deleteTree(io, part) catch {};
+        return error.BadChecksum;
+    }
+    cwd.deleteTree(io, dir) catch return error.NoCacheFolder;
+    Io.Dir.rename(.cwd(), part, .cwd(), dir, io) catch return error.NoCacheFolder;
 }
 
 /// The bytes of a gzip file, which must be `size` bytes.
@@ -344,4 +381,34 @@ test "runtimes: a signed manifest checks, and a changed one does not" {
     const other = "{\"version\":\"0.0.1\",\"runtimes\":[]}";
     const sig2 = std.fmt.bytesToHex((try kp.sign(other, null)).toBytes(), .lower);
     try std.testing.expectError(error.WrongVersion, verify(arena.allocator(), kp.public_key, other, &sig2));
+}
+
+test "runtimes: the zip of the web runtime replaces its folder (ztk#1370)" {
+    const io = std.testing.io;
+    const zipwrite = @import("ztcl").zipwrite;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try tmp.dir.realPathFileAlloc(io, ".", a);
+    try std.testing.expectEqualStrings("ztk.wasm", find("web").?.file);
+    // A folder of an earlier install goes.
+    try tmp.dir.createDirPath(io, "web");
+    try tmp.dir.writeFile(io, .{ .sub_path = "web/old.txt", .data = "x" });
+    const zip = try zipwrite.write(a, &.{ .{ .name = "ztk.wasm", .data = "\x00asm" }, .{ .name = "ztk.js", .data = "js" }, .{ .name = "fonts/a.ttf", .data = "font" } }, true);
+    const dest = try std.fs.path.join(a, &.{ root, "web", "ztk.wasm" });
+    try unpack(io, a, zip, dest);
+    var buf: [16]u8 = undefined;
+    try std.testing.expectEqualStrings("\x00asm", try tmp.dir.readFile(io, "web/ztk.wasm", &buf));
+    try std.testing.expectEqualStrings("js", try tmp.dir.readFile(io, "web/ztk.js", &buf));
+    try std.testing.expectEqualStrings("font", try tmp.dir.readFile(io, "web/fonts/a.ttf", &buf));
+    try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "web/old.txt", .{}));
+    try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "web.part", .{}));
+    try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "web.zip.part", .{}));
+    // A zip with no ztk.wasm is an error, and the installed folder stays.
+    const bad = try zipwrite.write(a, &.{.{ .name = "x.txt", .data = "x" }}, true);
+    try std.testing.expectError(error.BadChecksum, unpack(io, a, bad, dest));
+    try std.testing.expectEqualStrings("\x00asm", try tmp.dir.readFile(io, "web/ztk.wasm", &buf));
+    try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "web.part", .{}));
 }
