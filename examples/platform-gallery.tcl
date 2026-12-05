@@ -31,7 +31,8 @@
 set state [dict create tab general menu 0 focus "" size ""]
 set words $argv
 catch {lappend words {*}$::env(ZTK_GALLERY)}
-set dirs [list [file dirname [info script]]]
+set dirs {}
+catch {lappend dirs [file dirname [info script]]}
 catch {lappend dirs [tk appdata]}
 foreach dir $dirs {
     if {$dir eq ""} continue
