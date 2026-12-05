@@ -75,11 +75,11 @@ command tk {
         synopsis {tk appdata}
         summary {Gives the folder of the platform for the data of the app.}
         description {
-            Gives the folder where the backend keeps the files of the app, such as the folder of the app on a phone. In the jail of a root folder, the path is from the root. A backend with no such folder gives an empty string, as the headless backend does.
+            Gives the folder where the files of the app go: the folder of the app on a phone, and on a desktop the data folder of the user with the name of the app, also with `--headless`: `$XDG_DATA_HOME/NAME` or `~/.local/share/NAME` on Linux and the BSDs, `~/Library/Application Support/NAME` on macOS, and `%APPDATA%\NAME` on Windows. NAME is the name of the script with no extension. The command makes no folder. In the jail of a root folder, the path is from the root. With no such folder, such as with no `HOME`, and in the web build, it gives an empty string.
         }
         returns {A path, or an empty string.}
         since 1.0.0-beta.4
-        example {tk appdata} {} -note {The headless backend has no folder for the data of the app.}
+        example {file tail [tk appdata]} examples -note {The examples of this page run as the script `examples.tcl`.}
         error {tk appdata x} {wrong # args: should be "tk appdata"} {TCL WRONGARGS}
     }
 
