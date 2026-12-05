@@ -413,7 +413,7 @@ fn restack(w: *Widget, ref: ?*ItemT, up: bool) !void {
             ki += 1;
         }
     }
-    try d.order.rebuild(gpa, out);
+    d.order.rebuild(gpa, out);
 }
 
 /// `restack` for one item: it leaves its place and goes just above or
