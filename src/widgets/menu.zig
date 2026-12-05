@@ -785,8 +785,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "post")) {
         if (argv.len != 4 and argv.len != 5) return wrong(it, w, "post x y ?index?");
-        const x = try it.int(argv[2]);
-        const y = try it.int(argv[3]);
+        // A root place of the screen, to the window of the toplevel.
+        const off = @import("../wm.zig").rootOffset(w.app, w);
+        const x = try it.int(argv[2]) - off.x;
+        const y = try it.int(argv[3]) - off.y;
         const entry = if (argv.len == 5) try parseIndex(w, it, try it.str(argv[4])) else -1;
         const clamp = struct {
             fn f(v: i64) i32 {

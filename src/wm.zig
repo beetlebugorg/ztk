@@ -229,7 +229,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             // The title bar that the core draws is outside the size, as a frame of the system is.
             var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h - @import("titlebar.zig").height(w) };
             if (grid) |g| size = .{ .w = g[0] + @divTrunc(size.w - w.req.w, g[2]), .h = g[1] + @divTrunc(size.h - w.req.h, g[3]) };
-            return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ size.w, size.h, st.pos.x, st.pos.y }) };
+            const pos = screenOrigin(app, w, false);
+            return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ size.w, size.h, pos.x, pos.y }) };
         }
         const t0 = try it.str(args[0]);
         // X11 geometry strings can start with "=".
@@ -487,6 +488,24 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
     }
     if (state_changed) applyState(app, w, st);
     return Value.empty;
+}
+
+/// The place of a toplevel on the screen: the place that the backend
+/// gives, as after a move or a tile by the user, or the place of
+/// `wm geometry +x+y` on a backend that does not know it. `client` is
+/// the place of the client area, and else the place of the frame.
+pub fn screenOrigin(app: *App, top: *Widget, client: bool) geom.Point {
+    std.debug.assert(top.isToplevel());
+    if (app.winOf(top)) |win| if (app.platform.windowOrigin(win)) |p| return if (client) p.client else p.frame;
+    return app.wmOf(top).pos;
+}
+
+/// The core keeps each place in the coordinates of the window of a
+/// toplevel. A root coordinate of Tcl (`winfo rootx`, `%X`, `menu post`,
+/// `winfo containing`) is on the screen: it is a place of the window plus
+/// this offset, the place of the client area of the toplevel of `w`.
+pub fn rootOffset(app: *App, w: *Widget) geom.Point {
+    return screenOrigin(app, w.toplevel(), true);
 }
 
 /// Parses the position of a geometry: +x+y, -x-y, or a mix. A minus

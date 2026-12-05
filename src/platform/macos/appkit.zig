@@ -301,6 +301,7 @@ pub const AppKit = struct {
         .colorDialog = vColorDialog,
         .dragStart = vDragStart,
         .shareShow = vShareShow,
+        .windowOrigin = vWindowOrigin,
     };
 
     // ---- The tray ----
@@ -800,6 +801,25 @@ pub const AppKit = struct {
         const w = winOf(win);
         // The window delegate answers with windowDidResize: and a resize event.
         objc.send(w.ns_window, "setContentSize:", .{NSSize{ .w = @floatFromInt(size.w), .h = @floatFromInt(size.h) }});
+    }
+
+    /// AppKit gives the frame of a window from the bottom left of the main
+    /// screen, with y up: the top of the client area is the height of that
+    /// screen less the top of the frame or of the content rectangle. The frame is that of
+    /// now, also after a tile or a move of the system, which sends no event
+    /// that the core reads.
+    fn vWindowOrigin(_: *anyopaque, win: *Window) ?plat.Platform.WindowPlace {
+        const w = winOf(win);
+        const screens = objc.call(fn (Id, Sel) callconv(.c) ?Id, objc.class("NSScreen").?, "screens", .{}) orelse return null;
+        if (objc.call(fn (Id, Sel) callconv(.c) usize, screens, "count", .{}) == 0) return null;
+        const main = objc.call(fn (Id, Sel, usize) callconv(.c) Id, screens, "objectAtIndex:", .{0});
+        const sh = objc.callStruct(NSRect, main, "frame").size.h;
+        const frame = objc.callStruct(NSRect, w.ns_window, "frame");
+        const c = objc.callStruct1(NSRect, NSRect, w.ns_window, "contentRectForFrameRect:", frame);
+        return .{
+            .frame = .{ .x = @intFromFloat(@round(frame.origin.x)), .y = @intFromFloat(@round(sh - (frame.origin.y + frame.size.h))) },
+            .client = .{ .x = @intFromFloat(@round(c.origin.x)), .y = @intFromFloat(@round(sh - (c.origin.y + c.size.h))) },
+        };
     }
 
     fn vSetMinSize(_: *anyopaque, win: *Window, size: geom.Size) void {

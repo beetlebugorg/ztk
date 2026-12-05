@@ -117,6 +117,19 @@ pub fn callStruct2(comptime Ret: type, comptime A: type, comptime B: type, targe
     return f(target, sel_registerName(selector), a, b);
 }
 
+/// Sends `selector` with one argument to `target` and gives a structure,
+/// as `callStruct2`.
+pub fn callStruct1(comptime Ret: type, comptime A: type, target: Id, selector: [*:0]const u8, a: A) Ret {
+    if (builtin.cpu.arch == .x86_64 and @sizeOf(Ret) > 16) {
+        const f: *const fn (*Ret, Id, Sel, A) callconv(.c) void = @ptrCast(&objc_msgSend_stret);
+        var out: Ret = undefined;
+        f(&out, target, sel_registerName(selector), a);
+        return out;
+    }
+    const f: *const fn (Id, Sel, A) callconv(.c) Ret = @ptrCast(&objc_msgSend);
+    return f(target, sel_registerName(selector), a);
+}
+
 /// `[[cls alloc] init]`.
 pub fn new(cls: Class) Id {
     const obj = call(fn (Id, Sel) callconv(.c) Id, cls, "alloc", .{});

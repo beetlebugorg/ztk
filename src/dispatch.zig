@@ -610,9 +610,9 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         } else if (std.mem.eql(u8, opt, "-y")) {
             ev.y = num.px(try it.int(argv[i]));
         } else if (std.mem.eql(u8, opt, "-rootx")) {
-            ev.root_x = num.px(try it.int(argv[i]));
+            ev.root_x = num.px(try it.int(argv[i]) - @import("wm.zig").rootOffset(app, w).x);
         } else if (std.mem.eql(u8, opt, "-rooty")) {
-            ev.root_y = num.px(try it.int(argv[i]));
+            ev.root_y = num.px(try it.int(argv[i]) - @import("wm.zig").rootOffset(app, w).y);
         } else if (std.mem.eql(u8, opt, "-button")) {
             ev.button = @intCast(std.math.clamp(try it.int(argv[i]), 0, 255));
         } else if (std.mem.eql(u8, opt, "-keycode")) {

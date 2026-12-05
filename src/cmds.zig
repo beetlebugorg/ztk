@@ -275,9 +275,10 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .containing => {
             const rest = try afterDisplayof(it, argv[2..]);
             if (rest.len != 2) return it.wrongArgs("winfo containing ?-displayof window? rootX rootY");
-            const x = try it.int(rest[0]);
-            const y = try it.int(rest[1]);
             const root = app.root orelse return Value.empty;
+            const off = wm.rootOffset(app, root);
+            const x = try it.int(rest[0]) - off.x;
+            const y = try it.int(rest[1]) - off.y;
             if (x < 0 or y < 0 or x >= root.geom.w or y >= root.geom.h) return Value.empty;
             const w = dispatch.widgetAt(root, @intCast(x), @intCast(y));
             return .{ .str = try a0.dupe(u8, w.path) };
@@ -328,7 +329,9 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .depth, .screendepth => return .{ .int = 24 },
         .id => return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@intFromPtr(w) & 0xffffff}) },
         .pointerx, .pointery, .pointerxy => {
-            const p = app.dispatch.pointer;
+            // The pointer is in the window of the widget under it.
+            const off = wm.rootOffset(app, app.dispatch.hover orelse app.root orelse return .{ .int = -1 });
+            const p: geom.Point = .{ .x = app.dispatch.pointer.x +| off.x, .y = app.dispatch.pointer.y +| off.y };
             if (which == .pointerx) return .{ .int = p.x };
             if (which == .pointery) return .{ .int = p.y };
             return try ztcl.value.newList(a, &.{ .{ .int = p.x }, .{ .int = p.y } });
@@ -364,9 +367,18 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             return .{ .int = if (which == .reqwidth) w.req.w else w.req.h };
         },
         .rootx, .rooty => {
+            // The offsets in the toplevel, then the place of the toplevel
+            // on the screen.
             var v: i32 = 0;
             var x: ?*widget.Widget = w;
-            while (x) |p| : (x = p.parent) v +|= if (which == .rootx) p.geom.x else p.geom.y;
+            while (x) |p| : (x = p.parent) {
+                if (p.isToplevel()) {
+                    const o = wm.screenOrigin(app, p, true);
+                    v +|= if (which == .rootx) o.x else o.y;
+                    break;
+                }
+                v +|= if (which == .rootx) p.geom.x else p.geom.y;
+            }
             return .{ .int = v };
         },
         // A withdrawn or iconic toplevel is not mapped, as in Tk.

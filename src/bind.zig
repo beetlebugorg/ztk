@@ -753,8 +753,9 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
             'W' => try appendQuoted(gpa, &out, ev.widget.path),
             'x' => if (has_xy) try out.print(gpa, "{d}", .{ev.x}) else try out.appendSlice(gpa, "??"),
             'y' => if (has_xy) try out.print(gpa, "{d}", .{ev.y}) else try out.appendSlice(gpa, "??"),
-            'X' => if (has_xy) try out.print(gpa, "{d}", .{ev.root_x}) else try out.appendSlice(gpa, "??"),
-            'Y' => if (has_xy) try out.print(gpa, "{d}", .{ev.root_y}) else try out.appendSlice(gpa, "??"),
+            // The core keeps the place in the window; Tcl gets the screen.
+            'X' => if (has_xy) try out.print(gpa, "{d}", .{ev.root_x +| @import("wm.zig").rootOffset(ev.widget.app, ev.widget).x}) else try out.appendSlice(gpa, "??"),
+            'Y' => if (has_xy) try out.print(gpa, "{d}", .{ev.root_y +| @import("wm.zig").rootOffset(ev.widget.app, ev.widget).y}) else try out.appendSlice(gpa, "??"),
             'b' => if (is_button) try out.print(gpa, "{d}", .{ev.button}) else try out.appendSlice(gpa, "??"),
             'k' => if (is_key) try out.print(gpa, "{d}", .{ev.keycode}) else try out.appendSlice(gpa, "??"),
             'K' => if (is_key) {
