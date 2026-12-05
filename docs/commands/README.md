@@ -2,6 +2,12 @@
 
 ztk has the commands of Tk, and the commands below. Each one has a page of reference: the synopsis, the arguments, the result, the errors, and the platforms where it works.
 
+## Geometry managers
+
+This command places widgets in a container, beside the geometry managers `pack`, `grid`, and `place` of Tk.
+
+- [`flex`](flex.md) (also `ztk::flex`): lays out the children of a container in a row or a column with the flexible box layout of CSS.
+
 ## All platforms
 
 These commands exist on each backend. The table Platforms of each page gives the parts that work.
@@ -14,7 +20,6 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::animate`](animate.md): moves options of a widget or of canvas items from their current values to new values, with easing.
 - [`ztk::style`](style.md): adds and removes the stylesheets of the app, and reads or sets the theme and the color scheme.
 - [`ztk::class`](class.md): reads and changes the style classes of a widget, for the selectors of a stylesheet.
-- [`flex`](flex.md): lays out the children of a container in a row or a column with the flexible box layout of CSS.
 - [`ztk::tooltip`](tooltip.md): sets, reads, or removes the text that shows below a widget when the pointer rests on it.
 - [`ztk::toast`](toast.md): shows a short message at the bottom of the main window for a time.
 - [`ztk::terminal`](terminal.md): makes a terminal widget: a screen of cells on libghostty-vt that shows text from a script, the shell of ztcl, or a program on a pseudo terminal.
