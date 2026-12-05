@@ -80,8 +80,10 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     Name.wasm, index.html, main.js, ztk.js, webgpu.js,
                     fonts/, the icon of --icon (.png or .svg), and
                     README.txt; ztk.js and the fonts come from the
-                    web build: web/ next to ztk, or the folder of
-                    --runner. With a finding it writes no zip.
+                    web build: web/ next to ztk, the folder of
+                    --runner, or the runtime web (ztk runtime), which
+                    downloads as the other runtimes do. With a
+                    finding it writes no zip.
   --force           with --target web: write the zip with the findings
   --serve           with --target web: then serve the folder of the zip on
                     127.0.0.1, open it in the browser, and print the
@@ -189,6 +191,7 @@ place, and `prune` removes them.
 Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
          x86_64-windows aarch64-ios aarch64-ios-simulator
          x86_64-ios-simulator aarch64-linux-android x86_64-linux-android
+         web (the web build of ztk bundle --target web)
 
 Environment:
   ZTK_RUNTIME_DOWNLOAD=1  download a missing runtime in `ztk bundle`, `ztk --ios`,

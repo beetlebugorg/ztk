@@ -657,7 +657,7 @@ pub fn build(b: *std.Build) void {
     // finds it there next to bin/ztk. `-Druntime-targets` builds a part of
     // the list.
     const runtimes = b.step("runtimes", "Build the ztk program of each target of ztk bundle into lib/ztk/runtime");
-    const rt_only = b.option([]const u8, "runtime-targets", "The targets of zig build runtimes, separated by commas (default: the six of Linux, macOS, and Windows; the iOS targets only by name)");
+    const rt_only = b.option([]const u8, "runtime-targets", "The targets of zig build runtimes, separated by commas (default: the six of Linux, macOS, and Windows; the iOS targets and web only by name)");
     // The iOS targets need the iOS SDK of Xcode, so only a list of
     // -Druntime-targets that names them builds them.
     for (runtime_targets ++ ios_runtime_targets, 0..) |name, ri| {
@@ -741,6 +741,19 @@ pub fn build(b: *std.Build) void {
             wasm_step.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), .{ .custom = "web" }, b.fmt("fonts/{s}", .{font})).step);
         }
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("examples"), .install_dir = .{ .custom = "web" }, .install_subdir = "examples", .include_extensions = &.{ ".tcl", ".css" } }).step);
+        // The runtime `web` of `ztk bundle --target web` (ztk#1370), only
+        // by name in -Druntime-targets: ztk.wasm, ztk.js, webgpu.js, and
+        // the fonts in lib/ztk/runtime/web/.
+        if (rt_only) |list| if (std.mem.indexOf(u8, b.fmt(",{s},", .{list}), ",web,") != null) {
+            const dir: std.Build.InstallDir = .{ .custom = "lib/ztk/runtime/web" };
+            runtimes.dependOn(&b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = dir } }).step);
+            for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
+                runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("web/{s}", .{js})), dir, js).step);
+            }
+            for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
+                runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), dir, b.fmt("fonts/{s}", .{font})).step);
+            }
+        };
     }
 
     addLibztk(b, target, optimize, cfg, shaders);

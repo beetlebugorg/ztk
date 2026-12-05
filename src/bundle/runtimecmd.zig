@@ -45,6 +45,7 @@ pub const usage =
     \\Targets: x86_64-linux aarch64-linux x86_64-macos aarch64-macos
     \\         x86_64-windows aarch64-ios aarch64-ios-simulator
     \\         x86_64-ios-simulator aarch64-linux-android x86_64-linux-android
+    \\         web (the web build of ztk bundle --target web)
     \\
     \\Environment:
     \\  ZTK_RUNTIME_DOWNLOAD=1  download a missing runtime in `ztk bundle`, `ztk --ios`,

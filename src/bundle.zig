@@ -64,8 +64,10 @@ pub const usage =
     \\                    Name.wasm, index.html, main.js, ztk.js, webgpu.js,
     \\                    fonts/, the icon of --icon (.png or .svg), and
     \\                    README.txt; ztk.js and the fonts come from the
-    \\                    web build: web/ next to ztk, or the folder of
-    \\                    --runner. With a finding it writes no zip.
+    \\                    web build: web/ next to ztk, the folder of
+    \\                    --runner, or the runtime web (ztk runtime), which
+    \\                    downloads as the other runtimes do. With a
+    \\                    finding it writes no zip.
     \\  --force           with --target web: write the zip with the findings
     \\  --serve           with --target web: then serve the folder of the zip on
     \\                    127.0.0.1, open it in the browser, and print the
@@ -1983,23 +1985,24 @@ pub fn webDirs(a: std.mem.Allocator, exe_dir: []const u8) ![3][]const u8 {
     };
 }
 
-/// `ztk.wasm` of `runner`, or of the first folder of `webDirs` that has
-/// one, with the app of `files` in its bundle slot. Null after an error.
+/// `ztk.wasm` of `runner`, of the first folder of `webDirs` that has
+/// one, or of the runtime `web`, with the app of `files` in its bundle
+/// slot. Null after an error.
 fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?WasmModule {
     const wb = ztcl.wasmbundle;
-    var dirs: ?[3][]const u8 = null;
+    // The web build next to this program, then the runtime `web`
+    // (`runtimePath`): lib/ztk/runtime/web/, the cache of the user, or a
+    // download (ztk#1370).
     const base_path = runner orelse blk: {
-        const ds = try webDirs(a, try std.process.executableDirPathAlloc(io, a));
-        dirs = ds;
-        for (ds) |d| {
+        for (try webDirs(a, try std.process.executableDirPathAlloc(io, a))) |d| {
             const p = try std.fs.path.join(a, &.{ d, "ztk.wasm" });
             if (Io.Dir.cwd().access(io, p, .{})) |_| break :blk p else |_| {}
         }
-        break :blk try std.fs.path.join(a, &.{ ds[0], "ztk.wasm" });
+        break :blk try runtimePath(io, a, "web", "ztk.wasm", null);
     };
     const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
-        if (dirs) |ds| {
-            try err.print("ztk bundle: no web build of ztk (ztk.wasm) in {s}, {s}, or {s}: a release of ztk has it in web/ next to the program, or give the ztk.wasm of `zig build wasm` with --runner\n", .{ ds[0], ds[1], ds[2] });
+        if (runner == null) {
+            try err.writeAll("ztk bundle: this ztk has no web build (ztk.wasm). Install it with `ztk runtime install web`, or give it with --runner.\n");
         } else {
             try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of `zig build wasm` with --runner\n", .{ base_path, @errorName(e) });
         }

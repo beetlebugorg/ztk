@@ -162,7 +162,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        target: [x86_64-linux, aarch64-linux, x86_64-macos, aarch64-macos, x86_64-windows, aarch64-linux-android, x86_64-linux-android]
+        target: [x86_64-linux, aarch64-linux, x86_64-macos, aarch64-macos, x86_64-windows, aarch64-linux-android, x86_64-linux-android, web]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
