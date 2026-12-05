@@ -263,17 +263,18 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             var found: ?tags_mod.Range = null;
             if (which == 7) {
                 const z = limit orelse d.buf.end();
-                for (tag.ranges.items) |r| {
+                for (tag.ranges.items) |r0| {
+                    const r = inView(d.buf, r0) orelse continue;
                     if (r.a.lt(p)) continue;
                     if (r.a.lt(z)) found = r;
                     break;
                 }
             } else {
-                const z = limit orelse Pos{};
+                const z = limit orelse d.buf.start();
                 var k = tag.ranges.items.len;
                 while (k > 0) {
                     k -= 1;
-                    const r = tag.ranges.items[k];
+                    const r = inView(d.buf, tag.ranges.items[k]) orelse continue;
                     if (!r.a.lt(p)) continue;
                     if (!r.a.lt(z)) found = r;
                     break;
@@ -283,18 +284,19 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             var b1: [32]u8 = undefined;
             var b2: [32]u8 = undefined;
             const vals = try a.alloc(Value, 2);
-            vals[0] = .{ .str = try a.dupe(u8, index.format(&b1, r.a)) };
-            vals[1] = .{ .str = try a.dupe(u8, index.format(&b2, r.z)) };
+            vals[0] = .{ .str = try a.dupe(u8, index.format(&b1, d.buf, r.a)) };
+            vals[1] = .{ .str = try a.dupe(u8, index.format(&b2, d.buf, r.z)) };
             return try ztcl.value.wrapList(a, vals);
         },
         else => {
             if (args.len != 1) return it.fail("wrong # args: should be \"{s} tag ranges tagName\"", .{path});
             const tag = d.buf.tags.find(try it.str(args[0])) orelse return Value.empty;
             var out: std.ArrayList(Value) = .empty;
-            for (tag.ranges.items) |r| {
+            for (tag.ranges.items) |r0| {
+                const r = inView(d.buf, r0) orelse continue;
                 var b1: [32]u8 = undefined;
-                try out.append(a, .{ .str = try a.dupe(u8, index.format(&b1, r.a)) });
-                try out.append(a, .{ .str = try a.dupe(u8, index.format(&b1, r.z)) });
+                try out.append(a, .{ .str = try a.dupe(u8, index.format(&b1, d.buf, r.a)) });
+                try out.append(a, .{ .str = try a.dupe(u8, index.format(&b1, d.buf, r.z)) });
             }
             return try ztcl.value.newList(a, out.items);
         },
@@ -415,4 +417,13 @@ pub fn tagEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
         .button_press, .mouse_wheel, .key_press, .key_release, .virtual => runCurrent(w, ev),
         else => {},
     }
+}
+
+/// The part of a range in the view of the peer (`-startline` and
+/// `-endline`), or null with none (text.test 31.14).
+fn inView(b: *const buffer.Buffer, r: tags_mod.Range) ?tags_mod.Range {
+    const a = if (r.a.lt(b.start())) b.start() else r.a;
+    const z = if (b.end().lt(r.z)) b.end() else r.z;
+    if (!a.lt(z)) return null;
+    return .{ .a = a, .z = z };
 }

@@ -682,3 +682,43 @@ test "textw: an edit through a peer re-measures the lines of each peer" {
     _ = try h.eval(".p see end; update; .t delete 1.0 end; update");
     try t.expectEqualStrings("1.0 1.0", try h.eval("list [.p index @0,0] [.t index @0,0]"));
 }
+
+// ztk#1205: -startline and -endline give a peer a part of the lines,
+// numbered from 1.0, and an edit moves them, as in text.test 31 to 34.
+test "textw: -startline and -endline show a part of the lines in a peer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; for {set i 1} {$i < 20} {incr i} {.t insert end \"Line $i\n\"}; .t peer create .p -startline 5 -endline 11; .p peer create .q");
+    // The lines 5 to 10 are 1.0 to 6.end of .p, and a peer of .p gets them.
+    try t.expectEqualStrings("7.0 7.0 {Line 5} 21.0", try h.eval("list [.p index end] [.q index end] [.p get 1.0 1.end] [.t index end]"));
+    // A move past the last line of the view gives its end.
+    try t.expectEqualStrings("7.0", try h.eval(".p index {1.0 + 9 lines}"));
+    // A delete through .t moves the lines of .p; cget gives where they are.
+    _ = try h.eval(".t delete 3.0 6.0");
+    try t.expectEqualStrings("6.0 3 8 {Line 6}", try h.eval("list [.p index end] [.p cget -startline] [.p cget -endline] [.p get 1.0 1.end]"));
+    // A range of a tag is cut to the lines of the view.
+    _ = try h.eval(".t tag add red 1.0 4.0 6.0 7.0 12.0 13.0");
+    try t.expectEqualStrings("{1.0 2.0 4.0 5.0} {4.0 5.0} {1.0 2.0} 1.0 5.0", try h.eval("list [.p tag ranges red] [.p tag nextrange red 2.0] [.p tag prevrange red 2.0] [.p index red.first] [.p index red.last]"));
+    // A mark out of the view is no index, and insert goes to its edge.
+    _ = try h.eval(".t mark set m 1.0; .t mark set insert 1.0");
+    try t.expectEqualStrings("bad text index \"m\"", try h.evalError(".p index m"));
+    try t.expectEqualStrings("1.0", try h.eval(".p index insert"));
+    // A start after the end is an error, and the view stays.
+    try t.expectEqualStrings("-startline must be less than or equal to -endline", try h.evalError(".p configure -startline 9 -endline 4"));
+    try t.expectEqualStrings("3 8 6.0", try h.eval("list [.p cget -startline] [.p cget -endline] [.p index end]"));
+    // An empty value shows each line again.
+    _ = try h.eval(".p configure -startline {} -endline {}");
+    try t.expectEqualStrings("18.0", try h.eval(".p index end"));
+}
+
+// text.test 8.25: an undo through a peer edits out of its view.
+test "textw: replace is one undo action, also out of the view of the peer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; .t insert 1.0 \"Line 1\nabcdef\n12345\"; .t edit separator; .t peer create .p -undo 1; .p replace 2.1 2.3 foo");
+    try t.expectEqualStrings("afoodef", try h.eval(".t get 2.0 2.end"));
+    _ = try h.eval(".t configure -startline 3 -endline 4; .t edit undo; .t configure -startline {} -endline {}");
+    try t.expectEqualStrings("abcdef 1", try h.eval("list [.t get 2.0 2.end] [.t edit canredo]"));
+}

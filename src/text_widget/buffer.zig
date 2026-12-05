@@ -168,6 +168,9 @@ pub const Parked = struct {
     insert: Mark = .{ .pos = .{} },
     current: Mark = .{ .pos = .{} },
     sel: std.ArrayListUnmanaged(tags_mod.Range) = .empty,
+    /// The lines of the peer (`-startline` and `-endline`), as in `Buffer`.
+    first: u32 = 0,
+    stop: ?u32 = null,
 };
 
 const tags_mod = @import("tags.zig");
@@ -182,6 +185,14 @@ pub const Buffer = struct {
     marks: std.StringArrayHashMapUnmanaged(Mark) = .empty,
     seq: u64 = 0,
     tags: @import("tags.zig").TagSet = .{},
+    /// The lines of the active peer: from line `first` to the line before
+    /// `stop`, or to the last line with no `stop`. A position stays a
+    /// position of the whole buffer; the functions of the view (`lineCount`,
+    /// `start`, `end`, `clamp`, `forward`, `backward`, `get`) keep to these
+    /// lines. An edit moves the lines of each peer as Tk moves the line of
+    /// `-startline` and of `-endline`.
+    first: u32 = 0,
+    stop: ?u32 = null,
 
     pub fn init(gpa: std.mem.Allocator) !Buffer {
         var b: Buffer = .{ .gpa = gpa };
@@ -200,9 +211,25 @@ pub const Buffer = struct {
         b.parked.deinit(b.gpa);
     }
 
-    /// The count of lines with text, without the empty line of `end`.
+    /// The line after the last line of the view: the count of lines with
+    /// text with no `stop`, without the empty line of `end`.
     pub fn lineCount(b: *const Buffer) u32 {
+        return b.stop orelse b.total();
+    }
+
+    /// The count of lines with text in the whole buffer.
+    pub fn total(b: *const Buffer) u32 {
         return @intCast(b.lines.len());
+    }
+
+    /// The first position of the view (`1.0`).
+    pub fn start(b: *const Buffer) Pos {
+        return .{ .line = b.first, .ch = 0 };
+    }
+
+    /// The position is in the view, `end` included.
+    pub fn inView(b: *const Buffer, p: Pos) bool {
+        return p.line >= b.first and p.line <= b.lineCount();
     }
 
     /// The position after the last newline.
@@ -212,6 +239,7 @@ pub const Buffer = struct {
 
     /// The position of the last newline (`end - 1 chars`).
     pub fn last(b: *const Buffer) Pos {
+        if (b.lineCount() <= b.first) return b.start();
         const n = b.lineCount() - 1;
         return .{ .line = n, .ch = b.lines.at(n).chars };
     }
@@ -219,18 +247,18 @@ pub const Buffer = struct {
     /// The count of characters in a line, without its newline. The line
     /// of `end` has none.
     pub fn lineChars(b: *const Buffer, line: u32) u32 {
-        if (line >= b.lineCount()) return 0;
+        if (line >= b.total()) return 0;
         return b.lines.at(line).chars;
     }
 
     pub fn lineText(b: *const Buffer, line: u32) []const u8 {
-        if (line >= b.lineCount()) return "";
+        if (line >= b.total()) return "";
         return b.lines.at(line).bytes.items;
     }
 
     /// The byte offset of a position in its line.
     pub fn byteAt(b: *const Buffer, p: Pos) usize {
-        if (p.line >= b.lineCount()) return 0;
+        if (p.line >= b.total()) return 0;
         const l = b.lines.at(p.line);
         if (l.ascii()) return @min(p.ch, l.chars);
         return byteOf(l.bytes.items, p.ch);
@@ -239,6 +267,7 @@ pub const Buffer = struct {
     /// A position in the buffer: the line in range, and the character at
     /// most at the newline of its line.
     pub fn clamp(b: *const Buffer, p: Pos) Pos {
+        if (p.line < b.first) return b.start();
         if (p.line >= b.lineCount()) return b.end();
         return .{ .line = p.line, .ch = @min(p.ch, b.lines.at(p.line).chars) };
     }
@@ -281,7 +310,7 @@ pub const Buffer = struct {
                 pos.ch -= @intCast(left);
                 return pos;
             }
-            if (pos.line == 0) return .{};
+            if (pos.line <= b.first) return b.start();
             left -= pos.ch + 1;
             const up = pos.line - 1;
             pos = .{ .line = up, .ch = b.lines.at(up).chars };
@@ -308,8 +337,8 @@ pub const Buffer = struct {
         const l = b.lines.at(pos.line);
         if (l.ascii()) return b.backward(pos, 1);
         const s = l.bytes.items;
-        const start = tseg.graphemeBefore(s, byteOf(s, pos.ch));
-        return .{ .line = pos.line, .ch = countChars(s[0..start]) };
+        const from = tseg.graphemeBefore(s, byteOf(s, pos.ch));
+        return .{ .line = pos.line, .ch = countChars(s[0..from]) };
     }
 
     /// The word segment of UAX #29 at `p`, in its line, as [a, z).
@@ -351,8 +380,8 @@ pub const Buffer = struct {
     /// after the new text. The marks move by their gravity.
     pub fn insert(b: *Buffer, at: Pos, text: []const u8) !Pos {
         const gpa = b.gpa;
-        const p = b.clamp(at);
-        std.debug.assert(p.line < b.lineCount());
+        // A position of the whole buffer: an undo can edit out of the view.
+        const p: Pos = if (at.line >= b.total()) .{ .line = b.total() - 1, .ch = b.lines.at(b.total() - 1).chars } else .{ .line = at.line, .ch = @min(at.ch, b.lines.at(at.line).chars) };
         const nl = std.mem.count(u8, text, "\n");
         const first = b.lines.at(p.line);
         const split = b.byteAt(p);
@@ -389,6 +418,8 @@ pub const Buffer = struct {
             end_pos = .{ .line = p.line + @as(u32, @intCast(nl)), .ch = last_ch };
         }
         b.moveMarksInsert(p, end_pos);
+        moveLinesInsert(&b.first, &b.stop, p, end_pos);
+        for (b.parked.items) |k| moveLinesInsert(&k.first, &k.stop, p, end_pos);
         b.tags.onInsert(p, end_pos);
         return end_pos;
     }
@@ -438,7 +469,9 @@ pub const Buffer = struct {
             k.insert.pos = shiftDelete(k.insert.pos, a, z);
             k.current.pos = shiftDelete(k.current.pos, a, z);
             tags_mod.rangesDelete(&k.sel, a, z);
+            moveLinesDelete(&k.first, &k.stop, a, z);
         }
+        moveLinesDelete(&b.first, &b.stop, a, z);
     }
 
     pub fn getMark(b: *const Buffer, name: []const u8) ?Mark {
@@ -501,6 +534,30 @@ pub const Buffer = struct {
 fn markLess(a: Mark, b: Mark) bool {
     const o = a.pos.order(b.pos);
     return o == .lt or (o == .eq and a.seq < b.seq);
+}
+
+/// The lines of a peer after an insert from `p` to `e`: a line after the
+/// line of `p` moves down. The new lines of an insert in the line itself
+/// come after it.
+fn moveLinesInsert(first: *u32, stop: *?u32, p: Pos, e: Pos) void {
+    const n = e.line - p.line;
+    if (p.line < first.*) first.* += n;
+    if (stop.*) |*l| if (p.line < l.*) {
+        l.* += n;
+    };
+}
+
+/// The lines of a peer after a delete from `a` to `z`: a line of the
+/// delete goes to the line of `a` (text.test 32.4).
+fn moveLinesDelete(first: *u32, stop: *?u32, a: Pos, z: Pos) void {
+    first.* = lineDelete(first.*, a, z);
+    if (stop.*) |*l| l.* = lineDelete(l.*, a, z);
+}
+
+fn lineDelete(l: u32, a: Pos, z: Pos) u32 {
+    if (l <= a.line) return l;
+    if (l <= z.line) return a.line;
+    return l - (z.line - a.line);
 }
 
 /// A position at or after `p` after an insert from `p` to `e`.

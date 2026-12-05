@@ -126,7 +126,7 @@ fn moved(w: *Widget, p: Pos, select: bool) void {
 fn wordLeft(buf: *const buffer.Buffer, p0: Pos) Pos {
     var p = buf.backward(p0, 1);
     // Skip the characters of no word, then go to the start of the word.
-    while (p.lt(p0) and !(p.line == 0 and p.ch == 0)) {
+    while (p.lt(p0) and !p.eql(buf.start())) {
         const c = buf.charAt(p);
         if (c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0) break;
         p = buf.backward(p, 1);
@@ -319,7 +319,7 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             _ = deleteSel(w);
         },
         .selectall => {
-            setSel(w, .{}, d.buf.end());
+            setSel(w, d.buf.start(), d.buf.end());
         },
         .selectnone => {
             setSel(w, .{}, .{});

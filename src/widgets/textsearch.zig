@@ -35,13 +35,14 @@ const Flat = struct {
     fn make(w: *Widget, a: std.mem.Allocator) !Flat {
         const d = text.data(w);
         var out: std.ArrayList(u8) = .empty;
-        try d.buf.get(.{}, d.buf.end(), &out, a);
+        try d.buf.get(d.buf.start(), d.buf.end(), &out, a);
         const n = d.buf.lineCount();
         const starts = try a.alloc(usize, n + 1);
         var off: usize = 0;
+        // The lines before the view of the peer start at 0, as its first.
         for (0..n) |l| {
             starts[l] = off;
-            off += d.buf.lineText(@intCast(l)).len + 1;
+            if (l >= d.buf.first) off += d.buf.lineText(@intCast(l)).len + 1;
         }
         starts[n] = off;
         return .{ .s = out.items, .starts = starts };
@@ -189,7 +190,7 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
     var counts: std.ArrayList(Value) = .empty;
     for (found.items) |m| {
         var b: [32]u8 = undefined;
-        try idx.append(a, .{ .str = try a.dupe(u8, index.format(&b, flat.posOf(m.lo))) });
+        try idx.append(a, .{ .str = try a.dupe(u8, index.format(&b, text.data(w).buf, flat.posOf(m.lo))) });
         try counts.append(a, .{ .int = buffer.countChars(flat.s[m.lo..@min(m.hi, flat.s.len)]) });
     }
     if (count_var) |v| {
@@ -284,7 +285,7 @@ pub fn cmdDump(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
             const p: Pos = .{ .line = line, .ch = c };
             if (!p.lt(p2)) break;
             var b: [32]u8 = undefined;
-            const at = try a.dupe(u8, index.format(&b, p));
+            const at = try a.dupe(u8, index.format(&b, d.buf, p));
             if (want_tag) {
                 for (d.buf.tags.order.items) |tag| for (tag.ranges.items) |r| if (r.z.eql(p)) {
                     try out.appendSlice(a, &.{ .{ .str = "tagoff" }, .{ .str = tag.name }, .{ .str = at } });
