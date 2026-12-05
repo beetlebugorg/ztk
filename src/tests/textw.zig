@@ -721,4 +721,8 @@ test "textw: replace is one undo action, also out of the view of the peer" {
     try t.expectEqualStrings("afoodef", try h.eval(".t get 2.0 2.end"));
     _ = try h.eval(".t configure -startline 3 -endline 4; .t edit undo; .t configure -startline {} -endline {}");
     try t.expectEqualStrings("abcdef 1", try h.eval("list [.t get 2.0 2.end] [.t edit canredo]"));
+    // The view of the peer is back before the undo shows its lines: an
+    // undo before the view moves the lines, as in Tk.
+    _ = try h.eval("destroy .t; text .t -undo 1; .t insert end \"l1\nl2\nl3\nl4\nl5\nl6\n\"; .t edit separator; .t insert 1.0 \"Y\n\"; .t edit separator; .t configure -startline 4 -endline 6; .t edit undo");
+    try t.expectEqualStrings("3 5 l3", try h.eval("list [.t cget -startline] [.t cget -endline] [.t get 1.0 1.end]"));
 }
