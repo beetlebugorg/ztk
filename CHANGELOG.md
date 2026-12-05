@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Fixes:** `-activebackground` and `-activeforeground` win over `-background` and `-foreground` under the pointer and with `-state active`, and `-disabledforeground` wins over `-foreground` while disabled, as in Tk. Before, a `-background` of the script hid `-activebackground` (#1320).
+- **Tools:** `zig build bench -- canvas` runs `canvas-scale`: create, pan, zoom, change one item, and hit test on a canvas of 10,000, 100,000, and 1,000,000 items, with the bytes of one item (#1232).
 - **Fixes:** a widget with a `-background` of the script and no text color of the script (no `-foreground`, and no `color` from a rule of `ztk::style`, `ttk::style`, or the option database) keeps text that can be read on it: when the text color of the theme has less than 4.5 to 1 on that fill, as the light text of the dark scheme on `#fde68a`, the text is black or white, whichever has more contrast. A disabled widget keeps 3 to 1 with a part of its fade, and the placeholder of an entry keeps 4.5 to 1 (#1315).
 - **New:** on Linux (Wayland), a touch screen works: the backend reads `wl_touch`, so each finger gives `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>`, and the first finger is the pointer and button 1, as on Android and iOS. A cancel of the compositor ends each finger (#1297).
 - **Fixes:** the headings of a `ttk::treeview` draw no divider after the last column. The right edge of that column still resizes it (#1317).
