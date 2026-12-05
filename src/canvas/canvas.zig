@@ -39,6 +39,7 @@ const font_mod = @import("../text/font.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
 const bitmaps = @import("bitmaps.zig");
+const store_mod = @import("store.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -170,6 +171,8 @@ const ShapeCache = struct {
 
 pub const ItemT = struct {
     id: u32,
+    /// The slot of the item in `Data.store`.
+    slot: u32 = 0,
     type: items.Type,
     coords: std.ArrayListUnmanaged(f64) = .empty,
     tags: std.ArrayListUnmanaged([]u8) = .empty,
@@ -202,7 +205,6 @@ pub const ItemT = struct {
         gpa.free(it.vals);
         it.text_cache.free(gpa);
         it.shape_cache.free(gpa);
-        gpa.destroy(it);
     }
 
     pub fn hasTag(it: *const ItemT, t: []const u8) bool {
@@ -219,7 +221,8 @@ pub const ItemT = struct {
 pub const Data = struct {
     /// Bottom first.
     list: std.ArrayListUnmanaged(*ItemT) = .empty,
-    ids: std.AutoHashMapUnmanaged(u32, *ItemT) = .empty,
+    /// The items in their slots, and the map of ids (`store.zig`).
+    store: store_mod.Store(ItemT) = .{},
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The current item (`current`), and whether a button holds it.
@@ -288,7 +291,7 @@ pub fn deinit(w: *Widget) void {
     const d = dataOf(w);
     for (d.list.items) |it| it.free(gpa);
     d.list.deinit(gpa);
-    d.ids.deinit(gpa);
+    d.store.deinit(gpa);
     d.bindings.deinit();
     gpa.free(d.region_text);
     freePix(gpa, d);

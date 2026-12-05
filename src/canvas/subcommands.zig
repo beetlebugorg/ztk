@@ -239,7 +239,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         // One item by its ID moves with no pass over the other items.
         const one = try search(w, it, args[0]);
         if (one.q == .id) {
-            const item = dataOf(w).ids.get(one.q.id) orelse return Value.empty;
+            const item = dataOf(w).store.get(one.q.id) orelse return Value.empty;
             restackOne(w, item, ref, up);
             changed(w);
             return Value.empty;
@@ -443,7 +443,7 @@ fn markMoving(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     const s = try search(w, it, v);
     const d = dataOf(w);
     if (s.q == .id) {
-        const one = d.ids.get(s.q.id) orelse return 0;
+        const one = d.store.get(s.q.id) orelse return 0;
         one.moving = true;
         return 1;
     }
