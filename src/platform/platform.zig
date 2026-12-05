@@ -763,6 +763,10 @@ pub const Platform = struct {
         /// The place of a window on the screen. Null: the backend does
         /// not know it, as on Wayland.
         windowOrigin: ?*const fn (ptr: *anyopaque, w: *Window) ?WindowPlace = null,
+        /// Moves the frame of a window to a place on the screen, in
+        /// logical pixels from the top left of the main screen, for
+        /// `wm geometry +X+Y`. Null: the system places each window.
+        moveWindow: ?*const fn (ptr: *anyopaque, w: *Window, frame: geom.Point) void = null,
         /// The frame that the core draws for a window. Null: the system
         /// draws the frame of each window.
         decorations: ?*const fn (ptr: *anyopaque, w: *Window) Decorations = null,
@@ -1088,6 +1092,11 @@ pub const Platform = struct {
     pub fn windowOrigin(p: Platform, w: *Window) ?WindowPlace {
         const f = p.vtable.windowOrigin orelse return null;
         return f(p.ptr, w);
+    }
+    /// Moves the frame of a window to a place on the screen, on a backend
+    /// that can.
+    pub fn moveWindow(p: Platform, w: *Window, frame: geom.Point) void {
+        if (p.vtable.moveWindow) |f| f(p.ptr, w, frame);
     }
     /// The frame that the core draws for a window. The default has no frame.
     pub fn decorations(p: Platform, w: *Window) Decorations {

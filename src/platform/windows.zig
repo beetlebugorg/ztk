@@ -260,6 +260,8 @@ pub const Win32 = struct {
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
+        .windowOrigin = vWindowOrigin,
+        .moveWindow = vMoveWindow,
         .wait = vWait,
         .wake = vWake,
         .poll = vPoll,
@@ -455,6 +457,34 @@ pub const Win32 = struct {
     }
 
     fn vSetMinSize(_: *anyopaque, _: *Window, _: geom.Size) void {}
+
+    /// The places of the frame (`GetWindowRect`) and of the client area
+    /// (`ClientToScreen`) of a window, in logical pixels: device pixels
+    /// divided by the scale of the window.
+    fn vWindowOrigin(ptr: *anyopaque, w: *Window) ?plat.Platform.WindowPlace {
+        const rec = self(ptr).recOf(w) orelse return null;
+        var r: w32.RECT = .{};
+        if (w32.GetWindowRect(rec.hwnd, &r) == 0) return null;
+        var c: w32.POINT = .{ .x = 0, .y = 0 };
+        if (w32.ClientToScreen(rec.hwnd, &c) == 0) return null;
+        return .{ .frame = logicalPoint(w, r.left, r.top), .client = logicalPoint(w, c.x, c.y) };
+    }
+
+    /// Moves the frame of a window to a place in logical pixels, for
+    /// `wm geometry +X+Y`. The size stays.
+    fn vMoveWindow(ptr: *anyopaque, w: *Window, frame: geom.Point) void {
+        const rec = self(ptr).recOf(w) orelse return;
+        const x: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(frame.x)) * w.scale));
+        const y: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(frame.y)) * w.scale));
+        _ = w32.SetWindowPos(rec.hwnd, null, x, y, 0, 0, w32.SWP_NOSIZE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
+    }
+
+    fn logicalPoint(w: *const Window, x: c_int, y: c_int) geom.Point {
+        return .{
+            .x = @intFromFloat(@round(@as(f32, @floatFromInt(x)) / w.scale)),
+            .y = @intFromFloat(@round(@as(f32, @floatFromInt(y)) / w.scale)),
+        };
+    }
 
     fn vRequestFrame(ptr: *anyopaque, w: *Window) void {
         const b = self(ptr);

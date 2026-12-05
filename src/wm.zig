@@ -248,10 +248,12 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (t[0] == '+' or t[0] == '-') {
             const p = parsePosition(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t0});
             st.pos = p;
+            if (fromTopLeft(t)) if (app.winOf(w)) |win| app.platform.moveWindow(win, p);
             return Value.empty;
         }
         if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| {
             st.pos = p;
+            if (fromTopLeft(t[k..])) if (app.winOf(w)) |win| app.platform.moveWindow(win, p);
         };
         var size = parseGeometry(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t});
         if (grid) |g| size = .{
@@ -510,6 +512,23 @@ pub fn rootOffset(app: *App, w: *Widget) geom.Point {
 
 /// Parses the position of a geometry: +x+y, -x-y, or a mix. A minus
 /// counts from the right or the bottom; ztk keeps the number as given.
+/// True when both coordinates of a position count from the top left of
+/// the screen (`+X+Y`, also `+-X`). A `-X` counts from the right edge in
+/// Tk, which the backend does not place yet.
+fn fromTopLeft(text: []const u8) bool {
+    var signs: u32 = 0;
+    var prev_sign = false;
+    for (text) |ch| {
+        const sign = ch == '+' or ch == '-';
+        if (sign and !prev_sign) {
+            if (ch == '-') return false;
+            signs += 1;
+        }
+        prev_sign = sign;
+    }
+    return signs == 2;
+}
+
 fn parsePosition(text: []const u8) ?geom.Point {
     var vals: [2]i32 = .{ 0, 0 };
     var i: usize = 0;

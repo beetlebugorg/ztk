@@ -1460,3 +1460,35 @@ test "windows: the time of a message is its age on the tick count, back from now
     try t.expectEqual(@as(u32, 4979), be.msgTimeAt(5_000_000, 5, 0xFFFF_FFF0));
     try t.expectEqual(@as(i64, 4_979_000), inputTime(5_000_000, be.msgTimeAt(5_000_000, 5, 0xFFFF_FFF0)));
 }
+
+// ztk#1357: `wm geometry +X+Y` moves the frame, and `wm geometry`,
+// `winfo rootx`, and `winfo rooty` give the places of the window on the
+// screen, in logical pixels.
+test "windows: wm geometry places the window, and winfo rootx is on the screen" {
+    if (!enabled()) return;
+    const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    const app = try menuApp(b, &it);
+    defer it.deinit();
+    defer app.deinit();
+    _ = try it.eval("wm geometry . 300x200+120+90; frame .f -width 50 -height 40; place .f -x 10 -y 20; update");
+    const win = app.window.?;
+    const hwnd = b.hwndOf(win).?;
+    var r: w32.RECT = .{};
+    _ = w32.GetWindowRect(hwnd, &r);
+    try t.expectEqual(@as(i32, @intFromFloat(@round(120 * win.scale))), r.left);
+    try t.expectEqual(@as(i32, @intFromFloat(@round(90 * win.scale))), r.top);
+    try t.expectEqualStrings("300x200+120+90", try it.str(try it.eval("wm geometry .")));
+    var c: w32.POINT = .{ .x = 0, .y = 0 };
+    _ = w32.ClientToScreen(hwnd, &c);
+    const cx: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(c.x)) / win.scale));
+    const cy: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(c.y)) / win.scale));
+    try t.expectEqual(cx, try it.int(try it.eval("winfo rootx .")));
+    try t.expectEqual(cy + 20, try it.int(try it.eval("winfo rooty .f")));
+    try t.expectEqual(cx + 10, try it.int(try it.eval("winfo rootx .f")));
+    // A place from the right edge is not applied yet: the frame stays.
+    _ = try it.eval("wm geometry . -0+0; update");
+    _ = w32.GetWindowRect(hwnd, &r);
+    try t.expectEqual(@as(i32, @intFromFloat(@round(120 * win.scale))), r.left);
+}
