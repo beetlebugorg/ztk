@@ -78,6 +78,7 @@ DOCS = [
     "examples/**",
     "assets/**",
     "tools/build-docs.py",
+    "tools/site-a11y.mjs",
     "tools/check-commands.py",
     "tools/doc-style.py",
     "tools/docs-requirements.txt",
