@@ -141,13 +141,17 @@ pub fn highContrast() bool {
 extern "user32" fn GetSysColor(index: c_int) callconv(.winapi) u32;
 const COLOR_WINDOW: c_int = 5;
 
+/// A COLORREF (0x00BBGGRR) as a color.
+pub fn fromColorref(v: u32) geom.Color {
+    return .{ .r = @truncate(v), .g = @truncate(v >> 8), .b = @truncate(v >> 16) };
+}
+
 /// The colors of the high contrast theme: GetSysColor gives them while
-/// the theme is on (0x00BBGGRR).
+/// the theme is on.
 pub fn contrastColors() plat.Appearance.ContrastColors {
     const of = struct {
         fn c(index: c_int) geom.Color {
-            const v = GetSysColor(index);
-            return .{ .r = @truncate(v), .g = @truncate(v >> 8), .b = @truncate(v >> 16) };
+            return fromColorref(GetSysColor(index));
         }
     }.c;
     // COLOR_WINDOWTEXT 8, COLOR_HIGHLIGHT 13, COLOR_HIGHLIGHTTEXT 14,

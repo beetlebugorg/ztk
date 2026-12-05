@@ -568,3 +568,21 @@ TSeparator {
 Frame, Label, Message, Checkbutton, Radiobutton, Panedwindow, Scale, TNotebook, Menu::bar {
   background-color: transparent;
 }
+
+/* High contrast: a button under the pointer or pressed takes the
+   highlight color, as the buttons of WinUI do, so the hover shows. */
+@media (prefers-contrast: more) {
+  Button:hover, Button:active, Menubutton:hover, TCombobox:hover {
+    color: var(--system-highlight-text, var(--fg));
+    background-color: var(--system-highlight, var(--field-hover));
+    border-color: var(--system-highlight, var(--border));
+  }
+}
+
+@media (prefers-contrast: more) {
+  Button:disabled, Menubutton:disabled {
+    color: var(--disabled-fg);
+    background-color: var(--field-pressed);
+    border-color: var(--border);
+  }
+}
