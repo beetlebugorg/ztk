@@ -8,6 +8,7 @@ const Harness = @import("../testing.zig").Harness;
 const testing_h = @import("../testing.zig");
 const paint = @import("../paint.zig");
 const t = std.testing;
+const thread = @import("../render/thread.zig");
 
 fn num(h: *Harness, script: []const u8) !i32 {
     return std.fmt.parseInt(i32, try h.eval(script), 10);
@@ -260,4 +261,31 @@ test "wm: ztk::platform form of a touch screen is phone or tablet by its shorter
     _ = try h.eval("wm geometry . 768x1024; update");
     try t.expectEqualStrings("tablet", try h.eval("ztk::platform form"));
     h.app.platform.touch = false;
+}
+
+test "inputTime: the time of an event from its milliseconds" {
+    try t.expectEqual(@as(i64, 5_000_000 - 12_000), thread.inputTime(5_000_000, 4988));
+    try t.expectEqual(@as(i64, 5_000_000), thread.inputTime(5_000_000, null));
+    // A time after now or more than a second ago is of another clock.
+    try t.expectEqual(@as(i64, 5_000_000), thread.inputTime(5_000_000, 5003));
+    try t.expectEqual(@as(i64, 5_000_000), thread.inputTime(5_000_000, 3000));
+    // The milliseconds wrap at 32 bits.
+    const now: i64 = (@as(i64, 1) << 32) * 1000 + 3_000;
+    try t.expectEqual(now - 5_000, thread.inputTime(now, std.math.maxInt(u32) - 1));
+}
+
+test "frame stats: a frame that shows an input event gives one latency" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 200x100; button .b -text go; place .b -x 10 -y 10; update");
+    const r = h.app.render;
+    const n0 = r.input_count;
+    // A frame with no input gives none.
+    _ = try h.eval(".b configure -text again; update");
+    try t.expectEqual(n0, r.input_count);
+    // Two events before one frame give one latency, from the first.
+    _ = try h.eval("ztk::inject . motion 20 20; ztk::inject . motion 22 22; update");
+    try t.expectEqual(n0 + 1, r.input_count);
+    try t.expect(r.input_us[n0 % r.input_us.len] >= 0);
 }

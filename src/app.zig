@@ -1575,6 +1575,15 @@ pub const App = struct {
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
         const top = app.topOfWindow(ev.window() orelse return) orelse return;
         switch (ev) {
+            .motion => |m| app.renderOf(top).noteInput(m.time_ms),
+            .button => |b| app.renderOf(top).noteInput(b.time_ms),
+            .key => |k| app.renderOf(top).noteInput(k.time_ms),
+            .scroll => |s| app.renderOf(top).noteInput(s.time_ms),
+            .touch => |t| app.renderOf(top).noteInput(t.time_ms),
+            .preedit, .commit => app.renderOf(top).noteInput(null),
+            else => {},
+        }
+        switch (ev) {
             .resize => |r| {
                 // A backend can report any size.
                 top.geom.w = std.math.clamp(r.size.w, 1, max_window);

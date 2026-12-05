@@ -26,6 +26,17 @@ const scene = @import("../scene.zig");
 const Frame = scene.Frame;
 const host = @import("../sys/host.zig");
 
+/// The time of an input event in microseconds on the clock of `now_us`,
+/// from its time in milliseconds that wrap at 32 bits.
+pub fn inputTime(now_us: i64, time_ms: ?u32) i64 {
+    const t = time_ms orelse return now_us;
+    const now_ms: u32 = @truncate(@as(u64, @intCast(@divFloor(now_us, 1000))));
+    const ago: u32 = now_ms -% t;
+    if (ago >= 1000) return now_us;
+    return now_us - @as(i64, ago) * 1000;
+}
+
+
 /// The time between two frames that the render thread draws by itself
 /// while a transition runs: 120 frames in each second.
 const anim_step_us: i64 = 8333;
@@ -77,6 +88,12 @@ pub const RenderThread = struct {
     /// render thread writes. Read it after `flush`.
     draw_us: [4096]i64 = @splat(0),
     draw_count: u32 = 0,
+    /// For each drawn frame that shows an input event: the time from the
+    /// arrival of its first input event to the end of its draw, the
+    /// latency of the app. The time from the device to the app and the
+    /// time from the draw to the light of the screen are not in it.
+    input_us: [4096]i64 = @splat(0),
+    input_count: u32 = 0,
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, mode: Mode, target: Target) !*RenderThread {
         const r = try gpa.create(RenderThread);
@@ -156,6 +173,8 @@ pub const RenderThread = struct {
             // The patches of the replaced frame come first.
             if (f.patches.insertSlice(r.gpa, 0, old.patches.items)) |_| {
                 old.patches.clearRetainingCapacity();
+                // The new frame shows the input of the replaced one too.
+                if (old.input_us != 0 and (f.input_us == 0 or old.input_us < f.input_us)) f.input_us = old.input_us;
                 _ = r.replaced.fetchAdd(1, .monotonic);
                 r.pushFree(old);
                 break;
@@ -168,8 +187,22 @@ pub const RenderThread = struct {
         r.waiting = f;
         const next = r.popFree();
         next.reset(r.gpa);
+        // The paint resets the back frame and keeps its input time, so a
+        // free frame clears it here.
+        next.input_us = 0;
         r.back_frame = next;
         r.cond.signal(r.io);
+    }
+
+    /// Notes an input event for the latency of the next frame. `time_ms`
+    /// is the time of the event on the monotonic clock of the system, in
+    /// milliseconds that wrap at 32 bits, as a backend gives it, or null.
+    /// A time that is not in the last second is not of that clock (an
+    /// injected event, a test clock), and the event counts from now. Call
+    /// it on the UI thread.
+    pub fn noteInput(r: *RenderThread, time_ms: ?u32) void {
+        if (r.back_frame.input_us != 0) return;
+        r.back_frame.input_us = inputTime(host.nowUs(), time_ms);
     }
 
     /// Gives a new pointer position in logical pixels of the window. It can
@@ -256,7 +289,14 @@ pub const RenderThread = struct {
         r.target.draw(r.target.ctx, f) catch {
             _ = r.errors.fetchAdd(1, .monotonic);
         };
-        r.draw_us[r.draw_count % r.draw_us.len] = host.nowUs() - t0;
+        const t1 = host.nowUs();
+        r.draw_us[r.draw_count % r.draw_us.len] = t1 - t0;
+        if (f.input_us != 0) {
+            r.input_us[r.input_count % r.input_us.len] = t1 - f.input_us;
+            r.input_count += 1;
+            // A draw of the held frame again shows no new input.
+            f.input_us = 0;
+        }
         r.draw_count +%= 1;
         _ = r.drawn.fetchAdd(1, .monotonic);
     }
