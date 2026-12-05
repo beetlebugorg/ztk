@@ -1446,3 +1446,17 @@ test "windows: each widget has its control type and its name" {
     }
     try t.expectEqual(@as(u32, 0), bad);
 }
+
+// ztk#1344: the time of a message is on the clock of host.nowUs, so the
+// latency of ZTK_FRAME_STATS counts from the message and not from about
+// 20 ms before it.
+test "windows: the time of a message is its age on the tick count, back from now" {
+    const inputTime = @import("../render/thread.zig").inputTime;
+    // A message of this tick is from now.
+    try t.expectEqual(@as(u32, 5000), be.msgTimeAt(5_000_000, 1000, 1000));
+    try t.expectEqual(@as(i64, 5_000_000), inputTime(5_000_000, be.msgTimeAt(5_000_000, 1000, 1000)));
+    // A message one tick old is 16 ms old, also over the wrap of the tick count.
+    try t.expectEqual(@as(u32, 4984), be.msgTimeAt(5_000_000, 1000, 984));
+    try t.expectEqual(@as(u32, 4979), be.msgTimeAt(5_000_000, 5, 0xFFFF_FFF0));
+    try t.expectEqual(@as(i64, 4_979_000), inputTime(5_000_000, be.msgTimeAt(5_000_000, 5, 0xFFFF_FFF0)));
+}

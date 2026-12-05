@@ -35,6 +35,14 @@ pub fn savedGamesDir(gpa: std.mem.Allocator) ?[]u8 {
     const s = p orelse return null;
     return std.unicode.utf16LeToUtf8Alloc(gpa, std.mem.span(s)) catch null;
 }
+/// The time of a message in milliseconds on the clock of `now_us`, from
+/// the tick count now and the tick count of the message, both in
+/// milliseconds that wrap at 32 bits.
+pub fn msgTimeAt(now_us: i64, tick_now: u32, tick_msg: u32) u32 {
+    const now_ms: u32 = @truncate(@as(u64, @intCast(@divFloor(now_us, 1000))));
+    return now_ms -% (tick_now -% tick_msg);
+}
+
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
 const plat = @import("platform.zig");
@@ -1167,8 +1175,13 @@ pub const Win32 = struct {
         };
     }
 
+    /// The time of the current message in milliseconds on the clock of
+    /// `host.nowUs`, as the latency of `ZTK_FRAME_STATS` and the other
+    /// backends use it. `GetMessageTime` is on the tick count, which
+    /// steps by about 15.6 ms and runs about 20 ms behind that clock: the
+    /// age of the message on the tick count goes back from now.
     fn msgTime() u32 {
-        return @bitCast(w32.GetMessageTime());
+        return msgTimeAt(host.nowUs(), w32.GetTickCount(), @bitCast(w32.GetMessageTime()));
     }
 
     fn down(vk: c_int) bool {

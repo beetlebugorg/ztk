@@ -290,6 +290,34 @@ test "inputTime: the time of an event from its milliseconds" {
     try t.expectEqual(now - 5_000, thread.inputTime(now, std.math.maxInt(u32) - 1));
 }
 
+// ztk#1344: the keys that wait in the queue of the backend all go into
+// the next frame. A burst of 23 keys in one poll gives one frame and one
+// latency in place of one frame for each key, and the entry gets each key.
+test "frame stats: a burst of keys in one poll gives one frame" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; focus -force .e; update");
+    const app = h.app;
+    const win = app.winOf(app.root.?).?;
+    const r = app.render;
+    const frames0 = app.frames;
+    const n0 = r.input_count;
+    const keys = "abcdefghijklmnopqrstuvw";
+    for (keys) |c| {
+        var k: @import("../base/event.zig").Event = .{ .key = .{ .window = win, .keysym = c, .keycode = 0, .pressed = true, .repeat = false, .mods = .{}, .time_ms = 0 } };
+        k.key.text[0] = c;
+        k.key.text_len = 1;
+        try h.head.queue.append(h.head.gpa, k);
+        k.key.pressed = false;
+        try h.head.queue.append(h.head.gpa, k);
+    }
+    while (try app.doOneEvent(false)) {}
+    try t.expectEqualStrings(keys, try h.eval(".e get"));
+    try t.expectEqual(frames0 + 1, app.frames);
+    try t.expectEqual(n0 + 1, r.input_count);
+}
+
 test "frame stats: a frame that shows an input event gives one latency" {
     var h: Harness = undefined;
     try h.init();
