@@ -342,3 +342,34 @@ test "appearance: a text color of the script or of a rule stays on a -background
     // The color of the theme: black on the light fill.
     try t.expectEqual(@as(u8, 0), h.app.find(".plain").?.style.color.r);
 }
+
+// ztk#1320: the colors of a state win over -background and -foreground,
+// as in Tk.
+test "appearance: -activebackground and -disabledforeground win over -background and -foreground" {
+    var h: Harness = undefined;
+    h.render_mode = .inline_draw;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\button .b -text Save -background #1e293b -activebackground #fde68a
+        \\button .c -text Go -foreground #ffffff -background #000000 -activeforeground #ff0000
+        \\label .d -text Off -foreground #ffffff -background #000000 -disabledforeground #888888 -state disabled
+        \\pack .b .c .d
+        \\update
+    );
+    const b = h.app.find(".b").?;
+    try t.expectEqual(@as(u8, 0x1e), b.style.background.r);
+    h.head.pointerMove(h.win, @floatFromInt(b.geom.x + 3), @floatFromInt(b.geom.y + 3));
+    try h.update();
+    try t.expect(b.state.hover);
+    try t.expectEqual(@as(u8, 0xfd), b.style.background.r);
+    // The text on the active fill keeps its contrast (ztk#1315).
+    try t.expect(@import("../checks.zig").contrast(drawn(b.style.color, 1, b.style.background), b.style.background) >= 4.5);
+    const c = h.app.find(".c").?;
+    try t.expectEqual(@as(u8, 0xff), c.style.color.g);
+    h.head.pointerMove(h.win, @floatFromInt(c.geom.x + 3), @floatFromInt(c.geom.y + 3));
+    try h.update();
+    try t.expect(c.state.hover);
+    try t.expectEqual(@as(u8, 0), c.style.color.g);
+    try t.expectEqual(@as(u8, 0x88), h.app.find(".d").?.style.color.r);
+}

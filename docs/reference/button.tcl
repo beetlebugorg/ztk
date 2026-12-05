@@ -49,7 +49,7 @@ command button {
         dbclass Foreground
         summary {The background color under the pointer, in the look of Tk on X11.}
         description {
-            The background of the button while the pointer is over it, or while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme stores the value with no effect.
+            The background of the button while the pointer is over it, or while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme shows it in place of the color of the theme, and over a `-background` of the script, as Tk does.
         }
         example {
             button .ab -activebackground #ff0000
