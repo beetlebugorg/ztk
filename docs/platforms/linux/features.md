@@ -225,6 +225,17 @@ ztk --direct --direct-unsafe-test-device --fb /dev/fb0 --rotate 90 app.tcl
 | `--rotate 0\|90\|180\|270` | The rotation of the panel. |
 | `--touch-debounce MS` | Joins two touches that come within MS milliseconds. |
 | `--tty DEVICE` | The virtual terminal, such as `/dev/tty1`. |
+| `--splash ART` | The splash at the start: `lamplighter` (the default), `none`, or a PNG or SVG file. |
+
+### The splash
+
+At the start, the direct backend shows a splash over the first frames of the app: the lamplighter walks in, lights a street lamp, and its light runs over the words "powered by ztk". After 2 seconds the splash fades into the app in 0.3 seconds. The app starts at once under the splash, so the splash makes the app no later. A key, a click, or a touch starts the fade, and the app does not get that input.
+
+`--splash FILE` shows the art of your app in its place, a PNG or an SVG file, centered on the color of its top-left pixel. A file larger than the screen, or wider than 1000 pixels, is made smaller. `--splash none` turns the splash off.
+
+With `--allow audio` and a sound device, a short jingle plays with the splash. With no audio capability or no device, the splash is silent.
+
+The lamplighter is the mascot of ztk. The BSD-2-Clause license of the code gives no right to the character: see [The mascot](../../mascot.md#the-rights).
 
 The direct backend does not take full control of the virtual terminal yet, so it needs the flag `--direct-unsafe-test-device`. Use it only on a device that can lose its text console.
 

@@ -1,0 +1,1 @@
+- **Added:** `--direct` shows a splash at the start (#1383). The lamplighter walks in, lights a street lamp, and its light runs over the words "powered by ztk"; after 2 seconds the splash fades into the app. A key or a touch skips it. `--splash none` turns it off, and `--splash FILE` shows a PNG or an SVG of the app. With `--allow audio` and a sound device, a short jingle plays.
