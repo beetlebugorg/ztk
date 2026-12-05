@@ -28,6 +28,29 @@ const renderer = @import("../render/renderer.zig");
 const Image = renderer.Image;
 const Quad = @import("../scene.zig").Quad;
 const Frame = @import("../scene.zig").Frame;
+const Scene = @import("../scene.zig").Scene;
+
+/// The ways that the GPU draws into a display, from the best one:
+/// buffers of the CMA heap that both import (a display that scans out only
+/// contiguous memory, such as the DSI and HDMI of a Raspberry Pi), the
+/// dumb buffers of the display, and buffers of the GPU that the display
+/// imports (a display that is part of the GPU).
+pub const GpuWay = enum { cma, dumb, gpu_export };
+
+/// Why each output that `init` tried before the one it took failed, for
+/// the log: "cma: NoExport (why); ...". It lives until the next `init`.
+var notes_buf: [768]u8 = undefined;
+var notes_len: usize = 0;
+
+pub fn outputNotes() []const u8 {
+    return notes_buf[0..notes_len];
+}
+
+fn note(step: []const u8, e: anyerror, why: []const u8) void {
+    var w: std.Io.Writer = .fixed(notes_buf[notes_len..]);
+    if (why.len > 0) w.print("{s}: {s} ({s}); ", .{ step, @errorName(e), why }) catch {} else w.print("{s}: {s}; ", .{ step, @errorName(e) }) catch {};
+    notes_len += w.end;
+}
 const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Platform = plat.Platform;
@@ -63,10 +86,6 @@ pub const Options = struct {
     /// `init` runs only with this flag. ztk does not own the VT yet: it has
     /// no `KDSKBMODE`, termios, or `VT_SETMODE` handling, and no VT switch.
     unsafe_test_device: bool = false,
-    /// With `--output vulkan`: a swapchain on a display plane of the GPU
-    /// (VK_KHR_display) in place of KMS buffers that the GPU draws into.
-    /// For a comparison of the two (ZTK_VK_PLANE=1).
-    vk_plane: bool = false,
     /// Prints the damage of the first GPU frames (ZTK_GPU_TRACE=1).
     gpu_trace: bool = false,
 };
@@ -80,8 +99,6 @@ pub const Direct = struct {
     fb: ?*fbdev.Fbdev,
     kms: ?*kms_mod.Kms = null,
     vk: ?*vulkan.Vulkan = null,
-    vk_display: vulkan.Vulkan.DisplayChoice = .{},
-    vk_rotation: Rotation = .r0,
     /// The two buffers of KMS as targets of the GPU, when `vk` and `kms` are set.
     vk_targets: [2]?*vulkan.Target = .{ null, null },
     /// The damage of the last frame of the GPU, and the size of its scene:
@@ -90,6 +107,10 @@ pub const Direct = struct {
     gpu_last: renderer.Damage = .{},
     gpu_size: [2]u32 = .{ 0, 0 },
     gpu_trace: u32 = 0,
+    /// The way of the GPU path, and its failed draws in a row: three drop
+    /// the GPU path for the CPU path.
+    gpu_way: ?GpuWay = null,
+    gpu_fails: u32 = 0,
     input: evdev.Input,
     console: console.Console = .{},
     window: ?*Window = null,
@@ -138,31 +159,23 @@ pub const Direct = struct {
         if (!opts.unsafe_test_device) return error.DirectNotEnabled;
         var con: console.Console = .{ .host = opts.host };
         try con.prepare(opts.session, opts.tty);
-        if (opts.output == .vulkan and !opts.vk_plane) {
-            const k = kms_mod.Kms.open(gpa, opts.connector, opts.rotation) catch |e| {
-                con.text();
-                return e;
-            };
-            const d = try finishOut(gpa, null, k, con, opts);
-            d.attachGpu(gpa) catch |e| {
-                d.deinit();
-                return e;
-            };
-            return d;
-        }
-        if (opts.output == .vulkan) {
-            const v = initVulkan(gpa, opts) catch |e| {
-                con.text();
-                return e;
-            };
-            return finishVk(gpa, v, con, opts);
-        }
-        if (opts.output == .kms or (opts.output == .auto and opts.fb_host == &fbdev.real_host)) {
+        // The outputs from the best: the GPU into KMS buffers, the CPU into
+        // KMS buffers, and the framebuffer. `--output` takes one of them.
+        notes_len = 0;
+        if (opts.output == .vulkan or opts.output == .kms or (opts.output == .auto and opts.fb_host == &fbdev.real_host)) {
             if (kms_mod.Kms.open(gpa, opts.connector, opts.rotation)) |k| {
-                return finishOut(gpa, null, k, con, opts);
-            } else |e| if (opts.output == .kms or opts.connector != null) {
-                con.text();
-                return e;
+                const d = try finishOut(gpa, null, k, con, opts);
+                if (opts.output != .kms) d.attachGpu(gpa) catch |e| if (opts.output == .vulkan) {
+                    d.deinit();
+                    return e;
+                };
+                return d;
+            } else |e| {
+                note("kms", e, "");
+                if (opts.output != .auto or opts.connector != null) {
+                    con.text();
+                    return e;
+                }
             }
         }
         const fb = fbdev.Fbdev.open(gpa, opts.fb_device, opts.rotation, opts.fb_host) catch |e| {
@@ -183,76 +196,98 @@ pub const Direct = struct {
         return finish(gpa, fb, con, opts);
     }
 
-    /// Vulkan on the plane of the first display of the GPU (VK_KHR_display):
-    /// the GPU draws the scene, turned by the rotation, with no CPU renderer.
-    fn initVulkan(gpa: std.mem.Allocator, opts: Options) !struct { v: *vulkan.Vulkan, d: vulkan.Vulkan.DisplayChoice } {
-        const v = try vulkan.Vulkan.init(gpa, .{ .instance_extensions = &.{ "VK_KHR_surface", "VK_KHR_display" }, .swapchain = true });
-        errdefer v.deinit();
-        var choice: vulkan.Vulkan.DisplayChoice = .{};
-        const turns: u32 = @as(u32, @intFromEnum(opts.rotation orelse .r0)) / 90;
-        try v.attachDisplay(gpa, 0, turns, &choice);
-        return .{ .v = v, .d = choice };
-    }
-
-    fn finishVk(gpa: std.mem.Allocator, vk: anytype, con: console.Console, opts: Options) !*Direct {
-        var c = con;
-        if (!(opts.scale >= 0.25 and opts.scale <= 16)) {
-            vk.v.deinit();
-            c.text();
-            return error.BadScale;
-        }
-        const d = gpa.create(Direct) catch |e| {
-            vk.v.deinit();
-            c.text();
-            return e;
-        };
-        const rot = opts.rotation orelse .r0;
-        const turned = rot == .r90 or rot == .r270;
-        const size: [2]u32 = if (turned) .{ vk.d.height, vk.d.width } else .{ vk.d.width, vk.d.height };
-        const logical: geom.Size = .{
-            .w = @max(num.pxRound(@as(f64, @floatFromInt(size[0])) / opts.scale), 1),
-            .h = @max(num.pxRound(@as(f64, @floatFromInt(size[1])) / opts.scale), 1),
-        };
-        d.* = .{
-            .gpa = gpa,
-            .fb = null,
-            .vk = vk.v,
-            .vk_display = vk.d,
-            .vk_rotation = rot,
-            .input = evdev.Input.init(gpa, .{ .rotation = rot, .debounce_ms = opts.touch_debounce_ms }, logical),
-            .scale = opts.scale,
-            .frame_clock = .timer,
-            .atlas = Atlas.init(gpa),
-        };
-        d.console = c;
-        errdefer d.deinit();
-        if (opts.input.len == 0) try d.input.discover() else for (opts.input) |path| {
-            const fd = try sys.open(path, .{ .ACCMODE = .RDONLY, .NONBLOCK = true });
-            d.input.addFd(fd, .keyboard, null) catch |e| {
-                _ = std.os.linux.close(fd);
-                return e;
-            };
-        }
-        try d.console.graphics();
-        return d;
-    }
-
-    /// The GPU draws each frame into the buffer of KMS that shows next: two
-    /// buffers of the CMA heap that the display and Vulkan both import. The
-    /// flips, the clock of the frames, and the statistics are those of KMS.
+    /// The GPU draws each frame into the buffer of KMS that shows next. It
+    /// tries the ways of `GpuWay` in order and takes the first that shows a
+    /// frame; the flips, the clock of the frames, and the statistics are
+    /// those of KMS. When no way works, KMS has its dumb buffers again, for
+    /// the CPU.
     fn attachGpu(d: *Direct, gpa: std.mem.Allocator) !void {
         const k = d.kms.?;
-        const v = try vulkan.Vulkan.init(gpa, .{});
+        const v = vulkan.Vulkan.init(gpa, .{}) catch |e| {
+            note("vulkan", e, vulkan.reason());
+            return e;
+        };
         d.vk = v;
+        for ([_]GpuWay{ .cma, .dumb, .gpu_export }) |way| {
+            if (d.tryWay(way)) {
+                d.gpu_way = way;
+                return;
+            } else |e| {
+                note(@tagName(way), e, vulkan.reason());
+                d.freeTargets();
+                k.cpuBuffers() catch |e2| {
+                    d.dropVulkan();
+                    return e2;
+                };
+            }
+        }
+        d.dropVulkan();
+        return error.NoGpuOutput;
+    }
+
+    fn tryWay(d: *Direct, way: GpuWay) !void {
+        const k = d.kms.?;
+        const v = d.vk.?;
         const panel = k.panelSize();
         const turns: u32 = @as(u32, @intFromEnum(k.rotation)) / 90;
-        const bufs = try k.gpuBuffers();
-        for (&d.vk_targets, bufs, 0..) |*t, ex, i| {
-            t.* = v.importDmabuf(ex.fd, panel[0], panel[1], ex.stride, turns) catch |e| {
-                for (bufs[i..]) |rest| _ = std.os.linux.close(rest.fd);
-                return e;
-            };
+        switch (way) {
+            .cma, .dumb => {
+                const bufs = if (way == .cma) try k.cmaBuffers() else try k.dumbGpuBuffers();
+                for (&d.vk_targets, bufs, 0..) |*t, ex, i| {
+                    t.* = v.importDmabuf(ex.fd, panel[0], panel[1], ex.stride, turns) catch |e| {
+                        for (bufs[i..]) |rest| _ = std.os.linux.close(rest.fd);
+                        return e;
+                    };
+                }
+            },
+            .gpu_export => {
+                var bufs: [2]kms_mod.Kms.GpuBuffer = undefined;
+                for (&d.vk_targets, &bufs) |*t, *b| {
+                    const x = try v.createExported(panel[0], panel[1], &.{vulkan.drm_mod_linear});
+                    x.turns = turns;
+                    t.* = x;
+                    b.* = .{ .fd = x.fd, .stride = x.stride };
+                }
+                try k.importGpuBuffers(bufs);
+            },
         }
+        // A black frame in each buffer and one flip: a way counts only when it shows.
+        const size = k.imageSize();
+        var sc: Scene = .{};
+        sc.reset(size[0], size[1]);
+        sc.clear = .{ 0, 0, 0, 1 };
+        for (d.vk_targets) |t| {
+            v.setTarget(t.?);
+            try v.draw(&sc, &d.atlas);
+        }
+        const timeouts = k.flip_timeouts;
+        _ = k.beginGpu();
+        try k.showGpu(0);
+        _ = k.beginGpu();
+        if (k.flip_timeouts != timeouts) return error.FlipTimeout;
+    }
+
+    fn freeTargets(d: *Direct) void {
+        const v = d.vk orelse return;
+        for (&d.vk_targets) |*t| if (t.*) |x| {
+            v.destroyTarget(x);
+            t.* = null;
+        };
+    }
+
+    fn dropVulkan(d: *Direct) void {
+        d.freeTargets();
+        if (d.vk) |v| v.deinit();
+        d.vk = null;
+        d.gpu_way = null;
+    }
+
+    /// After three failed draws of the GPU in a row: the CPU draws from now on.
+    fn dropGpu(d: *Direct, e: anyerror) void {
+        note("gpu at run time", e, vulkan.reason());
+        d.dropVulkan();
+        if (d.kms) |k| k.cpuBuffers() catch {};
+        d.gpu_size = .{ 0, 0 };
     }
 
     fn finish(gpa: std.mem.Allocator, fb: *fbdev.Fbdev, con: console.Console, opts: Options) !*Direct {
@@ -328,27 +363,24 @@ pub const Direct = struct {
         d.prev_quads.deinit(d.gpa);
         d.atlas.deinit();
         // The GPU lets go of the buffers of KMS before KMS frees them.
-        if (d.vk) |v| {
-            for (d.vk_targets) |t| if (t) |x| v.destroyTarget(x);
-            v.detach();
-            v.deinit();
-        }
+        d.dropVulkan();
         if (d.fb) |f| f.close();
         if (d.kms) |k| k.close();
         d.gpa.destroy(d);
     }
 
-    /// "vulkan", "kms", or "framebuffer", for the log and the statistics.
+    /// "vulkan (cma)", "kms", or "framebuffer", for the log and the statistics.
     pub fn outputName(d: *const Direct) []const u8 {
-        return if (d.vk != null) "vulkan" else if (d.kms != null) "kms" else "framebuffer";
+        if (d.gpu_way) |w| return switch (w) {
+            .cma => "vulkan (cma)",
+            .dumb => "vulkan (dumb)",
+            .gpu_export => "vulkan (gpu export)",
+        };
+        return if (d.kms != null) "kms" else "framebuffer";
     }
 
     /// The size of the display in pixels, after the rotation.
     fn outSize(d: *const Direct) [2]u32 {
-        if (d.vk != null and d.kms == null) {
-            const turned = d.vk_rotation == .r90 or d.vk_rotation == .r270;
-            return if (turned) .{ d.vk_display.height, d.vk_display.width } else .{ d.vk_display.width, d.vk_display.height };
-        }
         return if (d.kms) |k| k.imageSize() else d.fb.?.imageSize();
     }
 
@@ -531,63 +563,61 @@ pub const Direct = struct {
         d.lead_us.store(if (want > old) want else old - @max(@divTrunc(old - want, 8), 50), .monotonic);
     }
 
-    fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
-        const d: *Direct = @ptrCast(@alignCast(ctx));
-        for (frame.patches.items) |p| try d.atlas.applyPatch(p);
-        if (d.vk) |v| {
-            // The GPU draws the whole scene, turned: into the buffer of KMS
-            // that flips next, or into the swapchain of a display plane.
-            const t0 = vNowUs(undefined);
-            if (d.kms) |k| {
-                const sc = &frame.scene;
-                var damage: renderer.Damage = .{};
-                if (d.gpu_size[0] != sc.width or d.gpu_size[1] != sc.height or !std.mem.eql(f32, &d.prev_clear, &sc.clear)) {
-                    damage.add(.{ 0, 0, @intCast(sc.width), @intCast(sc.height) });
-                } else {
-                    renderer.sceneDamage(d.prev_quads.items, sc.quads.items, sc.width, sc.height, &damage);
-                    renderer.patchDamage(sc.quads.items, frame.patches.items, sc.width, sc.height, &damage);
-                }
-                try d.prev_quads.resize(d.gpa, sc.quads.items.len);
-                @memcpy(d.prev_quads.items, sc.quads.items);
-                d.prev_clear = sc.clear;
-                d.gpu_size = .{ sc.width, sc.height };
-                if (d.gpu_trace > 0 and frame.input_us != 0) {
-                    d.gpu_trace -= 1;
-                    std.debug.print("gpu frame {d}: quads {d} hash {x}, patches {d}, last wait {d} us, damage {d}:", .{ d.frames, sc.quads.items.len, std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(sc.quads.items)) & 0xffffff, frame.patches.items.len, k.waited_us, damage.n });
-                    for (damage.items()) |r| std.debug.print(" {d},{d}-{d},{d}", .{ r[0], r[1], r[2], r[3] });
-                    std.debug.print(", last {d}\n", .{d.gpu_last.n});
-                }
-                if (damage.n == 0 and d.frames >= 2) {
-                    // Nothing changed: no draw and no flip.
-                    d.frames += 1;
-                    return;
-                }
-                var both = damage;
-                for (d.gpu_last.items()) |r| both.add(r);
-                d.gpu_last = damage;
-                const i = k.beginGpu();
-                const t1 = vNowUs(undefined);
-                v.setTarget(d.vk_targets[i].?);
-                try v.drawDamage(sc, &d.atlas, both.items());
-                try k.showGpu(frame.input_us);
-                d.learnLead(k, frame);
-                const at = d.part_count % d.part_us[0].len;
-                d.part_us[0][at] = vNowUs(undefined) - t1;
-                d.part_us[1][at] = t1 - t0;
-                d.part_us[2][at] = 0;
-                d.part_count += 1;
-                d.frames += 1;
-                return;
-            }
-            try v.present(&frame.scene, &d.atlas);
-            const at = d.part_count % d.part_us[0].len;
-            d.part_us[0][at] = vNowUs(undefined) - t0;
-            d.part_us[1][at] = 0;
-            d.part_us[2][at] = 0;
-            d.part_count += 1;
+    fn drawGpu(d: *Direct, v: *vulkan.Vulkan, k: *kms_mod.Kms, frame: *const Frame) !void {
+        const t0 = vNowUs(undefined);
+        const sc = &frame.scene;
+        var damage: renderer.Damage = .{};
+        if (d.gpu_size[0] != sc.width or d.gpu_size[1] != sc.height or !std.mem.eql(f32, &d.prev_clear, &sc.clear)) {
+            damage.add(.{ 0, 0, @intCast(sc.width), @intCast(sc.height) });
+        } else {
+            renderer.sceneDamage(d.prev_quads.items, sc.quads.items, sc.width, sc.height, &damage);
+            renderer.patchDamage(sc.quads.items, frame.patches.items, sc.width, sc.height, &damage);
+        }
+        try d.prev_quads.resize(d.gpa, sc.quads.items.len);
+        @memcpy(d.prev_quads.items, sc.quads.items);
+        d.prev_clear = sc.clear;
+        d.gpu_size = .{ sc.width, sc.height };
+        if (d.gpu_trace > 0 and frame.input_us != 0) {
+            d.gpu_trace -= 1;
+            std.debug.print("gpu frame {d}: quads {d} hash {x}, patches {d}, last wait {d} us, damage {d}:", .{ d.frames, sc.quads.items.len, std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(sc.quads.items)) & 0xffffff, frame.patches.items.len, k.waited_us, damage.n });
+            for (damage.items()) |r| std.debug.print(" {d},{d}-{d},{d}", .{ r[0], r[1], r[2], r[3] });
+            std.debug.print(", last {d}\n", .{d.gpu_last.n});
+        }
+        if (damage.n == 0 and d.frames >= 2) {
+            // Nothing changed: no draw and no flip.
             d.frames += 1;
             return;
         }
+        var both = damage;
+        for (d.gpu_last.items()) |r| both.add(r);
+        d.gpu_last = damage;
+        const i = k.beginGpu();
+        const t1 = vNowUs(undefined);
+        v.setTarget(d.vk_targets[i].?);
+        try v.drawDamage(sc, &d.atlas, both.items());
+        try k.showGpu(frame.input_us);
+        d.learnLead(k, frame);
+        const at = d.part_count % d.part_us[0].len;
+        d.part_us[0][at] = vNowUs(undefined) - t1;
+        d.part_us[1][at] = t1 - t0;
+        d.part_us[2][at] = 0;
+        d.part_count += 1;
+        d.frames += 1;
+    }
+
+    fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
+        const d: *Direct = @ptrCast(@alignCast(ctx));
+        for (frame.patches.items) |p| try d.atlas.applyPatch(p);
+        if (d.vk) |v| if (d.kms) |k| {
+            // The GPU draws the damage, turned, into the buffer of KMS that flips next.
+            d.drawGpu(v, k, frame) catch |e| {
+                d.gpu_fails += 1;
+                if (d.gpu_fails >= 3) d.dropGpu(e);
+                return e;
+            };
+            d.gpu_fails = 0;
+            return;
+        };
         const s = &frame.scene;
         const need = @as(usize, s.width) * s.height * 4;
         const px = d.ptr_x.load(.monotonic);

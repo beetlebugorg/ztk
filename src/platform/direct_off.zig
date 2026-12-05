@@ -11,6 +11,10 @@ const console = @import("console_off.zig");
 pub const Output = enum { auto, vulkan, kms, framebuffer };
 pub const FrameClock = enum { vblank, timer };
 
+pub fn outputNotes() []const u8 {
+    return "";
+}
+
 /// The statistics of the KMS output that main.zig prints; never made here.
 pub const Kms = struct {
     flip_timeouts: u32 = 0,
@@ -34,7 +38,6 @@ pub const Options = struct {
     session: console.Session = .{},
     tty: ?[]const u8 = null,
     unsafe_test_device: bool = false,
-    vk_plane: bool = false,
     gpu_trace: bool = false,
 };
 

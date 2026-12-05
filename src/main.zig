@@ -1084,10 +1084,9 @@ fn mainHost(init: std.process.Init) !void {
             .x_display = init.environ_map.get("DISPLAY"),
             .session_type = init.environ_map.get("XDG_SESSION_TYPE"),
         };
-        direct_opts.vk_plane = init.environ_map.get("ZTK_VK_PLANE") != null;
         direct_opts.gpu_trace = init.environ_map.get("ZTK_GPU_TRACE") != null;
         direct_be = ztk.direct.Direct.init(init.gpa, direct_opts) catch |e| {
-            if (direct_opts.output == .vulkan and ztk.vulkan.reason().len > 0) err.print("ztk: Vulkan: {s}\n", .{ztk.vulkan.reason()}) catch {};
+            if (ztk.direct.outputNotes().len > 0) err.print("ztk: the outputs that failed: {s}\n", .{ztk.direct.outputNotes()}) catch {};
             fail(err, "ztk: cannot use the display or the input devices: {s}. Run on an active VT with no display server. The device files belong to a group such as video and input.\n", .{@errorName(e)});
         };
         platform = direct_be.?.platform();
@@ -1325,6 +1324,7 @@ fn mainHost(init: std.process.Init) !void {
             err.print("direct draw: cpu render p50 {d} us, p99 {d} us; wait for a flip p50 {d} us, p99 {d} us; write p50 {d} us, p99 {d} us\n", .{ pc(r, 50), pc(r, 99), pc(w, 50), pc(w, 99), pc(o, 50), pc(o, 99) }) catch {};
         }
         if (direct_be) |dbe| err.print("output: {s} {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.kms) |k| k.name() else "", if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
+        if (direct_be != null and ztk.direct.outputNotes().len > 0) err.print("output skipped: {s}\n", .{ztk.direct.outputNotes()}) catch {};
     }
     writeScreenshot();
     out.flush() catch {};

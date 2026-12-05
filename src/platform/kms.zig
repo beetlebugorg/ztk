@@ -132,6 +132,7 @@ const CREATE_DUMB = iowr(0xB2, @sizeOf(CreateDumb));
 const MAP_DUMB = iowr(0xB3, @sizeOf(MapDumb));
 const DESTROY_DUMB = iowr(0xB4, @sizeOf(DestroyDumb));
 const ADDFB2 = iowr(0xB8, @sizeOf(FbCmd2));
+const PRIME_HANDLE_TO_FD = iowr(0x2D, @sizeOf(PrimeHandle));
 const PRIME_FD_TO_HANDLE = iowr(0x2E, @sizeOf(PrimeHandle));
 /// _IOW: the kernel only reads it.
 const GEM_CLOSE: u32 = (1 << 30) | (@as(u32, @sizeOf(GemClose)) << 16) | ('d' << 8) | 0x09;
@@ -218,10 +219,11 @@ pub const Damage = struct {
     }
 };
 
-/// A buffer of the display. A dumb buffer (the CPU path) has `map` and
-/// shows as XRGB8888 (`fb_id`); a buffer of the CMA heap (the GPU path,
-/// `gpuBuffers`) has `cma_fd` and shows as XBGR8888 (`fb_gpu`).
-const Buffer = struct { handle: u32 = 0, fb_id: u32 = 0, fb_gpu: u32 = 0, map: []u8 = &.{}, pitch: u32 = 0, cma_fd: i32 = -1 };
+/// A buffer of the display. A dumb buffer has `map` and shows as XRGB8888
+/// (`fb_id`, the CPU path). For the GPU path a buffer shows as XBGR8888
+/// (`fb_gpu`); an imported dma-buf (of the CMA heap or of the GPU) has
+/// `dmabuf_fd`, which the buffer owns.
+const Buffer = struct { handle: u32 = 0, fb_id: u32 = 0, fb_gpu: u32 = 0, map: []u8 = &.{}, pitch: u32 = 0, dmabuf_fd: i32 = -1 };
 
 pub const Kms = struct {
     gpa: std.mem.Allocator,
@@ -405,14 +407,14 @@ pub const Kms = struct {
             var id = b.fb_id;
             _ = ioctl(fd, RMFB, &id);
         }
-        if (b.handle != 0 and b.cma_fd >= 0) {
+        if (b.handle != 0 and b.dmabuf_fd >= 0) {
             var g: GemClose = .{ .handle = b.handle };
             _ = ioctl(fd, GEM_CLOSE, &g);
         } else if (b.handle != 0) {
             var d: DestroyDumb = .{ .handle = b.handle };
             _ = ioctl(fd, DESTROY_DUMB, &d);
         }
-        if (b.cma_fd >= 0) _ = linux.close(b.cma_fd);
+        if (b.dmabuf_fd >= 0) _ = linux.close(b.dmabuf_fd);
         b.* = .{};
     }
 
@@ -421,7 +423,7 @@ pub const Kms = struct {
     /// as the GPU draws). Each result is a new descriptor of the dma-buf that
     /// the caller owns; KMS keeps its own. After it, only `beginGpu` and
     /// `showGpu` show frames.
-    pub fn gpuBuffers(k: *Kms) ![2]GpuBuffer {
+    pub fn cmaBuffers(k: *Kms) ![2]GpuBuffer {
         k.freeBuffers();
         const stride = std.mem.alignForward(u32, k.width * 4, 64);
         var out: [2]GpuBuffer = undefined;
@@ -431,15 +433,7 @@ pub const Kms = struct {
         };
         for (&k.bufs, &out) |*b, *o| {
             const fd = try allocCma(gpuBytes(stride, k.height));
-            b.* = .{ .cma_fd = fd, .pitch = stride };
-            var ph: PrimeHandle = .{ .fd = fd };
-            if (ioctl(k.fd, PRIME_FD_TO_HANDLE, &ph) != .SUCCESS) return error.ImportFailed;
-            b.handle = ph.handle;
-            var fb: FbCmd2 = .{ .width = k.width, .height = k.height, .pixel_format = FORMAT_XBGR8888 };
-            fb.handles[0] = b.handle;
-            fb.pitches[0] = stride;
-            if (ioctl(k.fd, ADDFB2, &fb) != .SUCCESS) return error.AddFbFailed;
-            b.fb_gpu = fb.fb_id;
+            try k.importBuffer(b, fd, stride);
             const dup = linux.dup(fd);
             if (@as(isize, @bitCast(dup)) < 0) return error.ImportFailed;
             o.* = .{ .fd = @intCast(dup), .stride = stride };
@@ -449,6 +443,67 @@ pub const Kms = struct {
     }
 
     pub const GpuBuffer = struct { fd: i32, stride: u32 };
+
+    /// Takes the dma-buf FD (owned by the buffer from now on) as buffer B,
+    /// shown as XBGR8888.
+    fn importBuffer(k: *Kms, b: *Buffer, fd: i32, stride: u32) !void {
+        b.* = .{ .dmabuf_fd = fd, .pitch = stride };
+        var ph: PrimeHandle = .{ .fd = fd };
+        if (ioctl(k.fd, PRIME_FD_TO_HANDLE, &ph) != .SUCCESS) return error.ImportFailed;
+        b.handle = ph.handle;
+        try k.addGpuFb(b);
+    }
+
+    fn addGpuFb(k: *Kms, b: *Buffer) !void {
+        var fb: FbCmd2 = .{ .width = k.width, .height = k.height, .pixel_format = FORMAT_XBGR8888 };
+        fb.handles[0] = b.handle;
+        fb.pitches[0] = b.pitch;
+        if (ioctl(k.fd, ADDFB2, &fb) != .SUCCESS) return error.AddFbFailed;
+        b.fb_gpu = fb.fb_id;
+    }
+
+    /// The dumb buffers of the display as dma-bufs for the GPU, shown as
+    /// XBGR8888: for a display whose own buffers the GPU can import. Each
+    /// result is a new descriptor that the caller owns.
+    pub fn dumbGpuBuffers(k: *Kms) ![2]GpuBuffer {
+        var out: [2]GpuBuffer = undefined;
+        var made: usize = 0;
+        errdefer for (out[0..made]) |o| {
+            _ = linux.close(o.fd);
+        };
+        for (&k.bufs, &out) |*b, *o| {
+            if (b.fb_gpu == 0) try k.addGpuFb(b);
+            var ph: PrimeHandle = .{ .handle = b.handle, .flags = drm_cloexec | drm_rdwr };
+            if (ioctl(k.fd, PRIME_HANDLE_TO_FD, &ph) != .SUCCESS) return error.ExportFailed;
+            o.* = .{ .fd = ph.fd, .stride = b.pitch };
+            made += 1;
+        }
+        return out;
+    }
+
+    /// Replaces the buffers with two dma-bufs of the GPU (the GPU exports,
+    /// the display imports): for a display that is part of the GPU. The
+    /// caller keeps its descriptors; KMS takes copies.
+    pub fn importGpuBuffers(k: *Kms, bufs: [2]GpuBuffer) !void {
+        k.freeBuffers();
+        for (&k.bufs, bufs) |*b, g| {
+            const dup = linux.dup(g.fd);
+            if (@as(isize, @bitCast(dup)) < 0) return error.ImportFailed;
+            try k.importBuffer(b, @intCast(dup), g.stride);
+        }
+    }
+
+    /// Puts back the dumb buffers of the CPU path, after a GPU path that
+    /// failed or stopped.
+    pub fn cpuBuffers(k: *Kms) !void {
+        // The shown buffer goes away: the next frame sets the mode again.
+        k.waitFlip();
+        k.mode_set = false;
+        k.freeBuffers();
+        for (&k.bufs) |*b| b.* = try makeBuffer(k.fd, k.width, k.height);
+        k.back = 0;
+        k.damage.frames = 0;
+    }
 
     /// The bytes of a buffer for the GPU: the rows and one page more, in
     /// whole pages. The V3D of a Pi 5 needs 64 bytes past the last row of a
@@ -649,6 +704,7 @@ test "kms: the structures and ioctls match drm_mode.h on a 64-bit system" {
     try t.expectEqual(@as(u32, 0xC04064A0), GETRESOURCES);
     try t.expectEqual(@as(u32, 0xC06864A1), GETCRTC);
     try t.expectEqual(@as(u32, 0xC06864A2), SETCRTC);
+    try t.expectEqual(@as(u32, 0xC00C642D), PRIME_HANDLE_TO_FD);
     try t.expectEqual(@as(u32, 0xC00C642E), PRIME_FD_TO_HANDLE);
     try t.expectEqual(@as(u32, 0x40086409), GEM_CLOSE);
     try t.expectEqual(@as(u32, 0xC0184800), DMA_HEAP_IOCTL_ALLOC);

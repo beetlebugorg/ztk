@@ -144,10 +144,6 @@ const InstanceFns = struct {
     vkGetDeviceProcAddr: c.PFN_vkGetDeviceProcAddr = null,
     vkGetPhysicalDeviceDisplayPropertiesKHR: c.PFN_vkGetPhysicalDeviceDisplayPropertiesKHR = null,
     vkGetDisplayModePropertiesKHR: c.PFN_vkGetDisplayModePropertiesKHR = null,
-    vkGetPhysicalDeviceDisplayPlanePropertiesKHR: c.PFN_vkGetPhysicalDeviceDisplayPlanePropertiesKHR = null,
-    vkGetDisplayPlaneSupportedDisplaysKHR: c.PFN_vkGetDisplayPlaneSupportedDisplaysKHR = null,
-    vkCreateDisplayPlaneSurfaceKHR: c.PFN_vkCreateDisplayPlaneSurfaceKHR = null,
-    vkGetPhysicalDeviceSurfacePresentModesKHR: c.PFN_vkGetPhysicalDeviceSurfacePresentModesKHR = null,
     vkCreateDebugUtilsMessengerEXT: c.PFN_vkCreateDebugUtilsMessengerEXT = null,
     vkDestroyDebugUtilsMessengerEXT: c.PFN_vkDestroyDebugUtilsMessengerEXT = null,
     vkEnumerateDeviceExtensionProperties: c.PFN_vkEnumerateDeviceExtensionProperties = null,
@@ -243,11 +239,6 @@ const Swap = struct {
     transform: c.VkSurfaceTransformFlagBitsKHR = c.VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR,
     /// Quarter turns of the transform: 0 to 3.
     rot: u32 = 0,
-    /// The quarter turns that the renderer draws for a surface with no
-    /// transform of its own (a display plane), from the rotation option.
-    forced_rot: ?u32 = null,
-    /// The present mode: FIFO, or MAILBOX on a display plane that has it.
-    mode: c.VkPresentModeKHR = c.VK_PRESENT_MODE_FIFO_KHR,
     count: u32 = 0,
     images: [max_swap_images]c.VkImage = @splat(null),
     views: [max_swap_images]c.VkImageView = @splat(null),
@@ -1465,117 +1456,6 @@ pub const Vulkan = struct {
         v.swap.stale = true;
     }
 
-    // ---- A swapchain of a display plane (VK_KHR_display) ----
-
-    /// The display that `attachDisplay` took, for the log.
-    pub const DisplayChoice = struct { name: [64]u8 = @splat(0), name_len: usize = 0, width: u32 = 0, height: u32 = 0, refresh_mhz: u32 = 0, plane: u32 = 0, mailbox: bool = false };
-
-    /// Makes the surface of a display plane: the first display of the device
-    /// (`index`), its largest mode with the highest refresh, and the lowest
-    /// plane that can show it. The renderer turns the scene by
-    /// `quarter_turns`. The swapchain comes with the next `present`. It needs
-    /// the instance extensions `VK_KHR_surface` and `VK_KHR_display`, and no
-    /// other DRM master on the display (no compositor).
-    pub fn attachDisplay(v: *Vulkan, gpa: std.mem.Allocator, index: u32, quarter_turns: u32, out: *DisplayChoice) !void {
-        v.detach();
-        const get_props = v.ifn.vkGetPhysicalDeviceDisplayPropertiesKHR orelse return error.NoDisplayExtension;
-        const get_modes = v.ifn.vkGetDisplayModePropertiesKHR orelse return error.NoDisplayExtension;
-        const get_planes = v.ifn.vkGetPhysicalDeviceDisplayPlanePropertiesKHR orelse return error.NoDisplayExtension;
-        const plane_displays = v.ifn.vkGetDisplayPlaneSupportedDisplaysKHR orelse return error.NoDisplayExtension;
-        const create = v.ifn.vkCreateDisplayPlaneSurfaceKHR orelse return error.NoDisplayExtension;
-        var n: u32 = 0;
-        try check(get_props(v.phys, &n, null));
-        if (index >= n) {
-            setReason("{s} has {d} display(s), and no display {d}", .{ v.deviceName(), n, index });
-            return error.NoDisplay;
-        }
-        const props = try gpa.alloc(c.VkDisplayPropertiesKHR, n);
-        defer gpa.free(props);
-        try check(get_props(v.phys, &n, props.ptr));
-        const disp = props[index].display;
-        if (props[index].displayName) |nm| {
-            const s = std.mem.span(nm);
-            out.name_len = @min(s.len, out.name.len);
-            @memcpy(out.name[0..out.name_len], s[0..out.name_len]);
-        }
-        var mn: u32 = 0;
-        try check(get_modes(v.phys, disp, &mn, null));
-        if (mn == 0) return error.NoDisplay;
-        const modes = try gpa.alloc(c.VkDisplayModePropertiesKHR, mn);
-        defer gpa.free(modes);
-        try check(get_modes(v.phys, disp, &mn, modes.ptr));
-        var best = modes[0];
-        for (modes[1..mn]) |m| {
-            const a = @as(u64, m.parameters.visibleRegion.width) * m.parameters.visibleRegion.height;
-            const b = @as(u64, best.parameters.visibleRegion.width) * best.parameters.visibleRegion.height;
-            if (a > b or (a == b and m.parameters.refreshRate > best.parameters.refreshRate)) best = m;
-        }
-        var pn: u32 = 0;
-        try check(get_planes(v.phys, &pn, null));
-        const planes = try gpa.alloc(c.VkDisplayPlanePropertiesKHR, pn);
-        defer gpa.free(planes);
-        try check(get_planes(v.phys, &pn, planes.ptr));
-        var plane: ?u32 = null;
-        var stack: u32 = 0;
-        for (planes[0..pn], 0..) |pp, i| {
-            if (pp.currentDisplay != null and pp.currentDisplay != disp) continue;
-            var dn: u32 = 0;
-            if (plane_displays(v.phys, @intCast(i), &dn, null) != c.VK_SUCCESS or dn == 0) continue;
-            const ds = try gpa.alloc(c.VkDisplayKHR, dn);
-            defer gpa.free(ds);
-            if (plane_displays(v.phys, @intCast(i), &dn, ds.ptr) != c.VK_SUCCESS) continue;
-            for (ds[0..dn]) |d| if (d == disp) {
-                if (plane == null or pp.currentStackIndex < stack) {
-                    plane = @intCast(i);
-                    stack = pp.currentStackIndex;
-                }
-            };
-        }
-        const pi = plane orelse {
-            setReason("no plane of {s} shows the display", .{v.deviceName()});
-            return error.NoDisplay;
-        };
-        var ci = zero(c.VkDisplaySurfaceCreateInfoKHR, c.VK_STRUCTURE_TYPE_DISPLAY_SURFACE_CREATE_INFO_KHR);
-        ci.displayMode = best.displayMode;
-        ci.planeIndex = pi;
-        ci.planeStackIndex = stack;
-        ci.transform = c.VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
-        ci.globalAlpha = 1;
-        ci.alphaMode = c.VK_DISPLAY_PLANE_ALPHA_OPAQUE_BIT_KHR;
-        ci.imageExtent = best.parameters.visibleRegion;
-        try check(create(v.instance_h, &ci, null, &v.swap.surface));
-        errdefer v.detach();
-        var ok: c.VkBool32 = 0;
-        try check(v.ifn.vkGetPhysicalDeviceSurfaceSupportKHR.?(v.phys, v.queue_family, v.swap.surface, &ok));
-        if (ok == 0) {
-            setReason("the queue of {s} cannot present to the display", .{v.deviceName()});
-            return error.NoSwapchain;
-        }
-        // MAILBOX shows the newest frame at the blank and does not block the
-        // render thread; FIFO is the fallback that each driver has.
-        v.swap.mode = c.VK_PRESENT_MODE_FIFO_KHR;
-        if (v.ifn.vkGetPhysicalDeviceSurfacePresentModesKHR) |get_pm| {
-            var pmn: u32 = 0;
-            var pms: [8]c.VkPresentModeKHR = undefined;
-            if (get_pm(v.phys, v.swap.surface, &pmn, null) == c.VK_SUCCESS) {
-                pmn = @min(pmn, pms.len);
-                const r = get_pm(v.phys, v.swap.surface, &pmn, &pms);
-                if (r == c.VK_SUCCESS or r == c.VK_INCOMPLETE) for (pms[0..pmn]) |m| {
-                    if (m == c.VK_PRESENT_MODE_MAILBOX_KHR) v.swap.mode = m;
-                };
-            }
-        }
-        var si = zero(c.VkSemaphoreCreateInfo, c.VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO);
-        try check(v.dfn.vkCreateSemaphore.?(v.device, &si, null, &v.swap.acquired));
-        v.swap.forced_rot = quarter_turns & 3;
-        v.swap.stale = true;
-        out.width = best.parameters.visibleRegion.width;
-        out.height = best.parameters.visibleRegion.height;
-        out.refresh_mhz = best.parameters.refreshRate;
-        out.plane = pi;
-        out.mailbox = v.swap.mode == c.VK_PRESENT_MODE_MAILBOX_KHR;
-    }
-
     /// Frees the swapchain and the surface: before the window goes away.
     pub fn detach(v: *Vulkan) void {
         if (v.device == null) return;
@@ -1632,18 +1512,11 @@ pub const Vulkan = struct {
             transform = c.VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
             rot = 0;
         }
-        if (v.swap.forced_rot) |fr| {
-            // A display plane shows the image as it is: the renderer turns the scene.
-            transform = c.VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
-            rot = fr;
-        }
         const odd = rot & 1 == 1;
         var extent = c.VkExtent2D{ .width = if (odd) h else w, .height = if (odd) w else h };
         extent.width = std.math.clamp(extent.width, caps.minImageExtent.width, @max(caps.minImageExtent.width, caps.maxImageExtent.width));
         extent.height = std.math.clamp(extent.height, caps.minImageExtent.height, @max(caps.minImageExtent.height, caps.maxImageExtent.height));
-        // FIFO waits for the blank, so one image more than the least adds a
-        // frame of latency on a display plane; MAILBOX needs it.
-        var count = if (v.swap.forced_rot != null and v.swap.mode == c.VK_PRESENT_MODE_FIFO_KHR) @max(caps.minImageCount, 2) else caps.minImageCount + 1;
+        var count = caps.minImageCount + 1;
         if (caps.maxImageCount > 0) count = @min(count, caps.maxImageCount);
         count = @min(count, max_swap_images);
         // Android often has only INHERIT.
@@ -1665,7 +1538,7 @@ pub const Vulkan = struct {
         ci.imageSharingMode = c.VK_SHARING_MODE_EXCLUSIVE;
         ci.preTransform = transform;
         ci.compositeAlpha = alpha;
-        ci.presentMode = v.swap.mode;
+        ci.presentMode = c.VK_PRESENT_MODE_FIFO_KHR;
         ci.clipped = 1;
         ci.oldSwapchain = v.swap.chain;
         var chain: c.VkSwapchainKHR = null;
