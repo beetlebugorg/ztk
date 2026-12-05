@@ -663,6 +663,12 @@ pub const Platform = struct {
     /// others (`filedialog.zig`).
     file_dialogs: FileDialogKinds = .{},
 
+    /// The places on the screen of the top left corners of a window, in
+    /// pixels from the top left of the main screen: the frame with the
+    /// title bar of the system, for `wm geometry`, and the client area,
+    /// for `winfo rootx` and `rooty`.
+    pub const WindowPlace = struct { frame: geom.Point, client: geom.Point };
+
     pub const VTable = struct {
         /// The name of the backend, as `ztk::platform` gives it: wayland,
         /// x11, windows, macos, ios, android, web, direct, or headless.
@@ -754,6 +760,9 @@ pub const Platform = struct {
         /// True when a window is maximized now, for `wm state` and
         /// `wm attributes -zoomed`.
         windowZoomed: ?*const fn (ptr: *anyopaque, w: *Window) bool = null,
+        /// The place of a window on the screen. Null: the backend does
+        /// not know it, as on Wayland.
+        windowOrigin: ?*const fn (ptr: *anyopaque, w: *Window) ?WindowPlace = null,
         /// The frame that the core draws for a window. Null: the system
         /// draws the frame of each window.
         decorations: ?*const fn (ptr: *anyopaque, w: *Window) Decorations = null,
@@ -1072,6 +1081,12 @@ pub const Platform = struct {
     /// does not know. The user can change the state with the title bar.
     pub fn windowZoomed(p: Platform, w: *Window) ?bool {
         const f = p.vtable.windowZoomed orelse return null;
+        return f(p.ptr, w);
+    }
+    /// The place of the client area of a window on the screen, or null on
+    /// a backend that does not know it.
+    pub fn windowOrigin(p: Platform, w: *Window) ?WindowPlace {
+        const f = p.vtable.windowOrigin orelse return null;
         return f(p.ptr, w);
     }
     /// The frame that the core draws for a window. The default has no frame.

@@ -185,6 +185,22 @@ test "frame: winfo rootx and rooty add the positions" {
     try t.expectEqualStrings("1", try h.eval("winfo ismapped .f.l"));
 }
 
+// ztk#1345: the place of the toplevel on the screen comes first. A backend
+// that does not know it, as this one, gives the place of `wm geometry`. A
+// widget of another toplevel adds the place of that toplevel only.
+test "frame: winfo rootx and rooty start at the place of the toplevel" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 100 -height 100; label .f.l -text x; grid .f -padx 10 -pady 20; grid .f.l -padx 3 -pady 4; wm geometry . +40+50; update");
+    try t.expectEqual(@as(i32, 40), try num(&h, "winfo rootx ."));
+    try t.expectEqual(@as(i32, 53), try num(&h, "winfo rootx .f.l"));
+    try t.expectEqual(@as(i32, 74), try num(&h, "winfo rooty .f.l"));
+    _ = try h.eval("toplevel .top; wm geometry .top +200+300; button .top.b -text b; pack .top.b -padx 5 -pady 6; update");
+    try t.expectEqual(@as(i32, 205), try num(&h, "winfo rootx .top.b"));
+    try t.expectEqual(@as(i32, 306), try num(&h, "winfo rooty .top.b"));
+}
+
 fn showGolden(h: *Harness, name: []const u8) !void {
     try h.update();
     const img = h.head.image(h.win).?;
