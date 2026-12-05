@@ -40,6 +40,7 @@ usage: ztk [flags] script.tcl [arguments]
   --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input)
   --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)
   --connector NAME         with --direct: the display for kms, as HDMI-A-1 or DSI-2 (default: the first connected)
+  --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
   --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
   --dark                   the dark color scheme
   --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk

@@ -119,6 +119,7 @@ pub const widget = @import("widget.zig");
 pub const anim = @import("anim.zig");
 pub const checks = @import("checks.zig");
 pub const stats = @import("stats.zig");
+pub const splash = @import("splash.zig");
 pub const observe = @import("observe.zig");
 pub const runproject = @import("runproject.zig");
 pub const testproject = @import("testproject.zig");
@@ -137,6 +138,7 @@ pub const App = app.App;
 
 test {
     _ = @import("testproject.zig");
+    _ = @import("splash.zig");
     _ = num;
     _ = geom;
     _ = app;
@@ -172,6 +174,7 @@ test {
     _ = @import("game/store.zig");
     _ = @import("game/game_tests.zig");
     _ = @import("tests/gesture.zig");
+    _ = @import("tests/splash.zig");
     _ = @import("tests/phone.zig");
     _ = @import("tests/appearance.zig");
     _ = @import("tests/mackeys.zig");
