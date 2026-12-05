@@ -276,6 +276,8 @@ fn syncSel(w: *Widget) !void {
 
 fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     @import("../wm.zig").gridConfigured(w);
+    // The state gives `:disabled` to the styles and to the accessible node.
+    w.state.disabled = disabled(w);
     const undo_i = options.index(w, "-undo");
     if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) {
         const v = options.get(w, "-undo").value;
