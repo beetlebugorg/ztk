@@ -327,3 +327,48 @@ test "d3d12: the scene of the label-photo golden equals the CPU renderer" {
     try h.update();
     try compare(v, "label-photo", h.app.lastScene(), &h.app.atlas);
 }
+
+// ztk#1356: on some machines a draw after a pause waits about 0.5 s. This
+// test times draws after pauses of 16 to 300 ms and prints where the time
+// goes: in `ExecuteCommandLists` or in the wait for the fence. It lasts
+// about 30 s, so it runs only with ZTK_TEST_D3D12_PAUSES=1, best in a
+// ReleaseFast build:
+//   ZTK_TEST_D3D12_PAUSES=1 zig build test -Doptimize=ReleaseFast -Dtest-filter="d3d12: draws after"
+test "d3d12: draws after a pause" {
+    if (std.c.getenv("ZTK_TEST_D3D12_PAUSES") == null) {
+        tst.note("SKIP: set ZTK_TEST_D3D12_PAUSES=1", .{});
+        return;
+    }
+    const host = @import("../sys/host.zig");
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try scene_tests.build(t.allocator, &s, 0, 1);
+    const target = try v.createOffscreen(s.width, s.height);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    try v.draw(&s, &atlas);
+    std.debug.print("d3d12 device: {s}\n", .{v.deviceName()});
+    const pauses = [_]i64{ 16, 50, 150, 300 };
+    const counts = [_]usize{ 60, 60, 40, 20 };
+    for (pauses, counts) |pause, n| {
+        var over: usize = 0;
+        var worst: i64 = 0;
+        var in_submit: usize = 0;
+        for (0..n) |_| {
+            host.sleepUs(pause * 1000);
+            const a = host.nowUs();
+            try v.draw(&s, &atlas);
+            const d = host.nowUs() - a;
+            worst = @max(worst, d);
+            if (d > 50_000) {
+                over += 1;
+                if (v.submit_us > v.wait_us) in_submit += 1;
+            }
+        }
+        std.debug.print("pause {d} ms: {d} of {d} draws over 50 ms ({d} of them in ExecuteCommandLists), worst {d} ms\n", .{ pause, over, n, in_submit, @divTrunc(worst, 1000) });
+    }
+}
