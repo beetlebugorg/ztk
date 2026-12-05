@@ -8,6 +8,7 @@ on:
       - "README.md"
       - "CHANGELOG.md"
       - "changes/**"
+      - "tools/changelog.py"
       - "CONTRIBUTING.md"
       - "SECURITY.md"
       - "docs/**"
