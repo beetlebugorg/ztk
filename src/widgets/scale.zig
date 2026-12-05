@@ -471,12 +471,12 @@ fn measure(w: *Widget) geom.Size {
 
 /// How far the shadow of the slider, such as the halo of a pressed slider,
 /// can reach out of the box of the scale: its reach from the slider, for
-/// the computed style and for both ends of a move. The slider can touch
-/// the edge of the box, so the space around it does not count.
+/// the computed style (from the cache of the part, which `partTarget`
+/// refreshes when it is stale) and for both ends of a move. The slider
+/// can touch the edge of the box, so the space around it does not count.
 fn sliderOverflow(w: *Widget) i32 {
-    const app = w.app;
     const d = data(w);
-    var n = paint.overflow(&app.styles.compute(w, "slider", &w.style, app.env));
+    var n = paint.overflow(&paint.partTarget(w, "slider", &d.slider));
     if (d.slider.valid) n = @max(n, @max(paint.overflow(&d.slider.from), paint.overflow(&d.slider.to)));
     return n;
 }
