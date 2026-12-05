@@ -71,6 +71,7 @@ const windrop = @import("windrop.zig");
 const windialog = @import("windialog.zig");
 const winbox = @import("winbox.zig");
 const winstate = @import("winstate.zig");
+const winspell = @import("winspell.zig");
 const winjump = @import("winjump.zig");
 const winuia = @import("winuia.zig");
 const winassoc = @import("winassoc.zig");
@@ -174,6 +175,8 @@ pub const Win32 = struct {
     own_seq: u32 = 0,
     /// The thread manager of TSF, or null with no input method.
     tsf: ?tsf.Tsf = null,
+    /// The spell checkers of Windows, made at the first check.
+    spell: ?winspell.Spell = null,
     /// The texts of the input method events, freed one `poll` later.
     ime_texts: std.ArrayListUnmanaged([]u8) = .empty,
     ime_texts_old: std.ArrayListUnmanaged([]u8) = .empty,
@@ -239,6 +242,7 @@ pub const Win32 = struct {
         b.queue.deinit(b.gpa);
         b.menus.deinit();
         if (b.tsf) |*m| m.deinit();
+        if (b.spell) |*s| s.deinit();
         b.freeTexts(&b.ime_texts);
         b.freeTexts(&b.ime_texts_old);
         b.ime_texts.deinit(b.gpa);
@@ -263,6 +267,9 @@ pub const Win32 = struct {
         .requestFrame = vRequestFrame,
         .windowOrigin = vWindowOrigin,
         .moveWindow = vMoveWindow,
+        .spellCheck = vSpellCheck,
+        .spellSuggest = vSpellSuggest,
+        .spellLearn = vSpellLearn,
         .wait = vWait,
         .wake = vWake,
         .poll = vPoll,
@@ -480,6 +487,23 @@ pub const Win32 = struct {
         const x: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(frame.x)) * w.scale));
         const y: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(frame.y)) * w.scale));
         _ = w32.SetWindowPos(rec.hwnd, null, x, y, 0, 0, w32.SWP_NOSIZE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
+    }
+
+    fn spellOf(b: *Win32) *winspell.Spell {
+        if (b.spell == null) b.spell = .{ .gpa = b.gpa };
+        return &b.spell.?;
+    }
+
+    fn vSpellCheck(ptr: *anyopaque, lang: []const u8, text: []const u8, out: *std.ArrayListUnmanaged(plat.SpellRange)) void {
+        spellOf(self(ptr)).check(lang, text, out);
+    }
+
+    fn vSpellSuggest(ptr: *anyopaque, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) [][]u8 {
+        return spellOf(self(ptr)).suggest(lang, word, gpa);
+    }
+
+    fn vSpellLearn(ptr: *anyopaque, lang: []const u8, word: []const u8, add: bool) void {
+        spellOf(self(ptr)).learn(lang, word, add);
     }
 
     fn logicalPoint(w: *const Window, x: c_int, y: c_int) geom.Point {
