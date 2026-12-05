@@ -252,11 +252,6 @@ fn isEntry(w: *const @import("../widget.zig").Widget) bool {
     return false;
 }
 
-// ztk#1315: a -background of the script with no -foreground keeps text
-// that can be read on it, for each widget with a -background: 4.5 to 1,
-// and 3 to 1 when disabled. The sets are light, dark, and light with
-// more contrast. The placeholder of an entry is measured in the color of
-// the theme, as drawn.
 // The thumb of a scrollbar keeps 3 to 1 on a -background of the
 // script, in each scheme: the light thumb of the dark scheme on #fde68a
 // was almost white on yellow.
@@ -283,6 +278,11 @@ test "appearance: the thumb of a scrollbar keeps its contrast on a -background o
     }
 }
 
+// ztk#1315: a -background of the script with no -foreground keeps text
+// that can be read on it, for each widget with a -background: 4.5 to 1,
+// and 3 to 1 when disabled. The sets are light, dark, and light with
+// more contrast. The placeholder of an entry is measured in the color of
+// the theme, as drawn.
 test "appearance: the text keeps its contrast on a -background of the script" {
     const checks = @import("../checks.zig");
     const entry = @import("../widgets/entry.zig");
