@@ -433,8 +433,11 @@ pub fn insertText(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
 
 /// Inserts a text with no undo record: the edit, the move of the embeds,
 /// the heights, and the flag of `edit modified`.
-pub fn insertRaw(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
+pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
     const d = data(w);
+    // A position past the last line inserts before the last newline, as
+    // `insert end` does: the buffer has no line there.
+    const p = if (at.line >= d.buf.lineCount()) d.buf.last() else at;
     const e = d.buf.insert(p, s) catch return error.OutOfMemory;
     textembed.shiftInsert(w, p, e);
     textview.noteEdit(w, p.line, 1, e.line - p.line + 1);
@@ -502,13 +505,11 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
             at = act.pos;
         }
     }
-    // The group goes on the other stack in its first order.
+    // `pop` gives the last action first, and the group goes on the other
+    // stack in that order, so the next `pop` gives it in the order of
+    // its first run: a redo inserts "A\n" before the "B\n" after it.
     if (to.items.len > 0 and to.items[to.items.len - 1].kind != .sep) to.append(gpa, .{ .kind = .sep }) catch {};
-    var k = group.len;
-    while (k > 0) {
-        k -= 1;
-        to.append(gpa, group[k]) catch gpa.free(group[k].text);
-    }
+    for (group) |act| to.append(gpa, act) catch gpa.free(act.text);
     to.append(gpa, .{ .kind = .sep }) catch {};
     d.undo.last = .sep;
     if (at.line >= d.buf.lineCount()) at = d.buf.last();
@@ -604,8 +605,9 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const which = unique(&edit_names, sub) orelse return it.fail("bad edit option \"{s}\": must be canundo, canredo, modified, redo, reset, separator, or undo", .{sub});
     if (which != 2 and argv.len != 3) return it.fail("wrong # args: should be \"{s} edit {s}\"", .{ w.path, edit_names[which] });
     switch (which) {
-        0 => return .{ .int = @intFromBool(d.undo.canUndo()) },
-        1 => return .{ .int = @intFromBool(d.undo.canRedo()) },
+        // With -undo 0 the stacks stay, and Tk gives 0 for each.
+        0 => return .{ .int = @intFromBool(recordingOn(w) and d.undo.canUndo()) },
+        1 => return .{ .int = @intFromBool(recordingOn(w) and d.undo.canRedo()) },
         2 => {
             if (argv.len > 4) return it.fail("wrong # args: should be \"{s} edit modified ?boolean?\"", .{w.path});
             if (argv.len == 3) return .{ .int = @intFromBool(d.modified) };

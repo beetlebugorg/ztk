@@ -335,6 +335,27 @@ test "textw: undo, redo, edit, and the flag of edit modified" {
     });
 }
 
+test "textw: a redo of a group of inserts runs them in their first order" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The second insert is on a line that the first one makes. A redo of
+    // the group in the wrong order inserted on a line that did not exist
+    // and stopped the program (text-27.24 of Tk 8.6.16).
+    _ = try h.eval("text .t -undo 1 -autoseparators 0; .t insert end \"A\\n\"; .t insert end \"B\\n\"; .t insert 1.0 X");
+    try expectEvals(&h, &.{
+        .{ ".t edit undo; .t get 1.0 end-1c", "" },
+        .{ ".t edit redo; .t get 1.0 end-1c", "XA\nB\n" },
+        .{ ".t edit undo; .t edit redo; .t get 1.0 end-1c", "XA\nB\n" },
+        .{ ".t edit separator; .t delete 2.0 3.0; .t delete 1.0; .t edit undo; .t get 1.0 end-1c", "XA\nB\n" },
+        .{ ".t edit redo; .t get 1.0 end-1c", "A\n" },
+        // With -undo 0, canundo and canredo give 0, and the stacks stay.
+        .{ ".t edit undo; list [.t edit canundo] [.t edit canredo]", "1 1" },
+        .{ ".t configure -undo 0; list [.t edit canundo] [.t edit canredo]", "0 0" },
+        .{ ".t configure -undo 1; list [.t edit canundo] [.t edit canredo]", "1 1" },
+    });
+}
+
 test "textw: the class bindings for keys, clicks, and the selection" {
     var h: Harness = undefined;
     try h.init();
