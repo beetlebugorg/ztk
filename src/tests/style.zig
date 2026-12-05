@@ -257,6 +257,9 @@ test "style: load needs a style folder and stays inside it" {
     defer h2.deinit();
     try t.expectEqualStrings("file \"../x.css\" is outside the style folder", try h2.evalError("ztk::style load ../x.css"));
     try t.expectEqualStrings("file \"/etc/passwd\" is outside the style folder", try h2.evalError("ztk::style load /etc/passwd"));
+    // A network share is outside, on each system.
+    try t.expectEqualStrings("file \"//host/share/a.css\" is outside the style folder", try h2.evalError("ztk::style load //host/share/a.css"));
+    try t.expectEqualStrings("file \"\\\\host\\share\\a.css\" is outside the style folder", try h2.evalError("ztk::style load {\\\\host\\share\\a.css}"));
     _ = try h2.eval("ztk::style load x.css; frame .f");
     try expectBg(&h2, ".f", "#0a0b0c");
     // ztk#952: the full path of a file of the folder, as a script makes
