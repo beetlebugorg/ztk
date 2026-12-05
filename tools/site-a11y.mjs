@@ -1,6 +1,5 @@
 // Checks the accessibility of the pages of the built site in a headless
-// Chromium (ztcl#1197), against WCAG 2.2 level AA. It is the same file
-// as tools/site-a11y.mjs of ztcl; a change goes to both.
+// Chromium (ztcl#1197), against WCAG 2.2 level AA:
 //
 // - The contrast of each visible text with the background behind it, in
 //   the light and in the dark theme: 4.5 to 1, or 3 to 1 for large text
@@ -29,6 +28,7 @@
 // writes on fd 4 (--remote-debugging-pipe). Each message ends with a
 // zero byte.
 //
+// ztcl and ztk have the same copy of this file: a change goes to both.
 // SPDX-License-Identifier: BSD-2-Clause
 import { spawn } from "node:child_process";
 import fs from "node:fs";
