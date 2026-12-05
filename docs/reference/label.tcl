@@ -12,7 +12,7 @@ command label {
 
         The parent of PATHNAME must exist, and PATHNAME must not. A label is a `Label` in CSS and for the option database, and `ztk::class` gives it a style class for a stylesheet.
 
-        The theme draws the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0, and a value of the script overrides the theme. Some options for the look of Tk on X11 are stored with no effect in the modern theme, such as `-highlightthickness` and `-activebackground`. [Differences from Tk](differences/) lists them, and the theme `classic` has the look of Tk on X11.
+        The theme draws the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0, and a value of the script overrides the theme. Some options for the look of Tk on X11 are stored with no effect in the modern theme, such as `-highlightthickness` and `-highlightcolor`. [Differences from Tk](differences/) lists them, and the theme `classic` has the look of Tk on X11.
 
         An option needs its full name or a short form of its own, such as `-bg` for `-background`: `-tex` is an unknown option, in ztk and in Tk 8.6.16.
     }
@@ -41,7 +41,7 @@ command label {
         dbclass Foreground
         summary {The background color of the active state, in the look of Tk on X11.}
         description {
-            The background of the label while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme stores the value with no effect.
+            The background of the label while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme shows it in place of the color of the theme, and over a `-background` of the script, as Tk does.
         }
         example {
             label .ab -activebackground #ff0000

@@ -60,7 +60,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 ### The look
 
 - The theme gives the border and the padding. So `-borderwidth`, `-padx`, and `-pady` of a label, a button, and a check button default to 0. A value of the script still applies ([Styling and themes](styling.md)).
-- Options for looks that the modern theme does not draw are stored and have no effect: for example `-highlightthickness`, `-activebackground`, `-overrelief`, `-troughcolor`, `-repeatdelay` of a scale, and the canvas stipples. The theme `classic` has the look of Tk on X11.
+- Options for looks that the modern theme does not draw are stored and have no effect: for example `-highlightthickness`, `-overrelief`, `-troughcolor`, `-repeatdelay` of a scale, and the canvas stipples. The theme `classic` has the look of Tk on X11.
 - A `-background` of the script with no text color of the script (no `-foreground`, and no `color` from a rule of `ztk::style`, `ttk::style`, or the option database) keeps text that can be read on it: when the text color of the theme has less than 4.5 to 1 on the fill, as the light text of the dark scheme on `#fde68a`, ztk draws the text black or white, whichever has more contrast. A disabled widget keeps 3 to 1, and the placeholder of an entry keeps 4.5 to 1. Tk keeps the foreground of the option database whatever the background.
 - The modern scrollbar has no arrows, so `identify` never gives `arrow1` or `arrow2`, and `fraction` and `delta` count from the ends of the trough.
 - A color of a canvas item can be `#rrggbbaa`, with the alpha in the last two digits, for `-fill`, `-outline`, and their active and disabled forms. Tk 8.6 gives `invalid color name`. The other widgets take the color forms of Tk.

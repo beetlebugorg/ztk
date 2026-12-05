@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixes:** `-activebackground` and `-activeforeground` win over `-background` and `-foreground` under the pointer and with `-state active`, and `-disabledforeground` wins over `-foreground` while disabled, as in Tk. Before, a `-background` of the script hid `-activebackground` (#1320).
 - **Fixes:** a widget with a `-background` of the script and no text color of the script (no `-foreground`, and no `color` from a rule of `ztk::style`, `ttk::style`, or the option database) keeps text that can be read on it: when the text color of the theme has less than 4.5 to 1 on that fill, as the light text of the dark scheme on `#fde68a`, the text is black or white, whichever has more contrast. A disabled widget keeps 3 to 1 with a part of its fade, and the placeholder of an entry keeps 4.5 to 1 (#1315).
 - **Windows:** `ztk::style load` takes the full path of a file of the style folder with a drive, such as `C:/app/look.css` from `info script`, and refuses one outside the folder, as it does on the other systems (#1219).
 - **macOS:** VoiceOver gets a role for the progress bar (AXProgressIndicator), the tree view (AXOutline), the separator (AXSplitter), and the canvas (AXGroup) in place of AXUnknown. A test checks the role, the label, and the enabled state of the element of each widget of Tk and ttk (#1227).

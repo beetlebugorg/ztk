@@ -911,22 +911,6 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
                 st.background2 = null;
                 bg_set = true;
             }
-        } else if (std.mem.eql(u8, n, "-activebackground")) {
-            if (w.state.hover and slot.value == .color) {
-                st.background = slot.value.color;
-                st.background2 = null;
-                bg_set = true;
-            }
-        } else if (std.mem.eql(u8, n, "-activeforeground")) {
-            if (w.state.hover and slot.value == .color) {
-                st.color = slot.value.color;
-                fg_set = true;
-            }
-        } else if (std.mem.eql(u8, n, "-disabledforeground")) {
-            if (w.state.disabled and slot.value == .color) {
-                st.color = slot.value.color;
-                fg_set = true;
-            }
         } else if (std.mem.eql(u8, n, "-foreground")) {
             if (slot.value == .color) {
                 st.color = slot.value.color;
@@ -963,6 +947,21 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
             // of the theme at its edge.
             if (std.mem.eql(u8, w.class.command, "ttk::notebook")) continue;
             if (parsePadding(slot.text)) |p| st.padding = p;
+        }
+    }
+    // The colors of a state win over -background and -foreground, as in
+    // Tk: -activebackground and -activeforeground under the pointer, and
+    // -disabledforeground while disabled (ztk#1320).
+    for (w.class.specs, w.opts) |sp, slot| {
+        if (!slot.set or sp.type == .synonym or slot.value != .color) continue;
+        const n = sp.name;
+        if (w.state.hover and std.mem.eql(u8, n, "-activebackground")) {
+            st.background = slot.value.color;
+            st.background2 = null;
+            bg_set = true;
+        } else if ((w.state.hover and !w.state.disabled and std.mem.eql(u8, n, "-activeforeground")) or (w.state.disabled and std.mem.eql(u8, n, "-disabledforeground"))) {
+            st.color = slot.value.color;
+            fg_set = true;
         }
     }
     // A frame, a labelframe, or a toplevel with an empty -background
