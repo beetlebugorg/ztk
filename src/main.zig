@@ -1084,6 +1084,7 @@ fn mainHost(init: std.process.Init) !void {
             .x_display = init.environ_map.get("DISPLAY"),
             .session_type = init.environ_map.get("XDG_SESSION_TYPE"),
         };
+        direct_opts.vk_plane = init.environ_map.get("ZTK_VK_PLANE") != null;
         direct_be = ztk.direct.Direct.init(init.gpa, direct_opts) catch |e| {
             fail(err, "ztk: cannot use the display or the input devices: {s}. Run on an active VT with no display server. The device files belong to a group such as video and input.\n", .{@errorName(e)});
         };
@@ -1307,6 +1308,7 @@ fn mainHost(init: std.process.Init) !void {
         const ds = rt.draw_us[0..@min(rt.draw_count, rt.draw_us.len)];
         const pc = ztk.stats.percentileOf;
         err.print("draw: count {d}, replaced {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ rt.draw_count, rt.replaced.load(.monotonic), pc(ds, 50), pc(ds, 99), pc(ds, 100) }) catch {};
+        if (rt.lastError()) |e| err.print("draw errors: {d}, the last {s}\n", .{ rt.errors.load(.monotonic), e }) catch {};
         const is = rt.input_us[0..@min(rt.input_count, rt.input_us.len)];
         err.print("input to draw: count {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ rt.input_count, pc(is, 50), pc(is, 99), pc(is, 100) }) catch {};
         if (direct_be) |dbe| if (dbe.kms) |k| {

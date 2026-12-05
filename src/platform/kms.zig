@@ -107,6 +107,7 @@ const PageFlip = extern struct { crtc_id: u32 = 0, fb_id: u32 = 0, flags: u32 = 
 const CreateDumb = extern struct { height: u32 = 0, width: u32 = 0, bpp: u32 = 0, flags: u32 = 0, handle: u32 = 0, pitch: u32 = 0, size: u64 = 0 };
 const MapDumb = extern struct { handle: u32 = 0, pad: u32 = 0, offset: u64 = 0 };
 const DestroyDumb = extern struct { handle: u32 = 0 };
+const PrimeHandle = extern struct { handle: u32 = 0, flags: u32 = 0, fd: i32 = -1 };
 const FbCmd2 = extern struct {
     fb_id: u32 = 0,
     width: u32 = 0,
@@ -130,6 +131,10 @@ const CREATE_DUMB = iowr(0xB2, @sizeOf(CreateDumb));
 const MAP_DUMB = iowr(0xB3, @sizeOf(MapDumb));
 const DESTROY_DUMB = iowr(0xB4, @sizeOf(DestroyDumb));
 const ADDFB2 = iowr(0xB8, @sizeOf(FbCmd2));
+const PRIME_HANDLE_TO_FD = iowr(0x2D, @sizeOf(PrimeHandle));
+/// The flags of PRIME_HANDLE_TO_FD: O_CLOEXEC and O_RDWR, for the GPU to write.
+const drm_cloexec: u32 = 0o2000000;
+const drm_rdwr: u32 = 2;
 
 const PAGE_FLIP_EVENT: u32 = 1;
 const EVENT_FLIP_COMPLETE: u32 = 2;
@@ -137,6 +142,8 @@ const MODE_TYPE_PREFERRED: u32 = 1 << 3;
 const CONNECTED: u32 = 1;
 /// The fourcc `XR24`: 32 bits, blue in the low byte.
 const FORMAT_XRGB8888: u32 = 0x34325258;
+/// Bytes R, G, B, X in memory: what the GPU draws (R8G8B8A8).
+const FORMAT_XBGR8888: u32 = 0x34324258;
 /// A flip that does not end in this time (a cable pulled out) stops the wait.
 const flip_timeout_ms: i32 = 200;
 
@@ -184,7 +191,9 @@ pub const Damage = struct {
     }
 };
 
-const Buffer = struct { handle: u32 = 0, fb_id: u32 = 0, map: []u8 = &.{}, pitch: u32 = 0 };
+/// A dumb buffer: `fb_id` shows it as XRGB8888 (the CPU path), `fb_gpu` as
+/// XBGR8888 (the GPU path, `exportBuffer`).
+const Buffer = struct { handle: u32 = 0, fb_id: u32 = 0, fb_gpu: u32 = 0, map: []u8 = &.{}, pitch: u32 = 0 };
 
 pub const Kms = struct {
     gpa: std.mem.Allocator,
@@ -360,6 +369,10 @@ pub const Kms = struct {
 
     fn destroyBuffer(fd: i32, b: *Buffer) void {
         if (b.map.len > 0) std.posix.munmap(@alignCast(b.map));
+        if (b.fb_gpu != 0) {
+            var id = b.fb_gpu;
+            _ = ioctl(fd, RMFB, &id);
+        }
         if (b.fb_id != 0) {
             var id = b.fb_id;
             _ = ioctl(fd, RMFB, &id);
@@ -369,6 +382,44 @@ pub const Kms = struct {
             _ = ioctl(fd, DESTROY_DUMB, &d);
         }
         b.* = .{};
+    }
+
+    /// The dma-buf of buffer `i` (0 or 1), for the GPU to draw into, with
+    /// its stride. The frames of the GPU show it as XBGR8888. The caller owns
+    /// the descriptor.
+    pub fn exportBuffer(k: *Kms, i: u32) !struct { fd: i32, stride: u32 } {
+        const b = &k.bufs[i];
+        if (b.fb_gpu == 0) {
+            var fb: FbCmd2 = .{ .width = k.width, .height = k.height, .pixel_format = FORMAT_XBGR8888 };
+            fb.handles[0] = b.handle;
+            fb.pitches[0] = b.pitch;
+            if (ioctl(k.fd, ADDFB2, &fb) != .SUCCESS) return error.AddFbFailed;
+            b.fb_gpu = fb.fb_id;
+        }
+        var ph: PrimeHandle = .{ .handle = b.handle, .flags = drm_cloexec | drm_rdwr };
+        if (ioctl(k.fd, PRIME_HANDLE_TO_FD, &ph) != .SUCCESS) return error.ExportFailed;
+        return .{ .fd = ph.fd, .stride = b.pitch };
+    }
+
+    /// The buffer that the next frame of the GPU draws into: it waits for the
+    /// flip of the last frame, as `present` does.
+    pub fn beginGpu(k: *Kms) u32 {
+        const w0 = nowUs();
+        k.waitFlip();
+        k.waited_us = nowUs() - w0;
+        return k.back;
+    }
+
+    /// Shows the buffer of `beginGpu` after the GPU drew it.
+    pub fn showGpu(k: *Kms, input_us: i64) !void {
+        try k.show(k.bufs[k.back].fb_gpu);
+        if (k.flip_pending) k.pending_input_us = input_us;
+        k.back ^= 1;
+    }
+
+    /// The size of the buffers: the panel, not turned.
+    pub fn panelSize(k: *const Kms) [2]u32 {
+        return .{ k.width, k.height };
     }
 
     fn freeBuffers(k: *Kms) void {
@@ -542,6 +593,7 @@ test "kms: the structures and ioctls match drm_mode.h on a 64-bit system" {
     try t.expectEqual(@as(u32, 0xC04064A0), GETRESOURCES);
     try t.expectEqual(@as(u32, 0xC06864A1), GETCRTC);
     try t.expectEqual(@as(u32, 0xC06864A2), SETCRTC);
+    try t.expectEqual(@as(u32, 0xC00C642D), PRIME_HANDLE_TO_FD);
     try t.expectEqual(@as(u32, 0xC01464A6), GETENCODER);
     try t.expectEqual(@as(u32, 0xC05064A7), GETCONNECTOR);
     try t.expectEqual(@as(u32, 0xC00464AF), RMFB);

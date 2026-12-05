@@ -72,6 +72,9 @@ pub const RenderThread = struct {
     drawn: std.atomic.Value(u32) = .init(0),
     replaced: std.atomic.Value(u32) = .init(0),
     errors: std.atomic.Value(u32) = .init(0),
+    /// The last error of a draw, for the statistics: a target that fails at
+    /// each frame must not look like a fast one.
+    last_error: std.atomic.Value(u16) = .init(0),
     /// The pointer position from the backend, in logical pixels of the
     /// window, and a count of its changes. Under the mutex.
     ptr_x: f32 = 0,
@@ -279,6 +282,13 @@ pub const RenderThread = struct {
         while (r.waiting != null or r.drawing != null) r.cond.waitUncancelable(r.io, &r.mutex);
     }
 
+    /// The name of the last error of a draw, or null.
+    pub fn lastError(r: *const RenderThread) ?[]const u8 {
+        const n = r.last_error.load(.monotonic);
+        if (n == 0) return null;
+        return @errorName(@errorFromInt(n));
+    }
+
     /// The frame that was drawn last. Call it after `flush`.
     pub fn lastFrame(r: *RenderThread) *const Frame {
         return r.last orelse r.back_frame;
@@ -286,8 +296,9 @@ pub const RenderThread = struct {
 
     fn draw(r: *RenderThread, f: *Frame) void {
         const t0 = host.nowUs();
-        r.target.draw(r.target.ctx, f) catch {
+        r.target.draw(r.target.ctx, f) catch |e| {
             _ = r.errors.fetchAdd(1, .monotonic);
+            r.last_error.store(@intFromError(e), .monotonic);
         };
         const t1 = host.nowUs();
         r.draw_us[r.draw_count % r.draw_us.len] = t1 - t0;

@@ -290,3 +290,94 @@ test "vulkan: an exported target maps as a linear dma-buf" {
     try t.expect(count * 1000 <= s.width * s.height);
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
+
+test "vulkan: an imported dma-buf draws the scene turned as the framebuffer does" {
+    // The GPU path of --direct draws into the buffers of KMS turned by the
+    // rotation. Each turn must equal the CPU image that Fbdev.view turns,
+    // the rotation of the CPU path: R, G, B, X against B, G, R, X.
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    const fbdev = @import("../platform/fbdev.zig");
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    if (!v.canExport()) return tst.skip("the device has no dma-buf export", .{});
+    var h: testing_h.Harness = undefined;
+    try h.initExamples(false);
+    defer h.deinit();
+    try h.loadFile("examples/demo.tcl");
+    try h.update();
+    const s = h.app.lastScene();
+    var cpu_img = try newImage(s.width, s.height);
+    defer t.allocator.free(cpu_img.pixels);
+    cpu.render(s, &h.app.atlas, &cpu_img);
+    const rots = [_]fbdev.Rotation{ .r0, .r90, .r180, .r270 };
+    for (rots, 0..) |rot, turns| {
+        const odd = turns & 1 == 1;
+        const pw = if (odd) s.height else s.width;
+        const ph = if (odd) s.width else s.height;
+        // A dma-buf from the device itself stands in for a dumb buffer of a display.
+        const src = v.createExported(pw, ph, &.{vk.drm_mod_linear}) catch |e| {
+            if (e == error.NoExport) return tst.skip("no linear export: {s}", .{vk.reason()});
+            return e;
+        };
+        defer v.destroyTarget(src);
+        const fd = std.os.linux.dup(src.fd);
+        const target = v.importDmabuf(@intCast(fd), pw, ph, src.stride, @intCast(turns)) catch |e| {
+            _ = std.os.linux.close(@intCast(fd));
+            if (e == error.NoExport) return tst.skip("no dma-buf import: {s}", .{vk.reason()});
+            return e;
+        };
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        try v.draw(s, &h.app.atlas);
+        var gpu_img = try newImage(pw, ph);
+        defer t.allocator.free(gpu_img.pixels);
+        try v.readPixels(target, &gpu_img);
+        const want = try t.allocator.alloc(u8, gpu_img.pixels.len);
+        defer t.allocator.free(want);
+        var view = fbdev.Fbdev.view(want, pw, ph, pw * 4, .xrgb8888, rot);
+        const stride = @as(usize, s.width) * 4;
+        for (0..s.height) |y| view.writeRow(@intCast(y), cpu_img.pixels[y * stride ..][0..stride]);
+        var count: usize = 0;
+        var i: usize = 0;
+        while (i < want.len) : (i += 4) {
+            const g = gpu_img.pixels[i..][0..3];
+            const c = [3]u8{ want[i + 2], want[i + 1], want[i] };
+            for (0..3) |ch| {
+                const d = if (g[ch] > c[ch]) g[ch] - c[ch] else c[ch] - g[ch];
+                if (d > 2) {
+                    count += 1;
+                    break;
+                }
+            }
+        }
+        tst.noteIf(count * 1000 > want.len / 4, "turn {d}: {d} of {d} pixels differ", .{ turns, count, want.len / 4 });
+        try t.expect(count * 1000 <= want.len / 4);
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
+test "vulkan-speed: the demo at 800x480 into an optimal and a linear target" {
+    // The GPU path of --direct draws into linear buffers of a display.
+    if (@import("builtin").os.tag != .linux or !build_options.vulkan) return error.SkipZigTest;
+    const v = vk.Vulkan.init(t.allocator, .{}) catch return error.SkipZigTest;
+    defer v.deinit();
+    var h: testing_h.Harness = undefined;
+    try h.initExamples(false);
+    defer h.deinit();
+    try h.loadFile("examples/demo.tcl");
+    try h.update();
+    const s = h.app.lastScene();
+    const kinds = [_][]const u8{ "optimal", "linear" };
+    for (kinds) |kind| {
+        const target = if (std.mem.eql(u8, kind, "optimal")) try v.createOffscreen(s.height, s.width) else v.createExported(s.height, s.width, &.{vk.drm_mod_linear}) catch return error.SkipZigTest;
+        defer v.destroyTarget(target);
+        target.turns = 3;
+        v.setTarget(target);
+        try v.draw(s, &h.app.atlas);
+        const t0 = std.Io.Clock.awake.now(t.io);
+        const runs = 100;
+        for (0..runs) |_| try v.draw(s, &h.app.atlas);
+        const ns = t0.untilNow(t.io, .awake).toNanoseconds();
+        tst.note("vulkan-speed: {d:.3} ms for one draw of {d} quads at {d}x{d} into an {s} target", .{ @as(f64, @floatFromInt(ns)) / 1e6 / runs, s.quads.items.len, s.width, s.height, kind });
+    }
+}

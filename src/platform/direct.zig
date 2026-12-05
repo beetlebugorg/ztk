@@ -63,6 +63,10 @@ pub const Options = struct {
     /// `init` runs only with this flag. ztk does not own the VT yet: it has
     /// no `KDSKBMODE`, termios, or `VT_SETMODE` handling, and no VT switch.
     unsafe_test_device: bool = false,
+    /// With `--output vulkan`: a swapchain on a display plane of the GPU
+    /// (VK_KHR_display) in place of KMS buffers that the GPU draws into.
+    /// For a comparison of the two (ZTK_VK_PLANE=1).
+    vk_plane: bool = false,
 };
 
 const frame_us: i64 = 16_666;
@@ -76,6 +80,8 @@ pub const Direct = struct {
     vk: ?*vulkan.Vulkan = null,
     vk_display: vulkan.Vulkan.DisplayChoice = .{},
     vk_rotation: Rotation = .r0,
+    /// The two buffers of KMS as targets of the GPU, when `vk` and `kms` are set.
+    vk_targets: [2]?*vulkan.Target = .{ null, null },
     input: evdev.Input,
     console: console.Console = .{},
     window: ?*Window = null,
@@ -124,6 +130,18 @@ pub const Direct = struct {
         if (!opts.unsafe_test_device) return error.DirectNotEnabled;
         var con: console.Console = .{ .host = opts.host };
         try con.prepare(opts.session, opts.tty);
+        if (opts.output == .vulkan and !opts.vk_plane) {
+            const k = kms_mod.Kms.open(gpa, opts.connector, opts.rotation) catch |e| {
+                con.text();
+                return e;
+            };
+            const d = try finishOut(gpa, null, k, con, opts);
+            d.attachGpu(gpa) catch |e| {
+                d.deinit();
+                return e;
+            };
+            return d;
+        }
         if (opts.output == .vulkan) {
             const v = initVulkan(gpa, opts) catch |e| {
                 con.text();
@@ -211,6 +229,24 @@ pub const Direct = struct {
         return d;
     }
 
+    /// The GPU draws each frame into the buffer of KMS that shows next: two
+    /// dumb buffers of the display, as dma-bufs that Vulkan imports. The
+    /// flips, the clock of the frames, and the statistics are those of KMS.
+    fn attachGpu(d: *Direct, gpa: std.mem.Allocator) !void {
+        const k = d.kms.?;
+        const v = try vulkan.Vulkan.init(gpa, .{});
+        d.vk = v;
+        const panel = k.panelSize();
+        const turns: u32 = @as(u32, @intFromEnum(k.rotation)) / 90;
+        for (&d.vk_targets, 0..) |*t, i| {
+            const ex = try k.exportBuffer(@intCast(i));
+            t.* = v.importDmabuf(ex.fd, panel[0], panel[1], ex.stride, turns) catch |e| {
+                _ = std.os.linux.close(ex.fd);
+                return e;
+            };
+        }
+    }
+
     fn finish(gpa: std.mem.Allocator, fb: *fbdev.Fbdev, con: console.Console, opts: Options) !*Direct {
         return finishOut(gpa, fb, null, con, opts);
     }
@@ -282,12 +318,14 @@ pub const Direct = struct {
         if (d.panel) |im| d.gpa.free(im.pixels);
         d.prev_quads.deinit(d.gpa);
         d.atlas.deinit();
-        if (d.fb) |f| f.close();
-        if (d.kms) |k| k.close();
+        // The GPU lets go of the buffers of KMS before KMS frees them.
         if (d.vk) |v| {
+            for (d.vk_targets) |t| if (t) |x| v.destroyTarget(x);
             v.detach();
             v.deinit();
         }
+        if (d.fb) |f| f.close();
+        if (d.kms) |k| k.close();
         d.gpa.destroy(d);
     }
 
@@ -298,7 +336,7 @@ pub const Direct = struct {
 
     /// The size of the display in pixels, after the rotation.
     fn outSize(d: *const Direct) [2]u32 {
-        if (d.vk != null) {
+        if (d.vk != null and d.kms == null) {
             const turned = d.vk_rotation == .r90 or d.vk_rotation == .r270;
             return if (turned) .{ d.vk_display.height, d.vk_display.width } else .{ d.vk_display.width, d.vk_display.height };
         }
@@ -472,12 +510,40 @@ pub const Direct = struct {
 
     /// Runs on the render thread: applies the atlas patches, draws the scene with the CPU
     /// renderer, and writes the changed rows to the panel.
+    /// The lead: the time of this frame from its start, without the wait for
+    /// a flip, with a margin. It grows at once and shrinks by an eighth of the gap.
+    /// The first frames lay out the whole scene, and say nothing of the rest.
+    fn learnLead(d: *Direct, k: *const kms_mod.Kms, frame: *const Frame) void {
+        if (d.frames < 3) return;
+        const busy = vNowUs(undefined) - frame.time_us - k.waited_us;
+        const period = k.period_us.load(.monotonic);
+        const want = std.math.clamp(@divTrunc(busy * 5, 4) + 1500, 2000, @max(period - 1000, 2000));
+        const old = d.lead_us.load(.monotonic);
+        d.lead_us.store(if (want > old) want else old - @max(@divTrunc(old - want, 8), 50), .monotonic);
+    }
+
     fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
         const d: *Direct = @ptrCast(@alignCast(ctx));
         for (frame.patches.items) |p| try d.atlas.applyPatch(p);
         if (d.vk) |v| {
-            // The GPU draws the whole scene, turned, and presents it on the plane.
+            // The GPU draws the whole scene, turned: into the buffer of KMS
+            // that flips next, or into the swapchain of a display plane.
             const t0 = vNowUs(undefined);
+            if (d.kms) |k| {
+                const i = k.beginGpu();
+                const t1 = vNowUs(undefined);
+                v.setTarget(d.vk_targets[i].?);
+                try v.draw(&frame.scene, &d.atlas);
+                try k.showGpu(frame.input_us);
+                d.learnLead(k, frame);
+                const at = d.part_count % d.part_us[0].len;
+                d.part_us[0][at] = vNowUs(undefined) - t1;
+                d.part_us[1][at] = t1 - t0;
+                d.part_us[2][at] = 0;
+                d.part_count += 1;
+                d.frames += 1;
+                return;
+            }
             try v.present(&frame.scene, &d.atlas);
             const at = d.part_count % d.part_us[0].len;
             d.part_us[0][at] = vNowUs(undefined) - t0;
@@ -542,16 +608,7 @@ pub const Direct = struct {
         if (s.width != size[0] or s.height != size[1]) shown = try d.fitToPanel(size);
         if (d.kms) |k| {
             d.last_rows = try k.present(shown, frame.input_us);
-            // The lead: the time of this frame from its start, without the wait for
-            // a flip, with a margin. It grows at once and shrinks by an eighth of the gap.
-            // The first frames lay out the whole scene, and say nothing of the rest.
-            if (d.frames >= 3) {
-                const busy = vNowUs(undefined) - frame.time_us - k.waited_us;
-                const period = k.period_us.load(.monotonic);
-                const want = std.math.clamp(@divTrunc(busy * 5, 4) + 1500, 2000, @max(period - 1000, 2000));
-                const old = d.lead_us.load(.monotonic);
-                d.lead_us.store(if (want > old) want else old - @max(@divTrunc(old - want, 8), 50), .monotonic);
-            }
+            d.learnLead(k, frame);
         } else d.last_rows = d.fb.?.present(shown);
         const t2 = vNowUs(undefined);
         const waited = if (d.kms) |k| k.waited_us else 0;

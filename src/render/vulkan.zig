@@ -215,6 +215,7 @@ const DeviceFns = struct {
     vkCmdPipelineBarrier: c.PFN_vkCmdPipelineBarrier = null,
     vkGetImageSubresourceLayout: c.PFN_vkGetImageSubresourceLayout = null,
     vkGetMemoryFdKHR: c.PFN_vkGetMemoryFdKHR = null,
+    vkGetMemoryFdPropertiesKHR: c.PFN_vkGetMemoryFdPropertiesKHR = null,
     vkGetImageDrmFormatModifierPropertiesEXT: c.PFN_vkGetImageDrmFormatModifierPropertiesEXT = null,
     vkCreateSwapchainKHR: c.PFN_vkCreateSwapchainKHR = null,
     vkDestroySwapchainKHR: c.PFN_vkDestroySwapchainKHR = null,
@@ -276,6 +277,15 @@ pub const Target = struct {
     offset: u32 = 0,
     /// The DRM format modifier of the memory layout of an exported target.
     modifier: u64 = 0,
+    /// An imported target (`importDmabuf`): the memory belongs to a display.
+    imported: bool = false,
+    /// The quarter turns that `draw` gives the scene: the target has the
+    /// size of the turned scene.
+    turns: u32 = 0,
+
+    fn external(t: *const Target) bool {
+        return t.fd >= 0 or t.imported;
+    }
 };
 
 /// The DRM format of an exported target: bytes R, G, B, X in memory (XB24).
@@ -1059,6 +1069,79 @@ pub const Vulkan = struct {
     /// MODS comes from `exportModifiers`. A compositor reads the image
     /// through `zwp_linux_dmabuf_v1`. A draw waits for the queue, so the
     /// image is complete when `draw` returns.
+    /// A target in the memory of a dma-buf of a display: a linear XB24
+    /// buffer (bytes R, G, B, X) of `width` x `height` pixels with `stride`
+    /// bytes in a row, such as a dumb buffer of a KMS device. The GPU draws
+    /// into the memory that the display scans out. `draw` turns the scene by
+    /// `quarter_turns`. It takes FD on success.
+    pub fn importDmabuf(v: *Vulkan, fd: i32, width: u32, height: u32, stride: u32, quarter_turns: u32) !*Target {
+        if (!v.export_on or !v.modifier_on or v.dfn.vkGetMemoryFdPropertiesKHR == null) {
+            setReason("{s}: no import of a dma-buf (VK_EXT_external_memory_dma_buf, VK_EXT_image_drm_format_modifier)", .{v.deviceName()});
+            return error.NoExport;
+        }
+        const t = try v.gpa.create(Target);
+        errdefer v.gpa.destroy(t);
+        t.* = .{ .width = width, .height = height, .stride = stride, .imported = true, .turns = quarter_turns & 3 };
+        const plane = c.VkSubresourceLayout{ .offset = 0, .size = 0, .rowPitch = stride, .arrayPitch = 0, .depthPitch = 0 };
+        var explicit = zero(c.VkImageDrmFormatModifierExplicitCreateInfoEXT, c.VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT);
+        explicit.drmFormatModifier = drm_mod_linear;
+        explicit.drmFormatModifierPlaneCount = 1;
+        explicit.pPlaneLayouts = &plane;
+        var ext_info = zero(c.VkExternalMemoryImageCreateInfo, c.VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO);
+        ext_info.handleTypes = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+        ext_info.pNext = &explicit;
+        var ii = zero(c.VkImageCreateInfo, c.VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO);
+        ii.pNext = &ext_info;
+        ii.imageType = c.VK_IMAGE_TYPE_2D;
+        ii.format = c.VK_FORMAT_R8G8B8A8_UNORM;
+        ii.extent = .{ .width = width, .height = height, .depth = 1 };
+        ii.mipLevels = 1;
+        ii.arrayLayers = 1;
+        ii.samples = c.VK_SAMPLE_COUNT_1_BIT;
+        ii.tiling = c.VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
+        ii.usage = c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        ii.sharingMode = c.VK_SHARING_MODE_EXCLUSIVE;
+        ii.initialLayout = c.VK_IMAGE_LAYOUT_UNDEFINED;
+        const cr = v.dfn.vkCreateImage.?(v.device, &ii, null, &t.image);
+        if (cr != c.VK_SUCCESS) {
+            setReason("{s}: no linear image of {d} bytes a row (vkCreateImage gave {d})", .{ v.deviceName(), stride, cr });
+            return error.NoExport;
+        }
+        errdefer v.dfn.vkDestroyImage.?(v.device, t.image, null);
+        var req: c.VkMemoryRequirements = undefined;
+        v.dfn.vkGetImageMemoryRequirements.?(v.device, t.image, &req);
+        var fdp = zero(c.VkMemoryFdPropertiesKHR, c.VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR);
+        try check(v.dfn.vkGetMemoryFdPropertiesKHR.?(v.device, c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, fd, &fdp));
+        var dedicated = zero(c.VkMemoryDedicatedAllocateInfo, c.VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO);
+        dedicated.image = t.image;
+        var import_info = zero(c.VkImportMemoryFdInfoKHR, c.VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR);
+        import_info.handleType = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+        import_info.fd = fd;
+        if (v.dedicated_on) import_info.pNext = &dedicated;
+        var ai = zero(c.VkMemoryAllocateInfo, c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO);
+        ai.pNext = &import_info;
+        ai.allocationSize = req.size;
+        ai.memoryTypeIndex = try v.memoryType(req.memoryTypeBits & fdp.memoryTypeBits, 0);
+        const ar = v.dfn.vkAllocateMemory.?(v.device, &ai, null, &t.memory);
+        if (ar != c.VK_SUCCESS) {
+            setReason("{s}: no import of the dma-buf (vkAllocateMemory gave {d})", .{ v.deviceName(), ar });
+            return error.NoExport;
+        }
+        errdefer v.dfn.vkFreeMemory.?(v.device, t.memory, null);
+        try check(v.dfn.vkBindImageMemory.?(v.device, t.image, t.memory, 0));
+        t.view = try v.createView(t.image, c.VK_FORMAT_R8G8B8A8_UNORM);
+        errdefer v.dfn.vkDestroyImageView.?(v.device, t.view, null);
+        var fi = zero(c.VkFramebufferCreateInfo, c.VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO);
+        fi.renderPass = v.render_pass;
+        fi.attachmentCount = 1;
+        fi.pAttachments = &t.view;
+        fi.width = width;
+        fi.height = height;
+        fi.layers = 1;
+        try check(v.dfn.vkCreateFramebuffer.?(v.device, &fi, null, &t.framebuffer));
+        return t;
+    }
+
     pub fn createExported(v: *Vulkan, width: u32, height: u32, mods: []const u64) !*Target {
         if (!v.export_on) return error.NoExport;
         const linear = mods.len == 0 or std.mem.indexOfScalar(u64, mods, drm_mod_linear) != null;
@@ -1220,9 +1303,10 @@ pub const Vulkan = struct {
     /// Draws a scene to the current target.
     pub fn draw(v: *Vulkan, scene: *const Scene, atlas: *const Atlas) !void {
         const t = v.target orelse return error.NoTarget;
-        try v.record(scene, atlas, v.render_pass, t.framebuffer, .{ .width = t.width, .height = t.height }, 0);
-        // An exported image goes to the compositor in the general layout.
-        if (t.fd >= 0) v.barrier(t.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_GENERAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_ACCESS_MEMORY_READ_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+        try v.record(scene, atlas, v.render_pass, t.framebuffer, .{ .width = t.width, .height = t.height }, t.turns);
+        // An exported or imported image goes to the compositor or the
+        // display in the general layout.
+        if (t.external()) v.barrier(t.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_GENERAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_ACCESS_MEMORY_READ_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
         try v.submitAndWait();
     }
 
@@ -1603,7 +1687,7 @@ pub const Vulkan = struct {
         var region = std.mem.zeroes(c.VkBufferImageCopy);
         region.imageSubresource = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1 };
         region.imageExtent = .{ .width = t.width, .height = t.height, .depth = 1 };
-        const layout: c.VkImageLayout = if (t.fd >= 0) c.VK_IMAGE_LAYOUT_GENERAL else c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        const layout: c.VkImageLayout = if (t.external()) c.VK_IMAGE_LAYOUT_GENERAL else c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         v.dfn.vkCmdCopyImageToBuffer.?(v.cmd, t.image, layout, v.readback.buf, 1, &region);
         try v.submitAndWait();
         @memcpy(out.pixels[0..bytes], v.readback.mapped.?[0..bytes]);

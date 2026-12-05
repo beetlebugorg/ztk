@@ -34,6 +34,7 @@ pub const Options = struct {
     session: console.Session = .{},
     tty: ?[]const u8 = null,
     unsafe_test_device: bool = false,
+    vk_plane: bool = false,
 };
 
 pub const Direct = struct {
