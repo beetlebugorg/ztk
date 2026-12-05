@@ -169,6 +169,10 @@ pub const Style = struct {
     backdrop: scene.Material = .none,
     cursor: []const u8 = "default",
     flex: Flex = .{},
+    /// A rule of the script names the text color: a sheet of `ztk::style`,
+    /// the option database, or `ttk::style`, not the theme. The text on a
+    /// `-background` of the script keeps it (`readableText`).
+    color_named: bool = false,
 
     pub fn eql(a: *const Style, b: *const Style) bool {
         return std.meta.eql(a.*, b.*);
@@ -813,6 +817,7 @@ pub const StyleSet = struct {
                 if (d.prop == .custom) continue;
                 if (is_font != (pass == 0)) continue;
                 ctx.apply(&st, d);
+                if (d.prop == .color) st.color_named = m.origin > @backingInt(Origin.platform);
             };
         }
         if (entry != null and entry.?.memoizable) {
@@ -879,8 +884,11 @@ pub fn readableOn(bg: geom.Color, color: geom.Color, alpha: u8, min: f32) geom.C
 /// or white then, with 4.5 to 1. A disabled widget keeps a part of its
 /// fade, with 3 to 1: WCAG asks no contrast of a disabled control.
 fn readableText(w: *const Widget, st: *Style, bg_set: bool, fg_set: bool) void {
-    if (!bg_set or fg_set or st.background.a != 255 or st.color.a == 0) return;
-    st.color = if (w.state.disabled) readableOn(st.background, st.color, 150, 3) else readableOn(st.background, st.color, 255, 4.5);
+    if (!bg_set or fg_set or st.color_named or st.background.a != 255 or st.color.a == 0) return;
+    // A disabled widget with an opacity of its own is faded already, so
+    // its text gets no second fade.
+    const fade: u8 = if (st.opacity < 1) 255 else 150;
+    st.color = if (w.state.disabled) readableOn(st.background, st.color, fade, 3) else readableOn(st.background, st.color, 255, 4.5);
 }
 
 /// The options that the script set on the widget: the origin `widget`.

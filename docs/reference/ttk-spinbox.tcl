@@ -96,7 +96,7 @@ command ttk::spinbox {
         dbclass WindowColor
         summary {The color of the field behind the text, in place of the color of the style.}
         description {
-            A color is a name such as `white`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. An empty value uses the field color of the style.
+            A color is a name such as `white`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. An empty value uses the field color of the style. With no text color from the script, from `-foreground`, a rule, or the option database, ztk draws the text black or white when the color of the theme has less than 4.5 to 1 on this color; Tk keeps the foreground ([Differences from Tk](differences/)).
         }
         example {
             ttk::spinbox .tsbbg -background lightyellow

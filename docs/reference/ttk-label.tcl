@@ -60,7 +60,7 @@ command ttk::label {
         dbclass FrameColor
         summary {The background color of the label, in place of the color of the style.}
         description {
-            The color behind the text. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. An empty value uses the color of the style.
+            The color behind the text. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. An empty value uses the color of the style. With no text color from the script, from `-foreground`, a rule, or the option database, ztk draws the text black or white when the color of the theme has less than 4.5 to 1 on this color; Tk keeps the foreground ([Differences from Tk](differences/)).
         }
         example {
             ttk::label .tlbg -background red
