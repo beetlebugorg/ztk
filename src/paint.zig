@@ -387,16 +387,23 @@ pub const PartAnim = struct {
     cache: ?struct { target: Style, state: u16, gen: u32, base: Style, classes: usize } = null,
 };
 
+/// The computed style of a part, from the cache of `slot` while the
+/// state, the styles, the classes, and the style of the widget stay.
+pub fn partTarget(w: *Widget, part: []const u8, slot: *PartAnim) Style {
+    const app = w.app;
+    const bits: u16 = @bitCast(w.state);
+    const hit = if (slot.cache) |c| c.state == bits and c.gen == app.styles.generation and c.classes == w.classes.items.len and c.base.eql(&w.style) else false;
+    if (!hit) slot.cache = .{ .target = app.styles.compute(w, part, &w.style, app.env), .state = bits, .gen = app.styles.generation, .base = w.style, .classes = w.classes.items.len };
+    return slot.cache.?.target;
+}
+
 /// The shown style of a part and the progress of its move. When the
 /// computed style of the part changes, the part moves from the shown
 /// style to the new one with the longest timing of the `transition` of
 /// the part. A running move asks for the next frame.
 pub fn partStyle(w: *Widget, part: []const u8, slot: *PartAnim) struct { style: Style, t: f32 } {
     const app = w.app;
-    const bits: u16 = @bitCast(w.state);
-    const hit = if (slot.cache) |c| c.state == bits and c.gen == app.styles.generation and c.classes == w.classes.items.len and c.base.eql(&w.style) else false;
-    if (!hit) slot.cache = .{ .target = app.styles.compute(w, part, &w.style, app.env), .state = bits, .gen = app.styles.generation, .base = w.style, .classes = w.classes.items.len };
-    const target = slot.cache.?.target;
+    const target = partTarget(w, part, slot);
     const now = app.platform.nowUs();
     var spec: style_mod.TransSpec = .{};
     for (target.transition.props) |p| if (p.active() and p.totalUs() > spec.totalUs()) {
