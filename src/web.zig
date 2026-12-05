@@ -215,6 +215,17 @@ export fn ztk_zone(ptr: [*]const u8, len: usize) void {
     zone_name = gpa.dupe(u8, ptr[0..len]) catch null;
 }
 
+/// The first language of the page (`navigator.languages[0]`, as
+/// `en-US`) in the form of the environment, for msgcat (ztk#1068).
+var locale_buf: [96]u8 = undefined;
+var locale_name: ?[]const u8 = null;
+
+/// The page gives its first language before `ztk_init`, in memory of
+/// `ztk_alloc` that it frees after the call.
+export fn ztk_locale(ptr: [*]const u8, len: usize) void {
+    locale_name = ztk.locale.fromWindowsName(&locale_buf, ptr[0..len]);
+}
+
 fn clockNow(_: ?*anyopaque) i64 {
     const host = @import("sys/host.zig");
     return @as(i64, @intFromFloat(time_origin_ms.? * 1000)) + host.nowUs();
@@ -263,6 +274,8 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     app.wait_step = waitStep;
     mountFiles() catch return false;
     _ = it.eval("set ::ztk::priv::dialogs_in_window 1") catch return false;
+    // msgcat, with the clock of the page, starts in its language.
+    if (locale_name) |l| ztk.locale.apply(&it, l);
     // The library has no clock in a browser; `time` measures with the
     // clock of the page, so a page can time its own code.
     if (it.findCommand("time") == null) it.register("time", cmdTime) catch return false;

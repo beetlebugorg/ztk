@@ -1,0 +1,1 @@
+- **msgcat starts in the language of the user on macOS and in a browser** (ztk#1068). With no LC_ALL, LC_MESSAGES, or LANG, as for an app that the Finder starts, ztk takes the first preferred language of macOS or iOS. A web page gives `navigator.languages[0]`. So `mcload` loads `en.msg` on an English system, as wish does.
