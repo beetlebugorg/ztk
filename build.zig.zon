@@ -1,12 +1,12 @@
 .{
     .name = .ztk,
     .fingerprint = 0x371430b6d8c5f4a4,
-    .version = "1.0.0-beta.9",
+    .version = "1.0.0-beta.10",
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ztcl = .{
-            .url = "git+https://github.com/beetlebugorg/ztcl#8d8f5a4322028bc5f0b8787da2a0673121e4871c",
-            .hash = "ztcl-1.0.0-beta.9-WhPN_mgCvACrsMnhY1db-gtb9DaZ5mTJ2SYY0dqV6plM",
+            .url = "git+https://github.com/beetlebugorg/ztcl#f2f759001a9d78a813259a63d9050cc5fedf45f9",
+            .hash = "ztcl-1.0.0-beta.10-WhPN_vwUvwAlKHiyevr8t-dEIm__Xvmy9gRHjM6Ish58",
         },
         .vulkan_headers = .{
             .url = "git+https://github.com/KhronosGroup/Vulkan-Headers?ref=v1.4.369#d277a0a3cda9c682708c93279f0c72cd6b0ae3f3",
