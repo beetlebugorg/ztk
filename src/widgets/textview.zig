@@ -74,7 +74,12 @@ fn estimate(w: *Widget, line: u32, m: Est) i32 {
 
 /// Replaces `old` lines from `first` with `new` lines of estimates.
 pub fn noteEdit(w: *Widget, first: u32, old: u32, new: u32) void {
-    const d = text.data(w);
+    // The peers show the same lines, so each one has the edit.
+    for (text.peers(w)) |p| noteEditOne(p, first, old, new);
+}
+
+fn noteEditOne(w: *Widget, first: u32, old: u32, new: u32) void {
+    const d = text.viewData(w);
     const gpa = w.app.gpa;
     var hs = &d.view;
     if (hs.h.items.len < first + old) {

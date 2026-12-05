@@ -148,7 +148,7 @@ fn wordRight(buf: *const buffer.Buffer, p0: Pos) Pos {
 fn doMove(w: *Widget, how: Move, select: bool) void {
     const d = text.data(w);
     const p = insertPos(w);
-    const buf = &d.buf;
+    const buf = d.buf;
     if (how != .up and how != .down and how != .pageup and how != .pagedown) goal_widget = null;
     const np: Pos = switch (how) {
         .left => buf.prevCluster(p),

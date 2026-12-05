@@ -23,6 +23,11 @@
 //! a sequence number, and marks at one position are in the order of
 //! their numbers. An edit also moves the ranges of the tags of
 //! `tags.zig`.
+//!
+//! The peers of a text (`peer create`) share one buffer, and each peer
+//! has its own `insert`, `current`, and `sel`. The buffer holds those of
+//! one peer; each other peer keeps them in a `Parked`, and an edit
+//! moves the marks and the ranges of each `Parked` as it moves the others.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -157,8 +162,20 @@ pub fn decodeAt(s: []const u8, i: usize) u21 {
     return std.unicode.utf8Decode(s[i .. i + n]) catch s[i];
 }
 
+/// The `insert` and `current` marks and the ranges of `sel` of a peer
+/// whose state is out of the buffer.
+pub const Parked = struct {
+    insert: Mark = .{ .pos = .{} },
+    current: Mark = .{ .pos = .{} },
+    sel: std.ArrayListUnmanaged(tags_mod.Range) = .empty,
+};
+
+const tags_mod = @import("tags.zig");
+
 pub const Buffer = struct {
     gpa: std.mem.Allocator,
+    /// The parked states of the peers (`Parked`).
+    parked: std.ArrayListUnmanaged(*Parked) = .empty,
     lines: Lines = .{},
     /// The marks in the order of their names: `insert` and `current`
     /// first, then the order of creation.
@@ -180,6 +197,7 @@ pub const Buffer = struct {
         for (b.marks.keys()) |k| b.gpa.free(k);
         b.marks.deinit(b.gpa);
         b.tags.deinit(b.gpa);
+        b.parked.deinit(b.gpa);
     }
 
     /// The count of lines with text, without the empty line of `end`.
@@ -377,11 +395,18 @@ pub const Buffer = struct {
 
     /// Moves the marks for an insert at `p` that ends at `e`.
     fn moveMarksInsert(b: *Buffer, p: Pos, e: Pos) void {
-        for (b.marks.values()) |*m| {
-            const o = m.pos.order(p);
-            if (o == .lt or (o == .eq and m.gravity == .left)) continue;
-            m.pos = shiftInsert(m.pos, p, e);
+        for (b.marks.values()) |*m| markInsert(m, p, e);
+        for (b.parked.items) |k| {
+            markInsert(&k.insert, p, e);
+            markInsert(&k.current, p, e);
+            tags_mod.rangesInsert(&k.sel, p, e);
         }
+    }
+
+    fn markInsert(m: *Mark, p: Pos, e: Pos) void {
+        const o = m.pos.order(p);
+        if (o == .lt or (o == .eq and m.gravity == .left)) return;
+        m.pos = shiftInsert(m.pos, p, e);
     }
 
     /// Deletes the text from `a` to `z`, with `z` at most the last
@@ -409,6 +434,11 @@ pub const Buffer = struct {
         }
         for (b.marks.values()) |*m| m.pos = shiftDelete(m.pos, a, z);
         b.tags.onDelete(a, z);
+        for (b.parked.items) |k| {
+            k.insert.pos = shiftDelete(k.insert.pos, a, z);
+            k.current.pos = shiftDelete(k.current.pos, a, z);
+            tags_mod.rangesDelete(&k.sel, a, z);
+        }
     }
 
     pub fn getMark(b: *const Buffer, name: []const u8) ?Mark {

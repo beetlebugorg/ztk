@@ -19,6 +19,10 @@
 //! character in the window of the widget, and unmaps a window outside
 //! the content or in elided text. `-create` runs in an idle call when
 //! the embed has no window, and the result is the window of the embed.
+//!
+//! The peers of a text share the list of embeds. The window of an embed
+//! shows in the peer that set it (`owner`), and the other peers keep its
+//! space.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -65,6 +69,8 @@ pub const Embed = struct {
     image: []u8 = &.{},
     name: []u8 = &.{},
     win: ?*Widget = null,
+    /// The peer that manages `win`.
+    owner: ?*Widget = null,
     /// True after `-create` ran for the embed with no window.
     created: bool = false,
 
@@ -184,13 +190,18 @@ pub fn shiftDelete(w: *Widget, a: Pos, z: Pos) void {
 }
 
 /// Frees the embeds when the text widget goes away.
-pub fn deinit(w: *Widget) void {
-    const d = text.data(w);
+/// Frees the embeds with the last peer of a text, or else lets go of
+/// the windows that `w` manages.
+pub fn deinit(w: *Widget, last: bool) void {
+    const d = text.viewData(w);
     for (d.embeds.items) |e| {
+        if (!last and e.owner != w) continue;
         if (e.win) |c| unmanage(c);
-        e.free(w.app.gpa);
+        e.win = null;
+        e.owner = null;
+        if (last) e.free(w.app.gpa);
     }
-    d.embeds.deinit(w.app.gpa);
+    if (last) d.embeds.deinit(w.app.gpa);
     if (d.create_idle) |id| _ = w.app.loop.cancel(id);
     d.create_idle = null;
 }
@@ -498,7 +509,7 @@ fn noPropagate(_: *const Widget) bool {
 }
 
 fn hasContent(c: *const Widget) bool {
-    for (text.data(c).embeds.items) |e| if (e.win != null) return true;
+    for (text.viewData(c).embeds.items) |e| if (e.win != null and e.owner == c) return true;
     return false;
 }
 
@@ -517,6 +528,7 @@ fn setWindow(w: *Widget, e: *Embed, name: []const u8) ztcl.Error!void {
     child.manager = &manager;
     child.manager_data = w;
     e.win = child;
+    e.owner = w;
     w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
 }
 
@@ -545,7 +557,7 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
     const xoff: i32 = num.pxRound(xf);
     for (d.embeds.items) |e| {
         const child = e.win orelse continue;
-        if (!child.alive()) continue;
+        if (!child.alive() or e.owner != container) continue;
         _ = arena.reset(.retain_capacity);
         const r = placeOf(container, e, a) orelse {
             _ = layout.setGeom(child, child.geom, false);
@@ -575,8 +587,9 @@ fn placeOf(w: *Widget, e: *const Embed, a: std.mem.Allocator) ?geom.Rect {
 fn forget(c: *Widget) void {
     const w: *Widget = @ptrCast(@alignCast(c.manager_data orelse return));
     if (w.data == null) return;
-    for (text.data(w).embeds.items) |e| if (e.win == c) {
+    for (text.viewData(w).embeds.items) |e| if (e.win == c) {
         e.win = null;
+        e.owner = null;
         textview.noteEdit(w, e.pos.line, 1, 1);
     };
     c.manager = null;
@@ -585,9 +598,10 @@ fn forget(c: *Widget) void {
 }
 
 fn release(container: *Widget) void {
-    for (text.data(container).embeds.items) |e| if (e.win) |c| {
+    for (text.viewData(container).embeds.items) |e| if (e.owner == container) if (e.win) |c| {
         unmanage(c);
         e.win = null;
+        e.owner = null;
     };
     container.container_manager = null;
 }
@@ -595,7 +609,7 @@ fn release(container: *Widget) void {
 /// The count of embeds with a window, for the paint of a smooth scroll.
 pub fn windowCount(w: *const Widget) usize {
     var n: usize = 0;
-    for (text.data(w).embeds.items) |e| if (e.win != null) {
+    for (text.viewData(w).embeds.items) |e| if (e.win != null and e.owner == w) {
         n += 1;
     };
     return n;

@@ -24,7 +24,7 @@ command text {
         The tag `sel` is the selection, the mark `insert` is the insertion cursor, and the mark `current` follows the pointer. The parent of PATHNAME must exist, and PATHNAME must not. A text is a `Text` in CSS and for the option database.
     }
     returns {PATHNAME.}
-    difference {`peer names` gives an empty list, and `peer create` gives the error `the text subcommand "peer create" is not in ztk`.}
+    difference {The window of an embed shows only in the peer that set it, and the other peers keep its space; `-create` runs once for the embed.}
     difference {`-startline` and `-endline` are stored with no effect: the text shows and gives each line of its content.}
     difference {`-blockcursor`, `-insertunfocussed`, `-insertborderwidth`, `-setgrid`, `-tabstyle`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     difference {The text moves, deletes, and wraps by grapheme cluster, where Tk 8.6.16 steps by character. The index unit `graphemes` is an addition of ztk.}
@@ -1038,17 +1038,32 @@ command text {
     subcommand peer {
         synopsis {PATHNAME peer create NEWPATHNAME ?OPTION VALUE ...?}
         synopsis {PATHNAME peer names}
-        summary {Works on the peers of the text, in Tk.}
+        summary {Makes a text that shows the same content, or gives the peers of the text.}
         description {
-            In Tk, a peer is another text widget that shows the same content. ztk has no peers: `names` gives an empty list, and `create` gives an error.
+            `create` makes the text NEWPATHNAME with the options given, as `text` does, and gives it the content of PATHNAME. The peers share the text, the tags with their options and ranges, the marks, the embeds, the undo stack, and the flag of `edit modified`; an edit in one peer shows in each one. Each peer has its own options, view, `insert` and `current` marks, and selection (the ranges of `sel`). A new peer starts with `insert` and `current` at `1.0` and no selection.
+
+            The edits go on the undo stack by the `-undo` of the peer that set it last, and `cget -undo` gives the option of each peer. The content stays while one peer exists.
+
+            `names` gives the other peers, in the order of their creation.
         }
-        returns {An empty list for `names`.}
-        see {{text configure}}
+        returns {NEWPATHNAME for `create`, and a list of path names for `names`.}
+        see {{text configure} {text edit}}
         example {
             text .pe
-            .pe peer names
-        } {}
-        error {text .pe2; .pe2 peer create .pe2.p} {the text subcommand "peer create" is not in ztk} {NONE}
+            .pe insert end "shared text"
+            .pe peer create .pe.p
+            list [.pe.p get 1.0 1.end] [.pe peer names] [.pe.p peer names]
+        } {{shared text} .pe.p .pe}
+        example {
+            text .pf
+            .pf insert end "one two"
+            .pf peer create .pf2
+            .pf tag add sel 1.0 1.3
+            .pf2 insert 1.0 "> "
+            list [.pf tag ranges sel] [.pf2 tag ranges sel]
+        } {{1.2 1.5} {}}
+        error {text .pe2; .pe2 peer create .pe2.p -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
+        error {text .pe3; .pe3 peer bogus} {bad peer option "bogus": must be create or names} {NONE}
     }
 
     subcommand pendingsync {

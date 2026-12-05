@@ -9,6 +9,14 @@
 //! at the last newline and starts one character earlier when it starts
 //! a line, as `text.n` gives.
 //!
+//! The peers of `peer create` share a `Shared`: the buffer, the undo
+//! stack, the flag of `edit modified`, and the embeds. Each peer has its
+//! own `insert`, `current`, and `sel`, as in Tk. The buffer holds those
+//! of one peer, the active one; `data` makes a peer the active one when
+//! it is not, and parks the state of the last one (`buffer.Parked`), so
+//! the code of the widget reads `insert` and `sel` from the buffer as
+//! with one widget.
+//!
 //! The paint draws the lines from the top line of the view in the font
 //! of the widget, with no wrap, and the caret at the mark `insert` while
 //! the widget has the focus. `@x,y` maps a point to the line that
@@ -114,8 +122,27 @@ pub const class: widget.Class = .{
     .bad_option_list = "bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, mark, peer, pendingsync, replace, scan, search, see, sync, tag, window, xview, or yview",
 };
 
-pub const Data = struct {
+/// The state that the peers of a text share.
+pub const Shared = struct {
     buf: buffer.Buffer,
+    undo: undo_mod.Stack = .{},
+    modified: bool = false,
+    /// The `-undo` of the peer that set it last: Tk records the edits of
+    /// each peer by it, and `cget` gives the option of each peer.
+    undo_on: bool = false,
+    embeds: std.ArrayListUnmanaged(*textembed.Embed) = .empty,
+    /// The peers, in the order of their creation, and the one whose
+    /// marks and `sel` are in the buffer.
+    peers: std.ArrayListUnmanaged(*Widget) = .empty,
+    active: ?*Widget = null,
+};
+
+pub const Data = struct {
+    sh: *Shared,
+    buf: *buffer.Buffer,
+    /// The `insert`, `current`, and `sel` of the widget while another
+    /// peer is the active one.
+    parked: buffer.Parked = .{},
     bindings: bind.Table,
     /// The line at the top of the view.
     top: u32 = 0,
@@ -133,8 +160,7 @@ pub const Data = struct {
     due_us: i64 = 0,
     /// The undo stacks, the flag of `edit modified`, and a flag that is
     /// true while an undo or a redo edits the text.
-    undo: undo_mod.Stack = .{},
-    modified: bool = false,
+    undo: *undo_mod.Stack,
     replaying: bool = false,
     /// True while a typed text replaces the selection, so the delete and
     /// the insert are one compound action.
@@ -144,20 +170,77 @@ pub const Data = struct {
     scan_xy: [2]i64 = .{ 0, 0 },
     scan_pos: [2]f64 = .{ 0, 0 },
     /// The embedded windows and images, and the idle call of `-create`.
-    embeds: std.ArrayListUnmanaged(*textembed.Embed) = .empty,
+    embeds: *std.ArrayListUnmanaged(*textembed.Embed),
     create_idle: ?u64 = null,
 };
 
+/// The data of a text, with its `insert`, `current`, and `sel` in the
+/// buffer.
 pub fn data(w: *const Widget) *Data {
+    const d = rawData(w);
+    if (d.sh.active != w) activate(@constCast(w), d);
+    return d;
+}
+
+/// The data of a text, with no change of the active peer.
+fn rawData(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
 }
 
+/// Parks the marks and `sel` of the active peer, and puts those of `w`
+/// into the buffer. It allocates nothing: the lists of ranges trade places.
+fn activate(w: *Widget, d: *Data) void {
+    const sh = d.sh;
+    const sel = sh.buf.tags.find("sel").?;
+    const ins = sh.buf.marks.getPtr("insert").?;
+    const cur = sh.buf.marks.getPtr("current").?;
+    if (sh.active) |o| {
+        const od = rawData(o);
+        od.parked.insert = ins.*;
+        od.parked.current = cur.*;
+        std.mem.swap(std.ArrayListUnmanaged(tags_mod.Range), &od.parked.sel, &sel.ranges);
+    }
+    ins.* = d.parked.insert;
+    cur.* = d.parked.current;
+    std.mem.swap(std.ArrayListUnmanaged(tags_mod.Range), &d.parked.sel, &sel.ranges);
+    d.parked.sel.clearRetainingCapacity();
+    sh.active = w;
+}
+
+/// The shared state of the text of `peer create`, for the next `init`.
+threadlocal var peer_of: ?*Shared = null;
+
 fn init(w: *Widget) anyerror!void {
-    const d = try w.app.gpa.create(Data);
-    errdefer w.app.gpa.destroy(d);
-    d.* = .{ .buf = try buffer.Buffer.init(w.app.gpa), .bindings = bind.Table.init(w.app.gpa) };
+    const gpa = w.app.gpa;
+    const sh = peer_of orelse blk: {
+        const n = try gpa.create(Shared);
+        errdefer gpa.destroy(n);
+        n.* = .{ .buf = try buffer.Buffer.init(gpa) };
+        errdefer n.buf.deinit();
+        _ = try n.buf.tags.ensure(gpa, "sel");
+        break :blk n;
+    };
+    errdefer if (peer_of == null) {
+        sh.buf.deinit();
+        gpa.destroy(sh);
+    };
+    const d = try gpa.create(Data);
+    errdefer gpa.destroy(d);
+    d.* = .{ .sh = sh, .buf = &sh.buf, .undo = &sh.undo, .embeds = &sh.embeds, .bindings = bind.Table.init(gpa) };
+    try sh.peers.ensureUnusedCapacity(gpa, 1);
+    try sh.buf.parked.ensureUnusedCapacity(gpa, 1);
+    sh.peers.appendAssumeCapacity(w);
+    sh.buf.parked.appendAssumeCapacity(&d.parked);
     w.data = d;
-    _ = try d.buf.tags.ensure(w.app.gpa, "sel");
+    // A new peer starts with `insert` and `current` at 1.0 and no `sel`,
+    // with new sequence numbers, so `insert` comes first in `dump`.
+    if (sh.active == null) {
+        sh.active = w;
+    } else {
+        sh.buf.seq += 2;
+        d.parked.insert.seq = sh.buf.seq - 1;
+        d.parked.current.seq = sh.buf.seq;
+    }
     try syncSel(w);
 }
 
@@ -193,17 +276,33 @@ fn syncSel(w: *Widget) !void {
 
 fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     @import("../wm.zig").gridConfigured(w);
-    _ = changed_opts;
+    const undo_i = options.index(w, "-undo");
+    if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) {
+        const v = options.get(w, "-undo").value;
+        rawData(w).sh.undo_on = v == .boolean and v.boolean;
+    }
     syncSel(w) catch return error.OutOfMemory;
 }
 
 fn deinit(w: *Widget) void {
-    const d = data(w);
-    textembed.deinit(w);
-    d.buf.deinit();
+    const d = rawData(w);
+    const sh = d.sh;
+    const gpa = w.app.gpa;
+    textembed.deinit(w, sh.peers.items.len == 1);
+    if (std.mem.indexOfScalar(*Widget, sh.peers.items, w)) |i| _ = sh.peers.orderedRemove(i);
+    if (std.mem.indexOfScalar(*buffer.Parked, sh.buf.parked.items, &d.parked)) |i| _ = sh.buf.parked.swapRemove(i);
+    d.parked.sel.deinit(gpa);
+    if (sh.peers.items.len == 0) {
+        sh.buf.deinit();
+        sh.undo.deinit(gpa);
+        sh.peers.deinit(gpa);
+        gpa.destroy(sh);
+    } else if (sh.active == w) {
+        // The next peer that runs puts its own state into the buffer.
+        sh.active = null;
+    }
     d.bindings.deinit();
-    d.view.deinit(w.app.gpa);
-    d.undo.deinit(w.app.gpa);
+    d.view.deinit(gpa);
     scroll.forget(w);
     for (d.cur_tags.items) |n| w.app.gpa.free(n);
     d.cur_tags.deinit(w.app.gpa);
@@ -224,7 +323,7 @@ pub fn disabled(w: *const Widget) bool {
 
 fn repaint(w: *Widget) void {
     // The embedded windows move with an edit.
-    const lay = data(w).embeds.items.len > 0 and textembed.windowCount(w) > 0;
+    const lay = rawData(w).embeds.items.len > 0 and textembed.windowCount(w) > 0;
     w.invalidate(.{ .style = false, .measure = false, .layout = lay, .paint = true });
 }
 
@@ -359,7 +458,7 @@ fn clampMove(w: *Widget, p: Pos, m: i32, goal: i32) Pos {
 pub fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!Pos {
     const s = try it.str(v);
     var lk: Lookup = .{ .w = w };
-    const c: index.Ctx = .{ .buf = &data(w).buf, .ptr = &lk, .named = named, .at = atPoint, .display = displayMove };
+    const c: index.Ctx = .{ .buf = data(w).buf, .ptr = &lk, .named = named, .at = atPoint, .display = displayMove };
     return index.parse(c, s) catch |e| switch (e) {
         error.BadIndex => it.fail("bad text index \"{s}\"", .{s}),
         error.NoTag => it.fail("text doesn't contain any characters tagged with \"{s}\"", .{lk.tag}),
@@ -472,8 +571,8 @@ fn maxUndo(w: *Widget) i64 {
 /// an idle callback.
 pub fn setModified(w: *Widget, on: bool) void {
     const d = data(w);
-    if (d.modified == on) return;
-    d.modified = on;
+    if (d.sh.modified == on) return;
+    d.sh.modified = on;
     const script = std.fmt.allocPrint(w.app.gpa, "if {{[winfo exists {{{s}}}]}} {{event generate {{{s}}} <<Modified>>}}", .{ w.path, w.path }) catch return;
     defer w.app.gpa.free(script);
     _ = w.app.loop.addIdle(script) catch {};
@@ -521,8 +620,22 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
 
 fn changed(w: *Widget) void {
     const d = data(w);
-    if (d.top >= d.buf.lineCount()) d.top = d.buf.lineCount() - 1;
-    repaint(w);
+    // An edit through one peer changes the text of each peer.
+    for (d.sh.peers.items) |p| {
+        const pd = rawData(p);
+        if (pd.top >= d.buf.lineCount()) pd.top = d.buf.lineCount() - 1;
+        repaint(p);
+    }
+}
+
+/// The peers of the text of `w`, with `w`.
+pub fn peers(w: *const Widget) []const *Widget {
+    return rawData(w).sh.peers.items;
+}
+
+/// The data of a peer, for the state of its own view.
+pub fn viewData(w: *const Widget) *Data {
+    return rawData(w);
 }
 
 const Range = struct { a: Pos, z: Pos };
@@ -610,11 +723,11 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         1 => return .{ .int = @intFromBool(recordingOn(w) and d.undo.canRedo()) },
         2 => {
             if (argv.len > 4) return it.fail("wrong # args: should be \"{s} edit modified ?boolean?\"", .{w.path});
-            if (argv.len == 3) return .{ .int = @intFromBool(d.modified) };
+            if (argv.len == 3) return .{ .int = @intFromBool(d.sh.modified) };
             const t = try it.str(argv[3]);
             const b = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
             // A set sends `<<Modified>>` also when the flag keeps its value.
-            d.modified = !b;
+            d.sh.modified = !b;
             setModified(w, b);
             return Value.empty;
         },
@@ -635,8 +748,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
 }
 
 fn recordingOn(w: *Widget) bool {
-    const v = options.get(w, "-undo").value;
-    return v == .boolean and v.boolean;
+    return rawData(w).sh.undo_on;
 }
 
 pub fn prefix(word: []const u8, full: []const u8) bool {
@@ -858,12 +970,22 @@ fn cmdPeer(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     if (argv.len < 3) return it.fail("wrong # args: should be \"{s} peer option ?arg ...?\"", .{w.path});
     const sub = try it.str(argv[2]);
     const which = unique(&.{ "create", "names" }, sub) orelse return it.fail("bad peer option \"{s}\": must be create or names", .{sub});
+    const sh = rawData(w).sh;
     if (which == 1) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} peer names\"", .{w.path});
-        return Value.empty;
+        // The other peers, in the order of their creation.
+        var names: std.ArrayList(Value) = .empty;
+        for (sh.peers.items) |p| if (p != w) try names.append(it.alloc(), .{ .str = p.path });
+        return try ztcl.value.newList(it.alloc(), names.items);
     }
     if (argv.len < 4) return it.fail("wrong # args: should be \"{s} peer create pathName ?-option value ...?\"", .{w.path});
-    return it.fail("the text subcommand \"peer create\" is not in ztk", .{});
+    // `text pathName ?-option value ...?`, with the shared state of `w`.
+    const args = try it.alloc().alloc(Value, argv.len - 2);
+    args[0] = .{ .str = "text" };
+    @memcpy(args[1..], argv[3..]);
+    peer_of = sh;
+    defer peer_of = null;
+    return try widget.classCommand(&class)(it, args, null);
 }
 
 pub fn register(app: *App) !void {

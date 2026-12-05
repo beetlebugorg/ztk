@@ -650,3 +650,35 @@ test "text: a focused text does not keep a headless run alive" {
     try h.app.run();
     try t.expect(h.app.frames >= 1);
 }
+
+test "textw: peers share the text, the tags, and the marks, and each has its own insert, current, and sel" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert end \"hello world\\nline two\"; .t peer create .p; .t mark set insert 1.3; .t tag add sel 1.0 1.5; .t mark set m1 2.1; .t tag add red 1.0 1.2");
+    try t.expectEqualStrings("1.0 {} 2.1 {1.0 1.2}", try h.eval("list [.p index insert] [.p tag ranges sel] [.p index m1] [.p tag ranges red]"));
+    // An edit through the peer moves the marks and the selection of .t.
+    _ = try h.eval(".p insert 1.0 AB");
+    try t.expectEqualStrings("1.5 {1.2 1.7} 1.2", try h.eval("list [.t index insert] [.t tag ranges sel] [.p index insert]"));
+    try t.expectEqualStrings("mark insert 1.2 mark current 1.2", try h.eval(".p dump -mark 1.0 1.end"));
+    try t.expectEqualStrings(".p .t", try h.eval("list [.t peer names] [.p peer names]"));
+    // The undo stack and the flag of `edit modified` are shared, and the
+    // -undo of the last peer configured records the edits.
+    _ = try h.eval(".t configure -undo 1; .t insert end x");
+    try t.expectEqualStrings("0 1 1", try h.eval("list [.p cget -undo] [.p edit canundo] [.p edit modified]"));
+    // The text stays with the last peer.
+    _ = try h.eval("destroy .t");
+    try t.expectEqualStrings("{ABhello world} {}", try h.eval("list [.p get 1.0 1.end] [.p peer names]"));
+    // A peer that fails its options goes away, and the text stays.
+    try t.expectEqualStrings("unknown option \"-bogus\"", try h.evalError(".p peer create .q -bogus 1"));
+    try t.expectEqualStrings("0 {} {ABhello world}", try h.eval("list [winfo exists .q] [.p peer names] [.p get 1.0 1.end]"));
+}
+
+test "textw: an edit through a peer re-measures the lines of each peer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t peer create .p; pack .t .p; .t insert end [string repeat \"line\\n\" 50]; update");
+    _ = try h.eval(".p see end; update; .t delete 1.0 end; update");
+    try t.expectEqualStrings("1.0 1.0", try h.eval("list [.p index @0,0] [.t index @0,0]"));
+}

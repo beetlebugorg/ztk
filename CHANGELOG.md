@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **New:** `text` has peers: `peer create` makes a text that shares the content, the tags, the marks, and the undo stack, with its own `insert`, `current`, and selection, and `peer names` gives the other peers (#1205). `-startline` and `-endline` stay stored with no effect.
+
 ## v1.0.0-beta.10 (2026-12-05)
 
 `ztk::photo` and `PHOTO data`, canvas `postscript` and `image`, `wm manage`, variable Inter weights, the network policy of `socket`, a signed Mac app from `ztk bundle`, trackpad scroll in pixels, the share sheet, and fixes for Wayland, macOS, Windows, iOS, and Android

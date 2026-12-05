@@ -223,33 +223,40 @@ pub const TagSet = struct {
 
     /// Moves the ranges for an insert from `p` to `e`.
     pub fn onInsert(s: *TagSet, p: Pos, e: Pos) void {
-        for (s.order.items) |t| {
-            for (t.ranges.items) |*r| {
-                if (!p.lt(r.z)) continue;
-                r.z = buffer.shiftInsert(r.z, p, e);
-                if (!r.a.lt(p)) r.a = buffer.shiftInsert(r.a, p, e);
-            }
-        }
+        for (s.order.items) |t| rangesInsert(&t.ranges, p, e);
     }
 
     /// Moves the ranges for a delete from `a` to `z`.
     pub fn onDelete(s: *TagSet, a: Pos, z: Pos) void {
-        for (s.order.items) |t| {
-            var k: usize = 0;
-            for (t.ranges.items) |r| {
-                const nr: Range = .{ .a = buffer.shiftDelete(r.a, a, z), .z = buffer.shiftDelete(r.z, a, z) };
-                if (!nr.a.lt(nr.z)) continue;
-                if (k > 0 and !t.ranges.items[k - 1].z.lt(nr.a)) {
-                    t.ranges.items[k - 1].z = nr.z;
-                    continue;
-                }
-                t.ranges.items[k] = nr;
-                k += 1;
-            }
-            t.ranges.shrinkRetainingCapacity(k);
-        }
+        for (s.order.items) |t| rangesDelete(&t.ranges, a, z);
     }
 };
+
+/// Moves a list of ranges for an insert from `p` to `e`.
+pub fn rangesInsert(list: *std.ArrayListUnmanaged(Range), p: Pos, e: Pos) void {
+    for (list.items) |*r| {
+        if (!p.lt(r.z)) continue;
+        r.z = buffer.shiftInsert(r.z, p, e);
+        if (!r.a.lt(p)) r.a = buffer.shiftInsert(r.a, p, e);
+    }
+}
+
+/// Moves a list of ranges for a delete from `a` to `z`: a range in the
+/// delete goes away, and two ranges that meet become one.
+pub fn rangesDelete(list: *std.ArrayListUnmanaged(Range), a: Pos, z: Pos) void {
+    var k: usize = 0;
+    for (list.items) |r| {
+        const nr: Range = .{ .a = buffer.shiftDelete(r.a, a, z), .z = buffer.shiftDelete(r.z, a, z) };
+        if (!nr.a.lt(nr.z)) continue;
+        if (k > 0 and !list.items[k - 1].z.lt(nr.a)) {
+            list.items[k - 1].z = nr.z;
+            continue;
+        }
+        list.items[k] = nr;
+        k += 1;
+    }
+    list.shrinkRetainingCapacity(k);
+}
 
 const t_ = std.testing;
 
