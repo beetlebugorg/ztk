@@ -1435,13 +1435,15 @@ fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
         try paint.styledBox(b, .{ .x = c.x, .y = c.y, .w = c.w, .h = hh }, &hs);
         const sep = app.styles.compute(w, "separator", &w.style, app.env);
         var x = c.x - xoff;
-        for (cols) |k| {
+        for (cols, 0..) |k, i| {
             const col = d.cols.items[k];
             const ins = paint.insets(&hs);
             const r: geom.Rect = .{ .x = x + ins.left, .y = c.y + ins.top, .w = col.width - ins.horizontal(), .h = hh - ins.vertical() };
             try paint.label(w, b, r, col.h_text, &hs, col.h_anchor, .left);
             x += col.width;
-            try b.box(.{ .x = x - 1, .y = c.y + 4, .w = 1, .h = @max(hh - 8, 1) }, .{ .fill = sep.background });
+            // A divider goes between two columns only. The right edge of
+            // the last column still resizes it, with no line (ztk#1317).
+            if (i + 1 < cols.len) try b.box(.{ .x = x - 1, .y = c.y + 4, .w = 1, .h = @max(hh - 8, 1) }, .{ .fill = sep.background });
         }
         try b.box(.{ .x = c.x, .y = c.y + hh - 1, .w = c.w, .h = 1 }, .{ .fill = sep.background });
         b.popClip();
