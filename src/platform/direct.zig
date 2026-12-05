@@ -38,7 +38,8 @@ pub const Options = struct {
     scale: f32 = 1,
     /// The input devices. Empty: find them in /dev/input.
     input: []const []const u8 = &.{},
-    touch_debounce_ms: u32 = 0,
+    /// Null: 150 ms for a touch panel with no slots (resistive), else 0.
+    touch_debounce_ms: ?u32 = null,
     /// The variables of the environment that name a display server. `init` refuses to run when one is set.
     session: console.Session = .{},
     /// The VT to use. Null: the terminal of the standard input.

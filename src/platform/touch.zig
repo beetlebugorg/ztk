@@ -17,8 +17,17 @@ const Window = plat.Window;
 pub const Rotation = enum(u16) { r0 = 0, r90 = 90, r180 = 180, r270 = 270 };
 
 /// One record of a finger of a panel: `slot` is the finger (0 for a panel
-/// with one touch), and `x` and `y` are 0..1 of the panel.
-pub const Raw = struct { slot: u8 = 0, kind: enum { down, move, up, cancel }, x: f32, y: f32, time_ms: u64 };
+/// with one touch), and `x` and `y` are 0..1 of the panel. `single` is
+/// set for a panel with no slots, which gets `single_debounce_ms`.
+pub const Raw = struct { slot: u8 = 0, kind: enum { down, move, up, cancel }, x: f32, y: f32, time_ms: u64, single: bool = false };
+
+/// The debounce of a panel with one touch and no slots, when the options
+/// give none. Such a panel is most often resistive, and a resistive panel
+/// loses the contact during a slow drag: the AR1100 of an HDMI panel gave
+/// 40 ms of contact and 79 to 130 ms of none, again and again, where a
+/// real lift was 195 ms or more (#1337). A multitouch panel is capacitive,
+/// and its default is 0, so a tap ends at once.
+pub const single_debounce_ms: u32 = 150;
 
 /// The fingers that a panel tracks at once. A slot past the last is dropped.
 pub const max_fingers = 10;
@@ -26,7 +35,8 @@ pub const max_fingers = 10;
 pub const TouchOptions = struct {
     rotation: Rotation = .r0,
     /// A finger must be off the panel this long before the touch ends.
-    debounce_ms: u32 = 0,
+    /// Null: `single_debounce_ms` for a panel with no slots, else 0.
+    debounce_ms: ?u32 = null,
     tap_slop: f32 = 12,
 };
 
@@ -105,8 +115,9 @@ pub const Touch = struct {
             .up => {
                 if (!f.down or f.pending_up_ms != null) return;
                 f.last = p;
-                if (t.opts.debounce_ms > 0) {
-                    f.pending_up_ms = raw.time_ms + t.opts.debounce_ms;
+                const wait = t.opts.debounce_ms orelse if (raw.single) single_debounce_ms else 0;
+                if (wait > 0) {
+                    f.pending_up_ms = raw.time_ms + wait;
                     return;
                 }
                 try t.end(out, gpa, window, raw.slot, .ended, raw.time_ms);

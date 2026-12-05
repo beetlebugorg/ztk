@@ -29,7 +29,8 @@ const World = struct {
         w.mem = try t.allocator.alloc(u8, pw * ph * 4);
         @memset(w.mem, 0);
         w.fb = try fbdev.Fbdev.initMemory(t.allocator, w.mem, pw, ph, pw * 4, .xrgb8888, .r0);
-        w.be = try direct.Direct.initMemory(t.allocator, w.fb, .{});
+        // A tap ends at once: the debounce has its own tests (evdev.zig).
+        w.be = try direct.Direct.initMemory(t.allocator, w.fb, .{ .touch_debounce_ms = 0 });
         w.pipe_kbd = try sys.pipeNonblocking();
         w.pipe_touch = try sys.pipeNonblocking();
         try w.be.input.addFd(w.pipe_kbd[0], .keyboard, null);

@@ -384,11 +384,11 @@ pub const Input = struct {
                 const x = norm(d.x, d.ax);
                 const y = norm(d.y, d.ay);
                 if (d.touching and !d.was_touching) {
-                    try i.touch.feed(.{ .kind = .down, .x = x, .y = y, .time_ms = now_ms }, out, i.gpa, window);
+                    try i.touch.feed(.{ .kind = .down, .x = x, .y = y, .time_ms = now_ms, .single = true }, out, i.gpa, window);
                 } else if (!d.touching and d.was_touching) {
-                    try i.touch.feed(.{ .kind = .up, .x = x, .y = y, .time_ms = now_ms }, out, i.gpa, window);
+                    try i.touch.feed(.{ .kind = .up, .x = x, .y = y, .time_ms = now_ms, .single = true }, out, i.gpa, window);
                 } else if (d.touching and d.moved) {
-                    try i.touch.feed(.{ .kind = .move, .x = x, .y = y, .time_ms = now_ms }, out, i.gpa, window);
+                    try i.touch.feed(.{ .kind = .move, .x = x, .y = y, .time_ms = now_ms, .single = true }, out, i.gpa, window);
                 }
                 d.was_touching = d.touching;
                 d.moved = false;
@@ -774,10 +774,73 @@ test "evdev: a touch panel goes through Touch" {
     var out: std.ArrayListUnmanaged(Event) = .empty;
     defer out.deinit(t.allocator);
     try inp.read(10, &out, &win);
-    try t.expectEqual(@as(usize, 2), out.items.len);
+    // A panel with no slots waits `single_debounce_ms` before the end.
+    try t.expectEqual(@as(usize, 1), out.items.len);
     try t.expectEqual(event.TouchPhase.began, out.items[0].touch.phase);
-    try t.expectEqual(event.TouchPhase.ended, out.items[1].touch.phase);
     try t.expect(@abs(out.items[0].touch.x - 400) < 1);
+    try inp.tick(10 + touch_mod.single_debounce_ms - 1, &out, &win);
+    try t.expectEqual(@as(usize, 1), out.items.len);
+    try inp.tick(10 + touch_mod.single_debounce_ms, &out, &win);
+    try t.expectEqual(event.TouchPhase.ended, out.items[1].touch.phase);
+}
+
+test "evdev: a resistive panel that loses the contact in a drag gives one touch" {
+    const p = try pipePair();
+    defer _ = linux.close(p[1]);
+    var win: Window = .{ .size = .{ .w = 800, .h = 480 } };
+    var inp = Input.init(t.allocator, .{}, win.size);
+    defer inp.deinit();
+    try inp.addFd(p[0], .touch, .{ .{ .min = 0, .max = 4095 }, .{ .min = 0, .max = 4095 } });
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    // As the AR1100 gave it: 40 ms of contact and 95 ms of none, three times, along x.
+    var ms: u64 = 0;
+    for ([_]i32{ 2200, 2000, 1800 }) |x| {
+        try rec(p[1], sys.EV_KEY, sys.BTN_TOUCH, 1);
+        try rec(p[1], sys.EV_ABS, sys.ABS_X, x);
+        try rec(p[1], sys.EV_ABS, sys.ABS_Y, 2048);
+        try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+        try inp.read(ms, &out, &win);
+        try rec(p[1], sys.EV_ABS, sys.ABS_X, x - 100);
+        try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+        try inp.read(ms + 40, &out, &win);
+        try rec(p[1], sys.EV_KEY, sys.BTN_TOUCH, 0);
+        try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+        try inp.read(ms + 41, &out, &win);
+        try inp.tick(ms + 41 + 94, &out, &win);
+        ms += 135;
+    }
+    try inp.tick(ms + 200, &out, &win);
+    var began: usize = 0;
+    var ended: usize = 0;
+    for (out.items) |e| switch (e.touch.phase) {
+        .began => began += 1,
+        .ended => ended += 1,
+        else => {},
+    };
+    try t.expectEqual(@as(usize, 1), began);
+    try t.expectEqual(@as(usize, 1), ended);
+}
+
+test "evdev: a multitouch panel ends a touch at once" {
+    const p = try pipePair();
+    defer _ = linux.close(p[1]);
+    var win: Window = .{ .size = .{ .w = 720, .h = 1280 } };
+    var inp = Input.init(t.allocator, .{}, win.size);
+    defer inp.deinit();
+    try inp.addFd(p[0], .touch, .{ .{ .min = 0, .max = 719 }, .{ .min = 0, .max = 1279 } });
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_SLOT, 0);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_TRACKING_ID, 1);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_POSITION_X, 100);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_POSITION_Y, 100);
+    try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    try rec(p[1], sys.EV_ABS, sys.ABS_MT_TRACKING_ID, -1);
+    try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    try inp.read(10, &out, &win);
+    try t.expectEqual(@as(usize, 2), out.items.len);
+    try t.expectEqual(event.TouchPhase.ended, out.items[1].touch.phase);
 }
 
 test "evdev: a multitouch panel gives a finger for each slot" {
