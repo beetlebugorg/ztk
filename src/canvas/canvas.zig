@@ -195,7 +195,9 @@ pub const ItemT = struct {
     box_ok: bool = false,
     /// The extent of a text, image, bitmap, or window item: x1, y1, x2, y2.
     extent: [4]f64 = .{ 0, 0, 0, 0 },
-    text_cache: TextCache = .{},
+    /// The shaped lines of a text item, made at its first layout. Other
+    /// items have none, so they do not carry its bytes.
+    text_cache: ?*TextCache = null,
     shape_cache: ShapeCache = .{},
     /// The insert cursor of a text item, as a character index.
     insert: usize = 0,
@@ -208,7 +210,10 @@ pub const ItemT = struct {
         it.tags.deinit(gpa);
         for (it.vals) |v| if (v) |s| gpa.free(s);
         gpa.free(it.vals);
-        it.text_cache.free(gpa);
+        if (it.text_cache) |c| {
+            c.free(gpa);
+            gpa.destroy(c);
+        }
         it.shape_cache.free(gpa);
     }
 

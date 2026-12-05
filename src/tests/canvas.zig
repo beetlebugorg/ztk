@@ -1257,9 +1257,9 @@ const Counting = struct {
 };
 
 // The bytes in use for one rectangle with a fill and no outline: the mean
-// over 1 000 new ones. The item store in arrays (ticket A4 of #808,
-// docs/dev/canvas-scene.md) lowers this bound; it is today's count, about
-// 1 530 bytes in the bench, with a margin (ztk#1232).
+// over 1 000 new ones. Ticket A4 of #808 (docs/dev/canvas-scene.md) took
+// it from about 1,690 to 1,459 in Debug; the interning of ticket A5 then
+// sets the bound to 128 (ztk#1234, ztk#1235).
 test "canvas: the bytes of one rectangle" {
     var c: Counting = .{ .child = t.allocator };
     var h: Harness = undefined;
@@ -1274,7 +1274,7 @@ test "canvas: the bytes of one rectangle" {
     const per = (c.live -| before) / 1000;
     if (@import("../testing.zig").verbose()) std.debug.print("bytes of one rectangle: {d}\n", .{per});
     try t.expect(per > 0);
-    try t.expect(per <= 1800);
+    try t.expect(per <= 1500);
 }
 
 // Rule 3 of docs/dev/canvas-scene.md (ztk#1233): an extension option is

@@ -102,7 +102,7 @@ pub fn reparse(w: *Widget, item: *ItemT) void {
         if (o.field == .outline) item.outline_theme = true;
     };
     item.box_ok = false;
-    item.text_cache.free(w.app.gpa);
+    if (item.text_cache) |c| c.free(w.app.gpa);
 }
 
 /// Sets the options of an item from name and value pairs. On an error no option changes.

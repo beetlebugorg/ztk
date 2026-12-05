@@ -29,9 +29,14 @@ pub fn itemFont(w: *Widget, item: *const ItemT) font_mod.FontDesc {
 
 /// Shapes the lines of a text item for a scale, when the cache has another scale.
 pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
-    const c = &item.text_cache;
-    if (c.scale == scale and c.runs.len > 0) return c;
     const gpa = w.app.gpa;
+    const c = item.text_cache orelse blk: {
+        const n = try gpa.create(TextCache);
+        n.* = .{};
+        item.text_cache = n;
+        break :blk n;
+    };
+    if (c.scale == scale and c.runs.len > 0) return c;
     c.free(gpa);
     const desc = itemFont(w, item);
     const text = item.attr.text;
