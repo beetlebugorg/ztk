@@ -402,6 +402,23 @@ test "windows: the appearance of the system and its change message" {
     try t.expect(has(events.items, .appearance) != null);
 }
 
+test "windows: a setting change outside the appearance is ignored" {
+    const L = std.unicode.utf8ToUtf16LeStringLiteral;
+    const lp = struct {
+        fn of(s: [*:0]const u16) w32.LPARAM {
+            return @bitCast(@intFromPtr(s));
+        }
+    }.of;
+    try t.expect(be.Win32.settingIgnored(0, lp(L("intl"))));
+    try t.expect(be.Win32.settingIgnored(0, lp(L("Environment"))));
+    try t.expect(be.Win32.settingIgnored(0, lp(L("Policy"))));
+    try t.expect(!be.Win32.settingIgnored(0, lp(L("ImmersiveColorSet"))));
+    try t.expect(!be.Win32.settingIgnored(0, 0));
+    // With an SPI_ code, lParam is not read.
+    try t.expect(!be.Win32.settingIgnored(0x43, lp(L("intl"))));
+    try t.expect(!be.Win32.settingIgnored(0x43, 1));
+}
+
 const plat = @import("../platform/platform.zig");
 
 fn itemText(h: w32.HMENU, pos: u32, buf: []u16) []const u16 {
