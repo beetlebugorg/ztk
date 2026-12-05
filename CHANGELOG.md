@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **New:** `ztk::style scheme light` or `dark` sets the color scheme from a script, and keeps it at a change of the system; `ztk::style scheme system` follows the system again. The "Dark mode" switch of `examples/gallery.tcl` uses it, and `::tk::colorscheme` in Tk on Wayland (#1212).
 - **New:** `text` has peers: `peer create` makes a text that shares the content, the tags, the marks, and the undo stack, with its own `insert`, `current`, and selection, and `peer names` gives the other peers (#1205). `-startline` and `-endline` stay stored with no effect.
 
 - **Windows:** the CSS property `backdrop` shows the backdrop of the system on Windows 11: Mica for the materials of a window, and Acrylic for those of a menu, a popover, or a tooltip. Direct3D 12 erases each hole, and the window sets its DWM backdrop from the materials of the frame. The Fluent sheet puts Mica behind each toplevel and dialog, with clear frames, labels, and the notebook (#1078).

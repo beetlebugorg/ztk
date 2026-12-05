@@ -23,6 +23,29 @@ test "appearance: the scheme follows the dark mode of the system" {
     try t.expectEqualStrings("light", try h.eval("ztk::style scheme"));
 }
 
+test "appearance: ztk::style scheme sets the scheme and keeps it until system (#1212)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set log {}; bind . <<SchemeChanged>> {lappend ::log [ztk::style scheme]}; label .l -text x; pack .l; update");
+    _ = try h.eval("ztk::style scheme dark; update");
+    try t.expectEqualStrings("dark", try h.eval("ztk::style scheme"));
+    // A change of the system leaves the scheme of the script.
+    h.head.setAppearance(h.win, .{ .dark = false });
+    try h.update();
+    try t.expectEqualStrings("dark", try h.eval("ztk::style scheme"));
+    _ = try h.eval("ztk::style scheme light; update");
+    try t.expectEqualStrings("light", try h.eval("ztk::style scheme"));
+    h.head.setAppearance(h.win, .{ .dark = true });
+    try h.update();
+    try t.expectEqualStrings("light", try h.eval("ztk::style scheme"));
+    // `system` follows the system again.
+    _ = try h.eval("ztk::style scheme system; update");
+    try t.expectEqualStrings("dark", try h.eval("ztk::style scheme"));
+    try t.expectEqualStrings("dark light dark", try h.eval("set log"));
+    try t.expectEqualStrings("bad scheme \"blue\": must be dark, light, or system", try h.evalError("ztk::style scheme blue"));
+}
+
 test "appearance: a switch of the theme shows at once, with no transition (#938)" {
     const anim = @import("../anim.zig");
     var h: Harness = undefined;

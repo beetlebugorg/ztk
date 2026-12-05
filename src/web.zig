@@ -495,6 +495,8 @@ export fn ztk_mods(shift: bool, ctrl: bool, alt: bool) void {
 }
 
 export fn ztk_dark(dark: bool) void {
+    // A scheme that the script set stays (`ztk::style scheme`).
+    if (app.scheme_set) return;
     app.env.dark = dark;
     app.styles.generation +%= 1;
     if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });

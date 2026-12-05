@@ -11,7 +11,7 @@ ztk::style remove ID
 ztk::style diagnostics ID
 ztk::style theme ?modern|classic?
 ztk::style cursors ?web|tk?
-ztk::style scheme
+ztk::style scheme ?light|dark|system?
 ztk::style system
 ```
 
@@ -25,12 +25,12 @@ ztk::style system
 | `diagnostics ID` | subcommand | | Gives the problems of stylesheet `ID`: the parts that the parser dropped, and each declaration whose value has no effect, such as `color: nocolor`. |
 | `theme ?NAME?` | subcommand | `modern` | Sets the look to `modern` or `classic`, the same as `ttk::style theme use default` or `classic`. With no name, gives the current look. |
 | `cursors ?NAME?` | subcommand | `web` in the browser, `tk` elsewhere | Sets the default cursors. `web` shows the hand over a button, a checkbutton, a radiobutton, a menubutton, a menu, and a notebook, as a web page does, and the arrow over one that is disabled. `tk` keeps the arrow there, as Tk does. With no name, gives the current setting. The text cursor over a field and the resize cursor over a sash are the same in both. |
-| `scheme` | subcommand | | Gives the color scheme of the system: `light` or `dark`. |
+| `scheme ?NAME?` | subcommand | `system` | Sets the color scheme to `light` or `dark`, the same as a change of the system: the styles, the title bars, and `<<SchemeChanged>>` follow it. The scheme stays at a later change of the system. `system` follows the scheme of the system again. With no name, gives the scheme in use: `light` or `dark`. |
 | `system` | subcommand | | Gives the settings of the system that the styles follow, as a dict: `scheme` (`light` or `dark`), `contrast` (`more` or `no-preference`), `transparency` and `motion` (`reduce` or `no-preference`), and `text-scale`, the size of text of the system as a factor. The words are the values of the media features of CSS. |
 
 ## Return value
 
-`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: grid` or a width in percent. The declaration stays in the sheet. `theme` with no name gives `modern` or `classic`. `cursors` with no name gives `web` or `tk`. `scheme` gives `light` or `dark`. `system` gives a dict. The other subcommands give an empty string.
+`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: grid` or a width in percent. The declaration stays in the sheet. `theme` with no name gives `modern` or `classic`. `cursors` with no name gives `web` or `tk`. `scheme` with no name gives `light` or `dark`. `system` gives a dict. The other subcommands give an empty string.
 
 ## Errors
 

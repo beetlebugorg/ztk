@@ -225,6 +225,9 @@ pub const App = struct {
     /// True after `ztk::animate reduce` with a value: the script chose, and
     /// the setting of the system no longer applies.
     reduce_motion_set: bool = false,
+    /// The script chose the scheme with `ztk::style scheme light|dark`,
+    /// so a change of the system leaves it.
+    scheme_set: bool = false,
     /// The settings of accessibility that the backend reads (`ztk::has`).
     system_reads: platform_mod.Appearance.Reads = .{},
     /// The backend reads the setting of less motion.
@@ -751,18 +754,25 @@ pub const App = struct {
         app.accent = a.accent;
         if (!same_accent) {
             app.setAccentSheet(a.accent);
-            if (a.dark == app.env.dark) {
+            if (a.dark == app.env.dark or app.scheme_set) {
                 if (app.root) |r| r.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
                 for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
                 return;
             }
         }
-        if (a.dark == app.env.dark) return;
-        app.env.dark = a.dark;
+        if (app.scheme_set) return;
+        app.setScheme(a.dark);
+    }
+
+    /// Sets the color scheme, restyles each widget, and sends
+    /// `<<SchemeChanged>>` to `.` when the scheme changed.
+    pub fn setScheme(app: *App, dark: bool) void {
+        if (dark == app.env.dark) return;
+        app.env.dark = dark;
         // The title bars of the system follow the scheme. On a phone the
         // icons of the system bars follow the background (`barsFollow`).
-        if (!app.platform.touch) if (app.window) |w| app.platform.setWindowDark(w, a.dark);
-        if (!app.platform.touch) for (app.tops.items) |t| if (app.winOf(t)) |w| app.platform.setWindowDark(w, a.dark);
+        if (!app.platform.touch) if (app.window) |w| app.platform.setWindowDark(w, dark);
+        if (!app.platform.touch) for (app.tops.items) |t| if (app.winOf(t)) |w| app.platform.setWindowDark(w, dark);
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
