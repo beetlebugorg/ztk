@@ -201,8 +201,7 @@ test "aqua look: the Tree tab of the gallery in dark" {
     try h.initFull(null, "macos", c.backend());
     defer h.deinit();
     h.head.setScale(h.win, 2);
-    // The gallery reads the folder of its script with `file`.
-    try h.it.allow(@backingInt(@import("ztcl").interp.Capability.file));
+    // With no `file`, the gallery reads no gallery.state: only argv.
     _ = try h.eval("set argv tab=tree");
     try h.loadFile("examples/platform-gallery.tcl");
     try h.update();
