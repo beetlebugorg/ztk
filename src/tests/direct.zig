@@ -122,6 +122,31 @@ test "direct: after a change, the panel equals a full draw of the new scene" {
     }
 }
 
+test "direct: a moved pointer leaves no copy where it was" {
+    // The pointer of a mouse draws over the damage of the scene: when it
+    // moves, the scene under its old place draws again.
+    var w: World = undefined;
+    try w.init();
+    defer w.deinit();
+    w.be.ptr_x.store(10, .monotonic);
+    w.be.ptr_y.store(10, .monotonic);
+    _ = try w.eval("set msg {Hello, Ada!}; update");
+    w.be.ptr_x.store(200, .monotonic);
+    w.be.ptr_y.store(100, .monotonic);
+    _ = try w.eval("set msg {Good night, Ada.}; update");
+    const sc = w.app.lastScene();
+    const img: Image = .{ .width = sc.width, .height = sc.height, .pixels = try t.allocator.alloc(u8, w.mem.len) };
+    defer t.allocator.free(img.pixels);
+    cpu.render(sc, &w.be.atlas, &@constCast(&img).*);
+    direct.Direct.drawPointer(img, 200, 100);
+    var i: usize = 0;
+    while (i < w.mem.len) : (i += 4) {
+        try t.expectEqual(img.pixels[i], w.mem[i + 2]);
+        try t.expectEqual(img.pixels[i + 1], w.mem[i + 1]);
+        try t.expectEqual(img.pixels[i + 2], w.mem[i]);
+    }
+}
+
 test "direct: typing Ada and Return through a pipe greets" {
     var w: World = undefined;
     try w.init();

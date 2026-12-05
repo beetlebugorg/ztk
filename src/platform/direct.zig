@@ -106,6 +106,9 @@ pub const Direct = struct {
     /// The pointer for the overlay of a mouse, in device pixels.
     ptr_x: std.atomic.Value(i32) = .init(-1),
     ptr_y: std.atomic.Value(i32) = .init(-1),
+    /// Where the last frame drew the pointer, or -1: the scene under it
+    /// draws again when the pointer moves.
+    ptr_drawn: [2]i32 = .{ -1, -1 },
     touch_only: bool = true,
     memory_mode: bool = false,
 
@@ -352,7 +355,10 @@ pub const Direct = struct {
     }
 
     /// Draws a pointer of 10 by 16 pixels: a white arrow with a black edge.
-    fn drawPointer(img: Image, x0: i32, y0: i32) void {
+    /// The pointer covers at most 8 columns and 16 rows from its point.
+    const pointer_box = 16;
+
+    pub fn drawPointer(img: Image, x0: i32, y0: i32) void {
         var row: i32 = 0;
         while (row < 16) : (row += 1) {
             const half = @divTrunc(@min(row, 10) * 10, 16) + 1;
@@ -400,8 +406,9 @@ pub const Direct = struct {
         const need = @as(usize, s.width) * s.height * 4;
         const px = d.ptr_x.load(.monotonic);
         // Only the damage draws again: the quads that changed since the last
-        // frame and those that read a changed patch of the atlas. A new size, a
-        // new clear color, or the pointer of a mouse (drawn over the image) draws all.
+        // frame and those that read a changed patch of the atlas, and the box
+        // of the pointer of the last frame when it moved. A new size or a new
+        // clear color draws all.
         var damage: renderer.Damage = .{};
         const whole: renderer.Rect = .{ 0, 0, @intCast(s.width), @intCast(s.height) };
         if (d.image == null or d.image.?.pixels.len != need or d.image.?.width != s.width) {
@@ -409,11 +416,17 @@ pub const Direct = struct {
             d.image = null;
             d.image = .{ .width = s.width, .height = s.height, .pixels = try d.gpa.alloc(u8, need) };
             damage.add(whole);
-        } else if (px >= 0 or !std.mem.eql(f32, &d.prev_clear, &s.clear)) {
+        } else if (!std.mem.eql(f32, &d.prev_clear, &s.clear)) {
             damage.add(whole);
         } else {
             renderer.sceneDamage(d.prev_quads.items, s.quads.items, s.width, s.height, &damage);
             renderer.patchDamage(s.quads.items, frame.patches.items, s.width, s.height, &damage);
+            const py = d.ptr_y.load(.monotonic);
+            const old = d.ptr_drawn;
+            if (old[0] >= 0 and (old[0] != px or old[1] != py)) {
+                const box: renderer.Rect = .{ @max(old[0], 0), @max(old[1], 0), @min(old[0] + pointer_box, whole[2]), @min(old[1] + pointer_box, whole[3]) };
+                if (box[0] < box[2] and box[1] < box[3]) damage.add(box);
+            }
         }
         try d.prev_quads.resize(d.gpa, s.quads.items.len);
         @memcpy(d.prev_quads.items, s.quads.items);
@@ -426,16 +439,22 @@ pub const Direct = struct {
             cpu.renderBands(s, &d.atlas, &d.image.?, r, if (area >= 128 * 1024) d.threads else 1);
         }
         const t1 = vNowUs(undefined);
-        if (px >= 0) drawPointer(d.image.?, px, d.ptr_y.load(.monotonic));
-        // A scene of another size (a scale that does not divide the panel) is cut or padded with black.
-        var shown = d.image.?;
-        if (s.width != size[0] or s.height != size[1]) shown = try d.fitToPanel(size);
-        if (damage.n == 0 and d.frames >= 2) {
+        var moved = false;
+        if (px >= 0) {
+            const py = d.ptr_y.load(.monotonic);
+            drawPointer(d.image.?, px, py);
+            moved = d.ptr_drawn[0] != px or d.ptr_drawn[1] != py;
+            d.ptr_drawn = .{ px, py };
+        }
+        if (damage.n == 0 and !moved and d.frames >= 2) {
             // Nothing changed: no write and no flip. An input of this frame showed nothing.
             d.last_rows = 0;
             d.frames += 1;
             return;
         }
+        // A scene of another size (a scale that does not divide the panel) is cut or padded with black.
+        var shown = d.image.?;
+        if (s.width != size[0] or s.height != size[1]) shown = try d.fitToPanel(size);
         if (d.kms) |k| {
             d.last_rows = try k.present(shown, frame.input_us);
             // The lead: the time of this frame from its start, without the wait for
