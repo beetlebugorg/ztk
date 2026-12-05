@@ -138,6 +138,21 @@ pub const Input = struct {
         if (kind == .mouse) i.has_mouse = true;
     }
 
+    /// The kind of a device from the hex bit masks of its capabilities in
+    /// sysfs, or null for a device that ztk does not read. A mouse has
+    /// relative axes and a left button, as libinput tells it: the CEC input
+    /// of an HDMI port has relative axes and keys but no button, and is no
+    /// mouse. A keyboard has the key A.
+    pub fn kindOf(ev_text: []const u8, key_text: []const u8) ?Kind {
+        const has_key = hasBit(ev_text, sys.EV_KEY);
+        const has_rel = hasBit(ev_text, sys.EV_REL);
+        const has_abs = hasBit(ev_text, sys.EV_ABS);
+        if (has_abs and hasBit(key_text, sys.BTN_TOUCH)) return .touch;
+        if (has_rel and has_key and hasBit(key_text, sys.BTN_LEFT)) return .mouse;
+        if (has_key and hasBit(key_text, 30)) return .keyboard;
+        return null;
+    }
+
     fn hexFile(path: []const u8, buf: []u8) ?[]const u8 {
         const fd = sys.open(path, .{ .ACCMODE = .RDONLY }) catch return null;
         defer _ = linux.close(fd);
@@ -169,10 +184,7 @@ pub const Input = struct {
             const ev_text = hexFile(try std.fmt.bufPrint(&p2, "{s}/ev", .{base}), &buf) orelse continue;
             var b2: [256]u8 = undefined;
             const key_text = hexFile(try std.fmt.bufPrint(&p2, "{s}/key", .{base}), &b2) orelse "";
-            const has_key = hasBit(ev_text, sys.EV_KEY);
-            const has_rel = hasBit(ev_text, sys.EV_REL);
-            const has_abs = hasBit(ev_text, sys.EV_ABS);
-            const kind: Kind = if (has_abs and hasBit(key_text, sys.BTN_TOUCH)) .touch else if (has_rel and has_key) .mouse else if (has_key and hasBit(key_text, 30)) .keyboard else continue;
+            const kind = kindOf(ev_text, key_text) orelse continue;
             var dev: [32]u8 = undefined;
             const dev_path = try std.fmt.bufPrint(&dev, "/dev/input/event{d}", .{n});
             const fd = sys.open(dev_path, .{ .ACCMODE = .RDONLY, .NONBLOCK = true }) catch |e| {
@@ -911,4 +923,20 @@ test "evdev: a device that is gone is removed, and a quiet device stays" {
     try inp.read(0, &out, &win);
     try t.expectEqual(@as(usize, 1), inp.devices.items.len);
     try t.expectEqual(quiet[0], inp.devices.items[0].fd);
+}
+
+test "evdev: the kinds of the devices of a Raspberry Pi 5" {
+    // The capabilities in /sys/class/input/eventN/device/capabilities.
+    const I = Input;
+    // The CEC input of an HDMI port: relative axes and keys, no button.
+    try std.testing.expectEqual(@as(?Kind, null), I.kindOf("100017", "ffffc000000000 3ff 0 400000320fc200 40830c900000000 0 210300 49d2c040ec00 1e378000000000 8010000010000000"));
+    // The Goodix panel of the Touch Display 2 and the AR1100 of a resistive panel.
+    try std.testing.expectEqual(@as(?Kind, .touch), I.kindOf("b", "400 0 0 0 2000000000000001 f800000000000000"));
+    try std.testing.expectEqual(@as(?Kind, .touch), I.kindOf("1b", "420 0 0 0 0 0"));
+    // The power button: no key A.
+    try std.testing.expectEqual(@as(?Kind, null), I.kindOf("3", "10000000000000 0"));
+    // A USB mouse: REL_X, REL_Y, and BTN_LEFT, BTN_RIGHT, BTN_MIDDLE.
+    try std.testing.expectEqual(@as(?Kind, .mouse), I.kindOf("17", "70000 0 0 0 0"));
+    // A USB keyboard.
+    try std.testing.expectEqual(@as(?Kind, .keyboard), I.kindOf("120013", "1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe"));
 }
