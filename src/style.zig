@@ -1871,6 +1871,10 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         // A full path on the disk of a file of the folder, with the folder
         // spelled in another way.
         // On Windows a full path starts with a drive, as `C:/app/a.css`.
+        // A path of a network share (`//host/share`, `\\host\share`) is
+        // outside, with no look at the network.
+        const share = name.len >= 2 and std.fs.path.isSep(name[0]) and std.fs.path.isSep(name[1]) and !ztcl.vfs.isOurs(name);
+        if (share) return it.fail("file \"{s}\" is outside the style folder", .{given});
         if (std.fs.path.isAbsolute(name) and !ztcl.vfs.isOurs(name) and std.mem.indexOf(u8, name, "..") == null) {
             if (app.styleRel(name, a) catch null) |rel| name = rel;
         }
