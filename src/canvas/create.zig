@@ -19,6 +19,7 @@ const ItemT = @import("canvas.zig").ItemT;
 const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
 const coords_mod = @import("coords.zig");
+const styles_mod = @import("styles.zig");
 const item_color = @import("canvas.zig").item_color;
 const setWindow = @import("windows.zig").setWindow;
 const unmanage = @import("windows.zig").unmanage;
@@ -35,10 +36,14 @@ const NameCheck = struct {
     /// Reads the file of a new `@file` bitmap name. Off for a parse that
     /// must run no script.
     load: bool = false,
+    /// Takes each name as good: the parse of a style keeps each name, so
+    /// it does not depend on the images, bitmaps, and windows of the
+    /// moment. `configureItem` checked them first.
+    any: bool = false,
 
     fn image(ctx: *anyopaque, name: []const u8) bool {
         const c: *NameCheck = @ptrCast(@alignCast(ctx));
-        return c.w.app.images.find(name) != null;
+        return c.any or c.w.app.images.find(name) != null;
     }
 
     /// A built-in name is good. An `@file` name is good when the store
@@ -47,7 +52,7 @@ const NameCheck = struct {
     fn bitmap(ctx: *anyopaque, name: []const u8) ?[]const u8 {
         const c: *NameCheck = @ptrCast(@alignCast(ctx));
         const app = c.w.app;
-        if (findBitmap(app, name) != null) return null;
+        if (c.any or findBitmap(app, name) != null) return null;
         const a = app.it.alloc();
         if (c.load and name.len > 1 and name[0] == '@') {
             const file = name[1..];
@@ -62,6 +67,7 @@ const NameCheck = struct {
 
     fn window(ctx: *anyopaque, name: []const u8) ?[]const u8 {
         const c: *NameCheck = @ptrCast(@alignCast(ctx));
+        if (c.any) return null;
         const a = c.w.app.it.alloc();
         const child = c.w.app.find(name) orelse return std.fmt.allocPrint(a, "bad window path name \"{s}\"", .{name}) catch "bad window";
         // As in Tk, the window is a child of the canvas or of one of its
@@ -83,26 +89,51 @@ const NameCheck = struct {
     }
 };
 
-/// Parses each option of an item again from its texts and the defaults.
+/// Parses the options of an item again after a change of its texts, and
+/// gives it the shared style with those texts. A shared style already has
+/// the parse of its texts.
 pub fn reparse(w: *Widget, item: *ItemT) void {
-    var nc: NameCheck = .{ .w = w };
-    var buf: [256]u8 = undefined;
-    var a: items.Attr = .{};
-    const opts = items.optsOf(item.type);
-    for (opts, item.vals) |o, v| {
-        const text = v orelse o.default;
-        // A name that went away (a deleted image) keeps its text, and the item draws no quad.
-        _ = items.parse(&a, o.field, text, w.app.scaling, nc.names(), &buf);
-    }
-    item.attr = a;
-    item.fill_theme = false;
-    item.outline_theme = false;
-    for (opts, item.vals) |o, v| if (v == null and std.mem.eql(u8, o.default, item_color)) {
-        if (o.field == .fill or o.field == .foreground) item.fill_theme = true;
-        if (o.field == .outline) item.outline_theme = true;
-    };
     item.box_ok = false;
     if (item.text_cache) |c| c.free(w.app.gpa);
+    const s = item.style;
+    // A style that items share has no change of its texts.
+    if (s.interned or s.refs > 1) return;
+    parseStyle(w, s);
+    item.style = dataOf(w).styles.intern(w.app.gpa, s);
+}
+
+/// Parses each option of a style from its texts and the defaults.
+fn parseStyle(w: *Widget, s: *styles_mod.Style) void {
+    var nc: NameCheck = .{ .w = w, .any = true };
+    var buf: [256]u8 = undefined;
+    var a: items.Attr = .{};
+    const opts = items.optsOf(s.type);
+    for (opts, s.vals) |o, v| {
+        const text = v orelse o.default;
+        // A name that goes away (a deleted image) keeps its text, and the item draws no quad.
+        _ = items.parse(&a, o.field, text, s.scaling, nc.names(), &buf);
+    }
+    s.attr = a;
+    s.fill_theme = false;
+    s.outline_theme = false;
+    for (opts, s.vals) |o, v| if (v == null and std.mem.eql(u8, o.default, item_color)) {
+        if (o.field == .fill or o.field == .foreground) s.fill_theme = true;
+        if (o.field == .outline) s.outline_theme = true;
+    };
+}
+
+/// The option texts of `item` to change, in a private copy of its style
+/// when it shares one. `reparse` then shares the style again.
+pub fn ownVals(w: *Widget, item: *ItemT) ![]?[]u8 {
+    const s = item.style;
+    if (!s.interned and s.refs == 1) return s.vals;
+    const gpa = w.app.gpa;
+    const n = try styles_mod.Table.draft(gpa, item.type, w.app.scaling, s);
+    // The parse of the copy points into its own texts.
+    parseStyle(w, n);
+    dataOf(w).styles.release(gpa, s);
+    item.style = n;
+    return n.vals;
 }
 
 /// Sets the options of an item from name and value pairs. On an error no option changes.
@@ -112,7 +143,7 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
     var nc: NameCheck = .{ .w = w, .load = true };
     var buf: [256]u8 = undefined;
     // Check each value first.
-    var probe = item.attr;
+    var probe = item.style.attr;
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
@@ -135,14 +166,15 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
             continue;
         }
         if (opts[i].field == .window) try setWindow(w, item, text);
-        var one = item.attr;
+        var one = item.style.attr;
         _ = items.parse(&one, opts[i].field, text, w.app.scaling, nc.names(), &buf);
+        const vals = try ownVals(w, item);
         const keep = try items.canonical(gpa, opts[i].field, &one) orelse try gpa.dupe(u8, text);
-        if (item.vals[i]) |old| gpa.free(old);
-        item.vals[i] = @constCast(keep);
+        if (vals[i]) |old| gpa.free(old);
+        vals[i] = @constCast(keep);
     }
     reparse(w, item);
-    if (item.type == .text) item.insert = @min(item.insert, charLen(item.attr.text));
+    if (item.type == .text) item.insert = @min(item.insert, charLen(item.style.attr.text));
 }
 
 pub fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Error!usize {
@@ -172,7 +204,7 @@ pub fn optIndex(opts: []const items.Opt, name: []const u8) ?usize {
 pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     const o = items.optsOf(item.type)[i];
     if (o.field == .tags) return try listText(it, item);
-    return item.vals[i] orelse o.default;
+    return item.style.vals[i] orelse o.default;
 }
 
 fn listText(it: *ztcl.Interp, item: *const ItemT) ztcl.Error![]const u8 {
@@ -261,21 +293,22 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     var cs: std.ArrayListUnmanaged(f64) = .empty;
     try readCoords(w, it, argv[3..end], &cs);
     try expectCoords(it, t, cs.items.len);
-    const nopts = items.optsOf(t).len;
-    const vals = try gpa.alloc(?[]u8, nopts);
-    @memset(vals, null);
-    const item = d.store.add(gpa, .{ .id = id, .type = t, .vals = vals }) catch |e| {
-        gpa.free(vals);
+    const st = try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
+    const item = d.store.add(gpa, .{ .id = id, .type = t, .style = st }) catch |e| {
+        d.styles.release(gpa, st);
         return e;
     };
     errdefer {
         dropCoords(w, item);
+        d.styles.release(gpa, item.style);
         item.free(gpa);
         d.store.remove(gpa, item);
     }
     item.coords.items = try d.coords.alloc(gpa, cs.items.len);
     @memcpy(item.coords.items, cs.items);
-    reparse(w, item);
+    // The style stays private until `configureItem` sets the options, and
+    // its `reparse` then shares it.
+    parseStyle(w, item.style);
     try configureItem(w, it, item, argv[end..]);
     try d.list.append(gpa, item);
     errdefer _ = d.list.pop();
@@ -302,6 +335,7 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
         break;
     };
     dropCoords(w, item);
+    d.styles.release(gpa, item.style);
     item.free(gpa);
     d.store.remove(gpa, item);
     compactCoords(w);

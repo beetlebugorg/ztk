@@ -1,0 +1,1 @@
+- **Speed:** canvas items with equal options share one style: 1,000,000 rectangles with one fill take about 210 bytes each, from 1,300 (#1235).

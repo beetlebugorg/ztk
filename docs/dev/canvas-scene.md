@@ -92,6 +92,8 @@ The facts come from ztk `origin/main` at 164c4dc5 (2026-12-05). The paths are in
 
 After ticket A4 (the slots, the pool of coordinates, and the text cache of text items only), the same run gives 1,362, 1,322, and 1,296 bytes for each item, and 23, 123, and 1,238 ms for the create. The other times do not change: they depend on the scans of A6 to A8. Most of the bytes left are `Attr` (696) and the option texts (368 for a rectangle), which ticket A5 shares between equal items.
 
+After ticket A5 (the shared styles), the same run gives 259, 232, and 209 bytes for each item, and 13, 129, and 1,260 ms for the create. An item keeps a pointer to its style. The 128 bytes of the target then need a smaller record of the item (168 bytes) and a smaller draw (147 bytes for each rectangle in Debug).
+
 Each function grows with N, also the ones that touch one item or a small part of the view: the paint tests the box of each item, and the searches test each item. A frame at 1,000,000 items takes about 130 ms, so 60 frames a second stops near 100,000 items. The tickets A4 to A8 lower these numbers, and A10 puts limits on them.
 
 ### The tools of an editor

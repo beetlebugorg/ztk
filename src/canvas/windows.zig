@@ -17,6 +17,7 @@ const effState = @import("search.zig").effState;
 const inset = @import("view.zig").inset;
 const pixSize = @import("extent.zig").pixSize;
 const reparse = @import("create.zig").reparse;
+const ownVals = @import("create.zig").ownVals;
 const shownOrigin = @import("view.zig").shownOrigin;
 
 // ---- Window items: the canvas as a geometry manager ----
@@ -77,7 +78,7 @@ fn arrange(container: *Widget) void {
         const s = pixSize(container, item);
         const p = item.coords.items;
         if (p.len < 2) continue;
-        const at = items.anchorPixel(item.attr.anchor, p[0] - o[0], p[1] - o[1], s[0], s[1]);
+        const at = items.anchorPixel(item.style.attr.anchor, p[0] - o[0], p[1] - o[1], s[0], s[1]);
         var r: geom.Rect = .{ .x = num.pxRound(at[0]), .y = num.pxRound(at[1]), .w = num.pxRound(s[0]), .h = num.pxRound(s[1]) };
         const visible = effState(container, item) != .hidden and r.x + r.w > i and r.y + r.h > i and r.x < container.geom.w - i and r.y < container.geom.h - i;
         // A window that is a child of an ancestor of the canvas gets the
@@ -99,8 +100,11 @@ fn forget(c: *Widget) void {
     for (dataOf(w).list.items) |item| if (item.win == c) {
         item.win = null;
         const k = item.optIndex(.window).?;
-        if (item.vals[k]) |s| w.app.gpa.free(s);
-        item.vals[k] = null;
+        // With no memory for a copy of the style, the name stays: the
+        // window is gone, and the item draws nothing.
+        const vals = ownVals(w, item) catch continue;
+        if (vals[k]) |s| w.app.gpa.free(s);
+        vals[k] = null;
         reparse(w, item);
     };
     c.manager = null;
