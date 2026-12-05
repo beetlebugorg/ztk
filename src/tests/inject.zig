@@ -47,9 +47,27 @@ test "inject: bad arguments" {
     try h.init();
     defer h.deinit();
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::inject .nope motion 1 1"));
-    try t.expectEqualStrings("bad form \"jump\": must be motion, press, release, wheel, pan, key, text, url, or file", try h.evalError("ztk::inject . jump"));
+    try t.expectEqualStrings("bad form \"jump\": must be motion, press, release, wheel, pan, touch, key, text, url, or file", try h.evalError("ztk::inject . jump"));
     try t.expectEqualStrings("bad keysym \"nosuch\"", try h.evalError("ztk::inject . key nosuch"));
     try t.expectEqualStrings("expected number but got \"a\"", try h.evalError("ztk::inject . motion a 1"));
+}
+
+test "inject: a tap of a finger invokes a button, and a drag pans a canvas" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 200x200; set n 0; button .b -text go -command {incr n}; place .b -x 10 -y 10 -width 80 -height 30; update");
+    _ = try h.eval("ztk::inject . touch down 0 20 20; ztk::inject . touch up 0 20 20; update");
+    try t.expectEqualStrings("1", try h.eval("set n"));
+    // A drag of 60 pixels up on a canvas with more content than its window
+    // moves its view down by the same pixels, with no click.
+    _ = try h.eval("destroy .b; canvas .c -yscrollincrement 1 -highlightthickness 0 -scrollregion {0 0 200 1000}; place .c -x 0 -y 0 -width 200 -height 200; set p 0; bind .c <ButtonPress-1> {incr p}; update");
+    _ = try h.eval("ztk::inject . touch down 0 100 150; ztk::inject . touch move 0 100 120; ztk::inject . touch move 0 100 90; update");
+    try t.expectEqualStrings("60.0", try h.eval("expr {[.c canvasy 0]}"));
+    _ = try h.eval("ztk::inject . touch cancel 0 100 90; update");
+    try t.expectEqualStrings("0", try h.eval("set p"));
+    try t.expectEqualStrings("bad touch phase \"swipe\": must be down, move, up, or cancel", try h.evalError("ztk::inject . touch swipe 0 1 1"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::inject toplevel touch down|move|up|cancel id x y\"", try h.evalError("ztk::inject . touch down 0"));
 }
 
 test "inject: a URL and a file that the system opens give <<OpenURL>> and <<OpenFile>> (#904)" {

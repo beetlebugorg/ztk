@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **New:** `ztk::inject top touch down|move|up|cancel id x y` gives one event of a finger of a touch screen, as a backend does, so a test or an agent can tap and drag on Linux, Windows, and macOS too: the core makes the pointer, the tap, and the pan of a view from it (#1298).
 - **The documentation and the website use CC BY-NC-SA 4.0** (`LICENSE-docs`): no commercial use, such as a printed copy for sale. The code, and each code example of the documentation, stay BSD-2-Clause. The mascot keeps its own license.
 - **New:** `-startline` and `-endline` of a `text` show a part of the lines of its content, numbered from `1.0`, as in Tk: a peer can show one section of a document. An edit moves them, `cget` gives where they are, and `tag ranges`, marks, and `search` keep to the lines of the view (#1205).
 - **Fixes:** `text replace` is one action of the undo stack, and one `edit undo` puts back the text before it (#1205).
