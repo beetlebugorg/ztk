@@ -303,12 +303,12 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (eq(name, "withdraw") or eq(name, "deiconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm {s} window\"", .{name});
         st.withdrawn = eq(name, "withdraw");
-        if (!st.withdrawn) st.iconic = false;
+        if (!st.withdrawn) setIconic(app, w, st, false);
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (eq(name, "state")) {
-        if (args.len == 0) return .{ .str = if (st.withdrawn) "withdrawn" else if (st.iconic) "iconic" else if (isZoomed(app, w)) "zoomed" else "normal" };
+        if (args.len == 0) return .{ .str = if (st.withdrawn) "withdrawn" else if (iconicNow(app, w)) "iconic" else if (isZoomed(app, w)) "zoomed" else "normal" };
         const t = try it.str(args[0]);
         // The headless and direct backends have no icons: an iconic or
         // zoomed window stays on the screen, and `wm state` gives the state.
@@ -318,16 +318,21 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             st.setProp(app.gpa, "-zoomed", if (eq(t, "zoomed")) "1" else "0") catch return it.memError();
             applyState(app, w, st);
         }
-        st.iconic = false;
-        if (eq(t, "normal") or eq(t, "zoomed")) st.withdrawn = false else if (eq(t, "withdrawn")) st.withdrawn = true else if (eq(t, "iconic") or eq(t, "icon")) {
-            st.iconic = true;
+        if (eq(t, "normal") or eq(t, "zoomed")) {
+            st.withdrawn = false;
+            setIconic(app, w, st, false);
+        } else if (eq(t, "withdrawn")) {
+            st.withdrawn = true;
+            st.iconic = false;
+        } else if (eq(t, "iconic") or eq(t, "icon")) {
+            setIconic(app, w, st, true);
         } else return it.fail("bad argument \"{s}\": must be normal, iconic, withdrawn, or zoomed", .{t});
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (eq(name, "iconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm iconify window\"", .{});
-        st.iconic = true;
+        setIconic(app, w, st, true);
         return Value.empty;
     }
     if (eq(name, "stackorder")) {
@@ -406,6 +411,25 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (args.len != 1) return it.fail("wrong # args: should be \"wm {s} window ?value?\"", .{name});
     try st.setProp(app.gpa, key, try it.str(args[0]));
     return Value.empty;
+}
+
+/// Minimizes the window of a toplevel, or puts it back (ztk#1096). The
+/// state stays in `iconic` on a backend with no window or no icons.
+fn setIconic(app: *App, w: *Widget, st: *State, on: bool) void {
+    const was = st.iconic;
+    st.iconic = on;
+    const win = app.winOf(w) orelse return;
+    if (on or was or app.platform.windowIconic(win) == true) app.platform.setIconic(win, on);
+}
+
+/// True when the window of a toplevel is minimized now. The user can
+/// minimize the window, or put it back, with the system.
+pub fn iconicNow(app: *App, w: *Widget) bool {
+    const st = app.wmOf(w);
+    if (app.winOf(w)) |win| if (app.platform.windowIconic(win)) |on| {
+        st.iconic = on;
+    };
+    return st.iconic;
 }
 
 /// `wm attributes window ?option? ?value option value ...?`: -alpha,

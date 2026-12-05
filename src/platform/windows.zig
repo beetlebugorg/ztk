@@ -143,6 +143,7 @@ const WinRec = struct {
     thumbs: wintaskbar.Thumbs = .{},
     /// The zoomed state that `wm` asked for, for a window that is hidden.
     zoom_wanted: bool = false,
+    iconic_wanted: bool = false,
     /// The style and the rect before a full screen of `wm attributes`.
     fullscreen: ?winstate.Saved = null,
     /// The icons of the window from `wm iconphoto`, which it owns.
@@ -291,6 +292,8 @@ pub const Win32 = struct {
         .messageBox = vMessageBox,
         .setWindowState = vSetWindowState,
         .windowZoomed = vWindowZoomed,
+        .setIconic = vSetIconic,
+        .windowIconic = vWindowIconic,
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
         .reducedMotion = vReducedMotion,
@@ -889,6 +892,16 @@ pub const Win32 = struct {
     fn vWindowZoomed(ptr: *anyopaque, w: *Window) bool {
         const r = self(ptr).recOf(w) orelse return false;
         return winstate.zoomed(r.hwnd, r.zoom_wanted);
+    }
+
+    fn vSetIconic(ptr: *anyopaque, w: *Window, on: bool) void {
+        const r = self(ptr).recOf(w) orelse return;
+        winstate.setIconic(r.hwnd, on, &r.iconic_wanted);
+    }
+
+    fn vWindowIconic(ptr: *anyopaque, w: *Window) bool {
+        const r = self(ptr).recOf(w) orelse return false;
+        return winstate.iconic(r.hwnd, r.iconic_wanted);
     }
 
     fn vReducedMotion(_: *anyopaque) bool {

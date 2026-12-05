@@ -760,6 +760,14 @@ pub const Platform = struct {
         /// True when a window is maximized now, for `wm state` and
         /// `wm attributes -zoomed`.
         windowZoomed: ?*const fn (ptr: *anyopaque, w: *Window) bool = null,
+        /// Minimizes a window, or puts it back, for `wm iconify`,
+        /// `wm deiconify`, and `wm state`. Null: `wm iconify` asks for
+        /// `windowAction(.minimize)`, and `wm deiconify` keeps the window
+        /// where it is.
+        setIconic: ?*const fn (ptr: *anyopaque, w: *Window, on: bool) void = null,
+        /// True when a window is minimized now, for `wm state` and
+        /// `winfo ismapped`.
+        windowIconic: ?*const fn (ptr: *anyopaque, w: *Window) bool = null,
         /// The place of a window on the screen. Null: the backend does
         /// not know it, as on Wayland.
         windowOrigin: ?*const fn (ptr: *anyopaque, w: *Window) ?WindowPlace = null,
@@ -1085,6 +1093,18 @@ pub const Platform = struct {
     /// does not know. The user can change the state with the title bar.
     pub fn windowZoomed(p: Platform, w: *Window) ?bool {
         const f = p.vtable.windowZoomed orelse return null;
+        return f(p.ptr, w);
+    }
+    /// Minimizes a window, or puts it back. A backend with no
+    /// `setIconic` gets `windowAction(.minimize)` to minimize.
+    pub fn setIconic(p: Platform, w: *Window, on: bool) void {
+        if (p.vtable.setIconic) |f| return f(p.ptr, w, on);
+        if (on) p.windowAction(w, .minimize);
+    }
+    /// True when the window is minimized now, or null on a backend that
+    /// does not know. The user can put the window back with the taskbar.
+    pub fn windowIconic(p: Platform, w: *Window) ?bool {
+        const f = p.vtable.windowIconic orelse return null;
         return f(p.ptr, w);
     }
     /// The place of the client area of a window on the screen, or null on

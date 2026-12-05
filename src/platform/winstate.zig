@@ -119,6 +119,26 @@ pub fn setZoomed(hwnd: w32.HWND, on: bool, wanted: *bool) void {
     _ = w32.ShowWindow(hwnd, if (on) SW_MAXIMIZE else SW_RESTORE);
 }
 
+extern "user32" fn IsIconic(hwnd: w32.HWND) callconv(.winapi) i32;
+const SW_MINIMIZE: c_int = 6;
+
+/// True when the window is minimized. A hidden window gives `wanted`,
+/// the state that `setIconic` kept for it.
+pub fn iconic(hwnd: w32.HWND, wanted: bool) bool {
+    if (IsWindowVisible(hwnd) == 0) return wanted;
+    return IsIconic(hwnd) != 0;
+}
+
+/// Minimizes a window that shows, or puts it back: to its maximized or
+/// its normal place, as before. `ShowWindow` shows a hidden window, so a
+/// hidden window only keeps the state in `wanted`.
+pub fn setIconic(hwnd: w32.HWND, on: bool, wanted: *bool) void {
+    wanted.* = on;
+    if (IsWindowVisible(hwnd) == 0) return;
+    if ((IsIconic(hwnd) != 0) == on) return;
+    _ = w32.ShowWindow(hwnd, if (on) SW_MINIMIZE else SW_RESTORE);
+}
+
 pub fn setTopmost(hwnd: w32.HWND, on: bool) void {
     _ = w32.SetWindowPos(hwnd, after(on), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 }

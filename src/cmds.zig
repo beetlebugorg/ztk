@@ -382,12 +382,12 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             return .{ .int = v };
         },
         // A withdrawn or iconic toplevel is not mapped, as in Tk.
-        .ismapped => return .{ .int = @intFromBool(w.mapped and !(w.isToplevel() and (app.wmOf(w).withdrawn or app.wmOf(w).iconic))) },
+        .ismapped => return .{ .int = @intFromBool(w.mapped and !(w.isToplevel() and (app.wmOf(w).withdrawn or wm.iconicNow(app, w)))) },
         .viewable => {
             var x: ?*widget.Widget = w;
             while (x) |p| : (x = p.parent) {
                 if (!p.mapped) return .{ .int = 0 };
-                if (p.isToplevel()) return .{ .int = @intFromBool(!app.wmOf(p).withdrawn and !app.wmOf(p).iconic) };
+                if (p.isToplevel()) return .{ .int = @intFromBool(!app.wmOf(p).withdrawn and !wm.iconicNow(app, p)) };
             }
             return .{ .int = @intFromBool(!app.wm.withdrawn) };
         },
