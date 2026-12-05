@@ -265,6 +265,10 @@ test "style: load needs a style folder and stays inside it" {
     defer t.allocator.free(full);
     const repo = try std.Io.Dir.cwd().realPathFileAlloc(t.io, build_options.repo_root ++ "/build.zig", t.allocator);
     defer t.allocator.free(repo);
+    // A script names a file of Windows with slashes, as `file normalize`
+    // gives it: a backslash in the script is an escape of Tcl.
+    std.mem.replaceScalar(u8, full, '\\', '/');
+    std.mem.replaceScalar(u8, repo, '\\', '/');
     var cmd: [1024]u8 = undefined;
     var want: [1024]u8 = undefined;
     try t.expect(std.mem.startsWith(u8, try h2.eval(try std.fmt.bufPrint(&cmd, "ztk::style load {s}/x.css", .{full})), "style"));

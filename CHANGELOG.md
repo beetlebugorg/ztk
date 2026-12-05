@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows:** `ztk::style load` takes the full path of a file of the style folder with a drive, such as `C:/app/look.css` from `info script`, and refuses one outside the folder, as it does on the other systems (#1219).
 - **Fixes:** on each platform, a `text` with `-state disabled` has the state `disabled`, as the other widgets do: the rule `Text:disabled` of the theme and any other `:disabled` rule apply, a screen reader gets the text as not enabled, and Tab skips it, as the option `-takefocus` of Tk describes for a disabled widget (#1227).
 - **Windows:** under a contrast theme, the Fluent look draws with the colors of the theme, such as Desert or Dusk, in place of black and white. The styles get them as `--system-canvas`, `--system-canvas-text`, and the other system colors of CSS (#1308).
 - **Fixes:** in the macOS look, the strip of the tabs of `ttk::notebook` has the opaque fill of `NSTabView` (light `#ececec`, dark `#333333`, captured on macOS 27), so the stroke of the pane no longer shows through it in dark (#1304).

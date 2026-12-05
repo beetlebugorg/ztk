@@ -1870,10 +1870,11 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         var name = loadName(root, given);
         // A full path on the disk of a file of the folder, with the folder
         // spelled in another way.
-        if (name.len > 0 and name[0] == '/' and !ztcl.vfs.isOurs(name) and std.mem.indexOf(u8, name, "..") == null) {
+        // On Windows a full path starts with a drive, as `C:/app/a.css`.
+        if (std.fs.path.isAbsolute(name) and !ztcl.vfs.isOurs(name) and std.mem.indexOf(u8, name, "..") == null) {
             if (app.styleRel(name, a) catch null) |rel| name = rel;
         }
-        if (name.len == 0 or name[0] == '/' or std.mem.indexOf(u8, name, "..") != null) {
+        if (name.len == 0 or std.fs.path.isAbsolute(name) or std.mem.indexOf(u8, name, "..") != null) {
             return it.fail("file \"{s}\" is outside the style folder", .{given});
         }
         const path = try std.fmt.allocPrint(a, "{s}/{s}", .{ root, name });
