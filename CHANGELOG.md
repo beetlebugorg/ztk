@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixes:** in the macOS look, the strip of the tabs of `ttk::notebook` has the opaque fill of `NSTabView` (light `#ececec`, dark `#333333`, captured on macOS 27), so the stroke of the pane no longer shows through it in dark (#1304).
 - **New:** `text` has peers: `peer create` makes a text that shares the content, the tags, the marks, and the undo stack, with its own `insert`, `current`, and selection, and `peer names` gives the other peers (#1205). `-startline` and `-endline` stay stored with no effect.
 
 - **Windows:** the CSS property `backdrop` shows the backdrop of the system on Windows 11: Mica for the materials of a window, and Acrylic for those of a menu, a popover, or a tooltip. Direct3D 12 erases each hole, and the window sets its DWM backdrop from the materials of the frame. The Fluent sheet puts Mica behind each toplevel and dialog, with clear frames, labels, and the notebook (#1078).

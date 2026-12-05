@@ -35,6 +35,7 @@
   --group-border: rgba(0, 0, 0, 0.075);             /* NSTabView pane: the stroke of 1 point (capture) */
   --segment: #f8f8f8;                               /* NSTabView: the selected tab (capture) */
   --segment-border: rgba(0, 0, 0, 0.1);             /* NSTabView: the stroke of the selected tab (capture) */
+  --tab-strip: #ececec;                             /* NSTabView: the strip of the tabs, opaque over the pane stroke (capture, macOS 27) */
   --field-border: rgba(0, 0, 0, 0.077);             /* NSTextField, regular: the stroke of 1 point (capture) */
   --track: rgba(0, 0, 0, 0.059);                    /* NSProgressIndicator bar, regular: the track (capture) */
   --unemphasized: #dcdcdc;                          /* unemphasizedSelectedContentBackgroundColor (capture) */
@@ -65,6 +66,7 @@
     --group-border: rgba(255, 255, 255, 0.1);       /* NSTabView pane: the stroke (capture) */
     --segment: rgba(255, 255, 255, 0.137);          /* NSTabView: the selected tab (capture) */
     --segment-border: rgba(255, 255, 255, 0.1);     /* NSTabView: the stroke of the selected tab (capture) */
+    --tab-strip: #333333;                           /* NSTabView: the strip of the tabs (capture, macOS 27) */
     --field-border: rgba(255, 255, 255, 0.04);      /* NSTextField: the stroke (capture) */
     --track: rgba(255, 255, 255, 0.071);            /* NSProgressIndicator bar: the track (capture) */
     --unemphasized: #464646;                        /* unemphasizedSelectedContentBackgroundColor (capture) */
@@ -91,6 +93,7 @@
     --focus-ring: rgba(0, 103, 244, 1);
     --group-border: rgba(0, 0, 0, 0.6);
     --segment-border: rgba(0, 0, 0, 0.6);
+    --tab-strip: #dcdcdc;
     --field-border: rgba(0, 0, 0, 0.6);
     --header-separator: rgba(0, 0, 0, 0.6);
     --scroller-knob: rgba(0, 0, 0, 0.75);
@@ -108,6 +111,7 @@
     --focus-ring: rgba(26, 169, 255, 1);
     --group-border: rgba(255, 255, 255, 0.6);
     --segment-border: rgba(255, 255, 255, 0.6);
+    --tab-strip: #404040;
     --field-border: rgba(255, 255, 255, 0.6);
     --header-separator: rgba(255, 255, 255, 0.6);
     --scroller-knob: rgba(255, 255, 255, 0.75);
@@ -178,7 +182,7 @@ TNotebook::tabs {
   justify-content: center;
   margin-bottom: -12px;
   padding: 0px;
-  background-color: var(--bezel);
+  background-color: var(--tab-strip);
   border-radius: 6px;
 }
 
