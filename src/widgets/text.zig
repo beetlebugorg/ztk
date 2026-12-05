@@ -350,6 +350,8 @@ fn init(w: *Widget) anyerror!void {
             d.lines_set = rawData(o).lines_set;
             storeLineOpts(w) catch {};
         }
+        // The embeds with `-create` get a window in the new peer too.
+        textembed.initPeer(w);
     }
     try syncSel(w);
 }
