@@ -33,6 +33,9 @@ ztk::class .go add big
 | `@media (prefers-color-scheme: dark)` | The dark scheme. |
 | `@media (max-width: 600px)`, `(min-width: 601px)` | The width of the toplevel of the widget, in logical pixels. A resize of the window applies the rules again. Only `px` is a unit. |
 | `@media (pointer: coarse)`, `(pointer: fine)` | A touch screen (`tk touchscreen`), or a mouse. |
+| `@media (prefers-contrast: more)`, `(prefers-contrast: no-preference)` | The setting of more contrast of the system: Increase contrast on macOS, Increase contrast (Darker colors) on iOS. The macOS theme gives the text full strength and makes the strokes and separators stronger. |
+| `@media (prefers-reduced-transparency: reduce)`, `(… no-preference)` | The setting Reduce transparency of macOS and iOS. |
+| `@media (prefers-reduced-motion: reduce)`, `(… no-preference)` | The setting of less motion of the system. It follows the system after `ztk::animate reduce` too, which changes only the animations. |
 | `@media (-ztk-scrollbars: always)`, `(-ztk-scrollbars: overlay)` | The scroll bars of the system always show, or show only while a view scrolls. On macOS it follows the setting "Show scroll bars" (`NSScroller.preferredScrollerStyle`), and it changes at once when the setting changes or a mouse comes or goes. The other systems give `overlay`. |
 
 ## Fonts of the app
@@ -88,7 +91,10 @@ Inside one level, the specificity and then the order decide, as in CSS.
 ztk::style theme classic      ;# or modern
 ttk::style theme use classic  ;# the same for the ttk names
 ztk::style scheme             ;# light or dark
+ztk::style system             ;# scheme light contrast more transparency no-preference ...
 ```
+
+A change of a setting of accessibility applies the rules again at once, and `.` gets `<<AccessibilityChanged>>`, so a script can follow it in the colors of a canvas. [`ztk::has system-contrast`](commands/has.md) and the other `system-` features tell whether the backend reads each setting.
 
 | Theme | Look |
 |---|---|

@@ -27,8 +27,11 @@
 //! window draws no frame, because the system stops an app that sends
 //! work to the GPU there. The `safeAreaInsets` of the view give `insets`
 //! events, and `appearance` gives the dark mode and the font scale of
-//! Dynamic Type (`UIFontMetrics`) from the traits of the first window.
-//! `traitCollectionDidChange:` of the view gives an `appearance` event.
+//! Dynamic Type (`UIFontMetrics`) from the traits of the first window,
+//! with Increase contrast (`accessibilityContrast`) and Reduce
+//! transparency. `traitCollectionDidChange:` of the view gives an
+//! `appearance` event, and so do the notifications of Reduce motion and
+//! Reduce transparency, which change no trait.
 //!
 //! The soft keyboard: the view adopts `UIKeyInput`. `textInput` makes the
 //! view the first responder, which shows the keyboard, or resigns it.
@@ -103,6 +106,10 @@ extern "c" const kCGColorSpaceSRGB: *const anyopaque;
 extern "c" const UIKeyboardFrameEndUserInfoKey: Id;
 extern "c" const UIKeyboardWillChangeFrameNotification: Id;
 extern "c" const UIKeyboardWillHideNotification: Id;
+extern "c" const UIAccessibilityReduceMotionStatusDidChangeNotification: Id;
+extern "c" const UIAccessibilityReduceTransparencyStatusDidChangeNotification: Id;
+extern "c" fn UIAccessibilityIsReduceMotionEnabled() bool;
+extern "c" fn UIAccessibilityIsReduceTransparencyEnabled() bool;
 extern "c" fn CFDataCreate(alloc: ?*anyopaque, bytes: [*]const u8, len: isize) ?*anyopaque;
 extern "c" fn CFRelease(obj: *anyopaque) void;
 extern "c" fn CGDataProviderCreateWithCFData(data: *anyopaque) ?*anyopaque;
@@ -313,6 +320,7 @@ pub const UIKit = struct {
         .fileDialog = vFileDialog,
         .colorDialog = vColorDialog,
         .appearance = vAppearance,
+        .reducedMotion = vReducedMotion,
         .setZoom = vSetZoom,
         .setOrientation = vSetOrientation,
         .textInput = vTextInput,
@@ -493,6 +501,11 @@ pub const UIKit = struct {
         for ([_]Id{ UIKeyboardWillChangeFrameNotification, UIKeyboardWillHideNotification }) |name| {
             objc.call(fn (Id, Sel, Id, Sel, Id, ?Id) callconv(.c) void, center, "addObserver:selector:name:object:", .{ view, objc.sel("ztkKeyboard:"), name, null });
         }
+        // Reduce motion and Reduce transparency change no trait, so their
+        // notifications give the `appearance` event that a trait gives.
+        for ([_]Id{ UIAccessibilityReduceMotionStatusDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification }) |name| {
+            objc.call(fn (Id, Sel, Id, Sel, Id, ?Id) callconv(.c) void, center, "addObserver:selector:name:object:", .{ view, objc.sel("ztkA11ySettings:"), name, null });
+        }
         if (a.wins.items.len == 1) {
             startTestTaps(w);
             startTestA11y(w);
@@ -566,7 +579,21 @@ pub const UIKit = struct {
         // of iOS, at the text size that the user chose, over 17.
         const metrics = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIFontMetrics").?, "defaultMetrics", .{});
         const scaled = objc.call(fn (Id, Sel, f64, Id) callconv(.c) f64, metrics, "scaledValueForValue:compatibleWithTraitCollection:", .{ 17, traits });
-        return .{ .dark = style == 2, .font_scale = @floatCast(scaled / 17) };
+        // UIAccessibilityContrastHigh is 1: the setting Increase contrast
+        // (Darker colors), which changes the traits.
+        const contrast = objc.call(fn (Id, Sel) callconv(.c) isize, traits, "accessibilityContrast", .{});
+        return .{
+            .dark = style == 2,
+            .font_scale = @floatCast(scaled / 17),
+            .more_contrast = contrast == 1,
+            .less_transparency = UIAccessibilityIsReduceTransparencyEnabled(),
+            .reads = .{ .contrast = true, .transparency = true, .text_scale = true },
+        };
+    }
+
+    /// The setting Reduce motion of Accessibility.
+    fn vReducedMotion(_: *anyopaque) bool {
+        return UIAccessibilityIsReduceMotionEnabled();
     }
 
     // ---- The frame clock ----
@@ -915,6 +942,7 @@ pub const UIKit = struct {
         b.method("ztkTestA11y", @ptrCast(&onTestA11y), "v@:");
         b.method("ztkTestText", @ptrCast(&onTestText), "v@:");
         b.method("ztkKeyboard:", @ptrCast(&onKeyboard), "v@:@");
+        b.method("ztkA11ySettings:", @ptrCast(&onTraits), "v@:@");
         b.method("canBecomeFirstResponder", @ptrCast(&onYes), "B@:");
         b.method("hasText", @ptrCast(&onYes), "B@:");
         b.method("insertText:", @ptrCast(&onInsertText), "v@:@");

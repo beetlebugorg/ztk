@@ -202,6 +202,8 @@ pub fn cmdHas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     const app = App.of(it);
     if (argv.len != 2) return it.wrongArgs("ztk::has feature");
     const name = try it.str(argv[1]);
+    // The `system-` features are the settings of accessibility that ztk
+    // reads from the system; their values are in `ztk::style system`.
     const on = if (std.mem.eql(u8, name, "drag-out"))
         app.platform.vtable.dragStart != null
     else if (std.mem.eql(u8, name, "tray"))
@@ -218,7 +220,15 @@ pub fn cmdHas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
         app.platform.vtable.macDockMenu != null and app.platform.vtable.macTabbing != null
     else if (std.mem.eql(u8, name, "win"))
         app.platform.vtable.winBackdrop != null
+    else if (std.mem.eql(u8, name, "system-contrast"))
+        app.system_reads.contrast
+    else if (std.mem.eql(u8, name, "system-motion"))
+        app.system_reads_motion
+    else if (std.mem.eql(u8, name, "system-text-scale"))
+        app.system_reads.text_scale
+    else if (std.mem.eql(u8, name, "system-transparency"))
+        app.system_reads.transparency
     else
-        return it.fail("bad feature \"{s}\": must be drag-out, mac, native-menus, recent, share::sheet, taskbar, tray, or win", .{name});
+        return it.fail("bad feature \"{s}\": must be drag-out, mac, native-menus, recent, share::sheet, system-contrast, system-motion, system-text-scale, system-transparency, taskbar, tray, or win", .{name});
     return .{ .int = @intFromBool(on) };
 }

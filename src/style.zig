@@ -201,6 +201,12 @@ pub const Env = struct {
     font_scale: f32 = 1,
     /// The scroll bars of the system always show (`-ztk-scrollbars: always`).
     legacy_scrollbars: bool = false,
+    /// The settings of accessibility of the system: `prefers-contrast:
+    /// more`, `prefers-reduced-transparency: reduce`, and
+    /// `prefers-reduced-motion: reduce`.
+    more_contrast: bool = false,
+    less_transparency: bool = false,
+    less_motion: bool = false,
 };
 
 const Sheet = struct {
@@ -457,7 +463,8 @@ pub const StyleSet = struct {
     /// The key of the rules that match a widget. Two widgets with the
     /// same key match the same rules.
     fn matchKey(s: *const StyleSet, w: *const Widget, part: ?[]const u8, env: Env, out: *std.ArrayListUnmanaged(u8), buf: std.mem.Allocator) !void {
-        try out.append(buf, @as(u8, @intFromBool(env.dark)) | @as(u8, @intFromBool(env.coarse)) << 1 | @as(u8, @intFromBool(env.legacy_scrollbars)) << 2);
+        try out.append(buf, @as(u8, @intFromBool(env.dark)) | @as(u8, @intFromBool(env.coarse)) << 1 | @as(u8, @intFromBool(env.legacy_scrollbars)) << 2 |
+            @as(u8, @intFromBool(env.more_contrast)) << 3 | @as(u8, @intFromBool(env.less_transparency)) << 4 | @as(u8, @intFromBool(env.less_motion)) << 5);
         if (s.width_conds.items.len > 0) {
             var sig: [8]u8 = undefined;
             std.mem.writeInt(u64, &sig, s.widthSignature(env.width), .little);
@@ -657,6 +664,9 @@ pub const StyleSet = struct {
         if (m.dark) |d| if (d != env.dark) return false;
         if (m.coarse) |c| if (c != env.coarse) return false;
         if (m.legacy_scrollbars) |v| if (v != env.legacy_scrollbars) return false;
+        if (m.more_contrast) |v| if (v != env.more_contrast) return false;
+        if (m.less_transparency) |v| if (v != env.less_transparency) return false;
+        if (m.less_motion) |v| if (v != env.less_motion) return false;
         if (m.min_width) |v| if (env.width < v) return false;
         if (m.max_width) |v| if (env.width > v) return false;
         if (m.platform) |p| if (!std.mem.eql(u8, p, env.platform)) return false;
@@ -1916,7 +1926,24 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return stringResult(it, if (app.web_cursor_sheet != 0) "web" else "tk");
     }
     if (std.mem.eql(u8, sub, "scheme")) return stringResult(it, if (app.env.dark) "dark" else "light");
-    return it.fail("bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, or theme", .{sub});
+    if (std.mem.eql(u8, sub, "system")) {
+        // `ztk::style system`: the settings of the system that the styles
+        // follow, with the values of the media features of CSS.
+        if (argv.len != 2) return it.wrongArgs("ztk::style system");
+        var scale_buf: [32]u8 = undefined;
+        const scale = std.fmt.bufPrint(&scale_buf, "{d}", .{app.env.font_scale}) catch "1";
+        const pairs = [_][]const u8{
+            "scheme",       if (app.env.dark) "dark" else "light",
+            "contrast",     if (app.env.more_contrast) "more" else "no-preference",
+            "transparency", if (app.env.less_transparency) "reduce" else "no-preference",
+            "motion",       if (app.env.less_motion) "reduce" else "no-preference",
+            "text-scale",   scale,
+        };
+        var out: [pairs.len]ztcl.Value = undefined;
+        for (pairs, 0..) |p, i| out[i] = .{ .str = try a.dupe(u8, p) };
+        return ztcl.value.newList(a, &out);
+    }
+    return it.fail("bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, or theme", .{sub});
 }
 
 /// `ztk::class path ?add|remove|set? ?name ...?`

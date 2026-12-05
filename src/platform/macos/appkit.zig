@@ -1298,8 +1298,9 @@ pub const AppKit = struct {
         const scrollers = objc.nsString("NSPreferredScrollerStyleDidChangeNotification");
         defer objc.release(scrollers);
         objc.call(fn (Id, Sel, Id, Sel, Id, ?Id) callconv(.c) void, notificationCenter(), "addObserver:selector:name:object:", .{ o, objc.sel("ztkColors:"), scrollers, null });
-        // A change of Reduce motion in the settings of Accessibility is an
-        // `appearance` event too: the core reads `reducedMotion` again.
+        // A change of Reduce motion, Increase contrast, or Reduce
+        // transparency in the settings of Accessibility is an `appearance`
+        // event too: the core reads `appearance` and `reducedMotion` again.
         const ws = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSWorkspace").?, "sharedWorkspace", .{});
         const wsc = objc.call(fn (Id, Sel) callconv(.c) Id, ws, "notificationCenter", .{});
         const name = objc.nsString("NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification");
@@ -1456,7 +1457,15 @@ pub const AppKit = struct {
         }
         // NSScrollerStyleLegacy 0, NSScrollerStyleOverlay 1.
         const scroller = objc.call(fn (Class, Sel) callconv(.c) isize, objc.class("NSScroller").?, "preferredScrollerStyle", .{});
-        return .{ .dark = dark, .accent = accentColor(appearance), .legacy_scrollbars = scroller == 0 };
+        const ws = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSWorkspace").?, "sharedWorkspace", .{});
+        return .{
+            .dark = dark,
+            .accent = accentColor(appearance),
+            .legacy_scrollbars = scroller == 0,
+            .more_contrast = objc.call(fn (Id, Sel) callconv(.c) bool, ws, "accessibilityDisplayShouldIncreaseContrast", .{}),
+            .less_transparency = objc.call(fn (Id, Sel) callconv(.c) bool, ws, "accessibilityDisplayShouldReduceTransparency", .{}),
+            .reads = .{ .contrast = true, .transparency = true },
+        };
     }
 
     /// `controlAccentColor` in sRGB. It is a dynamic color, so it resolves

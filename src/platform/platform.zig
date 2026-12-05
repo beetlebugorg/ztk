@@ -516,6 +516,20 @@ pub const Appearance = struct {
     /// macOS, the setting "Show scroll bars: Always"), in place of overlay
     /// scroll bars that show while a view scrolls.
     legacy_scrollbars: bool = false,
+    /// More contrast: Increase contrast of macOS, the high contrast trait
+    /// of iOS (Darker colors). CSS gives it as `prefers-contrast: more`.
+    more_contrast: bool = false,
+    /// Reduce transparency: `prefers-reduced-transparency: reduce`.
+    less_transparency: bool = false,
+    /// The settings above that the backend reads from the system, for
+    /// `ztk::has`. A setting that it does not read stays at its default.
+    reads: Reads = .{},
+
+    pub const Reads = packed struct {
+        contrast: bool = false,
+        transparency: bool = false,
+        text_scale: bool = false,
+    };
 };
 
 /// The pointer shapes, with the names of the CSS `cursor` property.

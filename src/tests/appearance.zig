@@ -168,3 +168,44 @@ test "appearance: the progress bar of macOS moves as AppKit's, the modern one fa
         }
     }
 }
+
+test "appearance: the styles follow the contrast, the transparency, and the motion of the system" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  Frame { background-color: #000001 }
+        \\  @media (prefers-contrast: more) { Frame { background-color: #000002 } }
+        \\  @media (prefers-reduced-transparency: reduce) { Frame.glass { background-color: #000003 } }
+        \\  @media (prefers-reduced-motion: reduce) { Frame.moving { background-color: #000004 } }
+        \\}
+        \\frame .f; frame .g; frame .m; ztk::class .g add glass; ztk::class .m add moving; pack .f .g .m
+        \\set ::changes 0; bind . <<AccessibilityChanged>> {incr ::changes}
+    );
+    try h.update();
+    try t.expectEqualStrings("scheme light contrast no-preference transparency no-preference motion no-preference text-scale 1", try h.eval("ztk::style system"));
+    // The headless backend reads the setting of motion, as each desktop does.
+    try t.expectEqualStrings("0 0 0 1", try h.eval("list [ztk::has system-contrast] [ztk::has system-transparency] [ztk::has system-text-scale] [ztk::has system-motion]"));
+    const f = h.app.find(".f").?;
+    try t.expectEqual(@as(u8, 1), f.style.background.b);
+    h.head.setAppearance(h.win, .{ .dark = false, .more_contrast = true, .less_transparency = true, .reads = .{ .contrast = true, .transparency = true } });
+    h.head.reduced_motion = true;
+    try h.update();
+    try t.expectEqual(@as(u8, 2), f.style.background.b);
+    try t.expectEqual(@as(u8, 3), h.app.find(".g").?.style.background.b);
+    try t.expectEqual(@as(u8, 4), h.app.find(".m").?.style.background.b);
+    try t.expectEqualStrings("scheme light contrast more transparency reduce motion reduce text-scale 1", try h.eval("ztk::style system"));
+    try t.expectEqualStrings("1 1 0 1", try h.eval("list [ztk::has system-contrast] [ztk::has system-transparency] [ztk::has system-text-scale] [ztk::has system-motion]"));
+    try t.expect(!std.mem.eql(u8, "0", try h.eval("set ::changes")));
+    // The rules of motion follow the system after a choice of the script.
+    _ = try h.eval("ztk::animate reduce 0");
+    h.head.setAppearance(h.win, .{ .dark = false });
+    try h.update();
+    try t.expectEqual(@as(u8, 1), f.style.background.b);
+    try t.expectEqual(@as(u8, 4), h.app.find(".m").?.style.background.b);
+    h.head.reduced_motion = false;
+    h.head.setAppearance(h.win, .{ .dark = false });
+    try h.update();
+    try t.expectEqual(@as(u8, 1), h.app.find(".m").?.style.background.b);
+}

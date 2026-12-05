@@ -122,6 +122,13 @@ pub const Decl = struct {
     line: u32,
 };
 
+/// `reduce` is true and `no-preference` is false.
+fn reduceValue(v: []const u8) ?bool {
+    if (std.ascii.eqlIgnoreCase(v, "reduce")) return true;
+    if (std.ascii.eqlIgnoreCase(v, "no-preference")) return false;
+    return null;
+}
+
 pub const Media = struct {
     /// prefers-color-scheme: dark is true, light is false.
     dark: ?bool = null,
@@ -136,6 +143,12 @@ pub const Media = struct {
     /// -ztk-scrollbars: always is true (the scroll bars of the system
     /// always show), overlay is false.
     legacy_scrollbars: ?bool = null,
+    /// prefers-contrast: more is true, no-preference is false.
+    more_contrast: ?bool = null,
+    /// prefers-reduced-transparency and prefers-reduced-motion: reduce is
+    /// true, no-preference is false.
+    less_transparency: ?bool = null,
+    less_motion: ?bool = null,
 };
 
 pub const Rule = struct {
@@ -509,6 +522,12 @@ const Parser = struct {
             }
             if (std.ascii.eqlIgnoreCase(feature, "prefers-color-scheme")) {
                 if (std.ascii.eqlIgnoreCase(value, "dark")) m.dark = true else if (std.ascii.eqlIgnoreCase(value, "light")) m.dark = false else return false;
+            } else if (std.ascii.eqlIgnoreCase(feature, "prefers-contrast")) {
+                if (std.ascii.eqlIgnoreCase(value, "more")) m.more_contrast = true else if (std.ascii.eqlIgnoreCase(value, "no-preference")) m.more_contrast = false else return false;
+            } else if (std.ascii.eqlIgnoreCase(feature, "prefers-reduced-transparency")) {
+                m.less_transparency = reduceValue(value) orelse return false;
+            } else if (std.ascii.eqlIgnoreCase(feature, "prefers-reduced-motion")) {
+                m.less_motion = reduceValue(value) orelse return false;
             } else if (std.ascii.eqlIgnoreCase(feature, "-ztk-platform")) {
                 m.platform = value;
             } else if (std.ascii.eqlIgnoreCase(feature, "-ztk-scrollbars")) {

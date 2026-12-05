@@ -225,6 +225,10 @@ pub const App = struct {
     /// True after `ztk::animate reduce` with a value: the script chose, and
     /// the setting of the system no longer applies.
     reduce_motion_set: bool = false,
+    /// The settings of accessibility that the backend reads (`ztk::has`).
+    system_reads: platform_mod.Appearance.Reads = .{},
+    /// The backend reads the setting of less motion.
+    system_reads_motion: bool = false,
     /// While set, `anim.shown` gives this style for this widget. The paint uses it
     /// to paint the start of a transition for the render thread.
     /// True when a paint asks for the next frame: a part of a widget moves.
@@ -728,6 +732,14 @@ pub const App = struct {
             if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
             for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         }
+        app.system_reads = a.reads;
+        if (a.more_contrast != app.env.more_contrast or a.less_transparency != app.env.less_transparency) {
+            // The rules of `prefers-contrast` and
+            // `prefers-reduced-transparency` apply at once.
+            app.env.more_contrast = a.more_contrast;
+            app.env.less_transparency = a.less_transparency;
+            app.restyleAll();
+        }
         if (a.legacy_scrollbars != app.env.legacy_scrollbars) {
             // The scroll bars follow the setting of the system at once.
             app.env.legacy_scrollbars = a.legacy_scrollbars;
@@ -761,12 +773,29 @@ pub const App = struct {
 
     /// Takes the setting of the system for less motion, unless the script
     /// chose with `ztk::animate reduce`.
+    /// The rules of `prefers-reduced-motion` follow the system in each case.
     pub fn followMotion(app: *App) void {
-        if (app.reduce_motion_set) return;
         const r = app.platform.reducedMotion() orelse return;
+        app.system_reads_motion = true;
+        if (r != app.env.less_motion) {
+            app.env.less_motion = r;
+            app.restyleAll();
+        }
+        if (app.reduce_motion_set) return;
         if (r == app.reduce_motion) return;
         app.reduce_motion = r;
         app.requestFrame();
+    }
+
+    /// Restyles each widget for a change of a setting of accessibility,
+    /// and sends `<<AccessibilityChanged>>` to `.`, so a script can
+    /// follow it in the colors of a canvas.
+    fn restyleAll(app: *App) void {
+        app.styles.generation +%= 1;
+        const all: widget.Dirty = .{ .style = true, .measure = true, .layout = true, .paint = true };
+        if (app.root) |r| r.invalidate(all);
+        for (app.tops.items) |t| t.invalidate(all);
+        if (app.root) |r| app.virtualEvent(r, "AccessibilityChanged");
     }
 
     fn markAllStyle(app: *App) void {

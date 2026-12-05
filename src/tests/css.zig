@@ -141,6 +141,25 @@ test "css: media blocks" {
     try t.expectEqual(@as(u32, 1), s.rules[1].order);
 }
 
+test "css: the media features of contrast, transparency, and motion" {
+    var s = try parse.parse(t.allocator,
+        \\@media (prefers-contrast: more) { Label { color: black } }
+        \\@media (prefers-contrast: no-preference) { Label { color: gray } }
+        \\@media (prefers-reduced-transparency: reduce) and (prefers-reduced-motion: no-preference) { Label { color: red } }
+        \\@media (prefers-reduced-motion: REDUCE) { Label { color: blue } }
+        \\@media (prefers-contrast: less) { Label { color: green } }
+    );
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 4), s.rules.len);
+    try t.expectEqual(@as(?bool, true), s.rules[0].media.more_contrast);
+    try t.expectEqual(@as(?bool, false), s.rules[1].media.more_contrast);
+    try t.expectEqual(@as(?bool, true), s.rules[2].media.less_transparency);
+    try t.expectEqual(@as(?bool, false), s.rules[2].media.less_motion);
+    try t.expectEqual(@as(?bool, true), s.rules[3].media.less_motion);
+    // `less` and `custom` of CSS have no setting of the system in ztk.
+    try t.expectEqual(@as(usize, 1), s.diagnostics.len);
+}
+
 test "css: the media feature of the scroll bars of the system" {
     var s = try parse.parse(t.allocator,
         \\@media (-ztk-scrollbars: always) { Scrollbar { color: red } }

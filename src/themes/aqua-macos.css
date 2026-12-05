@@ -75,6 +75,45 @@
   }
 }
 
+/* Increase contrast of Accessibility (prefers-contrast: more): the text
+   at full strength and the strokes, the separators, and the off fills
+   strong enough to see. These values are chosen by hand: AppKit
+   applies the setting from the system, and a named appearance gives
+   the colors of the normal one. */
+@media (prefers-contrast: more) {
+  :root {
+    --fg: #000000;
+    --muted: rgba(0, 0, 0, 0.75);
+    --disabled-fg: rgba(0, 0, 0, 0.5);
+    --placeholder: rgba(0, 0, 0, 0.75);
+    --separator: rgba(0, 0, 0, 0.6);
+    --off: rgba(0, 0, 0, 0.25);
+    --focus-ring: rgba(0, 103, 244, 1);
+    --group-border: rgba(0, 0, 0, 0.6);
+    --segment-border: rgba(0, 0, 0, 0.6);
+    --field-border: rgba(0, 0, 0, 0.6);
+    --header-separator: rgba(0, 0, 0, 0.6);
+    --scroller-knob: rgba(0, 0, 0, 0.75);
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  :root {
+    --fg: #ffffff;
+    --muted: rgba(255, 255, 255, 0.8);
+    --disabled-fg: rgba(255, 255, 255, 0.5);
+    --placeholder: rgba(255, 255, 255, 0.8);
+    --separator: rgba(255, 255, 255, 0.6);
+    --off: rgba(255, 255, 255, 0.3);
+    --focus-ring: rgba(26, 169, 255, 1);
+    --group-border: rgba(255, 255, 255, 0.6);
+    --segment-border: rgba(255, 255, 255, 0.6);
+    --field-border: rgba(255, 255, 255, 0.6);
+    --header-separator: rgba(255, 255, 255, 0.6);
+    --scroller-knob: rgba(255, 255, 255, 0.75);
+  }
+}
+
 /* The push button (NSButton, bezel style rounded, regular size): 24
    points high, a corner of 6 points, the fill of the bezel and no
    stroke. "Button" in the system font makes it 64.5 points wide, so
