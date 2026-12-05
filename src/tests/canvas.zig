@@ -1222,3 +1222,68 @@ test "canvas: the scroll command runs after a resize or a view change and skips 
     };
     try expectAll(&h, &cases);
 }
+
+// Rule 3 of docs/dev/canvas-scene.md (ztk#1233): an extension option is
+// in the full list of `itemconfigure ID` only when the item has a value
+// of it, and the abbreviation of a Tk option never matches it.
+test "canvas: an extension option is not in the full list and does not change the abbreviations of Tk" {
+    const items = @import("../canvas/items.zig");
+    const create = @import("../canvas/create.zig");
+    const opts = [_]items.Opt{
+        .{ .name = "-fill", .default = "", .field = .fill },
+        .{ .name = "-filter", .default = "", .field = .fill, .ext = true },
+        .{ .name = "-width", .default = "1.0", .field = .width },
+        .{ .name = "-wobble", .default = "0", .field = .width, .ext = true },
+        .{ .name = "-wonder", .default = "0", .field = .width, .ext = true },
+    };
+    // A full name, and the abbreviations of Tk as before.
+    try t.expectEqual(@as(?usize, 1), create.optIndex(&opts, "-filter"));
+    try t.expectEqual(@as(?usize, 0), create.optIndex(&opts, "-fil"));
+    try t.expectEqual(@as(?usize, 0), create.optIndex(&opts, "-f"));
+    try t.expectEqual(@as(?usize, 2), create.optIndex(&opts, "-w"));
+    // A prefix of no Tk option and of one extension option.
+    try t.expectEqual(@as(?usize, 1), create.optIndex(&opts, "-filt"));
+    try t.expectEqual(@as(?usize, 3), create.optIndex(&opts, "-wob"));
+    // Two extension options: ambiguous, as two Tk options are.
+    try t.expectEqual(@as(?usize, null), create.optIndex(&opts, "-wo"));
+    try t.expectEqual(@as(?usize, null), create.optIndex(&opts, "-x"));
+    try t.expectEqual(@as(?usize, null), create.optIndex(&opts, "-"));
+    try t.expectEqual(@as(?usize, null), create.optIndex(&opts, "fill"));
+    try t.expect(items.listed(opts[0], false));
+    try t.expect(!items.listed(opts[1], false));
+    try t.expect(items.listed(opts[1], true));
+}
+
+// The full list of `itemconfigure ID` of each item type has the Tk
+// options only, in the order of Tk: tests/canvas/options.tcl compares
+// them with Tk 8.6.18, and this test checks that no extension option of
+// the tables shows when the script set none.
+test "canvas: the full list of each item type has no extension option" {
+    const items = @import("../canvas/items.zig");
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const types = [_]struct { name: []const u8, coords: []const u8, ty: items.Type }{
+        .{ .name = "arc", .coords = "0 0 9 9", .ty = .arc },
+        .{ .name = "bitmap", .coords = "0 0", .ty = .bitmap },
+        .{ .name = "image", .coords = "0 0", .ty = .image },
+        .{ .name = "line", .coords = "0 0 9 9", .ty = .line },
+        .{ .name = "oval", .coords = "0 0 9 9", .ty = .oval },
+        .{ .name = "polygon", .coords = "0 0 9 9 0 9", .ty = .polygon },
+        .{ .name = "rectangle", .coords = "0 0 9 9", .ty = .rectangle },
+        .{ .name = "text", .coords = "0 0", .ty = .text },
+        .{ .name = "window", .coords = "0 0", .ty = .window },
+    };
+    _ = try h.eval("canvas .c");
+    var buf: [160]u8 = undefined;
+    for (types) |ty| {
+        const names = try h.eval(try std.fmt.bufPrint(&buf, "set id [.c create {s} {s}]; lmap o [.c itemconfigure $id] {{lindex $o 0}}", .{ ty.name, ty.coords }));
+        var want: std.ArrayList(u8) = .empty;
+        defer want.deinit(t.allocator);
+        for (items.optsOf(ty.ty)) |o| if (!o.ext) {
+            if (want.items.len > 0) try want.append(t.allocator, ' ');
+            try want.appendSlice(t.allocator, o.name);
+        };
+        try t.expectEqualStrings(want.items, names);
+    }
+}

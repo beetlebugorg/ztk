@@ -145,17 +145,27 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
 }
 
 pub fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Error!usize {
-    var found: ?usize = null;
-    var hits: usize = 0;
-    if (name.len > 1 and name[0] == '-') for (opts, 0..) |o, i| {
-        if (std.mem.eql(u8, o.name, name)) return i;
-        if (std.mem.startsWith(u8, o.name, name)) {
+    return optIndex(opts, name) orelse it.fail("unknown option \"{s}\"", .{name});
+}
+
+/// The index of the option `name`: its full name, or else a prefix of
+/// exactly one Tk option, or else a prefix of exactly one extension
+/// option. So an extension option never makes the abbreviation of a Tk
+/// option ambiguous.
+pub fn optIndex(opts: []const items.Opt, name: []const u8) ?usize {
+    if (name.len < 2 or name[0] != '-') return null;
+    for (opts, 0..) |o, i| if (std.mem.eql(u8, o.name, name)) return i;
+    for ([_]bool{ false, true }) |ext| {
+        var found: ?usize = null;
+        var hits: usize = 0;
+        for (opts, 0..) |o, i| if (o.ext == ext and std.mem.startsWith(u8, o.name, name)) {
             found = i;
             hits += 1;
-        }
-    };
-    if (hits == 1) return found.?;
-    return it.fail("unknown option \"{s}\"", .{name});
+        };
+        if (hits == 1) return found.?;
+        if (hits > 1) return null;
+    }
+    return null;
 }
 
 pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
