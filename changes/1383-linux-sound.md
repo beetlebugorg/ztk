@@ -1,0 +1,1 @@
+- **Added:** `ztcl::audio` plays on Linux through ALSA, so the splash of `--direct` plays its jingle with `--allow audio` (#1383). ztk pins ztcl at the merge of ztcl#1616, which loads `libasound.so.2` at run time; with no library, no permission, or no device the sound is silent.
