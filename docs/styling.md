@@ -85,6 +85,8 @@ From the lowest to the highest:
 
 Inside one level, the specificity and then the order decide, as in CSS.
 
+A `-background` of the script with no text color of the script keeps text that can be read on it. When the `color` comes from the theme (level 1) and has less than 4.5 to 1 on that fill, ztk draws the text black or white, whichever has more contrast: 3 to 1 for a disabled widget, and 4.5 to 1 for the placeholder of an entry. A `color` of levels 2 to 4, or an `-foreground`, stays as it is ([Differences from Tk](differences.md)).
+
 ## Themes
 
 ```tcl

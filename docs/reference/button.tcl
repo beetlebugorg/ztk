@@ -101,7 +101,7 @@ command button {
         dbclass Background
         summary {The background color of the button.}
         description {
-            The color behind the text. `-bg` is the same option. With no value from the script, `cget` gives the color of the theme, which can differ from the default of the option database: `.b configure -background` lists both.
+            The color behind the text. `-bg` is the same option. With no value from the script, `cget` gives the color of the theme, which can differ from the default of the option database: `.b configure -background` lists both. With no text color from the script, from `-foreground`, a rule, or the option database, ztk draws the text black or white when the color of the theme has less than 4.5 to 1 on this color; Tk keeps the foreground ([Differences from Tk](differences/)).
         }
         example {
             button .bg -bg red
