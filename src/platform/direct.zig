@@ -144,7 +144,6 @@ pub const Direct = struct {
                 return e;
             };
             const d = try finishOut(gpa, null, k, con, opts);
-            if (opts.gpu_trace) d.gpu_trace = 60;
             d.attachGpu(gpa) catch |e| {
                 d.deinit();
                 return e;
@@ -315,6 +314,7 @@ pub const Direct = struct {
             .frame_clock = opts.frame_clock,
             .atlas = Atlas.init(gpa),
             .threads = @intCast(@min(std.Thread.getCpuCount() catch 1, cpu.max_bands)),
+            .gpu_trace = if (opts.gpu_trace) 60 else 0,
         };
         return d;
     }
@@ -553,7 +553,7 @@ pub const Direct = struct {
                 d.gpu_size = .{ sc.width, sc.height };
                 if (d.gpu_trace > 0 and frame.input_us != 0) {
                     d.gpu_trace -= 1;
-                    std.debug.print("gpu frame {d}: quads {d}, patches {d}, last wait {d} us, damage {d}:", .{ d.frames, sc.quads.items.len, frame.patches.items.len, k.waited_us, damage.n });
+                    std.debug.print("gpu frame {d}: quads {d} hash {x}, patches {d}, last wait {d} us, damage {d}:", .{ d.frames, sc.quads.items.len, std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(sc.quads.items)) & 0xffffff, frame.patches.items.len, k.waited_us, damage.n });
                     for (damage.items()) |r| std.debug.print(" {d},{d}-{d},{d}", .{ r[0], r[1], r[2], r[3] });
                     std.debug.print(", last {d}\n", .{d.gpu_last.n});
                 }
@@ -631,6 +631,12 @@ pub const Direct = struct {
             drawPointer(d.image.?, px, py);
             moved = d.ptr_drawn[0] != px or d.ptr_drawn[1] != py;
             d.ptr_drawn = .{ px, py };
+        }
+        if (d.gpu_trace > 0 and frame.input_us != 0) {
+            d.gpu_trace -= 1;
+            std.debug.print("cpu frame {d}: quads {d} hash {x}, px {d}, moved {}, damage {d}:", .{ d.frames, s.quads.items.len, std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(s.quads.items)) & 0xffffff, px, moved, damage.n });
+            for (damage.items()) |r| std.debug.print(" {d},{d}-{d},{d}", .{ r[0], r[1], r[2], r[3] });
+            std.debug.print("\n", .{});
         }
         if (damage.n == 0 and !moved and d.frames >= 2) {
             // Nothing changed: no write and no flip. An input of this frame showed nothing.
