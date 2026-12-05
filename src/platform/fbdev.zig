@@ -222,6 +222,36 @@ pub const Fbdev = struct {
         };
     }
 
+    /// A view of panel memory with no record of the last image, for an output
+    /// that keeps its own record of the rows that changed (kms.zig). It
+    /// allocates nothing; do not `close` it.
+    pub fn view(mem: []u8, width: u32, height: u32, stride: u32, format: Format, rotation: Rotation) Fbdev {
+        return .{ .gpa = undefined, .mem = mem, .width = width, .height = height, .stride = stride, .format = format, .rotation = rotation, .prev = &.{} };
+    }
+
+    /// Converts row `y` of an upright RGBA image to the format and the rotation
+    /// of the panel and writes it to the panel memory.
+    pub fn writeRow(f: *Fbdev, y: u32, row: []const u8) void {
+        if (f.rotation == .r0 and f.format == .xrgb8888) {
+            // The common case: one panel row, RGBA to BGRX, which the compiler vectorizes.
+            const dst = f.mem[@as(usize, y) * f.stride ..][0..row.len];
+            var i: usize = 0;
+            while (i < row.len) : (i += 4) {
+                dst[i] = row[i + 2];
+                dst[i + 1] = row[i + 1];
+                dst[i + 2] = row[i];
+                dst[i + 3] = 0xff;
+            }
+            return;
+        }
+        var x: u32 = 0;
+        while (x < row.len / 4) : (x += 1) {
+            const p = row[x * 4 ..][0..4];
+            const at = f.place(x, y);
+            f.writePixel(at[0], at[1], p[0], p[1], p[2]);
+        }
+    }
+
     /// Converts the changed rows of an image to the format and the rotation of the panel
     /// and writes them to the panel memory. Returns the count of rows that it wrote.
     pub fn present(f: *Fbdev, img: Image) u32 {
@@ -233,12 +263,7 @@ pub const Fbdev = struct {
             const row = img.pixels[y * stride ..][0..stride];
             const old = f.prev[y * stride ..][0..stride];
             if (f.have_prev and std.mem.eql(u8, row, old)) continue;
-            var x: u32 = 0;
-            while (x < img.width) : (x += 1) {
-                const p = row[x * 4 ..][0..4];
-                const at = f.place(x, y);
-                f.writePixel(at[0], at[1], p[0], p[1], p[2]);
-            }
+            f.writeRow(y, row);
             @memcpy(old, row);
             written += 1;
         }

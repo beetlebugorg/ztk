@@ -1,7 +1,9 @@
 //! The direct backend: the display of a Linux device with no display
-//! server. The output is the kernel framebuffer, drawn with the CPU
-//! renderer; the rows that changed go to the panel through `Fbdev`. The
-//! input comes from the event devices (`Input`). The framebuffer has no
+//! server, drawn with the CPU renderer. The output is a connector of a DRM
+//! card through KMS (`Kms`: any HDMI or DSI port, a flip at each vertical
+//! blank), or the kernel framebuffer (`Fbdev`); `auto` tries KMS first.
+//! The rows that changed go to the display. The input comes from the
+//! event devices (`Input`). The framebuffer has no
 //! frame signal, so `requestFrame` gives a `frame` event 16 666
 //! microseconds after the last one, and the wait of the backend is the
 //! timer. With no request, no timer runs. One window exists. It has the
@@ -16,6 +18,7 @@ const event = @import("../base/event.zig");
 const plat = @import("platform.zig");
 const sys = @import("../sys/linux.zig");
 const fbdev = @import("fbdev.zig");
+const kms_mod = @import("kms.zig");
 const console = @import("console.zig");
 const num = @import("../base/num.zig");
 const evdev = @import("evdev.zig");
@@ -28,12 +31,18 @@ const Platform = plat.Platform;
 const Window = plat.Window;
 const Event = event.Event;
 
-pub const Output = enum { auto, vulkan, framebuffer };
+pub const Output = enum { auto, vulkan, kms, framebuffer };
+/// What starts a frame with KMS: the vertical blank (the default), or a
+/// timer of 16 666 us, as the framebuffer does (for a driver with wrong times of a flip).
+pub const FrameClock = enum { vblank, timer };
 pub const Rotation = fbdev.Rotation;
 
 pub const Options = struct {
     output: Output = .auto,
     fb_device: []const u8 = "/dev/fb0",
+    /// The connector of the KMS output, as `HDMI-A-1`. Null: the first that is connected.
+    connector: ?[]const u8 = null,
+    frame_clock: FrameClock = .vblank,
     rotation: ?Rotation = null,
     scale: f32 = 1,
     /// The input devices. Empty: find them in /dev/input.
@@ -57,7 +66,9 @@ const frame_us: i64 = 16_666;
 
 pub const Direct = struct {
     gpa: std.mem.Allocator,
-    fb: *fbdev.Fbdev,
+    /// The output: the framebuffer, or KMS when `kms` is set (then `fb` is null).
+    fb: ?*fbdev.Fbdev,
+    kms: ?*kms_mod.Kms = null,
     input: evdev.Input,
     console: console.Console = .{},
     window: ?*Window = null,
@@ -65,6 +76,13 @@ pub const Direct = struct {
     events: std.ArrayListUnmanaged(Event) = .empty,
     frame_wanted: bool = false,
     last_frame_us: i64 = std.math.minInt(i64) / 2,
+    /// With KMS: how long before a vertical blank a frame starts. The render
+    /// thread learns it from the time that a frame takes; the UI thread reads it.
+    lead_us: std.atomic.Value(i64) = .init(6000),
+    frame_clock: FrameClock = .vblank,
+    /// The start time of the wanted frame, fixed when it is first asked
+    /// for, so a wake a little after it does not move it to the next blank.
+    frame_due: ?i64 = null,
     /// The pieces that the render thread owns.
     atlas: Atlas,
     image: ?Image = null,
@@ -88,6 +106,14 @@ pub const Direct = struct {
         if (opts.output == .vulkan) return error.VulkanOutputNotAvailable;
         var con: console.Console = .{ .host = opts.host };
         try con.prepare(opts.session, opts.tty);
+        if (opts.output == .kms or (opts.output == .auto and opts.fb_host == &fbdev.real_host)) {
+            if (kms_mod.Kms.open(gpa, opts.connector, opts.rotation)) |k| {
+                return finishOut(gpa, null, k, con, opts);
+            } else |e| if (opts.output == .kms or opts.connector != null) {
+                con.text();
+                return e;
+            }
+        }
         const fb = fbdev.Fbdev.open(gpa, opts.fb_device, opts.rotation, opts.fb_host) catch |e| {
             con.text();
             return e;
@@ -107,9 +133,14 @@ pub const Direct = struct {
     }
 
     fn finish(gpa: std.mem.Allocator, fb: *fbdev.Fbdev, con: console.Console, opts: Options) !*Direct {
+        return finishOut(gpa, fb, null, con, opts);
+    }
+
+    fn finishOut(gpa: std.mem.Allocator, fb: ?*fbdev.Fbdev, k: ?*kms_mod.Kms, con: console.Console, opts: Options) !*Direct {
         var c = con;
-        const d = create(gpa, fb, opts) catch |e| {
-            fb.close();
+        const d = createOut(gpa, fb, k, opts) catch |e| {
+            if (fb) |f| f.close();
+            if (k) |x| x.close();
             c.text();
             return e;
         };
@@ -138,10 +169,15 @@ pub const Direct = struct {
     }
 
     fn create(gpa: std.mem.Allocator, fb: *fbdev.Fbdev, opts: Options) !*Direct {
+        return createOut(gpa, fb, null, opts);
+    }
+
+    fn createOut(gpa: std.mem.Allocator, fb: ?*fbdev.Fbdev, k: ?*kms_mod.Kms, opts: Options) !*Direct {
         if (!(opts.scale >= 0.25 and opts.scale <= 16)) return error.BadScale;
         const d = try gpa.create(Direct);
         errdefer gpa.destroy(d);
-        const size = fb.imageSize();
+        const size = if (k) |x| x.imageSize() else fb.?.imageSize();
+        const rotation = if (k) |x| x.rotation else fb.?.rotation;
         const logical: geom.Size = .{
             .w = @max(num.pxRound(@as(f64, @floatFromInt(size[0])) / opts.scale), 1),
             .h = @max(num.pxRound(@as(f64, @floatFromInt(size[1])) / opts.scale), 1),
@@ -149,8 +185,10 @@ pub const Direct = struct {
         d.* = .{
             .gpa = gpa,
             .fb = fb,
-            .input = evdev.Input.init(gpa, .{ .rotation = fb.rotation, .debounce_ms = opts.touch_debounce_ms }, logical),
+            .kms = k,
+            .input = evdev.Input.init(gpa, .{ .rotation = rotation, .debounce_ms = opts.touch_debounce_ms }, logical),
             .scale = opts.scale,
+            .frame_clock = opts.frame_clock,
             .atlas = Atlas.init(gpa),
         };
         return d;
@@ -163,13 +201,19 @@ pub const Direct = struct {
         if (d.image) |im| d.gpa.free(im.pixels);
         if (d.panel) |im| d.gpa.free(im.pixels);
         d.atlas.deinit();
-        d.fb.close();
+        if (d.fb) |f| f.close();
+        if (d.kms) |k| k.close();
         d.gpa.destroy(d);
     }
 
-    /// "vulkan" or "framebuffer", for the log and the statistics.
-    pub fn outputName(_: *const Direct) []const u8 {
-        return "framebuffer";
+    /// "kms" or "framebuffer", for the log and the statistics.
+    pub fn outputName(d: *const Direct) []const u8 {
+        return if (d.kms != null) "kms" else "framebuffer";
+    }
+
+    /// The size of the display in pixels, after the rotation.
+    fn outSize(d: *const Direct) [2]u32 {
+        return if (d.kms) |k| k.imageSize() else d.fb.?.imageSize();
     }
 
     pub fn platform(d: *Direct) Platform {
@@ -233,9 +277,26 @@ pub const Direct = struct {
         self(ptr).frame_wanted = true;
     }
 
-    fn untilFrameUs(d: *const Direct) ?i64 {
+    /// The time of the next frame. With KMS and a known blank, `lead_us`
+    /// before the next blank that it can reach; else 16 666 us after the last.
+    fn frameAt(d: *const Direct, now: i64) i64 {
+        if (d.kms) |k| if (d.frame_clock == .vblank) {
+            const vb = k.vblank_us.load(.acquire);
+            if (vb > 0) return kms_mod.frameStart(now, vb, k.period_us.load(.acquire), d.lead_us.load(.monotonic), d.last_frame_us);
+        };
+        return d.last_frame_us + frame_us;
+    }
+
+    /// The start of the wanted frame: computed once, then kept until it runs.
+    fn dueAt(d: *Direct, now: i64) i64 {
+        if (d.frame_due == null) d.frame_due = d.frameAt(now);
+        return d.frame_due.?;
+    }
+
+    fn untilFrameUs(d: *Direct) ?i64 {
         if (!d.frame_wanted) return null;
-        return @max(d.last_frame_us + frame_us - vNowUs(undefined), 0);
+        const now = vNowUs(undefined);
+        return @max(d.dueAt(now) - now, 0);
     }
 
     fn vWait(ptr: *anyopaque, timeout_us: ?i64) void {
@@ -262,8 +323,10 @@ pub const Direct = struct {
             d.ptr_x.store(num.pxFloor(@as(f64, d.input.px) * d.scale), .monotonic);
             d.ptr_y.store(num.pxFloor(@as(f64, d.input.py) * d.scale), .monotonic);
         }
-        if (d.frame_wanted and vNowUs(undefined) >= d.last_frame_us + frame_us) {
+        const now = vNowUs(undefined);
+        if (d.frame_wanted and now >= d.dueAt(now)) {
             d.frame_wanted = false;
+            d.frame_due = null;
             d.last_frame_us = vNowUs(undefined);
             try d.events.append(d.gpa, .{ .frame = .{ .window = win, .time_us = d.last_frame_us } });
         }
@@ -327,14 +390,26 @@ pub const Direct = struct {
             d.image = null;
             d.image = .{ .width = s.width, .height = s.height, .pixels = try d.gpa.alloc(u8, need) };
         }
-        const size = d.fb.imageSize();
+        const size = d.outSize();
         cpu.render(s, &d.atlas, &d.image.?);
         const px = d.ptr_x.load(.monotonic);
         if (px >= 0) drawPointer(d.image.?, px, d.ptr_y.load(.monotonic));
         // A scene of another size (a scale that does not divide the panel) is cut or padded with black.
         var shown = d.image.?;
         if (s.width != size[0] or s.height != size[1]) shown = try d.fitToPanel(size);
-        d.last_rows = d.fb.present(shown);
+        if (d.kms) |k| {
+            d.last_rows = try k.present(shown, frame.input_us);
+            // The lead: the time of this frame from its start, without the wait for
+            // a flip, with a margin. It grows at once and shrinks by an eighth of the gap.
+            // The first frames lay out the whole scene, and say nothing of the rest.
+            if (d.frames >= 3) {
+                const busy = vNowUs(undefined) - frame.time_us - k.waited_us;
+                const period = k.period_us.load(.monotonic);
+                const want = std.math.clamp(@divTrunc(busy * 5, 4) + 1500, 2000, @max(period - 1000, 2000));
+                const old = d.lead_us.load(.monotonic);
+                d.lead_us.store(if (want > old) want else old - @max(@divTrunc(old - want, 8), 50), .monotonic);
+            }
+        } else d.last_rows = d.fb.?.present(shown);
         d.rows_sum += d.last_rows;
         d.frames += 1;
     }

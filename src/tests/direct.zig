@@ -261,8 +261,8 @@ test "direct: init takes the panel from the framebuffer host, with no real devic
     var fake: FbFake = .{ .mem = &mem };
     const fb_host = fake.host();
     const d = try direct.Direct.init(t.allocator, .{ .host = &host, .fb_host = &fb_host, .fb_device = "/fake/fb0", .rotation = .r0, .input = &.{"/dev/null"}, .unsafe_test_device = true });
-    try t.expectEqual(@as(u32, 64), d.fb.width);
-    try t.expectEqual(@as(u32, 32), d.fb.height);
+    try t.expectEqual(@as(u32, 64), d.fb.?.width);
+    try t.expectEqual(@as(u32, 32), d.fb.?.height);
     d.deinit();
     try t.expectEqual(@as(u32, 1), fake.unmaps);
     try t.expectEqual(sys.KD_TEXT, vt.mode);

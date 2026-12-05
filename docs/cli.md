@@ -38,7 +38,9 @@ usage: ztk [flags] script.tcl [arguments]
   --rotate 0|90|180|270    with --direct: the rotation of the panel
   --touch-debounce MS      with --direct: the debounce time of a touch panel (default: 150 for a panel with one touch, 0 for multitouch)
   --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input)
-  --output NAME            with --direct: auto, vulkan, or framebuffer (vulkan is not available yet)
+  --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)
+  --connector NAME         with --direct: the display for kms, as HDMI-A-1 or DSI-2 (default: the first connected)
+  --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
   --dark                   the dark color scheme
   --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
   --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
