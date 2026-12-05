@@ -75,7 +75,7 @@ The facts come from ztk `origin/main` at 164c4dc5 (2026-12-05). The paths are in
 | Spatial index | Absent | `pick` (`canvas.zig:1910`), `closest` (`canvas.zig:812`), and `overlaps` (`canvas.zig:834`) test each item. |
 | Display order | An array of pointers | `raise` and `lower` rebuild the list (`restack` at `canvas.zig:1479`), or move the items between two places for one item (`restackOne` at `canvas.zig:1519`). `indexOf` is a linear search (`canvas.zig:740`). `delete` removes from the array with a linear search (`canvas.zig:669`). |
 | Tags | A list of strings in each item | `hasTag` compares each string (`canvas.zig:187`). A tag search visits each item (`matching` at `canvas.zig:713`). An id search uses the hash map. |
-| Memory of one item | About 1,530 bytes for a rectangle | `ItemT` has `Attr` (`items.zig:240`) with 3 dash patterns of 16 floats, 15 slices, and 12 optional colors, and `vals` has one slice for each option of the type. A count of the fields gives about 1 KiB for `ItemT` and its `vals` before the coordinates. Measured: about 1,530 bytes for a rectangle with a fill and no outline (`canvas-scale`, and the test "canvas: the bytes of one rectangle"). |
+| Memory of one item | About 1,300 bytes for a rectangle after ticket A4 (1,530 before) | `ItemT` has `Attr` (`items.zig:240`) with 3 dash patterns of 16 floats, 15 slices, and 12 optional colors, and `vals` has one slice for each option of the type. A count of the fields gives about 1 KiB for `ItemT` and its `vals` before the coordinates. Measured: about 1,530 bytes for a rectangle with a fill and no outline (`canvas-scale`, and the test "canvas: the bytes of one rectangle"). |
 | GPU drawing | One instanced draw for each frame | `vulkan.zig:1`: each quad is one instance. A quad has 160 bytes (`raster.zig:27`). The scene is built again at each frame. |
 | Bulk create | Absent | One `create` for each item. |
 | Bench | 10,000 to 1,000,000 items | `canvas-10000-scroll` and `canvas-drag`, and `canvas-scale` (ticket A2) in `bench/bench.zig`. The numbers are below. |
@@ -89,6 +89,8 @@ The facts come from ztk `origin/main` at 164c4dc5 (2026-12-05). The paths are in
 | 10,000 | 26 | 1,546 | 0.83 | 1.0 | 0.62 | 0.55 | 0.46 |
 | 100,000 | 138 | 1,533 | 13.2 | 13.8 | 12.7 | 15.1 | 12.7 |
 | 1,000,000 | 1,442 | 1,526 | 128 | 132 | 127 | 171 | 128 |
+
+After ticket A4 (the slots, the pool of coordinates, and the text cache of text items only), the same run gives 1,362, 1,322, and 1,296 bytes for each item, and 23, 123, and 1,238 ms for the create. The other times do not change: they depend on the scans of A6 to A8. Most of the bytes left are `Attr` (696) and the option texts (368 for a rectangle), which ticket A5 shares between equal items.
 
 Each function grows with N, also the ones that touch one item or a small part of the view: the paint tests the box of each item, and the searches test each item. A frame at 1,000,000 items takes about 130 ms, so 60 frames a second stops near 100,000 items. The tickets A4 to A8 lower these numbers, and A10 puts limits on them.
 
