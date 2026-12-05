@@ -75,6 +75,8 @@ QUIET = [
 DOCS = [
     "docs/**",
     "*.md",
+    "changes/**",
+    "tools/changelog.py",
     "examples/**",
     "assets/**",
     "tools/build-docs.py",
