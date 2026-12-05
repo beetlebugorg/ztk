@@ -1,0 +1,1 @@
+- **Fixed:** a finger drag on a canvas moves the widgets of its window items (#1381), so a list of widgets in a canvas scrolls on a touch panel.

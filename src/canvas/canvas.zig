@@ -613,7 +613,8 @@ fn pan(w: *Widget, x: i32, y: i32) ?scroll.Pan {
     const d = dataOf(w);
     if (d.region == null) return null;
     syncViews(w);
-    var p: scroll.Pan = .{ .x = &d.vx, .y = &d.vy };
+    // The widgets of window items move only in a layout.
+    var p: scroll.Pan = .{ .x = &d.vx, .y = &d.vy, .layout = d_layout(w) };
     const item = pick(w, x, y) orelse return p;
     var buf: [32]u8 = undefined;
     const id = std.fmt.bufPrint(&buf, "{d}", .{item.id}) catch return p;
