@@ -144,6 +144,13 @@ pub const cma_heap = "/dev/dma_heap/linux,cma";
 const HeapAlloc = extern struct { len: u64 = 0, fd: u32 = 0, fd_flags: u32 = 0, heap_flags: u64 = 0 };
 const DMA_HEAP_IOCTL_ALLOC: u32 = (3 << 30) | (@as(u32, @sizeOf(HeapAlloc)) << 16) | ('H' << 8) | 0;
 
+/// The handle of a dma-buf on the DRM device `card`.
+pub fn primeImport(card: i32, fd: i32) !u32 {
+    var ph: PrimeHandle = .{ .fd = fd };
+    if (ioctl(card, PRIME_FD_TO_HANDLE, &ph) != .SUCCESS) return error.ImportFailed;
+    return ph.handle;
+}
+
 /// A dma-buf of `len` bytes from the CMA heap.
 pub fn allocCma(len: u64) !i32 {
     const heap = sys.open(cma_heap, .{ .ACCMODE = .RDWR, .CLOEXEC = true }) catch return error.NoCmaHeap;
@@ -423,7 +430,7 @@ pub const Kms = struct {
             _ = linux.close(o.fd);
         };
         for (&k.bufs, &out) |*b, *o| {
-            const fd = try allocCma(@as(u64, stride) * k.height);
+            const fd = try allocCma(gpuBytes(stride, k.height));
             b.* = .{ .cma_fd = fd, .pitch = stride };
             var ph: PrimeHandle = .{ .fd = fd };
             if (ioctl(k.fd, PRIME_FD_TO_HANDLE, &ph) != .SUCCESS) return error.ImportFailed;
@@ -442,6 +449,13 @@ pub const Kms = struct {
     }
 
     pub const GpuBuffer = struct { fd: i32, stride: u32 };
+
+    /// The bytes of a buffer for the GPU: the rows and one page more, in
+    /// whole pages. The V3D of a Pi 5 needs 64 bytes past the last row of a
+    /// linear image of 720x1280.
+    pub fn gpuBytes(stride: u32, height: u32) u64 {
+        return std.mem.alignForward(u64, @as(u64, stride) * height + 4096, 4096);
+    }
 
     /// The buffer that the next frame of the GPU draws into: it waits for the
     /// flip of the last frame, as `present` does.

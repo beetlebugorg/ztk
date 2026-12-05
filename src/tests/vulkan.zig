@@ -495,8 +495,8 @@ test "vulkan: a buffer of the CMA heap imports and draws as the framebuffer does
     const pw = s.height;
     const ph = s.width;
     const stride = std.mem.alignForward(u32, pw * 4, 64);
-    const fd = kms.allocCma(@as(u64, stride) * ph) catch |e| return tst.skip("no CMA heap: {s}", .{@errorName(e)});
-    const map = std.posix.mmap(null, @as(usize, stride) * ph, .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, fd, 0) catch {
+    const fd = kms.allocCma(kms.Kms.gpuBytes(stride, ph)) catch |e| return tst.skip("no CMA heap: {s}", .{@errorName(e)});
+    const map = std.posix.mmap(null, @intCast(kms.Kms.gpuBytes(stride, ph)), .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, fd, 0) catch {
         _ = std.os.linux.close(fd);
         return error.SkipZigTest;
     };
@@ -533,4 +533,41 @@ test "vulkan: a buffer of the CMA heap imports and draws as the framebuffer does
     };
     tst.noteIf(count * 1000 > pw * ph, "cma: {d} of {d} pixels differ", .{ count, pw * ph });
     try t.expect(count * 1000 <= pw * ph);
+}
+
+test "vulkan: a CMA buffer of a 720x1280 panel imports, before and after a display imports it" {
+    // The DSI panel of a Pi 5 (card1). A machine with no CMA heap or no
+    // card1 skips the parts it cannot do.
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    const kms = @import("../platform/kms.zig");
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    const w: u32 = 720;
+    const h: u32 = 1280;
+    const stride: u32 = w * 4;
+    for (0..2) |pass| {
+        const fd = kms.allocCma(kms.Kms.gpuBytes(stride, h)) catch |e| return tst.skip("no CMA heap: {s}", .{@errorName(e)});
+        var card: i32 = -1;
+        defer if (card >= 0) {
+            _ = std.os.linux.close(card);
+        };
+        if (pass == 1) {
+            card = @intCast(std.os.linux.open("/dev/dri/card1", .{ .ACCMODE = .RDWR, .CLOEXEC = true }, 0));
+            if (card < 0) {
+                _ = std.os.linux.close(fd);
+                return tst.skip("no card1", .{});
+            }
+            const handle = kms.primeImport(card, fd) catch |e| {
+                _ = std.os.linux.close(fd);
+                return tst.skip("card1 does not import: {s}", .{@errorName(e)});
+            };
+            _ = handle;
+        }
+        const target = v.importDmabuf(fd, w, h, stride, 0) catch |e| {
+            _ = std.os.linux.close(fd);
+            tst.note("pass {d}: {s}: {s}", .{ pass, @errorName(e), vk.reason() });
+            return e;
+        };
+        v.destroyTarget(target);
+    }
 }

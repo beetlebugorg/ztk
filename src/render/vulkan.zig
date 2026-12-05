@@ -1141,7 +1141,8 @@ pub const Vulkan = struct {
         ai.memoryTypeIndex = try v.memoryType(req.memoryTypeBits & fdp.memoryTypeBits, 0);
         const ar = v.dfn.vkAllocateMemory.?(v.device, &ai, null, &t.memory);
         if (ar != c.VK_SUCCESS) {
-            setReason("{s}: no import of the dma-buf (vkAllocateMemory gave {d})", .{ v.deviceName(), ar });
+            const end = std.os.linux.lseek(fd, 0, std.os.linux.SEEK.END);
+            setReason("{s}: no import of the dma-buf (vkAllocateMemory gave {d}; the image needs {d} bytes, the dma-buf has {d})", .{ v.deviceName(), ar, req.size, end });
             return error.NoExport;
         }
         errdefer v.dfn.vkFreeMemory.?(v.device, t.memory, null);
