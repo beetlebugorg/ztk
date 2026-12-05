@@ -184,3 +184,36 @@ test "ttk2: the shadow of the slider of a scale is not cut by the box" {
     try std.testing.expectEqual(@as(u8, 0xff), px[0]);
     try std.testing.expect(px[1] < 0x40);
 }
+
+// A heading of a treeview draws a divider between two columns, and none
+// after the last column (ztk#1317).
+test "ttk2: the headings of a treeview have no divider after the last column" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {Treeview::separator { background-color: #ff0000 }}
+        \\ttk::treeview .t -columns {a b} -show headings -height 2
+        \\.t column a -width 80 -stretch 0; .t column b -width 80 -stretch 0
+        \\.t heading a -text A; .t heading b -text B
+        \\pack .t -padx 20 -pady 20 -ipadx 60; update
+    );
+    const tv = h.app.find(".t").?;
+    const img = h.head.image(h.win).?;
+    // The most red runs on one line of the heading row, above its bottom line.
+    var most: u32 = 0;
+    var y: usize = @intCast(tv.geom.y + 2);
+    while (y < @as(usize, @intCast(tv.geom.y + 18))) : (y += 1) {
+        var runs: u32 = 0;
+        var in = false;
+        var x: usize = @intCast(tv.geom.x);
+        while (x < @as(usize, @intCast(tv.geom.x + tv.geom.w))) : (x += 1) {
+            const px = img.pixels[(y * img.width + x) * 4 ..][0..3];
+            const red = px[0] > 0xc0 and px[1] < 0x40 and px[2] < 0x40;
+            if (red and !in) runs += 1;
+            in = red;
+        }
+        most = @max(most, runs);
+    }
+    try std.testing.expectEqual(@as(u32, 1), most);
+}
