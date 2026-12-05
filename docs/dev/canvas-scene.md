@@ -19,7 +19,7 @@ ztk#808: the canvas gets layers, groups, transforms, paths with boolean operatio
 1. A script that uses no new item, no new option, and no new subcommand gets the same results, the same errors, and the same pixels as today.
 2. The probes of ztk#853 (`tests/canvas/*.tcl` and their `.out` files) and `src/tests/canvas.zig` pass with no change at each ticket.
 3. A new option of a Tk item type is an extension option. `create`, `itemconfigure ID -opt VALUE`, and `itemcget` accept it. The full list of `itemconfigure ID` has it only when the script set it on that item. A Tk script never sets one, so its lists are the same as in Tk.
-4. No new subcommand has the name of a subcommand of Tk 9.1. The new names are `artboard`, `bulk`, `changes`, `group`, `guide`, `history`, `layer`, `paint`, `path`, `pick`, `snap`, `svg`, `transform`, and `view`. `pdf` comes from ztk#1228.
+4. No new subcommand has the name of a subcommand of Tk 9.1, and each new name is checked against the TIPs of the canvas. If a later version of Tk adds a subcommand with one of these names, the name of Tk wins and the ztk subcommand gets a new name. The new names are `artboard`, `bulk`, `changes`, `group`, `guide`, `history`, `layer`, `paint`, `path`, `pick`, `snap`, `svg`, `transform`, and `view`. `pdf` comes from ztk#1228.
 5. Each new structure is allocated at its first use. The cost of each function for a canvas that uses none of it is in its section.
 
 ## Step 1: the state today
@@ -234,7 +234,7 @@ Layers are no items: they have no id and no tags, so `find` and the tag search n
 | Subcommand | Description |
 |---|---|
 | `CANVAS layer create NAME ?-above L? ?-below L? ?option value ...?` | A new layer, at the top by default. |
-| `CANVAS layer configure NAME ?option value ...?` | `-visible`, `-locked`, `-opacity`, `-blend`, `-space canvas\|screen`, `-cache auto\|on\|off`. |
+| `CANVAS layer configure NAME ?option value ...?` | `-visible`, `-locked`, `-opacity`, `-blend`, `-space canvas\|screen`, `-cache on\|off`. |
 | `CANVAS layer cget NAME option` | |
 | `CANVAS layer names` | The layers from the bottom. |
 | `CANVAS layer move NAME above\|below OTHER` | |
@@ -434,7 +434,7 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 
 **Artboards.** `CANVAS artboard create NAME -box {X0 Y0 X1 Y1}` or `-size A4|A3|A5|Letter|Legal|{W H} ?-origin {X Y}? ?-orientation portrait|landscape?`, with `-fill`, `-clip BOOL`, and `-visible BOOL`. `configure`, `cget`, `names`, `delete`, and `at X Y` (the artboard under a point). An artboard draws under the layers. It has no id, and `find` never gives it. The export commands take `-artboard NAME`.
 
-**The tile cache.** The paint of a layer with `-cache on` (or `auto` and more than a limit of items) goes through tiles:
+**The tile cache.** The paint of a layer with `-cache on` goes through tiles. The default is `off`, so a script turns the cache on for each layer:
 
 1. A tile is 256 by 256 device pixels at one zoom, in an offscreen page.
 2. The CPU renderer rasterizes the leaves of the layer that meet the tile, from the spatial index, in key order.
@@ -445,7 +445,7 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 
 A layer of the CPU renderer draws the tiles the same way. The quad count of a frame then depends on the window size, and the item count changes only the time of new tiles. The counts that each renderer reaches (GPU on the desktop, CPU, WebGPU, WebGL 2, CPU in the browser) come from the bench of ticket A2 and of ticket E4.
 
-Cost: none for a canvas with `-zoom 1`, `-yorigin top`, and no layer with a cache. The default of `-cache` is an open decision.
+Cost: none for a canvas with `-zoom 1`, `-yorigin top`, and no layer with `-cache on`.
 
 ### The tools of an editor
 
@@ -718,11 +718,13 @@ Each ticket is one PR with its tests, its docs of the reference (`docs/reference
 
 The spike of groups that the issue asks for is B3. It can start after A3 with the store of today, and A4 to A6 then move it to the arrays.
 
-## Open decisions
+## Decisions
 
-1. Extension options: a new option of a Tk item type is out of the full list of `itemconfigure ID` until the script sets it (rule 3).
-2. The default of `-cache` of a layer: `auto` with a limit of 50,000 items, or `off`. `auto` makes a large Tk canvas draw through tiles, with pixels from the CPU renderer in place of the GPU.
-3. The width of a stroke scales with the zoom by default, and `-strokescale 0` keeps it fixed.
-4. The new subcommands have plain names (`group`, `layer`, `path`, ...). A later version of Tk can add a subcommand with one of these names.
+The owner approved these on 2026-12-05.
+
+1. A new option of a Tk item type is out of the full list of `itemconfigure ID` until the script sets it (rule 3).
+2. The tile cache of a layer is off by default. A script turns it on with `-cache on`.
+3. The width of a stroke scales with the zoom by default. `-strokescale 0` keeps it fixed.
+4. The new subcommands have plain names (`group`, `layer`, `path`, ...). Each name is checked against the TIPs. When Tk adds a subcommand with one of these names, the name of Tk wins (rule 4).
 5. `raise A above B` across groups puts A into the parent of B.
-6. Ticket G1 is in ztcl, and the PDF export of the new functions waits for it.
+6. The PDF export of the new functions (G2) waits for ticket G1 in ztcl.
