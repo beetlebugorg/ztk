@@ -4,6 +4,7 @@
 
 - **New:** `text` has peers: `peer create` makes a text that shares the content, the tags, the marks, and the undo stack, with its own `insert`, `current`, and selection, and `peer names` gives the other peers (#1205). `-startline` and `-endline` stay stored with no effect.
 
+- **Windows:** the CSS property `backdrop` shows the backdrop of the system on Windows 11: Mica for the materials of a window, and Acrylic for those of a menu, a popover, or a tooltip. Direct3D 12 erases each hole, and the window sets its DWM backdrop from the materials of the frame. The Fluent sheet puts Mica behind each toplevel and dialog, with clear frames, labels, and the notebook (#1078).
 ## v1.0.0-beta.10 (2026-12-05)
 
 `ztk::photo` and `PHOTO data`, canvas `postscript` and `image`, `wm manage`, variable Inter weights, the network policy of `socket`, a signed Mac app from `ztk bundle`, trackpad scroll in pixels, the share sheet, and fixes for Wayland, macOS, Windows, iOS, and Android

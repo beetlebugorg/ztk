@@ -147,6 +147,50 @@ test "d3d12: an empty scene gives the clear color" {
     try t.expectEqualSlices(u8, &.{ 255, 0, 51, 255 }, img.pixels[img.pixels.len - 4 ..]);
 }
 
+test "d3d12: a hole erases the boxes under it, and a box over it draws" {
+    // `backdrop` of a sheet (ztk#1078): the hole has its own pipeline, so
+    // the draw splits in runs, and each run starts at its own quad. The
+    // frame is premultiplied, as the swapchain for composition reads it.
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(96, 64);
+    s.clear = .{ 0.95, 0.95, 0.95, 1 };
+    var b = scene_mod.Builder.init(t.allocator, &s, 1);
+    try b.box(.{ .x = 4, .y = 4, .w = 88, .h = 56 }, .{ .fill = .{ .r = 40, .g = 90, .b = 200 } });
+    try b.hole(.{ .x = 12, .y = 12, .w = 48, .h = 40 }, .{ 8, 8, 8, 8 }, .window);
+    try b.box(.{ .x = 20, .y = 20, .w = 20, .h = 12 }, .{ .fill = .{ .r = 250, .g = 200, .b = 20 }, .radii = .{ 3, 3, 3, 3 } });
+    try b.hole(.{ .x = 70, .y = 20, .w = 16, .h = 16 }, .{ 0, 0, 0, 0 }, .menu);
+    try t.expectEqual(@as(usize, 2), s.backdrops.items.len);
+    const target = try v.createOffscreen(96, 64);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    try v.draw(&s, &atlas);
+    var img = try newImage(96, 64);
+    defer t.allocator.free(img.pixels);
+    try v.readPixels(target, &img);
+    const at = struct {
+        fn f(im: r.Image, x: usize, y: usize) []const u8 {
+            return im.pixels[(y * im.width + x) * 4 ..][0..4];
+        }
+    }.f;
+    // The first box, outside the holes.
+    try t.expectEqualSlices(u8, &.{ 40, 90, 200, 255 }, at(img, 6, 6));
+    // The middle of each hole is clear.
+    try t.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, at(img, 50, 45));
+    try t.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, at(img, 78, 28));
+    // The box after the first hole draws over it, opaque.
+    try t.expectEqualSlices(u8, &.{ 250, 200, 20, 255 }, at(img, 30, 26));
+    // Outside the round corner of the hole, the box under it stays.
+    try t.expectEqualSlices(u8, &.{ 40, 90, 200, 255 }, at(img, 12, 12));
+    // Its anti-aliased corner over the hole is premultiplied.
+    const e = at(img, 21, 20);
+    try t.expect(e[3] > 0 and e[3] < 255 and e[0] <= e[3]);
+}
+
 test "d3d12: 20,000 quads grow the buffer and draw" {
     const v = open(.{}) orelse return;
     defer v.deinit();

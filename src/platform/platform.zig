@@ -549,22 +549,22 @@ pub const Cursor = enum {
     /// for a name with no shape here.
     pub fn fromTk(name: []const u8) ?Cursor {
         const map = [_]struct { []const u8, Cursor }{
-            .{ "arrow", .default },               .{ "left_ptr", .default },            .{ "top_left_arrow", .default },
-            .{ "xterm", .text },                  .{ "hand1", .pointer },               .{ "hand2", .pointer },
-            .{ "watch", .wait },                  .{ "crosshair", .crosshair },         .{ "cross", .crosshair },
-            .{ "tcross", .crosshair },            .{ "fleur", .move },                  .{ "question_arrow", .help },
-            .{ "sb_h_double_arrow", .ew_resize }, .{ "sb_v_double_arrow", .ns_resize }, .{ "X_cursor", .not_allowed },
-            .{ "size_we", .ew_resize },           .{ "size_ns", .ns_resize },           .{ "size_nw_se", .nwse_resize },
-            .{ "size_ne_sw", .nesw_resize },      .{ "size", .move },
+            .{ "arrow", .default },                .{ "left_ptr", .default },               .{ "top_left_arrow", .default },
+            .{ "xterm", .text },                   .{ "hand1", .pointer },                  .{ "hand2", .pointer },
+            .{ "watch", .wait },                   .{ "crosshair", .crosshair },            .{ "cross", .crosshair },
+            .{ "tcross", .crosshair },             .{ "fleur", .move },                     .{ "question_arrow", .help },
+            .{ "sb_h_double_arrow", .ew_resize },  .{ "sb_v_double_arrow", .ns_resize },    .{ "X_cursor", .not_allowed },
+            .{ "size_we", .ew_resize },            .{ "size_ns", .ns_resize },              .{ "size_nw_se", .nwse_resize },
+            .{ "size_ne_sw", .nesw_resize },       .{ "size", .move },
             // The sides and the corners of the X cursor font, and the names
             // of Tk on macOS.
-            .{ "no", .not_allowed },              .{ "circle", .not_allowed },          .{ "notallowed", .not_allowed },
-            .{ "left_side", .ew_resize },         .{ "right_side", .ew_resize },        .{ "top_side", .ns_resize },
-            .{ "bottom_side", .ns_resize },       .{ "double_arrow", .ns_resize },      .{ "top_left_corner", .nwse_resize },
-            .{ "bottom_right_corner", .nwse_resize }, .{ "top_right_corner", .nesw_resize }, .{ "bottom_left_corner", .nesw_resize },
-            .{ "ibeam", .text },                  .{ "pointinghand", .pointer },        .{ "openhand", .grab },
-            .{ "closedhand", .grabbing },         .{ "resizeleftright", .ew_resize },   .{ "resizeupdown", .ns_resize },
-            .{ "spinning", .wait },
+                                 .{ "no", .not_allowed },
+            .{ "circle", .not_allowed },           .{ "notallowed", .not_allowed },         .{ "left_side", .ew_resize },
+            .{ "right_side", .ew_resize },         .{ "top_side", .ns_resize },             .{ "bottom_side", .ns_resize },
+            .{ "double_arrow", .ns_resize },       .{ "top_left_corner", .nwse_resize },    .{ "bottom_right_corner", .nwse_resize },
+            .{ "top_right_corner", .nesw_resize }, .{ "bottom_left_corner", .nesw_resize }, .{ "ibeam", .text },
+            .{ "pointinghand", .pointer },         .{ "openhand", .grab },                  .{ "closedhand", .grabbing },
+            .{ "resizeleftright", .ew_resize },    .{ "resizeupdown", .ns_resize },         .{ "spinning", .wait },
         };
         for (map) |m| if (std.mem.eql(u8, m[0], name)) return m[1];
         return null;
@@ -831,6 +831,11 @@ pub const Platform = struct {
         /// the backend changes its views only when the list changes. With
         /// this entry, the app paints a hole in place of the background.
         setMaterials: ?*const fn (ptr: *anyopaque, w: *Window, list: []const @import("../scene.zig").Backdrop) void = null,
+        /// With `setMaterials`: false for a window that shows no material,
+        /// such as a window of the CPU renderer of Windows, with no alpha.
+        /// The app then paints the background in place of a hole. With no
+        /// entry, each window shows the materials.
+        hasMaterials: ?*const fn (ptr: *anyopaque, w: *Window) bool = null,
         /// The native views of a phone (`ztk::ios`, docs/dev/native-mobile-ui.md).
         /// `args` is one request of the low-level command, such as
         /// `{new Label}` or `{set 3 text Hello}`. The backend writes the

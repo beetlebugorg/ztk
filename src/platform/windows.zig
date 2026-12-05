@@ -108,6 +108,9 @@ const WinRec = struct {
     win: *Window,
     hwnd: w32.HWND,
     host: *Win32,
+    /// The system backdrop that the materials of the last frame set
+    /// (`backdrop` of a sheet), or null when they set none.
+    material_backdrop: ?plat.Backdrop = null,
     frame_wanted: bool = false,
     surface: *Surface,
     /// The shape over the client area, from `setCursor`.
@@ -282,6 +285,8 @@ pub const Win32 = struct {
         .accessFocus = vAccessFocus,
         .reducedMotion = vReducedMotion,
         .winBackdrop = vWinBackdrop,
+        .setMaterials = vSetMaterials,
+        .hasMaterials = vHasMaterials,
         .setWindowDark = vSetWindowDark,
         .setIcon = vSetIcon,
         .winJumpTasks = vWinJumpTasks,
@@ -850,6 +855,34 @@ pub const Win32 = struct {
 
     fn vReducedMotion(_: *anyopaque) bool {
         return winstate.reducedMotion();
+    }
+
+    /// The backdrop of the system for a material of a sheet. Windows has
+    /// one backdrop for the whole window, under each hole of the frame:
+    /// Mica for the materials of a window, and Acrylic for the materials
+    /// of a menu, a popover, a tooltip, a HUD, and a sheet.
+    pub fn backdropOf(m: @import("../scene.zig").Material) plat.Backdrop {
+        return switch (m) {
+            .none => .auto,
+            .menu, .popover, .tooltip, .hud, .sheet, .selection => .acrylic,
+            .window, .content, .sidebar, .titlebar, .header, .@"under-window", .@"under-page" => .mica,
+        };
+    }
+
+    fn vHasMaterials(ptr: *anyopaque, w: *Window) bool {
+        const r = self(ptr).recOf(w) orelse return false;
+        return r.surface.composition;
+    }
+
+    /// Sets the backdrop of the window from the first material of the
+    /// frame, and puts back the default when the frame has none. A call of
+    /// DWM happens only on a change.
+    fn vSetMaterials(ptr: *anyopaque, w: *Window, list: []const @import("../scene.zig").Backdrop) void {
+        const r = self(ptr).recOf(w) orelse return;
+        const want: ?plat.Backdrop = if (list.len > 0) backdropOf(list[0].material) else null;
+        if (std.meta.eql(want, r.material_backdrop)) return;
+        _ = winstate.setBackdrop(r.hwnd, want orelse .auto);
+        r.material_backdrop = want;
     }
 
     fn vWinBackdrop(ptr: *anyopaque, w: *Window, kind: plat.Backdrop) bool {

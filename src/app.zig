@@ -1350,7 +1350,8 @@ pub const App = struct {
             fr.scene.reset(@max(dw, 1), @max(dh, 1));
             fr.scene.clear = colorF(top.style.background);
             var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
-            b.materials = app.platform.vtable.setMaterials != null;
+            b.materials = app.platform.vtable.setMaterials != null and
+                if (app.platform.vtable.hasMaterials) |f| f(app.platform.ptr, win) else true;
             app.anim_more = false;
             try app.paintNode(top, &b);
             try @import("titlebar.zig").paintBar(app, top, &b);
