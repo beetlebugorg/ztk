@@ -12,7 +12,7 @@ ztk has no release yet. The first release needs a `build.zig` on `main`.
 
 ## Steps
 
-1. Update `CHANGELOG.md`.
+1. Run `python3 -I tools/changelog.py --release` to move the entries of `changes/` into `CHANGELOG.md`, then name the section and give it a summary.
 2. Set the version in `build.zig.zon` to the tag with no `v`. The workflow stops if the two differ.
 3. Run `zig build test`.
 4. Push a tag. `.github/workflows/release.yml` runs.

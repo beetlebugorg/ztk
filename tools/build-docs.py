@@ -616,7 +616,15 @@ class Build:
         return f'<div class="wgrid">{"".join(cards)}</div>\n'
 
     def render(self, src, page):
-        tokens = self.live_blocks(src, self.md.parse((ROOT / src).read_text(encoding="utf-8")))
+        text = (ROOT / src).read_text(encoding="utf-8")
+        if src == "CHANGELOG.md":
+            # The entries of changes/ that no release has moved yet.
+            sys.path.insert(0, str(ROOT / "tools"))
+            import changelog
+            found = [t for _, t in changelog.entries(ROOT)]
+            if found:
+                text = changelog.with_entries(text, found)
+        tokens = self.live_blocks(src, self.md.parse(text))
         for i, t in enumerate(tokens):
             m = re.match(r"^<!-- replay: ([a-z0-9-]+) -->$", t.content.strip()) if t.type == "inline" else None
             if m:
