@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixes:** the ztk program sets `tk_strictMotif` to 0 at the start, as Tk does (#1198). filebox.test of the Tk suite runs to its end.
 - **New:** `pack` has the old syntax of Tk 3 that Tk 8.6 still has: `pack append`, `pack before`, `pack after`, and `pack unpack`, with lists of words such as `{top padx 20 expand fill}` (#1192). oldpack.test of the Tk suite passes in full.
 - **New:** `event generate -warp 1` moves the pointer that `winfo pointerxy` gives to the place of the event, and the window `{}` is the screen (#1195). bind.test of the Tk suite runs to its end.
 - **New:** on macOS, a right click or a Control-click on an entry, a spinbox, a combobox, or a text shows the menu of text of macOS (#1075): Look Up with the word under the pointer, Cut, Copy, Paste, and Select All. `ztk::mac::lookup` shows the popover of Look Up for a word at its place in the window.

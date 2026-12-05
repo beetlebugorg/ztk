@@ -56,3 +56,11 @@ test "filedialog: the errors of the options and of the capability" {
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("tk_getSaveFile -parent .nope"));
     try t.expectEqualStrings("value for \"-title\" missing", try h.evalError("tk_getOpenFile -title"));
 }
+
+test "filedialog: tk_strictMotif is 0 at the start, as in Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // filebox.test of Tk reads it in its setup (#1198).
+    try t.expectEqualStrings("0", try h.eval("set ::tk_strictMotif"));
+}

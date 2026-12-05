@@ -1,5 +1,5 @@
 # The names that a Tk script expects at the start: the package Tk, the
-# variables tk_version and tk_patchLevel, and the small commands of the
+# variables tk_version, tk_patchLevel, and tk_strictMotif, and the small commands of the
 # Tk library that a well-known app calls. src/cmds.zig evaluates this
 # file after the commands of ztk. The Tk release follows the Tcl
 # release of the interp: Tk 9.1.0 with Tcl 9.1 (the default of the ztk
@@ -17,6 +17,9 @@ if {[string match 9.* [info tclversion]]} {
     set ::tk_patchLevel 8.6.16
     package provide Tk 8.6.16
 }
+# Tk sets tk_strictMotif to 0 at the start. A script that sets it to 1
+# asks for the look of Motif in the file dialog and the menus.
+if {![info exists ::tk_strictMotif]} { set ::tk_strictMotif 0 }
 
 namespace eval ::tk {}
 
