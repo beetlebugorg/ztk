@@ -243,12 +243,13 @@ pub fn Order(comptime Item: type) type {
 
         /// Gives the order of `all`, a list of each item from the bottom
         /// to the top, in full chunks. The chunks that exist take the
-        /// items, so it needs no memory when the count of chunks does not
-        /// grow, and the order stays as it was on an error.
-        pub fn rebuild(o: *Self, gpa: std.mem.Allocator, all: []const *Item) !void {
+        /// items, so it needs no memory.
+        pub fn rebuild(o: *Self, gpa: std.mem.Allocator, all: []const *Item) void {
             std.debug.assert(all.len == o.count);
             const need = std.math.divCeil(usize, all.len, chunk_size) catch unreachable;
-            while (o.list.items.len < need) _ = try o.newChunk(gpa, o.list.items.len);
+            // Each chunk holds at most `chunk_size` items, so the chunks
+            // that exist are enough.
+            std.debug.assert(o.list.items.len >= need);
             for (o.list.items[0..need], 0..) |id, k| {
                 const s = all[k * chunk_size .. @min(all.len, (k + 1) * chunk_size)];
                 const c = o.chunkOf(id);
@@ -331,7 +332,7 @@ test "order: append, insert, remove, neighbors, and rebuild keep one order" {
     try check(&o, model.items);
     // A rebuild in reverse order, then a remove of each item.
     std.mem.reverse(*T, model.items);
-    try o.rebuild(gpa, model.items);
+    o.rebuild(gpa, model.items);
     try check(&o, model.items);
     while (model.items.len > 0) {
         o.remove(gpa, model.items[model.items.len / 2]);
