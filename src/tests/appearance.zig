@@ -232,3 +232,70 @@ test "appearance: the styles follow the contrast, the transparency, and the moti
     try h.update();
     try t.expectEqual(@as(u8, 1), h.app.find(".m").?.style.background.b);
 }
+
+// ztk#1315: a -background of the script with no -foreground keeps text
+// that can be read on it, in the light and the dark scheme, for each
+// widget with a -background: 4.5 to 1, and 3 to 1 when disabled. The
+// sets are light, dark, and light with more contrast.
+test "appearance: the text keeps its contrast on a -background of the script" {
+    const checks = @import("../checks.zig");
+    const entry = @import("../widgets/entry.zig");
+    const tk = [_][]const u8{ "button", "checkbutton", "radiobutton", "label", "menubutton", "message", "entry", "spinbox", "listbox", "text" };
+    const ttk = [_][]const u8{ "ttk::label", "ttk::entry", "ttk::combobox", "ttk::spinbox" };
+    const fills = [_][]const u8{ "#fde68a", "#1e293b", "#808080" };
+    var buf: [128]u8 = undefined;
+    var bad: u32 = 0;
+    for ([_]u2{ 0, 1, 2 }) |set| {
+        const dark = set == 1;
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (set > 0) h.head.setAppearance(h.win, .{ .dark = dark, .more_contrast = set == 2 });
+        var n: usize = 0;
+        for (fills) |fill| {
+            for (tk ++ ttk) |cmd| {
+                _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} .w{d} -background {s}; pack .w{d}", .{ cmd, n, fill, n }));
+                n += 1;
+                // The same widget, disabled. A message has no state.
+                if (std.mem.eql(u8, cmd, "message")) continue;
+                const off = if (std.mem.startsWith(u8, cmd, "ttk::")) "state disabled" else "configure -state disabled";
+                _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} .w{d} -background {s}; pack .w{d}; .w{d} {s}", .{ cmd, n, fill, n, n, off }));
+                n += 1;
+            }
+        }
+        try h.update();
+        for (0..n) |i| {
+            const w = h.app.find(try std.fmt.bufPrint(&buf, ".w{d}", .{i})).?;
+            const bg = w.style.background;
+            const need: f32 = if (w.state.disabled) 3 else 4.5;
+            const shown = blk: {
+                // The color as drawn, with its alpha over the fill.
+                const a: f32 = @as(f32, @floatFromInt(w.style.color.a)) / 255;
+                const mix = struct {
+                    fn m(x: u8, y: u8, al: f32) u8 {
+                        return @intFromFloat(@round(@as(f32, @floatFromInt(x)) * al + @as(f32, @floatFromInt(y)) * (1 - al)));
+                    }
+                }.m;
+                break :blk @import("../base/geom.zig").Color{ .r = mix(w.style.color.r, bg.r, a), .g = mix(w.style.color.g, bg.g, a), .b = mix(w.style.color.b, bg.b, a) };
+            };
+            const got = checks.contrast(shown, bg);
+            if (got < need) {
+                std.debug.print("{s} {s} on #{x:0>2}{x:0>2}{x:0>2}{s}: {d:.2}\n", .{ @as([]const u8, switch (set) {
+                    0 => "light",
+                    1 => "dark",
+                    else => "contrast",
+                }), w.class.command, bg.r, bg.g, bg.b, if (w.state.disabled) " disabled" else "", got });
+                bad += 1;
+            }
+            // The placeholder of an entry keeps 4.5 to 1 too.
+            if (std.mem.eql(u8, w.tk_class, "Entry") or std.mem.eql(u8, w.tk_class, "TEntry")) {
+                const ph = entry.placeholderColor(w, .{ .r = 0xb3, .g = 0xb3, .b = 0xb3 });
+                if (checks.contrast(ph, bg) < 4.5 and ph.a == 255) {
+                    std.debug.print("placeholder {s} on #{x:0>2}{x:0>2}{x:0>2}\n", .{ w.class.command, bg.r, bg.g, bg.b });
+                    bad += 1;
+                }
+            }
+        }
+    }
+    try t.expectEqual(@as(u32, 0), bad);
+}

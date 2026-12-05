@@ -257,6 +257,13 @@ fn setColor(w: *const Widget, name: []const u8) ?geom.Color {
     return if (s.set and s.value == .color) s.value.color else null;
 }
 
+/// The placeholder on a -background of the script keeps 4.5 to 1, as the
+/// text does (ztk#1315).
+pub fn placeholderColor(w: *const Widget, c: geom.Color) geom.Color {
+    if (setColor(w, "-background") == null or w.style.background.a != 255) return c;
+    return @import("../style.zig").readableOn(w.style.background, c, 160, 4.5);
+}
+
 fn isNormal(w: *const Widget) bool {
     // A `ttk::entry` reads its state flags, which `state` changes too.
     if (w.class.ttk) return !w.state.disabled and !w.state.readonly;
@@ -585,7 +592,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         if ((d.edit.len() == 0 or ps.t < 1) and ps.style.opacity > 0) {
             var prun = try shape.shape(a, pfont, ph.text);
             defer prun.deinit(a);
-            const color = setColor(w, "-placeholderforeground") orelse ps.style.color;
+            const color = setColor(w, "-placeholderforeground") orelse placeholderColor(w, ps.style.color);
             b.pushClip(content);
             defer b.popClip();
             try b.text(&app.atlas, &prun, content.x, base_y, withAlpha(color, ps.style.opacity));
