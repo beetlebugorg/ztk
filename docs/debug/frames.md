@@ -47,6 +47,7 @@ paint: count 22, p50 17086 us, p99 30566 us, max 30566 us
 render: count 22, p50 5 us, p99 4752 us, max 4752 us
 frame: p50 395339 us, p99 3392640 us, max 3392640 us
 draw: count 22, replaced 0, p50 9193 us, p99 29045 us, max 29045 us
+input to draw: count 0, p50 0 us, p99 0 us, max 0 us
 ```
 
 Read the table:
@@ -54,6 +55,8 @@ Read the table:
 - `late: 22` means that each frame needed more than 16,666 microseconds, the time of one frame at 60 frames in each second.
 - The stage `events` has a maximum of 4.2 seconds. That is the `<Configure>` binding: it runs `redraw`.
 - `paint` needs 17 ms in the middle of the frames, for 20,000 items.
+
+The last line, `input to draw`, is the latency of the app: for each drawn frame that shows an input event (a key, a pointer move, a press, a wheel step, a finger), the time from that event to the end of the draw of the frame. Its start is the time of the event that the backend gives, on the monotonic clock of the system, when it is in the last second, and else the time when the app got the event, as for `ztk::inject`. The time from the device to the backend and from the end of the draw to the light of the screen is not in it. This run has no input, so the count is 0. A drag of a finger on a scrolled view gives one count for each frame of the drag.
 
 A line `ztk: slow frame` comes at most once in each second, so a run with many slow frames prints fewer lines than frames.
 
