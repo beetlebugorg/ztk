@@ -730,11 +730,17 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     d.buf.parked.append(gpa, &keep) catch return error.OutOfMemory;
     d.buf.first = 0;
     d.buf.stop = null;
-    defer {
-        d.buf.first = keep.first;
-        d.buf.stop = keep.stop;
-        _ = d.buf.parked.pop();
-    }
+    var parked = true;
+    const unpark = struct {
+        fn f(dd: *Data, k: *const buffer.Parked, on: *bool) void {
+            if (!on.*) return;
+            dd.buf.first = k.first;
+            dd.buf.stop = k.stop;
+            _ = dd.buf.parked.pop();
+            on.* = false;
+        }
+    }.f;
+    errdefer unpark(d, &keep, &parked);
     var at: Pos = .{};
     for (group) |act| {
         const n = buffer.countChars(act.text);
@@ -748,6 +754,9 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
             at = act.pos;
         }
     }
+    // The view of the peer comes back before the marks, the options, and
+    // the scroll use it.
+    unpark(d, &keep, &parked);
     // `pop` gives the last action first, and the group goes on the other
     // stack in that order, so the next `pop` gives it in the order of
     // its first run: a redo inserts "A\n" before the "B\n" after it.
@@ -755,6 +764,7 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     for (group) |act| to.append(gpa, act) catch gpa.free(act.text);
     to.append(gpa, .{ .kind = .sep }) catch {};
     d.undo.last = .sep;
+    if (at.line < d.buf.first) at = d.buf.start();
     if (at.line >= d.buf.lineCount()) at = d.buf.last();
     d.buf.setMark("insert", at, null) catch {};
     changed(w);
