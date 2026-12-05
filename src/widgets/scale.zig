@@ -94,6 +94,7 @@ pub const class: widget.Class = .{
     .traced_var = tracedVar,
     .measure = measure,
     .paint = paintScale,
+    .part_overflow = sliderOverflow,
     .subcommand = subcommand,
     .bad_option_list = "cget, configure, coords, get, identify, or set",
 };
@@ -466,6 +467,18 @@ fn measure(w: *Widget) geom.Size {
     const vw = valueWidth(w);
     const label_w: i32 = if (options.get(w, "-label").set) paint.textSize(w.app, options.get(w, "-label").text, w.style.font).w else 0;
     return .{ .w = num.add(@max((if (g.value_h > 0) vw + 6 else 0) + g.knob + (if (g.tick_h > 0) vw + 6 else 0), label_w), ins.horizontal()), .h = num.add(@intCast(length), ins.vertical() + g.label_h) };
+}
+
+/// How far the shadow of the slider, such as the halo of a pressed slider,
+/// can reach out of the box of the scale: its reach from the slider, for
+/// the computed style and for both ends of a move. The slider can touch
+/// the edge of the box, so the space around it does not count.
+fn sliderOverflow(w: *Widget) i32 {
+    const app = w.app;
+    const d = data(w);
+    var n = paint.overflow(&app.styles.compute(w, "slider", &w.style, app.env));
+    if (d.slider.valid) n = @max(n, @max(paint.overflow(&d.slider.from), paint.overflow(&d.slider.to)));
+    return n;
 }
 
 fn paintScale(w: *Widget, b: *scene.Builder) anyerror!void {

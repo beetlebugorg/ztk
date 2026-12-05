@@ -261,6 +261,10 @@ pub const Class = struct {
     /// window items of a canvas: each child stays inside the box of the
     /// widget, with its focus outline and its shadow (`App.paintNode`).
     clips_children: bool = false,
+    /// How far the shadow or the outline of a part (the slider of a scale)
+    /// reaches out of the box of the widget, in logical pixels. The paint
+    /// clip of the widget takes it (`paint.reach`).
+    part_overflow: ?*const fn (w: *Widget) i32 = null,
     focusable: bool = false,
     /// True for a class of the older option table of Tk (the canvas):
     /// `configure` gives a synonym as its name and the database name of

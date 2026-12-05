@@ -49,6 +49,14 @@ pub fn overflow(style: *const Style) i32 {
     return ceilPx(n);
 }
 
+/// How far the widget paints outside its box: its own shadow and outline,
+/// and those of its parts.
+pub fn reach(w: *Widget, style: *const Style) i32 {
+    const own = overflow(style);
+    const f = w.class.part_overflow orelse return own;
+    return @max(own, f(w));
+}
+
 /// The corner radii in logical pixels. A negative number is a percentage of the smaller side.
 fn radii(w: *const Widget, style: *const Style) [4]f32 {
     var out: [4]f32 = undefined;

@@ -159,3 +159,28 @@ test "ttk2: the list fades in, a close starts from the shown point, and the bar 
     try h.update();
     try t.expectEqual(@as(f64, 50), @import("../ttk/range.zig").shownValue(pb));
 }
+
+// The shadow of the slider goes out of the box of the scale, so the paint
+// clip of the scale takes it: the halo of a pressed slider is round, not
+// cut at the top and the bottom of the box (ztk#1314).
+test "ttk2: the shadow of the slider of a scale is not cut by the box" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {Scale::slider { box-shadow: 0px 0px 0px 6px #ff0000; transition: none }}
+        \\ttk::scale .s -from 0 -to 100 -length 120; .s set 50
+        \\pack .s -padx 20 -pady 20; update
+    );
+    const s = h.app.find(".s").?;
+    const c = try h.eval(".s coords");
+    var it = std.mem.tokenizeScalar(u8, c, ' ');
+    const cx = s.geom.x + try std.fmt.parseInt(i32, it.next().?, 10);
+    const img = h.head.image(h.win).?;
+    // Two pixels above the box of the scale, over the center of the slider.
+    const x: usize = @intCast(cx);
+    const y: usize = @intCast(s.geom.y - 2);
+    const px = img.pixels[(y * img.width + x) * 4 ..][0..3];
+    try std.testing.expectEqual(@as(u8, 0xff), px[0]);
+    try std.testing.expect(px[1] < 0x40);
+}
