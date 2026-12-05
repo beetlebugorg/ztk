@@ -1007,8 +1007,10 @@ pub const Win32 = struct {
     }
 
     /// True for a WM_SETTINGCHANGE of a setting outside the appearance.
-    fn settingIgnored(lp: w32.LPARAM) bool {
-        if (lp == 0) return false;
+    /// Only a message with wParam 0 surely has a string in lParam: with
+    /// an SPI_ code in wParam, lParam can be another value.
+    pub fn settingIgnored(wp: w32.WPARAM, lp: w32.LPARAM) bool {
+        if (wp != 0 or lp == 0) return false;
         const name = std.mem.span(@as([*:0]const u16, @ptrFromInt(@as(usize, @bitCast(lp)))));
         const L = std.unicode.utf8ToUtf16LeStringLiteral;
         for ([_][]const u16{ L("intl"), L("Environment"), L("Policy") }) |n| {
@@ -1453,7 +1455,7 @@ pub const Win32 = struct {
                 // names. The core compares each value, so a change reads
                 // them all. The locale, the environment, and the policies
                 // change no setting of the appearance.
-                if (!settingIgnored(lp)) b.push(.{ .appearance = .{ .window = w } });
+                if (!settingIgnored(wp, lp)) b.push(.{ .appearance = .{ .window = w } });
                 return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
             },
             w32.WM_DWMCOLORIZATIONCOLORCHANGED => {
