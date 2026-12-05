@@ -19,6 +19,7 @@ const plat = @import("platform.zig");
 const sys = @import("../sys/linux.zig");
 const fbdev = @import("fbdev.zig");
 const kms_mod = @import("kms.zig");
+const vulkan = @import("../ztk.zig").vulkan;
 const console = @import("console.zig");
 const num = @import("../base/num.zig");
 const evdev = @import("evdev.zig");
@@ -68,9 +69,13 @@ const frame_us: i64 = 16_666;
 
 pub const Direct = struct {
     gpa: std.mem.Allocator,
-    /// The output: the framebuffer, or KMS when `kms` is set (then `fb` is null).
+    /// The output: the framebuffer, KMS when `kms` is set, or Vulkan on a
+    /// display plane when `vk` is set (then `fb` is null).
     fb: ?*fbdev.Fbdev,
     kms: ?*kms_mod.Kms = null,
+    vk: ?*vulkan.Vulkan = null,
+    vk_display: vulkan.Vulkan.DisplayChoice = .{},
+    vk_rotation: Rotation = .r0,
     input: evdev.Input,
     console: console.Console = .{},
     window: ?*Window = null,
@@ -117,9 +122,15 @@ pub const Direct = struct {
     /// any device of the framebuffer or of the input opens. No test calls it with the real host.
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Direct {
         if (!opts.unsafe_test_device) return error.DirectNotEnabled;
-        if (opts.output == .vulkan) return error.VulkanOutputNotAvailable;
         var con: console.Console = .{ .host = opts.host };
         try con.prepare(opts.session, opts.tty);
+        if (opts.output == .vulkan) {
+            const v = initVulkan(gpa, opts) catch |e| {
+                con.text();
+                return e;
+            };
+            return finishVk(gpa, v, con, opts);
+        }
         if (opts.output == .kms or (opts.output == .auto and opts.fb_host == &fbdev.real_host)) {
             if (kms_mod.Kms.open(gpa, opts.connector, opts.rotation)) |k| {
                 return finishOut(gpa, null, k, con, opts);
@@ -144,6 +155,60 @@ pub const Direct = struct {
             return e;
         };
         return finish(gpa, fb, con, opts);
+    }
+
+    /// Vulkan on the plane of the first display of the GPU (VK_KHR_display):
+    /// the GPU draws the scene, turned by the rotation, with no CPU renderer.
+    fn initVulkan(gpa: std.mem.Allocator, opts: Options) !struct { v: *vulkan.Vulkan, d: vulkan.Vulkan.DisplayChoice } {
+        const v = try vulkan.Vulkan.init(gpa, .{ .instance_extensions = &.{ "VK_KHR_surface", "VK_KHR_display" }, .swapchain = true });
+        errdefer v.deinit();
+        var choice: vulkan.Vulkan.DisplayChoice = .{};
+        const turns: u32 = @as(u32, @intFromEnum(opts.rotation orelse .r0)) / 90;
+        try v.attachDisplay(gpa, 0, turns, &choice);
+        return .{ .v = v, .d = choice };
+    }
+
+    fn finishVk(gpa: std.mem.Allocator, vk: anytype, con: console.Console, opts: Options) !*Direct {
+        var c = con;
+        if (!(opts.scale >= 0.25 and opts.scale <= 16)) {
+            vk.v.deinit();
+            c.text();
+            return error.BadScale;
+        }
+        const d = gpa.create(Direct) catch |e| {
+            vk.v.deinit();
+            c.text();
+            return e;
+        };
+        const rot = opts.rotation orelse .r0;
+        const turned = rot == .r90 or rot == .r270;
+        const size: [2]u32 = if (turned) .{ vk.d.height, vk.d.width } else .{ vk.d.width, vk.d.height };
+        const logical: geom.Size = .{
+            .w = @max(num.pxRound(@as(f64, @floatFromInt(size[0])) / opts.scale), 1),
+            .h = @max(num.pxRound(@as(f64, @floatFromInt(size[1])) / opts.scale), 1),
+        };
+        d.* = .{
+            .gpa = gpa,
+            .fb = null,
+            .vk = vk.v,
+            .vk_display = vk.d,
+            .vk_rotation = rot,
+            .input = evdev.Input.init(gpa, .{ .rotation = rot, .debounce_ms = opts.touch_debounce_ms }, logical),
+            .scale = opts.scale,
+            .frame_clock = .timer,
+            .atlas = Atlas.init(gpa),
+        };
+        d.console = c;
+        errdefer d.deinit();
+        if (opts.input.len == 0) try d.input.discover() else for (opts.input) |path| {
+            const fd = try sys.open(path, .{ .ACCMODE = .RDONLY, .NONBLOCK = true });
+            d.input.addFd(fd, .keyboard, null) catch |e| {
+                _ = std.os.linux.close(fd);
+                return e;
+            };
+        }
+        try d.console.graphics();
+        return d;
     }
 
     fn finish(gpa: std.mem.Allocator, fb: *fbdev.Fbdev, con: console.Console, opts: Options) !*Direct {
@@ -219,16 +284,24 @@ pub const Direct = struct {
         d.atlas.deinit();
         if (d.fb) |f| f.close();
         if (d.kms) |k| k.close();
+        if (d.vk) |v| {
+            v.detach();
+            v.deinit();
+        }
         d.gpa.destroy(d);
     }
 
-    /// "kms" or "framebuffer", for the log and the statistics.
+    /// "vulkan", "kms", or "framebuffer", for the log and the statistics.
     pub fn outputName(d: *const Direct) []const u8 {
-        return if (d.kms != null) "kms" else "framebuffer";
+        return if (d.vk != null) "vulkan" else if (d.kms != null) "kms" else "framebuffer";
     }
 
     /// The size of the display in pixels, after the rotation.
     fn outSize(d: *const Direct) [2]u32 {
+        if (d.vk != null) {
+            const turned = d.vk_rotation == .r90 or d.vk_rotation == .r270;
+            return if (turned) .{ d.vk_display.height, d.vk_display.width } else .{ d.vk_display.width, d.vk_display.height };
+        }
         return if (d.kms) |k| k.imageSize() else d.fb.?.imageSize();
     }
 
@@ -402,6 +475,18 @@ pub const Direct = struct {
     fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
         const d: *Direct = @ptrCast(@alignCast(ctx));
         for (frame.patches.items) |p| try d.atlas.applyPatch(p);
+        if (d.vk) |v| {
+            // The GPU draws the whole scene, turned, and presents it on the plane.
+            const t0 = vNowUs(undefined);
+            try v.present(&frame.scene, &d.atlas);
+            const at = d.part_count % d.part_us[0].len;
+            d.part_us[0][at] = vNowUs(undefined) - t0;
+            d.part_us[1][at] = 0;
+            d.part_us[2][at] = 0;
+            d.part_count += 1;
+            d.frames += 1;
+            return;
+        }
         const s = &frame.scene;
         const need = @as(usize, s.width) * s.height * 4;
         const px = d.ptr_x.load(.monotonic);

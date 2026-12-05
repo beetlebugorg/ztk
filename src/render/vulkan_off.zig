@@ -35,6 +35,10 @@ pub const Vulkan = struct {
     pub fn attachAndroid(_: *Vulkan, _: *anyopaque) !void {
         return error.NoVulkan;
     }
+    pub const DisplayChoice = struct { name: [64]u8 = @splat(0), name_len: usize = 0, width: u32 = 0, height: u32 = 0, refresh_mhz: u32 = 0, plane: u32 = 0, mailbox: bool = false };
+    pub fn attachDisplay(_: *Vulkan, _: std.mem.Allocator, _: u32, _: u32, _: *DisplayChoice) !void {
+        return error.NoVulkan;
+    }
     pub fn detach(_: *Vulkan) void {}
     pub fn attached(_: *const Vulkan) bool {
         return false;
