@@ -955,7 +955,7 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
     for (w.class.specs, w.opts) |sp, slot| {
         if (!slot.set or sp.type == .synonym or slot.value != .color) continue;
         const n = sp.name;
-        if (w.state.hover and std.mem.eql(u8, n, "-activebackground")) {
+        if (w.state.hover and !w.state.disabled and std.mem.eql(u8, n, "-activebackground")) {
             st.background = slot.value.color;
             st.background2 = null;
             bg_set = true;
