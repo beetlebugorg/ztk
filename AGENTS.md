@@ -167,4 +167,4 @@ Work:
 - Do not push, add a remote, or make a tag, unless the user asks.
 - Merge by rebase only. Keep merge commits out of PR branches.
 - Write the changelog entry of a PR as a new file in `changes/` ([changes/README.md](changes/README.md)), not in `CHANGELOG.md`.
-- Merge through the merge queue: `gh pr merge N --rebase` adds a PR with QA ok to the queue. The queue rebases it on main and the PRs before it, runs CI, and merges it on green. Do not rebase a PR only to bring it up to date.
+- Merge with auto-merge: `gh pr merge N --rebase --auto` on a PR with QA ok. GitHub merges it by rebase when the check "Linux ok" passes. Do not rebase a PR only to bring it up to date; rebase only for a conflict.
