@@ -5,6 +5,7 @@
 - **New:** `text` has peers: `peer create` makes a text that shares the content, the tags, the marks, and the undo stack, with its own `insert`, `current`, and selection, and `peer names` gives the other peers (#1205). `-startline` and `-endline` stay stored with no effect.
 
 - **Windows:** the CSS property `backdrop` shows the backdrop of the system on Windows 11: Mica for the materials of a window, and Acrylic for those of a menu, a popover, or a tooltip. Direct3D 12 erases each hole, and the window sets its DWM backdrop from the materials of the frame. The Fluent sheet puts Mica behind each toplevel and dialog, with clear frames, labels, and the notebook (#1078).
+- **New:** on Linux (Wayland), the styles follow High contrast (`prefers-contrast: more`) and the fonts follow the text scale of GNOME (`text-scaling-factor`), from the settings portal, at the start and at each change (#1226).
 - **New:** the styles follow the settings of accessibility of macOS and iOS while the app runs: `@media (prefers-contrast: more)`, `(prefers-reduced-transparency: reduce)`, and `(prefers-reduced-motion: reduce)`, with stronger text and strokes in the macOS theme for Increase contrast. `ztk::style system` gives each setting, `ztk::has system-contrast` and the other `system-` features tell which ones the backend reads, and `.` gets `<<AccessibilityChanged>>` (#1226).
 ## v1.0.0-beta.10 (2026-12-05)
 

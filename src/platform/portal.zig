@@ -9,9 +9,9 @@
 //!
 //! The settings come from `org.freedesktop.portal.Settings`: `ReadOne`,
 //! or `Read` of version 1, which wraps the value in a second variant. The
-//! less-motion keys of GNOME and KDE, and the keys `color-scheme` and
-//! `accent-color` of `org.freedesktop.appearance`, become values of the
-//! backend. A `SettingChanged` signal gives the new value of one key.
+//! less-motion keys of GNOME and KDE, the keys `color-scheme`,
+//! `accent-color`, and `contrast` of `org.freedesktop.appearance`, and the
+//! `text-scaling-factor` of GNOME become values of the backend. A `SettingChanged` signal gives the new value of one key.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -302,8 +302,29 @@ fn readSetting(gpa: std.mem.Allocator, conn: *dbus.Conn, ns: []const u8, key: []
     return null;
 }
 
-/// The dark scheme and the accent color of the portal. The value is null
-/// when the portal has no `color-scheme` key.
+/// True for more contrast, from the value of `contrast` (u: 0 no
+/// preference, 1 high contrast).
+pub fn contrastValue(r: *dbus.Reader) !?bool {
+    if (!std.mem.eql(u8, try settingSig(r), "u")) return null;
+    return (try r.uint()) == 1;
+}
+
+/// The factor of `text-scaling-factor` of GNOME, or null for a value
+/// that is no factor of text.
+pub fn scaleValue(r: *dbus.Reader) !?f64 {
+    if (!std.mem.eql(u8, try settingSig(r), "d")) return null;
+    const v = try r.double();
+    if (!(v > 0 and v < 16)) return null;
+    return v;
+}
+
+/// The namespace and the key of the size of text of GNOME.
+pub const text_scale_ns = "org.gnome.desktop.interface";
+pub const text_scale_key = "text-scaling-factor";
+
+/// The dark scheme, the accent color, the contrast, and the size of text
+/// of the portal. The value is null when the portal has no `color-scheme`
+/// key.
 pub fn appearance(gpa: std.mem.Allocator, conn: *dbus.Conn) ?Look {
     const m = readSetting(gpa, conn, appearance_ns, "color-scheme") orelse return null;
     var look: Look = .{};
@@ -317,14 +338,25 @@ pub fn appearance(gpa: std.mem.Allocator, conn: *dbus.Conn) ?Look {
         var r = a.reader();
         look.accent = accentValue(&r) catch null;
     }
+    if (readSetting(gpa, conn, appearance_ns, "contrast")) |a| {
+        defer a.deinit(gpa);
+        var r = a.reader();
+        look.contrast = contrastValue(&r) catch null;
+    }
+    if (readSetting(gpa, conn, text_scale_ns, text_scale_key)) |a| {
+        defer a.deinit(gpa);
+        var r = a.reader();
+        look.text_scale = scaleValue(&r) catch null;
+    }
     return look;
 }
 
-/// The appearance of the desktop: the scheme and the accent color.
-pub const Look = struct { dark: bool = false, accent: ?geom.Color = null };
+/// The appearance of the desktop: the scheme, the accent color, the
+/// contrast, and the size of text. Null: the portal has no such key.
+pub const Look = struct { dark: bool = false, accent: ?geom.Color = null, contrast: ?bool = null, text_scale: ?f64 = null };
 
 /// A change of the appearance in a `SettingChanged` signal.
-pub const LookChange = union(enum) { dark: bool, accent: ?geom.Color };
+pub const LookChange = union(enum) { dark: bool, accent: ?geom.Color, contrast: bool, text_scale: f64 };
 
 /// The appearance change of a `SettingChanged` signal, or null for another
 /// setting.
@@ -332,7 +364,15 @@ pub fn appearanceChange(body: []const u8) ?LookChange {
     var r: dbus.Reader = .{ .data = body };
     const ns = r.string() catch return null;
     const key = r.string() catch return null;
+    if (std.mem.eql(u8, ns, text_scale_ns) and std.mem.eql(u8, key, text_scale_key)) {
+        const v = (scaleValue(&r) catch null) orelse return null;
+        return .{ .text_scale = v };
+    }
     if (!std.mem.eql(u8, ns, appearance_ns)) return null;
+    if (std.mem.eql(u8, key, "contrast")) {
+        const v = (contrastValue(&r) catch null) orelse return null;
+        return .{ .contrast = v };
+    }
     if (std.mem.eql(u8, key, "color-scheme")) {
         const d = (schemeValue(&r) catch null) orelse return null;
         return .{ .dark = d };
@@ -412,6 +452,41 @@ test "portal: SettingChanged of the color scheme and of the accent color" {
     w5.variant("b");
     w5.boolean(true);
     try t.expect(appearanceChange(try w5.bytes()) == null);
+}
+
+test "portal: SettingChanged of the contrast and of the size of text" {
+    var w: dbus.Writer = .{ .gpa = t.allocator };
+    defer w.deinit();
+    w.string(appearance_ns);
+    w.string("contrast");
+    w.variant("u");
+    w.uint(1);
+    try t.expectEqual(LookChange{ .contrast = true }, appearanceChange(try w.bytes()).?);
+    var w2: dbus.Writer = .{ .gpa = t.allocator };
+    defer w2.deinit();
+    w2.string(appearance_ns);
+    w2.string("contrast");
+    w2.variant("v");
+    w2.variant("u");
+    w2.uint(0);
+    try t.expectEqual(LookChange{ .contrast = false }, appearanceChange(try w2.bytes()).?);
+    var w3: dbus.Writer = .{ .gpa = t.allocator };
+    defer w3.deinit();
+    w3.string(text_scale_ns);
+    w3.string(text_scale_key);
+    w3.variant("d");
+    w3.alignTo(8);
+    w3.raw(&@as([8]u8, @bitCast(@as(f64, 1.5))));
+    try t.expectEqual(LookChange{ .text_scale = 1.5 }, appearanceChange(try w3.bytes()).?);
+    // A factor of 0 is no size of text.
+    var w4: dbus.Writer = .{ .gpa = t.allocator };
+    defer w4.deinit();
+    w4.string(text_scale_ns);
+    w4.string(text_scale_key);
+    w4.variant("d");
+    w4.alignTo(8);
+    w4.raw(&@as([8]u8, @bitCast(@as(f64, 0))));
+    try t.expect(appearanceChange(try w4.bytes()) == null);
 }
 
 test "portal: the request path of a unique name" {
@@ -558,20 +633,25 @@ fn fakeBus(fd: i32) void {
         } else if (std.mem.eql(u8, m.member, "AddMatch")) {
             _ = c.send(.{ .type = .method_return, .reply_serial = m.serial }) catch return;
         } else if (std.mem.eql(u8, m.member, "ReadOne")) {
-            // The settings of a dark desktop with an orange accent.
             var r = m.reader();
             _ = r.string() catch return;
             const key = r.string() catch return;
-            if (std.mem.eql(u8, key, "color-scheme")) {
+            // The settings of a dark desktop with an orange accent, high
+            // contrast, and text at 1.25.
+            if (std.mem.eql(u8, key, "color-scheme") or std.mem.eql(u8, key, "contrast")) {
                 w.variant("u");
                 w.uint(1);
+            } else if (std.mem.eql(u8, key, text_scale_key)) {
+                w.variant("d");
+                w.alignTo(8);
+                w.raw(&@as([8]u8, @bitCast(@as(f64, 1.25))));
             } else {
                 w.variant("(ddd)");
                 w.alignTo(8);
                 for ([_]f64{ 1.0, 0.5, 0.0 }) |v| w.raw(&@as([8]u8, @bitCast(v)));
             }
             _ = c.send(.{ .type = .method_return, .reply_serial = m.serial, .signature = "v", .body = w.bytes() catch return }) catch return;
-            if (std.mem.eql(u8, key, "accent-color")) return;
+            if (std.mem.eql(u8, key, text_scale_key)) return;
         } else if (std.mem.eql(u8, m.member, "OpenFile")) {
             const path = "/org/freedesktop/portal/desktop/request/1_7/ztk" ++ "";
             var pbuf: [128]u8 = undefined;
@@ -619,4 +699,6 @@ test "portal: the appearance over a fake bus has the scheme and the accent" {
     const look = appearance(t.allocator, conn).?;
     try t.expect(look.dark);
     try t.expectEqual(geom.Color{ .r = 255, .g = 128, .b = 0 }, look.accent.?);
+    try t.expectEqual(@as(?bool, true), look.contrast);
+    try t.expectEqual(@as(?f64, 1.25), look.text_scale);
 }

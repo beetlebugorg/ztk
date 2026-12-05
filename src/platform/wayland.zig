@@ -2224,6 +2224,8 @@ pub const Wayland = struct {
                 switch (c) {
                     .dark => |d| look.dark = d,
                     .accent => |a| look.accent = a,
+                    .contrast => |v| look.contrast = v,
+                    .text_scale => |v| look.text_scale = v,
                 }
                 w.look = look;
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
@@ -2378,9 +2380,9 @@ pub const Wayland = struct {
         t.menus.actions.clearRetainingCapacity();
     }
 
-    /// The color scheme and the accent color of the portal
-    /// `org.freedesktop.portal.Settings`. With no portal or no key, the
-    /// light scheme and no accent.
+    /// The color scheme, the accent color, the contrast, and the size of
+    /// text of the portal `org.freedesktop.portal.Settings`. With no portal
+    /// or no key, the light scheme, no accent, and the defaults.
     fn vAppearance(ptr: *anyopaque) plat.Appearance {
         const w = self(ptr);
         if (!w.look_read) {
@@ -2391,7 +2393,13 @@ pub const Wayland = struct {
             }
         }
         const l = w.look orelse return .{ .dark = false };
-        return .{ .dark = l.dark, .accent = l.accent };
+        return .{
+            .dark = l.dark,
+            .accent = l.accent,
+            .more_contrast = l.contrast orelse false,
+            .font_scale = @floatCast(l.text_scale orelse 1),
+            .reads = .{ .contrast = l.contrast != null, .text_scale = l.text_scale != null },
+        };
     }
 
     // ---- Global shortcuts ----
