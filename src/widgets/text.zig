@@ -172,6 +172,10 @@ pub const Data = struct {
     /// The embedded windows and images, and the idle call of `-create`.
     embeds: *std.ArrayListUnmanaged(*textembed.Embed),
     create_idle: ?u64 = null,
+    /// The script gave a line to `-startline` and to `-endline`, and the
+    /// lines of the view when the options last showed them.
+    lines_set: [2]bool = .{ false, false },
+    synced: Lines = .{ .first = 0, .stop = null },
 };
 
 /// The data of a text, with its `insert`, `current`, and `sel` in the
@@ -198,17 +202,112 @@ fn activate(w: *Widget, d: *Data) void {
         const od = rawData(o);
         od.parked.insert = ins.*;
         od.parked.current = cur.*;
+        od.parked.first = sh.buf.first;
+        od.parked.stop = sh.buf.stop;
         std.mem.swap(std.ArrayListUnmanaged(tags_mod.Range), &od.parked.sel, &sel.ranges);
     }
     ins.* = d.parked.insert;
     cur.* = d.parked.current;
+    sh.buf.first = d.parked.first;
+    sh.buf.stop = d.parked.stop;
     std.mem.swap(std.ArrayListUnmanaged(tags_mod.Range), &d.parked.sel, &sel.ranges);
     d.parked.sel.clearRetainingCapacity();
     sh.active = w;
 }
 
-/// The shared state of the text of `peer create`, for the next `init`.
+/// The shared state of the text of `peer create`, for the next `init`,
+/// and the peer that runs it.
 threadlocal var peer_of: ?*Shared = null;
+threadlocal var peer_from: ?*Widget = null;
+
+const Lines = struct { first: u32, stop: ?u32 };
+
+/// The lines of the view of a peer: `first`, and `stop`, the line after
+/// the last one, or null for all lines.
+fn viewLines(w: *const Widget) Lines {
+    const d = rawData(w);
+    if (d.sh.active == w) return .{ .first = d.buf.first, .stop = d.buf.stop };
+    return .{ .first = d.parked.first, .stop = d.parked.stop };
+}
+
+fn setViewLines(w: *Widget, l: Lines) void {
+    const d = rawData(w);
+    if (d.sh.active == w) {
+        d.buf.first = l.first;
+        d.buf.stop = l.stop;
+    } else {
+        d.parked.first = l.first;
+        d.parked.stop = l.stop;
+    }
+}
+
+/// Shows the lines of the view in `-startline` and `-endline` after an
+/// edit moves them, so `cget` gives the line where they are (text.test
+/// 32.4). A value that no edit moved stays as the script gave it.
+fn syncLineOpts(w: *Widget) !void {
+    const l = viewLines(w);
+    const s = rawData(w).synced;
+    if (l.first == s.first and std.meta.eql(l.stop, s.stop)) return;
+    try storeLineOpts(w);
+}
+
+fn storeLineOpts(w: *Widget) !void {
+    const d = rawData(w);
+    const l = viewLines(w);
+    d.synced = l;
+    const vals = [2]?u32{ if (d.lines_set[0]) l.first else null, if (d.lines_set[1]) l.stop else null };
+    inline for (.{ "-startline", "-endline" }, 0..) |name, k| {
+        const i = options.index(w, name);
+        var b: [16]u8 = undefined;
+        const s = if (vals[k]) |v| std.fmt.bufPrint(&b, "{d}", .{v + 1}) catch unreachable else "";
+        if (!std.mem.eql(u8, w.opts[i].text, s)) {
+            try options.store(w, i, s, if (vals[k]) |v| .{ .int = v + 1 } else .{ .text = "" });
+        }
+    }
+}
+
+/// Applies `-startline` and `-endline`. A start after the end is an
+/// error, and the options keep the lines of the view.
+fn setLines(w: *Widget) ztcl.Error!void {
+    const d = rawData(w);
+    const n = d.buf.total();
+    const sv = options.get(w, "-startline").value;
+    const ev = options.get(w, "-endline").value;
+    const lineOf = struct {
+        fn f(v: i64, total: u32) u32 {
+            return @intCast(std.math.clamp(v - 1, 0, total));
+        }
+    }.f;
+    const l: Lines = .{
+        .first = if (sv == .int) lineOf(sv.int, n) else 0,
+        .stop = if (ev == .int) lineOf(ev.int, n) else null,
+    };
+    if (l.stop) |s| if (l.first > s) {
+        storeLineOpts(w) catch return error.OutOfMemory;
+        return w.app.it.fail("-startline must be less than or equal to -endline", .{});
+    };
+    d.lines_set = .{ sv == .int, ev == .int };
+    setViewLines(w, l);
+    d.synced = l;
+    // `insert` and `current` of the peer come into the view.
+    const dd = data(w);
+    for ([_][]const u8{ "insert", "current" }, [_]bool{ true, false }) |name, ins| {
+        const m = dd.buf.getMark(name).?.pos;
+        const n_ = dd.buf.lineCount();
+        // `insert` stays before the last newline, as in `mark set`.
+        const after = if (ins) m.line >= n_ else m.line > n_ or (m.line == n_ and m.ch > 0);
+        if (m.line < l.first) {
+            dd.buf.setMark(name, dd.buf.start(), null) catch {};
+        } else if (after) {
+            dd.buf.setMark(name, dd.buf.last(), null) catch {};
+        }
+    }
+    dd.top = l.first;
+    dd.view.dirty = true;
+    dd.view.h.clearRetainingCapacity();
+    syncSel(w) catch return error.OutOfMemory;
+    repaint(w);
+}
 
 fn init(w: *Widget) anyerror!void {
     const gpa = w.app.gpa;
@@ -240,6 +339,17 @@ fn init(w: *Widget) anyerror!void {
         sh.buf.seq += 2;
         d.parked.insert.seq = sh.buf.seq - 1;
         d.parked.current.seq = sh.buf.seq;
+        // A peer shows the lines of the text that made it, until its own
+        // `-startline` and `-endline` (text.test 31.5).
+        if (peer_from) |o| {
+            const l = viewLines(o);
+            d.parked.first = l.first;
+            d.parked.stop = l.stop;
+            d.parked.insert.pos = .{ .line = l.first };
+            d.parked.current.pos = .{ .line = l.first };
+            d.lines_set = rawData(o).lines_set;
+            storeLineOpts(w) catch {};
+        }
     }
     try syncSel(w);
 }
@@ -282,6 +392,13 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) {
         const v = options.get(w, "-undo").value;
         rawData(w).sh.undo_on = v == .boolean and v.boolean;
+    }
+    for (changed_opts) |i| {
+        const n = w.class.specs[i].name;
+        if (std.mem.eql(u8, n, "-startline") or std.mem.eql(u8, n, "-endline")) {
+            try setLines(w);
+            break;
+        }
     }
     syncSel(w) catch return error.OutOfMemory;
 }
@@ -405,18 +522,31 @@ const Lookup = struct {
 fn named(ptr: *anyopaque, name: []const u8) index.Error!?Pos {
     const lk: *Lookup = @ptrCast(@alignCast(ptr));
     const d = data(lk.w);
-    if (d.buf.getMark(name)) |m| return m.pos;
-    if (textembed.named(lk.w, name)) |p| return p;
+    const b = d.buf;
+    if (b.getMark(name)) |m| {
+        if (b.inView(m.pos) and (m.pos.line < b.lineCount() or m.pos.ch == 0)) return m.pos;
+        // A mark out of the view of the peer is no index, but `insert`
+        // and `current` go to its edge (textMark.test 6.2 and 6.3).
+        if (!std.mem.eql(u8, name, "insert") and !std.mem.eql(u8, name, "current")) return error.BadIndex;
+        return if (m.pos.line < b.first) b.start() else b.last();
+    }
+    if (textembed.named(lk.w, name)) |p| return if (b.inView(p)) p else error.BadIndex;
     const dot = std.mem.lastIndexOfScalar(u8, name, '.') orelse return null;
     const tail = name[dot + 1 ..];
     if (!std.mem.eql(u8, tail, "first") and !std.mem.eql(u8, tail, "last")) return null;
-    const tag = d.buf.tags.find(name[0..dot]) orelse return null;
-    if (tag.ranges.items.len == 0) {
-        lk.tag = tag.name;
-        return error.NoTag;
+    const tag = b.tags.find(name[0..dot]) orelse return null;
+    // The first or the last range in the view, cut to it.
+    var found: ?Pos = null;
+    for (tag.ranges.items) |r| {
+        const a = if (r.a.lt(b.start())) b.start() else r.a;
+        const z = if (b.end().lt(r.z)) b.end() else r.z;
+        if (!a.lt(z)) continue;
+        if (tail[0] == 'f') return a;
+        found = z;
     }
-    const r = tag.ranges.items;
-    return if (tail[0] == 'f') r[0].a else r[r.len - 1].z;
+    if (found) |z| return z;
+    lk.tag = tag.name;
+    return error.NoTag;
 }
 
 fn atPoint(ptr: *anyopaque, x: i64, y: i64) Pos {
@@ -453,7 +583,7 @@ fn clampMove(w: *Widget, p: Pos, m: i32, goal: i32) Pos {
     const r = textview.moveLines(w, p, m, goal);
     const moved = @abs(textview.displayLines(w, p, r));
     if (moved >= @abs(m)) return r;
-    return if (m < 0) .{} else data(w).buf.last();
+    return if (m < 0) data(w).buf.start() else data(w).buf.last();
 }
 
 /// The position of an index, or the message of `wish`.
@@ -467,9 +597,9 @@ pub fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!Pos {
     };
 }
 
-fn posValue(it: *ztcl.Interp, p: Pos) ztcl.Error!Value {
+fn posValue(w: *Widget, it: *ztcl.Interp, p: Pos) ztcl.Error!Value {
     var b: [32]u8 = undefined;
-    return .{ .str = try it.alloc().dupe(u8, index.format(&b, p)) };
+    return .{ .str = try it.alloc().dupe(u8, index.format(&b, data(w).buf, p)) };
 }
 
 // ---- Edits ----
@@ -507,7 +637,7 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
     if (!a.lt(z)) return;
     if (z.line >= d.buf.lineCount()) {
         z = d.buf.last();
-        if (a.ch == 0 and a.line > 0 and a.line < d.buf.lineCount()) a = d.buf.backward(a, 1);
+        if (a.ch == 0 and a.line > d.buf.first and a.line < d.buf.lineCount()) a = d.buf.backward(a, 1);
         if (a.line >= d.buf.lineCount()) a = z;
     }
     if (!a.lt(z)) return;
@@ -593,6 +723,18 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     defer gpa.free(group);
     d.replaying = true;
     defer d.replaying = false;
+    // The undo edits the whole text, also out of the view of the peer
+    // (text.test 8.25): the view waits in a parked state that the edits
+    // move.
+    var keep: buffer.Parked = .{ .first = d.buf.first, .stop = d.buf.stop };
+    d.buf.parked.append(gpa, &keep) catch return error.OutOfMemory;
+    d.buf.first = 0;
+    d.buf.stop = null;
+    defer {
+        d.buf.first = keep.first;
+        d.buf.stop = keep.stop;
+        _ = d.buf.parked.pop();
+    }
     var at: Pos = .{};
     for (group) |act| {
         const n = buffer.countChars(act.text);
@@ -625,7 +767,11 @@ fn changed(w: *Widget) void {
     // An edit through one peer changes the text of each peer.
     for (d.sh.peers.items) |p| {
         const pd = rawData(p);
-        if (pd.top >= d.buf.lineCount()) pd.top = d.buf.lineCount() - 1;
+        const l = viewLines(p);
+        const stop = l.stop orelse d.buf.total();
+        pd.top = std.math.clamp(pd.top, l.first, @max(stop, l.first + 1) - 1);
+        pd.view.dirty = true;
+        syncLineOpts(p) catch {};
         repaint(p);
     }
 }
@@ -900,7 +1046,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const eq = std.mem.eql;
     if (eq(u8, sub, "index")) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} index index\"", .{w.path});
-        return try posValue(it, try getIndex(w, it, argv[2]));
+        return try posValue(w, it, try getIndex(w, it, argv[2]));
     }
     if (eq(u8, sub, "compare")) {
         if (argv.len != 5) return it.fail("wrong # args: should be \"{s} compare index1 op index2\"", .{w.path});
@@ -996,7 +1142,9 @@ fn cmdPeer(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     args[0] = .{ .str = "text" };
     @memcpy(args[1..], argv[3..]);
     peer_of = sh;
+    peer_from = w;
     defer peer_of = null;
+    defer peer_from = null;
     return try widget.classCommand(&class)(it, args, null);
 }
 

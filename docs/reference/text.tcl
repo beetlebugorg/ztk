@@ -25,7 +25,6 @@ command text {
     }
     returns {PATHNAME.}
     difference {The window of an embed shows only in the peer that set it, and the other peers keep its space; `-create` runs once for the embed.}
-    difference {`-startline` and `-endline` are stored with no effect: the text shows and gives each line of its content.}
     difference {`-blockcursor`, `-insertunfocussed`, `-insertborderwidth`, `-setgrid`, `-tabstyle`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     difference {The text moves, deletes, and wraps by grapheme cluster, where Tk 8.6.16 steps by character. The index unit `graphemes` is an addition of ztk.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK TEXT BAD_INDEX`, `TK LOOKUP TEXT_TAG`, or `TCL WRONGARGS`.}
@@ -137,9 +136,9 @@ command text {
         default {}
         dbname {}
         dbclass {}
-        summary {The last line of the content that the text shows, in Tk.}
+        summary {The line of the content after the last line that the text shows.}
         description {
-            In Tk, the text shows and gives only the lines up to this line of its content, for a peer. An empty value uses the last line. ztk stores the value with no effect.
+            The text shows and gives only the lines of its content before this line, numbered from `1.0` as `-startline` says. An empty value shows the lines up to the last one. An edit through any peer moves the line with the text, and `cget` gives where it is. A value before `-startline` is an error.
         }
         example {
             text .endline -endline 5
@@ -564,9 +563,9 @@ command text {
         default {}
         dbname {}
         dbclass {}
-        summary {The first line of the content that the text shows, in Tk.}
+        summary {The first line of the content that the text shows.}
         description {
-            In Tk, the text shows and gives only the lines from this line of its content, for a peer. An empty value uses the first line. ztk stores the value with no effect.
+            The text shows and gives only the lines of its content from this line, and this line is `1.0` for it: `index`, `get`, `tag ranges`, and `search` see only those lines, so two peers can give other indexes for one place. A mark out of the lines is no index, and `insert` and `current` go to the nearest edge. An undo still edits the whole content. An empty value shows the lines from the first one. A peer of `peer create` gets the lines of the text that made it.
         }
         example {
             text .startline -startline 2

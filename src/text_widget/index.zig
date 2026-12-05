@@ -89,11 +89,12 @@ fn prefixOf(wd: []const u8, full: []const u8, min: usize) bool {
     return wd.len >= min and wd.len <= full.len and std.mem.eql(u8, wd, full[0..wd.len]);
 }
 
-/// The position of line `line` (from 1) and char `ch`, in the buffer.
+/// The position of line `line` (from 1, in the view of the peer) and char
+/// `ch`, in the buffer.
 pub fn lineChar(buf: *const Buffer, line: i64, ch: ?i64) Pos {
-    if (line < 1) return .{};
-    if (line > buf.lineCount()) return buf.end();
-    const l: u32 = @intCast(line - 1);
+    if (line < 1) return buf.start();
+    if (line > buf.lineCount() - buf.first) return buf.end();
+    const l: u32 = buf.first + @as(u32, @intCast(line - 1));
     const n = buf.lineChars(l);
     const c: u32 = if (ch) |v| @intCast(std.math.clamp(v, 0, n)) else n;
     return .{ .line = l, .ch = c };
@@ -194,7 +195,7 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
             } else if (prefixOf(unit, "lines", 1)) {
                 // The sum saturates: a count at the edge of 64 bits passed
                 // the range before the clamp.
-                const target = std.math.clamp(@as(i64, p.line) +| count, 0, buf.lineCount());
+                const target = std.math.clamp(@as(i64, p.line) +| count, buf.first, buf.lineCount());
                 if (target >= buf.lineCount()) {
                     p = buf.end();
                 } else {
@@ -245,9 +246,10 @@ pub fn wordEnd(buf: *const Buffer, p: Pos) Pos {
     return q;
 }
 
-/// The text of a position: `line.char` with the line from 1.
-pub fn format(out: []u8, p: Pos) []const u8 {
-    return std.fmt.bufPrint(out, "{d}.{d}", .{ @as(u64, p.line) + 1, p.ch }) catch unreachable;
+/// The text of a position: `line.char` with the line from 1, in the view
+/// of the peer.
+pub fn format(out: []u8, buf: *const Buffer, p: Pos) []const u8 {
+    return std.fmt.bufPrint(out, "{d}.{d}", .{ @as(i64, p.line) - buf.first + 1, p.ch }) catch unreachable;
 }
 
 const t = std.testing;
@@ -287,7 +289,7 @@ test "textw index: the forms and the modifiers of wish" {
             std.debug.print("{s}: {}\n", .{ k[0], e });
             return e;
         };
-        try t.expectEqualStrings(k[1], format(&buf, p));
+        try t.expectEqualStrings(k[1], format(&buf, c.buf, p));
     }
     const bad = [_][]const u8{ "ends", " 1.2", "1.2junk", "1.2 +3", "1.2 + 3c junk", "1.2 +3 dl", "1.2 lin", "+2.0", "2.0x", "", "1.", ".1", "1.0 +", "1.2c", "1.x", "foo", "1.0 + x c", "1.0 +3 x", "1.1 +1charsxx" };
     for (bad) |k| try t.expectError(error.BadIndex, parse(c, k));

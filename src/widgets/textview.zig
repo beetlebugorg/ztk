@@ -124,8 +124,10 @@ fn ensure(w: *Widget) void {
     hs.ys.resize(w.app.gpa, n + 1) catch return;
     const m = estMeasures(w, hs.width);
     var y: i64 = 0;
+    // A line before the view of the peer (`-startline`) has no height.
     for (hs.h.items, 0..) |h, i| {
         hs.ys.items[i] = y;
+        if (i < d.buf.first) continue;
         y += if (h >= 0) h else estimate(w, @intCast(i), m);
     }
     hs.ys.items[n] = y;
@@ -152,8 +154,8 @@ fn lineAt(w: *Widget, y: i64) u32 {
     const d = text.data(w);
     const ys = d.view.ys.items;
     const n = d.buf.lineCount();
-    if (ys.len == 0 or n == 0) return 0;
-    var lo: usize = 0;
+    if (ys.len == 0 or n <= d.buf.first) return d.buf.first;
+    var lo: usize = d.buf.first;
     var hi: usize = n;
     while (hi - lo > 1) {
         const mid = (lo + hi) / 2;
@@ -317,7 +319,8 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
     const s = try it.str(arg);
     var p: Pos = undefined;
     if (std.fmt.parseInt(i64, s, 10)) |n| {
-        p = .{ .line = @intCast(std.math.clamp(n, 0, d.buf.lineCount() - 1)) };
+        // The number counts from the first line of the view of the peer.
+        p = .{ .line = @intCast(std.math.clamp(@as(i64, d.buf.first) +| n, d.buf.first, @max(d.buf.lineCount(), d.buf.first + 1) - 1)) };
     } else |_| {
         p = try text.getIndex(w, it, arg);
         if (p.line >= d.buf.lineCount()) p = d.buf.last();
