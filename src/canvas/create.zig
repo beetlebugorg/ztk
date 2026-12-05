@@ -18,6 +18,7 @@ const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
 const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
+const coords_mod = @import("coords.zig");
 const item_color = @import("canvas.zig").item_color;
 const setWindow = @import("windows.zig").setWindow;
 const unmanage = @import("windows.zig").unmanage;
@@ -268,10 +269,12 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return e;
     };
     errdefer {
+        dropCoords(w, item);
         item.free(gpa);
         d.store.remove(gpa, item);
     }
-    try item.coords.appendSlice(gpa, cs.items);
+    item.coords.items = try d.coords.alloc(gpa, cs.items.len);
+    @memcpy(item.coords.items, cs.items);
     reparse(w, item);
     try configureItem(w, it, item, argv[end..]);
     try d.list.append(gpa, item);
@@ -298,6 +301,46 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
         _ = d.list.orderedRemove(i);
         break;
     };
+    dropCoords(w, item);
     item.free(gpa);
     d.store.remove(gpa, item);
+    compactCoords(w);
+}
+
+/// Gives `item` the coordinates `new`: in place for the same count, or
+/// else in new room of the pool. The item is in the list of the canvas.
+pub fn setCoords(w: *Widget, item: *ItemT, new: []const f64) !void {
+    const d = dataOf(w);
+    if (new.len == item.coords.items.len) {
+        std.mem.copyForwards(f64, item.coords.items, new);
+        return;
+    }
+    const s = try d.coords.alloc(w.app.gpa, new.len);
+    @memcpy(s, new);
+    d.coords.release(item.coords.items);
+    item.coords.items = s;
+    compactCoords(w);
+}
+
+/// Gives the coordinates of `item` back to the pool.
+fn dropCoords(w: *Widget, item: *ItemT) void {
+    dataOf(w).coords.release(item.coords.items);
+    item.coords.items = &.{};
+}
+
+/// Copies the coordinates of each item of the list into one new page
+/// when the pool has more waste than use. With no memory for the page,
+/// the pool stays as it is.
+fn compactCoords(w: *Widget) void {
+    const d = dataOf(w);
+    if (!d.coords.wasteful()) return;
+    const gpa = w.app.gpa;
+    var q = coords_mod.Pool.initCapacity(gpa, d.coords.live) catch return;
+    for (d.list.items) |x| {
+        const s = q.take(x.coords.items.len);
+        @memcpy(s, x.coords.items);
+        x.coords.items = s;
+    }
+    d.coords.deinit(gpa);
+    d.coords = q;
 }

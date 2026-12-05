@@ -40,6 +40,7 @@ const image_mod = @import("../image.zig");
 const items = @import("items.zig");
 const bitmaps = @import("bitmaps.zig");
 const store_mod = @import("store.zig");
+const coords_mod = @import("coords.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -169,12 +170,17 @@ const ShapeCache = struct {
     }
 };
 
+/// The coordinates of an item: a slice of the pool of the canvas, which
+/// `create.setCoords` changes.
+pub const Coords = struct { items: []f64 = &.{} };
+
 pub const ItemT = struct {
     id: u32,
     /// The slot of the item in `Data.store`.
     slot: u32 = 0,
     type: items.Type,
-    coords: std.ArrayListUnmanaged(f64) = .empty,
+    /// The coordinates, a slice of the pool `Data.coords`.
+    coords: Coords = .{},
     tags: std.ArrayListUnmanaged([]u8) = .empty,
     /// The text of each option of the type that the script set, or null. Owned.
     vals: []?[]u8,
@@ -198,7 +204,6 @@ pub const ItemT = struct {
     deleted: bool = false,
 
     pub fn free(it: *ItemT, gpa: std.mem.Allocator) void {
-        it.coords.deinit(gpa);
         for (it.tags.items) |t| gpa.free(t);
         it.tags.deinit(gpa);
         for (it.vals) |v| if (v) |s| gpa.free(s);
@@ -223,6 +228,8 @@ pub const Data = struct {
     list: std.ArrayListUnmanaged(*ItemT) = .empty,
     /// The items in their slots, and the map of ids (`store.zig`).
     store: store_mod.Store(ItemT) = .{},
+    /// The coordinates of the items (`coords.zig`).
+    coords: coords_mod.Pool = .{},
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The current item (`current`), and whether a button holds it.
@@ -292,6 +299,7 @@ pub fn deinit(w: *Widget) void {
     for (d.list.items) |it| it.free(gpa);
     d.list.deinit(gpa);
     d.store.deinit(gpa);
+    d.coords.deinit(gpa);
     d.bindings.deinit();
     gpa.free(d.region_text);
     freePix(gpa, d);

@@ -20,6 +20,7 @@ const configureItem = @import("create.zig").configureItem;
 const coordIndex = @import("textedit.zig").coordIndex;
 const createItem = @import("create.zig").createItem;
 const dataOf = @import("canvas.zig").dataOf;
+const setCoords = @import("create.zig").setCoords;
 const deleteChars = @import("textedit.zig").deleteChars;
 const deleteItem = @import("create.zig").deleteItem;
 const dist = @import("search.zig").dist;
@@ -69,8 +70,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         var cs: std.ArrayListUnmanaged(f64) = .empty;
         try readCoords(w, it, args[1..], &cs);
         try expectCoords(it, item.type, cs.items.len);
-        item.coords.clearRetainingCapacity();
-        try item.coords.appendSlice(gpa, cs.items);
+        try setCoords(w, item, cs.items);
         touch(w, item);
         return Value.empty;
     }
