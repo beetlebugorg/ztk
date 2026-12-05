@@ -155,11 +155,11 @@ jobs:
       - run: python tools/build-docs.py site
         env:
           ZTK_PICTURE_PRUNE: "1"
+      # Each registered command has a page of docs/commands/, and its example runs.
+      - run: python tools/check-commands.py zig-out/bin/ztk
       # The contrast, the names of the controls, the language, and the
       # alt texts of each page, in the light and the dark theme.
       - run: node tools/site-a11y.mjs site /usr/bin/google-chrome
-      # Each registered command has a page of docs/commands/, and its example runs.
-      - run: python tools/check-commands.py zig-out/bin/ztk
 
   test:
     needs: changes
