@@ -32,6 +32,7 @@ const text = @import("text.zig");
 const tl = @import("textlayout.zig");
 const textembed = @import("textembed.zig");
 const label = @import("label.zig");
+const spell = @import("../spell.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const Pos = buffer.Pos;
@@ -80,6 +81,7 @@ pub fn noteEdit(w: *Widget, first: u32, old: u32, new: u32) void {
 
 fn noteEditOne(w: *Widget, first: u32, old: u32, new: u32) void {
     const d = text.viewData(w);
+    if (d.spell) |s| s.edited();
     const gpa = w.app.gpa;
     var hs = &d.view;
     if (hs.h.items.len < first + old) {
@@ -451,6 +453,8 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
     const xoff: i32 = num.pxRound(d.vx.shown(w));
     const ins = d.buf.getMark("insert").?.pos;
     const show_caret = w.state.focus and !text.disabled(w) and d.caret_on;
+    const spell_on = d.spell != null and spell.active(w);
+    const spell_color = if (spell_on) app.styles.compute(w, "spelling-error", st, app.env).color else st.color;
     var line = lineAt(w, @intFromFloat(@max(@floor(yoff), 0)));
     var y: i32 = c.y + num.pxRound(@as(f64, @floatFromInt(lineY(w, line))) - yoff);
     while (line < d.buf.lineCount() and y < c.y + c.h) : (line += 1) {
@@ -481,6 +485,9 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
                 if (pc.attrs.underline) try b.box(.{ .x = x, .y = by + 1, .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.underline_fg orelse fg });
                 if (pc.attrs.overstrike) try b.box(.{ .x = x, .y = by - @divTrunc(pc.ascent * 3, 10), .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.overstrike_fg orelse fg });
             }
+            if (spell_on) if (d.spell.?.ranges(spell.language(w), s)) |list| {
+                try paintSpelling(w, b, list, s, dl, c.x - xoff, base_y, spell_color);
+            };
         }
         if (show_caret and ins.line == line) {
             const dl = para.lines[tl.lineOf(para, ins.ch)];
@@ -510,6 +517,27 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
     report(w);
     try scroll.paintDrag(w, b, &d.vx, first_quad, 0);
     try scroll.paintDrag(w, b, &d.vy, first_quad, 1);
+}
+
+/// The wavy underline of each misspelled word in the display line `dl`
+/// of the line text `s`: the part of each word in each piece of text.
+fn paintSpelling(w: *Widget, b: *scene.Builder, list: []const spell.Range, s: []const u8, dl: tl.DLine, x0: i32, base_y: i32, color: geom.Color) !void {
+    const app = w.app;
+    for (dl.pieces) |pc| {
+        if (pc.attrs.elide or pc.tab or pc.emb != null or pc.c0 == pc.c1) continue;
+        const x = x0 + pc.x;
+        const by = base_y - pc.attrs.offset;
+        for (list) |r| {
+            const r0: usize = r.start;
+            const r1: usize = r0 + r.len;
+            const p0 = @max(r0, pc.b0);
+            const p1 = @min(r1, pc.b1);
+            if (p0 >= p1 or p1 > s.len) continue;
+            const xa = x + paint.textSize(app, s[pc.b0..p0], pc.attrs.font).w;
+            const xb = x + paint.textSize(app, s[pc.b0..p1], pc.attrs.font).w;
+            try spell.underline(b, app.gpa, xa, xb, by + 2, color);
+        }
+    }
 }
 
 // ---- Moves by display lines ----

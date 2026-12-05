@@ -33,6 +33,7 @@ const slot = struct {
 
 extern "ole32" fn CoInitializeEx(reserved: ?*anyopaque, flags: u32) callconv(.winapi) HRESULT;
 extern "ole32" fn CoCreateInstance(clsid: *const GUID, outer: ?*anyopaque, ctx: u32, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT;
+extern "ole32" fn CoUninitialize() callconv(.winapi) void;
 extern "ole32" fn CoTaskMemFree(p: ?*anyopaque) callconv(.winapi) void;
 extern "kernel32" fn GetUserDefaultLocaleName(name: [*]u16, len: c_int) callconv(.winapi) c_int;
 
@@ -47,6 +48,9 @@ pub const Spell = struct {
     checkers: std.StringHashMapUnmanaged(?*anyopaque) = .empty,
     /// No COM or no factory: each call gives no result.
     broken: bool = false,
+    /// `CoInitializeEx` succeeded (S_OK or S_FALSE), so `deinit` calls
+    /// `CoUninitialize` once.
+    com_init: bool = false,
 
     pub fn deinit(s: *Spell) void {
         var it = s.checkers.iterator();
@@ -56,6 +60,7 @@ pub const Spell = struct {
         }
         s.checkers.deinit(s.gpa);
         if (s.factory) |f| com.release(f);
+        if (s.com_init) CoUninitialize();
         s.* = .{ .gpa = s.gpa };
     }
 
@@ -63,8 +68,9 @@ pub const Spell = struct {
         if (s.factory) |f| return f;
         if (s.broken) return null;
         // COINIT_APARTMENTTHREADED. S_FALSE and RPC_E_CHANGED_MODE mean
-        // that COM is there on this thread.
-        _ = CoInitializeEx(null, 0x2);
+        // that COM is there on this thread. Each success counts, and
+        // RPC_E_CHANGED_MODE needs no CoUninitialize.
+        s.com_init = CoInitializeEx(null, 0x2) >= 0;
         var f: ?*anyopaque = null;
         if (CoCreateInstance(&CLSID_SpellCheckerFactory, null, 0x1, &IID_ISpellCheckerFactory, &f) < 0 or f == null) {
             s.broken = true;

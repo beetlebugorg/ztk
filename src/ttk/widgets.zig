@@ -131,7 +131,7 @@ pub const entry_common = [_]Spec{
     s("-background", "windowColor", "WindowColor", .color, ""), takefocus,
 } ++ tail;
 
-const entry_specs = options.withHidden(&(entry_common ++ entry.addition_specs), &entry.specs);
+const entry_specs = options.withHidden(&(entry_common ++ entry.addition_specs ++ entry.spell_specs), &entry.specs);
 
 const separator_specs = [_]Spec{
     .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "horizontal", .words = &orient_words },

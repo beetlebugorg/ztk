@@ -27,7 +27,7 @@ command entry {
     difference {`-insertborderwidth` is stored with no effect, and `cget` gives the value of the script. Tk 8.6.16 limits the value to half of `-insertwidth`.}
     difference {`-exportselection`, `-highlightbackground`, `-highlightcolor`, and `-selectborderwidth` are stored with no effect.}
     difference {The selection of an entry is not the `PRIMARY` selection, so `selection get` gives an error. In Tk 8.6.16, with `-exportselection 1`, `selection get` gives the selected text.}
-    difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 has no such options.}
+    difference {`-placeholder`, `-placeholderforeground`, `-spellcheck`, and `-spelllanguage` are additions of ztk. Tk 8.6.16 has no such options.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
     see {label {entry get} {entry insert} {entry configure}}
     difference {`-highlightthickness` and `-highlightbackground` have no visible effect yet, and the reliefs other than `flat` draw the same border (ztk#763).}
@@ -639,6 +639,38 @@ command entry {
         error {entry .placeholderforeground2 -placeholderforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
 
+    option -spellcheck {
+        value BOOLEAN
+        type boolean
+        default 0
+        dbname spellCheck
+        dbclass SpellCheck
+        summary {Underlines the misspelled words with the spell check of the system.}
+        description {
+            With 1, the entry draws a wavy line under each word that the spell check of the system does not know, in the color `spelling-error` of the theme, and the text menu of the Windows look offers the suggestions for the word, Add to dictionary, and Ignore. A disabled or readonly entry, or an entry with `-show` gets no check. The check runs on the visible text after a pause of 300 ms in the typing. The default is 0, as a entry often holds names or code, and the option database can turn it on: `option add *Entry.spellCheck 1`. Windows has the spell check of the system; on another platform the option has no effect yet. This option is an addition of ztk.
+        }
+        example {
+            entry .spellcheck -spellcheck 1
+            .spellcheck cget -spellcheck
+        } {1}
+        error {entry .spellcheck2 -spellcheck maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
+    }
+    option -spelllanguage {
+        value LANGUAGE
+        type string
+        default {}
+        dbname spellLanguage
+        dbclass SpellLanguage
+        summary {The language of the spell check, such as `en-US` or `fr-FR`.}
+        description {
+            A language tag of BCP 47. Empty: the language of the user. A language with no dictionary on the system gives no underline. A change clears the words that the entry checked. This option is an addition of ztk.
+        }
+        example {
+            entry .spelllanguage -spelllanguage de-DE
+            .spelllanguage cget -spelllanguage
+        } {de-DE}
+        noerrors {Each string is a valid language: a tag with no dictionary gives no check.}
+    }
     subcommand bbox {
         synopsis {PATHNAME bbox INDEX}
         summary {Gives the box of the character at INDEX.}
@@ -899,7 +931,7 @@ command entry {
         example {
             entry .cf2
             llength [.cf2 configure]
-        } 38
+        } 40
         error {entry .cf3; .cf3 configure -width 5 -font} {value for "-font" missing} {TK VALUE_MISSING}
         error {entry .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

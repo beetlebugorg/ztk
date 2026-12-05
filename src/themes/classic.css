@@ -86,6 +86,11 @@ Entry::selection, Spinbox::selection {
   color: var(--fg);
 }
 
+/* The wavy underline of a misspelled word, with -spellcheck 1. */
+Entry::spelling-error, TEntry::spelling-error, Text::spelling-error {
+  color: #ff0000;
+}
+
 Entry::placeholder, Spinbox::placeholder {
   color: var(--muted);
   opacity: 0;
