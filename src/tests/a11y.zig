@@ -193,3 +193,90 @@ test "a11y: a text has the state disabled from its creation, and loses it with -
     try t.expect(!h.app.find(".x").?.state.disabled);
     try t.expect(!try disabledNode(&h, ".x"));
 }
+
+/// A widget of Tk or ttk and the role of its node in `a11y.zig`. A widget
+/// with `text` gets `-text T<index>`, and its node has that name. The
+/// tests of each backend (`windows.zig`, `mac_access.zig`) map these
+/// roles to the roles of the system (ztk#1227).
+pub const Widget = struct { cmd: []const u8, text: bool, role: []const u8 };
+
+pub const widgets = [_]Widget{
+    .{ .cmd = "button", .text = true, .role = "button" },
+    .{ .cmd = "checkbutton", .text = true, .role = "check box" },
+    .{ .cmd = "radiobutton", .text = true, .role = "radio button" },
+    .{ .cmd = "label", .text = true, .role = "label" },
+    .{ .cmd = "message", .text = true, .role = "label" },
+    .{ .cmd = "menubutton", .text = true, .role = "button" },
+    .{ .cmd = "labelframe", .text = true, .role = "group" },
+    .{ .cmd = "frame", .text = false, .role = "group" },
+    .{ .cmd = "entry", .text = false, .role = "text field" },
+    .{ .cmd = "spinbox", .text = false, .role = "spin button" },
+    .{ .cmd = "scale", .text = false, .role = "slider" },
+    .{ .cmd = "scrollbar", .text = false, .role = "scroll bar" },
+    .{ .cmd = "listbox", .text = false, .role = "listbox" },
+    .{ .cmd = "text", .text = false, .role = "text area" },
+    .{ .cmd = "canvas", .text = false, .role = "canvas" },
+    .{ .cmd = "panedwindow", .text = false, .role = "group" },
+    .{ .cmd = "ttk::button", .text = true, .role = "button" },
+    .{ .cmd = "ttk::checkbutton", .text = true, .role = "check box" },
+    .{ .cmd = "ttk::radiobutton", .text = true, .role = "radio button" },
+    .{ .cmd = "ttk::label", .text = true, .role = "label" },
+    .{ .cmd = "ttk::menubutton", .text = true, .role = "button" },
+    .{ .cmd = "ttk::labelframe", .text = true, .role = "group" },
+    .{ .cmd = "ttk::frame", .text = false, .role = "group" },
+    .{ .cmd = "ttk::entry", .text = false, .role = "text field" },
+    .{ .cmd = "ttk::spinbox", .text = false, .role = "spin button" },
+    .{ .cmd = "ttk::combobox", .text = false, .role = "combo box" },
+    .{ .cmd = "ttk::scale", .text = false, .role = "slider" },
+    .{ .cmd = "ttk::scrollbar", .text = false, .role = "scroll bar" },
+    .{ .cmd = "ttk::progressbar", .text = false, .role = "progress bar" },
+    .{ .cmd = "ttk::notebook", .text = false, .role = "tablist" },
+    .{ .cmd = "ttk::treeview", .text = false, .role = "tree" },
+    .{ .cmd = "ttk::separator", .text = false, .role = "separator" },
+    .{ .cmd = "ttk::panedwindow", .text = false, .role = "group" },
+};
+
+/// Makes `.w<index>` for each widget of `widgets`, packed.
+pub fn makeWidgets(h: *Harness) !void {
+    var buf: [128]u8 = undefined;
+    for (widgets, 0..) |wd, i| {
+        const s = if (wd.text)
+            try std.fmt.bufPrint(&buf, "{s} .w{d} -text T{d}; pack .w{d}", .{ wd.cmd, i, i, i })
+        else
+            try std.fmt.bufPrint(&buf, "{s} .w{d}; pack .w{d}", .{ wd.cmd, i, i });
+        _ = try h.eval(s);
+    }
+    try h.update();
+}
+
+test "a11y: each widget of Tk and ttk has its role and its name (ztk#1227)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try makeWidgets(&h);
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    var buf: [16]u8 = undefined;
+    var bad: u32 = 0;
+    for (widgets, 0..) |wd, i| {
+        const id = a11y.idOf(try std.fmt.bufPrint(&buf, ".w{d}", .{i}));
+        const n = for (nodes.items) |n| {
+            if (n.id == id) break n;
+        } else {
+            std.debug.print("no node: {s}\n", .{wd.cmd});
+            bad += 1;
+            continue;
+        };
+        if (!std.mem.eql(u8, n.role, wd.role)) {
+            std.debug.print("{s}: role \"{s}\", wants \"{s}\"\n", .{ wd.cmd, n.role, wd.role });
+            bad += 1;
+        }
+        const want = if (wd.text) try std.fmt.bufPrint(&buf, "T{d}", .{i}) else "";
+        if (wd.text and !std.mem.eql(u8, n.name, want)) {
+            std.debug.print("{s}: name \"{s}\", wants \"{s}\"\n", .{ wd.cmd, n.name, want });
+            bad += 1;
+        }
+    }
+    try t.expectEqual(@as(u32, 0), bad);
+}

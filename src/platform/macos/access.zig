@@ -58,15 +58,31 @@ var cache: std.AutoHashMapUnmanaged(u64, Id) = .empty;
 const CGRect = extern struct { x: f64, y: f64, w: f64, h: f64 };
 
 /// The role of the accessibility API of macOS for a role of `a11y.zig`.
-fn role(r: []const u8) [*:0]const u8 {
+/// A tree is an outline, as NSOutlineView; a separator is a splitter, as
+/// WebKit gives a rule between parts; a canvas, which draws its own items,
+/// is a group.
+pub fn role(r: []const u8) [*:0]const u8 {
     const table = .{
-        .{ "button", "AXButton" },            .{ "check box", "AXCheckBox" },
-        .{ "radio button", "AXRadioButton" }, .{ "label", "AXStaticText" },
-        .{ "text field", "AXTextField" },     .{ "text area", "AXTextArea" },
-        .{ "spin button", "AXIncrementor" },  .{ "combo box", "AXComboBox" },
-        .{ "slider", "AXSlider" },            .{ "listbox", "AXList" },
-        .{ "tablist", "AXTabGroup" },         .{ "scroll bar", "AXScrollBar" },
-        .{ "menu", "AXMenu" },                .{ "group", "AXGroup" },
+        .{ "button", "AXButton" },
+        .{ "check box", "AXCheckBox" },
+        .{ "radio button", "AXRadioButton" },
+        .{ "label", "AXStaticText" },
+        .{ "text field", "AXTextField" },
+        .{ "text area", "AXTextArea" },
+        .{ "terminal", "AXTextArea" },
+        .{ "spin button", "AXIncrementor" },
+        .{ "combo box", "AXComboBox" },
+        .{ "slider", "AXSlider" },
+        .{ "listbox", "AXList" },
+        .{ "tablist", "AXTabGroup" },
+        .{ "scroll bar", "AXScrollBar" },
+        .{ "progress bar", "AXProgressIndicator" },
+        .{ "tree", "AXOutline" },
+        .{ "separator", "AXSplitter" },
+        .{ "menu", "AXMenu" },
+        .{ "group", "AXGroup" },
+        .{ "canvas", "AXGroup" },
+        .{ "window", "AXWindow" },
     };
     inline for (table) |row| if (eql(r, row[0])) return row[1];
     return "AXUnknown";

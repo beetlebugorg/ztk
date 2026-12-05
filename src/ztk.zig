@@ -247,6 +247,7 @@ test {
     _ = metal;
     if (appkit_enabled) _ = @import("tests/metal.zig");
     if (appkit_enabled) _ = @import("tests/appkit.zig");
+    if (appkit_enabled) _ = @import("tests/mac_access.zig");
     if (appkit_enabled) _ = appkit;
     if (appkit_enabled) _ = @import("platform/macos/pasteboard.zig");
     if (appkit_enabled) _ = @import("platform/macos/nsmenu.zig");
