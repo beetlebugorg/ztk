@@ -417,6 +417,9 @@ pub const Edges = packed struct(u4) {
 /// `move` and `resize` start an interactive move or resize with the
 /// pointer press of the event. `menu` shows the window menu of the
 /// compositor at a point of the window.
+/// A misspelled word of a text: its start and its length in UTF-8 bytes.
+pub const SpellRange = struct { start: u32, len: u32 };
+
 pub const WindowAction = union(enum) {
     move,
     resize: Edges,
@@ -775,6 +778,17 @@ pub const Platform = struct {
         /// logical pixels from the top left of the main screen, for
         /// `wm geometry +X+Y`. Null: the system places each window.
         moveWindow: ?*const fn (ptr: *anyopaque, w: *Window, frame: geom.Point) void = null,
+        /// Adds the misspelled words of `text` to `out`, as UTF-8 byte
+        /// ranges, for `-spellcheck` (ztk#1080). `lang` is a language
+        /// tag such as `en-US`; empty is the language of the user. Null:
+        /// the system has no spell check.
+        spellCheck: ?*const fn (ptr: *anyopaque, lang: []const u8, text: []const u8, out: *std.ArrayListUnmanaged(SpellRange)) void = null,
+        /// The suggestions of the system for a misspelled word, at most
+        /// 5, each allocated with `gpa`, as the list.
+        spellSuggest: ?*const fn (ptr: *anyopaque, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) [][]u8 = null,
+        /// Adds a word to the dictionary of the user (`add`), or ignores
+        /// it for the session.
+        spellLearn: ?*const fn (ptr: *anyopaque, lang: []const u8, word: []const u8, add: bool) void = null,
         /// The frame that the core draws for a window. Null: the system
         /// draws the frame of each window.
         decorations: ?*const fn (ptr: *anyopaque, w: *Window) Decorations = null,
@@ -1117,6 +1131,25 @@ pub const Platform = struct {
     /// that can.
     pub fn moveWindow(p: Platform, w: *Window, frame: geom.Point) void {
         if (p.vtable.moveWindow) |f| f(p.ptr, w, frame);
+    }
+    /// True when the backend has spell check.
+    pub fn hasSpellCheck(p: Platform) bool {
+        return p.vtable.spellCheck != null;
+    }
+    /// Adds the misspelled words of `text` to `out`, on a backend with
+    /// spell check.
+    pub fn spellCheck(p: Platform, lang: []const u8, text: []const u8, out: *std.ArrayListUnmanaged(SpellRange)) void {
+        if (p.vtable.spellCheck) |f| f(p.ptr, lang, text, out);
+    }
+    /// The suggestions for a misspelled word, each allocated with `gpa`.
+    pub fn spellSuggest(p: Platform, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) [][]u8 {
+        const f = p.vtable.spellSuggest orelse return &.{};
+        return f(p.ptr, lang, word, gpa);
+    }
+    /// Adds a word to the dictionary of the user, or ignores it for the
+    /// session.
+    pub fn spellLearn(p: Platform, lang: []const u8, word: []const u8, add: bool) void {
+        if (p.vtable.spellLearn) |f| f(p.ptr, lang, word, add);
     }
     /// The frame that the core draws for a window. The default has no frame.
     pub fn decorations(p: Platform, w: *Window) Decorations {

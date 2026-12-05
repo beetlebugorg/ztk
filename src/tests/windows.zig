@@ -1513,3 +1513,35 @@ test "windows: wm iconify on a hidden window keeps the state" {
 }
 
 extern "user32" fn IsWindowVisible(hwnd: w32.HWND) callconv(.winapi) i32;
+
+// ztk#1080: the spell check of Windows gives the misspelled words as
+// UTF-8 byte ranges, suggestions for them, and a word that the session
+// ignores is no more misspelled.
+test "windows: the spell check of Windows finds a misspelled word and suggests" {
+    if (!enabled()) return;
+    const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
+    defer b.deinit();
+    const p = b.platform();
+    try t.expect(p.hasSpellCheck());
+    var out: std.ArrayListUnmanaged(plat.SpellRange) = .empty;
+    defer out.deinit(t.allocator);
+    const text = "na\u{ef}ve helo world";
+    p.spellCheck("en-US", text, &out);
+    // A machine with no English dictionary has no result.
+    if (out.items.len == 0) return error.SkipZigTest;
+    try t.expectEqual(@as(usize, 1), out.items.len);
+    try t.expectEqualStrings("helo", text[out.items[0].start..][0..out.items[0].len]);
+    const s = p.spellSuggest("en-US", "helo", t.allocator);
+    defer {
+        for (s) |x| t.allocator.free(x);
+        t.allocator.free(s);
+    }
+    try t.expect(s.len > 0 and s.len <= 5);
+    var hello = false;
+    for (s) |x| hello = hello or std.mem.eql(u8, x, "hello");
+    try t.expect(hello);
+    p.spellLearn("en-US", "helo", false);
+    out.clearRetainingCapacity();
+    p.spellCheck("en-US", text, &out);
+    try t.expectEqual(@as(usize, 0), out.items.len);
+}

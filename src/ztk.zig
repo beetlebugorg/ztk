@@ -273,6 +273,7 @@ test {
         _ = @import("platform/windark.zig");
         _ = @import("platform/winbox.zig");
         _ = @import("platform/winstate.zig");
+        _ = @import("platform/winspell.zig");
         _ = @import("platform/winjump.zig");
         _ = @import("platform/winuia.zig");
         _ = @import("platform/winassoc.zig");
