@@ -45,7 +45,7 @@ The command `zig run tools/modmap.zig` gave these counts on main at `e8a3363` on
 | platform | 45 | 21,916 | The backends: Wayland, X11, the direct backend on DRM and evdev, AppKit, Win32, and the headless backend. |
 | widgets | 28 | 14,310 | The classic widgets of Tk, with the text widget and its buffer. |
 | ttk | 6 | 4,740 | The themed widgets and the `ttk::style` command. |
-| canvas | 4 | 3,612 | The canvas widget and its items. |
+| canvas | 15 | 5,706 | The canvas widget and its items. |
 | terminal | 4 | 1,570 | The terminal widget. |
 | cmds | 13 | 2,347 | The registration of the commands, `wm`, `font`, `clipboard`, the dialogs, and the commands of the desktop: tray, taskbar, hotkeys, drops, recent documents. |
 | debug | 6 | 1,706 | `ztk::debug`, `ztk::inject`, `ztk::snapshot`, and the checks after a frame. |
@@ -111,7 +111,7 @@ Some breaks need new code: an import of `app.zig` to a command file or to a widg
 
 ## File size
 
-Keep a file under about 2,000 lines. Split a larger file by concern, with one concern in each file. Generated tables have no limit, such as `platform/wl/keysyms.zig` (3,596 lines). Two files are above the limit today: `canvas/canvas.zig` (2,677 lines) and `platform/wayland.zig` (2,197 lines). A split of `canvas.zig` follows its sections: the size and the view (317 to 988), the subcommands (989 to 1,531), scrolling (1,532 to 1,726), window items (1,727 to 1,987), the painter (1,988 to 2,378), and the animations of items (2,379 to the end).
+Keep a file under about 2,000 lines. Split a larger file by concern, with one concern in each file. Generated tables have no limit, such as `platform/wl/keysyms.zig` (3,596 lines). One file is above the limit today: `platform/wayland.zig` (2,197 lines). `canvas/canvas.zig` keeps the class, the item record, and the options of the widget; each other section of it has its own file in `canvas/`: `view.zig`, `create.zig`, `search.zig`, `extent.zig`, `subcommands.zig`, `textedit.zig`, `events.zig`, `windows.zig`, `painter.zig`, `photo.zig`, and `anims.zig` (ztk#1231).
 
 A method of a struct can live in another file. Write the function with the struct as its first parameter and add `pub const name = @import("file.zig").name;` in the struct. Calls such as `app.handleEvent(ev)` then stay the same.
 

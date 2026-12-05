@@ -1,0 +1,242 @@
+//! The edit of text items and of coordinates (`canvas.zig`): the indices
+//! of Tk (a number, `end`, `insert`, `sel.first`, `sel.last`, and `@x,y`),
+//! `insert`, `dchars`, `icursor`, `index`, `focus`, and `select`. An index of
+//! a text counts characters; an index of a line or a polygon counts
+//! coordinates. `@x,y` takes the character nearest to the point.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const widget = @import("../widget.zig");
+const items = @import("items.zig");
+const Widget = widget.Widget;
+const Value = ztcl.Value;
+const ItemT = @import("canvas.zig").ItemT;
+const TextCache = @import("canvas.zig").TextCache;
+const byteOf = @import("create.zig").byteOf;
+const changed = @import("canvas.zig").changed;
+const charLen = @import("create.zig").charLen;
+const dataOf = @import("canvas.zig").dataOf;
+const itemBox = @import("extent.zig").itemBox;
+const matching = @import("search.zig").matching;
+const readCoords = @import("create.zig").readCoords;
+const reparse = @import("create.zig").reparse;
+const textFrame = @import("extent.zig").textFrame;
+const textLayout = @import("extent.zig").textLayout;
+const touch = @import("extent.zig").touch;
+
+// ---- Text editing ----
+
+pub fn editable(item: *const ItemT) bool {
+    return item.type == .text or item.type == .line or item.type == .polygon;
+}
+
+/// A character index of a text item, or a coordinate index of a line or polygon.
+pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!usize {
+    if (item.type != .text) return coordIndex(w, it, item, v);
+    const d = dataOf(w);
+    const t = try it.str(v);
+    const n = charLen(item.attr.text);
+    if (std.mem.eql(u8, t, "end")) return n;
+    if (std.mem.eql(u8, t, "insert")) return item.insert;
+    if (std.mem.eql(u8, t, "sel.first") or std.mem.eql(u8, t, "sel.last")) {
+        if (d.sel_item != item) return it.fail("selection isn't in item", .{});
+        return if (t[4] == 'f') d.sel_first else d.sel_last;
+    }
+    if (t.len > 1 and t[0] == '@') {
+        var parts = std.mem.splitScalar(u8, t[1..], ',');
+        const xs = parts.next() orelse "";
+        const ys = parts.next() orelse return it.fail("bad index \"{s}\"", .{t});
+        const x = items.parseDist(xs, w.app.scaling) orelse return it.fail("bad index \"{s}\"", .{t});
+        const y = items.parseDist(ys, w.app.scaling) orelse return it.fail("bad index \"{s}\"", .{t});
+        return charAt(w, item, x, y);
+    }
+    const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("bad index \"{s}\"", .{t});
+    return @intCast(std.math.clamp(i, 0, @as(i64, @intCast(n))));
+}
+
+pub fn coordIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!usize {
+    _ = w;
+    const t = try it.str(v);
+    const n = item.coords.items.len;
+    if (std.mem.eql(u8, t, "end")) return n;
+    if (t.len > 1 and t[0] == '@') return nearestPoint(item, t) orelse it.fail("bad index \"{s}\"", .{t});
+    const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("bad index \"{s}\"", .{t});
+    const c: usize = @intCast(std.math.clamp(i, 0, @as(i64, @intCast(n))));
+    return c & ~@as(usize, 1);
+}
+
+/// The index `@x,y` of a line or a polygon: the even index of the point
+/// nearest to x,y, the earlier point on a tie, as runs of wish 8.6 give
+/// it. x and y are numbers of Tcl with no unit of screen distance.
+fn nearestPoint(item: *const ItemT, t: []const u8) ?usize {
+    var parts = std.mem.splitScalar(u8, t[1..], ',');
+    const x = plainNumber(parts.next() orelse return null) orelse return null;
+    const y = plainNumber(parts.next() orelse return null) orelse return null;
+    if (parts.next() != null) return null;
+    const c = item.coords.items;
+    var found: ?struct { index: usize, d2: f64 } = null;
+    var k: usize = 0;
+    while (k + 1 < c.len) : (k += 2) {
+        const d2 = (c[k] - x) * (c[k] - x) + (c[k + 1] - y) * (c[k + 1] - y);
+        if (found == null or d2 < found.?.d2) found = .{ .index = k, .d2 = d2 };
+    }
+    return if (found) |f| f.index else 0;
+}
+
+/// A real number, or an integer in a form of Tcl such as `0x10`.
+fn plainNumber(text: []const u8) ?f64 {
+    const s = std.mem.trim(u8, text, " \t");
+    if (s.len == 0) return null;
+    if (std.fmt.parseFloat(f64, s)) |v| return v else |_| {}
+    const n = std.fmt.parseInt(i64, s, 0) catch return null;
+    return @floatFromInt(n);
+}
+
+/// The character of a text item nearest to a canvas point.
+fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
+    const q = textFrame(item, x_in, y_in);
+    const x = q[0];
+    const y = q[1];
+    const tc = textLayout(w, item, 1) catch return 0;
+    _ = itemBox(w, item);
+    const e = item.extent;
+    if (tc.lines.len == 0) return 0;
+    const li: usize = @intFromFloat(std.math.clamp(@floor((y - e[1]) / @as(f64, @floatFromInt(@max(tc.line_h, 1)))), 0, @as(f64, @floatFromInt(tc.lines.len - 1))));
+    const lx = x - e[0] - lineShift(item, tc, li);
+    const at = tc.runs[li].indexAt(tc.lines[li], @intFromFloat(std.math.clamp(lx, -1e6, 1e6)));
+    return charLen(item.attr.text[0 .. tc.starts[li] + at]);
+}
+
+pub fn lineShift(item: *const ItemT, tc: *const TextCache, li: usize) f64 {
+    const lw = @as(f64, @floatFromInt(tc.runs[li].width)) / tc.scale;
+    return switch (item.attr.justify) {
+        .left => 0,
+        .center => (tc.width - lw) / 2,
+        .right => tc.width - lw,
+    };
+}
+
+fn setText(w: *Widget, item: *ItemT, text: []const u8) !void {
+    const gpa = w.app.gpa;
+    const i = item.optIndex(.text).?;
+    const copy = try gpa.dupe(u8, text);
+    if (item.vals[i]) |old| gpa.free(old);
+    item.vals[i] = copy;
+    reparse(w, item);
+    touch(w, item);
+}
+
+pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Value) ztcl.Error!void {
+    const d = dataOf(w);
+    if (item.type == .line or item.type == .polygon) {
+        const i = try coordIndex(w, it, item, at);
+        var cs: std.ArrayListUnmanaged(f64) = .empty;
+        try readCoords(w, it, &.{sv}, &cs);
+        if (cs.items.len % 2 == 1) return it.fail("odd number of coordinates specified", .{});
+        try item.coords.insertSlice(w.app.gpa, i, cs.items);
+        touch(w, item);
+        return;
+    }
+    if (item.type != .text) return;
+    const s = try it.str(sv);
+    const i = try textIndex(w, it, item, at);
+    const old = item.attr.text;
+    const b = byteOf(old, i);
+    const text = try std.mem.concat(it.alloc(), u8, &.{ old[0..b], s, old[b..] });
+    const n = charLen(s);
+    if (item.insert >= i) item.insert += n;
+    if (d.sel_item == item) {
+        if (d.sel_first >= i) d.sel_first += n;
+        if (d.sel_last >= i) d.sel_last += n;
+    }
+    try setText(w, item, text);
+}
+
+pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Value) ztcl.Error!void {
+    const d = dataOf(w);
+    if (item.type == .line or item.type == .polygon) {
+        const f = try coordIndex(w, it, item, fv);
+        const l = @min(try coordIndex(w, it, item, lv) + 2, item.coords.items.len);
+        if (l <= f) return;
+        const c = &item.coords;
+        std.mem.copyForwards(f64, c.items[f..], c.items[l..]);
+        c.shrinkRetainingCapacity(c.items.len - (l - f));
+        touch(w, item);
+        return;
+    }
+    if (item.type != .text) return;
+    const old = item.attr.text;
+    const n = charLen(old);
+    const f = try textIndex(w, it, item, fv);
+    const l = @min(try textIndex(w, it, item, lv) + 1, n);
+    if (l <= f) return;
+    const bf = byteOf(old, f);
+    const bl = byteOf(old, l);
+    const text = try std.mem.concat(it.alloc(), u8, &.{ old[0..bf], old[bl..] });
+    const cnt = l - f;
+    const fix = struct {
+        fn f2(x: usize, a: usize, b: usize, k: usize) usize {
+            if (x >= b) return x - k;
+            if (x > a) return a;
+            return x;
+        }
+    }.f2;
+    item.insert = fix(item.insert, f, l, cnt);
+    if (d.sel_item == item) {
+        d.sel_first = fix(d.sel_first, f, l, cnt);
+        d.sel_last = fix(d.sel_last, f, l, cnt);
+        if (d.sel_last <= d.sel_first) d.sel_item = null;
+    }
+    try setText(w, item, text);
+}
+
+pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    const d = dataOf(w);
+    if (args.len < 1) return it.fail("wrong # args: should be \"{s} select option ?tagOrId? ?arg?\"", .{w.path});
+    const op = try it.str(args[0]);
+    const words = [_][]const u8{ "adjust", "clear", "from", "item", "to" };
+    var k: ?usize = null;
+    for (words, 0..) |x, i| if (op.len > 0 and std.mem.startsWith(u8, x, op)) {
+        k = i;
+    };
+    const which = k orelse return it.fail("bad select option \"{s}\": must be adjust, clear, from, item, or to", .{op});
+    switch (which) {
+        1 => {
+            if (args.len != 1) return it.fail("wrong # args: should be \"{s} select clear\"", .{w.path});
+            d.sel_item = null;
+        },
+        3 => {
+            if (args.len != 1) return it.fail("wrong # args: should be \"{s} select item\"", .{w.path});
+            return if (d.sel_item) |s| .{ .int = s.id } else Value.empty;
+        },
+        else => {
+            if (args.len != 3) return it.fail("wrong # args: should be \"{s} select {s} tagOrId index\"", .{ w.path, words[which] });
+            var target: ?*ItemT = null;
+            for (try matching(w, it, args[1])) |item| if (item.type == .text) {
+                target = item;
+                break;
+            };
+            const item = target orelse return Value.empty;
+            const i = try textIndex(w, it, item, args[2]);
+            switch (which) {
+                2 => {
+                    d.sel_anchor = i;
+                    if (d.sel_item != item) d.sel_item = null;
+                },
+                0, 4 => {
+                    if (which == 0 and d.sel_item == item) {
+                        // `adjust`: the anchor goes to the far end from the index.
+                        d.sel_anchor = if (i < (d.sel_first + d.sel_last) / 2) d.sel_last else d.sel_first;
+                    }
+                    d.sel_item = item;
+                    d.sel_first = @min(d.sel_anchor, i);
+                    d.sel_last = @max(d.sel_anchor, i);
+                },
+                else => unreachable,
+            }
+        },
+    }
+    changed(w);
+    return Value.empty;
+}

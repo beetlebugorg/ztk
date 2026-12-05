@@ -1,0 +1,480 @@
+//! The subcommands of a canvas widget (`canvas.zig`) of Tk 8.6.16: each
+//! one parses its words and calls the part of the canvas that does the work.
+//! `move`, `moveto`, `scale`, and `rotate` change coordinates; `raise` and
+//! `lower` restack the items in order; `bind` keeps the item bindings by tag
+//! or id.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const widget = @import("../widget.zig");
+const options = @import("../options.zig");
+const bind = @import("../bind.zig");
+const items = @import("items.zig");
+const Widget = widget.Widget;
+const Value = ztcl.Value;
+const ItemT = @import("canvas.zig").ItemT;
+const Spin = @import("extent.zig").Spin;
+const changed = @import("canvas.zig").changed;
+const configureItem = @import("create.zig").configureItem;
+const coordIndex = @import("textedit.zig").coordIndex;
+const createItem = @import("create.zig").createItem;
+const dataOf = @import("canvas.zig").dataOf;
+const deleteChars = @import("textedit.zig").deleteChars;
+const deleteItem = @import("create.zig").deleteItem;
+const dist = @import("search.zig").dist;
+const editable = @import("textedit.zig").editable;
+const effState = @import("search.zig").effState;
+const expectCoords = @import("create.zig").expectCoords;
+const findItems = @import("search.zig").findItems;
+const findOpt = @import("create.zig").findOpt;
+const first = @import("search.zig").first;
+const idsValue = @import("search.zig").idsValue;
+const insertInto = @import("textedit.zig").insertInto;
+const itemBox = @import("extent.zig").itemBox;
+const itemOptText = @import("create.zig").itemOptText;
+const matching = @import("search.zig").matching;
+const origin = @import("view.zig").origin;
+const readCoords = @import("create.zig").readCoords;
+const search = @import("search.zig").search;
+const selectCmd = @import("textedit.zig").selectCmd;
+const setOrigin = @import("view.zig").setOrigin;
+const textIndex = @import("textedit.zig").textIndex;
+const toPhoto = @import("photo.zig").toPhoto;
+const touch = @import("extent.zig").touch;
+const view = @import("view.zig").view;
+
+// ---- The subcommands ----
+
+const unsupported = [_][]const u8{};
+
+pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
+    const sub = try it.str(argv[1]);
+    const d = dataOf(w);
+    const a = it.alloc();
+    const gpa = w.app.gpa;
+    const args = argv[2..];
+    for (unsupported) |u| if (std.mem.eql(u8, sub, u)) return it.fail("{s} is not supported in this stage", .{u});
+    if (std.mem.eql(u8, sub, "create")) return try createItem(w, it, argv);
+    if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
+    if (std.mem.eql(u8, sub, "coords")) {
+        if (args.len < 1) return it.fail("wrong # args: should be \"{s} coords tagOrId ?x y x y ...?\"", .{w.path});
+        const item = (try first(w, it, args[0])) orelse return Value.empty;
+        if (args.len == 1) {
+            const vals = try a.alloc(Value, item.coords.items.len);
+            for (item.coords.items, vals) |c, *s| s.* = .{ .str = try options.formatDouble(a, c) };
+            return try ztcl.value.wrapList(a, vals);
+        }
+        var cs: std.ArrayListUnmanaged(f64) = .empty;
+        try readCoords(w, it, args[1..], &cs);
+        try expectCoords(it, item.type, cs.items.len);
+        item.coords.clearRetainingCapacity();
+        try item.coords.appendSlice(gpa, cs.items);
+        touch(w, item);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "itemconfigure")) {
+        if (args.len < 1) return it.fail("wrong # args: should be \"{s} itemconfigure tagOrId ?-option value ...?\"", .{w.path});
+        const list = try matching(w, it, args[0]);
+        if (args.len <= 2) {
+            if (list.len == 0) return Value.empty;
+            const item = list[0];
+            const opts = items.optsOf(item.type);
+            if (args.len == 2) {
+                const i = try findOpt(it, opts, try it.str(args[1]));
+                return try optEntry(it, item, i);
+            }
+            const vals = try a.alloc(Value, opts.len);
+            for (vals, 0..) |*s, i| s.* = try optEntry(it, item, i);
+            return try ztcl.value.wrapList(a, vals);
+        }
+        for (list) |item| {
+            try configureItem(w, it, item, args[1..]);
+            touch(w, item);
+        }
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "itemcget")) {
+        if (args.len != 2) return it.fail("wrong # args: should be \"{s} itemcget tagOrId option\"", .{w.path});
+        const item = (try first(w, it, args[0])) orelse return Value.empty;
+        const i = try findOpt(it, items.optsOf(item.type), try it.str(args[1]));
+        return .{ .str = try a.dupe(u8, try itemOptText(item, it, i)) };
+    }
+    if (std.mem.eql(u8, sub, "delete")) {
+        for (args) |v| {
+            const list = try matching(w, it, v);
+            for (list) |item| if (!item.deleted) {
+                item.deleted = true;
+                deleteItem(w, item);
+            };
+        }
+        changed(w);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "move") or std.mem.eql(u8, sub, "moveto")) {
+        const to = sub.len == 6;
+        if (args.len != 3) return it.fail("wrong # args: should be \"{s} {s} tagOrId {s}\"", .{ w.path, sub, if (to) "x y" else "xAmount yAmount" });
+        const list = try matching(w, it, args[0]);
+        var dx: f64 = 0;
+        var dy: f64 = 0;
+        if (to) {
+            if (list.len == 0) return Value.empty;
+            const tx = try it.str(args[1]);
+            const ty = try it.str(args[2]);
+            // An empty value keeps the axis. The first coordinates of the first item go to the point.
+            const c = list[0].coords.items;
+            if (c.len < 2) return Value.empty;
+            dx = if (tx.len == 0) 0 else (try dist(w, it, args[1])) - c[0];
+            dy = if (ty.len == 0) 0 else (try dist(w, it, args[2])) - c[1];
+            // Tk moves by the bounding box corner of the whole set for `moveto`.
+            var bx: ?f64 = null;
+            var by: ?f64 = null;
+            for (list) |item| if (itemBox(w, item)) |b| {
+                bx = @min(bx orelse @as(f64, @floatFromInt(b[0])), @as(f64, @floatFromInt(b[0])));
+                by = @min(by orelse @as(f64, @floatFromInt(b[1])), @as(f64, @floatFromInt(b[1])));
+            };
+            if (tx.len > 0 and bx != null) dx = (try dist(w, it, args[1])) - bx.?;
+            if (ty.len > 0 and by != null) dy = (try dist(w, it, args[2])) - by.?;
+        } else {
+            dx = try dist(w, it, args[1]);
+            dy = try dist(w, it, args[2]);
+        }
+        for (list) |item| {
+            moveItem(item, dx, dy);
+            touch(w, item);
+        }
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "scale")) {
+        if (args.len != 5) return it.fail("wrong # args: should be \"{s} scale tagOrId xOrigin yOrigin xScale yScale\"", .{w.path});
+        const ox = try dist(w, it, args[1]);
+        const oy = try dist(w, it, args[2]);
+        const sx = try dbl(it, args[3]);
+        const sy = try dbl(it, args[4]);
+        for (try matching(w, it, args[0])) |item| {
+            const c = item.coords.items;
+            var i: usize = 0;
+            // A text, image, bitmap, or window item moves its point only.
+            while (i + 1 < c.len) : (i += 2) {
+                c[i] = ox + (c[i] - ox) * sx;
+                c[i + 1] = oy + (c[i + 1] - oy) * sy;
+            }
+            touch(w, item);
+        }
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "rotate")) {
+        if (args.len != 4) return it.fail("wrong # args: should be \"{s} rotate tagOrId x y angle\"", .{w.path});
+        const center: [2]f64 = .{ try dist(w, it, args[1]), try dist(w, it, args[2]) };
+        const spin = Spin.degrees(try dbl(it, args[3]));
+        for (try matching(w, it, args[0])) |item| {
+            spin.item(item, center);
+            touch(w, item);
+        }
+        return Value.empty;
+    }
+
+    if (std.mem.eql(u8, sub, "image")) return try toPhoto(w, it, args);
+    if (std.mem.eql(u8, sub, "addtag")) {
+        if (args.len < 2) return it.fail("wrong # args: should be \"{s} addtag tag searchCommand ?arg ...?\"", .{w.path});
+        const tag = try it.str(args[0]);
+        const list = try findItems(w, it, args[1..], "addtag");
+        for (list) |item| if (!item.hasTag(tag)) try item.tags.append(gpa, try gpa.dupe(u8, tag));
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "dtag")) {
+        if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} dtag tagOrId ?tagToDelete?\"", .{w.path});
+        const tag = try it.str(args[if (args.len == 2) 1 else 0]);
+        for (try matching(w, it, args[0])) |item| {
+            var i: usize = 0;
+            while (i < item.tags.items.len) {
+                if (std.mem.eql(u8, item.tags.items[i], tag)) {
+                    gpa.free(item.tags.orderedRemove(i));
+                } else i += 1;
+            }
+        }
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "gettags")) {
+        if (args.len != 1) return it.fail("wrong # args: should be \"{s} gettags tagOrId\"", .{w.path});
+        const item = (try first(w, it, args[0])) orelse return Value.empty;
+        var out: std.ArrayList(u8) = .empty;
+        for (item.tags.items, 0..) |t, k| {
+            if (k > 0) try out.append(a, ' ');
+            try ztcl.value.appendElement(a, &out, t, k == 0);
+        }
+        if (d.current == item) {
+            if (item.tags.items.len > 0) try out.append(a, ' ');
+            try out.appendSlice(a, "current");
+        }
+        return .{ .str = out.items };
+    }
+    if (std.mem.eql(u8, sub, "find")) return try idsValue(it, try findItems(w, it, args, "find"));
+    if (std.mem.eql(u8, sub, "type")) {
+        if (args.len != 1) return it.fail("wrong # args: should be \"{s} type tag\"", .{w.path});
+        const item = (try first(w, it, args[0])) orelse return Value.empty;
+        return .{ .str = items.type_names[@backingInt(item.type)] };
+    }
+    if (std.mem.eql(u8, sub, "bbox")) {
+        if (args.len < 1) return it.fail("wrong # args: should be \"{s} bbox tagOrId ?tagOrId ...?\"", .{w.path});
+        var r: ?items.Box = null;
+        for (args) |v| for (try matching(w, it, v)) |item| {
+            if (effState(w, item) == .hidden) continue;
+            const b = itemBox(w, item) orelse continue;
+            r = if (r) |o| .{ @min(o[0], b[0]), @min(o[1], b[1]), @max(o[2], b[2]), @max(o[3], b[3]) } else b;
+        };
+        const b = r orelse return Value.empty;
+        return try ztcl.value.newList(a, &.{ .{ .int = b[0] }, .{ .int = b[1] }, .{ .int = b[2] }, .{ .int = b[3] } });
+    }
+    if (std.mem.eql(u8, sub, "raise") or std.mem.eql(u8, sub, "lower")) {
+        const up = sub[0] == 'r';
+        if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} {s} tagOrId ?{s}?\"", .{ w.path, sub, if (up) "aboveThis" else "belowThis" });
+        var ref: ?*ItemT = null;
+        if (args.len == 2) {
+            const r = try matching(w, it, args[1]);
+            if (r.len == 0) return it.fail("tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
+            ref = if (up) r[r.len - 1] else r[0];
+        }
+        // One item by its ID moves with no pass over the other items.
+        const one = try search(w, it, args[0]);
+        if (one.q == .id) {
+            const item = dataOf(w).ids.get(one.q.id) orelse return Value.empty;
+            restackOne(w, item, ref, up);
+            changed(w);
+            return Value.empty;
+        }
+        if (try markMoving(w, it, args[0]) == 0) return Value.empty;
+        try restack(w, ref, up);
+        changed(w);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "bind")) return try bindItem(w, it, args);
+    if (std.mem.eql(u8, sub, "canvasx") or std.mem.eql(u8, sub, "canvasy")) {
+        if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} {s} screen{c} ?gridspacing?\"", .{ w.path, sub, sub[6] });
+        // As Tk: the screen coordinate in whole pixels, rounded away
+        // from zero, and the grid the same on each side of zero.
+        const s = try dist(w, it, args[0]);
+        const o = origin(w)[if (sub[6] == 'y') 1 else 0];
+        var v = @round(s) + o;
+        if (args.len == 2) {
+            const g = try dist(w, it, args[1]);
+            if (g > 0) v = std.math.sign(v) * g * @trunc(@abs(v) / g + 0.5);
+        }
+        return .{ .str = try options.formatDouble(a, v) };
+    }
+    if (std.mem.eql(u8, sub, "scan")) {
+        if (args.len < 3 or args.len > 4) return it.fail("wrong # args: should be \"{s} scan mark|dragto x y ?dragGain?\"", .{w.path});
+        const op = try it.str(args[0]);
+        const x: i32 = @intCast(std.math.clamp(try it.int(args[1]), -1 << 30, 1 << 30));
+        const y: i32 = @intCast(std.math.clamp(try it.int(args[2]), -1 << 30, 1 << 30));
+        if (std.mem.eql(u8, op, "mark")) {
+            if (args.len != 3) return it.fail("wrong # args: should be \"{s} scan mark x y\"", .{w.path});
+            d.scan_x = x;
+            d.scan_y = y;
+            const o = origin(w);
+            d.scan_ox = o[0];
+            d.scan_oy = o[1];
+            return Value.empty;
+        }
+        if (std.mem.eql(u8, op, "dragto")) {
+            const gain: f64 = if (args.len == 4) try dbl(it, args[3]) else 10;
+            setOrigin(w, d.scan_ox - gain * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - gain * @as(f64, @floatFromInt(y - d.scan_y)), true);
+            return Value.empty;
+        }
+        return it.fail("bad scan option \"{s}\": must be mark or dragto", .{op});
+    }
+    if (std.mem.eql(u8, sub, "focus")) {
+        if (args.len > 1) return it.fail("wrong # args: should be \"{s} focus ?tagOrId?\"", .{w.path});
+        if (args.len == 0) return if (d.focus_item) |f| .{ .int = f.id } else Value.empty;
+        if ((try it.str(args[0])).len == 0) {
+            d.focus_item = null;
+        } else {
+            for (try matching(w, it, args[0])) |item| if (editable(item)) {
+                d.focus_item = item;
+                break;
+            };
+        }
+        changed(w);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "select")) return try selectCmd(w, it, args);
+    if (std.mem.eql(u8, sub, "icursor")) {
+        if (args.len != 2) return it.fail("wrong # args: should be \"{s} icursor tagOrId index\"", .{w.path});
+        for (try matching(w, it, args[0])) |item| if (item.type == .text) {
+            item.insert = try textIndex(w, it, item, args[1]);
+        };
+        changed(w);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "index")) {
+        if (args.len != 2) return it.fail("wrong # args: should be \"{s} index tagOrId string\"", .{w.path});
+        for (try matching(w, it, args[0])) |item| if (editable(item)) {
+            return .{ .int = @intCast(try textIndex(w, it, item, args[1])) };
+        };
+        return it.fail("can't find an indexable item \"{s}\"", .{try it.str(args[0])});
+    }
+    if (std.mem.eql(u8, sub, "insert")) {
+        if (args.len != 3) return it.fail("wrong # args: should be \"{s} insert tagOrId beforeThis string\"", .{w.path});
+        for (try matching(w, it, args[0])) |item| try insertInto(w, it, item, args[1], args[2]);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "dchars")) {
+        if (args.len < 2 or args.len > 3) return it.fail("wrong # args: should be \"{s} dchars tagOrId first ?last?\"", .{w.path});
+        for (try matching(w, it, args[0])) |item| try deleteChars(w, it, item, args[1], if (args.len == 3) args[2] else args[1]);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "rchars")) {
+        if (args.len != 4) return it.fail("wrong # args: should be \"{s} rchars tagOrId first last string\"", .{w.path});
+        for (try matching(w, it, args[0])) |item| {
+            if (!editable(item)) continue;
+            const f = try textIndex(w, it, item, args[1]);
+            try deleteChars(w, it, item, args[1], args[2]);
+            try insertInto(w, it, item, .{ .int = @intCast(f) }, args[3]);
+        }
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "imove")) {
+        if (args.len != 4) return it.fail("wrong # args: should be \"{s} imove tagOrId index x y\"", .{w.path});
+        const x = try dist(w, it, args[2]);
+        const y = try dist(w, it, args[3]);
+        for (try matching(w, it, args[0])) |item| {
+            if (item.type != .line and item.type != .polygon) continue;
+            const i = try coordIndex(w, it, item, args[1]);
+            if (i + 1 < item.coords.items.len) {
+                item.coords.items[i] = x;
+                item.coords.items[i + 1] = y;
+            }
+            touch(w, item);
+        }
+        return Value.empty;
+    }
+    return null;
+}
+
+pub fn dbl(it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
+    const t = try it.str(v);
+    const f = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
+    if (!std.math.isFinite(f)) return it.fail("expected floating-point number but got \"{s}\"", .{t});
+    return f;
+}
+
+fn optEntry(it: *ztcl.Interp, item: *const ItemT, i: usize) ztcl.Error!Value {
+    const a = it.alloc();
+    const o = items.optsOf(item.type)[i];
+    return try ztcl.value.newList(a, &.{ .{ .str = o.name }, Value.empty, Value.empty, .{ .str = o.default }, .{ .str = try a.dupe(u8, try itemOptText(item, it, i)) } });
+}
+
+fn moveItem(item: *ItemT, dx: f64, dy: f64) void {
+    const c = item.coords.items;
+    var i: usize = 0;
+    while (i + 1 < c.len) : (i += 2) {
+        c[i] += dx;
+        c[i + 1] += dy;
+    }
+}
+
+/// Moves the items with the `moving` flag above or below `ref`, or to
+/// the top or the bottom, in their order, and clears the flags. The work
+/// is linear in the count of items and uses one list of the allocator of
+/// the application: a plot lowers a tag of thousands of items for each
+/// point.
+fn restack(w: *Widget, ref: ?*ItemT, up: bool) !void {
+    const d = dataOf(w);
+    const gpa = w.app.gpa;
+    const all = d.list.items;
+    defer for (all) |x| {
+        x.moving = false;
+    };
+    // The place is after the items that stay and that are below `ref`,
+    // and after `ref` for a raise when it stays. A reference item that
+    // also moves goes with the others, as in Tk.
+    var keep: usize = 0;
+    var at: usize = if (up or ref != null) all.len else 0;
+    for (all) |x| {
+        if (x == ref) at = keep + @intFromBool(up and !x.moving);
+        if (!x.moving) keep += 1;
+    }
+    if (keep == all.len) return;
+    at = @min(at, keep);
+    const out = try gpa.alloc(*ItemT, all.len);
+    defer gpa.free(out);
+    const moved = all.len - keep;
+    var ki: usize = 0;
+    var mi: usize = 0;
+    for (all) |x| {
+        if (x.moving) {
+            out[at + mi] = x;
+            mi += 1;
+        } else {
+            out[if (ki < at) ki else ki + moved] = x;
+            ki += 1;
+        }
+    }
+    @memcpy(all, out);
+}
+
+/// `restack` for one item: the same place, with a search of the item and
+/// of `ref` by their addresses and a move of only the items between the
+/// old and the new place. `restack` reads each item two times and writes
+/// a new list, and a raise of each of 24,000 items by its ID paid that
+/// for each one.
+fn restackOne(w: *Widget, item: *ItemT, ref: ?*ItemT, up: bool) void {
+    const all = dataOf(w).list.items;
+    const i = std.mem.indexOfScalar(*ItemT, all, item) orelse return;
+    // The place in the list with no `item`, as `at` of `restack`.
+    var at: usize = if (up) all.len - 1 else 0;
+    if (ref) |r| {
+        // A reference item that also moves stays where it is.
+        if (r == item) return;
+        const ri = std.mem.indexOfScalar(*ItemT, all, r) orelse return;
+        at = ri - @intFromBool(i < ri) + @intFromBool(up);
+    }
+    if (at > i) {
+        std.mem.copyForwards(*ItemT, all[i..at], all[i + 1 .. at + 1]);
+    } else if (at < i) {
+        std.mem.copyBackwards(*ItemT, all[at + 1 .. i + 1], all[at..i]);
+    }
+    all[at] = item;
+}
+
+/// Sets the `moving` flag of each item that matches. Gives the count.
+fn markMoving(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
+    const s = try search(w, it, v);
+    const d = dataOf(w);
+    if (s.q == .id) {
+        const one = d.ids.get(s.q.id) orelse return 0;
+        one.moving = true;
+        return 1;
+    }
+    var n: usize = 0;
+    for (d.list.items) |item| if (s.matches(item)) {
+        item.moving = true;
+        n += 1;
+    };
+    return n;
+}
+
+fn bindItem(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    const d = dataOf(w);
+    const a = it.alloc();
+    if (args.len < 1 or args.len > 3) return it.fail("wrong # args: should be \"{s} bind tagOrId ?sequence? ?command?\"", .{w.path});
+    const tag = try it.str(args[0]);
+    if (args.len == 1) {
+        const pats = try d.bindings.list(tag, a);
+        const vals = try a.alloc(Value, pats.len);
+        for (pats, vals) |p, *s| {
+            var buf: [128]u8 = undefined;
+            s.* = .{ .str = try a.dupe(u8, bind.formatPattern(p, &buf)) };
+        }
+        return try ztcl.value.wrapList(a, vals);
+    }
+    const p = try bind.parsePattern(it, try it.str(args[1]));
+    switch (p.type) {
+        .key_press, .key_release, .button_press, .button_release, .motion, .enter, .leave, .virtual, .mouse_wheel => {},
+        else => return it.fail("requested illegal events; only key, button, motion, enter, leave, and virtual events may be used", .{}),
+    }
+    if (args.len == 2) return .{ .str = try a.dupe(u8, d.bindings.get(tag, p) orelse "") };
+    d.bindings.set(tag, p, try it.str(args[2])) catch return error.OutOfMemory;
+    return Value.empty;
+}
