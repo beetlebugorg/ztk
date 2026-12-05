@@ -144,6 +144,13 @@ jobs:
           tar -xzf "dist/$name.tar.gz" -C "$RUNNER_TEMP"
           printf 'puts [expr {6 * 7}]\n' > "$RUNNER_TEMP/t.tcl"
           test "$("$RUNNER_TEMP/$name/ztk" --headless "$RUNNER_TEMP/t.tcl")" = 42
+          # The web build of the archive (web/): a bundle for the web
+          # with no --runner (ztk#1329).
+          cd "$RUNNER_TEMP"
+          "$name/ztk" bundle --target wasm -o out/t.wasm t.tcl
+          test -s out/t.wasm && test -f out/fonts/InterVariable.ttf
+          "$name/ztk" bundle --target web -o t.zip t.tcl
+          unzip -l t.zip | grep -q 't/t.wasm'
 
   # The runtimes of `ztk runtime` and `ztk bundle --target`
   # (src/bundle/runtimes.zig): one file for each target, one job for each

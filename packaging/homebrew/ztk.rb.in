@@ -30,6 +30,8 @@ class Ztk < Formula
 
   def install
     bin.install "ztk"
+    # The web build, for `ztk bundle --target web` with no --runner.
+    pkgshare.install "web" if File.directory?("web")
   end
 
   test do
