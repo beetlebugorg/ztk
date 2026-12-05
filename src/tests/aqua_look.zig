@@ -3,7 +3,9 @@
 //! and -dark.png when ZTK_AQUA_LOOK is set, at the scale of 2. It runs on
 //! the headless backend, so no window opens. The Login dialog of tkchat
 //! 1.600 (ztk#1071) in light and dark is a golden picture: a notebook,
-//! labels, entries, a check button, and the default button.
+//! labels, entries, a check button, and the default button. So is the
+//! Tree tab of the platform gallery in dark, with the strip of the tabs
+//! over the pane (ztk#1304).
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -182,6 +184,35 @@ test "aqua look: a selected segment stays inside its cell" {
 test "aqua look: the other controls in light and dark" {
     try controls(false, "aqua-controls-light");
     try controls(true, "aqua-controls-dark");
+}
+
+// The Tree tab of `examples/platform-gallery.tcl` in dark: the strip
+// of the tabs is the opaque fill of NSTabView, and the stroke of the
+// pane does not show through it.
+test "aqua look: the Tree tab of the gallery in dark" {
+    if (comptime builtin.os.tag != .macos or !@import("build_options").appkit) return error.SkipZigTest;
+    const ct = @import("../platform/macos/coretext.zig");
+    const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
+    defer c.deinit();
+    var h: Harness = undefined;
+    h.render_mode = .inline_draw;
+    h.animations = false;
+    h.dark = true;
+    try h.initFull(null, "macos", c.backend());
+    defer h.deinit();
+    h.head.setScale(h.win, 2);
+    // The gallery reads the folder of its script with `file`.
+    try h.it.allow(@backingInt(@import("ztcl").interp.Capability.file));
+    _ = try h.eval("set argv tab=tree");
+    try h.loadFile("examples/platform-gallery.tcl");
+    try h.update();
+    const img = h.head.image(h.win).?;
+    if (t.environ.contains(t.allocator, "ZTK_AQUA_LOOK") catch false) {
+        const bytes = try png.encode(t.allocator, img);
+        defer t.allocator.free(bytes);
+        try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = ".zig-cache/aqua-gallery-tree-dark.png", .data = bytes });
+    }
+    try testing_h.expectGolden("aqua-gallery-tree-dark", img, .{ .max_level = 48, .max_fraction = 0.005 });
 }
 
 test "aqua look: the Login dialog of tkchat in light and dark" {
