@@ -44,10 +44,8 @@ pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
     const cy = o[1] + @as(f64, @floatFromInt(y));
     const halo_v = options.get(w, "-closeenough").value;
     const halo: f64 = if (halo_v == .double) @max(halo_v.double, 0) else 1;
-    var i = d.list.items.len;
-    while (i > 0) {
-        i -= 1;
-        const item = d.list.items[i];
+    var top = d.order.reverse();
+    while (top.next()) |item| {
         const st = effState(w, item);
         if (st == .hidden or st == .disabled) continue;
         if (item.type == .window) continue;

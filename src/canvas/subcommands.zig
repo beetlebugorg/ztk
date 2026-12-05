@@ -241,7 +241,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const one = try search(w, it, args[0]);
         if (one.q == .id) {
             const item = dataOf(w).store.get(one.q.id) orelse return Value.empty;
-            restackOne(w, item, ref, up);
+            try restackOne(w, item, ref, up);
             changed(w);
             return Value.empty;
         }
@@ -383,7 +383,8 @@ fn moveItem(item: *ItemT, dx: f64, dy: f64) void {
 fn restack(w: *Widget, ref: ?*ItemT, up: bool) !void {
     const d = dataOf(w);
     const gpa = w.app.gpa;
-    const all = d.list.items;
+    const all = try d.order.toSlice(gpa);
+    defer gpa.free(all);
     defer for (all) |x| {
         x.moving = false;
     };
@@ -412,31 +413,23 @@ fn restack(w: *Widget, ref: ?*ItemT, up: bool) !void {
             ki += 1;
         }
     }
-    @memcpy(all, out);
+    try d.order.rebuild(gpa, out);
 }
 
-/// `restack` for one item: the same place, with a search of the item and
-/// of `ref` by their addresses and a move of only the items between the
-/// old and the new place. `restack` reads each item two times and writes
-/// a new list, and a raise of each of 24,000 items by its ID paid that
-/// for each one.
-fn restackOne(w: *Widget, item: *ItemT, ref: ?*ItemT, up: bool) void {
-    const all = dataOf(w).list.items;
-    const i = std.mem.indexOfScalar(*ItemT, all, item) orelse return;
-    // The place in the list with no `item`, as `at` of `restack`.
-    var at: usize = if (up) all.len - 1 else 0;
-    if (ref) |r| {
-        // A reference item that also moves stays where it is.
-        if (r == item) return;
-        const ri = std.mem.indexOfScalar(*ItemT, all, r) orelse return;
-        at = ri - @intFromBool(i < ri) + @intFromBool(up);
-    }
-    if (at > i) {
-        std.mem.copyForwards(*ItemT, all[i..at], all[i + 1 .. at + 1]);
-    } else if (at < i) {
-        std.mem.copyBackwards(*ItemT, all[at + 1 .. i + 1], all[at..i]);
-    }
-    all[at] = item;
+/// `restack` for one item: it leaves its place and goes just above or
+/// below `ref`, or to the top or the bottom. The order moves at most one
+/// chunk of items (`order.zig`), so a raise of each of 24,000 items by
+/// its ID does not pay for the whole list each time.
+fn restackOne(w: *Widget, item: *ItemT, ref: ?*ItemT, up: bool) !void {
+    const d = dataOf(w);
+    const gpa = w.app.gpa;
+    // A reference item that also moves stays where it is.
+    if (ref == item) return;
+    try d.order.reserve(gpa);
+    d.order.remove(gpa, item);
+    // The memory of a split is there from `reserve`.
+    const r = if (ref) |x| d.order.insertNext(gpa, x, item, up) else if (up) d.order.append(gpa, item) else d.order.prepend(gpa, item);
+    r catch unreachable;
 }
 
 /// Sets the `moving` flag of each item that matches. Gives the count.
@@ -449,7 +442,8 @@ fn markMoving(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
         return 1;
     }
     var n: usize = 0;
-    for (d.list.items) |item| if (s.matches(item)) {
+    var oi7 = d.order.iterator();
+    while (oi7.next()) |item| if (s.matches(item)) {
         item.moving = true;
         n += 1;
     };
