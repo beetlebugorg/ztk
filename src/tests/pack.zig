@@ -215,3 +215,48 @@ test "pack: a pack in a Configure binding of the toplevel works in the same fram
     _ = try h.eval("wm geometry . 400x800; update");
     try t.expectEqualStrings("1 0 150", try h.eval("list $::tall [winfo x .side] [winfo y .side]"));
 }
+
+test "pack: the old syntax of Tk 3" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .p -width 100 -height 100; pack .p; foreach n {a b c d} {frame .p.$n -width 10 -height 20}; pack propagate .p 0");
+    // The answers of wish 8.6.16, from oldpack.test and probes.
+    const cases = [_][2][]const u8{
+        .{ "pack append .p .p.a {t padx 20}; pack info .p.a", "-in .p -anchor center -expand 0 -fill none -ipadx 0 -ipady 0 -padx 10 -pady 0 -side top" },
+        .{ "pack append .p .p.a {left pady 3 expand fill}; pack info .p.a", "-in .p -anchor center -expand 1 -fill both -ipadx 0 -ipady 0 -padx 0 -pady {1 2} -side left" },
+        .{ "pack append .p .p.a {fillx filly fr ne}; pack info .p.a", "-in .p -anchor ne -expand 0 -fill both -ipadx 0 -ipady 0 -padx 0 -pady 0 -side top" },
+        .{ "pack append .p .p.b top .p.c top; pack before .p.b .p.d bottom; pack slaves .p", ".p.a .p.d .p.b .p.c" },
+        .{ "pack after .p.a .p.c top .p.b top; pack slaves .p", ".p.a .p.c .p.b .p.d" },
+        .{ "pack unpack .p.c; pack slaves .p", ".p.a .p.b .p.d" },
+        .{ "pack b .p.a .p.c right; pack slaves .p", ".p.c .p.a .p.b .p.d" },
+        .{ "pack after .p.a .p.a {left expand}; list [pack slaves .p] [lindex [pack info .p.a] 5]", "{.p.c .p.a .p.b .p.d} 1" },
+        .{ "pack configure .p.a -side top; pack info .p.a", "-in .p -anchor center -expand 1 -fill none -ipadx 0 -ipady 0 -padx 0 -pady 0 -side top" },
+    };
+    for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
+    const errors = [_][2][]const u8{
+        .{ "pack append .p .p.a", "wrong # args: window \".p.a\" should be followed by options" },
+        .{ "pack append .p .p.a {fil}", "bad option \"fil\": should be top, bottom, left, right, expand, fill, fillx, filly, padx, pady, or frame" },
+        .{ "pack append .p .p.a {padx}", "wrong # args: \"padx\" option must be followed by screen distance" },
+        .{ "pack append .p .p.a {padx -1}", "bad pad value \"-1\": must be positive screen distance" },
+        .{ "pack append .p .p.a {frame}", "wrong # args: \"frame\" option must be followed by anchor point" },
+        .{ "pack append .p .p.a {frame zz}", "bad anchor \"zz\": must be n, ne, e, se, s, sw, w, nw, or center" },
+        .{ "pack append .p . top", "can't pack . inside .p" },
+        .{ "pack append .x .p.a top", "bad window path name \".x\"" },
+        .{ "pack unpack", "wrong # args: should be \"pack option arg ?arg ...?\"" },
+        .{ "pack unpack .p.a extra", "wrong # args: should be \"pack unpack window\"" },
+        .{ "pack a .p .p.a top", "bad option \"a\": must be configure, content, forget, info, propagate, or slaves" },
+        .{ "pack forget .p.d; pack before .p.d .p.a top", "window \".p.d\" isn't packed" },
+    };
+    for (errors) |c| try t.expectEqualStrings(c[1], try h.evalError(c[0]));
+    // A bad word leaves a packed window in its place, with the defaults
+    // and the words before the error.
+    _ = try h.evalError("pack append .p .p.b {right padx 6 bogus}");
+    try t.expectEqualStrings("-in .p -anchor center -expand 0 -fill none -ipadx 0 -ipady 0 -padx 3 -pady 0 -side right", try h.eval("pack info .p.b"));
+    // The padding of the old syntax makes the parcel larger, and the
+    // window sits at its anchor in the whole parcel (oldpack-3.2).
+    _ = try h.eval("foreach w [pack slaves .p] {pack forget $w}; pack append .p .p.a {bottom padx 20 pady 30 fr n}; update");
+    try t.expectEqualStrings("45 50 10 20", try geo(&h, ".p.a"));
+    _ = try h.eval("pack configure .p.a -side bottom -padx 10 -pady 15 -anchor n; update");
+    try t.expectEqualStrings("45 65 10 20", try geo(&h, ".p.a"));
+}

@@ -11,6 +11,14 @@
 //! own size. The widget then fills its parcel or keeps its requested size
 //! and sits at its anchor in the parcel, inside its external padding.
 //! The requested size of the container is the size that the list needs.
+//!
+//! The old syntax of Tk 3, which Tk 8.6 still has: `pack append PARENT`,
+//! `pack before WINDOW`, and `pack after WINDOW` take pairs of a window and
+//! a list of words such as `{top padx 20 expand fill}`, and `pack unpack
+//! WINDOW` forgets one window. `oldSyntax` turns each pair into a call of
+//! `configure` with `-in`, `-before`, or `-after` and each option: the
+//! words give the side, `expand`, the fill, the anchor (`frame`), and the
+//! padding, where `padx 20` is 20 pixels in all, 10 on each side.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -41,6 +49,9 @@ pub const Entry = struct {
     pady: [2]i32 = .{ 0, 0 },
     /// True while pack manages the widget.
     managed: bool = false,
+    /// True after the old syntax: the padding makes the parcel larger,
+    /// and the widget sits at its anchor in the whole parcel.
+    old_style: bool = false,
 };
 
 /// The packing list of a container.
@@ -177,15 +188,18 @@ fn arrange(w: *Widget) void {
                 cx += pw;
             } else px = cx + cw;
         }
-        // The widget inside its parcel, inside its external padding.
-        const room_w = pw - e.padx[0] - e.padx[1];
-        const room_h = ph - e.pady[0] - e.pady[1];
+        // The widget inside its parcel, inside its external padding. The
+        // old syntax has no inset: the padding only makes the parcel larger.
+        const inset_x: [2]i32 = if (e.old_style) .{ 0, 0 } else e.padx;
+        const inset_y: [2]i32 = if (e.old_style) .{ 0, 0 } else e.pady;
+        const room_w = pw - inset_x[0] - inset_x[1];
+        const room_h = ph - inset_y[0] - inset_y[1];
         var sw = num.add(s.req.w, num.px(2 * @as(i64, e.ipadx)));
         var sh = num.add(s.req.h, num.px(2 * @as(i64, e.ipady)));
         if (e.fill.x or sw > room_w) sw = room_w;
         if (e.fill.y or sh > room_h) sh = room_h;
-        var x = px + e.padx[0];
-        var y = py + e.pady[0];
+        var x = px + inset_x[0];
+        var y = py + inset_y[0];
         switch (e.anchor) {
             .n, .center, .s => x += @divTrunc(room_w - sw, 2),
             .ne, .e, .se => x += room_w - sw,
@@ -279,6 +293,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
     const first = try it.str(argv[1]);
     if (first.len > 0 and first[0] == '.') return configure(it, app, argv[1..]);
+    if (oldVerb(first)) |verb| return oldSyntax(it, app, verb, argv[2..]);
     const found = grid.findPrefix(void, &subcommands, first) orelse
         return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
     if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
@@ -323,6 +338,140 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         else => unreachable,
     }
+}
+
+const OldVerb = enum { after, append, before, unpack };
+
+/// The verb of the old syntax: `after` and `append` from 2 letters,
+/// `before` and `unpack` from 1, as in Tk.
+fn oldVerb(word: []const u8) ?OldVerb {
+    if (word.len == 0) return null;
+    const pre = struct {
+        fn of(w: []const u8, full: []const u8, min: usize) bool {
+            return w.len >= min and std.mem.startsWith(u8, full, w);
+        }
+    }.of;
+    if (pre(word, "after", 2)) return .after;
+    if (pre(word, "append", 2)) return .append;
+    if (pre(word, "before", 1)) return .before;
+    if (pre(word, "unpack", 1)) return .unpack;
+    return null;
+}
+
+const old_words = "top, bottom, left, right, expand, fill, fillx, filly, padx, pady, or frame";
+
+/// `pack append|before|after WINDOW ?window words ...?` and `pack unpack
+/// WINDOW`. Each pair runs in order, so an error stops the pairs after it.
+fn oldSyntax(it: *ztcl.Interp, app: *App, verb: OldVerb, args: []const Value) ztcl.Error!Value {
+    if (verb == .unpack) {
+        if (args.len != 1) return it.wrongArgs("pack unpack window");
+        const w = try findWidget(it, app, try it.str(args[0]));
+        if (w.manager == &manager) forgetWidget(w);
+        return Value.empty;
+    }
+    const first = try findWidget(it, app, try it.str(args[0]));
+    // `before` and `after` place the windows next to a packed window.
+    if (verb != .append) _ = try packedEntry(it, first);
+    var anchor = first;
+    var i: usize = 1;
+    while (i < args.len) : (i += 2) {
+        const path = try it.str(args[i]);
+        if (i + 1 >= args.len) return it.fail("wrong # args: window \"{s}\" should be followed by options", .{path});
+        const w = try findWidget(it, app, path);
+        const container = if (verb == .append) first else entryOf(first).?.in;
+        if (w.isToplevel()) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
+        var o: Old = .{};
+        oldWords(it, app, args[i + 1], &o) catch |err| {
+            // A packed window keeps its place, with the defaults and the
+            // words before the error, as in Tk.
+            if (entryOf(w)) |e| if (e.managed and w.manager == &manager) {
+                setOld(e, o);
+                e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+            };
+            return err;
+        };
+        // A window placed next to itself keeps its place and gets the words, as in Tk.
+        if (w == anchor) {
+            const e = entryOf(w).?;
+            setOld(e, o);
+            e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+            continue;
+        }
+        const place: Value = .{ .str = switch (verb) {
+            .append => "-in",
+            .before => if (anchor == first) "-before" else "-after",
+            else => "-after",
+        } };
+        const cfg = [_]Value{ args[i], place, .{ .str = if (verb == .append) first.path else anchor.path } };
+        _ = try configure(it, app, &cfg);
+        setOld(entryOf(w).?, o);
+        // The next window of a `before` or `after` goes after this one.
+        if (verb != .append) anchor = w;
+    }
+    return Value.empty;
+}
+
+/// The options of a list of old words. Each list starts from the defaults.
+const Old = struct {
+    side: Side = .top,
+    expand: bool = false,
+    fill: Fill = .{},
+    anchor: options.Anchor = .center,
+    padx: [2]i32 = .{ 0, 0 },
+    pady: [2]i32 = .{ 0, 0 },
+};
+
+/// Reads a list of old words into `o`, word by word, so that `o` has the
+/// words before an error.
+fn oldWords(it: *ztcl.Interp, app: *App, list: Value, o: *Old) ztcl.Error!void {
+    const words = try it.list(list);
+    var k: usize = 0;
+    while (k < words.len) : (k += 1) {
+        const wd = try it.str(words[k]);
+        const pre = struct {
+            fn of(w: []const u8, full: []const u8) bool {
+                return w.len > 0 and std.mem.startsWith(u8, full, w);
+            }
+        }.of;
+        if (std.mem.eql(u8, wd, "fill")) {
+            o.fill = .{ .x = true, .y = true };
+        } else if (std.mem.eql(u8, wd, "fillx")) {
+            o.fill.x = true;
+        } else if (std.mem.eql(u8, wd, "filly")) {
+            o.fill.y = true;
+        } else if (std.mem.eql(u8, wd, "padx") or std.mem.eql(u8, wd, "pady")) {
+            k += 1;
+            if (k >= words.len) return it.fail("wrong # args: \"{s}\" option must be followed by screen distance", .{wd});
+            const n = try grid.parsePad1(it, app, try it.str(words[k]), "pad");
+            const half = @divFloor(n, 2);
+            const pair: [2]i32 = .{ half, n - half };
+            if (wd[3] == 'x') o.padx = pair else o.pady = pair;
+        } else if (wd.len >= 2 and std.mem.startsWith(u8, "frame", wd)) {
+            k += 1;
+            if (k >= words.len) return it.fail("wrong # args: \"frame\" option must be followed by anchor point", .{});
+            const text = try it.str(words[k]);
+            const a = options.anchorIndex(text) orelse return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+            o.anchor = @fromBackingInt(@intCast(a));
+        } else if (pre(wd, "expand")) {
+            o.expand = true;
+        } else if (for (side_words, 0..) |sw, n| {
+            if (pre(wd, sw)) break n;
+        } else null) |n| {
+            o.side = @fromBackingInt(@intCast(n));
+        } else return it.fail("bad option \"{s}\": should be " ++ old_words, .{wd});
+    }
+}
+
+fn setOld(e: *Entry, o: Old) void {
+    e.side = o.side;
+    e.expand = o.expand;
+    e.fill = o.fill;
+    e.anchor = o.anchor;
+    e.padx = o.padx;
+    e.pady = o.pady;
+    e.ipadx = 0;
+    e.ipady = 0;
+    e.old_style = true;
 }
 
 fn info(it: *ztcl.Interp, e: *const Entry) ztcl.Error!Value {
@@ -447,6 +596,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
             e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
             e.managed = false;
         }
+        e.old_style = false;
         if (o.side) |v| e.side = v;
         if (o.anchor) |v| e.anchor = v;
         if (o.expand) |v| e.expand = v;

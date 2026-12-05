@@ -15,7 +15,7 @@ command pack {
 
         A toplevel cannot be packed. A widget has one geometry manager at a time. `pack` on a widget of `grid` or `place` makes `pack` its manager. A destroyed widget leaves the list.
     }
-    see {{pack configure} {pack forget} {pack info} {pack propagate} grid place winfo label button}
+    see {{pack configure} {pack forget} {pack info} {pack propagate} {pack append} grid place winfo label button}
     difference {The errors of `pack` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PACK NOT_PACKED` or `TK GEOMETRY TOPLEVEL`.}
     difference {A widget that `pack forget` removed from its list keeps its old options in ztk. When it is packed again, each option that the call does not give has its old value. In Tk 8.6.16 the options go back to their defaults.}
     difference {`pack forget` with a name of a widget that does not exist gives an error in ztk. Tk 8.6.16 gives no error.}
@@ -441,5 +441,88 @@ command pack {
             pack content .ct
         } .ct.a
         error {pack content .ct x} {wrong # args: should be "pack content window"} NONE
+    }
+
+    subcommand append {
+        since 1.0.0-beta.10
+        synopsis {pack append CONTAINER WINDOW WORDS ?WINDOW WORDS ...?}
+        summary {Packs widgets at the end of the list of a container, with the old syntax of Tk 3.}
+        description {
+            The old syntax, which Tk 8.6 still has. Each WINDOW goes at the end of the list of CONTAINER, with the options of the list WORDS: a side (`top`, `bottom`, `left`, or `right`, or a prefix of one), `expand`, `fill`, `fillx`, `filly`, `padx N`, `pady N`, and `frame ANCHOR` (from `fr`). Each list starts from the defaults: `top`, no expand, no fill, the anchor `center`, and no padding. `padx N` is N pixels in all, half on each side. The padding of the old syntax only makes the parcel larger: the widget sits at its anchor in the whole parcel. A later `pack configure` gives the widget the layout of the new syntax again.
+
+            The windows go in order, and an error stops the ones after it. A word list with an error leaves a packed widget in its place, with the defaults and the words before the error, as Tk does. A prefix of 2 letters or more names the verb, such as `ap`.
+        }
+        returns {An empty string.}
+        see {{pack configure} {pack before} {pack after} {pack unpack}}
+        example {
+            frame .oa -width 100 -height 100
+            frame .oa.a -width 10 -height 20
+            pack append .oa .oa.a {left padx 20 expand}
+            pack info .oa.a
+        } {-in .oa -anchor center -expand 1 -fill none -ipadx 0 -ipady 0 -padx 10 -pady 0 -side left}
+        error {pack append .oa .oa.a} {wrong # args: window ".oa.a" should be followed by options} NONE
+        error {pack append .oa .oa.a {fil}} {bad option "fil": should be top, bottom, left, right, expand, fill, fillx, filly, padx, pady, or frame} NONE
+        error {pack append .oa .oa.a {padx}} {wrong # args: "padx" option must be followed by screen distance} NONE
+        error {pack append .oa .oa.a {frame}} {wrong # args: "frame" option must be followed by anchor point} NONE
+        error {pack append .oa . top} {can't pack . inside .oa} NONE
+    }
+
+    subcommand before {
+        since 1.0.0-beta.10
+        synopsis {pack before WINDOW OTHER WORDS ?OTHER WORDS ...?}
+        summary {Packs widgets before a packed widget, with the old syntax of Tk 3.}
+        description {
+            Each OTHER goes into the list of the container of WINDOW: the first one before WINDOW, and each next one after the one before it. WORDS are those of `pack append`. WINDOW must be packed. A prefix of 1 letter or more names the verb.
+        }
+        returns {An empty string.}
+        see {{pack append} {pack after}}
+        example {
+            frame .ob
+            foreach n {a b c} { frame .ob.$n }
+            pack .ob.a
+            pack before .ob.a .ob.b top .ob.c top
+            pack slaves .ob
+        } {.ob.b .ob.c .ob.a}
+        error {pack before .ob.none .ob.a top} {bad window path name ".ob.none"} NONE
+        error {frame .ob2; pack before .ob2 .ob.a top} {window ".ob2" isn't packed} NONE
+    }
+
+    subcommand after {
+        since 1.0.0-beta.10
+        synopsis {pack after WINDOW OTHER WORDS ?OTHER WORDS ...?}
+        summary {Packs widgets after a packed widget, with the old syntax of Tk 3.}
+        description {
+            Each OTHER goes into the list of the container of WINDOW, after WINDOW and the ones before it. WORDS are those of `pack append`. An OTHER that is WINDOW keeps its place and gets its words. WINDOW must be packed. A prefix of 2 letters or more names the verb, such as `af`.
+        }
+        returns {An empty string.}
+        see {{pack append} {pack before}}
+        example {
+            frame .of
+            foreach n {a b c} { frame .of.$n }
+            pack .of.a .of.b
+            pack after .of.a .of.c {right expand}
+            list [pack slaves .of] [dict get [pack info .of.c] -side]
+        } {{.of.a .of.c .of.b} right}
+        error {frame .of2; pack after .of2 .of.a top} {window ".of2" isn't packed} NONE
+    }
+
+    subcommand unpack {
+        since 1.0.0-beta.10
+        synopsis {pack unpack WINDOW}
+        summary {Takes a widget out of the list of its container, with the old syntax of Tk 3.}
+        description {
+            The same as `pack forget` for one widget. A WINDOW that is not packed is left as it is.
+        }
+        returns {An empty string.}
+        see {{pack forget}}
+        example {
+            frame .ou
+            frame .ou.a
+            pack .ou.a
+            pack unpack .ou.a
+            pack slaves .ou
+        } {}
+        error {pack unpack .ou.a extra} {wrong # args: should be "pack unpack window"} {TCL WRONGARGS}
+        error {pack unpack .ou.none} {bad window path name ".ou.none"} NONE
     }
 }
