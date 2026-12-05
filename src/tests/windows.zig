@@ -1373,73 +1373,61 @@ test "windows: an OLE drop of files on a window is a drop event" {
 }
 
 // Each widget of Tk and ttk gives UI Automation a node with the control
-// type chosen for it and the name of its text (ztk#1227). The disabled
-// state of the nodes is a test of tests/a11y.zig, for each backend.
+// type chosen for it and the name of its text (ztk#1227). The widgets are
+// the shared list of tests/a11y.zig; the control types go by command, so
+// a widget added to that list needs a row here. The disabled state of the
+// nodes is a test of tests/a11y.zig, for each backend.
 test "windows: each widget has its control type and its name" {
     const uia = @import("../platform/winuia.zig");
     const a11y = @import("../a11y.zig");
+    const shared = @import("a11y.zig");
     // The control types of UI Automation: Button 50000, CheckBox 50002,
     // ComboBox 50003, Edit 50004, List 50008, ProgressBar 50012,
     // RadioButton 50013, ScrollBar 50014, Slider 50015, Spinner 50016,
     // Tab 50018, Text 50020, Tree 50023, Group 50026, Document 50030,
     // Pane 50033, Separator 50038.
-    const W = struct { cmd: []const u8, text: bool, type: i32 };
-    const widgets = [_]W{
-        .{ .cmd = "button", .text = true, .type = 50000 },
-        .{ .cmd = "checkbutton", .text = true, .type = 50002 },
-        .{ .cmd = "radiobutton", .text = true, .type = 50013 },
-        .{ .cmd = "label", .text = true, .type = 50020 },
-        .{ .cmd = "message", .text = true, .type = 50020 },
+    const types = [_]struct { []const u8, i32 }{
+        .{ "button", 50000 },           .{ "checkbutton", 50002 },
+        .{ "radiobutton", 50013 },      .{ "label", 50020 },
+        .{ "message", 50020 },
         // A menu button is a Button, as the DropDownButton of WinUI.
-        .{ .cmd = "menubutton", .text = true, .type = 50000 },
-        .{ .cmd = "labelframe", .text = true, .type = 50026 },
-        .{ .cmd = "frame", .text = false, .type = 50026 },
-        .{ .cmd = "entry", .text = false, .type = 50004 },
-        .{ .cmd = "spinbox", .text = false, .type = 50016 },
-        .{ .cmd = "scale", .text = false, .type = 50015 },
-        .{ .cmd = "scrollbar", .text = false, .type = 50014 },
-        .{ .cmd = "listbox", .text = false, .type = 50008 },
+                 .{ "menubutton", 50000 },
+        .{ "labelframe", 50026 },       .{ "frame", 50026 },
+        .{ "entry", 50004 },            .{ "spinbox", 50016 },
+        .{ "scale", 50015 },            .{ "scrollbar", 50014 },
+        .{ "listbox", 50008 },
         // A text has many lines, tags, and embedded windows: a Document,
-        // as UI Automation advises for rich text of many lines, not an Edit.
-        .{ .cmd = "text", .text = false, .type = 50030 },
+        // as UI Automation advises for rich text of many lines.
+                 .{ "text", 50030 },
         // A canvas draws its own items: a Pane.
-        .{ .cmd = "canvas", .text = false, .type = 50033 },
-        .{ .cmd = "panedwindow", .text = false, .type = 50026 },
-        .{ .cmd = "ttk::button", .text = true, .type = 50000 },
-        .{ .cmd = "ttk::checkbutton", .text = true, .type = 50002 },
-        .{ .cmd = "ttk::radiobutton", .text = true, .type = 50013 },
-        .{ .cmd = "ttk::label", .text = true, .type = 50020 },
-        .{ .cmd = "ttk::menubutton", .text = true, .type = 50000 },
-        .{ .cmd = "ttk::labelframe", .text = true, .type = 50026 },
-        .{ .cmd = "ttk::frame", .text = false, .type = 50026 },
-        .{ .cmd = "ttk::entry", .text = false, .type = 50004 },
-        .{ .cmd = "ttk::spinbox", .text = false, .type = 50016 },
-        .{ .cmd = "ttk::combobox", .text = false, .type = 50003 },
-        .{ .cmd = "ttk::scale", .text = false, .type = 50015 },
-        .{ .cmd = "ttk::scrollbar", .text = false, .type = 50014 },
-        .{ .cmd = "ttk::progressbar", .text = false, .type = 50012 },
-        .{ .cmd = "ttk::notebook", .text = false, .type = 50018 },
-        .{ .cmd = "ttk::treeview", .text = false, .type = 50023 },
-        .{ .cmd = "ttk::separator", .text = false, .type = 50038 },
-        .{ .cmd = "ttk::panedwindow", .text = false, .type = 50026 },
+        .{ "canvas", 50033 },           .{ "panedwindow", 50026 },
+        .{ "ttk::button", 50000 },      .{ "ttk::checkbutton", 50002 },
+        .{ "ttk::radiobutton", 50013 }, .{ "ttk::label", 50020 },
+        .{ "ttk::menubutton", 50000 },  .{ "ttk::labelframe", 50026 },
+        .{ "ttk::frame", 50026 },       .{ "ttk::entry", 50004 },
+        .{ "ttk::spinbox", 50016 },     .{ "ttk::combobox", 50003 },
+        .{ "ttk::scale", 50015 },       .{ "ttk::scrollbar", 50014 },
+        .{ "ttk::progressbar", 50012 }, .{ "ttk::notebook", 50018 },
+        .{ "ttk::treeview", 50023 },    .{ "ttk::separator", 50038 },
+        .{ "ttk::panedwindow", 50026 },
     };
     var h: tst.Harness = undefined;
     try h.init();
     defer h.deinit();
-    var buf: [128]u8 = undefined;
-    for (widgets, 0..) |wd, i| {
-        const s = if (wd.text)
-            try std.fmt.bufPrint(&buf, "{s} .w{d} -text T{d}; pack .w{d}", .{ wd.cmd, i, i, i })
-        else
-            try std.fmt.bufPrint(&buf, "{s} .w{d}; pack .w{d}", .{ wd.cmd, i, i });
-        _ = try h.eval(s);
-    }
-    try h.update();
+    try shared.makeWidgets(&h);
     var nodes: std.ArrayListUnmanaged(plat.AccessNode) = .empty;
     defer nodes.deinit(t.allocator);
     try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    var buf: [16]u8 = undefined;
     var bad: u32 = 0;
-    for (widgets, 0..) |wd, i| {
+    for (shared.widgets, 0..) |wd, i| {
+        const want = for (types) |row| {
+            if (std.mem.eql(u8, row[0], wd.cmd)) break row[1];
+        } else {
+            tst.noteIf(true, "{s}: no control type in this test", .{wd.cmd});
+            bad += 1;
+            continue;
+        };
         const path = try std.fmt.bufPrint(&buf, ".w{d}", .{i});
         const n = for (nodes.items) |n| {
             if (n.id == a11y.idOf(path)) break n;
@@ -1449,11 +1437,11 @@ test "windows: each widget has its control type and its name" {
             continue;
         };
         const got = uia.controlType(n.role);
-        tst.noteIf(got != wd.type, "{s}: control type {d} (role \"{s}\"), wants {d}", .{ wd.cmd, got, n.role, wd.type });
-        if (got != wd.type) bad += 1;
+        tst.noteIf(got != want, "{s}: control type {d} (role \"{s}\"), wants {d}", .{ wd.cmd, got, n.role, want });
+        if (got != want) bad += 1;
         if (wd.text) {
-            var want: [16]u8 = undefined;
-            try t.expectEqualStrings(try std.fmt.bufPrint(&want, "T{d}", .{i}), n.name);
+            var name: [16]u8 = undefined;
+            try t.expectEqualStrings(try std.fmt.bufPrint(&name, "T{d}", .{i}), n.name);
         }
     }
     try t.expectEqual(@as(u32, 0), bad);
