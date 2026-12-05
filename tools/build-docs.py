@@ -855,6 +855,10 @@ class Build:
                       f'<title>{title} · ztk</title>\n'
                       f'<meta name="description" content="{html.escape(app["description"], quote=True)}">\n'
                       f'<link rel="canonical" href="{html.escape(SITE + page, quote=True)}">\n'
+                      f'<meta property="og:type" content="website"><meta property="og:title" content="{title} · ztk">\n'
+                      f'<meta property="og:description" content="{html.escape(app["description"], quote=True)}">\n'
+                      f'<meta property="og:url" content="{html.escape(SITE + page, quote=True)}"><meta property="og:image" content="{SITE}assets/social.png">\n'
+                      '<meta property="og:image:width" content="2400"><meta property="og:image:height" content="1260"><meta name="twitter:card" content="summary_large_image">\n'
                       f'<link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">\n'
                       f'<link rel="stylesheet" href="{root}assets/site.css">\n'
                       f'<script type="module" src="{root}assets/app.js"></script>\n'
@@ -1255,6 +1259,11 @@ class Build:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name}</title><meta name="description" content="{desc}">
 <link rel="canonical" href="{SITE}{page}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="beetlebug">
+<meta property="og:title" content="{name}"><meta property="og:description" content="{desc}">
+<meta property="og:url" content="{SITE}{page}"><meta property="og:image" content="{SITE}assets/social.png">
+<meta property="og:image:width" content="2400"><meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="ztk: Modern Tk for every screen."><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{root}assets/site.css"><link rel="stylesheet" href="{root}assets/reference.css">{script}{meta.get("head", "")}</head>
 <body><a class="skip" href="#content">Skip to the content</a>
@@ -1872,7 +1881,7 @@ class Build:
             (out / page).mkdir(parents=True, exist_ok=True)
             (out / page / "index.html").write_text(text, encoding="utf-8")
         (out / "assets").mkdir()
-        for name in ("site.css", "reference.css", "favicon.svg", "theme.js", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js", "app.js"):
+        for name in ("site.css", "reference.css", "favicon.svg", "theme.js", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js", "app.js", "social.png"):
             shutil.copy(SITE_DIR / name, out / "assets" / name)
         # The pictures of tools/pictures.py and the stored pictures.
         shutil.copytree(SHOTS, out / "assets" / "shots")
