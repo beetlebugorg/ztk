@@ -76,6 +76,46 @@
   }
 }
 
+/* High contrast of Windows (prefers-contrast: more): the text at full
+   strength, and the strokes, the dividers, and the thumbs at the color
+   of the text, so each control has an edge to see. The scheme follows
+   the window color of the contrast theme. */
+@media (prefers-contrast: more) {
+  :root {
+    --fg: #000000;
+    --muted: #000000;
+    --disabled-fg: rgba(0, 0, 0, 0.6);
+    --border: #000000;
+    --border-bottom: #000000;
+    --strong-stroke: #000000;
+    --card-stroke: #000000;
+    --flyout-stroke: #000000;
+    --divider: #000000;
+    --focus-ring: #000000;
+    --thumb: #000000;
+    --thumb-hover: #000000;
+    --tip-fg: #000000;
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  :root {
+    --fg: #ffffff;
+    --muted: #ffffff;
+    --disabled-fg: rgba(255, 255, 255, 0.6);
+    --border: #ffffff;
+    --border-bottom: #ffffff;
+    --strong-stroke: #ffffff;
+    --card-stroke: #ffffff;
+    --flyout-stroke: #ffffff;
+    --divider: #ffffff;
+    --focus-ring: #ffffff;
+    --thumb: #ffffff;
+    --thumb-hover: #ffffff;
+    --tip-fg: #ffffff;
+  }
+}
+
 /* Button: ButtonPadding 11,5,11,6, MinHeight 32, the elevation border
    (ControlElevationBorderBrush) as a bottom stroke, and the brush
    transitions of ControlFasterAnimationDuration (83 ms). */

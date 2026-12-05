@@ -9,6 +9,9 @@
 //! - Less motion: `SPI_GETCLIENTAREAANIMATION` gives false when the user
 //!   turned the animation effects off (Settings, Accessibility, Visual
 //!   effects).
+//! - Accessibility (ztk#1226): high contrast (`SPI_GETHIGHCONTRAST`), the
+//!   transparency effects (`EnableTransparency` of Personalize), and the
+//!   text size (`TextScaleFactor` of Accessibility, 100 to 225).
 //!
 //! The constants and the structures follow `WinUser.h` of the Windows
 //! SDK 10.0.26100.0.
@@ -36,6 +39,14 @@ const SWP_FRAMECHANGED: u32 = 0x0020;
 const SWP_NOOWNERZORDER: u32 = 0x0200;
 const MONITOR_DEFAULTTONEAREST: u32 = 2;
 const SPI_GETCLIENTAREAANIMATION: u32 = 0x1042;
+const SPI_GETHIGHCONTRAST: u32 = 0x0042;
+const HCF_HIGHCONTRASTON: u32 = 0x1;
+
+const HIGHCONTRASTW = extern struct {
+    cbSize: u32 = @sizeOf(HIGHCONTRASTW),
+    dwFlags: u32 = 0,
+    lpszDefaultScheme: ?[*:0]u16 = null,
+};
 
 const MONITORINFO = extern struct {
     cbSize: u32 = @sizeOf(MONITORINFO),
@@ -117,6 +128,49 @@ pub fn reducedMotion() bool {
     var on: i32 = 1;
     if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0) == 0) return false;
     return on == 0;
+}
+
+/// True when a high contrast theme of the system is on.
+pub fn highContrast() bool {
+    var hc: HIGHCONTRASTW = .{};
+    if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, @sizeOf(HIGHCONTRASTW), &hc, 0) == 0) return false;
+    return hc.dwFlags & HCF_HIGHCONTRASTON != 0;
+}
+
+extern "user32" fn GetSysColor(index: c_int) callconv(.winapi) u32;
+const COLOR_WINDOW: c_int = 5;
+
+/// True when the window color of the high contrast theme is dark, as in
+/// "Night sky" and "Aquatic".
+pub fn contrastDark() bool {
+    const c = GetSysColor(COLOR_WINDOW); // 0x00BBGGRR
+    const r: u32 = c & 0xff;
+    const g: u32 = (c >> 8) & 0xff;
+    const b: u32 = (c >> 16) & 0xff;
+    return r * 299 + g * 587 + b * 114 < 128 * 1000;
+}
+
+fn userDword(path: [:0]const u16, name: [:0]const u16) ?u32 {
+    var v: u32 = 0;
+    var size: u32 = @sizeOf(u32);
+    if (w32.RegGetValueW(w32.HKEY_CURRENT_USER, path, name, w32.RRF_RT_REG_DWORD, null, &v, &size) != 0) return null;
+    return v;
+}
+
+/// True when the user turned the transparency effects off (Settings,
+/// Accessibility, Visual effects). A missing value is on.
+pub fn lessTransparency() bool {
+    const path = std.unicode.utf8ToUtf16LeStringLiteral("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+    const v = userDword(path, std.unicode.utf8ToUtf16LeStringLiteral("EnableTransparency")) orelse return false;
+    return v == 0;
+}
+
+/// The text size of the system as a factor, 1 to 2.25 (Settings,
+/// Accessibility, Text size). A missing value is 1.
+pub fn textScale() f32 {
+    const path = std.unicode.utf8ToUtf16LeStringLiteral("Software\\Microsoft\\Accessibility");
+    const v = userDword(path, std.unicode.utf8ToUtf16LeStringLiteral("TextScaleFactor")) orelse return 1;
+    return @as(f32, @floatFromInt(std.math.clamp(v, 100, 225))) / 100;
 }
 
 extern "dwmapi" fn DwmSetWindowAttribute(h: w32.HWND, attr: u32, value: *const anyopaque, size: u32) callconv(.winapi) i32;

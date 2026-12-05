@@ -384,7 +384,10 @@ test "windows: the appearance of the system and its change message" {
     const o = try openHidden(&events);
     defer o.b.deinit();
     const a = o.b.appearanceNow();
-    tst.note("windows: dark {}, accent {any}", .{ a.dark, a.accent });
+    tst.note("windows: dark {}, accent {any}, contrast {}, transparency off {}, text {d}", .{ a.dark, a.accent, a.more_contrast, a.less_transparency, a.font_scale });
+    // The backend reads the settings of accessibility (ztk#1226).
+    try t.expect(a.reads.contrast and a.reads.transparency and a.reads.text_scale);
+    try t.expect(a.font_scale >= 1 and a.font_scale <= 2.25);
     const name = std.unicode.utf8ToUtf16LeStringLiteral("ImmersiveColorSet");
     _ = w32.SendMessageW(o.hwnd, w32.WM_SETTINGCHANGE, 0, @bitCast(@intFromPtr(name)));
     try pollAll(o.b, &events);
@@ -393,6 +396,10 @@ test "windows: the appearance of the system and its change message" {
     _ = w32.SendMessageW(o.hwnd, w32.WM_SETTINGCHANGE, 0, @bitCast(@intFromPtr(other)));
     try pollAll(o.b, &events);
     try t.expect(has(events.items, .appearance) == null);
+    // High contrast (SPI_SETHIGHCONTRAST) sends no name.
+    _ = w32.SendMessageW(o.hwnd, w32.WM_SETTINGCHANGE, 0x43, 0);
+    try pollAll(o.b, &events);
+    try t.expect(has(events.items, .appearance) != null);
 }
 
 const plat = @import("../platform/platform.zig");
