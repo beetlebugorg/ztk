@@ -139,9 +139,10 @@ proc scheme {args} {
 }
 set ttkopt(dark) [expr {[scheme] eq "dark"}]
 set ttkopt(size) M
-ttk::style configure Accent.TButton -foreground white -background #2563eb
-ttk::style map Accent.TButton -background {active #1d4ed8}
+# The accent button takes the accent color of the theme: the class
+# primary in ztk, and Accent.TButton of the modern theme in Tk.
 ttk::button $tk.ok -text "Apply" -style Accent.TButton
+cls $tk.ok primary
 ttk::button $tk.reset -text "Reset"
 ttk::checkbutton $tk.dark -text "Dark mode" -style Switch.TCheckbutton -variable ttkopt(dark) \
     -command {scheme [expr {$ttkopt(dark) ? "dark" : "light"}]}
