@@ -1,0 +1,1 @@
+- **Windows:** the latency `input to draw` of `ZTK_FRAME_STATS` counts from the key or the click (#1344). It counted from about 20 ms before it, since the time of a message of the system is on the tick count, which steps by 15.6 ms and runs behind the clock of ztk. The time of an event, `%t`, is now on the clock of ztk too.
