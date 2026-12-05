@@ -1085,7 +1085,9 @@ fn mainHost(init: std.process.Init) !void {
             .session_type = init.environ_map.get("XDG_SESSION_TYPE"),
         };
         direct_opts.vk_plane = init.environ_map.get("ZTK_VK_PLANE") != null;
+        direct_opts.gpu_trace = init.environ_map.get("ZTK_GPU_TRACE") != null;
         direct_be = ztk.direct.Direct.init(init.gpa, direct_opts) catch |e| {
+            if (direct_opts.output == .vulkan and ztk.vulkan.reason().len > 0) err.print("ztk: Vulkan: {s}\n", .{ztk.vulkan.reason()}) catch {};
             fail(err, "ztk: cannot use the display or the input devices: {s}. Run on an active VT with no display server. The device files belong to a group such as video and input.\n", .{@errorName(e)});
         };
         platform = direct_be.?.platform();

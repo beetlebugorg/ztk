@@ -67,6 +67,8 @@ pub const Options = struct {
     /// (VK_KHR_display) in place of KMS buffers that the GPU draws into.
     /// For a comparison of the two (ZTK_VK_PLANE=1).
     vk_plane: bool = false,
+    /// Prints the damage of the first GPU frames (ZTK_GPU_TRACE=1).
+    gpu_trace: bool = false,
 };
 
 const frame_us: i64 = 16_666;
@@ -87,6 +89,7 @@ pub const Direct = struct {
     /// damage and that of the last.
     gpu_last: renderer.Damage = .{},
     gpu_size: [2]u32 = .{ 0, 0 },
+    gpu_trace: u32 = 0,
     input: evdev.Input,
     console: console.Console = .{},
     window: ?*Window = null,
@@ -141,6 +144,7 @@ pub const Direct = struct {
                 return e;
             };
             const d = try finishOut(gpa, null, k, con, opts);
+            if (opts.gpu_trace) d.gpu_trace = 60;
             d.attachGpu(gpa) catch |e| {
                 d.deinit();
                 return e;
@@ -235,7 +239,7 @@ pub const Direct = struct {
     }
 
     /// The GPU draws each frame into the buffer of KMS that shows next: two
-    /// dumb buffers of the display, as dma-bufs that Vulkan imports. The
+    /// buffers of the CMA heap that the display and Vulkan both import. The
     /// flips, the clock of the frames, and the statistics are those of KMS.
     fn attachGpu(d: *Direct, gpa: std.mem.Allocator) !void {
         const k = d.kms.?;
@@ -243,10 +247,10 @@ pub const Direct = struct {
         d.vk = v;
         const panel = k.panelSize();
         const turns: u32 = @as(u32, @intFromEnum(k.rotation)) / 90;
-        for (&d.vk_targets, 0..) |*t, i| {
-            const ex = try k.exportBuffer(@intCast(i));
+        const bufs = try k.gpuBuffers();
+        for (&d.vk_targets, bufs, 0..) |*t, ex, i| {
             t.* = v.importDmabuf(ex.fd, panel[0], panel[1], ex.stride, turns) catch |e| {
-                _ = std.os.linux.close(ex.fd);
+                for (bufs[i..]) |rest| _ = std.os.linux.close(rest.fd);
                 return e;
             };
         }
@@ -547,6 +551,12 @@ pub const Direct = struct {
                 @memcpy(d.prev_quads.items, sc.quads.items);
                 d.prev_clear = sc.clear;
                 d.gpu_size = .{ sc.width, sc.height };
+                if (d.gpu_trace > 0 and frame.input_us != 0) {
+                    d.gpu_trace -= 1;
+                    std.debug.print("gpu frame {d}: quads {d}, patches {d}, last wait {d} us, damage {d}:", .{ d.frames, sc.quads.items.len, frame.patches.items.len, k.waited_us, damage.n });
+                    for (damage.items()) |r| std.debug.print(" {d},{d}-{d},{d}", .{ r[0], r[1], r[2], r[3] });
+                    std.debug.print(", last {d}\n", .{d.gpu_last.n});
+                }
                 if (damage.n == 0 and d.frames >= 2) {
                     // Nothing changed: no draw and no flip.
                     d.frames += 1;

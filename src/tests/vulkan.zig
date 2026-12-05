@@ -476,3 +476,61 @@ test "vulkan: a draw of the damage into an imported target equals a whole draw" 
     }
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
+
+test "vulkan: a buffer of the CMA heap imports and draws as the framebuffer does" {
+    // A display that scans out only contiguous memory (the DSI of a Pi 5)
+    // gets buffers of the CMA heap, which the GPU draws into.
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    const kms = @import("../platform/kms.zig");
+    const fbdev = @import("../platform/fbdev.zig");
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var h: testing_h.Harness = undefined;
+    try h.initExamples(false);
+    defer h.deinit();
+    try h.loadFile("examples/demo.tcl");
+    try h.update();
+    const s = h.app.lastScene();
+    // Turned once, so the panel is s.height x s.width.
+    const pw = s.height;
+    const ph = s.width;
+    const stride = std.mem.alignForward(u32, pw * 4, 64);
+    const fd = kms.allocCma(@as(u64, stride) * ph) catch |e| return tst.skip("no CMA heap: {s}", .{@errorName(e)});
+    const map = std.posix.mmap(null, @as(usize, stride) * ph, .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, fd, 0) catch {
+        _ = std.os.linux.close(fd);
+        return error.SkipZigTest;
+    };
+    defer std.posix.munmap(map);
+    const target = v.importDmabuf(fd, pw, ph, stride, 1) catch |e| {
+        _ = std.os.linux.close(fd);
+        if (e == error.NoExport) return tst.skip("no import of the CMA buffer: {s}", .{vk.reason()});
+        return e;
+    };
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    try v.draw(s, &h.app.atlas);
+    var cpu_img = try newImage(s.width, s.height);
+    defer t.allocator.free(cpu_img.pixels);
+    cpu.render(s, &h.app.atlas, &cpu_img);
+    const want = try t.allocator.alloc(u8, @as(usize, stride) * ph);
+    defer t.allocator.free(want);
+    var view = fbdev.Fbdev.view(want, pw, ph, stride, .xrgb8888, .r90);
+    const row_len = @as(usize, s.width) * 4;
+    for (0..s.height) |y| view.writeRow(@intCast(y), cpu_img.pixels[y * row_len ..][0..row_len]);
+    // The CPU reads the memory that a display would scan out.
+    var count: usize = 0;
+    for (0..ph) |y| for (0..pw) |x| {
+        const at = y * stride + x * 4;
+        const g = map[at..][0..3];
+        const c = [3]u8{ want[at + 2], want[at + 1], want[at] };
+        for (0..3) |ch| {
+            const d = if (g[ch] > c[ch]) g[ch] - c[ch] else c[ch] - g[ch];
+            if (d > 2) {
+                count += 1;
+                break;
+            }
+        }
+    };
+    tst.noteIf(count * 1000 > pw * ph, "cma: {d} of {d} pixels differ", .{ count, pw * ph });
+    try t.expect(count * 1000 <= pw * ph);
+}

@@ -35,6 +35,7 @@ pub const Options = struct {
     tty: ?[]const u8 = null,
     unsafe_test_device: bool = false,
     vk_plane: bool = false,
+    gpu_trace: bool = false,
 };
 
 pub const Direct = struct {

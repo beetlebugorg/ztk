@@ -108,6 +108,7 @@ const CreateDumb = extern struct { height: u32 = 0, width: u32 = 0, bpp: u32 = 0
 const MapDumb = extern struct { handle: u32 = 0, pad: u32 = 0, offset: u64 = 0 };
 const DestroyDumb = extern struct { handle: u32 = 0 };
 const PrimeHandle = extern struct { handle: u32 = 0, flags: u32 = 0, fd: i32 = -1 };
+const GemClose = extern struct { handle: u32 = 0, pad: u32 = 0 };
 const FbCmd2 = extern struct {
     fb_id: u32 = 0,
     width: u32 = 0,
@@ -131,8 +132,27 @@ const CREATE_DUMB = iowr(0xB2, @sizeOf(CreateDumb));
 const MAP_DUMB = iowr(0xB3, @sizeOf(MapDumb));
 const DESTROY_DUMB = iowr(0xB4, @sizeOf(DestroyDumb));
 const ADDFB2 = iowr(0xB8, @sizeOf(FbCmd2));
-const PRIME_HANDLE_TO_FD = iowr(0x2D, @sizeOf(PrimeHandle));
-/// The flags of PRIME_HANDLE_TO_FD: O_CLOEXEC and O_RDWR, for the GPU to write.
+const PRIME_FD_TO_HANDLE = iowr(0x2E, @sizeOf(PrimeHandle));
+/// _IOW: the kernel only reads it.
+const GEM_CLOSE: u32 = (1 << 30) | (@as(u32, @sizeOf(GemClose)) << 16) | ('d' << 8) | 0x09;
+
+/// A buffer of contiguous memory from the CMA heap of the kernel, as a
+/// dma-buf: a display that scans out only contiguous memory (the DSI of
+/// RP1 on a Raspberry Pi 5) and the GPU can both import it, where the GPU
+/// cannot import a dumb buffer of that display.
+pub const cma_heap = "/dev/dma_heap/linux,cma";
+const HeapAlloc = extern struct { len: u64 = 0, fd: u32 = 0, fd_flags: u32 = 0, heap_flags: u64 = 0 };
+const DMA_HEAP_IOCTL_ALLOC: u32 = (3 << 30) | (@as(u32, @sizeOf(HeapAlloc)) << 16) | ('H' << 8) | 0;
+
+/// A dma-buf of `len` bytes from the CMA heap.
+pub fn allocCma(len: u64) !i32 {
+    const heap = sys.open(cma_heap, .{ .ACCMODE = .RDWR, .CLOEXEC = true }) catch return error.NoCmaHeap;
+    defer _ = std.os.linux.close(heap);
+    var a: HeapAlloc = .{ .len = len, .fd_flags = drm_cloexec | drm_rdwr };
+    if (ioctl(heap, DMA_HEAP_IOCTL_ALLOC, &a) != .SUCCESS) return error.CmaAllocFailed;
+    return @intCast(a.fd);
+}
+/// The flags of a new dma-buf descriptor: O_CLOEXEC and O_RDWR, for the GPU to write.
 const drm_cloexec: u32 = 0o2000000;
 const drm_rdwr: u32 = 2;
 
@@ -191,9 +211,10 @@ pub const Damage = struct {
     }
 };
 
-/// A dumb buffer: `fb_id` shows it as XRGB8888 (the CPU path), `fb_gpu` as
-/// XBGR8888 (the GPU path, `exportBuffer`).
-const Buffer = struct { handle: u32 = 0, fb_id: u32 = 0, fb_gpu: u32 = 0, map: []u8 = &.{}, pitch: u32 = 0 };
+/// A buffer of the display. A dumb buffer (the CPU path) has `map` and
+/// shows as XRGB8888 (`fb_id`); a buffer of the CMA heap (the GPU path,
+/// `gpuBuffers`) has `cma_fd` and shows as XBGR8888 (`fb_gpu`).
+const Buffer = struct { handle: u32 = 0, fb_id: u32 = 0, fb_gpu: u32 = 0, map: []u8 = &.{}, pitch: u32 = 0, cma_fd: i32 = -1 };
 
 pub const Kms = struct {
     gpa: std.mem.Allocator,
@@ -377,29 +398,50 @@ pub const Kms = struct {
             var id = b.fb_id;
             _ = ioctl(fd, RMFB, &id);
         }
-        if (b.handle != 0) {
+        if (b.handle != 0 and b.cma_fd >= 0) {
+            var g: GemClose = .{ .handle = b.handle };
+            _ = ioctl(fd, GEM_CLOSE, &g);
+        } else if (b.handle != 0) {
             var d: DestroyDumb = .{ .handle = b.handle };
             _ = ioctl(fd, DESTROY_DUMB, &d);
         }
+        if (b.cma_fd >= 0) _ = linux.close(b.cma_fd);
         b.* = .{};
     }
 
-    /// The dma-buf of buffer `i` (0 or 1), for the GPU to draw into, with
-    /// its stride. The frames of the GPU show it as XBGR8888. The caller owns
-    /// the descriptor.
-    pub fn exportBuffer(k: *Kms, i: u32) !struct { fd: i32, stride: u32 } {
-        const b = &k.bufs[i];
-        if (b.fb_gpu == 0) {
+    /// Replaces the dumb buffers with two buffers of the CMA heap that the
+    /// GPU draws into: the display shows them as XBGR8888 (bytes R, G, B, X,
+    /// as the GPU draws). Each result is a new descriptor of the dma-buf that
+    /// the caller owns; KMS keeps its own. After it, only `beginGpu` and
+    /// `showGpu` show frames.
+    pub fn gpuBuffers(k: *Kms) ![2]GpuBuffer {
+        k.freeBuffers();
+        const stride = std.mem.alignForward(u32, k.width * 4, 64);
+        var out: [2]GpuBuffer = undefined;
+        var made: usize = 0;
+        errdefer for (out[0..made]) |o| {
+            _ = linux.close(o.fd);
+        };
+        for (&k.bufs, &out) |*b, *o| {
+            const fd = try allocCma(@as(u64, stride) * k.height);
+            b.* = .{ .cma_fd = fd, .pitch = stride };
+            var ph: PrimeHandle = .{ .fd = fd };
+            if (ioctl(k.fd, PRIME_FD_TO_HANDLE, &ph) != .SUCCESS) return error.ImportFailed;
+            b.handle = ph.handle;
             var fb: FbCmd2 = .{ .width = k.width, .height = k.height, .pixel_format = FORMAT_XBGR8888 };
             fb.handles[0] = b.handle;
-            fb.pitches[0] = b.pitch;
+            fb.pitches[0] = stride;
             if (ioctl(k.fd, ADDFB2, &fb) != .SUCCESS) return error.AddFbFailed;
             b.fb_gpu = fb.fb_id;
+            const dup = linux.dup(fd);
+            if (@as(isize, @bitCast(dup)) < 0) return error.ImportFailed;
+            o.* = .{ .fd = @intCast(dup), .stride = stride };
+            made += 1;
         }
-        var ph: PrimeHandle = .{ .handle = b.handle, .flags = drm_cloexec | drm_rdwr };
-        if (ioctl(k.fd, PRIME_HANDLE_TO_FD, &ph) != .SUCCESS) return error.ExportFailed;
-        return .{ .fd = ph.fd, .stride = b.pitch };
+        return out;
     }
+
+    pub const GpuBuffer = struct { fd: i32, stride: u32 };
 
     /// The buffer that the next frame of the GPU draws into: it waits for the
     /// flip of the last frame, as `present` does.
@@ -593,7 +635,9 @@ test "kms: the structures and ioctls match drm_mode.h on a 64-bit system" {
     try t.expectEqual(@as(u32, 0xC04064A0), GETRESOURCES);
     try t.expectEqual(@as(u32, 0xC06864A1), GETCRTC);
     try t.expectEqual(@as(u32, 0xC06864A2), SETCRTC);
-    try t.expectEqual(@as(u32, 0xC00C642D), PRIME_HANDLE_TO_FD);
+    try t.expectEqual(@as(u32, 0xC00C642E), PRIME_FD_TO_HANDLE);
+    try t.expectEqual(@as(u32, 0x40086409), GEM_CLOSE);
+    try t.expectEqual(@as(u32, 0xC0184800), DMA_HEAP_IOCTL_ALLOC);
     try t.expectEqual(@as(u32, 0xC01464A6), GETENCODER);
     try t.expectEqual(@as(u32, 0xC05064A7), GETCONNECTOR);
     try t.expectEqual(@as(u32, 0xC00464AF), RMFB);
