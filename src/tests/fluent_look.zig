@@ -182,3 +182,26 @@ test "fluent look: Mica behind the windows, with clear containers and labels" {
     try t.expect(app.find(".e").?.style.background.a > 0);
     try t.expectEqual(@as(u8, 255), app.find(".own").?.style.background.a);
 }
+
+test "fluent look: high contrast strokes each control with the text color" {
+    var h: Harness = undefined;
+    h.render_mode = .inline_draw;
+    h.animations = false;
+    h.dark = false;
+    try h.initFull(null, "windows", null);
+    defer h.deinit();
+    _ = try h.eval("button .b -text c; ttk::entry .e; pack .b .e");
+    try h.update();
+    const b = h.app.find(".b").?;
+    try t.expect(b.style.border_color.a < 255);
+    h.head.setAppearance(h.win, .{ .dark = false, .more_contrast = true, .reads = .{ .contrast = true } });
+    try h.update();
+    try t.expectEqual(@as(u8, 255), b.style.border_color.a);
+    try t.expectEqual(@as(u8, 0), b.style.border_color.r);
+    try t.expectEqual(@as(u8, 255), b.style.color.a);
+    // A dark theme of high contrast: white strokes.
+    h.head.setAppearance(h.win, .{ .dark = true, .more_contrast = true, .reads = .{ .contrast = true } });
+    try h.update();
+    try t.expectEqual(@as(u8, 255), b.style.border_color.r);
+    try t.expectEqual(@as(u8, 255), b.style.border_color.a);
+}

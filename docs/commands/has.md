@@ -42,7 +42,7 @@ The values of the `system-` settings are in [`ztk::style system`](style.md).
 
 | Platform | Works |
 |---|---|
-| Windows | Yes: 1 for `drag-out`, `tray`, `taskbar`, `recent`, `native-menus`, `win`, `share::sheet`, `system-motion` |
+| Windows | Yes: 1 for `drag-out`, `tray`, `taskbar`, `recent`, `native-menus`, `win`, `share::sheet`, `system-contrast` (a high contrast theme), `system-transparency` (Transparency effects), `system-motion`, and `system-text-scale` (Text size) |
 | macOS | Yes: 1 for `drag-out`, `tray`, `taskbar`, `native-menus`, `mac`, `share::sheet`, `system-contrast`, `system-transparency`, `system-motion` |
 | Linux, Wayland | Yes: 1 for `drag-out`, `tray`, and `system-motion` (from the settings portal), and 1 for `system-contrast` and `system-text-scale` when the portal has the key `contrast` of `org.freedesktop.appearance` and the key `text-scaling-factor` of GNOME. With no session bus, `ztk::tray create` fails. |
 | Linux, X11 | Yes: 0 for each feature |

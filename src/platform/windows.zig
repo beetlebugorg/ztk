@@ -962,15 +962,27 @@ pub const Win32 = struct {
 
     // ---- Appearance ----
 
-    /// The dark mode from `AppsUseLightTheme` of the user (0 is dark), and
-    /// the accent from `DwmGetColorizationColor`, the color of the window frames.
+    /// The dark mode from `AppsUseLightTheme` of the user (0 is dark), the
+    /// accent from `DwmGetColorizationColor`, the color of the window
+    /// frames, and the settings of accessibility (ztk#1226).
     fn vAppearance(_: *anyopaque) plat.Appearance {
         var light: u32 = 1;
         var size: u32 = @sizeOf(u32);
         const path = std.unicode.utf8ToUtf16LeStringLiteral("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
         const value = std.unicode.utf8ToUtf16LeStringLiteral("AppsUseLightTheme");
         if (w32.RegGetValueW(w32.HKEY_CURRENT_USER, path, value, w32.RRF_RT_REG_DWORD, null, &light, &size) != 0) light = 1;
-        return .{ .dark = light == 0, .accent = accentFill(light == 0) };
+        // A theme of high contrast sets its own colors, so its window
+        // color gives the scheme.
+        const contrast = winstate.highContrast();
+        const dark = if (contrast) winstate.contrastDark() else light == 0;
+        return .{
+            .dark = dark,
+            .accent = accentFill(dark),
+            .font_scale = winstate.textScale(),
+            .more_contrast = contrast,
+            .less_transparency = winstate.lessTransparency(),
+            .reads = .{ .contrast = true, .transparency = true, .text_scale = true },
+        };
     }
 
     /// The accent of the controls, as WinUI fills them: the shade Dark 1
@@ -992,6 +1004,17 @@ pub const Win32 = struct {
         var opaque_blend: w32.BOOL = 0;
         if (w32.DwmGetColorizationColor(&argb, &opaque_blend) < 0) return null;
         return .{ .r = @truncate(argb >> 16), .g = @truncate(argb >> 8), .b = @truncate(argb) };
+    }
+
+    /// True for a WM_SETTINGCHANGE of a setting outside the appearance.
+    fn settingIgnored(lp: w32.LPARAM) bool {
+        if (lp == 0) return false;
+        const name = std.mem.span(@as([*:0]const u16, @ptrFromInt(@as(usize, @bitCast(lp)))));
+        const L = std.unicode.utf8ToUtf16LeStringLiteral;
+        for ([_][]const u16{ L("intl"), L("Environment"), L("Policy") }) |n| {
+            if (std.mem.eql(u16, name, n)) return true;
+        }
+        return false;
     }
 
     fn vNativeLook(_: *anyopaque) ?[]const u8 {
@@ -1423,13 +1446,14 @@ pub const Win32 = struct {
                 return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
             },
             w32.WM_SETTINGCHANGE => {
-                // The dark mode of the apps changes with the setting "ImmersiveColorSet".
-                // The animation effects change with SPI_SETCLIENTAREAANIMATION
-                // in wParam, for the setting for less motion.
-                if (wp == 0x1043) b.push(.{ .appearance = .{ .window = w } }) else if (lp != 0) {
-                    const name: [*:0]const u16 = @ptrFromInt(@as(usize, @bitCast(lp)));
-                    if (std.mem.eql(u16, std.mem.span(name), std.unicode.utf8ToUtf16LeStringLiteral("ImmersiveColorSet"))) b.push(.{ .appearance = .{ .window = w } });
-                }
+                // The dark mode of the apps and the transparency effects
+                // change with "ImmersiveColorSet", less motion with
+                // SPI_SETCLIENTAREAANIMATION, high contrast with
+                // SPI_SETHIGHCONTRAST, and the text size with other
+                // names. The core compares each value, so a change reads
+                // them all. The locale, the environment, and the policies
+                // change no setting of the appearance.
+                if (!settingIgnored(lp)) b.push(.{ .appearance = .{ .window = w } });
                 return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
             },
             w32.WM_DWMCOLORIZATIONCOLORCHANGED => {
