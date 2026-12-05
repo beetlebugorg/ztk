@@ -10,7 +10,7 @@ The result is three parts:
 
 `ztk bundle --target web -o Name.zip main.tcl [files]` does steps 4 and 5 in one command, after the check of step 2. It writes a zip with the folder `Name/`: the module, a page, a `main.js` that starts the app, `ztk.js`, `webgpu.js`, `fonts/`, and a README. Serve that folder as in step 6. To give the app data, edit the call of `mount` in `main.js`. With a finding of the check it writes no zip, unless you give `--force`. Add `--serve` to try the zip at once: ztk serves its folder on `127.0.0.1`, opens it in the browser, and prints the console of the page in the terminal, with the output of `puts` and each error of the script, until Ctrl-C.
 
-## 1. Run the app on the desktop
+## Run the app on the desktop
 
 ```sh
 ztk examples/observe-mock/main.tcl
@@ -18,7 +18,7 @@ ztk examples/observe-mock/main.tcl
 
 The app must run there first. The web build has the same widgets, layout, and style sheets as the desktop, so a window that looks right on the desktop looks the same in a browser, with the fonts of ztk (Inter and JetBrains Mono).
 
-## 2. Change what the web build does not have
+## Change what the web build does not have
 
 A page gives the app no file system, no channels, and no processes. The web build has the parts of Tcl that need none of them:
 
@@ -61,7 +61,7 @@ source [file join $here charts.tcl]
 
 It reads the colors of `app.css` with `open` and `read`, and that works on the web too: the file is in the bundle. Data that a desktop app reads from the network comes from the page: the page fetches it and gives it to the app through the option `script` of `mount` (step 5).
 
-## 3. Get `ztk.wasm`
+## Get `ztk.wasm`
 
 `ztk bundle` puts the app into a copy of the web build, `ztk.wasm`. The release archives of the `ztk` program have no `ztk.wasm`. Take it from one of these:
 
@@ -70,7 +70,7 @@ It reads the colors of `app.css` with `open` and `read`, and that works on the w
 
 Use the `ztk.wasm` of the version of your `ztk` program. A module of another version can have no bundle slot, and `ztk bundle` then fails with `no bundle slot`.
 
-## 4. Bundle the app
+## Bundle the app
 
 ```sh
 mkdir -p site
@@ -83,7 +83,7 @@ The folder of `-o` must exist. The first file is the main script. Name each file
 
 The module of the observe mock-up is 4.7 MB, or 1.7 MB with `gzip -9`. A server that compresses `.wasm` files sends the smaller size.
 
-## 5. Write the page
+## Write the page
 
 Copy `ztk.js` and `webgpu.js` from the folder of the runner (`zig-out/web/` or the npm package) next to the module. Then the folder `site/` has:
 
@@ -128,7 +128,7 @@ To give the app data from the page, add the option `script`, such as ``script: `
 
 The fonts come from `fonts/` next to the module. When the page and the module are in different folders, give the folder with the option `fonts`, such as `fonts: "/static/ztk-fonts/"`.
 
-## 6. Serve it and check it
+## Serve it and check it
 
 A browser runs a module only from a server, so a page from `file://` does not work:
 
