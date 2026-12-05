@@ -175,6 +175,10 @@ namespace eval ::tk {
     array set Priv {}
 }
 namespace eval ::tk::unsupported {}
+# The procs of the application on macOS, such as ::tk::mac::Quit and
+# ::tk::mac::OpenDocument, live here, as in Tk on Aqua. ztk calls them on
+# each platform, so the namespace is always there.
+namespace eval ::tk::mac {}
 
 proc ::tk::unsupported::ExposePrivateVariable {args} {
     foreach name $args {
