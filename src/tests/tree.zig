@@ -47,6 +47,21 @@ test "widget: path errors" {
     try t.expectEqualStrings("unknown option \"bogus\"", try h.evalError("frame .q bogus"));
 }
 
+test "widget: a path may end with a dot, as in Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // ".m." is the child "" of ".m", and ".m..a" the child "a" of ".m.":
+    // the answers of wish 8.6.16. unixWm.test of Tk makes ".m." with
+    // `foreach` over a list that is shorter than the other.
+    _ = try h.eval("toplevel .m; label .m.1; label .m.");
+    try t.expectEqualStrings("1 {.m.1 .m.} {} .m Label", try h.eval("list [winfo exists .m.] [winfo children .m] [winfo name .m.] [winfo parent .m.] [winfo class .m.]"));
+    try t.expectEqualStrings(".m..a", try h.eval("label .m..a"));
+    try t.expectEqualStrings("bad window path name \".x\"", try h.evalError("frame .x."));
+    try t.expectEqualStrings("window name \"\" already exists in parent", try h.evalError("label .."));
+    try t.expectEqualStrings("window name \"\" already exists in parent", try h.evalError("label .m."));
+}
+
 test "widget: winfo errors" {
     var h: Harness = undefined;
     try h.init();

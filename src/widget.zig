@@ -541,14 +541,14 @@ pub fn create(app: *App, class: *const Class, path: []const u8) ztcl.Error!*Widg
     }
     const dot = std.mem.lastIndexOfScalar(u8, path, '.').?;
     const leaf = path[dot + 1 ..];
-    if (path.len == 1) return options.failCode(it, "TK VALUE WINDOW EXISTS", null, "window name \"\" already exists in parent", .{});
-    if (leaf.len == 0 or (dot > 0 and path[dot - 1] == '.')) {
-        return it.fail("bad window path name \"{s}\"", .{path});
-    }
+    // The name is the text after the last dot, and may be empty, as in
+    // Tk: ".m." is the child "" of ".m", and ".m..a" the child "a" of
+    // ".m.". The child "" of "." would be "." itself.
+    if (path.len == 1 or std.mem.eql(u8, path, "..")) return options.failCode(it, "TK VALUE WINDOW EXISTS", null, "window name \"\" already exists in parent", .{});
     const parent_path = if (dot == 0) "." else path[0..dot];
     const parent = app.lookup(parent_path) orelse return options.failCode(it, "TK LOOKUP WINDOW", parent_path, "bad window path name \"{s}\"", .{parent_path});
     if (!parent.alive()) return it.fail("can't create window: parent has been destroyed", .{});
-    if (std.ascii.isUpper(leaf[0])) return options.failCode(it, "TK VALUE WINDOW NOTCLASS", null, "window name starts with an upper-case letter: \"{s}\"", .{leaf});
+    if (leaf.len > 0 and std.ascii.isUpper(leaf[0])) return options.failCode(it, "TK VALUE WINDOW NOTCLASS", null, "window name starts with an upper-case letter: \"{s}\"", .{leaf});
     if (app.widgets.contains(path)) return options.failCode(it, "TK VALUE WINDOW EXISTS", null, "window name \"{s}\" already exists in parent", .{leaf});
     return try makeNode(app, class, path, parent);
 }
