@@ -11,7 +11,9 @@
 //! id of the store: the slot of the item plus 1, or 0 for an id with no
 //! item. Ids go up by one at each create and are never used again, as in
 //! Tk, so the array has no gap but the ids of deleted items and of failed
-//! creates.
+//! creates. When the array has more than 4 entries for each live id, it
+//! keeps the last ids only, and the live ids before them go to a hash map:
+//! the map stays about the size of the live items.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -38,6 +40,10 @@ pub fn Store(comptime Item: type) type {
         /// The slot of each id from `first_id`, plus 1; 0 for none.
         by_id: std.ArrayListUnmanaged(u32) = .empty,
         first_id: u32 = 1,
+        /// The slot of each live id before `first_id`.
+        old_ids: std.AutoHashMapUnmanaged(u32, u32) = .empty,
+        /// The count of the ids with an item.
+        live: u32 = 0,
 
         /// A slot with `item` in it; the item gets its index in `slot`.
         /// The caller then maps its id with `bind`.
@@ -65,11 +71,12 @@ pub fn Store(comptime Item: type) type {
             const i = item.id - s.first_id;
             if (i >= s.by_id.items.len) try s.by_id.appendNTimes(gpa, 0, i + 1 - s.by_id.items.len);
             s.by_id.items[i] = item.slot + 1;
+            s.live += 1;
         }
 
         /// The item of `id`, or null.
         pub fn get(s: *const Self, id: u32) ?*Item {
-            if (id < s.first_id) return null;
+            if (id < s.first_id) return if (s.old_ids.get(id)) |k| s.at(k) else null;
             const i = id - s.first_id;
             if (i >= s.by_id.items.len) return null;
             const k = s.by_id.items[i];
@@ -98,13 +105,38 @@ pub fn Store(comptime Item: type) type {
         pub fn remove(s: *Self, gpa: std.mem.Allocator, item: *Item) void {
             if (item.id >= s.first_id) {
                 const i = item.id - s.first_id;
-                if (i < s.by_id.items.len and s.by_id.items[i] == item.slot + 1) s.by_id.items[i] = 0;
-            }
+                if (i < s.by_id.items.len and s.by_id.items[i] == item.slot + 1) {
+                    s.by_id.items[i] = 0;
+                    s.live -= 1;
+                }
+            } else if (s.old_ids.remove(item.id)) s.live -= 1;
+            s.shrinkIds(gpa);
             // With no room on the free list the slot stays unused.
             s.free_slots.append(gpa, item.slot) catch {};
         }
 
+        /// Keeps the array of ids about the size of the live ids: when it
+        /// has more than 4 entries for each live id, the array starts at
+        /// the id that leaves it 2 entries for each live id, and the live
+        /// ids before that go to `old_ids`. A canvas that deletes all its
+        /// items and makes new ones at each frame then keeps a small array,
+        /// also with an old item that stays.
+        fn shrinkIds(s: *Self, gpa: std.mem.Allocator) void {
+            const n = s.by_id.items.len;
+            if (n < 1024 or n / 4 < s.live) return;
+            const keep = @min(n, 2 * @as(usize, s.live) + 64);
+            const cut = n - keep;
+            for (s.by_id.items[0..cut], 0..) |k, i| if (k != 0) {
+                // With no memory for the map, the array stays as it is.
+                s.old_ids.put(gpa, s.first_id + @as(u32, @intCast(i)), k - 1) catch return;
+            };
+            std.mem.copyForwards(u32, s.by_id.items[0..keep], s.by_id.items[cut..]);
+            s.by_id.shrinkAndFree(gpa, keep);
+            s.first_id += @intCast(cut);
+        }
+
         pub fn deinit(s: *Self, gpa: std.mem.Allocator) void {
+            s.old_ids.deinit(gpa);
             for (s.segments.items, 0..) |seg, k| gpa.free(seg[0..segmentSize(k)]);
             s.segments.deinit(gpa);
             s.free_slots.deinit(gpa);
@@ -136,4 +168,32 @@ test "store: slots stay in place, ids map to slots, and a delete frees its slot"
     try std.testing.expectEqual(ptrs[41], n);
     try std.testing.expectEqual(n, s.get(5001).?);
     try std.testing.expectEqual(@as(?*T, null), s.get(42));
+}
+
+test "store: the map of ids stays small when items come and go" {
+    const T = struct { id: u32, slot: u32 = 0 };
+    const gpa = std.testing.allocator;
+    var s: Store(T) = .{};
+    defer s.deinit(gpa);
+    // An old item that stays, and 100 frames of 1,000 new items each.
+    const old = try s.add(gpa, .{ .id = 1 });
+    try s.bind(gpa, old);
+    var id: u32 = 2;
+    var frame: [1000]*T = undefined;
+    for (0..100) |_| {
+        for (&frame) |*p| {
+            p.* = try s.add(gpa, .{ .id = id });
+            try s.bind(gpa, p.*);
+            id += 1;
+        }
+        for (frame) |p| s.remove(gpa, p);
+    }
+    try std.testing.expect(s.by_id.items.len < 4 * 1000 + 1024);
+    try std.testing.expectEqual(old, s.get(1).?);
+    try std.testing.expectEqual(@as(u32, 1), s.live);
+    // The ids of the last frame are gone, and a new one maps.
+    try std.testing.expectEqual(@as(?*T, null), s.get(id - 1));
+    const n = try s.add(gpa, .{ .id = id });
+    try s.bind(gpa, n);
+    try std.testing.expectEqual(n, s.get(id).?);
 }
