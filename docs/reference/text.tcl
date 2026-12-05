@@ -24,7 +24,6 @@ command text {
         The tag `sel` is the selection, the mark `insert` is the insertion cursor, and the mark `current` follows the pointer. The parent of PATHNAME must exist, and PATHNAME must not. A text is a `Text` in CSS and for the option database.
     }
     returns {PATHNAME.}
-    difference {The window of an embed shows only in the peer that set it, and the other peers keep its space; `-create` runs once for the embed.}
     difference {`-blockcursor`, `-insertunfocussed`, `-insertborderwidth`, `-setgrid`, `-tabstyle`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     difference {The text moves, deletes, and wraps by grapheme cluster, where Tk 8.6.16 steps by character. The index unit `graphemes` is an addition of ztk.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK TEXT BAD_INDEX`, `TK LOOKUP TEXT_TAG`, or `TCL WRONGARGS`.}
@@ -1241,6 +1240,8 @@ command text {
             - `-stretch BOOLEAN`: a true value makes the widget as tall as the line.
 
             `cget` and `configure` work on the widget at INDEX, and the path name of the widget is also an index. `names` gives the path names of the widgets in the text.
+
+            With peers (`peer create`), each peer has the embed in its content, and `-window` belongs to the peer that sets it: the other peers show the space of the embed with no widget. `-create` runs in each peer with no widget at the place, with `%W` the path of that peer, so each peer gets a widget of its own. The delete of the place destroys the widget of each peer, and the destroy of a text destroys its embedded widgets that are not inside it.
         }
         returns {A list for `names`, else as `cget` and `configure`.}
         see {{text image}}
