@@ -91,6 +91,7 @@ Inside one level, the specificity and then the order decide, as in CSS.
 ztk::style theme classic      ;# or modern
 ttk::style theme use classic  ;# the same for the ttk names
 ztk::style scheme             ;# light or dark
+ztk::style scheme dark        ;# set it; system follows the system again
 ztk::style system             ;# scheme light contrast more transparency no-preference ...
 ```
 
