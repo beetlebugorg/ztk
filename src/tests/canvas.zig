@@ -1257,7 +1257,7 @@ const Counting = struct {
 };
 
 // The bytes in use for one rectangle with a fill and no outline: the mean
-// over 1 000 of them. The item store in arrays (ticket A4 of #808,
+// over 1 000 new ones. The item store in arrays (ticket A4 of #808,
 // docs/dev/canvas-scene.md) lowers this bound; it is today's count, about
 // 1 530 bytes in the bench, with a margin (ztk#1232).
 test "canvas: the bytes of one rectangle" {
@@ -1267,8 +1267,8 @@ test "canvas: the bytes of one rectangle" {
     defer h.deinit();
     _ = try h.eval("canvas .c; pack .c; update; .c create rectangle 0 0 8 8; .c delete all; update");
     _ = try h.eval("proc fill {} { for {set i 0} {$i < 1000} {incr i} { .c create rectangle $i 0 [expr {$i + 8}] 8 -fill #4080c0 -outline {} } }");
-    _ = try h.eval("fill; update");
-    _ = try h.eval(".c delete all; update");
+    // No fill before: a deleted item leaves its slot to the next one, so
+    // a second fill would take the slots of the first and count none.
     const before = c.live;
     _ = try h.eval("fill; update");
     const per = (c.live -| before) / 1000;
