@@ -583,6 +583,9 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     if (!std.mem.eql(u8, sub, "generate")) return it.fail("bad option \"{s}\": must be add, delete, generate, or info", .{sub});
     if (argv.len < 4) return it.fail("wrong # args: should be \"event generate window event ?-option value ...?\"", .{});
     const path = try it.str(argv[2]);
+    // The window {} is the screen: Tk moves the pointer with -warp and
+    // gives the event to no window.
+    if (path.len == 0) return warpScreen(app, it, argv[3..]);
     const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     // `wish` delivers no event to a widget that is being deleted.
     if (!w.alive()) return Value.empty;
@@ -594,6 +597,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     if (pat.type == .key_press or pat.type == .key_release) ev.keysym = pat.detail;
     if (pat.type == .button_press or pat.type == .button_release) ev.button = std.math.cast(u8, pat.detail) orelse 0;
     var state_bits: ?u16 = null;
+    var warp = false;
     var i: usize = 4;
     while (i < argv.len) : (i += 1) {
         const name = try it.str(argv[i]);
@@ -643,6 +647,8 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                 }
                 return it.fail("bad -when value \"{s}\": must be now, head, mark, or tail", .{val});
             }
+        } else if (std.mem.eql(u8, opt, "-warp")) {
+            warp = try boolValue(it, argv[i]);
         } else {
             return it.fail("event generate option \"{s}\" is not supported in this stage", .{opt});
         }
@@ -661,5 +667,43 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (ev.count == 0) ev.count = 1;
     }
     bind.deliver(app, &ev);
+    // -warp moves the pointer of ztk to the event, in the coordinates of
+    // the screen, as `winfo pointerxy` gives them. The pointer of the
+    // system stays: a script moves only the pointer that ztk reports.
+    if (warp and (ev.type == .motion or ev.type == .button_press or ev.type == .button_release)) {
+        var rx: i32 = 0;
+        var ry: i32 = 0;
+        var p: ?*Widget = w;
+        while (p) |n| : (p = n.parent) {
+            rx +|= n.geom.x;
+            ry +|= n.geom.y;
+        }
+        app.dispatch.pointer = .{ .x = rx +| ev.x, .y = ry +| ev.y };
+    }
+    return Value.empty;
+}
+
+fn boolValue(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
+    const text = try it.str(v);
+    if (options.parseBool(text)) |b| return b;
+    if (std.fmt.parseInt(i64, text, 0)) |n| return n != 0 else |_| {}
+    return it.fail("expected boolean value but got \"{s}\"", .{text});
+}
+
+/// `event generate {} EVENT ?-option value ...?`: with `-warp 1`, the
+/// pointer goes to `-x` and `-y` of the screen. No window gets an event.
+fn warpScreen(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    _ = try bind.parsePattern(it, try it.str(args[0]));
+    var x: i32 = app.dispatch.pointer.x;
+    var y: i32 = app.dispatch.pointer.y;
+    var warp = false;
+    var i: usize = 1;
+    while (i < args.len) : (i += 2) {
+        const name = try it.str(args[i]);
+        const opt = genOption(name) orelse return it.fail("bad option \"{s}\": must be " ++ gen_list, .{name});
+        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (std.mem.eql(u8, opt, "-x")) x = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-y")) y = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-warp")) warp = try boolValue(it, args[i + 1]);
+    }
+    if (warp) app.dispatch.pointer = .{ .x = x, .y = y };
     return Value.empty;
 }

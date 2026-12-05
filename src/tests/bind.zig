@@ -162,7 +162,12 @@ test "bind: virtual events and bindtags" {
     try t.expectEqualStrings(". Ztk all", try h.eval("bindtags ."));
     try t.expectEqualStrings("bad window path name \".zz\"", try h.evalError("event generate .zz <1>"));
     try t.expectEqualStrings("bad window path name \".zz\"", try h.evalError("bindtags .zz"));
-    try t.expectEqualStrings("event generate option \"-warp\" is not supported in this stage", try h.evalError("event generate .f <1> -warp 1"));
+    // -warp moves the pointer that ztk reports to the event, in the
+    // coordinates of `winfo rootx` and `winfo rooty`; the window {} is the screen.
+    try t.expectEqualStrings("", try h.eval("event generate {} <Motion> -x 7 -y 9 -warp 1"));
+    try t.expectEqualStrings("7 9", try h.eval("winfo pointerxy ."));
+    try t.expectEqualStrings("1", try h.eval("update; event generate .f <Motion> -x 3 -y 4 -warp 1; expr {[winfo pointerxy .] eq [list [expr {[winfo rootx .f] + 3}] [expr {[winfo rooty .f] + 4}]]}"));
+    try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError("event generate .f <Motion> -warp maybe"));
     try t.expectEqualStrings("bad option \"-bogus\": must be -when, -above, -borderwidth, -button, -count, -data, -delta, -detail, -focus, -height, -keycode, -keysym, -mode, -override, -place, -root, -rootx, -rooty, -sendevent, -serial, -state, -subwindow, -time, -warp, -width, -window, -x, or -y", try h.evalError("event generate .f <1> -bogus 1"));
     try t.expectEqualStrings("value for \"-x\" missing", try h.evalError("event generate .f <1> -x"));
     try t.expectEqualStrings("wrong # args: should be \"event generate window event ?-option value ...?\"", try h.evalError("event generate .f"));

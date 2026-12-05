@@ -255,6 +255,21 @@ command event {
             } 99
             error {event generate .gf <1> -time x} {expected integer but got "x"} {TCL VALUE NUMBER}
         }
+        option -warp {
+            since 1.0.0-beta.10
+            value BOOLEAN
+            type boolean
+            default 0
+            summary {Moves the pointer that ztk reports to the place of the event.}
+            description {
+                With a true value, after the bindings of a `Motion`, `ButtonPress`, or `ButtonRelease` event, the pointer of `winfo pointerxy` goes to `-x` and `-y` of the window, in the coordinates of `winfo rootx` and `winfo rooty`. With the window `{}`, it goes to `-x` and `-y` of the screen, and no window gets the event. The pointer of the system stays where it is: a script moves only the pointer that ztk reports, and the move makes no `Enter` or `Leave` event.
+            }
+            example {
+                event generate {} <Motion> -x 20 -y 30 -warp 1
+                winfo pointerxy .
+            } {20 30}
+            error {event generate .gf <Motion> -warp maybe} {expected boolean value but got "maybe"} NONE
+        }
         option -when {
             value WHEN
             type string
