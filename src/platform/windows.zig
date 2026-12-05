@@ -1459,6 +1459,12 @@ pub const Win32 = struct {
                 if (!settingIgnored(wp, lp)) b.push(.{ .appearance = .{ .window = w } });
                 return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
             },
+            w32.WM_SYSCOLORCHANGE, w32.WM_THEMECHANGED => {
+                // A change from one contrast theme to another, such as
+                // Desert to Dusk, changes the system colors.
+                b.push(.{ .appearance = .{ .window = w } });
+                return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
+            },
             w32.WM_DWMCOLORIZATIONCOLORCHANGED => {
                 b.push(.{ .appearance = .{ .window = w } });
                 return 0;

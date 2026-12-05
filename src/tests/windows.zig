@@ -402,6 +402,13 @@ test "windows: the appearance of the system and its change message" {
     try t.expect(has(events.items, .appearance) != null);
 }
 
+test "windows: a COLORREF gives red, green, and blue" {
+    const c = @import("../platform/winstate.zig").fromColorref(0x00332211);
+    try t.expectEqual(@as(u8, 0x11), c.r);
+    try t.expectEqual(@as(u8, 0x22), c.g);
+    try t.expectEqual(@as(u8, 0x33), c.b);
+}
+
 test "windows: a setting change outside the appearance is ignored" {
     const L = std.unicode.utf8ToUtf16LeStringLiteral;
     const lp = struct {

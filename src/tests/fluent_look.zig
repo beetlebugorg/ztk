@@ -233,6 +233,17 @@ test "fluent look: a contrast theme gives its colors to the controls" {
     try t.expectEqual(@as(u8, 0x3d), b.style.color.r);
     try t.expectEqual(@as(u8, 0xef), b.style.background.b);
     try t.expectEqual(@as(u8, 0xef), h.app.root.?.style.background.b);
+    // Under the pointer the button takes the highlight, and a disabled
+    // button does not.
+    h.head.pointerMove(h.win, @floatFromInt(b.geom.x + 2), @floatFromInt(b.geom.y + 2));
+    try h.update();
+    try t.expect(b.state.hover);
+    try t.expectEqual(@as(u8, 0x90), b.style.background.r);
+    try t.expectEqual(@as(u8, 0xe3), b.style.color.b);
+    _ = try h.eval(".b configure -state disabled");
+    try h.update();
+    try t.expectEqual(@as(u8, 0xef), b.style.background.b);
+    _ = try h.eval(".b configure -state normal");
     // The theme goes: the sheet of its colors goes too.
     h.head.setAppearance(h.win, .{ .dark = false, .reads = .{ .contrast = true } });
     try h.update();
