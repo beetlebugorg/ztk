@@ -91,6 +91,7 @@ pub const GWLP_USERDATA: c_int = -21;
 pub const SWP_NOZORDER: UINT = 0x0004;
 pub const SWP_NOACTIVATE: UINT = 0x0010;
 pub const SWP_NOMOVE: UINT = 0x0002;
+pub const SWP_NOSIZE: UINT = 0x0001;
 pub const SW_SHOW: c_int = 5;
 
 // Messages.
@@ -325,6 +326,7 @@ pub extern "user32" fn DrawMenuBar(hwnd: HWND) callconv(.winapi) BOOL;
 pub extern "user32" fn TrackPopupMenuEx(m: HMENU, flags: UINT, x: c_int, y: c_int, hwnd: HWND, params: ?*anyopaque) callconv(.winapi) BOOL;
 pub extern "user32" fn EndMenu() callconv(.winapi) BOOL;
 pub extern "user32" fn ClientToScreen(hwnd: HWND, p: *POINT) callconv(.winapi) BOOL;
+pub extern "user32" fn GetWindowRect(hwnd: HWND, r: *RECT) callconv(.winapi) BOOL;
 // Tray icons and icons from pixels.
 pub const NOTIFYICONDATAW = extern struct {
     cbSize: DWORD = @sizeOf(NOTIFYICONDATAW),

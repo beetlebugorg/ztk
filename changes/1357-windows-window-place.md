@@ -1,0 +1,1 @@
+- **Windows:** `wm geometry +X+Y` moves the window to that place, and `wm geometry` gives the place of its frame (#1357). `winfo rootx`, `winfo rooty`, `%X`, and `%Y` give places on the screen, so `tk_popup` opens its menu at the pointer. A place from the right or the bottom edge, such as `-0+0`, keeps the place of the system for now.
