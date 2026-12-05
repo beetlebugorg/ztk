@@ -372,7 +372,7 @@ img, svg { max-width: 100%; }
 .pager .next { text-align: right; grid-column: 2; }
 .pager .up { grid-column: 1 / -1; text-align: center; }
 .sidebar a.item.cmd { padding-left: 24px; font-family: var(--mono); font-size: 13px; }
-.sidebar p.cmd-area { margin: 10px 0 2px; padding: 0 10px 0 24px; font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.sidebar details.cmd-area > summary { margin: 10px 0 2px; padding: 0 10px 0 24px; border-bottom: 0; font: 600 11px/1.3 var(--sans); font-variant-caps: normal; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
 
 .foot { padding: 40px 0 48px; color: var(--text-3); font-size: 14px; }
 .foot .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }

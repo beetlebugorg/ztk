@@ -1173,18 +1173,27 @@ class Build:
                 for title, top in tops:
                     area = area_of[top]
                     if area != last:
-                        # One heading for each area, as on the index page.
-                        out.append(f'<p class="cmd-area">{html.escape(titles[area])}</p>')
+                        # One folding group for each area, as on the index
+                        # page. The group of the page is open.
+                        if last is not None:
+                            out.append("</details>")
+                        here = any(area_of[t] == area and (t == page or page.startswith(t)) for _, t in tops)
+                        out.append(f'<details class="cmd-area"{" open" if here else ""}><summary>{html.escape(titles[area])}</summary>')
                         last = area
                     mark = ' aria-current="page"' if top == page else ' aria-current="true"' if page.startswith(top) else ""
                     out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
                 # The platform names are in the part Platforms of the rail,
                 # so "Platform commands" is one list with no heading for
                 # each platform: each name has its prefix.
-                out.append('<p class="cmd-area">Platform commands</p>')
-                for title, top in sorted((e for _, items in ZTK_GROUPS[1:] for e in items), key=lambda e: e[0].lower()):
+                if last is not None:
+                    out.append("</details>")
+                platform = sorted((e for _, items in ZTK_GROUPS[1:] for e in items), key=lambda e: e[0].lower())
+                here = any(top == page for _, top in platform)
+                out.append(f'<details class="cmd-area"{" open" if here else ""}><summary>Platform commands</summary>')
+                for title, top in platform:
                     mark = ' aria-current="page"' if top == page else ""
                     out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
+                out.append("</details>")
         if group in FOLDED or "/" in (group or ""):
             out.append("</details>")
         out.append("<h2>Source</h2>")
