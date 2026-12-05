@@ -15,6 +15,15 @@ modifiers of DMABUF_MODS (hex, separated by commas). The JSON then has
 the key "dmabufs": the format, the modifier, and the size of each
 buffer of create_immed.
 
+With TOUCH=1, the server also has wl_seat version 5 with a touch screen
+and no pointer or keyboard. When the client sets the title "touch", it
+sends two fingers to the toplevel surface, below the title bar that
+the client draws: finger 0 goes down at (50, 80), moves to (90, 110),
+and goes up; finger 1 goes down at (120, 100) and the compositor
+cancels it. Then the seat loses the touch
+screen. The JSON is then an object with the key "touch": the count of
+each request of the client on its wl_touch ("get" and "release").
+
 The source of the wire format is the Wayland protocol document and the
 protocol XML files (stable/xdg-shell, staging/xdg-toplevel-icon).
 
@@ -38,6 +47,9 @@ GLOBALS = [
 DMABUF_NODE = os.environ.get("DMABUF_NODE")
 if DMABUF_NODE:
     GLOBALS.append(("zwp_linux_dmabuf_v1", 4))
+TOUCH = os.environ.get("TOUCH") == "1"
+if TOUCH:
+    GLOBALS.append(("wl_seat", 5))
 XBGR8888 = 0x34324258
 
 
@@ -58,6 +70,8 @@ class Server:
         self.serial = 1
         self.dmabufs = []
         self.params = {}
+        self.seat = None
+        self.touch = {"get": 0, "release": 0}
 
     def send(self, obj, op, payload=b"", fd=None):
         msg = struct.pack("<II", obj, ((8 + len(payload)) << 16) | op) + payload
@@ -83,6 +97,22 @@ class Server:
         self.send(fb, 6, struct.pack("<I", 0))
         self.send(fb, 3)
         self.send(fb, 0)
+
+    def touches(self):
+        """Sends two fingers to the toplevel surface, then removes the touch screen from the seat."""
+        t = next(o for o, i in self.objects.items() if i == "wl_touch")
+        fx = lambda v: struct.pack("<i", int(v * 256))
+        frame = lambda: self.send(t, 3)
+        self.send(t, 0, struct.pack("<III", 10, 1000, self.toplevel_surface) + struct.pack("<i", 0) + fx(50) + fx(80))
+        frame()
+        self.send(t, 2, struct.pack("<I", 1010) + struct.pack("<i", 0) + fx(90) + fx(110))
+        frame()
+        self.send(t, 1, struct.pack("<II", 11, 1020) + struct.pack("<i", 0))
+        frame()
+        self.send(t, 0, struct.pack("<III", 12, 1030, self.toplevel_surface) + struct.pack("<i", 1) + fx(120) + fx(100))
+        frame()
+        self.send(t, 4)
+        self.send(self.seat, 0, struct.pack("<I", 0))
 
     @staticmethod
     def string(s):
@@ -132,9 +162,21 @@ class Server:
             if name == "wl_shm":
                 self.send(new_id, 0, struct.pack("<I", 0))
                 self.send(new_id, 0, struct.pack("<I", 1))
+            elif name == "wl_seat":
+                self.seat = new_id
+                self.send(new_id, 0, struct.pack("<I", 4))
             elif name == "xdg_toplevel_icon_manager_v1":
                 self.send(new_id, 0, struct.pack("<i", 64))
                 self.send(new_id, 1)
+        elif iface == "wl_seat" and op == 2:
+            self.objects[u(0)] = "wl_touch"
+            self.touch["get"] += 1
+        elif iface == "wl_touch" and op == 0:
+            self.touch["release"] += 1
+        elif iface == "xdg_toplevel" and op == 2:
+            length = u(0)
+            if body[4 : 4 + length - 1] == b"touch" and self.toplevel_surface is not None:
+                self.touches()
         elif iface == "wl_compositor" and op == 0:
             self.objects[u(0)] = "wl_surface"
         elif iface == "wl_surface" and op == 3:
@@ -200,7 +242,10 @@ def main():
     except (ConnectionResetError, BrokenPipeError):
         pass
     with open(out, "w") as f:
-        json.dump({"icons": s.set_icons, "dmabufs": s.dmabufs} if DMABUF_NODE else s.set_icons, f)
+        if TOUCH:
+            json.dump({"touch": s.touch}, f)
+        else:
+            json.dump({"icons": s.set_icons, "dmabufs": s.dmabufs} if DMABUF_NODE else s.set_icons, f)
     for fd, _ in s.pools.values():
         os.close(fd)
 
