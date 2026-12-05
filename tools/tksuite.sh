@@ -111,9 +111,11 @@ for f in "$@"; do
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$f" "$total" "$p" "$x" "$s" "$b" "$status" >> "$log"
     fi
     if [ -n "$plog" ]; then
-        grep '^tt	' "$out" | sed "s|^tt|$f|" >> "$plog" || true
+        # The copy of the tests folder is TESTS, so two runs give the
+        # same lines.
+        grep '^tt	' "$out" | sed -e "s|^tt|$f|" -e "s|$work/run/$n|TESTS|g" >> "$plog" || true
         if [ "$b" -gt 0 ]; then
-            why=$(grep '^tt-error	' "$out" | cut -f2 | head -1)
+            why=$(grep '^tt-error	' "$out" | cut -f2 | head -1 | sed "s|$work/run/$n|TESTS|g")
             printf '%s\tblocked\t*\t%s: %s\n' "$f" "$b" "${why:-$status}" >> "$plog"
         fi
     fi
