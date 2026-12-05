@@ -848,8 +848,45 @@ pub fn parsePadding(text: []const u8) ?geom.Insets {
     return .{ .left = l, .top = t, .right = r, .bottom = b };
 }
 
+/// `top` drawn over the opaque `bottom`.
+fn over(top: geom.Color, bottom: geom.Color) geom.Color {
+    const a: u32 = top.a;
+    const mix = struct {
+        fn m(t: u8, b: u8, al: u32) u8 {
+            return @intCast((@as(u32, t) * al + @as(u32, b) * (255 - al) + 127) / 255);
+        }
+    }.m;
+    return .{ .r = mix(top.r, bottom.r, a), .g = mix(top.g, bottom.g, a), .b = mix(top.b, bottom.b, a) };
+}
+
+/// A text color with a contrast of at least `min` to 1 on the opaque
+/// `bg`: `color` when it has it, else black or white, whichever has
+/// more, with the alpha `alpha` when that still gives `min` to 1.
+pub fn readableOn(bg: geom.Color, color: geom.Color, alpha: u8, min: f32) geom.Color {
+    const contrast = @import("checks.zig").contrast;
+    if (contrast(over(color, bg), bg) >= min) return color;
+    const black: geom.Color = .{ .r = 0, .g = 0, .b = 0 };
+    const white: geom.Color = .{ .r = 255, .g = 255, .b = 255 };
+    var c = if (contrast(black, bg) >= contrast(white, bg)) black else white;
+    c.a = alpha;
+    if (contrast(over(c, bg), bg) < min) c.a = 255;
+    return c;
+}
+
+/// A -background of the script with no foreground of the script: the
+/// text color of the scheme can lose its contrast on it, as light text
+/// of the dark scheme on a light fill (ztk#1315). The text is black
+/// or white then, with 4.5 to 1. A disabled widget keeps a part of its
+/// fade, with 3 to 1: WCAG asks no contrast of a disabled control.
+fn readableText(w: *const Widget, st: *Style, bg_set: bool, fg_set: bool) void {
+    if (!bg_set or fg_set or st.background.a != 255 or st.color.a == 0) return;
+    st.color = if (w.state.disabled) readableOn(st.background, st.color, 150, 3) else readableOn(st.background, st.color, 255, 4.5);
+}
+
 /// The options that the script set on the widget: the origin `widget`.
 pub fn applyOptions(w: *const Widget, st: *Style) void {
+    var bg_set = false;
+    var fg_set = false;
     // The stylesheet gives each class a proportional family. A `-font`
     // with the default TkFixedFont (text, terminal) that the script did
     // not set keeps the size and the weight of the stylesheet, and gets
@@ -864,18 +901,29 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
             if (slot.value == .color) {
                 st.background = slot.value.color;
                 st.background2 = null;
+                bg_set = true;
             }
         } else if (std.mem.eql(u8, n, "-activebackground")) {
             if (w.state.hover and slot.value == .color) {
                 st.background = slot.value.color;
                 st.background2 = null;
+                bg_set = true;
             }
         } else if (std.mem.eql(u8, n, "-activeforeground")) {
-            if (w.state.hover and slot.value == .color) st.color = slot.value.color;
+            if (w.state.hover and slot.value == .color) {
+                st.color = slot.value.color;
+                fg_set = true;
+            }
         } else if (std.mem.eql(u8, n, "-disabledforeground")) {
-            if (w.state.disabled and slot.value == .color) st.color = slot.value.color;
+            if (w.state.disabled and slot.value == .color) {
+                st.color = slot.value.color;
+                fg_set = true;
+            }
         } else if (std.mem.eql(u8, n, "-foreground")) {
-            if (slot.value == .color) st.color = slot.value.color;
+            if (slot.value == .color) {
+                st.color = slot.value.color;
+                fg_set = true;
+            }
         } else if (std.mem.eql(u8, n, "-borderwidth")) {
             if (slot.value == .pixels) {
                 const v: f32 = @floatFromInt(@max(slot.value.pixels, 0));
@@ -916,6 +964,7 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
         st.background2 = null;
         st.border_width = .{ 0, 0, 0, 0 };
     };
+    readableText(w, st, bg_set, fg_set);
 }
 
 /// Changes each field of a value, for the check of a declaration: a
