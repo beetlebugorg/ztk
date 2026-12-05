@@ -12,3 +12,4 @@ zig-pkg/
 /site/
 # The release archives of the apps that tools/fetch-apps.sh downloads.
 .apps-src/
+__pycache__/
