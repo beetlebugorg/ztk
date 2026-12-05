@@ -191,8 +191,13 @@ pub const Harness = struct {
     }
 
     /// Evaluates a script and returns the string of the result.
+    /// A Tcl error prints its message, so a failed test names it
+    /// (ztk#1219). A test that expects an error uses `evalError`.
     pub fn eval(h: *Harness, script: []const u8) ![]const u8 {
-        const v = try h.it.eval(script);
+        const v = h.it.eval(script) catch |e| {
+            if (e == error.TclError) std.debug.print("Tcl error: {s}\n", .{h.it.str(h.it.result) catch "?"});
+            return e;
+        };
         return h.it.str(v);
     }
 

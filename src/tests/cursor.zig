@@ -91,7 +91,7 @@ test "cursor: the web cursors show the hand over a control that acts on a click"
     _ = try h.eval("ztk::style cursors tk");
     _ = try over(&h, ".l");
     try t.expectEqual(Cursor.default, (try over(&h, ".b")).?);
-    try t.expectError(error.TclError, h.eval("ztk::style cursors mac"));
+    _ = try h.evalError("ztk::style cursors mac");
     try t.expectEqual(Cursor.not_allowed, Cursor.fromTk("no").?);
     try t.expectEqual(Cursor.nesw_resize, Cursor.fromTk("top_right_corner").?);
     try t.expectEqual(Cursor.pointer, Cursor.fromTk("pointinghand").?);
