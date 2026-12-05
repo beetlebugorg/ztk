@@ -18,7 +18,7 @@ ztk#808: the canvas gets layers, groups, transforms, paths with boolean operatio
 
 1. A script that uses no new item, no new option, and no new subcommand gets the same results, the same errors, and the same pixels as today.
 2. The probes of ztk#853 (`tests/canvas/*.tcl` and their `.out` files) and `src/tests/canvas.zig` pass with no change at each ticket.
-3. A new option of a Tk item type is an extension option. `create`, `itemconfigure ID -opt VALUE`, and `itemcget` accept it. The full list of `itemconfigure ID` has it only when the script set it on that item. A Tk script never sets one, so its lists are the same as in Tk.
+3. A new option of a Tk item type is an extension option. `create`, `itemconfigure ID -opt VALUE`, and `itemcget` accept it. The full list of `itemconfigure ID` has it only when the script set it on that item. A Tk script never sets one, so its lists are the same as in Tk. An abbreviation that matches a Tk option matches only Tk options, so an extension option never makes it ambiguous. `Opt.ext` in `canvas/items.zig` marks one, and `optIndex` in `canvas/create.zig` looks options up (ztk#1233).
 4. No new subcommand has the name of a subcommand of Tk 9.1, and each new name is checked against the TIPs of the canvas. If a later version of Tk adds a subcommand with one of these names, the name of Tk wins and the ztk subcommand gets a new name. The new names are `artboard`, `bulk`, `changes`, `group`, `guide`, `history`, `layer`, `paint`, `path`, `pick`, `snap`, `svg`, `transform`, and `view`. `pdf` comes from ztk#1228.
 5. Each new structure is allocated at its first use. The cost of each function for a canvas that uses none of it is in its section.
 

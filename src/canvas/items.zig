@@ -87,7 +87,19 @@ pub const Field = enum {
     outline_offset,
 };
 
-pub const Opt = struct { name: []const u8, default: []const u8, field: Field };
+/// An option of an item type. An option of ztk that Tk does not have is
+/// an extension option (`ext`, rule 3 of docs/dev/canvas-scene.md):
+/// `create`, `itemconfigure`, and `itemcget` take it, but the full list
+/// of `itemconfigure ID` has it only when the script set it on that item,
+/// and an abbreviation of a Tk option never matches it. A Tk script then
+/// gets the lists and the errors of Tk.
+pub const Opt = struct { name: []const u8, default: []const u8, field: Field, ext: bool = false };
+
+/// True when the full list of `itemconfigure ID` has the option: each Tk
+/// option, and an extension option that the item has a value of.
+pub fn listed(opt: Opt, set: bool) bool {
+    return !opt.ext or set;
+}
 
 /// The origin of a stipple (`-offset`): a point of the canvas, a point
 /// of the toplevel (`#x,y`), or a side of the box of the item.
