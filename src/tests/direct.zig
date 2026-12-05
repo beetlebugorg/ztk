@@ -103,6 +103,25 @@ test "direct: a change of the message writes few rows, and an idle window writes
     try t.expectEqual(frames, w.be.frames);
 }
 
+test "direct: after a change, the panel equals a full draw of the new scene" {
+    // The backend draws only the damage of the change; the rest of the image keeps the last frame.
+    var w: World = undefined;
+    try w.init();
+    defer w.deinit();
+    _ = try w.eval("set msg {Hello, Ada!}; update");
+    _ = try w.eval("set msg {Good night, Ada.}; update");
+    const sc = w.app.lastScene();
+    const img: Image = .{ .width = sc.width, .height = sc.height, .pixels = try t.allocator.alloc(u8, w.mem.len) };
+    defer t.allocator.free(img.pixels);
+    cpu.render(sc, &w.be.atlas, &@constCast(&img).*);
+    var i: usize = 0;
+    while (i < w.mem.len) : (i += 4) {
+        try t.expectEqual(img.pixels[i], w.mem[i + 2]);
+        try t.expectEqual(img.pixels[i + 1], w.mem[i + 1]);
+        try t.expectEqual(img.pixels[i + 2], w.mem[i]);
+    }
+}
+
 test "direct: typing Ada and Return through a pipe greets" {
     var w: World = undefined;
     try w.init();
