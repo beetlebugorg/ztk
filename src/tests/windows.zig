@@ -1372,47 +1372,56 @@ test "windows: an OLE drop of files on a window is a drop event" {
     try t.expect(o.b.recOf(o.w).?.drop == null);
 }
 
-// Each widget of Tk and ttk gives UI Automation a node with a control
-// type of its own (not Custom), the name of its text, and its disabled
-// state (ztk#1227).
-test "windows: each widget has a control type, its name, and its state" {
+// Each widget of Tk and ttk gives UI Automation a node with the control
+// type chosen for it and the name of its text (ztk#1227). The disabled
+// state of the nodes is a test of tests/a11y.zig, for each backend.
+test "windows: each widget has its control type and its name" {
     const uia = @import("../platform/winuia.zig");
     const a11y = @import("../a11y.zig");
-    const W = struct { cmd: []const u8, text: bool, state: bool };
+    // The control types of UI Automation: Button 50000, CheckBox 50002,
+    // ComboBox 50003, Edit 50004, List 50008, ProgressBar 50012,
+    // RadioButton 50013, ScrollBar 50014, Slider 50015, Spinner 50016,
+    // Tab 50018, Text 50020, Tree 50023, Group 50026, Document 50030,
+    // Pane 50033, Separator 50038.
+    const W = struct { cmd: []const u8, text: bool, type: i32 };
     const widgets = [_]W{
-        .{ .cmd = "button", .text = true, .state = true },
-        .{ .cmd = "checkbutton", .text = true, .state = true },
-        .{ .cmd = "radiobutton", .text = true, .state = true },
-        .{ .cmd = "label", .text = true, .state = true },
-        .{ .cmd = "message", .text = true, .state = false },
-        .{ .cmd = "menubutton", .text = true, .state = true },
-        .{ .cmd = "labelframe", .text = true, .state = false },
-        .{ .cmd = "frame", .text = false, .state = false },
-        .{ .cmd = "entry", .text = false, .state = true },
-        .{ .cmd = "spinbox", .text = false, .state = true },
-        .{ .cmd = "scale", .text = false, .state = true },
-        .{ .cmd = "scrollbar", .text = false, .state = false },
-        .{ .cmd = "listbox", .text = false, .state = true },
-        .{ .cmd = "text", .text = false, .state = true },
-        .{ .cmd = "canvas", .text = false, .state = true },
-        .{ .cmd = "panedwindow", .text = false, .state = false },
-        .{ .cmd = "ttk::button", .text = true, .state = true },
-        .{ .cmd = "ttk::checkbutton", .text = true, .state = true },
-        .{ .cmd = "ttk::radiobutton", .text = true, .state = true },
-        .{ .cmd = "ttk::label", .text = true, .state = true },
-        .{ .cmd = "ttk::menubutton", .text = true, .state = true },
-        .{ .cmd = "ttk::labelframe", .text = true, .state = false },
-        .{ .cmd = "ttk::frame", .text = false, .state = false },
-        .{ .cmd = "ttk::entry", .text = false, .state = true },
-        .{ .cmd = "ttk::spinbox", .text = false, .state = true },
-        .{ .cmd = "ttk::combobox", .text = false, .state = true },
-        .{ .cmd = "ttk::scale", .text = false, .state = true },
-        .{ .cmd = "ttk::scrollbar", .text = false, .state = true },
-        .{ .cmd = "ttk::progressbar", .text = false, .state = false },
-        .{ .cmd = "ttk::notebook", .text = false, .state = false },
-        .{ .cmd = "ttk::treeview", .text = false, .state = false },
-        .{ .cmd = "ttk::separator", .text = false, .state = false },
-        .{ .cmd = "ttk::panedwindow", .text = false, .state = false },
+        .{ .cmd = "button", .text = true, .type = 50000 },
+        .{ .cmd = "checkbutton", .text = true, .type = 50002 },
+        .{ .cmd = "radiobutton", .text = true, .type = 50013 },
+        .{ .cmd = "label", .text = true, .type = 50020 },
+        .{ .cmd = "message", .text = true, .type = 50020 },
+        // A menu button is a Button, as the DropDownButton of WinUI.
+        .{ .cmd = "menubutton", .text = true, .type = 50000 },
+        .{ .cmd = "labelframe", .text = true, .type = 50026 },
+        .{ .cmd = "frame", .text = false, .type = 50026 },
+        .{ .cmd = "entry", .text = false, .type = 50004 },
+        .{ .cmd = "spinbox", .text = false, .type = 50016 },
+        .{ .cmd = "scale", .text = false, .type = 50015 },
+        .{ .cmd = "scrollbar", .text = false, .type = 50014 },
+        .{ .cmd = "listbox", .text = false, .type = 50008 },
+        // A text has many lines, tags, and embedded windows: a Document,
+        // as UI Automation advises for rich text of many lines, not an Edit.
+        .{ .cmd = "text", .text = false, .type = 50030 },
+        // A canvas draws its own items: a Pane.
+        .{ .cmd = "canvas", .text = false, .type = 50033 },
+        .{ .cmd = "panedwindow", .text = false, .type = 50026 },
+        .{ .cmd = "ttk::button", .text = true, .type = 50000 },
+        .{ .cmd = "ttk::checkbutton", .text = true, .type = 50002 },
+        .{ .cmd = "ttk::radiobutton", .text = true, .type = 50013 },
+        .{ .cmd = "ttk::label", .text = true, .type = 50020 },
+        .{ .cmd = "ttk::menubutton", .text = true, .type = 50000 },
+        .{ .cmd = "ttk::labelframe", .text = true, .type = 50026 },
+        .{ .cmd = "ttk::frame", .text = false, .type = 50026 },
+        .{ .cmd = "ttk::entry", .text = false, .type = 50004 },
+        .{ .cmd = "ttk::spinbox", .text = false, .type = 50016 },
+        .{ .cmd = "ttk::combobox", .text = false, .type = 50003 },
+        .{ .cmd = "ttk::scale", .text = false, .type = 50015 },
+        .{ .cmd = "ttk::scrollbar", .text = false, .type = 50014 },
+        .{ .cmd = "ttk::progressbar", .text = false, .type = 50012 },
+        .{ .cmd = "ttk::notebook", .text = false, .type = 50018 },
+        .{ .cmd = "ttk::treeview", .text = false, .type = 50023 },
+        .{ .cmd = "ttk::separator", .text = false, .type = 50038 },
+        .{ .cmd = "ttk::panedwindow", .text = false, .type = 50026 },
     };
     var h: tst.Harness = undefined;
     try h.init();
@@ -1423,50 +1432,29 @@ test "windows: each widget has a control type, its name, and its state" {
             try std.fmt.bufPrint(&buf, "{s} .w{d} -text T{d}; pack .w{d}", .{ wd.cmd, i, i, i })
         else
             try std.fmt.bufPrint(&buf, "{s} .w{d}; pack .w{d}", .{ wd.cmd, i, i });
-        _ = h.eval(s) catch |e| {
-            tst.note("{s}: {s}", .{ s, h.it.str(h.it.result) catch "?" });
-            return e;
-        };
+        _ = try h.eval(s);
     }
     try h.update();
     var nodes: std.ArrayListUnmanaged(plat.AccessNode) = .empty;
     defer nodes.deinit(t.allocator);
     try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    var bad: u32 = 0;
     for (widgets, 0..) |wd, i| {
         const path = try std.fmt.bufPrint(&buf, ".w{d}", .{i});
         const n = for (nodes.items) |n| {
             if (n.id == a11y.idOf(path)) break n;
         } else {
-            tst.note("no node: {s}", .{wd.cmd});
-            return error.TestUnexpectedResult;
+            tst.noteIf(true, "no node: {s}", .{wd.cmd});
+            bad += 1;
+            continue;
         };
-        if (uia.controlType(n.role) == 50025) {
-            tst.note("Custom control type: {s} (role \"{s}\")", .{ wd.cmd, n.role });
-            return error.TestUnexpectedResult;
-        }
+        const got = uia.controlType(n.role);
+        tst.noteIf(got != wd.type, "{s}: control type {d} (role \"{s}\"), wants {d}", .{ wd.cmd, got, n.role, wd.type });
+        if (got != wd.type) bad += 1;
         if (wd.text) {
             var want: [16]u8 = undefined;
             try t.expectEqualStrings(try std.fmt.bufPrint(&want, "T{d}", .{i}), n.name);
         }
-    }
-    var bad: u32 = 0;
-    // A disabled widget gives a disabled node.
-    for (widgets, 0..) |wd, i| {
-        if (!wd.state) continue;
-        const ttk = std.mem.startsWith(u8, wd.cmd, "ttk::");
-        const s = if (ttk) try std.fmt.bufPrint(&buf, ".w{d} state disabled", .{i}) else try std.fmt.bufPrint(&buf, ".w{d} configure -state disabled", .{i});
-        _ = try h.eval(s);
-    }
-    try h.update();
-    nodes.clearRetainingCapacity();
-    try a11y.collect(t.allocator, h.app.root.?, &nodes);
-    for (widgets, 0..) |wd, i| {
-        if (!wd.state) continue;
-        const path = try std.fmt.bufPrint(&buf, ".w{d}", .{i});
-        for (nodes.items) |n| if (n.id == a11y.idOf(path)) {
-            tst.noteIf(!n.disabled, "not disabled: {s}", .{wd.cmd});
-            if (!n.disabled) bad += 1;
-        };
     }
     try t.expectEqual(@as(u32, 0), bad);
 }
