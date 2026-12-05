@@ -63,29 +63,41 @@ It reads the colors of `app.css` with `open` and `read`, and that works on the w
 
 ## Get `ztk.wasm`
 
-`ztk bundle` puts the app into a copy of the web build, `ztk.wasm`. The release archives of the `ztk` program have no `ztk.wasm`. Take it from one of these:
+`ztk bundle` puts the app into a copy of the web build, `ztk.wasm`. The release archives of the `ztk` program have no `ztk.wasm`. Install it from npm into the folder of your app, at the version of your `ztk` program (`ztk version` prints it):
 
-- The npm package of the same version: `npm install @beetlebug/ztk`, then `node_modules/@beetlebug/ztk/ztk.wasm`. From 1.0.0-beta.9 the package also has `fonts/` next to it.
-- A build from the source: `zig build wasm` writes `zig-out/web/ztk.wasm` and `zig-out/web/fonts/`.
+```sh
+cd examples/observe-mock
+V=1.0.0-beta.9          # the version of your ztk program
+npm install --no-save @beetlebug/ztk@$V
+```
 
-Use the `ztk.wasm` of the version of your `ztk` program. A module of another version can have no bundle slot, and `ztk bundle` then fails with `no bundle slot`.
+npm puts the files in `node_modules/@beetlebug/ztk/`: `ztk.wasm`, `ztk.js`, `webgpu.js`, and the folder `fonts/`. A module of another version can have no bundle slot, and `ztk bundle` then fails with `no bundle slot`.
+
+To build the web build from the source in place of npm, run `zig build wasm` in the ztk repository, and use `zig-out/web/` in place of `node_modules/@beetlebug/ztk/` in the commands below.
 
 ## Bundle the app
 
+In the same folder:
+
 ```sh
 mkdir -p site
-cd examples/observe-mock
-ztk bundle --target wasm --runner ../../zig-out/web/ztk.wasm \
-    -o ../../site/observe.wasm main.tcl data.tcl charts.tcl app.css
+ztk bundle --target wasm --runner node_modules/@beetlebug/ztk/ztk.wasm \
+    -o site/observe.wasm main.tcl data.tcl charts.tcl app.css
 ```
 
-The folder of `-o` must exist. The first file is the main script. Name each file that the app reads: a file that is not on the line is not in the module. The files go into the module at `//zipfs:/app/`, read-only, with their paths relative to the folder of the command. `ztk bundle` also copies the folder `fonts/` from next to the runner to next to the output file.
+The folder of `-o` must exist. The first file is the main script. Name each file that the app reads: a file that is not on the line is not in the module. The files go into the module at `//zipfs:/app/`, read-only, with their paths relative to the folder of the command. `ztk bundle` also copies the folder `fonts/` from next to the runner to `site/fonts/`.
 
 The module of the observe mock-up is 4.7 MB, or 1.7 MB with `gzip -9`. A server that compresses `.wasm` files sends the smaller size.
 
 ## Write the page
 
-Copy `ztk.js` and `webgpu.js` from the folder of the runner (`zig-out/web/` or the npm package) next to the module. Then the folder `site/` has:
+Copy the two scripts of the package next to the module:
+
+```sh
+cp node_modules/@beetlebug/ztk/ztk.js node_modules/@beetlebug/ztk/webgpu.js site/
+```
+
+Then write `site/index.html`. The folder `site/` has:
 
 ```
 site/
