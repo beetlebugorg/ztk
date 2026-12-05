@@ -43,6 +43,17 @@ test "locale: Windows gives the locale of the user with no environment" {
     try t.expect(std.mem.indexOfScalar(u8, l, '-') == null);
 }
 
+test "locale: macOS gives the first language of the user with no environment" {
+    if (comptime !builtin.os.tag.isDarwin()) return;
+    var env = std.process.Environ.Map.init(t.allocator);
+    defer env.deinit();
+    var buf: [96]u8 = undefined;
+    const l = locale.ofSystem(&buf, &env) orelse return error.NoLocale;
+    // A language of two or three letters, then the script or the region.
+    try t.expect(l.len >= 2);
+    try t.expect(std.mem.indexOfScalar(u8, l, '-') == null);
+}
+
 test "locale: the locale goes to msgcat, and its catalog gives the messages" {
     var h: Harness = undefined;
     try h.init();

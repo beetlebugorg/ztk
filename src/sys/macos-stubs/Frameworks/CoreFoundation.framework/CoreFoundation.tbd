@@ -10,5 +10,7 @@ exports:
   - targets:     [ x86_64-macos, arm64-macos, arm64e-macos ]
     symbols:     [ _CFDataCreate, _CFRelease, _CFDictionaryCreate, _CFDictionaryGetValue,
                    _CFNumberCreate, _CFNumberGetValue, _kCFBooleanTrue,
-                   _kCFTypeDictionaryKeyCallBacks, _kCFTypeDictionaryValueCallBacks ]
+                   _kCFTypeDictionaryKeyCallBacks, _kCFTypeDictionaryValueCallBacks,
+                   _CFLocaleCopyPreferredLanguages, _CFArrayGetCount, _CFArrayGetValueAtIndex,
+                   _CFStringGetCString ]
 ...

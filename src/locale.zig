@@ -1,6 +1,8 @@
 //! The locale of the system for msgcat (ztk#1068). Tcl gets the locale
-//! from LC_ALL, LC_MESSAGES, and LANG, and on Windows from the settings
-//! of the user when the environment has none. A script of ztk has no
+//! from LC_ALL, LC_MESSAGES, and LANG, and on macOS and Windows from the
+//! settings of the user when the environment has none: an app that the
+//! Finder starts has no LANG. A web page gives `navigator.languages[0]`
+//! (`ztk_locale` of web.zig). A script of ztk has no
 //! array env without the capability env, so ztk gives msgcat the
 //! locale at the start, as the embedder (rule 4 of ztcl).
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -12,11 +14,14 @@ const ztcl = @import("ztcl");
 /// The locale of the system, in the form of the environment (`de_DE`,
 /// `en_US.UTF-8`), in `buf`. The environment comes first: LC_ALL,
 /// LC_MESSAGES, then LANG, as in Tcl. Then, on Windows, the locale of
-/// the user (`GetUserDefaultLocaleName`, `en-US` gives `en_US`). Null:
-/// the system gives none, and msgcat keeps the locale `c`.
+/// the user (`GetUserDefaultLocaleName`, `en-US` gives `en_US`), and on
+/// macOS and iOS the first language of the user
+/// (`CFLocaleCopyPreferredLanguages`, `en-GB` gives `en_GB`). Null: the
+/// system gives none, and msgcat keeps the locale `c`.
 pub fn ofSystem(buf: []u8, env: *const std.process.Environ.Map) ?[]const u8 {
     if (fromEnv(env)) |v| return v;
     if (comptime builtin.os.tag == .windows) return ofUser(buf);
+    if (comptime builtin.os.tag.isDarwin()) return ofApple(buf);
     return null;
 }
 
@@ -28,7 +33,8 @@ pub fn fromEnv(env: *const std.process.Environ.Map) ?[]const u8 {
     return null;
 }
 
-/// A locale name of Windows (`en-US`, `sr-Latn-RS`) in the form of the
+/// A locale name of Windows (`en-US`, `sr-Latn-RS`), of Apple
+/// (`zh-Hans-CN`), or of a browser (`pt-BR`) in the form of the
 /// environment: each `-` becomes `_`.
 pub fn fromWindowsName(buf: []u8, name: []const u8) ?[]const u8 {
     if (name.len == 0 or name.len > buf.len) return null;
@@ -47,6 +53,25 @@ fn ofUser(buf: []u8) ?[]const u8 {
     var utf8: [85 * 3]u8 = undefined;
     const len = std.unicode.utf16LeToUtf8(&utf8, wide[0..@intCast(n - 1)]) catch return null;
     return fromWindowsName(buf, utf8[0..len]);
+}
+
+const CFTypeRef = *const anyopaque;
+extern fn CFLocaleCopyPreferredLanguages() ?CFTypeRef;
+extern fn CFArrayGetCount(a: CFTypeRef) c_long;
+extern fn CFArrayGetValueAtIndex(a: CFTypeRef, i: c_long) ?CFTypeRef;
+extern fn CFStringGetCString(s: CFTypeRef, buf: [*]u8, len: c_long, encoding: u32) bool;
+extern fn CFRelease(cf: CFTypeRef) void;
+const kCFStringEncodingUTF8: u32 = 0x08000100;
+
+/// The first preferred language of the user on macOS and iOS, as `en_US`.
+fn ofApple(buf: []u8) ?[]const u8 {
+    const langs = CFLocaleCopyPreferredLanguages() orelse return null;
+    defer CFRelease(langs);
+    if (CFArrayGetCount(langs) < 1) return null;
+    const first = CFArrayGetValueAtIndex(langs, 0) orelse return null;
+    var name: [96]u8 = undefined;
+    if (!CFStringGetCString(first, &name, name.len, kCFStringEncodingUTF8)) return null;
+    return fromWindowsName(buf, std.mem.sliceTo(&name, 0));
 }
 
 /// Sets the locale of msgcat, when the interpreter has msgcat (the
