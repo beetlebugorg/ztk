@@ -491,8 +491,24 @@ const mac_bindings =
     \\bind Text <Control-Key-k> {if {[%W tag ranges sel] eq "" && [%W compare insert != {insert lineend}]} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W end 1}; ::ztk::priv::text delete %W}
 ;
 
+/// The keys of a text box of Windows, for the Windows look (ztk#1080):
+/// Control-a selects all, Control-BackSpace and Control-Delete delete a
+/// word, and the keys of the clipboard with Insert and Delete. A delete
+/// of a word selects from the insert cursor to the word first, and a
+/// selection that is there goes alone.
+const win_bindings =
+    \\bind Text <Control-Key-a> {event generate %W <<SelectAll>>}
+    \\bind Text <Control-Key-BackSpace> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordleft 1}; ::ztk::priv::text backspace %W}
+    \\bind Text <Control-Key-Delete> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordright 1}; ::ztk::priv::text delete %W}
+    \\bind Text <Shift-Key-Delete> {event generate %W <<Cut>>}
+    \\bind Text <Control-Key-Insert> {event generate %W <<Copy>>}
+    \\bind Text <Shift-Key-Insert> {event generate %W <<Paste>>}
+;
+
 pub fn register(app: *App) !void {
     try app.it.register("ztk::priv::text", cmdText);
     _ = try app.it.eval(bindings);
-    if (std.mem.eql(u8, app.platform.nativeLook() orelse "", "macos")) _ = try app.it.eval(mac_bindings);
+    const look = app.platform.nativeLook() orelse "";
+    if (std.mem.eql(u8, look, "macos")) _ = try app.it.eval(mac_bindings);
+    if (std.mem.eql(u8, look, "windows")) _ = try app.it.eval(win_bindings);
 }

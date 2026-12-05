@@ -83,9 +83,64 @@ const script =
     \\}
 ;
 
-/// Adds the menu with the macOS look. Run it after the classes registered
-/// their bindings.
+/// The context menu of text in the Windows look (ztk#1080), as the edit
+/// box of Windows has it: Undo, Cut, Copy, Paste, Delete, and Select All,
+/// with their keys. A right click keeps the selection. Shift-F10 and the
+/// Menu key show the menu at the insert cursor.
+const win_script =
+    \\proc ::ztk::priv::wintextmenu {W X Y} {
+    \\    ::focus $W
+    \\    if {[winfo class $W] eq "Text"} {
+    \\        set has [expr {[$W tag ranges sel] ne ""}]
+    \\        set editable [expr {[$W cget -state] eq "normal"}]
+    \\        set undo [expr {$editable && [$W edit canundo]}]
+    \\    } else {
+    \\        set has [$W selection present]
+    \\        set editable 0
+    \\        catch {set editable [expr {[$W cget -state] eq "normal"}]}
+    \\        if {[winfo class $W] in {TEntry TSpinbox TCombobox}} {
+    \\            set editable [expr {![$W instate disabled] && ![$W instate readonly]}]
+    \\        }
+    \\        set undo $editable
+    \\    }
+    \\    set paste [expr {$editable && ![catch {::clipboard get} clip] && $clip ne ""}]
+    \\    set on {disabled normal}
+    \\    set m .__ztk_textmenu
+    \\    ::destroy $m
+    \\    ::menu $m -tearoff 0
+    \\    $m add command -label Undo -accelerator Ctrl+Z -state [lindex $on $undo] -command [list event generate $W <<Undo>>]
+    \\    $m add separator
+    \\    $m add command -label Cut -accelerator Ctrl+X -state [lindex $on [expr {$has && $editable}]] -command [list event generate $W <<Cut>>]
+    \\    $m add command -label Copy -accelerator Ctrl+C -state [lindex $on $has] -command [list event generate $W <<Copy>>]
+    \\    $m add command -label Paste -accelerator Ctrl+V -state [lindex $on $paste] -command [list event generate $W <<Paste>>]
+    \\    $m add command -label Delete -accelerator Del -state [lindex $on [expr {$has && $editable}]] -command [list event generate $W <<Clear>>]
+    \\    $m add separator
+    \\    $m add command -label "Select All" -accelerator Ctrl+A -command [list event generate $W <<SelectAll>>]
+    \\    ::tk_popup $m $X $Y
+    \\    return $m
+    \\}
+    \\proc ::ztk::priv::wintextmenukey {W} {
+    \\    set b [$W bbox insert]
+    \\    set X [winfo rootx $W]
+    \\    set Y [winfo rooty $W]
+    \\    if {$b ne ""} {
+    \\        lassign $b x y w h
+    \\        incr X $x
+    \\        incr Y [expr {$y + $h}]
+    \\    }
+    \\    return [::ztk::priv::wintextmenu $W $X $Y]
+    \\}
+    \\foreach c {Entry Spinbox TEntry TSpinbox TCombobox Text} {
+    \\    bind $c <Button-3> {::ztk::priv::wintextmenu %W %X %Y}
+    \\    bind $c <Shift-Key-F10> {::ztk::priv::wintextmenukey %W}
+    \\    bind $c <Key-Menu> {::ztk::priv::wintextmenukey %W}
+    \\}
+;
+
+/// Adds the menu with the macOS or the Windows look. Run it after the
+/// classes registered their bindings.
 pub fn register(app: *App) !void {
-    if (!std.mem.eql(u8, app.platform.nativeLook() orelse "", "macos")) return;
-    _ = try app.it.eval(script);
+    const look = app.platform.nativeLook() orelse "";
+    if (std.mem.eql(u8, look, "macos")) _ = try app.it.eval(script);
+    if (std.mem.eql(u8, look, "windows")) _ = try app.it.eval(win_script);
 }
