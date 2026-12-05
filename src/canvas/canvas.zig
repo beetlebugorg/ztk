@@ -41,6 +41,7 @@ const items = @import("items.zig");
 const bitmaps = @import("bitmaps.zig");
 const store_mod = @import("store.zig");
 const coords_mod = @import("coords.zig");
+const styles_mod = @import("styles.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -182,14 +183,11 @@ pub const ItemT = struct {
     /// The coordinates, a slice of the pool `Data.coords`.
     coords: Coords = .{},
     tags: std.ArrayListUnmanaged([]u8) = .empty,
-    /// The text of each option of the type that the script set, or null. Owned.
-    vals: []?[]u8,
+    /// The option texts and their parse, shared by the items with equal
+    /// options (`styles.zig`).
+    style: *styles_mod.Style,
     /// True only while `raise` or `lower` moves the item.
     moving: bool = false,
-    attr: items.Attr = .{},
-    /// The default black of Tk for the fill or the outline: the paint uses the color of the theme.
-    fill_theme: bool = false,
-    outline_theme: bool = false,
     /// The bounding box of `bbox`, or null for no area. Valid when `box_ok`.
     box: ?items.Box = null,
     box_ok: bool = false,
@@ -208,8 +206,6 @@ pub const ItemT = struct {
     pub fn free(it: *ItemT, gpa: std.mem.Allocator) void {
         for (it.tags.items) |t| gpa.free(t);
         it.tags.deinit(gpa);
-        for (it.vals) |v| if (v) |s| gpa.free(s);
-        gpa.free(it.vals);
         if (it.text_cache) |c| {
             c.free(gpa);
             gpa.destroy(c);
@@ -235,6 +231,8 @@ pub const Data = struct {
     store: store_mod.Store(ItemT) = .{},
     /// The coordinates of the items (`coords.zig`).
     coords: coords_mod.Pool = .{},
+    /// The shared styles of the items (`styles.zig`).
+    styles: styles_mod.Table = .{},
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The current item (`current`), and whether a button holds it.
@@ -301,10 +299,14 @@ pub fn freePix(gpa: std.mem.Allocator, d: *Data) void {
 pub fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     const d = dataOf(w);
-    for (d.list.items) |it| it.free(gpa);
+    for (d.list.items) |it| {
+        d.styles.release(gpa, it.style);
+        it.free(gpa);
+    }
     d.list.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
+    d.styles.deinit(gpa);
     d.bindings.deinit();
     gpa.free(d.region_text);
     freePix(gpa, d);
@@ -422,7 +424,7 @@ pub fn itemColors(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
 
 /// The text that the script gave an option of an item, or null.
 pub fn optionText(item: *const ItemT, name: []const u8) ?[]const u8 {
-    for (items.optsOf(item.type), 0..) |o, i| if (std.mem.eql(u8, o.name, name)) return item.vals[i];
+    for (items.optsOf(item.type), 0..) |o, i| if (std.mem.eql(u8, o.name, name)) return item.style.vals[i];
     return null;
 }
 

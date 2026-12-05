@@ -106,13 +106,13 @@ pub const Colors = struct {
 };
 
 pub fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
-    const a = &item.attr;
+    const a = &item.style.attr;
     const st = effState(w, item);
     const active = st == .normal and dataOf(w).current == item;
     var fill = a.fill;
     var outline = a.outline;
-    if (item.fill_theme and fill != null) fill = fg;
-    if (item.outline_theme and outline != null) outline = fg;
+    if (item.style.fill_theme and fill != null) fill = fg;
+    if (item.style.outline_theme and outline != null) outline = fg;
     var dash = a.dash;
     var stipple = a.stipple;
     var outline_stipple = a.outline_stipple;
@@ -381,7 +381,7 @@ pub const Painter = struct {
         var h = std.hash.Wyhash.init(0x689);
         h.update(std.mem.asBytes(&it.type));
         h.update(std.mem.sliceAsBytes(it.coords.items));
-        for (it.vals) |v| {
+        for (it.style.vals) |v| {
             if (v) |s| h.update(s);
             h.update(&.{0xff});
         }
@@ -486,15 +486,15 @@ pub const Painter = struct {
                 const k = items.corners(c);
                 var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
                 defer pts.deinit(p.gpa);
-                try items.arcPoints(p.gpa, &pts, k, it.attr.start, it.attr.extent, s, s, p.xf.ox * s, p.xf.oy * s);
-                if (it.attr.arc_style == .pieslice) try pts.append(p.gpa, .{ .x = p.xf.x((k[0] + k[2]) / 2), .y = p.xf.y((k[1] + k[3]) / 2) });
-                if (it.attr.arc_style != .arc) if (col.fill) |f| {
+                try items.arcPoints(p.gpa, &pts, k, it.style.attr.start, it.style.attr.extent, s, s, p.xf.ox * s, p.xf.oy * s);
+                if (it.style.attr.arc_style == .pieslice) try pts.append(p.gpa, .{ .x = p.xf.x((k[0] + k[2]) / 2), .y = p.xf.y((k[1] + k[3]) / 2) });
+                if (it.style.attr.arc_style != .arc) if (col.fill) |f| {
                     var sh: path.Shape = .{};
                     defer sh.deinit(p.gpa);
                     try sh.contour(p.gpa, pts.items);
                     try p.fillShape(&sh, f, col.fill_mask);
                 };
-                try p.stroke(pts.items, col, .butt, .miter, it.attr.arc_style != .arc);
+                try p.stroke(pts.items, col, .butt, .miter, it.style.attr.arc_style != .arc);
             },
             .line, .polygon => {
                 if (c.len < 4) return;
@@ -506,26 +506,26 @@ pub const Painter = struct {
                 const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash, .outline_mask = col.fill_mask } else col;
                 // The arrowheads shorten the line.
                 var heads: [2]?items.ArrowPoly = .{ null, null };
-                if (it.type == .line and it.attr.arrow != .none) {
+                if (it.type == .line and it.style.attr.arrow != .none) {
                     try tmp.appendSlice(p.gpa, c);
                     const n = c.len;
-                    const sh = it.attr.arrow_shape;
-                    if (it.attr.arrow == .first or it.attr.arrow == .both) {
+                    const sh = it.style.attr.arrow_shape;
+                    if (it.style.attr.arrow == .first or it.style.attr.arrow == .both) {
                         heads[0] = items.arrowPoly(c[0], c[1], c[2], c[3], sh, col.width);
                         tmp.items[0] = heads[0].?.neck.x;
                         tmp.items[1] = heads[0].?.neck.y;
                     }
-                    if (it.attr.arrow == .last or it.attr.arrow == .both) {
+                    if (it.style.attr.arrow == .last or it.style.attr.arrow == .both) {
                         heads[1] = items.arrowPoly(c[n - 2], c[n - 1], c[n - 4], c[n - 3], sh, col.width);
                         tmp.items[n - 2] = heads[1].?.neck.x;
                         tmp.items[n - 1] = heads[1].?.neck.y;
                     }
                     cs = tmp.items;
                 }
-                if (it.attr.smooth != .none and cs.len >= 6) {
+                if (it.style.attr.smooth != .none and cs.len >= 6) {
                     var sm: std.ArrayListUnmanaged([2]f64) = .empty;
                     defer sm.deinit(p.gpa);
-                    try items.smoothPoints(p.gpa, &sm, cs, it.attr.spline_steps, it.attr.smooth == .raw, it.type == .polygon);
+                    try items.smoothPoints(p.gpa, &sm, cs, it.style.attr.spline_steps, it.style.attr.smooth == .raw, it.type == .polygon);
                     const half: f64 = if (it.type == .line and odd) 0.5 else 0;
                     for (sm.items) |q| try pts.append(p.gpa, .{ .x = p.xf.x(q[0] + half), .y = p.xf.y(q[1] + half) });
                 } else try p.points(cs, it.type == .line and odd, &pts);
@@ -539,12 +539,12 @@ pub const Painter = struct {
                     if (col.outline != null and col.width > 0) {
                         var opts: std.ArrayListUnmanaged(path.Pt) = .empty;
                         defer opts.deinit(p.gpa);
-                        if (it.attr.smooth != .none) try opts.appendSlice(p.gpa, pts.items) else try p.points(cs, odd, &opts);
-                        try p.stroke(opts.items, col, .butt, it.attr.join, true);
+                        if (it.style.attr.smooth != .none) try opts.appendSlice(p.gpa, pts.items) else try p.points(cs, odd, &opts);
+                        try p.stroke(opts.items, col, .butt, it.style.attr.join, true);
                     }
                     return;
                 }
-                try p.stroke(pts.items, lcol, it.attr.cap, it.attr.join, false);
+                try p.stroke(pts.items, lcol, it.style.attr.cap, it.style.attr.join, false);
                 if (lcol.outline) |f| for (heads) |hd| if (hd) |h| {
                     var sh: path.Shape = .{};
                     defer sh.deinit(p.gpa);
@@ -562,7 +562,7 @@ pub const Painter = struct {
                 // The item has the logical size of the photo. A photo of
                 // a density above 1 draws each pixel as a part of a
                 // logical pixel, so it reaches a screen of that scale 1:1.
-                const o = items.anchorPixel(it.attr.anchor, c[0], c[1], @floatFromInt(ph.logicalWidth()), @floatFromInt(ph.logicalHeight()));
+                const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], @floatFromInt(ph.logicalWidth()), @floatFromInt(ph.logicalHeight()));
                 const key = std.hash.Wyhash.hash(ph.version, ph.name) ^ (@as(u64, @intFromPtr(ph)) << 1) ^ (@as(u64, ph.density) << 56);
                 const qs = try p.pixQuads(key, ph.width, ph.height, ph.density, PixSrc{ .photo = ph });
                 try p.blit(qs, o);
@@ -571,10 +571,10 @@ pub const Painter = struct {
                 const name = bitmapName(w, it);
                 const bm = findBitmap(w.app, name) orelse return;
                 if (c.len < 2) return;
-                const a = &it.attr;
+                const a = &it.style.attr;
                 const st = effState(w, it);
                 const active = st == .normal and dataOf(w).current == it;
-                var fgc = if (it.fill_theme) p.fg else a.foreground orelse p.fg;
+                var fgc = if (it.style.fill_theme) p.fg else a.foreground orelse p.fg;
                 var bgc = a.background;
                 if (st == .disabled) {
                     if (a.disabled_foreground) |x| fgc = x;
@@ -682,8 +682,8 @@ pub const Painter = struct {
             const line = tc.lines[li];
             const start = tc.starts[li];
             if (d.sel_item == it) {
-                const a0 = byteOf(it.attr.text, d.sel_first);
-                const a1 = byteOf(it.attr.text, d.sel_last);
+                const a0 = byteOf(it.style.attr.text, d.sel_first);
+                const a1 = byteOf(it.style.attr.text, d.sel_last);
                 const s0 = std.math.clamp(@as(isize, @intCast(a0)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 const s1 = std.math.clamp(@as(isize, @intCast(a1)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 if (s1 > s0) {
@@ -710,17 +710,17 @@ pub const Painter = struct {
                 const iy = @round(oy) + g.y + @as(f64, @floatFromInt(bm.top));
                 try p.turnedImage(t, bm, ix, iy, color, mask);
             }
-            if (it.attr.underline >= 0) {
-                const ub = byteOf(it.attr.text, @intCast(it.attr.underline));
+            if (it.style.attr.underline >= 0) {
+                const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start))) / scale;
-                    const nb = byteOf(it.attr.text, @as(usize, @intCast(it.attr.underline)) + 1);
+                    const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len)))) / scale;
                     try p.turnedBox(t, lx + x0, base + 1, @max(x1 - x0, 1), @max(1, 1 / p.xf.s), color, col.fill_mask);
                 }
             }
             if (d.focus_item == it and w.state.focus) {
-                const ib = byteOf(it.attr.text, it.insert);
+                const ib = byteOf(it.style.attr.text, it.insert);
                 if (ib >= start and ib <= start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start))) / scale;
                     const iw: f64 = @floatFromInt(@max(optInt(w, "-insertwidth"), 1));
@@ -803,7 +803,7 @@ pub const Painter = struct {
         const app = w.app;
         const c = it.coords.items;
         if (c.len < 2) return;
-        if (it.attr.angle != 0) return p.turnedText(it, col);
+        if (it.style.attr.angle != 0) return p.turnedText(it, col);
         const scale: f32 = @floatCast(p.xf.s);
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
@@ -822,8 +822,8 @@ pub const Painter = struct {
             const start = tc.starts[li];
             // The selection, behind the text.
             if (d.sel_item == it) {
-                const a0 = byteOf(it.attr.text, d.sel_first);
-                const a1 = byteOf(it.attr.text, d.sel_last);
+                const a0 = byteOf(it.style.attr.text, d.sel_first);
+                const a1 = byteOf(it.style.attr.text, d.sel_last);
                 const s0 = std.math.clamp(@as(isize, @intCast(a0)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 const s1 = std.math.clamp(@as(isize, @intCast(a1)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 if (s1 > s0) {
@@ -840,11 +840,11 @@ pub const Painter = struct {
             try p.b.text(&app.atlas, run, bx, by, color);
             if (col.fill_mask) |m| try p.stippleGlyphs(glyphs_at, p.deviceMask(m));
             p.b.popClip();
-            if (it.attr.underline >= 0) {
-                const ub = byteOf(it.attr.text, @intCast(it.attr.underline));
+            if (it.style.attr.underline >= 0) {
+                const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start))) / scale;
-                    const nb = byteOf(it.attr.text, @as(usize, @intCast(it.attr.underline)) + 1);
+                    const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len)))) / scale;
                     const ur: [4]f32 = .{ p.xf.x(lx + x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) };
                     if (col.fill_mask != null) {
@@ -858,7 +858,7 @@ pub const Painter = struct {
             }
             // The insert cursor of the focus item, while the canvas has the focus.
             if (d.focus_item == it and w.state.focus) {
-                const ib = byteOf(it.attr.text, it.insert);
+                const ib = byteOf(it.style.attr.text, it.insert);
                 if (ib >= start and ib <= start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start))) / scale;
                     const iw: f64 = @floatFromInt(@max(optInt(w, "-insertwidth"), 1));
@@ -883,7 +883,7 @@ const Turn = struct {
 
     fn of(p: *const Painter, it: *const ItemT) Turn {
         const c = it.coords.items;
-        const r = std.math.degreesToRadians(it.attr.angle);
+        const r = std.math.degreesToRadians(it.style.attr.angle);
         return .{ .px = p.xf.x(c[0]), .py = p.xf.y(c[1]), .cs = @cos(r), .sn = @sin(r) };
     }
 

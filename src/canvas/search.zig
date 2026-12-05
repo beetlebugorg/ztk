@@ -91,7 +91,7 @@ fn indexOf(d: *Data, item: *const ItemT) usize {
 }
 
 pub fn effState(w: *const Widget, item: *const ItemT) items.State {
-    if (item.attr.state != .inherit) return item.attr.state;
+    if (item.style.attr.state != .inherit) return item.style.attr.state;
     return if (canvasDisabled(w)) .disabled else .normal;
 }
 
@@ -198,7 +198,7 @@ fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
 
 /// The width of the outline that an item shows now.
 pub fn shownWidth(w: *const Widget, item: *const ItemT) f64 {
-    const a = &item.attr;
+    const a = &item.style.attr;
     const st = effState(w, item);
     if (st == .disabled and a.disabled_width > 0) return a.disabled_width;
     if (st == .normal and dataOf(w).current == item and a.active_width > 0) return a.active_width;
@@ -208,7 +208,7 @@ pub fn shownWidth(w: *const Widget, item: *const ItemT) f64 {
 /// The distance from a point to an item, 0 inside.
 pub fn itemDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
     const c = item.coords.items;
-    const a = &item.attr;
+    const a = &item.style.attr;
     const wd = shownWidth(w, item);
     switch (item.type) {
         .rectangle, .oval => {

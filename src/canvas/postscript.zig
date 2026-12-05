@@ -444,7 +444,7 @@ const Pen = struct {
             try p.out.n(if (dash.chars) d * @max(width, 1) else d);
         };
         try p.out.put("] ");
-        try p.out.n(item.attr.dash_offset);
+        try p.out.n(item.style.attr.dash_offset);
         try p.out.put(" setdash stroke\n");
     }
 
@@ -467,7 +467,7 @@ const Pen = struct {
         const gpa = w.app.gpa;
         const c = item_.coords.items;
         const col = canvas.itemColors(w, item_, p.fg);
-        const a = &item_.attr;
+        const a = &item_.style.attr;
         switch (item_.type) {
             .rectangle, .oval, .arc => {
                 if (c.len < 4) return;
@@ -573,7 +573,7 @@ const Pen = struct {
                 const bm = canvas.bitmapOf(w, item_) orelse return;
                 if (c.len < 2) return;
                 const o = items.anchorPixel(a.anchor, c[0], c[1], @floatFromInt(bm.w), @floatFromInt(bm.h));
-                const fgc = if (item_.fill_theme) p.fg else a.foreground orelse p.fg;
+                const fgc = if (item_.style.fill_theme) p.fg else a.foreground orelse p.fg;
                 try p.pixels(o, 1, bm.w, bm.h, .{ .bits = .{ .bits = bm.bits, .w = bm.w, .fg = fgc, .bg = a.background } });
             },
             // A window shows its own pixels on the screen; the page has
@@ -632,7 +632,7 @@ const Pen = struct {
     /// at the size of the font in pixels, placed by the justification.
     fn text(p: *Pen, item_: *ItemT, fill_color: geom.Color) !void {
         const w = p.w;
-        const a = &item_.attr;
+        const a = &item_.style.attr;
         const c = item_.coords.items;
         if (c.len < 2 or a.text.len == 0) return;
         const lay = try canvas.textLines(w, item_);

@@ -1257,9 +1257,10 @@ const Counting = struct {
 };
 
 // The bytes in use for one rectangle with a fill and no outline: the mean
-// over 1 000 new ones. Ticket A4 of #808 (docs/dev/canvas-scene.md) took
-// it from about 1,690 to 1,459 in Debug; the interning of ticket A5 then
-// sets the bound to 128 (ztk#1234, ztk#1235).
+// over 1 000 new ones, with their draw. Ticket A4 of #808
+// (docs/dev/canvas-scene.md) took it from about 1,690 to 1,459 in Debug,
+// and the shared styles of ticket A5 to 367: 220 for the item and 147 for
+// its draw (ztk#1234, ztk#1235).
 test "canvas: the bytes of one rectangle" {
     var c: Counting = .{ .child = t.allocator };
     var h: Harness = undefined;
@@ -1274,7 +1275,47 @@ test "canvas: the bytes of one rectangle" {
     const per = (c.live -| before) / 1000;
     if (@import("../testing.zig").verbose()) std.debug.print("bytes of one rectangle: {d}\n", .{per});
     try t.expect(per > 0);
-    try t.expect(per <= 1500);
+    try t.expect(per <= 400);
+}
+
+// Ticket A5 (ztk#1235): the items with equal options share one style, a
+// change of one item leaves the others as they are, and a style goes away
+// with its last item.
+test "canvas: items with equal options share one style" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval("canvas .c; set a [.c create rectangle 0 0 8 8 -fill red]; set b [.c create rectangle 4 4 9 9 -fill red]");
+    const d = cv.dataOf(h.app.find(".c").?);
+    try t.expectEqual(@as(usize, 1), d.styles.count());
+    try t.expectEqual(d.store.get(1).?.style, d.store.get(2).?.style);
+    _ = try h.eval(".c itemconfigure $a -fill blue");
+    try t.expectEqual(@as(usize, 2), d.styles.count());
+    try t.expectEqualStrings("red", try h.eval(".c itemcget $b -fill"));
+    try t.expectEqualStrings("blue", try h.eval(".c itemcget $a -fill"));
+    _ = try h.eval(".c itemconfigure $a -fill red");
+    try t.expectEqual(@as(usize, 1), d.styles.count());
+    // A text edit changes only its item.
+    _ = try h.eval("set x [.c create text 0 0 -text ab]; set y [.c create text 0 0 -text ab]; .c insert $x end c");
+    try t.expectEqualStrings("ab", try h.eval(".c itemcget $y -text"));
+    try t.expectEqualStrings("abc", try h.eval(".c itemcget $x -text"));
+    _ = try h.eval(".c delete all");
+    try t.expectEqual(@as(usize, 0), d.styles.count());
+}
+
+// The parse of a shared style keeps a name that does not exist at that
+// moment, so an item made after the image comes back draws it.
+test "canvas: a shared style does not keep the state of an image" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval("canvas .c; image create photo p -width 4 -height 4; set a [.c create image 0 0 -image p]; image delete p");
+    _ = try h.eval(".c itemconfigure $a -anchor nw; .c itemconfigure $a -anchor center");
+    _ = try h.eval("image create photo p -width 4 -height 4; set b [.c create image 0 0 -image p]");
+    const d = cv.dataOf(h.app.find(".c").?);
+    try t.expectEqualStrings("p", d.store.get(2).?.style.attr.image);
 }
 
 // Rule 3 of docs/dev/canvas-scene.md (ztk#1233): an extension option is

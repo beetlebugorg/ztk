@@ -86,7 +86,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 return try optEntry(it, item, i);
             }
             var vals: std.ArrayList(Value) = try .initCapacity(a, opts.len);
-            for (opts, 0..) |o, i| if (items.listed(o, item.vals[i] != null)) vals.appendAssumeCapacity(try optEntry(it, item, i));
+            for (opts, 0..) |o, i| if (items.listed(o, item.style.vals[i] != null)) vals.appendAssumeCapacity(try optEntry(it, item, i));
             return try ztcl.value.wrapList(a, vals.items);
         }
         for (list) |item| {

@@ -22,6 +22,7 @@ const itemBox = @import("extent.zig").itemBox;
 const matching = @import("search.zig").matching;
 const readCoords = @import("create.zig").readCoords;
 const reparse = @import("create.zig").reparse;
+const ownVals = @import("create.zig").ownVals;
 const textFrame = @import("extent.zig").textFrame;
 const textLayout = @import("extent.zig").textLayout;
 const touch = @import("extent.zig").touch;
@@ -37,7 +38,7 @@ pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Erro
     if (item.type != .text) return coordIndex(w, it, item, v);
     const d = dataOf(w);
     const t = try it.str(v);
-    const n = charLen(item.attr.text);
+    const n = charLen(item.style.attr.text);
     if (std.mem.eql(u8, t, "end")) return n;
     if (std.mem.eql(u8, t, "insert")) return item.insert;
     if (std.mem.eql(u8, t, "sel.first") or std.mem.eql(u8, t, "sel.last")) {
@@ -106,12 +107,12 @@ fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
     const li: usize = @intFromFloat(std.math.clamp(@floor((y - e[1]) / @as(f64, @floatFromInt(@max(tc.line_h, 1)))), 0, @as(f64, @floatFromInt(tc.lines.len - 1))));
     const lx = x - e[0] - lineShift(item, tc, li);
     const at = tc.runs[li].indexAt(tc.lines[li], @intFromFloat(std.math.clamp(lx, -1e6, 1e6)));
-    return charLen(item.attr.text[0 .. tc.starts[li] + at]);
+    return charLen(item.style.attr.text[0 .. tc.starts[li] + at]);
 }
 
 pub fn lineShift(item: *const ItemT, tc: *const TextCache, li: usize) f64 {
     const lw = @as(f64, @floatFromInt(tc.runs[li].width)) / tc.scale;
-    return switch (item.attr.justify) {
+    return switch (item.style.attr.justify) {
         .left => 0,
         .center => (tc.width - lw) / 2,
         .right => tc.width - lw,
@@ -122,8 +123,12 @@ fn setText(w: *Widget, item: *ItemT, text: []const u8) !void {
     const gpa = w.app.gpa;
     const i = item.optIndex(.text).?;
     const copy = try gpa.dupe(u8, text);
-    if (item.vals[i]) |old| gpa.free(old);
-    item.vals[i] = copy;
+    const vals = ownVals(w, item) catch |e| {
+        gpa.free(copy);
+        return e;
+    };
+    if (vals[i]) |old| gpa.free(old);
+    vals[i] = copy;
     reparse(w, item);
     touch(w, item);
 }
@@ -147,7 +152,7 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
     if (item.type != .text) return;
     const s = try it.str(sv);
     const i = try textIndex(w, it, item, at);
-    const old = item.attr.text;
+    const old = item.style.attr.text;
     const b = byteOf(old, i);
     const text = try std.mem.concat(it.alloc(), u8, &.{ old[0..b], s, old[b..] });
     const n = charLen(s);
@@ -174,7 +179,7 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
         return;
     }
     if (item.type != .text) return;
-    const old = item.attr.text;
+    const old = item.style.attr.text;
     const n = charLen(old);
     const f = try textIndex(w, it, item, fv);
     const l = @min(try textIndex(w, it, item, lv) + 1, n);

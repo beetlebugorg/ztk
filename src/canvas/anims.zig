@@ -26,6 +26,7 @@ const item_color = @import("canvas.zig").item_color;
 const matching = @import("search.zig").matching;
 const readCoords = @import("create.zig").readCoords;
 const reparse = @import("create.zig").reparse;
+const ownVals = @import("create.zig").ownVals;
 const touch = @import("extent.zig").touch;
 
 // ---- Item animations ----
@@ -128,10 +129,14 @@ fn applyTracks(w: *Widget, item: *ItemT, tracks: []const Track, p: f32) bool {
             var cb: [9]u8 = undefined;
             break :blk std.fmt.bufPrint(&buf, "{s}", .{col.formatTkAlpha(&cb)}) catch continue;
         } else std.fmt.bufPrint(&buf, "{d}", .{tr.from[0] + (tr.to[0] - tr.from[0]) * p}) catch continue;
-        if (item.vals[k]) |s| if (std.mem.eql(u8, s, text)) continue;
+        if (item.style.vals[k]) |s| if (std.mem.eql(u8, s, text)) continue;
         const copy = gpa.dupe(u8, text) catch continue;
-        if (item.vals[k]) |s| gpa.free(s);
-        item.vals[k] = copy;
+        const vals = ownVals(w, item) catch {
+            gpa.free(copy);
+            continue;
+        };
+        if (vals[k]) |s| gpa.free(s);
+        vals[k] = copy;
         moved = true;
     }
     if (moved) reparse(w, item);
@@ -189,19 +194,20 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     const gpa = app.gpa;
     const saved_coords = try gpa.dupe(f64, item.coords.items);
     defer gpa.free(saved_coords);
-    const saved_vals = try gpa.alloc(?[]u8, item.vals.len);
-    defer gpa.free(saved_vals);
-    for (item.vals, saved_vals) |v, *s| s.* = if (v) |x| try gpa.dupe(u8, x) else null;
-    defer for (saved_vals) |v| if (v) |x| gpa.free(x);
+    // The style of now stays with one more count, and comes back after.
+    const styles = &dataOf(p.w).styles;
+    const saved_style = item.style;
+    saved_style.refs += 1;
+    var restored = false;
+    defer if (!restored) styles.release(gpa, saved_style);
     _ = applyTracks(p.w, item, a.tracks, 1);
     item.box_ok = false;
     try p.item(item);
     // Put the values of now back.
     @memcpy(item.coords.items, saved_coords);
-    for (item.vals, saved_vals) |*v, s| {
-        if (v.*) |x| gpa.free(x);
-        v.* = if (s) |x| try gpa.dupe(u8, x) else null;
-    }
+    styles.release(gpa, item.style);
+    item.style = saved_style;
+    restored = true;
     reparse(p.w, item);
     const m = quads.items.len - at - n;
     if (m != n) {
@@ -268,7 +274,7 @@ pub fn animateItems(w: *Widget, it: *ztcl.Interp, target: Value, args: []const V
             if (is_color) {
                 const to = geom.Color.parseTkAlpha(text) orelse return it.fail("can't animate {s} to \"{s}\"", .{ opts[i].name, text });
                 var cur = geom.Color.parseTkAlpha(try itemOptText(item, it, i)) orelse to;
-                if (item.vals[i] == null and std.mem.eql(u8, opts[i].default, item_color)) {
+                if (item.style.vals[i] == null and std.mem.eql(u8, opts[i].default, item_color)) {
                     app.ensureStyle(w);
                     cur = w.style.color;
                 }

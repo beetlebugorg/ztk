@@ -24,7 +24,7 @@ const shownWidth = @import("search.zig").shownWidth;
 
 pub fn itemFont(w: *Widget, item: *const ItemT) font_mod.FontDesc {
     w.app.ensureStyle(w);
-    return @import("../fontcmd.zig").parse(w.app, item.attr.font, w.style.font) orelse w.style.font;
+    return @import("../fontcmd.zig").parse(w.app, item.style.attr.font, w.style.font) orelse w.style.font;
 }
 
 /// Shapes the lines of a text item for a scale, when the cache has another scale.
@@ -39,13 +39,13 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     if (c.scale == scale and c.runs.len > 0) return c;
     c.free(gpa);
     const desc = itemFont(w, item);
-    const text = item.attr.text;
+    const text = item.style.attr.text;
     var lines: std.ArrayListUnmanaged([]const u8) = .empty;
     defer lines.deinit(gpa);
-    if (item.attr.text_width > 0) {
+    if (item.style.attr.text_width > 0) {
         var arena = std.heap.ArenaAllocator.init(gpa);
         defer arena.deinit();
-        const wrapped = try paint.wrapLines(w.app, arena.allocator(), text, desc, @intFromFloat(item.attr.text_width));
+        const wrapped = try paint.wrapLines(w.app, arena.allocator(), text, desc, @intFromFloat(item.style.attr.text_width));
         // The lines of `wrapLines` are slices of the text.
         for (wrapped) |l| try lines.append(gpa, l);
     } else {
@@ -81,7 +81,7 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
 }
 
 pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
-    const a = &item.attr;
+    const a = &item.style.attr;
     switch (item.type) {
         .image => {
             const p = w.app.images.find(imageName(w, item)) orelse return .{ 0, 0 };
@@ -100,7 +100,7 @@ pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
 }
 
 pub fn imageName(w: *const Widget, item: *const ItemT) []const u8 {
-    const a = &item.attr;
+    const a = &item.style.attr;
     const st = effState(w, item);
     if (st == .disabled and a.disabled_image.len > 0) return a.disabled_image;
     if (st == .normal and dataOf(w).current == item and a.active_image.len > 0) return a.active_image;
@@ -108,7 +108,7 @@ pub fn imageName(w: *const Widget, item: *const ItemT) []const u8 {
 }
 
 pub fn bitmapName(w: *const Widget, item: *const ItemT) []const u8 {
-    const a = &item.attr;
+    const a = &item.style.attr;
     const st = effState(w, item);
     if (st == .disabled and a.disabled_bitmap.len > 0) return a.disabled_bitmap;
     if (st == .normal and dataOf(w).current == item and a.active_bitmap.len > 0) return a.active_bitmap;
@@ -126,21 +126,21 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
             if (tc) |t| {
                 const h: f64 = @floatFromInt(t.line_h * @as(i32, @intCast(t.lines.len)));
                 const wd = @max(t.width, 1);
-                const o = items.anchorOrigin(item.attr.anchor, c[0], c[1], wd, h);
+                const o = items.anchorOrigin(item.style.attr.anchor, c[0], c[1], wd, h);
                 extra = .{ o[0], o[1], o[0] + wd, o[1] + h };
             }
         },
         .image, .bitmap, .window => if (c.len >= 2) {
             const s = pixSize(w, item);
-            const o = items.anchorPixel(item.attr.anchor, c[0], c[1], s[0], s[1]);
+            const o = items.anchorPixel(item.style.attr.anchor, c[0], c[1], s[0], s[1]);
             extra = .{ o[0], o[1], o[0] + s[0], o[1] + s[1] };
         },
         else => {},
     }
     item.extent = extra;
     // A text at an angle: the box holds the four turned corners.
-    const outer = if (item.type == .text and item.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.attr.angle) else extra;
-    item.box = items.bbox(item.type, &item.attr, c, shownWidth(w, item), outer);
+    const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
+    item.box = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
     // The extent of an image or a window can change with no change of the item.
     item.box_ok = item.type != .image and item.type != .window;
     return item.box;
@@ -172,8 +172,8 @@ fn turnedBounds(e: [4]f64, px: f64, py: f64, deg: f64) [4]f64 {
 /// point turned back around the anchor.
 pub fn textFrame(item: *const ItemT, x: f64, y: f64) [2]f64 {
     const c = item.coords.items;
-    if (item.attr.angle == 0 or c.len < 2) return .{ x, y };
-    return turn(x, y, c[0], c[1], -item.attr.angle);
+    if (item.style.attr.angle == 0 or c.len < 2) return .{ x, y };
+    return turn(x, y, c[0], c[1], -item.style.attr.angle);
 }
 
 /// A turn of `rotate`: the manual page of Tk 9 gives the angle in degrees,
