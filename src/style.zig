@@ -1925,7 +1925,25 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         }
         return stringResult(it, if (app.web_cursor_sheet != 0) "web" else "tk");
     }
-    if (std.mem.eql(u8, sub, "scheme")) return stringResult(it, if (app.env.dark) "dark" else "light");
+    if (std.mem.eql(u8, sub, "scheme")) {
+        // `ztk::style scheme ?light|dark|system?`: `light` or `dark` sets
+        // the scheme and keeps it at a change of the system; `system`
+        // follows the system again.
+        if (argv.len > 3) return it.wrongArgs("ztk::style scheme ?light|dark|system?");
+        if (argv.len == 3) {
+            const name = try it.str(argv[2]);
+            if (std.mem.eql(u8, name, "system")) {
+                app.scheme_set = false;
+                app.followSystem();
+            } else {
+                const dark = if (std.mem.eql(u8, name, "dark")) true else if (std.mem.eql(u8, name, "light")) false else return it.fail("bad scheme \"{s}\": must be dark, light, or system", .{name});
+                app.scheme_set = true;
+                app.setScheme(dark);
+            }
+            return ztcl.Value.empty;
+        }
+        return stringResult(it, if (app.env.dark) "dark" else "light");
+    }
     if (std.mem.eql(u8, sub, "system")) {
         // `ztk::style system`: the settings of the system that the styles
         // follow, with the values of the media features of CSS.

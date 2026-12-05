@@ -129,13 +129,22 @@ $sc.s set {*}[$sc.e xview]
 
 # The ttk widgets, with the switch style and a style of a script.
 set tk [card .cols.right.ttk "Themed widgets (ttk)"]
-set ttkopt(dark) 1
+# The switch "Dark mode" sets the scheme: with ztk::style scheme in ztk,
+# with ::tk::colorscheme in Tk on Wayland. It starts from the scheme in use.
+proc scheme {args} {
+    foreach cmd {::ztk::style ::tk::colorscheme} pre {scheme {}} {
+        if {[llength [info commands $cmd]]} { return [$cmd {*}$pre {*}$args] }
+    }
+    return light
+}
+set ttkopt(dark) [expr {[scheme] eq "dark"}]
 set ttkopt(size) M
 ttk::style configure Accent.TButton -foreground white -background #2563eb
 ttk::style map Accent.TButton -background {active #1d4ed8}
 ttk::button $tk.ok -text "Apply" -style Accent.TButton
 ttk::button $tk.reset -text "Reset"
-ttk::checkbutton $tk.dark -text "Dark mode" -style Switch.TCheckbutton -variable ttkopt(dark)
+ttk::checkbutton $tk.dark -text "Dark mode" -style Switch.TCheckbutton -variable ttkopt(dark) \
+    -command {scheme [expr {$ttkopt(dark) ? "dark" : "light"}]}
 ttk::separator $tk.sep
 ttk::radiobutton $tk.s -text "Small" -variable ttkopt(size) -value S
 ttk::radiobutton $tk.m -text "Medium" -variable ttkopt(size) -value M
