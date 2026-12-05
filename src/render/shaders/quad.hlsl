@@ -27,6 +27,9 @@ struct Quad {
 
 cbuffer Push : register(b0) {
     float2 target;
+    // The index of the first quad of the draw: SV_InstanceID starts at 0
+    // in each draw, with no StartInstanceLocation.
+    uint base;
 };
 
 StructuredBuffer<Quad> quads : register(t0);
@@ -42,7 +45,7 @@ struct VOut {
 };
 
 VOut vs_main(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
-    Quad q = quads[iid];
+    Quad q = quads[base + iid];
     float pad = 0.0;
     if (q.kind == 0u) pad = 1.0;
     if (q.kind == 1u) pad = max(q.params.z, 1.0) + 1.0;
@@ -56,7 +59,7 @@ VOut vs_main(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
     float2 ndc = p / target * 2.0 - 1.0;
     VOut o;
     o.pos = float4(ndc.x, -ndc.y, 0.0, 1.0);
-    o.index = iid;
+    o.index = base + iid;
     return o;
 }
 
@@ -157,6 +160,10 @@ float4 ps_main(VOut i) : SV_Target {
         float cov = atlasAt(t);
         float a = q.fill.a * cov * opacity;
         o = float4(q.fill.rgb * a, a);
+    } else if (q.kind == 4u) {
+        // A hole (`backdrop` of a sheet): the pipeline of holes erases by
+        // the alpha, so the backdrop of the system shows.
+        o = float4(0.0, 0.0, 0.0, boxCoverage(q, p).x);
     } else if (q.kind == 3u) {
         // The bilinear filter of the CPU renderer, on four texels of the image page.
         float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, 1022.0);

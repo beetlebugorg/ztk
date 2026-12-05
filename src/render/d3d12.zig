@@ -30,6 +30,7 @@ const host = @import("../sys/host.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
+const Kind = scene_mod.Kind;
 const Image = renderer_mod.Image;
 const slot = api.slot;
 const call = api.call;
@@ -91,6 +92,7 @@ pub const D3D12 = struct {
     event: api.HANDLE,
     root: *api.RootSignature,
     pipeline: *api.PipelineState,
+    pipeline_hole: *api.PipelineState,
     instances: Buffer = .{},
     atlas: Buffer = .{},
     /// The RGBA image page of the atlas, 4 bytes for each texel.
@@ -133,6 +135,7 @@ pub const D3D12 = struct {
             .event = undefined,
             .root = undefined,
             .pipeline = undefined,
+            .pipeline_hole = undefined,
         };
         v.device = v.openDevice(opts.warp) orelse return error.NoD3D12;
         errdefer api.release(v.device);
@@ -140,6 +143,7 @@ pub const D3D12 = struct {
         errdefer v.releaseQueue();
         try v.createPipeline();
         errdefer {
+            api.release(v.pipeline_hole);
             api.release(v.pipeline);
             api.release(v.root);
         }
@@ -157,6 +161,7 @@ pub const D3D12 = struct {
         v.destroyBuffer(&v.atlas);
         v.destroyBuffer(&v.images);
         v.destroyBuffer(&v.readback);
+        api.release(v.pipeline_hole);
         api.release(v.pipeline);
         api.release(v.root);
         v.releaseQueue();
@@ -258,7 +263,7 @@ pub const D3D12 = struct {
 
     fn createPipeline(v: *D3D12) !void {
         const params = [_]api.ROOT_PARAMETER{
-            .{ .ParameterType = api.ROOT_PARAMETER_TYPE_32BIT_CONSTANTS, .u = .{ .Constants = .{ .ShaderRegister = 0, .Num32BitValues = 2 } } },
+            .{ .ParameterType = api.ROOT_PARAMETER_TYPE_32BIT_CONSTANTS, .u = .{ .Constants = .{ .ShaderRegister = 0, .Num32BitValues = 3 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 0 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 1 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 2 } } },
@@ -296,6 +301,14 @@ pub const D3D12 = struct {
         var pso: ?*anyopaque = null;
         try check(call(api.HRESULT, v.device, slot.device_create_graphics_pipeline_state, .{ &desc, &api.IID_ID3D12PipelineState, &pso }));
         v.pipeline = @ptrCast(pso.?);
+        errdefer api.release(v.pipeline);
+        // The holes (Kind.hole): "destination out", each pixel keeps 1 -
+        // the coverage of the hole, in the color and the alpha.
+        desc.BlendState.RenderTarget[0].SrcBlend = api.BLEND_ZERO;
+        desc.BlendState.RenderTarget[0].SrcBlendAlpha = api.BLEND_ZERO;
+        var hole: ?*anyopaque = null;
+        try check(call(api.HRESULT, v.device, slot.device_create_graphics_pipeline_state, .{ &desc, &api.IID_ID3D12PipelineState, &hole }));
+        v.pipeline_hole = @ptrCast(hole.?);
     }
 
     fn createResource(v: *D3D12, heap: i32, desc: *const api.RESOURCE_DESC, state: u32) !*api.Resource {
@@ -516,7 +529,22 @@ pub const D3D12 = struct {
             const sc: api.RECT = .{ .right = @intCast(t.width), .bottom = @intCast(t.height) };
             call(void, v.list, slot.list_set_scissors, .{ @as(u32, 1), &sc });
             call(void, v.list, slot.list_set_topology, .{api.D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP});
-            call(void, v.list, slot.list_draw_instanced, .{ @as(u32, 4), @as(u32, @intCast(n)), @as(u32, 0), @as(u32, 0) });
+            // One draw for each run of quads of one pipeline: a hole erases
+            // with its own blend.
+            const quads = scene.quads.items;
+            var start: usize = 0;
+            while (start < n) {
+                const hole_kind: u32 = @backingInt(Kind.hole);
+                const is_hole = quads[start].kind == hole_kind;
+                var end = start + 1;
+                while (end < n and (quads[end].kind == hole_kind) == is_hole) end += 1;
+                if (is_hole) call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline_hole});
+                const base: u32 = @intCast(start);
+                call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 1), &base, @as(u32, 2) });
+                call(void, v.list, slot.list_draw_instanced, .{ @as(u32, 4), @as(u32, @intCast(end - start)), @as(u32, 0), @as(u32, 0) });
+                if (is_hole) call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline});
+                start = end;
+            }
         }
         v.barrier(t.texture, api.RESOURCE_STATE_RENDER_TARGET, t.rest);
         try v.submitAndWait();

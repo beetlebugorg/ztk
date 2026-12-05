@@ -161,3 +161,24 @@ test "fluent look: the Login dialog of tkchat in light" {
 test "fluent look: the Login dialog of tkchat in dark" {
     try loginGolden(true, "fluent-login-dark");
 }
+
+test "fluent look: Mica behind the windows, with clear containers and labels" {
+    var h: Harness = undefined;
+    h.render_mode = .inline_draw;
+    h.animations = false;
+    h.dark = false;
+    try h.initFull(null, "windows", null);
+    defer h.deinit();
+    _ = try h.eval("toplevel .t; frame .f; ttk::frame .tf; label .l -text a; ttk::label .tl -text b; button .b -text c; ttk::entry .e; label .own -text d -bg red");
+    try h.update();
+    const app = h.app;
+    try t.expectEqual(@as(@TypeOf(app.root.?.style.backdrop), .window), app.root.?.style.backdrop);
+    try t.expectEqual(@as(@TypeOf(app.root.?.style.backdrop), .window), app.find(".t").?.style.backdrop);
+    for ([_][]const u8{ ".f", ".tf", ".l", ".tl" }) |path| {
+        try t.expectEqual(@as(u8, 0), app.find(path).?.style.background.a);
+    }
+    // A control keeps its fill, and an option of the script wins.
+    try t.expect(app.find(".b").?.style.background.a > 0);
+    try t.expect(app.find(".e").?.style.background.a > 0);
+    try t.expectEqual(@as(u8, 255), app.find(".own").?.style.background.a);
+}

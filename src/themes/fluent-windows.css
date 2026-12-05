@@ -490,3 +490,17 @@ Treeview::separator {
 TSeparator {
   background-color: var(--divider);
 }
+
+/* Mica (DWMSBT_MAINWINDOW) behind the main window, a toplevel, and a
+   dialog, as the apps of Windows 11 have it. The window shows the
+   backdrop only with the swapchain for composition; elsewhere the
+   background color of the theme shows. The containers and the labels
+   are clear, so the backdrop shows through them; a control keeps its
+   fill. */
+:root, Toplevel, Dialog {
+  backdrop: window;
+}
+
+Frame, Label, Message, Checkbutton, Radiobutton, Panedwindow, Scale, TNotebook, Menu::bar {
+  background-color: transparent;
+}
