@@ -15,7 +15,7 @@ command ttk::entry {
         An index of the text is a number from 0, `end`, `insert`, `sel.first`, `sel.last`, or `@X` for a pixel. `-validate` and `-validatecommand` check each change of the text.
     }
     returns {PATHNAME.}
-    difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 does not have them.}
+    difference {`-placeholder`, `-placeholderforeground`, `-spellcheck`, and `-spelllanguage` are additions of ztk. Tk 8.6.16 does not have them.}
     difference {`selection` has `from`, `to`, and `adjust`, as the classic entry has. The `selection` of Tk 8.6.16 has only `clear`, `present`, and `range`.}
     difference {A false result of `-validatecommand` does not turn on the state flag `invalid`. Tk 8.6.16 turns it on.}
     difference {An error of `-validatecommand` goes to the error output, and the `insert` or `delete` gives no error. Tk 8.6.16 gives the error of the script. In both, the error sets `-validate` to `none`.}
@@ -258,6 +258,38 @@ command ttk::entry {
             .tesh insert 0 secret
             .tesh get
         } secret
+    }
+    option -spellcheck {
+        value BOOLEAN
+        type boolean
+        default 0
+        dbname spellCheck
+        dbclass SpellCheck
+        summary {Underlines the misspelled words with the spell check of the system.}
+        description {
+            With 1, the field draws a wavy line under each word that the spell check of the system does not know, in the color `spelling-error` of the theme, and the text menu of the Windows look offers the suggestions for the word, Add to dictionary, and Ignore. A disabled or readonly field, or a field with `-show` gets no check. The check runs on the visible text after a pause of 300 ms in the typing. The default is 0, as a field often holds names or code, and the option database can turn it on: `option add *TEntry.spellCheck 1`. Windows has the spell check of the system; on another platform the option has no effect yet. This option is an addition of ztk.
+        }
+        example {
+            ttk::entry .spellcheck -spellcheck 1
+            .spellcheck cget -spellcheck
+        } {1}
+        error {ttk::entry .spellcheck2 -spellcheck maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
+    }
+    option -spelllanguage {
+        value LANGUAGE
+        type string
+        default {}
+        dbname spellLanguage
+        dbclass SpellLanguage
+        summary {The language of the spell check, such as `en-US` or `fr-FR`.}
+        description {
+            A language tag of BCP 47. Empty: the language of the user. A language with no dictionary on the system gives no underline. A change clears the words that the field checked. This option is an addition of ztk.
+        }
+        example {
+            ttk::entry .spelllanguage -spelllanguage de-DE
+            .spelllanguage cget -spelllanguage
+        } {de-DE}
+        noerrors {Each string is a valid language: a tag with no dictionary gives no check.}
     }
     option -state {
         look {normal disabled} -with {-textvariable ::ref::name}
@@ -673,7 +705,7 @@ command ttk::entry {
         example {
             ttk::entry .tecf3
             llength [.tecf3 configure]
-        } 19
+        } 21
         error {ttk::entry .tecf4; .tecf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::entry .tecf5; .tecf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

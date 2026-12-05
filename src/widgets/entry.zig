@@ -23,6 +23,7 @@ const widget = @import("../widget.zig");
 const anim = @import("../anim.zig");
 const options = @import("../options.zig");
 const paint = @import("../paint.zig");
+const spell_mod = @import("../spell.zig");
 const scene = @import("../scene.zig");
 const focus = @import("../focus.zig");
 const shape = @import("../text/shape.zig");
@@ -81,12 +82,20 @@ pub const specs = [_]Spec{
     .{ .name = "-vcmd", .type = .synonym, .target = "-validatecommand" },
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .int, .default = "20" },
     .{ .name = "-xscrollcommand", .db_name = "xScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
-} ++ addition_specs;
+} ++ addition_specs ++ spell_specs;
 
 /// The options of ztk after the options of Tk, with the names of Tk 8.7.
 pub const addition_specs = [_]Spec{
     .{ .name = "-placeholder", .db_name = "placeHolder", .db_class = "PlaceHolder", .type = .string, .allow_empty = true },
     .{ .name = "-placeholderforeground", .db_name = "placeholderForeground", .db_class = "PlaceholderForeground", .type = .color, .default = "#b3b3b3" },
+};
+
+/// The spell check of ztk (ztk#1080), for an entry and a ttk::entry: the
+/// wavy underline of the misspelled words, from the spell check of the
+/// platform. An empty language is the language of the user.
+pub const spell_specs = [_]Spec{
+    .{ .name = "-spellcheck", .db_name = "spellCheck", .db_class = "SpellCheck", .type = .boolean, .default = "0" },
+    .{ .name = "-spelllanguage", .db_name = "spellLanguage", .db_class = "SpellLanguage", .type = .string, .allow_empty = true },
 };
 
 const subcommand_list = "bbox, cget, configure, delete, get, icursor, index, insert, scan, selection, validate, or xview";
@@ -148,6 +157,8 @@ pub const Data = struct {
     typing: bool = false,
     /// The fade of the placeholder, and the parts of the search style.
     ph: paint.PartAnim = .{},
+    /// The misspelled words, with `-spellcheck 1` (`spell.zig`).
+    spell: ?*spell_mod.State = null,
     icon: paint.PartAnim = .{},
     clear: paint.PartAnim = .{},
     hover_clear: bool = false,
@@ -230,6 +241,7 @@ pub fn deinit(w: *Widget) void {
 pub fn teardown(w: *Widget) void {
     const d = dataOf(w);
     cancelTimer(w, d);
+    spell_mod.set(w, &d.spell, false);
     if (d.repeat) |id| _ = w.app.loop.cancel(id);
     d.repeat = null;
     if (d.var_name.len > 0) {
@@ -356,6 +368,8 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
             d.mode = if (w.opts[i].value == .word) @fromBackingInt(@intCast(w.opts[i].value.word)) else .none;
         } else if (std.mem.eql(u8, name, "-placeholder")) {
             syncPlaceholder(w);
+        } else if (std.mem.eql(u8, name, "-spellcheck") or std.mem.eql(u8, name, "-spelllanguage")) {
+            syncSpell(w);
         } else if (std.mem.eql(u8, name, "-textvariable")) {
             // Tk reads the variable in the global namespace, whatever the caller is.
             const new_name: []u8 = if (w.opts[i].text.len > 0) try widget.globalVar(app.gpa, w.opts[i].text) else &.{};
@@ -497,6 +511,37 @@ pub fn changed(w: *Widget) void {
     w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
 
+/// Turns the spell check on or off from `-spellcheck`. A change of the
+/// option or of the language clears the cache.
+fn syncSpell(w: *Widget) void {
+    const d = dataOf(w);
+    const on = if (slot(w, "-spellcheck")) |s| s.value == .boolean and s.value.boolean else false;
+    spell_mod.set(w, &d.spell, on);
+    if (d.spell) |s| s.clear(w.app.gpa);
+    changed(w);
+}
+
+/// The wavy underline of each misspelled word of the text, with
+/// `-spellcheck 1`. An entry that shows other characters (`-show`), or
+/// that is disabled or readonly, has none.
+fn paintSpelling(w: *Widget, b: *scene.Builder, st: anytype, shown: []const u8, run: *const shape.Run, x0: i32, base_y: i32, descent: i32) !void {
+    const d = dataOf(w);
+    const s = d.spell orelse return;
+    if (!spell_mod.wanted(w, true)) return;
+    if (slot(w, "-show")) |sh| if (sh.text.len > 0) return;
+    const lang = if (slot(w, "-spelllanguage")) |l| l.text else "";
+    const list = s.ranges(lang, shown) orelse return;
+    if (list.len == 0) return;
+    const color = w.app.styles.compute(w, "spelling-error", st, w.app.env).color;
+    const y = base_y + @max(1, @divTrunc(descent, 3));
+    for (list) |r| {
+        if (@as(usize, r.start) + r.len > shown.len) continue;
+        const a = x0 + run.caretX(shown, r.start);
+        const e = x0 + run.caretX(shown, r.start + r.len);
+        try spell_mod.underline(b, w.app.gpa, a, e, y, color);
+    }
+}
+
 /// Sets the state bit of `:placeholder-shown` from the text and `-placeholder`.
 fn syncPlaceholder(w: *Widget) void {
     const ph = slot(w, "-placeholder") orelse return;
@@ -630,6 +675,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     } else {
         try b.text(&app.atlas, &run, x0, base_y, st.color);
     }
+    try paintSpelling(w, b, st, shown, &run1, x0, base_y, m.descent);
     if (w.state.focus and isNormal(w) and d.caret_on) {
         const cc = setColor(w, "-insertbackground") orelse st.caret_color;
         try b.box(.{ .x = x0 + caret_x, .y = base_y - m.ascent, .w = insw, .h = m.line_height }, .{ .fill = cc });
@@ -1050,6 +1096,7 @@ fn snap(w: *Widget) ?Snap {
 fn record(w: *Widget, typing: bool) void {
     const d = dataOf(w);
     const gpa = w.app.gpa;
+    if (d.spell) |s| s.edited();
     if (typing and d.typing) return;
     d.typing = typing;
     const s = snap(w) orelse return;
@@ -1284,7 +1331,7 @@ fn syncView(w: *Widget) void {
 
 // ---- The class bindings ----
 
-const Action = enum { click, drag, release, motion, leave, word, all, extend, move, backspace, delete, insert, focusin, focusout, cut, copy, paste, clear, selectall, selectnone, undo, redo, nop };
+const Action = enum { click, drag, release, motion, leave, word, all, extend, move, backspace, delete, insert, focusin, focusout, cut, copy, paste, clear, selectall, selectnone, undo, redo, replace, nop };
 
 fn printable(s: []const u8) bool {
     if (s.len == 0) return false;
@@ -1468,6 +1515,23 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         },
         .undo, .redo => {
             if (normal) undoStep(w, act == .redo);
+            return Value.empty;
+        },
+        .replace => {
+            // A suggestion of the spell check: the characters [first, last)
+            // become the text, as one step of the undo stack.
+            if (argv.len < 6) return it.wrongArgs("::ztk::priv::entry replace window first last text");
+            if (!normal) return Value.empty;
+            const first: usize = @intCast(std.math.clamp(try it.int(argv[3]), 0, @as(i64, @intCast(e.len()))));
+            const last: usize = @intCast(std.math.clamp(try it.int(argv[4]), @as(i64, @intCast(first)), @as(i64, @intCast(e.len()))));
+            const text = try a.dupe(u8, try it.str(argv[5]));
+            record(w, false);
+            deleteChars(w, first, last);
+            if (w.life == .dead) return Value.empty;
+            insertChars(w, first, text);
+            if (w.life == .dead) return Value.empty;
+            e.moveTo(@min(first + (std.unicode.utf8CountCodepoints(text) catch text.len), e.len()), false);
+            d.typing = false;
             return Value.empty;
         },
         else => {},

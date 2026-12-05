@@ -230,6 +230,17 @@ Entry:disabled, Spinbox:disabled {
   background-color: var(--field-pressed);
 }
 
+/* The wavy underline of a misspelled word: SystemFillColorCritical. */
+Entry::spelling-error, TEntry::spelling-error, Text::spelling-error {
+  color: #c42b1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  Entry::spelling-error, TEntry::spelling-error, Text::spelling-error {
+    color: #ff99a4;
+  }
+}
+
 Entry::placeholder, Spinbox::placeholder {
   color: var(--muted);
 }

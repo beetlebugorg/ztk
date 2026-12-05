@@ -149,6 +149,11 @@ Entry::selection, Spinbox::selection {
   color: var(--accent-fg);
 }
 
+/* The wavy underline of a misspelled word, with -spellcheck 1. */
+Entry::spelling-error, TEntry::spelling-error, Text::spelling-error {
+  color: var(--danger);
+}
+
 /* The placeholder fades in while the field is empty and out when the
    first character comes. */
 Entry::placeholder, Spinbox::placeholder {

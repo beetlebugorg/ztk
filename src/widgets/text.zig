@@ -30,6 +30,7 @@ const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const paint = @import("../paint.zig");
+const spell_mod = @import("../spell.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
 const App = @import("../app.zig").App;
@@ -100,7 +101,7 @@ pub const specs = [_]Spec{
     .{ .name = "-wrap", .db_name = "wrap", .db_class = "Wrap", .type = .word, .default = "char", .words = &wrap_words },
     .{ .name = "-xscrollcommand", .db_name = "xScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
     .{ .name = "-yscrollcommand", .db_name = "yScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
-};
+} ++ @import("entry.zig").spell_specs;
 
 pub const class: widget.Class = .{
     .drag_items = @import("../dragimage.zig").text,
@@ -176,6 +177,8 @@ pub const Data = struct {
     /// lines of the view when the options last showed them.
     lines_set: [2]bool = .{ false, false },
     synced: Lines = .{ .first = 0, .stop = null },
+    /// The misspelled words, with `-spellcheck 1` (`spell.zig`).
+    spell: ?*spell_mod.State = null,
 };
 
 /// The data of a text, with its `insert`, `current`, and `sel` in the
@@ -397,6 +400,16 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     }
     for (changed_opts) |i| {
         const n = w.class.specs[i].name;
+        if (std.mem.eql(u8, n, "-spellcheck") or std.mem.eql(u8, n, "-spelllanguage")) {
+            const d = rawData(w);
+            const v = options.get(w, "-spellcheck").value;
+            spell_mod.set(w, &d.spell, v == .boolean and v.boolean);
+            if (d.spell) |s| s.clear(w.app.gpa);
+            repaint(w);
+        }
+    }
+    for (changed_opts) |i| {
+        const n = w.class.specs[i].name;
         if (std.mem.eql(u8, n, "-startline") or std.mem.eql(u8, n, "-endline")) {
             try setLines(w);
             break;
@@ -409,6 +422,7 @@ fn deinit(w: *Widget) void {
     const d = rawData(w);
     const sh = d.sh;
     const gpa = w.app.gpa;
+    spell_mod.set(w, &d.spell, false);
     textembed.deinit(w, sh.peers.items.len == 1);
     if (std.mem.indexOfScalar(*Widget, sh.peers.items, w)) |i| _ = sh.peers.orderedRemove(i);
     if (std.mem.indexOfScalar(*buffer.Parked, sh.buf.parked.items, &d.parked)) |i| _ = sh.buf.parked.swapRemove(i);

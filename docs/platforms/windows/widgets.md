@@ -78,6 +78,12 @@ A right click on text shows the menu of text of Windows: Undo, Cut, Copy, Paste,
 
 The keys and the menu come with the Windows look: a program with `--headless` has the keys of Tk and no menu.
 
+### Spell check
+
+An entry, a ttk::entry, or a text widget with `-spellcheck 1` uses the spell check of Windows (the language settings of the user, or `-spelllanguage`). A word that the spell check does not know gets a red wavy line, as in a text box of Windows, after a pause of 300 ms in the typing. A right click on the word, or Shift-F10 with the insert cursor in it, shows its suggestions at the top of the menu of text, then Add to dictionary and Ignore. A suggestion replaces the word in one step of Undo. Add to dictionary adds the word to the dictionary of the user of Windows, so other programs know it too. Ignore lasts until the program ends.
+
+The option is 0 by default, as Tk programs often show code or names in a text widget. `option add *Text.spellCheck 1` turns it on for each text widget of a program. A disabled or readonly field, and an entry with `-show`, get no check.
+
 | Pointer | Event |
 |---|---|
 | The left, middle, and right buttons | Buttons 1, 2, and 3. |

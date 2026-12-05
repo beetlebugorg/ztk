@@ -88,7 +88,30 @@ const script =
 /// with their keys. A right click keeps the selection. Shift-F10 and the
 /// Menu key show the menu at the insert cursor.
 const win_script =
-    \\proc ::ztk::priv::wintextmenu {W X Y} {
+    \\proc ::ztk::priv::spellword {W x y} {
+    \\    if {[winfo class $W] eq "Text"} {
+    \\        set i [expr {$x eq "" ? [$W index insert] : [$W index @$x,$y]}]
+    \\        lassign [split $i .] line ch
+    \\        set r [::ztk::priv::spell word $W [$W get $line.0 "$line.0 lineend"] $ch]
+    \\        if {$r eq ""} { return "" }
+    \\        lassign $r a b
+    \\        return [list $line.$a $line.$b [$W get $line.$a $line.$b]]
+    \\    }
+    \\    set i [expr {$x eq "" ? [$W index insert] : [$W index @$x]}]
+    \\    set r [::ztk::priv::spell word $W [$W get] $i]
+    \\    if {$r eq ""} { return "" }
+    \\    lassign $r a b
+    \\    return [list $a $b [string range [$W get] $a [expr {$b - 1}]]]
+    \\}
+    \\proc ::ztk::priv::spellreplace {W a b s} {
+    \\    if {[winfo class $W] eq "Text"} {
+    \\        $W replace $a $b $s
+    \\        $W mark set insert "$a + [string length $s] chars"
+    \\    } else {
+    \\        ::ztk::priv::entry replace $W $a $b $s
+    \\    }
+    \\}
+    \\proc ::ztk::priv::wintextmenu {W X Y {key 0}} {
     \\    ::focus $W
     \\    if {[winfo class $W] eq "Text"} {
     \\        set has [expr {[$W tag ranges sel] ne ""}]
@@ -108,6 +131,24 @@ const win_script =
     \\    set m .__ztk_textmenu
     \\    ::destroy $m
     \\    ::menu $m -tearoff 0
+    \\    # A misspelled word at the pointer, or at the insert cursor for a
+    \\    # key: its suggestions, then Add to dictionary and Ignore.
+    \\    set sw ""
+    \\    if {$editable} {
+    \\        set x [expr {$key ? "" : $X - [winfo rootx $W]}]
+    \\        set sw [::ztk::priv::spellword $W $x [expr {$Y - [winfo rooty $W]}]]
+    \\    }
+    \\    if {$sw ne ""} {
+    \\        lassign $sw a b word
+    \\        set sugg [::ztk::priv::spell suggest $W $word]
+    \\        foreach s $sugg {
+    \\            $m add command -label $s -command [list ::ztk::priv::spellreplace $W $a $b $s]
+    \\        }
+    \\        if {![llength $sugg]} { $m add command -label "No suggestions" -state disabled }
+    \\        $m add command -label "Add to dictionary" -command [list ::ztk::priv::spell learn $W $word add]
+    \\        $m add command -label Ignore -command [list ::ztk::priv::spell learn $W $word ignore]
+    \\        $m add separator
+    \\    }
     \\    $m add command -label Undo -accelerator Ctrl+Z -state [lindex $on $undo] -command [list event generate $W <<Undo>>]
     \\    $m add separator
     \\    $m add command -label Cut -accelerator Ctrl+X -state [lindex $on [expr {$has && $editable}]] -command [list event generate $W <<Cut>>]
@@ -128,7 +169,7 @@ const win_script =
     \\        incr X $x
     \\        incr Y [expr {$y + $h}]
     \\    }
-    \\    return [::ztk::priv::wintextmenu $W $X $Y]
+    \\    return [::ztk::priv::wintextmenu $W $X $Y 1]
     \\}
     \\foreach c {Entry Spinbox TEntry TSpinbox TCombobox Text} {
     \\    bind $c <Button-3> {::ztk::priv::wintextmenu %W %X %Y}
