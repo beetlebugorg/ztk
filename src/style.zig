@@ -854,7 +854,7 @@ pub fn parsePadding(text: []const u8) ?geom.Insets {
 }
 
 /// `top` drawn over the opaque `bottom`.
-fn over(top: geom.Color, bottom: geom.Color) geom.Color {
+pub fn over(top: geom.Color, bottom: geom.Color) geom.Color {
     const a: u32 = top.a;
     const mix = struct {
         fn m(t: u8, b: u8, al: u32) u8 {

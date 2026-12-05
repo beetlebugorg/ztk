@@ -257,6 +257,32 @@ fn isEntry(w: *const @import("../widget.zig").Widget) bool {
 // and 3 to 1 when disabled. The sets are light, dark, and light with
 // more contrast. The placeholder of an entry is measured in the color of
 // the theme, as drawn.
+// The thumb of a scrollbar keeps 3 to 1 on a -background of the
+// script, in each scheme: the light thumb of the dark scheme on #fde68a
+// was almost white on yellow.
+test "appearance: the thumb of a scrollbar keeps its contrast on a -background of the script" {
+    const checks = @import("../checks.zig");
+    const sb = @import("../widgets/scrollbar.zig");
+    const fills = [_][]const u8{ "#fde68a", "#bfdbfe", "#1e293b", "#808080" };
+    var buf: [160]u8 = undefined;
+    for (0..3) |set| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (set > 0) h.head.setAppearance(h.win, .{ .dark = set == 1, .more_contrast = set == 2 });
+        for (fills, 0..) |fill, n| {
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "scrollbar .s{d} -orient horizontal -background {s}; pack .s{d}; .s{d} set 0.2 0.5", .{ n, fill, n, n }));
+        }
+        try h.update();
+        for (0..fills.len) |n| {
+            const c = sb.thumbColors(h.app.find(try std.fmt.bufPrint(&buf, ".s{d}", .{n})).?);
+            const got = checks.contrast(@import("../style.zig").over(c[0], c[1]), c[1]);
+            if (got < 3) std.debug.print("set {d} {s}: {d:.2}\n", .{ set, fills[n], got });
+            try std.testing.expect(got >= 3);
+        }
+    }
+}
+
 test "appearance: the text keeps its contrast on a -background of the script" {
     const checks = @import("../checks.zig");
     const entry = @import("../widgets/entry.zig");

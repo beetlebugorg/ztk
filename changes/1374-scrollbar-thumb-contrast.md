@@ -1,0 +1,1 @@
+- The thumb of a scrollbar keeps a contrast of 3 to 1 on a `-background` of the script, as text does. In the dark scheme it was almost white on a light fill (ztk#1374).
