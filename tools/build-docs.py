@@ -1167,6 +1167,9 @@ class Build:
                     at = max((i for i, (_, t) in enumerate(tops) if area_of.get(t) == area), default=len(tops) - 1) + 1
                     tops.insert(at, (name, command_page(name)))
                     area_of[command_page(name)] = area
+                # Each area in the order of REF_AREAS, and its commands by name.
+                rank = {key: i for i, (key, _) in enumerate(REF_AREAS)}
+                tops.sort(key=lambda e: (rank[area_of[e[1]]], e[0].lower()))
                 for title, top in tops:
                     area = area_of[top]
                     if area != last:
@@ -1179,10 +1182,9 @@ class Build:
                 # so "Platform commands" is one list with no heading for
                 # each platform: each name has its prefix.
                 out.append('<p class="cmd-area">Platform commands</p>')
-                for _, items in ZTK_GROUPS[1:]:
-                    for title, top in items:
-                        mark = ' aria-current="page"' if top == page else ""
-                        out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
+                for title, top in sorted((e for _, items in ZTK_GROUPS[1:] for e in items), key=lambda e: e[0].lower()):
+                    mark = ' aria-current="page"' if top == page else ""
+                    out.append(f'<a class="item cmd" href="{rel(page, top)}"{mark}>{html.escape(title)}</a>')
         if group in FOLDED or "/" in (group or ""):
             out.append("</details>")
         out.append("<h2>Source</h2>")
@@ -1505,11 +1507,11 @@ class Build:
             extra = [n for n, a in REF_EXTRA_AREA.items() if a == key and n not in have]
             if not items and not extra:
                 continue
-            rows = "".join(row(p["title"], p["page"], p["description"]) for p in items)
-            rows += "".join(row(n, command_page(n), summary.get(n, "")) for n in extra)
+            entries = [(p["title"], p["page"], p["description"]) for p in items] + [(n, command_page(n), summary.get(n, "")) for n in extra]
+            rows = "".join(row(*e) for e in sorted(entries, key=lambda e: e[0].lower()))
             sections.append(f'<section class="ref-area"><h2 id="{key}">{html.escape(label)}</h2><ul class="ref-list">{rows}</ul></section>')
         for key, head, groups in (("platform", "Platform commands", ZTK_GROUPS[1:]),):
-            rows = "".join(row(t, pg, summary.get(t, "")) for _, items in groups for t, pg in items)
+            rows = "".join(row(t, pg, summary.get(t, "")) for t, pg in sorted((e for _, items in groups for e in items), key=lambda e: e[0].lower()))
             sections.append(f'<section class="ref-area"><h2 id="{key}">{html.escape(head)}</h2><ul class="ref-list">{rows}</ul></section>')
         index = ('<p class="ref-search"><label>Find a command <input type="search" id="ref-q" autocomplete="off" spellcheck="false" placeholder="grid, ttk::entry, wm"></label></p>'
                  '<p class="ref-none" hidden>No command matches.</p>' + "".join(sections) +
