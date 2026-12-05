@@ -51,6 +51,9 @@
 //! the window geometry of the parent, which the backend turns into
 //! `Window.pos`. A popup with a grab uses the serial of the last press.
 //! The pointer events go to the window of the surface under the pointer.
+//! A finger on a touch screen (`wl_touch`) gives a `touch` event in the
+//! window of the surface where it went down, and the core makes the
+//! pointer events of the first finger. A `cancel` ends each finger.
 //! The keys stay on the main window, and the core gives them to the
 //! posted menu. The surface of a popup has premultiplied alpha
 //! (ARGB8888) and its own copy of the atlas.
@@ -137,6 +140,7 @@ const I = struct {
     const icon: u16 = 34;
     const subtop: u16 = 35;
     const dmabuf_fb: u16 = 36;
+    const touch: u16 = 37;
 };
 
 const shm_argb8888: u32 = 0;
@@ -169,6 +173,10 @@ const Buf = struct {
 /// One popup surface, or one toplevel other than the main window. A
 /// toplevel (`top`) has an `xdg_toplevel` in `popup`, no margin, and its
 /// own decoration object and pointer shape.
+/// A finger of `wl_touch`: its id, the window of its surface, and its last place.
+const Finger = struct { id: ?i32 = null, win: ?*Window = null, x: f32 = 0, y: f32 = 0 };
+const max_fingers = 10;
+
 const Pop = struct {
     owner: *Wayland,
     win: *Window,
@@ -331,6 +339,10 @@ pub const Wayland = struct {
     out_done: bool = false,
     pointer: u32 = 0,
     keyboard: u32 = 0,
+    touch: u32 = 0,
+    /// The fingers on the touch screen, from `down` to `up` or `cancel`,
+    /// under `lock`, because a popup that closes clears its window.
+    fingers: [max_fingers]Finger = @splat(.{}),
     cursor_device: u32 = 0,
     data_device: u32 = 0,
     text_input: u32 = 0,
@@ -465,6 +477,7 @@ pub const Wayland = struct {
         if (w.cursor_device != 0) w.destroy(w.cursor_device, 0);
         if (w.keyboard != 0) w.destroy(w.keyboard, 0);
         if (w.pointer != 0) w.destroy(w.pointer, 1);
+        if (w.touch != 0) w.destroy(w.touch, 0);
         if (w.fractional != 0) w.destroy(w.fractional, 0);
         if (w.viewport != 0) w.destroy(w.viewport, 0);
         if (w.toplevel != 0) w.destroy(w.toplevel, 0);
@@ -666,16 +679,19 @@ pub const Wayland = struct {
         return fds;
     }
 
-    /// Moves the pointer to its own queue and starts the input thread. With
-    /// no pipe, no thread, or `no_input_thread`, the pointer stays on the queue of the UI thread.
+    /// Moves the pointer and the touch screen to their own queue and starts
+    /// the input thread. With no pipe, no thread, or `no_input_thread`, they
+    /// stay on the queue of the UI thread.
     fn startInput(w: *Wayland) void {
         if (w.opts.no_input_thread) return;
         w.wake_ui = makePipe();
         w.wake_input = makePipe();
         if (w.wake_ui[0] < 0 or w.wake_input[0] < 0) return;
         w.conn.setQueue(w.pointer, .input);
+        if (w.touch != 0) w.conn.setQueue(w.touch, .input);
         w.input_thread = std.Thread.spawn(.{}, inputLoop, .{w}) catch blk: {
             w.conn.setQueue(w.pointer, .main);
+            if (w.touch != 0) w.conn.setQueue(w.touch, .main);
             break :blk null;
         };
     }
@@ -837,6 +853,7 @@ pub const Wayland = struct {
             I.seat => if (e.op == 0) w.onCapabilities(a.uint()),
             I.pointer => w.onPointer(e.op, &a),
             I.keyboard => w.onKeyboard(e.op, &a),
+            I.touch => w.onTouch(e.op, &a),
             I.data_device => w.onDataDevice(e.op, &a),
             I.data_offer => if (e.op == 0) w.onOfferType(e.id, a.string() orelse return),
             I.data_source => w.onSource(e.id, e.op, &a),
@@ -1267,6 +1284,14 @@ pub const Wayland = struct {
             w.keyboard = 0;
             w.repeat_key = null;
         }
+        if (caps & 4 == 0 and w.touch != 0) {
+            w.lock.lock();
+            w.endFingers(timeMs());
+            w.lock.unlock();
+            // Request 0 of wl_touch (version 3) is release.
+            w.destroy(w.touch, 0);
+            w.touch = 0;
+        }
         if (caps & 1 != 0 and w.pointer == 0) {
             w.pointer = w.new(I.pointer, .main, 0) catch return;
             w.req(w.seat, 0, .{w.pointer});
@@ -1281,6 +1306,79 @@ pub const Wayland = struct {
             w.keyboard = w.new(I.keyboard, .main, 1) catch return;
             w.req(w.seat, 1, .{w.keyboard});
         }
+        if (caps & 4 != 0 and w.touch == 0) {
+            w.touch = w.new(I.touch, .main, 0) catch return;
+            w.req(w.seat, 2, .{w.touch});
+            if (w.input_thread != null) w.conn.setQueue(w.touch, .input);
+        }
+    }
+
+    /// The events of `wl_touch`: down 0, up 1, motion 2, frame 3, cancel 4.
+    /// The places are in surface pixels, as those of the pointer.
+    fn onTouch(w: *Wayland, op: u16, a: *wire.Args) void {
+        w.lock.lock();
+        const n = w.events.items.len;
+        switch (op) {
+            0 => {
+                const serial = a.uint();
+                const time = a.uint();
+                const surf = a.uint();
+                const id = a.int();
+                // A move of the window or the grab of a popup can use the serial of a finger.
+                @atomicStore(u32, &w.press_serial, serial, .release);
+                var win = w.window;
+                for (w.pops.items) |p| if (p.surface == surf) {
+                    win = p.win;
+                };
+                if (w.fingerOf(id) orelse w.fingerOf(null)) |f| {
+                    f.* = .{ .id = id, .win = win, .x = a.fixed(), .y = a.fixed() };
+                    w.queueFinger(f, .began, time);
+                }
+            },
+            1 => {
+                _ = a.uint();
+                const time = a.uint();
+                if (w.fingerOf(a.int())) |f| {
+                    w.queueFinger(f, .ended, time);
+                    f.* = .{};
+                }
+            },
+            2 => {
+                const time = a.uint();
+                if (w.fingerOf(a.int())) |f| {
+                    f.x = a.fixed();
+                    f.y = a.fixed();
+                    w.queueFinger(f, .moved, time);
+                }
+            },
+            4 => w.endFingers(timeMs()),
+            // frame: the end of a group of events. Each event is already in the list.
+            else => {},
+        }
+        const added = w.events.items.len > n;
+        w.lock.unlock();
+        if (added and on_input_thread) wakeFd(w.wake_ui[1]);
+    }
+
+    fn fingerOf(w: *Wayland, id: ?i32) ?*Finger {
+        for (&w.fingers) |*f| if (f.id == id) return f;
+        return null;
+    }
+
+    /// Adds the event of a finger to the list. The caller has `lock`.
+    fn queueFinger(w: *Wayland, f: *const Finger, phase: event.TouchPhase, time: u32) void {
+        const win = f.win orelse return;
+        w.events.append(w.gpa, .{ .touch = .{ .window = win, .id = @bitCast(f.id.?), .phase = phase, .x = f.x, .y = f.y, .time_ms = time } }) catch {};
+    }
+
+    /// Cancels each finger on the screen: the compositor took the touch
+    /// for a gesture of its own, or the seat lost the touch screen. The
+    /// caller has `lock`.
+    fn endFingers(w: *Wayland, time: u32) void {
+        for (&w.fingers) |*f| if (f.id != null) {
+            w.queueFinger(f, .cancelled, time);
+            f.* = .{};
+        };
     }
 
     fn timeMs() u32 {
@@ -2834,6 +2932,9 @@ pub const Wayland = struct {
         };
         if (w.ptr_win == p.win) w.ptr_win = null;
         if (w.key_win == p.win) w.key_win = null;
+        for (&w.fingers) |*f| if (f.win == p.win) {
+            f.win = null;
+        };
         // The queued events of the popup go away with it.
         var i: usize = 0;
         while (i < w.events.items.len) {
