@@ -4,6 +4,7 @@
 
 - **New:** `ZTK_FRAME_STATS=1` prints `input to draw`, the time from an input event to the end of the draw of the first frame that shows it, p50 and p99, so the latency of a drag or a key can be measured (#1298). See [Slow frames](docs/debug/frames.md).
 - **New:** `ztk::inject top touch down|move|up|cancel id x y` gives one event of a finger of a touch screen, as a backend does, so a test or an agent can tap and drag on Linux, Windows, and macOS too: the core makes the pointer, the tap, and the pan of a view from it (#1298).
+- **Fixes:** each peer of a `text` has its own embedded windows, as in Tk: `-window` belongs to the peer that sets it, and `-create` runs in each peer, also in a peer made later, with `%W` the path of that peer. The destroy of a text destroys its embedded windows (#1205).
 - **The documentation and the website use CC BY-NC-SA 4.0** (`LICENSE-docs`): no commercial use, such as a printed copy for sale. The code, and each code example of the documentation, stay BSD-2-Clause. The mascot keeps its own license.
 - **New:** `-startline` and `-endline` of a `text` show a part of the lines of its content, numbered from `1.0`, as in Tk: a peer can show one section of a document. An edit moves them, `cget` gives where they are, and `tag ranges`, marks, and `search` keep to the lines of the view (#1205).
 - **Fixes:** `text replace` is one action of the undo stack, and one `edit undo` puts back the text before it (#1205).

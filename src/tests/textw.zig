@@ -726,3 +726,25 @@ test "textw: replace is one undo action, also out of the view of the peer" {
     _ = try h.eval("destroy .t; text .t -undo 1; .t insert end \"l1\nl2\nl3\nl4\nl5\nl6\n\"; .t edit separator; .t insert 1.0 \"Y\n\"; .t edit separator; .t configure -startline 4 -endline 6; .t edit undo");
     try t.expectEqualStrings("3 5 l3", try h.eval("list [.t cget -startline] [.t cget -endline] [.t get 1.0 1.end]"));
 }
+
+test "textw: -window belongs to one peer, and -create runs in each peer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert end abcdef; .t peer create .p; pack .t .p");
+    // A window set through .t shows in .t only.
+    _ = try h.eval(".t window create 1.1 -window [frame .t.f]; update");
+    try t.expectEqualStrings(".t.f {}", try h.eval("list [.t window cget 1.1 -window] [.p window cget 1.1 -window]"));
+    try t.expectEqualStrings(".t.f {}", try h.eval("list [.t window names] [.p window names]"));
+    // -create runs in each peer with no window, with %W the peer, also in
+    // a peer made later.
+    _ = try h.eval(".t window create 1.3 -create {frame %W.g}; update; .t peer create .q; update");
+    try t.expectEqualStrings(".t.g .p.g .q.g", try h.eval("list [.t window cget 1.3 -window] [.p window cget 1.3 -window] [.q window cget 1.3 -window]"));
+    // The delete of the range destroys the window of each peer.
+    _ = try h.eval(".t delete 1.3; update");
+    try t.expectEqualStrings("0 0 0", try h.eval("list [winfo exists .t.g] [winfo exists .p.g] [winfo exists .q.g]"));
+    // The destroy of a peer destroys its windows that are not inside it,
+    // and the embed stays.
+    _ = try h.eval("frame .o; .p window configure 1.1 -window .o; update; destroy .p");
+    try t.expectEqualStrings("0 .t.f", try h.eval("list [winfo exists .o] [.t window cget 1.1 -window]"));
+}
