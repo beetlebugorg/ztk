@@ -2,7 +2,7 @@ zig-out/
 .zig-cache/
 zig-cache/
 dist/
-# The Tk source that tools/fetch-tk.sh downloads.
+# The Tk source that tools/fetch-tk.tcl downloads.
 .tk-src/
 # Images that a failed golden test writes.
 tests/golden/*.actual.png
@@ -10,6 +10,6 @@ tests/golden/*.diff.png
 # The Zig package folder and the built docs site.
 zig-pkg/
 /site/
-# The release archives of the apps that tools/fetch-apps.sh downloads.
+# The release archives of the apps that tools/fetch-apps.tcl downloads.
 .apps-src/
 __pycache__/

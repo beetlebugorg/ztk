@@ -6,13 +6,13 @@ This page is the table of #222: well-known Tcl/Tk apps that run on ztcl and ztk.
 
 ```sh
 zig build
-tools/fetch-apps.sh          # the pinned releases into .apps-src/
+tclsh tools/fetch-apps.tcl          # the pinned releases into .apps-src/
 tests/famous-apps.sh shots   # each app, with its PNG images in shots/
 ```
 
 The program runs each app as `ztk --headless --windowingsystem x11 --allow package,clock,event,env,exec,interp`. The flag `--windowingsystem x11` is necessary: these apps test `tk windowingsystem` for `x11`, `win32`, or `aqua`.
 
-The release archives and the code of a wiki page are data. `tools/fetch-apps.sh` checks the SHA-256 of each archive (`tests/apps/pins.txt`), the SHA-256 of the extracted code of a wiki page, and the commit of a git tag, and runs no file of them. A wiki page that changes after its pinned revision fails the fetch, so the test does not change with it. gitk, git gui, and TkDiff have the GPL: the scripts only run them, and no code of them goes into ztk or ztcl.
+The release archives and the code of a wiki page are data. `tools/fetch-apps.tcl` checks the SHA-256 of each archive (`tests/apps/pins.txt`), the SHA-256 of the extracted code of a wiki page, and the commit of a git tag, and runs no file of them. A wiki page that changes after its pinned revision fails the fetch, so the test does not change with it. gitk, git gui, and TkDiff have the GPL: the scripts only run them, and no code of them goes into ztk or ztcl.
 
 ## The table
 

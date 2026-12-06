@@ -4,7 +4,7 @@
 # widget demo of Tk, tkcon, the BWidget demo, the Tablelist demos, the
 # tklib examples, gitk, TkDiff, danmaku.tcl, Featherweight, and the tiny
 # spreadsheet of the Tcler's Wiki. Each script drives its app with ztk::inject
-# and prints "ok" or "FAIL" for each check. tools/fetch-apps.sh downloads
+# and prints "ok" or "FAIL" for each check. tools/fetch-apps.tcl downloads
 # the pinned releases first. docs/dev/apps.md has the table of results.
 # Use: tests/famous-apps.sh [shots folder]      (after: zig build)
 # Exit status: 0 pass, 1 fail, 77 when ztk is not built.
@@ -12,7 +12,7 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 ztk="$root/zig-out/bin/ztk"
 [ -x "$ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
-"$root/tools/fetch-apps.sh" > /dev/null || exit 1
+tclsh "$root/tools/fetch-apps.tcl" > /dev/null || exit 1
 src="$root/.apps-src"
 shots="${1:-}"
 work="$(mktemp -d)"

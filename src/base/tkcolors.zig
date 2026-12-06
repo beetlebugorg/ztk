@@ -1,7 +1,7 @@
 //! The color names of Tk 8.6, with their values, from the table of the
 //! colors manual page of Tk 8.6.16 (doc/colors.n). A name has the case of
 //! the table in lower case, so a lookup in lower case is a binary search.
-//! tools/fetch-apps.sh downloads the Tk release that has the page. The
+//! tools/fetch-apps.tcl downloads the Tk release that has the page. The
 //! page spells two names wrong: "agua" and "crymson". `winfo rgb` of
 //! wish 8.6.16 accepts "aqua" and "crimson", so the table has those names.
 //! tools/oracle-colors.tcl compares each name with wish.

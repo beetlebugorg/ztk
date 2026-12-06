@@ -18,7 +18,7 @@
 # With no file, it runs the 109 files of tools/tksuite-wish.tsv, a path
 # relative to the tests folder, such as ttk/entry.test.
 #
-# The repository has no copy of the Tk tests. tools/fetch-tk.sh fetches
+# The repository has no copy of the Tk tests. tools/fetch-tk.tcl fetches
 # the tag core-8-6-16 into .tk-src, and this script checks the commit
 # and the hash of the git tree of the tests folder.
 #
