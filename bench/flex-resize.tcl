@@ -1,5 +1,5 @@
 # The window of the resize benchmark of flex (bench/bench.zig and
-# tools/flex-resize.sh). `flexBench MODE N` makes about N managed
+# tools/flex-resize.tcl). `flexBench MODE N` makes about N managed
 # widgets with MODE flex or grid: rows of a toolbar, a column of links,
 # and a grid of cards that wraps with flex. The page, the main row, and
 # the content column nest the cards three levels deep. Each card is a

@@ -32,7 +32,7 @@ CPU milliseconds for one frame. Lower is faster.
 
 ## Resize
 
-`tools/resize-frame.sh` makes the window of `bench/resize.tcl` with N widgets (rows of a toolbar, a column of links, and cards in a grid, nested three levels deep), and gives the window a new size for each of 300 frames. The time is `update` after `wm geometry`, in ms: the layout, the paint, the draw, and the copy or the present. The servers are private: Xvfb for X11, and a headless sway on the RTX 4070 for Wayland. ReleaseFast, 2026-11-29, Intel Core i7-6700K, load average 4 to 6 from other jobs. Each cell is grid, then pack.
+`tclsh tools/resize-frame.tcl` makes the window of `bench/resize.tcl` with N widgets (rows of a toolbar, a column of links, and cards in a grid, nested three levels deep), and gives the window a new size for each of 300 frames. The time is `update` after `wm geometry`, in ms: the layout, the paint, the draw, and the copy or the present. The servers are private: Xvfb for X11, and a headless sway on the RTX 4070 for Wayland. ReleaseFast, 2026-11-29, Intel Core i7-6700K, load average 4 to 6 from other jobs. Each cell is grid, then pack.
 
 | Widgets | Backend | p50 before | p99 before | p50 after | p99 after |
 |---|---|---|---|---|---|

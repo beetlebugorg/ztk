@@ -1,4 +1,4 @@
-# The window of the resize benchmark (tools/resize-frame.sh).
+# The window of the resize benchmark (tools/resize-frame.tcl).
 # `resizeBench MODE N` makes about N managed widgets with MODE grid,
 # pack, or flex (when the program has the command `flex`): rows of a
 # toolbar, a column of links, and a grid of cards that wraps with flex. The page, the main row, and

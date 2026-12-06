@@ -1,7 +1,7 @@
 //! Tests of the cost of a frame during a resize: the paint skips the
 //! widgets outside the clip, and `wm` runs a script only for the widget
 //! that holds the grid of `-setgrid`. The
-//! times of tools/resize-frame.sh are not stable on a shared machine, so
+//! times of tools/resize-frame.tcl are not stable on a shared machine, so
 //! these tests count the work.
 //! SPDX-License-Identifier: BSD-2-Clause
 
