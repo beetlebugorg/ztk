@@ -8,12 +8,12 @@ This page has the measured size of Tk 8.6.16 (tag `core-8-6-16`) and of Tk 9.1.0
 tools/fetch-tk.tcl core-8-6-16                   # downloads to .tk-src/core-8-6-16
 tclsh tools/tk-count.tcl .tk-src/core-8-6-16   # manual pages and test lines
 xvfb-run -a wish tools/tk-introspect.tcl        # commands, options, subcommands
-xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 /tmp/tk-run   # the tests on a real wish
+xvfb-run -a tclsh tools/tk-run.tcl .tk-src/core-8-6-16 /tmp/tk-run   # the tests on a real wish
 ```
 
 - `tools/tk-count.tcl` reads text only. It counts the `.OP` entries of each manual page and the lines that start with `test` in each test file.
 - `tools/tk-introspect.tcl` asks a real `wish` 8.6.16. It counts the result of `configure` for each widget class and reads the subcommand list from the error message of a wrong subcommand.
-- `tools/tk-run.sh` runs each test file in its own `wish` process, with the constraints file of Tk and a limit of 180 seconds. The X server was `Xvfb` with no window manager. The `wish` is the system package, so it has no `test*` commands of the Tk test binary.
+- `tools/tk-run.tcl` runs each test file in its own `wish` process, with the constraints file of Tk and a limit of 180 seconds. The X server was `Xvfb` with no window manager. The `wish` is the system package, so it has no `test*` commands of the Tk test binary.
 
 ## Commands and options (Tk 8.6.16)
 

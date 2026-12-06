@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Runs the test files of Tk 8.6.16 on ztk, with the headless backend and
+# the classic theme, and prints one line for each file.
+#
+#   tclsh tools/tksuite.tcl [-r ztk] [-j jobs] [-o files.tsv] [-p tests.tsv] [file.test ...]
+#
+#   -r  The ztk program. The default is zig-out/bin/ztk.
+#   -j  The count of files that run at the same time. The default is 4.
+#   -o  Writes one line for each file: `file<TAB>total<TAB>pass<TAB>fail
+#       <TAB>skip<TAB>blocked<TAB>status`.
+#   -p  Writes one line for each test: `file<TAB>kind<TAB>name<TAB>detail`.
+#       The kind is pass, fail, or skip. The detail is the constraint of
+#       a skip, or the codes and the start of the results of a failure.
+#       A file that stopped early gets one more line with the kind
+#       blocked, the name *, and `count: reason`.
+#
+# With no file, it runs the 109 files of tools/tksuite-wish.tsv, a path
+# relative to the tests folder, such as ttk/entry.test.
+#
+# The repository has no copy of the Tk tests. tools/fetch-tk.tcl fetches
+# the tag core-8-6-16 into .tk-src, and this script checks the commit
+# and the hash of the git tree of the tests folder.
+#
+# tools/tktest.tcl is the tcltest package of the runs. Each file runs in
+# its own copy of the tests folder, because the tests write files. The
+# total of a file is the count of real wish 8.6.16 in
+# tools/tksuite-wish.tsv. A test that did not run, because the file
+# stopped early, is blocked: blocked = total - pass - fail - skip. The
+# status of a file is ok, error (the file stopped with an error),
+# timeout (after 600 seconds), or the exit status of ztk.
+# It needs git, cp, env, and timeout.
+
+set here [file dirname [file normalize [info script]]]
+set root [file dirname $here]
+set ztk [file join $root zig-out bin ztk]
+set jobs 4
+set log ""
+set plog ""
+while {[llength $argv] && [string match -* [lindex $argv 0]]} {
+    set opt [lindex $argv 0]
+    if {$opt eq "--"} {set argv [lrange $argv 1 end]; break}
+    if {$opt ni {-r -j -o -p} || [llength $argv] < 2} {exit 2}
+    set val [lindex $argv 1]
+    switch -- $opt {
+        -r {set ztk $val}
+        -j {set jobs $val}
+        -o {set log $val}
+        -p {set plog $val}
+    }
+    set argv [lrange $argv 2 end]
+}
+if {[file pathtype $ztk] ne "absolute"} {set ztk [file join [pwd] $ztk]}
+set commit 9ce7ed45cf35f91e8d77a0d295069f4e9af297f4
+set tree e234d6582806a571c8a611a7d9300f40941e4946
+set src [exec [info nameofexecutable] [file join $here fetch-tk.tcl] core-8-6-16]
+set got [join [exec git -C $src rev-parse HEAD HEAD:tests] " "]
+if {$got ne "$commit $tree"} {
+    puts stderr "tksuite: $src is not the pinned Tk 8.6.16 (commit $commit, tests tree $tree)"
+    exit 1
+}
+set wishtsv [file join $here tksuite-wish.tsv]
+proc readFile {path} {
+    set ch [open $path rb]
+    set data [read $ch]
+    close $ch
+    return $data
+}
+set wishRows {}
+foreach l [split [readFile $wishtsv] \n] {
+    if {$l ne "" && ![string match #* $l]} {lappend wishRows [split $l \t]}
+}
+if {![llength $argv]} {
+    foreach r $wishRows {lappend argv [lindex $r 0]}
+}
+
+# The work folder: a new folder with a name that no other run has.
+set tmp [expr {[info exists env(TMPDIR)] && $env(TMPDIR) ne "" ? $env(TMPDIR) : "/tmp"}]
+set work [file join $tmp ztk-tksuite.[pid][format %06d [expr {int(rand() * 1000000)}]]]
+file mkdir [file join $work out] [file join $work run]
+proc cleanup {} {
+    global work
+    catch {file delete -force -- $work}
+}
+
+# Runs a file into out/N.txt and out/N.rc. The tests write files, so the
+# file runs in its own copy of the tests folder.
+proc runFile {f} {
+    global work ztk here src
+    set n [string map {/ _} $f]
+    set dir [file join $work run $n]
+    file mkdir $dir
+    exec cp -r $src/tests/. $dir/
+    set old [pwd]
+    cd $dir
+    set ch [open |[list env HOME=$dir timeout -k 5 600 $ztk --headless --windowingsystem x11 --tcl 8.6 \
+        --allow package,clock,event,env,interp [file join $here tktest.tcl] $f < /dev/null 2>@1] r]
+    cd $old
+    fconfigure $ch -translation binary -blocking 0
+    set out [open [file join $work out $n.txt] wb]
+    fileevent $ch readable [list pump $ch $out $n $dir]
+}
+
+proc pump {ch out n dir} {
+    global work running
+    puts -nonewline $out [read $ch]
+    if {![eof $ch]} return
+    fconfigure $ch -blocking 1
+    set rc 0
+    if {[catch {close $ch} msg opts]} {
+        set code [dict get $opts -errorcode]
+        if {[lindex $code 0] eq "CHILDSTATUS"} {set rc [lindex $code 2]} else {set rc 1}
+    }
+    close $out
+    set rcf [open [file join $work out $n.rc] w]
+    puts $rcf $rc
+    close $rcf
+    file delete -force -- $dir
+    incr running -1
+    startNext
+}
+
+set queue $argv
+set running 0
+proc startNext {} {
+    global queue running jobs
+    while {$running < $jobs && [llength $queue]} {
+        set f [lindex $queue 0]
+        set queue [lrange $queue 1 end]
+        incr running
+        runFile $f
+    }
+    if {$running == 0 && ![llength $queue]} {set ::finished 1}
+}
+set finished 0
+startNext
+if {!$finished} {vwait finished}
+
+if {$log ne ""} {set lg [open $log w]}
+if {$plog ne ""} {set pg [open $plog w]}
+set tt 0; set tp 0; set tf 0; set ts 0; set tb 0
+foreach f $argv {
+    set n [string map {/ _} $f]
+    set out [readFile [file join $work out $n.txt]]
+    set rc [string trim [readFile [file join $work out $n.rc]]]
+    set outLines [split $out \n]
+    set p 0; set x 0; set s 0
+    set end 0; set err 0
+    set tests {}
+    set why ""
+    foreach l $outLines {
+        if {[string match "tt\tpass\t*" $l]} {incr p; lappend tests $l}
+        if {[string match "tt\tfail\t*" $l]} {incr x; lappend tests $l}
+        if {[string match "tt\tskip\t*" $l]} {incr s; lappend tests $l}
+        if {[string match "tt-error\t*" $l]} {
+            if {!$err} {set why [lindex [split $l \t] 1]}
+            set err 1
+        }
+        if {[string match "tt-end\t*" $l]} {set end 1}
+    }
+    set total ""
+    foreach r $wishRows {
+        if {[lindex $r 0] eq $f} {set total [lindex $r 1]; break}
+    }
+    if {$total eq ""} {set total [expr {$p + $x + $s}]}
+    set b [expr {$total - $p - $x - $s}]
+    if {$b < 0} {set b 0}
+    if {$rc == 124 || $rc == 137} {
+        set status timeout
+    } elseif {$rc != 0} {
+        set status "exit $rc"
+    } elseif {$err} {
+        set status error
+    } elseif {$end} {
+        set status ok
+    } else {
+        set status "no end"
+    }
+    puts [format {%-28s total %5d pass %5d fail %4d skip %4d blocked %4d  %s} $f $total $p $x $s $b $status]
+    incr tt $total; incr tp $p; incr tf $x; incr ts $s; incr tb $b
+    if {$log ne ""} {puts $lg "$f\t$total\t$p\t$x\t$s\t$b\t$status"}
+    if {$plog ne ""} {
+        # The copy of the tests folder is TESTS, and the folder of the
+        # run is WORK, so two runs give the same lines.
+        set map [list $work/run/$n TESTS $work WORK]
+        foreach l $tests {
+            puts $pg [string map $map "$f[string range $l 2 end]"]
+        }
+        if {$b > 0} {
+            if {$why eq ""} {set why $status}
+            puts $pg "$f\tblocked\t*\t$b: [string map [list $work/run/$n TESTS] $why]"
+        }
+    }
+}
+puts [format {%-28s total %5d pass %5d fail %4d skip %4d blocked %4d} total $tt $tp $tf $ts $tb]
+if {$log ne ""} {close $lg}
+if {$plog ne ""} {close $pg}
+cleanup

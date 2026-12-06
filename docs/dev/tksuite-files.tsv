@@ -1,5 +1,5 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
-# fail, skip, blocked, status. Made by `tools/tksuite.sh -o` on
+# fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
 # 2026-12-05 at commit ea23def, on Linux x86_64 (a cloud container).
 bell.test	8	5	3	0	0	ok
 bgerror.test	3	0	3	0	0	ok

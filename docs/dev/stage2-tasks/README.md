@@ -43,7 +43,7 @@ The order puts the simple widgets first, so that they show in the screenshots ea
 
 - In scope: the script commands, options, widget subcommands, class bindings, and virtual events of each widget class in its manual page, with the error messages of `wish` 8.6.16.
 - The web backend moves from Stage 3 into this stage (task 06), so each widget runs in a browser from that task on.
-- Out of scope: the X11, Metal, and Direct3D 12 backends and renderers, the Tk test suite runner (`tools/tksuite.sh`), `image` beyond the stand-in of task 14, the system fonts, and the native dialogs of D9. The dialogs of this stage are drawn by ztk on each platform.
+- Out of scope: the X11, Metal, and Direct3D 12 backends and renderers, the Tk test suite runner (`tools/tksuite.tcl`), `image` beyond the stand-in of task 14, the system fonts, and the native dialogs of D9. The dialogs of this stage are drawn by ztk on each platform.
 - The pass rates of the Tk test files stay targets of their stages (section 11 of the plan). A task here runs the Tk test file of its widget when the task file names one, and writes the counts in its PR. A count that is low is a fact for the report, and it does not block the merge.
 
 ## The look: modern by default

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # A small stand-in for the tcltest package, for the test files of Tk.
-# tools/tksuite.sh runs it in ztk with the folder of the Tk tests as the
+# tools/tksuite.tcl runs it in ztk with the folder of the Tk tests as the
 # current folder:
 #
 #   ztk --headless tools/tktest.tcl FILE.test
@@ -8,7 +8,7 @@
 # It follows tools/tcltest.tcl of ztcl. It has `test` (both forms),
 # `testConstraint`, `customMatch`, `cleanupTests`, and the file helpers,
 # and it checks -output and -errorOutput. `loadTestedCommands` sources
-# constraints.tcl of the Tk tests, as the -loadfile of tools/tk-run.sh
+# constraints.tcl of the Tk tests, as the -loadfile of tools/tk-run.tcl
 # does in wish. The check of the constraints follows the three forms of
 # tcltest: a Tcl expression, an expression of names, and a list of
 # names.
