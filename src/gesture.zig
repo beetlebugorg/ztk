@@ -85,7 +85,7 @@ pub const Mode = enum {
     dead,
 };
 
-const Sample = struct { ms: u32, x: f32, y: f32 };
+pub const Sample = struct { ms: u32, x: f32, y: f32 };
 
 pub const State = struct {
     mode: Mode = .none,
@@ -260,7 +260,10 @@ fn end(app: *App, s: *State, t: TouchEvent) void {
             addSample(s, t);
             fling(s);
         },
-        .direct => release(app, s, t.time_ms),
+        .direct => {
+            dropStreak(app, s, t.time_ms);
+            release(app, s, t.time_ms);
+        },
         .hold => if (s.window) |win| send(app, s, .{ .button = .{ .window = win, .button = 3, .pressed = false, .x = s.last[0], .y = s.last[1], .mods = .{ .button3 = true }, .time_ms = t.time_ms } }),
         .dead, .none => {},
     }
@@ -360,6 +363,59 @@ fn fling(s: *State) void {
         moved = true;
     }
     if (moved) w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true });
+}
+
+/// A slow drag that ends in a burst: the finger lifts and the panel gives
+/// points that slide fast to one side (a capacitive panel as the contact
+/// shrinks). The drag ends where the finger stopped, so a slider stays
+/// where it was let go.
+fn dropStreak(app: *App, s: *State, ms: u32) void {
+    const k = @min(s.n, s.samples.len);
+    var buf: [8]Sample = undefined;
+    for (0..k) |i| buf[i] = s.samples[(s.n - k + i) % s.samples.len];
+    const at = liftStreak(buf[0..k]) orelse return;
+    const p = buf[at];
+    s.last = .{ p.x, p.y };
+    const win = s.window orelse return;
+    send(app, s, .{ .motion = .{ .window = win, .x = p.x, .y = p.y, .mods = .{ .button1 = true }, .time_ms = ms } });
+}
+
+/// A segment of a burst is this many times faster than the drag before it.
+const streak_factor: f32 = 3;
+/// The drag before a burst is no faster than this, in pixels in each ms:
+/// a fast drag ends as fast as it went.
+const streak_base_max: f32 = 0.4;
+/// A burst is at most this many segments and this long.
+const streak_max_segments = 3;
+const streak_max_ms: u32 = 80;
+
+/// The index of the sample where a burst at the lift starts, or null. The
+/// samples are in order of time, the last at the lift.
+pub fn liftStreak(sm: []const Sample) ?usize {
+    if (sm.len < 5) return null;
+    const speed = struct {
+        fn of(a: Sample, b: Sample) f32 {
+            const dt: f32 = @floatFromInt(@max(b.ms -% a.ms, 1));
+            return std.math.hypot(b.x - a.x, b.y - a.y) / dt;
+        }
+    }.of;
+    var best: ?usize = null;
+    var j: usize = 1;
+    while (j <= streak_max_segments and sm.len - j >= 3) : (j += 1) {
+        const start = sm.len - 1 - j;
+        if (sm[sm.len - 1].ms -% sm[start].ms > streak_max_ms) break;
+        // The mean speed of the drag before, over its segments.
+        var base: f32 = 0;
+        for (1..start + 1) |i| base += speed(sm[i - 1], sm[i]);
+        base /= @floatFromInt(start);
+        if (base > streak_base_max) break;
+        var all = true;
+        for (start + 1..sm.len) |i| {
+            if (speed(sm[i - 1], sm[i]) < streak_factor * @max(base, 0.05)) all = false;
+        }
+        if (all) best = start;
+    }
+    return best;
 }
 
 fn addSample(s: *State, t: TouchEvent) void {

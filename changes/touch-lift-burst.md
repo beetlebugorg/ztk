@@ -1,0 +1,1 @@
+- **Fixed:** with `--direct` on a capacitive panel, a slow drag that ends in a burst of fast points as the finger lifts ends where the burst starts, so a slider stays where it was let go. A fast drag still ends where the finger went.
