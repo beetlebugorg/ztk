@@ -40,8 +40,8 @@ for page in ("overview", "widgets/basic", "reference/button"):
     text = (site / page / "index.html").read_text(encoding="utf-8")
     def to(href):
         return posixpath.normpath(posixpath.join(page + "/", href)) + "/"
-    top = re.search(r'<nav class="toplinks".*?</nav>', text, re.S)
-    link = top and re.search(r'href="([^"]+)" title="Command reference">Reference</a>', top.group(0))
+    top = re.search(r'<nav class="bb-links".*?</nav>', text, re.S)
+    link = top and re.search(r'href="([^"]+)" title="Command reference"[^>]*>Reference</a>', top.group(0))
     if not link or to(link.group(1)) != "reference/":
         bad.append(f"{page}/: the top bar has no link to reference/")
     side = re.search(r'<aside class="sidebar">.*?</aside>', text, re.S)
