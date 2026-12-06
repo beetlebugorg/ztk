@@ -57,6 +57,7 @@ const usage =
     \\  --fb DEVICE              with --direct: the framebuffer (default /dev/fb0)
     \\  --rotate 0|90|180|270    with --direct: the rotation of the panel
     \\  --touch-debounce MS      with --direct: the debounce time of a touch panel (default: 150 for a panel with one touch, 0 for multitouch)
+    \\  --touch-rotate 0|90|180|270  with --direct: the turn of the touch panel against the display, added to --rotate (for a touch layer mounted turned)
     \\  --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input), or none to leave the VT to another ztk on another screen
     \\  --input DEVICE           with --direct: an input device, as /dev/input/event3 or a link in /dev/input/by-id; give it again for more (default: all of them)
     \\  --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)
@@ -809,7 +810,7 @@ fn mainHost(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(usage);
             return;
-        } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--tty") or std.mem.eql(u8, a, "--connector") or std.mem.eql(u8, a, "--frame-clock") or std.mem.eql(u8, a, "--splash") or std.mem.eql(u8, a, "--input")) {
+        } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--tty") or std.mem.eql(u8, a, "--connector") or std.mem.eql(u8, a, "--frame-clock") or std.mem.eql(u8, a, "--splash") or std.mem.eql(u8, a, "--input") or std.mem.eql(u8, a, "--touch-rotate")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             const v: []const u8 = args[i];
@@ -826,15 +827,16 @@ fn mainHost(init: std.process.Init) !void {
                 direct_opts.connector = v;
             } else if (std.mem.eql(u8, a, "--frame-clock")) {
                 direct_opts.frame_clock = std.meta.stringToEnum(ztk.direct.FrameClock, v) orelse fail(err, "ztk: the frame clock is vblank or timer\n", .{});
-            } else if (std.mem.eql(u8, a, "--rotate")) {
+            } else if (std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-rotate")) {
                 const deg = std.fmt.parseInt(u16, v, 10) catch fail(err, "ztk: bad rotation \"{s}\"\n", .{v});
-                direct_opts.rotation = switch (deg) {
+                const rot: ztk.direct.Rotation = switch (deg) {
                     0 => .r0,
                     90 => .r90,
                     180 => .r180,
                     270 => .r270,
                     else => fail(err, "ztk: the rotation is 0, 90, 180, or 270\n", .{}),
                 };
+                if (std.mem.eql(u8, a, "--rotate")) direct_opts.rotation = rot else direct_opts.touch_rotation = rot;
             } else if (std.mem.eql(u8, a, "--splash")) {
                 splash_art = ztk.splash.Art.parse(v);
             } else if (std.mem.eql(u8, a, "--touch-debounce")) {
