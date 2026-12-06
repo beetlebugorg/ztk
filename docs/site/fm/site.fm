@@ -15,7 +15,12 @@ repo    https://github.com/beetlebugorg/ztk
 image   assets/social.png
 style   style
 pages   pages.fm
-search  0
+search  1
+# The panel of the search field, with "Make a widget" (the plugin
+# fm:web/text2ui/plugin.tcl of Flight Manual): a request such as "a blue
+# button that says Go" gets the ztk code and the live widget. The model
+# of the request is text2ui-model.b64 in this folder.
+panel   1
 # Fonts of the first view: Inter Regular (text) and Inter Bold (headings)
 # load on every page. IBM Plex Mono loads late, from the style sheet.
 preload {assets/kit/fonts/Inter-Regular-Latin1.woff2 assets/kit/fonts/Inter-Bold-Latin1.woff2}
@@ -46,7 +51,7 @@ meaning {
         {a group box}            reference/labelframe/
     }
 }
-plugins {ztk.tcl}
+plugins {ztk.tcl fm:web/text2ui/plugin.tcl}
 allow   {file}
 assets {
     docs/site/site.css       assets
