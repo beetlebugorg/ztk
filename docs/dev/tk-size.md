@@ -5,7 +5,7 @@ This page has the measured size of Tk 8.6.16 (tag `core-8-6-16`) and of Tk 9.1.0
 ## How to measure
 
 ```sh
-tools/fetch-tk.sh core-8-6-16                   # downloads to .tk-src/core-8-6-16
+tools/fetch-tk.tcl core-8-6-16                   # downloads to .tk-src/core-8-6-16
 python3 -I tools/tk-count.py .tk-src/core-8-6-16   # manual pages and test lines
 xvfb-run -a wish tools/tk-introspect.tcl        # commands, options, subcommands
 xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 /tmp/tk-run   # the tests on a real wish

@@ -1,10 +1,10 @@
 # The pinned release of each app in tests/apps: the name, the version,
-# the URL of the release archive, and its SHA-256. tools/fetch-apps.sh
+# the URL of the release archive, and its SHA-256. tools/fetch-apps.tcl
 # downloads each archive and unpacks it into .apps-src/NAME.
 # Two other kinds of pin:
 # - wiki:PAGE#N: the code block N, from 0, of a page of the Tcler's Wiki.
 #   The version is the revision of the page, and the sum is the SHA-256
-#   of the extracted code (tools/wiki-code.py), in .apps-src/NAME/NAME.tcl.
+#   of the extracted code (tools/wiki-code.tcl), in .apps-src/NAME/NAME.tcl.
 # - git:URL: a tag of a git repository, the version, and the sum is the
 #   commit of the tag. A git commit names the whole tree, and a host can
 #   make the archive of a tag again with other bytes.

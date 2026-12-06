@@ -62,7 +62,7 @@ container_data: ?*anyopaque = null,   // for grid: the lines, the propagate flag
 
 ## Steps
 
-1. Run `tools/fetch-tk.sh` and read `doc/grid.n`. The section "THE GRID ALGORITHM" gives the three steps: compute the minimum size, compare it with the size of the container, and place each widget by its `-sticky`. Implement what the page says. Where the page does not give a rule (the rounding of space that weights divide), find the rule with experiments in `wish`. Do not read the C source of Tk.
+1. Run `tools/fetch-tk.tcl` and read `doc/grid.n`. The section "THE GRID ALGORITHM" gives the three steps: compute the minimum size, compare it with the size of the container, and place each widget by its `-sticky`. Implement what the page says. Where the page does not give a rule (the rounding of space that weights divide), find the rule with experiments in `wish`. Do not read the C source of Tk.
 2. `solve`, as the manual page says:
    - With `available == null`, compute the minimum layout. A line has at least its `minsize`. An item with a span of 1 makes its line at least its size plus the `pad` of the line. Lines in one `uniform` group get sizes in proportion to their weights (a weight of 0 counts as 1). An item with a larger span adds space to its lines by their weights, or equally when all the weights are 0.
    - With `available`, add the extra space to the lines by their weights. With all weights 0, the layout keeps its minimum size. When `available` is smaller, remove space by the weights. A line that reaches its `minsize` stops shrinking.

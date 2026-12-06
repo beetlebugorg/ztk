@@ -27,7 +27,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 
 | Command | What it does |
 |---|---|
-| `tools/fetch-tk.sh [tag]` | Downloads a Tk release into the ignored folder `.tk-src/`. |
+| `tclsh tools/fetch-tk.tcl [tag]` | Downloads a Tk release into the ignored folder `.tk-src/`. |
 | `python3 -I tools/tk-count.py .tk-src/core-8-6-16` | Counts the manual pages and the tests of Tk. |
 | `xvfb-run -a wish tools/tk-introspect.tcl` | Counts the commands and the options of a real `wish`. |
 | `xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 <work folder> [log folder]` | Runs the tests of Tk on a real `wish`. With a log folder, it keeps the output of each file with `-verbose pse`. |
@@ -45,7 +45,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |
 | `tests/help.sh [ztk]` | Checks `--help`, `-h`, and an unknown flag of `ztk` and of `ztk bundle`: the exit code and the first line. It opens no window. |
 | `python3 -I tools/crash-decode.py ztk.sym < report.txt` | Decodes the ztk frames of a crash report with the symbol file of a release (docs/dev/release.md). `--self-test` checks the tool. |
-| `python3 -I tools/wiki-code.py PAGE.html N` | Prints the code block N of a page of the Tcler's Wiki, for a `wiki:` pin of `tests/apps/pins.txt`. `--self-test` checks the tool. |
+| `tclsh tools/wiki-code.tcl PAGE.html N` | Prints the code block N of a page of the Tcler's Wiki, for a `wiki:` pin of `tests/apps/pins.txt`. `--self-test` checks the tool. |
 | `python3 -I tools/wasm-tk-gen.py` | Reads `src/library/wasm/tk.wit`, the interface of a WebAssembly app, and writes `src/library/wasm/glue.tcl`, `docs/wasm/abi.md`, and the binding files of each language into `zig-out/wasm-tk` (docs/wasm-apps.md). It then reads `native.wit`, the native screens of a phone, and writes `native-glue.tcl`, `docs/wasm/native.md`, and the Rust and Go files. |
 | `tests/shell-pty.sh [ztk]` | Starts `ztk --headless` with no script on a pseudo terminal, where the shell of ztcl runs in raw mode, sends `exit`, and checks the status. Use a ReleaseSafe build: its stack protector finds a write past a value. |
 | `tests/bundle-headless.sh [ztk]` | Bundles a script into one program file and runs it with `ZTK_HEADLESS=1` and no display. |

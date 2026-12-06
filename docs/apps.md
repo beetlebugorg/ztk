@@ -7,7 +7,7 @@ The table with each check and each gap is in [the app table](https://github.com/
 To try an app, build ztk, download the pinned releases, and run the scripts:
 
 ```sh
-tools/fetch-apps.sh
+tclsh tools/fetch-apps.tcl
 tests/famous-apps.sh shots
 ```
 
