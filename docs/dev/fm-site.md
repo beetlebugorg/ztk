@@ -18,6 +18,19 @@ The docs site of ztk moves from `tools/build-docs.py` to [Flight Manual](https:/
 
 Each page of the widget reference has a contact sheet right below its name: small pictures of the sample of the widget in the looks of ztk (Linux light and dark, a phone light and dark, Windows, and macOS), then the first row of its states. Each small picture shows only the box of the widgets in the sample, with 8 logical pixels around it, at the size that fills the cell (`boxes.txt` of `tools/samples.tcl`). Each picture links to its full size. The summary of the page follows the sheet. A page with no sample in `zig-out/fm/samples/` gets no sheet. `tools/site-sheet.tcl` checks four pages at 1280 by 800 and at 390 by 844 in a headless Chromium: the place of the sheet, its pictures and links, and that it ends in the first screen.
 
+## The live cells
+
+The cells of Linux and of the phone run the sample script in the web build of ztk (`docs/site/sheet.js`), over the picture, with the same size and the same crop. The web build has no look of Windows or macOS, so those cells stay pictures, as do the states and the samples of a dialog. One cell starts when the sheet comes near the view: the Linux cell in the color scheme of the page. A tap starts each other cell, and the next tap opens the full picture.
+
+`tools/site-live.tcl` measures the cells in a headless Chromium with the CPU 4 times slower. On 2026-12-06 it measured four pages (button, text, ttk::treeview, canvas):
+
+| Mode | Time to live | Memory of the wasm |
+|---|---|---|
+| One cell | 1.2 to 2.1 s | 11 to 13 MB |
+| Four cells | 1.8 to 3.0 s | 46 to 54 MB |
+
+Four cells cost four times the memory and up to 1.2 s more, so the page starts one cell. `?sheet=all` in the URL starts each cell.
+
 ## Build it
 
 1. Build the program and the web build: `zig build` and `zig build wasm`.

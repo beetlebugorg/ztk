@@ -1,0 +1,1 @@
+- **Contact sheets:** the cell of Linux in the color scheme of the page runs its sample live in the web build of ztk, over its picture. A tap on the cell of the other scheme or of the phone starts it too. The cells of Windows and macOS stay pictures.

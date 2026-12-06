@@ -72,6 +72,7 @@ assets {
     docs/site/toysound.js    assets
     docs/site/showcase.js    assets
     docs/site/tabs.js        assets
+    docs/site/sheet.js       assets
     docs/site/app.js         assets
     docs/site/social.png     assets
     docs/site/mascot         assets/mascot
