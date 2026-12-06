@@ -6,7 +6,7 @@
 #
 # Each dialog is a toplevel of the class Dialog with a grab. The script
 # waits in vwait until a button sets the answer, then deletes the dialog
-# and gives the answer. A backend with one window (the web build) sets
+# and gives the answer. A backend with one window can set
 # ::ztk::priv::dialogs_in_window. There a dialog is a frame of the class
 # Dialog in the middle of its parent window, over a scrim, with the grab.
 # SPDX-License-Identifier: BSD-2-Clause
@@ -43,6 +43,13 @@ proc ::ztk::dialog::InWindow {} {
     return [expr {[info exists ::ztk::priv::dialogs_in_window] && $::ztk::priv::dialogs_in_window}]
 }
 
+# 1 when a dialog is a toplevel on a layer of a page (the web build,
+# ::ztk::priv::dialog_titles): it has no title bar, so the title goes at
+# its top, and Tab and Shift-Tab stay among its widgets.
+proc ::ztk::dialog::Layered {} {
+    return [expr {[info exists ::ztk::priv::dialog_titles] && $::ztk::priv::dialog_titles}]
+}
+
 # Makes the toplevel of a dialog over its parent. In the window, it makes
 # a scrim over the parent window of $w and the frame $w in its middle,
 # with the title in the frame.
@@ -70,6 +77,13 @@ proc ::ztk::dialog::Toplevel {w parent title} {
         wm title $w $title
         catch {wm transient $w [winfo toplevel $parent]}
         wm protocol $w WM_DELETE_WINDOW [list $w.__cancel invoke]
+        # A backend with no title bar (the web build) sets
+        # ::ztk::priv::dialog_titles: the title goes at the top of the dialog.
+        if {$title ne "" && [Layered]} {
+            label $w.__title -text $title -anchor w
+            ::ztk::class $w.__title add dialog-title
+            pack $w.__title -side top -fill x -padx 18 -pady {14 0}
+        }
     }
     button $w.__cancel -command [list set ::ztk::dialog::answer ""]
     return $w
@@ -133,9 +147,10 @@ proc ::ztk::dialog::Wait {w focus} {
     set answer "\0"
     set old [focus]
     set inside [InWindow]
+    set trapped [expr {$inside || [Layered]}]
     set min ""
+    if {$trapped} { Trap $w }
     if {$inside} {
-        Trap $w
         # The window grows to the size of the dialog with a margin, with
         # its minimum size, until the dialog goes away. A dialog that is
         # still taller than the window shows its bottom edge with the buttons.
@@ -175,7 +190,7 @@ proc ::ztk::dialog::Wait {w focus} {
     } msg opts]
     if {$answer eq "\0"} { set answer "" }
     set result $answer
-    if {$inside} { set traps [lrange $traps 0 end-1] }
+    if {$trapped} { set traps [lrange $traps 0 end-1] }
     catch {grab release $w}
     catch {destroy $w}
     if {$min ne ""} { catch {wm minsize [lindex $min 0] {*}[lindex $min 1]} }

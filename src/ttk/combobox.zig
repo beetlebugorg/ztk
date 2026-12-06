@@ -38,6 +38,7 @@ const style_mod = @import("../style.zig");
 const ttk = @import("widgets.zig");
 const entry = @import("../widgets/entry.zig");
 const App = @import("../app.zig").App;
+const popover = @import("../popover.zig");
 const Spec = options.Spec;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
@@ -200,6 +201,18 @@ fn geo(w: *Widget, count: usize) Geo {
     const gap: i32 = 4;
     // The list goes under the field, inside the margin of the combobox.
     const f = entry.frameRect(w);
+    if (popover.active(app)) {
+        // The list is a popup (`popover.zig`): the backend places it
+        // below the field, or above it when the screen has no room below.
+        var box: geom.Rect = .{ .x = f.x, .y = f.y + f.h + gap, .w = @max(f.w, 60), .h = h };
+        var up = false;
+        if (app.popdown.widget == w) if (popover.boxOf(app, .list)) |pb| {
+            box.x = pb.x - off.x;
+            box.y = pb.y - off.y;
+            up = box.y < f.y;
+        };
+        return .{ .box = box, .row_h = row_h, .rows = rows, .pad = ins.top, .above = up };
+    }
     var y = f.y + f.h + gap;
     var above = false;
     if (off.y + y + h > top.geom.h - gap and off.y - gap - h >= gap) {
@@ -365,11 +378,47 @@ fn paintList(w: *Widget, b: *scene.Builder, g: Geo, list: []const Value, p: f32)
     }
 }
 
-/// Paints the open list of the toplevel `top`, over its widgets.
+/// Paints the open list of the toplevel `top`, over its widgets. With
+/// `Platform.popovers` it asks for the popup of the list in its place.
 pub fn paintPopdown(app: *App, top: *Widget, b: *scene.Builder) !void {
     const pd = &app.popdown;
+    if (popover.active(app)) return wantPopover(app, top);
     const w = pd.widget orelse return;
     if (!w.alive() or w.toplevel() != top) return;
+    return paintBody(app, w, b);
+}
+
+/// The popup of the open list: its anchor is the field of the combobox.
+fn wantPopover(app: *App, top: *Widget) !void {
+    const w = app.popdown.widget orelse return popover.want(app, .list, null);
+    if (!w.alive()) return popover.want(app, .list, null);
+    if (w.toplevel() != top) return;
+    const list = try values(w);
+    if (list.len == 0) return popover.want(app, .list, null);
+    const g = geo(w, list.len);
+    const f = entry.frameRect(w);
+    const off = offsetIn(w);
+    const st = app.styles.compute(w, "popdown", &w.style, app.env);
+    const m = paint.overflow(&st);
+    const sl: i32 = @intFromFloat(@ceil(slide));
+    popover.want(app, .list, .{
+        .top = top,
+        .anchor = .{ .x = off.x + f.x, .y = off.y + f.y, .w = f.w, .h = f.h },
+        .offset = .{ .x = 0, .y = 4 },
+        .margin = .{ .left = m, .right = m, .top = m + sl, .bottom = m + sl },
+        .size = .{ .w = g.box.w, .h = g.box.h },
+        .paint = paintPopover,
+        .close = unpost,
+    });
+}
+
+fn paintPopover(app: *App, b: *scene.Builder) anyerror!void {
+    const w = app.popdown.widget orelse return;
+    if (w.alive()) try paintBody(app, w, b);
+}
+
+fn paintBody(app: *App, w: *Widget, b: *scene.Builder) !void {
+    const pd = &app.popdown;
     const list = try values(w);
     if (list.len == 0) return;
     const g = geo(w, list.len);

@@ -1027,16 +1027,23 @@ export async function start(firstCanvas, options = {}) {
     if (document.activeElement === input) { input.blur(); input.focus({ preventScroll: true }); }
   };
 
-  // The popups: a posted menu and its cascades. Each popup is a 2D canvas
-  // in a fixed layer above the page, at the place of the popup, so a menu
-  // can extend past the canvas of the window. The screen of the popups is
-  // the viewport. The image of a popup has premultiplied alpha, and a 2D
-  // canvas takes straight alpha.
+  // The layers: each toplevel other than "." (a dialog), a posted menu
+  // and its cascades, the list of a combobox, and a tooltip. Each one is
+  // a 2D canvas in a fixed layer above the page, at the place of its
+  // window, so it can extend past the canvas of "." and past the frame
+  // of the app. The toplevels go under the popups. The screen of the
+  // layers is the viewport. The image of a layer has premultiplied
+  // alpha, and a 2D canvas takes straight alpha.
   const layer = document.createElement("div");
   layer.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483647;";
   layer.dataset.ztkPopups = "";
+  const topLayer = document.createElement("div");
+  topLayer.dataset.ztkLayers = "";
+  const popLayer = document.createElement("div");
+  layer.append(topLayer, popLayer);
   document.body.appendChild(layer);
   const pops = [];
+  const tops = [];
   let popDraws = -1;
   let popPlace = "";
   // The CSS pixels in one logical pixel of the canvas as the page shows
@@ -1048,19 +1055,33 @@ export async function start(firstCanvas, options = {}) {
     const q = shownK(canvas.getBoundingClientRect());
     return [(e.clientX - r.left) / q, (e.clientY - r.top) / q];
   };
-  const makePop = (i) => {
+  // A layer canvas. `kind` is "popup" or "layer": the names of the exports of its input.
+  const makeLayer = (i, kind, parent) => {
     const c = document.createElement("canvas");
-    c.style.cssText = "position:absolute;touch-action:none;";
+    c.style.cssText = kind === "layer"
+      ? "position:absolute;touch-action:none;box-shadow:0 10px 36px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.12);border-radius:2px;"
+      : "position:absolute;touch-action:none;";
     c.setAttribute("aria-hidden", "true");
-    on(c, "pointermove", (e) => { mods(e); ex.ztk_popup_pointer(i, ...popPos(c, e)); });
+    const f = (name) => ex[`ztk_${kind}_${name}`];
+    on(c, "pointermove", (e) => { mods(e); f("pointer")(i, ...popPos(c, e)); });
     on(c, "pointerdown", (e) => {
-      mods(e); ex.ztk_popup_pointer(i, ...popPos(c, e)); ex.ztk_popup_button(i, [1, 2, 3][e.button] || 1, true);
+      mods(e); f("pointer")(i, ...popPos(c, e)); f("button")(i, [1, 2, 3][e.button] || 1, true);
+      if (kind === "layer") try { c.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic event has no capture */ }
       input.focus({ preventScroll: true }); e.preventDefault();
     });
-    on(c, "pointerup", (e) => { mods(e); ex.ztk_popup_pointer(i, ...popPos(c, e)); ex.ztk_popup_button(i, [1, 2, 3][e.button] || 1, false); });
-    on(c, "pointerleave", () => ex.ztk_popup_leave(i));
+    on(c, "pointerup", (e) => { mods(e); f("pointer")(i, ...popPos(c, e)); f("button")(i, [1, 2, 3][e.button] || 1, false); });
+    on(c, "pointerleave", () => f("leave")(i));
     on(c, "contextmenu", (e) => e.preventDefault());
-    layer.appendChild(c);
+    if (kind === "layer") {
+      c.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        mods(e); ex.ztk_layer_pointer(i, ...popPos(c, e));
+        // In wheel steps, as on the canvas of "." with no pixel scroll.
+        const unit = e.deltaMode === 1 ? 1 / 3 : e.deltaMode === 2 ? 10 : 1 / 100;
+        ex.ztk_layer_wheel(i, e.deltaX * unit, e.deltaY * unit);
+      }, { passive: false, signal });
+    }
+    parent.appendChild(c);
     return c;
   };
   // The CSS cursor of each shape of platform.Cursor, in its order: the
@@ -1075,30 +1096,21 @@ export async function start(firstCanvas, options = {}) {
     shownCursor = c;
     canvas.style.cursor = c;
     for (const p of pops) p.style.cursor = c;
+    for (const p of tops) p.style.cursor = c;
   };
-  const drawPops = () => {
-    syncCursor();
-    const n = ex.ztk_popups();
-    while (pops.length > n) pops.pop().remove();
-    while (pops.length < n) pops.push(makePop(pops.length));
-    if (n === 0) return;
-    const cr = canvas.getBoundingClientRect();
-    const q = shownK(cr);
-    const draws = ex.ztk_draws();
-    const place = `${cr.left},${cr.top},${q}`;
-    if (draws === popDraws && place === popPlace) return;
-    const fresh = draws !== popDraws;
-    popDraws = draws;
-    popPlace = place;
+  // Shows the image of each window of a list in its canvas at its place.
+  const showLayers = (list, n, rect, image, fresh, cr, q) => {
     for (let i = 0; i < n; i++) {
-      const c = pops[i];
-      const r = new Int32Array(ex.memory.buffer, ex.ztk_popup_rect(i), 6);
+      const c = list[i];
+      const r = new Int32Array(ex.memory.buffer, rect(i), rect === ex.ztk_popup_rect ? 7 : 6);
       const [x, y, w, h, iw, ih] = r;
       c.style.left = `${cr.left + x * q}px`;
       c.style.top = `${cr.top + y * q}px`;
       c.style.width = `${w * q}px`;
       c.style.height = `${h * q}px`;
-      const p = ex.ztk_popup_image(i);
+      // A popup that takes no pointer (a tooltip) lets the pointer through.
+      if (r.length === 7) c.style.pointerEvents = r[6] ? "" : "none";
+      const p = image(i);
       if (!fresh || !p || iw === 0 || ih === 0) continue;
       if (c.width !== iw || c.height !== ih) { c.width = iw; c.height = ih; }
       const px = new Uint8ClampedArray(ex.memory.buffer, p, iw * ih * 4).slice();
@@ -1109,10 +1121,35 @@ export async function start(firstCanvas, options = {}) {
       c.getContext("2d").putImageData(new ImageData(px, iw, ih), 0, 0);
     }
   };
-  // A press outside the window and the popups closes the popups, as a compositor does.
+  const drawPops = () => {
+    syncCursor();
+    const n = ex.ztk_popups();
+    while (pops.length > n) pops.pop().remove();
+    while (pops.length < n) pops.push(makeLayer(pops.length, "popup", popLayer));
+    const nt = ex.ztk_layers ? ex.ztk_layers() : 0;
+    while (tops.length > nt) tops.pop().remove();
+    while (tops.length < nt) tops.push(makeLayer(tops.length, "layer", topLayer));
+    if (n === 0 && nt === 0) return;
+    const cr = canvas.getBoundingClientRect();
+    const q = shownK(cr);
+    const draws = ex.ztk_draws();
+    const place = `${cr.left},${cr.top},${q},${n},${nt}`;
+    if (draws === popDraws && place === popPlace) return;
+    const fresh = draws !== popDraws;
+    popDraws = draws;
+    popPlace = place;
+    showLayers(tops, nt, ex.ztk_layer_rect, ex.ztk_layer_image, fresh, cr, q);
+    showLayers(pops, n, ex.ztk_popup_rect, ex.ztk_popup_image, fresh, cr, q);
+  };
+  // A press outside the windows closes the popups, as a compositor does.
   document.addEventListener("pointerdown", (e) => {
     if (pops.length > 0 && e.target !== canvas && !layer.contains(e.target)) ex.ztk_popup_dismiss();
   }, { capture: true, signal });
+  // A scroll or a resize of the page moves the layers with the frame of
+  // the app, and the next frame keeps them in the viewport.
+  const follow = () => { if (pops.length > 0 || tops.length > 0) { popPlace = ""; wake(); } };
+  addEventListener("scroll", follow, { capture: true, passive: true, signal });
+  addEventListener("resize", follow, { passive: true, signal });
   const setScreen = () => {
     const r = canvas.getBoundingClientRect();
     const q = shownK(r);

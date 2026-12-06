@@ -613,7 +613,8 @@ pub const Window = struct {
     impl: ?*anyopaque = null,
     /// For a popup: the place of the top-left corner of its surface (with
     /// the margin) in the surface of its parent window, in logical pixels. The backend sets it, and sends `resize` when the
-    /// place changes after a flip or a slide.
+    /// place changes after a flip or a slide. For a toplevel of the web
+    /// build other than ".": its place in the window of "." (`web.zig`).
     pos: geom.Point = .{},
     /// The render thread of the window, for the pointer positions that the
     /// backend gives it from any thread. Null when the window has none.
@@ -662,6 +663,10 @@ pub const Platform = struct {
     /// True when `createWindow` makes a popup surface for `WindowOptions.popup`.
     /// Else the core draws a popup inside its parent window.
     popups: bool = false,
+    /// True: with `popups`, the list of a combobox and a tooltip also go
+    /// in popup surfaces (`popover.zig`), so they can extend past the
+    /// window. The web build sets it. Else the toplevel paints them.
+    popovers: bool = false,
     /// The kinds of `fileDialog` of the backend. The core draws the
     /// others (`filedialog.zig`).
     file_dialogs: FileDialogKinds = .{},

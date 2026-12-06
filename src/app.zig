@@ -335,6 +335,8 @@ pub const App = struct {
     menu_button: ?*Widget = null,
     /// The popup windows of the posted chain, for a backend with `Platform.popups`.
     menu_pops: @import("widgets/menupop.zig").Pops = .{},
+    /// The popup windows of the list of a combobox and of a tooltip, for a backend with `Platform.popovers`.
+    popovers: @import("popover.zig").Pops = .{},
     /// The atlas takes that the surface of the window of "." has.
     atlas_seen: u32 = 0,
     /// The menu widget of each native menu id, and the next id.
@@ -605,6 +607,7 @@ pub const App = struct {
             app.render.retarget(idle_target);
         }
         @import("widgets/menupop.zig").dropAll(app);
+        @import("popover.zig").dropAll(app);
         if (app.root) |r| widget.destroy(r);
         // A widget that has no root (a failed init) still needs a free.
         // The window goes away here, after the render thread finished its frames.
@@ -1462,6 +1465,7 @@ pub const App = struct {
         app.stats.begin(.render, wall.*());
         rend.submit();
         @import("widgets/menupop.zig").paintAll(app, top);
+        @import("popover.zig").paintAll(app, top);
         app.stats.end(.render, wall.*());
         top.dirty = widget.Dirty.none;
         app.anim_more_us = now;
@@ -1556,6 +1560,7 @@ pub const App = struct {
         const ps = &app.menu_pops;
         for (ps.live[0..ps.n]) |*p| p.render.flush();
         for (ps.ghosts[0..ps.ng]) |*p| p.render.flush();
+        @import("popover.zig").flush(app, false);
     }
 
     /// As `flushRender`, and stops the draws of the held frames of the
@@ -1568,6 +1573,7 @@ pub const App = struct {
         const ps = &app.menu_pops;
         for (ps.live[0..ps.n]) |*p| p.render.stopHeld();
         for (ps.ghosts[0..ps.ng]) |*p| p.render.stopHeld();
+        @import("popover.zig").flush(app, true);
     }
 
     /// The scene of the last frame that was drawn. In threaded mode, call it after `update`.
@@ -1636,6 +1642,7 @@ pub const App = struct {
         if (ev == .native) return if (app.on_native) |f| f(app, ev.native.handle, ev.native.kind);
         // A window that is gone has no events. Compare the pointer only.
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
+        if (@import("popover.zig").handleEvent(app, ev)) return;
         const top = app.topOfWindow(ev.window() orelse return) orelse return;
         switch (ev) {
             .motion => |m| app.renderOf(top).noteInput(m.time_ms),

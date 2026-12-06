@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- The page of tests/web-windows.tcl: a ztk app in a small frame with
+     overflow: hidden, as a live demo of the docs has it (.ld-frame).
+     window.T has the helpers of the test. -->
+<meta charset="utf-8">
+<title>ztk windows</title>
+<style>
+  body { margin: 0; background: #20a040; }
+  #frame { position: absolute; left: 300px; top: 150px; width: 320px; height: 200px; overflow: hidden; }
+</style>
+<div id="frame"></div>
+<script type="module">
+import * as ztk from "./ztk.js";
+const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+const inLayer = (e) => e && e.tagName === "CANVAS" && e.closest("[data-ztk-popups]") !== null;
+window.T = {
+  frame: () => rect(document.getElementById("frame")),
+  main: () => rect(window.T.app.canvas),
+  // The canvases of the toplevel layers and of the popups, in page pixels.
+  layers: () => [...document.querySelectorAll("[data-ztk-layers] canvas")].map(rect),
+  pops: () => [...document.querySelectorAll("[data-ztk-popups] > div:last-child canvas")].map(rect),
+  // The pixel that the page shows at x, y when a layer is on top there: [r, g, b, a], or null.
+  pixel: (x, y) => {
+    const e = document.elementFromPoint(x, y);
+    if (!inLayer(e)) return null;
+    const r = e.getBoundingClientRect();
+    const d = e.getContext("2d").getImageData(Math.floor((x - r.left) * e.width / r.width), Math.floor((y - r.top) * e.height / r.height), 1, 1).data;
+    return [...d];
+  },
+  // The opaque box of popup i (a popup has a margin for its shadow), in page pixels.
+  box: (i) => {
+    const c = document.querySelectorAll("[data-ztk-popups] > div:last-child canvas")[i];
+    const r = c.getBoundingClientRect();
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] !== 255) continue;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    if (x1 < 0) return null;
+    const k = r.width / c.width;
+    return { left: r.left + x0 * k, top: r.top + y0 * k, right: r.left + (x1 + 1) * k, bottom: r.top + (y1 + 1) * k };
+  },
+  tcl: (s) => { const r = window.T.app.eval(s); return r.ok ? r.result : `ERROR: ${r.result}`; },
+};
+try {
+  window.T.app = await ztk.mount(document.getElementById("frame"), {
+    size: "fill",
+    script: `
+      ttk::combobox .cb -values {alpha beta gamma} -height 3 -width 1 -state readonly
+      place .cb -relx 1 -rely 1 -x -2 -y -2 -anchor se
+      menu .m -tearoff 0
+      foreach i {One Two Three Four Five Six} { .m add command -label $i -command [list set ::picked $i] }
+      set ::picked ""
+    `,
+  });
+  window.ready = { ok: true, jspi: typeof WebAssembly.Suspending === "function" && typeof WebAssembly.promising === "function" };
+} catch (e) {
+  window.ready = { ok: false, error: String(e) };
+}
+</script>

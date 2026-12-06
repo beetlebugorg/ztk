@@ -369,6 +369,7 @@ test {
     _ = @import("debugtrace.zig");
     _ = @import("tests/inject.zig");
     _ = @import("tests/menu.zig");
+    _ = @import("tests/popover.zig");
     _ = @import("tests/canvas.zig");
     _ = @import("canvas/tags.zig");
     _ = @import("canvas/items.zig");
