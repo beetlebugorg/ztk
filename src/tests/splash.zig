@@ -5,10 +5,13 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const builtin = @import("builtin");
 const testing = @import("../testing.zig");
 const splash = @import("../splash.zig");
 
 test "splash: shows over the first frames, then the app alone" {
+    // The splash is only on Linux (`splash.make`).
+    if (builtin.os.tag != .linux) return error.SkipZigTest;
     var h: testing.Harness = undefined;
     try h.init();
     defer h.deinit();
@@ -26,6 +29,8 @@ test "splash: shows over the first frames, then the app alone" {
 }
 
 test "splash: a key starts the fade and does not reach the app" {
+    // The splash is only on Linux (`splash.make`).
+    if (builtin.os.tag != .linux) return error.SkipZigTest;
     var h: testing.Harness = undefined;
     try h.init();
     defer h.deinit();
