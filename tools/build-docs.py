@@ -493,11 +493,11 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "8bfb47bd6102e01aba9ee3a639a7dc0bc639e6f4"
+FM_PIN = "a9d9590cab65150e5b5263ca5e4e589b8e3f1fc4"
 FM_SEARCH = {
     "find.tcl": "06bd66f4d9d6f85feabfb3be1d158dead86166e4c5fd31c879bf5739aebff91e",
-    "panel.tcl": "a8924eb46b4e4b27f1f56205232a509766fce058892bc2ef1a1b31b52c31edcd",
-    "panel.js": "80d03d0aec1f1897adddb31078766dd29d06c2ebe15362f82af18be71ca4eeaa",
+    "panel.tcl": "9b40c0629e38b71b793ca7fd98daba596dcc3caf4c9f858e0a1d74ae3a2c7817",
+    "panel.js": "18d922d66b4a72ed17e1826c75f91393556b1b5bfaef1b1d6d7a88f34447b046",
     "panel.css": "9c01e86f0b4c7ef7460fd678dc26fa09cf3f8a6ce4cd389379f57d75d13841e0",
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
@@ -513,7 +513,7 @@ FM_SEARCH = {
 # This moves into the build of Flight Manual of the site (docs/site/fm/)
 # at the switch of the deploy.
 FM_MAKE = {
-    "lib/text2ui/lex.tcl": "acb91e0577490328a1348ddec57cf459bf7a0da8d8ee1e19fe061082c3a89d5c",
+    "lib/text2ui/lex.tcl": "8ea52cfa2387404472299ec162e061398a07c8bfb91b5dac977b7cfed5c2b20a",
     "lib/text2ui/rules.tcl": "9bcd090b433af4913441cb407fa9392c00862d45638de853ebbf994d3a0c4860",
     "lib/text2ui/model.tcl": "8232da1197f2c7650cc198f708f563ea0ffe964afecfbb53c969d93e412f9404",
     "lib/text2ui/search.tcl": "5bb1e86c07fa3785bbeeb35c17848172a3df47b12cf50a0ea7439bfae3a754d4",
@@ -521,10 +521,10 @@ FM_MAKE = {
     "lib/text2ui/scope.tcl": "34ec53510bc4afedf2701ed02305dab7762a2141c910f21b12da29546174db60",
     "lib/text2ui/calib.tcl": "26eeab4e796c190d2a2e391a05dc90fc7b800da5343f70e2e7e7dce6dfc2a01f",
     "lib/text2ui/hybrid.tcl": "d8b60d9a31ca3938f50972844d25fd7a06eedcd6b195444a2fd3810e1614555f",
-    "web/text2ui/make.tcl": "a3270b3301071f66d83056df3557fdd4633d8c8f08685213900b41b56d6df036",
+    "web/text2ui/make.tcl": "510439245a31c25d88c56676d9e9d83e21fd950ed115bb05187d2f1d2c67b69c",
     "web/text2ui/live.js": "2571a49e2e6cd2a605ec39f5f9a242e79c3192b5ee25c07f8f5b38e1aa3c8487",
-    "web/text2ui/lamp.tcl": "bfd9e7693dc992df66a6a2a52f17ce832454d6931df97b0eff6b56c1cd576153",
-    "web/text2ui/make.css": "aee58667d088a281df9f55dcd6ada88dcd54535e24adb089b4a92cbd9b37d147",
+    "web/text2ui/lamp.tcl": "f6d9dcfcd4f43a5925821e6e44ff7939eafc405ea5563bdfe5a08e1e133a58d3",
+    "web/text2ui/make.css": "b94005d74c955b43c09375191828fae3487f84df1b796a68f8981b0a1ccfdcd6",
     "text2ui-model.b64": "e70a3d1badfd1f5045b30969230af7beb6b774fdd63e640cf377e07a5d4aef5d",
 }
 MAKE_TCL = [f"assets/t2u/{Path(n).name}" for n in FM_MAKE if n.startswith("lib/")] + ["assets/t2u/make.tcl"]
