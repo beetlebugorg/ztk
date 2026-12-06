@@ -1,1 +1,0 @@
-- **The web build is a runtime**: `ztk runtime install web` downloads the web build of the release (`ztk.wasm`, `ztk.js`, `webgpu.js`, and the fonts), and `ztk bundle --target web` uses it when no web build is next to the program, as the other targets do. `zig build runtimes -Druntime-targets=web` builds it into `lib/ztk/runtime/web/` (#1370).

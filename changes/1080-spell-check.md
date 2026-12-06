@@ -1,1 +1,0 @@
-- **Spell check on Windows**: `entry`, `ttk::entry`, and `text` have `-spellcheck` (default 0) and `-spelllanguage`. With the spell check of Windows, a misspelled word gets a red wavy line, and the menu of text offers the suggestions, Add to dictionary, and Ignore (#1080).

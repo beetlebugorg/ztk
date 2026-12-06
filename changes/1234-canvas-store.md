@@ -1,1 +1,0 @@
-- **Speed:** a canvas item takes about 1,300 bytes, from 1,530: the items live in slots, the coordinates in one pool, and only a text item has a text cache (#1234).
