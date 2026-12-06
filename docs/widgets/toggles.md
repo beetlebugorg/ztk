@@ -45,7 +45,6 @@ proc show {} { .sum configure -text "$::format, [string tolower $::quality] qual
 frame .fmt
 foreach {w f} {png PNG jpeg JPEG webp WebP} {
     radiobutton .fmt.$w -text $f -variable format -value $f -indicatoron 0 -command show
-    ztk::class .fmt.$w add segmented
     pack .fmt.$w -side left
 }
 pack .fmt -anchor w -padx 16 -pady {16 8}
@@ -61,7 +60,23 @@ set quality Best
 show
 ```
 
-The style class `segmented` joins radio buttons with `-indicatoron 0` into a segmented control.
+A row of radio buttons with `-indicatoron 0` is a segmented control, as the example shows. ztk finds the row and gives each of its buttons the style class `segmented`, and the theme draws the buttons as one control. The app makes no `ztk::class` call. A row has these properties:
+
+- It has two or more buttons with the same `-variable` and the same parent.
+- The buttons are next to each other in the manager of the parent: in the packing list with `-side left` or `-side right`, or in one row of `grid`, with no other widget between them.
+- A `ttk::radiobutton` with `-style Toolbutton` makes a row in the same way.
+
+ztk checks the rows again at the next frame after a change of `-variable`, `-indicatoron`, or `-style`, a `pack` or `grid` command, or a `destroy`. A button that leaves its row loses the class. A radio button in a column, a radio button alone, and a radio button with its indicator keep their own look.
+
+The options, the variable, `-command`, `invoke`, the keys, and the focus are the same as in Tk.
+
+To keep the look of one button, remove the class. ztk does not add it again to that button:
+
+```tcl
+ztk::class .fmt.png remove segmented
+```
+
+`ztk::class PATH add segmented` gives a button the class when it is not in a row.
 
 ## In CSS
 

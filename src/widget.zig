@@ -124,6 +124,13 @@ pub const Widget = struct {
     style: style_mod.Style = .{},
     /// The style classes.
     classes: std.ArrayListUnmanaged([]const u8) = .empty,
+    /// The class `segmented` of a row of radiobuttons (`segments.zig`):
+    /// `segment_auto` is true when the row check added it, and
+    /// `segment_off` is true after `ztk::class PATH remove segmented`.
+    segment_auto: bool = false,
+    segment_off: bool = false,
+    /// Scratch of the row check: true while the widget is in a row.
+    segment_mark: bool = false,
     /// The geometry manager of this widget, and its data (for grid: `*grid.Cell`).
     manager: ?*const layout.Manager = null,
     /// Set by `wm manage` and `wm forget` (wm.zig): true for a frame or a
@@ -614,6 +621,7 @@ pub fn destroy(w: *Widget) void {
     app.enter();
     defer app.leave();
     w.life = .destroying;
+    app.segmentsChanged();
     release(w);
     while (lastAliveChild(w)) |c| destroy(c);
     // Each child that is left is destroying in an outer call of this function.

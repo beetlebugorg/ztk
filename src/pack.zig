@@ -69,6 +69,19 @@ fn containerOf(w: *const Widget) ?*Container {
     return @ptrCast(@alignCast(w.container_data orelse return null));
 }
 
+/// The packing list of a container, oldest first, or empty.
+pub fn order(w: *const Widget) []const *Widget {
+    const c = containerOf(w) orelse return &.{};
+    return c.list.items;
+}
+
+/// The side of a widget that pack manages, or null.
+pub fn sideOf(w: *const Widget) ?Side {
+    if (w.manager != &manager) return null;
+    const e = entryOf(w) orelse return null;
+    return if (e.managed) e.side else null;
+}
+
 fn ensureContainer(w: *Widget) !*Container {
     if (containerOf(w)) |c| return c;
     try layout.claim(w, &manager);
@@ -288,6 +301,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const app = App.of(it);
     app.enter();
     defer app.leave();
+    app.segmentsChanged();
     if (argv.len < 3 and !(argv.len == 2 and (try it.str(argv[1])).len > 0 and (try it.str(argv[1]))[0] == '.')) {
         return it.wrongArgs("pack option arg ?arg ...?");
     }

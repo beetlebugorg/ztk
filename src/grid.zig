@@ -323,6 +323,19 @@ fn containerOf(w: *const Widget) ?*Container {
     return @ptrCast(@alignCast(w.container_data orelse return null));
 }
 
+/// The widgets that grid manages in a container, oldest first, or empty.
+pub fn slavesOf(w: *const Widget) []const *Widget {
+    const c = containerOf(w) orelse return &.{};
+    return c.slaves.items;
+}
+
+/// The cell of a widget that grid manages, or null.
+pub fn managedCell(w: *const Widget) ?*const Cell {
+    if (w.manager != &manager) return null;
+    const c = cellOf(w) orelse return null;
+    return if (c.managed) c else null;
+}
+
 fn ensureContainer(w: *Widget) !*Container {
     if (containerOf(w)) |c| return c;
     try layout.claim(w, &manager);
@@ -584,6 +597,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const app = App.of(it);
     app.enter();
     defer app.leave();
+    app.segmentsChanged();
     if (argv.len < 2) return it.wrongArgs("grid option arg ?arg ...?");
     const first = try strOf(it, argv[1]);
     if (first.len > 0 and (first[0] == '.' or std.mem.eql(u8, first, "x") or std.mem.eql(u8, first, "^"))) {

@@ -314,6 +314,9 @@ pub const App = struct {
     style_pending: bool = true,
     /// True from a request for a frame until the frame event arrives.
     frame_requested: bool = false,
+    /// True after a change that can make or break a segmented row
+    /// (`segments.zig`). The next frame checks the rows.
+    segments_pending: bool = false,
     /// The grab of `grab`, and the tooltips of `ztk::tooltip` by widget path (owned).
     grab: @import("grab.zig").State = .{},
     tip: @import("grab.zig").Tip = .{},
@@ -951,6 +954,13 @@ pub const App = struct {
     }
 
     /// Asks the backend for one `frame` event for each window, unless one is pending.
+    /// Marks the rows of radiobuttons for a check at the next frame.
+    pub fn segmentsChanged(app: *App) void {
+        if (app.segments_pending) return;
+        app.segments_pending = true;
+        app.requestFrame();
+    }
+
     pub fn requestFrame(app: *App) void {
         if (!app.frame_requested) if (app.window) |win| {
             app.frame_requested = true;
@@ -1369,6 +1379,7 @@ pub const App = struct {
         // A part that moved in the last frame paints again when the time moved on.
         if (app.anim_more and now != app.anim_more_us) top.dirty.paint = true;
         @import("titlebar.zig").sync(app, top);
+        if (app.segments_pending) @import("segments.zig").sync(app);
         // `@media (pointer: coarse)` follows the backend.
         if (app.env.coarse != app.platform.touch) {
             app.env.coarse = app.platform.touch;

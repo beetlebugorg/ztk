@@ -76,7 +76,6 @@ frame $r.seg
 foreach {v t} {list "List" grid "Grid" columns "Columns"} {
     radiobutton $r.seg.$v -text $t -variable view -value $v -indicatoron 0
     pack $r.seg.$v -side left
-    cls $r.seg.$v segmented
 }
 pack $r.seg -anchor w -padx 4 -pady {10 2}
 pack .cols.right.radios -fill x -pady 4
