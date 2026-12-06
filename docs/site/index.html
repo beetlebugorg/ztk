@@ -331,22 +331,23 @@ document.addEventListener("DOMContentLoaded", () => {
   <div class="wrap">
     <p class="eyebrow">Themed widgets</p>
     <h2>ttk widgets, modern or classic.</h2>
-    <p class="lede">The same script in two themes. <code>ttk::button</code>, <code>ttk::checkbutton</code> with the switch style, <code>ttk::radiobutton</code>, <code>ttk::entry</code>, <code>ttk::labelframe</code>, <code>ttk::separator</code>, and <code>ttk::sizegrip</code> keep the options and the messages of <code>wish</code>. <code>ttk::style</code> restyles them, and each setting becomes a CSS rule.</p>
+    <p class="lede">One script and one live window in two themes. <code>ttk::button</code>, <code>ttk::checkbutton</code> with the switch style, <code>ttk::radiobutton</code>, <code>ttk::entry</code>, <code>ttk::labelframe</code>, <code>ttk::separator</code>, and <code>ttk::sizegrip</code> keep the options and the messages of <code>wish</code>. <code>ttk::style</code> restyles them, and each setting becomes a CSS rule.</p>
     <div class="shots">
-      <figure class="shot" data-example="themes">
+      <figure class="shot wide theme-pick" data-example="themes">
         <a class="frame" href="https://github.com/beetlebugorg/ztk/blob/main/examples/themes.tcl">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="assets/shots/themes-dark.png">
             <img src="assets/shots/themes-light.png" width="322" height="304" alt="The ttk widgets in the modern theme: a blue Apply button, Cancel, a disabled button, a check box, a switch, three radio buttons, a separator, two entries, and a size grip." loading="lazy">
           </picture>
+          <img class="tp-classic" src="assets/shots/themes-classic-light.png" width="304" height="267" alt="The same ttk widgets in the classic theme, with the gray and the square reliefs of Tk on X11." loading="lazy">
         </a>
-        <figcaption><a href="https://github.com/beetlebugorg/ztk/blob/main/examples/themes.tcl"><code>examples/themes.tcl</code></a><b>Modern</b>Round corners, an accent color, a light and a dark scheme, and transitions on each state.</figcaption>
-      </figure>
-      <figure class="shot" data-example="themes-classic">
-        <a class="frame" href="https://github.com/beetlebugorg/ztk/blob/main/examples/themes-classic.tcl">
-          <img src="assets/shots/themes-classic-light.png" width="304" height="267" alt="The same ttk widgets in the classic theme, with the gray and the square reliefs of Tk on X11." loading="lazy">
-        </a>
-        <figcaption><a href="https://github.com/beetlebugorg/ztk/blob/main/examples/themes-classic.tcl"><code>examples/themes-classic.tcl</code></a><b>Classic</b>The reliefs and the gray of Tk on X11. One line selects it: <code>ztk::style theme classic</code>.</figcaption>
+        <figcaption>
+          <span class="tp-switch" role="radiogroup" aria-label="The theme of the window">
+            <label><input type="radio" name="tp-theme" value="modern" checked><span>Modern</span></label>
+            <label><input type="radio" name="tp-theme" value="classic"><span>Classic</span></label>
+          </span>
+          <a href="https://github.com/beetlebugorg/ztk/blob/main/examples/themes.tcl"><code>examples/themes.tcl</code></a><b class="tp-modern-text">Modern</b><span class="tp-modern-text">Round corners, an accent color, a light and a dark scheme, and transitions on each state.</span><b class="tp-classic-text">Classic</b><span class="tp-classic-text">The reliefs and the gray of Tk on X11. One line selects it: <code>ztk::style theme classic</code>.</span> The window runs live in this page, and the switch changes its theme while it runs.
+        </figcaption>
       </figure>
       <div class="codecard">
         <div class="bar"><i></i><i></i><i></i><span>Accent.TButton</span></div>
@@ -650,11 +651,28 @@ async function live(card) {
     det.append(sum, edit, pre);
     cap.appendChild(det);
     handles[key(card)] = h;
+    card.dispatchEvent(new Event("ztk-live"));
     return h;
   } catch (e) {
     card.dataset.live = "failed";
     return null;
   }
+}
+// The switch of the themes card: before the window runs, site.css shows
+// the picture of the theme; after, usetheme of examples/themes.tcl
+// changes the theme of the running window.
+for (const card of document.querySelectorAll(".theme-pick")) {
+  const pick = () => card.querySelector("input[name=tp-theme]:checked").value;
+  const apply = (h) => {
+    if (!h || card.dataset.live !== "1") return;
+    const r = h.eval(`usetheme ${pick()}`);
+    if (!r.ok) console.warn(`usetheme: ${r.result}`);
+    h.frame(performance.now());
+  };
+  for (const input of card.querySelectorAll("input[name=tp-theme]")) {
+    input.addEventListener("change", () => apply(handles[key(card)]));
+  }
+  card.addEventListener("ztk-live", () => { if (pick() !== "modern") apply(handles[key(card)]); });
 }
 const coarse = matchMedia("(pointer: coarse)").matches;
 if (params.has("livetest")) {
