@@ -55,6 +55,8 @@ press 120 100
 <<TouchEnded>> 1 120 100
 release 120 100
 TXT
-diff "$rt/want.txt" "$rt/ztk.log" || { echo "FAIL: the events of the fingers"; exit 1; }
+# The notes of ztk on stderr, such as a missing session bus, are not events.
+grep -v '^ztk: ' "$rt/ztk.log" >"$rt/events.txt"
+diff "$rt/want.txt" "$rt/events.txt" || { echo "FAIL: the events of the fingers"; exit 1; }
 grep -q '"touch": {"get": 1, "release": 1}' "$rt/touch.json" || { cat "$rt/touch.json"; echo "FAIL: get and release of wl_touch"; exit 1; }
 echo "PASS: wl_touch gives the touch and pointer events of 2 fingers, a cancel, and a release"

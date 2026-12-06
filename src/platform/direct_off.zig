@@ -41,6 +41,8 @@ pub const Direct = struct {
     rows_sum: u64 = 0,
     kms: ?*Kms = null,
     lead_us: std.atomic.Value(i64) = .init(6000),
+    part_us: [3][0]i64 = .{ .{}, .{}, .{} },
+    part_count: u32 = 0,
 
     pub fn init(_: std.mem.Allocator, _: Options) !*Direct {
         return error.DirectNeedsLinux;
