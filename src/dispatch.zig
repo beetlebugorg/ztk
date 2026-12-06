@@ -194,11 +194,18 @@ fn updateHover(app: *App, under: ?*Widget, x: f32, y: f32, mods: event.Mods, tim
     }
 }
 
+/// How far apart, in logical pixels on each axis, two taps of a finger are
+/// still one double tap.
+const touch_click_slop: u32 = 24;
+
 fn clickCount(app: *App, button: u8, x: i32, y: i32, time_ms: u32) u8 {
     const c = &app.dispatch.click;
     const dx = @abs(x - c.x);
     const dy = @abs(y - c.y);
-    const near = c.button == button and dx <= 5 and dy <= 5 and time_ms >= c.time_ms and time_ms - c.time_ms <= 500;
+    // Two taps of a finger land farther apart than two clicks of a mouse:
+    // 11 to 16 pixels in recorded double taps on two touch panels.
+    const r: u32 = if (app.dispatch.gesture.mode != .none) touch_click_slop else 5;
+    const near = c.button == button and dx <= r and dy <= r and time_ms >= c.time_ms and time_ms - c.time_ms <= 500;
     const count: u8 = if (near and c.count < 4) c.count + 1 else if (near) 4 else 1;
     c.* = .{ .button = button, .x = x, .y = y, .time_ms = time_ms, .count = count };
     return count;

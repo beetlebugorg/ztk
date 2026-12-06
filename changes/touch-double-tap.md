@@ -1,0 +1,1 @@
+- **Fixed:** two taps of a finger up to 24 pixels apart are a double tap, so a double tap selects a word in a text or an entry on a touch screen; a mouse keeps 5 pixels (#PR).
