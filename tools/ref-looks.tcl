@@ -2,6 +2,7 @@
 # docs/reference/NAME.tcl, as `tools/refdoc.tcl looks` lists them. Each
 # picture is the widget with its options in a ttk::frame with a padding
 # of 8, drawn with ztk::snapshot, in the file FILE-SCHEME.png under OUT.
+# It also draws the picture WIDGET/default of each widget for the search.
 #
 #   ztk --headless --scale 2 ?--dark? --allow file,channels,event tools/ref-looks.tcl LOOKS OUT SCHEME
 #
@@ -13,6 +14,20 @@ set fh [open $looks r]
 fconfigure $fh -encoding utf-8
 set items [split [string trim [read $fh]] "\n"]
 close $fh
+
+# The picture of each widget with no option of its own, in the file
+# WIDGET/default-SCHEME.png: the widget with the options of `-with` of its
+# first look. The search of the site shows it beside the result of the
+# widget command.
+set seen {}
+set defaults {}
+foreach item $items {
+    set dir [file dirname [dict get $item file]]
+    if {$dir in $seen} { continue }
+    lappend seen $dir
+    lappend defaults [dict create file $dir/default widget [dict get $item widget] option "" value "" with [dict get $item with]]
+}
+set items [concat $items $defaults]
 
 # The image of the pictures with -image: a blue square with a white center.
 image create photo ::ref::icon -width 16 -height 16

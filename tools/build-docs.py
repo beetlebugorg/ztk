@@ -480,19 +480,26 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
                 ("reference/", "Reference", ' title="Command reference"'), ("overview/", "Docs", ' class="bb-keep"')]
 
 
-# The search field of the top bar: the form of Flight Manual for
-# `panel js`. The build takes web/drop.js, web/drop.css, and web/search.js
-# of Flight Manual (beetlebugorg/flight-manual) at the commit FM_PIN, and
-# checks the SHA-256 of each, so the ztk site and the ztcl site have the
-# same files. A change of the files in Flight Manual goes in with a
-# change of FM_PIN and of FM_SEARCH. search_index() writes the index
-# search.json in format 2 of lib/search.tcl of Flight Manual.
+# The search field of the top bar: the panel of Flight Manual
+# (beetlebugorg/flight-manual) with `panel 1`: the search engine
+# web/find.tcl and the view web/panel.tcl run in the WebAssembly build of
+# ztcl (web/ztcl/ of Flight Manual), and web/panel.js only starts them.
+# The build takes these files at the commit FM_PIN, and checks the
+# SHA-256 of each, so the ztk site and the ztcl site have the same files.
+# A change of the files in Flight Manual goes in with a change of FM_PIN
+# and of FM_SEARCH. search_index() writes the index search.json in format
+# 3 of lib/search.tcl of Flight Manual, and search_text() the text of
+# each page, search.txt. site/search-ext.tcl is the extension of ztk: the
+# synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "20e0416be885de1c203101518a677064f47c5dce"
+FM_PIN = "6610cd8f3e012c0fa276b77c3b23411122a4d96f"
 FM_SEARCH = {
-    "drop.js": "41625aed70f29992cc1fa40dfa28c7d370d8da3f1ed1fc64284aad9c5ad03ecd",
-    "drop.css": "0c5418013a9166a9178714acc86af165b836d0f641be342c90c463484d8db99e",
-    "search.js": "6baa5ef78a40f3b712066e1d529aa9e83bc6d710d22e0a04650e514c9303e33b",
+    "find.tcl": "96d0b49fa05d38ce66ecab8c4fe9b5699ada69329afeaed4adcb28926b4eaff5",
+    "panel.tcl": "8030fa82f65d6f3fa94f2e1124123d98ed8990ce54f77f0aa47be5f273b9e002",
+    "panel.js": "c59bb96f0571ff787d5bd3bf15418682dff1df2e47167e05486e828ec043ce02",
+    "panel.css": "c873df9941dd8fa26ead82d44a6e19cc78e335209b5b38b7a443aabe627a745f",
+    "ztcl/ztcl.mjs": "f745d5e89851cad25ec9fc35ac34f030d4ddb8e91e427565989cdb214d2e0e7d",
+    "ztcl/ztcl-host.wasm": "cefb5a37a294aadc16c840b4cdb36e4e8bf8da317ceebe95c96181176e05fd5f",
 }
 
 
@@ -522,6 +529,76 @@ SEARCH_FORM = ('<form class="search fm-search" role="search" action="{root}searc
                'stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/>'
                '<path d="m20 20-4-4"/></svg></button>')
 SEARCH_KINDS = ["command", "option", "subcommand", "guide", "heading", "text"]
+# Other words for a word of a query: the names of Tk for the names of
+# other toolkits.
+SEARCH_SYNONYMS = {"checkbox": ["checkbutton"], "dropdown": ["combobox", "menubutton"], "textbox": ["entry", "text"],
+                   "slider": ["scale"], "spinner": ["spinbox"], "tree": ["treeview"], "table": ["treeview"],
+                   "tab": ["notebook"], "tabs": ["notebook"], "dialog": ["toplevel", "tk_messagebox"],
+                   "radio": ["radiobutton"], "progress": ["progressbar"], "splitter": ["panedwindow"], "regex": ["regexp"]}
+
+
+def _stem(w):
+    """The stem of a word, by the rules of fm::search::stem."""
+    if len(w) <= 3:
+        return w
+    m = re.match(r"^(.+[^aeiou])ies$", w)
+    if m:
+        return m.group(1) + "y"
+    m = re.match(r"^(.+?)(ing|ed)$", w)
+    if len(w) > 5 and m:
+        b = m.group(1)
+        d = re.match(r"^(.*)([bdgklmnprt])\2$", b)
+        return d.group(1) + d.group(2) if d else b
+    m = re.match(r"^(.+(?:ss|sh|ch|x|z))es$", w)
+    if m:
+        return m.group(1)
+    m = re.match(r"^(.+[^su])s$", w)
+    return m.group(1) if m else w
+
+
+def _code(body):
+    """The first code block of the HTML of a section, for the pane of the
+    panel: at most 4 lines and 160 characters."""
+    m = re.search(r"<pre[^>]*>(.*?)</pre>", body, re.S)
+    if not m:
+        return ""
+    t = html.unescape(re.sub(r"<[^>]*>", "", m.group(1))).rstrip()
+    t = "\n".join(t.split("\n")[:4])
+    return t[:160] + "…" if len(t) > 160 else t
+
+
+def _example(body):
+    """The first example of a reference page as "CODE => RESULT", for the
+    pane of the panel: the lines of the first session of the first
+    <pre class="ref-ex"> of the section Examples, else of the page."""
+    at = body.find('<h2 id="examples"')
+    m = re.search(r'<pre class="ref-ex"><code>(.*?)</code></pre>', body[at:] if at >= 0 else body, re.S)
+    m = m or re.search(r'<pre class="ref-ex"><code>(.*?)</code></pre>', body, re.S)
+    if not m:
+        return ""
+    code, out = [], []
+    for line in html.unescape(re.sub(r"<[^>]*>", "", m.group(1))).split("\n"):
+        if line.startswith("# ") and not code:
+            continue
+        if line.startswith("% "):
+            if code:
+                break
+            code.append(line[2:])
+        elif line.startswith("> ") and code and not out:
+            code.append(line[2:])
+        elif code:
+            out.append(line)
+    text = "\n".join(code)
+    if not code or len(text) > 160:
+        return ""
+    result = "\n".join(out).strip()
+    return f"{text} => {result}" if result and "\n" not in result and len(result) <= 80 else text
+
+
+def search_text(rendered):
+    """The text of search.txt: the plain text of each page on one line, at
+    most 20,000 characters, in the order of the pages of the index."""
+    return "".join(_plain(body)[:20000] + "\n" for _, _, body in rendered)
 
 
 def _plain(text):
@@ -540,12 +617,14 @@ def _b36(n):
 
 
 def search_index(rendered, sections, descriptions):
-    """The text of search.json in format 2 of Flight Manual: an entry for
-    each command, subcommand, option, guide page, and heading, and the
-    words of each page. rendered is a list of (page, title, body),
-    sections the group of each guide page, and descriptions the meta
-    description of each page."""
-    entries, plist, heads, post, groups = [], [], [], {}, []
+    """The text of search.json in format 3 of Flight Manual: an entry for
+    each command, subcommand, option, guide page, and heading, the words
+    of each page with their counts, the length of each page, the stems,
+    and the synonyms. The data of a command is its first example, and the
+    data of a page or a heading its first code block. rendered is a list
+    of (page, title, body), sections the group of each guide page, and
+    descriptions the meta description of each page."""
+    entries, plist, heads, post, groups, lens = [], [], [], {}, [], []
     for n, (page, title, body) in enumerate(rendered):
         ref = page.startswith("reference/") and page != "reference/"
         group = "Reference" if ref else sections.get(page, "Pages").split("/")[0]
@@ -558,17 +637,26 @@ def search_index(rendered, sections, descriptions):
             kind = "command" if page.count("/") == 2 else "subcommand"
             m = re.search(r'<pre class="ref-syn"><code>(.*?)</code></pre>', body, re.S)
             line = html.unescape(re.sub(r"<[^>]*>", "", m.group(1).split("\n")[0])).strip() if m else desc
-            entries.append([SEARCH_KINDS.index(kind), page, "", title, line])
+            ex = _example(body)
+            entries.append([SEARCH_KINDS.index(kind), page, "", title, line] + ([ex] if ex else []))
             for oid, inner, lead in re.findall(r'<h3 id="(-[^"]+)">(.*?)</h3><p class="ref-lead">(.*?)</p>', body, re.S):
                 entries.append([SEARCH_KINDS.index("option"), page, html.unescape(oid), f"{title} {_plain(inner).split()[0] if _plain(inner) else oid}", _plain(lead)])
         else:
-            entries.append([SEARCH_KINDS.index("guide"), page, "", title, desc])
-            for hid, inner in re.findall(r'<h[23] id="([^"]*)">(.*?)</h[23]>', body, re.S):
-                text = _plain(inner)
-                heads.append([n, html.unescape(hid), text])
-                entries.append([SEARCH_KINDS.index("heading"), page, html.unescape(hid), text, title])
-        for w in set(re.findall(r"\w{2,32}", (title + " " + _plain(body)).lower())):
-            post.setdefault(w, []).append(n)
+            hs = list(re.finditer(r'<h[23] id="([^"]*)">(.*?)</h[23]>', body, re.S))
+            code = _code(body[:hs[0].start()] if hs else body)
+            entries.append([SEARCH_KINDS.index("guide"), page, "", title, desc] + ([code] if code else []))
+            for k, h in enumerate(hs):
+                text = _plain(h.group(2))
+                heads.append([n, html.unescape(h.group(1)), text])
+                code = _code(body[h.end():hs[k + 1].start() if k + 1 < len(hs) else len(body)])
+                entries.append([SEARCH_KINDS.index("heading"), page, html.unescape(h.group(1)), text, title] + ([code] if code else []))
+        words = re.findall(r"\w{2,32}", (title + " " + _plain(body)).lower())
+        count = {}
+        for w in words:
+            count[w] = count.get(w, 0) + 1
+        for w, c in count.items():
+            post.setdefault(w, []).append((n, c))
+        lens.append(len(words))
     total = len(rendered)
     common, words = [], {}
     for w in sorted(post):
@@ -576,13 +664,21 @@ def search_index(rendered, sections, descriptions):
         if total >= 20 and len(pages) * 2 > total:
             common.append(w)
             continue
-        last, steps = 0, []
-        for n in pages:
+        last, steps, tfs = 0, [], ""
+        for n, c in pages:
             steps.append(_b36(n - last))
+            tfs += _b36(min(c, 35))
             last = n
-        words[w] = ",".join(steps)
-    return json.dumps({"v": 2, "kinds": SEARCH_KINDS, "entries": entries, "groups": groups, "pages": plist,
-                       "heads": heads, "common": common, "words": words}, ensure_ascii=False, separators=(",", ":"))
+        words[w] = ",".join(steps) + ";" + tfs
+    forms = {}
+    for w in list(post) + common:
+        st = _stem(w)
+        if st != w:
+            forms.setdefault(st, set()).add(w)
+    stems = {st: sorted(ws) for st, ws in forms.items()}
+    return json.dumps({"v": 3, "kinds": SEARCH_KINDS, "entries": entries, "groups": groups, "pages": plist,
+                       "heads": heads, "common": common, "words": words, "lens": lens, "stems": stems,
+                       "synonyms": SEARCH_SYNONYMS}, ensure_ascii=False, separators=(",", ":"))
 
 
 def header(root, current):
@@ -1568,8 +1664,9 @@ class Build:
             head = (THEME_HEAD + f'<link rel="stylesheet" href="{root}assets/kit/bb.css">'
                     f'<script src="{root}assets/kit/bb.js" defer></script>\n')
             if 'class="bb-top"' in text:
-                head += (f'<link rel="stylesheet" href="{root}assets/drop.css">'
-                         f'<script type="module" src="{root}assets/drop.js"></script>\n')
+                head += (f'<link rel="stylesheet" href="{root}assets/panel.css">'
+                         f'<meta name="fm-search-ext" content=\'{{"tcl":["assets/search-ext.tcl"],"data":[]}}\'>'
+                         f'<script type="module" src="{root}assets/panel.js"></script>\n')
             m = re.search(r'<link rel="stylesheet"|<style|</head>', text)
             text = text[:m.start()] + head + text[m.start():]
             text = re.sub(r'<header class="bb-top" data-current="([^"]*)"></header>',
@@ -2025,6 +2122,7 @@ class Build:
         descriptions = {page: m.get("description", "") for page, m in ref_meta.items()}
         index = search_index(rendered, sections, descriptions)
         (out / "search.json").write_text(index, encoding="utf-8")
+        (out / "search.txt").write_text(search_text(rendered), encoding="utf-8")
         print(f"search.json: {len(index.encode()) // 1024} KB")
         (out / "search").mkdir()
         search_body = ('<h1 id="search">Search</h1>\n<form class="search-page" role="search" action="./" method="get">\n'
@@ -2034,7 +2132,6 @@ class Build:
                        '<ol id="search-results" data-index="../search.json" data-root="../"></ol>\n'
                        '<noscript><p>The search needs JavaScript. The menu has each page.</p></noscript>\n')
         search_page = self.document("search/", "Search", search_body, {"description": "Search the pages of ztk."})
-        search_page = search_page.replace("</head>", '<script type="module" src="../assets/search.js"></script></head>', 1)
         (out / "search" / "index.html").write_text(search_page, encoding="utf-8")
         for name in APPS:
             page, text = self.app_page(name)
@@ -2045,7 +2142,15 @@ class Build:
             shutil.copy(SITE_DIR / name, out / "assets" / name)
         web = search_files()
         for name in FM_SEARCH:
-            shutil.copy(web / name, out / "assets" / name)
+            shutil.copy(web / name, out / "assets" / Path(name).name)
+        # The extension of the search, with the widgets that have a
+        # picture with their default options (tools/ref-looks.tcl).
+        # A picture of more than 10 KB stays out: the pane loads only small
+        # pictures.
+        widgets = sorted(d.name for d in self.looks.iterdir()
+                         if all((d / f"default-{s}.png").is_file() and (d / f"default-{s}.png").stat().st_size <= 10240 for s in ("light", "dark")))
+        (out / "assets" / "search-ext.tcl").write_text(f"namespace eval ztk::search {{ variable widgets {{{' '.join(widgets)}}} }}\n"
+                                                        + (SITE_DIR / "search-ext.tcl").read_text(encoding="utf-8"), encoding="utf-8")
         # The pictures of tools/pictures.py and the stored pictures.
         shutil.copytree(SHOTS, out / "assets" / "shots")
         # The pictures of the widget reference (refdoc_looks).
