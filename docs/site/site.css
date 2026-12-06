@@ -1073,3 +1073,7 @@ a.path:hover .path-link { text-decoration: underline; }
 .ref-list li a { margin-right: 8px; }
 /* The links between a guide page and its reference pages, under the title. */
 .ref-links { font-size: 14px; color: var(--text-2); }
+
+/* The picture of a widget in the pane of the search panel
+   (docs/site/search-ext.tcl): ref-looks.tcl draws it at a scale of 2. */
+.fm-pane img.ztk-look, .fm-fold img.ztk-look { zoom: .5; max-width: 200%; }
