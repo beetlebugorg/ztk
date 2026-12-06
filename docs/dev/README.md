@@ -42,6 +42,7 @@ What does not work: the Vulkan swapchain on a window and on a display, a window 
 - [The widget stage](stage2-tasks/README.md) adds every widget of Tk 8.6. Done so far: `pack`, `place`, animation (`transition`, `@keyframes`, `ztk::animate`), `checkbutton`, `radiobutton`, `toplevel`, `labelframe`, `message`, `grab`, `ztk::tooltip`, and `scale`. [The limits](stage2-limits.md) list what these lack.
 - [The review checklist](review.md) is what a reviewer checks for each task.
 - [The size of Tk](tk-size.md) has the measured size of the job.
+- [The docs site on Flight Manual](fm-site.md) has the files of the site, its build, and its compare with `tools/build-docs.py`.
 
 Run it: `zig build`, then `zig-out/bin/ztk --headless examples/demo.tcl`, or `zig-out/bin/ztk examples/demo.tcl` in a Wayland session. On Linux the default build needs `glslc` for the shaders of the Vulkan renderer. The Wayland backend links no library. On macOS and Windows the default build has the headless backend only.
 
