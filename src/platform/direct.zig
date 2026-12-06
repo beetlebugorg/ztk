@@ -164,9 +164,8 @@ pub const Direct = struct {
         if (opts.input.len == 0) {
             try d.input.discover();
         } else for (opts.input) |path| {
-            const fd = try sys.open(path, .{ .ACCMODE = .RDONLY, .NONBLOCK = true });
-            d.input.addFd(fd, .keyboard, null) catch |e| {
-                _ = std.os.linux.close(fd);
+            d.input.addPath(path) catch |e| {
+                std.debug.print("ztk: cannot use the input {s}: {s}\n", .{ path, @errorName(e) });
                 return e;
             };
         }

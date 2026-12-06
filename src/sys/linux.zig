@@ -96,3 +96,16 @@ pub fn writeAll(fd: i32, bytes: []const u8) !void {
         done += rc;
     }
 }
+
+/// The target of the symbolic link at `path`, in `out`. Null when `path`
+/// is no link or cannot be read.
+pub fn readLink(path: []const u8, out: []u8) ?[]const u8 {
+    var buf: [256]u8 = undefined;
+    if (path.len >= buf.len) return null;
+    @memcpy(buf[0..path.len], path);
+    buf[path.len] = 0;
+    const rc = std.os.linux.readlink(@ptrCast(&buf), out.ptr, out.len);
+    const signed: isize = @bitCast(rc);
+    if (signed < 0) return null;
+    return out[0..rc];
+}

@@ -89,13 +89,19 @@ fn vtName(path: []const u8) ?[]const u8 {
     return if (vtNumber(name) != null) name else null;
 }
 
-/// Checks that the program can take the console. It gives the path of the VT.
-/// The path is in `buf`.
-pub fn check(session: Session, host: *const Host, tty_override: ?[]const u8, buf: []u8) Error![]const u8 {
+/// Refuses to run when a display server runs: a variable of the session
+/// names one.
+pub fn checkSession(session: Session) Error!void {
     if (nonEmpty(session.wayland_display) or nonEmpty(session.x_display)) return error.DisplayServerRunning;
     if (session.session_type) |s| {
         if (std.ascii.eqlIgnoreCase(s, "x11") or std.ascii.eqlIgnoreCase(s, "wayland") or std.ascii.eqlIgnoreCase(s, "mir")) return error.DisplayServerRunning;
     }
+}
+
+/// Checks that the program can take the console. It gives the path of the VT.
+/// The path is in `buf`.
+pub fn check(session: Session, host: *const Host, tty_override: ?[]const u8, buf: []u8) Error![]const u8 {
+    try checkSession(session);
     const path = tty_override orelse host.ownTty(host.ctx, buf) orelse return error.NoVirtualTerminal;
     const name = vtName(path) orelse return error.NoVirtualTerminal;
     var active_buf: [32]u8 = undefined;
@@ -152,7 +158,11 @@ pub const Console = struct {
     handlers: bool = false,
 
     /// Checks the session, opens the VT, and reads its mode. It does not change the mode.
+    /// With the VT `none` (`--tty none`), it checks only the session and
+    /// leaves the console alone: a second app on another screen, while the
+    /// first app holds the VT.
     pub fn prepare(c: *Console, session: Session, tty_override: ?[]const u8) Error!void {
+        if (tty_override) |name| if (std.mem.eql(u8, name, "none")) return checkSession(session);
         var buf: [64]u8 = undefined;
         const path = try check(session, c.host, tty_override, &buf);
         const fd = c.host.open(c.host.ctx, path) orelse return error.CannotOpenConsole;
@@ -513,4 +523,17 @@ test "console: text restores the mode before it removes the handlers" {
     try c.graphics();
     c.text();
     try t.expect(Order.handler_at_restore == @as(?linux.Sigaction.handler_fn, onSignal));
+}
+
+test "console: the VT none opens no console, keeps the mode of the VT, and still stops at a display server" {
+    var f: Fake = .{ .mode = sys.KD_GRAPHICS };
+    const h = f.host();
+    var c: Console = .{ .host = &h };
+    try t.expectError(error.DisplayServerRunning, c.prepare(.{ .wayland_display = "wayland-1" }, "none"));
+    // The VT is in graphics mode: another ztk holds it on the other screen.
+    try c.prepare(.{}, "none");
+    try c.graphics();
+    c.text();
+    try t.expectEqual(@as(u32, 0), f.opened);
+    try t.expectEqual(@as(i32, -1), c.fd);
 }

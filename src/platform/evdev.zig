@@ -177,37 +177,74 @@ pub const Input = struct {
     pub fn discover(i: *Input) !void {
         var n: u32 = 0;
         while (n < max_devices) : (n += 1) {
-            var path: [64]u8 = undefined;
-            var buf: [256]u8 = undefined;
-            const base = try std.fmt.bufPrint(&path, "/sys/class/input/event{d}/device/capabilities", .{n});
-            var p2: [96]u8 = undefined;
-            const ev_text = hexFile(try std.fmt.bufPrint(&p2, "{s}/ev", .{base}), &buf) orelse continue;
-            var b2: [256]u8 = undefined;
-            const key_text = hexFile(try std.fmt.bufPrint(&p2, "{s}/key", .{base}), &b2) orelse "";
-            const kind = kindOf(ev_text, key_text) orelse continue;
-            var dev: [32]u8 = undefined;
-            const dev_path = try std.fmt.bufPrint(&dev, "/dev/input/event{d}", .{n});
-            const fd = sys.open(dev_path, .{ .ACCMODE = .RDONLY, .NONBLOCK = true }) catch |e| {
-                std.debug.print("ztk: cannot open {s}: {s}\n", .{ dev_path, @errorName(e) });
-                continue;
+            i.addEvent(n) catch |e| switch (e) {
+                error.TooManyDevices, error.OutOfMemory => return e,
+                error.NotInputDevice, error.UnknownDevice => {},
+                else => std.debug.print("ztk: cannot open /dev/input/event{d}: {s}\n", .{ n, @errorName(e) }),
             };
-            var range: ?[2]Axis = null;
-            if (kind == .touch) {
-                var ax: sys.InputAbsinfo = undefined;
-                var ay: sys.InputAbsinfo = undefined;
-                if (linux.ioctl(fd, sys.eviocgabs(sys.ABS_X), @intFromPtr(&ax)) == 0 and linux.ioctl(fd, sys.eviocgabs(sys.ABS_Y), @intFromPtr(&ay)) == 0) {
-                    range = .{ .{ .min = ax.minimum, .max = ax.maximum }, .{ .min = ay.minimum, .max = ay.maximum } };
-                }
+        }
+    }
+
+    /// Adds the device at `path` (`--input`). For /dev/input/eventN, or a
+    /// link to it such as one in /dev/input/by-id, the kind comes from its
+    /// capabilities, as in `discover`, so a touch panel keeps its axes and
+    /// its slots: with two screens, each app takes the panel of its screen.
+    /// Any other file is a keyboard, as before.
+    pub fn addPath(i: *Input, path: []const u8) !void {
+        const fd = try sys.open(path, .{ .ACCMODE = .RDONLY, .NONBLOCK = true });
+        var link: [256]u8 = undefined;
+        const target = sys.readLink(path, &link) orelse path;
+        const kind: Kind = if (eventNumber(target)) |n| kindOfEvent(n) catch .keyboard else .keyboard;
+        return i.addOpened(fd, kind);
+    }
+
+    /// The N of a path whose last part is `eventN`.
+    pub fn eventNumber(path: []const u8) ?u32 {
+        const name = std.fs.path.basename(path);
+        if (!std.mem.startsWith(u8, name, "event") or name.len == 5) return null;
+        return std.fmt.parseInt(u32, name[5..], 10) catch null;
+    }
+
+    /// Opens /dev/input/eventN with the kind of its capabilities.
+    fn addEvent(i: *Input, n: u32) !void {
+        const kind = try kindOfEvent(n);
+        var dev: [32]u8 = undefined;
+        const dev_path = try std.fmt.bufPrint(&dev, "/dev/input/event{d}", .{n});
+        const fd = try sys.open(dev_path, .{ .ACCMODE = .RDONLY, .NONBLOCK = true });
+        return i.addOpened(fd, kind);
+    }
+
+    /// The kind of /dev/input/eventN, from the capability files of /sys/class/input.
+    fn kindOfEvent(n: u32) !Kind {
+        var path: [64]u8 = undefined;
+        var buf: [256]u8 = undefined;
+        const base = try std.fmt.bufPrint(&path, "/sys/class/input/event{d}/device/capabilities", .{n});
+        var p2: [96]u8 = undefined;
+        const ev_text = hexFile(try std.fmt.bufPrint(&p2, "{s}/ev", .{base}), &buf) orelse return error.NotInputDevice;
+        var b2: [256]u8 = undefined;
+        const key_text = hexFile(try std.fmt.bufPrint(&p2, "{s}/key", .{base}), &b2) orelse "";
+        return kindOf(ev_text, key_text) orelse error.UnknownDevice;
+    }
+
+    /// Adds an open device of a kind. A touch panel gets its axes. On an
+    /// error the descriptor is closed.
+    fn addOpened(i: *Input, fd: i32, kind: Kind) !void {
+        var range: ?[2]Axis = null;
+        if (kind == .touch) {
+            var ax: sys.InputAbsinfo = undefined;
+            var ay: sys.InputAbsinfo = undefined;
+            if (linux.ioctl(fd, sys.eviocgabs(sys.ABS_X), @intFromPtr(&ax)) == 0 and linux.ioctl(fd, sys.eviocgabs(sys.ABS_Y), @intFromPtr(&ay)) == 0) {
+                range = .{ .{ .min = ax.minimum, .max = ax.maximum }, .{ .min = ay.minimum, .max = ay.maximum } };
             }
-            i.addFd(fd, kind, range) catch |e| {
-                _ = linux.close(fd);
-                return e;
-            };
-            if (kind == .touch) {
-                const d = &i.devices.items[i.devices.items.len - 1];
-                d.amx = absRange(fd, sys.ABS_MT_POSITION_X);
-                d.amy = absRange(fd, sys.ABS_MT_POSITION_Y);
-            }
+        }
+        i.addFd(fd, kind, range) catch |e| {
+            _ = linux.close(fd);
+            return e;
+        };
+        if (kind == .touch) {
+            const d = &i.devices.items[i.devices.items.len - 1];
+            d.amx = absRange(fd, sys.ABS_MT_POSITION_X);
+            d.amy = absRange(fd, sys.ABS_MT_POSITION_Y);
         }
     }
 
@@ -939,4 +976,12 @@ test "evdev: the kinds of the devices of a Raspberry Pi 5" {
     try std.testing.expectEqual(@as(?Kind, .mouse), I.kindOf("17", "70000 0 0 0 0"));
     // A USB keyboard.
     try std.testing.expectEqual(@as(?Kind, .keyboard), I.kindOf("120013", "1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe"));
+}
+
+test "evdev: the event number of an --input path" {
+    try t.expectEqual(@as(?u32, 6), Input.eventNumber("/dev/input/event6"));
+    try t.expectEqual(@as(?u32, 12), Input.eventNumber("../event12"));
+    try t.expectEqual(@as(?u32, null), Input.eventNumber("/dev/input/by-id/usb-Microchip-event-if00"));
+    try t.expectEqual(@as(?u32, null), Input.eventNumber("/dev/input/event"));
+    try t.expectEqual(@as(?u32, null), Input.eventNumber("/dev/input/mouse1"));
 }
