@@ -184,6 +184,9 @@ pub fn State(comptime Item: type) type {
         always: std.AutoArrayHashMapUnmanaged(*Item, void) = .empty,
         dirty: std.AutoArrayHashMapUnmanaged(*Item, void) = .empty,
         active: bool = false,
+        /// The last paint with no index showed fewer than one item in 8:
+        /// the next paint builds the index.
+        want: bool = false,
         /// An add failed: the next query builds the index again.
         broken: bool = false,
 
