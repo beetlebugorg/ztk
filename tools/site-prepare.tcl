@@ -5,7 +5,7 @@
 # steps run ztk with exec and draw windows, so they stay out of Flight
 # Manual: the plugin only reads their files.
 #
-#   ztk --headless --allow interp,exec,file,channels,event,package tools/site-prepare.tcl OUT
+#   ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site-prepare.tcl OUT
 #
 # OUT is zig-out/fm by default. It gets:
 #
@@ -21,8 +21,10 @@
 # - shots/: the pictures of the docs that the build makes
 #   (tools/pictures.py, docs/dev/pictures.md), next to the stored ones of
 #   docs/site/shots/;
+# - why/: the values (values.tsv) and the pictures of the page "Why
+#   ztk?", from docs/why/measure.tcl and the start time measured here;
 # - sizes.txt: the width and the height of each PNG file of
-#   docs/site/shots/, shots/, looks/, samples/, and sheets/, a line "PATH W H",
+#   docs/site/shots/, shots/, looks/, samples/, sheets/, and why/, a line "PATH W H",
 #   with PATH from the top of the checkout.
 #
 # It prints one line for each step.
@@ -154,6 +156,43 @@ foreach {name still} {observe examples/observe-mock/shots/observe-overview-live}
     }
 }
 
+# The values and the pictures of the page "Why ztk?" (build-docs.py
+# why_values): docs/why/measure.tcl writes why/values.tsv and the
+# pictures, then the build of the program, the start time (the median of
+# 7 runs that start, draw docs/why/form.tcl, write its picture, and end),
+# and whether the 7 pictures are the same. A release build in
+# zig-out/release is used when it exists; the page names the build.
+package require ztcl::crypto
+set why [file join $out why]
+file mkdir $why
+set exe $ztk
+foreach name {ztk ztk.exe} {
+    if {[file isfile zig-out/release/bin/$name]} { set exe [file normalize zig-out/release/bin/$name] }
+}
+if {[catch {exec $exe --headless --scale 2 --allow file,channels docs/why/measure.tcl $why 2>@1} text]} {
+    fail "docs/why/measure.tcl failed:\n$text"
+}
+set version [split [exec $exe --version]]
+set mode [string map {fast ReleaseFast safe ReleaseSafe small ReleaseSmall debug Debug} [lindex $version end]]
+set times {}
+set sums {}
+for {set k 0} {$k < 7} {incr k} {
+    set shot [file join $why start$k.png]
+    set t0 [clock microseconds]
+    catch {exec $exe --headless --scale 2 --exit-after-frames 1 --screenshot $shot docs/why/form.tcl 2>@1}
+    lappend times [expr {[clock microseconds] - $t0}]
+    lappend sums [expr {[file isfile $shot] ? [binary encode hex [ztcl::crypto::hash sha256 [bytes $shot]]] : ""}]
+    file delete $shot
+}
+set fh [open [file join $why values.tsv] a]
+puts $fh "build\t$mode, [lindex $version 3]"
+puts $fh "start_ms\t[expr {round([lindex [lsort -integer $times] 3] / 1000.0)}]"
+puts $fh "same_pixels\t[expr {[lindex $sums 0] ne "" && [llength [lsort -unique $sums]] == 1 ? "yes" : "no"}]"
+puts $fh "runs\t7"
+puts $fh "sha\t[string range [lindex $sums 0] 0 15]"
+close $fh
+puts "site-prepare: why/"
+
 # The size of a PNG file, from its IHDR chunk.
 proc pngSize {path} {
     set fh [open $path rb]
@@ -179,7 +218,7 @@ proc pngs {dir} {
 set lines {}
 set rel [string length $root/]
 foreach f [concat [lsort [glob -nocomplain docs/site/shots/*.png]] [pngs [file join $out shots]] \
-        [pngs [file join $out looks]] [pngs [file join $out samples]] [pngs [file join $out sheets]]] {
+        [pngs [file join $out looks]] [pngs [file join $out samples]] [pngs [file join $out sheets]] [pngs $why]] {
     set path [file normalize $f]
     lappend lines "[string range $path $rel end] [join [pngSize $path]]"
 }
