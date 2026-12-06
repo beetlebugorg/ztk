@@ -31,6 +31,7 @@ usage: ztk [flags] script.tcl [arguments]
   --scale N                with --headless: the scale of the window
   --touch                  with --headless: a touch screen (tk touchscreen gives 1)
   --fake-native ios|android  with --headless: fake native views in ztk::ios or ztk::android, for tests
+  --look NAME              with --headless: the look of a platform: linux (the default), windows, or macos
   --size WxH               with --headless: the size of the screen and of the window of .
   --direct                 needs --direct-unsafe-test-device (the VT is not fully owned yet)
   --direct-unsafe-test-device  with --direct: run on a device that is free to lose its console

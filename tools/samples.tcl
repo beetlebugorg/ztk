@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Draws the samples of the widgets and the dialogs: each script of
+# docs/samples/ in each look of ztk, light and dark, on the headless
+# backend with the CPU renderer and the built-in fonts. The same program
+# gives the same bytes at each run.
+#
+#   ztk --headless --allow exec,file,channels,event tools/samples.tcl OUT ?-repeat? ?-only NAME,NAME?
+#
+# The looks:
+#
+#   linux    the look of ztk on Linux (the default), at a scale of 2
+#   windows  the Fluent look of Windows (--look windows), at a scale of 2
+#   macos    the Aqua look of macOS (--look macos), at a scale of 2
+#   mobile   the look on a touch screen (--touch), at a scale of 3, as on
+#            a phone; iOS and Android have the same look
+#
+# The picture of the script docs/samples/NAME.tcl in a look and a scheme
+# is OUT/NAME/LOOK-SCHEME.png. A sample script builds its widgets in
+# ".", and its first lines can set:
+#
+#   # size: WxH     the size of "." in logical pixels (default 280x180)
+#   # dialog: 1     the picture is the newest toplevel after 500 ms, for
+#                   a dialog such as tk_messageBox, not "."
+#
+# The picture of "." is the whole window with its popups, such as an
+# open menu. The check after the run:
+#
+# - each widget of the reference (the folders of `tools/refdoc.tcl
+#   looks`) has a sample script, so each widget page gets a sample;
+# - each sample has its picture in each look and each scheme.
+#
+# With -repeat, it draws each picture again in a temporary folder and
+# checks that the bytes are the same. It prints the counts and the
+# kilobytes of each look.
+
+set looks {
+    linux   {--scale 2}
+    windows {--scale 2 --look windows}
+    macos   {--scale 2 --look macos}
+    mobile  {--scale 3 --touch}
+}
+set schemes {light dark}
+
+proc usage {} {
+    puts stderr "usage: ztk --headless --allow exec,file,channels,event tools/samples.tcl OUT ?-repeat? ?-only NAME,NAME?"
+    exit 2
+}
+
+set out ""
+set repeat 0
+set only {}
+for {set i 0} {$i < [llength $argv]} {incr i} {
+    set a [lindex $argv $i]
+    switch -- $a {
+        -repeat { set repeat 1 }
+        -only { set only [split [lindex $argv [incr i]] ,] }
+        default { if {$out ne "" || [string match -* $a]} usage; set out $a }
+    }
+}
+if {$out eq ""} usage
+
+set ztk [info nameofexecutable]
+set root [file dirname [file dirname [file normalize [info script]]]]
+set tmp [file join [file dirname [file normalize $out]] samples-tmp-[pid]]
+file mkdir $out $tmp
+
+# The samples: name, size, dialog, and body.
+set samples {}
+foreach path [lsort [glob -directory [file join $root docs samples] *.tcl]] {
+    set name [file rootname [file tail $path]]
+    if {[llength $only] && $name ni $only} continue
+    set fh [open $path r]
+    fconfigure $fh -encoding utf-8
+    set body [read $fh]
+    close $fh
+    set size 280x180
+    set dialog 0
+    regexp -line {^# size: (\d+x\d+)$} $body -> size
+    regexp -line {^# dialog: (1)$} $body -> dialog
+    lappend samples [list $name $size $dialog $body]
+}
+
+# The script of one job: the sample in a window of its size. A dialog
+# job writes the picture of the newest toplevel with ztk::snapshot.
+proc script {size dialog body file} {
+    set s "wm geometry . $size\n"
+    if {$dialog} {
+        append s [string map [list @FILE@ [list $file]] {
+after 500 {
+    set tops {}
+    foreach w [winfo children .] {
+        if {[winfo toplevel $w] eq $w && [winfo ismapped $w]} { lappend tops $w }
+    }
+    if {![llength $tops]} { puts stderr "no dialog is open"; exit 1 }
+    set fh [open @FILE@ wb]
+    puts -nonewline $fh [binary decode base64 [ztk::snapshot [lindex $tops end]]]
+    close $fh
+    exit
+}
+}]
+    }
+    append s $body "\n"
+    return $s
+}
+
+# The jobs run at the same time, 4 at once: each a pipe of ztk.
+set jobs {}
+proc queue {dir} {
+    global samples looks schemes tmp jobs
+    foreach sample $samples {
+        lassign $sample name size dialog body
+        file mkdir [file join $dir $name]
+        foreach {look flags} $looks {
+            foreach scheme $schemes {
+                set file [file join $dir $name $look-$scheme.png]
+                set script [file join $tmp $name-$look-$scheme.tcl]
+                set fh [open $script w]
+                fconfigure $fh -encoding utf-8
+                puts -nonewline $fh [script $size $dialog $body $file]
+                close $fh
+                set cmd [list --headless {*}$flags {*}[expr {$scheme eq "dark" ? "--dark" : ""}] \
+                    --allow file,channels,event]
+                if {!$dialog} { lappend cmd --exit-after-frames 10 --screenshot $file }
+                lappend jobs [list $name $look $scheme $file [list {*}$cmd $script]]
+            }
+        }
+    }
+}
+
+set running 0
+set failed {}
+proc next {} {
+    global jobs running ztk
+    while {$running < 4 && [llength $jobs]} {
+        set job [lindex $jobs 0]
+        set jobs [lrange $jobs 1 end]
+        lassign $job name look scheme file cmd
+        file delete $file
+        set ch [open |[list env ZTK_NO_ANIMATION=1 $ztk {*}$cmd 2>@1] r]
+        fconfigure $ch -blocking 0
+        fileevent $ch readable [list done $ch $name $look $scheme $file]
+        incr running
+    }
+    if {!$running && ![llength $jobs]} { set ::finished 1 }
+}
+
+proc done {ch name look scheme file} {
+    global running failed
+    append ::output($ch) [read $ch]
+    if {![eof $ch]} return
+    fconfigure $ch -blocking 1
+    set lines [lmap l [split [string trim $::output($ch)] \n] {
+        if {$l eq "" || [string match "frames: *" $l] || [string match "ztk: slow frame *" $l]} continue
+        set l
+    }]
+    unset ::output($ch)
+    if {[catch {close $ch} e] || [llength $lines] || ![file isfile $file]} {
+        lappend failed "$name $look $scheme: [join $lines {; }]"
+    }
+    incr running -1
+    next
+}
+
+proc runAll {dir} {
+    queue $dir
+    next
+    vwait ::finished
+}
+
+runAll $out
+
+# The checks.
+set fh [open |[list $ztk --headless --allow interp,exec [file join $root tools refdoc.tcl] looks [file join $tmp looks.txt]] r]
+close $fh
+set fh [open [file join $tmp looks.txt] r]
+set widgets {}
+foreach item [split [string trim [read $fh]] \n] {
+    set dir [file dirname [dict get $item file]]
+    if {$dir ni $widgets} { lappend widgets $dir }
+}
+close $fh
+set names [lmap s $samples { lindex $s 0 }]
+set missing {}
+if {![llength $only]} {
+    foreach w $widgets {
+        if {$w ni $names} { lappend missing "docs/samples/$w.tcl" }
+    }
+}
+set bytes {}
+set count 0
+foreach name $names {
+    foreach {look flags} $looks {
+        foreach scheme $schemes {
+            set file [file join $out $name $look-$scheme.png]
+            if {![file isfile $file]} { lappend missing $file; continue }
+            dict incr bytes $look [file size $file]
+            incr count
+        }
+    }
+}
+
+if {$repeat && ![llength $failed]} {
+    set again [file join $tmp again]
+    runAll $again
+    foreach name $names {
+        foreach {look flags} $looks {
+            foreach scheme $schemes {
+                set a [file join $out $name $look-$scheme.png]
+                set b [file join $again $name $look-$scheme.png]
+                if {![file isfile $a] || ![file isfile $b]} continue
+                set fa [open $a rb]; set da [read $fa]; close $fa
+                set fb [open $b rb]; set db [read $fb]; close $fb
+                if {$da ne $db} { lappend failed "$name $look $scheme: the bytes differ between two runs" }
+            }
+        }
+    }
+}
+file delete -force $tmp
+
+foreach f [lrange $failed 0 19] { puts stderr "samples: $f" }
+foreach m [lrange $missing 0 19] { puts stderr "samples: missing $m" }
+set kb [join [lmap {look n} $bytes { format "%s %d KB" $look [expr {$n / 1024}] }] ", "]
+puts "samples: [llength $names] samples, $count pictures: $kb"
+exit [expr {[llength $failed] || [llength $missing] ? 1 : 0}]

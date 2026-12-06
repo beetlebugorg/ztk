@@ -169,6 +169,10 @@ jobs:
           path: ~/.cache/ztk-pictures
           key: pictures-${{ hashFiles('tools/pictures.py', 'tools/game-shots.tcl', 'src/**', 'examples/**', 'docs/**', 'tests/top/fixture.jsonl', 'build.zig', 'build.zig.zon') }}
           restore-keys: pictures-
+      # The samples of docs/samples/ in each look, light and dark: each
+      # widget of the reference has a sample, each sample has each
+      # picture, and a second run gives the same bytes.
+      - run: zig-out/bin/ztk --headless --allow exec,file,channels,event,interp tools/samples.tcl zig-out/samples -repeat
       - run: python tools/build-docs.py site
         env:
           ZTK_PICTURE_PRUNE: "1"
