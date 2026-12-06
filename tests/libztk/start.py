@@ -1,5 +1,5 @@
 # The time from import tkinter to the first update of a Tk(), and the
-# largest resident set. tools/libztk/bench.sh runs it.
+# largest resident set. tools/libztk/bench.tcl runs it.
 import time, sys
 t0 = time.perf_counter()
 import tkinter

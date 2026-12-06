@@ -48,7 +48,7 @@ This page lists what a Stage 1 widget, command, or part does not have, compared 
 - Three or more spans that overlap on empty lines, and a weighted line at its minimum in a container that is too small, can differ by one pixel from `wish`. See `docs/dev/tasks/BLOCKED.md`.
 - `grid size` counts a configured line only when one of its options is not the default. Tk has the same result for the cases that were checked, and no other case was checked.
 - `grid location` of a point outside the layout, and `grid bbox` with a column or a row outside the layout, were not compared with `wish`.
-- The oracle result: seeds 1, 2, 99, 5, and 6 gave 2 to 5 different layouts of 200 (command: `tools/oracle.sh tools/oracle-grid.tcl <seed> 200`, 2026-11-23).
+- The oracle result: seeds 1, 2, 99, 5, and 6 gave 2 to 5 different layouts of 200 (command: `tclsh tools/oracle.tcl tools/oracle-grid.tcl <seed> 200`, 2026-11-23).
 
 ## label, wm, tk, and winfo (task 11)
 

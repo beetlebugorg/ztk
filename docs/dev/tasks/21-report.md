@@ -17,8 +17,8 @@ One page states what Stage 1 built, with measured numbers, and what it did not b
    ```sh
    zig build test 2>&1 | tail -5
    zig build bench
-   tools/oracle.sh tools/oracle-grid.tcl 1 200
-   tools/oracle.sh tools/oracle-grid.tcl 2 200
+   tclsh tools/oracle.tcl tools/oracle-grid.tcl 1 200
+   tclsh tools/oracle.tcl tools/oracle-grid.tcl 2 200
    tests/demo.sh
    tests/wayland-smoke.sh
    ZTK_GPU=0 zig build test -Dtest-filter=vulkan

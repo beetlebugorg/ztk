@@ -80,7 +80,7 @@ Each program ran unchanged with `ZTK_HEADLESS=1`. `ZTK_SCRIPT` sourced a script 
 | turtle demos (`python3 -m turtledemo.NAME`), 19 of them | Each starts and gives a snapshot with no Python error. clock, bytedesign, rosette, and tree finish in the time of the run. The drawing is slower than on Tk. |
 | The first example of the tkinter docs, and the feet to meters example of the Tk tutorial | Both work. |
 | Pillow `ImageTk.PhotoImage` | The image shows. `ImageTk.getimage` gives the pixels back with the alpha of Tk. |
-| A widget-heavy window (`tools/libztk/widgets.py`) | The notebook, 200 widgets, a treeview of 500 rows, and a text show. |
+| A widget-heavy window (`tests/libztk/widgets.py`) | The notebook, 200 widgets, a treeview of 500 rows, and a text show. |
 | matplotlib with TkAgg | Not checked: matplotlib asks for a running X or Wayland display, and these runs were headless. |
 | SaVi 1.6.0 (a C program of Tk) | Works. See [Runs on ztk](apps.md). |
 
@@ -94,7 +94,7 @@ Each program ran unchanged with `ZTK_HEADLESS=1`. `ZTK_SCRIPT` sourced a script 
 
 ### Speed and memory
 
-The time from `import tkinter` to the first `update` of a `Tk()`, and the time to make a window with a notebook of 200 widgets in a form, a treeview of 500 rows, and a text of 200 lines (`widgets.py`), each the median of 5 runs of `tools/libztk/bench.sh` in a private Xvfb (libztk on the X11 backend). The memory is the largest resident set of the process. libztk is a ReleaseFast build.
+The time from `import tkinter` to the first `update` of a `Tk()`, and the time to make a window with a notebook of 200 widgets in a form, a treeview of 500 rows, and a text of 200 lines (`tests/libztk/widgets.py`), each the median of 5 runs of `tools/libztk/bench.sh` in a private Xvfb (libztk on the X11 backend). The memory is the largest resident set of the process. libztk is a ReleaseFast build.
 
 | | Tk 8.6.16 | libztk |
 |---|---:|---:|

@@ -10,7 +10,7 @@ The `grid` geometry manager places widgets in rows and columns, with the results
 - `src/grid.zig`: the solver and the `grid` command
 - `src/widget.zig`: `Widget.manager`, `Widget.manager_data`, `Widget.container_data`
 - `src/cmds.zig`: `winfo manager`
-- `tools/oracle.sh`, `tools/oracle-grid.tcl`
+- `tools/oracle.tcl`, `tools/oracle-grid.tcl`
 
 ## Interfaces
 
@@ -93,15 +93,15 @@ container_data: ?*anyopaque = null,   // for grid: the lines, the propagate flag
 11. `winfo manager path` gives `grid` or an empty string.
 12. The oracle:
     - `tools/oracle-grid.tcl seed count` makes `count` layouts from a seed. It uses its own integer generator (`set s [expr {($s * 1103515245 + 12345) & 0x7fffffff}]`), so `wish` and ztk make the same layouts. Each layout is a `frame .c -width W -height H` with `grid propagate .c` on or off, and 2 to 8 frames inside with a fixed `-width` and `-height`, random rows, columns, spans, `-sticky`, `-padx`, `-pady`, `-ipadx`, `-ipady`, and random `-weight`, `-minsize`, `-pad`, and `-uniform` on some lines. It grids `.c` in `.`, calls `update`, prints one line for each widget with `winfo x`, `y`, `width`, `height`, and the `grid bbox` of `.c`, and deletes `.c`.
-    - `tools/oracle.sh script args` runs the script with `xvfb-run -a wish` and with the ztk test runner, and prints the difference. It exits with status 0 when the outputs are equal, 1 when they differ, and 77 when `wish` or `xvfb-run` is not on the path.
+    - `tclsh tools/oracle.tcl script args` runs the script with `xvfb-run -a wish` and with the ztk test runner, and prints the difference. It exits with status 0 when the outputs are equal, 1 when they differ, and 77 when `wish` or `xvfb-run` is not on the path.
     - Until task 17, "the ztk test runner" is a small test program in `build.zig` (`zig build oracle-runner`) that runs a script on the headless backend and prints the output of `puts`.
 
 ## Tests
 
 ```sh
 zig build test -Dtest-filter=grid
-zig build oracle-runner && tools/oracle.sh tools/oracle-grid.tcl 1 200
-tools/oracle.sh tools/oracle-grid.tcl 2 200
+zig build oracle-runner && tclsh tools/oracle.tcl tools/oracle-grid.tcl 1 200
+tclsh tools/oracle.tcl tools/oracle-grid.tcl 2 200
 ```
 
 Unit tests of `solve`:

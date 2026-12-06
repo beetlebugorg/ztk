@@ -86,7 +86,7 @@ zig build test -Dtest-filter=demo
 zig build test -Dtest-filter=checks
 tests/demo.sh
 zig-out/bin/ztk --headless --exit-after-frames 1 --screenshot /tmp/ztk-demo.png examples/demo.tcl
-tools/oracle.sh tools/oracle-grid.tcl 1 200
+tclsh tools/oracle.tcl tools/oracle-grid.tcl 1 200
 ```
 
 End-to-end tests with a `Harness` that loads `examples/demo.tcl` and `examples/demo.css`. All input goes through the headless backend.

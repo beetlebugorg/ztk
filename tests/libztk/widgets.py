@@ -1,6 +1,6 @@
 # A widget-heavy window: 40 rows of label, entry, combobox, check, and
 # scale, a treeview with 500 rows, a text with 200 lines, and a notebook.
-# tools/libztk/bench.sh runs it with --exit, which prints the time.
+# tools/libztk/bench.tcl runs it with --exit, which prints the time.
 import tkinter as tk, sys, time
 from tkinter import ttk
 t0 = time.perf_counter()
