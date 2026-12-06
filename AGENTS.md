@@ -32,7 +32,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `xvfb-run -a wish tools/tk-introspect.tcl` | Counts the commands and the options of a real `wish`. |
 | `xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 <work folder> [log folder]` | Runs the tests of Tk on a real `wish`. With a log folder, it keeps the output of each file with `-verbose pse`. |
 | `tools/tksuite.sh [-j jobs] [-o files.tsv] [-p tests.tsv] [file.test ...]` | Runs the test files of Tk 8.6.16 on `ztk --headless` with the classic theme, and prints the pass, fail, skip, and blocked counts of each file. It fetches the pinned Tk source and checks its hash. |
-| `python3 -I tools/tksuite-bucket.py [-o docs/dev/tksuite-open.tsv]` | Gives each test of the Tk suite that does not pass on ztk a bucket, with the rules of `tools/tksuite-buckets.tsv`, and prints the count of each bucket. `--wish LOGS` makes `tools/tksuite-wish-tests.tsv` from the logs of `tools/tk-run.sh`. `--self-test` checks the tool. |
+| `tclsh tools/tksuite-bucket.tcl [-o docs/dev/tksuite-open.tsv]` | Gives each test of the Tk suite that does not pass on ztk a bucket, with the rules of `tools/tksuite-buckets.tsv`, and prints the count of each bucket. `--wish LOGS` makes `tools/tksuite-wish-tests.tsv` from the logs of `tools/tk-run.sh`. `--self-test` checks the tool. |
 
 | `zig build` | Builds `zig-out/bin/ztk`. |
 | `zig build test` | Runs all unit tests. `-Dtest-filter=<text>` runs the tests with that text in the name. A run that passes writes no line to stderr. `ZTK_TEST_VERBOSE=1` prints the times, the counts, and the reason of each skip. |
@@ -44,7 +44,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `ZTK_HEADLESS=1 ./app` | Runs a bundled app (`ztk bundle`) or `ztk` with the headless backend. A bundled app reads no flag. |
 | `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |
 | `tests/help.sh [ztk]` | Checks `--help`, `-h`, and an unknown flag of `ztk` and of `ztk bundle`: the exit code and the first line. It opens no window. |
-| `python3 -I tools/crash-decode.py ztk.sym < report.txt` | Decodes the ztk frames of a crash report with the symbol file of a release (docs/dev/release.md). `--self-test` checks the tool. |
+| `tclsh tools/crash-decode.tcl ztk.sym < report.txt` | Decodes the ztk frames of a crash report with the symbol file of a release (docs/dev/release.md). `--self-test` checks the tool. |
 | `tclsh tools/wiki-code.tcl PAGE.html N` | Prints the code block N of a page of the Tcler's Wiki, for a `wiki:` pin of `tests/apps/pins.txt`. `--self-test` checks the tool. |
 | `python3 -I tools/wasm-tk-gen.py` | Reads `src/library/wasm/tk.wit`, the interface of a WebAssembly app, and writes `src/library/wasm/glue.tcl`, `docs/wasm/abi.md`, and the binding files of each language into `zig-out/wasm-tk` (docs/wasm-apps.md). It then reads `native.wit`, the native screens of a phone, and writes `native-glue.tcl`, `docs/wasm/native.md`, and the Rust and Go files. |
 | `tests/shell-pty.sh [ztk]` | Starts `ztk --headless` with no script on a pseudo terminal, where the shell of ztcl runs in raw mode, sends `exit`, and checks the status. Use a ReleaseSafe build: its stack protector finds a write past a value. |

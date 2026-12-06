@@ -5,7 +5,7 @@
 # Use: xvfb-run -a tools/tk-run.sh <tk source folder> <work folder> [log folder]
 # It copies the tests to the work folder, because the tests write files.
 # With a log folder, each file runs with `-verbose pse`, and its output
-# goes to LOG/FILE.log, with "_" for "/" (tools/tksuite-bucket.py --wish).
+# goes to LOG/FILE.log, with "_" for "/" (tools/tksuite-bucket.tcl --wish).
 set -eu
 src="$1"
 work="$2"

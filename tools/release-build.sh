@@ -9,7 +9,7 @@
 # Each program is built with its symbols. The script writes the symbols
 # of each target to a file of their own (NAME.symbols.tar.gz), then
 # strips the program of the archive, so the download of a user has no
-# symbols and a crash report still decodes: tools/crash-decode.py reads
+# symbols and a crash report still decodes: tools/crash-decode.tcl reads
 # the symbol file of the release. The strip keeps each byte of the code,
 # so the addresses of a report fit the symbol file. A build with
 # -Dstrip=true has other code, and its addresses fit no symbol file.

@@ -24,7 +24,7 @@ The `tests/*.test` and `tests/ttk/*.test` files of the Tk source. https://github
 
 **License:** Tcl/Tk License (BSD style)
 
-**How ztk uses it:** the test files measure compatibility. The repository has no copy of them. `tools/fetch-tk.tcl` downloads a release into an ignored folder. `tools/tk-count.tcl`, `tools/tk-introspect.tcl`, and `tools/tk-run.sh` made the counts in [The size of Tk](../dev/tk-size.md). `tools/tksuite.sh` runs the test files of 8.6.16 on ztk with `tools/tktest.tcl`, a small stand-in for the tcltest package that follows `tools/tcltest.tcl` of ztcl (BSD-2-Clause). The results are in `docs/dev/tksuite-files.tsv` and `docs/dev/tksuite-tests.tsv`, and the counts of a real `wish` 8.6.16 are in `tools/tksuite-wish.tsv`, with the result of each test in `tools/tksuite-wish-tests.tsv`. `tools/tksuite-bucket.py` gives each test that does not pass on ztk a bucket (`docs/dev/tksuite-open.tsv`).
+**How ztk uses it:** the test files measure compatibility. The repository has no copy of them. `tools/fetch-tk.tcl` downloads a release into an ignored folder. `tools/tk-count.tcl`, `tools/tk-introspect.tcl`, and `tools/tk-run.sh` made the counts in [The size of Tk](../dev/tk-size.md). `tools/tksuite.sh` runs the test files of 8.6.16 on ztk with `tools/tktest.tcl`, a small stand-in for the tcltest package that follows `tools/tcltest.tcl` of ztcl (BSD-2-Clause). The results are in `docs/dev/tksuite-files.tsv` and `docs/dev/tksuite-tests.tsv`, and the counts of a real `wish` 8.6.16 are in `tools/tksuite-wish.tsv`, with the result of each test in `tools/tksuite-wish-tests.tsv`. `tools/tksuite-bucket.tcl` gives each test that does not pass on ztk a bucket (`docs/dev/tksuite-open.tsv`).
 
 ## Tables of names
 
