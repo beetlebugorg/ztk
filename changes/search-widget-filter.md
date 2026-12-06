@@ -1,0 +1,1 @@
+- **Search filters**: the search field of the site takes filters such as `command:grid`, `opt:-text`, and `widget:but`. `widget:` keeps the commands of the widgets. A filter becomes a pill in the field, and the field completes the text from the filter. Flight Manual moves to 8bfb47bd.

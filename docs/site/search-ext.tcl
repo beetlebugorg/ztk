@@ -207,3 +207,15 @@ proc ztk::search::strip {q shown} {
     fm::panel::hide $box [expr {[llength $cells] < 2}]
 }
 if {[llength [info commands fm::panel::onShow]]} { fm::panel::onShow ztk::search::strip }
+
+# The filter widget: of the search field: "widget:but" keeps the
+# commands of the widgets, such as button and ttk::button, and the
+# field completes their names (fm::find::filter of Flight Manual).
+proc ztk::search::isWidget {r} {
+    variable widgets
+    variable samples
+    if {[dict get $r kind] ne "command"} { return 0 }
+    set slug [slug [dict get $r page]]
+    expr {$slug in $widgets || $slug in $samples}
+}
+if {[llength [info commands fm::find::filter]]} { fm::find::filter widget ztk::search::isWidget }
