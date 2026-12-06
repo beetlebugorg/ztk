@@ -637,7 +637,14 @@ fn cmdScale(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 .press => {
                     if (focus.accepts(w)) focus.set(app, w);
                     const part = identify(w, x, y);
-                    if (std.mem.eql(u8, part, "slider")) {
+                    if (part.len > 0 and (app.dispatch.gesture.mode == .direct or app.dispatch.gesture.mode == .hold)) {
+                        // A finger: the slider jumps to it and follows it, as on a phone.
+                        // A press of the track by a mouse moves one step, as in Tk.
+                        d.dragging = true;
+                        d.drag_off = 0;
+                        w.state.pressed = true;
+                        try setValue(w, valueAt(w, g, x, y), true, false);
+                    } else if (std.mem.eql(u8, part, "slider")) {
                         d.dragging = true;
                         const p = posOf(w, g, d.value);
                         d.drag_off = (if (horizontal(w)) x - g.x0 else y - g.y0) - p;

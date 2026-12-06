@@ -70,7 +70,7 @@ const fling_us: i64 = 600_000;
 /// The samples of the finger in this time give its speed at the lift.
 const sample_ms: u32 = 100;
 
-const Mode = enum {
+pub const Mode = enum {
     /// No finger.
     none,
     /// The press waits for a move, a lift, or the time of a long press.

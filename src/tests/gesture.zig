@@ -340,3 +340,27 @@ test "gesture: a finger drag on a canvas moves the widgets of its window items" 
     const scene1 = std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(h.app.lastScene().quads.items));
     try t.expect(scene1 != scene0);
 }
+
+test "gesture: a finger on the track of a scale moves the slider to it, and a drag follows the finger" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 300x100; ttk::scale .s -from 0 -to 100 -length 260; place .s -x 20 -y 20; update");
+    const y: f32 = 20 + @as(f32, @floatFromInt(try std.fmt.parseInt(i32, try h.eval("winfo height .s"), 10))) / 2;
+    // A finger on the track, far from the slider at 0: the value goes to it.
+    h.head.touch(h.win, 1, .began, 220, y);
+    try h.update();
+    const at = try std.fmt.parseFloat(f64, try h.eval(".s get"));
+    try t.expect(at > 60 and at < 90);
+    // The finger moves back with no lift: the value follows it.
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 1, .moved, 60, y);
+    try h.update();
+    const back = try std.fmt.parseFloat(f64, try h.eval(".s get"));
+    try t.expect(back > 5 and back < 30);
+    h.head.touch(h.win, 1, .ended, 60, y);
+    try h.update();
+    // A mouse press on the track still moves one step, as in Tk.
+    _ = try h.eval(".s set 50; update; event generate .s <ButtonPress-1> -x 240 -y 10; event generate .s <ButtonRelease-1> -x 240 -y 10; update");
+    try t.expect(try std.fmt.parseFloat(f64, try h.eval(".s get")) < 52);
+}
