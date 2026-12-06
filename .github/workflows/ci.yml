@@ -192,6 +192,8 @@ jobs:
       - run: python tools/build-docs.py site
         env:
           ZTK_PICTURE_PRUNE: "1"
+      # Each page has the search field of the header.
+      - run: zig-out/bin/ztk --headless --allow file,channels tests/site-field.tcl site
       # Each registered command has a page of docs/commands/, and its example runs.
       - run: python tools/check-commands.py zig-out/bin/ztk
       # The contrast, the names of the controls, the language, and the

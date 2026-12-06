@@ -795,7 +795,8 @@ figure.app-link figcaption { margin-top: 8px; font-weight: 600; }
    with the link back and the title, and the app in the rest. Below 760
    CSS pixels the page shows the still picture and a line. */
 html:has(body.app-body), body.app-body { height: 100%; margin: 0; overflow: hidden; }
-.app-page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+body.app-body { display: flex; flex-direction: column; }
+.app-page { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .app-page .ap-bar { flex: none; display: flex; gap: 16px; align-items: baseline; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .app-page .ap-bar h1 { margin: 0; font: inherit; color: var(--text-2); }
 .app-page .ap-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--surface); }

@@ -1,0 +1,1 @@
+- **Docs site:** the page of the live observe panel has the header of the site with the search field, so each page of the site has the search field. `tests/site-field.tcl` checks each built page in the job Docs build.

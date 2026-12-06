@@ -1234,8 +1234,9 @@ class Build:
 
     @staticmethod
     def app_page(name):
-        """The page of an app of APPS that fills the window (#965): a bar
-        with a link back and the title, and the stage of assets/app.js,
+        """The page of an app of APPS that fills the window (#965): the
+        header of the site with the search field, a bar with a link back
+        and the title, and the stage of assets/app.js,
         which shows the still picture until the first frame and keeps it
         in a window narrower than 760 CSS pixels. Gives the folder of the
         page and its HTML."""
@@ -1258,6 +1259,7 @@ class Build:
                       f'<link rel="preload" href="{root}assets/kit/fonts/Inter-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{root}assets/kit/fonts/Inter-Bold-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="{root}assets/site.css">\n'
                       f'<script type="module" src="{root}assets/app.js"></script>\n'
                       '</head>\n<body class="app-body">\n'
+                      '<header class="bb-top" data-current=""></header>\n'
                       f'<main class="app-page" data-app="{name}">\n'
                       f'<div class="ap-bar"><a href="{root}{back}">&larr; {html.escape(back_title)}</a><h1>{title}</h1></div>\n'
                       '<div class="ap-stage">'
