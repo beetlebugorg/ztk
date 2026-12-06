@@ -13,6 +13,7 @@
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
+const gesture = @import("../gesture.zig");
 
 /// A listbox of 100 rows that fills a window of 200x200.
 fn list(h: *Harness, animated: bool) !void {
@@ -363,4 +364,21 @@ test "gesture: a finger on the track of a scale moves the slider to it, and a dr
     // A mouse press on the track still moves one step, as in Tk.
     _ = try h.eval(".s set 50; update; event generate .s <ButtonPress-1> -x 240 -y 10; event generate .s <ButtonRelease-1> -x 240 -y 10; update");
     try t.expect(try std.fmt.parseFloat(f64, try h.eval(".s get")) < 52);
+}
+
+test "gesture: a slow drag that ends in a burst at the lift ends where the burst starts" {
+    // The end of a drag of a slider on a capacitive panel of 42 Hz: the
+    // finger slows, then the panel gives three fast points as it lifts.
+    const xs = [_]f32{ 147.5, 151, 155, 159, 166, 173.5, 193.5, 217.5 };
+    var sm: [xs.len]gesture.Sample = undefined;
+    for (xs, 0..) |x, i| sm[i] = .{ .ms = @intCast(1000 + 24 * i), .x = x, .y = 208 };
+    try t.expectEqual(@as(?usize, 5), gesture.liftStreak(&sm));
+    // A fast drag ends as fast as it went: no burst.
+    for (&sm, 0..) |*p, i| p.x = 20 + 30 * @as(f32, @floatFromInt(i));
+    try t.expectEqual(@as(?usize, null), gesture.liftStreak(&sm));
+    // A slow drag that stays slow: none.
+    for (&sm, 0..) |*p, i| p.x = 20 + 3 * @as(f32, @floatFromInt(i));
+    try t.expectEqual(@as(?usize, null), gesture.liftStreak(&sm));
+    // Too few samples to tell: none.
+    try t.expectEqual(@as(?usize, null), gesture.liftStreak(sm[0..4]));
 }
