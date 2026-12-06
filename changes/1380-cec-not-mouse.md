@@ -1,1 +1,0 @@
-- **Fixed:** `--direct` no longer takes the CEC input of an HDMI port for a mouse (#1380). A mouse needs relative axes and a left button, as in libinput. On a Raspberry Pi it drew a pointer at the corner of the panel.
