@@ -28,7 +28,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | Command | What it does |
 |---|---|
 | `tclsh tools/fetch-tk.tcl [tag]` | Downloads a Tk release into the ignored folder `.tk-src/`. |
-| `python3 -I tools/tk-count.py .tk-src/core-8-6-16` | Counts the manual pages and the tests of Tk. |
+| `tclsh tools/tk-count.tcl .tk-src/core-8-6-16` | Counts the manual pages and the tests of Tk. |
 | `xvfb-run -a wish tools/tk-introspect.tcl` | Counts the commands and the options of a real `wish`. |
 | `xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 <work folder> [log folder]` | Runs the tests of Tk on a real `wish`. With a log folder, it keeps the output of each file with `-verbose pse`. |
 | `tools/tksuite.sh [-j jobs] [-o files.tsv] [-p tests.tsv] [file.test ...]` | Runs the test files of Tk 8.6.16 on `ztk --headless` with the classic theme, and prints the pass, fail, skip, and blocked counts of each file. It fetches the pinned Tk source and checks its hash. |
@@ -68,7 +68,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tests/x11-clipboard.sh [ztk]` | Copies text between two `ztk` on a private Xvfb through the `CLIPBOARD` selection: a short text, and 1,000,000 characters with `INCR`. |
 | `tests/x11-icon.sh [ztk]` | Runs `wm iconphoto` on a private Xvfb and compares `_NET_WM_ICON` with the photos. It needs `xprop`. |
 | `ZTK_WAYLAND_DEBUG=1 zig-out/bin/ztk script.tcl` | Prints each Wayland event to stderr: the interface number, the object, and the opcode. |
-| `python3 -I tools/gen-keysyms.py /usr/include/X11/keysymdef.h > src/platform/wl/keysyms.zig` | Makes the key symbol table of the Wayland backend again. |
+| `tclsh tools/gen-keysyms.tcl /usr/include/X11/keysymdef.h > src/platform/wl/keysyms.zig` | Makes the key symbol table of the Wayland backend again. |
 | `node tools/web-bench.mjs [--cpu] A.wasm [B.wasm ...]` | Times one frame of the web build in five scenes (hover, scroll, typing, canvas, resize), with the median, the 95th percentile, and the mean. Two files give the ratio of each to the first. |
 | `tools/flex-resize.sh [ztk] [N ...]` | Times 300 resizes of a real X11 window on a private Xvfb with N widgets under `flex` and under `grid` (`bench/flex-resize.tcl`). `zig build bench -- flex` runs the same window headless. |
 | `tools/resize-frame.sh BACKEND [ztk] [N ...]` | Times 300 resizes of the window of `bench/resize.tcl` with N widgets under `grid` and `pack`, on a private Xvfb (`x11`) or a private headless sway (`wayland-cpu`, `wayland-vulkan`). It prints the time of `update` and each stage of `ZTK_FRAME_STATS`, with the draw of the render thread. `PERF=1` records `perf record -e cycles:u`. |
