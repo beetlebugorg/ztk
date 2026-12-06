@@ -8,14 +8,19 @@ const Harness = @import("../testing.zig").Harness;
 const Watchdog = @import("../testing.zig").Watchdog;
 const t = std.testing;
 
+// After the enter traces, Tcl 8.6 looks the command up again by its name:
+// here the name is the widget command of .w, which runs with no crash and
+// makes no .x.
 test "r4 class: an enter trace that puts a widget command under the class name" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
     _ = try h.eval("frame .w; namespace ensemble create -command ::en -map {f frame}; trace add execution frame enter {apply {{a b} {rename frame {}; rename .w frame}}}; catch {en f .x} e");
-    try t.expectEqualStrings("Frame", try h.eval("winfo class .x"));
+    try t.expectEqualStrings("0 Frame", try h.eval("list [winfo exists .x] [winfo class .w]"));
 }
 
+// A command that an enter trace deletes fails as "invalid command name",
+// as in Tcl 8.6, and makes no widget.
 test "r4 class: an enter trace that deletes each class command" {
     for ([_][]const u8{ "frame", "label", "button", "entry" }) |class| {
         var h: Harness = undefined;
@@ -23,7 +28,8 @@ test "r4 class: an enter trace that deletes each class command" {
         defer h.deinit();
         var buf: [320]u8 = undefined;
         _ = try h.eval(try std.fmt.bufPrint(&buf, "namespace ensemble create -command ::en -map {{f {s}}}; trace add execution {s} enter {{apply {{{{a b}} {{rename {s} {{}}}}}}}}; catch {{en f .x}} e; set l {{{s} .y}}", .{ class, class, class, class }));
-        try t.expect(h.app.find(".x") != null);
+        try t.expect(h.app.find(".x") == null);
+        try t.expect(std.mem.startsWith(u8, try h.eval("set e"), "invalid command name"));
     }
 }
 
