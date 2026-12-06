@@ -38,7 +38,7 @@ The script builds each program with its symbols, saves them, and strips the prog
 To decode a crash report of macOS, or the text that `ztk` writes for a fatal signal, get the symbol archive of the version and the target of the program and run:
 
 ```sh
-python3 -I tools/crash-decode.py ztk.sym < report.txt
+tclsh tools/crash-decode.tcl ztk.sym < report.txt
 ```
 
 Each ztk frame prints as a function and an offset. The file has no source lines. A crash report of macOS has no version of `ztk`: its UUID is the UUID of the program of one release (`dwarfdump --uuid ztk`).
