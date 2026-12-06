@@ -19,7 +19,7 @@ window.T = {
   main: () => rect(window.T.app.canvas),
   // The canvases of the toplevel layers and of the popups, in page pixels.
   layers: () => [...document.querySelectorAll("[data-ztk-layers] canvas")].map(rect),
-  pops: () => [...document.querySelectorAll("[data-ztk-popups] > div:last-child canvas")].map(rect),
+  pops: () => [...document.querySelectorAll("[data-ztk-popups] > canvas")].map(rect),
   // The pixel that the page shows at x, y when a layer is on top there: [r, g, b, a], or null.
   pixel: (x, y) => {
     const e = document.elementFromPoint(x, y);
@@ -30,7 +30,7 @@ window.T = {
   },
   // The opaque box of popup i (a popup has a margin for its shadow), in page pixels.
   box: (i) => {
-    const c = document.querySelectorAll("[data-ztk-popups] > div:last-child canvas")[i];
+    const c = document.querySelectorAll("[data-ztk-popups] > canvas")[i];
     const r = c.getBoundingClientRect();
     const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
     let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
