@@ -1368,7 +1368,7 @@ proc z::files {} {
         lappend out play/index.html [fillHeader [fm::read zig-out/fm/play.html] ../ ""]
     }
     variable apps
-    dict for {name app} $apps { lappend out [dict get $app page]index.html [appPage $name] }
+    dict for {name app} $apps { lappend out [dict get $app page]index.html [fillHeader [appPage $name] [rel [dict get $app page] ""] ""] }
     return $out
 }
 
@@ -1404,8 +1404,9 @@ proc z::appFigure {p name w h} {
 }
 
 # The page of the app NAME that fills the window (build-docs.py
-# app_page): a bar with a link back and the title, and the stage of
-# assets/app.js, which shows the still picture until the first frame.
+# app_page): the top bar of the site, a bar with a link back and the
+# title, and the stage of assets/app.js, which shows the still picture
+# until the first frame.
 proc z::appPage {name} {
     variable apps
     variable site
@@ -1432,6 +1433,7 @@ proc z::appPage {name} {
 <script type=\"module\" src=\"${root}assets/app.js\"></script>
 </head>
 <body class=\"app-body\">
+<header class=\"bb-top\" data-current=\"\"></header>
 <main class=\"app-page\" data-app=\"$name\">
 <div class=\"ap-bar\"><a href=\"$root[dict get $app back]\">&larr; [esc [dict get $app backTitle]]</a><h1>$title</h1></div>
 <div class=\"ap-stage\"><picture class=\"ap-still\"><source srcset=\"${root}assets/shots/$name-live-dark.png\" media=\"(prefers-color-scheme: dark)\"><img src=\"${root}assets/shots/$name-live-light.png\" alt=\"$alt\"></picture><p class=\"ap-note\" role=\"status\">The live app starts. It needs JavaScript and WebAssembly.</p></div>
