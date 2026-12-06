@@ -103,7 +103,7 @@ Each widget is fluid. These rules are measured, and each task has a gate for its
 
 Each task file has its own tests. Each task also passes these checks before its merge:
 
-1. `zig build test`, `tests/*.sh`, `sh tools/check-repo.sh`, and the docs build (`python3 tools/build-docs.py site`) pass. `tests/shots.sh` passes after `tools/shots.sh` drew the new shots.
+1. `zig build test`, `tests/*.sh`, `tclsh tools/check-repo.tcl`, and the docs build (`python3 tools/build-docs.py site`) pass. `tests/shots.sh` passes after `tools/shots.sh` drew the new shots.
 2. The script tests of the task cover the options (`configure` and `cget` with the defaults and the messages of `wish`), the widget subcommands, the class bindings and events, the keyboard, and the state changes.
 3. Where a behavior can be compared, a script runs in `wish` 8.6.16 under `xvfb-run` and in `ztk --headless`, as `tests/demo.sh` does, and the values are equal. A difference goes in `docs/dev/stage2-limits.md`.
 4. The widget has CSS rules in the modern theme for light and dark, and the gallery shows it in both schemes.

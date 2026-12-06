@@ -107,7 +107,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - run: sh tools/check-repo.sh
+      - name: Install tclsh
+        run: command -v tclsh > /dev/null || sudo apt-get install -y -qq tcl > /dev/null
+      - run: tclsh tools/check-repo.tcl
       # The forms of command text: WRITING.md#commands-in-the-docs.
       - run: python3 -I tools/doc-style.py
 
@@ -231,12 +233,13 @@ jobs:
           test "$(zig build run -- --headless "$RUNNER_TEMP/t.tcl" | tr -d '\r')" = 42
       - name: Check the widget reference
         # tools/refdoc.tcl and docs/site/reference.css are copies of ztcl:
-        # check-shared.sh compares them with tools/shared.sha256, and with
+        # check-shared.tcl compares them with tools/shared.sha256, and with
         # --remote with the files of ztcl at the commit of that file.
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: |
           sh tools/ref-check.sh
-          sh tools/check-shared.sh --remote
+          command -v tclsh > /dev/null || sudo apt-get install -y -qq tcl > /dev/null
+          tclsh tools/check-shared.tcl --remote
       # `ztk` with no script on a terminal: the window and the shell, on a PTY.
       - name: The shell of ztk
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'

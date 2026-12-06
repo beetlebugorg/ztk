@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Fails when a tracked file or a file name has a local path or the name
+# of an AI model or vendor. The name list is base64, so that this script
+# does not match its own pattern. The words of the harness command of
+# `code` are allowed, also in base64: its name, its files, its program,
+# its config folder, and its hosts. The allowed words are in lowercase,
+# and the lines go to lowercase before the check. The script also checks
+# that the version is the same in build.zig.zon, CHANGELOG.md, and the
+# home page.
+# Use: tclsh tools/check-repo.tcl
+# Exit status: 0 when the repository passes, 1 when it does not.
+
+cd [file dirname [file dirname [file normalize [info script]]]]
+
+set names [binary decode base64 {Y2xhdWRlfGFudGhyb3BpY3xmYWJsZXxvcHVzfHNvbm5ldHxoYWlrdXxvcGVuYWl8Y2hhdGdwdHxncHQtP1swLTldfGdlbWluaXxjb3BpbG90fGNvZGV4fGxsYW1hfG1pc3RyYWx8ZGVlcHNlZWt8cXdlbnxncm9r}]
+set allowed [binary decode base64 {enRjbDo6Y29kZTo6Y2xhdWRlfHp0azo6Y2xhdWRlfGNvZGVbIF8tXWNsYXVkZXxjbGF1ZGVbIC1dY29kZXxjbGF1ZGUtYXJnfGBjbGF1ZGVgfCJjbGF1ZGUifH4vXC5jbGF1ZGV8Y2xhdWRlX2NvbmZpZ19kaXJ8KGFwaVwufFwqXC4pPyhhbnRocm9waWN8Y2xhdWRlKVwuKGNvbXxhaSk=}]
+set paths {/(home|Users)/[A-Za-z0-9_.-]+|[A-Za-z]:\\Users\\}
+set rc 0
+
+# The output of a command as lines. The bytes stay as they are.
+proc lines {args} {
+    set ch [open |$args r]
+    fconfigure $ch -translation binary
+    set data [read $ch]
+    catch {close $ch}
+    set out {}
+    foreach l [split $data \n] {
+        if {$l ne ""} {lappend out $l}
+    }
+    return $out
+}
+
+proc lower {s} {
+    return [string map {A a B b C c D d E e F f G g H h I i J j K k L l M m
+        N n O o P p Q q R r S s T t U u V v W w X x Y y Z z} $s]
+}
+
+fconfigure stdout -translation binary
+fconfigure stderr -translation binary
+
+# The AI names of a list of lines: the lines go to lowercase, the allowed
+# words go out, and the lines that still have a name stay.
+proc named {list} {
+    global names allowed
+    set out {}
+    foreach l $list {
+        set l [regsub -all -- $allowed [lower $l] {}]
+        if {[regexp -nocase -- "\\y($names)\\y" $l]} {lappend out $l}
+    }
+    return $out
+}
+
+set hits [lines git grep -nIE $paths]
+if {[llength $hits]} {
+    puts [join $hits \n]
+    puts stderr "error: a tracked file has a local path"
+    set rc 1
+}
+set hits [named [lines git grep -nIiE "\\b($names)\\b"]]
+if {[llength $hits]} {
+    puts [join $hits \n]
+    puts stderr "error: a tracked file names an AI model or vendor"
+    set rc 1
+}
+set hits [named [lines git ls-files]]
+if {[llength $hits]} {
+    puts [join $hits \n]
+    puts stderr "error: a file name has an AI model or vendor"
+    set rc 1
+}
+
+# The version is the same in three places: build.zig.zon, the newest
+# entry of CHANGELOG.md, and the home page. A release builds from the
+# first one, so a stale value there stops the release after its tag.
+proc first {file pattern} {
+    set ch [open $file r]
+    set data [read $ch]
+    close $ch
+    if {[regexp -line -- $pattern $data -> v]} {return $v}
+    return ""
+}
+set zon [first build.zig.zon {^    \.version = "(.*)",$}]
+set log [first CHANGELOG.md {^## v([0-9][^ ]*).*}]
+set home [first docs/site/index.html {.*<p class="facts">([0-9][^ ]*) .*}]
+if {$zon eq "" || $zon ne $log || $zon ne $home} {
+    puts stderr "error: the versions differ: build.zig.zon \"$zon\", CHANGELOG.md \"$log\", the home page \"$home\""
+    set rc 1
+}
+if {$rc == 0} {
+    puts "check-repo: no local path, no restricted name, and one version ($zon)"
+}
+exit $rc
