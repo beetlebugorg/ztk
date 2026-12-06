@@ -64,7 +64,7 @@ pack)
         [ -n "$f" ] || { echo "release-runtimes.sh: no runtime in $d" >&2; exit 1; }
         # Each DLL that a runtime of Windows loads at its start is in
         # each Windows (ci/windows-imports.txt).
-        if [ "$f" = ztk.exe ]; then python3 -I tools/pe-imports.py "$d$f"; fi
+        if [ "$f" = ztk.exe ]; then tclsh tools/pe-imports.tcl "$d$f"; fi
         gzip -9n -c "$d$f" > "$dist/ztk-runtime-$version-$t.gz"
     done
     zig run tools/runtime-sign.zig -- sign "$version" "$rt" "$dist"

@@ -1,0 +1,1 @@
+- **Tools:** `tools/pe-imports.tcl` checks the DLLs that `ztk.exe` loads at its start, in place of `tools/pe-imports.py`. It is the same file as in ztcl, and runs in tclsh 8.6 and in ztcl.
