@@ -12,7 +12,15 @@
 #   names the cause;
 # - the two runs give the same place of the ball after the same steps.
 #
-#   tests/game.sh [ztk]
+#   tests/game.sh [ztk] [shots]
+#
+# With shots, it writes the pictures of the two live windows of the page,
+# docs/site/shots/widget-game-NAME-light.png and -dark.png, in the way of
+# the widget shots of tools/pictures.py: the block of each
+# `<!-- widget: game-NAME; ...; shot: SCRIPT -->` line in a window of 360
+# by 240, then update, then SCRIPT, at scale 2 with no animation. The
+# shot drops the line `game view`: a headless screenshot of a window with
+# a game view is at scale 1 and shows the frame of the update.
 #
 # SPDX-License-Identifier: BSD-2-Clause
 set -u
@@ -68,6 +76,22 @@ printf 'puts "check: [catch {ztk::game save best {a 1}} m] $m [dict get [ztk::ga
 got="$( (cd "$work" && env -u HOME -u XDG_DATA_HOME timeout 60 "$ztk" --headless nohome.tcl) 2>&1 | grep '^check: ' | tr -d '\r')"
 if [ "$got" != "$(printf 'check: 1 cannot save "best": HOME is not set, so the data folder of the user is not known none\ncheck: 0')" ]; then
     echo "FAIL: a save with no HOME"; printf '%s\n' "$got" | sed 's/^/  /'; fail=1
+fi
+if [ "${2:-}" = shots ]; then
+    for name in jumper frames; do
+        awk -v name="$name" '
+            $0 ~ "^<!-- widget: game-" name ";" { shot = $0; sub(/.*shot: /, "", shot); sub(/ -->$/, "", shot); on = 1; next }
+            on == 1 && /^```tcl$/ { on = 2; print "wm geometry . 360x240"; next }
+            on == 2 && /^```$/ { print "update"; print shot; exit }
+            on == 2 && !/^game view / { print }' "$root/docs/game-loop.md" > "$work/shot-$name.tcl"
+        for scheme in light dark; do
+            dark=""; [ "$scheme" = dark ] && dark="--dark"
+            out="$root/docs/site/shots/widget-game-$name-$scheme.png"
+            (cd "$work" && HOME="$work/h" XDG_DATA_HOME="$work/shotdata" ZTK_NO_ANIMATION=1 timeout 60 \
+                "$ztk" --headless $dark --scale 2 --exit-after-frames 2 --screenshot "$out" "shot-$name.tcl") >/dev/null 2>&1 \
+                && [ -s "$out" ] || { echo "FAIL: the shot $out"; fail=1; }
+        done
+    done
 fi
 [ "$fail" = 0 ] && echo "ok: docs/game-loop.md"
 exit $fail
