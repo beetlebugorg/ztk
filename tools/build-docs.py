@@ -102,7 +102,8 @@ THEME_HEAD = ('<script>(function(){var d=document.documentElement,t=null;d.class
               'document.addEventListener("DOMContentLoaded",function(){o.disconnect()})}'
               'function f(e){var i=e.target;if(i.tagName!="IMG")return;var g=function(){i.classList.add("ready")};'
               'e.type=="load"&&i.decode?i.decode().then(g,g):g()}'
-              'document.addEventListener("load",f,true);document.addEventListener("error",f,true)})()</script>')
+              'document.addEventListener("load",f,true);document.addEventListener("error",f,true)})()</script>'
+              '<script src="https://beetlebug.org/kit/menu.js" defer></script>')
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/beetlebugorg/ztk"
 SITE = "https://beetlebug.org/ztk/"
@@ -486,7 +487,11 @@ def header(root, current):
     links = "".join(f'<a href="{root}{href}"{attr}{mark if name == current else ""}>{name}</a>'
                     for href, name, attr in HEADER_LINKS)
     here = 'href="https://beetlebug.org/ztk/"'
-    return (KIT_HEADER.replace(here, here + mark, 1)
+    # The kit has a short menu: {{SELF}} is the link of the site, and
+    # menu.js puts the whole menu (kit/menu.html) in it at run time.
+    self_link = ('<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span>'
+                 '<span class="bb-name">ztk</span><small>Tk in Zig</small></a>')
+    return (KIT_HEADER.replace("{{SELF}}", self_link).replace(here + ">", here + mark + ">", 1)
             .replace("{{HERE_URL}}", root or "./").replace("{{GLYPH}}", "tk").replace("{{HERE_NAME}}", "ztk")
             .replace("{{LINKS}}", links).replace("{{SIBS}}", '<a class="bb-sib" href="https://beetlebug.org/ztcl/">ztcl</a>'))
 
