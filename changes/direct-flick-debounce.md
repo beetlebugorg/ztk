@@ -1,0 +1,1 @@
+- **Fixed:** a flick on a touch panel with one touch (a resistive panel, such as the AR1100 of an HDMI screen) glides on (#N). The end of the touch, after the debounce, had the time of the end of the debounce, so the speed of the last 100 ms came from that one point, and the view stopped at the lift.
