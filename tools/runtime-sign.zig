@@ -30,7 +30,7 @@ const targets = [_][2][]const u8{
     .{ "aarch64-ios", "ztk" },                .{ "aarch64-ios-simulator", "ztk" },
     .{ "x86_64-ios-simulator", "ztk" },       .{ "aarch64-linux-android", "libztk.so" },
     .{ "x86_64-linux-android", "libztk.so" },
-    // The folder of the web build, in one zip (`tools/release-runtimes.sh pack`).
+    // The folder of the web build, in one zip (`tools/release-runtimes.tcl pack`).
     .{ "web", "web.zip" },
 };
 
