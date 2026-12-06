@@ -1,6 +1,6 @@
 # The DLLs that ztk.exe and its runtime of Windows may import: each one
 # loads at the start of the program, so each one is in every supported
-# desktop Windows (10 and 11). tools/pe-imports.py checks the import
+# desktop Windows (10 and 11). tools/pe-imports.tcl checks the import
 # table against this list. A DLL of an optional feature of Windows or of
 # a GPU (the hypervisor of ztcl::vm, Direct3D 12) does not go here: it
 # loads at its first use from the folder of the system.

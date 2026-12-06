@@ -554,7 +554,7 @@ fn iosBody() u8 {
 /// (Direct3D 12, the hypervisor of `ztcl::vm`) and each DLL that a library
 /// of the system loads by name then never come from the current folder,
 /// the folder of the program, or PATH. The DLLs of the import table load
-/// before `main`, and each one is in each Windows (tools/pe-imports.py of
+/// before `main`, and each one is in each Windows (tools/pe-imports.tcl of
 /// ztcl checks the list in CI).
 extern "kernel32" fn SetDefaultDllDirectories(flags: u32) callconv(.winapi) i32;
 

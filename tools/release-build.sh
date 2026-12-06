@@ -114,7 +114,7 @@ for t in $targets; do
     case "$t" in
         *windows*)
             # Each DLL that loads at the start is in each Windows.
-            python3 -I tools/pe-imports.py "$work/out/$t/bin/ztk.exe"
+            tclsh tools/pe-imports.tcl "$work/out/$t/bin/ztk.exe"
             cp "$work/out/$t/bin/ztk.exe" "$pkg/"
             if [ -f "$work/out/$t/bin/ztk.pdb" ]; then
                 cp "$work/out/$t/bin/ztk.pdb" "$sym/"
