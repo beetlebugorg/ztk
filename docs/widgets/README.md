@@ -1,6 +1,6 @@
 # Widgets
 
-ztk has the widgets below today. Each one has the commands and the options of Tk 8.6, and the modern theme gives it its look. Each card below opens the live snippet of the widget: edit its code, and the window next to it runs the code as you type. [Differences from Tk](../differences.md) lists what each widget lacks.
+ztk has the widgets below today. Each one has the commands and the options of Tk 8.6, and the modern theme gives it its look. Each card below opens the live snippet of the widget: edit its code, and the window next to it runs the code as you type. [Differences from Tk](../differences.md) lists what each widget lacks. [Make a widget](../make.md) gives the code of a widget from a request in English, such as "a red button that says Stop".
 
 > [!NOTE]
 > You do not need `ttk` for the look. One stylesheet styles each widget, and the classic widgets have the look of the theme. A `ttk` widget with a classic twin, such as `ttk::button`, uses the code and the CSS rules of the classic widget. It adds `-style`, `-padding`, `state`, `instate`, and `identify`. Use `ttk` for the widgets that only `ttk` has: `ttk::notebook`, `ttk::treeview`, `ttk::combobox`, `ttk::progressbar`, `ttk::separator`, and `ttk::sizegrip`. Use it also to run a script that uses it.
