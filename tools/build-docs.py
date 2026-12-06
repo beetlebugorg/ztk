@@ -493,12 +493,12 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "b5e9e5e5fb2a5ef1d4a4a4452d602ad85aef1876"
+FM_PIN = "8bfb47bd6102e01aba9ee3a639a7dc0bc639e6f4"
 FM_SEARCH = {
-    "find.tcl": "0b49638c5f4bf7089202d9b5a26a9df7fd839028bac166fc92e58305a2212fce",
-    "panel.tcl": "71cc3c80914e432111ca7414008364c0e4c3edb556346b0a0b48a56b801bdcdf",
-    "panel.js": "9f5ac8e508b7b247a835c964d359566d31ef3d80fc6c8e1d5ba58b853fd852f7",
-    "panel.css": "1f52aabec433c7e46117d7ff68b24a4f30044f656dc8877dc8d68107429d9adb",
+    "find.tcl": "06bd66f4d9d6f85feabfb3be1d158dead86166e4c5fd31c879bf5739aebff91e",
+    "panel.tcl": "a8924eb46b4e4b27f1f56205232a509766fce058892bc2ef1a1b31b52c31edcd",
+    "panel.js": "80d03d0aec1f1897adddb31078766dd29d06c2ebe15362f82af18be71ca4eeaa",
+    "panel.css": "9c01e86f0b4c7ef7460fd678dc26fa09cf3f8a6ce4cd389379f57d75d13841e0",
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
 }
@@ -516,7 +516,7 @@ FM_MAKE = {
     "lib/text2ui/lex.tcl": "acb91e0577490328a1348ddec57cf459bf7a0da8d8ee1e19fe061082c3a89d5c",
     "lib/text2ui/rules.tcl": "9bcd090b433af4913441cb407fa9392c00862d45638de853ebbf994d3a0c4860",
     "lib/text2ui/model.tcl": "8232da1197f2c7650cc198f708f563ea0ffe964afecfbb53c969d93e412f9404",
-    "lib/text2ui/search.tcl": "ceb84505d84baec9103c825fc298d8618826ffc29af1bc146b03fa1ae98c48db",
+    "lib/text2ui/search.tcl": "5bb1e86c07fa3785bbeeb35c17848172a3df47b12cf50a0ea7439bfae3a754d4",
     "lib/text2ui/prior.tcl": "82d00c61030ca58eb8d1c9f4a118dfbb704ab99816583d49cef1484a5817797d",
     "lib/text2ui/scope.tcl": "34ec53510bc4afedf2701ed02305dab7762a2141c910f21b12da29546174db60",
     "lib/text2ui/calib.tcl": "26eeab4e796c190d2a2e391a05dc90fc7b800da5343f70e2e7e7dce6dfc2a01f",
