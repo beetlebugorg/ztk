@@ -140,7 +140,7 @@ The benchmark makes the window of `bench/flex-resize.tcl`: rows of a toolbar, a 
 | 1,003 | 0.132, 0.198, 0.228 | 0.087, 0.149, 0.167 | 2.74, 3.71, 3.77 | 3.40, 5.20, 5.65 |
 | 4,994 | 0.662, 1.147, 3.231 | 0.145, 0.287, 0.318 | 36.4, 43.6, 92.2 | 35.0, 41.3, 48.0 |
 
-`tools/flex-resize.sh` (ReleaseFast, a real X11 window on Xvfb with the CPU renderer), the same day and machine, load average 2.6. The frame time is `update` after `wm geometry`. The layout is the stage of `ZTK_FRAME_STATS`, p50 and p99:
+`tclsh tools/flex-resize.tcl` (ReleaseFast, a real X11 window on Xvfb with the CPU renderer), the same day and machine, load average 2.6. The frame time is `update` after `wm geometry`. The layout is the stage of `ZTK_FRAME_STATS`, p50 and p99:
 
 | Widgets | Frame, flex: p50, p99, max | Frame, grid | Layout, flex | Layout, grid |
 |---|---|---|---|---|
