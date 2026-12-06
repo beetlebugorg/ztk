@@ -92,7 +92,7 @@ fn arrange(container: *Widget) void {
             r.y +|= x.geom.y;
         }
         _ = layout.setGeom(c, r, visible and container.mapped);
-        item.box_state = .stale;
+        @import("extent.zig").markStale(container, item);
     }
 }
 

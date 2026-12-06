@@ -67,10 +67,161 @@ pub fn matching(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error![]*ItemT {
         out[0] = one;
         return out;
     }
+    if (try fromIndex(&s, it.alloc())) |list| return list;
     var out: std.ArrayListUnmanaged(*ItemT) = .empty;
     var oi5 = d.order.iterator();
     while (oi5.next()) |item| if (s.matches(item)) try out.append(it.alloc(), item);
     return out.items;
+}
+
+/// The matches of `s` from the tag index (`tagindex.zig`), bottom first,
+/// or null when the index does not help: no tag that each match must
+/// have, or a tag of more than one item in 8. The order iterator is
+/// faster than a sort for a large set.
+fn fromIndex(s: *const Search, a: std.mem.Allocator) !?[]*ItemT {
+    const d = s.d;
+    const t: []const u8 = switch (s.q) {
+        .tag => |t| t,
+        .expr => |e| d.tag_index.required(e) orelse return null,
+        else => return null,
+    };
+    if (std.mem.eql(u8, t, "all") or std.mem.eql(u8, t, "current")) return null;
+    const set = d.tag_index.get(t) orelse return &.{};
+    if (set.count() * 8 > d.order.count) return null;
+    var out: std.ArrayListUnmanaged(*ItemT) = .empty;
+    for (set.keys()) |item| {
+        if (s.q == .expr and !s.matches(item)) continue;
+        try out.append(a, item);
+    }
+    try sortByOrder(d, a, out.items);
+    return out.items;
+}
+
+/// Sorts `list` by the display order, bottom first.
+pub fn sortByOrder(d: *Data, a: std.mem.Allocator, list: []*ItemT) !void {
+    const Keyed = struct { k: u64, item: *ItemT };
+    const keyed = try a.alloc(Keyed, list.len);
+    defer a.free(keyed);
+    for (list, keyed) |item, *k| k.* = .{ .k = d.order.key(item), .item = item };
+    std.mem.sortUnstable(Keyed, keyed, {}, struct {
+        fn lt(_: void, x: Keyed, y: Keyed) bool {
+            return x.k < y.k;
+        }
+    }.lt);
+    for (keyed, list) |k, *o| o.* = k.item;
+}
+
+// ---- The spatial index ----
+
+/// The count of items from which the canvas uses the spatial index. A
+/// canvas with fewer items allocates no tree.
+pub const spatial_min = 512;
+
+/// True only in a test: each search visits each item, and the index keeps
+/// its state.
+pub var force_scan = false;
+
+/// Turns the spatial index on, builds it again after a failed add, and
+/// puts the items with a changed box in their places. False when the
+/// canvas has too few items or memory runs out: the caller then visits
+/// each item.
+fn spatialReady(w: *Widget) bool {
+    const d = dataOf(w);
+    const sp = &d.spatial;
+    const gpa = w.app.gpa;
+    if (force_scan) return false;
+    if (d.order.count < spatial_min) {
+        if (sp.active and d.order.count < spatial_min / 2) sp.off(gpa);
+        if (!sp.active) return false;
+    }
+    if (!sp.active or sp.broken) {
+        buildSpatial(w) catch {
+            sp.off(gpa);
+            return false;
+        };
+    }
+    while (sp.dirty.count() > 0) {
+        const item = sp.dirty.keys()[sp.dirty.count() - 1];
+        placeItem(w, item) catch {
+            sp.off(gpa);
+            return false;
+        };
+        _ = sp.dirty.pop();
+    }
+    // Too many items outside the root square: a new square.
+    const out = sp.tree.rootCount();
+    if (out > 64 and out * 4 > sp.tree.count()) {
+        buildSpatial(w) catch {
+            sp.off(gpa);
+            return false;
+        };
+    }
+    return true;
+}
+
+fn buildSpatial(w: *Widget) !void {
+    const d = dataOf(w);
+    const sp = &d.spatial;
+    const gpa = w.app.gpa;
+    sp.off(gpa);
+    var bounds: ?[4]f64 = null;
+    var oi = d.order.iterator();
+    while (oi.next()) |item| {
+        const b = itemBox(w, item) orelse continue;
+        const f = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
+        bounds = if (bounds) |o| .{ @min(o[0], f[0]), @min(o[1], f[1]), @max(o[2], f[2]), @max(o[3], f[3]) } else f;
+    }
+    try sp.tree.init(gpa, bounds orelse .{ 0, 0, 0, 0 });
+    sp.active = true;
+    oi = d.order.iterator();
+    while (oi.next()) |item| try placeItem(w, item);
+}
+
+/// Puts `item` in the tree with its box, grown by the half of its widest
+/// outline: the box of `itemBox` follows the width of the state of now.
+fn placeItem(w: *Widget, item: *ItemT) !void {
+    const sp = &dataOf(w).spatial;
+    const gpa = w.app.gpa;
+    if (item.type == .image or item.type == .window) {
+        sp.tree.remove(item);
+        try sp.always.put(gpa, item, {});
+        return;
+    }
+    const b = itemBox(w, item) orelse {
+        sp.tree.remove(item);
+        return;
+    };
+    const at = &item.style.attr;
+    const wmax = @max(at.width, at.active_width, at.disabled_width);
+    const pad: i32 = @intFromFloat(@min(@ceil(wmax / 2), 1 << 20) + 1);
+    try sp.tree.put(gpa, item, .{ b[0] -| pad, b[1] -| pad, b[2] +| pad, b[3] +| pad });
+}
+
+/// The items whose box can meet `r` (x0 y0 x1 y1 in canvas points),
+/// bottom first, or null for no index: the caller then visits each item.
+/// The caller tests each item as with no index. A query with more than
+/// one item in 8 of the canvas also gives null, as a scan is faster.
+pub fn near(w: *Widget, a: std.mem.Allocator, r: [4]f64) ?[]*ItemT {
+    if (!spatialReady(w)) return null;
+    const d = dataOf(w);
+    const sp = &d.spatial;
+    var out: std.ArrayListUnmanaged(*ItemT) = .empty;
+    sp.tree.query(a, r, &out, d.order.count / 8) catch {
+        out.deinit(a);
+        return null;
+    };
+    out.appendSlice(a, sp.always.keys()) catch {
+        out.deinit(a);
+        return null;
+    };
+    sortByOrder(d, a, out.items) catch {
+        out.deinit(a);
+        return null;
+    };
+    return out.toOwnedSlice(a) catch {
+        out.deinit(a);
+        return null;
+    };
 }
 
 /// The first item that matches, bottom first.
@@ -121,19 +272,31 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
             const x = try dist(w, it, argv[1]);
             const y = try dist(w, it, argv[2]);
             const halo: f64 = if (argv.len > 3) @max(try dist(w, it, argv[3]), 0) else 0;
+            const start: ?*ItemT = if (argv.len > 4) try first(w, it, argv[4]) else null;
+            if (near(w, a, .{ x - halo, y - halo, x + halo, y + halo })) |cands| {
+                if (closestNear(w, cands, x, y, halo, start)) |c| {
+                    try out.append(a, c);
+                    return out.items;
+                }
+            }
             const all = try d.order.toSlice(a);
             var start_i: usize = all.len;
-            if (argv.len > 4) if (try first(w, it, argv[4])) |s| {
-                start_i = std.mem.indexOfScalar(*ItemT, all, s) orelse 0;
-            };
+            if (start) |s| start_i = std.mem.indexOfScalar(*ItemT, all, s) orelse 0;
             if (closest(w, all, x, y, halo, start_i)) |c| try out.append(a, c);
         },
         4, 5 => {
             var r: [4]f64 = undefined;
             for (0..4) |i| r[i] = try dist(w, it, argv[1 + i]);
             if (r[0] > r[2] or r[1] > r[3]) return it.fail("area specified is invalid", .{});
+            const cands = near(w, a, r);
             var oi6 = d.order.iterator();
-            while (oi6.next()) |item| {
+            var ci: usize = 0;
+            while (true) {
+                const item = if (cands) |cs| blk: {
+                    if (ci == cs.len) break;
+                    ci += 1;
+                    break :blk cs[ci - 1];
+                } else oi6.next() orelse break;
                 if (effState(w, item) == .hidden) continue;
                 const b = itemBox(w, item) orelse continue;
                 const fb = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
@@ -173,6 +336,29 @@ fn closest(w: *Widget, all: []const *ItemT, x: f64, y: f64, halo: f64, before: u
         }
     }
     return best;
+}
+
+/// `closest` over the candidates of the spatial index, bottom first: the
+/// first item within the halo in the order of `closest`, from the item
+/// below `start` down, then from the top down to `start`. Null when no
+/// candidate is within the halo: then only a scan of each item gives the
+/// nearest one.
+fn closestNear(w: *Widget, cands: []const *ItemT, x: f64, y: f64, halo: f64, start: ?*ItemT) ?*ItemT {
+    const d = dataOf(w);
+    const ks: u64 = if (start) |s| d.order.key(s) else std.math.maxInt(u64);
+    // The candidates below `start`, then the others, each from the top.
+    for (0..2) |pass| {
+        var i = cands.len;
+        while (i > 0) {
+            i -= 1;
+            const item = cands[i];
+            const below = d.order.key(item) < ks;
+            if (below != (pass == 0)) continue;
+            if (effState(w, item) == .hidden) continue;
+            if (itemDist(w, @constCast(item), x, y) <= halo) return item;
+        }
+    }
+    return null;
 }
 
 fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {

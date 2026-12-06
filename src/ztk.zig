@@ -377,6 +377,8 @@ test {
     _ = @import("canvas/coords.zig");
     _ = @import("canvas/styles.zig");
     _ = @import("canvas/tagsets.zig");
+    _ = @import("canvas/tagindex.zig");
+    _ = @import("canvas/spatial.zig");
     _ = @import("canvas/order.zig");
     _ = @import("path.zig");
     _ = @import("base/easing.zig");

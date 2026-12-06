@@ -201,7 +201,7 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     var restored = false;
     defer if (!restored) styles.release(gpa, saved_style);
     _ = applyTracks(p.w, item, a.tracks, 1);
-    item.box_state = .stale;
+    @import("extent.zig").markStale(p.w, item);
     try p.item(item);
     // Put the values of now back.
     @memcpy(item.coords(), saved_coords);

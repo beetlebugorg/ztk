@@ -44,6 +44,8 @@ const coords_mod = @import("coords.zig");
 const styles_mod = @import("styles.zig");
 const order_mod = @import("order.zig");
 const tagsets_mod = @import("tagsets.zig");
+const tagindex_mod = @import("tagindex.zig");
+const spatial_mod = @import("spatial.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -311,6 +313,11 @@ pub const Data = struct {
     styles: styles_mod.Table = .{},
     /// The shared tag lists of the items (`tagsets.zig`).
     tagsets: tagsets_mod.Table = .{},
+    /// The items of each tag (`tagindex.zig`).
+    tag_index: tagindex_mod.TagIndex(ItemT) = .{},
+    /// The boxes of the items, for the paint, `pick`, and `find`
+    /// (`spatial.zig`).
+    spatial: spatial_mod.State(ItemT) = .{},
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The current item (`current`), and whether a button holds it.
@@ -388,6 +395,8 @@ pub fn deinit(w: *Widget) void {
     d.coords.deinit(gpa);
     d.styles.deinit(gpa);
     d.tagsets.deinit(gpa);
+    d.tag_index.deinit(gpa);
+    d.spatial.deinit(gpa);
     d.bindings.deinit();
     gpa.free(d.region_text);
     freePix(gpa, d);
@@ -570,8 +579,16 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
     const can_anim = fr != null and app.paint_override == null and !app.part_end and app.part_move != .blocked and !anim.reduced(app);
+    const cands = @import("search.zig").near(w, app.gpa, .{ vx0, vy0, vx1, vy1 });
+    defer if (cands) |cs| app.gpa.free(cs);
     var oi2 = d.order.iterator();
-    while (oi2.next()) |item| {
+    var ci: usize = 0;
+    while (true) {
+        const item = if (cands) |cs| blk: {
+            if (ci == cs.len) break;
+            ci += 1;
+            break :blk cs[ci - 1];
+        } else oi2.next() orelse break;
         if (effState(w, item) == .hidden) continue;
         const bx = itemBox(w, item) orelse continue;
         if (@as(f64, @floatFromInt(bx[2])) < vx0 or @as(f64, @floatFromInt(bx[0])) > vx1 or @as(f64, @floatFromInt(bx[3])) < vy0 or @as(f64, @floatFromInt(bx[1])) > vy1) continue;
