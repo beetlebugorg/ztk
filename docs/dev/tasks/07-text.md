@@ -16,7 +16,7 @@ The plan has the reason in decision D6: the direct backend and the web build mus
 - `src/scene.zig`: `Builder.text`
 - `src/render/cpu.zig`: glyph quads
 - `assets/fonts/`: the font files and their license
-- `tools/font-oracle.py`: prints font facts with `fontTools`, for the tests
+- `tools/font-oracle.tcl`: prints font facts with its own reader of the tables, for the tests
 - `docs/references/dependencies.md`, `docs/references/rendering.md`
 
 ## Interfaces
@@ -142,7 +142,7 @@ pub fn text(b: *Builder, atlas: *Atlas, run: *const Run, x: i32, y: i32, color: 
 9. The CPU renderer draws a `glyph` quad: the coverage is the texel of the atlas at the pixel (no filter, because a glyph quad has whole device pixel positions). The color is `fill`, and the alpha is `fill.a` times the coverage times the opacity.
 10. `parseTk` accepts: a family alone, a family and a size, a family and a size and style words (`bold`, `italic`, `normal`, `roman`; `underline` and `overstrike` are accepted and ignored in Stage 1). A family with spaces is a list item in braces. The names `TkDefaultFont`, `TkTextFont`, `TkFixedFont`, `TkMenuFont`, and `TkHeadingFont` give `base`, with the family `monospace` for `TkFixedFont`. A size in points is `size * scaling` logical pixels.
 11. `measure` keeps a cache from the font and the text to the width. Limit the cache to 4 096 entries and empty it when it is full.
-12. `tools/font-oracle.py <font file>` prints, with the Python package `fontTools`: the units for each em, the `hhea` numbers, and for a fixed list of characters and pairs the glyph id, the advance, the count of contours, the count of points, and the kerning of the pair. The development machine has `fontTools` 4.67.0. The script is for the tests only.
+12. `tclsh tools/font-oracle.tcl <font file>` prints, with its own reader of the font tables: the units for each em, the `hhea` numbers, and for a fixed list of characters and pairs the glyph id, the advance, the count of contours, the count of points, and the kerning of the pair. The first version used `fontTools` 4.67.0, and the Tcl script gives the same lines. The script is for the tests only.
 13. Add the entries to `docs/references/dependencies.md` (the font) and `docs/references/rendering.md` (the OpenType specification and the rasterizer method).
 
 ## Tests
@@ -152,10 +152,10 @@ zig build test -Dtest-filter=ttf
 zig build test -Dtest-filter=raster
 zig build test -Dtest-filter=shape
 zig build test -Dtest-filter=atlas
-python3 -I tools/font-oracle.py assets/fonts/Inter-Regular.ttf > /tmp/ztk-font-oracle.txt
+tclsh tools/font-oracle.tcl assets/fonts/Inter-Regular.ttf > /tmp/ztk-font-oracle.txt
 ```
 
-Parser tests. The expected numbers are in the test source, copied from the output of `tools/font-oracle.py`. A second test runs the script and compares all its lines with the parser. It prints `SKIP: no fontTools` when Python or the package is missing.
+Parser tests. The expected numbers are in the test source, copied from the output of `tools/font-oracle.tcl`. A second test runs the script and compares all its lines with the parser. It prints `SKIP: no tclsh` when tclsh is missing.
 
 - `units_per_em`, the ascent, the descent, and the line gap of both fonts.
 - The glyph id and the advance of each character of `AVa.1 é€`.

@@ -1,6 +1,6 @@
 //! Tests of the font parser, the rasterizer, the shaper, and the atlas,
 //! and the golden images of text. The expected font numbers are the
-//! output of tools/font-oracle.py (fontTools 4.67.0) for Inter 4.1.
+//! output of tools/font-oracle.tcl for Inter 4.1.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -560,18 +560,18 @@ test "text-speed: a glyph image and a shaped line" {
     });
 }
 
-test "text: the parser equals fontTools on each line of tools/font-oracle.py" {
+test "text: the parser equals the font reader on each line of tools/font-oracle.tcl" {
     var path_buf: [512]u8 = undefined;
-    const script = try std.fmt.bufPrint(&path_buf, "{s}/tools/font-oracle.py", .{build_options.repo_root});
+    const script = try std.fmt.bufPrint(&path_buf, "{s}/tools/font-oracle.tcl", .{build_options.repo_root});
     var font_buf: [512]u8 = undefined;
     const font_path = try std.fmt.bufPrint(&font_buf, "{s}/assets/fonts/Inter-Regular.ttf", .{build_options.repo_root});
-    const result = std.process.run(t.allocator, t.io, .{ .argv = &.{ "python3", "-I", script, font_path } }) catch {
-        return tst.skip("no python3", .{});
+    const result = std.process.run(t.allocator, t.io, .{ .argv = &.{ "tclsh", script, font_path } }) catch {
+        return tst.skip("no tclsh", .{});
     };
     defer t.allocator.free(result.stdout);
     defer t.allocator.free(result.stderr);
     if (result.stdout.len == 0) {
-        return tst.skip("no fontTools", .{});
+        return tst.skip("no output of font-oracle.tcl", .{});
     }
     const data = @embedFile("inter_regular");
     const face = try ttf.Face.init(data);
