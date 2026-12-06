@@ -45,3 +45,18 @@ ttk::sizegrip .f.grip
 pack .f.title -anchor w -pady {0 8}
 pack .f.lf -fill both -expand 1
 pack .f.grip -side right -anchor se
+
+# Changes the theme of the running window, and keeps its size. The
+# switch of the landing page of the site calls it.
+proc usetheme {name} {
+    global theme ztk
+    set theme $name
+    wm geometry . [winfo width .]x[winfo height .]
+    if {$ztk} {
+        ::ztk::style theme $name
+    } else {
+        ttk::style theme use [expr {$name eq "classic" ? "classic" : "clam"}]
+    }
+    wm title . "ttk widgets: $theme theme"
+    .f.title configure -text "Themed widgets ($theme)"
+}

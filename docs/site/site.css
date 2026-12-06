@@ -401,6 +401,24 @@ figure.chart { margin: 0; }
 .shot figcaption { padding: 16px 20px 18px; font-size: 15px; color: var(--text-2); line-height: 1.5; }
 .shot figcaption b { display: block; color: var(--text); font-size: 17px; margin: 2px 0 4px; }
 .shot figcaption code { font-size: 13px; color: var(--text-3); }
+/* The themes card of the landing page: one window and a switch of its
+   theme. Before the window runs, the switch shows the picture of each
+   theme in the same cell, so the card keeps its size. */
+.theme-pick .frame > * { grid-area: 1 / 1; }
+.theme-pick .tp-classic { visibility: hidden; }
+.theme-pick .tp-classic-text { display: none; }
+.theme-pick:has(input[value="classic"]:checked) .frame picture { visibility: hidden; }
+.theme-pick:has(input[value="classic"]:checked) .tp-classic { visibility: visible; }
+.theme-pick:has(input[value="classic"]:checked) .tp-modern-text { display: none; }
+.theme-pick:has(input[value="classic"]:checked) span.tp-classic-text { display: inline; }
+.theme-pick b.tp-classic-text { display: none; }
+.theme-pick:has(input[value="classic"]:checked) b.tp-classic-text { display: block; }
+.tp-switch { display: inline-flex; float: right; margin: 0 0 8px 12px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px; background: var(--bg-soft); }
+.tp-switch label { position: relative; cursor: pointer; }
+.tp-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.tp-switch span { display: block; padding: 4px 14px; border-radius: 999px; font-size: 14px; color: var(--text-2); }
+.tp-switch input:checked + span { background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-weight: 600; }
+.tp-switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .shot figcaption a { text-decoration: none; }
 .shot figcaption a:hover code { color: var(--accent); }
 .shot .live-canvas { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow); }
