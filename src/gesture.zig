@@ -99,6 +99,9 @@ pub const State = struct {
     /// The offsets of the views at the start of the pan.
     base: [2]f64 = .{ 0, 0 },
     start: [2]f32 = .{ 0, 0 },
+    /// Where the press of a tap goes: the start, or a point in the control
+    /// next to it when the finger landed on no control (`snap`).
+    aim: [2]f32 = .{ 0, 0 },
     last: [2]f32 = .{ 0, 0 },
     start_ms: u32 = 0,
     samples: [8]Sample = undefined,
@@ -198,12 +201,21 @@ fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
     s.* = .{ .mode = .dead, .id = t.id, .window = t.window, .top = top, .start = .{ t.x, t.y }, .last = .{ t.x, t.y }, .start_ms = t.time_ms };
     s.samples[0] = .{ .ms = t.time_ms, .x = t.x, .y = t.y };
     s.n = 1;
-    const px = @import("base/num.zig").pxFloor(t.x);
-    const py = @import("base/num.zig").pxFloor(t.y);
-    const under = dispatch.widgetAt(top, px, py);
+    s.aim = s.start;
+    var px = @import("base/num.zig").pxFloor(t.x);
+    var py = @import("base/num.zig").pxFloor(t.y);
+    var under = dispatch.widgetAt(top, px, py);
+    if (!isControl(app, under)) {
+        if (snap(app, top, px, py)) |p| {
+            px = p[0];
+            py = p[1];
+            s.aim = .{ @floatFromInt(px), @floatFromInt(py) };
+            under = dispatch.widgetAt(top, px, py);
+        }
+    }
     s.under = under;
     const stopped = stopGlides(under);
-    send(app, s, .{ .motion = .{ .window = t.window, .x = t.x, .y = t.y, .mods = .{}, .time_ms = t.time_ms } });
+    send(app, s, .{ .motion = .{ .window = t.window, .x = s.aim[0], .y = s.aim[1], .mods = .{}, .time_ms = t.time_ms } });
     // A touch that stops a glide is no click.
     if (stopped) return;
     s.menu = bindsMenu(app, @import("grab.zig").redirect(app, under));
@@ -219,7 +231,7 @@ fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
         return;
     }
     s.mode = .direct;
-    press(app, s, s.start, t.time_ms);
+    press(app, s, s.aim, t.time_ms);
 }
 
 fn move(app: *App, s: *State, t: TouchEvent) void {
@@ -232,7 +244,7 @@ fn move(app: *App, s: *State, t: TouchEvent) void {
             if (s.target == null) {
                 // No view: the drag of a mouse from the start of the finger.
                 s.mode = .direct;
-                press(app, s, s.start, s.start_ms);
+                press(app, s, s.aim, s.start_ms);
                 if (s.mode == .direct) send(app, s, .{ .motion = .{ .window = s.window.?, .x = t.x, .y = t.y, .mods = .{ .button1 = true }, .time_ms = t.time_ms } });
                 return;
             }
@@ -253,7 +265,7 @@ fn end(app: *App, s: *State, t: TouchEvent) void {
     switch (s.mode) {
         .wait => if (t.phase == .ended) {
             // A tap: the press waited until now.
-            press(app, s, s.start, s.start_ms);
+            press(app, s, s.aim, s.start_ms);
             release(app, s, t.time_ms);
         },
         .pan => if (t.phase == .ended) {
@@ -286,7 +298,7 @@ fn holdFire(ctx: ?*anyopaque) void {
         return;
     }
     s.mode = .direct;
-    press(app, s, s.start, ms);
+    press(app, s, s.aim, ms);
     if (s.mode == .direct and (s.last[0] != s.start[0] or s.last[1] != s.start[1]))
         send(app, s, .{ .motion = .{ .window = win, .x = s.last[0], .y = s.last[1], .mods = .{ .button1 = true }, .time_ms = ms } });
 }
@@ -304,6 +316,60 @@ fn press(app: *App, s: *State, p: [2]f32, ms: u32) void {
 fn release(app: *App, s: *State, ms: u32) void {
     const win = s.window orelse return;
     send(app, s, .{ .button = .{ .window = win, .button = 1, .pressed = false, .x = s.last[0], .y = s.last[1], .mods = .{ .button1 = true }, .time_ms = ms } });
+}
+
+/// How far, in logical pixels, a tap that lands on no control reaches
+/// for the nearest one. Recorded taps that missed landed 0 to 15 pixels
+/// out of the button they were meant for.
+pub const snap_reach: i32 = 12;
+
+/// A control: a widget that takes the focus (a button, a check, an entry,
+/// a scale) or that has a binding of its own for a press of button 1.
+fn isControl(app: *App, w: *Widget) bool {
+    if (w.class.focusable) return true;
+    var buf: [4][]const u8 = undefined;
+    const ev: bind.WidgetEvent = .{ .type = .button_press, .widget = w, .button = 1 };
+    for (bind.tagsOf(w, &buf)) |tag| {
+        if (std.mem.eql(u8, tag, "all")) continue;
+        if (app.bindings.match(tag, &ev) != null) return true;
+    }
+    return false;
+}
+
+/// The point in the control nearest to (x, y), within `snap_reach`, or
+/// null. The point is 2 pixels inside the edge of the control.
+pub fn snap(app: *App, top: *Widget, x: i32, y: i32) ?[2]i32 {
+    var best: ?*Widget = null;
+    var best_d: i64 = std.math.maxInt(i64);
+    var bx: i32 = 0;
+    var by: i32 = 0;
+    nearest(app, top, 0, 0, x, y, &best, &best_d, &bx, &by);
+    const w = best orelse return null;
+    if (best_d > @as(i64, snap_reach) * snap_reach) return null;
+    return .{
+        std.math.clamp(x, bx +| @min(2, @divTrunc(w.geom.w, 2)), bx +| @max(w.geom.w - 3, @divTrunc(w.geom.w, 2))),
+        std.math.clamp(y, by +| @min(2, @divTrunc(w.geom.h, 2)), by +| @max(w.geom.h - 3, @divTrunc(w.geom.h, 2))),
+    };
+}
+
+fn nearest(app: *App, w: *Widget, ox: i32, oy: i32, x: i32, y: i32, best: *?*Widget, best_d: *i64, bx: *i32, by: *i32) void {
+    for (w.children.items) |c| {
+        if (!c.mapped or c.isToplevel()) continue;
+        const cx = ox +| c.geom.x;
+        const cy = oy +| c.geom.y;
+        if (c.geom.w > 0 and c.geom.h > 0 and isControl(app, c)) {
+            const ex: i64 = @max(@as(i64, cx) - x, 0, @as(i64, x) - (@as(i64, cx) + c.geom.w - 1));
+            const ey: i64 = @max(@as(i64, cy) - y, 0, @as(i64, y) - (@as(i64, cy) + c.geom.h - 1));
+            const d = ex * ex + ey * ey;
+            if (d < best_d.*) {
+                best_d.* = d;
+                best.* = c;
+                bx.* = cx;
+                by.* = cy;
+            }
+        }
+        nearest(app, c, cx, cy, x, y, best, best_d, bx, by);
+    }
 }
 
 /// True when a tag of the widget has a binding for a press of button 3.

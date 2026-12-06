@@ -422,3 +422,45 @@ test "gesture: two taps of a finger a little apart are a double tap, and select 
     try h.update();
     try t.expectEqualStrings("", try h.eval(".t tag ranges sel"));
 }
+
+test "gesture: a tap on no control just out of a button presses the button, and a tap on a control stays on it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\set hits {}
+        \\button .a -text A -command {lappend hits a}
+        \\button .b -text B -command {lappend hits b}
+        \\place .a -x 50 -y 50 -width 80 -height 40
+        \\place .b -x 134 -y 50 -width 80 -height 40
+        \\update
+    );
+    // 6 pixels below A, on the window: A.
+    h.head.touch(h.win, 1, .began, 90, 95);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 1, .ended, 90, 95);
+    try h.update();
+    try t.expectEqualStrings("a", try h.eval("set hits"));
+    // 30 pixels below A: nothing.
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 2, .began, 90, 120);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 2, .ended, 90, 120);
+    try h.update();
+    try t.expectEqualStrings("a", try h.eval("set hits"));
+    // On B, 1 pixel from the gap next to A: B.
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 3, .began, 135, 70);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 3, .ended, 135, 70);
+    try h.update();
+    try t.expectEqualStrings("a b", try h.eval("set hits"));
+    // In the gap between A and B, nearer B: B.
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 4, .began, 133, 70);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 4, .ended, 133, 70);
+    try h.update();
+    try t.expectEqualStrings("a b b", try h.eval("set hits"));
+}
