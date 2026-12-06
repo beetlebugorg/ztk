@@ -411,9 +411,10 @@ proc z::refHtml {at body} {
         }
         append sections "<section class=\"ref-area\"><h2 id=\"$area\">[esc [dict get $titles $area]]</h2><ul class=\"ref-list\">$rows</ul></section>"
     }
-    append body {<p class="ref-search"><label>Find a command <input type="search" id="ref-q" autocomplete="off" spellcheck="false" placeholder="grid, ttk::entry, wm"></label></p><p class="ref-none" hidden>No command matches.</p>} \
-        $sections \
-        {<script>{const q=document.getElementById("ref-q"),none=document.querySelector(".ref-none");q.addEventListener("input",()=>{const t=q.value.trim().toLowerCase();let n=0;document.querySelectorAll(".ref-list li").forEach(li=>{const on=!t||li.dataset.name.includes(t);li.hidden=!on;if(on)n++;});document.querySelectorAll(".ref-area").forEach(s=>{s.hidden=!s.querySelector("li:not([hidden])");});none.hidden=n>0;});}</script>}
+    # The field of the index is a field of the search panel of Flight
+    # Manual with the filter command: (data-fm-filter): the same engine,
+    # and it hides the rows of the list that are not results.
+    append body {<form class="search fm-search fm-local" role="search" action="../search/" method="get"><label class="visually-hidden" for="ref-q">Find a command</label><input id="ref-q" type="search" name="q" placeholder="Find a command: grid, ttk::entry, wm" autocomplete="off" spellcheck="false" data-fm-pills="command:" data-fm-filter=".ref-list li" data-fm-group=".ref-area" data-fm-none=".ref-none"></form><p class="ref-none" hidden>No command matches.</p>} $sections
     return $body
 }
 

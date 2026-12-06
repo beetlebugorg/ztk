@@ -493,12 +493,12 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "a9d9590cab65150e5b5263ca5e4e589b8e3f1fc4"
+FM_PIN = "2fdec9299d949b49a055255396382908fd4580ec"
 FM_SEARCH = {
     "find.tcl": "06bd66f4d9d6f85feabfb3be1d158dead86166e4c5fd31c879bf5739aebff91e",
-    "panel.tcl": "9b40c0629e38b71b793ca7fd98daba596dcc3caf4c9f858e0a1d74ae3a2c7817",
-    "panel.js": "18d922d66b4a72ed17e1826c75f91393556b1b5bfaef1b1d6d7a88f34447b046",
-    "panel.css": "9c01e86f0b4c7ef7460fd678dc26fa09cf3f8a6ce4cd389379f57d75d13841e0",
+    "panel.tcl": "f2a6f79a04b916eab4d3b664eb102785c6aeef6cc033cc1569ea1b4023887011",
+    "panel.js": "82f7d8dc12e0aaa8d712a6c6bb8ffacd6611fa95ba59c2040ccd99e00238f399",
+    "panel.css": "11e79605f3c8c0ddd2601fe0780fa86aa1bcd1a2f22d3f5f0f0ec14ee9cc085e",
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
 }
@@ -1990,12 +1990,10 @@ class Build:
         for key, head, groups in (("platform", "Platform commands", ZTK_GROUPS[1:]),):
             rows = "".join(row(t, pg, summary.get(t, "")) for t, pg in sorted((e for _, items in groups for e in items), key=lambda e: e[0].lower()))
             sections.append(f'<section class="ref-area"><h2 id="{key}">{html.escape(head)}</h2><ul class="ref-list">{rows}</ul></section>')
-        index = ('<p class="ref-search"><label>Find a command <input type="search" id="ref-q" autocomplete="off" spellcheck="false" placeholder="grid, ttk::entry, wm"></label></p>'
-                 '<p class="ref-none" hidden>No command matches.</p>' + "".join(sections) +
-                 '<script>{const q=document.getElementById("ref-q"),none=document.querySelector(".ref-none");'
-                 'q.addEventListener("input",()=>{const t=q.value.trim().toLowerCase();let n=0;'
-                 'document.querySelectorAll(".ref-list li").forEach(li=>{const on=!t||li.dataset.name.includes(t);li.hidden=!on;if(on)n++;});'
-                 'document.querySelectorAll(".ref-area").forEach(s=>{s.hidden=!s.querySelector("li:not([hidden])");});none.hidden=n>0;});}</script>')
+        # The field of the index is a field of the search panel of Flight
+        # Manual with the filter command: (data-fm-filter): the same
+        # engine, and it hides the rows of the list that are not results.
+        index = ('<form class="search fm-search fm-local" role="search" action="../search/" method="get"><label class="visually-hidden" for="ref-q">Find a command</label><input id="ref-q" type="search" name="q" placeholder="Find a command: grid, ttk::entry, wm" autocomplete="off" spellcheck="false" data-fm-pills="command:" data-fm-filter=".ref-list li" data-fm-group=".ref-area" data-fm-none=".ref-none"></form><p class="ref-none" hidden>No command matches.</p>' + "".join(sections))
         page_of = {p["title"]: p["page"] for p in tops}
         for guide, names in REF_GUIDES.items():
             for name in names:
