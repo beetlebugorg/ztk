@@ -44,8 +44,17 @@ pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
     const cy = o[1] + @as(f64, @floatFromInt(y));
     const halo_v = options.get(w, "-closeenough").value;
     const halo: f64 = if (halo_v == .double) @max(halo_v.double, 0) else 1;
+    const gpa = w.app.gpa;
+    const cands = @import("search.zig").near(w, gpa, .{ cx - halo, cy - halo, cx + halo, cy + halo });
+    defer if (cands) |cs| gpa.free(cs);
     var top = d.order.reverse();
-    while (top.next()) |item| {
+    var ci: usize = if (cands) |cs| cs.len else 0;
+    while (true) {
+        const item = if (cands) |cs| blk: {
+            if (ci == 0) break;
+            ci -= 1;
+            break :blk cs[ci];
+        } else top.next() orelse break;
         const st = effState(w, item);
         if (st == .hidden or st == .disabled) continue;
         if (item.type == .window) continue;

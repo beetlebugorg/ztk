@@ -178,6 +178,13 @@ pub fn Order(comptime Item: type) type {
             return indexIn(c, a) < indexIn(c, b);
         }
 
+        /// A number that grows from the bottom to the top: the place of the
+        /// chunk of `item`, then its place in the chunk.
+        pub fn key(o: *const Self, item: *const Item) u64 {
+            const r: u64 = o.rank.items[item.chunk];
+            return r * chunk_size + indexIn(o.chunkOf(item.chunk), item);
+        }
+
         /// The items from the bottom to the top.
         pub fn iterator(o: *const Self) Iterator {
             return .{ .o = o };

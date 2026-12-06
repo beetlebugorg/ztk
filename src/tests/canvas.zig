@@ -1410,3 +1410,121 @@ test "canvas: the full list of each item type has no extension option" {
         try t.expectEqualStrings(want.items, names);
     }
 }
+
+// The tag index (ztk#1237) gives the same list as a scan of the display
+// order, after raises, lowers, tag changes, and deletes.
+test "canvas: the tag index gives the matches in display order" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval(
+        \\canvas .c
+        \\for {set i 0} {$i < 400} {incr i} {
+        \\    set tg {}
+        \\    if {$i % 10 == 0} {lappend tg ten}
+        \\    if {$i % 3 == 0} {lappend tg three}
+        \\    .c create rectangle $i 0 [expr {$i+5}] 5 -tags $tg
+        \\}
+        \\foreach i {50 20 390 7 300} {.c raise $i}
+        \\foreach i {60 3 211} {.c lower $i}
+        \\.c raise 120 30
+        \\.c addtag ten withtag 9
+        \\.c dtag 40 ten
+        \\.c delete 70 91
+        \\proc scan {expr} {
+        \\    set out {}
+        \\    foreach id [.c find all] {
+        \\        set tg [.c gettags $id]
+        \\        set ten [expr {"ten" in $tg}]
+        \\        set three [expr {"three" in $tg}]
+        \\        if $expr {lappend out $id}
+        \\    }
+        \\    return $out
+        \\}
+    );
+    const cases = [_][2][]const u8{
+        .{ "ten", "$ten" },
+        .{ "ten&&three", "$ten && $three" },
+        .{ "three&&ten", "$ten && $three" },
+        .{ "ten&&!three", "$ten && !$three" },
+        .{ "!three&&ten", "$ten && !$three" },
+        .{ "ten||three", "$ten || $three" },
+        .{ "three", "$three" },
+    };
+    for (cases) |c| {
+        var buf: [200]u8 = undefined;
+        const want = try t.allocator.dupe(u8, try h.eval(try std.fmt.bufPrint(&buf, "scan {{{s}}}", .{c[1]})));
+        defer t.allocator.free(want);
+        try t.expect(want.len > 0);
+        try t.expectEqualStrings(want, try h.eval(try std.fmt.bufPrint(&buf, ".c find withtag {{{s}}}", .{c[0]})));
+    }
+    try t.expectEqualStrings("", try h.eval(".c find withtag none"));
+    const d = cv.dataOf(h.app.find(".c").?);
+    try t.expectEqual(@as(usize, 2), d.tag_index.tagCount());
+    _ = try h.eval(".c delete all");
+    try t.expectEqual(@as(usize, 0), d.tag_index.tagCount());
+}
+
+// The spatial index (ztk#1238) gives the same `find` results as the scan
+// of each item, after moves, raises, option changes, and deletes.
+test "canvas: the spatial index gives the results of the scan" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const search = @import("../canvas/search.zig");
+    defer search.force_scan = false;
+    _ = try h.eval(
+        \\canvas .c
+        \\expr {srand(11)}
+        \\proc r {n} {expr {int(rand()*$n)}}
+        \\for {set i 0} {$i < 1500} {incr i} {
+        \\    set x [r 3000]; set y [r 2000]; set s [expr {[r 10] == 0 ? [r 900] : [r 40]}]
+        \\    switch [expr {$i % 5}] {
+        \\        0 {.c create rectangle $x $y [expr {$x+$s}] [expr {$y+$s/2}] -fill red -width [r 9]}
+        \\        1 {.c create oval $x $y [expr {$x+$s}] [expr {$y+$s}] -activewidth 20}
+        \\        2 {.c create line $x $y [expr {$x+$s}] [expr {$y-$s}] [expr {$x+2*$s}] $y -width 3}
+        \\        3 {.c create polygon $x $y [expr {$x+$s}] $y $x [expr {$y+$s}] -fill blue}
+        \\        4 {.c create text $x $y -text "t$i" -anchor nw}
+        \\    }
+        \\}
+        \\proc queries {} {
+        \\    set out {}
+        \\    expr {srand(5)}
+        \\    for {set k 0} {$k < 60} {incr k} {
+        \\        set x [r 3200]; set y [r 2200]
+        \\        lappend out [.c find overlapping $x $y [expr {$x+[r 300]}] [expr {$y+[r 200]}]]
+        \\        lappend out [.c find enclosed [expr {$x-400}] [expr {$y-300}] $x $y]
+        \\        lappend out [.c find closest $x $y [r 30]]
+        \\        lappend out [.c find closest $x $y 5 [expr {1 + [r 1500]}]]
+        \\    }
+        \\    return $out
+        \\}
+        \\proc shuffle {} {
+        \\    for {set k 0} {$k < 200} {incr k} {
+        \\        set id [expr {1 + [r 1500]}]
+        \\        switch [r 5] {
+        \\            0 {.c move $id [expr {[r 800]-400}] [expr {[r 600]-300}]}
+        \\            1 {.c raise $id}
+        \\            2 {.c itemconfigure $id -width [r 30]}
+        \\            3 {.c coords $id {*}[lmap c [.c coords $id] {expr {$c + 17}}]}
+        \\            4 {.c scale $id 1500 1000 1.5 0.5}
+        \\        }
+        \\    }
+        \\    .c delete [expr {1 + [r 1500]}]
+        \\    .c create rectangle 100000 100000 100010 100010
+        \\}
+    );
+    var round: usize = 0;
+    while (round < 4) : (round += 1) {
+        search.force_scan = false;
+        const with = try t.allocator.dupe(u8, try h.eval("queries"));
+        defer t.allocator.free(with);
+        search.force_scan = true;
+        try t.expectEqualStrings(try h.eval("queries"), with);
+        search.force_scan = false;
+        _ = try h.eval("shuffle");
+    }
+    const d = @import("../canvas/canvas.zig").dataOf(h.app.find(".c").?);
+    try t.expect(d.spatial.active);
+}

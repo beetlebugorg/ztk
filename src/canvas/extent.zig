@@ -222,6 +222,13 @@ pub const Spin = struct {
 };
 
 pub fn touch(w: *Widget, item: *ItemT) void {
-    item.box_state = .stale;
+    markStale(w, item);
     changed(w);
+}
+
+/// Notes that the box of `item` changed, for `itemBox` and for the
+/// spatial index (`spatial.zig`).
+pub fn markStale(w: *Widget, item: *ItemT) void {
+    item.box_state = .stale;
+    dataOf(w).spatial.stale(w.app.gpa, item);
 }

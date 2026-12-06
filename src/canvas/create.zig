@@ -93,7 +93,7 @@ const NameCheck = struct {
 /// gives it the shared style with those texts. A shared style already has
 /// the parse of its texts.
 pub fn reparse(w: *Widget, item: *ItemT) void {
-    item.box_state = .stale;
+    @import("extent.zig").markStale(w, item);
     if (item.ex().text_cache) |c| c.free(w.app.gpa);
     const s = item.style;
     // A style that items share has no change of its texts.
@@ -183,6 +183,8 @@ pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
     const d = dataOf(w);
     const gpa = w.app.gpa;
     const new = try d.tagsets.intern(gpa, names);
+    errdefer d.tagsets.release(gpa, new);
+    try d.tag_index.change(gpa, item, item.tagNames(), names);
     d.tagsets.release(gpa, item.tags);
     item.tags = new;
 }
@@ -311,6 +313,8 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     errdefer {
         dropCoords(w, item);
         d.styles.release(gpa, item.style);
+        d.tag_index.removeItem(gpa, item, item.tagNames());
+        d.spatial.forget(item);
         d.tagsets.release(gpa, item.tags);
         item.free(gpa);
         d.store.remove(gpa, item);
@@ -349,6 +353,8 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
     d.order.remove(gpa, item);
     dropCoords(w, item);
     d.styles.release(gpa, item.style);
+    d.tag_index.removeItem(gpa, item, item.tagNames());
+    d.spatial.forget(item);
     d.tagsets.release(gpa, item.tags);
     item.free(gpa);
     d.store.remove(gpa, item);

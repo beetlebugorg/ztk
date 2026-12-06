@@ -633,6 +633,10 @@ Each ticket is one PR with its tests, its docs of the reference (`docs/reference
 
 A6 (ztk#1236) is a list of chunks of up to 512 item pointers (`src/canvas/order.zig`) in place of keys in a tree. An item keeps the 32-bit id of its chunk in the padding of its record, which stays 72 bytes. A neighbor, a delete, and a move of one item touch one chunk and the table of chunk places, and a restack of many items builds the chunks again. With 100,000 items, 20,000 raises by ID take 3 ms (381 before), 20,000 deletes 3 ms (407), and 20,000 `find above` 6 ms (595).
 
+A7 (ztk#1237) keeps, for each tag, an array hash map of the items with the tag (`src/canvas/tagindex.zig`), in place of the numbers of the tags and the sets of slots. `setTags` and the delete of an item change it. A search for one tag, or for an expression with a tag that each match must have under `&&`, reads the set of that tag and sorts it by the display order. A set with more than one item in 8 of the canvas keeps the scan of the display order, which is then faster than the sort.
+
+A8 (ztk#1238) is a loose quadtree (`src/canvas/spatial.zig`). The canvas builds it at the first paint, `pick`, or `find` with 512 items or more. Each change of the box of an item puts the item in a list of changed items, and the next query puts each of them in its place. An image item and a window item stay out of the tree: their box changes with the image or the window, so each query tests them. The box in the tree grows by the half of the largest of `-width`, `-activewidth`, and `-disabledwidth`, so a change of the state needs no change of the tree. A query that gives more than one item in 8 of the canvas falls back to the scan.
+
 ### B. The drawing model
 
 | Ticket | Work | After | Minutes |
