@@ -47,6 +47,9 @@ pub const Options = struct {
     frame_clock: FrameClock = .vblank,
     rotation: ?Rotation = null,
     scale: f32 = 1,
+    /// True: `--scale` was not given, and a display that gives its size in
+    /// millimetres sets the scale (`kms.autoScale`).
+    scale_auto: bool = false,
     /// The input devices. Empty: find them in /dev/input.
     input: []const []const u8 = &.{},
     /// Null: 150 ms for a touch panel with no slots (resistive), else 0.
@@ -77,6 +80,9 @@ pub const Direct = struct {
     input: evdev.Input,
     console: console.Console = .{},
     window: ?*Window = null,
+    /// The size of the screen in logical pixels: the image of the output,
+    /// turned, over the scale (`winfo screenwidth`).
+    logical: geom.Size,
     scale: f32,
     events: std.ArrayListUnmanaged(Event) = .empty,
     frame_wanted: bool = false,
@@ -165,6 +171,8 @@ pub const Direct = struct {
         d.console = c;
         errdefer d.deinit();
         if (opts.input.len == 0) {
+            // The touch panel of this screen only, when its bus tells it apart.
+            if (opts.connector) |name| d.input.touch_bus = evdev.busOfConnector(name);
             try d.input.discover();
         } else for (opts.input) |path| {
             d.input.addPath(path) catch |e| {
@@ -189,21 +197,23 @@ pub const Direct = struct {
     }
 
     fn createOut(gpa: std.mem.Allocator, fb: ?*fbdev.Fbdev, k: ?*kms_mod.Kms, opts: Options) !*Direct {
-        if (!(opts.scale >= 0.25 and opts.scale <= 16)) return error.BadScale;
+        const scale: f32 = if (opts.scale_auto) (if (k) |x| kms_mod.autoScale(x.width, x.mm[0]) else 1) else opts.scale;
+        if (!(scale >= 0.25 and scale <= 16)) return error.BadScale;
         const d = try gpa.create(Direct);
         errdefer gpa.destroy(d);
         const size = if (k) |x| x.imageSize() else fb.?.imageSize();
         const rotation = if (k) |x| x.rotation else fb.?.rotation;
         const logical: geom.Size = .{
-            .w = @max(num.pxRound(@as(f64, @floatFromInt(size[0])) / opts.scale), 1),
-            .h = @max(num.pxRound(@as(f64, @floatFromInt(size[1])) / opts.scale), 1),
+            .w = @max(num.pxRound(@as(f64, @floatFromInt(size[0])) / scale), 1),
+            .h = @max(num.pxRound(@as(f64, @floatFromInt(size[1])) / scale), 1),
         };
         d.* = .{
             .gpa = gpa,
             .fb = fb,
             .kms = k,
             .input = evdev.Input.init(gpa, .{ .rotation = addRotation(rotation, opts.touch_rotation), .debounce_ms = opts.touch_debounce_ms }, logical),
-            .scale = opts.scale,
+            .logical = logical,
+            .scale = scale,
             .frame_clock = opts.frame_clock,
             .atlas = Atlas.init(gpa),
             .threads = @intCast(@min(std.Thread.getCpuCount() catch 1, cpu.max_bands)),
@@ -498,4 +508,52 @@ test "direct: a touch rotation adds to the rotation of the display" {
     try std.testing.expectEqual(Rotation.r90, addRotation(.r270, .r180));
     try std.testing.expectEqual(Rotation.r180, addRotation(.r0, .r180));
     try std.testing.expectEqual(Rotation.r0, addRotation(.r90, .r270));
+}
+
+/// `ztk direct list`: the screens of the cards and the input devices, with a
+/// command for each connected screen. It sets no mode and grabs no device.
+pub fn list(gpa: std.mem.Allocator, out: *std.Io.Writer) !void {
+    var scr: std.ArrayListUnmanaged(kms_mod.Screen) = .empty;
+    defer scr.deinit(gpa);
+    try kms_mod.screens(gpa, &scr);
+    try out.writeAll("Screens\n");
+    if (scr.items.len == 0) try out.writeAll("  none: no card in /dev/dri, or no access (the group video)\n");
+    for (scr.items) |*s| {
+        try out.print("  {s:<10} card{d}  ", .{ s.name(), s.card });
+        if (!s.connected) {
+            try out.writeAll("not connected\n");
+            continue;
+        }
+        try out.print("{d}x{d} {d} Hz", .{ s.width, s.height, s.hz });
+        if (s.mm[0] > 0) {
+            try out.print(", {d}x{d} mm, scale {d}", .{ s.mm[0], s.mm[1], kms_mod.autoScale(s.width, s.mm[0]) });
+        } else try out.writeAll(", no size (scale 1)");
+        try out.print(", touch on {s}\n", .{if (evdev.busOfConnector(s.name())) |b| @tagName(b) else "any bus"});
+    }
+    try out.writeAll("Input devices\n");
+    var any = false;
+    var n: u32 = 0;
+    while (n < evdev.max_devices) : (n += 1) {
+        const kind = evdev.Input.kindOfEvent(n) catch continue;
+        var p: [64]u8 = undefined;
+        var buf: [128]u8 = undefined;
+        const name = readText(try std.fmt.bufPrint(&p, "/sys/class/input/event{d}/device/name", .{n}), &buf);
+        try out.print("  /dev/input/event{d:<3} {s:<8} {s:<5} {s}\n", .{ n, @tagName(kind), @tagName(evdev.busOf(n)), name });
+        any = true;
+    }
+    if (!any) try out.writeAll("  none: no device in /dev/input, or no access (the group input)\n");
+    try out.writeAll("Commands (each takes the touch panel on the bus of its screen)\n");
+    var first = true;
+    for (scr.items) |*s| {
+        if (!s.connected) continue;
+        try out.print("  ztk --direct --direct-unsafe-test-device --connector {s}{s} app.tcl\n", .{ s.name(), if (first) "" else " --tty none" });
+        first = false;
+    }
+}
+
+fn readText(path: []const u8, buf: []u8) []const u8 {
+    const fd = sys.open(path, .{ .ACCMODE = .RDONLY }) catch return "?";
+    defer _ = std.os.linux.close(fd);
+    const len = std.posix.read(fd, buf) catch return "?";
+    return std.mem.trim(u8, buf[0..len], " \n");
 }

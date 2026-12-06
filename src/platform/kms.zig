@@ -130,6 +130,8 @@ const CREATE_DUMB = iowr(0xB2, @sizeOf(CreateDumb));
 const MAP_DUMB = iowr(0xB3, @sizeOf(MapDumb));
 const DESTROY_DUMB = iowr(0xB4, @sizeOf(DestroyDumb));
 const ADDFB2 = iowr(0xB8, @sizeOf(FbCmd2));
+/// `DRM_IOCTL_SET_MASTER`, with no argument.
+const SET_MASTER: u32 = (@as(u32, 0x64) << 8) | 0x1e;
 
 const PAGE_FLIP_EVENT: u32 = 1;
 const EVENT_FLIP_COMPLETE: u32 = 2;
@@ -234,6 +236,26 @@ pub const Kms = struct {
     /// Opens the display of `want` (a connector name, as `HDMI-A-1`), or with
     /// null the first connected connector of the cards `/dev/dri/card0` to `card7`.
     pub fn open(gpa: std.mem.Allocator, want: ?[]const u8, rotation: ?Rotation) !*Kms {
+        const k = try openAny(gpa, want, rotation);
+        // The first program that opens a card is its master. Another ztk may have
+        // had this card open for a moment then (it looked for its own connector),
+        // so ask again: the mode set needs the master.
+        _ = linux.ioctl(k.fd, SET_MASTER, 0);
+        return k;
+    }
+
+    fn openAny(gpa: std.mem.Allocator, want: ?[]const u8, rotation: ?Rotation) !*Kms {
+        // A named connector: open only its card, so the cards of the other
+        // screens stay free for their own programs.
+        if (want) |w| if (cardOf(w)) |card| {
+            var path: [32]u8 = undefined;
+            const p = try std.fmt.bufPrint(&path, "/dev/dri/card{d}", .{card});
+            const fd = sys.open(p, .{ .ACCMODE = .RDWR, .CLOEXEC = true }) catch return error.NoDrmCard;
+            return openOn(gpa, fd, want, rotation) catch |e| {
+                _ = linux.close(fd);
+                return e;
+            };
+        };
         var n: u8 = 0;
         var any_card = false;
         while (n < 8) : (n += 1) {
@@ -579,4 +601,95 @@ test "kms: a buffer gets the rows of this frame and of the last" {
     try t.expect(!dm.need(0, false));
     try t.expect(dm.need(1, false));
     try t.expect(dm.need(2, true));
+}
+
+/// The card of a connector, from `/sys/class/drm/cardN-NAME`. Null when no
+/// card has a connector of that name.
+pub fn cardOf(name: []const u8) ?u8 {
+    var n: u8 = 0;
+    while (n < 8) : (n += 1) {
+        var p: [96]u8 = undefined;
+        const path = std.fmt.bufPrint(&p, "/sys/class/drm/card{d}-{s}/status", .{ n, name }) catch return null;
+        const fd = sys.open(path, .{ .ACCMODE = .RDONLY }) catch continue;
+        _ = linux.close(fd);
+        return n;
+    }
+    return null;
+}
+
+/// The scale of a display from its size: 160 pixels to the inch is 1,
+/// as on Android, in steps of 0.5 and at least 1. A display that gives no
+/// size (no EDID, a mode with no millimetres) gets 1.
+pub fn autoScale(px: u32, mm: u32) f32 {
+    if (px == 0 or mm == 0) return 1;
+    const dpi = @as(f32, @floatFromInt(px)) * 25.4 / @as(f32, @floatFromInt(mm));
+    return @max(1, @round(dpi / 160 * 2) / 2);
+}
+
+/// One connector of a card, for `ztk direct list`.
+pub const Screen = struct {
+    card: u8,
+    name_buf: [32]u8 = undefined,
+    name_len: usize = 0,
+    connected: bool,
+    /// The preferred mode, before any rotation, and its refresh rate.
+    width: u32 = 0,
+    height: u32 = 0,
+    hz: u32 = 0,
+    mm: [2]u32 = .{ 0, 0 },
+
+    pub fn name(s: *const Screen) []const u8 {
+        return s.name_buf[0..s.name_len];
+    }
+};
+
+/// The connectors of the cards `/dev/dri/card0` to `card7`. It reads them
+/// and sets no mode, so it runs while other programs draw on the cards.
+pub fn screens(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Screen)) !void {
+    var n: u8 = 0;
+    while (n < 8) : (n += 1) {
+        var path: [32]u8 = undefined;
+        const p = try std.fmt.bufPrint(&path, "/dev/dri/card{d}", .{n});
+        const fd = sys.open(p, .{ .ACCMODE = .RDWR, .CLOEXEC = true }) catch continue;
+        defer _ = linux.close(fd);
+        var res: CardRes = .{};
+        if (ioctl(fd, GETRESOURCES, &res) != .SUCCESS or res.count_connectors == 0) continue;
+        const conns = try gpa.alloc(u32, res.count_connectors);
+        defer gpa.free(conns);
+        var res2: CardRes = .{ .connector_id_ptr = @intFromPtr(conns.ptr), .count_connectors = res.count_connectors };
+        if (ioctl(fd, GETRESOURCES, &res2) != .SUCCESS) continue;
+        for (conns[0..@min(res2.count_connectors, res.count_connectors)]) |cid| {
+            var c: GetConnector = .{ .connector_id = cid };
+            if (ioctl(fd, GETCONNECTOR, &c) != .SUCCESS) continue;
+            var s: Screen = .{ .card = n, .connected = c.connection == CONNECTED, .mm = .{ c.mm_width, c.mm_height } };
+            s.name_len = connectorName(&s.name_buf, c.connector_type, c.connector_type_id).len;
+            if (std.mem.startsWith(u8, s.name(), "Writeback")) continue;
+            if (c.count_modes > 0) {
+                const modes = try gpa.alloc(ModeInfo, c.count_modes);
+                defer gpa.free(modes);
+                var c2: GetConnector = .{ .connector_id = cid, .modes_ptr = @intFromPtr(modes.ptr), .count_modes = c.count_modes };
+                if (ioctl(fd, GETCONNECTOR, &c2) == .SUCCESS) {
+                    if (pickMode(modes[0..@min(c2.count_modes, c.count_modes)])) |m| {
+                        s.width = m.hdisplay;
+                        s.height = m.vdisplay;
+                        s.hz = m.vrefresh;
+                    }
+                    s.mm = .{ c2.mm_width, c2.mm_height };
+                }
+            }
+            try out.append(gpa, s);
+        }
+    }
+}
+
+test "kms: the scale of a display from its size" {
+    // The 5-inch DSI panel of a Raspberry Pi, 720 pixels on 62 mm: 295 dpi.
+    try t.expectEqual(@as(f32, 2), autoScale(720, 62));
+    // A 7-inch HDMI screen of 800 pixels on 154 mm, and a 27-inch monitor.
+    try t.expectEqual(@as(f32, 1), autoScale(800, 154));
+    try t.expectEqual(@as(f32, 1), autoScale(2560, 597));
+    // A 13-inch laptop panel of 2560 pixels on 286 mm: 227 dpi.
+    try t.expectEqual(@as(f32, 1.5), autoScale(2560, 286));
+    // No size.
+    try t.expectEqual(@as(f32, 1), autoScale(1920, 0));
 }
