@@ -125,3 +125,85 @@ proc ztk::search::sample {el r slug query} {
 }
 fm::panel::preview command ztk::search::preview
 fm::panel::preview subcommand ztk::search::preview
+
+# --- The widget strip of the search page ---
+#
+# Each widget among the results of the search page, as a row of small
+# cells above the list (fm::panel::strip): the picture of the widget,
+# as in the pane, and its name. A click on a cell selects its result and
+# opens its pane. The row shows with two widgets or more.
+
+namespace eval ztk::search {
+    # The cells of the strip, for the next query.
+    variable cells {}
+    # The most cells in the row.
+    variable stripMax 24
+}
+
+# The picture of the widget SLUG in the cell CELL: the sample when the
+# command has one, else the look with the default options.
+proc ztk::search::cellPicture {cell slug title query} {
+    variable samples
+    set pic [dom create picture]
+    set img [dom create img]
+    if {$slug in $samples} {
+        set files [sources ${::fm::panel::root}assets/samples/$slug/ $query]
+    } else {
+        set base ${::fm::panel::root}assets/looks/$slug/default
+        set files [list "(prefers-color-scheme: dark)" $base-dark.png {} $base-light.png]
+    }
+    foreach {media file} $files {
+        if {$media eq ""} {
+            dom attr $img src $file
+            continue
+        }
+        set src [dom create source]
+        dom attr $src media $media
+        dom attr $src srcset $file
+        dom append $pic $src
+    }
+    dom attr $img alt ""
+    dom attr $img loading lazy
+    dom append $pic $img
+    dom append $cell $pic
+}
+
+# The hook of fm::panel::onShow: the strip of the query Q with the
+# results SHOWN.
+proc ztk::search::strip {q shown} {
+    variable widgets
+    variable samples
+    variable cells
+    variable stripMax
+    set box [fm::panel::strip]
+    if {$box eq ""} { return }
+    foreach c $cells { dom remove $c }
+    set cells {}
+    set seen {}
+    set i -1
+    foreach r $shown {
+        incr i
+        if {[dict get $r kind] ne "command" || [dict get $r anchor] ne ""} { continue }
+        set slug [slug [dict get $r page]]
+        if {[dict exists $seen $slug] || ($slug ni $widgets && $slug ni $samples)} { continue }
+        dict set seen $slug 1
+        set b [dom create button]
+        dom attr $b type button
+        dom class $b add ztk-cell
+        dom attr $b aria-label "Show [dict get $r title]"
+        set frame [dom create span]
+        dom class $frame add ztk-cell-pic
+        cellPicture $frame $slug [dict get $r title] $q
+        dom append $b $frame
+        set t [dom create span]
+        dom class $t add ztk-cell-name
+        dom text $t [dict get $r title]
+        dom append $b $t
+        dom on $b click [list fm::panel::pick $i]
+        dom append $box $b
+        lappend cells $b
+        if {[llength $cells] >= $stripMax} { break }
+    }
+    fm::panel::hide $box [expr {[llength $cells] < 2}]
+}
+if {[llength [info commands fm::panel::onShow]]} { fm::panel::onShow ztk::search::strip }

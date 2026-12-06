@@ -1090,3 +1090,10 @@ a.path:hover .path-link { text-decoration: underline; }
 /* The picture of a widget in the pane of the search panel
    (docs/site/search-ext.tcl): ref-looks.tcl draws it at a scale of 2. */
 .fm-pane img.ztk-look, .fm-fold img.ztk-look { zoom: .5; max-width: 200%; }
+/* The widget strip of the search page (docs/site/search-ext.tcl): cells
+   of a fixed size, so a picture that comes later does not move the row. */
+.fm-strip .ztk-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 128px; padding: 6px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.fm-strip .ztk-cell:hover, .fm-strip .ztk-cell:focus-visible { border-color: var(--accent, var(--link)); }
+.fm-strip .ztk-cell-pic { display: flex; align-items: center; justify-content: center; width: 116px; height: 72px; overflow: hidden; }
+.fm-strip .ztk-cell-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.fm-strip .ztk-cell-name { max-width: 116px; font-size: 12px; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
