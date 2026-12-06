@@ -26,6 +26,8 @@
 # - play/, play.html, and apps/: the web build of zig-out/web, its page,
 #   and the apps of the site in one WebAssembly file each, when
 #   zig-out/web has ztk.wasm;
+# - ztk-search.tcl: docs/site/search-ext.tcl with the lists of
+#   the widgets with a small picture and of the commands with samples;
 # - sizes.txt: the width and the height of each PNG file of
 #   docs/site/shots/, shots/, looks/, samples/, sheets/, and why/, a line "PATH W H",
 #   with PATH from the top of the checkout.
@@ -223,6 +225,27 @@ if {[file isfile zig-out/web/ztk.wasm]} {
 } else {
     puts "site-prepare: no zig-out/web/ztk.wasm (zig build wasm): play/ and apps/ stay empty"
 }
+
+# The extension of the search panel (docs/site/search-ext.tcl) with its
+# lists in front: the widgets with a picture with their default options
+# of 10 KB or less in light and in dark (the pane loads only small
+# pictures), and the commands with samples.
+set widgets {}
+foreach d [lsort [glob -nocomplain -types d -directory [file join $out looks] *]] {
+    set ok 1
+    foreach s {light dark} {
+        set f [file join $d default-$s.png]
+        if {![file isfile $f] || [file size $f] > 10240} { set ok 0 }
+    }
+    if {$ok} { lappend widgets [file tail $d] }
+}
+set samples [lmap d [lsort [glob -nocomplain -types d -directory [file join $out samples] *]] { file tail $d }]
+set fh [open [file join $out ztk-search.tcl] w]
+fconfigure $fh -encoding utf-8
+puts $fh "namespace eval ztk::search { variable widgets {$widgets}; variable samples {$samples} }"
+puts -nonewline $fh [readFile docs/site/search-ext.tcl]
+close $fh
+puts "site-prepare: ztk-search.tcl, [llength $widgets] widgets, [llength $samples] samples"
 
 # The size of a PNG file, from its IHDR chunk.
 proc pngSize {path} {

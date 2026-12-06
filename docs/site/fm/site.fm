@@ -21,6 +21,14 @@ search  1
 # button that says Go" gets the ztk code and the live widget. The model
 # of the request is text2ui-model.b64 in this folder.
 panel   1
+# Other words for a word of a query: the names of Tk for the names of
+# other toolkits (build-docs.py SEARCH_SYNONYMS).
+synonyms {
+    checkbox {checkbutton} dropdown {combobox menubutton} textbox {entry text}
+    slider {scale} spinner {spinbox} tree {treeview} table {treeview}
+    tab {notebook} tabs {notebook} dialog {toplevel tk_messagebox}
+    radio {radiobutton} progress {progressbar} splitter {panedwindow} regex {regexp}
+}
 # Fonts of the first view: Inter Regular (text) and Inter Bold (headings)
 # load on every page. IBM Plex Mono loads late, from the style sheet.
 preload {assets/kit/fonts/Inter-Regular-Latin1.woff2 assets/kit/fonts/Inter-Bold-Latin1.woff2}
@@ -77,6 +85,7 @@ assets {
     zig-out/fm/shots         assets/shots
     zig-out/fm/sheets        assets/sheets
     zig-out/fm/why           assets/why
+    zig-out/fm/ztk-search.tcl assets
     zig-out/fm/play          play
     zig-out/fm/apps          apps
     docs/site/api.json       ""

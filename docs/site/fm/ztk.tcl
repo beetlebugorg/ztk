@@ -96,23 +96,36 @@ proc z::page {page html} {
     fillHeader $html [root $p] [expr {[string match reference/* $p] ? "Reference" : "Docs"}]
 }
 
-# HTML with each <header class="bb-top"></header> as the top bar, at the
-# root ROOT of the site, with the link CURRENT marked. A
-# data-current="NAME" of the header, as in the landing page and the
-# page of play/, names the link to mark there.
+# HTML with each <header class="bb-top">FORM</header> as the top bar, at
+# the root ROOT of the site, with the link CURRENT marked and the search
+# field FORM after the logo. A data-current="NAME" of the header, as in
+# the landing page and the page of play/, names the link to mark there.
+# A header with no FORM, on a page of the hook files, gets the field of
+# fm::searchparts, and the page gets its lines of the <head>.
 proc z::fillHeader {html root current} {
     set out ""
     set pos 0
-    foreach {m n} [regexp -all -inline -indices {<header class="bb-top"(?: data-current="([^"]*)")?></header>} $html] {
+    set parts ""
+    foreach {m n f} [regexp -all -inline -indices {<header class="bb-top"(?: data-current="([^"]*)")?>(.*?)</header>} $html] {
         set mark [expr {[lindex $n 0] >= 0 ? [string range $html {*}$n] : $current}]
-        append out [string range $html $pos [expr {[lindex $m 0] - 1}]] [header $root $mark]
+        set form [string range $html {*}$f]
+        if {$form eq ""} {
+            if {$parts eq ""} { set parts [fm::searchparts $root] }
+            set form [dict get $parts form]
+        }
+        append out [string range $html $pos [expr {[lindex $m 0] - 1}]] [header $root $mark $form]
         set pos [expr {[lindex $m 1] + 1}]
     }
-    return $out[string range $html $pos end]
+    set html $out[string range $html $pos end]
+    if {$parts ne "" && [set at [string first "</head>" $html]] >= 0} {
+        set html [string range $html 0 [expr {$at - 1}]][dict get $parts head][string range $html $at end]
+    }
+    return $html
 }
 
-# The top bar at the root ROOT, with the link CURRENT marked.
-proc z::header {root current} {
+# The top bar at the root ROOT, with the link CURRENT marked and the
+# search field FORM after the logo.
+proc z::header {root current {form ""}} {
     variable headerLinks
     set links ""
     foreach {href name attr} $headerLinks {
@@ -120,6 +133,8 @@ proc z::header {root current} {
     }
     set self {<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a>}
     set header [string trim [fm::read docs/site/kit/bb-header.html]]
+    set logo {<span class="bb-logo-name">{{HERE_NAME}}</span></a>}
+    if {$form ne ""} { set header [string map [list $logo "$logo\n  $form"] $header] }
     string map [list {{{SELF}}} $self {{{HERE_URL}}} [expr {$root eq "" ? "./" : $root}] {{{GLYPH}}} tk {{{HERE_NAME}}} ztk \
         {{{LINKS}}} $links {{{SIBS}}} {<a class="bb-sib" href="https://beetlebug.org/ztcl/">ztcl</a>}] $header
 }
@@ -251,9 +266,17 @@ proc z::pages {list} {
             set pos [expr {[lindex $m 1] + 1}]
         }
         append new [string range $body $pos end]
+        # The search: a command or a subcommand of the group Reference,
+        # with the first line of its usage (build-docs.py search_index).
+        set usage ""
+        if {[regexp {<pre class="ref-syn"><code>(.*?)</code></pre>} $body -> syn]} {
+            set usage [string trim [unesc [regsub -all {<[^>]*>} [lindex [split $syn \n] 0] ""]]]
+        }
+        set extra [list entry [expr {[regexp -all / $at] == 2 ? "command" : "subcommand"}] kind Reference]
+        if {$usage ne ""} { lappend extra usage $usage }
         lappend out [dict create src "" page $at group Widgets label [dict get $p title] \
             title [dict get $p title] description [dict get $p description] \
-            head [dict get $p head] body [looks [sheet [dict get $p title] $new $at] $at] menu 0 open 1]
+            head [dict get $p head] body [looks [sheet [dict get $p title] $new $at] $at] menu 0 open 1 {*}$extra]
     }
     # The pages of docs/commands/ go in the rail of the reference, not in
     # a group of their own (build-docs.py nav, ztk#1214).
@@ -1524,3 +1547,6 @@ proc page {page html} { z::page $page $html }
 proc head {page} { z::head $page }
 proc nav {page nav} { z::nav $page $nav }
 proc files {} { z::files }
+# The extension of ztk to the search panel: docs/site/search-ext.tcl, with
+# its lists, as zig-out/fm/ztk-search.tcl of tools/site-prepare.tcl.
+proc searchext {} { dict create tcl {assets/ztk-search.tcl} }

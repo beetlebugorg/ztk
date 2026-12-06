@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Checks the docs site that tools/site.tcl builds, and the files of the
+# repository that the site shows. These are the checks that
+# tools/build-docs.py made at each build:
+#
+# - the rows "On" of the table of capabilities of SECURITY.md are the
+#   capabilities that the ztk program turns on with no flag (allow_bits
+#   of src/main.zig);
+# - a link of a README.md outside docs/ goes to the URL of a page of the
+#   site, not to its Markdown file, and a link to a URL of the site goes
+#   to a page or a file of OUT, with its anchor, and not to a redirect;
+# - each page of OUT has a title, a meta description, one <h1>, a
+#   canonical link to its own URL, and a line in sitemap.xml. A redirect
+#   page is not in sitemap.xml. The pages of play/ are the web build.
+#
+#   ztk --headless --allow file,channels,exec tools/site-check.tcl OUT
+#
+# It prints one line and exits 0, or prints each fault and exits 1.
+
+set site https://beetlebug.org/ztk/
+set root [file dirname [file dirname [file normalize [info script]]]]
+set out [file normalize [lindex $argv 0]]
+if {$out eq "" || ![file isdirectory $out]} {
+    puts stderr "usage: site-check.tcl OUT"
+    exit 2
+}
+cd $root
+
+proc readFile {path} {
+    set fh [open $path r]
+    fconfigure $fh -encoding utf-8
+    set text [read $fh]
+    close $fh
+    return $text
+}
+
+set bad {}
+
+# The capabilities.
+set main [readFile src/main.zig]
+if {![regexp -line {^ *var allow_bits: u32 = (.*);$} $main -> line]} {
+    lappend bad "src/main.zig: no line `var allow_bits: u32 = ...;`"
+} else {
+    set names [lsort [lmap {- n} [regexp -all -inline {Capability\.(\w+)} $line] { set n }]]
+    set text [readFile SECURITY.md]
+    if {![regexp -line {^\| Capability \| What it adds \| Default in `ztk` \|$} $text]} {
+        lappend bad "SECURITY.md: no table with the header | Capability | What it adds | Default in `ztk` |"
+    } else {
+        set start [string first "| Capability | What it adds | Default in `ztk` |" $text]
+        set rows {}
+        foreach row [lrange [split [string range $text $start end] \n] 2 end] {
+            if {![string match |* $row]} break
+            if {[regexp {^\| `(\w+)` \|.*\| On \|$} $row -> n]} { lappend rows $n }
+        }
+        if {[lsort $rows] ne $names} {
+            lappend bad "SECURITY.md: the capabilities that are on ([lsort $rows]) differ from allow_bits of src/main.zig ($names)"
+        }
+    }
+}
+
+# The pages of the site, from docs/site/fm/pages.fm: the Markdown file and
+# its page path.
+set pageOf {}
+foreach line [split [readFile docs/site/fm/pages.fm] \n] {
+    set line [string trim $line]
+    if {$line eq "" || [string match #* $line] || [string match "group *" $line]} continue
+    if {[catch {lassign $line src page}]} continue
+    if {[string match *.md $src]} { dict set pageOf $src $page }
+}
+
+# A link to a URL of the site: a page with its anchor, or a file.
+proc siteLink {from path frag} {
+    global out site bad
+    set path [lindex [split $path ?] 0]
+    set target [file join $out $path]
+    if {$path eq "" || [string match */ $path]} { set target [file join $target index.html] }
+    if {![file isfile $target]} {
+        lappend bad "$from: link to a missing page: $site$path"
+    } elseif {[string match *.html $target] && [string first {http-equiv="refresh"} [set text [readFile $target]]] >= 0} {
+        lappend bad "$from: link to a redirect: $site$path"
+    } elseif {$frag ne "" && [string match *.html $target] && [string first "id=\"$frag\"" $text] < 0} {
+        lappend bad "$from: link to a missing anchor: $site$path#$frag"
+    }
+}
+
+# The links of each README.md outside docs/.
+foreach src [split [string trim [exec git ls-files -- README.md */README.md]] \n] {
+    if {$src eq "" || [string match docs/* $src]} continue
+    set text [readFile $src]
+    # Leave out code: fenced blocks and inline code.
+    regsub -all -line {^```.*?^```} $text "" text
+    regsub -all {`[^`\n]*`} $text "" text
+    foreach {- href} [regexp -all -inline {\]\(([^)\s]+)(?:\s+"[^"]*")?\)} $text] {
+        set frag ""
+        regexp {^([^#]*)#(.*)$} $href -> href frag
+        if {[string match $site* $href]} {
+            siteLink $src [string range $href [string length $site] end] $frag
+            continue
+        }
+        if {[regexp {^[a-z][a-z0-9+.-]*:} $href] || [string match //* $href] || $href eq ""} continue
+        set parts {}
+        foreach p [file split [file join [file dirname $src] $href]] {
+            if {$p eq "."} continue
+            if {$p eq ".." && [llength $parts]} { set parts [lrange $parts 0 end-1]; continue }
+            lappend parts $p
+        }
+        set target [join $parts /]
+        if {[dict exists $pageOf $target]} {
+            lappend bad "$src: $href is a page of the site: link to $site[dict get $pageOf $target][expr {$frag ne "" ? "#$frag" : ""}]"
+        }
+    }
+}
+
+# The pages for search engines.
+set listed {}
+if {[file isfile [file join $out sitemap.xml]]} {
+    foreach {- u} [regexp -all -inline {<loc>([^<]+)</loc>} [readFile [file join $out sitemap.xml]]] { dict set listed $u 1 }
+} else {
+    lappend bad "no sitemap.xml"
+}
+proc pages {dir} {
+    set found {}
+    foreach f [glob -nocomplain -directory $dir *] {
+        if {[file isdirectory $f]} {
+            lappend found {*}[pages $f]
+        } elseif {[file tail $f] eq "index.html"} {
+            lappend found $f
+        }
+    }
+    return $found
+}
+set count 0
+foreach path [lsort [pages $out]] {
+    set folder [string range [file dirname $path] [string length $out/] end]
+    if {$folder eq "play" || [string match play/* $folder]} continue
+    set url $site[expr {$folder eq "" ? "" : "$folder/"}]
+    set text [readFile $path]
+    if {[string first {http-equiv="refresh"} $text] >= 0} {
+        if {[dict exists $listed $url]} { lappend bad "$url: a redirect in the sitemap" }
+        continue
+    }
+    incr count
+    if {![regexp {<title>[^<]+</title>} $text]} { lappend bad "$url: no title" }
+    if {![regexp {<meta name="description" content="[^"]+"} $text]} { lappend bad "$url: no meta description" }
+    set h1 [llength [regexp -all -inline {<h1[ >]} $text]]
+    if {$h1 != 1} { lappend bad "$url: $h1 h1 elements" }
+    if {![regexp {<link rel="canonical" href="([^"]+)"} $text -> canon] || [string map {&amp; &} $canon] ne $url} {
+        lappend bad "$url: no canonical link to its URL"
+    }
+    if {![dict exists $listed $url]} { lappend bad "$url: not in sitemap.xml" }
+}
+
+if {[llength $bad]} {
+    puts stderr "site-check: [llength $bad] faults:\n[join $bad \n]"
+    exit 1
+}
+puts "site-check: the capabilities of SECURITY.md, the links of each README.md, and $count pages"
+exit

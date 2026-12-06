@@ -12,6 +12,7 @@ The docs site of ztk moves from `tools/build-docs.py` to [Flight Manual](https:/
 | `tools/site-prepare.tcl` | Writes each file that the plugin reads into `zig-out/fm`: the widget reference, the samples, the made pictures, the contact sheets, the values of "Why ztk?", the web build, the apps, and the size of each picture. So Flight Manual needs no `exec`. |
 | `tools/site.tcl` | Gets Flight Manual at the pin, runs `tools/site-prepare.tcl`, and builds the site. |
 | `tools/site-sheet.tcl` | Checks the contact sheets in a headless Chromium. |
+| `tools/site-check.tcl` | Checks the built site and the files that it shows: the capabilities of `SECURITY.md`, the links of each `README.md`, and the tags of each page for search engines. These were the checks of `build-docs.py`. |
 
 ## The contact sheet
 
@@ -68,7 +69,7 @@ The menu differs in one place. In the old site, a section of a group, such as iO
 
 ## What differs
 
-- The search: the new site has no search panel and no `search/` page yet.
+- The search: the site has the panel of Flight Manual (`panel 1`) and its page `search/`, with the extension of ztk (`docs/site/search-ext.tcl`, as `assets/ztk-search.tcl` with the lists of `tools/site-prepare.tcl`). A page of the reference is an entry of the kind `command` or `subcommand` with its usage line. The old site also had an entry for each option of a command. The build with the search takes about 12 GB and 9 min; a fix in Flight Manual is in progress.
 - The menu: the sections of a group, as above. A step of a game tutorial has no class `step`, so it has no indent.
 - `llms.txt` has no part "For agents" with the links to `api.json` and `llms-full.txt`.
 - The `<title>` of a page of the widget reference has no words "Tk widget".
