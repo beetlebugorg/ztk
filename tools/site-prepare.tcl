@@ -21,7 +21,7 @@
 # - shots/: the pictures of the docs that the build makes
 #   (tools/pictures.py, docs/dev/pictures.md), next to the stored ones of
 #   docs/site/shots/;
-# - why/: the values (values.tsv) and the pictures of the page "Why
+# - why/ and why.tsv: the pictures and the values of the page "Why
 #   ztk?", from docs/why/measure.tcl and the start time measured here;
 # - sizes.txt: the width and the height of each PNG file of
 #   docs/site/shots/, shots/, looks/, samples/, sheets/, and why/, a line "PATH W H",
@@ -191,7 +191,8 @@ puts $fh "same_pixels\t[expr {[lindex $sums 0] ne "" && [llength [lsort -unique 
 puts $fh "runs\t7"
 puts $fh "sha\t[string range [lindex $sums 0] 0 15]"
 close $fh
-puts "site-prepare: why/"
+file rename -force [file join $why values.tsv] [file join $out why.tsv]
+puts "site-prepare: why/, why.tsv"
 
 # The size of a PNG file, from its IHDR chunk.
 proc pngSize {path} {
