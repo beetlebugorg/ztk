@@ -30,8 +30,13 @@
 //! in the event loop of a wait. They cannot suspend: `can_suspend` is
 //! false while the stack is suspended. A wait there, or in a browser with no JSPI,
 //! goes on as on the headless backend, and ends with an error when no
-//! timer can end it. The dialogs of ztk are frames in the window of
-//! ".", because the page shows only that window.
+//! timer can end it.
+//!
+//! A toplevel other than ".", such as a dialog, and the list of a
+//! combobox and a tooltip (`popover.zig`), are layers of the page too: a
+//! toplevel draws with the CPU renderer, and the page shows its image in
+//! a canvas of its own above the page (`ztk_layer_*`). So a dialog that
+//! is larger than the frame of the app shows in full.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -260,6 +265,8 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // A browser gives the momentum of a touchpad fling in its wheel events.
     head.system_momentum = true;
     head.draw_popups = true;
+    // The list of a combobox and a tooltip go in popups, as the menus do.
+    head.popovers = true;
     head.touch_screen = touch;
     // The page gives the first finger as the pointer and button 1 only.
     head.finger_events = false;
@@ -273,7 +280,10 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     app.setWebCursors(true) catch {};
     app.wait_step = waitStep;
     mountFiles() catch return false;
-    _ = it.eval("set ::ztk::priv::dialogs_in_window 1") catch return false;
+    // Each toplevel other than "." draws with the CPU for its layer.
+    head.layer_main = app.window;
+    // A dialog is a toplevel on a layer of the page, with no title bar: the title goes in the dialog.
+    _ = it.eval("set ::ztk::priv::dialog_titles 1") catch return false;
     // msgcat, with the clock of the page, starts in its language.
     if (locale_name) |l| ztk.locale.apply(&it, l);
     // The library has no clock in a browser; `time` measures with the
@@ -395,6 +405,11 @@ fn step() i32 {
     _ = app.doOneEvent(false) catch {};
     app.flush() catch {};
     @import("widgets/menupop.zig").advance(app);
+    @import("popover.zig").advance(app);
+    placeTops();
+    for (app.tops.items) |t| if (app.topOf(t)) |d| {
+        if (d.render.mode == .inline_draw and d.render.held_running) _ = d.render.advance(head.now_us);
+    };
     if (app.frames == before) {
         // No new frame: the animations and the drags of the last frame move for the new time.
         if (!app.render.advance(head.now_us)) return -1;
@@ -418,8 +433,9 @@ export fn ztk_next_ms() f64 {
     if (app.anims.items.len > 0 or app.key_anims.items.len > 0 or app.anim_more) return 0;
     if (app.opt_anims.list.items.len > 0 or app.opt_anims.items.items.len > 0) return 0;
     for (app.tops.items) |t| if (app.topOf(t)) |d| {
-        if (d.frame_requested) return 0;
+        if (d.frame_requested or d.render.held_running) return 0;
     };
+    if (@import("popover.zig").running(app)) return 0;
     const ps = &app.menu_pops;
     for (ps.live[0..ps.n]) |p| if (p.render.held_running) return 0;
     for (ps.ghosts[0..ps.ng]) |p| if (p.render.held_running) return 0;
@@ -461,12 +477,14 @@ export fn ztk_resize(w: i32, h: i32, scale: f32) void {
     win.scale = scale;
     head.resize(win, .{ .w = w, .h = h });
     head.setScale(win, scale);
+    placeTops();
 }
 
 /// A new scale (devicePixelRatio) for the window, with its size kept.
 export fn ztk_scale(scale: f32) void {
     const win = app.window orelse return;
     head.setScale(win, scale);
+    placeTops();
 }
 
 export fn ztk_pointer(x: f32, y: f32) void {
@@ -738,15 +756,23 @@ export fn ztk_draws() u32 {
     return head.frames_drawn;
 }
 
-var popup_rect: [6]i32 = undefined;
+var popup_rect: [7]i32 = undefined;
 
-/// The place and the logical size of popup `i` in the window of ".", and
-/// the size of its image in device pixels: x, y, w, h, image w, image h.
+/// The place and the logical size of popup `i` in the window of ".", the
+/// size of its image in device pixels, and 1 when it takes the pointer:
+/// x, y, w, h, image w, image h, grab. A popup of a toplevel on a layer
+/// has the place of that toplevel added.
 export fn ztk_popup_rect(i: u32) ?[*]const i32 {
     const win = popupWin(i) orelse return null;
-    const o = head.absPos(win);
+    var o = head.absPos(win);
+    var root = win;
+    var grab = true;
+    if (head.popupOf(win)) |p| grab = p.grab;
+    while (head.popupOf(root)) |p| root = p.parent;
+    o.x += root.pos.x;
+    o.y += root.pos.y;
     const img = head.image(win);
-    popup_rect = .{ o.x, o.y, win.size.w, win.size.h, if (img) |m| @intCast(m.width) else 0, if (img) |m| @intCast(m.height) else 0 };
+    popup_rect = .{ o.x, o.y, win.size.w, win.size.h, if (img) |m| @intCast(m.width) else 0, if (img) |m| @intCast(m.height) else 0, @intFromBool(grab) };
     return &popup_rect;
 }
 
@@ -770,8 +796,134 @@ export fn ztk_popup_leave(i: u32) void {
 
 /// A press on the page outside the canvas and the popups closes the popups, as a compositor does.
 export fn ztk_popup_dismiss() void {
-    const win = popupWin(0) orelse return;
-    head.close(win);
+    var i: u32 = 0;
+    while (popupWin(i)) |win| : (i += 1) {
+        const p = head.popupOf(win) orelse continue;
+        if (!p.grab) continue;
+        head.close(win);
+        return;
+    }
+}
+
+// ---- Layers ----
+//
+// Each toplevel other than "." that is not withdrawn is a layer of the
+// page: a canvas of its own above the page, at the place of the
+// toplevel, not cut by the frame of the app. The place is in the
+// coordinates of the window of ".", in `Window.pos` and in the place of
+// `wm geometry` (so `winfo rootx` gives it). A toplevel with no place
+// from the script goes in the middle of its master (`wm transient`), or
+// of ".". Each frame keeps the toplevel inside the viewport of the page
+// (`ztk_screen`). The page sends the input of a layer to its toplevel.
+
+/// `auto`: the place follows the middle of the master, as the size of the toplevel can change.
+const Placed = struct { win: *ztk.platform.Window, want: ztk.geom.Point, shown: ztk.geom.Point, auto: bool };
+var placed: std.ArrayListUnmanaged(Placed) = .empty;
+
+/// The toplevel on layer `i`, in the order of `app.tops`, or null.
+fn layerTop(i: u32) ?*ztk.widget.Widget {
+    var n: u32 = 0;
+    for (app.tops.items) |t| {
+        if (app.topOf(t) == null or app.wmOf(t).withdrawn) continue;
+        if (n == i) return t;
+        n += 1;
+    }
+    return null;
+}
+
+fn layerWin(i: u32) ?*ztk.platform.Window {
+    return app.winOf(layerTop(i) orelse return null);
+}
+
+/// Places each layer toplevel, and gives it the scale of the window of ".".
+fn placeTops() void {
+    const main = app.window orelse return;
+    // Forget the places of the windows that are gone.
+    var k: usize = 0;
+    while (k < placed.items.len) {
+        const alive = for (app.tops.items) |t| {
+            if (app.winOf(t) == placed.items[k].win) break true;
+        } else false;
+        if (alive) k += 1 else _ = placed.swapRemove(k);
+    }
+    for (app.tops.items) |t| {
+        const win = app.winOf(t) orelse continue;
+        const wms = app.wmOf(t);
+        if (wms.withdrawn) continue;
+        if (win.scale != main.scale) head.setScale(win, main.scale);
+        const rec = for (placed.items) |*r| {
+            if (r.win == win) break r;
+        } else blk: {
+            placed.append(gpa, .{ .win = win, .want = wms.pos, .shown = .{ .x = std.math.minInt(i32), .y = 0 }, .auto = wms.pos.x == 0 and wms.pos.y == 0 }) catch return;
+            break :blk &placed.items[placed.items.len - 1];
+        };
+        // A `wm geometry +x+y` of the script since the last frame is the new place.
+        if (rec.shown.x != std.math.minInt(i32) and !std.meta.eql(wms.pos, rec.shown)) {
+            rec.want = wms.pos;
+            rec.auto = false;
+        }
+        if (rec.auto) rec.want = middle(t, win);
+        var p = rec.want;
+        if (head.screen) |scr| {
+            p.x = std.math.clamp(p.x, scr.x, @max(scr.x + scr.w - win.size.w, scr.x));
+            p.y = std.math.clamp(p.y, scr.y, @max(scr.y + scr.h - win.size.h, scr.y));
+        }
+        win.pos = p;
+        wms.pos = p;
+        rec.shown = p;
+    }
+}
+
+/// The place of a toplevel in the middle of its master, or of ".".
+fn middle(t: *ztk.widget.Widget, win: *ztk.platform.Window) ztk.geom.Point {
+    var o: ztk.geom.Point = .{};
+    var size = (app.window orelse win).size;
+    const master = app.wmOf(t).prop("transient");
+    if (master.len > 0) if (app.find(master)) |m| if (m.isToplevel()) if (app.winOf(m)) |mw| {
+        o = if (mw == app.window) .{} else mw.pos;
+        size = mw.size;
+    };
+    return .{ .x = o.x + @divTrunc(size.w - win.size.w, 2), .y = o.y + @divTrunc(size.h - win.size.h, 2) };
+}
+
+/// The count of layers.
+export fn ztk_layers() u32 {
+    var n: u32 = 0;
+    while (layerTop(n) != null) n += 1;
+    return n;
+}
+
+var layer_rect: [6]i32 = undefined;
+
+/// The place and the logical size of layer `i` in the window of ".", and
+/// the size of its image in device pixels: x, y, w, h, image w, image h.
+export fn ztk_layer_rect(i: u32) ?[*]const i32 {
+    const win = layerWin(i) orelse return null;
+    const img = head.image(win);
+    layer_rect = .{ win.pos.x, win.pos.y, win.size.w, win.size.h, if (img) |m| @intCast(m.width) else 0, if (img) |m| @intCast(m.height) else 0 };
+    return &layer_rect;
+}
+
+/// The RGBA image of layer `i` with premultiplied alpha, or null.
+export fn ztk_layer_image(i: u32) ?[*]const u8 {
+    const img = head.image(layerWin(i) orelse return null) orelse return null;
+    return img.pixels.ptr;
+}
+
+export fn ztk_layer_pointer(i: u32, x: f32, y: f32) void {
+    head.pointerMove(layerWin(i) orelse return, x, y);
+}
+
+export fn ztk_layer_button(i: u32, button: u8, pressed: bool) void {
+    head.pointerButton(layerWin(i) orelse return, button, pressed);
+}
+
+export fn ztk_layer_wheel(i: u32, dx: f32, dy: f32) void {
+    head.pointerScroll(layerWin(i) orelse return, dx, dy);
+}
+
+export fn ztk_layer_leave(i: u32) void {
+    head.pointerLeave(layerWin(i) orelse return);
 }
 
 // The build of one program file for "Download your app" (`appbin.zig`,

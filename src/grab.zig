@@ -148,12 +148,65 @@ fn fire(ctx: ?*anyopaque) void {
     w.toplevel().invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
 
-/// Paints the tooltip of the toplevel `top`, over its widgets.
+/// Paints the tooltip of the toplevel `top`, over its widgets. With
+/// `Platform.popovers` it asks for the popup of the tooltip below the
+/// widget, and the popup paints it.
 pub fn paintTip(app: *App, top: *Widget, b: *scene.Builder) !void {
+    const pop = @import("popover.zig");
+    if (pop.active(app)) return wantTip(app, top);
     const t = &app.tip;
     if (!t.shown) return;
     const w = t.widget orelse return;
     if (!w.alive() or w.toplevel() != top) return;
+    try paintTipAt(app, w, b, null);
+}
+
+/// The widget of the shown tooltip and its text, or null.
+fn shownTip(app: *App) ?*Widget {
+    const t = &app.tip;
+    if (!t.shown) return null;
+    const w = t.widget orelse return null;
+    if (!w.alive() or app.tooltips.get(w.path) == null) return null;
+    return w;
+}
+
+fn wantTip(app: *App, top: *Widget) void {
+    const pop = @import("popover.zig");
+    const w = shownTip(app) orelse return pop.want(app, .tip, null);
+    if (w.toplevel() != top) return;
+    const text = app.tooltips.get(w.path).?;
+    const st = app.styles.compute(top, "tooltip", &top.style, app.env);
+    const size = paint.textSize(app, text, st.font);
+    const ins = paint.insets(&st);
+    var x: i32 = 0;
+    var y: i32 = 0;
+    var p: ?*Widget = w;
+    while (p) |n| : (p = n.parent) {
+        if (n == top) break;
+        x +|= n.geom.x;
+        y +|= n.geom.y;
+    }
+    const m = paint.overflow(&st);
+    pop.want(app, .tip, .{
+        .top = top,
+        .anchor = .{ .x = x, .y = y, .w = w.geom.w, .h = w.geom.h },
+        .offset = .{ .x = 0, .y = 6 },
+        .margin = .{ .left = m, .right = m, .top = m, .bottom = m },
+        .size = .{ .w = size.w + ins.horizontal(), .h = size.h + ins.vertical() },
+        .grab = false,
+        .paint = paintTipPopover,
+    });
+}
+
+fn paintTipPopover(app: *App, b: *scene.Builder) anyerror!void {
+    const w = shownTip(app) orelse return;
+    try paintTipAt(app, w, b, @import("popover.zig").boxOf(app, .tip));
+}
+
+/// Paints the tooltip of `w`, in the box `at` or else below the widget, kept in the window.
+fn paintTipAt(app: *App, w: *Widget, b: *scene.Builder, at: ?geom.Rect) !void {
+    const t = &app.tip;
+    const top = w.toplevel();
     const text = app.tooltips.get(w.path) orelse return;
     var st = app.styles.compute(top, "tooltip", &top.style, app.env);
     const since = app.platform.nowUs() - t.shown_us;
@@ -177,7 +230,7 @@ pub fn paintTip(app: *App, top: *Widget, b: *scene.Builder) !void {
     // Keep the box in the window.
     x = std.math.clamp(x, 4, @max(top.geom.w - bw - 4, 4));
     if (y + bh > top.geom.h - 4) y = @max(y - w.geom.h - bh - 12, 4);
-    const r: geom.Rect = .{ .x = x, .y = y, .w = bw, .h = bh };
+    const r: geom.Rect = at orelse .{ .x = x, .y = y, .w = bw, .h = bh };
     try paint.styledBox(b, r, &st);
     try paint.label(w, b, r.inset(ins), text, &st, .center, .left);
 }

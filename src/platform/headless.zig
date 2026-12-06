@@ -51,6 +51,7 @@ const Surface = struct {
     atlas: Atlas,
     image: ?Image = null,
     popup: bool = false,
+    win: ?*const Window = null,
 };
 
 const WinRec = struct { win: *Window, frame_wanted: bool = false, surface: *Surface, popup: ?plat.Popup = null };
@@ -207,6 +208,12 @@ pub const Headless = struct {
     /// The screen of the popups in the coordinates of the window of ".".
     /// Null: that window. The web build sets the viewport of the page.
     screen: ?geom.Rect = null,
+    /// True: the list of a combobox and a tooltip go in popups (`Platform.popovers`).
+    popovers: bool = false,
+    /// The main window of the web build. With `skip_draw`, each other
+    /// toplevel draws with the CPU, because the page shows its image in a
+    /// canvas of its own (a layer). Null: each window skips.
+    layer_main: ?*Window = null,
     /// One line for each menu call, for example "set 3 [command Open Ctrl+O]".
     menu_log: std.ArrayListUnmanaged(u8) = .empty,
     /// The handler of the core for `opening` and `select`, from `setMenuHandler`.
@@ -230,7 +237,7 @@ pub const Headless = struct {
             h.native = f;
         };
         const vt = if (h.fake_native != null) &vtable_native else if (h.soft_keyboard) &vtable_soft else if (h.services) &vtable_services else if (web and h.share_host != null) &vtable_web_share else &vtable;
-        return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .touch = h.touch_screen, .finger_events = h.finger_events, .fake_native = h.fake_native orelse "" };
+        return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .popovers = h.popovers, .touch = h.touch_screen, .finger_events = h.finger_events, .fake_native = h.fake_native orelse "" };
     }
 
     /// The table of a page with a share sheet (`navigator.share`).
@@ -605,7 +612,9 @@ pub const Headless = struct {
             const p = r.popup orelse break;
             return h.screenOf(p.parent);
         };
-        return h.screen orelse .{ .w = w.size.w, .h = w.size.h };
+        // A toplevel of the web build has its place in the window of "." in `pos`.
+        if (h.screen) |s| return .{ .x = s.x - w.pos.x, .y = s.y - w.pos.y, .w = s.w, .h = s.h };
+        return .{ .w = w.size.w, .h = w.size.h };
     }
 
     /// The place of a new popup in its parent: at its anchor, flipped
@@ -857,7 +866,7 @@ pub const Headless = struct {
         }
         const surf = try h.gpa.create(Surface);
         errdefer h.gpa.destroy(surf);
-        surf.* = .{ .host = h, .atlas = Atlas.init(h.gpa), .popup = opts.popup != null };
+        surf.* = .{ .host = h, .atlas = Atlas.init(h.gpa), .popup = opts.popup != null, .win = w };
         try h.windows.append(h.gpa, .{ .win = w, .surface = surf, .popup = opts.popup });
         return w;
     }
@@ -963,7 +972,8 @@ pub const Headless = struct {
         }
         for (frame.patches.items) |p| try surf.atlas.applyPatch(p);
         h.patches_applied +%= @intCast(frame.patches.items.len);
-        if (h.skip_draw and !(surf.popup and h.draw_popups)) {
+        const layer = h.layer_main != null and surf.win != h.layer_main and !surf.popup;
+        if (h.skip_draw and !(surf.popup and h.draw_popups) and !layer) {
             h.frames_drawn += 1;
             return;
         }

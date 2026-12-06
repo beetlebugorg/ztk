@@ -80,6 +80,25 @@ app.canvas.style.pointerEvents = "none";
 
 The text and the links of the page show where the app draws nothing, and they take the clicks. A part of the app that must take a click can get it from the page: a `click` listener on `document` compares the point with a box that the script gives (`app.eval`), and calls the script.
 
+## Layers
+
+The canvas of the app shows the window of ".". Each other window draws on a layer: a canvas of its own in a fixed element over the page, above the content of the page. These windows are:
+
+- each toplevel other than ".", such as a dialog,
+- a posted menu and its cascades,
+- the list of a `ttk::combobox`,
+- a tooltip of `ztk::tooltip`.
+
+A layer is not cut by the element that holds the app. So a dialog that is larger than a small app shows in full, and a menu at the bottom edge of the app opens below it. The canvas of "." stays in its element.
+
+- The place of a layer is the place of the element of the app plus the place of the window. A toplevel goes in the middle of its master (`wm transient`), or of ".", or at the place of `wm geometry +X+Y` in the coordinates of ".". `winfo rootx` and `winfo rooty` give that place.
+- A layer stays inside the viewport of the browser. It moves with the app when the page scrolls or changes size.
+- The pointer, a touch, and the wheel over a layer go to its window. The keys go to the widget with the focus. A grab works as on a desktop: while a dialog has the grab, a click on the app invokes no command.
+- A press on the page outside the app and its layers closes a posted menu and the list of a combobox.
+- The layer of a toplevel goes away when the toplevel is withdrawn or destroyed.
+
+A layer draws with the CPU renderer of ztk into a 2D canvas, at the pixel ratio of the canvas of the app.
+
 ## The frame loop
 
 A page with no change calls no code of ztk. After each frame, `ztk.js` asks the module when it needs the next one: at the next display frame while a change, an animation, or a game loop goes on, after the time of the next `after` timer, or only at the next input. Each input of the page (the pointer, the keys, a resize, `eval`) wakes the loop at once. A page that calls `frame()` itself (`loop: false`) keeps its own times.
@@ -88,13 +107,13 @@ A page with no change calls no code of ztk. After each frame, `ztk.js` asks the 
 
 A page cannot block in a `vwait` or a `tkwait`, so ztk suspends the module in a wait with the JavaScript Promise Integration (JSPI) of WebAssembly. The frame loop of `mount` and `start` calls `frameAsync`, and `mount` runs the script with `evalAsync`. In a wait, ztk draws a frame at each animation frame of the page and gets the input as at other times, and `waiting` is true. When the wait ends, the script goes on, and the promise of `evalAsync` resolves when the script ends. So `tk_messageBox` gives the name of its button, as on a desktop, in a binding and at the top of the script.
 
-The page shows only the window of ".", so each dialog of ztk is a frame of the class `Dialog` in the middle of the window, over a scrim, with the grab. Return invokes the button with the focus, Escape cancels, and Tab and Shift-Tab move the focus among the buttons of the dialog. A pointer and a touch work as on the other widgets. `eval` and `frame` cannot suspend: a wait in them, or in a browser with no JSPI (`WebAssembly.Suspending`), ends with the error `can't wait for variable ... would wait forever`, and the dialog goes away.
+Each dialog of ztk is a toplevel of the class `Dialog` with the grab, on a layer of the page (see [Layers](#layers)). It goes in the middle of its parent window, with its title at its top. Return invokes the button with the focus, Escape cancels, and Tab and Shift-Tab move the focus among the buttons of the dialog. A pointer and a touch work as on the other widgets. `eval` and `frame` cannot suspend: a wait in them, or in a browser with no JSPI (`WebAssembly.Suspending`), ends with the error `can't wait for variable ... would wait forever`, and the dialog goes away.
 
 | Command | In a browser |
 |---|---|
-| `tk_messageBox` | A dialog in the window. It gives the name of the button. |
-| `tk_dialog` | A dialog in the window. It gives the number of the button. |
-| `tk_chooseColor` | A dialog in the window with the swatches, the sliders, and the hex field. |
+| `tk_messageBox` | A dialog on a layer. It gives the name of the button. |
+| `tk_dialog` | A dialog on a layer. It gives the number of the button. |
+| `tk_chooseColor` | A dialog on a layer with the swatches, the sliders, and the hex field. |
 | `tk_getOpenFile` | The file picker of the browser, with the patterns of `-filetypes`. It gives the path of a copy in `/picked`. Only in `evalAsync` and `frameAsync`; with no capability `file`, the error `the file dialogs need the file capability`. |
 | `tk_getSaveFile` | `showSaveFilePicker` where the browser has it (Chromium), with `-initialfile` and `-defaultextension` as the name, and a path in `/downloads`. The close of the file writes the file of the dialog. A browser with no such dialog downloads the file at the close. A cancel gives an empty string. Outside `evalAsync` and `frameAsync`, no dialog opens, and the close downloads the file. |
 | `tk_chooseDirectory` | The picker of a folder of the browser. It gives the path of a copy in `/picked`, with the files and the folders in it. Only in `evalAsync` and `frameAsync`. |

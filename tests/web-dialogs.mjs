@@ -4,10 +4,11 @@
 // build (zig-out/web) with a script that has one button for each -type
 // of tk_messageBox, a button for tk_dialog, and a button for
 // tk_chooseColor. The frame loop of the page runs in real time. For each
-// type, a click on its button opens the dialog in the window, and a key,
+// type, a click on its button opens the dialog on its own layer (a
+// toplevel in a canvas over the page, ztk#1397), and a key,
 // a click, or a tap gives the answer. The check reads the answer of the
 // command from the script, so the binding of the button must wait for
-// the answer and then go on. It checks the scrim and the grab while the
+// the answer and then go on. It checks the layer and the grab while the
 // dialog shows, the focus on the default button, Tab, Shift-Tab, Enter,
 // Escape, a click and a tap on a button, and that the app gets clicks
 // again after the dialog. Before these, a dialog at the top of the main
@@ -172,14 +173,15 @@ for (const [type, action, want, focus] of cases) {
   await click(bx, by);
   await sleep(500);
   const m = ".__tk__messagebox";
-  const state = await tcl(`list [winfo exists ${m}] [winfo manager ${m}__scrim] [grab current] [focus] $::after`);
-  check(state === `1 place ${m} ${m}.bot.${focus} ${before}`, `${type}: the dialog shows over a scrim with the grab and the focus on ${focus}, and the binding waits (${state})`);
+  const state = await tcl(`list [winfo exists ${m}] [winfo toplevel ${m}] [grab current] [focus] $::after`);
+  const layers = await evalJs(`document.querySelectorAll("[data-ztk-layers] canvas").length`);
+  check(state === `1 ${m} ${m} ${m}.bot.${focus} ${before}` && layers === 1, `${type}: the dialog shows on its layer with the grab and the focus on ${focus}, and the binding waits (${state}, ${layers} layer)`);
   await shot(`messagebox-${type}-${n++}`);
-  // A click on another button of the app under the scrim invokes no command.
+  // A click on another button of the app, under the grab of the dialog, invokes no command.
   const [px, py] = await center(".bplain");
   await click(px, py);
   await sleep(100);
-  check(await tcl("set ::answer") !== "plain", `${type}: a click on a button of the app under the scrim invokes no command`);
+  check(await tcl("set ::answer") !== "plain", `${type}: a click on a button of the app under the grab invokes no command`);
   for (const a of action.split(" ")) {
     if (a === "Enter" || a === "Escape" || a === "Tab") await key(a);
     else if (a === "ShiftTab") await key("Tab", true);
@@ -209,7 +211,7 @@ for (const [type, action, want, focus] of cases) {
   const [bx, by] = await center(".bcolor");
   await click(bx, by);
   await sleep(500);
-  check(await tcl("winfo exists .__tk__color") === "1", "tk_chooseColor shows in the window");
+  check(await tcl("winfo exists .__tk__color") === "1", "tk_chooseColor shows");
   await shot("tk_chooseColor");
   await key("Enter");
   const got = await waitFor("list [string equal $::answer #ff0000] [winfo exists .__tk__color]", "1 0");

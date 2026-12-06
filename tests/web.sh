@@ -14,7 +14,7 @@
 # time through tests/browser.mjs, with SwiftShader for Vulkan (WebGPU)
 # and for ANGLE (WebGL 2). A WebGPU canvas that stays blank makes the
 # page go on with WebGL 2, and that image must equal the CPU renderer.
-# Last, tests/web-dialogs.mjs checks the dialogs in the window.
+# Last, tests/web-dialogs.mjs checks the dialogs on their layers.
 # Use: tests/web.sh      (after: zig build wasm && zig build)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
