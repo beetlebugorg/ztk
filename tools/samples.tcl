@@ -24,7 +24,8 @@
 #                   a dialog such as tk_messageBox, not "."
 #
 # The picture of "." is the whole window with its popups, such as an
-# open menu. The check after the run:
+# open menu. OUT/boxes.txt has the box of the widgets in each picture,
+# for the thumbnails of the contact sheets. The check after the run:
 #
 # - each widget of the reference (the folders of `tools/refdoc.tcl
 #   looks`) has a sample script, so each widget page gets a sample;
@@ -217,6 +218,58 @@ if {$repeat && ![llength $failed]} {
     }
 }
 file delete -force $tmp
+
+# The box of the widgets in a picture: the part that is not the color of
+# the background (the pixel at the top left), on a copy at 1/4 of the
+# size, with 8 logical pixels more on each side. The thumbnail of a
+# contact sheet shows only this box. Gives x0 y0 x1 y1 in pixels of the
+# picture.
+proc box {file scale} {
+    set img [image create photo -file $file]
+    set w [image width $img]
+    set h [image height $img]
+    set small [image create photo]
+    $small copy $img -subsample 4 4
+    set rows [$small data]
+    image delete $img $small
+    set bg [lindex $rows 0 0]
+    set x0 $w; set y0 $h; set x1 0; set y1 0
+    set y 0
+    foreach row $rows {
+        set x 0
+        foreach p $row {
+            if {$p ne $bg} {
+                if {$x * 4 < $x0} { set x0 [expr {$x * 4}] }
+                if {$x * 4 + 4 > $x1} { set x1 [expr {$x * 4 + 4}] }
+                if {$y * 4 < $y0} { set y0 [expr {$y * 4}] }
+                if {$y * 4 + 4 > $y1} { set y1 [expr {$y * 4 + 4}] }
+            }
+            incr x
+        }
+        incr y
+    }
+    if {$x1 <= $x0 || $y1 <= $y0} { return [list 0 0 $w $h] }
+    set pad [expr {8 * $scale}]
+    list [expr {max(0, $x0 - $pad)}] [expr {max(0, $y0 - $pad)}] \
+        [expr {min($w, $x1 + $pad)}] [expr {min($h, $y1 + $pad)}]
+}
+
+# OUT/boxes.txt: a line "NAME/LOOK x0 y0 x1 y1" for each sample and look,
+# the box that holds the widgets in light and in dark.
+if {![llength $failed] && ![llength $missing]} {
+    set lines {}
+    foreach name $names {
+        foreach {look flags} $looks {
+            set scale [lindex $flags [expr {[lsearch $flags --scale] + 1}]]
+            lassign [box [file join $out $name $look-light.png] $scale] a0 b0 a1 b1
+            lassign [box [file join $out $name $look-dark.png] $scale] c0 d0 c1 d1
+            lappend lines "$name/$look [expr {min($a0, $c0)}] [expr {min($b0, $d0)}] [expr {max($a1, $c1)}] [expr {max($b1, $d1)}]"
+        }
+    }
+    set fh [open [file join $out boxes.txt] w]
+    puts -nonewline $fh [join $lines \n]\n
+    close $fh
+}
 
 foreach f [lrange $failed 0 19] { puts stderr "samples: $f" }
 foreach m [lrange $missing 0 19] { puts stderr "samples: missing $m" }

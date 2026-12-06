@@ -16,7 +16,7 @@ The docs site of ztk moves from `tools/build-docs.py` to [Flight Manual](https:/
 
 ## The contact sheet
 
-Each page of the widget reference has a contact sheet right below its name: small pictures of the sample of the widget in the looks of ztk (Linux light and dark, a phone light and dark, Windows, and macOS), then the first row of its states. Each picture links to its full size. The summary of the page follows the sheet. A page with no sample in `zig-out/fm/samples/` gets no sheet. `tools/site-sheet.tcl` checks four pages at 1280 by 800 and at 390 by 844 in a headless Chromium: the place of the sheet, its pictures and links, and that it ends in the first screen.
+Each page of the widget reference has a contact sheet right below its name: small pictures of the sample of the widget in the looks of ztk (Linux light and dark, a phone light and dark, Windows, and macOS), then the first row of its states. Each small picture shows only the box of the widgets in the sample, with 8 logical pixels around it, at the size that fills the cell (`boxes.txt` of `tools/samples.tcl`). Each picture links to its full size. The summary of the page follows the sheet. A page with no sample in `zig-out/fm/samples/` gets no sheet. `tools/site-sheet.tcl` checks four pages at 1280 by 800 and at 390 by 844 in a headless Chromium: the place of the sheet, its pictures and links, and that it ends in the first screen.
 
 ## Build it
 

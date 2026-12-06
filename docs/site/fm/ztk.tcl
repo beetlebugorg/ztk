@@ -633,6 +633,15 @@ proc z::sheet {title body at} {
             set lookList [split [string trim [fm::read zig-out/fm/looks.txt]] \n]
         }
     }
+    variable sampleBoxes
+    if {![info exists sampleBoxes]} {
+        set sampleBoxes {}
+        if {[fm::kind zig-out/fm/boxes.txt] eq "file"} {
+            foreach line [split [string trim [fm::read zig-out/fm/boxes.txt]] \n] {
+                dict set sampleBoxes [lindex $line 0] [lrange $line 1 4]
+            }
+        }
+    }
     set states {}
     set other {}
     foreach item $lookList {
@@ -656,7 +665,8 @@ proc z::sheet {title body at} {
         set dark [expr {$scheme eq "" ? "samples/$slug/$look-dark.png" : ""}]
         set name [dict get {linux Linux mobile "a phone" windows Windows macos macOS} $look]
         set alt "A sample of $title in the look of $name[expr {$scheme eq "" ? "" : ", $scheme"}]."
-        append cells [sheetCell $top $light $dark $alt $caption [expr {$look eq "mobile" ? 3 : 2}]]
+        set box [expr {[dict exists $sampleBoxes $slug/$look] ? [dict get $sampleBoxes $slug/$look] : {}}]
+        append cells [sheetCell $top $light $dark $alt $caption [expr {$look eq "mobile" ? 3 : 2}] $box]
     }
     foreach {file value} [lrange $states 0 5] {
         set caption [expr {$value eq "" ? "normal" : $value}]
@@ -673,18 +683,37 @@ proc z::sheet {title body at} {
 # One picture of a contact sheet: a link to FILE at its full size, with a
 # small picture of at most 112 by 56 CSS pixels, and its caption. DARK,
 # when it is given, is the picture for the dark scheme. SCALE is the
-# scale of the picture: 3 for a phone, else 2.
-proc z::sheetCell {top file dark alt caption scale} {
+# scale of the picture: 3 for a phone, else 2. BOX, when it is given, is
+# the box of the widgets in the picture (x0 y0 x1 y1 in its pixels, from
+# zig-out/fm/boxes.txt of tools/samples.tcl): the small picture shows
+# only the box, at the size that fills the thumbnail.
+proc z::sheetCell {top file dark alt caption scale {box {}}} {
     variable sizes
     lassign [dict get $sizes zig-out/fm/$file] w h
-    set f [expr {min(1.0, 112.0 / ($w / double($scale)), 56.0 / ($h / double($scale)))}]
-    set cw [expr {max(1, round($w / double($scale) * $f))}]
-    set ch [expr {max(1, round($h / double($scale) * $f))}]
-    set img "<img src=\"[esc $top$file]\" width=\"$cw\" height=\"$ch\" alt=\"[esc $alt]\">"
+    if {[llength $box] != 4} { set box [list 0 0 $w $h] }
+    lassign $box x0 y0 x1 y1
+    # The factor from pixels of the picture to CSS pixels: the box fills
+    # 112 by 56, and a pixel of the picture is one CSS pixel at most.
+    set g [expr {min(1.0, 112.0 / ($x1 - $x0), 56.0 / ($y1 - $y0))}]
+    set cw [expr {max(1, round(($x1 - $x0) * $g))}]
+    set ch [expr {max(1, round(($y1 - $y0) * $g))}]
+    if {$box eq [list 0 0 $w $h]} {
+        set g [expr {min(1.0, 112.0 / ($w / double($scale)), 56.0 / ($h / double($scale)))}]
+        set cw [expr {max(1, round($w / double($scale) * $g))}]
+        set ch [expr {max(1, round($h / double($scale) * $g))}]
+        set img "<img src=\"[esc $top$file]\" width=\"$cw\" height=\"$ch\" alt=\"[esc $alt]\">"
+        set class ""
+    } else {
+        set iw [expr {round($w * $g)}]
+        set ih [expr {round($h * $g)}]
+        set style "width: ${iw}px; height: ${ih}px; margin: -[expr {round($y0 * $g)}]px 0 0 -[expr {round($x0 * $g)}]px"
+        set img "<img src=\"[esc $top$file]\" width=\"$iw\" height=\"$ih\" style=\"$style\" alt=\"[esc $alt]\">"
+        set class " class=\"crop\" style=\"width: ${cw}px; height: ${ch}px\""
+    }
     if {$dark ne ""} {
         set img "<picture><source srcset=\"[esc $top$dark]\" media=\"(prefers-color-scheme: dark)\">$img</picture>"
     }
-    return "<li><a href=\"[esc $top$file]\">$img</a><span>[esc $caption]</span></li>"
+    return "<li><a href=\"[esc $top$file]\"$class>$img</a><span>[esc $caption]</span></li>"
 }
 
 # ---- source
