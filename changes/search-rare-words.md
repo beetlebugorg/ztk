@@ -1,0 +1,1 @@
+- **A rare word of a page also gets its typo matches in the search.** The docs site takes the search files of Flight Manual at its newest commit.
