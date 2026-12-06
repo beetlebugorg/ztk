@@ -382,3 +382,43 @@ test "gesture: a slow drag that ends in a burst at the lift ends where the burst
     // Too few samples to tell: none.
     try t.expectEqual(@as(?usize, null), gesture.liftStreak(sm[0..4]));
 }
+
+test "gesture: two taps of a finger a little apart are a double tap, and select a word" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x200
+        \\text .t -wrap word
+        \\pack .t -fill both -expand 1
+        \\.t insert end "the quick brown fox jumps over the lazy dog"
+        \\update
+    );
+    const xy = try h.eval("lassign [.t bbox 1.6] x y w h; list [expr {$x + 2}] [expr {$y + $h / 2}]");
+    var it = std.mem.tokenizeScalar(u8, xy, ' ');
+    const x = try std.fmt.parseFloat(f32, it.next().?);
+    const y = try std.fmt.parseFloat(f32, it.next().?);
+    // Two taps 200 ms apart, the second 12 pixels to the right and 4 down,
+    // as in a recording of a real double tap: the word "quick".
+    h.head.touch(h.win, 1, .began, x, y);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 1, .ended, x, y);
+    h.head.now_us += 120_000;
+    h.head.touch(h.win, 2, .began, x + 12, y + 4);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 2, .ended, x + 12, y + 4);
+    try h.update();
+    try t.expectEqualStrings("1.4 1.9", try h.eval(".t tag ranges sel"));
+    // Two taps 40 pixels apart are two taps: no selection.
+    _ = try h.eval(".t tag remove sel 1.0 end");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 3, .began, x, y);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 3, .ended, x, y);
+    h.head.now_us += 120_000;
+    h.head.touch(h.win, 4, .began, x + 40, y);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 4, .ended, x + 40, y);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval(".t tag ranges sel"));
+}
