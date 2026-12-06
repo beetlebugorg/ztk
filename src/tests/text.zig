@@ -575,10 +575,11 @@ test "text: the parser equals the font reader on each line of tools/font-oracle.
     }
     const data = @embedFile("inter_regular");
     const face = try ttf.Face.init(data);
-    var lines = std.mem.splitScalar(u8, std.mem.trim(u8, result.stdout, "\n"), '\n');
+    // tclsh on Windows ends each line of its stdout with CR LF.
+    var lines = std.mem.splitScalar(u8, std.mem.trim(u8, result.stdout, "\r\n"), '\n');
     var checked: usize = 0;
     while (lines.next()) |line| {
-        var f = std.mem.tokenizeScalar(u8, line, ' ');
+        var f = std.mem.tokenizeAny(u8, line, " \r");
         const key = f.next() orelse continue;
         if (std.mem.eql(u8, key, "upem")) {
             try t.expectEqual(try std.fmt.parseInt(u16, f.next().?, 10), face.units_per_em);
