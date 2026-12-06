@@ -37,7 +37,8 @@ usage: ztk [flags] script.tcl [arguments]
   --fb DEVICE              with --direct: the framebuffer (default /dev/fb0)
   --rotate 0|90|180|270    with --direct: the rotation of the panel
   --touch-debounce MS      with --direct: the debounce time of a touch panel (default: 150 for a panel with one touch, 0 for multitouch)
-  --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input)
+  --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input), or none to leave the VT to another ztk on another screen
+  --input DEVICE           with --direct: an input device, as /dev/input/event3 or a link in /dev/input/by-id; give it again for more (default: all of them)
   --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)
   --connector NAME         with --direct: the display for kms, as HDMI-A-1 or DSI-2 (default: the first connected)
   --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
