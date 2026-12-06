@@ -741,6 +741,10 @@ pub fn build(b: *std.Build) void {
             wasm_step.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), .{ .custom = "web" }, b.fmt("fonts/{s}", .{font})).step);
         }
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("examples"), .install_dir = .{ .custom = "web" }, .install_subdir = "examples", .include_extensions = &.{ ".tcl", ".css" } }).step);
+        // ztcl.mjs of the pinned ztcl, for the DomHost of `Interp` of
+        // ztk.js with the grant "dom" (ztk#1404). Its checks match the
+        // command `dom` of the same ztcl.
+        wasm_step.dependOn(&b.addInstallFileWithDir(b.dependency("ztcl", .{}).path("web/ztcl.mjs"), .{ .custom = "web" }, "ztcl.mjs").step);
         // The runtime `web` of `ztk bundle --target web` (ztk#1370), only
         // by name in -Druntime-targets: ztk.wasm, ztk.js, webgpu.js, and
         // the fonts in lib/ztk/runtime/web/.

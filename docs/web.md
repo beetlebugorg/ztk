@@ -52,10 +52,32 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 | `module`, `wasm` | A compiled module, or the URL of `ztk.wasm`. |
 | `fonts` | The URL of the folder of the font files. The default is `fonts/` next to `ztk.wasm`. |
 | `log` | Gets the text of `puts` and the error messages. |
+| `computeLimit`, `memLimit` | The compute units and the bytes of each eval and of each frame ([Limits](#limits)). The default is no limit. |
 
 The output of `puts` goes to the Output panel under the preview in the playground, to the `log` function of `mount` or `start` in a page of your own, and to `console.log` of the browser when the page gives no `log` option.
 
 The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `saved`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `picture(path)` gives the PNG of [`ztk::snapshot`](commands/snapshot.md) of a widget as a `Uint8Array`, and `widgets(path)` gives the rows of [`ztk::tree`](commands/tree.md) as objects with `path`, `class`, `x`, `y`, `width`, `height`, and `mapped`. Both come from ztk, so they are the same with each renderer and on the desktop. `snapshot()` gives the pixels of the canvas as a data URL. `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+
+## Limits
+
+`computeLimit` and `memLimit` of `mount` and `start` set the compute units and the bytes of each eval and of each frame. Each call counts down from the limit again. A page that shows code that it did not write, such as a box where a reader types a script, sets them, so a loop with no end stops with an error.
+
+## Interp: Tcl with no canvas
+
+`Interp.create(wasm, options)` runs `ztk.wasm` with no canvas, for a page that runs Tcl on its own elements, such as the search panel of a docs site. The window `.` exists and does not show. `eval(script)` and `runEvents()` give `{ ok, result, output }`, and `close()` ends the timers and the listeners.
+
+| Option | Description |
+|---|---|
+| `allow` | `["dom"]` adds the command [`dom`](https://beetlebug.org/ztcl/dom/) of ztcl, and `"dom-html"` lets `dom html` set HTML. With no `allow`, the command `dom` does not exist. No other grant exists. |
+| `domRoot` | The element of the handle 0 of `dom`. The default is `document.body`. |
+| `ztcl` | The module `ztcl.mjs`, for its class `DomHost`, which checks each call of `dom`. The default is the file `ztcl.mjs` next to `ztk.js`, which `zig build wasm` installs from the pinned ztcl. |
+| `computeLimit`, `memLimit` | The compute units of each eval and of each frame of the timers, and the bytes of the interpreter. The default is no limit. |
+| `domComputeLimit` | The compute units of the script of each event of `dom on`. The default is 1,000,000. |
+| `onOutput`, `onEvents` | Get the text of `puts`, and the result of each run of the events of `dom on` and of the timers. |
+| `dark`, `scale` | The color scheme and the device pixels in one logical pixel, for `ztk::snapshot`. |
+| `fonts` | As for `mount`. |
+
+`create` gives the module the regular font, which the app needs, and `loadFonts()` gives it the monospace font too. [`ztk::snapshot`](commands/snapshot.md) draws a widget as a PNG in base64. `setDark(on)` sets the color scheme. `interp.module` is the compiled module: a live window of the same page is `mount` or `start` with the option `module`, so the page compiles `ztk.wasm` one time.
 
 ## A layer over a page
 
