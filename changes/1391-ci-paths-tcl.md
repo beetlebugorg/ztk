@@ -1,0 +1,1 @@
+- **Tools:** `tools/ci-paths.tcl` selects the jobs of CI from the changed files, in place of `tools/ci-paths.py`. It runs in tclsh 8.6 and in ztcl, and gives the same output as the Python tool on the changed files of the last 300 commits.

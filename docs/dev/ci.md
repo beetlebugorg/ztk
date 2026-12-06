@@ -39,11 +39,11 @@ The #245 run had 6 jobs that ran, in place of 10.
 
 A pull request runs only the quick jobs: `changes`, `Repository check`, `Module map`, `Quick check`, `Docs build`, and `Linux ok`. `Quick check` runs `zig build install test` and one script. The other jobs run on a push to main and on the schedule. The workflow npm does not run on a pull request.
 
-`tools/ci-paths.py` selects the gates of `ci.yml` from the changed files. It needs no build: it reads the `@import` and `@embedFile` lines of the Zig files. `python3 -I tools/ci-paths.py graph` prints the files that each root reaches and the deep files. The log of `changes` shows, for each gate, `run` and the file that selected it, or `skip`.
+`tools/ci-paths.tcl` selects the gates of `ci.yml` from the changed files. It needs no build: it reads the `@import` and `@embedFile` lines of the Zig files. `tclsh tools/ci-paths.tcl graph` prints the files that each root reaches and the deep files. The log of `changes` shows, for each gate, `run` and the file that selected it, or `skip`.
 
 Each gate has its Zig roots and its globs. The paths of a gate are its globs and each file that its roots reach. The rules, in this order:
 
-1. A deep file selects each gate: `build.zig`, `build.zig.zon` (also a new version of ztcl), `.github/workflows/**`, `.github/actions/**`, `tools/ci-paths.py`, and each Zig file that more than 60% of the roots reach.
+1. A deep file selects each gate: `build.zig`, `build.zig.zon` (also a new version of ztcl), `.github/workflows/**`, `.github/actions/**`, `tools/ci-paths.tcl`, and each Zig file that more than 60% of the roots reach.
 2. A file in the paths of a gate selects that gate.
 3. A file in no map selects each gate, unless it is in the list `QUIET` (text for people, and the files of other workflows).
 
