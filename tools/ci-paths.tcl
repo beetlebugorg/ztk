@@ -85,7 +85,7 @@ namespace eval ci {
             globs {src/platform/** tests/ios/** tests/ios-* packaging/**}] \
         cross [dict create jobs "Bundle (each target)" \
             roots {src/main.zig src/libztk.zig src/android_main.zig} \
-            globs {src/** packaging/** tests/bundle-* tools/runtimes-* tools/runtime-sign.zig tools/pe-imports.py}] \
+            globs {src/** packaging/** tests/bundle-* tools/runtimes-* tools/runtime-sign.zig tools/pe-imports.tcl}] \
         wasm [dict create jobs "WebAssembly" roots src/web.zig \
             globs [concat $web tools/wasm-tk-gen.py]] \
     ]
