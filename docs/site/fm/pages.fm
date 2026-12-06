@@ -37,6 +37,7 @@ docs/widgets/geometry.md widgets/geometry/ "pack, grid, and place"
 docs/flex.md flex/ "Flex layout"
 group Widgets
 docs/widgets/README.md widgets/ "All widgets"
+docs/make.md make/ "Make a widget"
 docs/widgets/basic.md widgets/basic/ "Frames, labels, and buttons"
 docs/widgets/toggles.md widgets/toggles/ "Check and radio buttons"
 docs/widgets/entry.md widgets/entry/ "Entry and spinbox"

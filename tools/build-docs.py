@@ -170,6 +170,7 @@ PAGES = [
     ("docs/widgets/geometry.md", "widgets/geometry/", "Layout", "pack, grid, and place"),
     ("docs/flex.md", "flex/", "Layout", "Flex layout"),
     ("docs/widgets/README.md", "widgets/", "Widgets", "All widgets"),
+    ("docs/make.md", "make/", "Widgets", "Make a widget"),
     ("docs/widgets/basic.md", "widgets/basic/", "Widgets", "Frames, labels, and buttons"),
     ("docs/widgets/toggles.md", "widgets/toggles/", "Widgets", "Check and radio buttons"),
     ("docs/widgets/entry.md", "widgets/entry/", "Widgets", "Entry and spinbox"),
@@ -492,7 +493,7 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "5ab612fca5bf0fd5230b35bc011a7ec0a2e8a3eb"
+FM_PIN = "b5e9e5e5fb2a5ef1d4a4a4452d602ad85aef1876"
 FM_SEARCH = {
     "find.tcl": "0b49638c5f4bf7089202d9b5a26a9df7fd839028bac166fc92e58305a2212fce",
     "panel.tcl": "71cc3c80914e432111ca7414008364c0e4c3edb556346b0a0b48a56b801bdcdf",
@@ -501,6 +502,33 @@ FM_SEARCH = {
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
 }
+
+
+# "Make a widget" of Flight Manual (its plugin web/text2ui/plugin.tcl): the
+# parser of a request (lib/text2ui/), the pane and the live widget
+# (web/text2ui/), and the model text2ui-model.b64, at FM_PIN with the
+# SHA-256 of each. The build copies them to assets/t2u/. The panel runs
+# the Tcl files, so a request in the search field gets a first result
+# "Make: ...", and the page make/ has the box of the fence make-widget.
+# This moves into the build of Flight Manual of the site (docs/site/fm/)
+# at the switch of the deploy.
+FM_MAKE = {
+    "lib/text2ui/lex.tcl": "acb91e0577490328a1348ddec57cf459bf7a0da8d8ee1e19fe061082c3a89d5c",
+    "lib/text2ui/rules.tcl": "9bcd090b433af4913441cb407fa9392c00862d45638de853ebbf994d3a0c4860",
+    "lib/text2ui/model.tcl": "8232da1197f2c7650cc198f708f563ea0ffe964afecfbb53c969d93e412f9404",
+    "lib/text2ui/search.tcl": "ceb84505d84baec9103c825fc298d8618826ffc29af1bc146b03fa1ae98c48db",
+    "lib/text2ui/prior.tcl": "82d00c61030ca58eb8d1c9f4a118dfbb704ab99816583d49cef1484a5817797d",
+    "lib/text2ui/scope.tcl": "34ec53510bc4afedf2701ed02305dab7762a2141c910f21b12da29546174db60",
+    "lib/text2ui/calib.tcl": "26eeab4e796c190d2a2e391a05dc90fc7b800da5343f70e2e7e7dce6dfc2a01f",
+    "lib/text2ui/hybrid.tcl": "d8b60d9a31ca3938f50972844d25fd7a06eedcd6b195444a2fd3810e1614555f",
+    "web/text2ui/make.tcl": "a3270b3301071f66d83056df3557fdd4633d8c8f08685213900b41b56d6df036",
+    "web/text2ui/live.js": "2571a49e2e6cd2a605ec39f5f9a242e79c3192b5ee25c07f8f5b38e1aa3c8487",
+    "web/text2ui/lamp.tcl": "bfd9e7693dc992df66a6a2a52f17ce832454d6931df97b0eff6b56c1cd576153",
+    "web/text2ui/make.css": "aee58667d088a281df9f55dcd6ada88dcd54535e24adb089b4a92cbd9b37d147",
+    "text2ui-model.b64": "e70a3d1badfd1f5045b30969230af7beb6b774fdd63e640cf377e07a5d4aef5d",
+}
+MAKE_TCL = [f"assets/t2u/{Path(n).name}" for n in FM_MAKE if n.startswith("lib/")] + ["assets/t2u/make.tcl"]
+MAKE_EXT = json.dumps({"tcl": MAKE_TCL + ["assets/search-ext.tcl"], "data": [["assets/t2u/model.b64", "t2u::web::model"]]}, separators=(",", ":"))
 
 
 def search_files():
@@ -520,6 +548,10 @@ def search_files():
         got = hashlib.sha256((fm / "web" / name).read_bytes()).hexdigest()
         if got != want:
             raise SystemExit(f"Flight Manual web/{name} at {FM_PIN}: SHA-256 {got}, not {want}")
+    for name, want in FM_MAKE.items():
+        got = hashlib.sha256((fm / name).read_bytes()).hexdigest()
+        if got != want:
+            raise SystemExit(f"Flight Manual {name} at {FM_PIN}: SHA-256 {got}, not {want}")
     return fm / "web"
 SEARCH_FORM = ('<form class="search fm-search" role="search" action="{root}search/" method="get">'
                '<label class="visually-hidden" for="site-q">Search the pages</label>'
@@ -1020,6 +1052,15 @@ class Build:
             if found:
                 text = changelog.with_entries(text, found)
         tokens = self.live_blocks(src, self.md.parse(text))
+        for t in tokens:
+            if t.type == "fence" and t.info.strip() == "make-widget":
+                # The box of "Make a widget" (the fence of web/text2ui/plugin.tcl
+                # of Flight Manual): the text is the first request.
+                q = html.escape(t.content.strip(), quote=True)
+                t.type = "html_block"
+                t.content = ('<div class="t2u-page" data-fm-start>\n<label>Make a widget <input class="t2u-q" type="text" '
+                             f'value="{q}" placeholder="a blue button that says Action" autocomplete="off" spellcheck="false"></label>\n'
+                             '<div class="t2u-out" aria-live="polite"></div>\n</div>\n')
         for i, t in enumerate(tokens):
             m = re.match(r"^<!-- replay: ([a-z0-9-]+) -->$", t.content.strip()) if t.type == "inline" else None
             if m:
@@ -1833,8 +1874,10 @@ class Build:
                     f'<script src="{root}assets/kit/bb.js" defer></script>\n')
             if 'class="bb-top"' in text:
                 head += (f'<link rel="stylesheet" href="{root}assets/panel.css">'
-                         f'<meta name="fm-search-ext" content=\'{{"tcl":["assets/search-ext.tcl"],"data":[]}}\'>'
-                         f'<script type="module" src="{root}assets/panel.js"></script>\n')
+                         f'<meta name="fm-search-ext" content=\'{MAKE_EXT}\'>'
+                         f'<script type="module" src="{root}assets/panel.js"></script>\n'
+                         f'<link rel="stylesheet" href="{root}assets/t2u/make.css">'
+                         f'<script type="module" src="{root}assets/t2u/live.js"></script>\n')
             m = re.search(r'<link rel="stylesheet"|<style|</head>', text)
             text = text[:m.start()] + head + text[m.start():]
             text = re.sub(r'<header class="bb-top" data-current="([^"]*)"></header>',
@@ -2324,6 +2367,9 @@ class Build:
         web = search_files()
         for name in FM_SEARCH:
             shutil.copy(web / name, out / "assets" / Path(name).name)
+        (out / "assets" / "t2u").mkdir()
+        for name in FM_MAKE:
+            shutil.copy(web.parent / name, out / "assets" / "t2u" / ("model.b64" if name.endswith(".b64") else Path(name).name))
         # The extension of the search, with the widgets that have a
         # picture with their default options (tools/ref-looks.tcl).
         # A picture of more than 10 KB stays out: the pane loads only small
