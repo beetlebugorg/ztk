@@ -1,6 +1,10 @@
 name: CI
 
-# Checks the repository on each push to main and each pull request.
+# A pull request and a push to main run two jobs: Quick check (a build
+# that runs one script, and the unit tests) and Repository check (the
+# checks of the repository and of the docs). Linux ok is the check of
+# those two. The full set runs each hour on main, when main has a new
+# commit since the last scheduled run, and on a manual run.
 # The build jobs skip their steps until the repository has a build.zig.
 on:
   push:
@@ -20,11 +24,9 @@ on:
         description: Run the famous apps (third-party code from the network; only on request)
         type: boolean
         default: false
-  # The macOS and Windows jobs run every 6 hours on main. A pull request
-  # runs the quick jobs only, and a push to main runs the Linux jobs that
-  # its files select.
+  # The full set, each hour on main.
   schedule:
-    - cron: "41 */6 * * *"
+    - cron: "41 * * * *"
 
 permissions:
   contents: read
@@ -55,6 +57,7 @@ jobs:
   # main runs the gates of the files since the last passed run of main.
   # The schedule and a run by hand with full=true run each job.
   changes:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     permissions:
       contents: read
@@ -68,6 +71,7 @@ jobs:
       ios: ${{ steps.f.outputs.ios }}
       cross: ${{ steps.f.outputs.cross }}
       wasm: ${{ steps.f.outputs.wasm }}
+      run: ${{ steps.f.outputs.run }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -88,6 +92,17 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           command -v tclsh > /dev/null || sudo apt-get install -y -qq tcl > /dev/null
+          # The hourly run: no job when the last scheduled run had the same
+          # commit of main.
+          if [ "$EVENT" = schedule ]; then
+            last=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -e schedule -L 5 --json databaseId,headSha \
+              -q "[.[] | select(.databaseId != $GITHUB_RUN_ID)][0].headSha" || true)
+            if [ "$last" = "$GITHUB_SHA" ]; then
+              echo "No new commit on main since the last scheduled run: no job runs."
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
           if [ "$FULL" = true ]; then
             tclsh tools/ci-paths.tcl select -full -github "$GITHUB_OUTPUT"; exit 0
           fi
@@ -125,6 +140,7 @@ jobs:
   # a break does not fail it.
   modmap:
     name: Module map
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     continue-on-error: true
     steps:
@@ -416,7 +432,8 @@ jobs:
     # The core, the headless backend, and the AppKit backend with Metal on
     # macOS. The runner has a desktop session, so the window tests run.
     name: Test (macOS)
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    needs: changes
+    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && needs.changes.outputs.run == 'true'
     runs-on: macos-latest
     env:
       ZTK_TEST_WINDOWS: "1"
@@ -455,7 +472,8 @@ jobs:
     # A macOS ztk from Linux, with the AppKit backend linked through the
     # text stubs, opens a window on the macOS runner.
     name: Cross-build for macOS
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    needs: changes
+    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && needs.changes.outputs.run == 'true'
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -516,7 +534,8 @@ jobs:
   test-windows:
     # The core and the headless backend on Windows, as on macOS.
     name: Test (Windows)
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    needs: changes
+    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && needs.changes.outputs.run == 'true'
     runs-on: windows-latest
     env:
       # The tests of the Win32 backend make hidden windows.
@@ -710,14 +729,11 @@ jobs:
             --title "The full CI run failed on $(date -u +%Y-%m-%d)" \
             --body "The scheduled full run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
-  # The quick check of a pull request: a headless build with no Vulkan
-  # that runs one script.
-  # The quick check of a pull request: a build that runs one script, and
-  # the unit tests. The other steps of Test (Linux) run on main.
+  # The build of a pull request and of a push to main: a build that runs
+  # one script, and the unit tests. Test (Linux) runs in the full set.
   quick:
     name: Quick check
-    needs: changes
-    if: needs.changes.outputs.quick == 'true'
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
