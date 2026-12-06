@@ -1,7 +1,7 @@
 # The counts of real wish 8.6.16 for each test file of Tk 8.6.16:
-# file, total, pass, fail, skip. tools/tksuite.sh reads the total of a
+# file, total, pass, fail, skip. tools/tksuite.tcl reads the total of a
 # file to count its blocked tests on ztk.
-# Measured on 2026-12-05 with `xvfb-run -a tools/tk-run.sh
+# Measured on 2026-12-05 with `xvfb-run -a tclsh tools/tk-run.tcl
 # .tk-src/core-8-6-16 WORK`, on a wish 8.6.16 built from the tags
 # core-8-6-16 of Tcl and Tk with --disable-shared --disable-xft, on
 # Linux x86_64 (a cloud container with Xvfb). Total 10221: 8796 pass,

@@ -1,7 +1,7 @@
 # The result of each test of Tk 8.6.16 in real wish 8.6.16: file, kind,
 # name, and the constraint of a skip. Made by
 # `tclsh tools/tksuite-bucket.tcl --wish LOGS` from the logs of
-# `xvfb-run -a tools/tk-run.sh .tk-src/core-8-6-16 WORK LOGS`, on the
+# `xvfb-run -a tclsh tools/tk-run.tcl .tk-src/core-8-6-16 WORK LOGS`, on the
 # wish of tools/tksuite-wish.tsv.
 bell.test	pass	bell-1.1	
 bell.test	pass	bell-1.2	

@@ -495,7 +495,7 @@ This is the main risk. A toolkit can pass each unit test and still draw a wrong 
 
 The compatibility measure is the test suite of Tk:
 
-- `tools/tksuite.sh` (Stage 2) runs the test files of Tk on ztk, with the classic theme and the headless backend. The repository has no copy of the tests.
+- `tools/tksuite.tcl` (Stage 2) runs the test files of Tk on ztk, with the classic theme and the headless backend. The repository has no copy of the tests.
 - `docs/compatibility.md` (Stage 2) has one row for each of the 109 files: total, pass, fail, and blocked. A test that did not run is blocked. It is not a pass.
 - The scopes are: in scope, another platform, and the C test commands. The `test*` commands of the Tk test binary (for example `testobjconfig`) get stand-ins only where they call real ztk code.
 - The table gives the result of the real `wish` beside the result of ztk. The real `wish` on this machine passes 8 781 of 10 221.
