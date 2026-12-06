@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Writes the files that the plugin of the ztk site of Flight Manual
+# (sites/ztk/ztk.tcl of beetlebugorg/flight-manual) reads, into OUT. These
+# steps run ztk with exec and draw windows, so they stay out of Flight
+# Manual: the plugin only reads their files.
+#
+#   ztk --headless --allow interp,exec,file,channels,event,package tools/site-prepare.tcl OUT
+#
+# OUT is zig-out/fm by default. It gets:
+#
+# - pages.json: the pages of the widget reference (tools/refdoc.tcl pages);
+# - looks.txt and looks/: the list and the pictures of the widget
+#   reference, light and dark, at a scale of 2 (tools/ref-looks.tcl);
+# - samples/: the sample of each widget in each look of ztk, light and
+#   dark (tools/samples.tcl), with the check that each widget has one;
+# - sheets/ and sheets.txt: the contact sheets (tools/sheets.tcl), light
+#   and dark, and their cells. The cursor names come from the map of
+#   src/platform/platform.zig. Two cells or two pictures of the reference
+#   with the same pixels need a note that says why, or the tool fails;
+# - shots/: the pictures of the docs that the build makes
+#   (tools/pictures.py, docs/dev/pictures.md), next to the stored ones of
+#   docs/site/shots/;
+# - sizes.txt: the width and the height of each PNG file of
+#   docs/site/shots/, shots/, looks/, samples/, and sheets/, a line "PATH W H",
+#   with PATH from the top of the checkout.
+#
+# It prints one line for each step.
+
+set root [file dirname [file dirname [file normalize [info script]]]]
+set out [file normalize [expr {[llength $argv] ? [lindex $argv 0] : [file join $root zig-out fm]}]]
+set ztk [info nameofexecutable]
+cd $root
+
+proc fail {message} {
+    puts stderr "site-prepare: $message"
+    exit 1
+}
+
+# Runs ztk with ARGS and gives its output. An error ends the tool.
+proc ztk {args} {
+    global ztk
+    if {[catch {exec $ztk --headless {*}$args 2>@1} text]} {
+        fail "ztk [lrange $args end-3 end] failed:\n$text"
+    }
+    return $text
+}
+
+proc readFile {path} {
+    set fh [open $path r]
+    fconfigure $fh -encoding utf-8
+    set text [read $fh]
+    close $fh
+    return $text
+}
+
+file delete -force $out
+file mkdir $out
+
+# The pages and the pictures of the widget reference.
+ztk --allow interp,exec tools/refdoc.tcl pages [file join $out pages.json]
+ztk --allow interp,exec tools/refdoc.tcl looks [file join $out looks.txt]
+foreach scheme {light dark} {
+    ztk --scale 2 {*}[expr {$scheme eq "dark" ? "--dark" : ""}] --allow file,channels,event \
+        tools/ref-looks.tcl [file join $out looks.txt] [file join $out looks] $scheme
+}
+puts "site-prepare: pages.json, looks/"
+
+# The samples, in each look.
+puts [ztk --allow exec,file,channels,event,interp tools/samples.tcl [file join $out samples]]
+
+# The contact sheets. The cursor shapes are the names of the enum Cursor
+# of src/platform/platform.zig, and the names of Tk are the pairs of its
+# fromTk.
+set src [readFile src/platform/platform.zig]
+set start [string first "pub const Cursor = enum \{" $src]
+set end [string first "pub fn" $src $start]
+set shapes [regexp -all -inline -line {^\s+([a-z_]+),\s*$} [string range $src $start $end]]
+set tk [string first "pub fn fromTk" $src $start]
+set names [regexp -all -inline {\.\{ "([^"]+)", \.([a-z_]+) \}} [string range $src $tk [string first "return null" $src $tk]]]
+if {![llength $shapes] || ![llength $names]} { fail "no cursor shapes or names in src/platform/platform.zig" }
+set cursors [file join $out cursors.txt]
+set fh [open $cursors w]
+foreach {- x} $shapes { puts $fh "* $x" }
+foreach {- n x} $names { puts $fh "$n $x" }
+close $fh
+foreach scheme {light dark} {
+    ztk --scale 2 {*}[expr {$scheme eq "dark" ? "--dark" : ""}] --allow file,channels \
+        tools/sheets.tcl $cursors [file join $out sheets] $scheme
+}
+file delete $cursors
+file rename -force [file join $out sheets cells.txt] [file join $out sheets.txt]
+puts "site-prepare: sheets/"
+
+# The bytes of a picture.
+proc bytes {path} {
+    set fh [open $path rb]
+    set data [read $fh]
+    close $fh
+    return $data
+}
+
+# The checks of the pictures with the same pixels (ztk#821, ztk#828):
+# two cells of one group of a contact sheet, or two values of one row of
+# pictures of the reference, with the same bytes in light and in dark,
+# need a note that says why: a `<!-- same: A B: TEXT -->` line of the
+# page of the sheet, or the `-note` of the `look`.
+set bad {}
+set seen {}
+foreach line [split [string trim [readFile [file join $out sheets.txt]]] \n] {
+    lassign [split $line \t] sheet cell group
+    set key [list $sheet $group [bytes [file join $out sheets $sheet $cell-light.png]] [bytes [file join $out sheets $sheet $cell-dark.png]]]
+    if {[dict exists $seen $key]} {
+        set other [dict get $seen $key]
+        set notes [regexp -all -inline -line {^<!-- same: ([a-z0-9_-]+) ([a-z0-9_-]+): } [readFile docs/sheets/$sheet.md]]
+        set ok 0
+        foreach {- a b} $notes { if {[lsort [list $a $b]] eq [lsort [list $other $cell]]} { set ok 1 } }
+        if {!$ok} { lappend bad "sheet $sheet: $other and $cell" }
+    } else {
+        dict set seen $key $cell
+    }
+}
+package require ztcl::json
+foreach p [ztcl::json parse [readFile [file join $out pages.json]]] {
+    foreach {- fig} [regexp -all -inline {<figure class="ref-look">(.*?)</figure>} [dict get $p body]] {
+        set note ""
+        if {[regexp {<figcaption>(.*?)</figcaption>} $fig -> cap]} {
+            set note [string trim [regsub {^Each with <code>.*?</code>\.\s*} $cap ""]]
+        }
+        set seen {}
+        foreach {- name label} [regexp -all -inline {<img src="refdoc-look:([^"]*)-light\.png".*?</picture><code>([^<]*)</code>} $fig] {
+            set key [list [bytes [file join $out looks $name-light.png]] [bytes [file join $out looks $name-dark.png]]]
+            dict lappend seen $key $label
+        }
+        dict for {key labels} $seen {
+            if {[llength $labels] > 1 && $note eq ""} { lappend bad "[dict get $p page]: [join $labels {, }]" }
+        }
+    }
+}
+if {[llength $bad]} {
+    fail "pictures with the same pixels and no note that says why:\n[join $bad \n]"
+}
+puts "site-prepare: no picture with the same pixels as another and no note"
+
+# The pictures that the build makes, with the cache of tools/pictures.py.
+set python [expr {[auto_execok python3] ne "" ? "python3" : "python"}]
+if {[catch {exec $python -I tools/pictures.py [file join $out shots] 2>@1} text]} { fail "tools/pictures.py failed:\n$text" }
+puts "site-prepare: shots/, [lindex [split [string trim $text] \n] end]"
+# The still pictures of the apps of the site that run from a bundle
+# (build-docs.py APPS): NAME-live-SCHEME.png.
+foreach {name still} {observe examples/observe-mock/shots/observe-overview-live} {
+    foreach scheme {light dark} {
+        file copy -force $still-$scheme.png [file join $out shots $name-live-$scheme.png]
+    }
+}
+
+# The size of a PNG file, from its IHDR chunk.
+proc pngSize {path} {
+    set fh [open $path rb]
+    set head [read $fh 24]
+    close $fh
+    binary scan $head @16IuIu w h
+    return [list $w $h]
+}
+
+# The PNG files of a folder and its folders, sorted.
+proc pngs {dir} {
+    set out {}
+    foreach f [lsort [glob -nocomplain -directory $dir *]] {
+        if {[file isdirectory $f]} {
+            lappend out {*}[pngs $f]
+        } elseif {[string match *.png $f]} {
+            lappend out $f
+        }
+    }
+    return $out
+}
+
+set lines {}
+set rel [string length $root/]
+foreach f [concat [lsort [glob -nocomplain docs/site/shots/*.png]] [pngs [file join $out shots]] \
+        [pngs [file join $out looks]] [pngs [file join $out samples]] [pngs [file join $out sheets]]] {
+    set path [file normalize $f]
+    lappend lines "[string range $path $rel end] [join [pngSize $path]]"
+}
+set fh [open [file join $out sizes.txt] w]
+puts -nonewline $fh [join $lines \n]\n
+close $fh
+puts "site-prepare: sizes.txt, [llength $lines] pictures"
+exit
