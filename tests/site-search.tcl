@@ -2,8 +2,8 @@
 #
 # Tests the search panel of the built docs site in a headless Chromium,
 # with the test language of ztcl::browser: the pane of a widget command
-# shows the example of its reference page and the picture of the widget
-# (docs/site/search-ext.tcl), the keys move the selection and the pane
+# shows the picture of the widget and the part of its reference page
+# with a code block (docs/site/search-ext.tcl, pane/N.txt), the keys move the selection and the pane
 # follows, and a phone of 390 px folds the pane below the result. URL is
 # a page of the site, served over HTTP.
 #
@@ -38,11 +38,11 @@ namespace eval ::ztcl::browser::dsl {
 browser suite {
     page $url -size 1280x900 {
         foreach {q title slug} {button button button scale scale scale ttk::combobox ttk::combobox ttk-combobox} {
-            test "the pane of \"$q\" shows its example and the picture of the widget" -timeout 30000 {
+            test "the pane of \"$q\" shows the picture of the widget and its page" -timeout 30000 {
                 eval {document.getElementById("site-q").focus()}
                 ask $q
                 must {[eval {document.querySelector("#fm-o0 .fm-title").textContent}] eq $title} "first result: [eval {document.querySelector('#fm-o0 .fm-title').textContent}]"
-                expect visible "#fm-pane .fm-term"
+                expect visible "#fm-pane .fm-part pre"
                 expect visible "#fm-pane img.ztk-look"
                 set img [eval {(() => { const i = document.querySelector("#fm-pane img.ztk-look"); return [i.getAttribute("src"), i.alt, i.loading].join("|"); })()}]
                 lassign [split $img |] src alt loading

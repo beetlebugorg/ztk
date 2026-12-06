@@ -492,12 +492,12 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "6610cd8f3e012c0fa276b77c3b23411122a4d96f"
+FM_PIN = "31d5bb7ea6b8b946395707bc815ca459e07b4c30"
 FM_SEARCH = {
-    "find.tcl": "96d0b49fa05d38ce66ecab8c4fe9b5699ada69329afeaed4adcb28926b4eaff5",
-    "panel.tcl": "8030fa82f65d6f3fa94f2e1124123d98ed8990ce54f77f0aa47be5f273b9e002",
-    "panel.js": "c59bb96f0571ff787d5bd3bf15418682dff1df2e47167e05486e828ec043ce02",
-    "panel.css": "c873df9941dd8fa26ead82d44a6e19cc78e335209b5b38b7a443aabe627a745f",
+    "find.tcl": "f09f98cc562187d48a3d6ebff30a9542ae9342add5a2b5d755fa32eeca92c84e",
+    "panel.tcl": "2ae64d0933881ca69b524089d5f51b60462f966cd79ad9bebaaf2717e7c96405",
+    "panel.js": "b18b706cff37f32d75c9ab60e5e19e4168708e2aba40d4916059e6e8e6ffca80",
+    "panel.css": "a39038b10ad0ab4ba100c1dac5a4bf35a278221eeca4e69aa40938983d10df77",
     "ztcl/ztcl.mjs": "f745d5e89851cad25ec9fc35ac34f030d4ddb8e91e427565989cdb214d2e0e7d",
     "ztcl/ztcl-host.wasm": "cefb5a37a294aadc16c840b4cdb36e4e8bf8da317ceebe95c96181176e05fd5f",
 }
@@ -597,8 +597,174 @@ def _example(body):
 
 def search_text(rendered):
     """The text of search.txt: the plain text of each page on one line, at
-    most 20,000 characters, in the order of the pages of the index."""
-    return "".join(_plain(body)[:20000] + "\n" for _, _, body in rendered)
+    most 20,000 characters, in the order of the pages of the index. As in
+    lib/search.tcl of Flight Manual, U+2029 ends each paragraph, item,
+    row, heading, and code block, and " — " separates the cells of a row."""
+    out = []
+    for _, _, body in rendered:
+        b = re.sub(r"</t[dh]>\s*<t[dh][^>]*>", " \u2014 ", body)
+        b = re.sub(r"(</(?:p|li|tr|h[1-6]|pre|dd|dt|caption)>|<br\s*/?>)", "\\1\u2029", b)
+        t = re.sub(r"[ \t\n\r]+", " ", html.unescape(re.sub(r"<[^>]*>", " ", b))).strip()
+        t = re.sub(r"\s*\u2029[\s\u2029]*", "\u2029", t)
+        out.append(t[:20000] + "\n")
+    return "".join(out)
+
+
+# The parts of the pages for the pane of the search panel, as
+# fm::search::panes of lib/search.tcl of Flight Manual writes them:
+# pane/N.txt for the page N, a Tcl dict of an anchor and HTML.
+PANE_CAP = 2400
+_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+def _tcl_word(text):
+    """TEXT as one word of a Tcl list, with a backslash before each
+    special character."""
+    if text == "":
+        return "{}"
+    out = []
+    for ch in text:
+        if ch == "\n":
+            out.append("\\n")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ch in ' \\{}[]$";\r':
+            out.append("\\" + ch)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _clean(body, page):
+    for tag in ("script", "style", "iframe", "object", "embed", "form", "template", "button", "nav", "h1"):
+        body = re.sub(rf"<{tag}\b.*?</{tag}>", "", body, flags=re.S | re.I)
+    body = re.sub(r"<(?:input|link|meta)\b[^>]*>", "", body, flags=re.I)
+    body = re.sub(r'\s(?:on[a-z]+|data-[a-z0-9-]+|role|tabindex|aria-label|style)="[^"]*"', "", body, flags=re.I)
+
+    def link(m):
+        u = m.group(2)
+        if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", u) or u.startswith("//"):
+            return m.group(0)
+        if u.startswith("#"):
+            return f' {m.group(1)}="@ROOT@{page}{u}"'
+        file, rest = re.match(r"^([^?#]*)(.*)$", u).groups()
+        if file == "":
+            to = page
+        else:
+            to = posixpath.normpath(posixpath.join(page, file))
+            to = "" if to == "." else to + ("/" if file.endswith("/") else "")
+        return f' {m.group(1)}="@ROOT@{to}{rest}"'
+    return re.sub(r'\s(href|src)="([^"]*)"', link, body)
+
+
+def _blocks(text):
+    out, depth, start = [], 0, 0
+    for m in re.finditer(r"<(/?)([A-Za-z][A-Za-z0-9]*)\b[^>]*>", text):
+        a, b = m.start(), m.end()
+        if m.group(1):
+            depth -= 1
+            if depth == 0:
+                out.append(text[start:b])
+                start = b
+            depth = max(depth, 0)
+            continue
+        if depth == 0:
+            if text[start:a].strip():
+                out.append(text[start:a])
+            start = a
+        if m.group(2).lower() in _VOID or m.group(0).endswith("/>"):
+            if depth == 0:
+                out.append(m.group(0))
+                start = b
+            continue
+        depth += 1
+    if text[start:].strip():
+        out.append(text[start:])
+    return out
+
+
+def _shorten(b, room):
+    tb, te = b.find("<tbody"), b.rfind("</tbody>")
+    if 0 <= tb < te:
+        hb = b.find(">", tb)
+        head, out = b[:hb + 1], b[:hb + 1]
+        for tr in re.findall(r"<tr[^>]*>.*?</tr>", b[hb + 1:te], re.S):
+            if len(out) + len(tr) > room and out != head:
+                break
+            out += tr
+        return out + b[te:]
+    m = re.match(r"<(ul|ol|dl)\b[^>]*>", b, re.I)
+    if m and b.lower().endswith(f"</{m.group(1).lower()}>"):
+        close = f"</{m.group(1)}>"
+        out = m.group(0)
+        for li in _blocks(b[len(m.group(0)):-len(close)]):
+            if len(out) + len(li) > room and out != m.group(0):
+                break
+            out += li
+        return out + close
+    m = re.match(r"<pre[^>]*>(?:<code[^>]*>)?", b, re.I)
+    if m and b.lower().endswith("</pre>"):
+        close = "</code></pre>" if b.lower().endswith("</code></pre>") else "</pre>"
+        keep, n = [], len(m.group(0))
+        for line in b[len(m.group(0)):-len(close)].split("\n"):
+            if n + len(line) > room and keep:
+                break
+            keep.append(line)
+            n += len(line) + 1
+        text = "\n".join(keep)
+        opens = len(re.findall(r"<span\b", text)) - text.count("</span>")
+        return m.group(0) + text + "</span>" * max(0, opens) + close
+    m = re.match(r"<div\b[^>]*>", b, re.I)
+    if m and b.lower().endswith("</div>") and len(_blocks(b[len(m.group(0)):-6])) == 1:
+        inner = _shorten(b[len(m.group(0)):-6], room)
+        return m.group(0) + inner + "</div>" if inner else ""
+    return ""
+
+
+def _cut(text, cap=PANE_CAP):
+    out = ""
+    for b in _blocks(text):
+        if len(out) + len(b) <= cap:
+            out += b
+            continue
+        room = cap - len(out)
+        if room > cap // 3 or out == "":
+            out += _shorten(b, max(room, cap // 2))
+        break
+    return out
+
+
+def search_panes(rendered):
+    """The files pane/N.txt: for each page, a Tcl dict of an anchor and
+    the HTML of its part. The anchor "" is the top of the page with its
+    sections Usage, Synopsis, Options, Arguments, Subcommands, and
+    Examples; each other anchor is its section."""
+    files = []
+    for n, (page, _, body) in enumerate(rendered):
+        body = _clean(body, page)
+        hs = []
+        for m in re.finditer(r'<h([1-6])\b[^>]*?\sid="([^"]*)"[^>]*>', body):
+            close = body.find(f"</h{m.group(1)}>", m.end())
+            if close >= 0:
+                hs.append((m.start(), close + 5, int(m.group(1)), m.group(2)))
+        ends, nxt = [0] * len(hs), [len(body)] * 7
+        for k in range(len(hs) - 1, -1, -1):
+            ends[k] = min(nxt[1:hs[k][2] + 1])
+            nxt[hs[k][2]] = hs[k][0]
+        parts = {}
+        top = _cut(body[:hs[0][0]] if hs else body)
+        for k, (a, b, level, hid) in enumerate(hs):
+            sec = body[b:ends[k]]
+            parts[hid] = _cut(sec)
+            if re.match(r"^(usage|synopsis|options|arguments|subcommands|examples)$", hid.lower()):
+                head = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", " ", body[a:b]))).strip()
+                top += f'<p class="fm-h">{html.escape(head, quote=False)}</p>' + _cut(sec)
+        if len(top) < 300 and hs:
+            top += parts[hs[0][3]]
+        parts[""] = top
+        text = " ".join(_tcl_word(k) + " " + _tcl_word(re.sub(r'\sid="[^"]*"', "", v)) for k, v in parts.items())
+        files.append((f"pane/{n}.txt", text))
+    return files
 
 
 def _plain(text):
@@ -676,7 +842,7 @@ def search_index(rendered, sections, descriptions):
         if st != w:
             forms.setdefault(st, set()).add(w)
     stems = {st: sorted(ws) for st, ws in forms.items()}
-    return json.dumps({"v": 3, "kinds": SEARCH_KINDS, "entries": entries, "groups": groups, "pages": plist,
+    return json.dumps({"v": 3, "panes": 1, "kinds": SEARCH_KINDS, "entries": entries, "groups": groups, "pages": plist,
                        "heads": heads, "common": common, "words": words, "lens": lens, "stems": stems,
                        "synonyms": SEARCH_SYNONYMS}, ensure_ascii=False, separators=(",", ":"))
 
@@ -2123,6 +2289,9 @@ class Build:
         index = search_index(rendered, sections, descriptions)
         (out / "search.json").write_text(index, encoding="utf-8")
         (out / "search.txt").write_text(search_text(rendered), encoding="utf-8")
+        (out / "pane").mkdir()
+        for name, text in search_panes(rendered):
+            (out / name).write_text(text, encoding="utf-8")
         print(f"search.json: {len(index.encode()) // 1024} KB")
         (out / "search").mkdir()
         search_body = ('<h1 id="search">Search</h1>\n<form class="search-page" role="search" action="./" method="get">\n'
