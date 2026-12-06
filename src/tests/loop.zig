@@ -319,8 +319,16 @@ test "loop: a message of another thread wakes the wait of the backend (#827)" {
     try h.it.allow(@backingInt(ztcl.interp.Capability.thread));
     _ = try h.eval("set t [thread::create {thread::wait}]");
     // A thread that waits idle in thread::wait asks for no wake of the
-    // main thread (ztcl 2b96954f), so the loop sets no hook for it.
-    try t.expect(!try h.app.doOneEvent(true));
+    // main thread (ztcl 2b96954f), so the loop sets no hook for it. The
+    // new thread can be busy for a moment before it reaches thread::wait:
+    // a sync send waits for it, and the loop gets up to 2 s to see it idle.
+    _ = try h.eval("thread::send $t {}");
+    var idle: u32 = 0;
+    while (idle < 2000) : (idle += 1) {
+        try t.expect(!try h.app.doOneEvent(true));
+        if (h.app.hook_worker == null) break;
+        @import("../sys/host.zig").sleepUs(1000);
+    }
     try t.expect(h.app.hook_worker == null);
     const w = h.head.wake orelse return error.SkipZigTest;
     // A busy thread: a wait of the loop sets the message hook of the main
