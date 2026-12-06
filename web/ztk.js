@@ -198,6 +198,19 @@ export function fontBytes(url) {
   return fontFiles.get(u);
 }
 
+// The limit "none" of ztk_set_limits: the maximum of u64.
+const NO_LIMIT = 0xffffffffffffffffn;
+const bigLimit = (n) => (n == null ? NO_LIMIT : BigInt(Math.max(0, Math.floor(Number(n)))));
+
+// A module that links the command `dom` of ztcl (ztk#1404) imports
+// `ztcl_host.dom`. `host()` gives the DomHost of ztcl.mjs, or null when
+// the page gave no grant "dom". With no grant the command `dom` does not
+// exist, so no call comes.
+function addDomImport(module, imports, host) {
+  if (!WebAssembly.Module.imports(module).some((i) => i.module === "ztcl_host")) return;
+  imports.ztcl_host = { dom: (op, h, a, aLen, b, bLen) => host()?.call(op, h, a, aLen, b, bLen) ?? -1 };
+}
+
 /// Compiles ztk.wasm one time for each URL. With no URL, it is the
 /// ztk.wasm file next to this file.
 const compiled = new Map();
@@ -345,7 +358,9 @@ function cpu(canvas, ex, alpha = false) {
 /// log (gets the text of puts and the errors), fonts (the URL of the
 /// folder of the font files, by default fonts/ next to ztk.wasm), and
 /// touch (true or false for `tk touchscreen`; by default true when the
-/// browser reports touch points or a coarse pointer).
+/// browser reports touch points or a coarse pointer), and computeLimit
+/// and memLimit (the compute units and the bytes of each eval and of each
+/// frame: a page that shows the code of others sets them).
 export async function start(firstCanvas, options = {}) {
   let canvas = firstCanvas;
   const enc = new TextEncoder();
@@ -512,6 +527,7 @@ export async function start(firstCanvas, options = {}) {
   };
   // A page with several demos compiles the module one time and gives it as options.module.
   const module = options.module || await compileModule(options.wasm);
+  addDomImport(module, imports, () => null);
   const instance = await WebAssembly.instantiate(module, imports);
   // The calls that give the module no input: the frames, the reads of
   // the scene, the memory, and the two exports of WebAssembly.promising,
@@ -701,9 +717,15 @@ export async function start(firstCanvas, options = {}) {
     try { return f(p, b.length); } finally { ex.ztk_free(p, Math.max(b.length, 1)); }
   };
   const result = () => dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()));
+  // The compute limit and the memory limit of each call of the page
+  // (options.computeLimit and options.memLimit): each eval and each
+  // frame counts down from them.
+  const limited = options.computeLimit != null || options.memLimit != null;
+  const limits = () => { if (limited) ex.ztk_set_limits?.(bigLimit(options.computeLimit), bigLimit(options.memLimit)); };
   // With main true, the debug state keeps the place of the text, for the
   // line in the script of a command in a proc (ztk_eval_main).
   const evalScript = (text, main = false) => {
+    limits();
     const code = withBytes(text, (p, n) => (main ? ex.ztk_eval_main : ex.ztk_eval)(p, n));
     const r = result();
     saveFiles();
@@ -719,6 +741,7 @@ export async function start(firstCanvas, options = {}) {
     const p = ex.ztk_alloc(Math.max(b.length, 1));
     new Uint8Array(ex.memory.buffer, p, b.length).set(b);
     busy++;
+    limits();
     let code;
     try { code = await Promise.race([evalAsyncExport(p, b.length, main), destroyed]); } finally { busy--; }
     if (signal.aborted) return { ok: false, result: "the app was destroyed" };
@@ -1167,6 +1190,7 @@ export async function start(firstCanvas, options = {}) {
     if (!frameAsyncExport) return frame(t);
     setScreen();
     busy++;
+    limits();
     let n;
     try { n = await Promise.race([frameAsyncExport(t), destroyed]); } finally { busy--; }
     if (signal.aborted) return -1;
@@ -1202,6 +1226,7 @@ export async function start(firstCanvas, options = {}) {
   const frame = (t) => {
     if (signal.aborted || busy > 0) return -1;
     setScreen();
+    limits();
     const n = ex.ztk_frame(t);
     if (n >= 0) draw(n);
     drawPops();
@@ -1288,7 +1313,7 @@ export async function start(firstCanvas, options = {}) {
 ///             paths there.
 ///   storage   The key of the saved files of /appdata in IndexedDB. The
 ///             default is the path of the page. false: no save.
-///   module, wasm, log  As for start().
+///   module, wasm, log, computeLimit, memLimit  As for start().
 /// A script error destroys the app and rejects with the error text.
 export async function mount(el, options = {}) {
   if (!el || typeof el.appendChild !== "function") throw new Error("ztk.mount: el must be an element");
@@ -1301,7 +1326,7 @@ export async function mount(el, options = {}) {
     canvas.style.cssText = size === "fill" ? "display:block;touch-action:none;position:absolute;left:0;top:0;" : "display:block;touch-action:none;";
     el.appendChild(canvas);
   }
-  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent, touch: options.touch, storage: options.storage };
+  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent, touch: options.touch, storage: options.storage, computeLimit: options.computeLimit, memLimit: options.memLimit };
   if (theme !== "auto") opts.dark = theme === "dark";
   if (Array.isArray(size)) [opts.width, opts.height] = size;
   else if (size && typeof size === "object") ({ width: opts.width, height: opts.height } = size);
@@ -1349,4 +1374,206 @@ export async function mount(el, options = {}) {
   }
   app.frame(performance.now());
   return app;
+}
+
+/// An interpreter of ztk.wasm with no canvas, for a page that runs Tcl
+/// on the elements of the page, such as the search panel of a docs site
+/// (ztk#1404). Its window "." exists and does not show. A live window of
+/// the same page is start() with the option module: the module of this
+/// Interp, so the page compiles ztk.wasm one time. Options:
+///   module, wasm     As for start(). The first argument can be the module.
+///   allow            Grants: "dom" adds the command `dom` of ztcl, and
+///                    "dom-html" lets `dom html` set HTML. The default is
+///                    none, and then the command `dom` does not exist.
+///   domRoot          The element of the handle 0 of `dom`. The default is
+///                    document.body.
+///   ztcl             The module ztcl.mjs, for its DomHost. The default is
+///                    the file ztcl.mjs next to this file.
+///   computeLimit     The compute units of each eval and of each frame of
+///                    the timers. null (the default) is no limit.
+///   memLimit         The bytes of the interpreter. null is no limit.
+///   domComputeLimit  The compute units of the script of each event of
+///                    `dom on`. The default is 1,000,000.
+///   onOutput         A function that gets the text of `puts`.
+///   onEvents         A function that gets { ok, result, output } of each
+///                    run of the events of `dom on` and of the timers.
+///   dark, scale      The color scheme (false by default) and the device
+///                    pixels in one logical pixel (devicePixelRatio by
+///                    default), for `ztk::snapshot`.
+///   fonts            As for start(): the folder of the font files.
+/// eval(text) and runEvents() give { ok, result, output }. create() gives
+/// the module the regular font, which the App needs. loadFonts() gives
+/// it the monospace font too.
+export class Interp {
+  static async create(module, options = {}) {
+    if (module && typeof module === "object" && !(module instanceof WebAssembly.Module) && !(module instanceof URL)) [module, options] = [undefined, module];
+    const mod = module instanceof WebAssembly.Module ? module : options.module || await compileModule(module ?? options.wasm);
+    const allow = options.allow ?? [];
+    for (const c of allow) if (c !== "dom" && c !== "dom-html") throw new Error(`ztk Interp: no grant "${c}": the grants are dom and dom-html`);
+    let self = null;
+    // Each import of "env" gives 0 or the time: the Interp has no frame
+    // wait, font wait, decode of an image, or dialog of files.
+    const env = {};
+    for (const i of WebAssembly.Module.imports(mod)) if (i.module === "env" && i.kind === "function") env[i.name] = () => 0;
+    env.ztk_print = (p, n) => self._print(p, n);
+    env.ztk_now_ms = env.ztk_wait = () => performance.now();
+    env.ztk_image_decode = () => 3;
+    env.ztk_share = () => 1;
+    const imports = { env };
+    addDomImport(mod, imports, () => self?._domHost ?? null);
+    const instance = await WebAssembly.instantiate(mod, imports);
+    self = new Interp(instance, mod, options);
+    self._fontBase = options.fonts || options.wasm || (module instanceof WebAssembly.Module ? null : module)
+      ? new URL(options.fonts || "fonts/", new URL(String(options.wasm || module || wasmURL()), globalThis.location?.href))
+      : null;
+    // The App of ztk_init needs the regular font. The monospace font
+    // comes with loadFonts().
+    await self._font(0);
+    if (!self.x.ztk_init(1, 1, options.scale ?? globalThis.devicePixelRatio ?? 1, Boolean(options.dark), false, false)) throw new Error("ztk_init failed");
+    self.x.ztk_visible?.(false);
+    if (allow.includes("dom")) {
+      const z = options.ztcl ?? await import(new URL("./ztcl.mjs", import.meta.url).href);
+      self._allowDom(z.DomHost, options.domRoot ?? globalThis.document?.body, allow.includes("dom-html"));
+    }
+    return self;
+  }
+
+  constructor(instance, module, { computeLimit = null, memLimit = null, domComputeLimit = 1000000, onOutput = null, onEvents = null } = {}) {
+    this.x = instance.exports;
+    this.module = module;
+    this.computeLimit = computeLimit;
+    this.memLimit = memLimit;
+    this.domComputeLimit = domComputeLimit;
+    this.onOutput = onOutput;
+    this.onEvents = onEvents;
+    this._out = "";
+    this._domHost = null;
+    this._timer = null;
+    this._kickTimer = null;
+    this._closed = false;
+    if (!this.x.ztk_set_limits) throw new Error("ztk Interp: this ztk.wasm has no ztk_set_limits (an older build)");
+  }
+
+  /// Gives the module the built-in fonts. Resolves after the last one.
+  async loadFonts() {
+    await Promise.all(FONT_FILES.map((_, slot) => this._font(slot)));
+  }
+
+  // Gives the module the font of `slot` one time.
+  async _font(slot) {
+    if (!this.x.ztk_font_set) return;
+    this._fonts ??= new Map();
+    if (!this._fonts.has(slot)) this._fonts.set(slot, (async () => {
+      const b = await fontBytes(this._fontBase ? new URL(FONT_FILES[slot], this._fontBase) : fontURLs()[slot]);
+      if (this._closed) return;
+      const p = this.x.ztk_alloc(b.length);
+      if (!p) throw new Error("ztk_alloc: out of memory");
+      new Uint8Array(this.x.memory.buffer, p, b.length).set(b);
+      if (!this.x.ztk_font_set(slot, p, b.length)) this.x.ztk_free(p, b.length);
+    })());
+    return this._fonts.get(slot);
+  }
+
+  /// Sets the color scheme: true for dark.
+  setDark(on) {
+    this.x.ztk_dark(Boolean(on));
+  }
+
+  _print(p, n) {
+    const t = new TextDecoder().decode(new Uint8Array(this.x.memory.buffer, p, n));
+    this._out += t;
+  }
+
+  _allowDom(DomHost, root, html) {
+    if (!DomHost) throw new Error("dom: the module ztcl.mjs has no DomHost");
+    if (!root) throw new Error("dom: no domRoot and no document.body");
+    if (!this.x.ztk_dom_allow) throw new Error("dom: this ztk.wasm has no dom (an older build)");
+    this._domHost = new DomHost({ exports: this.x, alloc: (n) => this.x.ztk_alloc(n), root, html, kick: () => this._kick() });
+    if (this.x.ztk_dom_allow() !== 0) throw new Error("ztk_dom_allow: out of memory");
+  }
+
+  // Runs f with the limits, and gives { ok, result, output }.
+  _call(f, units = this.computeLimit) {
+    if (this._closed) throw new Error("the interpreter is closed");
+    this._out = "";
+    this.x.ztk_set_limits(bigLimit(units), bigLimit(this.memLimit));
+    const rc = f();
+    const result = new TextDecoder().decode(new Uint8Array(this.x.memory.buffer, this.x.ztk_result_ptr(), this.x.ztk_result_len()));
+    const output = this._out;
+    this._out = "";
+    if (output && this.onOutput) this.onOutput(output);
+    return { ok: rc === 0, result, output };
+  }
+
+  // Copies text into the memory of the module for f(ptr, len).
+  _withText(text, f) {
+    const b = new TextEncoder().encode(String(text));
+    const p = this.x.ztk_alloc(Math.max(b.length, 1));
+    if (!p) throw new Error("ztk_alloc: out of memory");
+    new Uint8Array(this.x.memory.buffer, p, b.length).set(b);
+    try { return f(p, b.length); } finally { this.x.ztk_free(p, Math.max(b.length, 1)); }
+  }
+
+  /// Runs a script at the global level.
+  eval(text) {
+    const r = this._call(() => this._withText(text, (p, n) => this.x.ztk_eval(p, n)));
+    this._plan();
+    return r;
+  }
+
+  /// Runs the scripts of the events of `dom on` in the queue, each with
+  /// domComputeLimit, and then the timers that are due.
+  runEvents() {
+    const r = { ok: true, result: "", output: "" };
+    const add = (one) => {
+      if (!one.ok && r.ok) [r.ok, r.result] = [false, one.result];
+      else if (r.ok) r.result = one.result;
+      r.output += one.output;
+    };
+    for (const { script, vals } of this._domHost?.take() ?? []) {
+      add(this._call(() => this._withText(script, (sp, sn) => this._withText(vals.join("\0"), (vp, vn) => this.x.ztk_dom_event(sp, sn, vp, vn))), this.domComputeLimit));
+    }
+    if (this.x.ztk_next_ms() === 0 || this._due) add(this._call(() => { this._due = false; this.x.ztk_frame(performance.now()); return 0; }));
+    this._plan();
+    return r;
+  }
+
+  // Runs the queue of DOM events from a timer of setTimeout.
+  _kick() {
+    if (this._kickTimer !== null || this._closed) return;
+    this._kickTimer = setTimeout(() => {
+      this._kickTimer = null;
+      if (this._closed) return;
+      const r = this.runEvents();
+      this.onEvents?.(r);
+    }, 0);
+  }
+
+  // Sets a timer for the next timer of the script (`after`), or for the
+  // next frame that the module asks for.
+  _plan() {
+    if (this._closed) return;
+    if (this._timer !== null) clearTimeout(this._timer);
+    this._timer = null;
+    const ms = this.x.ztk_next_ms();
+    if (ms < 0) return;
+    // The window does not show: a frame of an animation can wait.
+    this._timer = setTimeout(() => {
+      this._timer = null;
+      if (this._closed) return;
+      this._due = true;
+      const r = this.runEvents();
+      this.onEvents?.(r);
+    }, Math.max(ms, 16));
+  }
+
+  /// Ends the timers and the listeners of `dom on`. Drop the Interp after
+  /// this call.
+  close() {
+    this._closed = true;
+    clearTimeout(this._timer);
+    clearTimeout(this._kickTimer);
+    this._domHost?.close();
+    this._domHost = null;
+  }
 }

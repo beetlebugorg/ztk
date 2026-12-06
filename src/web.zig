@@ -1188,6 +1188,43 @@ fn mountFiles() !void {
     head.dialog_host = webFileDialog;
 }
 
+/// Sets the compute limit (compute units) and the memory limit (bytes)
+/// of the interpreter. The maximum of u64 is no limit. A page that runs
+/// the scripts of others sets them before each call, as
+/// `ztcl_set_compute_limit` of ztcl does: each call counts down from the
+/// limit (ztk#1404).
+export fn ztk_set_limits(units: u64, bytes: u64) void {
+    it.compute_limit = units;
+    it.mem_limit = std.math.cast(usize, bytes) orelse std.math.maxInt(usize);
+}
+
+/// Adds the command `dom` of ztcl (`ztcl.wasmdom`) to the interpreter,
+/// for a page that gives the grant "dom" (ztk#1404). The page gives the
+/// import `ztcl_host.dom` with `DomHost` of `ztcl.mjs`, which checks each
+/// handle and each element. With no grant the command does not exist.
+/// Gives 0, or 1 when the memory ends.
+export fn ztk_dom_allow() i32 {
+    ztcl.wasmdom.allow(gpa, &it) catch return 1;
+    return 0;
+}
+
+/// Runs the script of one event of `dom on` with the values of the
+/// event, each followed by a zero byte (`ztcl.wasmdom.runPacked`).
+/// Returns 0 for ok and 1 for an error, as `ztk_eval` does.
+export fn ztk_dom_event(sptr: [*]const u8, slen: usize, vptr: [*]const u8, vlen: usize) i32 {
+    if (!ready) return 1;
+    const s = Suspend.set(false);
+    defer s.end();
+    result_buf.clearRetainingCapacity();
+    if (ztcl.wasmdom.runPacked(&it, sptr[0..slen], vptr[0..vlen])) |v| {
+        result_buf.appendSlice(gpa, it.str(v) catch "") catch {};
+        return 0;
+    } else |_| {
+        result_buf.appendSlice(gpa, it.str(it.result) catch "") catch {};
+        return 1;
+    }
+}
+
 /// Turns on `open`, `file`, and `glob` on the files in memory, for a page
 /// that asks for them. Gives 0, or 1 when the memory ends.
 export fn ztk_fs_allow() i32 {
