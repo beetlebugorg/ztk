@@ -1,0 +1,1 @@
+- **Added:** `--touch-rotate 0|90|180|270` with `--direct`: the turn of the touch panel against the display, added to `--rotate` (#N). The touch layer of the 5-inch DSI panel of a Raspberry Pi is turned 180 degrees from its picture, so each tap landed at the point across the center.

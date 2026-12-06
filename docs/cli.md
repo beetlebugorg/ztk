@@ -38,6 +38,7 @@ usage: ztk [flags] script.tcl [arguments]
   --fb DEVICE              with --direct: the framebuffer (default /dev/fb0)
   --rotate 0|90|180|270    with --direct: the rotation of the panel
   --touch-debounce MS      with --direct: the debounce time of a touch panel (default: 150 for a panel with one touch, 0 for multitouch)
+  --touch-rotate 0|90|180|270  with --direct: the turn of the touch panel against the display, added to --rotate (for a touch layer mounted turned)
   --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input), or none to leave the VT to another ztk on another screen
   --input DEVICE           with --direct: an input device, as /dev/input/event3 or a link in /dev/input/by-id; give it again for more (default: all of them)
   --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)

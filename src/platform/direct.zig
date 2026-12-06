@@ -51,6 +51,9 @@ pub const Options = struct {
     input: []const []const u8 = &.{},
     /// Null: 150 ms for a touch panel with no slots (resistive), else 0.
     touch_debounce_ms: ?u32 = null,
+    /// The turn of the touch panel against the display, added to `rotation`
+    /// (`--touch-rotate`): a panel whose touch layer is mounted turned.
+    touch_rotation: Rotation = .r0,
     /// The variables of the environment that name a display server. `init` refuses to run when one is set.
     session: console.Session = .{},
     /// The VT to use. Null: the terminal of the standard input.
@@ -199,7 +202,7 @@ pub const Direct = struct {
             .gpa = gpa,
             .fb = fb,
             .kms = k,
-            .input = evdev.Input.init(gpa, .{ .rotation = rotation, .debounce_ms = opts.touch_debounce_ms }, logical),
+            .input = evdev.Input.init(gpa, .{ .rotation = addRotation(rotation, opts.touch_rotation), .debounce_ms = opts.touch_debounce_ms }, logical),
             .scale = opts.scale,
             .frame_clock = opts.frame_clock,
             .atlas = Atlas.init(gpa),
@@ -483,4 +486,16 @@ test "direct: the options have the defaults of the task" {
     const o: Options = .{};
     try std.testing.expectEqual(Output.auto, o.output);
     try std.testing.expectEqualStrings("/dev/fb0", o.fb_device);
+}
+
+/// The sum of two turns.
+pub fn addRotation(a: Rotation, b: Rotation) Rotation {
+    const deg = (@backingInt(a) + @backingInt(b)) % 360;
+    return @fromBackingInt(@intCast(deg));
+}
+
+test "direct: a touch rotation adds to the rotation of the display" {
+    try std.testing.expectEqual(Rotation.r90, addRotation(.r270, .r180));
+    try std.testing.expectEqual(Rotation.r180, addRotation(.r0, .r180));
+    try std.testing.expectEqual(Rotation.r0, addRotation(.r90, .r270));
 }
