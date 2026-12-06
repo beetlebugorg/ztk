@@ -1,0 +1,1 @@
+- **The lamplighter is the icon of the site** (#1386). Each page of the site and of the web build (play/) has the lamplighter badge (`assets/mascot/lamplighter-badge.svg`) as its icon, in place of the text "tk" on a purple square.
