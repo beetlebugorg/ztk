@@ -15,6 +15,28 @@ A stored file with the name of a made picture fails the site build.
 
 The pictures of the reference (`tools/ref-looks.tcl`) and the contact sheets are also made at each build of the site.
 
+## The samples of the widgets
+
+Each widget of the reference, and each menu and dialog that a headless run can show, has a sample script in `docs/samples/NAME.tcl`. NAME is the slug of its reference page, such as `ttk-button` or `tk_messageBox`. The sample shows what the widget does: a text widget has tags, an image, an embedded window, a selection, and the insert cursor; a menu button has its menu open.
+
+`tools/samples.tcl` draws each sample in each look of ztk, light and dark, into `OUT/NAME/LOOK-SCHEME.png`:
+
+| Look | Flags of ztk | Scale |
+|---|---|---|
+| `linux` | none: the look of ztk on Linux | 2 |
+| `windows` | `--look windows`: the Fluent look | 2 |
+| `macos` | `--look macos`: the Aqua look | 2 |
+| `mobile` | `--touch`: a touch screen, as on iOS and Android, which have the same look | 3 |
+
+```sh
+zig-out/bin/ztk --headless --allow exec,file,channels,event,interp tools/samples.tcl zig-out/samples -repeat
+```
+
+- **The first lines of a sample.** `# size: WxH` is the size of `.` in logical pixels (280x180 by default). `# dialog: 1` takes the picture of the newest toplevel after 500 ms with `ztk::snapshot`, for a dialog such as `tk_messageBox`. Otherwise the picture is the whole window with its popups, such as an open menu, after 10 frames.
+- **The check.** Each widget of the reference (the folders of `tools/refdoc.tcl looks`) must have a sample, and each sample must have its picture in each look and each scheme. A missing sample or picture fails the run. With `-repeat`, a second run must give the same bytes. CI runs the command in the job "Docs build".
+- **The use.** The contact sheet of each page of the widget reference shows the samples below the name (the plugin of the ztk site of Flight Manual). The search panel shows the sample of a widget in the look of the query, and in the mobile look on a narrow screen (`docs/site/search-ext.tcl`).
+- **No sample yet.** `tk_getOpenFile`, `tk_getSaveFile`, and `tk_chooseDirectory` give a result at once on the headless backend, with no window, so they have no sample.
+
 ## Stored pictures
 
 | Files | Maker | Why the build does not make them |
