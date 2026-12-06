@@ -1,1 +1,0 @@
-- **Added:** with a touch screen, a tap that lands on no control (a frame, a label, the window) within 12 pixels of a control goes to the nearest one; a tap on a control stays on it (#PR).
