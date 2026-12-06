@@ -492,12 +492,12 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "73329f61c445842a5a67313601256a85755b09e2"
+FM_PIN = "03464510054dd2fadf4ccdf0018924d6eabf5274"
 FM_SEARCH = {
-    "find.tcl": "e4708169b950df96c66cff5cb5e4ddcefa1caeaa61e3cc86ba7210e605dd8935",
-    "panel.tcl": "889e7953d88f948b92bf8c33317e1f0fef232c65ec1a0e587c260e077986313c",
-    "panel.js": "1d636f97a1de3ed48402d3e63b30aea13bb855f12348df0d7e68486ab9f38a2e",
-    "panel.css": "45560958e7e544e918219a9c9dc77c25d46aaa65585edc00a1393026ceb24859",
+    "find.tcl": "0b49638c5f4bf7089202d9b5a26a9df7fd839028bac166fc92e58305a2212fce",
+    "panel.tcl": "00eaf67546d25ea1ba024e3b59909cc47aefbf35113b177925e70a7aecaba175",
+    "panel.js": "4cb2e4008794803aef886c111f3e6a4afa332f7f7346c2ee664a3d342f800feb",
+    "panel.css": "2c8192574bbe0f01608e86f546765385b08f925598bf658c8bc932f3683448d7",
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
 }
@@ -2296,13 +2296,21 @@ class Build:
             (out / name).write_text(text, encoding="utf-8")
         print(f"search.json: {len(index.encode()) // 1024} KB")
         (out / "search").mkdir()
+        # The markup of fm::build::searchpage of Flight Manual with the
+        # panel: the place of each part before panel.tcl fills it.
         search_body = ('<h1 id="search">Search</h1>\n<form class="search-page" role="search" action="./" method="get">\n'
                        '<label for="search-q">Words to find</label>\n'
-                       '<input id="search-q" type="search" name="q" autocomplete="off" spellcheck="false">\n'
-                       '<button type="submit">Search</button>\n</form>\n<p id="search-status" role="status"></p>\n'
-                       '<ol id="search-results" data-index="../search.json" data-root="../"></ol>\n'
+                       '<input id="search-q" type="search" name="q" placeholder="Search the pages" autocomplete="off" spellcheck="false">\n'
+                       '<button type="submit">Search</button>\n</form>\n'
+                       '<div class="fm-page-bar"><p id="search-status" role="status"></p><p class="fm-page-keys" aria-hidden="true">'
+                       '<kbd>↑↓</kbd> move <kbd>→</kbd> preview <kbd>Enter</kbd> open <kbd>Esc</kbd> clear</p></div>\n'
+                       '<div id="fm-page" class="fm-page">\n<p id="fm-did" class="fm-did fm-hidden"></p>\n'
+                       '<p id="fm-none" class="fm-none fm-hidden"></p>\n'
+                       '<div class="fm-cols"><div id="fm-list" role="listbox" aria-label="Search results"></div>'
+                       '<div id="fm-pane" class="fm-pane fm-hidden" role="region" aria-label="Preview"></div></div>\n</div>\n'
                        '<noscript><p>The search needs JavaScript. The menu has each page.</p></noscript>\n')
         search_page = self.document("search/", "Search", search_body, {"description": "Search the pages of ztk."})
+        search_page = search_page.replace("<body>", '<body class="fm-searchpage">', 1)
         (out / "search" / "index.html").write_text(search_page, encoding="utf-8")
         for name in APPS:
             page, text = self.app_page(name)
