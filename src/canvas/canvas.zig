@@ -579,7 +579,10 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
     const can_anim = fr != null and app.paint_override == null and !app.part_end and app.part_move != .blocked and !anim.reduced(app);
-    const cands = @import("search.zig").near(w, app.gpa, .{ vx0, vy0, vx1, vy1 });
+    const cands = @import("search.zig").near(w, app.gpa, .{ vx0, vy0, vx1, vy1 }, .paint);
+    // With no index: the count of the items in view tells the next
+    // paint to build the index.
+    var in_view: usize = 0;
     defer if (cands) |cs| app.gpa.free(cs);
     var oi2 = d.order.iterator();
     var ci: usize = 0;
@@ -592,11 +595,13 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         if (effState(w, item) == .hidden) continue;
         const bx = itemBox(w, item) orelse continue;
         if (@as(f64, @floatFromInt(bx[2])) < vx0 or @as(f64, @floatFromInt(bx[0])) > vx1 or @as(f64, @floatFromInt(bx[3])) < vy0 or @as(f64, @floatFromInt(bx[1])) > vy1) continue;
+        in_view += 1;
         if (can_anim) if (findItemAnim(app, w, item.id)) |ia| {
             if (try paintAnimated(&pt, item, ia, now)) continue;
         };
         try pt.item(item);
     }
+    if (cands == null) d.spatial.want = in_view * 8 < d.order.count;
     if (d.windows > 0 and (d.vx.moving or d.vy.moving)) w.dirty.layout = true;
     // The items in the window differ at the start and at the end of a smooth
     // scroll, so the canvas paints once and the UI thread moves the view.

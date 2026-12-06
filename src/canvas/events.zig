@@ -45,7 +45,7 @@ pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
     const halo_v = options.get(w, "-closeenough").value;
     const halo: f64 = if (halo_v == .double) @max(halo_v.double, 0) else 1;
     const gpa = w.app.gpa;
-    const cands = @import("search.zig").near(w, gpa, .{ cx - halo, cy - halo, cx + halo, cy + halo });
+    const cands = @import("search.zig").near(w, gpa, .{ cx - halo, cy - halo, cx + halo, cy + halo }, .point);
     defer if (cands) |cs| gpa.free(cs);
     var top = d.order.reverse();
     var ci: usize = if (cands) |cs| cs.len else 0;

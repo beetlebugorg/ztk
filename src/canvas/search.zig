@@ -124,8 +124,10 @@ pub var force_scan = false;
 /// Turns the spatial index on, builds it again after a failed add, and
 /// puts the items with a changed box in their places. False when the
 /// canvas has too few items or memory runs out: the caller then visits
-/// each item.
-fn spatialReady(w: *Widget) bool {
+/// each item. A paint builds the index only after a paint with no index
+/// that showed few items (`Kind.paint`); `pick` and `find` build it at
+/// once.
+fn spatialReady(w: *Widget, kind: Kind) bool {
     const d = dataOf(w);
     const sp = &d.spatial;
     const gpa = w.app.gpa;
@@ -134,6 +136,7 @@ fn spatialReady(w: *Widget) bool {
         if (sp.active and d.order.count < spatial_min / 2) sp.off(gpa);
         if (!sp.active) return false;
     }
+    if (!sp.active and kind == .paint and !sp.want) return false;
     if (!sp.active or sp.broken) {
         buildSpatial(w) catch {
             sp.off(gpa);
@@ -201,8 +204,10 @@ fn placeItem(w: *Widget, item: *ItemT) !void {
 /// bottom first, or null for no index: the caller then visits each item.
 /// The caller tests each item as with no index. A query with more than
 /// one item in 8 of the canvas also gives null, as a scan is faster.
-pub fn near(w: *Widget, a: std.mem.Allocator, r: [4]f64) ?[]*ItemT {
-    if (!spatialReady(w)) return null;
+pub const Kind = enum { paint, point };
+
+pub fn near(w: *Widget, a: std.mem.Allocator, r: [4]f64, kind: Kind) ?[]*ItemT {
+    if (!spatialReady(w, kind)) return null;
     const d = dataOf(w);
     const sp = &d.spatial;
     var out: std.ArrayListUnmanaged(*ItemT) = .empty;
@@ -273,7 +278,7 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
             const y = try dist(w, it, argv[2]);
             const halo: f64 = if (argv.len > 3) @max(try dist(w, it, argv[3]), 0) else 0;
             const start: ?*ItemT = if (argv.len > 4) try first(w, it, argv[4]) else null;
-            if (near(w, a, .{ x - halo, y - halo, x + halo, y + halo })) |cands| {
+            if (near(w, a, .{ x - halo, y - halo, x + halo, y + halo }, .point)) |cands| {
                 if (closestNear(w, cands, x, y, halo, start)) |c| {
                     try out.append(a, c);
                     return out.items;
@@ -288,7 +293,7 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
             var r: [4]f64 = undefined;
             for (0..4) |i| r[i] = try dist(w, it, argv[1 + i]);
             if (r[0] > r[2] or r[1] > r[3]) return it.fail("area specified is invalid", .{});
-            const cands = near(w, a, r);
+            const cands = near(w, a, r, .point);
             var oi6 = d.order.iterator();
             var ci: usize = 0;
             while (true) {
