@@ -122,7 +122,17 @@ ztk: no runtime of aarch64-ios-simulator on this computer. Run `ztk runtime inst
 
 A CI job can also run `ztk runtime install TARGET` as a step of its own, before `ztk bundle`.
 
-**With no network**, the download fails with its reason, and the message of `ztk bundle` names the other ways to get the runtime: `ztk runtime install` when the network is back, a build from source, or `--runner`.
+**With no network**, the download fails with its reason, and the message of `ztk bundle` names the other ways to get the runtime: `ztk runtime install` when the network is back, or `--runner`.
+
+**With `--offline`**, `ztk bundle` downloads nothing. It uses only the runtimes on this computer, and its message names the download from the release.
+
+**A ztk with no release**, such as a build of the main branch, has no manifest of its version. For the runtime `web`, ztk then uses the newest release with the same major and minor version, and prints one line:
+
+```
+ztk: ztk 1.0.0-beta.12 has no release: this uses the runtime of web of ztk 1.0.0-beta.11.
+```
+
+The runtime goes into the cache folder of that release. The next run uses it with no request to the network. The runtimes of the other targets come only from the release of the same version.
 
 ## A mirror
 

@@ -26,6 +26,15 @@
 //! names the commands, and no download starts. `ZTK_RUNTIME_URL` gives
 //! another folder of the release, such as a mirror or a local server for
 //! the tests; the signature still checks.
+//!
+//! A build of a version with no release, such as a build from source of
+//! main, finds no manifest of its version. For the runtime `web` it then
+//! takes the newest release with the same major and minor version from
+//! the list of the releases on GitHub, with a note of one line
+//! (ztk#1418). The runtime goes into the folder of that version in the
+//! cache, and the file `web.from` in the folder of this version names
+//! it, so the next run finds it with no request to the network.
+//! `ztk runtime install web` puts the runtime of this version first.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -42,9 +51,20 @@ pub const version: []const u8 = build_options.version;
 /// The folder of the releases.
 const release_base = "https://github.com/beetlebugorg/ztk/releases/download";
 
-/// The largest runtime and the largest manifest of a download.
+/// The list of the releases, in the form of the API of GitHub.
+const releases_api = "https://api.github.com/repos/beetlebugorg/ztk/releases?per_page=100";
+
+/// The largest runtime, manifest, and list of releases of a download.
 const max_runtime: u64 = 256 << 20;
 const max_manifest: u64 = 256 << 10;
+const max_list: u64 = 8 << 20;
+
+/// The targets that can come from the release of another version, for a
+/// build of a version with no release: only the web build, which runs
+/// in a browser and not as a program of this computer.
+fn mayFallBack(name: []const u8) bool {
+    return std.mem.eql(u8, name, "web");
+}
 
 /// A target of a runtime and the name of its file.
 pub const Target = struct { name: []const u8, file: []const u8, kind: []const u8 };
@@ -148,11 +168,34 @@ pub fn exists(io: Io, path: []const u8) bool {
     return true;
 }
 
-/// The folder of the release of this version: `ZTK_RUNTIME_URL`, or the
-/// release of the tag `vVERSION` on GitHub.
-fn releaseUrl(a: std.mem.Allocator, env: *const std.process.Environ.Map) ![]const u8 {
-    if (env.get("ZTK_RUNTIME_URL")) |u| if (u.len > 0) return std.mem.trimEnd(u8, u, "/");
-    return std.fmt.allocPrint(a, "{s}/v{s}", .{ release_base, version });
+/// Where the runtimes come from.
+pub const Source = struct {
+    /// The key of the signature of the manifests, or null for none.
+    key: ?Ed25519.PublicKey,
+    /// The folder of the release of this version (`ZTK_RUNTIME_URL`).
+    /// With it, no other release counts.
+    fixed: ?[]const u8 = null,
+    /// The folder of the releases: the release of version V is `BASE/vV`.
+    base: []const u8 = release_base,
+    /// The list of the releases, in the form of the API of GitHub.
+    list: []const u8 = releases_api,
+    /// The version of this program.
+    version: []const u8 = version,
+};
+
+/// The source of this program: its key, and `ZTK_RUNTIME_URL`.
+pub fn sourceOf(env: *const std.process.Environ.Map) Source {
+    var src: Source = .{ .key = publicKey() };
+    if (env.get("ZTK_RUNTIME_URL")) |u| if (u.len > 0) {
+        src.fixed = std.mem.trimEnd(u8, u, "/");
+    };
+    return src;
+}
+
+/// The folder of the release of version `v`.
+fn folderOf(a: std.mem.Allocator, src: Source, v: []const u8) ![]const u8 {
+    if (src.fixed) |f| return f;
+    return std.fmt.allocPrint(a, "{s}/v{s}", .{ src.base, v });
 }
 
 fn schemeOf(url: []const u8) []const u8 {
@@ -191,6 +234,11 @@ pub const Error = error{
 /// Checks the signature `sig_hex` of the bytes `text`, and reads the
 /// manifest in memory of `a`.
 pub fn verify(a: std.mem.Allocator, key: Ed25519.PublicKey, text: []const u8, sig_hex: []const u8) Error!Manifest {
+    return verifyFor(a, key, text, sig_hex, version);
+}
+
+/// `verify` for the manifest of version `want`.
+fn verifyFor(a: std.mem.Allocator, key: Ed25519.PublicKey, text: []const u8, sig_hex: []const u8, want: []const u8) Error!Manifest {
     const hex = std.mem.trim(u8, sig_hex, " \t\r\n");
     if (hex.len != 128) return error.BadSignature;
     var sig_bytes: [64]u8 = undefined;
@@ -198,25 +246,56 @@ pub fn verify(a: std.mem.Allocator, key: Ed25519.PublicKey, text: []const u8, si
     const sig = Ed25519.Signature.fromBytes(sig_bytes);
     sig.verify(text, key) catch return error.BadSignature;
     const m = std.json.parseFromSliceLeaky(Manifest, a, text, .{ .ignore_unknown_fields = true }) catch return error.BadManifest;
-    if (!std.mem.eql(u8, m.version, version)) return error.WrongVersion;
+    if (!std.mem.eql(u8, m.version, want)) return error.WrongVersion;
     return m;
 }
 
 /// Downloads and checks the manifest of this version.
 pub fn fetchManifest(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map) Error!Manifest {
-    const key = publicKey() orelse return error.NoKey;
-    const base = releaseUrl(a, env) catch return error.OutOfMemory;
+    return fetchFrom(io, a, sourceOf(env), version);
+}
+
+/// Downloads and checks the manifest of version `v` of `src`.
+fn fetchFrom(io: Io, a: std.mem.Allocator, src: Source, v: []const u8) Error!Manifest {
+    const key = src.key orelse return error.NoKey;
+    const base = try folderOf(a, src, v);
     const scheme = schemeOf(base);
-    const name = try std.fmt.allocPrint(a, "ztk-runtimes-{s}.json", .{version});
+    const name = try std.fmt.allocPrint(a, "ztk-runtimes-{s}.json", .{v});
     const text = try https.get(io, a, try std.fmt.allocPrint(a, "{s}/{s}", .{ base, name }), scheme, max_manifest);
     const sig = try https.get(io, a, try std.fmt.allocPrint(a, "{s}/{s}.sig", .{ base, name }), scheme, 1024);
-    return verify(a, key, text, sig);
+    return verifyFor(a, key, text, sig, v);
+}
+
+/// The newest release of `src` with the major and minor version of
+/// `src.version`, other than that version, or null. The list skips the
+/// drafts.
+fn newestRelease(io: Io, a: std.mem.Allocator, src: Source) ?[]const u8 {
+    const own = std.SemanticVersion.parse(src.version) catch return null;
+    const text = https.get(io, a, src.list, schemeOf(src.list), max_list) catch return null;
+    const Release = struct { tag_name: []const u8, draft: bool = false };
+    const list = std.json.parseFromSliceLeaky([]const Release, a, text, .{ .ignore_unknown_fields = true }) catch return null;
+    var best: ?[]const u8 = null;
+    var best_v: std.SemanticVersion = undefined;
+    for (list) |r| {
+        if (r.draft) continue;
+        const name = std.mem.trimStart(u8, r.tag_name, "v");
+        const v = std.SemanticVersion.parse(name) catch continue;
+        if (v.major != own.major or v.minor != own.minor or v.order(own) == .eq) continue;
+        if (best != null and v.order(best_v) != .gt) continue;
+        best = name;
+        best_v = v;
+    }
+    return best;
 }
 
 /// Downloads the runtime of `e`, checks it, and writes it to `dest`
 /// through a file next to it, so a stopped download leaves no file.
 pub fn install(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, e: Entry, dest: []const u8) Error!void {
-    const base = releaseUrl(a, env) catch return error.OutOfMemory;
+    return installFrom(io, a, try folderOf(a, sourceOf(env), version), e, dest);
+}
+
+/// `install` from the folder of a release, `base`.
+fn installFrom(io: Io, a: std.mem.Allocator, base: []const u8, e: Entry, dest: []const u8) Error!void {
     const gz = try https.get(io, a, try std.fmt.allocPrint(a, "{s}/{s}", .{ base, e.asset }), schemeOf(base), max_runtime);
     const bytes = gunzip(a, gz, e.size) catch return error.BadChecksum;
     var digest: [Sha256.digest_length]u8 = undefined;
@@ -284,6 +363,8 @@ pub const Consent = enum {
     ask,
     /// `--yes`, or `ZTK_RUNTIME_DOWNLOAD=1`.
     yes,
+    /// `--offline`: no download.
+    never,
 };
 
 /// The consent of `ZTK_RUNTIME_DOWNLOAD`, with `yes` from `--yes`.
@@ -296,16 +377,50 @@ pub fn consentOf(env: *const std.process.Environ.Map, yes: bool) Consent {
 /// The runtime of `name` in the cache, downloaded first with the consent of
 /// the user. Null when it stays missing: the reason is on `err`.
 pub fn obtain(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, name: []const u8, consent: Consent, err: *Io.Writer) ?[]const u8 {
+    return obtainFrom(io, a, env, sourceOf(env), name, consent, err);
+}
+
+/// The path of the runtime of `t` that `web.from` in the cache of this
+/// version names (ztk#1418), or null.
+fn fallbackPath(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, src: Source, t: Target) ?Other {
+    const base = cacheBase(a, env) catch return null;
+    const marker = std.fs.path.join(a, &.{ base, src.version, fromName(a, t) catch return null }) catch return null;
+    var buf: [64]u8 = undefined;
+    const text = Io.Dir.cwd().readFile(io, marker, &buf) catch return null;
+    const v = std.mem.trim(u8, text, " \t\r\n");
+    if (v.len == 0 or std.mem.indexOfAny(u8, v, "/\\") != null or std.mem.startsWith(u8, v, ".")) return null;
+    const p = std.fs.path.join(a, &.{ base, v, t.name, t.file }) catch return null;
+    if (!exists(io, p)) return null;
+    return .{ .version = a.dupe(u8, v) catch return null, .path = p, .older = true };
+}
+
+/// The name of the file that names the release of the runtime of `t`.
+pub fn fromName(a: std.mem.Allocator, t: Target) ![]const u8 {
+    return std.fmt.allocPrint(a, "{s}.from", .{t.name});
+}
+
+/// The note of a runtime of another release.
+fn noteOther(err: *Io.Writer, src: Source, name: []const u8, other: []const u8) void {
+    err.print("ztk: ztk {s} has no release: this uses the runtime of {s} of ztk {s}.\n", .{ src.version, name, other }) catch {};
+}
+
+/// `obtain` from `src`.
+fn obtainFrom(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, src: Source, name: []const u8, consent: Consent, err: *Io.Writer) ?[]const u8 {
     const t = find(name) orelse return null;
-    const dest = cachedPath(a, env, t) catch return null;
+    const base = cacheBase(a, env) catch return null;
+    const dest = std.fs.path.join(a, &.{ base, src.version, t.name, t.file }) catch return null;
     if (exists(io, dest)) return dest;
-    if (publicKey() == null) return null;
+    if (mayFallBack(name)) if (fallbackPath(io, a, env, src, t)) |o| {
+        noteOther(err, src, name, o.version);
+        return o.path;
+    };
+    if (src.key == null or consent == .never) return null;
     const other = otherVersion(io, a, env, t) catch null;
     if (consent == .ask) {
         const tty = Io.File.stdin().isTty(io) catch false;
         if (!tty) {
             if (other) |o| {
-                err.print("ztk: the runtime of {s} on this computer is for ztk {s}, and this is ztk {s}. Run `ztk runtime update`, or give --yes or ZTK_RUNTIME_DOWNLOAD=1 to download it.\n", .{ name, o.version, version }) catch {};
+                err.print("ztk: the runtime of {s} on this computer is for ztk {s}, and this is ztk {s}. Run `ztk runtime update`, or give --yes or ZTK_RUNTIME_DOWNLOAD=1 to download it.\n", .{ name, o.version, src.version }) catch {};
             } else {
                 err.print("ztk: no runtime of {s} on this computer. Run `ztk runtime install {s}`, or give --yes or ZTK_RUNTIME_DOWNLOAD=1 to download it.\n", .{ name, name }) catch {};
             }
@@ -315,22 +430,50 @@ pub fn obtain(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         if (other) |o| err.print("ztk: the runtime of {s} on this computer is for ztk {s}.\n", .{ name, o.version }) catch {};
         if (!ask(io, name, err)) return null;
     }
-    const m = fetchManifest(io, a, env) catch |e| {
+    // The release of this version, else for `web` the newest release of
+    // the same major and minor version (ztk#1418).
+    var rel = src.version;
+    var target_path = dest;
+    const m = fetchFrom(io, a, src, rel) catch |e| blk: {
+        if (e == error.Status and src.fixed == null and mayFallBack(name)) if (newestRelease(io, a, src)) |v| {
+            noteOther(err, src, name, v);
+            rel = v;
+            target_path = std.fs.path.join(a, &.{ base, v, t.name, t.file }) catch return null;
+            if (exists(io, target_path)) {
+                writeFrom(io, a, base, src, t, v);
+                return target_path;
+            }
+            if (fetchFrom(io, a, src, v)) |m2| break :blk m2 else |e2| {
+                err.print("ztk: no runtime of {s} on this computer, and the download failed: {s}.\n", .{ name, describe(e2) }) catch {};
+                return null;
+            }
+        };
         err.print("ztk: no runtime of {s} on this computer, and the download failed: {s}.\n", .{ name, describe(e) }) catch {};
         return null;
     };
     const e = m.entry(name) orelse {
-        err.print("ztk: the release of ztk {s} has no runtime of {s}.\n", .{ version, name }) catch {};
+        err.print("ztk: the release of ztk {s} has no runtime of {s}.\n", .{ rel, name }) catch {};
         return null;
     };
     err.print("ztk: downloading the runtime of {s} ({d:.1} MB)\n", .{ name, @as(f64, @floatFromInt(e.size)) / 1e6 }) catch {};
     err.flush() catch {};
-    install(io, a, env, e, dest) catch |x| {
+    const folder = folderOf(a, src, rel) catch return null;
+    installFrom(io, a, folder, e, target_path) catch |x| {
         err.print("ztk: the download of the runtime of {s} failed: {s}.\n", .{ name, describe(x) }) catch {};
         return null;
     };
-    err.print("ztk: installed {s}\n", .{dest}) catch {};
-    return dest;
+    if (target_path.ptr != dest.ptr) writeFrom(io, a, base, src, t, rel);
+    err.print("ztk: installed {s}\n", .{target_path}) catch {};
+    return target_path;
+}
+
+/// Writes `web.from` in the cache of this version: the version `v` of
+/// the release of the runtime of `t`.
+fn writeFrom(io: Io, a: std.mem.Allocator, base: []const u8, src: Source, t: Target, v: []const u8) void {
+    const dir = std.fs.path.join(a, &.{ base, src.version }) catch return;
+    Io.Dir.cwd().createDirPath(io, dir) catch return;
+    const p = std.fs.path.join(a, &.{ dir, fromName(a, t) catch return }) catch return;
+    Io.Dir.cwd().writeFile(io, .{ .sub_path = p, .data = v }) catch {};
 }
 
 /// Asks on the terminal before a download. True for y or yes.
@@ -411,4 +554,157 @@ test "runtimes: the zip of the web runtime replaces its folder (ztk#1370)" {
     try std.testing.expectError(error.BadChecksum, unpack(io, a, bad, dest));
     try std.testing.expectEqualStrings("\x00asm", try tmp.dir.readFile(io, "web/ztk.wasm", &buf));
     try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "web.part", .{}));
+}
+
+/// A release server of the tests on 127.0.0.1: it gives the body of each
+/// path of `routes`, and 404 for any other path. It counts the requests,
+/// and stops at the first connection after `stop`.
+const TestRelease = struct {
+    server: Io.net.Server,
+    routes: []const [2][]const u8 = &.{},
+    requests: std.atomic.Value(u32) = .init(0),
+    stop: std.atomic.Value(bool) = .init(false),
+
+    fn run(t: *TestRelease) void {
+        const io = std.testing.io;
+        while (true) {
+            const s = t.server.accept(io) catch return;
+            defer s.close(io);
+            if (t.stop.load(.acquire)) return;
+            var buf: [4096]u8 = undefined;
+            var r = s.reader(io, &buf);
+            const first = r.interface.takeDelimiterInclusive('\n') catch continue;
+            var words = std.mem.tokenizeScalar(u8, first, ' ');
+            _ = words.next();
+            const path = words.next() orelse continue;
+            var path_copy: [256]u8 = undefined;
+            const p = path_copy[0..@min(path.len, path_copy.len)];
+            @memcpy(p, path[0..p.len]);
+            while (true) {
+                const line = r.interface.takeDelimiterInclusive('\n') catch break;
+                if (line.len <= 2) break;
+            }
+            _ = t.requests.fetchAdd(1, .monotonic);
+            var body: ?[]const u8 = null;
+            for (t.routes) |rt| if (std.mem.eql(u8, rt[0], p)) {
+                body = rt[1];
+            };
+            var wbuf: [256]u8 = undefined;
+            var w = s.writer(io, &wbuf);
+            if (body) |b| {
+                w.interface.print("HTTP/1.1 200 OK\r\nContent-Length: {d}\r\nConnection: close\r\n\r\n", .{b.len}) catch continue;
+                w.interface.writeAll(b) catch continue;
+            } else {
+                w.interface.writeAll("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") catch continue;
+            }
+            w.interface.flush() catch continue;
+        }
+    }
+
+    fn finish(t: *TestRelease, th: std.Thread) void {
+        const io = std.testing.io;
+        t.stop.store(true, .release);
+        if (t.server.socket.address.connect(io, .{ .mode = .stream })) |s| s.close(io) else |_| {}
+        th.join();
+        t.server.deinit(io);
+    }
+};
+
+/// A gzip file of `data` in one stored block.
+fn testGzip(a: std.mem.Allocator, data: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    try out.appendSlice(a, &.{ 0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 1 });
+    const n: u16 = @intCast(data.len);
+    try out.appendSlice(a, &std.mem.toBytes(std.mem.nativeToLittle(u16, n)));
+    try out.appendSlice(a, &std.mem.toBytes(std.mem.nativeToLittle(u16, ~n)));
+    try out.appendSlice(a, data);
+    try out.appendSlice(a, &std.mem.toBytes(std.mem.nativeToLittle(u32, std.hash.Crc32.hash(data))));
+    try out.appendSlice(a, &std.mem.toBytes(std.mem.nativeToLittle(u32, @as(u32, @intCast(data.len)))));
+    return out.items;
+}
+
+test "runtimes: the web runtime of the newest release of the same minor version, its cache, and a bad SHA-256 (ztk#1418)" {
+    const io = std.testing.io;
+    const zipwrite = @import("ztcl").zipwrite;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try tmp.dir.realPathFileAlloc(io, ".", a);
+    var env: std.process.Environ.Map = .init(a);
+    try env.put("HOME", root);
+    try env.put("XDG_CACHE_HOME", root);
+    try env.put("LOCALAPPDATA", root);
+
+    // The release 1.4.0-beta.2 with a signed manifest of the runtime web.
+    const kp = Ed25519.KeyPair.generateDeterministic(@as([32]u8, @splat(9))) catch unreachable;
+    const rel = "1.4.0-beta.2";
+    const zip = try zipwrite.write(a, &.{ .{ .name = "ztk.wasm", .data = "\x00asm-web" }, .{ .name = "ztk.js", .data = "js" } }, false);
+    var digest: [Sha256.digest_length]u8 = undefined;
+    Sha256.hash(zip, &digest, .{});
+    const manifest = try std.fmt.allocPrint(a, "{{\"version\":\"{s}\",\"runtimes\":[{{\"target\":\"web\",\"file\":\"web.zip\",\"asset\":\"ztk-runtime-{s}-web.gz\",\"size\":{d},\"sha256\":\"{s}\"}}]}}", .{ rel, rel, zip.len, std.fmt.bytesToHex(digest, .lower) });
+    const sig = std.fmt.bytesToHex((try kp.sign(manifest, null)).toBytes(), .lower);
+    const list =
+        \\[{"tag_name":"v1.4.1-rc.1","draft":true},{"tag_name":"v1.5.0"},
+        \\ {"tag_name":"v1.4.0-beta.1"},{"tag_name":"v1.4.0-beta.2","assets":[]},{"tag_name":"v1.3.9"}]
+    ;
+    const dir = "/dl/v" ++ rel;
+    const good = [_][2][]const u8{
+        .{ "/releases", list },
+        .{ dir ++ "/ztk-runtimes-" ++ rel ++ ".json", manifest },
+        .{ dir ++ "/ztk-runtimes-" ++ rel ++ ".json.sig", &sig },
+        .{ dir ++ "/ztk-runtime-" ++ rel ++ "-web.gz", try testGzip(a, zip) },
+    };
+    var t: TestRelease = .{ .server = try (try Io.net.IpAddress.parseIp4("127.0.0.1", 0)).listen(io, .{ .reuse_address = true }) };
+    t.routes = &good;
+    const th = try std.Thread.spawn(.{}, TestRelease.run, .{&t});
+    defer t.finish(th);
+    const port = t.server.socket.address.getPort();
+    // A dev build of 1.4.0-beta.3, which has no release.
+    const src: Source = .{
+        .key = kp.public_key,
+        .base = try std.fmt.allocPrint(a, "http://127.0.0.1:{d}/dl", .{port}),
+        .list = try std.fmt.allocPrint(a, "http://127.0.0.1:{d}/releases", .{port}),
+        .version = "1.4.0-beta.3",
+    };
+    var msg: Io.Writer.Allocating = .init(a);
+
+    // --offline: no request, no runtime.
+    try std.testing.expect(obtainFrom(io, a, &env, src, "web", .never, &msg.writer) == null);
+    try std.testing.expectEqual(@as(u32, 0), t.requests.load(.monotonic));
+
+    // 1. The download: the release 1.4.0-beta.2, into its folder of the cache.
+    const got = obtainFrom(io, a, &env, src, "web", .yes, &msg.writer) orelse {
+        std.debug.print("{s}", .{msg.written()});
+        return error.TestUnexpectedResult;
+    };
+    const want = try std.fs.path.join(a, &.{ root, "ztk", "runtime", rel, "web", "ztk.wasm" });
+    try std.testing.expectEqualStrings(want, got);
+    var buf: [64]u8 = undefined;
+    try std.testing.expectEqualStrings("\x00asm-web", try Io.Dir.cwd().readFile(io, got, &buf));
+    try std.testing.expect(std.mem.indexOf(u8, msg.written(), "ztk 1.4.0-beta.3 has no release: this uses the runtime of web of ztk 1.4.0-beta.2.") != null);
+    try std.testing.expectEqualStrings(rel, try tmp.dir.readFile(io, "ztk/runtime/1.4.0-beta.3/web.from", &buf));
+
+    // 2. The cache: the same path, with no request.
+    const before = t.requests.load(.monotonic);
+    try std.testing.expectEqualStrings(want, obtainFrom(io, a, &env, src, "web", .yes, &msg.writer).?);
+    try std.testing.expectEqual(before, t.requests.load(.monotonic));
+
+    // 3. A changed asset: the SHA-256 refuses it, and no runtime installs.
+    try tmp.dir.deleteTree(io, "ztk");
+    const changed = try zipwrite.write(a, &.{.{ .name = "ztk.wasm", .data = "\x00asm-bad" }}, false);
+    var bad = good;
+    bad[3][1] = try testGzip(a, changed);
+    t.routes = &bad;
+    msg.clearRetainingCapacity();
+    try std.testing.expect(obtainFrom(io, a, &env, src, "web", .yes, &msg.writer) == null);
+    try std.testing.expect(std.mem.indexOf(u8, msg.written(), "SHA-256") != null);
+    try std.testing.expect(!exists(io, want));
+
+    // 4. A target other than web gets no runtime of another release.
+    t.routes = &good;
+    msg.clearRetainingCapacity();
+    try std.testing.expect(obtainFrom(io, a, &env, src, "aarch64-ios", .yes, &msg.writer) == null);
+    try std.testing.expect(std.mem.indexOf(u8, msg.written(), "the release has no such file") != null);
 }
