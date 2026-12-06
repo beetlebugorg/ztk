@@ -34,7 +34,17 @@ work="$(mktemp -d)"
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 python3 -I "$root/tools/serve.py" "$port" "$root/zig-out/web" >/dev/null 2>&1 &
 server=$!
-trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
+# A browser that got its kill can still write to its profile while it
+# exits, so the remove tries again for 15 s.
+cleanup() {
+    kill $server 2>/dev/null
+    for i in $(seq 15); do
+        rm -rf "$work" 2>/dev/null && [ ! -e "$work" ] && return
+        sleep 1
+    done
+    rm -rf "$work"
+}
+trap cleanup EXIT
 sleep 1
 # page QUERY [WEBGPU]: the result of index.html?QUERY. WEBGPU=off runs
 # the browser without WebGPU. WEBGPU=blank runs it with WebGPU on

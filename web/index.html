@@ -239,6 +239,10 @@ const stage = document.querySelector(".stage");
 const mainEl = document.querySelector("main");
 const fixedStage = Boolean(params.get("size"));
 function fit() {
+  fitNow();
+  requestAnimationFrame(fit);
+}
+function fitNow() {
   const c = ztk?.canvas;
   if (c && c.parentElement === stage && c.offsetWidth > 0 && c.offsetHeight > 0) {
     const w = c.offsetWidth, h = c.offsetHeight;
@@ -258,7 +262,6 @@ function fit() {
     if (c.style.left !== left) c.style.left = left;
     if (c.style.top !== top) c.style.top = top;
   }
-  requestAnimationFrame(fit);
 }
 requestAnimationFrame(fit);
 // The splitter: a drag, or the Left and Right keys, sets the width of the code.
@@ -373,6 +376,9 @@ if (params.has("test")) {
   // ?wheel=x,y,dx,dy: a DOM wheel event at a point, in pixels (deltaMode 0).
   if (params.get("wheel")) {
     const [x, y, dx, dy] = params.get("wheel").split(",").map(Number);
+    // fit() places and scales the canvas at an animation frame (?cssscale):
+    // the event comes after that, so its point is on the placed canvas.
+    fitNow();
     const r = canvas.getBoundingClientRect();
     canvas.dispatchEvent(new WheelEvent("wheel", { clientX: r.left + x, clientY: r.top + y, deltaX: dx, deltaY: dy, deltaMode: 0, bubbles: true, cancelable: true }));
     ztk.frame(performance.now());

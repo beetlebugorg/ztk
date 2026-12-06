@@ -1037,10 +1037,12 @@ export async function start(firstCanvas, options = {}) {
   const layer = document.createElement("div");
   layer.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483647;";
   layer.dataset.ztkPopups = "";
+  // The toplevels go in a first child; the popup canvases stay direct
+  // children of the layer, after it, so they draw above the toplevels.
   const topLayer = document.createElement("div");
   topLayer.dataset.ztkLayers = "";
-  const popLayer = document.createElement("div");
-  layer.append(topLayer, popLayer);
+  layer.append(topLayer);
+  const popLayer = layer;
   document.body.appendChild(layer);
   const pops = [];
   const tops = [];
