@@ -96,7 +96,7 @@ zig-out/bin/ztk --version
 - `env -u WAYLAND_DISPLAY zig-out/bin/ztk tests/scripts/smoke.tcl` exits with status 1 and prints the message of step 16.
 - `zig-out/bin/ztk --headless nosuch.tcl` exits with status 1 and names the file.
 - A script with a syntax error exits with status 1 and prints the error.
-- `tools/oracle.sh` now uses `zig-out/bin/ztk --headless`. The oracle runner of task 10 is removed. The two oracle commands of task 10 still pass.
+- `tclsh tools/oracle.tcl` now uses `zig-out/bin/ztk --headless`. The oracle runner of task 10 is removed. The two oracle commands of task 10 still pass.
 
 ## Acceptance
 

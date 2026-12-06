@@ -25,7 +25,7 @@ The geometry managers `pack` and `place` work as in `wish` 8.6.16, beside `grid`
 ## Tests
 
 - `zig build test -Dtest-filter=pack` and `-Dtest-filter=place`: the options, `info`, `forget`, `propagate`, the messages, and the geometry of 20 fixed layouts with the numbers of `wish`.
-- `tools/oracle.sh tools/oracle-pack.tcl <seed> 200` and the same for `place`: frames of fixed size, random options. The result goes in the PR.
+- `tclsh tools/oracle.tcl tools/oracle-pack.tcl <seed> 200` and the same for `place`: frames of fixed size, random options. The result goes in the PR.
 - The fluid gate: a new bench case `pack-resize-1000` (1 000 packed labels, one resize of `.` for each frame) is under 8 ms at the 99th percentile.
 
 ## Animations and the fluid gate

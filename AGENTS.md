@@ -38,8 +38,8 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `zig build test` | Runs all unit tests. `-Dtest-filter=<text>` runs the tests with that text in the name. A run that passes writes no line to stderr. `ZTK_TEST_VERBOSE=1` prints the times, the counts, and the reason of each skip. |
 | `zig run tools/modmap.zig` | Prints the module map of `src/`: the imports, the importers, and the tests of each file, the cycles, and the layering breaks (`docs/dev/architecture.md`). |
 | `zig build run -- file.tcl` | Runs a script. |
-| `tools/oracle.sh script.tcl args` | Runs a script in `wish` and in `ztk --headless`, and prints the difference. |
-| `tools/oracle.sh tools/oracle-pack.tcl seed count` | Compares random `pack` layouts with `wish`. `oracle-place.tcl` does the same for `place`. |
+| `tclsh tools/oracle.tcl script.tcl args` | Runs a script in `wish` and in `ztk --headless`, and prints the difference. |
+| `tclsh tools/oracle.tcl tools/oracle-pack.tcl seed count` | Compares random `pack` layouts with `wish`. `oracle-place.tcl` does the same for `place`. |
 | `zig-out/bin/ztk [flags] script.tcl` | Runs a script. See `ztk --version` and the flags in `docs/dev/tasks/17-wayland.md`. |
 | `ZTK_HEADLESS=1 ./app` | Runs a bundled app (`ztk bundle`) or `ztk` with the headless backend. A bundled app reads no flag. |
 | `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |
@@ -75,7 +75,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tools/shots.sh [folder]` | Draws the pictures of the docs that the build makes (`tools/pictures.py`, `docs/dev/pictures.md`) into a folder, `zig-out/pictures` by default. |
 | `zig build libztk` | Builds `zig-out/lib/libtcl8.6.so` and `libtk8.6.so` for Python's tkinter and other programs of Tk 8.6, and `zig-out/include/tk.h` (docs/python-tkinter.md). |
 | `tests/libztk.sh [libdir]` | Runs the Python programs of `tests/libztk/` on libztk with the headless backend and compares their output. |
-| `tools/libztk/bench.sh LIBDIR\|tk` | Times the startup and a widget-heavy window of tkinter in a private Xvfb, on libztk or on the Tk of the system. |
+| `tclsh tools/libztk/bench.tcl LIBDIR\|tk` | Times the startup and a widget-heavy window of tkinter in a private Xvfb, on libztk or on the Tk of the system. |
 | `tests/apps/savi/run.sh SRC TCLINC [libdir] [shots]` | Builds the pinned SaVi release against libztk with no change and runs it headless with `tests/apps/savi/shots.tcl`. |
 | `zig build wasm` | Builds the browser files into `zig-out/web`: `ztk.wasm`, `ztk.js`, the playground `index.html`, and the examples. |
 | `tests/web.sh` | Runs the demo and the gallery in a headless Chromium: DOM input, the accessible roles, WebGPU, WebGL 2, and the CPU renderer in a 2D canvas against the native CPU renderer, a display-p3 canvas, a WebGPU device loss, the CPU time of a frame with WebGPU and with WebGL 2, and the frame time in V8. It needs `node`. |

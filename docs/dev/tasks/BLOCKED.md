@@ -4,7 +4,7 @@
 
 Step: "Both oracle commands print no difference for 200 layouts each."
 
-Result on 2026-11-23 (command: `tools/oracle.sh tools/oracle-grid.tcl <seed> 200`, wish 8.6.16 under Xvfb): the outputs differ in 2 to 5 layouts of 200. Seeds 1, 2, 99, 5, and 6 gave 2, 5, 4, 3, and 5 layouts. With `nospan` as the third argument (no row span and no column span), seeds 1 to 6 gave 2, 2, 2, 1, 0, and 4 layouts of 300.
+Result on 2026-11-23 (command: `tclsh tools/oracle.tcl tools/oracle-grid.tcl <seed> 200`, wish 8.6.16 under Xvfb): the outputs differ in 2 to 5 layouts of 200. Seeds 1, 2, 99, 5, and 6 gave 2, 5, 4, 3, and 5 layouts. With `nospan` as the third argument (no row span and no column span), seeds 1 to 6 gave 2, 2, 2, 1, 0, and 4 layouts of 300.
 
 What was tried: many runs of `wish` with one container, and a fit of candidate rules in a script against 120 random cases of spans. The cases without a span, and the cases with one span, are equal. The model that is in `src/grid.zig` matches 109 of 120 random span cases.
 

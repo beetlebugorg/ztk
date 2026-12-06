@@ -24,7 +24,7 @@ A review has one of three results: **accept**, **change** (a list of findings, e
   ```sh
   printf 'catch {frame .x.y} m; puts $m; exit\n' > /tmp/t.tcl && xvfb-run -a wish /tmp/t.tcl
   ```
-- [ ] The oracle commands print no difference. Run them with a new seed too: `tools/oracle.sh tools/oracle-grid.tcl 99 200`.
+- [ ] The oracle commands print no difference. Run them with a new seed too: `tclsh tools/oracle.tcl tools/oracle-grid.tcl 99 200`.
 - [ ] No test sleeps for real time, opens a real window, or writes outside the repository and the temporary folder, unless the task says so.
 
 ## 3. The pictures are correct

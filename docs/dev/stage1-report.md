@@ -56,7 +56,7 @@ A request to ztcl from this round: `trace add variable` on an `upvar` link to an
 
 ## Oracle
 
-`tools/oracle.sh tools/oracle-grid.tcl <seed> 200` compares random layouts with `wish` 8.6.16:
+`tclsh tools/oracle.tcl tools/oracle-grid.tcl <seed> 200` compares random layouts with `wish` 8.6.16:
 
 | Seed | Layouts | Different |
 |---|---|---|

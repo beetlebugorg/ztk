@@ -3,7 +3,7 @@
 # `winfo rgb`, in the case of the table and in upper case. The same
 # script runs in wish and in ztk, so the outputs compare. The last line
 # gives the count of the names.
-# Use: tools/oracle.sh tools/oracle-colors.tcl
+# Use: tclsh tools/oracle.tcl tools/oracle-colors.tcl
 set root [file dirname [file dirname [file normalize [info script]]]]
 set f [open [file join $root src base tkcolors.zig]]
 set text [read $f]
