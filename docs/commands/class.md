@@ -22,6 +22,8 @@ ztk::class PATH set ?NAME ...?
 
 A class `big` matches the selector `.big`, such as `Button.big`.
 
+ztk adds the class `segmented` by itself to each radio button of a row ([radiobutton](../widgets/toggles.md#radiobutton)), and the list of `ztk::class PATH` has it. After `remove segmented`, or a `set` with no `segmented`, ztk does not add it again to that widget. `add segmented` gives the class to a widget that is not in a row.
+
 ## Return value
 
 `ztk::class PATH` gives the list of the classes, in their order. The subcommands give an empty string.

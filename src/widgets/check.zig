@@ -211,6 +211,8 @@ fn sync(w: *Widget) void {
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     try label.configured(w, changed);
     if (w.life == .dead) return;
+    // -variable, -indicatoron, and -style can make or break a segmented row.
+    if (isRadio(w)) w.app.segmentsChanged();
     var resync = false;
     for (changed) |i| {
         const name = w.class.specs[i].name;

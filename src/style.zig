@@ -2041,6 +2041,7 @@ pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     }
     const sub = try it.str(argv[2]);
     const gpa = app.gpa;
+    const had_segmented = w.hasClass("segmented");
     if (std.mem.eql(u8, sub, "set")) {
         for (w.classes.items) |cl| gpa.free(cl);
         w.classes.clearRetainingCapacity();
@@ -2053,6 +2054,11 @@ pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         for (w.classes.items, 0..) |cl, i| if (std.mem.eql(u8, cl, name)) {
             idx = i;
         };
+        // An app class `segmented` overrides the row check of `segments.zig`.
+        if (std.mem.eql(u8, name, "segmented")) {
+            w.segment_auto = false;
+            w.segment_off = std.mem.eql(u8, sub, "remove");
+        }
         if (std.mem.eql(u8, sub, "remove")) {
             if (idx) |i| gpa.free(w.classes.orderedRemove(i));
         } else if (idx == null) {
@@ -2060,6 +2066,11 @@ pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
             errdefer gpa.free(owned);
             try w.classes.append(gpa, owned);
         }
+    }
+    // `set` with no class `segmented` turns the class off like `remove`.
+    if (std.mem.eql(u8, sub, "set") and had_segmented and !w.hasClass("segmented")) {
+        w.segment_auto = false;
+        w.segment_off = true;
     }
     w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
     return ztcl.Value.empty;

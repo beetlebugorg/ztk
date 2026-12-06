@@ -50,7 +50,7 @@ pack .f.grip -side right -anchor se
 |---|---|
 | `ttk::button` | `-style Accent.TButton` is a common style for the main action. `invoke` runs `-command`. |
 | `ttk::checkbutton` | `-style Switch.TCheckbutton` draws a switch, in the modern theme and in the classic theme. A variable that does not exist shows the state `alternate`. |
-| `ttk::radiobutton` | Buttons with the same `-variable` form a group. |
+| `ttk::radiobutton` | Buttons with the same `-variable` form a group. A row of buttons with `-style Toolbutton` is a segmented control ([radiobutton](toggles.md#radiobutton)). |
 | `ttk::label` | `-image` with `-compound` puts an image beside the text. `-wraplength` breaks the text. |
 | `ttk::frame`, `ttk::labelframe` | `-padding` sets the inner space. `-labelanchor` places the title. |
 | `ttk::entry` | The commands of `entry`, with `-placeholder` and validation. See [Entry and spinbox](entry.md). |

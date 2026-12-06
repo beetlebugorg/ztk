@@ -316,7 +316,6 @@ frame .tools.fmt
 foreach {v t} {general General fixed 0.00 thousands 1,000 percent %} {
     radiobutton .tools.fmt.$v -text $t -variable ss::fmtsel -value $v -indicatoron 0 -command ss::setfmt
     pack .tools.fmt.$v -side left
-    cls .tools.fmt.$v segmented
 }
 pack .tools.fmt -side left -padx 10
 button .tools.load -text "Load CSV" -command ss::load

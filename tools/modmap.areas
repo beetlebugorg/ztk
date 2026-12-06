@@ -64,6 +64,7 @@ src/grab.zig core
 src/loop.zig core
 src/layout.zig core
 src/pack.zig core
+src/segments.zig core
 src/flex.zig core
 src/flex_solve.zig core
 src/place.zig core
