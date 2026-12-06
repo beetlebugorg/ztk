@@ -859,7 +859,7 @@ class Build:
                       f'<meta property="og:description" content="{html.escape(app["description"], quote=True)}">\n'
                       f'<meta property="og:url" content="{html.escape(SITE + page, quote=True)}"><meta property="og:image" content="{SITE}assets/social.png">\n'
                       '<meta property="og:image:width" content="2400"><meta property="og:image:height" content="1260"><meta property="og:image:alt" content="ztk: Modern Tk for every screen."><meta name="twitter:card" content="summary_large_image">\n'
-                      f'<link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">\n'
+                      f'<link rel="icon" href="{root}assets/mascot/lamplighter-badge.svg" type="image/svg+xml">\n'
                       f'<link rel="preload" href="{root}assets/fonts/Inter-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{root}assets/fonts/Inter-Bold-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="{root}assets/site.css">\n'
                       f'<script type="module" src="{root}assets/app.js"></script>\n'
                       '</head>\n<body class="app-body">\n'
@@ -1264,7 +1264,7 @@ class Build:
 <meta property="og:url" content="{SITE}{page}"><meta property="og:image" content="{SITE}assets/social.png">
 <meta property="og:image:width" content="2400"><meta property="og:image:height" content="1260">
 <meta property="og:image:alt" content="ztk: Modern Tk for every screen."><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{root}assets/mascot/lamplighter-badge.svg" type="image/svg+xml">
 <link rel="preload" href="{root}assets/fonts/Inter-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{root}assets/fonts/Inter-Bold-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="{root}assets/site.css"><link rel="stylesheet" href="{root}assets/reference.css">{script}{meta.get("head", "")}</head>
 <body><a class="skip" href="#content">Skip to the content</a>
 <header class="top docs-top"><div class="wrap"><details class="bb-switch"><summary aria-label="beetlebug projects"><svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg><span>beetlebug</span><span class="bb-caret">▾</span></summary><div class="bb-menu" role="menu"><a class="bb-home" href="https://beetlebug.org/"><span class="bb-glyph"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg></span><span class="bb-name">beetlebug.org</span><small>All projects and builds</small></a><p>Toolkit</p><a href="https://beetlebug.org/ztcl/"><span class="bb-glyph">tcl</span><span class="bb-name">ztcl</span><small>Tcl in Zig</small></a><a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a><a href="https://beetlebug.org/flight-manual/"><span class="bb-glyph">fm</span><span class="bb-name">Flight Manual</span><small>Docs sites in ztcl</small></a><a href="https://beetlebug.org/hangar-floor/"><span class="bb-glyph">hf</span><span class="bb-name">Hangar Floor</span><small>Projects run by AI</small></a><p>Desktop</p><a href="https://beetlebug.org/boxedin/"><span class="bb-glyph">bx</span><span class="bb-name">BoxedIn</span><small>Tiling for macOS</small></a><p>Printing</p><a href="https://zslice.beetlebug.org/docs.html"><span class="bb-glyph">zs</span><span class="bb-name">zslice</span><small>FDM slicer in Zig</small></a><a href="https://beetlebug.org/printdeck/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck</span><small>Klipper touch deck</small></a><a href="https://printdeck.beetlebug.org/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck cloud</span><small>Prints from anywhere</small></a><p>Marine</p><a href="https://beetlebug.org/lookout-marine/"><span class="bb-glyph">lm</span><span class="bb-name">lookout marine</span><small>ENC chartplotter</small></a></div></details><span class="bb-sep">/</span><nav class="sites" aria-label="Sites"><a href="https://beetlebug.org/ztcl/">ztcl</a><a href="{root}" aria-current="true">ztk</a></nav><script>addEventListener("DOMContentLoaded",function(){{var c=document.querySelector(".sites a[aria-current]"),o=document.querySelector(".sites a:not([aria-current])");if(!c||!o)return;var r=c.href,h=location.href.split(/[?#]/)[0];if(h.indexOf(r)!=0)return;var s=h.slice(r.length).split("/")[0];if(!s||s=="index.html")return;var p={{"reference":"reference/","play":"playground/","toys":""}}[s];o.href=o.href+(o.href.slice(-1)=="/"?"":"/")+(p===undefined?"overview/":p);}});</script>
@@ -1409,14 +1409,14 @@ class Build:
     @staticmethod
     def play_icon(out):
         """Gives the pages of the web build (play/) the icon of the site,
-        assets/favicon.svg. The web build alone has no icon file, so its
-        pages name none."""
+        the lamplighter badge (assets/mascot/lamplighter-badge.svg). The
+        web build alone has no icon file, so its pages name none."""
         for path in (out / "play").rglob("*.html"):
             text = path.read_text(encoding="utf-8")
             if "</head>" not in text or 'rel="icon"' in text:
                 continue
             up = os.path.relpath(out, path.parent).replace(os.sep, "/")
-            icon = f'<link rel="icon" href="{up}/assets/favicon.svg" type="image/svg+xml">\n'
+            icon = f'<link rel="icon" href="{up}/assets/mascot/lamplighter-badge.svg" type="image/svg+xml">\n'
             path.write_text(text.replace("</head>", icon + "</head>", 1), encoding="utf-8")
 
     @staticmethod
@@ -1881,7 +1881,7 @@ class Build:
             (out / page).mkdir(parents=True, exist_ok=True)
             (out / page / "index.html").write_text(text, encoding="utf-8")
         (out / "assets").mkdir()
-        for name in ("site.css", "reference.css", "favicon.svg", "theme.js", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js", "app.js", "social.png"):
+        for name in ("site.css", "reference.css", "theme.js", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js", "app.js", "social.png"):
             shutil.copy(SITE_DIR / name, out / "assets" / name)
         # The pictures of tools/pictures.py and the stored pictures.
         shutil.copytree(SHOTS, out / "assets" / "shots")
