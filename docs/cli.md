@@ -126,6 +126,7 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     and NAME.png (from --icon, 256 pixels) next to it
   --yes              download a missing runtime of the target with no question
                      (`ztk runtime`; ZTK_RUNTIME_DOWNLOAD=1 does the same)
+  --offline          download no runtime: use only the runtimes on this computer
   --no-sign          leave the app folder unsigned (default: an ad hoc signature
                     with the JIT entitlement, from codesign on macOS)
   --mac-identity ID  sign a Mac app with this identity of codesign, such as

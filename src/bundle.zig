@@ -105,6 +105,7 @@ pub const usage =
     \\                    and NAME.png (from --icon, 256 pixels) next to it
     \\  --yes              download a missing runtime of the target with no question
     \\                     (`ztk runtime`; ZTK_RUNTIME_DOWNLOAD=1 does the same)
+    \\  --offline          download no runtime: use only the runtimes on this computer
     \\  --no-sign          leave the app folder unsigned (default: an ad hoc signature
     \\                    with the JIT entitlement, from codesign on macOS)
     \\  --mac-identity ID  sign a Mac app with this identity of codesign, such as
@@ -327,7 +328,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     const cwd = Io.Dir.cwd();
     const runner_path = try runtimePath(io, a, target, "ztk", runner);
     const exe = cwd.readFileAlloc(io, runner_path, a, .limited(512 << 20)) catch |e| {
-        try err.print("ztk bundle: {s}: {s}. Install it with `ztk runtime install {s}`, build it with zig build runtimes -Druntime-targets={s}, or give it with --runner.\n", .{ runner_path, @errorName(e), target, target });
+        try err.print("ztk bundle: {s}: {s}. Install it with `ztk runtime install {s}`, or give it with --runner.\n", .{ runner_path, @errorName(e), target });
         return 1;
     };
     if (!isMachO(exe)) {
@@ -811,7 +812,9 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         } else if (std.mem.eql(u8, arg, "--menu-bar-only")) {
             menu_bar_only = true;
         } else if (std.mem.eql(u8, arg, "--yes")) {
-            rt.consent = .yes;
+            if (rt.consent != .never) rt.consent = .yes;
+        } else if (std.mem.eql(u8, arg, "--offline")) {
+            rt.consent = .never;
         } else if (std.mem.eql(u8, arg, "--no-sign")) {
             sign = false;
         } else if (std.mem.eql(u8, arg, "--sign-dry-run")) {
@@ -1539,11 +1542,11 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     const abi = apk.abiOf(tg) orelse return usageError(err, "ztk bundle: an .apk is for an Android target, and the target is {s}\n", .{tg});
     if ((o.sign_cert == null) != (o.sign_key == null)) return usageError(err, "ztk bundle: --sign-cert and --sign-key go together\n", .{});
     // The ztk runtime of the target: lib/ztk/runtime/TARGET/libztk.so next
-    // to this program (`zig build android`), or --runner.
+    // to this program, the cache of the user, or --runner.
     const runner = try runtimePath(io, a, tg, "libztk.so", o.runner);
     const cwd = Io.Dir.cwd();
     const lib = cwd.readFileAlloc(io, runner, a, .limited(512 << 20)) catch |e| {
-        try err.print("ztk bundle: {s}: {s}: install the runtime with `ztk runtime install {s}`, build it with `zig build android -Dtarget={s}`, or give --runner\n", .{ runner, @errorName(e), tg, tg });
+        try err.print("ztk bundle: {s}: {s}: install the runtime with `ztk runtime install {s}`, or give --runner\n", .{ runner, @errorName(e), tg });
         return 1;
     };
     if (!isElfLib(lib, abi)) {
@@ -2002,9 +2005,13 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
     };
     const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
         if (runner == null) {
-            try err.writeAll("ztk bundle: this ztk has no web build (ztk.wasm). Install it with `ztk runtime install web`, or give it with --runner.\n");
+            if (rt.consent == .never) {
+                try err.print("ztk bundle: no web build of ztk (ztk.wasm) on this computer, and --offline stops its download from the release of ztk {s} on GitHub. Run the command with no --offline, or give a ztk.wasm with --runner.\n", .{runtimes.version});
+            } else {
+                try err.writeAll("ztk bundle: this ztk has no web build (ztk.wasm). Install it with `ztk runtime install web`, or give it with --runner.\n");
+            }
         } else {
-            try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of `zig build wasm` with --runner\n", .{ base_path, @errorName(e) });
+            try err.print("ztk bundle: {s}: {s}: give the ztk.wasm of the web build of ztk with --runner\n", .{ base_path, @errorName(e) });
         }
         return null;
     };
@@ -2016,7 +2023,7 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
     const module = wb.patch(a, base, payload) catch |e| {
         try err.print("ztk bundle: {s}: {s}\n", .{ base_path, switch (e) {
             error.NotWasm, error.BadModule => "not a ztk.wasm module",
-            error.NoSlot => "no bundle slot: use the ztk.wasm of `zig build wasm` of this version of ztk",
+            error.NoSlot => "no bundle slot: use the ztk.wasm of the web build of this version of ztk (`ztk runtime install web`)",
             error.AlreadyBundle => "the module is a bundle already",
             error.TooLarge => "the bundle is too large",
             error.OutOfMemory => "out of memory",

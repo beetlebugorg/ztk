@@ -165,7 +165,7 @@ fn targetsOf(words: []const [:0]const u8, err: *Io.Writer, a: std.mem.Allocator)
 fn install(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, words: []const [:0]const u8, out: *Io.Writer, err: *Io.Writer) !u8 {
     const ts = (try targetsOf(words, err, a)) orelse return 2;
     if (runtimes.publicKey() == null) {
-        try err.writeAll("ztk runtime: this build of ztk has no key for the signature of the runtimes, so it downloads none: build them with zig build runtimes\n");
+        try err.writeAll("ztk runtime: this build of ztk has no key for the signature of the runtimes, so it downloads none: use a release of ztk, or give a runtime to ztk bundle with --runner\n");
         return 1;
     }
     const m = runtimes.fetchManifest(io, a, env) catch |e| {
@@ -200,6 +200,8 @@ fn remove(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, wor
         return 1;
     };
     for (ts) |t| {
+        // The note of a runtime of another release (ztk#1418).
+        Io.Dir.cwd().deleteFile(io, try std.fs.path.join(a, &.{ dir, try runtimes.fromName(a, t) })) catch {};
         const sub = try std.fs.path.join(a, &.{ dir, t.name });
         if (!runtimes.exists(io, sub)) continue;
         Io.Dir.cwd().deleteTree(io, sub) catch |e| {
