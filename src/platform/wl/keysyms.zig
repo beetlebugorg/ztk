@@ -1,5 +1,5 @@
 //! The names of the X11 key symbols and the Unicode code point of each
-//! symbol that has one. tools/gen-keysyms.py made this file from
+//! symbol that has one. tools/gen-keysyms.tcl made this file from
 //! keysymdef.h of the X11 protocol headers, which has this notice:
 //!
 //! Copyright 1987, 1994, 1998  The Open Group

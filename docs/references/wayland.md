@@ -23,6 +23,6 @@ The XML files come from the packages `wayland` and `wayland-protocols`. The code
 | Source | License | Use |
 |---|---|---|
 | The page of the keymap text format (version 1) in the xkbcommon documentation (xkbcommon.org) | MIT | The sections, the key types, the levels, and `modifier_map` (`src/platform/wl/xkb.zig`) |
-| `keysymdef.h` of the X11 protocol headers (package `xorgproto`) | The license of The Open Group, a permissive license. Its notice is at the top of the output file. | `tools/gen-keysyms.py` makes `src/platform/wl/keysyms.zig`, the names of the key symbols and their Unicode code points |
+| `keysymdef.h` of the X11 protocol headers (package `xorgproto`) | The license of The Open Group, a permissive license. Its notice is at the top of the output file. | `tools/gen-keysyms.tcl` makes `src/platform/wl/keysyms.zig`, the names of the key symbols and their Unicode code points |
 
 `src/platform/wl/xkb.zig` does not read the compatibility section or the actions. The compositor sends the modifier state, so the client needs neither.
