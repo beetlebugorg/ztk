@@ -480,6 +480,111 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
                 ("reference/", "Reference", ' title="Command reference"'), ("overview/", "Docs", ' class="bb-keep"')]
 
 
+# The search field of the top bar: the form of Flight Manual for
+# `panel js`. The build takes web/drop.js, web/drop.css, and web/search.js
+# of Flight Manual (beetlebugorg/flight-manual) at the commit FM_PIN, and
+# checks the SHA-256 of each, so the ztk site and the ztcl site have the
+# same files. A change of the files in Flight Manual goes in with a
+# change of FM_PIN and of FM_SEARCH. search_index() writes the index
+# search.json in format 2 of lib/search.tcl of Flight Manual.
+FM_REPO = "https://github.com/beetlebugorg/flight-manual"
+FM_PIN = "20e0416be885de1c203101518a677064f47c5dce"
+FM_SEARCH = {
+    "drop.js": "41625aed70f29992cc1fa40dfa28c7d370d8da3f1ed1fc64284aad9c5ad03ecd",
+    "drop.css": "0c5418013a9166a9178714acc86af165b836d0f641be342c90c463484d8db99e",
+    "search.js": "6baa5ef78a40f3b712066e1d529aa9e83bc6d710d22e0a04650e514c9303e33b",
+}
+
+
+def search_files():
+    """The folder of the search files of Flight Manual at FM_PIN, in
+    zig-out/flight-manual. It fetches the commit with git when the folder
+    has another commit, and stops the build when a file has another
+    SHA-256."""
+    fm = ROOT / "zig-out" / "flight-manual"
+    have = subprocess.run(["git", "-C", str(fm), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() \
+        if (fm / ".git").is_dir() else ""
+    if have != FM_PIN:
+        shutil.rmtree(fm, ignore_errors=True)
+        fm.mkdir(parents=True)
+        for args in (["init", "-q"], ["fetch", "-q", "--depth", "1", FM_REPO, FM_PIN], ["checkout", "-q", "FETCH_HEAD"]):
+            subprocess.run(["git", "-C", str(fm), *args], check=True)
+    for name, want in FM_SEARCH.items():
+        got = hashlib.sha256((fm / "web" / name).read_bytes()).hexdigest()
+        if got != want:
+            raise SystemExit(f"Flight Manual web/{name} at {FM_PIN}: SHA-256 {got}, not {want}")
+    return fm / "web"
+SEARCH_FORM = ('<form class="search fm-search" role="search" action="{root}search/" method="get">'
+               '<label class="visually-hidden" for="site-q">Search the pages</label>'
+               '<input id="site-q" type="search" name="q" placeholder="Search" autocomplete="off" spellcheck="false">'
+               '<kbd class="fm-hint" aria-hidden="true">/</kbd></form>'
+               '<button class="fm-find" type="button" aria-label="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" '
+               'stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/>'
+               '<path d="m20 20-4-4"/></svg></button>')
+SEARCH_KINDS = ["command", "option", "subcommand", "guide", "heading", "text"]
+
+
+def _plain(text):
+    """The plain text of HTML, with no tags, on one line."""
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", " ", text))).strip()
+
+
+def _b36(n):
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    out = ""
+    while True:
+        out = digits[n % 36] + out
+        n //= 36
+        if n == 0:
+            return out
+
+
+def search_index(rendered, sections, descriptions):
+    """The text of search.json in format 2 of Flight Manual: an entry for
+    each command, subcommand, option, guide page, and heading, and the
+    words of each page. rendered is a list of (page, title, body),
+    sections the group of each guide page, and descriptions the meta
+    description of each page."""
+    entries, plist, heads, post, groups = [], [], [], {}, []
+    for n, (page, title, body) in enumerate(rendered):
+        ref = page.startswith("reference/") and page != "reference/"
+        group = "Reference" if ref else sections.get(page, "Pages").split("/")[0]
+        if group not in groups:
+            groups.append(group)
+        desc = _plain(descriptions.get(page, ""))
+        title = _plain(title)
+        plist.append([page, title, desc, groups.index(group)])
+        if ref:
+            kind = "command" if page.count("/") == 2 else "subcommand"
+            m = re.search(r'<pre class="ref-syn"><code>(.*?)</code></pre>', body, re.S)
+            line = html.unescape(re.sub(r"<[^>]*>", "", m.group(1).split("\n")[0])).strip() if m else desc
+            entries.append([SEARCH_KINDS.index(kind), page, "", title, line])
+            for oid, inner, lead in re.findall(r'<h3 id="(-[^"]+)">(.*?)</h3><p class="ref-lead">(.*?)</p>', body, re.S):
+                entries.append([SEARCH_KINDS.index("option"), page, html.unescape(oid), f"{title} {_plain(inner).split()[0] if _plain(inner) else oid}", _plain(lead)])
+        else:
+            entries.append([SEARCH_KINDS.index("guide"), page, "", title, desc])
+            for hid, inner in re.findall(r'<h[23] id="([^"]*)">(.*?)</h[23]>', body, re.S):
+                text = _plain(inner)
+                heads.append([n, html.unescape(hid), text])
+                entries.append([SEARCH_KINDS.index("heading"), page, html.unescape(hid), text, title])
+        for w in set(re.findall(r"\w{2,32}", (title + " " + _plain(body)).lower())):
+            post.setdefault(w, []).append(n)
+    total = len(rendered)
+    common, words = [], {}
+    for w in sorted(post):
+        pages = post[w]
+        if total >= 20 and len(pages) * 2 > total:
+            common.append(w)
+            continue
+        last, steps = 0, []
+        for n in pages:
+            steps.append(_b36(n - last))
+            last = n
+        words[w] = ",".join(steps)
+    return json.dumps({"v": 2, "kinds": SEARCH_KINDS, "entries": entries, "groups": groups, "pages": plist,
+                       "heads": heads, "common": common, "words": words}, ensure_ascii=False, separators=(",", ":"))
+
+
 def header(root, current):
     """Returns the header of the kit for a page at root ("../" for each
     level), with the link named current marked as the page."""
@@ -491,7 +596,9 @@ def header(root, current):
     # menu.js puts the whole menu (kit/menu.html) in it at run time.
     self_link = ('<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span>'
                  '<span class="bb-name">ztk</span><small>Tk in Zig</small></a>')
+    logo = '<span class="bb-logo-name">{{HERE_NAME}}</span></a>'
     return (KIT_HEADER.replace("{{SELF}}", self_link).replace(here + ">", here + mark + ">", 1)
+            .replace(logo, logo + "\n  " + SEARCH_FORM.format(root=root), 1)
             .replace("{{HERE_URL}}", root or "./").replace("{{GLYPH}}", "tk").replace("{{HERE_NAME}}", "ztk")
             .replace("{{LINKS}}", links).replace("{{SIBS}}", '<a class="bb-sib" href="https://beetlebug.org/ztcl/">ztcl</a>'))
 
@@ -1163,7 +1270,8 @@ class Build:
         out, group, part = [], None, None
         # A page of the reference (refdoc.tcl) is in the group of reference/.
         home = "reference/" if page.startswith("reference/") or page in CMD_PAGES else page
-        active = next(section for _, other, section, _ in PAGES if other == home)
+        # The search page is in no group: the menu opens the group Start.
+        active = next((section for _, other, section, _ in PAGES if other == home), PAGES[0][2])
         for _, other, section, label in PAGES:
             if other in CMD_PAGES:
                 continue
@@ -1459,6 +1567,9 @@ class Build:
             root = "" if up == "." else up + "/"
             head = (THEME_HEAD + f'<link rel="stylesheet" href="{root}assets/kit/bb.css">'
                     f'<script src="{root}assets/kit/bb.js" defer></script>\n')
+            if 'class="bb-top"' in text:
+                head += (f'<link rel="stylesheet" href="{root}assets/drop.css">'
+                         f'<script type="module" src="{root}assets/drop.js"></script>\n')
             m = re.search(r'<link rel="stylesheet"|<style|</head>', text)
             text = text[:m.start()] + head + text[m.start():]
             text = re.sub(r'<header class="bb-top" data-current="([^"]*)"></header>',
@@ -1908,6 +2019,23 @@ class Build:
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "index.html").write_text(self.document(page, title, body, ref_meta.get(page)), encoding="utf-8")
         (out / "index.html").write_text(landing, encoding="utf-8")
+        # The search: the index, and the search page for Enter with no
+        # result and for a browser with no JavaScript.
+        sections = {page: section for _, page, section, _ in PAGES}
+        descriptions = {page: m.get("description", "") for page, m in ref_meta.items()}
+        index = search_index(rendered, sections, descriptions)
+        (out / "search.json").write_text(index, encoding="utf-8")
+        print(f"search.json: {len(index.encode()) // 1024} KB")
+        (out / "search").mkdir()
+        search_body = ('<h1 id="search">Search</h1>\n<form class="search-page" role="search" action="./" method="get">\n'
+                       '<label for="search-q">Words to find</label>\n'
+                       '<input id="search-q" type="search" name="q" autocomplete="off" spellcheck="false">\n'
+                       '<button type="submit">Search</button>\n</form>\n<p id="search-status" role="status"></p>\n'
+                       '<ol id="search-results" data-index="../search.json" data-root="../"></ol>\n'
+                       '<noscript><p>The search needs JavaScript. The menu has each page.</p></noscript>\n')
+        search_page = self.document("search/", "Search", search_body, {"description": "Search the pages of ztk."})
+        search_page = search_page.replace("</head>", '<script type="module" src="../assets/search.js"></script></head>', 1)
+        (out / "search" / "index.html").write_text(search_page, encoding="utf-8")
         for name in APPS:
             page, text = self.app_page(name)
             (out / page).mkdir(parents=True, exist_ok=True)
@@ -1915,6 +2043,9 @@ class Build:
         (out / "assets").mkdir()
         for name in ("site.css", "reference.css", "favicon.svg", "live.js", "replay.js", "stage.js", "toys.js", "toysound.js", "showcase.js", "tabs.js", "app.js", "social.png"):
             shutil.copy(SITE_DIR / name, out / "assets" / name)
+        web = search_files()
+        for name in FM_SEARCH:
+            shutil.copy(web / name, out / "assets" / name)
         # The pictures of tools/pictures.py and the stored pictures.
         shutil.copytree(SHOTS, out / "assets" / "shots")
         # The pictures of the widget reference (refdoc_looks).
@@ -1952,7 +2083,7 @@ class Build:
                 encoding="utf-8")
         self.agents(out, self.ref_tops)
         (out / ".nojekyll").write_text("", encoding="utf-8")
-        self.sitemap(out, [""] + [p for p, _, _ in rendered] + [a["page"] for a in APPS.values()])
+        self.sitemap(out, [""] + [p for p, _, _ in rendered] + ["search/"] + [a["page"] for a in APPS.values()])
         self.theme(out)
         checked = self.check_pages(out)
         self.check_site_links(out)
