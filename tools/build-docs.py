@@ -1089,7 +1089,7 @@ class Build:
                       f'<meta property="og:url" content="{html.escape(SITE + page, quote=True)}"><meta property="og:image" content="{SITE}assets/social.png">\n'
                       '<meta property="og:image:width" content="2400"><meta property="og:image:height" content="1260"><meta property="og:image:alt" content="ztk: Modern Tk for every screen."><meta name="twitter:card" content="summary_large_image">\n'
                       f'<link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">\n'
-                      f'<link rel="preload" href="{root}assets/fonts/Inter-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{root}assets/fonts/Inter-Bold-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="{root}assets/site.css">\n'
+                      f'<link rel="preload" href="{root}assets/kit/fonts/Inter-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{root}assets/kit/fonts/Inter-Bold-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="{root}assets/site.css">\n'
                       f'<script type="module" src="{root}assets/app.js"></script>\n'
                       '</head>\n<body class="app-body">\n'
                       f'<main class="app-page" data-app="{name}">\n'
@@ -1495,7 +1495,7 @@ class Build:
 <meta property="og:image:width" content="2400"><meta property="og:image:height" content="1260">
 <meta property="og:image:alt" content="ztk: Modern Tk for every screen."><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="{root}assets/fonts/Inter-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{root}assets/fonts/Inter-Bold-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="{root}assets/site.css"><link rel="stylesheet" href="{root}assets/reference.css">{script}{meta.get("head", "")}</head>
+<link rel="preload" href="{root}assets/kit/fonts/Inter-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{root}assets/kit/fonts/Inter-Bold-Latin1.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="{root}assets/site.css"><link rel="stylesheet" href="{root}assets/reference.css">{script}{meta.get("head", "")}</head>
 <body><a class="skip" href="#content">Skip to the content</a>
 {header(root, 'Reference' if page.startswith('reference/') else 'Docs')}
 <div class="docs"><input class="toc-toggle" type="checkbox" id="toc"><label class="toc-button" for="toc">Contents</label>
@@ -2160,8 +2160,6 @@ class Build:
         shutil.rmtree(self.sheet_dir.parent)
         shutil.copytree(self.why_dir, out / "assets" / "why", ignore=shutil.ignore_patterns("*.tsv", "start*.png"))
         shutil.rmtree(self.looks.parent)
-        # The IBM Plex fonts of site.css, with their license.
-        shutil.copytree(SITE_DIR / "fonts", out / "assets" / "fonts")
         # The beetlebug site kit, without the template of the header.
         shutil.copytree(KIT_DIR, out / "assets" / "kit", ignore=shutil.ignore_patterns("*.html"))
         # The mascot: its SVG files, the script of its downloads, and its license note.
