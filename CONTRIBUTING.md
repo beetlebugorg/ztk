@@ -16,7 +16,7 @@ These rules are for the agents and the maintainers.
 
 1. Read [WRITING.md](WRITING.md), [AGENTS.md](AGENTS.md), and [the plan](docs/dev/plan.md).
 2. Run `zig build test` with Zig 0.17.0. The tests must pass.
-3. Run `sh tools/check-repo.sh` and `python3 tools/build-docs.py site`.
+3. Run `tclsh tools/check-repo.tcl` and `python3 tools/build-docs.py site`.
 4. Open a PR that names its issue. PRs merge by rebase.
 
 Text and scripts that you post in a Discussion can go into the project under BSD-2-Clause. Do not post code copied from Tk or from a project with a GPL, LGPL, or AGPL license. Credit each source in [the references](docs/references/README.md).

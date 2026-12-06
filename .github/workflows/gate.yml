@@ -64,9 +64,9 @@ jobs:
             run dnd sh tests/dnd-example.sh
             run shell python3 -I tests/shell.py zig-out/bin/ztk ;;
           repo)
-            run repo sh tools/check-repo.sh
+            run repo tclsh tools/check-repo.tcl
             run style python3 tools/doc-style.py
-            run shared sh tools/check-shared.sh --remote
+            run shared tclsh tools/check-shared.tcl --remote
             if [ -f tools/ref-check.sh ]; then run refcheck sh tools/ref-check.sh; fi
             if [ -f tests/x11-input.sh ]; then run x11input sh tests/x11-input.sh; run x11icon sh tests/x11-icon.sh; fi ;;
           shots)
