@@ -1,0 +1,226 @@
+# The pages of the ztk site, in the order of the menu: the list PAGES of
+# tools/build-docs.py of ztk, with the pages of the commands of its list
+# COMMANDS after docs/commands/README.md. A line is the Markdown file, the
+# page path, and the label in the menu. The plugin ztk.tcl adds the pages
+# of docs/references/ and of the widget reference.
+group Start
+README.md overview/ Overview
+docs/install.md install/ Install
+docs/quickstart.md quickstart/ "Quick start"
+docs/why-ztk.md why/ "Why ztk?"
+docs/apps.md apps/ "Runs on ztk"
+docs/differences.md differences/ "Differences from Tk"
+group "Command reference"
+docs/reference/README.md reference/ "All commands"
+docs/sheets/README.md sheets/ "Contact sheets"
+docs/sheets/cursors.md sheets/cursors/ "Sheet: cursors"
+docs/sheets/reliefs.md sheets/reliefs/ "Sheet: reliefs"
+group "Build an app"
+docs/cli.md cli/ "Run and bundle"
+docs/projects.md projects/ "Run a project"
+docs/runtimes.md runtimes/ Runtimes
+docs/styling.md styling/ "Styling and themes"
+docs/animation.md animation/ Animation
+docs/game-loop.md game-loop/ "Games: the loop and actions"
+docs/drag-and-drop.md drag-and-drop/ "Drag and drop"
+docs/i18n.md i18n/ Translations
+SECURITY.md security/ "Security model"
+docs/wasm-apps.md wasm-apps/ "Rust, Go, or JavaScript"
+docs/wasm/abi.md wasm/abi/ "The tk interface of wasm"
+docs/wasm/native.md wasm/native/ "The native interface of wasm"
+docs/python-tkinter.md python-tkinter/ "Python tkinter"
+docs/web.md web/ "On the web"
+docs/web-port.md web-port/ "Put an app on the web"
+docs/embedding.md embedding/ "Embed in Zig"
+group Layout
+docs/widgets/geometry.md widgets/geometry/ "pack, grid, and place"
+docs/flex.md flex/ "Flex layout"
+group Widgets
+docs/widgets/README.md widgets/ "All widgets"
+docs/widgets/basic.md widgets/basic/ "Frames, labels, and buttons"
+docs/widgets/toggles.md widgets/toggles/ "Check and radio buttons"
+docs/widgets/entry.md widgets/entry/ "Entry and spinbox"
+docs/widgets/range.md widgets/range/ "Scale and scrollbar"
+docs/widgets/listbox.md widgets/listbox/ Listbox
+docs/widgets/canvas.md widgets/canvas/ Canvas
+docs/widgets/text.md widgets/text/ Text
+docs/widgets/tree.md widgets/tree/ Tree
+docs/widgets/panes.md widgets/panes/ "Panes and tabs"
+docs/widgets/dialogs.md widgets/dialogs/ Dialogs
+docs/widgets/menus.md widgets/menus/ Menus
+docs/widgets/terminal.md widgets/terminal/ Terminal
+docs/widgets/ttk.md widgets/ttk/ "Themed widgets (ttk)"
+group Platforms
+docs/platforms/phones.md platforms/phones/ "Touch and the screen"
+group Platforms/iOS
+docs/platforms/ios/README.md platforms/ios/ Overview
+docs/platforms/ios/install.md platforms/ios/install/ Install
+docs/platforms/ios/develop.md platforms/ios/develop/ Develop
+docs/platforms/ios/widgets.md platforms/ios/widgets/ Widgets
+docs/platforms/ios/menus.md platforms/ios/menus/ Menus
+docs/platforms/ios/features.md platforms/ios/features/ "iOS features"
+docs/platforms/ios/limits.md platforms/ios/limits/ Limits
+group Platforms/Android
+docs/platforms/android/README.md platforms/android/ Overview
+docs/platforms/android/install.md platforms/android/install/ Install
+docs/platforms/android/develop.md platforms/android/develop/ Develop
+docs/platforms/android/widgets.md platforms/android/widgets/ Widgets
+docs/platforms/android/menus.md platforms/android/menus/ Menus
+docs/platforms/android/features.md platforms/android/features/ "Android features"
+docs/platforms/android/limits.md platforms/android/limits/ Limits
+group Platforms/macOS
+docs/platforms/macos/README.md platforms/macos/ Overview
+docs/platforms/macos/install.md platforms/macos/install/ Install
+docs/platforms/macos/develop.md platforms/macos/develop/ Develop
+docs/platforms/macos/widgets.md platforms/macos/widgets/ Widgets
+docs/platforms/macos/menus.md platforms/macos/menus/ Menus
+docs/platforms/macos/features.md platforms/macos/features/ "macOS features"
+docs/platforms/macos/limits.md platforms/macos/limits/ Limits
+group Platforms/Linux
+docs/platforms/linux/README.md platforms/linux/ Overview
+docs/platforms/linux/install.md platforms/linux/install/ Install
+docs/platforms/linux/develop.md platforms/linux/develop/ Develop
+docs/platforms/linux/widgets.md platforms/linux/widgets/ Widgets
+docs/platforms/linux/menus.md platforms/linux/menus/ Menus
+docs/platforms/linux/features.md platforms/linux/features/ "Linux features"
+docs/platforms/linux/limits.md platforms/linux/limits/ Limits
+group Platforms/Windows
+docs/platforms/windows/README.md platforms/windows/ Overview
+docs/platforms/windows/install.md platforms/windows/install/ Install
+docs/platforms/windows/develop.md platforms/windows/develop/ Develop
+docs/platforms/windows/widgets.md platforms/windows/widgets/ Widgets
+docs/platforms/windows/menus.md platforms/windows/menus/ Menus
+docs/platforms/windows/features.md platforms/windows/features/ "Windows features"
+docs/platforms/windows/limits.md platforms/windows/limits/ Limits
+group Tools
+docs/agents.md agents/ "For agents"
+docs/debugging.md debugging/ Debugging
+docs/observe.md observe/ "Watch a running app"
+docs/observe-live.md observe/live/ "The observe panel, live"
+docs/debug/visual-diff.md debugging/visual-diff/ "Visual diffs"
+docs/debug/input.md debugging/input/ "Drive a window"
+docs/debug/sources.md debugging/sources/ "Option sources and geometry"
+docs/debug/trace.md debugging/trace/ Traces
+docs/debug/frames.md debugging/frames/ "Slow frames"
+docs/debug/mcp.md debugging/mcp/ "MCP tools"
+docs/debug-a-form.md debugging/form/ "Debug a form"
+docs/code-claude.md code-claude/ "Claude Code in a window"
+docs/replay.md replay/ "Watch it get built"
+group Commands
+docs/commands/README.md commands/ "All commands"
+group "Commands/Geometry managers"
+docs/commands/flex.md commands/flex/ flex
+group "Commands/The ztk module"
+docs/commands/has.md commands/has/ ztk::has
+docs/commands/platform.md commands/platform/ ztk::platform
+docs/commands/limit.md commands/limit/ ztk::limit
+docs/commands/clock.md commands/clock/ ztk::clock
+docs/commands/game.md commands/game/ ztk::game
+docs/commands/animate.md commands/animate/ ztk::animate
+docs/commands/style.md commands/style/ ztk::style
+docs/commands/class.md commands/class/ ztk::class
+docs/commands/tooltip.md commands/tooltip/ ztk::tooltip
+docs/commands/toast.md commands/toast/ ztk::toast
+docs/commands/terminal.md commands/terminal/ ztk::terminal
+docs/commands/dnd.md commands/dnd/ ztk::dnd
+docs/commands/tkdnd/drop_target.md commands/tkdnd/drop_target/ tkdnd::drop_target
+docs/commands/debug.md commands/debug/ ztk::debug
+docs/commands/tree.md commands/tree/ ztk::tree
+docs/commands/snapshot.md commands/snapshot/ ztk::snapshot
+docs/commands/photo.md commands/photo/ ztk::photo
+docs/commands/inject.md commands/inject/ ztk::inject
+docs/commands/wasm/run.md commands/wasm/run/ ztk::wasm::run
+docs/commands/wasm/widget.md commands/wasm/widget/ ztk::wasm::widget
+docs/commands/wasm/item.md commands/wasm/item/ ztk::wasm::item
+docs/commands/wasm/view.md commands/wasm/view/ ztk::wasm::view
+group Commands/Share
+docs/commands/share/sheet.md commands/share/sheet/ ztk::share::sheet
+group Commands/Desktop
+docs/commands/tray.md commands/tray/ ztk::tray
+docs/commands/taskbar.md commands/taskbar/ ztk::taskbar
+docs/commands/recent.md commands/recent/ ztk::recent
+docs/commands/hotkey.md commands/hotkey/ ztk::hotkey
+group Commands/Windows
+docs/commands/win/backdrop.md commands/win/backdrop/ ztk::win::backdrop
+docs/commands/win/fileassoc.md commands/win/fileassoc/ ztk::win::fileassoc
+docs/commands/win/jumplist.md commands/win/jumplist/ ztk::win::jumplist
+docs/commands/win/thumbbar.md commands/win/thumbbar/ ztk::win::thumbbar
+group Commands/macOS
+docs/commands/mac/dockmenu.md commands/mac/dockmenu/ ztk::mac::dockmenu
+docs/commands/mac/tabbing.md commands/mac/tabbing/ ztk::mac::tabbing
+docs/commands/mac/titlebar.md commands/mac/titlebar/ ztk::mac::titlebar
+docs/commands/mac/lookup.md commands/mac/lookup/ ztk::mac::lookup
+group Commands/iOS
+docs/commands/ios/README.md commands/ios/ ztk::ios
+docs/commands/ios/app.md commands/ios/app/ ztk::ios::app
+docs/commands/ios/alert.md commands/ios/alert/ ztk::ios::alert
+docs/commands/ios/photos.md commands/ios/photos/ ztk::ios::photos
+docs/commands/ios/navigationstack.md commands/ios/navigationstack/ ztk::ios::NavigationStack
+docs/commands/ios/tabscreen.md commands/ios/tabscreen/ ztk::ios::TabScreen
+docs/commands/ios/screen.md commands/ios/screen/ ztk::ios::Screen
+docs/commands/ios/listscreen.md commands/ios/listscreen/ ztk::ios::ListScreen
+docs/commands/ios/label.md commands/ios/label/ ztk::ios::Label
+docs/commands/ios/image.md commands/ios/image/ ztk::ios::Image
+docs/commands/ios/button.md commands/ios/button/ ztk::ios::Button
+docs/commands/ios/switch.md commands/ios/switch/ ztk::ios::Switch
+docs/commands/ios/segmented.md commands/ios/segmented/ ztk::ios::Segmented
+docs/commands/ios/picker.md commands/ios/picker/ ztk::ios::Picker
+docs/commands/ios/textfield.md commands/ios/textfield/ ztk::ios::TextField
+docs/commands/ios/textview.md commands/ios/textview/ ztk::ios::TextView
+docs/commands/ios/stack.md commands/ios/stack/ ztk::ios::Stack
+docs/commands/ios/tkscreen.md commands/ios/tkscreen/ ztk::ios::TkScreen
+docs/commands/ios/datepicker.md commands/ios/datepicker/ ztk::ios::DatePicker
+group Commands/Android
+docs/commands/android/README.md commands/android/ ztk::android
+docs/commands/android/app.md commands/android/app/ ztk::android::app
+docs/commands/android/alert.md commands/android/alert/ ztk::android::alert
+docs/commands/android/navigationstack.md commands/android/navigationstack/ ztk::android::NavigationStack
+docs/commands/android/screen.md commands/android/screen/ ztk::android::Screen
+docs/commands/android/listscreen.md commands/android/listscreen/ ztk::android::ListScreen
+docs/commands/android/label.md commands/android/label/ ztk::android::Label
+docs/commands/android/image.md commands/android/image/ ztk::android::Image
+docs/commands/android/button.md commands/android/button/ ztk::android::Button
+docs/commands/android/switch.md commands/android/switch/ ztk::android::Switch
+docs/commands/android/segmented.md commands/android/segmented/ ztk::android::Segmented
+docs/commands/android/picker.md commands/android/picker/ ztk::android::Picker
+docs/commands/android/textfield.md commands/android/textfield/ ztk::android::TextField
+docs/commands/android/stack.md commands/android/stack/ ztk::android::Stack
+group "Use cases"
+docs/usecases/README.md usecases/ "All use cases"
+docs/usecases/outliner.md usecases/outliner/ "A large desktop app"
+docs/usecases/everywhere.md usecases/everywhere/ "Desktop, web, and phones"
+docs/usecases/plugins.md usecases/plugins/ "Plugins in a sandbox"
+docs/usecases/dashboards.md usecases/dashboards/ "Dashboards and tools"
+docs/usecases/wasm.md usecases/wasm/ "Rust, Go, and JavaScript"
+docs/usecases/agents.md usecases/agents/ "UIs for agents"
+group "Learn with games"
+docs/toys.md toys/ "The games"
+docs/games/skatepond/README.md toys/skatepond/ "Skate Pond"
+docs/games/skatepond/pond.md toys/skatepond/pond/ "1. Draw the pond"
+docs/games/skatepond/slide.md toys/skatepond/slide/ "2. Slide on the ice"
+docs/games/skatepond/tap.md toys/skatepond/tap/ "3. Tap and swipe"
+docs/games/skatepond/bag.md toys/skatepond/bag/ "4. The bag"
+docs/games/skatepond/screens.md toys/skatepond/screens/ "5. Screens"
+docs/games/skatepond/levels.md toys/skatepond/levels/ "6. Levels from a seed"
+docs/games/skatepond/themes.md toys/skatepond/themes/ "7. Themes"
+docs/games/skatepond/everywhere.md toys/skatepond/everywhere/ "8. Save and run everywhere"
+docs/games/skatepond/yours.md toys/skatepond/yours/ "9. Make it yours"
+docs/games/lamplighter/README.md toys/lamplighter/ Lamplighter
+docs/games/lamplighter/streets.md toys/lamplighter/streets/ "1. Streets as tabs"
+docs/games/lamplighter/sky.md toys/lamplighter/sky/ "2. Paint the night"
+docs/games/lamplighter/jump.md toys/lamplighter/jump/ "3. Run and jump"
+docs/games/lamplighter/run.md toys/lamplighter/run/ "4. The endless street"
+docs/games/lamplighter/yours.md toys/lamplighter/yours/ "5. Make it yours"
+docs/games/tinmoon/README.md toys/tinmoon/ "Tin Moon"
+docs/games/tinmoon/widgets.md toys/tinmoon/widgets/ "1. The burner and the fuel"
+docs/games/tinmoon/world.md toys/tinmoon/world/ "2. A world wider than the window"
+docs/games/tinmoon/fly.md toys/tinmoon/fly/ "3. Wind, lift, and a drag"
+docs/games/tinmoon/bot.md toys/tinmoon/bot/ "4. A bot proves each sky"
+docs/games/tinmoon/yours.md toys/tinmoon/yours/ "5. Make it yours"
+group Project
+docs/performance.md performance/ Performance
+docs/faq.md faq/ FAQ
+docs/mascot.md mascot/ "The mascot"
+docs/hangar-floor.md hangar-floor/ "How the project is run"
+CHANGELOG.md changelog/ Changelog
+CONTRIBUTING.md contributing/ Contributing

@@ -23,6 +23,9 @@
 #   docs/site/shots/;
 # - why/ and why.tsv: the pictures and the values of the page "Why
 #   ztk?", from docs/why/measure.tcl and the start time measured here;
+# - play/, play.html, and apps/: the web build of zig-out/web, its page,
+#   and the apps of the site in one WebAssembly file each, when
+#   zig-out/web has ztk.wasm;
 # - sizes.txt: the width and the height of each PNG file of
 #   docs/site/shots/, shots/, looks/, samples/, sheets/, and why/, a line "PATH W H",
 #   with PATH from the top of the checkout.
@@ -193,6 +196,33 @@ puts $fh "sha\t[string range [lindex $sums 0] 0 15]"
 close $fh
 file rename -force [file join $why values.tsv] [file join $out why.tsv]
 puts "site-prepare: why/, why.tsv"
+
+# The web build (zig build wasm) as play/, and each app of the site that
+# runs from a bundle as apps/NAME/ (build-docs.py APPS and bundle_apps):
+# `ztk bundle --target wasm` with the ztk.wasm of the web build, and the
+# style sheet of the app as app.css. The app uses the fonts of play/, so
+# the folder of fonts of the bundle goes away. With no web build, play/
+# and apps/ are empty, as a build of build-docs.py with no --live.
+file mkdir [file join $out play] [file join $out apps]
+if {[file isfile zig-out/web/ztk.wasm]} {
+    foreach f [glob -directory zig-out/web *] { file copy -force $f [file join $out play] }
+    # The plugin writes the page of play/ with the top bar of the site.
+    file rename -force [file join $out play index.html] [file join $out play.html]
+    foreach {name dir files css} {observe examples/observe-mock {main.tcl data.tcl charts.tcl app.css} app.css} {
+        set dest [file normalize [file join $out apps $name]]
+        file mkdir $dest
+        set here [pwd]
+        cd $dir
+        set failed [catch {exec $ztk bundle --target wasm --runner [file join $root zig-out web ztk.wasm] -o [file join $dest $name.wasm] {*}$files 2>@1} text]
+        cd $here
+        if {$failed} { fail "ztk bundle of the app $name: $text" }
+        file delete -force [file join $dest fonts]
+        file copy -force [file join $dir $css] [file join $dest app.css]
+    }
+    puts "site-prepare: play/, apps/"
+} else {
+    puts "site-prepare: no zig-out/web/ztk.wasm (zig build wasm): play/ and apps/ stay empty"
+}
 
 # The size of a PNG file, from its IHDR chunk.
 proc pngSize {path} {
