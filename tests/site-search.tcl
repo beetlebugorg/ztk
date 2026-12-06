@@ -2,10 +2,11 @@
 #
 # Tests the search panel of the built docs site in a headless Chromium,
 # with the test language of ztcl::browser: the pane of a widget command
-# shows the picture of the widget and the part of its reference page
-# with a code block (docs/site/search-ext.tcl, pane/N.txt), the keys move the selection and the pane
-# follows, and a phone of 390 px folds the pane below the result. URL is
-# a page of the site, served over HTTP.
+# shows the sample or the picture of the widget and the part of its
+# reference page with a code block (docs/site/search-ext.tcl,
+# pane/N.txt), the keys move the selection and the pane follows, and a
+# phone of 390 px folds the pane below the result. URL is a page of the
+# site, served over HTTP.
 #
 #     (cd site && python3 -m http.server 8123) &
 #     ztcl --allow file,channels,socket,package,clock,event,exec --tclsh tests/site-search.tcl chromium http://127.0.0.1:8123/overview/
@@ -46,7 +47,9 @@ browser suite {
                 expect visible "#fm-pane img.ztk-look"
                 set img [eval {(() => { const i = document.querySelector("#fm-pane img.ztk-look"); return [i.getAttribute("src"), i.alt, i.loading].join("|"); })()}]
                 lassign [split $img |] src alt loading
-                must {[string match */assets/looks/$slug/default-light.png $src]} "src $src"
+                # The sample of tools/samples.tcl in the look of the system, or the
+                # picture of the reference with the default options.
+                must {[string match */assets/samples/$slug/linux-light.png $src] || [string match */assets/looks/$slug/default-light.png $src]} "src $src"
                 must {$alt ne "" && $loading eq "lazy"} "alt \"$alt\", loading $loading"
                 set w 0
                 for {set n 0} {$n < 40 && $w == 0} {incr n} {
