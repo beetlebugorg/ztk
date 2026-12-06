@@ -1,30 +1,47 @@
 # The docs site on Flight Manual
 
-The docs site of ztk moves from `tools/build-docs.py` to [Flight Manual](https://github.com/beetlebugorg/flight-manual). Flight Manual builds the pages that `tools/build-docs.py` lists, the pages of the commands, the references, the pages of the widget reference, the live examples, the games, and the landing page. The files of the site are in `sites/ztk/` of Flight Manual. They move to this repository, and Flight Manual becomes a pinned tool, as for ztcl (`tools/docs/site.tcl` of ztcl).
+The docs site of ztk moves from `tools/build-docs.py` to [Flight Manual](https://github.com/beetlebugorg/flight-manual). Flight Manual builds the pages that `tools/build-docs.py` lists, the pages of the commands, the references, the pages of the widget reference, the live examples, the games, and the landing page. The files of the site are in `docs/site/fm/`. Flight Manual is only the tool: `tools/site.tcl` gets it at a pinned commit, as `tools/docs/site.tcl` of ztcl does.
 
 | File | What it has |
 |---|---|
-| `site.fm` | The site file: the title, the URL, the repository, the assets, and the plugin. |
-| `pages.fm` | The list of pages and the groups of the menu, from the lists `PAGES` and `COMMANDS` of `build-docs.py`. |
-| `style/page.html`, `style/head.html` | The page template of the ztk site. The style sheets are the files of `docs/site/`. |
-| `style/fm.css` | Gives the menu and the notes of Flight Manual the look of the ztk site. |
-| `ztk.tcl` | The plugin: the references, the pages of the widget reference, the live examples, the figures, the games, the replays, the widget grid, the tabs, the folded sections, the windows around the shots of the examples, the list "On this page" of a platform page, the landing page, and the redirects of old page paths. |
-| `prepare.sh` | Runs `tools/site-prepare.tcl` of ztk. That tool writes each file that the plugin reads into `zig-out/fm`: the widget reference, the samples, the made pictures, the contact sheets, the values of "Why ztk?", the web build, the apps, and the size of each picture. So Flight Manual needs no `exec`. |
+| `docs/site/fm/site.fm` | The site file: the title, the URL, the repository, the assets, and the plugin. |
+| `docs/site/fm/pages.fm` | The list of pages and the groups of the menu, from the lists `PAGES` and `COMMANDS` of `build-docs.py`. |
+| `docs/site/fm/style/page.html`, `head.html` | The page template. The style sheets are the files of `docs/site/`, and the top bar is `docs/site/kit/bb-header.html`. |
+| `docs/site/fm/style/fm.css` | Gives the menu and the notes of Flight Manual the look of the ztk site. |
+| `docs/site/fm/ztk.tcl` | The plugin: the top bar, the references, the pages of the widget reference and their contact sheets, the live examples, the figures, the games, the replays, the widget grid, the tabs, the folded sections, the contact sheets of reliefs and cursors, the values of "Why ztk?", the app pages, the mascot cards, the landing page, and the redirects of old page paths. |
+| `tools/site-prepare.tcl` | Writes each file that the plugin reads into `zig-out/fm`: the widget reference, the samples, the made pictures, the contact sheets, the values of "Why ztk?", the web build, the apps, and the size of each picture. So Flight Manual needs no `exec`. |
+| `tools/site.tcl` | Gets Flight Manual at the pin, runs `tools/site-prepare.tcl`, and builds the site. |
+| `tools/site-sheet.tcl` | Checks the contact sheets in a headless Chromium. |
 
 ## The contact sheet
 
-Each page of the widget reference has a contact sheet right below its name: small pictures of the sample of the widget in the looks of ztk (Linux light and dark, a phone light and dark, Windows, and macOS), then the first row of its states. Each picture links to its full size. The summary of the page follows the sheet. A page with no sample in `zig-out/fm/samples/` gets no sheet. `tests/ztk-sheet.tcl` of Flight Manual checks four pages at 1280 by 800 and at 390 by 844 in a headless Chromium: the place of the sheet, its pictures and links, and that it ends in the first screen.
+Each page of the widget reference has a contact sheet right below its name: small pictures of the sample of the widget in the looks of ztk (Linux light and dark, a phone light and dark, Windows, and macOS), then the first row of its states. Each picture links to its full size. The summary of the page follows the sheet. A page with no sample in `zig-out/fm/samples/` gets no sheet. `tools/site-sheet.tcl` checks four pages at 1280 by 800 and at 390 by 844 in a headless Chromium: the place of the sheet, its pictures and links, and that it ends in the first screen.
 
 ## Build it
 
-In a checkout of Flight Manual, with `ZTK` a checkout of ztk after `zig build`:
+1. Build the program and the web build: `zig build` and `zig build wasm`.
+2. Build the site into OUT:
 
 ```sh
-sites/ztk/prepare.sh ZTK
-build/flight-manual build -site sites/ztk/site.fm -root ZTK OUT
+zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl OUT
 ```
 
-## The compare
+`-keep` keeps the files of `zig-out/fm` from the last run. `-fm DIR` uses a checkout of Flight Manual in place of the pin. A change of the site that needs a newer Flight Manual changes `pin` in `tools/site.tcl`.
+
+## The compare on 2026-12-06
+
+The old site comes from `python3 -I tools/build-docs.py OLD --live zig-out/web`, and the new site from `tools/site.tcl`, on Linux x86_64 with a Debug build. `tools/compare-sites.tcl OLD NEW -url https://beetlebug.org/ztk/` of Flight Manual gives:
+
+| Check | Result |
+|---|---|
+| Pages | 888 in the old site, 887 in the new site, 887 in both. Only the old site has `search/`: the new site has no search yet. |
+| Heading differences | 0. Each of the 1,239 headings has the anchor link `#` of Flight Manual. |
+| Link differences | 1,239 anchor links of the headings; 280 links of the contact sheets, which only the new site has; 1,265 bare URLs of the text as links; 8 links to the same file in another form; and 5 other links: the pager of `replay/` and `usecases/`, which have another order, and 2 links of the old site to command pages that the reference already has (`commands/photo/`, `commands/android/stack/`). |
+| Dead links | 0 |
+
+`tools/site-sheet.tcl` passes on 4 pages at 2 sizes (8 checks).
+
+## The first compare
 
 The result on 2026-12-02, with ztk at 132a4f3 (before the contact sheets), on Linux x86_64. The old site comes from `python3 tools/build-docs.py OLD`, with no `--live`. `tools/compare-sites.tcl OLD NEW -url https://beetlebug.org/ztk/` gives:
 
@@ -51,6 +68,7 @@ The menu differs in one place. In the old site, a section of a group, such as iO
 
 ## What differs
 
+- The search: the new site has no search panel and no `search/` page yet.
 - The menu: the sections of a group, as above. A step of a game tutorial has no class `step`, so it has no indent.
 - `llms.txt` has no part "For agents" with the links to `api.json` and `llms-full.txt`.
 - The `<title>` of a page of the widget reference has no words "Tk widget".

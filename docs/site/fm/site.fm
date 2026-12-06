@@ -1,0 +1,78 @@
+# The docs site of ztk, built by Flight Manual (beetlebugorg/flight-manual)
+# with tools/site.tcl:
+#
+#   zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl OUT
+#
+# The pages and the assets are in this checkout (-root). The list of pages,
+# the style, and the plugin are in this folder. tools/site-prepare.tcl
+# writes the files of zig-out/fm that the plugin reads.
+format  1
+title   ztk
+url     https://beetlebug.org/ztk/
+description {A Tk replacement in Zig, on the ztcl interpreter, with a GPU renderer and CSS styles.}
+summary {Tk rebuilt in Zig on the ztcl interpreter. A script uses the Tk 8.6 commands, and ztk draws it with CSS styles: on Wayland, on Windows with Direct3D 12, and in a browser with WebGPU or WebGL 2.}
+repo    https://github.com/beetlebugorg/ztk
+image   assets/social.png
+style   style
+pages   pages.fm
+search  0
+# Fonts of the first view: Inter Regular (text) and Inter Bold (headings)
+# load on every page. IBM Plex Mono loads late, from the style sheet.
+preload {assets/kit/fonts/Inter-Regular-Latin1.woff2 assets/kit/fonts/Inter-Bold-Latin1.woff2}
+parts   details
+meaning {
+    sources {docs src/library examples}
+    weight  0.9
+    synonyms {
+        {a check box}            reference/checkbutton/
+        {a text label}           reference/label/
+        {option buttons}         reference/radiobutton/
+        {a scroll bar}           reference/scrollbar/
+        {a new window}           reference/toplevel/
+        {stack widgets}          reference/pack/
+        {hide a window}          reference/wm/withdraw/
+        {minimize a window}      reference/wm/iconify/
+        {resize a window}        reference/wm/resizable/
+        {choose a folder}        reference/tk_chooseDirectory/
+        {a save as dialog}       reference/tk_getSaveFile/
+        {load an image}          reference/image/create/
+        {the mouse position}     reference/winfo/pointerxy/
+        {wait for a window}      reference/tkwait/
+        {the theme of widgets}   reference/ttk-style/
+        {a context menu}         reference/tk_popup/
+        {text of many lines}     reference/text/
+        {highlight text}         reference/text/tag/
+        {bring to the front}     reference/raise/
+        {a group box}            reference/labelframe/
+    }
+}
+plugins {ztk.tcl}
+allow   {file}
+assets {
+    docs/site/site.css       assets
+    docs/site/reference.css  assets
+    docs/site/favicon.svg    assets
+    docs/site/live.js        assets
+    docs/site/replay.js      assets
+    docs/site/stage.js       assets
+    docs/site/toys.js        assets
+    docs/site/toysound.js    assets
+    docs/site/showcase.js    assets
+    docs/site/tabs.js        assets
+    docs/site/app.js         assets
+    docs/site/social.png     assets
+    docs/site/mascot         assets/mascot
+    docs/site/shots          assets/shots
+    docs/site/kit/bb.css     assets/kit
+    docs/site/kit/bb.js      assets/kit
+    docs/site/kit/fonts      assets/kit/fonts
+    docs/site/replays        assets/replays
+    zig-out/fm/looks         assets/looks
+    zig-out/fm/samples       assets/samples
+    zig-out/fm/shots         assets/shots
+    zig-out/fm/sheets        assets/sheets
+    zig-out/fm/why           assets/why
+    zig-out/fm/play          play
+    zig-out/fm/apps          apps
+    docs/site/api.json       ""
+}
