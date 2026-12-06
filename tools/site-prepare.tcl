@@ -13,7 +13,8 @@
 # - looks.txt and looks/: the list and the pictures of the widget
 #   reference, light and dark, at a scale of 2 (tools/ref-looks.tcl);
 # - samples/: the sample of each widget in each look of ztk, light and
-#   dark (tools/samples.tcl), with the check that each widget has one;
+#   dark (tools/samples.tcl), with the check that each widget has one,
+#   and boxes.txt, the box of the widgets in each sample;
 # - sheets/ and sheets.txt: the contact sheets (tools/sheets.tcl), light
 #   and dark, and their cells. The cursor names come from the map of
 #   src/platform/platform.zig. Two cells or two pictures of the reference
@@ -75,6 +76,7 @@ puts "site-prepare: pages.json, looks/"
 
 # The samples, in each look.
 puts [ztk --allow exec,file,channels,event,interp tools/samples.tcl [file join $out samples]]
+file rename -force [file join $out samples boxes.txt] [file join $out boxes.txt]
 
 # The contact sheets. The cursor shapes are the names of the enum Cursor
 # of src/platform/platform.zig, and the names of Tk are the pairs of its

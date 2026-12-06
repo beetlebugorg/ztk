@@ -1,0 +1,1 @@
+- **Contact sheets:** each small picture of the sample of a widget shows only the widgets, with a small margin, at the size that fills the cell. The link still opens the full picture. `tools/samples.tcl` writes the box of the widgets in each sample to `boxes.txt`.
