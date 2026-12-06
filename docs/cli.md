@@ -19,6 +19,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
        ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
        ztk test [FILE...]                                  run the tests of the project of this folder headless, with tcltest
+       ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
   --headless               use the headless backend and the CPU renderer
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
   --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
@@ -28,7 +29,7 @@ usage: ztk [flags] script.tcl [arguments]
   --exit-after-frames N    exit with status 0 after N frames
   --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
   --time MS               with --headless: draw the first frame, then move the clock to MS
-  --scale N                with --headless: the scale of the window
+  --scale N                with --headless or --direct: the scale of the window (--direct: from the size of the display by default)
   --touch                  with --headless: a touch screen (tk touchscreen gives 1)
   --fake-native ios|android  with --headless: fake native views in ztk::ios or ztk::android, for tests
   --look NAME              with --headless: the look of a platform: linux (the default), windows, or macos

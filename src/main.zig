@@ -38,6 +38,7 @@ const usage =
     \\       ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
     \\       ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
     \\       ztk test [FILE...]                                  run the tests of the project of this folder headless, with tcltest
+    \\       ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
@@ -47,7 +48,7 @@ const usage =
     \\  --exit-after-frames N    exit with status 0 after N frames
     \\  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
     \\  --time MS               with --headless: draw the first frame, then move the clock to MS
-    \\  --scale N                with --headless: the scale of the window
+    \\  --scale N                with --headless or --direct: the scale of the window (--direct: from the size of the display by default)
     \\  --touch                  with --headless: a touch screen (tk touchscreen gives 1)
     \\  --fake-native ios|android  with --headless: fake native views in ztk::ios or ztk::android, for tests
     \\  --look NAME              with --headless: the look of a platform: linux (the default), windows, or macos
@@ -629,6 +630,7 @@ fn mainHost(init: std.process.Init) !void {
     var screenshot: ?[]const u8 = null;
     var time_ms: ?i64 = null;
     var scale: f32 = 1;
+    var scale_set = false;
     var touch = false;
     var fake_native: ?[]const u8 = null;
     var look: ?[]const u8 = null;
@@ -652,6 +654,11 @@ fn mainHost(init: std.process.Init) !void {
         };
         run_payload = prep.payload;
         run_net = prep.net;
+    }
+    if (own_app == null and args.len == 3 and std.mem.eql(u8, args[1], "direct") and std.mem.eql(u8, args[2], "list")) {
+        ztk.direct.list(init.gpa, out) catch |e| fail(err, "ztk direct list: {s}\n", .{@errorName(e)});
+        try out.flush();
+        std.process.exit(0);
     }
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "test")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
@@ -878,6 +885,7 @@ fn mainHost(init: std.process.Init) !void {
                 screenshot = v;
             } else if (std.mem.eql(u8, a, "--scale")) {
                 scale = std.fmt.parseFloat(f32, v) catch fail(err, "ztk: bad scale \"{s}\"\n", .{v});
+                scale_set = true;
                 if (!(scale >= 0.25 and scale <= 16)) fail(err, "ztk: the scale is from 0.25 to 16\n", .{});
             } else {
                 max_frames = std.fmt.parseInt(u64, v, 10) catch fail(err, "ztk: bad frame count \"{s}\"\n", .{v});
@@ -1119,6 +1127,7 @@ fn mainHost(init: std.process.Init) !void {
             fail(err, "ztk: --direct does not own the VT yet: no keyboard mode, no termios, and no VT switch. Add --direct-unsafe-test-device only on a device that is free to lose its console.\n", .{});
         }
         direct_opts.scale = scale;
+        direct_opts.scale_auto = !scale_set;
         direct_opts.session = .{
             .wayland_display = init.environ_map.get("WAYLAND_DISPLAY"),
             .x_display = init.environ_map.get("DISPLAY"),
@@ -1261,6 +1270,11 @@ fn mainHost(init: std.process.Init) !void {
             var buf: [64]u8 = undefined;
             _ = it.eval(try std.fmt.bufPrint(&buf, "wm geometry . {d}x{d}", .{ s.w, s.h })) catch {};
         }
+    }
+
+    // --direct: the screen is the display, unless --size gives one.
+    if (direct_be) |d| {
+        if (app.screen_size == null) app.screen_size = d.logical;
     }
 
     // The arguments of the script.

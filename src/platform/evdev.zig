@@ -93,7 +93,37 @@ pub const PollSet = [max_devices]std.posix.pollfd;
 pub const repeat_delay_ms: u32 = 400;
 pub const repeat_interval_ms: u32 = 40;
 
+/// The bus of an input device: a touch panel on I2C is most often the one
+/// of a DSI panel, and one on USB the one of an HDMI screen.
+pub const Bus = enum { i2c, usb, other };
+
+/// The bus of `/dev/input/eventN`, from its link in `/sys/class/input`.
+pub fn busOf(n: u32) Bus {
+    var p: [48]u8 = undefined;
+    const path = std.fmt.bufPrint(&p, "/sys/class/input/event{d}", .{n}) catch return .other;
+    var link: [256]u8 = undefined;
+    const target = sys.readLink(path, &link) orelse return .other;
+    return busOfPath(target);
+}
+
+pub fn busOfPath(target: []const u8) Bus {
+    if (std.mem.indexOf(u8, target, "/usb") != null) return .usb;
+    if (std.mem.indexOf(u8, target, "/i2c-") != null) return .i2c;
+    return .other;
+}
+
+/// The bus of the touch panel of a display, from the name of its connector:
+/// I2C for DSI, USB for HDMI and DisplayPort. Null for another kind.
+pub fn busOfConnector(name: []const u8) ?Bus {
+    if (std.ascii.startsWithIgnoreCase(name, "DSI")) return .i2c;
+    if (std.ascii.startsWithIgnoreCase(name, "HDMI") or std.ascii.startsWithIgnoreCase(name, "DP")) return .usb;
+    return null;
+}
+
 pub const Input = struct {
+    /// With a value, `discover` opens only the touch panels on this bus, when
+    /// one is there: each app of two screens takes the panel of its screen.
+    touch_bus: ?Bus = null,
     gpa: std.mem.Allocator,
     devices: std.ArrayListUnmanaged(Device) = .empty,
     touch: touch_mod.Touch,
@@ -175,8 +205,17 @@ pub const Input = struct {
 
     /// Finds the devices in /dev/input. It reads the capability files of /sys/class/input.
     pub fn discover(i: *Input) !void {
+        // The bus filter holds only when a touch panel is on that bus.
+        const want: ?Bus = if (i.touch_bus) |b| blk: {
+            var k: u32 = 0;
+            while (k < max_devices) : (k += 1) {
+                if ((kindOfEvent(k) catch continue) == .touch and busOf(k) == b) break :blk b;
+            }
+            break :blk null;
+        } else null;
         var n: u32 = 0;
         while (n < max_devices) : (n += 1) {
+            if (want) |b| if ((kindOfEvent(n) catch .keyboard) == .touch and busOf(n) != b) continue;
             i.addEvent(n) catch |e| switch (e) {
                 error.TooManyDevices, error.OutOfMemory => return e,
                 error.NotInputDevice, error.UnknownDevice => {},
@@ -215,7 +254,7 @@ pub const Input = struct {
     }
 
     /// The kind of /dev/input/eventN, from the capability files of /sys/class/input.
-    fn kindOfEvent(n: u32) !Kind {
+    pub fn kindOfEvent(n: u32) !Kind {
         var path: [64]u8 = undefined;
         var buf: [256]u8 = undefined;
         const base = try std.fmt.bufPrint(&path, "/sys/class/input/event{d}/device/capabilities", .{n});
@@ -984,4 +1023,13 @@ test "evdev: the event number of an --input path" {
     try t.expectEqual(@as(?u32, null), Input.eventNumber("/dev/input/by-id/usb-Microchip-event-if00"));
     try t.expectEqual(@as(?u32, null), Input.eventNumber("/dev/input/event"));
     try t.expectEqual(@as(?u32, null), Input.eventNumber("/dev/input/mouse1"));
+}
+
+test "evdev: the bus of a device and of a connector" {
+    try t.expectEqual(Bus.i2c, busOfPath("../../devices/platform/axi/1000120000.pcie/1f00080000.i2c/i2c-11/11-005d/input/input1/event1"));
+    try t.expectEqual(Bus.usb, busOfPath("../../devices/platform/axi/1000120000.pcie/1f00200000.usb/xhci-hcd.0/usb1/1-1/1-1:1.0/0003:04D8:0C03.0002/input/input59/event6"));
+    try t.expectEqual(Bus.other, busOfPath("../../devices/platform/pwr_button/input/input0/event0"));
+    try t.expectEqual(@as(?Bus, .i2c), busOfConnector("DSI-2"));
+    try t.expectEqual(@as(?Bus, .usb), busOfConnector("HDMI-A-2"));
+    try t.expectEqual(@as(?Bus, null), busOfConnector("Virtual-1"));
 }
