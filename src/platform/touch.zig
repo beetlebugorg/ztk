@@ -45,6 +45,9 @@ const Finger = struct {
     /// Set when `up` waits for the debounce time.
     /// The time is on a 64-bit clock, so it does not wrap.
     pending_up_ms: ?u64 = null,
+    /// The time of the lift that `pending_up_ms` waits on: the end keeps it,
+    /// so the speed of a flick comes from the moves before the real lift.
+    up_ms: u64 = 0,
     last: [2]f32 = .{ 0, 0 },
 };
 
@@ -118,6 +121,7 @@ pub const Touch = struct {
                 const wait = t.opts.debounce_ms orelse if (raw.single) single_debounce_ms else 0;
                 if (wait > 0) {
                     f.pending_up_ms = raw.time_ms + wait;
+                    f.up_ms = raw.time_ms;
                     return;
                 }
                 try t.end(out, gpa, window, raw.slot, .ended, raw.time_ms);
@@ -149,7 +153,7 @@ pub const Touch = struct {
     pub fn tick(t: *Touch, now_ms: u64, out: *std.ArrayListUnmanaged(Event), gpa: std.mem.Allocator, window: *Window) !void {
         for (&t.fingers, 0..) |*f, k| {
             const due = f.pending_up_ms orelse continue;
-            if (now_ms >= due) try t.end(out, gpa, window, @intCast(k), .ended, now_ms);
+            if (now_ms >= due) try t.end(out, gpa, window, @intCast(k), .ended, f.up_ms);
         }
     }
 
@@ -262,5 +266,8 @@ test "touch: the debounce time keeps the touch" {
     try testing.expectEqual(@as(usize, 0), out.items.len);
     try t.tick(481, &out, testing.allocator, &win);
     try expectTouch(out.items[0], 0, .ended, 50, 25);
+    // The end has the time of the lift, so a flick gets the speed of the
+    // moves before it, not of the wait.
+    try testing.expectEqual(@as(u32, 400), out.items[0].touch.time_ms);
     try testing.expectEqual(@as(?u64, null), t.nextDue());
 }
