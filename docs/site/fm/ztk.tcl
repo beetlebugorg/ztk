@@ -621,6 +621,10 @@ proc z::looks {body at} {
 # follows the scheme of the page. Each picture links to its full size.
 # The summary of the page (<p class="ref-lead">) follows the sheet. A
 # page with no sample gets no sheet.
+# The cells that start live on a page: "one", the cell of Linux in the
+# color scheme of the page, with the others on a tap; or "all".
+namespace eval z { variable sheetMode one }
+
 proc z::sheet {title body at} {
     variable sizes
     variable lookList
@@ -655,6 +659,16 @@ proc z::sheet {title body at} {
     }
     if {![llength $states]} { set states $other }
     set top [root $at]assets/
+    # The sample script runs live in the cells of Linux and of the phone
+    # (sheet.js), except a dialog, which opens its own window. The web
+    # build has no look of Windows or macOS, so those cells stay pictures.
+    set script ""
+    set size 280x180
+    if {[fm::kind docs/samples/$slug.tcl] eq "file"} {
+        set script [fm::read docs/samples/$slug.tcl]
+        regexp -line {^# size: (\d+x\d+)$} $script -> size
+        if {[regexp -line {^# dialog: 1$} $script]} { set script "" }
+    }
     set cells {}
     foreach {look scheme caption} {
         linux light "Linux, light" linux dark "Linux, dark"
@@ -666,14 +680,26 @@ proc z::sheet {title body at} {
         set name [dict get {linux Linux mobile "a phone" windows Windows macos macOS} $look]
         set alt "A sample of $title in the look of $name[expr {$scheme eq "" ? "" : ", $scheme"}]."
         set box [expr {[dict exists $sampleBoxes $slug/$look] ? [dict get $sampleBoxes $slug/$look] : {}}]
-        append cells [sheetCell $top $light $dark $alt $caption [expr {$look eq "mobile" ? 3 : 2}] $box]
+        set live {}
+        if {$script ne "" && $look in {linux mobile}} {
+            set live [list $size $scheme [expr {$look eq "mobile"}]]
+        }
+        append cells [sheetCell $top $light $dark $alt $caption [expr {$look eq "mobile" ? 3 : 2}] $box $live]
     }
     foreach {file value} [lrange $states 0 5] {
         set caption [expr {$value eq "" ? "normal" : $value}]
         set alt "$title in the state $caption."
         append cells [sheetCell $top looks/$file-light.png looks/$file-dark.png $alt $caption 2]
     }
-    set sheet "<ul class=\"ztk-sheet\" aria-label=\"Samples of [esc $title]\">$cells</ul>"
+    variable sheetMode
+    if {$script ne ""} {
+        set id ztk-sample-$slug
+        set sheet "<ul class=\"ztk-sheet\" aria-label=\"Samples of [esc $title]\" data-sample=\"$id\" data-mode=\"$sheetMode\">$cells</ul>"
+        append sheet "<script type=\"text/x-tcl\" id=\"$id\">[string map {</ <\/} $script]</script>"
+        append sheet "<script type=\"module\" src=\"${top}sheet.js\"></script>"
+    } else {
+        set sheet "<ul class=\"ztk-sheet\" aria-label=\"Samples of [esc $title]\">$cells</ul>"
+    }
     set at [string first </h1> $body]
     if {$at < 0} { return $body }
     incr at 5
@@ -687,7 +713,7 @@ proc z::sheet {title body at} {
 # the box of the widgets in the picture (x0 y0 x1 y1 in its pixels, from
 # zig-out/fm/boxes.txt of tools/samples.tcl): the small picture shows
 # only the box, at the size that fills the thumbnail.
-proc z::sheetCell {top file dark alt caption scale {box {}}} {
+proc z::sheetCell {top file dark alt caption scale {box {}} {live {}}} {
     variable sizes
     lassign [dict get $sizes zig-out/fm/$file] w h
     if {[llength $box] != 4} { set box [list 0 0 $w $h] }
@@ -703,17 +729,32 @@ proc z::sheetCell {top file dark alt caption scale {box {}}} {
         set ch [expr {max(1, round($h / double($scale) * $g))}]
         set img "<img src=\"[esc $top$file]\" width=\"$cw\" height=\"$ch\" alt=\"[esc $alt]\">"
         set class ""
+        set x 0
+        set y 0
+        set k $g
     } else {
         set iw [expr {round($w * $g)}]
         set ih [expr {round($h * $g)}]
         set style "width: ${iw}px; height: ${ih}px; margin: -[expr {round($y0 * $g)}]px 0 0 -[expr {round($x0 * $g)}]px"
         set img "<img src=\"[esc $top$file]\" width=\"$iw\" height=\"$ih\" style=\"$style\" alt=\"[esc $alt]\">"
         set class " class=\"crop\" style=\"width: ${cw}px; height: ${ch}px\""
+        set x [expr {round($x0 * $g)}]
+        set y [expr {round($y0 * $g)}]
+        set k [expr {$g * $scale}]
+    }
+    # A live cell (sheet.js): the size of the window, the theme, the touch
+    # screen, and the place and the CSS size of one logical pixel of the
+    # window over the picture.
+    set data ""
+    if {[llength $live]} {
+        lassign $live size theme touch
+        set data " data-live data-size=\"$size\" data-theme=\"$theme\" data-touch=\"$touch\" data-x=\"$x\" data-y=\"$y\" data-k=\"[format %.4f $k]\""
+        if {$class eq ""} { set class " class=\"whole\"" }
     }
     if {$dark ne ""} {
         set img "<picture><source srcset=\"[esc $top$dark]\" media=\"(prefers-color-scheme: dark)\">$img</picture>"
     }
-    return "<li><a href=\"[esc $top$file]\"$class>$img</a><span>[esc $caption]</span></li>"
+    return "<li$data><a href=\"[esc $top$file]\"$class>$img</a><span>[esc $caption]</span></li>"
 }
 
 # ---- source
