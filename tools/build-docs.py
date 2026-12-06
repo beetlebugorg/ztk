@@ -492,12 +492,12 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "8b10a955bbf4323c05434f0b8084c6023da05f83"
+FM_PIN = "04f6a5af8d7e7b8a43d7a87e9e54e48356b4b22d"
 FM_SEARCH = {
-    "find.tcl": "0602ac9fd83e12ed5561df8d28123cdfc2c67f84c7b0826a39fe3484dcc0b2c4",
-    "panel.tcl": "311ff6f91cd4db4b94563a91b7fcd8f962c330e4c336c63aa8790918381d3203",
-    "panel.js": "b18b706cff37f32d75c9ab60e5e19e4168708e2aba40d4916059e6e8e6ffca80",
-    "panel.css": "a39038b10ad0ab4ba100c1dac5a4bf35a278221eeca4e69aa40938983d10df77",
+    "find.tcl": "038ea57885240437cbb2731e0dc01af77d57902c7458742d284adc2633767113",
+    "panel.tcl": "889e7953d88f948b92bf8c33317e1f0fef232c65ec1a0e587c260e077986313c",
+    "panel.js": "1d636f97a1de3ed48402d3e63b30aea13bb855f12348df0d7e68486ab9f38a2e",
+    "panel.css": "45560958e7e544e918219a9c9dc77c25d46aaa65585edc00a1393026ceb24859",
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
 }
