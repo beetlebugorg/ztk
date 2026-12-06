@@ -1,0 +1,1 @@
+- **Docs:** the page [Games: the loop and actions](docs/game-loop.md) runs its game live, with a count of the frames of the display. A second live window shows a ball that moves in each step and a ball that moves in each frame, with buttons for `-scale`.

@@ -6,8 +6,9 @@
 
 ## A complete game
 
-A ball falls, and Space, the up arrow, or a tap makes it jump. A miss of the floor ends the run. The save keeps the best count of jumps.
+A ball falls, and Space, the up arrow, or a tap makes it jump. A miss of the floor ends the run. The save keeps the best count of jumps. The game runs live in the page: click the window, and press Space. The count at the top right is the frames of the display.
 
+<!-- widget: game-jumper; title: A complete game; shot: game step 40 -->
 ```tcl
 interp alias {} game {} ztk::game
 canvas .c -width 320 -height 180 -background #101820 -highlightthickness 0
@@ -15,6 +16,7 @@ pack .c
 .c create rectangle 0 170 320 180 -fill #3b4456 -width 0
 .c create oval 150 60 170 80 -fill #ffe27a -width 0 -tags ball
 .c create text 8 8 -anchor nw -fill white -tags score
+.c create text 312 8 -anchor ne -fill #8a93a6 -tags frames
 game action jump -keys {space Up} -touch tap
 game view . -fit letterbox
 set best [dict get [game load jumper {best 0}] best]
@@ -33,7 +35,10 @@ proc step {dt} {
     }
     .c itemconfigure score -text "jumps $jumps  best $best"
 }
-game loop -update step -rate 60
+proc draw {frac} {
+    .c itemconfigure frames -text "frame [dict get [game info] frames]"
+}
+game loop -update step -draw draw -rate 60
 ```
 
 ## The loop
@@ -47,6 +52,35 @@ The loop runs from the frames of the display, and it uses no `after` timer. Each
 `game time` counts the steps of the game. It goes on over `game stop` and a new `game loop`, so a page that runs the loop only while something moves keeps one clock; `game loop -time 0` starts it again. `dict get [game info] seconds` gives the time of the game in seconds, with the part of a step.
 
 `-draw SCRIPT` runs once for each frame, after the steps, with the fraction of a step that is left. A game that moves its items in `-update` needs no `-draw`.
+
+In the live window below, the yellow ball moves in `-update` and the blue ball moves in `-draw`. The yellow ball keeps the same speed on each screen. The blue ball moves faster on a screen with more frames in each second. The buttons change `-scale`: Stop keeps the frames and runs no step.
+
+<!-- widget: game-frames; title: Steps and frames; shot: game step 90 -->
+```tcl
+# One ball moves in each step, the other in each frame of the display.
+interp alias {} game {} ztk::game
+canvas .c -width 320 -height 120 -background #101820 -highlightthickness 0
+pack .c
+.c create oval 0 34 16 50 -fill #ffe27a -width 0 -tags step
+.c create oval 0 76 16 92 -fill #7ad7ff -width 0 -tags frame
+.c create text 8 8 -anchor nw -fill white -tags hud
+ttk::frame .speed -padding 6
+pack .speed -fill x
+set scale 1
+foreach {s label} {0 Stop 0.5 Half 1 Normal 2 Twice} {
+    ttk::radiobutton .speed.s$label -text $label -variable scale -value $s \
+        -command {game loop -scale $scale}
+    pack .speed.s$label -side left -padx 4
+}
+proc step {dt} { .c move step [expr {60 * $dt}] 0; wrap step }
+proc draw {frac} {
+    .c move frame 1 0; wrap frame
+    set i [game info]
+    .c itemconfigure hud -text "frame [dict get $i frames]  step [dict get $i time]  dropped [dict get $i dropped]"
+}
+proc wrap {tag} { if {[lindex [.c coords $tag] 0] > 320} { .c move $tag -336 0 } }
+game loop -update step -draw draw -rate 60
+```
 
 `game pause` and `game resume` stop and start the steps. The app in the background on a phone, or a hidden page on the web, pauses the loop and sends `<<GamePause>>` to the window. The return sends `<<GameResume>>`, and the game shows its own pause screen until the script calls `game resume`. With `-pauseonblur 1`, a window that loses the focus pauses the loop too.
 
