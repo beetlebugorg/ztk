@@ -492,12 +492,12 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "03464510054dd2fadf4ccdf0018924d6eabf5274"
+FM_PIN = "5ab612fca5bf0fd5230b35bc011a7ec0a2e8a3eb"
 FM_SEARCH = {
     "find.tcl": "0b49638c5f4bf7089202d9b5a26a9df7fd839028bac166fc92e58305a2212fce",
-    "panel.tcl": "00eaf67546d25ea1ba024e3b59909cc47aefbf35113b177925e70a7aecaba175",
-    "panel.js": "4cb2e4008794803aef886c111f3e6a4afa332f7f7346c2ee664a3d342f800feb",
-    "panel.css": "2c8192574bbe0f01608e86f546765385b08f925598bf658c8bc932f3683448d7",
+    "panel.tcl": "71cc3c80914e432111ca7414008364c0e4c3edb556346b0a0b48a56b801bdcdf",
+    "panel.js": "9f5ac8e508b7b247a835c964d359566d31ef3d80fc6c8e1d5ba58b853fd852f7",
+    "panel.css": "1f52aabec433c7e46117d7ff68b24a4f30044f656dc8877dc8d68107429d9adb",
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
 }
@@ -2305,6 +2305,8 @@ class Build:
                        '<div class="fm-page-bar"><p id="search-status" role="status"></p><p class="fm-page-keys" aria-hidden="true">'
                        '<kbd>↑↓</kbd> move <kbd>→</kbd> preview <kbd>Enter</kbd> open <kbd>Esc</kbd> clear</p></div>\n'
                        '<div id="fm-page" class="fm-page">\n<p id="fm-did" class="fm-did fm-hidden"></p>\n'
+                       '<section id="fm-answer" class="fm-answer fm-hidden" aria-label="Answer"></section>\n'
+                       '<div id="fm-strip" class="fm-strip fm-hidden"></div>\n'
                        '<p id="fm-none" class="fm-none fm-hidden"></p>\n'
                        '<div class="fm-cols"><div id="fm-list" role="listbox" aria-label="Search results"></div>'
                        '<div id="fm-pane" class="fm-pane fm-hidden" role="region" aria-label="Preview"></div></div>\n</div>\n'
