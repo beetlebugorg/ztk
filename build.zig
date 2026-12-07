@@ -553,15 +553,18 @@ fn splitDrop(b: *std.Build, list: []const u8) Drop {
 /// libtk8.6 with the Tk names, for Python's `_tkinter` and other programs
 /// that link Tk 8.6. `docs/python-tkinter.md` has the steps.
 fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders) void {
-    const step = b.step("libztk", "Build libztk: libtk8.6.so and libtcl8.6.so for Python's tkinter");
-    if (target.result.os.tag != .linux) {
-        step.dependOn(&b.addFail("libztk builds for Linux only for now").step);
+    const step = b.step("libztk", "Build libztk: libtk8.6 and libtcl8.6 (.so on Linux, .dylib on macOS) for Python's tkinter");
+    const os = target.result.os.tag;
+    if (os != .linux and os != .macos) {
+        step.dependOn(&b.addFail("libztk builds for Linux and macOS only for now").step);
         return;
     }
+    // lld links ELF; the linker of Zig links Mach-O.
+    const lld = os == .linux;
     var lcfg = cfg;
     lcfg.cext = true;
     const m = addZtk(b, target, optimize, lcfg, shaders, false);
-    const lib = b.addLibrary(.{ .name = "tcl8.6", .linkage = .dynamic, .use_llvm = true, .use_lld = true, .root_module = b.createModule(.{
+    const lib = b.addLibrary(.{ .name = "tcl8.6", .linkage = .dynamic, .use_llvm = true, .use_lld = lld, .root_module = b.createModule(.{
         .root_source_file = b.path("src/libztk.zig"),
         .target = target,
         .optimize = optimize,
@@ -574,7 +577,7 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     }) });
     step.dependOn(&b.addInstallArtifact(lib, .{}).step);
     // libtk8.6.so: the Tk names, each a jump into libtcl8.6.so.
-    const tk = b.addLibrary(.{ .name = "tk8.6", .linkage = .dynamic, .use_llvm = true, .use_lld = true, .root_module = b.createModule(.{
+    const tk = b.addLibrary(.{ .name = "tk8.6", .linkage = .dynamic, .use_llvm = true, .use_lld = lld, .root_module = b.createModule(.{
         .root_source_file = b.path("src/libztk_tk.zig"),
         .target = target,
         .optimize = optimize,
