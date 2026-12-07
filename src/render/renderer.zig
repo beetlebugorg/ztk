@@ -121,10 +121,19 @@ extern fn ztk_raster_same_quad(a: *const scene.Quad, b: *const scene.Quad) bool;
 /// Adds to OUT the pixels that differ between the draws of two lists of
 /// quads with the same size and clear color. Equal lists add nothing. The
 /// quads of the equal head and the equal tail of the lists are left
-/// out. In the middle, two parts of equal length give the bounds of the
-/// quads that differ at each place, and else the bounds of each quad of
-/// both parts. A pixel outside these bounds has the same quads in the
-/// same order in both lists, so it has the same color.
+/// out. In the middle, a walk with one place in each list pairs equal
+/// quads. At a quad that differs, the walk looks for the nearest place
+/// where the lists are equal again, with at most `resync_reach` quads
+/// left out of the two lists together. It adds the bounds of the quads
+/// that it leaves out. When it finds no such place, it adds the bounds
+/// of the two quads and goes one step in each list. A typed character
+/// adds one glyph quad, so the walk finds the rest of the text equal
+/// again, also when a quad after it, such as a status line, changes.
+/// The paired quads are equal and in the same order in both lists. So
+/// a pixel outside the bounds has the same quads in the same order, and
+/// it has the same color. The search stops after a fixed count of
+/// compares for each quad of the middle, so a scene that changes in
+/// each quad costs a small multiple of a compare at each place.
 pub fn sceneDamage(prev: []const scene.Quad, cur: []const scene.Quad, width: u32, height: u32, out: *Damage) void {
     const n = @min(prev.len, cur.len);
     var head: usize = 0;
@@ -133,15 +142,51 @@ pub fn sceneDamage(prev: []const scene.Quad, cur: []const scene.Quad, width: u32
     while (tail < n - head and sameQuad(&prev[prev.len - 1 - tail], &cur[cur.len - 1 - tail])) tail += 1;
     const pm = prev[head .. prev.len - tail];
     const cm = cur[head .. cur.len - tail];
-    if (pm.len == cm.len) {
-        for (pm, cm) |*a, *b| if (!sameQuad(a, b)) {
-            out.add(raster.quadBounds(a, width, height));
-            out.add(raster.quadBounds(b, width, height));
-        };
-    } else {
-        for (pm) |*a| out.add(raster.quadBounds(a, width, height));
-        for (cm) |*b| out.add(raster.quadBounds(b, width, height));
+    var budget: usize = resync_cost * (pm.len + cm.len);
+    var i: usize = 0;
+    var j: usize = 0;
+    while (i < pm.len and j < cm.len) {
+        if (sameQuad(&pm[i], &cm[j])) {
+            i += 1;
+            j += 1;
+            continue;
+        }
+        const skip = resync(pm[i..], cm[j..], &budget);
+        const di = if (skip) |k| k[0] else 1;
+        const dj = if (skip) |k| k[1] else 1;
+        for (pm[i .. i + di]) |*a| out.add(raster.quadBounds(a, width, height));
+        for (cm[j .. j + dj]) |*b| out.add(raster.quadBounds(b, width, height));
+        i += di;
+        j += dj;
     }
+    for (pm[i..]) |*a| out.add(raster.quadBounds(a, width, height));
+    for (cm[j..]) |*b| out.add(raster.quadBounds(b, width, height));
+}
+
+/// The most quads that the walk of `sceneDamage` leaves out of the two
+/// lists together to find them equal again.
+const resync_reach = 12;
+/// The compares of the search of `sceneDamage` for each quad of the
+/// middle parts.
+const resync_cost = 16;
+
+/// The counts of quads to leave out of A and of B, with the least sum,
+/// so that the next quads are equal. A[0] and B[0] differ. Null when no
+/// such counts exist up to `resync_reach`, or when BUDGET has no compare
+/// left.
+fn resync(a: []const scene.Quad, b: []const scene.Quad, budget: *usize) ?[2]usize {
+    var sum: usize = 1;
+    while (sum <= resync_reach) : (sum += 1) {
+        var di: usize = 0;
+        while (di <= sum) : (di += 1) {
+            const dj = sum - di;
+            if (di >= a.len or dj >= b.len) continue;
+            if (budget.* == 0) return null;
+            budget.* -= 1;
+            if (sameQuad(&a[di], &b[dj])) return .{ di, dj };
+        }
+    }
+    return null;
 }
 
 /// Adds to OUT the bounds of the quads of CUR that read texels of a patch
@@ -199,6 +244,26 @@ test "renderer: the damage of a changed quad is its bounds" {
     d.add(.{ 62, 0, 64, 5 });
     try std.testing.expectEqual(@as(usize, 4), d.n);
     try std.testing.expectEqual(Rect{ 60, 0, 65, 5 }, d.rects[3]);
+}
+
+test "renderer: an inserted quad and a changed last quad damage only them" {
+    // A line of glyphs, a glyph typed in it, and a status quad at the end
+    // that changes, as when a key is typed in a text with a status line.
+    var a: [8]Quad = undefined;
+    for (&a, 0..) |*q, i| q.* = .{ .rect = .{ @floatFromInt(i * 10), @floatFromInt(i * 10), 5, 5 }, .clip = .{ 0, 0, 100, 100 }, .radii = @splat(0), .border = @splat(0), .fill = .{ 1, 0, 0, 1 }, .fill2 = .{ 1, 0, 0, 1 }, .border_color = @splat(0), .uv = @splat(0), .params = .{ 0, 0, 0, 1 }, .kind = 0 };
+    var b: [9]Quad = undefined;
+    @memcpy(b[0..2], a[0..2]);
+    b[2] = a[0];
+    b[2].rect = .{ 15, 15, 5, 5 };
+    @memcpy(b[3..9], a[2..8]);
+    b[8].fill = .{ 0, 1, 0, 1 };
+    var d: Damage = .{};
+    sceneDamage(&a, &b, 100, 100, &d);
+    try std.testing.expectEqualSlices(Rect, &.{ .{ 14, 14, 21, 21 }, .{ 69, 69, 76, 76 } }, d.items());
+    // A quad that goes away in the middle.
+    d = .{};
+    sceneDamage(&b, &a, 100, 100, &d);
+    try std.testing.expectEqualSlices(Rect, &.{ .{ 14, 14, 21, 21 }, .{ 69, 69, 76, 76 } }, d.items());
 }
 
 test "renderer: a draw of the damage equals a full draw" {

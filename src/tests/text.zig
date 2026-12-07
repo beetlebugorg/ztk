@@ -1566,3 +1566,44 @@ test "variable Inter: Fonts.get gives a font for each weight" {
     const want = bld.advance(bld.glyphIndex('n'));
     try t.expect(@abs(last - want) <= 1);
 }
+
+test "text: a typed key damages its line and the status line, not the lines below" {
+    // An editor: a text of 40 lines with tags, and a status line under it
+    // that shows the place of the cursor. Before the walk of
+    // renderer.sceneDamage found the quads equal again, the typed glyph and
+    // the changed status line damaged each quad between them.
+    const renderer = @import("../render/renderer.zig");
+    var h: tst.Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x600
+        \\text .t -wrap word -font {Courier 12}
+        \\label .s -text 1.0 -anchor w
+        \\pack .s -side bottom -fill x
+        \\pack .t -fill both -expand 1
+        \\.t tag configure h -foreground red
+        \\for {set i 1} {$i <= 40} {incr i} { .t insert end "Line $i has some words of text.\n" }
+        \\for {set i 1} {$i <= 40} {incr i 5} { .t tag add h $i.0 "$i.0 lineend" }
+        \\bind .t <KeyRelease> { .s configure -text [.t index insert] }
+        \\focus -force .t
+        \\.t mark set insert 3.4
+        \\update
+    );
+    const gpa = t.allocator;
+    const before = try gpa.dupe(scene_mod.Quad, (h.app.render.last orelse return error.NoFrame).scene.quads.items);
+    defer gpa.free(before);
+    _ = try h.eval("ztk::inject . key e; update");
+    try t.expectEqualStrings("3.5", try h.eval(".s cget -text"));
+    const after = (h.app.render.last orelse return error.NoFrame).scene.quads.items;
+    try t.expect(after.len > before.len);
+    const w: u32 = @intCast(try std.fmt.parseInt(i64, try h.eval("winfo width ."), 10));
+    const hh: u32 = @intCast(try std.fmt.parseInt(i64, try h.eval("winfo height ."), 10));
+    var d: renderer.Damage = .{};
+    renderer.sceneDamage(before, after, w, hh, &d);
+    // Line 3, the status line, and the scroll bar: less than a quarter
+    // of 400x600. The text below line 3 is more than half of the window.
+    const px = d.pixels();
+    tst.noteIf(px * 4 > @as(u64, w) * hh, "damage {d} px of {d}x{d}", .{ px, w, hh });
+    try t.expect(px * 4 <= @as(u64, w) * hh);
+}
