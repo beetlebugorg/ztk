@@ -272,6 +272,16 @@ func (w Widget) Accessible(a A11y) error {
 }
 
 // Destroy destroys the widget and its children.
+// Invoke runs the action of the widget as a click would: the command of
+// a button. A disabled widget does nothing.
+func (w Widget) Invoke() error {
+	if !w.Exists() {
+		return ErrDestroyed
+	}
+	_, err := w.ui.Eval(w.Path, "invoke")
+	return err
+}
+
 func (w Widget) Destroy() error {
 	if !w.Exists() {
 		return ErrDestroyed

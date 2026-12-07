@@ -49,8 +49,7 @@ fn fieldOf(comptime FT: type) Field {
 }
 
 /// The enums of the options, in the order of the output.
-const enums = .{ api.Side, api.Fill, api.Anchor, api.Relief };
-
+const enums = .{ api.Side, api.Fill, api.Anchor, api.Relief, api.State };
 
 /// "api.ui.Side" → "Side".
 fn shortName(comptime T: type) []const u8 {

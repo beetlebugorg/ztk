@@ -34,6 +34,61 @@ pack .bar.start .bar.stop -side left -padx 4
 
 The references of [button](../reference/button.tcl) and [label](../reference/label.tcl) have each option and each widget command of the widget, with examples.
 
+The same button with a command in the other languages of ztk ([the Zig API](../zig-api.md)). The command of Zig is a function and its state; Go and Rust take a closure.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+set count 0
+button .go -text "Start print" -command { incr count }
+pack .go
+```
+
+<!-- tab: Zig -->
+
+```zig
+const Job = struct {
+    count: u32 = 0,
+    fn start(job: *Job, _: ztk.api.Press) void {
+        job.count += 1;
+    }
+};
+var job: Job = .{};
+const go = try ztk.api.Button.create(&ui, ui.root(), .{
+    .text = "Start print",
+    .command = .from(&job, Job.start),
+});
+try go.pack(.{});
+```
+
+<!-- tab: Go -->
+
+```go
+count := 0
+b, _ := u.Button(u.Root(), ztk.ButtonOptions{
+	Text:    ztk.Ptr("Start print"),
+	Command: func(ztk.Widget) { count++ },
+})
+b.Pack(ztk.Pack{})
+```
+
+<!-- tab: Rust -->
+
+```rust
+let count = std::rc::Rc::new(std::cell::Cell::new(0));
+let c = count.clone();
+let b = ui.button(&ui.root(), ButtonOptions {
+    text: Some("Start print".into()),
+    command: Some(Box::new(move |_| c.set(c.get() + 1))),
+    ..Default::default()
+})?;
+b.w.pack(Pack::default())?;
+```
+
+<!-- end tabs -->
+
 <!-- more: The details of button -->
 
 - `button` has `invoke`, `flash`, `-command`, `-state`, and `-default`. A button is a `Button` in CSS.

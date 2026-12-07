@@ -95,6 +95,7 @@ fn main() -> Result<()> {
 |---|---|---|---|---|
 | Frame | `Frame.create` | `u.Frame` | `ui.frame` | `frame` |
 | Label | `Label.create` | `u.Label` | `ui.label` | `label` |
+| Button | `Button.create` | `u.Button` | `ui.button` | `button` |
 
 ## Layout
 

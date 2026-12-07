@@ -52,6 +52,9 @@ pub const Side = enum { top, bottom, left, right };
 pub const Fill = enum { none, x, y, both };
 pub const Anchor = enum { n, ne, e, se, s, sw, w, nw, center };
 pub const Relief = enum { flat, raised, sunken, groove, ridge, solid };
+/// The state of a widget that the user can use: `disabled` takes no
+/// input and shows grayed out.
+pub const State = enum { normal, active, disabled };
 
 /// The options of `pack`.
 pub const Pack = struct {

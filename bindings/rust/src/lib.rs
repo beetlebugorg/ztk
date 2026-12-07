@@ -327,6 +327,15 @@ impl Widget {
     }
 
     /// Destroys the widget and its children.
+    /// Runs the action of the widget as a click would: the command of a
+    /// button. A disabled widget does nothing.
+    pub fn invoke(&self) -> Result<()> {
+        if !self.exists() {
+            return Err(Error::Destroyed);
+        }
+        self.eval(&[&self.path, "invoke"]).map(|_| ())
+    }
+
     pub fn destroy(&self) -> Result<()> {
         if !self.exists() {
             return Err(Error::Destroyed);
