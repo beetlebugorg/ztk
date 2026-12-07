@@ -199,6 +199,85 @@ impl Ui {
     }
 }
 
+/// A value that a `Var` holds. A bool is "1" or "0" in Tcl.
+pub trait VarValue: Sized {
+    fn to_tcl(&self) -> String;
+    fn from_tcl(s: &str) -> Result<Self>;
+}
+
+impl VarValue for String {
+    fn to_tcl(&self) -> String {
+        self.clone()
+    }
+    fn from_tcl(s: &str) -> Result<Self> {
+        Ok(s.to_string())
+    }
+}
+
+impl VarValue for bool {
+    fn to_tcl(&self) -> String {
+        if *self { "1".into() } else { "0".into() }
+    }
+    fn from_tcl(s: &str) -> Result<Self> {
+        Ok(!s.is_empty() && s != "0")
+    }
+}
+
+impl VarValue for i64 {
+    fn to_tcl(&self) -> String {
+        self.to_string()
+    }
+    fn from_tcl(s: &str) -> Result<Self> {
+        s.parse().map_err(|_| Error::Refused(format!("expected integer but got \"{s}\"")))
+    }
+}
+
+impl VarValue for f64 {
+    fn to_tcl(&self) -> String {
+        self.to_string()
+    }
+    fn from_tcl(s: &str) -> Result<Self> {
+        s.parse().map_err(|_| Error::Refused(format!("expected floating-point number but got \"{s}\"")))
+    }
+}
+
+static NEXT_VAR: AtomicU64 = AtomicU64::new(0);
+
+/// A Tcl variable that holds the value of a widget, such as the text of
+/// an entry (`textvariable`) or the state of a checkbutton (`variable`).
+/// Each widget with the variable shows it, and a change in a widget
+/// changes it.
+#[derive(Clone, Debug)]
+pub struct Var<T> {
+    interp: *mut TclInterp,
+    /// The full name of the Tcl variable.
+    pub name: String,
+    _t: std::marker::PhantomData<T>,
+}
+
+impl<T: VarValue> Var<T> {
+    /// The value.
+    pub fn get(&self) -> Result<T> {
+        T::from_tcl(&eval(self.interp, &["set", &self.name])?)
+    }
+
+    /// Sets the value: each widget with the variable shows it.
+    pub fn set(&self, x: T) -> Result<()> {
+        eval(self.interp, &["set", &self.name, &x.to_tcl()]).map(|_| ())
+    }
+}
+
+impl Ui {
+    /// Makes a variable with the value `initial`.
+    pub fn variable<T: VarValue>(&self, initial: T) -> Result<Var<T>> {
+        let n = NEXT_VAR.fetch_add(1, Ordering::Relaxed) + 1;
+        self.eval(&["namespace", "eval", "::ztk::api", ""])?;
+        let v = Var { interp: self.interp, name: format!("::ztk::api::v{n}"), _t: std::marker::PhantomData };
+        v.set(initial)?;
+        Ok(v)
+    }
+}
+
 impl Drop for Ui {
     fn drop(&mut self) {
         unsafe { Tcl_DeleteInterp(self.interp) };

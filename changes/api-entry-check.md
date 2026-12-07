@@ -1,0 +1,1 @@
+- **The Zig API, Go, and Rust have `Entry`, `Checkbutton`, and variables.** `ui.variable(T, initial)` makes a typed variable, `Var(T)`, with `get` and `set`; the `textvariable` of an entry and the `variable` of a checkbutton take one. Go has `ztk.NewVar` and `*Var[T]`; Rust has `ui.variable` and `Var<T>`.

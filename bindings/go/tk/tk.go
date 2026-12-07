@@ -12,23 +12,29 @@ func Ptr[T any](v T) *T { return ztk.Ptr(v) }
 
 // The types.
 type (
-	UI            = ztk.UI
-	Widget        = ztk.Widget
-	Options       = ztk.Options
-	A11y          = ztk.A11y
-	Pack          = ztk.Pack
-	Grid          = ztk.Grid
-	Side          = ztk.Side
-	Fill          = ztk.Fill
-	Anchor        = ztk.Anchor
-	Relief        = ztk.Relief
-	State         = ztk.State
-	Frame         = ztk.Frame
-	FrameOptions  = ztk.FrameOptions
-	Label         = ztk.Label
-	LabelOptions  = ztk.LabelOptions
-	Button        = ztk.Button
-	ButtonOptions = ztk.ButtonOptions
+	UI                 = ztk.UI
+	Widget             = ztk.Widget
+	Options            = ztk.Options
+	A11y               = ztk.A11y
+	Pack               = ztk.Pack
+	Grid               = ztk.Grid
+	Side               = ztk.Side
+	Fill               = ztk.Fill
+	Anchor             = ztk.Anchor
+	Relief             = ztk.Relief
+	State              = ztk.State
+	EntryState         = ztk.EntryState
+	Justify            = ztk.Justify
+	Frame              = ztk.Frame
+	FrameOptions       = ztk.FrameOptions
+	Label              = ztk.Label
+	LabelOptions       = ztk.LabelOptions
+	Button             = ztk.Button
+	ButtonOptions      = ztk.ButtonOptions
+	Entry              = ztk.Entry
+	EntryOptions       = ztk.EntryOptions
+	Checkbutton        = ztk.Checkbutton
+	CheckbuttonOptions = ztk.CheckbuttonOptions
 )
 
 // The functions and the errors.
@@ -40,30 +46,36 @@ var (
 
 // The values of the enums.
 const (
-	SideTop       = ztk.SideTop
-	SideBottom    = ztk.SideBottom
-	SideLeft      = ztk.SideLeft
-	SideRight     = ztk.SideRight
-	FillNone      = ztk.FillNone
-	FillX         = ztk.FillX
-	FillY         = ztk.FillY
-	FillBoth      = ztk.FillBoth
-	AnchorN       = ztk.AnchorN
-	AnchorNe      = ztk.AnchorNe
-	AnchorE       = ztk.AnchorE
-	AnchorSe      = ztk.AnchorSe
-	AnchorS       = ztk.AnchorS
-	AnchorSw      = ztk.AnchorSw
-	AnchorW       = ztk.AnchorW
-	AnchorNw      = ztk.AnchorNw
-	AnchorCenter  = ztk.AnchorCenter
-	ReliefFlat    = ztk.ReliefFlat
-	ReliefRaised  = ztk.ReliefRaised
-	ReliefSunken  = ztk.ReliefSunken
-	ReliefGroove  = ztk.ReliefGroove
-	ReliefRidge   = ztk.ReliefRidge
-	ReliefSolid   = ztk.ReliefSolid
-	StateNormal   = ztk.StateNormal
-	StateActive   = ztk.StateActive
-	StateDisabled = ztk.StateDisabled
+	SideTop            = ztk.SideTop
+	SideBottom         = ztk.SideBottom
+	SideLeft           = ztk.SideLeft
+	SideRight          = ztk.SideRight
+	FillNone           = ztk.FillNone
+	FillX              = ztk.FillX
+	FillY              = ztk.FillY
+	FillBoth           = ztk.FillBoth
+	AnchorN            = ztk.AnchorN
+	AnchorNe           = ztk.AnchorNe
+	AnchorE            = ztk.AnchorE
+	AnchorSe           = ztk.AnchorSe
+	AnchorS            = ztk.AnchorS
+	AnchorSw           = ztk.AnchorSw
+	AnchorW            = ztk.AnchorW
+	AnchorNw           = ztk.AnchorNw
+	AnchorCenter       = ztk.AnchorCenter
+	ReliefFlat         = ztk.ReliefFlat
+	ReliefRaised       = ztk.ReliefRaised
+	ReliefSunken       = ztk.ReliefSunken
+	ReliefGroove       = ztk.ReliefGroove
+	ReliefRidge        = ztk.ReliefRidge
+	ReliefSolid        = ztk.ReliefSolid
+	StateNormal        = ztk.StateNormal
+	StateActive        = ztk.StateActive
+	StateDisabled      = ztk.StateDisabled
+	EntryStateNormal   = ztk.EntryStateNormal
+	EntryStateDisabled = ztk.EntryStateDisabled
+	EntryStateReadonly = ztk.EntryStateReadonly
+	JustifyLeft        = ztk.JustifyLeft
+	JustifyCenter      = ztk.JustifyCenter
+	JustifyRight       = ztk.JustifyRight
 )

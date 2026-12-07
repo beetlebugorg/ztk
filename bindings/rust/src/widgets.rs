@@ -119,6 +119,44 @@ impl State {
     }
 }
 
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryState {
+    Normal,
+    Disabled,
+    Readonly,
+}
+
+impl EntryState {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            EntryState::Normal => "normal",
+            EntryState::Disabled => "disabled",
+            EntryState::Readonly => "readonly",
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Justify {
+    Left,
+    Center,
+    Right,
+}
+
+impl Justify {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            Justify::Left => "left",
+            Justify::Center => "center",
+            Justify::Right => "right",
+        }
+    }
+}
+
 /// The options of a frame. A `None` field keeps its value.
 #[derive(Default)]
 pub struct FrameOptions {
@@ -244,6 +282,100 @@ impl Button {
         words.word("-state", o.state.map(|v| v.word()));
         words.int("-width", o.width);
         words.word("-anchor", o.anchor.map(|v| v.word()));
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a entry. A `None` field keeps its value.
+#[derive(Default)]
+pub struct EntryOptions {
+    pub width: Option<i32>,
+    pub show: Option<String>,
+    pub state: Option<EntryState>,
+    pub justify: Option<Justify>,
+    pub textvariable: Option<Var<String>>,
+    pub a11y: A11y,
+}
+
+/// A entry. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Entry {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a entry in `parent`.
+    pub fn entry(&self, parent: &Widget, o: EntryOptions) -> Result<Entry> {
+        let x = Entry { w: self.make("entry", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Entry {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: EntryOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.int("-width", o.width);
+        words.str("-show", &o.show);
+        words.word("-state", o.state.map(|v| v.word()));
+        words.word("-justify", o.justify.map(|v| v.word()));
+        if let Some(v) = &o.textvariable {
+            words.0.push("-textvariable".into());
+            words.0.push(v.name.clone());
+        }
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a checkbutton. A `None` field keeps its value.
+#[derive(Default)]
+pub struct CheckbuttonOptions {
+    pub text: Option<String>,
+    pub command: Option<Box<dyn FnMut(&Widget)>>,
+    pub state: Option<State>,
+    pub variable: Option<Var<bool>>,
+    pub a11y: A11y,
+}
+
+/// A checkbutton. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Checkbutton {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a checkbutton in `parent`.
+    pub fn checkbutton(&self, parent: &Widget, o: CheckbuttonOptions) -> Result<Checkbutton> {
+        let x = Checkbutton { w: self.make("checkbutton", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Checkbutton {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: CheckbuttonOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.str("-text", &o.text);
+        if let Some(f) = o.command {
+            let name = self.w.command(f);
+            words.0.push("-command".into());
+            words.0.push(name);
+        }
+        words.word("-state", o.state.map(|v| v.word()));
+        if let Some(v) = &o.variable {
+            words.0.push("-variable".into());
+            words.0.push(v.name.clone());
+        }
         self.w.configure(words)?;
         if o.a11y.name.is_some() || o.a11y.description.is_some() {
             self.w.accessible(&o.a11y)?;

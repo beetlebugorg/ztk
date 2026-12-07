@@ -69,6 +69,28 @@ const (
 	StateDisabled State = "disabled"
 )
 
+// EntryState is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type EntryState string
+
+// The values of EntryState.
+const (
+	EntryStateNormal   EntryState = "normal"
+	EntryStateDisabled EntryState = "disabled"
+	EntryStateReadonly EntryState = "readonly"
+)
+
+// Justify is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type Justify string
+
+// The values of Justify.
+const (
+	JustifyLeft   Justify = "left"
+	JustifyCenter Justify = "center"
+	JustifyRight  Justify = "right"
+)
+
 // FrameOptions are the options of a frame. A nil or empty field keeps its value.
 type FrameOptions struct {
 	Width       *int
@@ -189,6 +211,96 @@ func (x Button) Set(o ButtonOptions) error {
 	words = appendInt(words, "-width", o.Width)
 	if o.Anchor != "" {
 		words = append(words, "-anchor", string(o.Anchor))
+	}
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// EntryOptions are the options of a entry. A nil or empty field keeps its value.
+type EntryOptions struct {
+	Width        *int
+	Show         *string
+	State        EntryState
+	Justify      Justify
+	Textvariable *Var[string]
+	A11y         A11y
+}
+
+// Entry is a entry.
+type Entry struct{ Widget }
+
+// Entry makes a entry in parent.
+func (u *UI) Entry(parent Widget, o EntryOptions) (Entry, error) {
+	w, err := u.make("entry", parent)
+	if err != nil {
+		return Entry{}, err
+	}
+	x := Entry{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Entry) Set(o EntryOptions) error {
+	var words []string
+	words = appendInt(words, "-width", o.Width)
+	words = appendString(words, "-show", o.Show)
+	if o.State != "" {
+		words = append(words, "-state", string(o.State))
+	}
+	if o.Justify != "" {
+		words = append(words, "-justify", string(o.Justify))
+	}
+	if o.Textvariable != nil {
+		words = append(words, "-textvariable", o.Textvariable.Name)
+	}
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// CheckbuttonOptions are the options of a checkbutton. A nil or empty field keeps its value.
+type CheckbuttonOptions struct {
+	Text     *string
+	Command  func(Widget)
+	State    State
+	Variable *Var[bool]
+	A11y     A11y
+}
+
+// Checkbutton is a checkbutton.
+type Checkbutton struct{ Widget }
+
+// Checkbutton makes a checkbutton in parent.
+func (u *UI) Checkbutton(parent Widget, o CheckbuttonOptions) (Checkbutton, error) {
+	w, err := u.make("checkbutton", parent)
+	if err != nil {
+		return Checkbutton{}, err
+	}
+	x := Checkbutton{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Checkbutton) Set(o CheckbuttonOptions) error {
+	var words []string
+	words = appendString(words, "-text", o.Text)
+	if o.Command != nil {
+		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
+	}
+	if o.State != "" {
+		words = append(words, "-state", string(o.State))
+	}
+	if o.Variable != nil {
+		words = append(words, "-variable", o.Variable.Name)
 	}
 	if err := x.configure(words); err != nil {
 		return err

@@ -95,6 +95,21 @@ fn main() -> Result<()> {
 | Frame | `Frame.create` | `u.Frame` | `ui.frame` | `frame` |
 | Label | `Label.create` | `u.Label` | `ui.label` | `label` |
 | Button | `Button.create` | `u.Button` | `ui.button` | `button` |
+| Entry | `Entry.create` | `u.Entry` | `ui.entry` | `entry` |
+| Checkbutton | `Checkbutton.create` | `u.Checkbutton` | `ui.checkbutton` | `checkbutton` |
+
+## Variables
+
+The value of an entry or a checkbutton is a variable: a typed handle of a Tcl variable. Each widget with the variable shows its value, and a change in a widget changes it, so two widgets with one variable show the same value. A Tcl script can read or trace it by its name.
+
+| | Zig | Go | Rust |
+|---|---|---|---|
+| Make | `ui.variable(T, initial)` | `ztk.NewVar(u, initial)` | `ui.variable(initial)` |
+| Type | `Var(T)` | `*Var[T]` | `Var<T>` |
+| Read and write | `get()`, `set(x)` | `Get()`, `Set(x)` | `get()`, `set(x)` |
+| Name in Tcl | `.name` | `.Name` | `.name` |
+
+T is a string, a bool, an integer, or a float. A bool is "1" or "0" in Tcl, the values of a checkbutton.
 
 ## Layout
 
