@@ -18,8 +18,8 @@
 //! of ztcl comes first when it exists.
 //!
 //! `Tk_Init` makes an App of ztk for the interp, with the backend of the
-//! environment: the headless backend with `ZTK_HEADLESS=1`, Wayland with
-//! `WAYLAND_DISPLAY`, else X11 with `DISPLAY`. The functions follow the
+//! environment: the headless backend with `ZTK_HEADLESS=1`, AppKit on
+//! macOS, Wayland with `WAYLAND_DISPLAY`, else X11 with `DISPLAY`. The functions follow the
 //! manual pages `Tk_Init.3`, `Tk_MainWin.3`, `DoOneEvent.3`,
 //! `CrtTimerHdlr.3`, `CrtFileHdlr.3`, `Notifier.3`, `Thread.3`, and
 //! `Tcl_GetBignumFromObj` of `IntObj.3`.

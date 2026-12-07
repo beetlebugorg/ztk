@@ -1,0 +1,1 @@
+- **libztk builds on macOS.** `zig build libztk` writes `libtcl8.6.dylib` and `libtk8.6.dylib` with the AppKit backend. `tools/libztk/build-tkinter.sh` builds a `_tkinter` for them, and `tests/libztk.sh` runs a C program and the tkinter programs on macOS too.

@@ -1,26 +1,60 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
-# Runs Python programs of tkinter on libztk with the headless backend and
-# compares their output with the files .want beside them.
+# Runs a C program and the Python programs of tkinter on libztk with the
+# headless backend, and compares their output with the files .want
+# beside them.
 # Use: tests/libztk.sh [libdir]   (default zig-out/lib, from zig build libztk)
-# Exit status: 0 passed, 1 failed, 77 when python3 has no _tkinter.
+# On macOS, python3 needs a _tkinter built against libztk: set TKINTER_DIR
+# to the folder of tools/libztk/build-tkinter.sh. With no such _tkinter,
+# only the C program runs.
+# Exit status: 0 passed, 1 failed, 77 when nothing could run.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 lib="${1:-$root/zig-out/lib}"
-[ -e "$lib/libtk8.6.so" ] || { echo "SKIP: build libztk first: zig build libztk"; exit 77; }
-python3 -c "import _tkinter" 2>/dev/null || { echo "SKIP: python3 has no _tkinter"; exit 77; }
+case "$(uname)" in
+Darwin) ext=dylib; libvar=DYLD_LIBRARY_PATH ;;
+*) ext=so; libvar=LD_LIBRARY_PATH ;;
+esac
+[ -e "$lib/libtk8.6.$ext" ] || { echo "SKIP: build libztk first: zig build libztk"; exit 77; }
+# timeout is missing on macOS: perl stops a program after 60 s.
+limit() {
+    if command -v timeout >/dev/null; then timeout 60 "$@"; else perl -e 'alarm 60; exec @ARGV' "$@"; fi
+}
 fail=0
+check() { # name want got
+    if [ "$3" = "$(cat "$2")" ]; then
+        echo "PASS: $1"
+    else
+        echo "FAIL: $1"
+        printf '%s\n' "$3" | diff "$2" - | head -20
+        fail=1
+    fi
+}
+# A C program that links libtcl8.6 and libtk8.6 by name.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+if cc -o "$tmp/hello" "$root/tests/libztk/hello.c" "$lib/libtcl8.6.$ext" "$lib/libtk8.6.$ext" -Wl,-rpath,"$lib" 2>"$tmp/cc.log"; then
+    check hello.c "$root/tests/libztk/hello_c.want" "$(limit env ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 "$tmp/hello" 2>&1)"
+else
+    echo "FAIL: hello.c does not build"; head -20 "$tmp/cc.log"; fail=1
+fi
+# -I keeps PYTHONPATH and the user site out, so the folder of
+# TKINTER_DIR goes on sys.path through -c.
+pypath="${TKINTER_DIR:-}"
+# The runner of a program: its path, after the folder for sys.path.
+runner='import sys, runpy; d, f = sys.argv[1:3]; sys.argv = [f]; d and sys.path.insert(0, d); runpy.run_path(f, run_name="__main__")'
+if ! python3 -I -c 'import sys; d = sys.argv[1]; d and sys.path.insert(0, d); import _tkinter' "$pypath" 2>/dev/null; then
+    echo "SKIP: python3 has no _tkinter (macOS: tools/libztk/build-tkinter.sh, then TKINTER_DIR)"
+    exit $fail
+fi
 for py in "$root"/tests/libztk/*.py; do
     want="${py%.py}.want"
-    got="$(env LD_LIBRARY_PATH="$lib" ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 timeout 60 python3 -I "$py" 2>&1)"
+    [ -e "$want" ] || continue
+    got="$(limit env "$libvar=$lib" ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 python3 -I -c "$runner" "$pypath" "$py" 2>&1)"
     if [ "$got" = "pillow absent" ]; then
         echo "SKIP: $(basename "$py"): no Pillow"
-    elif [ "$got" = "$(cat "$want")" ]; then
-        echo "PASS: $(basename "$py")"
     else
-        echo "FAIL: $(basename "$py")"
-        printf '%s\n' "$got" | diff "$want" - | head -20
-        fail=1
+        check "$(basename "$py")" "$want" "$got"
     fi
 done
 exit $fail

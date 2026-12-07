@@ -254,7 +254,7 @@ ui.eval(&["source", "plugin.tcl"])?; // plugin.tcl can call greet
 
 ## Build the bindings
 
-1. Build libztk: `zig build libztk`. It writes `libtcl8.6` and `libtk8.6` in `zig-out/lib`. It builds on Linux. macOS and Windows come next (ztk#1517), and then Tcl 9 and Tk 9 (ztcl#1904).
+1. Build libztk: `zig build libztk`. It writes `libtcl8.6` and `libtk8.6` in `zig-out/lib`. It builds on Linux and macOS. Windows comes next (ztk#1517), and then Tcl 9 and Tk 9 (ztcl#1904).
 2. Go: give the folder to the linker, `CGO_LDFLAGS="-L$PWD/zig-out/lib -Wl,-rpath,$PWD/zig-out/lib" go test ./bindings/go`.
 3. Rust: set the folder, `ZTK_LIB_DIR=$PWD/zig-out/lib cargo test --manifest-path bindings/rust/Cargo.toml`.
 

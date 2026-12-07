@@ -459,6 +459,13 @@ jobs:
         run: |
           printf 'puts [expr {6 * 7}]\n' > "$RUNNER_TEMP/t.tcl"
           test "$(zig build run -- --headless "$RUNNER_TEMP/t.tcl" | tr -d '\r')" = 42
+      # libtcl8.6.dylib and libtk8.6.dylib, and a C program that links
+      # them by name (tests/libztk.sh). tkinter needs a _tkinter built
+      # against libztk (tools/libztk/build-tkinter.sh), so it runs by hand.
+      - name: Build libztk and run a C program on it
+        run: |
+          zig build libztk
+          sh tests/libztk.sh
       - name: Run the demo in a window
         # The first frame ends the run. The alarm stops a run that hangs.
         run: perl -e 'alarm 120; exec @ARGV' zig-out/bin/ztk --exit-after-frames 1 examples/demo.tcl

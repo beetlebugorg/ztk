@@ -3,7 +3,7 @@
 Python's `tkinter` is a small C module, `_tkinter`, over the libraries libtcl8.6 and libtk8.6. libztk is one shared library with ztcl and ztk that has the C API of Tcl 8.6 and the part of the C API of Tk 8.6 that `_tkinter` and common extensions call. A tkinter program runs on ztk with no change to the program and no change to Python.
 
 > [!WARNING]
-> libztk is new. It runs on Linux only. The table below gives the programs that were checked and the gaps that are known.
+> libztk is new. It runs on Linux and macOS. The table below gives the programs that were checked and the gaps that are known.
 
 ## Build and run
 
@@ -11,6 +11,16 @@ Python's `tkinter` is a small C module, `_tkinter`, over the libraries libtcl8.6
 zig build libztk
 LD_LIBRARY_PATH=zig-out/lib python3 your_app.py
 ```
+
+On macOS the step writes `libtcl8.6.dylib` and `libtk8.6.dylib`. The `_tkinter` of Homebrew links Tk 9, and the `_tkinter` of the system links Tk 8.5, so build a `_tkinter` for libztk once, and put its folder on the path of Python:
+
+```sh
+zig build libztk
+TCL_INCLUDE=../ztcl/packaging/libztcl/include tools/libztk/build-tkinter.sh python3
+PYTHONPATH=zig-out/tkinter python3 your_app.py
+```
+
+`tools/libztk/build-tkinter.sh` fetches `_tkinter.c` and its files from CPython at the tag of the version of `python3`, and builds them against libztk with an rpath to `zig-out/lib`. It needs the Tcl headers of libztcl, in a checkout of ztcl.
 
 The step writes two files. `zig-out/lib/libtcl8.6.so` has ztcl and ztk, the Tcl functions, and the Tk functions with the prefix `ztk_`. `zig-out/lib/libtk8.6.so` is small: it links libtcl8.6.so and has the names of the Tk functions, each a jump to its `ztk_` function. So `_tkinter` gets one copy of ztcl, and a C program built against libztk records both libraries, as with Tcl and Tk, and also runs on the libraries of Tcl and Tk.
 
@@ -23,8 +33,9 @@ The backend comes from the environment:
 | `ZTK_HEADLESS=1` | The headless backend, with the clock of the process. No window opens. |
 | `WAYLAND_DISPLAY` | Wayland. |
 | `DISPLAY`, with no `WAYLAND_DISPLAY` | X11. |
+| macOS | AppKit. |
 
-`ZTK_NO_ANIMATION=1` turns the transitions off. `tk windowingsystem` gives `x11` on Linux, so a program that tests for `x11`, `win32`, or `aqua` runs its X11 code.
+`ZTK_NO_ANIMATION=1` turns the transitions off. `tk windowingsystem` gives `x11` on Linux and `aqua` on macOS, so a program that tests for `x11`, `win32`, or `aqua` runs the code of its system.
 
 ## What libztk has
 
@@ -105,7 +116,9 @@ The time from `import tkinter` to the first `update` of a `Tk()`, and the time t
 
 ## Known gaps
 
-- Linux only. `zig build libztk -Dtarget=aarch64-linux-gnu` builds for arm64 Linux, and no test ran that build on an arm64 machine. libztcl has no Windows build. macOS needs the AppKit backend in `Tk_Init`.
+- Linux and macOS. `zig build libztk -Dtarget=aarch64-linux-gnu` builds for arm64 Linux, and no test ran that build on an arm64 machine. libztcl has no Windows build.
+- Tk 8.6 only. The names and the ABI of Tcl and Tk 9 (`libtcl9.0`, `libtcl9tk9.0`) come with the Tcl 9 ABI of libztcl (ztcl#1909).
+- On macOS, CI runs the C program of `tests/libztk.sh`. The tkinter programs run by hand, with a `_tkinter` from `tools/libztk/build-tkinter.sh`.
 - The Tk stubs table (`Tk_InitStubs`) is missing, so a Tk extension built with stubs does not load.
 - `exit` from a script during a busy loop of `update` in Python does not end the process.
 - `Tcl_GetCommandInfo` comes with ztcl#502; SaVi needs it.
