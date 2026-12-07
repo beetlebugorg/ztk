@@ -178,8 +178,22 @@ fn lerpColor(a: [4]f32, b: [4]f32, t: f32) [4]f32 {
     return o;
 }
 
+/// A box with one color: no gradient and no window of a gradient.
 fn sameColor(q: *const Quad) bool {
-    return std.mem.eql(f32, &q.fill, &q.fill2);
+    return !(q.uv[3] > 0) and std.mem.eql(f32, &q.fill, &q.fill2);
+}
+
+/// The fill color of a box at a pixel. A box with a window of the
+/// gradient line (uv: start, end, 1 for the last part, 1) has no fill
+/// outside the window (#753). Each part shows [start, end), and the
+/// last part also shows its end.
+pub fn boxColor(q: *const Quad, px: f32, py: f32) [4]f32 {
+    const t = gradientT(q, px, py);
+    if (!(q.uv[3] > 0)) return lerpColor(q.fill, q.fill2, t);
+    const t0 = q.uv[0];
+    const t1 = q.uv[1];
+    if (t < t0 or t > t1 or (t == t1 and !(q.uv[2] > 0))) return .{ 0, 0, 0, 0 };
+    return lerpColor(q.fill, q.fill2, if (t1 > t0) (t - t0) / (t1 - t0) else 0);
 }
 
 /// Pixel bounds [x0, x1) x [y0, y1) of a quad, with `pad` on each side.
@@ -200,7 +214,7 @@ inline fn boxPixel(comptime alpha: bool, q: *const Quad, dst: []u8, x: i32, y: i
     const c = boxCoverage(q, px, py);
     const opacity = q.params[3];
     if (c.fill > 0) {
-        const col = if (flat) q.fill else lerpColor(q.fill, q.fill2, gradientT(q, px, py));
+        const col = if (flat) q.fill else boxColor(q, px, py);
         blend(alpha, dst, rgbOf(col), col[3] * c.fill * opacity);
     }
     if (c.border > 0) blend(alpha, dst, rgbOf(q.border_color), q.border_color[3] * c.border * opacity);
@@ -293,7 +307,7 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
                 while (x < s1) : (x += 1) {
                     const dst = row[@as(usize, @intCast(x)) * 4 ..][0..4];
                     if (c.fill > 0) {
-                        const col = if (flat) q.fill else lerpColor(q.fill, q.fill2, gradientT(q, @as(f32, @floatFromInt(x)) + 0.5, py));
+                        const col = if (flat) q.fill else boxColor(q, @as(f32, @floatFromInt(x)) + 0.5, py);
                         blend(alpha, dst, rgbOf(col), col[3] * c.fill * opacity);
                     }
                     if (c.border > 0) blend(alpha, dst, rgbOf(q.border_color), q.border_color[3] * c.border * opacity);

@@ -105,13 +105,23 @@ float gradientT(vec2 p) {
     return clamp01(((p.x - cx) * dx + (p.y - cy) * dy) / len + 0.5);
 }
 
+// boxColor: the fill color of a box at p. A box with a window of the
+// gradient line (f_uv: start, end, 1 for the last part, 1) has no fill
+// outside the window.
+vec4 boxColor(vec2 p) {
+    float t = gradientT(p);
+    if (!(f_uv.w > 0.0)) return mix(f_fill, f_fill2, t);
+    if (t < f_uv.x || t > f_uv.y || (t == f_uv.y && !(f_uv.z > 0.0))) return vec4(0.0);
+    return mix(f_fill, f_fill2, f_uv.y > f_uv.x ? (t - f_uv.x) / (f_uv.y - f_uv.x) : 0.0);
+}
+
 void main() {
     vec2 p = scenePoint();
     if (p.x < f_clip.x || p.y < f_clip.y || p.x >= f_clip.x + f_clip.z || p.y >= f_clip.y + f_clip.w) discard;
     float opacity = f_params.w;
     if (f_kind == 0u) {
         vec2 c = boxCoverage(p);
-        vec4 col = (f_fill == f_fill2) ? f_fill : mix(f_fill, f_fill2, gradientT(p));
+        vec4 col = (f_fill == f_fill2 && !(f_uv.w > 0.0)) ? f_fill : boxColor(p);
         float fa = col.a * c.x * opacity;
         float ba = f_border_color.a * c.y * opacity;
         vec3 rgb = f_border_color.rgb * ba + col.rgb * fa * (1.0 - ba);

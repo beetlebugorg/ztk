@@ -6,7 +6,8 @@
 //! is not checked: the cascade resolves it. The check looks at each
 //! token of the value once: a percentage in a length property, a word
 //! that is not a keyword of the property, or a `linear-gradient` with
-//! more than two stops or with stop positions.
+//! more than 8 colors or with stop positions in a unit other than
+//! percent.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -60,9 +61,8 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
     return null;
 }
 
-/// A `linear-gradient` with more than two stops, or with a position other
-/// than 0% on the first stop or 100% on the last: ztk draws the first and
-/// the last color at the two ends (#753).
+/// A `linear-gradient` with more than 8 colors, or with a stop position
+/// in a unit other than percent: ztk draws a part of it (#753).
 fn gradient(value: []const Token) ?[]const u8 {
     if (value.len < 2 or value[0] != .function or !std.ascii.eqlIgnoreCase(value[0].function, "linear-gradient")) return null;
     // The parts between the commas at the top level of the function.
@@ -92,23 +92,17 @@ fn gradient(value: []const Token) ?[]const u8 {
     const head = trim(parts[0]);
     const first: usize = if (head.len > 0 and ((head[0] == .dimension and std.ascii.eqlIgnoreCase(head[0].dimension.unit, "deg")) or (head[0] == .ident and std.ascii.eqlIgnoreCase(head[0].ident, "to")))) 1 else 0;
     const stops = parts[first..n];
-    if (stops.len > 2) return "linear-gradient: only 2 colors are supported; ztk draws the first and the last";
-    for (stops, 0..) |p, k| {
-        const want: f32 = if (k == 0) 0 else 100;
+    if (stops.len > 8) return "linear-gradient: at most 8 colors are supported; ztk draws the first and the last";
+    for (stops) |p| {
         var count: usize = 0;
         var t = trim(p);
-        while (t.len > 1) {
-            const last = t[t.len - 1];
-            const ok = switch (last) {
-                .percentage => |v| v == want,
-                .dimension => false,
-                .number => |v| v == 0 and want == 0,
+        while (t.len > 1 and count < 2) : (count += 1) {
+            switch (t[t.len - 1]) {
+                .percentage, .number => {},
+                .dimension => return "linear-gradient: color stop positions are supported only in percent",
                 else => break,
-            };
-            if (!ok) return "linear-gradient: color stop positions are not supported";
-            count += 1;
+            }
             t = trim(t[0 .. t.len - 1]);
-            if (count == 2) break;
         }
     }
     return null;

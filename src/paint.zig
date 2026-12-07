@@ -89,16 +89,51 @@ pub fn shades(bg: geom.Color) [2]geom.Color {
     };
 }
 
+/// The fill of a box and a solid border of widths `bw`. A gradient of
+/// more than two stops is one box for each pair of stops, each with a
+/// window of the gradient line (#753). Each box has the border widths,
+/// so its fill stays inside the border, and only the first draws the
+/// border.
+fn fill(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f32, bw: [4]f32) !void {
+    const n = style.grad_n;
+    if (n < 2) {
+        try b.box(r, .{ .fill = style.background, .fill2 = style.background2, .gradient_angle_deg = style.gradient_angle_deg, .border = bw, .border_color = style.border_color, .radii = rad, .opacity = style.opacity });
+        return;
+    }
+    const s = style.grad_stops[0..n];
+    var last: usize = 0;
+    for (0..n - 1) |i| {
+        if (s[i + 1].offset > s[i].offset) last = i;
+    }
+    var first = true;
+    for (0..n - 1) |i| {
+        // A hard stop: two stops at one offset have no part between them.
+        if (!(s[i + 1].offset > s[i].offset)) continue;
+        const clear: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+        try b.box(r, .{
+            .fill = s[i].color,
+            .fill2 = s[i + 1].color,
+            .gradient_angle_deg = style.gradient_angle_deg,
+            .border = bw,
+            .border_color = if (first) style.border_color else clear,
+            .radii = rad,
+            .opacity = style.opacity,
+            .window = .{ s[i].offset, s[i + 1].offset, if (i == last) 1 else 0 },
+        });
+        first = false;
+    }
+}
+
 /// The fill and the border of a box. A relief other than `solid` with
 /// square corners draws the border as four strips in two shades.
 fn fillAndBorder(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f32) !void {
     const bw = style.border_width;
     const square = rad[0] == 0 and rad[1] == 0 and rad[2] == 0 and rad[3] == 0;
     if (style.relief == .solid or !square or (bw[0] <= 0 and bw[1] <= 0 and bw[2] <= 0 and bw[3] <= 0)) {
-        try b.box(r, .{ .fill = style.background, .fill2 = style.background2, .gradient_angle_deg = style.gradient_angle_deg, .border = bw, .border_color = style.border_color, .radii = rad, .opacity = style.opacity });
+        try fill(b, r, style, rad, bw);
         return;
     }
-    try b.box(r, .{ .fill = style.background, .fill2 = style.background2, .gradient_angle_deg = style.gradient_angle_deg, .radii = rad, .opacity = style.opacity });
+    try fill(b, r, style, rad, .{ 0, 0, 0, 0 });
     // The shades come from the background, as Tk computes them from the color of the 3D border,
     // which is the -background of the widget. A border color of the theme is darker than the
     // background, and its two shades were two dark grays: `raised` and `sunken` looked the same
