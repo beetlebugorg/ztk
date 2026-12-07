@@ -1,0 +1,1 @@
+- **Fixed:** on macOS, a click on the icon of the Dock calls `::tk::mac::ReopenApplication` when the app shows no window, as in Tk. With no such proc, ztk shows `.` again when it is withdrawn. An app that hides its window on close can now show it again.

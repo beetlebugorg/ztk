@@ -404,12 +404,22 @@ pub const AppKit = struct {
         }
     }
 
+    /// A click on the icon of the Dock. With no visible window, the script
+    /// gets the command `reopen` (`::tk::mac::ReopenApplication`), as in
+    /// Tk on macOS: an app that hid its window on close shows it again.
+    fn onReopen(delegate: Id, _: Sel, _: Id, visible: bool) callconv(.c) bool {
+        const a: *AppKit = @ptrCast(@alignCast(objc.getData(delegate) orelse return true));
+        if (!visible) a.push(.{ .app_command = .{ .command = .reopen } });
+        return true;
+    }
+
     fn appDelegateClass() Class {
         if (objc.class("ZtkAppDelegate")) |c| return c;
         const b = objc.ClassBuilder.begin("NSObject", "ZtkAppDelegate").?;
         _ = b.protocol("NSApplicationDelegate");
         b.method("applicationDockMenu:", @ptrCast(&onDockMenu), "@@:@");
         b.method("application:openURLs:", @ptrCast(&onOpenURLs), "v@:@@");
+        b.method("applicationShouldHandleReopen:hasVisibleWindows:", @ptrCast(&onReopen), "c@:@c");
         return b.finish();
     }
 
