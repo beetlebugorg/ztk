@@ -128,6 +128,24 @@ proc ::tk::TabToWindow {w} {
     }
 }
 
+# Inserts typed text at the insert mark of a text widget, as the class
+# binding <Key> does: a selection that holds the insert mark is deleted
+# first, in one undo step with the insert, and the view shows the mark.
+# Apps call it from their own key bindings.
+proc ::tk::TextInsert {w s} {
+    if {$s eq "" || [$w cget -state] eq "disabled"} return
+    ::ztk::priv::text insert $w $s
+}
+
+# The text of the selection SEL, such as PRIMARY or CLIPBOARD. An error
+# when the selection is empty or has no text.
+proc ::tk::GetSelection {w {sel PRIMARY}} {
+    if {[catch {selection get -displayof $w -selection $sel} txt]} {
+        return -code error -errorcode {TK SELECTION NONE} "could not find default selection"
+    }
+    return $txt
+}
+
 proc ::tk_textCopy {w} {event generate $w <<Copy>>}
 proc ::tk_textCut {w} {event generate $w <<Cut>>}
 proc ::tk_textPaste {w} {event generate $w <<Paste>>}

@@ -1,0 +1,1 @@
+- **`::tk::TextInsert`, `::tk::GetSelection`, and the font family `Mono`** (#1455, #1456): an app that calls `::tk::TextInsert` from its own key bindings, or `::tk::GetSelection` for a paste, gets the behavior of wish 8.6. The family `Mono` of fontconfig gives the monospace face, as in Tk on X11.

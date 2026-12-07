@@ -1607,3 +1607,17 @@ test "text: a typed key damages its line and the status line, not the lines belo
     tst.noteIf(px * 4 > @as(u64, w) * hh, "damage {d} px of {d}x{d}", .{ px, w, hh });
     try t.expect(px * 4 <= @as(u64, w) * hh);
 }
+
+test "text: the family Mono of fontconfig is the monospace face, as Tk on X11 gives" {
+    var h: tst.Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // wish 8.6.16 on Linux: 1 for each, and the family of the monospace font.
+    for ([_][]const u8{ "Mono", "mono", "Monospace" }) |fam| {
+        var buf: [96]u8 = undefined;
+        try t.expectEqualStrings("1", try h.eval(try std.fmt.bufPrint(&buf, "font metrics {{{s} 13}} -fixed", .{fam})));
+        try t.expectEqualStrings("JetBrains Mono", try h.eval(try std.fmt.bufPrint(&buf, "font actual {{{s} 13}} -family", .{fam})));
+    }
+    // The width of a text in the face is the same for each name.
+    try t.expectEqualStrings("1", try h.eval("expr {[font measure {{JetBrains Mono} 13} iiii] == [font measure {Mono 13} iiii]}"));
+}
