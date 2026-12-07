@@ -19,7 +19,7 @@ ztk::scene info PATHNAME
 |---|---|---|---|
 | `create PATHNAME` | subcommand | | Makes a canvas with the name PATHNAME, with no border and no focus ring. The options are the options of `canvas`. The scene is a normal canvas: each command of the canvas works on it. |
 | `backdrop PATHNAME SCRIPT` | subcommand | | Runs SCRIPT, which draws with the commands of the canvas. `%W` in SCRIPT is PATHNAME. Then the scene takes one picture of these items, and deletes them. The picture is one image item at the bottom of the canvas, with the pixels of the screen. After a change of the size of the canvas, SCRIPT runs again when the size stops changing for 150 ms. |
-| `paint PATHNAME COLOR X0 Y0 X1 Y1` | subcommand | | Fills a rectangle of the backdrop with COLOR, in the coordinates of the canvas. Use it for a small change, such as a window that lights up. |
+| `paint PATHNAME COLOR X0 Y0 X1 Y1` | subcommand | | Fills a rectangle of the backdrop with COLOR, in the coordinates of the canvas. Use it for a small change, such as a window that lights up. The scene keeps the last color of each rectangle and puts it on each new backdrop, so a paint before the first draw or before a resize stays. |
 | `animate PATHNAME SCRIPT` | subcommand | | Runs SCRIPT once for each frame, and gives an ID. The animation ends after `-for`, when SCRIPT returns `done` or `break`, or with `stop`. While the window is hidden or iconic, or the canvas is not on the screen, SCRIPT does not run. |
 | `-fps N` | 1 to 120 | 30 | The most frames in each second. |
 | `-for MS` | milliseconds | 10000 | The time until the animation ends. 0 means no end. |
@@ -45,7 +45,6 @@ A frame of SCRIPT that takes more than half of its time (for example 50 ms at 10
 | Error | When |
 |---|---|
 | `"X" is not a scene` | PATHNAME was not made with `ztk::scene create`. |
-| `scene "X" has no backdrop` | `paint` before `backdrop`. |
 | `bad -fps "N": must be 1 to 120` | A bad frame rate. |
 | `bad -for "N": must be 0 or more milliseconds, 0 for no end` | A bad time. |
 | `bad subcommand "X": must be create, backdrop, paint, animate, stop, or info` | Another subcommand. |

@@ -77,3 +77,22 @@ test "scene: an animation waits while the window is hidden" {
     _ = try h.eval("wm deiconify .; update; after 200 {set ::wait 3}; vwait ::wait; ztk::scene stop $id");
     try t.expectEqualStrings("running", try h.eval("expr {$n - $k > 1 ? {running} : {waiting}}"));
 }
+
+test "scene: a paint before the first draw and before a resize stays" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x100
+        \\ztk::scene create .s -background black
+        \\pack .s -fill both -expand 1
+        \\ztk::scene backdrop .s { %W create rectangle 0 0 400 100 -fill blue -width 0 }
+        \\ztk::scene paint .s #ff0000 10 10 12 12
+        \\update; after 200; update
+        \\set img [.s itemcget ztk_backdrop -image]
+    );
+    try t.expectEqualStrings("255 0 0", try h.eval("$img get 10 10"));
+    try t.expectEqualStrings("0 0 255", try h.eval("$img get 20 20"));
+    _ = try h.eval("wm geometry . 300x100; update; after 200; update");
+    try t.expectEqualStrings("255 0 0", try h.eval("$img get 10 10"));
+}
