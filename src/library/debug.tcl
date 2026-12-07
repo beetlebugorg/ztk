@@ -14,7 +14,7 @@ namespace eval ::ztk::priv::dbg {
 # The first max_text characters of a value on one line.
 proc ::ztk::priv::dbg::short {s} {
     variable max_text
-    set s [string map {\n { } \t { }} $s]
+    set s [string trim [string map {\n { } \t { }} $s]]
     if {[string length $s] > $max_text} {
         set s "[string range $s 0 [expr {$max_text - 4}]]..."
     }

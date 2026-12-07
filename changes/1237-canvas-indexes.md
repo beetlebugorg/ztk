@@ -1,1 +1,0 @@
-- **A canvas with many items finds, picks, and paints faster** (#1237, #1238). A tag index gives the items of a tag, and a spatial index gives the items near a point or in a part of the canvas. The order and the results stay those of Tk.

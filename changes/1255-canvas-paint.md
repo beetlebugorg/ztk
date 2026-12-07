@@ -1,1 +1,0 @@
-- **Canvas items take gradients, patterns, and opacity** (#1255). The widget command `paint` makes linear, radial, and conic gradients and photo patterns. The item options `-fills` and `-strokes` paint layers from them, and `-opacity`, `-fillopacity`, and `-strokeopacity` set the opacity of an item.

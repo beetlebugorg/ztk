@@ -1,1 +1,0 @@
-- **Less redraw for a typed key with the CPU renderer** (#1457): the damage of a frame pairs the equal quads after an added or a removed quad, so a typed key redraws its line and a changed status line, not each line under the cursor.

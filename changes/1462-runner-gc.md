@@ -1,1 +1,0 @@
-- **The `ztk` runner collects memory while a script file runs** (#1462). Each top command of the file runs in a scan range of the collector, as in the `ztcl` runner, so a long script no longer keeps each value.

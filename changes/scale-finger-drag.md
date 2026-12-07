@@ -1,1 +1,0 @@
-- **Changed:** a finger on a scale moves the slider to the finger and drags it from there, as on a phone (#1415). Before, a finger had to land on the slider to drag it, and a finger on the track moved the value by one step. A mouse keeps the steps of Tk.

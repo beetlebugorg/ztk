@@ -1,1 +1,0 @@
-- `winfo screenwidth` and `winfo screenheight` give the size of the real screen on X11 and Wayland, in logical pixels. Before, they always gave 1920 by 1080 (#1482).

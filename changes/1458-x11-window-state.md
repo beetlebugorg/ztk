@@ -1,1 +1,0 @@
-- **Full screen on X11** (#1458): `wm attributes -fullscreen`, `-zoomed`, and `-topmost` set the state through the window manager with `_NET_WM_STATE`.

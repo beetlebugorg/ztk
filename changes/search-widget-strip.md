@@ -1,1 +1,0 @@
-- **Widget strip on the search page**: the search page of the site shows each widget among the results as a cell in one row above the list, with its picture and its name. A click on a cell selects the result and opens its pane. Flight Manual moves to 5ab612fc, which adds the strip, the answer card for a question, and "Run it here".

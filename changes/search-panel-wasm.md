@@ -1,1 +1,0 @@
-- **The search panel of the docs site runs a ztcl from main**, from the files of Flight Manual. A command that matches by the text of its page shows the text of the match.

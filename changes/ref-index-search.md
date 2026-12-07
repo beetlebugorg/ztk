@@ -1,1 +1,0 @@
-- **Command reference index**: the field "Find a command" is now a search field of the site, with the filter `command:` as a pill: the same engine, completion, and panel as the field of the top bar. While the reader types, it hides the rows of the list that are not results. The old filter script is gone. Flight Manual moves to 2fdec929.

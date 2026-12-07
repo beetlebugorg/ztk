@@ -1,1 +1,0 @@
-- **A row of radio buttons is a segmented control** (#1395): ztk gives the class `segmented` to a row of `radiobutton -indicatoron 0`, or of `ttk::radiobutton -style Toolbutton`, with one `-variable`, packed side by side or in one grid row. An app makes no `ztk::class` call. `ztk::class PATH remove segmented` keeps the look of one button.
