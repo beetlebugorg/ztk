@@ -18,12 +18,15 @@ The model is the C layer of Tk. In C Tk, a widget is C code with a table of opti
 
 ## One source, four languages
 
-`src/api/` holds the API. `tools/api-gen` reads it at comptime and writes:
+`src/api.zig` and `src/api/` hold the API. The C ABI is the C API of Tcl and Tk that libztk exports: Tcl/Tk 8.6 now, and Tcl 9.0, Tcl 9.1, and Tk 9 next (ztcl#1904, ztk#1517). ztk has no C ABI of its own.
 
-- `include/ztk.h`: the C ABI (`ztk_button_new`, `ztk_widget_set_text`, ...), with opaque handles and `int` error codes.
-- `bindings/go/`: a Go package with cgo, in the style of Go (`ui.Button(parent, ztk.ButtonOptions{Text: "OK"})`).
-- `bindings/rust/`: a Rust crate with safe wrappers (`ui.button(&parent, ButtonOptions { text: "OK".into(), ..Default::default() })?`).
-- `docs/reference/zig/`: a reference page for each type, from the doc comments.
+`tools/api-gen.zig` (`zig build bindings`) reads `api.kinds` at comptime and writes the widget code of the bindings. The base of each binding is handwritten: it calls `Tcl_EvalObjEx` and `Tcl_CreateObjCommand`.
+
+- `bindings/go/`: a Go package with cgo (`u.Label(parent, ztk.LabelOptions{Text: ztk.Ptr("OK")})`).
+- `bindings/rust/`: a Rust crate with safe wrappers (`ui.label(&parent, LabelOptions { text: Some("OK".into()), ..Default::default() })?`).
+- `docs/reference/zig/`: a reference page for each type, from the doc comments (later).
+
+A new widget is one file in `src/api/widgets/`: `Handle("class", struct { ...options... })`, and one entry in `api.kinds`. `zig build bindings` then writes its Go and Rust code.
 
 The bindings of WebAssembly guests (ztk-rust, ztk-go) keep their interface. They move to the same names in a later step.
 

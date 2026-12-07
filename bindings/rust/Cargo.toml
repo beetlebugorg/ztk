@@ -1,0 +1,10 @@
+[package]
+name = "ztk"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-2-Clause"
+description = "The Rust binding of ztk: Tk on the C API of Tcl and Tk in libztk"
+
+[features]
+# The ABI of Tcl 9 (ztcl#1904).
+tcl9 = []

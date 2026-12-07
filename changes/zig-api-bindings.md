@@ -1,0 +1,3 @@
+- **Changed:** the Zig API is in `src/api.zig` and `src/api/`, one file for each part. Each widget class is a typed handle: `Label.create(&ui, parent, .{...})`, `set`, a typed `get(.text)`, `pack`, `grid`, `accessible`, and `destroy`.
+- **Added:** the Go and Rust bindings (`bindings/go`, `bindings/rust`) on the Tcl/Tk C API of libztk, with the widget code from `zig build bindings`. docs/zig-api.md shows each example in Tcl, Zig, Go, and Rust.
+- **Changed:** the C parts of ztk build as position-independent code, so shared libraries can link them.
