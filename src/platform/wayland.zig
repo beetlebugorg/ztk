@@ -143,6 +143,7 @@ const I = struct {
     const subtop: u16 = 35;
     const dmabuf_fb: u16 = 36;
     const touch: u16 = 37;
+    const output: u16 = 38;
 };
 
 const shm_argb8888: u32 = 0;
@@ -170,6 +171,31 @@ const Buf = struct {
     owner: *Wayland,
     /// The CPU frame (`cpuframe.Back.seq`) that the buffer has, or 0 for none.
     seq: u64 = 0,
+};
+
+/// The most outputs that the backend keeps.
+const max_outputs = 8;
+
+/// One `wl_output`: its current mode in device pixels, its transform,
+/// and its integer scale.
+const Output = struct {
+    id: u32 = 0,
+    mode: geom.Size = .{ .w = 0, .h = 0 },
+    transform: i32 = 0,
+    scale: i32 = 1,
+
+    /// The size of the output in logical pixels: the mode turned by the
+    /// transform, at the scale of the window in 120ths, or else at the
+    /// scale of the output.
+    pub fn logical(o: Output, scale120: u32) ?geom.Size {
+        if (o.mode.w <= 0 or o.mode.h <= 0) return null;
+        // The transforms 1, 3, 5, and 7 turn the output by 90 or 270 degrees.
+        const turned = @mod(o.transform, 2) == 1;
+        const w: i64 = if (turned) o.mode.h else o.mode.w;
+        const h: i64 = if (turned) o.mode.w else o.mode.h;
+        const s: i64 = if (scale120 > 0) scale120 else @as(i64, @max(o.scale, 1)) * 120;
+        return .{ .w = @intCast(@max(1, @divTrunc(w * 120 + @divTrunc(s, 2), s))), .h = @intCast(@max(1, @divTrunc(h * 120 + @divTrunc(s, 2), s))) };
+    }
 };
 
 /// One popup surface, or one toplevel other than the main window. A
@@ -368,6 +394,12 @@ pub const Wayland = struct {
     sync_done: bool = false,
     scale120: u32 = 120,
     int_scale: u32 = 1,
+    /// The outputs of the compositor (`wl_output`), and the last output
+    /// that the main surface entered, or 0. `winfo screenwidth` gives
+    /// the size of that output (ztk#1482).
+    outputs: [max_outputs]Output = @splat(.{}),
+    output_count: usize = 0,
+    cur_output: u32 = 0,
     events: std.ArrayListUnmanaged(Event) = .empty,
     bufs: [2]?*Buf = .{ null, null },
     /// The back image of the CPU path, its damage, and its frame count.
@@ -505,6 +537,7 @@ pub const Wayland = struct {
     const vtable: Platform.VTable = .{
         .name = "wayland",
         .deinit = vDeinit,
+        .screenSize = vScreenSize,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
         .setTitle = vSetTitle,
@@ -550,6 +583,20 @@ pub const Wayland = struct {
         v.fileDialog = vFileDialog;
         break :blk v;
     };
+
+    fn outputById(w: *Wayland, id: u32) ?*Output {
+        for (w.outputs[0..w.output_count]) |*o| if (o.id == id) return o;
+        return null;
+    }
+
+    /// The size of the output of the main window, or of the first output
+    /// with a mode, in logical pixels.
+    fn vScreenSize(ptr: *anyopaque) ?geom.Size {
+        const w = self(ptr);
+        if (w.outputById(w.cur_output)) |o| if (o.logical(w.scale120)) |s| return s;
+        for (w.outputs[0..w.output_count]) |o| if (o.logical(w.scale120)) |s| return s;
+        return null;
+    }
 
     fn self(ptr: *anyopaque) *Wayland {
         return @ptrCast(@alignCast(ptr));
@@ -832,7 +879,31 @@ pub const Wayland = struct {
             },
             I.deco => if (e.op == 0) w.onDecoMode(e.id, a.uint()),
             I.frac => if (e.op == 0) w.setScale(a.uint()),
-            I.surface => if (e.op == 2 and e.id == w.surface) {
+            I.output => {
+                const o = w.outputById(e.id) orelse return;
+                switch (e.op) {
+                    // geometry: x, y, the size in mm, the subpixel order,
+                    // the make, the model, and the transform.
+                    0 => {
+                        for (0..5) |_| _ = a.int();
+                        _ = a.string();
+                        _ = a.string();
+                        o.transform = a.int();
+                    },
+                    // mode: the flags (1 current), the width, and the height.
+                    1 => if (a.uint() & 1 != 0) {
+                        const mw = a.int();
+                        const mh = a.int();
+                        o.mode = .{ .w = mw, .h = mh };
+                    },
+                    3 => o.scale = std.math.clamp(a.int(), 1, 16),
+                    else => {},
+                }
+            },
+            I.surface => if (e.op == 0 and e.id == w.surface) {
+                // enter: the main surface is on this output.
+                w.cur_output = a.uint();
+            } else if (e.op == 2 and e.id == w.surface) {
                 // The integer scale counts only without the fractional scale.
                 if (w.fractional != 0) return;
                 w.int_scale = @intCast(std.math.clamp(a.int(), 1, 16));
@@ -940,6 +1011,10 @@ pub const Wayland = struct {
             }
         } else if (std.mem.eql(u8, i, "xdg_toplevel_icon_manager_v1")) {
             w.icon_mgr = try w.bind(name, i, I.icon_mgr, 1, 0);
+        } else if (std.mem.eql(u8, i, "wl_output") and w.output_count < max_outputs) {
+            const id = try w.bind(name, i, I.output, @min(version, 2), 0);
+            w.outputs[w.output_count] = .{ .id = id };
+            w.output_count += 1;
         } else if (std.mem.eql(u8, i, "zwp_text_input_manager_v3")) {
             w.ti_mgr = try w.bind(name, i, I.ti_mgr, 1, 0);
             w.makeDevices();
@@ -2975,4 +3050,19 @@ test "wayland: the states of a toplevel configure" {
     const full = Wayland.toplevelStates(&[_]u8{ 2, 0, 0, 0, 4, 0, 0 });
     try t.expect(!full.maximized and full.fullscreen);
     try t.expect(!Wayland.toplevelStates(&.{}).maximized);
+}
+
+test "wayland: the logical size of an output" {
+    const o: Output = .{ .id = 1, .mode = .{ .w = 1920, .h = 1200 } };
+    try std.testing.expectEqual(geom.Size{ .w = 1920, .h = 1200 }, o.logical(120).?);
+    // A scale of 1.5 and a scale of 2.
+    try std.testing.expectEqual(geom.Size{ .w = 1280, .h = 800 }, o.logical(180).?);
+    var t2 = o;
+    t2.scale = 2;
+    try std.testing.expectEqual(geom.Size{ .w = 960, .h = 600 }, t2.logical(0).?);
+    // The transform 1 turns the output by 90 degrees.
+    t2.transform = 1;
+    try std.testing.expectEqual(geom.Size{ .w = 600, .h = 960 }, t2.logical(0).?);
+    // No mode yet.
+    try std.testing.expect((Output{ .id = 2 }).logical(120) == null);
 }

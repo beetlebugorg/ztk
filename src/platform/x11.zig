@@ -287,6 +287,8 @@ pub const X11 = struct {
     py: f32 = 0,
     /// Device pixels for each logical pixel, from `Xft.dpi`.
     scale: f32 = 1,
+    /// The size of the screen in device pixels, from the connection setup.
+    screen_px: geom.Size = .{ .w = 0, .h = 0 },
     /// The cursor of each shape, or 0 before its first use.
     cursors: [std.enums.values(plat.Cursor).len]u32 = @splat(0),
     /// The font `cursor`, or 0 before the first glyph cursor.
@@ -351,6 +353,7 @@ pub const X11 = struct {
     const vtable: Platform.VTable = .{
         .name = "x11",
         .deinit = vDeinit,
+        .screenSize = vScreenSize,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
         .setTitle = vSetTitle,
@@ -368,6 +371,13 @@ pub const X11 = struct {
         .setCursor = vSetCursor,
         .setWindowState = vSetWindowState,
     };
+
+    /// The size of the screen in logical pixels (ztk#1482).
+    fn vScreenSize(ptr: *anyopaque) ?geom.Size {
+        const x = self(ptr);
+        if (x.screen_px.w <= 0 or x.screen_px.h <= 0) return null;
+        return .{ .w = x.logical(@intCast(x.screen_px.w)), .h = x.logical(@intCast(x.screen_px.h)) };
+    }
 
     fn self(ptr: *anyopaque) *X11 {
         return @ptrCast(@alignCast(ptr));
@@ -469,6 +479,7 @@ pub const X11 = struct {
         x.root = std.mem.readInt(u32, screen[0..4], .little);
         x.root_visual = std.mem.readInt(u32, screen[32..36], .little);
         x.root_depth = screen[38];
+        x.screen_px = screenPixels(screen);
         if (x.root_depth != 24 and x.root_depth != 32) return error.UnsupportedDepth;
     }
 
@@ -1558,4 +1569,19 @@ test "x11: each shape has a cursor, and grab and grabbing are hands of ztk" {
     };
     try std.testing.expect(c[at.of(.grab)] != c[at.of(.pointer)] and c[at.of(.grab)] != c[at.of(.default)]);
     try std.testing.expect(c[at.of(.grabbing)] != c[at.of(.pointer)] and c[at.of(.grabbing)] != c[at.of(.grab)]);
+}
+
+/// The width and the height in pixels of a SCREEN of the connection
+/// setup: two CARD16 after the root, the colormap, the two pixels, and
+/// the event mask.
+fn screenPixels(screen: []const u8) geom.Size {
+    if (screen.len < 24) return .{ .w = 0, .h = 0 };
+    return .{ .w = std.mem.readInt(u16, screen[20..22], .little), .h = std.mem.readInt(u16, screen[22..24], .little) };
+}
+
+test "x11: the size of the screen in the connection setup" {
+    var screen: [40]u8 = @splat(0);
+    std.mem.writeInt(u16, screen[20..22], 1280, .little);
+    std.mem.writeInt(u16, screen[22..24], 800, .little);
+    try std.testing.expectEqual(geom.Size{ .w = 1280, .h = 800 }, screenPixels(&screen));
 }
