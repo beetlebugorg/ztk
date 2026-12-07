@@ -1,0 +1,1 @@
+- **Make a widget knows each widget option**: `tools/build-docs.py` copies the option table `lib/text2ui/options.tcl` of Flight Manual 4a7e11cf into `assets/t2u/`, before `lex.tcl`, which reads it. A request can name each option of 14 widget kinds, such as "a dropdown with options Small, Medium and Large" or "a vertical slider from 0 to 100".
