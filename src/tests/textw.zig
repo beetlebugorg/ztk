@@ -761,3 +761,22 @@ test "textw: a -startline or -endline past the end" {
     try t.expectEqualStrings("{} 4.0", try h.eval("text .d; .d insert end x\\ny\\n; .d configure -endline 9; list [.d cget -endline] [.d index end]"));
     _ = try h.eval("catch {text .e -startline -9223372036854775808}; catch {.e insert end hi}");
 }
+
+test "textw: tk::TextInsert and tk::GetSelection, as apps call them" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; .t insert end {hello world}; .t edit separator; .t mark set insert 1.5");
+    // The expected texts are from wish 8.6.16.
+    try expectEvals(&h, &.{
+        .{ "::tk::TextInsert .t X; .t get 1.0 1.end", "helloX world" },
+        .{ ".t tag add sel 1.0 1.3; .t mark set insert 1.1; ::tk::TextInsert .t Y; .t get 1.0 1.end", "YloX world" },
+        .{ ".t edit undo; .t get 1.0 1.end", "helloX world" },
+        .{ ".t tag add sel 1.0 1.2; .t mark set insert 1.6; ::tk::TextInsert .t Z; list [.t get 1.0 1.end] [.t index insert]", "{helloXZ world} 1.7" },
+        .{ "::tk::TextInsert .t {}; .t configure -state disabled; ::tk::TextInsert .t Q; .t get 1.0 1.end", "helloXZ world" },
+        .{ "clipboard clear; clipboard append clip; ::tk::GetSelection .t CLIPBOARD", "clip" },
+    });
+    try expectErrors(&h, &.{
+        .{ "clipboard clear; ::tk::GetSelection .t CLIPBOARD", "could not find default selection" },
+    });
+}

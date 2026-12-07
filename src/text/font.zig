@@ -468,7 +468,7 @@ pub const Fonts = struct {
     /// The family names of the built-in faces. These names keep the
     /// built-in faces with a finder too.
     pub fn isBuiltin(family: []const u8) bool {
-        const names = [_][]const u8{ "system-ui", "sans-serif", "monospace", "ui-monospace", "fixed", "inter", "jetbrains mono" };
+        const names = [_][]const u8{ "system-ui", "sans-serif", "monospace", "mono", "ui-monospace", "fixed", "inter", "jetbrains mono" };
         for (names) |n| if (std.ascii.eqlIgnoreCase(family, n)) return true;
         return false;
     }
@@ -500,7 +500,7 @@ pub const Fonts = struct {
     /// it, Inter or JetBrains Mono for the generic names, or else the
     /// name of the description.
     pub fn actualFamily(f: *Fonts, desc: FontDesc) []const u8 {
-        if (std.mem.eql(u8, desc.family, "monospace")) return "JetBrains Mono";
+        if (std.ascii.eqlIgnoreCase(desc.family, "monospace") or std.ascii.eqlIgnoreCase(desc.family, "mono")) return "JetBrains Mono";
         if (std.mem.eql(u8, desc.family, "system-ui")) return "Inter";
         if (f.appFace(desc)) |af| return af.family;
         if (f.system == null) if (f.installed(desc)) |hit| return hit.family;
@@ -515,10 +515,11 @@ pub const Fonts = struct {
     }
 
     /// True for a family name of a monospace font: `monospace` (the
-    /// family of TkFixedFont), `fixed`, and the usual monospace families
-    /// of Tk scripts. The case does not matter.
+    /// family of TkFixedFont), `mono` (the other generic name of
+    /// fontconfig, which Tk on X11 resolves), `fixed`, and the usual
+    /// monospace families of Tk scripts. The case does not matter.
     pub fn isMono(family: []const u8) bool {
-        const names = [_][]const u8{ "monospace", "fixed", "courier", "courier new", "menlo", "monaco", "consolas", "dejavu sans mono", "liberation mono", "jetbrains mono", "ui-monospace" };
+        const names = [_][]const u8{ "monospace", "mono", "fixed", "courier", "courier new", "menlo", "monaco", "consolas", "dejavu sans mono", "liberation mono", "jetbrains mono", "ui-monospace" };
         for (names) |n| if (std.ascii.eqlIgnoreCase(family, n)) return true;
         return false;
     }
