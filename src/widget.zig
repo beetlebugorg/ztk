@@ -367,6 +367,39 @@ pub fn traceScript(a: std.mem.Allocator, command: []const u8, path: []const u8) 
     return out.items;
 }
 
+/// Makes a widget of `class` at `path` with the option pairs `pairs`, as
+/// the class command does: the values of the option database, then the
+/// pairs, then the hook `created` of the class. The class command and the
+/// native API (src/api/) both make widgets here. Call it between
+/// `app.enter` and `app.leave`.
+pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztcl.Value) ztcl.Error!*Widget {
+    const it = app.it;
+    const w = try create(app, class, path);
+    // The option database gives the values that the script does
+    // not give. A bad value of the database is left out.
+    if (app.option_db.entries.items.len > 0) {
+        const a = it.alloc();
+        app.dbg.from_db = true;
+        defer app.dbg.from_db = false;
+        for (class.specs) |sp| {
+            if (sp.type == .synonym or sp.db_name.len == 0) continue;
+            const v = @import("optiondb.zig").lookup(app, w, sp.db_name, sp.db_class, a) orelse continue;
+            const pair = [_]ztcl.Value{ .{ .str = sp.name }, .{ .str = v } };
+            options.applyEx(w, it, &pair, true) catch {};
+        }
+    }
+    options.applyEx(w, it, pairs, true) catch |e| {
+        destroy(w);
+        return e;
+    };
+    if (class.created) |f| f(w) catch |e| {
+        destroy(w);
+        return e;
+    };
+    if (!w.alive()) return it.fail("can't create window: it was deleted", .{});
+    return w;
+}
+
 /// The command that makes a widget of one class. The class is bound at
 /// compile time, so an enter trace that renames or replaces the command
 /// cannot change it.
@@ -378,30 +411,8 @@ pub fn classCommand(comptime class: *const Class) ztcl.interp.NativeFn {
             defer app.leave();
             if (app.dbg.sources) app.dbg.site = site;
             if (argv.len < 2) return it.wrongArgs(class.command ++ " pathName ?-option value ...?");
-            const w = try create(app, class, try it.str(argv[1]));
+            const w = try make(app, class, try it.str(argv[1]), argv[2..]);
             const pathcopy = try it.alloc().dupe(u8, w.path);
-            // The option database gives the values that the script does
-            // not give. A bad value of the database is left out.
-            if (app.option_db.entries.items.len > 0) {
-                const a = it.alloc();
-                app.dbg.from_db = true;
-                defer app.dbg.from_db = false;
-                for (class.specs) |sp| {
-                    if (sp.type == .synonym or sp.db_name.len == 0) continue;
-                    const v = @import("optiondb.zig").lookup(app, w, sp.db_name, sp.db_class, a) orelse continue;
-                    const pair = [_]ztcl.Value{ .{ .str = sp.name }, .{ .str = v } };
-                    options.applyEx(w, it, &pair, true) catch {};
-                }
-            }
-            options.applyEx(w, it, argv[2..], true) catch |e| {
-                destroy(w);
-                return e;
-            };
-            if (class.created) |f| f(w) catch |e| {
-                destroy(w);
-                return e;
-            };
-            if (!w.alive()) return it.fail("can't create window: it was deleted", .{});
             return .{ .str = pathcopy };
         }
     }.call;

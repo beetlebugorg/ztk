@@ -7,3 +7,19 @@ count 2 selected-is-a 1 text One
 tcl 2 .nb.a One disabled
 select old a: 1 Destroyed
 bad state: 8 BadArgument
+button: 0 ok
+button Go width 7 presses 2 same 1
+button set: 0 ok
+state disabled 1 text Stop
+bad anchor: 8 BadArgument
+var: 0 ok
+entry: 0 ok
+var get: 0 ok
+entry ada! var ada!
+scale: 0 ok
+resolution 0.5
+listbox: 0 ok
+selectmode extended 1
+checkbutton: 0 ok
+destroy: 0 ok
+label after destroy: 1 Destroyed

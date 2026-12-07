@@ -29,9 +29,10 @@ var (
 	ErrPageDisabled = errors.New("ztk: PageDisabled")
 	ErrOutOfMemory = errors.New("ztk: OutOfMemory")
 	ErrBadArgument = errors.New("ztk: BadArgument")
+	ErrRefused = errors.New("ztk: Refused")
 )
 
-var abiErrors = [...]error{ErrDestroyed, ErrNoWidget, ErrNotANotebook, ErrCannotManage, ErrNotAPage, ErrPageDisabled, ErrOutOfMemory, ErrBadArgument}
+var abiErrors = [...]error{ErrDestroyed, ErrNoWidget, ErrNotANotebook, ErrCannotManage, ErrNotAPage, ErrPageDisabled, ErrOutOfMemory, ErrBadArgument, ErrRefused}
 
 func (u *UI) abi() *C.ztk_ui {
 	return C.ztk_ui_of((*C.Tcl_Interp)(unsafe.Pointer(u.in)))

@@ -647,6 +647,7 @@ fn cHeader(w: *Writer) !void {
             try w.writeAll(");\n");
         }
     }
+    try cKindsHeader(w);
     try w.writeAll(
         \\
         \\#ifdef __cplusplus
@@ -781,6 +782,7 @@ fn cGlue(w: *Writer) !void {
             try w.writeAll("    return 0;\n}\n");
         }
     }
+    try cKindsGlue(w);
 }
 
 /// The Go type of an options struct or an enum of the C ABI:
@@ -1283,5 +1285,211 @@ fn rustABI(w: *Writer) !void {
             try w.writeAll("    }\n");
         }
         try w.writeAll("}\n");
+    }
+}
+
+// ---- The C ABI of each kind: create, set, and a getter of each field ----
+
+fn cOptsHeader(w: *Writer, comptime k: type) !void {
+    const kn = comptime kindName(k);
+    try w.writeAll("\ntypedef struct {\n");
+    inline for (@typeInfo(k.Options).@"struct".field_names) |n| {
+        switch (comptime fieldOf(@FieldType(k.Options, n))) {
+            .string => try w.print("    const char *{s};\n", .{n}),
+            .int => try w.print("    bool set_{s};\n    int64_t {s};\n", .{ n, n }),
+            .float => try w.print("    bool set_{s};\n    double {s};\n", .{ n, n }),
+            .boolean => try w.print("    bool set_{s};\n    bool {s};\n", .{ n, n }),
+            .enumeration => try w.print("    bool set_{s};\n    int {s};\n", .{ n, n }),
+            .callback => try w.print("    ztk_callback {s};\n    void *{s}_data;\n", .{ n, n }),
+            .variable => try w.print("    ztk_var {s};\n", .{n}),
+            .a11y => try w.writeAll("    const char *a11y_name;\n    const char *a11y_description;\n"),
+        }
+    }
+    try w.print("}} ztk_{s}_options;\n\n", .{kn});
+    try w.print("/* Makes a {s} under parent (0 for \".\"). opts may be NULL. */\n", .{k.class});
+    try w.print("int ztk_{s}_create(ztk_ui *ui, ztk_widget parent, const ztk_{s}_options *opts, ztk_widget *out);\n", .{ kn, kn });
+    try w.print("/* Sets the fields of opts that are set: a string that is not NULL, a\n * flag set_NAME, a callback that is not NULL, a variable that is not 0. */\n", .{});
+    try w.print("int ztk_{s}_set(ztk_ui *ui, ztk_widget w, const ztk_{s}_options *opts);\n", .{ kn, kn });
+    inline for (@typeInfo(k.Options).@"struct".field_names) |n| {
+        const out = switch (comptime fieldOf(@FieldType(k.Options, n))) {
+            .string => "const char **out, size_t *out_len",
+            .int => "int64_t *out",
+            .float => "double *out",
+            .boolean => "bool *out",
+            .enumeration => "int *out",
+            else => "",
+        };
+        if (out.len > 0) try w.print("int ztk_{s}_get_{s}(ztk_ui *ui, ztk_widget w, {s});\n", .{ kn, n, out });
+    }
+}
+
+fn cKindsHeader(w: *Writer) !void {
+    @setEvalBranchQuota(200_000);
+    try w.writeAll(
+        \\
+        \\/* A callback of an option such as command: f(data, widget). */
+        \\typedef void (*ztk_callback)(void *data, ztk_widget w);
+        \\/* A variable of a widget, such as the text of an entry. 0 is none. */
+        \\typedef uint64_t ztk_var;
+        \\
+        \\/* A variable with the text initial. */
+        \\int ztk_var_new(ztk_ui *ui, const char *initial, ztk_var *out);
+        \\int ztk_var_set(ztk_ui *ui, ztk_var v, const char *text);
+        \\/* The text of a variable. Valid until the next call. */
+        \\int ztk_var_get(ztk_ui *ui, ztk_var v, const char **out, size_t *out_len);
+        \\/* Destroys a widget and its children. */
+        \\int ztk_widget_destroy(ztk_ui *ui, ztk_widget w);
+        \\
+        \\/* The values of the enum options. */
+        \\
+    );
+    inline for (enums) |E| {
+        try w.writeAll("enum {\n");
+        const info = @typeInfo(E).@"enum";
+        inline for (info.field_names, info.field_values) |n, v| {
+            try w.writeAll("    ZTK_");
+            try upperSnake(w, comptime shortName(E));
+            try w.writeByte('_');
+            try upperSnake(w, n);
+            try w.print(" = {d},\n", .{v});
+        }
+        try w.writeAll("};\n");
+    }
+    inline for (api.kinds) |k| {
+        try w.print("\n/* {s}: create, set, and get */\n", .{k.class});
+        try cOptsHeader(w, k);
+    }
+}
+
+fn cKindsGlue(w: *Writer) !void {
+    @setEvalBranchQuota(200_000);
+    try w.writeAll(
+        \\
+        \\const Value = ztk.abi.Value;
+        \\
+        \\fn tag(comptime T: type, v: c_int) error{BadArgument}![]const u8 {
+        \\    return @tagName(try toEnum(T, v));
+        \\}
+        \\
+        \\fn F(comptime S: type, comptime field: []const u8) type {
+        \\    const T = @FieldType(S, field);
+        \\    return if (@typeInfo(T) == .optional) @typeInfo(T).optional.child else T;
+        \\}
+        \\
+        \\fn varWord(ui: *Ui, v: u64) ztk.abi.Error!Value {
+        \\    return .{ .str = try ui.app.it.alloc().dupe(u8, try ui.varName(v)) };
+        \\}
+        \\
+        \\fn parseInt(text: []const u8) error{Refused}!i64 {
+        \\    return std.fmt.parseInt(i64, text, 10) catch error.Refused;
+        \\}
+        \\
+        \\export fn ztk_var_new(ui: *Ui, initial: ?[*:0]const u8, out: *u64) c_int {
+        \\    out.* = ui.varNew(if (initial) |s| std.mem.span(s) else "") catch |e| return ui.fail(e);
+        \\    return 0;
+        \\}
+        \\
+        \\export fn ztk_var_set(ui: *Ui, v: u64, text: [*:0]const u8) c_int {
+        \\    ui.varSet(v, std.mem.span(text)) catch |e| return ui.fail(e);
+        \\    return 0;
+        \\}
+        \\
+        \\export fn ztk_var_get(ui: *Ui, v: u64, out: *[*]const u8, out_len: *usize) c_int {
+        \\    const r = ui.varGet(v) catch |e| return ui.fail(e);
+        \\    out.* = r.ptr;
+        \\    out_len.* = r.len;
+        \\    return 0;
+        \\}
+        \\
+        \\export fn ztk_widget_destroy(ui: *Ui, w: u64) c_int {
+        \\    ui.destroy(w) catch |e| return ui.fail(e);
+        \\    return 0;
+        \\}
+        \\
+    );
+    inline for (api.kinds) |k| {
+        const kn = comptime kindName(k);
+        const fields = @typeInfo(k.Options).@"struct".field_names;
+        try w.print("\nconst {s}_api = ztk.api.", .{kn});
+        try camel(w, kn);
+        try w.print(".Options;\n\npub const ztk_{s}_options = extern struct {{\n", .{kn});
+        inline for (fields) |n| {
+            switch (comptime fieldOf(@FieldType(k.Options, n))) {
+                .string => try w.print("    {s}: ?[*:0]const u8 = null,\n", .{n}),
+                .int => try w.print("    set_{s}: bool = false,\n    {s}: i64 = 0,\n", .{ n, n }),
+                .float => try w.print("    set_{s}: bool = false,\n    {s}: f64 = 0,\n", .{ n, n }),
+                .boolean => try w.print("    set_{s}: bool = false,\n    {s}: bool = false,\n", .{ n, n }),
+                .enumeration => try w.print("    set_{s}: bool = false,\n    {s}: c_int = 0,\n", .{ n, n }),
+                .callback => try w.print("    {s}: Ui.Callback = null,\n    {s}_data: ?*anyopaque = null,\n", .{ n, n }),
+                .variable => try w.print("    {s}: u64 = 0,\n", .{n}),
+                .a11y => try w.writeAll("    a11y_name: ?[*:0]const u8 = null,\n    a11y_description: ?[*:0]const u8 = null,\n"),
+            }
+        }
+        try w.print("}};\n\nfn {s}_pairs(ui: *Ui, o: *const ztk_{s}_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {{\n    _ = .{{ ui, h }};\n    var n: usize = 0;\n", .{ kn, kn });
+        inline for (fields) |n| {
+            const cond_val: [2][]const u8 = switch (comptime fieldOf(@FieldType(k.Options, n))) {
+                .string => .{ "o." ++ n ++ " != null", ".{ .str = std.mem.span(o." ++ n ++ ".?) }" },
+                .int => .{ "o.set_" ++ n, ".{ .int = o." ++ n ++ " }" },
+                .float => .{ "o.set_" ++ n, ".{ .double = o." ++ n ++ " }" },
+                .boolean => .{ "o.set_" ++ n, ".{ .int = @intFromBool(o." ++ n ++ ") }" },
+                .enumeration => .{ "o.set_" ++ n, ".{ .str = try tag(F(" ++ kn ++ "_api, \"" ++ n ++ "\"), o." ++ n ++ ") }" },
+                .callback => .{ "o." ++ n ++ " != null", "try ui.callback(o." ++ n ++ ", o." ++ n ++ "_data, h)" },
+                .variable => .{ "o." ++ n ++ " != 0", "try varWord(ui, o." ++ n ++ ")" },
+                .a11y => .{ "", "" },
+            };
+            if (cond_val[0].len > 0) {
+                try w.print("    if ({s}) {{\n        if (n + 2 > buf.len) return error.OutOfMemory;\n        buf[n] = .{{ .str = \"-{s}\" }};\n        buf[n + 1] = {s};\n        n += 2;\n    }}\n", .{ cond_val[0], n, cond_val[1] });
+            }
+        }
+        try w.writeAll("    return buf[0..n];\n}\n");
+        const has_a11y = comptime @hasField(k.Options, "a11y");
+        try w.print(
+            \\
+            \\export fn ztk_{s}_create(ui: *Ui, parent: u64, o: ?*const ztk_{s}_options, out: *u64) c_int {{
+            \\    const opts: ztk_{s}_options = if (o) |x| x.* else .{{}};
+            \\    var buf: [64]Value = undefined;
+            \\    const from = ui.holds.items.len;
+            \\    const ps = {s}_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
+            \\    const h = ui.create("{s}", parent, ps) catch |e| return ui.fail(e);
+            \\    ui.fixHolds(from, h);
+            \\
+        , .{ kn, kn, kn, kn, k.class });
+        if (has_a11y) try w.writeAll("    ui.a11y(h, opts.a11y_name, opts.a11y_description) catch |e| return ui.fail(e);\n");
+        try w.print(
+            \\    out.* = h;
+            \\    return 0;
+            \\}}
+            \\
+            \\export fn ztk_{s}_set(ui: *Ui, w: u64, o: *const ztk_{s}_options) c_int {{
+            \\    var buf: [64]Value = undefined;
+            \\    const ps = {s}_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
+            \\    ui.configure(w, ps) catch |e| return ui.fail(e);
+            \\
+        , .{ kn, kn, kn });
+        if (has_a11y) try w.writeAll("    ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);\n");
+        try w.writeAll("    return 0;\n}\n");
+        inline for (fields) |n| {
+            const kind = comptime fieldOf(@FieldType(k.Options, n));
+            const sig: []const u8 = switch (kind) {
+                .string => "out: *[*]const u8, out_len: *usize",
+                .int => "out: *i64",
+                .float => "out: *f64",
+                .boolean => "out: *bool",
+                .enumeration => "out: *c_int",
+                else => "",
+            };
+            if (sig.len > 0) {
+                try w.print("\nexport fn ztk_{s}_get_{s}(ui: *Ui, w: u64, {s}) c_int {{\n    const r = ui.cget(w, \"-{s}\") catch |e| return ui.fail(e);\n", .{ kn, n, sig, n });
+                switch (kind) {
+                    .string => try w.writeAll("    out.* = r.ptr;\n    out_len.* = r.len;\n"),
+                    .int => try w.writeAll("    out.* = parseInt(r) catch |e| return ui.fail(e);\n"),
+                    .float => try w.writeAll("    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);\n"),
+                    .boolean => try w.writeAll("    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);\n"),
+                    .enumeration => try w.print("    out.* = @backingInt(std.meta.stringToEnum(F({s}_api, \"{s}\"), r) orelse return ui.fail(error.Refused));\n", .{ kn, n }),
+                    else => unreachable,
+                }
+                try w.writeAll("    return 0;\n}\n");
+            }
+        }
     }
 }

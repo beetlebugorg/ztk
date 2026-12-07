@@ -23,6 +23,7 @@ pub enum Code {
     PageDisabled = 6,
     OutOfMemory = 7,
     BadArgument = 8,
+    Refused = 9,
 }
 
 fn code_of(c: c_int) -> Option<Code> {
@@ -34,6 +35,7 @@ fn code_of(c: c_int) -> Option<Code> {
         6 => Some(Code::PageDisabled),
         7 => Some(Code::OutOfMemory),
         8 => Some(Code::BadArgument),
+        9 => Some(Code::Refused),
         _ => None,
     }
 }

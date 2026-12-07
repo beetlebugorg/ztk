@@ -125,7 +125,12 @@ pub fn create(ui: *Ui, comptime class: []const u8, parent: Widget, opts: anytype
     ui.next_name += 1;
     const path = try std.fmt.allocPrint(ui.arena.allocator(), "{s}.w{d}", .{ base, ui.next_name });
     const w: Widget = .{ .ui = ui, .path = path };
-    try w.command(&.{ class, path }, opts);
+    const cls = ui.app.classes.get(class) orelse return error.Refused;
+    var buf: [64]Value = undefined;
+    const ps = try w.pairs(opts, &buf);
+    ui.app.enter();
+    defer ui.app.leave();
+    _ = @import("../widget.zig").make(ui.app, cls, path, ps) catch |e| return Widget.refused(e);
     try w.applyA11y(opts);
     return w;
 }

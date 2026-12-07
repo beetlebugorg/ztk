@@ -1,17 +1,20 @@
 //! A widget of any class: the `Ui` and the Tk path of the widget. A
 //! typed handle (`Handle`) wraps one.
 //!
-//! A call turns the fields of an options struct into the words of a Tk
-//! command at comptime: the field `text` gives `-text`, an enum gives its
-//! tag, a `Callback` gives the name of a Tcl command that calls it, and a
-//! null field gives no word. Each call on a destroyed widget gives
-//! `error.Destroyed`.
+//! A call turns the fields of an options struct into option pairs at
+//! comptime: the field `text` gives `-text`, an enum gives its tag, a
+//! `Callback` gives the name of a Tcl command that calls it, and a null
+//! field gives no pair. `create`, `configure`, and `cget` give the pairs
+//! to the option engine of the widget (src/options.zig) with no Tcl
+//! command. Each call on a destroyed widget gives `error.Destroyed`.
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const ztcl = @import("ztcl");
 const a11y = @import("../a11y.zig");
+const options = @import("../options.zig");
+const node_mod = @import("../widget.zig");
 const types = @import("types.zig");
 const Ui = @import("Ui.zig");
 const Value = ztcl.Value;
@@ -48,25 +51,57 @@ pub fn op(w: Widget, words: []const Value) Error![]const u8 {
 
 /// Changes the fields of `opts` that are not null.
 pub fn configure(w: Widget, opts: anytype) Error!void {
-    try w.alive();
-    try w.command(&.{ w.path, "configure" }, opts);
+    const n = try w.node();
+    var buf: [64]Value = undefined;
+    const ps = try w.pairs(opts, &buf);
+    const app = w.ui.app;
+    app.enter();
+    defer app.leave();
+    options.apply(n, app.it, ps) catch |e| return refused(e);
     try w.applyA11y(opts);
 }
 
 /// The value of an option as Tk gives it, such as `cget("text")`. Valid
 /// until the next call on the `Ui`.
 pub fn cget(w: Widget, option: []const u8) Error![]const u8 {
-    try w.alive();
+    const n = try w.node();
     var buf: [64]u8 = undefined;
     const name = std.fmt.bufPrint(&buf, "-{s}", .{option}) catch return error.Refused;
-    const r = try w.ui.call(&.{ .{ .str = w.path }, .{ .str = "cget" }, .{ .str = name } });
-    return w.ui.it.str(r) catch error.Refused;
+    const it = w.ui.app.it;
+    const r = options.cget(n, it, .{ .str = name }) catch |e| return refused(e);
+    return it.str(r) catch error.Refused;
+}
+
+/// The widget of the path, or `error.Destroyed`.
+pub fn node(w: Widget) Error!*node_mod.Widget {
+    return w.ui.app.find(w.path) orelse error.Destroyed;
+}
+
+/// The error of the API for an error of the interpreter: its message
+/// stays in the result for `Ui.lastError`.
+pub fn refused(e: ztcl.Error) Error {
+    return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
+}
+
+/// The option pairs of the fields of `opts` that are not null, in `buf`.
+pub fn pairs(w: Widget, opts: anytype, buf: []Value) Error![]const Value {
+    var words: std.ArrayList(Value) = .initBuffer(buf);
+    const info = @typeInfo(@TypeOf(opts)).@"struct";
+    inline for (info.field_names) |name| {
+        if (comptime std.mem.eql(u8, name, "a11y")) continue;
+        const v = @field(opts, name);
+        if (@typeInfo(@TypeOf(v)) != .optional or v != null) {
+            const x = if (@typeInfo(@TypeOf(v)) == .optional) v.? else v;
+            words.appendBounded(.{ .str = "-" ++ name }) catch return error.OutOfMemory;
+            words.appendBounded(try w.word(x)) catch return error.OutOfMemory;
+        }
+    }
+    return words.items;
 }
 
 /// Sets what a screen reader says about the widget.
 pub fn accessible(w: Widget, a: types.A11y) Error!void {
-    const node = w.ui.app.find(w.path) orelse return error.Destroyed;
-    try a11y.setText(node, a.name, a.description);
+    try a11y.setText(try w.node(), a.name, a.description);
 }
 
 pub fn pack(w: Widget, opts: types.Pack) Error!void {
@@ -100,19 +135,9 @@ fn alive(w: Widget) Error!void {
 /// Runs the command of the words `head` and the options of `opts`.
 pub fn command(w: Widget, head: []const []const u8, opts: anytype) Error!void {
     var buf: [64]Value = undefined;
-    var words: std.ArrayList(Value) = .initBuffer(&buf);
-    for (head) |h| words.appendBounded(.{ .str = h }) catch return error.OutOfMemory;
-    const info = @typeInfo(@TypeOf(opts)).@"struct";
-    inline for (info.field_names) |name| {
-        if (comptime std.mem.eql(u8, name, "a11y")) continue;
-        const v = @field(opts, name);
-        if (@typeInfo(@TypeOf(v)) != .optional or v != null) {
-            const x = if (@typeInfo(@TypeOf(v)) == .optional) v.? else v;
-            words.appendBounded(.{ .str = "-" ++ name }) catch return error.OutOfMemory;
-            words.appendBounded(try w.word(x)) catch return error.OutOfMemory;
-        }
-    }
-    _ = try w.ui.call(words.items);
+    for (head, 0..) |h, i| buf[i] = .{ .str = h };
+    const ps = try w.pairs(opts, buf[head.len..]);
+    _ = try w.ui.call(buf[0 .. head.len + ps.len]);
 }
 
 pub fn applyA11y(w: Widget, opts: anytype) Error!void {
