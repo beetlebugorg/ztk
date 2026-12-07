@@ -24,13 +24,17 @@ const World = struct {
     pipe_touch: [2]i32,
 
     fn init(w: *World) !void {
+        // A tap ends at once: the debounce has its own tests (evdev.zig).
+        try w.initWith(.{ .touch_debounce_ms = 0 });
+    }
+
+    fn initWith(w: *World, opts: direct.Options) !void {
         const pw: u32 = 480;
         const ph: u32 = 800;
         w.mem = try t.allocator.alloc(u8, pw * ph * 4);
         @memset(w.mem, 0);
         w.fb = try fbdev.Fbdev.initMemory(t.allocator, w.mem, pw, ph, pw * 4, .xrgb8888, .r0);
-        // A tap ends at once: the debounce has its own tests (evdev.zig).
-        w.be = try direct.Direct.initMemory(t.allocator, w.fb, .{ .touch_debounce_ms = 0 });
+        w.be = try direct.Direct.initMemory(t.allocator, w.fb, opts);
         w.pipe_kbd = try sys.pipeNonblocking();
         w.pipe_touch = try sys.pipeNonblocking();
         try w.be.input.addFd(w.pipe_kbd[0], .keyboard, null);
@@ -395,4 +399,59 @@ test "direct: a scene of another size than the panel still shows" {
         if (mem[i + 2] > 200 and mem[i + 1] < 50) red += 1;
     }
     try t.expect(red > 1000);
+}
+
+/// The largest difference of a channel between the memory framebuffer (xrgb8888) and the CPU render of a scene.
+fn fbDiff(w: *World) !u8 {
+    const sc = w.app.lastScene();
+    const img: Image = .{ .width = sc.width, .height = sc.height, .pixels = try t.allocator.alloc(u8, w.mem.len) };
+    defer t.allocator.free(img.pixels);
+    cpu.render(sc, &w.be.atlas, &@constCast(&img).*);
+    var worst: u8 = 0;
+    var i: usize = 0;
+    while (i < w.mem.len) : (i += 4) {
+        for ([_]usize{ 0, 1, 2 }) |ch| {
+            const a = img.pixels[i + ch];
+            const b = w.mem[i + 2 - ch];
+            worst = @max(worst, if (a > b) a - b else b - a);
+        }
+    }
+    return worst;
+}
+
+test "direct: the GPU renderer shows what the CPU renderer draws, within 2 of 255" {
+    var w: World = undefined;
+    try w.initWith(.{ .touch_debounce_ms = 0, .renderer = .vulkan });
+    defer w.deinit();
+    if (std.mem.eql(u8, w.be.rendererName(), "cpu")) {
+        try t.expect(w.be.gpu_note.len > 0);
+        return error.SkipZigTest;
+    }
+    try t.expectEqualStrings("vulkan", w.be.rendererName());
+    try t.expect(try fbDiff(&w) <= 2);
+    // A change draws the whole scene on the GPU again, and the pointer-free panel still matches.
+    _ = try w.eval("set msg {Hello, Ada!}; update");
+    try t.expect(try fbDiff(&w) <= 2);
+    const frames = w.be.frames;
+    _ = try w.eval("update; update");
+    try t.expectEqual(frames, w.be.frames);
+}
+
+test "direct: Vulkan that cannot start falls back to the CPU renderer with a reason" {
+    var w: World = undefined;
+    try w.initWith(.{ .touch_debounce_ms = 0, .renderer = .vulkan, .vulkan_library = "libno-such-vulkan.so.9" });
+    defer w.deinit();
+    try t.expectEqualStrings("cpu", w.be.rendererName());
+    try t.expect(w.be.gpu_note.len > 0);
+    try t.expect(std.mem.indexOfScalar(u8, w.be.gpu_note, '\n') == null);
+    // The CPU renderer drew the demo: it equals the CPU render exactly.
+    try t.expectEqual(@as(u8, 0), try fbDiff(&w));
+}
+
+test "direct: the default renderer is the CPU renderer and has no note" {
+    var w: World = undefined;
+    try w.init();
+    defer w.deinit();
+    try t.expectEqualStrings("cpu", w.be.rendererName());
+    try t.expectEqual(@as(usize, 0), w.be.gpu_note.len);
 }
