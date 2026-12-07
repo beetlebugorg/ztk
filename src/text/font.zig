@@ -118,6 +118,13 @@ pub const Font = struct {
 
 const FontKey = struct { face: u8, size: u32, scale: u32, sys: u32 = 0, coords: [ttf.vary.max_axes]i16 = @splat(0) };
 
+/// A line that `shape.cached` shaped, for the cache of `Fonts`.
+pub const ShapedRun = struct {
+    glyphs: []system_mod.Glyph,
+    width: i32,
+    end_x: f32,
+};
+
 pub const Fonts = struct {
     gpa: std.mem.Allocator,
     faces: std.ArrayListUnmanaged(*ttf.Face) = .empty,
@@ -133,6 +140,10 @@ pub const Fonts = struct {
     found: std.AutoHashMapUnmanaged(u32, u8) = .empty,
     /// The cache of `measure`.
     widths: std.StringHashMapUnmanaged(i32) = .empty,
+    /// The cache of `shape.cached`: the glyphs of a line for a font, with
+    /// the same key as `widths`. A label paints the same text on each
+    /// frame, and a system shaper (Core Text) is slow to shape it again.
+    runs: std.StringHashMapUnmanaged(ShapedRun) = .empty,
     /// The built-in faces that `faces` has. With no embedded fonts, a
     /// slot that is not read yet has the regular face in `faces` until
     /// its first use.
@@ -252,12 +263,25 @@ pub const Fonts = struct {
         f.fallbacks.deinit(f.gpa);
         f.clearWidths();
         f.widths.deinit(f.gpa);
+        f.runs.deinit(f.gpa);
     }
 
+    /// Clears the widths and the shaped runs: a change of the faces can
+    /// change both.
     pub fn clearWidths(f: *Fonts) void {
         var it = f.widths.keyIterator();
         while (it.next()) |k| f.gpa.free(k.*);
         f.widths.clearRetainingCapacity();
+        f.clearRuns();
+    }
+
+    pub fn clearRuns(f: *Fonts) void {
+        var it = f.runs.iterator();
+        while (it.next()) |e| {
+            f.gpa.free(e.key_ptr.*);
+            f.gpa.free(e.value_ptr.glyphs);
+        }
+        f.runs.clearRetainingCapacity();
     }
 
     /// Adds a built-in face, which can be a variable font.
