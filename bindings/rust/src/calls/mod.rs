@@ -10,6 +10,7 @@ mod clipboard;
 mod popup;
 mod dialog;
 mod after;
+mod style;
 mod app;
 
 pub use geometry::*;

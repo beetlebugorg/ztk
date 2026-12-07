@@ -119,6 +119,19 @@ pub const Toast = struct {
     duration: ?i32 = null,
 };
 
+/// The text of a stylesheet of `ztk::style add`.
+pub const Css = struct { css: []const u8 };
+/// A file of the folder of the main script, for `ztk::style load`.
+pub const FileArg = struct { file: []const u8 };
+/// A name of a setting, such as a theme, a scheme, or a style class.
+pub const Name = struct { name: []const u8 };
+/// An option of a style of ttk and its value, such as "TButton",
+/// "-foreground", and "red" (`ttk::style configure`).
+pub const TtkConfigure = struct { style: []const u8, option: []const u8, value: []const u8 };
+/// An option of a style of ttk, such as "TButton" and "-foreground"
+/// (`ttk::style lookup`).
+pub const TtkLookup = struct { style: []const u8, option: []const u8 };
+
 /// A feature of `ztk::has`, such as "tray" or "native-menus".
 pub const Feature = struct { feature: []const u8 };
 

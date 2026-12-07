@@ -383,6 +383,39 @@ test "api: the calls of the app: toast, has, platform, tooltip, popup" {
     _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} unpost", .{m.widget.path}));
 }
 
+test "api: the stylesheets, the scheme, the style classes, and the styles of ttk" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const id = try ui.gpa.dupe(u8, try ui.styleAdd(".big { font-size: 30px; }"));
+    defer ui.gpa.free(id);
+    try t.expect(std.mem.startsWith(u8, id, "style"));
+    try t.expectEqualStrings("", try ui.styleDiagnostics(id));
+    try ui.styleRemove(id);
+    try ui.styleSetScheme("dark");
+    try t.expectEqualStrings("dark", try ui.styleScheme());
+    try ui.styleSetScheme("light");
+    try t.expectEqualStrings("light", try ui.styleScheme());
+    try ui.styleSetTheme("classic");
+    try t.expectEqualStrings("classic", try ui.styleTheme());
+    try ui.styleSetTheme("modern");
+    try ui.styleSetCursors("tk");
+    try t.expectEqualStrings("tk", try ui.styleCursors());
+    try t.expect(std.mem.indexOf(u8, try ui.styleSystem(), "scheme") != null);
+    const b = try api.Button.create(&ui, ui.root(), .{ .text = "Go" });
+    try b.widget.classAdd("big");
+    try b.widget.classAdd("wide");
+    try t.expectEqualStrings("big wide", try b.widget.classes());
+    try b.widget.classRemove("big");
+    try t.expectEqualStrings("wide", try b.widget.classes());
+    try b.widget.classClear();
+    try t.expectEqualStrings("", try b.widget.classes());
+    try ui.ttkStyleConfigure("Big.TButton", "-foreground", "red");
+    try t.expectEqualStrings("red", try ui.ttkStyleLookup("Big.TButton", "-foreground"));
+    try ui.ttkStyleThemeUse("default");
+    try t.expectError(error.Refused, ui.styleSetScheme("purple"));
+}
+
 test "api: after runs a callback one time and frees it" {
     var ui: api.Ui = undefined;
     try start(&ui);

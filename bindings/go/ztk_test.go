@@ -455,3 +455,45 @@ func TestCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestStyle checks the stylesheets, the scheme, the style classes, and
+// the styles of ttk.
+func TestStyle(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	id, err := u.StyleAdd(".big { font-size: 30px; }")
+	if err != nil || !strings.HasPrefix(id, "style") {
+		t.Fatalf("style add %q %v", id, err)
+	}
+	if err := u.StyleRemove(id); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.StyleSetScheme("dark"); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := u.StyleScheme(); s != "dark" {
+		t.Fatalf("scheme %q", s)
+	}
+	if err := u.StyleSetScheme("purple"); err == nil {
+		t.Fatal("no error for a bad scheme")
+	}
+	b, _ := u.Button(u.Root(), ButtonOptions{Text: Ptr("Go")})
+	if err := b.ClassAdd("big"); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := b.Classes(); c != "big" {
+		t.Fatalf("classes %q", c)
+	}
+	if err := b.ClassClear(); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.TtkStyleConfigure("Big.TButton", "-foreground", "red"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := u.TtkStyleLookup("Big.TButton", "-foreground"); v != "red" {
+		t.Fatalf("lookup %q", v)
+	}
+}

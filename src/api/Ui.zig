@@ -165,6 +165,82 @@ pub fn platformForm(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.platform_form, .{});
 }
 
+/// Adds a stylesheet from the text `css` (`ztk::style add`), and gives
+/// its id, such as "style1".
+pub fn styleAdd(ui: *Ui, css: []const u8) Error![]const u8 {
+    return ui.runCall(calls.style_add, types.Css{ .css = css });
+}
+
+/// Adds the stylesheet of `file`, in the folder of the main script
+/// (`ztk::style load`), and gives its id.
+pub fn styleLoad(ui: *Ui, file: []const u8) Error![]const u8 {
+    return ui.runCall(calls.style_load, types.FileArg{ .file = file });
+}
+
+/// Removes the stylesheet `id` (`ztk::style remove`).
+pub fn styleRemove(ui: *Ui, id: []const u8) Error!void {
+    return ui.runCall(calls.style_remove, types.Id{ .id = id });
+}
+
+/// The problems of the stylesheet `id`, as a Tcl list of {LINE MESSAGE}
+/// pairs (`ztk::style diagnostics`).
+pub fn styleDiagnostics(ui: *Ui, id: []const u8) Error![]const u8 {
+    return ui.runCall(calls.style_diagnostics, types.Id{ .id = id });
+}
+
+/// The look of the app: "modern" or "classic" (`ztk::style theme`).
+pub fn styleTheme(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.style_theme, .{});
+}
+
+/// Sets the look of the app: "modern" or "classic".
+pub fn styleSetTheme(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.style_set_theme, types.Name{ .name = name });
+}
+
+/// The color scheme in use: "light" or "dark" (`ztk::style scheme`).
+pub fn styleScheme(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.style_scheme, .{});
+}
+
+/// Sets the color scheme: "light", "dark", or "system".
+pub fn styleSetScheme(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.style_set_scheme, types.Name{ .name = name });
+}
+
+/// The default cursors: "web" or "tk" (`ztk::style cursors`).
+pub fn styleCursors(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.style_cursors, .{});
+}
+
+/// Sets the default cursors: "web" or "tk".
+pub fn styleSetCursors(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.style_set_cursors, types.Name{ .name = name });
+}
+
+/// The settings of the system that the styles follow, as a Tcl dict
+/// (`ztk::style system`).
+pub fn styleSystem(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.style_system, .{});
+}
+
+/// Sets `option` of the ttk style `style` to `value`, such as
+/// "TButton", "-foreground", and "red" (`ttk::style configure`).
+pub fn ttkStyleConfigure(ui: *Ui, style: []const u8, option: []const u8, value: []const u8) Error!void {
+    return ui.runCall(calls.ttk_style_configure, types.TtkConfigure{ .style = style, .option = option, .value = value });
+}
+
+/// The value of `option` of the ttk style `style` (`ttk::style lookup`).
+pub fn ttkStyleLookup(ui: *Ui, style: []const u8, option: []const u8) Error![]const u8 {
+    return ui.runCall(calls.ttk_style_lookup, types.TtkLookup{ .style = style, .option = option });
+}
+
+/// Sets the theme of ttk, such as "default" or "classic" (`ttk::style
+/// theme use`).
+pub fn ttkStyleThemeUse(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.ttk_style_theme_use, types.Name{ .name = name });
+}
+
 /// Runs `command` one time after `ms` milliseconds (`after`), and gives
 /// the id of the timer for `afterCancel`.
 pub fn after(ui: *Ui, ms: i32, command: types.Callback(types.Press)) Error![]const u8 {

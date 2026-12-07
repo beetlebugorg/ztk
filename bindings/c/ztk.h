@@ -51,5 +51,6 @@
 #include "ztk/popup.h"
 #include "ztk/dialog.h"
 #include "ztk/after.h"
+#include "ztk/style.h"
 #include "ztk/app.h"
 #endif

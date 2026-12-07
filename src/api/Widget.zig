@@ -392,6 +392,24 @@ pub fn winfoManager(w: Widget) Error![]const u8 {
     return w.run(calls.winfo_manager, .{});
 }
 
+/// The style classes of the widget, as a Tcl list (`ztk::class`).
+pub fn classes(w: Widget) Error![]const u8 {
+    return w.run(calls.classes, .{});
+}
+/// Adds the style class `name`, so the selector `.name` matches the
+/// widget (`ztk::class add`).
+pub fn classAdd(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.class_add, types.Name{ .name = name });
+}
+/// Removes the style class `name` (`ztk::class remove`).
+pub fn classRemove(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.class_remove, types.Name{ .name = name });
+}
+/// Removes each style class of the widget (`ztk::class set`).
+pub fn classClear(w: Widget) Error!void {
+    return w.run(calls.class_clear, .{});
+}
+
 /// Places the widget in its container (`place configure`).
 pub fn place(w: Widget, opts: types.Place) Error!void {
     try w.alive();

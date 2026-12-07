@@ -133,5 +133,6 @@ comptime {
     _ = @import("abi/popup.zig");
     _ = @import("abi/dialog.zig");
     _ = @import("abi/after.zig");
+    _ = @import("abi/style.zig");
     _ = @import("abi/app.zig");
 }
