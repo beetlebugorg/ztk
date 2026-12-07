@@ -3,12 +3,43 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // MenuOptions are the options of a menu. A nil or empty field keeps its value.
 type MenuOptions struct {
 	// True: the menu has a dashed line at the top that tears it off
 	// into a window, as in classic Tk. The default is true.
 	Tearoff *bool
 	A11y    A11y
+}
+
+func (o MenuOptions) c(u *UI) (C.ztk_menu_options, func()) {
+	var c C.ztk_menu_options
+	var frees []unsafe.Pointer
+	if o.Tearoff != nil {
+		c.set_tearoff = true
+		c.tearoff = C.bool(*o.Tearoff)
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
 }
 
 // Menu is a menu.
@@ -19,25 +50,45 @@ type MenuOptions struct {
 // the menu bar of the main window is the menu bar of the screen.
 type Menu struct{ Widget }
 
-// Menu makes a menu in parent.
+// Menu makes a menu in parent (ztk_menu_create).
 func (u *UI) Menu(parent Widget, o MenuOptions) (Menu, error) {
-	w, err := u.make("menu", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Menu{}, err
 	}
-	x := Menu{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_menu_create(u.abi(), p, &c, &h)); err != nil {
+		return Menu{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Menu{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_menu_set).
 func (x Menu) Set(o MenuOptions) error {
-	var words []string
-	words = appendBool(words, "-tearoff", o.Tearoff)
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_menu_set(u.abi(), a, &c))
+}
+
+// True: the menu has a dashed line at the top that tears it off
+// into a window, as in classic Tk. The default is true.
+//
+// GetTearoff gives the option tearoff (ztk_menu_get_tearoff).
+func (x Menu) GetTearoff() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
 	}
-	return nil
+	var out C.bool
+	err = u.check(C.ztk_menu_get_tearoff(u.abi(), a, &out))
+	return bool(out), err
 }

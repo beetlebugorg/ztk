@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // EntryOptions are the options of a entry. A nil or empty field keeps its value.
 type EntryOptions struct {
 	// The width in characters.
@@ -17,41 +25,131 @@ type EntryOptions struct {
 	A11y         A11y
 }
 
+func (o EntryOptions) c(u *UI) (C.ztk_entry_options, func()) {
+	var c C.ztk_entry_options
+	var frees []unsafe.Pointer
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if o.Show != nil {
+		p := C.CString(*o.Show)
+		frees = append(frees, unsafe.Pointer(p))
+		c.show = p
+	}
+	if i, ok := o.State.index(); ok {
+		c.set_state = true
+		c.state = C.int(i)
+	}
+	if i, ok := o.Justify.index(); ok {
+		c.set_justify = true
+		c.justify = C.int(i)
+	}
+	if o.Textvariable != nil {
+		c.textvariable = o.Textvariable.h
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Entry is a entry.
 //
 // Entry: one line of text that the user edits. Its `textvariable` holds
 // the text.
 type Entry struct{ Widget }
 
-// Entry makes a entry in parent.
+// Entry makes a entry in parent (ztk_entry_create).
 func (u *UI) Entry(parent Widget, o EntryOptions) (Entry, error) {
-	w, err := u.make("entry", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Entry{}, err
 	}
-	x := Entry{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_entry_create(u.abi(), p, &c, &h)); err != nil {
+		return Entry{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Entry{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_entry_set).
 func (x Entry) Set(o EntryOptions) error {
-	var words []string
-	words = appendInt(words, "-width", o.Width)
-	words = appendString(words, "-show", o.Show)
-	if o.State != "" {
-		words = append(words, "-state", string(o.State))
-	}
-	if o.Justify != "" {
-		words = append(words, "-justify", string(o.Justify))
-	}
-	if o.Textvariable != nil {
-		words = append(words, "-textvariable", o.Textvariable.Name)
-	}
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_entry_set(u.abi(), a, &c))
+}
+
+// The width in characters.
+//
+// GetWidth gives the option width (ztk_entry_get_width).
+func (x Entry) GetWidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
 	}
-	return nil
+	var out C.int64_t
+	err = u.check(C.ztk_entry_get_width(u.abi(), a, &out))
+	return int(out), err
+}
+
+// A character that the entry shows in place of each character of
+// the text, such as "•" for a password.
+//
+// GetShow gives the option show (ztk_entry_get_show).
+func (x Entry) GetShow() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_entry_get_show(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetState gives the option state (ztk_entry_get_state).
+func (x Entry) GetState() (EntryState, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_entry_get_state(u.abi(), a, &out))
+	return entryStateOf(int(out)), err
+}
+
+// GetJustify gives the option justify (ztk_entry_get_justify).
+func (x Entry) GetJustify() (Justify, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_entry_get_justify(u.abi(), a, &out))
+	return justifyOf(int(out)), err
 }

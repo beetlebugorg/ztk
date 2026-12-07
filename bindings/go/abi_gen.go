@@ -11,12 +11,15 @@ package ztk
 #cgo CFLAGS: -I${SRCDIR}/../c
 #include <stdlib.h>
 #include "ztk.h"
+extern void ztkGoPress(void *data, ztk_widget w);
 */
 import "C"
 
 import (
 	"errors"
 	"fmt"
+	"os"
+	"runtime/cgo"
 	"unsafe"
 )
 
@@ -43,6 +46,10 @@ func (u *UI) check(code C.int) error {
 		return nil
 	}
 	if int(code) <= len(abiErrors) {
+		if abiErrors[code-1] == ErrRefused {
+			// The message of Tk, such as `unknown color name "x"`.
+			return fmt.Errorf("%w: %s", ErrRefused, C.GoString(C.ztk_last_error(u.abi())))
+		}
 		return abiErrors[code-1]
 	}
 	return fmt.Errorf("ztk: error %d: %s", int(code), C.GoString(C.ztk_last_error(u.abi())))
@@ -57,6 +64,39 @@ func (u *UI) handle(w Widget) (C.ztk_widget, error) {
 		err = ErrDestroyed
 	}
 	return h, err
+}
+
+// parent is the handle of a parent: 0 for the main window.
+func (u *UI) parent(w Widget) (C.ztk_widget, error) {
+	if w.Path == "." {
+		return 0, nil
+	}
+	return u.handle(w)
+}
+
+// press is a func of an option such as Command, and its UI.
+type press struct {
+	u *UI
+	f func(Widget)
+}
+
+// callback gives the C callback and its data of f.
+func (u *UI) callback(f func(Widget)) (C.ztk_callback, unsafe.Pointer) {
+	return C.ztk_callback(C.ztkGoPress), unsafe.Pointer(cgo.NewHandle(press{u, f}))
+}
+
+//export ztkGoPress
+func ztkGoPress(data unsafe.Pointer, h C.ztk_widget) {
+	p := cgo.Handle(data).Value().(press)
+	// A panic of f stops here, with a message: it does not cross C.
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintln(os.Stderr, "ztk: panic in a callback:", r)
+		}
+	}()
+	if w, err := p.u.widgetOf(h); err == nil {
+		p.f(w)
+	}
 }
 
 func (u *UI) widgetOf(h C.ztk_widget) (Widget, error) {

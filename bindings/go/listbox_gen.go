@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // ListboxOptions are the options of a listbox. A nil or empty field keeps its value.
 type ListboxOptions struct {
 	// The height in lines.
@@ -14,6 +22,41 @@ type ListboxOptions struct {
 	A11y       A11y
 }
 
+func (o ListboxOptions) c(u *UI) (C.ztk_listbox_options, func()) {
+	var c C.ztk_listbox_options
+	var frees []unsafe.Pointer
+	if o.Height != nil {
+		c.set_height = true
+		c.height = C.int64_t(*o.Height)
+	}
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if i, ok := o.Selectmode.index(); ok {
+		c.set_selectmode = true
+		c.selectmode = C.int(i)
+	}
+	if i, ok := o.State.index(); ok {
+		c.set_state = true
+		c.state = C.int(i)
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Listbox is a listbox.
 //
 // Listbox: a list of lines of text that the user selects from. `insert`,
@@ -21,32 +64,82 @@ type ListboxOptions struct {
 // gives the selected lines.
 type Listbox struct{ Widget }
 
-// Listbox makes a listbox in parent.
+// Listbox makes a listbox in parent (ztk_listbox_create).
 func (u *UI) Listbox(parent Widget, o ListboxOptions) (Listbox, error) {
-	w, err := u.make("listbox", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Listbox{}, err
 	}
-	x := Listbox{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_listbox_create(u.abi(), p, &c, &h)); err != nil {
+		return Listbox{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Listbox{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_listbox_set).
 func (x Listbox) Set(o ListboxOptions) error {
-	var words []string
-	words = appendInt(words, "-height", o.Height)
-	words = appendInt(words, "-width", o.Width)
-	if o.Selectmode != "" {
-		words = append(words, "-selectmode", string(o.Selectmode))
-	}
-	if o.State != "" {
-		words = append(words, "-state", string(o.State))
-	}
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_listbox_set(u.abi(), a, &c))
+}
+
+// The height in lines.
+//
+// GetHeight gives the option height (ztk_listbox_get_height).
+func (x Listbox) GetHeight() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
 	}
-	return nil
+	var out C.int64_t
+	err = u.check(C.ztk_listbox_get_height(u.abi(), a, &out))
+	return int(out), err
+}
+
+// The width in characters.
+//
+// GetWidth gives the option width (ztk_listbox_get_width).
+func (x Listbox) GetWidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_listbox_get_width(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetSelectmode gives the option selectmode (ztk_listbox_get_selectmode).
+func (x Listbox) GetSelectmode() (SelectMode, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_listbox_get_selectmode(u.abi(), a, &out))
+	return selectModeOf(int(out)), err
+}
+
+// GetState gives the option state (ztk_listbox_get_state).
+func (x Listbox) GetState() (EditState, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_listbox_get_state(u.abi(), a, &out))
+	return editStateOf(int(out)), err
 }

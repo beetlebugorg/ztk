@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // RadiobuttonOptions are the options of a radiobutton. A nil or empty field keeps its value.
 type RadiobuttonOptions struct {
 	Text *string
@@ -16,6 +24,45 @@ type RadiobuttonOptions struct {
 	A11y    A11y
 }
 
+func (o RadiobuttonOptions) c(u *UI) (C.ztk_radiobutton_options, func()) {
+	var c C.ztk_radiobutton_options
+	var frees []unsafe.Pointer
+	if o.Text != nil {
+		p := C.CString(*o.Text)
+		frees = append(frees, unsafe.Pointer(p))
+		c.text = p
+	}
+	if o.Value != nil {
+		p := C.CString(*o.Value)
+		frees = append(frees, unsafe.Pointer(p))
+		c.value = p
+	}
+	if o.Variable != nil {
+		c.variable = o.Variable.h
+	}
+	if o.Command != nil {
+		c.command, c.command_data = u.callback(o.Command)
+	}
+	if i, ok := o.State.index(); ok {
+		c.set_state = true
+		c.state = C.int(i)
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Radiobutton is a radiobutton.
 //
 // Radiobutton: one choice of a group. The buttons of a group share one
@@ -23,35 +70,74 @@ type RadiobuttonOptions struct {
 // button whose value is in the variable shows as chosen.
 type Radiobutton struct{ Widget }
 
-// Radiobutton makes a radiobutton in parent.
+// Radiobutton makes a radiobutton in parent (ztk_radiobutton_create).
 func (u *UI) Radiobutton(parent Widget, o RadiobuttonOptions) (Radiobutton, error) {
-	w, err := u.make("radiobutton", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Radiobutton{}, err
 	}
-	x := Radiobutton{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_radiobutton_create(u.abi(), p, &c, &h)); err != nil {
+		return Radiobutton{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Radiobutton{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_radiobutton_set).
 func (x Radiobutton) Set(o RadiobuttonOptions) error {
-	var words []string
-	words = appendString(words, "-text", o.Text)
-	words = appendString(words, "-value", o.Value)
-	if o.Variable != nil {
-		words = append(words, "-variable", o.Variable.Name)
-	}
-	if o.Command != nil {
-		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
-	}
-	if o.State != "" {
-		words = append(words, "-state", string(o.State))
-	}
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_radiobutton_set(u.abi(), a, &c))
+}
+
+// GetText gives the option text (ztk_radiobutton_get_text).
+func (x Radiobutton) GetText() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
 	}
-	return nil
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_radiobutton_get_text(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// The value that a click puts in `variable`.
+//
+// GetValue gives the option value (ztk_radiobutton_get_value).
+func (x Radiobutton) GetValue() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_radiobutton_get_value(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetState gives the option state (ztk_radiobutton_get_state).
+func (x Radiobutton) GetState() (State, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_radiobutton_get_state(u.abi(), a, &out))
+	return stateOf(int(out)), err
 }

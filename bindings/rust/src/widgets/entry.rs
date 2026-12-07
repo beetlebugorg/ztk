@@ -4,7 +4,9 @@
 //! Entry: one line of text that the user edits. Its `textvariable` holds
 //! the text.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, CString};
 
 /// The options of a entry. A `None` field keeps its value.
 #[derive(Default)]
@@ -21,6 +23,39 @@ pub struct EntryOptions {
     pub a11y: A11y,
 }
 
+/// The options of a entry in the C ABI (`ztk_entry_options`).
+#[repr(C)]
+struct CEntryOptions {
+    set_width: bool,
+    width: i64,
+    show: *const c_char,
+    set_state: bool,
+    state: c_int,
+    set_justify: bool,
+    justify: c_int,
+    textvariable: u64,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl EntryOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CEntryOptions {
+        let _ = interp;
+        CEntryOptions {
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            show: opt_cstr(&self.show, keep),
+            set_state: self.state.is_some(),
+            state: self.state.map_or(0, |v| v.c()),
+            set_justify: self.justify.is_some(),
+            justify: self.justify.map_or(0, |v| v.c()),
+            textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A entry. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Entry {
@@ -28,30 +63,76 @@ pub struct Entry {
 }
 
 impl Ui {
-    /// Makes a entry in `parent`.
+    /// Makes a entry in `parent` (`ztk_entry_create`).
     pub fn entry(&self, parent: &Widget, o: EntryOptions) -> Result<Entry> {
-        let x = Entry { w: self.make("entry", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_entry_create(u, p, &c, &mut h) })?;
+        Ok(Entry { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Entry {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_entry_set`).
     pub fn set(&self, o: EntryOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.int("-width", o.width);
-        words.str("-show", &o.show);
-        words.word("-state", o.state.map(|v| v.word()));
-        words.word("-justify", o.justify.map(|v| v.word()));
-        if let Some(v) = &o.textvariable {
-            words.0.push("-textvariable".into());
-            words.0.push(v.name.clone());
-        }
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_entry_set(u, a, &c) })
     }
+
+    /// The width in characters.
+    ///
+    /// The option `width` (`ztk_entry_get_width`).
+    pub fn get_width(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_entry_get_width(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// A character that the entry shows in place of each character of
+    /// the text, such as "•" for a password.
+    ///
+    /// The option `show` (`ztk_entry_get_show`).
+    pub fn get_show(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_show(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `state` (`ztk_entry_get_state`).
+    pub fn get_state(&self) -> Result<EntryState> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_entry_get_state(u, a, &mut out) })?;
+        EntryState::from_c(out)
+    }
+
+    /// The option `justify` (`ztk_entry_get_justify`).
+    pub fn get_justify(&self) -> Result<Justify> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_entry_get_justify(u, a, &mut out) })?;
+        Justify::from_c(out)
+    }
+}
+
+extern "C" {
+    fn ztk_entry_create(ui: *mut ZtkUi, parent: u64, opts: *const CEntryOptions, out: *mut u64) -> c_int;
+    fn ztk_entry_set(ui: *mut ZtkUi, w: u64, opts: *const CEntryOptions) -> c_int;
+    fn ztk_entry_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_show(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_entry_get_justify(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
 }

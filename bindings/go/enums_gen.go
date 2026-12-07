@@ -44,6 +44,56 @@ const (
 	AnchorCenter Anchor = "center"
 )
 
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v Anchor) index() (int, bool) {
+	switch v {
+	case AnchorN:
+		return 0, true
+	case AnchorNe:
+		return 1, true
+	case AnchorE:
+		return 2, true
+	case AnchorSe:
+		return 3, true
+	case AnchorS:
+		return 4, true
+	case AnchorSw:
+		return 5, true
+	case AnchorW:
+		return 6, true
+	case AnchorNw:
+		return 7, true
+	case AnchorCenter:
+		return 8, true
+	}
+	return 0, false
+}
+
+func anchorOf(i int) Anchor {
+	switch i {
+	case 0:
+		return AnchorN
+	case 1:
+		return AnchorNe
+	case 2:
+		return AnchorE
+	case 3:
+		return AnchorSe
+	case 4:
+		return AnchorS
+	case 5:
+		return AnchorSw
+	case 6:
+		return AnchorW
+	case 7:
+		return AnchorNw
+	case 8:
+		return AnchorCenter
+	}
+	return ""
+}
+
 // Relief is a value of the option of the same name. The empty value keeps
 // the option as it is.
 type Relief string
@@ -58,6 +108,44 @@ const (
 	ReliefSolid  Relief = "solid"
 )
 
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v Relief) index() (int, bool) {
+	switch v {
+	case ReliefFlat:
+		return 0, true
+	case ReliefRaised:
+		return 1, true
+	case ReliefSunken:
+		return 2, true
+	case ReliefGroove:
+		return 3, true
+	case ReliefRidge:
+		return 4, true
+	case ReliefSolid:
+		return 5, true
+	}
+	return 0, false
+}
+
+func reliefOf(i int) Relief {
+	switch i {
+	case 0:
+		return ReliefFlat
+	case 1:
+		return ReliefRaised
+	case 2:
+		return ReliefSunken
+	case 3:
+		return ReliefGroove
+	case 4:
+		return ReliefRidge
+	case 5:
+		return ReliefSolid
+	}
+	return ""
+}
+
 // State is a value of the option of the same name. The empty value keeps
 // the option as it is.
 type State string
@@ -68,6 +156,32 @@ const (
 	StateActive   State = "active"
 	StateDisabled State = "disabled"
 )
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v State) index() (int, bool) {
+	switch v {
+	case StateNormal:
+		return 0, true
+	case StateActive:
+		return 1, true
+	case StateDisabled:
+		return 2, true
+	}
+	return 0, false
+}
+
+func stateOf(i int) State {
+	switch i {
+	case 0:
+		return StateNormal
+	case 1:
+		return StateActive
+	case 2:
+		return StateDisabled
+	}
+	return ""
+}
 
 // EntryState is a value of the option of the same name. The empty value keeps
 // the option as it is.
@@ -80,6 +194,32 @@ const (
 	EntryStateReadonly EntryState = "readonly"
 )
 
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v EntryState) index() (int, bool) {
+	switch v {
+	case EntryStateNormal:
+		return 0, true
+	case EntryStateDisabled:
+		return 1, true
+	case EntryStateReadonly:
+		return 2, true
+	}
+	return 0, false
+}
+
+func entryStateOf(i int) EntryState {
+	switch i {
+	case 0:
+		return EntryStateNormal
+	case 1:
+		return EntryStateDisabled
+	case 2:
+		return EntryStateReadonly
+	}
+	return ""
+}
+
 // Justify is a value of the option of the same name. The empty value keeps
 // the option as it is.
 type Justify string
@@ -91,6 +231,32 @@ const (
 	JustifyRight  Justify = "right"
 )
 
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v Justify) index() (int, bool) {
+	switch v {
+	case JustifyLeft:
+		return 0, true
+	case JustifyCenter:
+		return 1, true
+	case JustifyRight:
+		return 2, true
+	}
+	return 0, false
+}
+
+func justifyOf(i int) Justify {
+	switch i {
+	case 0:
+		return JustifyLeft
+	case 1:
+		return JustifyCenter
+	case 2:
+		return JustifyRight
+	}
+	return ""
+}
+
 // Orient is a value of the option of the same name. The empty value keeps
 // the option as it is.
 type Orient string
@@ -101,6 +267,28 @@ const (
 	OrientVertical   Orient = "vertical"
 )
 
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v Orient) index() (int, bool) {
+	switch v {
+	case OrientHorizontal:
+		return 0, true
+	case OrientVertical:
+		return 1, true
+	}
+	return 0, false
+}
+
+func orientOf(i int) Orient {
+	switch i {
+	case 0:
+		return OrientHorizontal
+	case 1:
+		return OrientVertical
+	}
+	return ""
+}
+
 // EditState is a value of the option of the same name. The empty value keeps
 // the option as it is.
 type EditState string
@@ -110,6 +298,28 @@ const (
 	EditStateNormal   EditState = "normal"
 	EditStateDisabled EditState = "disabled"
 )
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v EditState) index() (int, bool) {
+	switch v {
+	case EditStateNormal:
+		return 0, true
+	case EditStateDisabled:
+		return 1, true
+	}
+	return 0, false
+}
+
+func editStateOf(i int) EditState {
+	switch i {
+	case 0:
+		return EditStateNormal
+	case 1:
+		return EditStateDisabled
+	}
+	return ""
+}
 
 // SelectMode is a value of the option of the same name. The empty value keeps
 // the option as it is.
@@ -123,6 +333,36 @@ const (
 	SelectModeExtended SelectMode = "extended"
 )
 
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v SelectMode) index() (int, bool) {
+	switch v {
+	case SelectModeBrowse:
+		return 0, true
+	case SelectModeSingle:
+		return 1, true
+	case SelectModeMultiple:
+		return 2, true
+	case SelectModeExtended:
+		return 3, true
+	}
+	return 0, false
+}
+
+func selectModeOf(i int) SelectMode {
+	switch i {
+	case 0:
+		return SelectModeBrowse
+	case 1:
+		return SelectModeSingle
+	case 2:
+		return SelectModeMultiple
+	case 3:
+		return SelectModeExtended
+	}
+	return ""
+}
+
 // Wrap is a value of the option of the same name. The empty value keeps
 // the option as it is.
 type Wrap string
@@ -133,3 +373,29 @@ const (
 	WrapChar Wrap = "char"
 	WrapWord Wrap = "word"
 )
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v Wrap) index() (int, bool) {
+	switch v {
+	case WrapNone:
+		return 0, true
+	case WrapChar:
+		return 1, true
+	case WrapWord:
+		return 2, true
+	}
+	return 0, false
+}
+
+func wrapOf(i int) Wrap {
+	switch i {
+	case 0:
+		return WrapNone
+	case 1:
+		return WrapChar
+	case 2:
+		return WrapWord
+	}
+	return ""
+}

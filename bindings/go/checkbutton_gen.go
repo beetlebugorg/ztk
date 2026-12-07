@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // CheckbuttonOptions are the options of a checkbutton. A nil or empty field keeps its value.
 type CheckbuttonOptions struct {
 	Text *string
@@ -14,40 +22,97 @@ type CheckbuttonOptions struct {
 	A11y     A11y
 }
 
+func (o CheckbuttonOptions) c(u *UI) (C.ztk_checkbutton_options, func()) {
+	var c C.ztk_checkbutton_options
+	var frees []unsafe.Pointer
+	if o.Text != nil {
+		p := C.CString(*o.Text)
+		frees = append(frees, unsafe.Pointer(p))
+		c.text = p
+	}
+	if o.Command != nil {
+		c.command, c.command_data = u.callback(o.Command)
+	}
+	if i, ok := o.State.index(); ok {
+		c.set_state = true
+		c.state = C.int(i)
+	}
+	if o.Variable != nil {
+		c.variable = o.Variable.h
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Checkbutton is a checkbutton.
 //
 // Checkbutton: a box that the user turns on or off. Its `variable` is
 // true while it is on. `command` runs at each click.
 type Checkbutton struct{ Widget }
 
-// Checkbutton makes a checkbutton in parent.
+// Checkbutton makes a checkbutton in parent (ztk_checkbutton_create).
 func (u *UI) Checkbutton(parent Widget, o CheckbuttonOptions) (Checkbutton, error) {
-	w, err := u.make("checkbutton", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Checkbutton{}, err
 	}
-	x := Checkbutton{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_checkbutton_create(u.abi(), p, &c, &h)); err != nil {
+		return Checkbutton{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Checkbutton{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_checkbutton_set).
 func (x Checkbutton) Set(o CheckbuttonOptions) error {
-	var words []string
-	words = appendString(words, "-text", o.Text)
-	if o.Command != nil {
-		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
-	}
-	if o.State != "" {
-		words = append(words, "-state", string(o.State))
-	}
-	if o.Variable != nil {
-		words = append(words, "-variable", o.Variable.Name)
-	}
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_checkbutton_set(u.abi(), a, &c))
+}
+
+// GetText gives the option text (ztk_checkbutton_get_text).
+func (x Checkbutton) GetText() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
 	}
-	return nil
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_checkbutton_get_text(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetState gives the option state (ztk_checkbutton_get_state).
+func (x Checkbutton) GetState() (State, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_checkbutton_get_state(u.abi(), a, &out))
+	return stateOf(int(out)), err
 }

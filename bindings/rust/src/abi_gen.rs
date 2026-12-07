@@ -5,8 +5,8 @@
 //! (bindings/c/ztk.h): no Tcl text. An error of a call is
 //! `Error::Native` with its `Code`, or `Error::Destroyed`.
 
-use crate::{Error, Result, TclInterp, Widget};
-use std::ffi::{c_char, c_int, CStr, CString};
+use crate::{Command, Error, Result, TclInterp, Widget};
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
 
 #[repr(C)]
 pub(crate) struct ZtkUi {
@@ -56,8 +56,8 @@ pub(crate) fn check(u: *mut ZtkUi, c: c_int) -> Result<()> {
         0 => Ok(()),
         1 => Err(Error::Destroyed),
         _ => match code_of(c) {
+            Some(Code::Refused) | None => Err(Error::Refused(unsafe { CStr::from_ptr(ztk_last_error(u)) }.to_string_lossy().into_owned())),
             Some(k) => Err(Error::Native(k)),
-            None => Err(Error::Refused(unsafe { CStr::from_ptr(ztk_last_error(u)) }.to_string_lossy().into_owned())),
         },
     }
 }
@@ -89,4 +89,78 @@ pub(crate) fn opt_cstr(s: &Option<String>, keep: &mut Vec<CString>) -> *const c_
             keep.last().unwrap().as_ptr()
         }
     }
+}
+
+/// The handle of a parent: 0 for the main window.
+pub(crate) fn parent_handle(u: *mut ZtkUi, w: &Widget) -> Result<u64> {
+    if w.path == "." {
+        Ok(0)
+    } else {
+        handle(u, w)
+    }
+}
+
+/// The widget of a handle that a call gave.
+pub(crate) fn widget_at(u: *mut ZtkUi, interp: *mut TclInterp, h: u64) -> Result<Widget> {
+    let mut p: *const c_char = std::ptr::null();
+    check(u, unsafe { ztk_widget_path(u, h, &mut p) })?;
+    let path = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
+    Ok(Widget { interp, path })
+}
+
+/// A C callback of an option such as `command`: f(data, widget).
+pub(crate) type CCallback = Option<extern "C" fn(*mut c_void, u64)>;
+
+struct Press {
+    interp: *mut TclInterp,
+    f: Command,
+}
+
+extern "C" fn ztk_rust_press(data: *mut c_void, h: u64) {
+    // A panic of f stops here, with a message: it does not cross C.
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let p = unsafe { &mut *(data as *mut Press) };
+        let u = unsafe { ztk_ui_of(p.interp) };
+        if let Ok(w) = widget_at(u, p.interp, h) {
+            (p.f)(&w);
+        }
+    }));
+    if r.is_err() {
+        eprintln!("ztk: panic in a callback");
+    }
+}
+
+/// The C callback and its data of `f`. The data lives as long as the app.
+pub(crate) fn callback(interp: *mut TclInterp, f: Command) -> (CCallback, *mut c_void) {
+    let p = Box::into_raw(Box::new(Press { interp, f }));
+    (Some(ztk_rust_press), p as *mut c_void)
+}
+
+extern "C" {
+    fn ztk_var_new(ui: *mut ZtkUi, initial: *const c_char, out: *mut u64) -> c_int;
+    fn ztk_var_set(ui: *mut ZtkUi, v: u64, text: *const c_char) -> c_int;
+    fn ztk_var_get(ui: *mut ZtkUi, v: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+}
+
+/// A variable with the text `text` (`ztk_var_new`).
+pub(crate) fn var_new(interp: *mut TclInterp, text: &str) -> Result<u64> {
+    let u = unsafe { ztk_ui_of(interp) };
+    let t = CString::new(text).map_err(|_| Error::Native(Code::BadArgument))?;
+    let mut h = 0u64;
+    check(u, unsafe { ztk_var_new(u, t.as_ptr(), &mut h) })?;
+    Ok(h)
+}
+
+pub(crate) fn var_set(interp: *mut TclInterp, v: u64, text: &str) -> Result<()> {
+    let u = unsafe { ztk_ui_of(interp) };
+    let t = CString::new(text).map_err(|_| Error::Native(Code::BadArgument))?;
+    check(u, unsafe { ztk_var_set(u, v, t.as_ptr()) })
+}
+
+pub(crate) fn var_get(interp: *mut TclInterp, v: u64) -> Result<String> {
+    let u = unsafe { ztk_ui_of(interp) };
+    let mut out: *const u8 = std::ptr::null();
+    let mut n = 0usize;
+    check(u, unsafe { ztk_var_get(u, v, &mut out, &mut n) })?;
+    Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
 }

@@ -4,7 +4,9 @@
 //! Checkbutton: a box that the user turns on or off. Its `variable` is
 //! true while it is on. `command` runs at each click.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a checkbutton. A `None` field keeps its value.
 #[derive(Default)]
@@ -18,6 +20,35 @@ pub struct CheckbuttonOptions {
     pub a11y: A11y,
 }
 
+/// The options of a checkbutton in the C ABI (`ztk_checkbutton_options`).
+#[repr(C)]
+struct CCheckbuttonOptions {
+    text: *const c_char,
+    command: CCallback,
+    command_data: *mut c_void,
+    set_state: bool,
+    state: c_int,
+    variable: u64,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl CheckbuttonOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CCheckbuttonOptions {
+        let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        CCheckbuttonOptions {
+            text: opt_cstr(&self.text, keep),
+            command,
+            command_data,
+            set_state: self.state.is_some(),
+            state: self.state.map_or(0, |v| v.c()),
+            variable: self.variable.as_ref().map_or(0, |v| v.h),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A checkbutton. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Checkbutton {
@@ -25,33 +56,51 @@ pub struct Checkbutton {
 }
 
 impl Ui {
-    /// Makes a checkbutton in `parent`.
+    /// Makes a checkbutton in `parent` (`ztk_checkbutton_create`).
     pub fn checkbutton(&self, parent: &Widget, o: CheckbuttonOptions) -> Result<Checkbutton> {
-        let x = Checkbutton { w: self.make("checkbutton", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_checkbutton_create(u, p, &c, &mut h) })?;
+        Ok(Checkbutton { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Checkbutton {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_checkbutton_set`).
     pub fn set(&self, o: CheckbuttonOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.str("-text", &o.text);
-        if let Some(f) = o.command {
-            let name = self.w.command(f);
-            words.0.push("-command".into());
-            words.0.push(name);
-        }
-        words.word("-state", o.state.map(|v| v.word()));
-        if let Some(v) = &o.variable {
-            words.0.push("-variable".into());
-            words.0.push(v.name.clone());
-        }
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_checkbutton_set(u, a, &c) })
     }
+
+    /// The option `text` (`ztk_checkbutton_get_text`).
+    pub fn get_text(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_text(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `state` (`ztk_checkbutton_get_state`).
+    pub fn get_state(&self) -> Result<State> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_checkbutton_get_state(u, a, &mut out) })?;
+        State::from_c(out)
+    }
+}
+
+extern "C" {
+    fn ztk_checkbutton_create(ui: *mut ZtkUi, parent: u64, opts: *const CCheckbuttonOptions, out: *mut u64) -> c_int;
+    fn ztk_checkbutton_set(ui: *mut ZtkUi, w: u64, opts: *const CCheckbuttonOptions) -> c_int;
+    fn ztk_checkbutton_get_text(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
 }

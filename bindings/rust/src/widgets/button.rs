@@ -4,7 +4,9 @@
 //! Button: a click, or Enter or Space with the focus, runs `command`.
 //! `widget.invoke()` runs it as a click would.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a button. A `None` field keeps its value.
 #[derive(Default)]
@@ -19,6 +21,41 @@ pub struct ButtonOptions {
     pub a11y: A11y,
 }
 
+/// The options of a button in the C ABI (`ztk_button_options`).
+#[repr(C)]
+struct CButtonOptions {
+    text: *const c_char,
+    command: CCallback,
+    command_data: *mut c_void,
+    set_state: bool,
+    state: c_int,
+    set_width: bool,
+    width: i64,
+    set_anchor: bool,
+    anchor: c_int,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl ButtonOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CButtonOptions {
+        let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        CButtonOptions {
+            text: opt_cstr(&self.text, keep),
+            command,
+            command_data,
+            set_state: self.state.is_some(),
+            state: self.state.map_or(0, |v| v.c()),
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            set_anchor: self.anchor.is_some(),
+            anchor: self.anchor.map_or(0, |v| v.c()),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A button. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Button {
@@ -26,31 +63,73 @@ pub struct Button {
 }
 
 impl Ui {
-    /// Makes a button in `parent`.
+    /// Makes a button in `parent` (`ztk_button_create`).
     pub fn button(&self, parent: &Widget, o: ButtonOptions) -> Result<Button> {
-        let x = Button { w: self.make("button", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_button_create(u, p, &c, &mut h) })?;
+        Ok(Button { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Button {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_button_set`).
     pub fn set(&self, o: ButtonOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.str("-text", &o.text);
-        if let Some(f) = o.command {
-            let name = self.w.command(f);
-            words.0.push("-command".into());
-            words.0.push(name);
-        }
-        words.word("-state", o.state.map(|v| v.word()));
-        words.int("-width", o.width);
-        words.word("-anchor", o.anchor.map(|v| v.word()));
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_button_set(u, a, &c) })
     }
+
+    /// The option `text` (`ztk_button_get_text`).
+    pub fn get_text(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_text(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `state` (`ztk_button_get_state`).
+    pub fn get_state(&self) -> Result<State> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_button_get_state(u, a, &mut out) })?;
+        State::from_c(out)
+    }
+
+    /// The width in characters, or 0 for the width of the text.
+    ///
+    /// The option `width` (`ztk_button_get_width`).
+    pub fn get_width(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_width(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `anchor` (`ztk_button_get_anchor`).
+    pub fn get_anchor(&self) -> Result<Anchor> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_button_get_anchor(u, a, &mut out) })?;
+        Anchor::from_c(out)
+    }
+}
+
+extern "C" {
+    fn ztk_button_create(ui: *mut ZtkUi, parent: u64, opts: *const CButtonOptions, out: *mut u64) -> c_int;
+    fn ztk_button_set(ui: *mut ZtkUi, w: u64, opts: *const CButtonOptions) -> c_int;
+    fn ztk_button_get_text(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_button_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_anchor(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
 }

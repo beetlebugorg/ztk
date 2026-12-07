@@ -49,19 +49,16 @@ pub fn write(g: *Gen) !void {
             \\package ztk
             \\
         );
-        if (@hasDecl(k, "c_calls")) {
-            try w.writeAll(
-                \\
-                \\/*
-                \\#include <stdlib.h>
-                \\#include "ztk.h"
-                \\*/
-                \\import "C"
-                \\
-                \\import "unsafe"
-                \\
-            );
-        }
+        try w.writeAll(
+            \\
+            \\/*
+            \\#include <stdlib.h>
+            \\#include "ztk.h"
+            \\*/
+            \\import "C"
+            \\
+        );
+        if (comptime hasStrings(k) or @hasDecl(k, "c_calls")) try w.writeAll("\nimport \"unsafe\"\n");
         try kindFile(g, w, k);
         if (@hasDecl(k, "c_calls")) try abiKind(g, w, k);
     }
@@ -91,28 +88,35 @@ fn enumsFile(w: *Writer) !void {
             try w.print(" {s} = \"{s}\"\n", .{ n, f });
         }
         try w.writeAll(")\n");
+        if (comptime !common.kindsUse(E)) continue;
+        try w.print("\n// index is the number of v in the C ABI (ZTK_*), and false for\n// the empty value.\nfunc (v {s}) index() (int, bool) {{\n    switch v {{\n", .{n});
+        const info = @typeInfo(E).@"enum";
+        inline for (info.field_names, info.field_values) |f, v| {
+            try w.print("    case {s}", .{n});
+            try camel(w, f);
+            try w.print(":\n        return {d}, true\n", .{v});
+        }
+        try w.writeAll("    }\n    return 0, false\n}\n\nfunc ");
+        try w.writeByte(std.ascii.toLower(n[0]));
+        try w.print("{s}Of(i int) {s} {{\n    switch i {{\n", .{ n[1..], n });
+        inline for (info.field_names, info.field_values) |f, v| {
+            try w.print("    case {d}:\n        return {s}", .{ v, n });
+            try camel(w, f);
+            try w.writeAll("\n");
+        }
+        try w.writeAll("    }\n    return \"\"\n}\n");
     }
 }
 
 fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
     const info = @typeInfo(k.Options).@"struct";
-    var name_buf: [64]u8 = undefined;
-    var nw: Writer = .fixed(&name_buf);
-    try camel(&nw, baseName(k.class));
-    const T = nw.buffered();
-
-    var kdoc: Writer.Allocating = .init(g.arena);
-    try kdoc.writer.print("// {s} is a {s}.", .{ T, baseName(k.class) });
-    if (g.docs.get("{s}", .{comptime kindName(k)})) |d| {
-        try kdoc.writer.writeAll("\n//\n");
-        try comment(&kdoc.writer, d, "", "// ");
-        kdoc.writer.undo(1);
-    }
-    try w.print("\n// {s}Options are the options of a {s}. A nil or empty field keeps its value.\ntype {s}Options struct {{\n", .{ T, baseName(k.class), T });
+    const kn = comptime kindName(k);
+    const T = comptime common.typeName(k);
+    try w.print("\n// {s}Options are the options of a {s}. A nil or empty field keeps its value.\ntype {s}Options struct {{\n", .{ T, kn, T });
     comptime var widest: usize = 0;
     inline for (info.field_names) |f| widest = comptime @max(widest, camelLen(f));
     inline for (info.field_names, info.field_types) |f, FT| {
-        try comment(w, g.docs.get("{s}.{s}", .{ comptime kindName(k), f }), "    ", "// ");
+        try comment(w, g.docs.get("{s}.{s}", .{ kn, f }), "    ", "// ");
         try w.writeAll("    ");
         try camel(w, f);
         try w.splatByteAll(' ', widest - camelLen(f));
@@ -127,68 +131,137 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
             .a11y => " A11y\n",
         });
     }
+    try w.writeAll("}\n");
+    // The C struct of the options.
+    try w.print("\nfunc (o {s}Options) c(u *UI) (C.ztk_{s}_options, func()) {{\n    var c C.ztk_{s}_options\n", .{ T, kn, kn });
+    if (comptime hasStrings(k)) try w.writeAll("    var frees []unsafe.Pointer\n");
+    inline for (info.field_names, info.field_types) |f, FT| {
+        var cb: [64]u8 = undefined;
+        var cw: Writer = .fixed(&cb);
+        try camel(&cw, f);
+        const F = cw.buffered();
+        switch (comptime fieldOf(FT)) {
+            .string => try w.print("    if o.{s} != nil {{\n        p := C.CString(*o.{s})\n        frees = append(frees, unsafe.Pointer(p))\n        c.{s} = p\n    }}\n", .{ F, F, f }),
+            .int => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.int64_t(*o.{s})\n    }}\n", .{ F, f, f, F }),
+            .float => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.double(*o.{s})\n    }}\n", .{ F, f, f, F }),
+            .boolean => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.bool(*o.{s})\n    }}\n", .{ F, f, f, F }),
+            .enumeration => try w.print("    if i, ok := o.{s}.index(); ok {{\n        c.set_{s} = true\n        c.{s} = C.int(i)\n    }}\n", .{ F, f, f }),
+            .callback => try w.print("    if o.{s} != nil {{\n        c.{s}, c.{s}_data = u.callback(o.{s})\n    }}\n", .{ F, f, f, F }),
+            .variable => try w.print("    if o.{s} != nil {{\n        c.{s} = o.{s}.h\n    }}\n", .{ F, f, F }),
+            .a11y => try w.writeAll(
+                \\    for _, a := range []struct {
+                \\        s *string
+                \\        p **C.char
+                \\    }{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+                \\        if a.s != nil {
+                \\            *a.p = C.CString(*a.s)
+                \\            frees = append(frees, unsafe.Pointer(*a.p))
+                \\        }
+                \\    }
+                \\
+            ),
+        }
+    }
+    if (comptime hasStrings(k))
+        try w.writeAll("    return c, func() {\n        for _, p := range frees {\n            C.free(p)\n        }\n    }\n}\n")
+    else
+        try w.writeAll("    return c, func() {}\n}\n");
+    var kdoc: Writer.Allocating = .init(g.arena);
+    try kdoc.writer.print("// {s} is a {s}.", .{ T, kn });
+    if (g.docs.get("{s}", .{kn})) |d| {
+        try kdoc.writer.writeAll("\n//\n");
+        try comment(&kdoc.writer, d, "", "// ");
+        kdoc.writer.undo(1);
+    }
     try w.print(
-        \\}}
         \\
         \\{s}
         \\type {s} struct{{ Widget }}
         \\
-        \\// {s} makes a {s} in parent.
+        \\// {s} makes a {s} in parent (ztk_{s}_create).
         \\func (u *UI) {s}(parent Widget, o {s}Options) ({s}, error) {{
-        \\    w, err := u.make("{s}", parent)
+        \\    p, err := u.parent(parent)
         \\    if err != nil {{
         \\        return {s}{{}}, err
         \\    }}
-        \\    x := {s}{{w}}
-        \\    return x, x.Set(o)
+        \\    c, free := o.c(u)
+        \\    defer free()
+        \\    var h C.ztk_widget
+        \\    if err := u.check(C.ztk_{s}_create(u.abi(), p, &c, &h)); err != nil {{
+        \\        return {s}{{}}, err
+        \\    }}
+        \\    w, err := u.widgetOf(h)
+        \\    return {s}{{w}}, err
         \\}}
         \\
-        \\// Set changes the fields of o that are set.
+        \\// Set changes the fields of o that are set (ztk_{s}_set).
         \\func (x {s}) Set(o {s}Options) error {{
-        \\    var words []string
+        \\    u := x.ui
+        \\    a, err := u.handle(x.Widget)
+        \\    if err != nil {{
+        \\        return err
+        \\    }}
+        \\    c, free := o.c(u)
+        \\    defer free()
+        \\    return u.check(C.ztk_{s}_set(u.abi(), a, &c))
+        \\}}
         \\
-    , .{ kdoc.written(), T, T, baseName(k.class), T, T, T, k.class, T, T, T, T });
+    , .{ kdoc.written(), T, T, kn, kn, T, T, T, T, kn, T, T, kn, T, T, kn });
+    // A getter of each option with a value.
     inline for (info.field_names, info.field_types) |f, FT| {
-        switch (comptime fieldOf(FT)) {
-            .a11y => {},
-            .string, .int, .float, .boolean => {
-                try w.print("    words = append{s}(words, \"-{s}\", o.", .{ switch (comptime fieldOf(FT)) {
-                    .string => "String",
-                    .int => "Int",
-                    .float => "Float",
-                    else => "Bool",
-                }, f });
-                try camel(w, f);
-                try w.writeAll(")\n");
-            },
-            .enumeration => {
-                try w.writeAll("    if o.");
-                try camel(w, f);
-                try w.print(" != \"\" {{\n        words = append(words, \"-{s}\", string(o.", .{f});
-                try camel(w, f);
-                try w.writeAll("))\n    }\n");
-            },
-            .variable => {
-                try w.writeAll("    if o.");
-                try camel(w, f);
-                try w.print(" != nil {{\n        words = append(words, \"-{s}\", o.", .{f});
-                try camel(w, f);
-                try w.writeAll(".Name)\n    }\n");
-            },
-            .callback => {
-                try w.writeAll("    if o.");
-                try camel(w, f);
-                try w.print(" != nil {{\n        words = append(words, \"-{s}\", x.ui.command(x.Widget, o.", .{f});
-                try camel(w, f);
-                try w.writeAll("))\n    }\n");
-            },
+        const kind = comptime fieldOf(FT);
+        const gt: ?[2][]const u8 = switch (kind) {
+            .string => .{ "string", "\"\"" },
+            .int => .{ "int", "0" },
+            .float => .{ "float64", "0" },
+            .boolean => .{ "bool", "false" },
+            .enumeration => .{ comptime shortName(Child(FT)), "\"\"" },
+            else => null,
+        };
+        if (gt) |t| {
+            try w.writeByte('\n');
+            if (g.docs.get("{s}.{s}", .{ kn, f })) |d| {
+                try comment(w, d, "", "// ");
+                try w.writeAll("//\n");
+            }
+            try w.writeAll("// Get");
+            try camel(w, f);
+            try w.print(" gives the option {s} (ztk_{s}_get_{s}).\nfunc (x {s}) Get", .{ f, kn, f, T });
+            try camel(w, f);
+            try w.print("() ({s}, error) {{\n    u := x.ui\n    a, err := u.handle(x.Widget)\n    if err != nil {{\n        return {s}, err\n    }}\n", .{ t[0], t[1] });
+            switch (kind) {
+                .string => try w.print("    var out *C.char\n    var n C.size_t\n    if err := u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out, &n)); err != nil {{\n        return \"\", err\n    }}\n    return C.GoStringN(out, C.int(n)), nil\n", .{ kn, f }),
+                .int => try w.print("    var out C.int64_t\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return int(out), err\n", .{ kn, f }),
+                .float => try w.print("    var out C.double\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return float64(out), err\n", .{ kn, f }),
+                .boolean => try w.print("    var out C.bool\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return bool(out), err\n", .{ kn, f }),
+                .enumeration => {
+                    try w.print("    var out C.int\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return ", .{ kn, f });
+                    try lowerFirst(w, comptime shortName(Child(FT)));
+                    try w.writeAll("Of(int(out)), err\n");
+                },
+                else => unreachable,
+            }
+            try w.writeAll("}\n");
         }
     }
-    try w.writeAll("    if err := x.configure(words); err != nil {\n        return err\n    }\n");
-    if (@hasField(k.Options, "a11y")) {
-        try w.writeAll("    if o.A11y.Name != nil || o.A11y.Description != nil {\n        return x.Accessible(o.A11y)\n    }\n");
+}
+
+/// True when the options of `k` have a string, which the C struct gets
+/// as a C string to free.
+fn hasStrings(comptime k: type) bool {
+    inline for (@typeInfo(k.Options).@"struct".field_types) |FT| {
+        switch (fieldOf(FT)) {
+            .string, .a11y => return true,
+            else => {},
+        }
     }
-    try w.writeAll("    return nil\n}\n");
+    return false;
+}
+
+/// "SelectMode" → "selectMode".
+fn lowerFirst(w: *Writer, name: []const u8) !void {
+    try w.writeByte(std.ascii.toLower(name[0]));
+    try w.writeAll(name[1..]);
 }
 
 fn abiShared(w: *Writer) !void {
@@ -207,12 +280,15 @@ fn abiShared(w: *Writer) !void {
         \\#cgo CFLAGS: -I${SRCDIR}/../c
         \\#include <stdlib.h>
         \\#include "ztk.h"
+        \\extern void ztkGoPress(void *data, ztk_widget w);
         \\*/
         \\import "C"
         \\
         \\import (
         \\    "errors"
         \\    "fmt"
+        \\    "os"
+        \\    "runtime/cgo"
         \\    "unsafe"
         \\)
         \\
@@ -238,6 +314,10 @@ fn abiShared(w: *Writer) !void {
         \\        return nil
         \\    }
         \\    if int(code) <= len(abiErrors) {
+        \\        if abiErrors[code-1] == ErrRefused {
+        \\            // The message of Tk, such as `unknown color name "x"`.
+        \\            return fmt.Errorf("%w: %s", ErrRefused, C.GoString(C.ztk_last_error(u.abi())))
+        \\        }
         \\        return abiErrors[code-1]
         \\    }
         \\    return fmt.Errorf("ztk: error %d: %s", int(code), C.GoString(C.ztk_last_error(u.abi())))
@@ -252,6 +332,39 @@ fn abiShared(w: *Writer) !void {
         \\        err = ErrDestroyed
         \\    }
         \\    return h, err
+        \\}
+        \\
+        \\// parent is the handle of a parent: 0 for the main window.
+        \\func (u *UI) parent(w Widget) (C.ztk_widget, error) {
+        \\    if w.Path == "." {
+        \\        return 0, nil
+        \\    }
+        \\    return u.handle(w)
+        \\}
+        \\
+        \\// press is a func of an option such as Command, and its UI.
+        \\type press struct {
+        \\    u *UI
+        \\    f func(Widget)
+        \\}
+        \\
+        \\// callback gives the C callback and its data of f.
+        \\func (u *UI) callback(f func(Widget)) (C.ztk_callback, unsafe.Pointer) {
+        \\    return C.ztk_callback(C.ztkGoPress), unsafe.Pointer(cgo.NewHandle(press{u, f}))
+        \\}
+        \\
+        \\//export ztkGoPress
+        \\func ztkGoPress(data unsafe.Pointer, h C.ztk_widget) {
+        \\    p := cgo.Handle(data).Value().(press)
+        \\    // A panic of f stops here, with a message: it does not cross C.
+        \\    defer func() {
+        \\        if r := recover(); r != nil {
+        \\            fmt.Fprintln(os.Stderr, "ztk: panic in a callback:", r)
+        \\        }
+        \\    }()
+        \\    if w, err := p.u.widgetOf(h); err == nil {
+        \\        p.f(w)
+        \\    }
         \\}
         \\
         \\func (u *UI) widgetOf(h C.ztk_widget) (Widget, error) {

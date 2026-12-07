@@ -4,7 +4,9 @@
 //! Scale: a slider for a number from `from` to `to`. Its `variable` holds
 //! the number.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a scale. A `None` field keeps its value.
 #[derive(Default)]
@@ -28,6 +30,59 @@ pub struct ScaleOptions {
     pub a11y: A11y,
 }
 
+/// The options of a scale in the C ABI (`ztk_scale_options`).
+#[repr(C)]
+struct CScaleOptions {
+    set_from: bool,
+    from: f64,
+    set_to: bool,
+    to: f64,
+    set_resolution: bool,
+    resolution: f64,
+    set_orient: bool,
+    orient: c_int,
+    set_length: bool,
+    length: i64,
+    set_showvalue: bool,
+    showvalue: bool,
+    label: *const c_char,
+    variable: u64,
+    command: CCallback,
+    command_data: *mut c_void,
+    set_state: bool,
+    state: c_int,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl ScaleOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CScaleOptions {
+        let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        CScaleOptions {
+            set_from: self.from.is_some(),
+            from: self.from.unwrap_or(0.0),
+            set_to: self.to.is_some(),
+            to: self.to.unwrap_or(0.0),
+            set_resolution: self.resolution.is_some(),
+            resolution: self.resolution.unwrap_or(0.0),
+            set_orient: self.orient.is_some(),
+            orient: self.orient.map_or(0, |v| v.c()),
+            set_length: self.length.is_some(),
+            length: self.length.map_or(0, i64::from),
+            set_showvalue: self.showvalue.is_some(),
+            showvalue: self.showvalue.unwrap_or(false),
+            label: opt_cstr(&self.label, keep),
+            variable: self.variable.as_ref().map_or(0, |v| v.h),
+            command,
+            command_data,
+            set_state: self.state.is_some(),
+            state: self.state.map_or(0, |v| v.c()),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A scale. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Scale {
@@ -35,39 +90,119 @@ pub struct Scale {
 }
 
 impl Ui {
-    /// Makes a scale in `parent`.
+    /// Makes a scale in `parent` (`ztk_scale_create`).
     pub fn scale(&self, parent: &Widget, o: ScaleOptions) -> Result<Scale> {
-        let x = Scale { w: self.make("scale", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_scale_create(u, p, &c, &mut h) })?;
+        Ok(Scale { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Scale {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_scale_set`).
     pub fn set(&self, o: ScaleOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.float("-from", o.from);
-        words.float("-to", o.to);
-        words.float("-resolution", o.resolution);
-        words.word("-orient", o.orient.map(|v| v.word()));
-        words.int("-length", o.length);
-        words.bool("-showvalue", o.showvalue);
-        words.str("-label", &o.label);
-        if let Some(v) = &o.variable {
-            words.0.push("-variable".into());
-            words.0.push(v.name.clone());
-        }
-        if let Some(f) = o.command {
-            let name = self.w.command(f);
-            words.0.push("-command".into());
-            words.0.push(name);
-        }
-        words.word("-state", o.state.map(|v| v.word()));
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_scale_set(u, a, &c) })
     }
+
+    /// The option `from` (`ztk_scale_get_from`).
+    pub fn get_from(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_scale_get_from(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `to` (`ztk_scale_get_to`).
+    pub fn get_to(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_scale_get_to(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The step of the number: 1 gives whole numbers, 0.1 one decimal.
+    ///
+    /// The option `resolution` (`ztk_scale_get_resolution`).
+    pub fn get_resolution(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_scale_get_resolution(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `orient` (`ztk_scale_get_orient`).
+    pub fn get_orient(&self) -> Result<Orient> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_scale_get_orient(u, a, &mut out) })?;
+        Orient::from_c(out)
+    }
+
+    /// The length of the slider in pixels.
+    ///
+    /// The option `length` (`ztk_scale_get_length`).
+    pub fn get_length(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_scale_get_length(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// True: the number shows next to the slider.
+    ///
+    /// The option `showvalue` (`ztk_scale_get_showvalue`).
+    pub fn get_showvalue(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_scale_get_showvalue(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// A title over the slider.
+    ///
+    /// The option `label` (`ztk_scale_get_label`).
+    pub fn get_label(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_label(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `state` (`ztk_scale_get_state`).
+    pub fn get_state(&self) -> Result<State> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_scale_get_state(u, a, &mut out) })?;
+        State::from_c(out)
+    }
+}
+
+extern "C" {
+    fn ztk_scale_create(ui: *mut ZtkUi, parent: u64, opts: *const CScaleOptions, out: *mut u64) -> c_int;
+    fn ztk_scale_set(ui: *mut ZtkUi, w: u64, opts: *const CScaleOptions) -> c_int;
+    fn ztk_scale_get_from(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
+    fn ztk_scale_get_to(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
+    fn ztk_scale_get_resolution(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
+    fn ztk_scale_get_orient(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_scale_get_length(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_scale_get_showvalue(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_scale_get_label(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
 }

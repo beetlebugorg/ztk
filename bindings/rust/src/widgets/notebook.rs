@@ -10,8 +10,8 @@
 //! (`src/ttk/notebook.zig`), the same calls as its Tcl subcommands: no
 //! Tcl words, the values of Zig, and an error for each case.
 
-use crate::*;
 use crate::abi_gen::*;
+use crate::*;
 use std::ffi::{c_char, c_int, CString};
 
 /// The options of a notebook. A `None` field keeps its value.
@@ -24,6 +24,31 @@ pub struct NotebookOptions {
     pub a11y: A11y,
 }
 
+/// The options of a notebook in the C ABI (`ztk_notebook_options`).
+#[repr(C)]
+struct CNotebookOptions {
+    set_width: bool,
+    width: i64,
+    set_height: bool,
+    height: i64,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl NotebookOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CNotebookOptions {
+        let _ = interp;
+        CNotebookOptions {
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            set_height: self.height.is_some(),
+            height: self.height.map_or(0, i64::from),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A notebook. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Notebook {
@@ -31,26 +56,56 @@ pub struct Notebook {
 }
 
 impl Ui {
-    /// Makes a notebook in `parent`.
+    /// Makes a notebook in `parent` (`ztk_notebook_create`).
     pub fn notebook(&self, parent: &Widget, o: NotebookOptions) -> Result<Notebook> {
-        let x = Notebook { w: self.make("ttk::notebook", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_notebook_create(u, p, &c, &mut h) })?;
+        Ok(Notebook { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Notebook {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_notebook_set`).
     pub fn set(&self, o: NotebookOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.int("-width", o.width);
-        words.int("-height", o.height);
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_notebook_set(u, a, &c) })
     }
+
+    /// The width of the page area in pixels.
+    ///
+    /// The option `width` (`ztk_notebook_get_width`).
+    pub fn get_width(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_notebook_get_width(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The height of the page area in pixels.
+    ///
+    /// The option `height` (`ztk_notebook_get_height`).
+    pub fn get_height(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_notebook_get_height(u, a, &mut out) })?;
+        Ok(out)
+    }
+}
+
+extern "C" {
+    fn ztk_notebook_create(ui: *mut ZtkUi, parent: u64, opts: *const CNotebookOptions, out: *mut u64) -> c_int;
+    fn ztk_notebook_set(ui: *mut ZtkUi, w: u64, opts: *const CNotebookOptions) -> c_int;
+    fn ztk_notebook_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_notebook_get_height(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
 }
 
 extern "C" {

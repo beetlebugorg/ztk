@@ -163,3 +163,49 @@ func TestNotebookMenu(t *testing.T) {
 		t.Fatalf("count %d", n)
 	}
 }
+
+// The widgets go through the C ABI: create, set, the getters, a
+// callback, a variable, and the message of a refusal.
+func TestNativeCalls(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	n := 0
+	var got Widget
+	b, err := u.Button(u.Root(), ButtonOptions{Text: Ptr("Go"), Width: Ptr(7), Command: func(w Widget) { n++; got = w }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Invoke()
+	if s, _ := b.GetText(); s != "Go" || n != 1 || got.Path != b.Path {
+		t.Fatalf("text %q presses %d widget %q", s, n, got.Path)
+	}
+	b.Set(ButtonOptions{State: StateDisabled})
+	if st, _ := b.GetState(); st != StateDisabled {
+		t.Fatalf("state %q", st)
+	}
+	if w, _ := b.GetWidth(); w != 7 {
+		t.Fatalf("width %d", w)
+	}
+	name, _ := NewVar(u, "ada")
+	e, _ := u.Entry(u.Root(), EntryOptions{Textvariable: name})
+	u.Eval(e.Path, "insert", "end", "!")
+	if v, _ := name.Get(); v != "ada!" {
+		t.Fatalf("var %q", v)
+	}
+	s, _ := u.Scale(u.Root(), ScaleOptions{From: Ptr(0.0), To: Ptr(10.0), Resolution: Ptr(0.5)})
+	if r, _ := s.GetResolution(); r != 0.5 {
+		t.Fatalf("resolution %g", r)
+	}
+	l, _ := u.Label(u.Root(), LabelOptions{})
+	err = l.Set(LabelOptions{Foreground: Ptr("nocolor")})
+	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "nocolor") {
+		t.Fatalf("refused: %v", err)
+	}
+	l.Destroy()
+	if _, err := l.GetText(); err != ErrDestroyed {
+		t.Fatalf("after destroy: %v", err)
+	}
+}
