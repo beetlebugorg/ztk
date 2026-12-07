@@ -10,15 +10,11 @@ name: npm
 # The secret NPM_TOKEN, when set, is used instead. To publish a tag
 # again, run the workflow on main with the input tag.
 on:
+  # A push of a tag does not start this workflow: the release of the tag
+  # starts it with the input tag when its archives are out, and the
+  # package takes the web files of the release archive (ztk#1536).
   push:
     branches: [main]
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+"
-      - "v[0-9]+.[0-9]+.[0-9]+-alpha"
-      - "v[0-9]+.[0-9]+.[0-9]+-beta"
-      - "v[0-9]+.[0-9]+.[0-9]+-alpha.[0-9]+"
-      - "v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+"
-      - "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
   workflow_dispatch:
     inputs:
       tag:
@@ -52,6 +48,23 @@ jobs:
         with:
           node-version: 24
       - run: zig build wasm
+      # For a tag: the web files of the release archive, checked against
+      # SHA256SUMS, in place of this build. The npm package and the
+      # archive then have the same ztk.wasm.
+      - name: Take the web files of the release archive
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          name="ztk-${TAG#v}-x86_64-linux-musl"
+          mkdir rel
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$name.tar.gz" -p SHA256SUMS -D rel
+          (cd rel && grep " $name.tar.gz\$" SHA256SUMS | sha256sum -c -)
+          tar -xzf "rel/$name.tar.gz" -C rel
+          for f in ztk.wasm ztk.js webgpu.js; do cp "rel/$name/web/$f" "zig-out/web/$f"; done
+          sha256sum zig-out/web/ztk.wasm | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Put the package files in zig-out/npm
         env:
           TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
