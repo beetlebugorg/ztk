@@ -137,12 +137,23 @@ pub const Flex = struct {
     max_height: i32 = -1,
 };
 
+/// The most stops of a gradient: 8 colors and the two added ends.
+pub const max_grad_stops = 10;
+
+/// A stop of a gradient: its place on the gradient line, 0 to 1.
+pub const GradStop = struct { offset: f32 = 0, color: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 } };
+
 pub const Style = struct {
     color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     background: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
     /// The end of a gradient.
     background2: ?geom.Color = null,
     gradient_angle_deg: f32 = 180,
+    /// The stops of a gradient with three or more colors or with
+    /// positions (#753), in order, from offset 0 to offset 1. A count
+    /// of 0 gives the two colors `background` and `background2`.
+    grad_stops: [max_grad_stops]GradStop = @splat(.{}),
+    grad_n: u8 = 0,
     /// Top, right, bottom, left; logical pixels.
     border_width: [4]f32 = .{ 0, 0, 0, 0 },
     border_color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
@@ -1531,6 +1542,7 @@ const Ctx = struct {
         if (c.color(st, v)) |x| {
             st.background = x;
             st.background2 = null;
+            st.grad_n = 0;
             return;
         }
         if (v.len == 0 or v[0] != .function or !std.ascii.eqlIgnoreCase(v[0].function, "linear-gradient")) return;
@@ -1553,13 +1565,95 @@ const Ctx = struct {
             first_color = 1;
         }
         if (parts.len < first_color + 2) return;
-        // ztk draws two colors: the first stop and the last. A stop can
-        // have positions after its color, which ztk does not draw (#753).
-        const c1 = c.color(st, stopColor(parts[first_color])) orelse return;
-        const c2 = c.color(st, stopColor(parts[parts.len - 1])) orelse return;
-        st.background = c1;
-        st.background2 = c2;
+        // Each stop: a color and at most two positions in percent. A
+        // stop with two positions is two stops of the same color. A
+        // position in another unit counts as no position.
+        var stops: [max_grad_stops]GradStop = undefined;
+        var given: [max_grad_stops]bool = undefined;
+        var n: usize = 0;
+        var any_pos = false;
+        for (parts[first_color..]) |part| {
+            const col = c.color(st, stopColor(part)) orelse return;
+            const pos = stopPositions(part);
+            const k: usize = if (pos[1] != null) 2 else 1;
+            for (0..k) |j| {
+                if (n == max_grad_stops - 2) return;
+                stops[n] = .{ .offset = (pos[j] orelse 0) / 100, .color = col };
+                given[n] = pos[j] != null;
+                if (given[n]) any_pos = true;
+                n += 1;
+            }
+        }
+        st.background = stops[0].color;
+        st.background2 = stops[n - 1].color;
         st.gradient_angle_deg = angle;
+        st.grad_n = 0;
+        if (n == 2 and !any_pos) return;
+        // The CSS rules: the first stop with no position is at 0, the
+        // last at 1, a stop before a larger one takes the larger
+        // offset, and a run of stops with no position shares the space
+        // between its neighbors in equal steps.
+        if (!given[0]) stops[0].offset = 0;
+        if (!given[n - 1]) stops[n - 1].offset = 1;
+        given[0] = true;
+        given[n - 1] = true;
+        var hi: f32 = stops[0].offset;
+        for (stops[0..n], given[0..n]) |*s, g| {
+            if (g) {
+                s.offset = @max(s.offset, hi);
+                hi = s.offset;
+            }
+        }
+        var i: usize = 1;
+        while (i < n) : (i += 1) {
+            if (given[i]) continue;
+            var j = i;
+            while (!given[j]) j += 1;
+            const a = stops[i - 1].offset;
+            const step = (stops[j].offset - a) / @as(f32, @floatFromInt(j - i + 1));
+            for (i..j) |m| stops[m].offset = a + step * @as(f32, @floatFromInt(m - i + 1));
+            i = j;
+        }
+        // Clamp to the gradient line, and add the end colors.
+        var out: [max_grad_stops]GradStop = undefined;
+        var m: usize = 0;
+        if (stops[0].offset > 0) {
+            out[0] = .{ .offset = 0, .color = stops[0].color };
+            m = 1;
+        }
+        for (stops[0..n]) |s| {
+            out[m] = .{ .offset = std.math.clamp(s.offset, 0, 1), .color = s.color };
+            m += 1;
+        }
+        if (stops[n - 1].offset < 1) {
+            out[m] = .{ .offset = 1, .color = stops[n - 1].color };
+            m += 1;
+        }
+        @memcpy(st.grad_stops[0..m], out[0..m]);
+        st.grad_n = @intCast(m);
+    }
+
+    /// The positions of a stop of a gradient in percent: at most two
+    /// at its end. A position that is not a percentage or a 0 is null.
+    fn stopPositions(part: []const Token) [2]?f32 {
+        var t = trim(part);
+        var got: [2]?f32 = .{ null, null };
+        var n: usize = 0;
+        while (n < 2 and t.len > 1) : (n += 1) {
+            const last = t[t.len - 1];
+            const v: ?f32 = switch (last) {
+                .percentage => |p| p,
+                .number => |x| if (x == 0) 0 else break,
+                .dimension => null,
+                else => break,
+            };
+            got[1] = got[0];
+            got[0] = v;
+            t = trim(t[0 .. t.len - 1]);
+        }
+        // One position: it is the first.
+        if (n == 1) return .{ got[0], null };
+        return got;
     }
 
     /// The color of a stop of a gradient: the tokens before its

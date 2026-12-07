@@ -421,11 +421,57 @@ fn expectGradient(h: *Harness, value: []const u8, from: []const u8, to: []const 
     try t.expectEqual(angle, styleOf(h, ".f").gradient_angle_deg);
 }
 
-test "style: a gradient with three stops draws the first and the last color" {
+test "style: a gradient with three stops keeps each stop" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
     try expectGradient(&h, "linear-gradient(90deg, #ff0000, #00ff00, #0000ff)", "#ff0000", "#0000ff", 90);
+    try expectStops(&h, &.{ .{ 0, "#ff0000" }, .{ 0.5, "#00ff00" }, .{ 1, "#0000ff" } });
+    // Positions, a stop with two positions, and the ends that CSS adds.
+    try expectGradient(&h, "linear-gradient(#ff0000 20%, #00ff00 40% 60%, #0000ff 80%)", "#ff0000", "#0000ff", 180);
+    try expectStops(&h, &.{ .{ 0, "#ff0000" }, .{ 0.2, "#ff0000" }, .{ 0.4, "#00ff00" }, .{ 0.6, "#00ff00" }, .{ 0.8, "#0000ff" }, .{ 1, "#0000ff" } });
+    // A stop with no position shares the space; a smaller offset takes the one before it.
+    try expectGradient(&h, "linear-gradient(#ff0000, #00ff00, #ffffff 80%, #000000 50%)", "#ff0000", "#000000", 180);
+    try expectStops(&h, &.{ .{ 0, "#ff0000" }, .{ 0.4, "#00ff00" }, .{ 0.8, "#ffffff" }, .{ 0.8, "#000000" }, .{ 1, "#000000" } });
+    // Two colors with no position: the plain gradient.
+    try expectGradient(&h, "linear-gradient(#ff0000, #0000ff)", "#ff0000", "#0000ff", 180);
+    try t.expectEqual(@as(u8, 0), styleOf(&h, ".f").grad_n);
+}
+
+fn expectStops(h: *Harness, want: []const struct { f32, []const u8 }) !void {
+    const st = styleOf(h, ".f");
+    try t.expectEqual(want.len, st.grad_n);
+    var buf: [7]u8 = undefined;
+    for (want, st.grad_stops[0..st.grad_n]) |w, s| {
+        try t.expectApproxEqAbs(w[0], s.offset, 1e-5);
+        try t.expectEqualStrings(w[1], s.color.formatTk(&buf));
+    }
+}
+
+test "style: picture of a gradient with three colors" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 220x220; ztk::style add {#f { background: linear-gradient(90deg, #ff0000, #00ff00, #0000ff); border: 2px solid #000000 }}; frame .f -width 200 -height 200; place .f -x 0 -y 0");
+    try h.update();
+    const img = h.head.image(h.win).?;
+    const at = struct {
+        fn px(i: anytype, x: usize) [3]u8 {
+            return i.pixels[(100 * i.width + x) * 4 ..][0..3].*;
+        }
+    }.px;
+    const left = at(img, 4);
+    const mid = at(img, 100);
+    const right = at(img, 195);
+    const edge = at(img, 120);
+    try t.expect(left[0] > 220 and left[1] < 30 and left[2] < 30);
+    try t.expect(mid[1] > 220 and mid[0] < 30 and mid[2] < 30);
+    try t.expect(right[2] > 220 and right[0] < 30 and right[1] < 30);
+    // Between green and blue: no red.
+    try t.expect(edge[0] < 10 and edge[1] > 100 and edge[2] > 30);
+    // The border of the first part stays on top: a later part does not paint over it.
+    try t.expectEqual([3]u8{ 0, 0, 0 }, at(img, 1));
+    try t.expectEqual([3]u8{ 0, 0, 0 }, at(img, 198));
 }
 
 test "style: a gradient with stop positions draws" {
@@ -433,6 +479,7 @@ test "style: a gradient with stop positions draws" {
     try h.init();
     defer h.deinit();
     try expectGradient(&h, "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)", "#ff0000", "#0000ff", 90);
+    // A position in px counts as no position.
     try expectGradient(&h, "linear-gradient(#ff0000 0px, #0000ff 50px)", "#ff0000", "#0000ff", 180);
     try expectGradient(&h, "linear-gradient(to right, rgb(255, 0, 0) 0% 10%, #0000ff)", "#ff0000", "#0000ff", 90);
 }

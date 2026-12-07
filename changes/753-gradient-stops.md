@@ -1,0 +1,1 @@
+- **Fixed:** a CSS `linear-gradient` draws each of its colors, up to 8, at their stop positions in percent (#753). `linear-gradient(90deg, #ff0000, #00ff00, #0000ff)` now has green in the middle, and `#f00 20%, #00f 80%` holds each color to its stop. A position in a unit other than percent counts as no position, with a diagnostic.

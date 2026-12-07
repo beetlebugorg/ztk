@@ -349,9 +349,11 @@ test "css: supported values give no diagnostic" {
 
 test "css: gradient stops give a diagnostic" {
     const rows = [_][2][]const u8{
-        .{ "linear-gradient(90deg, #ff0000, #00ff00, #0000ff)", "only 2 colors" },
-        .{ "linear-gradient(#f00 20%, #00f 100%)", "positions" },
-        .{ "linear-gradient(to right, #f00 0%, #00f 80%)", "positions" },
+        .{ "linear-gradient(90deg, #ff0000, #00ff00, #0000ff)", "" },
+        .{ "linear-gradient(#f00 20%, #00f 100%)", "" },
+        .{ "linear-gradient(to right, #f00 0%, #00f 80%)", "" },
+        .{ "linear-gradient(#f00 0px, #00f 50px)", "only in percent" },
+        .{ "linear-gradient(#000, #111, #222, #333, #444, #555, #666, #777, #888)", "at most 8 colors" },
         .{ "linear-gradient(#f00 0%, #00f 100%)", "" },
         .{ "linear-gradient(#f00, #00f)", "" },
         .{ "linear-gradient(180deg, rgb(255, 0, 0) 0%, #00f)", "" },

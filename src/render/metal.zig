@@ -137,6 +137,15 @@ const shader_source =
     \\    return clamp01(((p.x - cx) * dx + (p.y - cy) * dy) / len + 0.5);
     \\}
     \\
+    \\// boxColor: the fill color of a box at p, inside its window of the
+    \\// gradient line (uv: start, end, 1 for the last part, 1).
+    \\static float4 boxColor(float2 p, Quad q) {
+    \\    float t = gradientT(p, q);
+    \\    if (!(q.uv.w > 0.0)) return mix(q.fill, q.fill2, t);
+    \\    if (t < q.uv.x || t > q.uv.y || (t == q.uv.y && !(q.uv.z > 0.0))) return float4(0.0);
+    \\    return mix(q.fill, q.fill2, q.uv.y > q.uv.x ? (t - q.uv.x) / (q.uv.y - q.uv.x) : 0.0);
+    \\}
+    \\
     \\fragment float4 quad_fragment(Out in [[stage_in]], const device Quad *quads [[buffer(0)]],
     \\                              texture2d<float, access::read> atlas [[texture(0)]],
     \\                              texture2d<float, access::read> images [[texture(1)]]) {
@@ -146,7 +155,7 @@ const shader_source =
     \\    float opacity = q.params.w;
     \\    if (q.kind == 0u) {
     \\        float2 c = boxCoverage(p, q);
-    \\        float4 col = all(q.fill == q.fill2) ? q.fill : mix(q.fill, q.fill2, gradientT(p, q));
+    \\        float4 col = (all(q.fill == q.fill2) && !(q.uv.w > 0.0)) ? q.fill : boxColor(p, q);
     \\        float fa = col.a * c.x * opacity;
     \\        float ba = q.border_color.a * c.y * opacity;
     \\        float3 rgb = q.border_color.rgb * ba + col.rgb * fa * (1.0 - ba);

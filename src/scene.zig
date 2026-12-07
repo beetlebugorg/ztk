@@ -115,6 +115,11 @@ pub const BoxStyle = struct {
     /// top-left, top-right, bottom-right, bottom-left
     radii: [4]f32 = .{ 0, 0, 0, 0 },
     opacity: f32 = 1,
+    /// A part of a gradient of more than two stops (#753): the fill
+    /// shows only from offset [0] to offset [1] of the gradient line,
+    /// with `fill` at [0] and `fill2` at [1]. [2] is 1 for the last
+    /// part, which also shows its end.
+    window: ?[3]f32 = null,
 };
 
 pub const Shadow = struct { dx: f32 = 0, dy: f32 = 0, blur: f32 = 0, spread: f32 = 0, color: geom.Color };
@@ -261,6 +266,7 @@ pub const Builder = struct {
         q.border_color = colorF(style.border_color);
         const a = style.gradient_angle_deg * std.math.pi / 180.0;
         q.params = .{ @sin(a), -@cos(a), 0, style.opacity };
+        if (style.window) |w| q.uv = .{ w[0], w[1], w[2], 1 };
         try b.scene.quads.append(b.gpa, q);
     }
 

@@ -137,6 +137,16 @@ float4 imageAt(int2 t) {
     return float4(float(word & 0xffu), float((word >> 8u) & 0xffu), float((word >> 16u) & 0xffu), float(word >> 24u)) / 255.0;
 }
 
+// boxColor: the fill color of a box at p. A box with a window of the
+// gradient line (uv: start, end, 1 for the last part, 1) has no fill
+// outside the window.
+float4 boxColor(Quad q, float2 p) {
+    float t = gradientT(q, p);
+    if (!(q.uv.w > 0.0)) return lerp(q.fill, q.fill2, t);
+    if (t < q.uv.x || t > q.uv.y || (t == q.uv.y && !(q.uv.z > 0.0))) return float4(0.0, 0.0, 0.0, 0.0);
+    return lerp(q.fill, q.fill2, q.uv.y > q.uv.x ? (t - q.uv.x) / (q.uv.y - q.uv.x) : 0.0);
+}
+
 float4 ps_main(VOut i) : SV_Target {
     Quad q = quads[i.index];
     float2 p = i.pos.xy;
@@ -145,7 +155,7 @@ float4 ps_main(VOut i) : SV_Target {
     float4 o = float4(0.0, 0.0, 0.0, 0.0);
     if (q.kind == 0u) {
         float2 c = boxCoverage(q, p);
-        float4 col = all(q.fill == q.fill2) ? q.fill : lerp(q.fill, q.fill2, gradientT(q, p));
+        float4 col = (all(q.fill == q.fill2) && !(q.uv.w > 0.0)) ? q.fill : boxColor(q, p);
         float fa = col.a * c.x * opacity;
         float ba = q.border_color.a * c.y * opacity;
         float3 rgb = q.border_color.rgb * ba + col.rgb * fa * (1.0 - ba);
