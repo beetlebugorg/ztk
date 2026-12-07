@@ -62,7 +62,54 @@ pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
         if (cx < @as(f64, @floatFromInt(b[0])) - halo or cx > @as(f64, @floatFromInt(b[2])) + halo or cy < @as(f64, @floatFromInt(b[1])) - halo or cy > @as(f64, @floatFromInt(b[3])) + halo) continue;
         if (itemDist(w, item, cx, cy) <= halo) return item;
     }
+    // A finger: the nearest item with a binding of its own for a press,
+    // within the reach of a tap (gesture.snap_reach).
+    if (w.app.dispatch.gesture.mode != .none) return pickNear(w, cx, cy, @floatFromInt(@import("../gesture.zig").snap_reach));
     return null;
+}
+
+/// The nearest item within `reach` of (cx, cy), in canvas coordinates,
+/// that has a binding of its own (its tags or its id, not `all`) for a
+/// press of button 1.
+fn pickNear(w: *Widget, cx: f64, cy: f64, reach: f64) ?*ItemT {
+    const d = dataOf(w);
+    const gpa = w.app.gpa;
+    const cands = @import("search.zig").near(w, gpa, .{ cx - reach, cy - reach, cx + reach, cy + reach }, .point);
+    defer if (cands) |cs| gpa.free(cs);
+    var all = d.order.reverse();
+    var ci: usize = if (cands) |cs| cs.len else 0;
+    var best: ?*ItemT = null;
+    var best_d = reach;
+    while (true) {
+        const item = if (cands) |cs| blk: {
+            if (ci == 0) break;
+            ci -= 1;
+            break :blk cs[ci];
+        } else all.next() orelse break;
+        const st = effState(w, item);
+        if (st == .hidden or st == .disabled) continue;
+        if (item.type == .window) continue;
+        const b = itemBox(w, item) orelse continue;
+        if (cx < @as(f64, @floatFromInt(b[0])) - reach or cx > @as(f64, @floatFromInt(b[2])) + reach or cy < @as(f64, @floatFromInt(b[1])) - reach or cy > @as(f64, @floatFromInt(b[3])) + reach) continue;
+        if (!bindsPress(w, item)) continue;
+        const dist = itemDist(w, item, cx, cy);
+        if (dist <= best_d) {
+            best_d = dist;
+            best = item;
+        }
+    }
+    return best;
+}
+
+fn bindsPress(w: *Widget, item: *ItemT) bool {
+    const d = dataOf(w);
+    const ev: bind.WidgetEvent = .{ .type = .button_press, .widget = w, .button = 1 };
+    for (item.tagNames()) |t| {
+        if (d.bindings.match(t, &ev) != null) return true;
+    }
+    var buf: [24]u8 = undefined;
+    const id = std.fmt.bufPrint(&buf, "{d}", .{item.id}) catch return false;
+    return d.bindings.match(id, &ev) != null;
 }
 
 /// Picks the current item again, and sends Leave and Enter for a change.
