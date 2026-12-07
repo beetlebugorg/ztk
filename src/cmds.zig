@@ -45,6 +45,7 @@ pub fn register(app: *App) !void {
     try it.register("ztk::tooltip", @import("grab.zig").cmdTooltip);
     try it.register("ztk::clock", @import("animate.zig").cmdClock);
     try it.register("ztk::game", @import("game/game.zig").cmdGame);
+    try it.register("ztk::scene", @import("scenecmd.zig").cmdScene);
     try it.register("ztk::priv::gameview", @import("game/game.zig").cmdView);
     try it.register("ztk::tray", @import("tray.zig").cmdTray);
     try it.register("ztk::taskbar", @import("taskbar.zig").cmdTaskbar);
