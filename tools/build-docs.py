@@ -507,12 +507,14 @@ FM_SEARCH = {
 # "Make a widget" of Flight Manual (its plugin web/text2ui/plugin.tcl): the
 # parser of a request (lib/text2ui/), the pane and the live widget
 # (web/text2ui/), and the model text2ui-model.b64, at FM_PIN with the
-# SHA-256 of each. The build copies them to assets/t2u/. The panel runs
+# SHA-256 of each. The build copies them to assets/t2u/. The option
+# table options.tcl is first, because lex.tcl reads it. The panel runs
 # the Tcl files, so a request in the search field gets a first result
 # "Make: ...", and the page make/ has the box of the fence make-widget.
 # This moves into the build of Flight Manual of the site (docs/site/fm/)
 # at the switch of the deploy.
 FM_MAKE = {
+    "lib/text2ui/options.tcl": "7292261a67d06957720883709befb7017b1af2a2cb26c235000b276a50726c28",
     "lib/text2ui/lex.tcl": "15e69a5241031b2d72b83fd5b0c0e61d5bd9403b7b9eb375174b55ab6dbfab79",
     "lib/text2ui/rules.tcl": "9bcd090b433af4913441cb407fa9392c00862d45638de853ebbf994d3a0c4860",
     "lib/text2ui/model.tcl": "7ecf1729f048c49e32fe730f682837b1d639b1c4296185cc81deb3d568b3072e",
