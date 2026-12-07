@@ -1,0 +1,1 @@
+- **Fixed:** Skate Pond keeps running when `game save` has no folder, such as with no `HOME`. The picture of the docs site that clears a level no longer fails.
