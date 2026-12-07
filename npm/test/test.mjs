@@ -25,7 +25,7 @@ check(JSON.stringify(ztk.renderers) === '["webgpu","webgl2","cpu"]', "renderers"
 check(ztk.wasmURL().href === import.meta.resolve(`${name}/ztk.wasm`), "wasmURL is the file of the package");
 const pkg = JSON.parse(fs.readFileSync(new URL(import.meta.resolve(`${name}/package.json`)), "utf8"));
 check(pkg.name === name && /^\d+\.\d+\.\d+/.test(pkg.version), "package.json entry");
-for (const f of ["webgpu.js", "LICENSE", "NOTICE", "licenses/LICENSE-Inter.txt", "licenses/LICENSE-JetBrainsMono.txt", "licenses/ztcl/LICENSE", "fonts/InterVariable.ttf", "fonts/JetBrainsMono-Regular.ttf"]) {
+for (const f of ["webgpu.js", "ztcl.mjs", "LICENSE", "NOTICE", "licenses/LICENSE-Inter.txt", "licenses/LICENSE-JetBrainsMono.txt", "licenses/ztcl/LICENSE", "fonts/InterVariable.ttf", "fonts/JetBrainsMono-Regular.ttf"]) {
   check(fs.existsSync(new URL(f, import.meta.resolve(`${name}/package.json`))), `${f} is in the package`);
 }
 
@@ -48,8 +48,11 @@ let printed = "";
 const dec = new TextDecoder();
 const enc = new TextEncoder();
 let ex;
+// The module imports ztcl_host.dom for the command dom of ztcl (ztk#1404).
+// With no grant the command dom does not exist, so no call comes.
 const instance = await WebAssembly.instantiate(module, {
   env: { ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
+  ztcl_host: { dom: () => -1 },
 });
 ex = instance.exports;
 const evalText = (text) => {
@@ -84,6 +87,21 @@ check(w > 0 && h > 0 && colors.size > 10, "the CPU renderer draws the window");
 const a11yLen = ex.ztk_a11y();
 const a11y = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_a11y_ptr(), a11yLen)));
 check(a11y.map((n) => n.role).join() === "button,label", "accessible roles");
+
+// Interp in Node.js: with no grant the command dom does not exist. Node.js
+// has no DOM, so the grant dom with no domRoot gives a clear error.
+const interp = await ztk.Interp.create(module);
+check(interp.eval("expr {1 + 2}").result === "3", "Interp eval");
+check(interp.eval("info commands dom").result === "", "no command dom with no grant");
+check(!interp.eval("dom query body").ok, "dom with no grant is an error");
+interp.close();
+let domError = "";
+try {
+  await ztk.Interp.create(module, { allow: ["dom"] });
+} catch (e) {
+  domError = String(e.message);
+}
+check(domError.includes("no domRoot and no document.body"), `the grant dom with no DOM gives a clear error: ${domError}`);
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

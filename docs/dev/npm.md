@@ -28,7 +28,7 @@ The same import works in a bundler and from a CDN with no build step. [ztk on th
 | `npm/NOTICE` | The third-party notices of `ztk.wasm`. The package also has `LICENSE` and `licenses/`, with the license files of ztcl and of the Inter font. |
 | `npm/build.mjs` | Puts the files of the package in `zig-out/npm`. |
 | `npm/test/run.mjs` | Packs the package and tests the tarball. |
-| `.github/workflows/npm.yml` | Tests the package on each pull request, and publishes it on a version tag. |
+| `.github/workflows/npm.yml` | Tests the package on each push to main, and publishes it on a version tag. The job WebAssembly of CI runs the `node` test on a pull request that changes the web build. |
 
 ## Build and test
 
@@ -40,7 +40,7 @@ node npm/test/run.mjs
 
 `run.mjs` runs `npm pack` and installs the tarball in new projects in the temp folder:
 
-- `node`: runs `npm/test/test.mjs` in Node.js and checks `npm/test/types.ts` with `tsc --strict`. Node.js has no DOM, so `test.mjs` runs `ztk.wasm` through its exports with the CPU renderer.
+- `node`: runs `npm/test/test.mjs` in Node.js and checks `npm/test/types.ts` with `tsc --strict`. Node.js has no DOM, so `test.mjs` runs `ztk.wasm` through its exports with the CPU renderer. It gives the import `ztcl_host` of the command `dom`. It also checks that an `Interp` with no grant has no command `dom`, and that the grant `dom` with no DOM gives an error.
 - `browser`: builds `npm/test/page` with Vite and runs it in headless Chromium at a device pixel ratio of 2. It also runs the page on the Vite dev server. The page mounts apps with WebGL 2 and with the CPU renderer, clicks a button through the DOM, and checks `size: "fill"`, HiDPI, and `destroy`. `npm/test/page/expected.json` has the expected result.
 - `cdn`: serves the package from a second origin in the folder layout of jsDelivr, and a plain HTML page imports it with no build step.
 

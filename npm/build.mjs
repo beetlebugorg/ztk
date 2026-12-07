@@ -42,6 +42,8 @@ const copies = [
   ["ztk.js", "web/ztk.js"],
   ["webgpu.js", "web/webgpu.js"],
   ["ztk.wasm", "zig-out/web/ztk.wasm"],
+  // The DomHost of ztcl, for the grant dom of Interp (ztk#1404).
+  ["ztcl.mjs", "zig-out/web/ztcl.mjs"],
   // The module has no font of its own: ztk.js fetches these (ztk#845).
   ["fonts/InterVariable.ttf", "assets/fonts/InterVariable.ttf"],
   ["fonts/JetBrainsMono-Regular.ttf", "assets/fonts/JetBrainsMono-Regular.ttf"],
