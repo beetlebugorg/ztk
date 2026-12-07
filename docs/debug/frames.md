@@ -30,6 +30,8 @@ The script then changes the size of the window in 20 steps, as a person does wit
 ZTK_FRAME_STATS=1 ztk --headless --exit-after-frames 1 examples/debug/slow-resize.tcl
 ```
 
+A frame over 100 ms writes one `slow frame` line to stderr, at most once a second, with or without `ZTK_FRAME_STATS`. `ZTK_SLOW_FRAME=0` turns that line off, for a test that fails on any line on stderr.
+
 These are the first lines and the table, on stderr:
 
 ```text

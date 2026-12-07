@@ -1230,7 +1230,10 @@ fn mainHost(init: std.process.Init) !void {
         if (sys_fonts) |s| s.deinit();
     };
     const want_stats = init.environ_map.get("ZTK_FRAME_STATS") != null;
-    app.stats.slow_out = err;
+    // ZTK_SLOW_FRAME=0 keeps the line of a slow frame off stderr, for a
+    // test that fails on any line there (ztk#1537).
+    const slow_off = if (init.environ_map.get("ZTK_SLOW_FRAME")) |v| std.mem.eql(u8, v, "0") else false;
+    app.stats.slow_out = if (slow_off) null else err;
     defer app.deinit();
     app.max_frames = max_frames;
     // `tk appdata` and the folder of `game save` on a desktop: the data

@@ -75,6 +75,14 @@ if printf '%s\n' "$out" | grep -q '^ztk: slow frame [0-9]* us: events [0-9]*, st
 else
     echo "FAIL: slow resize: no lines of the frame stats in:"; printf '%s\n' "$out" | head -20; fail=1
 fi
+# ZTK_SLOW_FRAME=0 keeps the line of a slow frame off stderr; the table
+# of the stats stays.
+ZTK_SLOW_FRAME=0 ZTK_FRAME_STATS=1 timeout 120 "$ztk" --headless --exit-after-frames 1 "$ex/slow-resize.tcl" bug 2000 >/dev/null 2>"$work/err"
+if ! grep -q '^ztk: slow frame' "$work/err" && grep -q '^events: count' "$work/err"; then
+    echo "ok: ZTK_SLOW_FRAME=0: no line of a slow frame"
+else
+    echo "FAIL: ZTK_SLOW_FRAME=0: stderr has:"; head -5 "$work/err"; fail=1
+fi
 out="$(ZTK_FRAME_STATS=1 timeout 120 "$ztk" --headless --exit-after-frames 1 "$ex/slow-resize.tcl" fix 2000 2>/dev/null)"
 check "slow resize fixed: one item" "$out" "items 1"
 

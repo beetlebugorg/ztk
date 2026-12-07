@@ -1,0 +1,1 @@
+- **Added:** `ZTK_SLOW_FRAME=0` keeps the `slow frame` line off stderr, for a test that fails on any line there.
