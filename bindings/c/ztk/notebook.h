@@ -86,6 +86,11 @@ typedef struct {
     int64_t height;
     const char *a11y_name;
     const char *a11y_description;
+    const char *padding;
+    const char *takefocus;
+    const char *cursor;
+    const char *style;
+    const char *class_;
 } ztk_notebook_options;
 
 /* Makes a ttk::notebook under parent (0 for "."). opts may be NULL. */
@@ -95,6 +100,11 @@ int ztk_notebook_create(ztk_ui *ui, ztk_widget parent, const ztk_notebook_option
 int ztk_notebook_set(ztk_ui *ui, ztk_widget w, const ztk_notebook_options *opts);
 int ztk_notebook_get_width(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_notebook_get_height(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_notebook_get_padding(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_notebook_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_notebook_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_notebook_get_style(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_notebook_get_class(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 #ifdef __cplusplus
 }

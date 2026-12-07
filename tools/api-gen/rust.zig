@@ -220,13 +220,13 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
                 try comment(w, d, "    ", "/// ");
                 try w.writeAll("    ///\n");
             }
-            try w.print("    /// The option `{s}` (`ztk_{s}_get_{s}`).\n    pub fn get_{s}(&self) -> Result<{s}> {{\n        let u = ui(&self.w);\n        let a = handle(u, &self.w)?;\n", .{ f, kn, f, f, r });
+            try w.print("    /// The option `{s}` (`ztk_{s}_get_{s}`).\n    pub fn get_{s}(&self) -> Result<{s}> {{\n        let u = ui(&self.w);\n        let a = handle(u, &self.w)?;\n", .{ f, kn, comptime common.tkName(f), comptime common.tkName(f), r });
             switch (kind) {
-                .string => try w.print("        let mut out: *const u8 = std::ptr::null();\n        let mut n = 0usize;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out, &mut n) }})?;\n        Ok(String::from_utf8_lossy(unsafe {{ std::slice::from_raw_parts(out, n) }}).into_owned())\n", .{ kn, f }),
-                .int => try w.print("        let mut out = 0i64;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out) }})?;\n        Ok(out)\n", .{ kn, f }),
-                .float => try w.print("        let mut out = 0f64;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out) }})?;\n        Ok(out)\n", .{ kn, f }),
-                .boolean => try w.print("        let mut out = false;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out) }})?;\n        Ok(out)\n", .{ kn, f }),
-                .enumeration => try w.print("        let mut out: c_int = 0;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out) }})?;\n        {s}::from_c(out)\n", .{ kn, f, r }),
+                .string => try w.print("        let mut out: *const u8 = std::ptr::null();\n        let mut n = 0usize;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out, &mut n) }})?;\n        Ok(String::from_utf8_lossy(unsafe {{ std::slice::from_raw_parts(out, n) }}).into_owned())\n", .{ kn, comptime common.tkName(f) }),
+                .int => try w.print("        let mut out = 0i64;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out) }})?;\n        Ok(out)\n", .{ kn, comptime common.tkName(f) }),
+                .float => try w.print("        let mut out = 0f64;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out) }})?;\n        Ok(out)\n", .{ kn, comptime common.tkName(f) }),
+                .boolean => try w.print("        let mut out = false;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out) }})?;\n        Ok(out)\n", .{ kn, comptime common.tkName(f) }),
+                .enumeration => try w.print("        let mut out: c_int = 0;\n        check(u, unsafe {{ ztk_{s}_get_{s}(u, a, &mut out) }})?;\n        {s}::from_c(out)\n", .{ kn, comptime common.tkName(f), r }),
                 else => unreachable,
             }
             try w.writeAll("    }\n");
@@ -244,7 +244,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
             .enumeration => "out: *mut c_int",
             else => null,
         };
-        if (out) |o| try w.print("    fn ztk_{s}_get_{s}(ui: *mut ZtkUi, w: u64, {s}) -> c_int;\n", .{ kn, f, o });
+        if (out) |o| try w.print("    fn ztk_{s}_get_{s}(ui: *mut ZtkUi, w: u64, {s}) -> c_int;\n", .{ kn, comptime common.tkName(f), o });
     }
     try w.writeAll("}\n");
 }

@@ -15,8 +15,22 @@ import "unsafe"
 type MenuOptions struct {
 	// True: the menu has a dashed line at the top that tears it off
 	// into a window, as in classic Tk. The default is true.
-	Tearoff *bool
-	A11y    A11y
+	Tearoff            *bool
+	A11y               A11y
+	Activebackground   *string
+	Activeborderwidth  *int
+	Activeforeground   *string
+	Background         *string
+	Borderwidth        *int
+	Cursor             *string
+	Disabledforeground *string
+	Font               *string
+	Foreground         *string
+	Relief             Relief
+	Selectcolor        *string
+	Takefocus          *string
+	Title              *string
+	Type               *string
 }
 
 func (o MenuOptions) c(u *UI) (C.ztk_menu_options, func()) {
@@ -34,6 +48,73 @@ func (o MenuOptions) c(u *UI) (C.ztk_menu_options, func()) {
 			*a.p = C.CString(*a.s)
 			frees = append(frees, unsafe.Pointer(*a.p))
 		}
+	}
+	if o.Activebackground != nil {
+		p := C.CString(*o.Activebackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.activebackground = p
+	}
+	if o.Activeborderwidth != nil {
+		c.set_activeborderwidth = true
+		c.activeborderwidth = C.int64_t(*o.Activeborderwidth)
+	}
+	if o.Activeforeground != nil {
+		p := C.CString(*o.Activeforeground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.activeforeground = p
+	}
+	if o.Background != nil {
+		p := C.CString(*o.Background)
+		frees = append(frees, unsafe.Pointer(p))
+		c.background = p
+	}
+	if o.Borderwidth != nil {
+		c.set_borderwidth = true
+		c.borderwidth = C.int64_t(*o.Borderwidth)
+	}
+	if o.Cursor != nil {
+		p := C.CString(*o.Cursor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.cursor = p
+	}
+	if o.Disabledforeground != nil {
+		p := C.CString(*o.Disabledforeground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.disabledforeground = p
+	}
+	if o.Font != nil {
+		p := C.CString(*o.Font)
+		frees = append(frees, unsafe.Pointer(p))
+		c.font = p
+	}
+	if o.Foreground != nil {
+		p := C.CString(*o.Foreground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.foreground = p
+	}
+	if i, ok := o.Relief.index(); ok {
+		c.set_relief = true
+		c.relief = C.int(i)
+	}
+	if o.Selectcolor != nil {
+		p := C.CString(*o.Selectcolor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.selectcolor = p
+	}
+	if o.Takefocus != nil {
+		p := C.CString(*o.Takefocus)
+		frees = append(frees, unsafe.Pointer(p))
+		c.takefocus = p
+	}
+	if o.Title != nil {
+		p := C.CString(*o.Title)
+		frees = append(frees, unsafe.Pointer(p))
+		c.title = p
+	}
+	if o.Type != nil {
+		p := C.CString(*o.Type)
+		frees = append(frees, unsafe.Pointer(p))
+		c.type_ = p
 	}
 	return c, func() {
 		for _, p := range frees {
@@ -91,4 +172,205 @@ func (x Menu) GetTearoff() (bool, error) {
 	var out C.bool
 	err = u.check(C.ztk_menu_get_tearoff(u.abi(), a, &out))
 	return bool(out), err
+}
+
+// GetActivebackground gives the option activebackground (ztk_menu_get_activebackground).
+func (x Menu) GetActivebackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetActiveborderwidth gives the option activeborderwidth (ztk_menu_get_activeborderwidth).
+func (x Menu) GetActiveborderwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_menu_get_activeborderwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetActiveforeground gives the option activeforeground (ztk_menu_get_activeforeground).
+func (x Menu) GetActiveforeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_activeforeground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBackground gives the option background (ztk_menu_get_background).
+func (x Menu) GetBackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_background(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBorderwidth gives the option borderwidth (ztk_menu_get_borderwidth).
+func (x Menu) GetBorderwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_menu_get_borderwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetCursor gives the option cursor (ztk_menu_get_cursor).
+func (x Menu) GetCursor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_cursor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetDisabledforeground gives the option disabledforeground (ztk_menu_get_disabledforeground).
+func (x Menu) GetDisabledforeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetFont gives the option font (ztk_menu_get_font).
+func (x Menu) GetFont() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_font(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetForeground gives the option foreground (ztk_menu_get_foreground).
+func (x Menu) GetForeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_foreground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetRelief gives the option relief (ztk_menu_get_relief).
+func (x Menu) GetRelief() (Relief, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_menu_get_relief(u.abi(), a, &out))
+	return reliefOf(int(out)), err
+}
+
+// GetSelectcolor gives the option selectcolor (ztk_menu_get_selectcolor).
+func (x Menu) GetSelectcolor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_selectcolor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetTakefocus gives the option takefocus (ztk_menu_get_takefocus).
+func (x Menu) GetTakefocus() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetTitle gives the option title (ztk_menu_get_title).
+func (x Menu) GetTitle() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_title(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetType gives the option type_ (ztk_menu_get_type).
+func (x Menu) GetType() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_menu_get_type(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
 }

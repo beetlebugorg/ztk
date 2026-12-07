@@ -27,9 +27,29 @@ type ScaleOptions struct {
 	// The number: `ui.variable(f64, 0)`.
 	Variable *Var[float64]
 	// Runs at each change of the number.
-	Command func(Widget)
-	State   State
-	A11y    A11y
+	Command             func(Widget)
+	State               State
+	A11y                A11y
+	Activebackground    *string
+	Background          *string
+	Bigincrement        *float64
+	Borderwidth         *int
+	Cursor              *string
+	Digits              *int
+	Font                *string
+	Foreground          *string
+	Highlightbackground *string
+	Highlightcolor      *string
+	Highlightthickness  *int
+	Relief              Relief
+	Repeatdelay         *int
+	Repeatinterval      *int
+	Sliderlength        *int
+	Sliderrelief        Relief
+	Takefocus           *string
+	Tickinterval        *float64
+	Troughcolor         *string
+	Width               *int
 }
 
 func (o ScaleOptions) c(u *UI) (C.ztk_scale_options, func()) {
@@ -82,6 +102,95 @@ func (o ScaleOptions) c(u *UI) (C.ztk_scale_options, func()) {
 			*a.p = C.CString(*a.s)
 			frees = append(frees, unsafe.Pointer(*a.p))
 		}
+	}
+	if o.Activebackground != nil {
+		p := C.CString(*o.Activebackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.activebackground = p
+	}
+	if o.Background != nil {
+		p := C.CString(*o.Background)
+		frees = append(frees, unsafe.Pointer(p))
+		c.background = p
+	}
+	if o.Bigincrement != nil {
+		c.set_bigincrement = true
+		c.bigincrement = C.double(*o.Bigincrement)
+	}
+	if o.Borderwidth != nil {
+		c.set_borderwidth = true
+		c.borderwidth = C.int64_t(*o.Borderwidth)
+	}
+	if o.Cursor != nil {
+		p := C.CString(*o.Cursor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.cursor = p
+	}
+	if o.Digits != nil {
+		c.set_digits = true
+		c.digits = C.int64_t(*o.Digits)
+	}
+	if o.Font != nil {
+		p := C.CString(*o.Font)
+		frees = append(frees, unsafe.Pointer(p))
+		c.font = p
+	}
+	if o.Foreground != nil {
+		p := C.CString(*o.Foreground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.foreground = p
+	}
+	if o.Highlightbackground != nil {
+		p := C.CString(*o.Highlightbackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.highlightbackground = p
+	}
+	if o.Highlightcolor != nil {
+		p := C.CString(*o.Highlightcolor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.highlightcolor = p
+	}
+	if o.Highlightthickness != nil {
+		c.set_highlightthickness = true
+		c.highlightthickness = C.int64_t(*o.Highlightthickness)
+	}
+	if i, ok := o.Relief.index(); ok {
+		c.set_relief = true
+		c.relief = C.int(i)
+	}
+	if o.Repeatdelay != nil {
+		c.set_repeatdelay = true
+		c.repeatdelay = C.int64_t(*o.Repeatdelay)
+	}
+	if o.Repeatinterval != nil {
+		c.set_repeatinterval = true
+		c.repeatinterval = C.int64_t(*o.Repeatinterval)
+	}
+	if o.Sliderlength != nil {
+		c.set_sliderlength = true
+		c.sliderlength = C.int64_t(*o.Sliderlength)
+	}
+	if i, ok := o.Sliderrelief.index(); ok {
+		c.set_sliderrelief = true
+		c.sliderrelief = C.int(i)
+	}
+	if o.Takefocus != nil {
+		p := C.CString(*o.Takefocus)
+		frees = append(frees, unsafe.Pointer(p))
+		c.takefocus = p
+	}
+	if o.Tickinterval != nil {
+		c.set_tickinterval = true
+		c.tickinterval = C.double(*o.Tickinterval)
+	}
+	if o.Troughcolor != nil {
+		p := C.CString(*o.Troughcolor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.troughcolor = p
+	}
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
 	}
 	return c, func() {
 		for _, p := range frees {
@@ -229,4 +338,271 @@ func (x Scale) GetState() (State, error) {
 	var out C.int
 	err = u.check(C.ztk_scale_get_state(u.abi(), a, &out))
 	return stateOf(int(out)), err
+}
+
+// GetActivebackground gives the option activebackground (ztk_scale_get_activebackground).
+func (x Scale) GetActivebackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBackground gives the option background (ztk_scale_get_background).
+func (x Scale) GetBackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_background(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBigincrement gives the option bigincrement (ztk_scale_get_bigincrement).
+func (x Scale) GetBigincrement() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.double
+	err = u.check(C.ztk_scale_get_bigincrement(u.abi(), a, &out))
+	return float64(out), err
+}
+
+// GetBorderwidth gives the option borderwidth (ztk_scale_get_borderwidth).
+func (x Scale) GetBorderwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_scale_get_borderwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetCursor gives the option cursor (ztk_scale_get_cursor).
+func (x Scale) GetCursor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_cursor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetDigits gives the option digits (ztk_scale_get_digits).
+func (x Scale) GetDigits() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_scale_get_digits(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetFont gives the option font (ztk_scale_get_font).
+func (x Scale) GetFont() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_font(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetForeground gives the option foreground (ztk_scale_get_foreground).
+func (x Scale) GetForeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_foreground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightbackground gives the option highlightbackground (ztk_scale_get_highlightbackground).
+func (x Scale) GetHighlightbackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightcolor gives the option highlightcolor (ztk_scale_get_highlightcolor).
+func (x Scale) GetHighlightcolor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightthickness gives the option highlightthickness (ztk_scale_get_highlightthickness).
+func (x Scale) GetHighlightthickness() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_scale_get_highlightthickness(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetRelief gives the option relief (ztk_scale_get_relief).
+func (x Scale) GetRelief() (Relief, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_scale_get_relief(u.abi(), a, &out))
+	return reliefOf(int(out)), err
+}
+
+// GetRepeatdelay gives the option repeatdelay (ztk_scale_get_repeatdelay).
+func (x Scale) GetRepeatdelay() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_scale_get_repeatdelay(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetRepeatinterval gives the option repeatinterval (ztk_scale_get_repeatinterval).
+func (x Scale) GetRepeatinterval() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_scale_get_repeatinterval(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetSliderlength gives the option sliderlength (ztk_scale_get_sliderlength).
+func (x Scale) GetSliderlength() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_scale_get_sliderlength(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetSliderrelief gives the option sliderrelief (ztk_scale_get_sliderrelief).
+func (x Scale) GetSliderrelief() (Relief, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_scale_get_sliderrelief(u.abi(), a, &out))
+	return reliefOf(int(out)), err
+}
+
+// GetTakefocus gives the option takefocus (ztk_scale_get_takefocus).
+func (x Scale) GetTakefocus() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetTickinterval gives the option tickinterval (ztk_scale_get_tickinterval).
+func (x Scale) GetTickinterval() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.double
+	err = u.check(C.ztk_scale_get_tickinterval(u.abi(), a, &out))
+	return float64(out), err
+}
+
+// GetTroughcolor gives the option troughcolor (ztk_scale_get_troughcolor).
+func (x Scale) GetTroughcolor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_troughcolor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetWidth gives the option width (ztk_scale_get_width).
+func (x Scale) GetWidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_scale_get_width(u.abi(), a, &out))
+	return int(out), err
 }

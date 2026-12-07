@@ -3,8 +3,9 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 
-pub const Button = @import("../Handle.zig").Handle("button", struct {
+pub const Button = @import("../Handle.zig").Handle("button", spec.Options("button", struct {
     text: ?[]const u8 = null,
     /// Runs on a press of the button.
     command: ?t.Callback(t.Press) = null,
@@ -13,4 +14,4 @@ pub const Button = @import("../Handle.zig").Handle("button", struct {
     width: ?i32 = null,
     anchor: ?t.Anchor = null,
     a11y: t.A11y = .{},
-});
+}));

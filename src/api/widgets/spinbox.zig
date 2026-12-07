@@ -3,9 +3,10 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 const Var = @import("../Var.zig").Var;
 
-pub const Spinbox = @import("../Handle.zig").Handle("spinbox", struct {
+pub const Spinbox = @import("../Handle.zig").Handle("spinbox", spec.Options("spinbox", struct {
     from: ?f64 = null,
     to: ?f64 = null,
     /// The step of an arrow.
@@ -21,4 +22,4 @@ pub const Spinbox = @import("../Handle.zig").Handle("spinbox", struct {
     /// Runs at each click of an arrow.
     command: ?t.Callback(t.Press) = null,
     a11y: t.A11y = .{},
-});
+}));

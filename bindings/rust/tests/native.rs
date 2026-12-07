@@ -36,3 +36,16 @@ fn native_calls() {
     ui.eval(&["destroy", &l.w.path]).unwrap();
     assert!(matches!(l.get_text(), Err(Error::Destroyed)));
 }
+
+#[test]
+fn new_kinds() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let top = ui.toplevel(&ui.root(), ToplevelOptions { class_: Some("Tool".into()), ..Default::default() }).unwrap();
+    assert_eq!(top.get_class().unwrap(), "Tool");
+    let p = ui.progressbar(&top.w, ProgressbarOptions { maximum: Some(50.0), value: Some(20.0), ..Default::default() }).unwrap();
+    assert_eq!(p.get_value().unwrap(), 20.0);
+    let b = ui.ttk_button(&top.w, TtkButtonOptions { text: Some("OK".into()), ..Default::default() }).unwrap();
+    assert_eq!(b.get_text().unwrap(), "OK");
+    ui.canvas(&top.w, CanvasOptions::default()).unwrap();
+    ui.treeview(&top.w, TreeviewOptions::default()).unwrap();
+}

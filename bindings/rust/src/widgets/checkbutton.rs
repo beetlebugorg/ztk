@@ -18,6 +18,40 @@ pub struct CheckbuttonOptions {
     /// True while the box is on: `ui.variable(bool, false)`.
     pub variable: Option<Var<bool>>,
     pub a11y: A11y,
+    pub activebackground: Option<String>,
+    pub activeforeground: Option<String>,
+    pub anchor: Option<Anchor>,
+    pub background: Option<String>,
+    pub bitmap: Option<String>,
+    pub borderwidth: Option<i32>,
+    pub compound: Option<String>,
+    pub cursor: Option<String>,
+    pub disabledforeground: Option<String>,
+    pub font: Option<String>,
+    pub foreground: Option<String>,
+    pub height: Option<i32>,
+    pub highlightbackground: Option<String>,
+    pub highlightcolor: Option<String>,
+    pub highlightthickness: Option<i32>,
+    pub image: Option<String>,
+    pub indicatoron: Option<bool>,
+    pub justify: Option<Justify>,
+    pub offrelief: Option<Relief>,
+    pub offvalue: Option<String>,
+    pub onvalue: Option<String>,
+    pub overrelief: Option<Relief>,
+    pub padx: Option<i32>,
+    pub pady: Option<i32>,
+    pub relief: Option<Relief>,
+    pub selectcolor: Option<String>,
+    pub selectimage: Option<String>,
+    pub takefocus: Option<String>,
+    pub textvariable: Option<Var<String>>,
+    pub tristateimage: Option<String>,
+    pub tristatevalue: Option<String>,
+    pub underline: Option<i32>,
+    pub width: Option<i32>,
+    pub wraplength: Option<i32>,
 }
 
 /// The options of a checkbutton in the C ABI (`ztk_checkbutton_options`).
@@ -31,6 +65,54 @@ struct CCheckbuttonOptions {
     variable: u64,
     a11y_name: *const c_char,
     a11y_description: *const c_char,
+    activebackground: *const c_char,
+    activeforeground: *const c_char,
+    set_anchor: bool,
+    anchor: c_int,
+    background: *const c_char,
+    bitmap: *const c_char,
+    set_borderwidth: bool,
+    borderwidth: i64,
+    compound: *const c_char,
+    cursor: *const c_char,
+    disabledforeground: *const c_char,
+    font: *const c_char,
+    foreground: *const c_char,
+    set_height: bool,
+    height: i64,
+    highlightbackground: *const c_char,
+    highlightcolor: *const c_char,
+    set_highlightthickness: bool,
+    highlightthickness: i64,
+    image: *const c_char,
+    set_indicatoron: bool,
+    indicatoron: bool,
+    set_justify: bool,
+    justify: c_int,
+    set_offrelief: bool,
+    offrelief: c_int,
+    offvalue: *const c_char,
+    onvalue: *const c_char,
+    set_overrelief: bool,
+    overrelief: c_int,
+    set_padx: bool,
+    padx: i64,
+    set_pady: bool,
+    pady: i64,
+    set_relief: bool,
+    relief: c_int,
+    selectcolor: *const c_char,
+    selectimage: *const c_char,
+    takefocus: *const c_char,
+    textvariable: u64,
+    tristateimage: *const c_char,
+    tristatevalue: *const c_char,
+    set_underline: bool,
+    underline: i64,
+    set_width: bool,
+    width: i64,
+    set_wraplength: bool,
+    wraplength: i64,
 }
 
 impl CheckbuttonOptions {
@@ -45,6 +127,54 @@ impl CheckbuttonOptions {
             variable: self.variable.as_ref().map_or(0, |v| v.h),
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
+            activebackground: opt_cstr(&self.activebackground, keep),
+            activeforeground: opt_cstr(&self.activeforeground, keep),
+            set_anchor: self.anchor.is_some(),
+            anchor: self.anchor.map_or(0, |v| v.c()),
+            background: opt_cstr(&self.background, keep),
+            bitmap: opt_cstr(&self.bitmap, keep),
+            set_borderwidth: self.borderwidth.is_some(),
+            borderwidth: self.borderwidth.map_or(0, i64::from),
+            compound: opt_cstr(&self.compound, keep),
+            cursor: opt_cstr(&self.cursor, keep),
+            disabledforeground: opt_cstr(&self.disabledforeground, keep),
+            font: opt_cstr(&self.font, keep),
+            foreground: opt_cstr(&self.foreground, keep),
+            set_height: self.height.is_some(),
+            height: self.height.map_or(0, i64::from),
+            highlightbackground: opt_cstr(&self.highlightbackground, keep),
+            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            set_highlightthickness: self.highlightthickness.is_some(),
+            highlightthickness: self.highlightthickness.map_or(0, i64::from),
+            image: opt_cstr(&self.image, keep),
+            set_indicatoron: self.indicatoron.is_some(),
+            indicatoron: self.indicatoron.unwrap_or(false),
+            set_justify: self.justify.is_some(),
+            justify: self.justify.map_or(0, |v| v.c()),
+            set_offrelief: self.offrelief.is_some(),
+            offrelief: self.offrelief.map_or(0, |v| v.c()),
+            offvalue: opt_cstr(&self.offvalue, keep),
+            onvalue: opt_cstr(&self.onvalue, keep),
+            set_overrelief: self.overrelief.is_some(),
+            overrelief: self.overrelief.map_or(0, |v| v.c()),
+            set_padx: self.padx.is_some(),
+            padx: self.padx.map_or(0, i64::from),
+            set_pady: self.pady.is_some(),
+            pady: self.pady.map_or(0, i64::from),
+            set_relief: self.relief.is_some(),
+            relief: self.relief.map_or(0, |v| v.c()),
+            selectcolor: opt_cstr(&self.selectcolor, keep),
+            selectimage: opt_cstr(&self.selectimage, keep),
+            takefocus: opt_cstr(&self.takefocus, keep),
+            textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
+            tristateimage: opt_cstr(&self.tristateimage, keep),
+            tristatevalue: opt_cstr(&self.tristatevalue, keep),
+            set_underline: self.underline.is_some(),
+            underline: self.underline.map_or(0, i64::from),
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            set_wraplength: self.wraplength.is_some(),
+            wraplength: self.wraplength.map_or(0, i64::from),
         }
     }
 }
@@ -96,6 +226,322 @@ impl Checkbutton {
         check(u, unsafe { ztk_checkbutton_get_state(u, a, &mut out) })?;
         State::from_c(out)
     }
+
+    /// The option `activebackground` (`ztk_checkbutton_get_activebackground`).
+    pub fn get_activebackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_activebackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `activeforeground` (`ztk_checkbutton_get_activeforeground`).
+    pub fn get_activeforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_activeforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `anchor` (`ztk_checkbutton_get_anchor`).
+    pub fn get_anchor(&self) -> Result<Anchor> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_checkbutton_get_anchor(u, a, &mut out) })?;
+        Anchor::from_c(out)
+    }
+
+    /// The option `background` (`ztk_checkbutton_get_background`).
+    pub fn get_background(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_background(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `bitmap` (`ztk_checkbutton_get_bitmap`).
+    pub fn get_bitmap(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_bitmap(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `borderwidth` (`ztk_checkbutton_get_borderwidth`).
+    pub fn get_borderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_checkbutton_get_borderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `compound` (`ztk_checkbutton_get_compound`).
+    pub fn get_compound(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_compound(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `cursor` (`ztk_checkbutton_get_cursor`).
+    pub fn get_cursor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_cursor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `disabledforeground` (`ztk_checkbutton_get_disabledforeground`).
+    pub fn get_disabledforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_disabledforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `font` (`ztk_checkbutton_get_font`).
+    pub fn get_font(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_font(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `foreground` (`ztk_checkbutton_get_foreground`).
+    pub fn get_foreground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_foreground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `height` (`ztk_checkbutton_get_height`).
+    pub fn get_height(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_checkbutton_get_height(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `highlightbackground` (`ztk_checkbutton_get_highlightbackground`).
+    pub fn get_highlightbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_highlightbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightcolor` (`ztk_checkbutton_get_highlightcolor`).
+    pub fn get_highlightcolor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_highlightcolor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightthickness` (`ztk_checkbutton_get_highlightthickness`).
+    pub fn get_highlightthickness(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_checkbutton_get_highlightthickness(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `image` (`ztk_checkbutton_get_image`).
+    pub fn get_image(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_image(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `indicatoron` (`ztk_checkbutton_get_indicatoron`).
+    pub fn get_indicatoron(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_checkbutton_get_indicatoron(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `justify` (`ztk_checkbutton_get_justify`).
+    pub fn get_justify(&self) -> Result<Justify> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_checkbutton_get_justify(u, a, &mut out) })?;
+        Justify::from_c(out)
+    }
+
+    /// The option `offrelief` (`ztk_checkbutton_get_offrelief`).
+    pub fn get_offrelief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_checkbutton_get_offrelief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `offvalue` (`ztk_checkbutton_get_offvalue`).
+    pub fn get_offvalue(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_offvalue(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `onvalue` (`ztk_checkbutton_get_onvalue`).
+    pub fn get_onvalue(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_onvalue(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `overrelief` (`ztk_checkbutton_get_overrelief`).
+    pub fn get_overrelief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_checkbutton_get_overrelief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `padx` (`ztk_checkbutton_get_padx`).
+    pub fn get_padx(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_checkbutton_get_padx(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `pady` (`ztk_checkbutton_get_pady`).
+    pub fn get_pady(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_checkbutton_get_pady(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `relief` (`ztk_checkbutton_get_relief`).
+    pub fn get_relief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_checkbutton_get_relief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `selectcolor` (`ztk_checkbutton_get_selectcolor`).
+    pub fn get_selectcolor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_selectcolor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `selectimage` (`ztk_checkbutton_get_selectimage`).
+    pub fn get_selectimage(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_selectimage(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `takefocus` (`ztk_checkbutton_get_takefocus`).
+    pub fn get_takefocus(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_takefocus(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `tristateimage` (`ztk_checkbutton_get_tristateimage`).
+    pub fn get_tristateimage(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_tristateimage(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `tristatevalue` (`ztk_checkbutton_get_tristatevalue`).
+    pub fn get_tristatevalue(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_checkbutton_get_tristatevalue(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `underline` (`ztk_checkbutton_get_underline`).
+    pub fn get_underline(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_checkbutton_get_underline(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `width` (`ztk_checkbutton_get_width`).
+    pub fn get_width(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_checkbutton_get_width(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `wraplength` (`ztk_checkbutton_get_wraplength`).
+    pub fn get_wraplength(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_checkbutton_get_wraplength(u, a, &mut out) })?;
+        Ok(out)
+    }
 }
 
 extern "C" {
@@ -103,4 +549,37 @@ extern "C" {
     fn ztk_checkbutton_set(ui: *mut ZtkUi, w: u64, opts: *const CCheckbuttonOptions) -> c_int;
     fn ztk_checkbutton_get_text(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_checkbutton_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_checkbutton_get_activebackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_activeforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_anchor(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_checkbutton_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_bitmap(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_checkbutton_get_compound(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_disabledforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_font(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_foreground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_height(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_checkbutton_get_highlightbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_highlightcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_highlightthickness(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_checkbutton_get_image(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_indicatoron(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_checkbutton_get_justify(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_checkbutton_get_offrelief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_checkbutton_get_offvalue(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_onvalue(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_overrelief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_checkbutton_get_padx(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_checkbutton_get_pady(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_checkbutton_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_checkbutton_get_selectcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_selectimage(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_tristateimage(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_tristatevalue(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_checkbutton_get_underline(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_checkbutton_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_checkbutton_get_wraplength(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
 }

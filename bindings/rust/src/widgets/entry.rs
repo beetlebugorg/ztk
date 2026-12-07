@@ -21,6 +21,33 @@ pub struct EntryOptions {
     /// The text of the entry: `ui.variable([]const u8, "")`.
     pub textvariable: Option<Var<String>>,
     pub a11y: A11y,
+    pub background: Option<String>,
+    pub borderwidth: Option<i32>,
+    pub cursor: Option<String>,
+    pub disabledbackground: Option<String>,
+    pub disabledforeground: Option<String>,
+    pub exportselection: Option<bool>,
+    pub font: Option<String>,
+    pub foreground: Option<String>,
+    pub highlightbackground: Option<String>,
+    pub highlightcolor: Option<String>,
+    pub highlightthickness: Option<i32>,
+    pub insertbackground: Option<String>,
+    pub insertborderwidth: Option<i32>,
+    pub insertofftime: Option<i32>,
+    pub insertontime: Option<i32>,
+    pub insertwidth: Option<i32>,
+    pub readonlybackground: Option<String>,
+    pub relief: Option<Relief>,
+    pub selectbackground: Option<String>,
+    pub selectborderwidth: Option<i32>,
+    pub selectforeground: Option<String>,
+    pub takefocus: Option<String>,
+    pub validate: Option<String>,
+    pub placeholder: Option<String>,
+    pub placeholderforeground: Option<String>,
+    pub spellcheck: Option<bool>,
+    pub spelllanguage: Option<String>,
 }
 
 /// The options of a entry in the C ABI (`ztk_entry_options`).
@@ -36,6 +63,43 @@ struct CEntryOptions {
     textvariable: u64,
     a11y_name: *const c_char,
     a11y_description: *const c_char,
+    background: *const c_char,
+    set_borderwidth: bool,
+    borderwidth: i64,
+    cursor: *const c_char,
+    disabledbackground: *const c_char,
+    disabledforeground: *const c_char,
+    set_exportselection: bool,
+    exportselection: bool,
+    font: *const c_char,
+    foreground: *const c_char,
+    highlightbackground: *const c_char,
+    highlightcolor: *const c_char,
+    set_highlightthickness: bool,
+    highlightthickness: i64,
+    insertbackground: *const c_char,
+    set_insertborderwidth: bool,
+    insertborderwidth: i64,
+    set_insertofftime: bool,
+    insertofftime: i64,
+    set_insertontime: bool,
+    insertontime: i64,
+    set_insertwidth: bool,
+    insertwidth: i64,
+    readonlybackground: *const c_char,
+    set_relief: bool,
+    relief: c_int,
+    selectbackground: *const c_char,
+    set_selectborderwidth: bool,
+    selectborderwidth: i64,
+    selectforeground: *const c_char,
+    takefocus: *const c_char,
+    validate: *const c_char,
+    placeholder: *const c_char,
+    placeholderforeground: *const c_char,
+    set_spellcheck: bool,
+    spellcheck: bool,
+    spelllanguage: *const c_char,
 }
 
 impl EntryOptions {
@@ -52,6 +116,43 @@ impl EntryOptions {
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
+            background: opt_cstr(&self.background, keep),
+            set_borderwidth: self.borderwidth.is_some(),
+            borderwidth: self.borderwidth.map_or(0, i64::from),
+            cursor: opt_cstr(&self.cursor, keep),
+            disabledbackground: opt_cstr(&self.disabledbackground, keep),
+            disabledforeground: opt_cstr(&self.disabledforeground, keep),
+            set_exportselection: self.exportselection.is_some(),
+            exportselection: self.exportselection.unwrap_or(false),
+            font: opt_cstr(&self.font, keep),
+            foreground: opt_cstr(&self.foreground, keep),
+            highlightbackground: opt_cstr(&self.highlightbackground, keep),
+            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            set_highlightthickness: self.highlightthickness.is_some(),
+            highlightthickness: self.highlightthickness.map_or(0, i64::from),
+            insertbackground: opt_cstr(&self.insertbackground, keep),
+            set_insertborderwidth: self.insertborderwidth.is_some(),
+            insertborderwidth: self.insertborderwidth.map_or(0, i64::from),
+            set_insertofftime: self.insertofftime.is_some(),
+            insertofftime: self.insertofftime.map_or(0, i64::from),
+            set_insertontime: self.insertontime.is_some(),
+            insertontime: self.insertontime.map_or(0, i64::from),
+            set_insertwidth: self.insertwidth.is_some(),
+            insertwidth: self.insertwidth.map_or(0, i64::from),
+            readonlybackground: opt_cstr(&self.readonlybackground, keep),
+            set_relief: self.relief.is_some(),
+            relief: self.relief.map_or(0, |v| v.c()),
+            selectbackground: opt_cstr(&self.selectbackground, keep),
+            set_selectborderwidth: self.selectborderwidth.is_some(),
+            selectborderwidth: self.selectborderwidth.map_or(0, i64::from),
+            selectforeground: opt_cstr(&self.selectforeground, keep),
+            takefocus: opt_cstr(&self.takefocus, keep),
+            validate: opt_cstr(&self.validate, keep),
+            placeholder: opt_cstr(&self.placeholder, keep),
+            placeholderforeground: opt_cstr(&self.placeholderforeground, keep),
+            set_spellcheck: self.spellcheck.is_some(),
+            spellcheck: self.spellcheck.unwrap_or(false),
+            spelllanguage: opt_cstr(&self.spelllanguage, keep),
         }
     }
 }
@@ -126,6 +227,266 @@ impl Entry {
         check(u, unsafe { ztk_entry_get_justify(u, a, &mut out) })?;
         Justify::from_c(out)
     }
+
+    /// The option `background` (`ztk_entry_get_background`).
+    pub fn get_background(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_background(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `borderwidth` (`ztk_entry_get_borderwidth`).
+    pub fn get_borderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_entry_get_borderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `cursor` (`ztk_entry_get_cursor`).
+    pub fn get_cursor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_cursor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `disabledbackground` (`ztk_entry_get_disabledbackground`).
+    pub fn get_disabledbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_disabledbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `disabledforeground` (`ztk_entry_get_disabledforeground`).
+    pub fn get_disabledforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_disabledforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `exportselection` (`ztk_entry_get_exportselection`).
+    pub fn get_exportselection(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_entry_get_exportselection(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `font` (`ztk_entry_get_font`).
+    pub fn get_font(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_font(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `foreground` (`ztk_entry_get_foreground`).
+    pub fn get_foreground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_foreground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightbackground` (`ztk_entry_get_highlightbackground`).
+    pub fn get_highlightbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_highlightbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightcolor` (`ztk_entry_get_highlightcolor`).
+    pub fn get_highlightcolor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_highlightcolor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightthickness` (`ztk_entry_get_highlightthickness`).
+    pub fn get_highlightthickness(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_entry_get_highlightthickness(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `insertbackground` (`ztk_entry_get_insertbackground`).
+    pub fn get_insertbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_insertbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `insertborderwidth` (`ztk_entry_get_insertborderwidth`).
+    pub fn get_insertborderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_entry_get_insertborderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `insertofftime` (`ztk_entry_get_insertofftime`).
+    pub fn get_insertofftime(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_entry_get_insertofftime(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `insertontime` (`ztk_entry_get_insertontime`).
+    pub fn get_insertontime(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_entry_get_insertontime(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `insertwidth` (`ztk_entry_get_insertwidth`).
+    pub fn get_insertwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_entry_get_insertwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `readonlybackground` (`ztk_entry_get_readonlybackground`).
+    pub fn get_readonlybackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_readonlybackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `relief` (`ztk_entry_get_relief`).
+    pub fn get_relief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_entry_get_relief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `selectbackground` (`ztk_entry_get_selectbackground`).
+    pub fn get_selectbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_selectbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `selectborderwidth` (`ztk_entry_get_selectborderwidth`).
+    pub fn get_selectborderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_entry_get_selectborderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `selectforeground` (`ztk_entry_get_selectforeground`).
+    pub fn get_selectforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_selectforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `takefocus` (`ztk_entry_get_takefocus`).
+    pub fn get_takefocus(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_takefocus(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `validate` (`ztk_entry_get_validate`).
+    pub fn get_validate(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_validate(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `placeholder` (`ztk_entry_get_placeholder`).
+    pub fn get_placeholder(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_placeholder(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `placeholderforeground` (`ztk_entry_get_placeholderforeground`).
+    pub fn get_placeholderforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_placeholderforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `spellcheck` (`ztk_entry_get_spellcheck`).
+    pub fn get_spellcheck(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_entry_get_spellcheck(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `spelllanguage` (`ztk_entry_get_spelllanguage`).
+    pub fn get_spelllanguage(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_spelllanguage(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
@@ -135,4 +496,31 @@ extern "C" {
     fn ztk_entry_get_show(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_entry_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_entry_get_justify(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_entry_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_disabledbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_disabledforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_exportselection(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_entry_get_font(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_foreground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_highlightbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_highlightcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_highlightthickness(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_insertbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_insertborderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_insertofftime(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_insertontime(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_insertwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_readonlybackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_entry_get_selectbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_selectborderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_selectforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_validate(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_placeholder(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_placeholderforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_get_spellcheck(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_entry_get_spelllanguage(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

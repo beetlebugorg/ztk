@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 const Widget = @import("../Widget.zig");
 const Base = @import("../Handle.zig").Base;
 const Error = t.Error;
@@ -13,7 +14,7 @@ const TclValue = @import("ztcl").Value;
 pub const Listbox = struct {
     widget: Widget,
 
-    pub const Options = struct {
+    pub const Options = spec.Options("listbox", struct {
         /// The height in lines.
         height: ?i32 = null,
         /// The width in characters.
@@ -21,7 +22,7 @@ pub const Listbox = struct {
         selectmode: ?t.SelectMode = null,
         state: ?t.EditState = null,
         a11y: t.A11y = .{},
-    };
+    });
 
     const B = Base(@This(), "listbox", Options);
     pub const class = B.class;

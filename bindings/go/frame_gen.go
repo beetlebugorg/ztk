@@ -13,12 +13,23 @@ import "unsafe"
 
 // FrameOptions are the options of a frame. A nil or empty field keeps its value.
 type FrameOptions struct {
-	Width       *int
-	Height      *int
-	Relief      Relief
-	Borderwidth *int
-	Background  *string
-	A11y        A11y
+	Width               *int
+	Height              *int
+	Relief              Relief
+	Borderwidth         *int
+	Background          *string
+	A11y                A11y
+	Class               *string
+	Colormap            *string
+	Container           *bool
+	Cursor              *string
+	Highlightbackground *string
+	Highlightcolor      *string
+	Highlightthickness  *int
+	Padx                *int
+	Pady                *int
+	Takefocus           *string
+	Visual              *string
 }
 
 func (o FrameOptions) c(u *UI) (C.ztk_frame_options, func()) {
@@ -53,6 +64,57 @@ func (o FrameOptions) c(u *UI) (C.ztk_frame_options, func()) {
 			*a.p = C.CString(*a.s)
 			frees = append(frees, unsafe.Pointer(*a.p))
 		}
+	}
+	if o.Class != nil {
+		p := C.CString(*o.Class)
+		frees = append(frees, unsafe.Pointer(p))
+		c.class_ = p
+	}
+	if o.Colormap != nil {
+		p := C.CString(*o.Colormap)
+		frees = append(frees, unsafe.Pointer(p))
+		c.colormap = p
+	}
+	if o.Container != nil {
+		c.set_container = true
+		c.container = C.bool(*o.Container)
+	}
+	if o.Cursor != nil {
+		p := C.CString(*o.Cursor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.cursor = p
+	}
+	if o.Highlightbackground != nil {
+		p := C.CString(*o.Highlightbackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.highlightbackground = p
+	}
+	if o.Highlightcolor != nil {
+		p := C.CString(*o.Highlightcolor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.highlightcolor = p
+	}
+	if o.Highlightthickness != nil {
+		c.set_highlightthickness = true
+		c.highlightthickness = C.int64_t(*o.Highlightthickness)
+	}
+	if o.Padx != nil {
+		c.set_padx = true
+		c.padx = C.int64_t(*o.Padx)
+	}
+	if o.Pady != nil {
+		c.set_pady = true
+		c.pady = C.int64_t(*o.Pady)
+	}
+	if o.Takefocus != nil {
+		p := C.CString(*o.Takefocus)
+		frees = append(frees, unsafe.Pointer(p))
+		c.takefocus = p
+	}
+	if o.Visual != nil {
+		p := C.CString(*o.Visual)
+		frees = append(frees, unsafe.Pointer(p))
+		c.visual = p
 	}
 	return c, func() {
 		for _, p := range frees {
@@ -152,6 +214,159 @@ func (x Frame) GetBackground() (string, error) {
 	var out *C.char
 	var n C.size_t
 	if err := u.check(C.ztk_frame_get_background(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetClass gives the option class_ (ztk_frame_get_class).
+func (x Frame) GetClass() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_frame_get_class(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetColormap gives the option colormap (ztk_frame_get_colormap).
+func (x Frame) GetColormap() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_frame_get_colormap(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetContainer gives the option container (ztk_frame_get_container).
+func (x Frame) GetContainer() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_frame_get_container(u.abi(), a, &out))
+	return bool(out), err
+}
+
+// GetCursor gives the option cursor (ztk_frame_get_cursor).
+func (x Frame) GetCursor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_frame_get_cursor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightbackground gives the option highlightbackground (ztk_frame_get_highlightbackground).
+func (x Frame) GetHighlightbackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_frame_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightcolor gives the option highlightcolor (ztk_frame_get_highlightcolor).
+func (x Frame) GetHighlightcolor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_frame_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightthickness gives the option highlightthickness (ztk_frame_get_highlightthickness).
+func (x Frame) GetHighlightthickness() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_frame_get_highlightthickness(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetPadx gives the option padx (ztk_frame_get_padx).
+func (x Frame) GetPadx() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_frame_get_padx(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetPady gives the option pady (ztk_frame_get_pady).
+func (x Frame) GetPady() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_frame_get_pady(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetTakefocus gives the option takefocus (ztk_frame_get_takefocus).
+func (x Frame) GetTakefocus() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_frame_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetVisual gives the option visual (ztk_frame_get_visual).
+func (x Frame) GetVisual() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_frame_get_visual(u.abi(), a, &out, &n)); err != nil {
 		return "", err
 	}
 	return C.GoStringN(out, C.int(n)), nil

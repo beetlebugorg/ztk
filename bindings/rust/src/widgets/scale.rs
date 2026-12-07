@@ -28,6 +28,26 @@ pub struct ScaleOptions {
     pub command: Option<Command>,
     pub state: Option<State>,
     pub a11y: A11y,
+    pub activebackground: Option<String>,
+    pub background: Option<String>,
+    pub bigincrement: Option<f64>,
+    pub borderwidth: Option<i32>,
+    pub cursor: Option<String>,
+    pub digits: Option<i32>,
+    pub font: Option<String>,
+    pub foreground: Option<String>,
+    pub highlightbackground: Option<String>,
+    pub highlightcolor: Option<String>,
+    pub highlightthickness: Option<i32>,
+    pub relief: Option<Relief>,
+    pub repeatdelay: Option<i32>,
+    pub repeatinterval: Option<i32>,
+    pub sliderlength: Option<i32>,
+    pub sliderrelief: Option<Relief>,
+    pub takefocus: Option<String>,
+    pub tickinterval: Option<f64>,
+    pub troughcolor: Option<String>,
+    pub width: Option<i32>,
 }
 
 /// The options of a scale in the C ABI (`ztk_scale_options`).
@@ -53,6 +73,37 @@ struct CScaleOptions {
     state: c_int,
     a11y_name: *const c_char,
     a11y_description: *const c_char,
+    activebackground: *const c_char,
+    background: *const c_char,
+    set_bigincrement: bool,
+    bigincrement: f64,
+    set_borderwidth: bool,
+    borderwidth: i64,
+    cursor: *const c_char,
+    set_digits: bool,
+    digits: i64,
+    font: *const c_char,
+    foreground: *const c_char,
+    highlightbackground: *const c_char,
+    highlightcolor: *const c_char,
+    set_highlightthickness: bool,
+    highlightthickness: i64,
+    set_relief: bool,
+    relief: c_int,
+    set_repeatdelay: bool,
+    repeatdelay: i64,
+    set_repeatinterval: bool,
+    repeatinterval: i64,
+    set_sliderlength: bool,
+    sliderlength: i64,
+    set_sliderrelief: bool,
+    sliderrelief: c_int,
+    takefocus: *const c_char,
+    set_tickinterval: bool,
+    tickinterval: f64,
+    troughcolor: *const c_char,
+    set_width: bool,
+    width: i64,
 }
 
 impl ScaleOptions {
@@ -79,6 +130,37 @@ impl ScaleOptions {
             state: self.state.map_or(0, |v| v.c()),
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
+            activebackground: opt_cstr(&self.activebackground, keep),
+            background: opt_cstr(&self.background, keep),
+            set_bigincrement: self.bigincrement.is_some(),
+            bigincrement: self.bigincrement.unwrap_or(0.0),
+            set_borderwidth: self.borderwidth.is_some(),
+            borderwidth: self.borderwidth.map_or(0, i64::from),
+            cursor: opt_cstr(&self.cursor, keep),
+            set_digits: self.digits.is_some(),
+            digits: self.digits.map_or(0, i64::from),
+            font: opt_cstr(&self.font, keep),
+            foreground: opt_cstr(&self.foreground, keep),
+            highlightbackground: opt_cstr(&self.highlightbackground, keep),
+            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            set_highlightthickness: self.highlightthickness.is_some(),
+            highlightthickness: self.highlightthickness.map_or(0, i64::from),
+            set_relief: self.relief.is_some(),
+            relief: self.relief.map_or(0, |v| v.c()),
+            set_repeatdelay: self.repeatdelay.is_some(),
+            repeatdelay: self.repeatdelay.map_or(0, i64::from),
+            set_repeatinterval: self.repeatinterval.is_some(),
+            repeatinterval: self.repeatinterval.map_or(0, i64::from),
+            set_sliderlength: self.sliderlength.is_some(),
+            sliderlength: self.sliderlength.map_or(0, i64::from),
+            set_sliderrelief: self.sliderrelief.is_some(),
+            sliderrelief: self.sliderrelief.map_or(0, |v| v.c()),
+            takefocus: opt_cstr(&self.takefocus, keep),
+            set_tickinterval: self.tickinterval.is_some(),
+            tickinterval: self.tickinterval.unwrap_or(0.0),
+            troughcolor: opt_cstr(&self.troughcolor, keep),
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
         }
     }
 }
@@ -192,6 +274,195 @@ impl Scale {
         check(u, unsafe { ztk_scale_get_state(u, a, &mut out) })?;
         State::from_c(out)
     }
+
+    /// The option `activebackground` (`ztk_scale_get_activebackground`).
+    pub fn get_activebackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_activebackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `background` (`ztk_scale_get_background`).
+    pub fn get_background(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_background(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `bigincrement` (`ztk_scale_get_bigincrement`).
+    pub fn get_bigincrement(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_scale_get_bigincrement(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `borderwidth` (`ztk_scale_get_borderwidth`).
+    pub fn get_borderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_scale_get_borderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `cursor` (`ztk_scale_get_cursor`).
+    pub fn get_cursor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_cursor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `digits` (`ztk_scale_get_digits`).
+    pub fn get_digits(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_scale_get_digits(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `font` (`ztk_scale_get_font`).
+    pub fn get_font(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_font(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `foreground` (`ztk_scale_get_foreground`).
+    pub fn get_foreground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_foreground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightbackground` (`ztk_scale_get_highlightbackground`).
+    pub fn get_highlightbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_highlightbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightcolor` (`ztk_scale_get_highlightcolor`).
+    pub fn get_highlightcolor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_highlightcolor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightthickness` (`ztk_scale_get_highlightthickness`).
+    pub fn get_highlightthickness(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_scale_get_highlightthickness(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `relief` (`ztk_scale_get_relief`).
+    pub fn get_relief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_scale_get_relief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `repeatdelay` (`ztk_scale_get_repeatdelay`).
+    pub fn get_repeatdelay(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_scale_get_repeatdelay(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `repeatinterval` (`ztk_scale_get_repeatinterval`).
+    pub fn get_repeatinterval(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_scale_get_repeatinterval(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `sliderlength` (`ztk_scale_get_sliderlength`).
+    pub fn get_sliderlength(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_scale_get_sliderlength(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `sliderrelief` (`ztk_scale_get_sliderrelief`).
+    pub fn get_sliderrelief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_scale_get_sliderrelief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `takefocus` (`ztk_scale_get_takefocus`).
+    pub fn get_takefocus(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_takefocus(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `tickinterval` (`ztk_scale_get_tickinterval`).
+    pub fn get_tickinterval(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_scale_get_tickinterval(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `troughcolor` (`ztk_scale_get_troughcolor`).
+    pub fn get_troughcolor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_scale_get_troughcolor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `width` (`ztk_scale_get_width`).
+    pub fn get_width(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_scale_get_width(u, a, &mut out) })?;
+        Ok(out)
+    }
 }
 
 extern "C" {
@@ -205,4 +476,24 @@ extern "C" {
     fn ztk_scale_get_showvalue(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
     fn ztk_scale_get_label(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_scale_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_scale_get_activebackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_bigincrement(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
+    fn ztk_scale_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_scale_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_digits(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_scale_get_font(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_foreground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_highlightbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_highlightcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_highlightthickness(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_scale_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_scale_get_repeatdelay(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_scale_get_repeatinterval(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_scale_get_sliderlength(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_scale_get_sliderrelief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_scale_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_tickinterval(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
+    fn ztk_scale_get_troughcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_scale_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
 }

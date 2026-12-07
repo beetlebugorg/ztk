@@ -28,6 +28,37 @@ pub const ztk_label_options = extern struct {
     background: ?[*:0]const u8 = null,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    activebackground: ?[*:0]const u8 = null,
+    activeforeground: ?[*:0]const u8 = null,
+    bitmap: ?[*:0]const u8 = null,
+    set_borderwidth: bool = false,
+    borderwidth: i64 = 0,
+    compound: ?[*:0]const u8 = null,
+    cursor: ?[*:0]const u8 = null,
+    disabledforeground: ?[*:0]const u8 = null,
+    font: ?[*:0]const u8 = null,
+    set_height: bool = false,
+    height: i64 = 0,
+    highlightbackground: ?[*:0]const u8 = null,
+    highlightcolor: ?[*:0]const u8 = null,
+    set_highlightthickness: bool = false,
+    highlightthickness: i64 = 0,
+    image: ?[*:0]const u8 = null,
+    set_justify: bool = false,
+    justify: c_int = 0,
+    set_padx: bool = false,
+    padx: i64 = 0,
+    set_pady: bool = false,
+    pady: i64 = 0,
+    set_relief: bool = false,
+    relief: c_int = 0,
+    state: ?[*:0]const u8 = null,
+    takefocus: ?[*:0]const u8 = null,
+    textvariable: u64 = 0,
+    set_underline: bool = false,
+    underline: i64 = 0,
+    set_width: bool = false,
+    width: i64 = 0,
 };
 
 fn label_pairs(ui: *Ui, o: *const ztk_label_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -63,12 +94,144 @@ fn label_pairs(ui: *Ui, o: *const ztk_label_options, h: u64, buf: []Value) ztk.a
         buf[n + 1] = .{ .str = std.mem.span(o.background.?) };
         n += 2;
     }
+    if (o.activebackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activebackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activebackground.?) };
+        n += 2;
+    }
+    if (o.activeforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activeforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activeforeground.?) };
+        n += 2;
+    }
+    if (o.bitmap != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-bitmap" };
+        buf[n + 1] = .{ .str = std.mem.span(o.bitmap.?) };
+        n += 2;
+    }
+    if (o.set_borderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-borderwidth" };
+        buf[n + 1] = .{ .int = o.borderwidth };
+        n += 2;
+    }
+    if (o.compound != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-compound" };
+        buf[n + 1] = .{ .str = std.mem.span(o.compound.?) };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.disabledforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-disabledforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.disabledforeground.?) };
+        n += 2;
+    }
+    if (o.font != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-font" };
+        buf[n + 1] = .{ .str = std.mem.span(o.font.?) };
+        n += 2;
+    }
+    if (o.set_height) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-height" };
+        buf[n + 1] = .{ .int = o.height };
+        n += 2;
+    }
+    if (o.highlightbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightbackground.?) };
+        n += 2;
+    }
+    if (o.highlightcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightcolor.?) };
+        n += 2;
+    }
+    if (o.set_highlightthickness) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightthickness" };
+        buf[n + 1] = .{ .int = o.highlightthickness };
+        n += 2;
+    }
+    if (o.image != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-image" };
+        buf[n + 1] = .{ .str = std.mem.span(o.image.?) };
+        n += 2;
+    }
+    if (o.set_justify) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-justify" };
+        buf[n + 1] = .{ .str = try tag(F(label_api, "justify"), o.justify) };
+        n += 2;
+    }
+    if (o.set_padx) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-padx" };
+        buf[n + 1] = .{ .int = o.padx };
+        n += 2;
+    }
+    if (o.set_pady) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-pady" };
+        buf[n + 1] = .{ .int = o.pady };
+        n += 2;
+    }
+    if (o.set_relief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-relief" };
+        buf[n + 1] = .{ .str = try tag(F(label_api, "relief"), o.relief) };
+        n += 2;
+    }
+    if (o.state != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-state" };
+        buf[n + 1] = .{ .str = std.mem.span(o.state.?) };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.textvariable != 0) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-textvariable" };
+        buf[n + 1] = try varWord(ui, o.textvariable);
+        n += 2;
+    }
+    if (o.set_underline) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-underline" };
+        buf[n + 1] = .{ .int = o.underline };
+        n += 2;
+    }
+    if (o.set_width) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-width" };
+        buf[n + 1] = .{ .int = o.width };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_label_create(ui: *Ui, parent: u64, o: ?*const ztk_label_options, out: *u64) c_int {
     const opts: ztk_label_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = label_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("label", parent, ps) catch |e| return ui.fail(e);
@@ -79,7 +242,7 @@ export fn ztk_label_create(ui: *Ui, parent: u64, o: ?*const ztk_label_options, o
 }
 
 export fn ztk_label_set(ui: *Ui, w: u64, o: *const ztk_label_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = label_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -116,5 +279,143 @@ export fn ztk_label_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: 
     const r = ui.cget(w, "-background") catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_activebackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activebackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_activeforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activeforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_bitmap(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-bitmap") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_label_get_compound(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-compound") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_disabledforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-disabledforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-font") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_height(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_label_get_highlightbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_label_get_image(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-image") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(label_api, "justify"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_label_get_padx(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-padx") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_label_get_pady(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-pady") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_label_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(label_api, "relief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_label_get_state(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-state") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_underline(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-underline") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_label_get_width(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
     return 0;
 }

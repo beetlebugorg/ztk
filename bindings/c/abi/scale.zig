@@ -39,6 +39,37 @@ pub const ztk_scale_options = extern struct {
     state: c_int = 0,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    activebackground: ?[*:0]const u8 = null,
+    background: ?[*:0]const u8 = null,
+    set_bigincrement: bool = false,
+    bigincrement: f64 = 0,
+    set_borderwidth: bool = false,
+    borderwidth: i64 = 0,
+    cursor: ?[*:0]const u8 = null,
+    set_digits: bool = false,
+    digits: i64 = 0,
+    font: ?[*:0]const u8 = null,
+    foreground: ?[*:0]const u8 = null,
+    highlightbackground: ?[*:0]const u8 = null,
+    highlightcolor: ?[*:0]const u8 = null,
+    set_highlightthickness: bool = false,
+    highlightthickness: i64 = 0,
+    set_relief: bool = false,
+    relief: c_int = 0,
+    set_repeatdelay: bool = false,
+    repeatdelay: i64 = 0,
+    set_repeatinterval: bool = false,
+    repeatinterval: i64 = 0,
+    set_sliderlength: bool = false,
+    sliderlength: i64 = 0,
+    set_sliderrelief: bool = false,
+    sliderrelief: c_int = 0,
+    takefocus: ?[*:0]const u8 = null,
+    set_tickinterval: bool = false,
+    tickinterval: f64 = 0,
+    troughcolor: ?[*:0]const u8 = null,
+    set_width: bool = false,
+    width: i64 = 0,
 };
 
 fn scale_pairs(ui: *Ui, o: *const ztk_scale_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -104,12 +135,132 @@ fn scale_pairs(ui: *Ui, o: *const ztk_scale_options, h: u64, buf: []Value) ztk.a
         buf[n + 1] = .{ .str = try tag(F(scale_api, "state"), o.state) };
         n += 2;
     }
+    if (o.activebackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activebackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activebackground.?) };
+        n += 2;
+    }
+    if (o.background != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-background" };
+        buf[n + 1] = .{ .str = std.mem.span(o.background.?) };
+        n += 2;
+    }
+    if (o.set_bigincrement) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-bigincrement" };
+        buf[n + 1] = .{ .double = o.bigincrement };
+        n += 2;
+    }
+    if (o.set_borderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-borderwidth" };
+        buf[n + 1] = .{ .int = o.borderwidth };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.set_digits) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-digits" };
+        buf[n + 1] = .{ .int = o.digits };
+        n += 2;
+    }
+    if (o.font != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-font" };
+        buf[n + 1] = .{ .str = std.mem.span(o.font.?) };
+        n += 2;
+    }
+    if (o.foreground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-foreground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.foreground.?) };
+        n += 2;
+    }
+    if (o.highlightbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightbackground.?) };
+        n += 2;
+    }
+    if (o.highlightcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightcolor.?) };
+        n += 2;
+    }
+    if (o.set_highlightthickness) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightthickness" };
+        buf[n + 1] = .{ .int = o.highlightthickness };
+        n += 2;
+    }
+    if (o.set_relief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-relief" };
+        buf[n + 1] = .{ .str = try tag(F(scale_api, "relief"), o.relief) };
+        n += 2;
+    }
+    if (o.set_repeatdelay) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-repeatdelay" };
+        buf[n + 1] = .{ .int = o.repeatdelay };
+        n += 2;
+    }
+    if (o.set_repeatinterval) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-repeatinterval" };
+        buf[n + 1] = .{ .int = o.repeatinterval };
+        n += 2;
+    }
+    if (o.set_sliderlength) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-sliderlength" };
+        buf[n + 1] = .{ .int = o.sliderlength };
+        n += 2;
+    }
+    if (o.set_sliderrelief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-sliderrelief" };
+        buf[n + 1] = .{ .str = try tag(F(scale_api, "sliderrelief"), o.sliderrelief) };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.set_tickinterval) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-tickinterval" };
+        buf[n + 1] = .{ .double = o.tickinterval };
+        n += 2;
+    }
+    if (o.troughcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-troughcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.troughcolor.?) };
+        n += 2;
+    }
+    if (o.set_width) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-width" };
+        buf[n + 1] = .{ .int = o.width };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_scale_create(ui: *Ui, parent: u64, o: ?*const ztk_scale_options, out: *u64) c_int {
     const opts: ztk_scale_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = scale_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("scale", parent, ps) catch |e| return ui.fail(e);
@@ -120,7 +271,7 @@ export fn ztk_scale_create(ui: *Ui, parent: u64, o: ?*const ztk_scale_options, o
 }
 
 export fn ztk_scale_set(ui: *Ui, w: u64, o: *const ztk_scale_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = scale_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -173,5 +324,134 @@ export fn ztk_scale_get_label(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usiz
 export fn ztk_scale_get_state(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-state") catch |e| return ui.fail(e);
     out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "state"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_scale_get_activebackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activebackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-background") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_bigincrement(ui: *Ui, w: u64, out: *f64) c_int {
+    const r = ui.cget(w, "-bigincrement") catch |e| return ui.fail(e);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_scale_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_scale_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_digits(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-digits") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_scale_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-font") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_foreground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-foreground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_highlightbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_scale_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "relief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_scale_get_repeatdelay(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-repeatdelay") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_scale_get_repeatinterval(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-repeatinterval") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_scale_get_sliderlength(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-sliderlength") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_scale_get_sliderrelief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-sliderrelief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "sliderrelief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_scale_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_tickinterval(ui: *Ui, w: u64, out: *f64) c_int {
+    const r = ui.cget(w, "-tickinterval") catch |e| return ui.fail(e);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_scale_get_troughcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-troughcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_scale_get_width(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
     return 0;
 }

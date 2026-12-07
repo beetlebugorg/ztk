@@ -18,9 +18,36 @@ type ButtonOptions struct {
 	Command func(Widget)
 	State   State
 	// The width in characters, or 0 for the width of the text.
-	Width  *int
-	Anchor Anchor
-	A11y   A11y
+	Width               *int
+	Anchor              Anchor
+	A11y                A11y
+	Activebackground    *string
+	Activeforeground    *string
+	Background          *string
+	Bitmap              *string
+	Borderwidth         *int
+	Compound            *string
+	Cursor              *string
+	Default             *string
+	Disabledforeground  *string
+	Font                *string
+	Foreground          *string
+	Height              *int
+	Highlightbackground *string
+	Highlightcolor      *string
+	Highlightthickness  *int
+	Image               *string
+	Justify             Justify
+	Overrelief          Relief
+	Padx                *int
+	Pady                *int
+	Relief              Relief
+	Repeatdelay         *int
+	Repeatinterval      *int
+	Takefocus           *string
+	Textvariable        *Var[string]
+	Underline           *int
+	Wraplength          *int
 }
 
 func (o ButtonOptions) c(u *UI) (C.ztk_button_options, func()) {
@@ -54,6 +81,127 @@ func (o ButtonOptions) c(u *UI) (C.ztk_button_options, func()) {
 			*a.p = C.CString(*a.s)
 			frees = append(frees, unsafe.Pointer(*a.p))
 		}
+	}
+	if o.Activebackground != nil {
+		p := C.CString(*o.Activebackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.activebackground = p
+	}
+	if o.Activeforeground != nil {
+		p := C.CString(*o.Activeforeground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.activeforeground = p
+	}
+	if o.Background != nil {
+		p := C.CString(*o.Background)
+		frees = append(frees, unsafe.Pointer(p))
+		c.background = p
+	}
+	if o.Bitmap != nil {
+		p := C.CString(*o.Bitmap)
+		frees = append(frees, unsafe.Pointer(p))
+		c.bitmap = p
+	}
+	if o.Borderwidth != nil {
+		c.set_borderwidth = true
+		c.borderwidth = C.int64_t(*o.Borderwidth)
+	}
+	if o.Compound != nil {
+		p := C.CString(*o.Compound)
+		frees = append(frees, unsafe.Pointer(p))
+		c.compound = p
+	}
+	if o.Cursor != nil {
+		p := C.CString(*o.Cursor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.cursor = p
+	}
+	if o.Default != nil {
+		p := C.CString(*o.Default)
+		frees = append(frees, unsafe.Pointer(p))
+		c.default_ = p
+	}
+	if o.Disabledforeground != nil {
+		p := C.CString(*o.Disabledforeground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.disabledforeground = p
+	}
+	if o.Font != nil {
+		p := C.CString(*o.Font)
+		frees = append(frees, unsafe.Pointer(p))
+		c.font = p
+	}
+	if o.Foreground != nil {
+		p := C.CString(*o.Foreground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.foreground = p
+	}
+	if o.Height != nil {
+		c.set_height = true
+		c.height = C.int64_t(*o.Height)
+	}
+	if o.Highlightbackground != nil {
+		p := C.CString(*o.Highlightbackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.highlightbackground = p
+	}
+	if o.Highlightcolor != nil {
+		p := C.CString(*o.Highlightcolor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.highlightcolor = p
+	}
+	if o.Highlightthickness != nil {
+		c.set_highlightthickness = true
+		c.highlightthickness = C.int64_t(*o.Highlightthickness)
+	}
+	if o.Image != nil {
+		p := C.CString(*o.Image)
+		frees = append(frees, unsafe.Pointer(p))
+		c.image = p
+	}
+	if i, ok := o.Justify.index(); ok {
+		c.set_justify = true
+		c.justify = C.int(i)
+	}
+	if i, ok := o.Overrelief.index(); ok {
+		c.set_overrelief = true
+		c.overrelief = C.int(i)
+	}
+	if o.Padx != nil {
+		c.set_padx = true
+		c.padx = C.int64_t(*o.Padx)
+	}
+	if o.Pady != nil {
+		c.set_pady = true
+		c.pady = C.int64_t(*o.Pady)
+	}
+	if i, ok := o.Relief.index(); ok {
+		c.set_relief = true
+		c.relief = C.int(i)
+	}
+	if o.Repeatdelay != nil {
+		c.set_repeatdelay = true
+		c.repeatdelay = C.int64_t(*o.Repeatdelay)
+	}
+	if o.Repeatinterval != nil {
+		c.set_repeatinterval = true
+		c.repeatinterval = C.int64_t(*o.Repeatinterval)
+	}
+	if o.Takefocus != nil {
+		p := C.CString(*o.Takefocus)
+		frees = append(frees, unsafe.Pointer(p))
+		c.takefocus = p
+	}
+	if o.Textvariable != nil {
+		c.textvariable = o.Textvariable.h
+	}
+	if o.Underline != nil {
+		c.set_underline = true
+		c.underline = C.int64_t(*o.Underline)
+	}
+	if o.Wraplength != nil {
+		c.set_wraplength = true
+		c.wraplength = C.int64_t(*o.Wraplength)
 	}
 	return c, func() {
 		for _, p := range frees {
@@ -147,4 +295,358 @@ func (x Button) GetAnchor() (Anchor, error) {
 	var out C.int
 	err = u.check(C.ztk_button_get_anchor(u.abi(), a, &out))
 	return anchorOf(int(out)), err
+}
+
+// GetActivebackground gives the option activebackground (ztk_button_get_activebackground).
+func (x Button) GetActivebackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetActiveforeground gives the option activeforeground (ztk_button_get_activeforeground).
+func (x Button) GetActiveforeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_activeforeground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBackground gives the option background (ztk_button_get_background).
+func (x Button) GetBackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_background(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBitmap gives the option bitmap (ztk_button_get_bitmap).
+func (x Button) GetBitmap() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_bitmap(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBorderwidth gives the option borderwidth (ztk_button_get_borderwidth).
+func (x Button) GetBorderwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_borderwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetCompound gives the option compound (ztk_button_get_compound).
+func (x Button) GetCompound() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_compound(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetCursor gives the option cursor (ztk_button_get_cursor).
+func (x Button) GetCursor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_cursor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetDefault gives the option default_ (ztk_button_get_default).
+func (x Button) GetDefault() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_default(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetDisabledforeground gives the option disabledforeground (ztk_button_get_disabledforeground).
+func (x Button) GetDisabledforeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetFont gives the option font (ztk_button_get_font).
+func (x Button) GetFont() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_font(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetForeground gives the option foreground (ztk_button_get_foreground).
+func (x Button) GetForeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_foreground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHeight gives the option height (ztk_button_get_height).
+func (x Button) GetHeight() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_height(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetHighlightbackground gives the option highlightbackground (ztk_button_get_highlightbackground).
+func (x Button) GetHighlightbackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightcolor gives the option highlightcolor (ztk_button_get_highlightcolor).
+func (x Button) GetHighlightcolor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightthickness gives the option highlightthickness (ztk_button_get_highlightthickness).
+func (x Button) GetHighlightthickness() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_highlightthickness(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetImage gives the option image (ztk_button_get_image).
+func (x Button) GetImage() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_image(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetJustify gives the option justify (ztk_button_get_justify).
+func (x Button) GetJustify() (Justify, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_button_get_justify(u.abi(), a, &out))
+	return justifyOf(int(out)), err
+}
+
+// GetOverrelief gives the option overrelief (ztk_button_get_overrelief).
+func (x Button) GetOverrelief() (Relief, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_button_get_overrelief(u.abi(), a, &out))
+	return reliefOf(int(out)), err
+}
+
+// GetPadx gives the option padx (ztk_button_get_padx).
+func (x Button) GetPadx() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_padx(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetPady gives the option pady (ztk_button_get_pady).
+func (x Button) GetPady() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_pady(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetRelief gives the option relief (ztk_button_get_relief).
+func (x Button) GetRelief() (Relief, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_button_get_relief(u.abi(), a, &out))
+	return reliefOf(int(out)), err
+}
+
+// GetRepeatdelay gives the option repeatdelay (ztk_button_get_repeatdelay).
+func (x Button) GetRepeatdelay() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_repeatdelay(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetRepeatinterval gives the option repeatinterval (ztk_button_get_repeatinterval).
+func (x Button) GetRepeatinterval() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_repeatinterval(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetTakefocus gives the option takefocus (ztk_button_get_takefocus).
+func (x Button) GetTakefocus() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetUnderline gives the option underline (ztk_button_get_underline).
+func (x Button) GetUnderline() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_underline(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetWraplength gives the option wraplength (ztk_button_get_wraplength).
+func (x Button) GetWraplength() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_wraplength(u.abi(), a, &out))
+	return int(out), err
 }

@@ -21,6 +21,23 @@ typedef struct {
     bool tearoff;
     const char *a11y_name;
     const char *a11y_description;
+    const char *activebackground;
+    bool set_activeborderwidth;
+    int64_t activeborderwidth;
+    const char *activeforeground;
+    const char *background;
+    bool set_borderwidth;
+    int64_t borderwidth;
+    const char *cursor;
+    const char *disabledforeground;
+    const char *font;
+    const char *foreground;
+    bool set_relief;
+    int relief;
+    const char *selectcolor;
+    const char *takefocus;
+    const char *title;
+    const char *type_;
 } ztk_menu_options;
 
 /* Makes a menu under parent (0 for "."). opts may be NULL. */
@@ -29,6 +46,20 @@ int ztk_menu_create(ztk_ui *ui, ztk_widget parent, const ztk_menu_options *opts,
  * flag set_NAME, a callback that is not NULL, a variable that is not 0. */
 int ztk_menu_set(ztk_ui *ui, ztk_widget w, const ztk_menu_options *opts);
 int ztk_menu_get_tearoff(ztk_ui *ui, ztk_widget w, bool *out);
+int ztk_menu_get_activebackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_activeborderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_menu_get_activeforeground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_background(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_borderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_menu_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_disabledforeground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_font(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_foreground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_relief(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_menu_get_selectcolor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_title(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_type(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 #ifdef __cplusplus
 }

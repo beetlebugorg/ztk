@@ -61,7 +61,33 @@ pub const Text = @import("api/widgets/text.zig").Text;
 pub const Notebook = @import("api/widgets/notebook.zig").Notebook;
 pub const Menu = @import("api/widgets/menu.zig").Menu;
 
+pub const Scrollbar = @import("api/widgets/scrollbar.zig").Scrollbar;
+pub const Canvas = @import("api/widgets/canvas.zig").Canvas;
+pub const Labelframe = @import("api/widgets/labelframe.zig").Labelframe;
+pub const Message = @import("api/widgets/message.zig").Message;
+pub const Panedwindow = @import("api/widgets/panedwindow.zig").Panedwindow;
+pub const Menubutton = @import("api/widgets/menubutton.zig").Menubutton;
+pub const Toplevel = @import("api/widgets/toplevel.zig").Toplevel;
+pub const TtkFrame = @import("api/widgets/ttk_frame.zig").TtkFrame;
+pub const TtkLabel = @import("api/widgets/ttk_label.zig").TtkLabel;
+pub const TtkButton = @import("api/widgets/ttk_button.zig").TtkButton;
+pub const TtkCheckbutton = @import("api/widgets/ttk_checkbutton.zig").TtkCheckbutton;
+pub const TtkRadiobutton = @import("api/widgets/ttk_radiobutton.zig").TtkRadiobutton;
+pub const TtkEntry = @import("api/widgets/ttk_entry.zig").TtkEntry;
+pub const Combobox = @import("api/widgets/combobox.zig").Combobox;
+pub const TtkSpinbox = @import("api/widgets/ttk_spinbox.zig").TtkSpinbox;
+pub const TtkScale = @import("api/widgets/ttk_scale.zig").TtkScale;
+pub const TtkScrollbar = @import("api/widgets/ttk_scrollbar.zig").TtkScrollbar;
+pub const Progressbar = @import("api/widgets/progressbar.zig").Progressbar;
+pub const Separator = @import("api/widgets/separator.zig").Separator;
+pub const Sizegrip = @import("api/widgets/sizegrip.zig").Sizegrip;
+pub const TtkLabelframe = @import("api/widgets/ttk_labelframe.zig").TtkLabelframe;
+pub const TtkPanedwindow = @import("api/widgets/ttk_panedwindow.zig").TtkPanedwindow;
+pub const TtkMenubutton = @import("api/widgets/ttk_menubutton.zig").TtkMenubutton;
+pub const Treeview = @import("api/widgets/treeview.zig").Treeview;
+pub const Terminal = @import("api/widgets/terminal.zig").Terminal;
+
 /// The widget classes of the API. The widget code of the Go and Rust
 /// bindings comes from this list (tools/api-gen/). A new widget adds
 /// its file in `api/widgets/` and one entry here.
-pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton, Radiobutton, Scale, Spinbox, Listbox, Text, Notebook, Menu };
+pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton, Radiobutton, Scale, Spinbox, Listbox, Text, Notebook, Menu, Scrollbar, Canvas, Labelframe, Message, Panedwindow, Menubutton, Toplevel, TtkFrame, TtkLabel, TtkButton, TtkCheckbutton, TtkRadiobutton, TtkEntry, Combobox, TtkSpinbox, TtkScale, TtkScrollbar, Progressbar, Separator, Sizegrip, TtkLabelframe, TtkPanedwindow, TtkMenubutton, Treeview, Terminal };

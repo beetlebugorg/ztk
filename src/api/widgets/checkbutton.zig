@@ -3,9 +3,10 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 const Var = @import("../Var.zig").Var;
 
-pub const Checkbutton = @import("../Handle.zig").Handle("checkbutton", struct {
+pub const Checkbutton = @import("../Handle.zig").Handle("checkbutton", spec.Options("checkbutton", struct {
     text: ?[]const u8 = null,
     /// Runs on a click, after the value changed.
     command: ?t.Callback(t.Press) = null,
@@ -13,4 +14,4 @@ pub const Checkbutton = @import("../Handle.zig").Handle("checkbutton", struct {
     /// True while the box is on: `ui.variable(bool, false)`.
     variable: ?Var(bool) = null,
     a11y: t.A11y = .{},
-});
+}));

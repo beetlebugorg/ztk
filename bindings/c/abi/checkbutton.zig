@@ -27,6 +27,54 @@ pub const ztk_checkbutton_options = extern struct {
     variable: u64 = 0,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    activebackground: ?[*:0]const u8 = null,
+    activeforeground: ?[*:0]const u8 = null,
+    set_anchor: bool = false,
+    anchor: c_int = 0,
+    background: ?[*:0]const u8 = null,
+    bitmap: ?[*:0]const u8 = null,
+    set_borderwidth: bool = false,
+    borderwidth: i64 = 0,
+    compound: ?[*:0]const u8 = null,
+    cursor: ?[*:0]const u8 = null,
+    disabledforeground: ?[*:0]const u8 = null,
+    font: ?[*:0]const u8 = null,
+    foreground: ?[*:0]const u8 = null,
+    set_height: bool = false,
+    height: i64 = 0,
+    highlightbackground: ?[*:0]const u8 = null,
+    highlightcolor: ?[*:0]const u8 = null,
+    set_highlightthickness: bool = false,
+    highlightthickness: i64 = 0,
+    image: ?[*:0]const u8 = null,
+    set_indicatoron: bool = false,
+    indicatoron: bool = false,
+    set_justify: bool = false,
+    justify: c_int = 0,
+    set_offrelief: bool = false,
+    offrelief: c_int = 0,
+    offvalue: ?[*:0]const u8 = null,
+    onvalue: ?[*:0]const u8 = null,
+    set_overrelief: bool = false,
+    overrelief: c_int = 0,
+    set_padx: bool = false,
+    padx: i64 = 0,
+    set_pady: bool = false,
+    pady: i64 = 0,
+    set_relief: bool = false,
+    relief: c_int = 0,
+    selectcolor: ?[*:0]const u8 = null,
+    selectimage: ?[*:0]const u8 = null,
+    takefocus: ?[*:0]const u8 = null,
+    textvariable: u64 = 0,
+    tristateimage: ?[*:0]const u8 = null,
+    tristatevalue: ?[*:0]const u8 = null,
+    set_underline: bool = false,
+    underline: i64 = 0,
+    set_width: bool = false,
+    width: i64 = 0,
+    set_wraplength: bool = false,
+    wraplength: i64 = 0,
 };
 
 fn checkbutton_pairs(ui: *Ui, o: *const ztk_checkbutton_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -56,12 +104,216 @@ fn checkbutton_pairs(ui: *Ui, o: *const ztk_checkbutton_options, h: u64, buf: []
         buf[n + 1] = try varWord(ui, o.variable);
         n += 2;
     }
+    if (o.activebackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activebackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activebackground.?) };
+        n += 2;
+    }
+    if (o.activeforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activeforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activeforeground.?) };
+        n += 2;
+    }
+    if (o.set_anchor) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-anchor" };
+        buf[n + 1] = .{ .str = try tag(F(checkbutton_api, "anchor"), o.anchor) };
+        n += 2;
+    }
+    if (o.background != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-background" };
+        buf[n + 1] = .{ .str = std.mem.span(o.background.?) };
+        n += 2;
+    }
+    if (o.bitmap != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-bitmap" };
+        buf[n + 1] = .{ .str = std.mem.span(o.bitmap.?) };
+        n += 2;
+    }
+    if (o.set_borderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-borderwidth" };
+        buf[n + 1] = .{ .int = o.borderwidth };
+        n += 2;
+    }
+    if (o.compound != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-compound" };
+        buf[n + 1] = .{ .str = std.mem.span(o.compound.?) };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.disabledforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-disabledforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.disabledforeground.?) };
+        n += 2;
+    }
+    if (o.font != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-font" };
+        buf[n + 1] = .{ .str = std.mem.span(o.font.?) };
+        n += 2;
+    }
+    if (o.foreground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-foreground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.foreground.?) };
+        n += 2;
+    }
+    if (o.set_height) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-height" };
+        buf[n + 1] = .{ .int = o.height };
+        n += 2;
+    }
+    if (o.highlightbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightbackground.?) };
+        n += 2;
+    }
+    if (o.highlightcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightcolor.?) };
+        n += 2;
+    }
+    if (o.set_highlightthickness) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightthickness" };
+        buf[n + 1] = .{ .int = o.highlightthickness };
+        n += 2;
+    }
+    if (o.image != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-image" };
+        buf[n + 1] = .{ .str = std.mem.span(o.image.?) };
+        n += 2;
+    }
+    if (o.set_indicatoron) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-indicatoron" };
+        buf[n + 1] = .{ .int = @intFromBool(o.indicatoron) };
+        n += 2;
+    }
+    if (o.set_justify) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-justify" };
+        buf[n + 1] = .{ .str = try tag(F(checkbutton_api, "justify"), o.justify) };
+        n += 2;
+    }
+    if (o.set_offrelief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-offrelief" };
+        buf[n + 1] = .{ .str = try tag(F(checkbutton_api, "offrelief"), o.offrelief) };
+        n += 2;
+    }
+    if (o.offvalue != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-offvalue" };
+        buf[n + 1] = .{ .str = std.mem.span(o.offvalue.?) };
+        n += 2;
+    }
+    if (o.onvalue != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-onvalue" };
+        buf[n + 1] = .{ .str = std.mem.span(o.onvalue.?) };
+        n += 2;
+    }
+    if (o.set_overrelief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-overrelief" };
+        buf[n + 1] = .{ .str = try tag(F(checkbutton_api, "overrelief"), o.overrelief) };
+        n += 2;
+    }
+    if (o.set_padx) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-padx" };
+        buf[n + 1] = .{ .int = o.padx };
+        n += 2;
+    }
+    if (o.set_pady) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-pady" };
+        buf[n + 1] = .{ .int = o.pady };
+        n += 2;
+    }
+    if (o.set_relief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-relief" };
+        buf[n + 1] = .{ .str = try tag(F(checkbutton_api, "relief"), o.relief) };
+        n += 2;
+    }
+    if (o.selectcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectcolor.?) };
+        n += 2;
+    }
+    if (o.selectimage != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectimage" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectimage.?) };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.textvariable != 0) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-textvariable" };
+        buf[n + 1] = try varWord(ui, o.textvariable);
+        n += 2;
+    }
+    if (o.tristateimage != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-tristateimage" };
+        buf[n + 1] = .{ .str = std.mem.span(o.tristateimage.?) };
+        n += 2;
+    }
+    if (o.tristatevalue != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-tristatevalue" };
+        buf[n + 1] = .{ .str = std.mem.span(o.tristatevalue.?) };
+        n += 2;
+    }
+    if (o.set_underline) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-underline" };
+        buf[n + 1] = .{ .int = o.underline };
+        n += 2;
+    }
+    if (o.set_width) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-width" };
+        buf[n + 1] = .{ .int = o.width };
+        n += 2;
+    }
+    if (o.set_wraplength) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-wraplength" };
+        buf[n + 1] = .{ .int = o.wraplength };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_checkbutton_create(ui: *Ui, parent: u64, o: ?*const ztk_checkbutton_options, out: *u64) c_int {
     const opts: ztk_checkbutton_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = checkbutton_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("checkbutton", parent, ps) catch |e| return ui.fail(e);
@@ -72,7 +324,7 @@ export fn ztk_checkbutton_create(ui: *Ui, parent: u64, o: ?*const ztk_checkbutto
 }
 
 export fn ztk_checkbutton_set(ui: *Ui, w: u64, o: *const ztk_checkbutton_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = checkbutton_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -89,5 +341,222 @@ export fn ztk_checkbutton_get_text(ui: *Ui, w: u64, out: *[*]const u8, out_len: 
 export fn ztk_checkbutton_get_state(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-state") catch |e| return ui.fail(e);
     out.* = @backingInt(std.meta.stringToEnum(F(checkbutton_api, "state"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_checkbutton_get_activebackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activebackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_activeforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activeforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_anchor(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-anchor") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(checkbutton_api, "anchor"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_checkbutton_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-background") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_bitmap(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-bitmap") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_checkbutton_get_compound(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-compound") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_disabledforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-disabledforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-font") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_foreground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-foreground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_height(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_checkbutton_get_highlightbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_checkbutton_get_image(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-image") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_indicatoron(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-indicatoron") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_checkbutton_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(checkbutton_api, "justify"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_checkbutton_get_offrelief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-offrelief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(checkbutton_api, "offrelief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_checkbutton_get_offvalue(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-offvalue") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_onvalue(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-onvalue") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_overrelief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-overrelief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(checkbutton_api, "overrelief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_checkbutton_get_padx(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-padx") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_checkbutton_get_pady(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-pady") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_checkbutton_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(checkbutton_api, "relief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_checkbutton_get_selectcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_selectimage(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectimage") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_tristateimage(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-tristateimage") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_tristatevalue(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-tristatevalue") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_checkbutton_get_underline(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-underline") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_checkbutton_get_width(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_checkbutton_get_wraplength(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-wraplength") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
     return 0;
 }

@@ -16,6 +16,17 @@ pub struct FrameOptions {
     pub borderwidth: Option<i32>,
     pub background: Option<String>,
     pub a11y: A11y,
+    pub class_: Option<String>,
+    pub colormap: Option<String>,
+    pub container: Option<bool>,
+    pub cursor: Option<String>,
+    pub highlightbackground: Option<String>,
+    pub highlightcolor: Option<String>,
+    pub highlightthickness: Option<i32>,
+    pub padx: Option<i32>,
+    pub pady: Option<i32>,
+    pub takefocus: Option<String>,
+    pub visual: Option<String>,
 }
 
 /// The options of a frame in the C ABI (`ztk_frame_options`).
@@ -32,6 +43,21 @@ struct CFrameOptions {
     background: *const c_char,
     a11y_name: *const c_char,
     a11y_description: *const c_char,
+    class_: *const c_char,
+    colormap: *const c_char,
+    set_container: bool,
+    container: bool,
+    cursor: *const c_char,
+    highlightbackground: *const c_char,
+    highlightcolor: *const c_char,
+    set_highlightthickness: bool,
+    highlightthickness: i64,
+    set_padx: bool,
+    padx: i64,
+    set_pady: bool,
+    pady: i64,
+    takefocus: *const c_char,
+    visual: *const c_char,
 }
 
 impl FrameOptions {
@@ -49,6 +75,21 @@ impl FrameOptions {
             background: opt_cstr(&self.background, keep),
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
+            class_: opt_cstr(&self.class_, keep),
+            colormap: opt_cstr(&self.colormap, keep),
+            set_container: self.container.is_some(),
+            container: self.container.unwrap_or(false),
+            cursor: opt_cstr(&self.cursor, keep),
+            highlightbackground: opt_cstr(&self.highlightbackground, keep),
+            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            set_highlightthickness: self.highlightthickness.is_some(),
+            highlightthickness: self.highlightthickness.map_or(0, i64::from),
+            set_padx: self.padx.is_some(),
+            padx: self.padx.map_or(0, i64::from),
+            set_pady: self.pady.is_some(),
+            pady: self.pady.map_or(0, i64::from),
+            takefocus: opt_cstr(&self.takefocus, keep),
+            visual: opt_cstr(&self.visual, keep),
         }
     }
 }
@@ -127,6 +168,112 @@ impl Frame {
         check(u, unsafe { ztk_frame_get_background(u, a, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
+
+    /// The option `class_` (`ztk_frame_get_class`).
+    pub fn get_class(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_class(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `colormap` (`ztk_frame_get_colormap`).
+    pub fn get_colormap(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_colormap(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `container` (`ztk_frame_get_container`).
+    pub fn get_container(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_frame_get_container(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `cursor` (`ztk_frame_get_cursor`).
+    pub fn get_cursor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_cursor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightbackground` (`ztk_frame_get_highlightbackground`).
+    pub fn get_highlightbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_highlightbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightcolor` (`ztk_frame_get_highlightcolor`).
+    pub fn get_highlightcolor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_highlightcolor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightthickness` (`ztk_frame_get_highlightthickness`).
+    pub fn get_highlightthickness(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_frame_get_highlightthickness(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `padx` (`ztk_frame_get_padx`).
+    pub fn get_padx(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_frame_get_padx(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `pady` (`ztk_frame_get_pady`).
+    pub fn get_pady(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_frame_get_pady(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `takefocus` (`ztk_frame_get_takefocus`).
+    pub fn get_takefocus(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_takefocus(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `visual` (`ztk_frame_get_visual`).
+    pub fn get_visual(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_visual(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
@@ -137,4 +284,15 @@ extern "C" {
     fn ztk_frame_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_frame_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_frame_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_class(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_colormap(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_container(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_frame_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_highlightbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_highlightcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_highlightthickness(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_frame_get_padx(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_frame_get_pady(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_frame_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_visual(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

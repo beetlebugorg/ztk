@@ -22,6 +22,11 @@ pub struct NotebookOptions {
     /// The height of the page area in pixels.
     pub height: Option<i32>,
     pub a11y: A11y,
+    pub padding: Option<String>,
+    pub takefocus: Option<String>,
+    pub cursor: Option<String>,
+    pub style: Option<String>,
+    pub class_: Option<String>,
 }
 
 /// The options of a notebook in the C ABI (`ztk_notebook_options`).
@@ -33,6 +38,11 @@ struct CNotebookOptions {
     height: i64,
     a11y_name: *const c_char,
     a11y_description: *const c_char,
+    padding: *const c_char,
+    takefocus: *const c_char,
+    cursor: *const c_char,
+    style: *const c_char,
+    class_: *const c_char,
 }
 
 impl NotebookOptions {
@@ -45,6 +55,11 @@ impl NotebookOptions {
             height: self.height.map_or(0, i64::from),
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
+            padding: opt_cstr(&self.padding, keep),
+            takefocus: opt_cstr(&self.takefocus, keep),
+            cursor: opt_cstr(&self.cursor, keep),
+            style: opt_cstr(&self.style, keep),
+            class_: opt_cstr(&self.class_, keep),
         }
     }
 }
@@ -99,6 +114,56 @@ impl Notebook {
         check(u, unsafe { ztk_notebook_get_height(u, a, &mut out) })?;
         Ok(out)
     }
+
+    /// The option `padding` (`ztk_notebook_get_padding`).
+    pub fn get_padding(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_notebook_get_padding(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `takefocus` (`ztk_notebook_get_takefocus`).
+    pub fn get_takefocus(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_notebook_get_takefocus(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `cursor` (`ztk_notebook_get_cursor`).
+    pub fn get_cursor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_notebook_get_cursor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `style` (`ztk_notebook_get_style`).
+    pub fn get_style(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_notebook_get_style(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `class_` (`ztk_notebook_get_class`).
+    pub fn get_class(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_notebook_get_class(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
@@ -106,6 +171,11 @@ extern "C" {
     fn ztk_notebook_set(ui: *mut ZtkUi, w: u64, opts: *const CNotebookOptions) -> c_int;
     fn ztk_notebook_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_notebook_get_height(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_notebook_get_padding(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_notebook_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_notebook_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_notebook_get_style(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_notebook_get_class(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }
 
 extern "C" {

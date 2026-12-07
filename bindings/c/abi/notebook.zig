@@ -143,6 +143,11 @@ pub const ztk_notebook_options = extern struct {
     height: i64 = 0,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    padding: ?[*:0]const u8 = null,
+    takefocus: ?[*:0]const u8 = null,
+    cursor: ?[*:0]const u8 = null,
+    style: ?[*:0]const u8 = null,
+    class_: ?[*:0]const u8 = null,
 };
 
 fn notebook_pairs(ui: *Ui, o: *const ztk_notebook_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -160,12 +165,42 @@ fn notebook_pairs(ui: *Ui, o: *const ztk_notebook_options, h: u64, buf: []Value)
         buf[n + 1] = .{ .int = o.height };
         n += 2;
     }
+    if (o.padding != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-padding" };
+        buf[n + 1] = .{ .str = std.mem.span(o.padding.?) };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.style != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-style" };
+        buf[n + 1] = .{ .str = std.mem.span(o.style.?) };
+        n += 2;
+    }
+    if (o.class_ != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-class" };
+        buf[n + 1] = .{ .str = std.mem.span(o.class_.?) };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_notebook_create(ui: *Ui, parent: u64, o: ?*const ztk_notebook_options, out: *u64) c_int {
     const opts: ztk_notebook_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = notebook_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("ttk::notebook", parent, ps) catch |e| return ui.fail(e);
@@ -176,7 +211,7 @@ export fn ztk_notebook_create(ui: *Ui, parent: u64, o: ?*const ztk_notebook_opti
 }
 
 export fn ztk_notebook_set(ui: *Ui, w: u64, o: *const ztk_notebook_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = notebook_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -192,5 +227,40 @@ export fn ztk_notebook_get_width(ui: *Ui, w: u64, out: *i64) c_int {
 export fn ztk_notebook_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
     out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_notebook_get_padding(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-padding") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_notebook_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_notebook_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_notebook_get_style(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-style") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_notebook_get_class(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-class") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
     return 0;
 }

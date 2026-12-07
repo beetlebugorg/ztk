@@ -52,7 +52,7 @@ pub fn op(w: Widget, words: []const Value) Error![]const u8 {
 /// Changes the fields of `opts` that are not null.
 pub fn configure(w: Widget, opts: anytype) Error!void {
     const n = try w.node();
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = try w.pairs(opts, &buf);
     const app = w.ui.app;
     app.enter();
@@ -92,7 +92,7 @@ pub fn pairs(w: Widget, opts: anytype, buf: []Value) Error![]const Value {
         const v = @field(opts, name);
         if (@typeInfo(@TypeOf(v)) != .optional or v != null) {
             const x = if (@typeInfo(@TypeOf(v)) == .optional) v.? else v;
-            words.appendBounded(.{ .str = "-" ++ name }) catch return error.OutOfMemory;
+            words.appendBounded(.{ .str = "-" ++ comptime @import("spec.zig").tkName(name) }) catch return error.OutOfMemory;
             words.appendBounded(try w.word(x)) catch return error.OutOfMemory;
         }
     }
@@ -134,7 +134,7 @@ fn alive(w: Widget) Error!void {
 
 /// Runs the command of the words `head` and the options of `opts`.
 pub fn command(w: Widget, head: []const []const u8, opts: anytype) Error!void {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     for (head, 0..) |h, i| buf[i] = .{ .str = h };
     const ps = try w.pairs(opts, buf[head.len..]);
     _ = try w.ui.call(buf[0 .. head.len + ps.len]);

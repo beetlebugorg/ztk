@@ -39,6 +39,37 @@ typedef struct {
     int state;
     const char *a11y_name;
     const char *a11y_description;
+    const char *activebackground;
+    const char *background;
+    bool set_bigincrement;
+    double bigincrement;
+    bool set_borderwidth;
+    int64_t borderwidth;
+    const char *cursor;
+    bool set_digits;
+    int64_t digits;
+    const char *font;
+    const char *foreground;
+    const char *highlightbackground;
+    const char *highlightcolor;
+    bool set_highlightthickness;
+    int64_t highlightthickness;
+    bool set_relief;
+    int relief;
+    bool set_repeatdelay;
+    int64_t repeatdelay;
+    bool set_repeatinterval;
+    int64_t repeatinterval;
+    bool set_sliderlength;
+    int64_t sliderlength;
+    bool set_sliderrelief;
+    int sliderrelief;
+    const char *takefocus;
+    bool set_tickinterval;
+    double tickinterval;
+    const char *troughcolor;
+    bool set_width;
+    int64_t width;
 } ztk_scale_options;
 
 /* Makes a scale under parent (0 for "."). opts may be NULL. */
@@ -54,6 +85,26 @@ int ztk_scale_get_length(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_scale_get_showvalue(ztk_ui *ui, ztk_widget w, bool *out);
 int ztk_scale_get_label(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_scale_get_state(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_scale_get_activebackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_background(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_bigincrement(ztk_ui *ui, ztk_widget w, double *out);
+int ztk_scale_get_borderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_scale_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_digits(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_scale_get_font(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_foreground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_highlightbackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_highlightcolor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_highlightthickness(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_scale_get_relief(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_scale_get_repeatdelay(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_scale_get_repeatinterval(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_scale_get_sliderlength(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_scale_get_sliderrelief(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_scale_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_tickinterval(ztk_ui *ui, ztk_widget w, double *out);
+int ztk_scale_get_troughcolor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_scale_get_width(ztk_ui *ui, ztk_widget w, int64_t *out);
 
 #ifdef __cplusplus
 }

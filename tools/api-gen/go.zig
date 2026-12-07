@@ -225,17 +225,17 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
                 try w.writeAll("//\n");
             }
             try w.writeAll("// Get");
-            try camel(w, f);
-            try w.print(" gives the option {s} (ztk_{s}_get_{s}).\nfunc (x {s}) Get", .{ f, kn, f, T });
-            try camel(w, f);
+            try camel(w, comptime common.tkName(f));
+            try w.print(" gives the option {s} (ztk_{s}_get_{s}).\nfunc (x {s}) Get", .{ f, kn, comptime common.tkName(f), T });
+            try camel(w, comptime common.tkName(f));
             try w.print("() ({s}, error) {{\n    u := x.ui\n    a, err := u.handle(x.Widget)\n    if err != nil {{\n        return {s}, err\n    }}\n", .{ t[0], t[1] });
             switch (kind) {
-                .string => try w.print("    var out *C.char\n    var n C.size_t\n    if err := u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out, &n)); err != nil {{\n        return \"\", err\n    }}\n    return C.GoStringN(out, C.int(n)), nil\n", .{ kn, f }),
-                .int => try w.print("    var out C.int64_t\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return int(out), err\n", .{ kn, f }),
-                .float => try w.print("    var out C.double\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return float64(out), err\n", .{ kn, f }),
-                .boolean => try w.print("    var out C.bool\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return bool(out), err\n", .{ kn, f }),
+                .string => try w.print("    var out *C.char\n    var n C.size_t\n    if err := u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out, &n)); err != nil {{\n        return \"\", err\n    }}\n    return C.GoStringN(out, C.int(n)), nil\n", .{ kn, comptime common.tkName(f) }),
+                .int => try w.print("    var out C.int64_t\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return int(out), err\n", .{ kn, comptime common.tkName(f) }),
+                .float => try w.print("    var out C.double\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return float64(out), err\n", .{ kn, comptime common.tkName(f) }),
+                .boolean => try w.print("    var out C.bool\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return bool(out), err\n", .{ kn, comptime common.tkName(f) }),
                 .enumeration => {
-                    try w.print("    var out C.int\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return ", .{ kn, f });
+                    try w.print("    var out C.int\n    err = u.check(C.ztk_{s}_get_{s}(u.abi(), a, &out))\n    return ", .{ kn, comptime common.tkName(f) });
                     try lowerFirst(w, comptime shortName(Child(FT)));
                     try w.writeAll("Of(int(out)), err\n");
                 },
@@ -559,7 +559,7 @@ fn goAlias(w: *Writer) !void {
         \\type (
         \\
     );
-    var types_list: [64][]const u8 = undefined;
+    var types_list: [256][]const u8 = undefined;
     var nt: usize = 0;
     inline for (go_base_types) |t| {
         types_list[nt] = t;
@@ -569,14 +569,14 @@ fn goAlias(w: *Writer) !void {
         types_list[nt] = comptime shortName(E);
         nt += 1;
     }
-    var name_bufs: [32][64]u8 = undefined;
+    var name_bufs: [128][64]u8 = undefined;
     inline for (api.kinds, 0..) |k, i| {
         var nw: Writer = .fixed(&name_bufs[2 * i]);
-        try camel(&nw, baseName(k.class));
+        try nw.writeAll(comptime common.typeName(k));
         types_list[nt] = nw.buffered();
         nt += 1;
         var ow: Writer = .fixed(&name_bufs[2 * i + 1]);
-        try camel(&ow, baseName(k.class));
+        try ow.writeAll(comptime common.typeName(k));
         try ow.writeAll("Options");
         types_list[nt] = ow.buffered();
         nt += 1;
@@ -591,8 +591,8 @@ fn goAlias(w: *Writer) !void {
     try w.writeAll(")\n\n// The functions and the errors.\nvar (\n");
     try aliasBlock(w, &go_base_values);
     try w.writeAll(")\n\n// The values of the enums.\nconst (\n");
-    var values: [128][]const u8 = undefined;
-    var vbuf: [128][64]u8 = undefined;
+    var values: [256][]const u8 = undefined;
+    var vbuf: [256][64]u8 = undefined;
     var nv: usize = 0;
     inline for (enums) |E| {
         inline for (@typeInfo(E).@"enum".field_names) |f| {

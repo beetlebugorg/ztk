@@ -4,9 +4,10 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 const Var = @import("../Var.zig").Var;
 
-pub const Radiobutton = @import("../Handle.zig").Handle("radiobutton", struct {
+pub const Radiobutton = @import("../Handle.zig").Handle("radiobutton", spec.Options("radiobutton", struct {
     text: ?[]const u8 = null,
     /// The value that a click puts in `variable`.
     value: ?[]const u8 = null,
@@ -16,4 +17,4 @@ pub const Radiobutton = @import("../Handle.zig").Handle("radiobutton", struct {
     command: ?t.Callback(t.Press) = null,
     state: ?t.State = null,
     a11y: t.A11y = .{},
-});
+}));

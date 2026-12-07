@@ -29,6 +29,43 @@ pub const ztk_entry_options = extern struct {
     textvariable: u64 = 0,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    background: ?[*:0]const u8 = null,
+    set_borderwidth: bool = false,
+    borderwidth: i64 = 0,
+    cursor: ?[*:0]const u8 = null,
+    disabledbackground: ?[*:0]const u8 = null,
+    disabledforeground: ?[*:0]const u8 = null,
+    set_exportselection: bool = false,
+    exportselection: bool = false,
+    font: ?[*:0]const u8 = null,
+    foreground: ?[*:0]const u8 = null,
+    highlightbackground: ?[*:0]const u8 = null,
+    highlightcolor: ?[*:0]const u8 = null,
+    set_highlightthickness: bool = false,
+    highlightthickness: i64 = 0,
+    insertbackground: ?[*:0]const u8 = null,
+    set_insertborderwidth: bool = false,
+    insertborderwidth: i64 = 0,
+    set_insertofftime: bool = false,
+    insertofftime: i64 = 0,
+    set_insertontime: bool = false,
+    insertontime: i64 = 0,
+    set_insertwidth: bool = false,
+    insertwidth: i64 = 0,
+    readonlybackground: ?[*:0]const u8 = null,
+    set_relief: bool = false,
+    relief: c_int = 0,
+    selectbackground: ?[*:0]const u8 = null,
+    set_selectborderwidth: bool = false,
+    selectborderwidth: i64 = 0,
+    selectforeground: ?[*:0]const u8 = null,
+    takefocus: ?[*:0]const u8 = null,
+    validate: ?[*:0]const u8 = null,
+    placeholder: ?[*:0]const u8 = null,
+    placeholderforeground: ?[*:0]const u8 = null,
+    set_spellcheck: bool = false,
+    spellcheck: bool = false,
+    spelllanguage: ?[*:0]const u8 = null,
 };
 
 fn entry_pairs(ui: *Ui, o: *const ztk_entry_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -64,12 +101,174 @@ fn entry_pairs(ui: *Ui, o: *const ztk_entry_options, h: u64, buf: []Value) ztk.a
         buf[n + 1] = try varWord(ui, o.textvariable);
         n += 2;
     }
+    if (o.background != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-background" };
+        buf[n + 1] = .{ .str = std.mem.span(o.background.?) };
+        n += 2;
+    }
+    if (o.set_borderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-borderwidth" };
+        buf[n + 1] = .{ .int = o.borderwidth };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.disabledbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-disabledbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.disabledbackground.?) };
+        n += 2;
+    }
+    if (o.disabledforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-disabledforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.disabledforeground.?) };
+        n += 2;
+    }
+    if (o.set_exportselection) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-exportselection" };
+        buf[n + 1] = .{ .int = @intFromBool(o.exportselection) };
+        n += 2;
+    }
+    if (o.font != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-font" };
+        buf[n + 1] = .{ .str = std.mem.span(o.font.?) };
+        n += 2;
+    }
+    if (o.foreground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-foreground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.foreground.?) };
+        n += 2;
+    }
+    if (o.highlightbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightbackground.?) };
+        n += 2;
+    }
+    if (o.highlightcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightcolor.?) };
+        n += 2;
+    }
+    if (o.set_highlightthickness) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightthickness" };
+        buf[n + 1] = .{ .int = o.highlightthickness };
+        n += 2;
+    }
+    if (o.insertbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.insertbackground.?) };
+        n += 2;
+    }
+    if (o.set_insertborderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertborderwidth" };
+        buf[n + 1] = .{ .int = o.insertborderwidth };
+        n += 2;
+    }
+    if (o.set_insertofftime) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertofftime" };
+        buf[n + 1] = .{ .int = o.insertofftime };
+        n += 2;
+    }
+    if (o.set_insertontime) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertontime" };
+        buf[n + 1] = .{ .int = o.insertontime };
+        n += 2;
+    }
+    if (o.set_insertwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertwidth" };
+        buf[n + 1] = .{ .int = o.insertwidth };
+        n += 2;
+    }
+    if (o.readonlybackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-readonlybackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.readonlybackground.?) };
+        n += 2;
+    }
+    if (o.set_relief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-relief" };
+        buf[n + 1] = .{ .str = try tag(F(entry_api, "relief"), o.relief) };
+        n += 2;
+    }
+    if (o.selectbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectbackground.?) };
+        n += 2;
+    }
+    if (o.set_selectborderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectborderwidth" };
+        buf[n + 1] = .{ .int = o.selectborderwidth };
+        n += 2;
+    }
+    if (o.selectforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectforeground.?) };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.validate != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-validate" };
+        buf[n + 1] = .{ .str = std.mem.span(o.validate.?) };
+        n += 2;
+    }
+    if (o.placeholder != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-placeholder" };
+        buf[n + 1] = .{ .str = std.mem.span(o.placeholder.?) };
+        n += 2;
+    }
+    if (o.placeholderforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-placeholderforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.placeholderforeground.?) };
+        n += 2;
+    }
+    if (o.set_spellcheck) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-spellcheck" };
+        buf[n + 1] = .{ .int = @intFromBool(o.spellcheck) };
+        n += 2;
+    }
+    if (o.spelllanguage != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-spelllanguage" };
+        buf[n + 1] = .{ .str = std.mem.span(o.spelllanguage.?) };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_entry_create(ui: *Ui, parent: u64, o: ?*const ztk_entry_options, out: *u64) c_int {
     const opts: ztk_entry_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = entry_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("entry", parent, ps) catch |e| return ui.fail(e);
@@ -80,7 +279,7 @@ export fn ztk_entry_create(ui: *Ui, parent: u64, o: ?*const ztk_entry_options, o
 }
 
 export fn ztk_entry_set(ui: *Ui, w: u64, o: *const ztk_entry_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = entry_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -109,5 +308,184 @@ export fn ztk_entry_get_state(ui: *Ui, w: u64, out: *c_int) c_int {
 export fn ztk_entry_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
     out.* = @backingInt(std.meta.stringToEnum(F(entry_api, "justify"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_entry_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-background") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_entry_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_disabledbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-disabledbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_disabledforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-disabledforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_exportselection(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-exportselection") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_entry_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-font") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_foreground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-foreground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_highlightbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_entry_get_insertbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-insertbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_insertborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-insertborderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_entry_get_insertofftime(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-insertofftime") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_entry_get_insertontime(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-insertontime") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_entry_get_insertwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-insertwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_entry_get_readonlybackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-readonlybackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(entry_api, "relief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_entry_get_selectbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_selectborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-selectborderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_entry_get_selectforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_validate(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-validate") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_placeholder(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-placeholder") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_placeholderforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-placeholderforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_entry_get_spellcheck(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-spellcheck") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_entry_get_spelllanguage(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-spelllanguage") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
     return 0;
 }

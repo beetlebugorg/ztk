@@ -126,7 +126,7 @@ pub fn create(ui: *Ui, comptime class: []const u8, parent: Widget, opts: anytype
     const path = try std.fmt.allocPrint(ui.arena.allocator(), "{s}.w{d}", .{ base, ui.next_name });
     const w: Widget = .{ .ui = ui, .path = path };
     const cls = ui.app.classes.get(class) orelse return error.Refused;
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = try w.pairs(opts, &buf);
     ui.app.enter();
     defer ui.app.leave();

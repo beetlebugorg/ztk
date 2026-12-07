@@ -5,6 +5,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 const Widget = @import("../Widget.zig");
 const Base = @import("../Handle.zig").Base;
 const Error = t.Error;
@@ -12,7 +13,7 @@ const Error = t.Error;
 pub const Text = struct {
     widget: Widget,
 
-    pub const Options = struct {
+    pub const Options = spec.Options("text", struct {
         /// The width in characters.
         width: ?i32 = null,
         /// The height in lines.
@@ -22,7 +23,7 @@ pub const Text = struct {
         /// True: the text keeps the changes for undo and redo.
         undo: ?bool = null,
         a11y: t.A11y = .{},
-    };
+    });
 
     const B = Base(@This(), "text", Options);
     pub const class = B.class;

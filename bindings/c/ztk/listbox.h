@@ -26,6 +26,33 @@ typedef struct {
     int state;
     const char *a11y_name;
     const char *a11y_description;
+    const char *activestyle;
+    const char *background;
+    bool set_borderwidth;
+    int64_t borderwidth;
+    const char *cursor;
+    const char *disabledforeground;
+    bool set_exportselection;
+    bool exportselection;
+    const char *font;
+    const char *foreground;
+    const char *highlightbackground;
+    const char *highlightcolor;
+    bool set_highlightthickness;
+    int64_t highlightthickness;
+    bool set_justify;
+    int justify;
+    bool set_relief;
+    int relief;
+    const char *selectbackground;
+    bool set_selectborderwidth;
+    int64_t selectborderwidth;
+    const char *selectforeground;
+    bool set_setgrid;
+    bool setgrid;
+    const char *takefocus;
+    ztk_var listvariable;
+    const char *emptytext;
 } ztk_listbox_options;
 
 /* Makes a listbox under parent (0 for "."). opts may be NULL. */
@@ -37,6 +64,25 @@ int ztk_listbox_get_height(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_listbox_get_width(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_listbox_get_selectmode(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_listbox_get_state(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_listbox_get_activestyle(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_background(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_borderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_listbox_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_disabledforeground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_exportselection(ztk_ui *ui, ztk_widget w, bool *out);
+int ztk_listbox_get_font(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_foreground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_highlightbackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_highlightcolor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_highlightthickness(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_listbox_get_justify(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_listbox_get_relief(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_listbox_get_selectbackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_selectborderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_listbox_get_selectforeground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_setgrid(ztk_ui *ui, ztk_widget w, bool *out);
+int ztk_listbox_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_emptytext(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 #ifdef __cplusplus
 }
