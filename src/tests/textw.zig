@@ -748,3 +748,16 @@ test "textw: -window belongs to one peer, and -create runs in each peer" {
     _ = try h.eval("frame .o; .p window configure 1.1 -window .o; update; destroy .p");
     try t.expectEqualStrings("0 .t.f", try h.eval("list [winfo exists .o] [.t window cget 1.1 -window]"));
 }
+
+// ztk#1461: a -startline past the end gave an integer overflow at the
+// next insert. The results are those of wish 8.6.
+test "textw: a -startline or -endline past the end" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("{} 2.0 {hi\n}", try h.eval("text .a -startline 5; .a insert end hi; list [.a cget -startline] [.a index end] [.a get 1.0 end]"));
+    try t.expectEqualStrings("2 1.0 {}", try h.eval("text .b -startline 2; .b insert end hi; list [.b cget -startline] [.b index end] [.b get 1.0 end]"));
+    try t.expectEqualStrings("4 1.0 {}", try h.eval("text .c; .c insert end x\\ny\\n; .c configure -startline 4; .c insert end hi; list [.c cget -startline] [.c index end] [.c get 1.0 end]"));
+    try t.expectEqualStrings("{} 4.0", try h.eval("text .d; .d insert end x\\ny\\n; .d configure -endline 9; list [.d cget -endline] [.d index end]"));
+    _ = try h.eval("catch {text .e -startline -9223372036854775808}; catch {.e insert end hi}");
+}

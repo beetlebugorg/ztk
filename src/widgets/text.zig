@@ -278,20 +278,25 @@ fn setLines(w: *Widget) ztcl.Error!void {
     const ev = options.get(w, "-endline").value;
     const lineOf = struct {
         fn f(v: i64, total: u32) u32 {
-            return @intCast(std.math.clamp(v - 1, 0, total));
+            return @intCast(std.math.clamp(v, 1, @as(i64, total) + 1) - 1);
         }
     }.f;
+    // A line past the line after the last newline is no line: Tk drops
+    // the value, and `cget` gives an empty string (ztk#1461).
+    const s_on = sv == .int and sv.int <= @as(i64, n) + 1;
+    const e_on = ev == .int and ev.int <= @as(i64, n) + 1;
     const l: Lines = .{
-        .first = if (sv == .int) lineOf(sv.int, n) else 0,
-        .stop = if (ev == .int) lineOf(ev.int, n) else null,
+        .first = if (s_on) lineOf(sv.int, n) else 0,
+        .stop = if (e_on) lineOf(ev.int, n) else null,
     };
     if (l.stop) |s| if (l.first > s) {
         storeLineOpts(w) catch return error.OutOfMemory;
         return w.app.it.fail("-startline must be less than or equal to -endline", .{});
     };
-    d.lines_set = .{ sv == .int, ev == .int };
+    d.lines_set = .{ s_on, e_on };
     setViewLines(w, l);
     d.synced = l;
+    if (s_on != (sv == .int) or e_on != (ev == .int)) storeLineOpts(w) catch return error.OutOfMemory;
     // `insert` and `current` of the peer come into the view.
     const dd = data(w);
     for ([_][]const u8{ "insert", "current" }, [_]bool{ true, false }) |name, ins| {
@@ -684,6 +689,9 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
     const d = data(w);
     // A position past the last line inserts before the last newline, as
     // `insert end` does: the buffer has no line there.
+    // A view with no line (`-startline` on the line after the last
+    // newline) takes no text, as in Tk.
+    if (d.buf.lineCount() <= d.buf.first) return d.buf.start();
     const p = if (at.line >= d.buf.lineCount()) d.buf.last() else at;
     const e = d.buf.insert(p, s) catch return error.OutOfMemory;
     textembed.shiftInsert(w, p, e);

@@ -1,0 +1,1 @@
+- **A label no longer crashes after a destroy** (#1459). A `-textvariable` that did not exist got the text of `-text`, and the variable kept the memory of the option. After the widget went away, a read of the variable read freed memory.

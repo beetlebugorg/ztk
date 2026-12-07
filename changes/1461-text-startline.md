@@ -1,0 +1,1 @@
+- **A text with a `-startline` past the end no longer crashes** (#1461). As in Tk, a `-startline` or `-endline` past the line after the last newline is dropped, and a view with no line takes no text.

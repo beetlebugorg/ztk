@@ -213,7 +213,9 @@ pub fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
                     // Tk: the app can link a variable before it defines its trace.
                     const missing = (it.getVarOpt(new_name) catch null) == null;
                     if (w.life == .dead) return;
-                    if (missing) try it.setVar(new_name, .{ .str = textOption(w) });
+                    // The interpreter keeps the value: a copy in its memory,
+                    // so the value lives after the widget frees its options.
+                    if (missing) try it.setVar(new_name, .{ .str = try it.alloc().dupe(u8, textOption(w)) });
                     if (w.life == .dead) return;
                     readVariable(w, d);
                     if (w.life == .dead) return;
