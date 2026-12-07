@@ -23,6 +23,23 @@ pub const ztk_menu_options = extern struct {
     tearoff: bool = false,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    activebackground: ?[*:0]const u8 = null,
+    set_activeborderwidth: bool = false,
+    activeborderwidth: i64 = 0,
+    activeforeground: ?[*:0]const u8 = null,
+    background: ?[*:0]const u8 = null,
+    set_borderwidth: bool = false,
+    borderwidth: i64 = 0,
+    cursor: ?[*:0]const u8 = null,
+    disabledforeground: ?[*:0]const u8 = null,
+    font: ?[*:0]const u8 = null,
+    foreground: ?[*:0]const u8 = null,
+    set_relief: bool = false,
+    relief: c_int = 0,
+    selectcolor: ?[*:0]const u8 = null,
+    takefocus: ?[*:0]const u8 = null,
+    title: ?[*:0]const u8 = null,
+    type_: ?[*:0]const u8 = null,
 };
 
 fn menu_pairs(ui: *Ui, o: *const ztk_menu_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -34,12 +51,96 @@ fn menu_pairs(ui: *Ui, o: *const ztk_menu_options, h: u64, buf: []Value) ztk.abi
         buf[n + 1] = .{ .int = @intFromBool(o.tearoff) };
         n += 2;
     }
+    if (o.activebackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activebackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activebackground.?) };
+        n += 2;
+    }
+    if (o.set_activeborderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activeborderwidth" };
+        buf[n + 1] = .{ .int = o.activeborderwidth };
+        n += 2;
+    }
+    if (o.activeforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activeforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activeforeground.?) };
+        n += 2;
+    }
+    if (o.background != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-background" };
+        buf[n + 1] = .{ .str = std.mem.span(o.background.?) };
+        n += 2;
+    }
+    if (o.set_borderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-borderwidth" };
+        buf[n + 1] = .{ .int = o.borderwidth };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.disabledforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-disabledforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.disabledforeground.?) };
+        n += 2;
+    }
+    if (o.font != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-font" };
+        buf[n + 1] = .{ .str = std.mem.span(o.font.?) };
+        n += 2;
+    }
+    if (o.foreground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-foreground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.foreground.?) };
+        n += 2;
+    }
+    if (o.set_relief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-relief" };
+        buf[n + 1] = .{ .str = try tag(F(menu_api, "relief"), o.relief) };
+        n += 2;
+    }
+    if (o.selectcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectcolor.?) };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.title != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-title" };
+        buf[n + 1] = .{ .str = std.mem.span(o.title.?) };
+        n += 2;
+    }
+    if (o.type_ != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-type" };
+        buf[n + 1] = .{ .str = std.mem.span(o.type_.?) };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_menu_create(ui: *Ui, parent: u64, o: ?*const ztk_menu_options, out: *u64) c_int {
     const opts: ztk_menu_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = menu_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("menu", parent, ps) catch |e| return ui.fail(e);
@@ -50,7 +151,7 @@ export fn ztk_menu_create(ui: *Ui, parent: u64, o: ?*const ztk_menu_options, out
 }
 
 export fn ztk_menu_set(ui: *Ui, w: u64, o: *const ztk_menu_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = menu_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -60,5 +161,100 @@ export fn ztk_menu_set(ui: *Ui, w: u64, o: *const ztk_menu_options) c_int {
 export fn ztk_menu_get_tearoff(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-tearoff") catch |e| return ui.fail(e);
     out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_menu_get_activebackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activebackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_activeborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-activeborderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_menu_get_activeforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activeforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-background") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_menu_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_disabledforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-disabledforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-font") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_foreground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-foreground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(menu_api, "relief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_menu_get_selectcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_title(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-title") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_type(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-type") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
     return 0;
 }

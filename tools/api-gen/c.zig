@@ -292,7 +292,7 @@ fn optsHeader(g: *Gen, w: *Writer, comptime k: type) !void {
             .enumeration => "int *out",
             else => "",
         };
-        if (out.len > 0) try w.print("int ztk_{s}_get_{s}(ztk_ui *ui, ztk_widget w, {s});\n", .{ kn, n, out });
+        if (out.len > 0) try w.print("int ztk_{s}_get_{s}(ztk_ui *ui, ztk_widget w, {s});\n", .{ kn, comptime common.tkName(n), out });
     }
 }
 
@@ -500,7 +500,7 @@ fn kindGlue(w: *Writer, comptime k: type) !void {
             .a11y => .{ "", "" },
         };
         if (cond_val[0].len > 0) {
-            try w.print("    if ({s}) {{\n        if (n + 2 > buf.len) return error.OutOfMemory;\n        buf[n] = .{{ .str = \"-{s}\" }};\n        buf[n + 1] = {s};\n        n += 2;\n    }}\n", .{ cond_val[0], n, cond_val[1] });
+            try w.print("    if ({s}) {{\n        if (n + 2 > buf.len) return error.OutOfMemory;\n        buf[n] = .{{ .str = \"-{s}\" }};\n        buf[n + 1] = {s};\n        n += 2;\n    }}\n", .{ cond_val[0], comptime common.tkName(n), cond_val[1] });
         }
     }
     try w.writeAll("    return buf[0..n];\n}\n");
@@ -509,7 +509,7 @@ fn kindGlue(w: *Writer, comptime k: type) !void {
         \\
         \\export fn ztk_{s}_create(ui: *Ui, parent: u64, o: ?*const ztk_{s}_options, out: *u64) c_int {{
         \\    const opts: ztk_{s}_options = if (o) |x| x.* else .{{}};
-        \\    var buf: [64]Value = undefined;
+        \\    var buf: [256]Value = undefined;
         \\    const from = ui.holds.items.len;
         \\    const ps = {s}_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
         \\    const h = ui.create("{s}", parent, ps) catch |e| return ui.fail(e);
@@ -523,7 +523,7 @@ fn kindGlue(w: *Writer, comptime k: type) !void {
         \\}}
         \\
         \\export fn ztk_{s}_set(ui: *Ui, w: u64, o: *const ztk_{s}_options) c_int {{
-        \\    var buf: [64]Value = undefined;
+        \\    var buf: [256]Value = undefined;
         \\    const ps = {s}_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
         \\    ui.configure(w, ps) catch |e| return ui.fail(e);
         \\
@@ -541,7 +541,7 @@ fn kindGlue(w: *Writer, comptime k: type) !void {
             else => "",
         };
         if (sig.len > 0) {
-            try w.print("\nexport fn ztk_{s}_get_{s}(ui: *Ui, w: u64, {s}) c_int {{\n    const r = ui.cget(w, \"-{s}\") catch |e| return ui.fail(e);\n", .{ kn, n, sig, n });
+            try w.print("\nexport fn ztk_{s}_get_{s}(ui: *Ui, w: u64, {s}) c_int {{\n    const r = ui.cget(w, \"-{s}\") catch |e| return ui.fail(e);\n", .{ kn, comptime common.tkName(n), sig, comptime common.tkName(n) });
             switch (kind) {
                 .string => try w.writeAll("    out.* = r.ptr;\n    out_len.* = r.len;\n"),
                 .int => try w.writeAll("    out.* = parseInt(r) catch |e| return ui.fail(e);\n"),

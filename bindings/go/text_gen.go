@@ -20,8 +20,44 @@ type TextOptions struct {
 	Wrap   Wrap
 	State  EditState
 	// True: the text keeps the changes for undo and redo.
-	Undo *bool
-	A11y A11y
+	Undo                     *bool
+	A11y                     A11y
+	Autoseparators           *bool
+	Background               *string
+	Blockcursor              *bool
+	Borderwidth              *int
+	Cursor                   *string
+	Endline                  *int
+	Exportselection          *bool
+	Font                     *string
+	Foreground               *string
+	Highlightbackground      *string
+	Highlightcolor           *string
+	Highlightthickness       *int
+	Inactiveselectbackground *string
+	Insertbackground         *string
+	Insertborderwidth        *int
+	Insertofftime            *int
+	Insertontime             *int
+	Insertunfocussed         *string
+	Insertwidth              *int
+	Maxundo                  *int
+	Padx                     *int
+	Pady                     *int
+	Relief                   Relief
+	Selectbackground         *string
+	Selectborderwidth        *int
+	Selectforeground         *string
+	Setgrid                  *bool
+	Spacing1                 *int
+	Spacing2                 *int
+	Spacing3                 *int
+	Startline                *int
+	Tabs                     *string
+	Tabstyle                 *string
+	Takefocus                *string
+	Spellcheck               *bool
+	Spelllanguage            *string
 }
 
 func (o TextOptions) c(u *UI) (C.ztk_text_options, func()) {
@@ -55,6 +91,165 @@ func (o TextOptions) c(u *UI) (C.ztk_text_options, func()) {
 			*a.p = C.CString(*a.s)
 			frees = append(frees, unsafe.Pointer(*a.p))
 		}
+	}
+	if o.Autoseparators != nil {
+		c.set_autoseparators = true
+		c.autoseparators = C.bool(*o.Autoseparators)
+	}
+	if o.Background != nil {
+		p := C.CString(*o.Background)
+		frees = append(frees, unsafe.Pointer(p))
+		c.background = p
+	}
+	if o.Blockcursor != nil {
+		c.set_blockcursor = true
+		c.blockcursor = C.bool(*o.Blockcursor)
+	}
+	if o.Borderwidth != nil {
+		c.set_borderwidth = true
+		c.borderwidth = C.int64_t(*o.Borderwidth)
+	}
+	if o.Cursor != nil {
+		p := C.CString(*o.Cursor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.cursor = p
+	}
+	if o.Endline != nil {
+		c.set_endline = true
+		c.endline = C.int64_t(*o.Endline)
+	}
+	if o.Exportselection != nil {
+		c.set_exportselection = true
+		c.exportselection = C.bool(*o.Exportselection)
+	}
+	if o.Font != nil {
+		p := C.CString(*o.Font)
+		frees = append(frees, unsafe.Pointer(p))
+		c.font = p
+	}
+	if o.Foreground != nil {
+		p := C.CString(*o.Foreground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.foreground = p
+	}
+	if o.Highlightbackground != nil {
+		p := C.CString(*o.Highlightbackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.highlightbackground = p
+	}
+	if o.Highlightcolor != nil {
+		p := C.CString(*o.Highlightcolor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.highlightcolor = p
+	}
+	if o.Highlightthickness != nil {
+		c.set_highlightthickness = true
+		c.highlightthickness = C.int64_t(*o.Highlightthickness)
+	}
+	if o.Inactiveselectbackground != nil {
+		p := C.CString(*o.Inactiveselectbackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.inactiveselectbackground = p
+	}
+	if o.Insertbackground != nil {
+		p := C.CString(*o.Insertbackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.insertbackground = p
+	}
+	if o.Insertborderwidth != nil {
+		c.set_insertborderwidth = true
+		c.insertborderwidth = C.int64_t(*o.Insertborderwidth)
+	}
+	if o.Insertofftime != nil {
+		c.set_insertofftime = true
+		c.insertofftime = C.int64_t(*o.Insertofftime)
+	}
+	if o.Insertontime != nil {
+		c.set_insertontime = true
+		c.insertontime = C.int64_t(*o.Insertontime)
+	}
+	if o.Insertunfocussed != nil {
+		p := C.CString(*o.Insertunfocussed)
+		frees = append(frees, unsafe.Pointer(p))
+		c.insertunfocussed = p
+	}
+	if o.Insertwidth != nil {
+		c.set_insertwidth = true
+		c.insertwidth = C.int64_t(*o.Insertwidth)
+	}
+	if o.Maxundo != nil {
+		c.set_maxundo = true
+		c.maxundo = C.int64_t(*o.Maxundo)
+	}
+	if o.Padx != nil {
+		c.set_padx = true
+		c.padx = C.int64_t(*o.Padx)
+	}
+	if o.Pady != nil {
+		c.set_pady = true
+		c.pady = C.int64_t(*o.Pady)
+	}
+	if i, ok := o.Relief.index(); ok {
+		c.set_relief = true
+		c.relief = C.int(i)
+	}
+	if o.Selectbackground != nil {
+		p := C.CString(*o.Selectbackground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.selectbackground = p
+	}
+	if o.Selectborderwidth != nil {
+		c.set_selectborderwidth = true
+		c.selectborderwidth = C.int64_t(*o.Selectborderwidth)
+	}
+	if o.Selectforeground != nil {
+		p := C.CString(*o.Selectforeground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.selectforeground = p
+	}
+	if o.Setgrid != nil {
+		c.set_setgrid = true
+		c.setgrid = C.bool(*o.Setgrid)
+	}
+	if o.Spacing1 != nil {
+		c.set_spacing1 = true
+		c.spacing1 = C.int64_t(*o.Spacing1)
+	}
+	if o.Spacing2 != nil {
+		c.set_spacing2 = true
+		c.spacing2 = C.int64_t(*o.Spacing2)
+	}
+	if o.Spacing3 != nil {
+		c.set_spacing3 = true
+		c.spacing3 = C.int64_t(*o.Spacing3)
+	}
+	if o.Startline != nil {
+		c.set_startline = true
+		c.startline = C.int64_t(*o.Startline)
+	}
+	if o.Tabs != nil {
+		p := C.CString(*o.Tabs)
+		frees = append(frees, unsafe.Pointer(p))
+		c.tabs = p
+	}
+	if o.Tabstyle != nil {
+		p := C.CString(*o.Tabstyle)
+		frees = append(frees, unsafe.Pointer(p))
+		c.tabstyle = p
+	}
+	if o.Takefocus != nil {
+		p := C.CString(*o.Takefocus)
+		frees = append(frees, unsafe.Pointer(p))
+		c.takefocus = p
+	}
+	if o.Spellcheck != nil {
+		c.set_spellcheck = true
+		c.spellcheck = C.bool(*o.Spellcheck)
+	}
+	if o.Spelllanguage != nil {
+		p := C.CString(*o.Spelllanguage)
+		frees = append(frees, unsafe.Pointer(p))
+		c.spelllanguage = p
 	}
 	return c, func() {
 		for _, p := range frees {
@@ -163,4 +358,481 @@ func (x Text) GetUndo() (bool, error) {
 	var out C.bool
 	err = u.check(C.ztk_text_get_undo(u.abi(), a, &out))
 	return bool(out), err
+}
+
+// GetAutoseparators gives the option autoseparators (ztk_text_get_autoseparators).
+func (x Text) GetAutoseparators() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_text_get_autoseparators(u.abi(), a, &out))
+	return bool(out), err
+}
+
+// GetBackground gives the option background (ztk_text_get_background).
+func (x Text) GetBackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_background(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBlockcursor gives the option blockcursor (ztk_text_get_blockcursor).
+func (x Text) GetBlockcursor() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_text_get_blockcursor(u.abi(), a, &out))
+	return bool(out), err
+}
+
+// GetBorderwidth gives the option borderwidth (ztk_text_get_borderwidth).
+func (x Text) GetBorderwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_borderwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetCursor gives the option cursor (ztk_text_get_cursor).
+func (x Text) GetCursor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_cursor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetEndline gives the option endline (ztk_text_get_endline).
+func (x Text) GetEndline() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_endline(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetExportselection gives the option exportselection (ztk_text_get_exportselection).
+func (x Text) GetExportselection() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_text_get_exportselection(u.abi(), a, &out))
+	return bool(out), err
+}
+
+// GetFont gives the option font (ztk_text_get_font).
+func (x Text) GetFont() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_font(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetForeground gives the option foreground (ztk_text_get_foreground).
+func (x Text) GetForeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_foreground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightbackground gives the option highlightbackground (ztk_text_get_highlightbackground).
+func (x Text) GetHighlightbackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightcolor gives the option highlightcolor (ztk_text_get_highlightcolor).
+func (x Text) GetHighlightcolor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetHighlightthickness gives the option highlightthickness (ztk_text_get_highlightthickness).
+func (x Text) GetHighlightthickness() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_highlightthickness(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetInactiveselectbackground gives the option inactiveselectbackground (ztk_text_get_inactiveselectbackground).
+func (x Text) GetInactiveselectbackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_inactiveselectbackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetInsertbackground gives the option insertbackground (ztk_text_get_insertbackground).
+func (x Text) GetInsertbackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_insertbackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetInsertborderwidth gives the option insertborderwidth (ztk_text_get_insertborderwidth).
+func (x Text) GetInsertborderwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_insertborderwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetInsertofftime gives the option insertofftime (ztk_text_get_insertofftime).
+func (x Text) GetInsertofftime() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_insertofftime(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetInsertontime gives the option insertontime (ztk_text_get_insertontime).
+func (x Text) GetInsertontime() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_insertontime(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetInsertunfocussed gives the option insertunfocussed (ztk_text_get_insertunfocussed).
+func (x Text) GetInsertunfocussed() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_insertunfocussed(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetInsertwidth gives the option insertwidth (ztk_text_get_insertwidth).
+func (x Text) GetInsertwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_insertwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetMaxundo gives the option maxundo (ztk_text_get_maxundo).
+func (x Text) GetMaxundo() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_maxundo(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetPadx gives the option padx (ztk_text_get_padx).
+func (x Text) GetPadx() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_padx(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetPady gives the option pady (ztk_text_get_pady).
+func (x Text) GetPady() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_pady(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetRelief gives the option relief (ztk_text_get_relief).
+func (x Text) GetRelief() (Relief, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_text_get_relief(u.abi(), a, &out))
+	return reliefOf(int(out)), err
+}
+
+// GetSelectbackground gives the option selectbackground (ztk_text_get_selectbackground).
+func (x Text) GetSelectbackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_selectbackground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetSelectborderwidth gives the option selectborderwidth (ztk_text_get_selectborderwidth).
+func (x Text) GetSelectborderwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_selectborderwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetSelectforeground gives the option selectforeground (ztk_text_get_selectforeground).
+func (x Text) GetSelectforeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_selectforeground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetSetgrid gives the option setgrid (ztk_text_get_setgrid).
+func (x Text) GetSetgrid() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_text_get_setgrid(u.abi(), a, &out))
+	return bool(out), err
+}
+
+// GetSpacing1 gives the option spacing1 (ztk_text_get_spacing1).
+func (x Text) GetSpacing1() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_spacing1(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetSpacing2 gives the option spacing2 (ztk_text_get_spacing2).
+func (x Text) GetSpacing2() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_spacing2(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetSpacing3 gives the option spacing3 (ztk_text_get_spacing3).
+func (x Text) GetSpacing3() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_spacing3(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetStartline gives the option startline (ztk_text_get_startline).
+func (x Text) GetStartline() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_startline(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetTabs gives the option tabs (ztk_text_get_tabs).
+func (x Text) GetTabs() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_tabs(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetTabstyle gives the option tabstyle (ztk_text_get_tabstyle).
+func (x Text) GetTabstyle() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_tabstyle(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetTakefocus gives the option takefocus (ztk_text_get_takefocus).
+func (x Text) GetTakefocus() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetSpellcheck gives the option spellcheck (ztk_text_get_spellcheck).
+func (x Text) GetSpellcheck() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_text_get_spellcheck(u.abi(), a, &out))
+	return bool(out), err
+}
+
+// GetSpelllanguage gives the option spelllanguage (ztk_text_get_spelllanguage).
+func (x Text) GetSpelllanguage() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_text_get_spelllanguage(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
 }

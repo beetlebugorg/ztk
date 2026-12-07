@@ -19,6 +19,33 @@ pub struct ButtonOptions {
     pub width: Option<i32>,
     pub anchor: Option<Anchor>,
     pub a11y: A11y,
+    pub activebackground: Option<String>,
+    pub activeforeground: Option<String>,
+    pub background: Option<String>,
+    pub bitmap: Option<String>,
+    pub borderwidth: Option<i32>,
+    pub compound: Option<String>,
+    pub cursor: Option<String>,
+    pub default_: Option<String>,
+    pub disabledforeground: Option<String>,
+    pub font: Option<String>,
+    pub foreground: Option<String>,
+    pub height: Option<i32>,
+    pub highlightbackground: Option<String>,
+    pub highlightcolor: Option<String>,
+    pub highlightthickness: Option<i32>,
+    pub image: Option<String>,
+    pub justify: Option<Justify>,
+    pub overrelief: Option<Relief>,
+    pub padx: Option<i32>,
+    pub pady: Option<i32>,
+    pub relief: Option<Relief>,
+    pub repeatdelay: Option<i32>,
+    pub repeatinterval: Option<i32>,
+    pub takefocus: Option<String>,
+    pub textvariable: Option<Var<String>>,
+    pub underline: Option<i32>,
+    pub wraplength: Option<i32>,
 }
 
 /// The options of a button in the C ABI (`ztk_button_options`).
@@ -35,6 +62,45 @@ struct CButtonOptions {
     anchor: c_int,
     a11y_name: *const c_char,
     a11y_description: *const c_char,
+    activebackground: *const c_char,
+    activeforeground: *const c_char,
+    background: *const c_char,
+    bitmap: *const c_char,
+    set_borderwidth: bool,
+    borderwidth: i64,
+    compound: *const c_char,
+    cursor: *const c_char,
+    default_: *const c_char,
+    disabledforeground: *const c_char,
+    font: *const c_char,
+    foreground: *const c_char,
+    set_height: bool,
+    height: i64,
+    highlightbackground: *const c_char,
+    highlightcolor: *const c_char,
+    set_highlightthickness: bool,
+    highlightthickness: i64,
+    image: *const c_char,
+    set_justify: bool,
+    justify: c_int,
+    set_overrelief: bool,
+    overrelief: c_int,
+    set_padx: bool,
+    padx: i64,
+    set_pady: bool,
+    pady: i64,
+    set_relief: bool,
+    relief: c_int,
+    set_repeatdelay: bool,
+    repeatdelay: i64,
+    set_repeatinterval: bool,
+    repeatinterval: i64,
+    takefocus: *const c_char,
+    textvariable: u64,
+    set_underline: bool,
+    underline: i64,
+    set_wraplength: bool,
+    wraplength: i64,
 }
 
 impl ButtonOptions {
@@ -52,6 +118,45 @@ impl ButtonOptions {
             anchor: self.anchor.map_or(0, |v| v.c()),
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
+            activebackground: opt_cstr(&self.activebackground, keep),
+            activeforeground: opt_cstr(&self.activeforeground, keep),
+            background: opt_cstr(&self.background, keep),
+            bitmap: opt_cstr(&self.bitmap, keep),
+            set_borderwidth: self.borderwidth.is_some(),
+            borderwidth: self.borderwidth.map_or(0, i64::from),
+            compound: opt_cstr(&self.compound, keep),
+            cursor: opt_cstr(&self.cursor, keep),
+            default_: opt_cstr(&self.default_, keep),
+            disabledforeground: opt_cstr(&self.disabledforeground, keep),
+            font: opt_cstr(&self.font, keep),
+            foreground: opt_cstr(&self.foreground, keep),
+            set_height: self.height.is_some(),
+            height: self.height.map_or(0, i64::from),
+            highlightbackground: opt_cstr(&self.highlightbackground, keep),
+            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            set_highlightthickness: self.highlightthickness.is_some(),
+            highlightthickness: self.highlightthickness.map_or(0, i64::from),
+            image: opt_cstr(&self.image, keep),
+            set_justify: self.justify.is_some(),
+            justify: self.justify.map_or(0, |v| v.c()),
+            set_overrelief: self.overrelief.is_some(),
+            overrelief: self.overrelief.map_or(0, |v| v.c()),
+            set_padx: self.padx.is_some(),
+            padx: self.padx.map_or(0, i64::from),
+            set_pady: self.pady.is_some(),
+            pady: self.pady.map_or(0, i64::from),
+            set_relief: self.relief.is_some(),
+            relief: self.relief.map_or(0, |v| v.c()),
+            set_repeatdelay: self.repeatdelay.is_some(),
+            repeatdelay: self.repeatdelay.map_or(0, i64::from),
+            set_repeatinterval: self.repeatinterval.is_some(),
+            repeatinterval: self.repeatinterval.map_or(0, i64::from),
+            takefocus: opt_cstr(&self.takefocus, keep),
+            textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
+            set_underline: self.underline.is_some(),
+            underline: self.underline.map_or(0, i64::from),
+            set_wraplength: self.wraplength.is_some(),
+            wraplength: self.wraplength.map_or(0, i64::from),
         }
     }
 }
@@ -123,6 +228,254 @@ impl Button {
         check(u, unsafe { ztk_button_get_anchor(u, a, &mut out) })?;
         Anchor::from_c(out)
     }
+
+    /// The option `activebackground` (`ztk_button_get_activebackground`).
+    pub fn get_activebackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_activebackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `activeforeground` (`ztk_button_get_activeforeground`).
+    pub fn get_activeforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_activeforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `background` (`ztk_button_get_background`).
+    pub fn get_background(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_background(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `bitmap` (`ztk_button_get_bitmap`).
+    pub fn get_bitmap(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_bitmap(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `borderwidth` (`ztk_button_get_borderwidth`).
+    pub fn get_borderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_borderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `compound` (`ztk_button_get_compound`).
+    pub fn get_compound(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_compound(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `cursor` (`ztk_button_get_cursor`).
+    pub fn get_cursor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_cursor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `default_` (`ztk_button_get_default`).
+    pub fn get_default(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_default(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `disabledforeground` (`ztk_button_get_disabledforeground`).
+    pub fn get_disabledforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_disabledforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `font` (`ztk_button_get_font`).
+    pub fn get_font(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_font(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `foreground` (`ztk_button_get_foreground`).
+    pub fn get_foreground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_foreground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `height` (`ztk_button_get_height`).
+    pub fn get_height(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_height(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `highlightbackground` (`ztk_button_get_highlightbackground`).
+    pub fn get_highlightbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_highlightbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightcolor` (`ztk_button_get_highlightcolor`).
+    pub fn get_highlightcolor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_highlightcolor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `highlightthickness` (`ztk_button_get_highlightthickness`).
+    pub fn get_highlightthickness(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_highlightthickness(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `image` (`ztk_button_get_image`).
+    pub fn get_image(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_image(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `justify` (`ztk_button_get_justify`).
+    pub fn get_justify(&self) -> Result<Justify> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_button_get_justify(u, a, &mut out) })?;
+        Justify::from_c(out)
+    }
+
+    /// The option `overrelief` (`ztk_button_get_overrelief`).
+    pub fn get_overrelief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_button_get_overrelief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `padx` (`ztk_button_get_padx`).
+    pub fn get_padx(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_padx(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `pady` (`ztk_button_get_pady`).
+    pub fn get_pady(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_pady(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `relief` (`ztk_button_get_relief`).
+    pub fn get_relief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_button_get_relief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `repeatdelay` (`ztk_button_get_repeatdelay`).
+    pub fn get_repeatdelay(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_repeatdelay(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `repeatinterval` (`ztk_button_get_repeatinterval`).
+    pub fn get_repeatinterval(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_repeatinterval(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `takefocus` (`ztk_button_get_takefocus`).
+    pub fn get_takefocus(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_button_get_takefocus(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `underline` (`ztk_button_get_underline`).
+    pub fn get_underline(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_underline(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `wraplength` (`ztk_button_get_wraplength`).
+    pub fn get_wraplength(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_button_get_wraplength(u, a, &mut out) })?;
+        Ok(out)
+    }
 }
 
 extern "C" {
@@ -132,4 +485,30 @@ extern "C" {
     fn ztk_button_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_button_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_button_get_anchor(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_button_get_activebackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_activeforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_bitmap(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_compound(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_default(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_disabledforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_font(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_foreground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_height(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_highlightbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_highlightcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_highlightthickness(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_image(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_justify(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_button_get_overrelief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_button_get_padx(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_pady(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_button_get_repeatdelay(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_repeatinterval(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_button_get_underline(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_button_get_wraplength(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
 }

@@ -171,7 +171,24 @@ pub fn cTypes(comptime k: type) struct { opts: []const type, enums: []const type
 }
 
 pub fn kindName(comptime k: type) []const u8 {
-    return comptime baseName(k.class);
+    return comptime kindNameOf(k.class);
+}
+
+/// The name of the kind of a class: its name with no namespace, and
+/// "ttk_" before a ttk widget that has a classic widget of the same name.
+fn kindNameOf(comptime class: []const u8) []const u8 {
+    @setEvalBranchQuota(100_000);
+    const b = baseName(class);
+    const classic = [_][]const u8{ "button", "checkbutton", "radiobutton", "label", "frame", "labelframe", "entry", "spinbox", "scale", "scrollbar", "menubutton", "panedwindow" };
+    if (std.mem.startsWith(u8, class, "ttk::")) {
+        for (classic) |c| if (std.mem.eql(u8, c, b)) return "ttk_" ++ b;
+    }
+    return b;
+}
+
+/// The Tk name of the option of a field: `type_` → `type`.
+pub fn tkName(comptime field: []const u8) []const u8 {
+    return comptime std.mem.trimEnd(u8, field, "_");
 }
 
 /// The C names of the arguments of a call: the kind, then `c[1]`.
@@ -292,7 +309,7 @@ pub fn comment(w: *Writer, text: ?[]const u8, indent: []const u8, mark: []const 
 /// The name of the type of a kind in Go and Rust: "Button".
 pub fn typeName(comptime k: type) []const u8 {
     comptime {
-        const b = baseName(k.class);
+        const b = kindName(k);
         var out: [b.len]u8 = undefined;
         var n: usize = 0;
         var up = true;

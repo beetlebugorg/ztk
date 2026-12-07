@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 const Widget = @import("../Widget.zig");
 const Var = @import("../Var.zig").Var;
 const Base = @import("../Handle.zig").Base;
@@ -14,12 +15,12 @@ const Error = t.Error;
 pub const Menu = struct {
     widget: Widget,
 
-    pub const Options = struct {
+    pub const Options = spec.Options("menu", struct {
         /// True: the menu has a dashed line at the top that tears it off
         /// into a window, as in classic Tk. The default is true.
         tearoff: ?bool = null,
         a11y: t.A11y = .{},
-    };
+    });
 
     const B = Base(@This(), "menu", Options);
     pub const class = B.class;

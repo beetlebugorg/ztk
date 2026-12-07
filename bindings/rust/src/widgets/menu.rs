@@ -17,6 +17,20 @@ pub struct MenuOptions {
     /// into a window, as in classic Tk. The default is true.
     pub tearoff: Option<bool>,
     pub a11y: A11y,
+    pub activebackground: Option<String>,
+    pub activeborderwidth: Option<i32>,
+    pub activeforeground: Option<String>,
+    pub background: Option<String>,
+    pub borderwidth: Option<i32>,
+    pub cursor: Option<String>,
+    pub disabledforeground: Option<String>,
+    pub font: Option<String>,
+    pub foreground: Option<String>,
+    pub relief: Option<Relief>,
+    pub selectcolor: Option<String>,
+    pub takefocus: Option<String>,
+    pub title: Option<String>,
+    pub type_: Option<String>,
 }
 
 /// The options of a menu in the C ABI (`ztk_menu_options`).
@@ -26,6 +40,23 @@ struct CMenuOptions {
     tearoff: bool,
     a11y_name: *const c_char,
     a11y_description: *const c_char,
+    activebackground: *const c_char,
+    set_activeborderwidth: bool,
+    activeborderwidth: i64,
+    activeforeground: *const c_char,
+    background: *const c_char,
+    set_borderwidth: bool,
+    borderwidth: i64,
+    cursor: *const c_char,
+    disabledforeground: *const c_char,
+    font: *const c_char,
+    foreground: *const c_char,
+    set_relief: bool,
+    relief: c_int,
+    selectcolor: *const c_char,
+    takefocus: *const c_char,
+    title: *const c_char,
+    type_: *const c_char,
 }
 
 impl MenuOptions {
@@ -36,6 +67,23 @@ impl MenuOptions {
             tearoff: self.tearoff.unwrap_or(false),
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
+            activebackground: opt_cstr(&self.activebackground, keep),
+            set_activeborderwidth: self.activeborderwidth.is_some(),
+            activeborderwidth: self.activeborderwidth.map_or(0, i64::from),
+            activeforeground: opt_cstr(&self.activeforeground, keep),
+            background: opt_cstr(&self.background, keep),
+            set_borderwidth: self.borderwidth.is_some(),
+            borderwidth: self.borderwidth.map_or(0, i64::from),
+            cursor: opt_cstr(&self.cursor, keep),
+            disabledforeground: opt_cstr(&self.disabledforeground, keep),
+            font: opt_cstr(&self.font, keep),
+            foreground: opt_cstr(&self.foreground, keep),
+            set_relief: self.relief.is_some(),
+            relief: self.relief.map_or(0, |v| v.c()),
+            selectcolor: opt_cstr(&self.selectcolor, keep),
+            takefocus: opt_cstr(&self.takefocus, keep),
+            title: opt_cstr(&self.title, keep),
+            type_: opt_cstr(&self.type_, keep),
         }
     }
 }
@@ -80,10 +128,161 @@ impl Menu {
         check(u, unsafe { ztk_menu_get_tearoff(u, a, &mut out) })?;
         Ok(out)
     }
+
+    /// The option `activebackground` (`ztk_menu_get_activebackground`).
+    pub fn get_activebackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_activebackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `activeborderwidth` (`ztk_menu_get_activeborderwidth`).
+    pub fn get_activeborderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_menu_get_activeborderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `activeforeground` (`ztk_menu_get_activeforeground`).
+    pub fn get_activeforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_activeforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `background` (`ztk_menu_get_background`).
+    pub fn get_background(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_background(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `borderwidth` (`ztk_menu_get_borderwidth`).
+    pub fn get_borderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_menu_get_borderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `cursor` (`ztk_menu_get_cursor`).
+    pub fn get_cursor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_cursor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `disabledforeground` (`ztk_menu_get_disabledforeground`).
+    pub fn get_disabledforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_disabledforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `font` (`ztk_menu_get_font`).
+    pub fn get_font(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_font(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `foreground` (`ztk_menu_get_foreground`).
+    pub fn get_foreground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_foreground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `relief` (`ztk_menu_get_relief`).
+    pub fn get_relief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_menu_get_relief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `selectcolor` (`ztk_menu_get_selectcolor`).
+    pub fn get_selectcolor(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_selectcolor(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `takefocus` (`ztk_menu_get_takefocus`).
+    pub fn get_takefocus(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_takefocus(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `title` (`ztk_menu_get_title`).
+    pub fn get_title(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_title(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `type_` (`ztk_menu_get_type`).
+    pub fn get_type(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_menu_get_type(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
     fn ztk_menu_create(ui: *mut ZtkUi, parent: u64, opts: *const CMenuOptions, out: *mut u64) -> c_int;
     fn ztk_menu_set(ui: *mut ZtkUi, w: u64, opts: *const CMenuOptions) -> c_int;
     fn ztk_menu_get_tearoff(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_menu_get_activebackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_activeborderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_menu_get_activeforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_menu_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_disabledforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_font(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_foreground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_menu_get_selectcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_title(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_type(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

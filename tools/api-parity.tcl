@@ -74,8 +74,12 @@ set zig {}
 foreach file [lsort [glob src/api/widgets/*.zig]] {
     set src [readfile $file]
     if {![regexp {(?:Handle|Base\(@This\(\),)\s*\(?"([^"]+)"} $src -> cmd]} continue
+    # spec.Options gives a kind each option of its class: the fields are
+    # those of the options struct of the generated Rust file.
+    set rs bindings/rust/src/widgets/[file rootname [file tail $file]].rs
+    if {[file exists $rs]} { set src [readfile $rs] }
     set opts {}
-    foreach {-> name} [regexp -all -inline -line {^\s+([a-z_0-9]+): [^=]+= } $src] {
+    foreach {-> name} [regexp -all -inline -line {^\s+(?:pub )?([a-z_0-9]+): [^=,]+[=,]} $src] {
         if {$name in {a11y widget}} continue
         lappend opts -[string map {_ {}} $name]
     }

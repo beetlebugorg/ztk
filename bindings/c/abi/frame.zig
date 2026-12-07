@@ -30,6 +30,21 @@ pub const ztk_frame_options = extern struct {
     background: ?[*:0]const u8 = null,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    class_: ?[*:0]const u8 = null,
+    colormap: ?[*:0]const u8 = null,
+    set_container: bool = false,
+    container: bool = false,
+    cursor: ?[*:0]const u8 = null,
+    highlightbackground: ?[*:0]const u8 = null,
+    highlightcolor: ?[*:0]const u8 = null,
+    set_highlightthickness: bool = false,
+    highlightthickness: i64 = 0,
+    set_padx: bool = false,
+    padx: i64 = 0,
+    set_pady: bool = false,
+    pady: i64 = 0,
+    takefocus: ?[*:0]const u8 = null,
+    visual: ?[*:0]const u8 = null,
 };
 
 fn frame_pairs(ui: *Ui, o: *const ztk_frame_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -65,12 +80,78 @@ fn frame_pairs(ui: *Ui, o: *const ztk_frame_options, h: u64, buf: []Value) ztk.a
         buf[n + 1] = .{ .str = std.mem.span(o.background.?) };
         n += 2;
     }
+    if (o.class_ != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-class" };
+        buf[n + 1] = .{ .str = std.mem.span(o.class_.?) };
+        n += 2;
+    }
+    if (o.colormap != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-colormap" };
+        buf[n + 1] = .{ .str = std.mem.span(o.colormap.?) };
+        n += 2;
+    }
+    if (o.set_container) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-container" };
+        buf[n + 1] = .{ .int = @intFromBool(o.container) };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.highlightbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightbackground.?) };
+        n += 2;
+    }
+    if (o.highlightcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightcolor.?) };
+        n += 2;
+    }
+    if (o.set_highlightthickness) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightthickness" };
+        buf[n + 1] = .{ .int = o.highlightthickness };
+        n += 2;
+    }
+    if (o.set_padx) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-padx" };
+        buf[n + 1] = .{ .int = o.padx };
+        n += 2;
+    }
+    if (o.set_pady) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-pady" };
+        buf[n + 1] = .{ .int = o.pady };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.visual != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-visual" };
+        buf[n + 1] = .{ .str = std.mem.span(o.visual.?) };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_frame_create(ui: *Ui, parent: u64, o: ?*const ztk_frame_options, out: *u64) c_int {
     const opts: ztk_frame_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = frame_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("frame", parent, ps) catch |e| return ui.fail(e);
@@ -81,7 +162,7 @@ export fn ztk_frame_create(ui: *Ui, parent: u64, o: ?*const ztk_frame_options, o
 }
 
 export fn ztk_frame_set(ui: *Ui, w: u64, o: *const ztk_frame_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = frame_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -114,6 +195,79 @@ export fn ztk_frame_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
 
 export fn ztk_frame_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
     const r = ui.cget(w, "-background") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_class(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-class") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_colormap(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-colormap") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_container(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-container") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_frame_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_highlightbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_frame_get_padx(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-padx") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_frame_get_pady(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-pady") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_frame_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_visual(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-visual") catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;

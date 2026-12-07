@@ -3,9 +3,10 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 const Var = @import("../Var.zig").Var;
 
-pub const Entry = @import("../Handle.zig").Handle("entry", struct {
+pub const Entry = @import("../Handle.zig").Handle("entry", spec.Options("entry", struct {
     /// The width in characters.
     width: ?i32 = null,
     /// A character that the entry shows in place of each character of
@@ -16,4 +17,4 @@ pub const Entry = @import("../Handle.zig").Handle("entry", struct {
     /// The text of the entry: `ui.variable([]const u8, "")`.
     textvariable: ?Var([]const u8) = null,
     a11y: t.A11y = .{},
-});
+}));

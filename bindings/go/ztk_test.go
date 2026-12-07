@@ -209,3 +209,42 @@ func TestNativeCalls(t *testing.T) {
 		t.Fatalf("after destroy: %v", err)
 	}
 }
+
+// TestNewKinds makes a widget of each kind of the second batch that
+// needs no setup, and reads one option back.
+func TestNewKinds(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	top, err := u.Toplevel(u.Root(), ToplevelOptions{Class: Ptr("Tool")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := top.GetClass(); c != "Tool" {
+		t.Fatalf("class %q", c)
+	}
+	p, _ := u.Progressbar(top.Widget, ProgressbarOptions{Maximum: Ptr(50.0), Value: Ptr(20.0)})
+	if v, _ := p.GetValue(); v != 20 {
+		t.Fatalf("value %g", v)
+	}
+	b, _ := u.TtkButton(top.Widget, TtkButtonOptions{Text: Ptr("OK")})
+	if s, _ := b.GetText(); s != "OK" {
+		t.Fatalf("text %q", s)
+	}
+	c, _ := u.Combobox(top.Widget, ComboboxOptions{Values: Ptr("a b c")})
+	if s, _ := c.GetValues(); s != "a b c" {
+		t.Fatalf("values %q", s)
+	}
+	for _, f := range []func() error{
+		func() error { _, err := u.Canvas(top.Widget, CanvasOptions{}); return err },
+		func() error { _, err := u.Treeview(top.Widget, TreeviewOptions{}); return err },
+		func() error { _, err := u.Separator(top.Widget, SeparatorOptions{}); return err },
+		func() error { _, err := u.Message(top.Widget, MessageOptions{Text: Ptr("hi")}); return err },
+	} {
+		if err := f(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

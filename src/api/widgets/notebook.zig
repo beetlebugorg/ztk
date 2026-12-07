@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const t = @import("../types.zig");
+const spec = @import("../spec.zig");
 const Widget = @import("../Widget.zig");
 const Base = @import("../Handle.zig").Base;
 const ui_widget = @import("../../widget.zig");
@@ -18,13 +19,13 @@ const native = @import("../../ttk/notebook.zig");
 pub const Notebook = struct {
     widget: Widget,
 
-    pub const Options = struct {
+    pub const Options = spec.Options("ttk::notebook", struct {
         /// The width of the page area in pixels.
         width: ?i32 = null,
         /// The height of the page area in pixels.
         height: ?i32 = null,
         a11y: t.A11y = .{},
-    };
+    });
 
     const B = Base(@This(), "ttk::notebook", Options);
     pub const class = B.class;

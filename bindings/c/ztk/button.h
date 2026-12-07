@@ -26,6 +26,45 @@ typedef struct {
     int anchor;
     const char *a11y_name;
     const char *a11y_description;
+    const char *activebackground;
+    const char *activeforeground;
+    const char *background;
+    const char *bitmap;
+    bool set_borderwidth;
+    int64_t borderwidth;
+    const char *compound;
+    const char *cursor;
+    const char *default_;
+    const char *disabledforeground;
+    const char *font;
+    const char *foreground;
+    bool set_height;
+    int64_t height;
+    const char *highlightbackground;
+    const char *highlightcolor;
+    bool set_highlightthickness;
+    int64_t highlightthickness;
+    const char *image;
+    bool set_justify;
+    int justify;
+    bool set_overrelief;
+    int overrelief;
+    bool set_padx;
+    int64_t padx;
+    bool set_pady;
+    int64_t pady;
+    bool set_relief;
+    int relief;
+    bool set_repeatdelay;
+    int64_t repeatdelay;
+    bool set_repeatinterval;
+    int64_t repeatinterval;
+    const char *takefocus;
+    ztk_var textvariable;
+    bool set_underline;
+    int64_t underline;
+    bool set_wraplength;
+    int64_t wraplength;
 } ztk_button_options;
 
 /* Makes a button under parent (0 for "."). opts may be NULL. */
@@ -37,6 +76,32 @@ int ztk_button_get_text(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_
 int ztk_button_get_state(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_button_get_width(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_button_get_anchor(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_button_get_activebackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_activeforeground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_background(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_bitmap(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_borderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_button_get_compound(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_default(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_disabledforeground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_font(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_foreground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_height(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_button_get_highlightbackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_highlightcolor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_highlightthickness(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_button_get_image(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_justify(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_button_get_overrelief(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_button_get_padx(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_button_get_pady(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_button_get_relief(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_button_get_repeatdelay(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_button_get_repeatinterval(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_button_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_button_get_underline(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_button_get_wraplength(ztk_ui *ui, ztk_widget w, int64_t *out);
 
 #ifdef __cplusplus
 }

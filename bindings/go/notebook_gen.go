@@ -16,8 +16,13 @@ type NotebookOptions struct {
 	// The width of the page area in pixels.
 	Width *int
 	// The height of the page area in pixels.
-	Height *int
-	A11y   A11y
+	Height    *int
+	A11y      A11y
+	Padding   *string
+	Takefocus *string
+	Cursor    *string
+	Style     *string
+	Class     *string
 }
 
 func (o NotebookOptions) c(u *UI) (C.ztk_notebook_options, func()) {
@@ -39,6 +44,31 @@ func (o NotebookOptions) c(u *UI) (C.ztk_notebook_options, func()) {
 			*a.p = C.CString(*a.s)
 			frees = append(frees, unsafe.Pointer(*a.p))
 		}
+	}
+	if o.Padding != nil {
+		p := C.CString(*o.Padding)
+		frees = append(frees, unsafe.Pointer(p))
+		c.padding = p
+	}
+	if o.Takefocus != nil {
+		p := C.CString(*o.Takefocus)
+		frees = append(frees, unsafe.Pointer(p))
+		c.takefocus = p
+	}
+	if o.Cursor != nil {
+		p := C.CString(*o.Cursor)
+		frees = append(frees, unsafe.Pointer(p))
+		c.cursor = p
+	}
+	if o.Style != nil {
+		p := C.CString(*o.Style)
+		frees = append(frees, unsafe.Pointer(p))
+		c.style = p
+	}
+	if o.Class != nil {
+		p := C.CString(*o.Class)
+		frees = append(frees, unsafe.Pointer(p))
+		c.class_ = p
 	}
 	return c, func() {
 		for _, p := range frees {
@@ -113,6 +143,81 @@ func (x Notebook) GetHeight() (int, error) {
 	var out C.int64_t
 	err = u.check(C.ztk_notebook_get_height(u.abi(), a, &out))
 	return int(out), err
+}
+
+// GetPadding gives the option padding (ztk_notebook_get_padding).
+func (x Notebook) GetPadding() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_notebook_get_padding(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetTakefocus gives the option takefocus (ztk_notebook_get_takefocus).
+func (x Notebook) GetTakefocus() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_notebook_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetCursor gives the option cursor (ztk_notebook_get_cursor).
+func (x Notebook) GetCursor() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_notebook_get_cursor(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetStyle gives the option style (ztk_notebook_get_style).
+func (x Notebook) GetStyle() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_notebook_get_style(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetClass gives the option class_ (ztk_notebook_get_class).
+func (x Notebook) GetClass() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_notebook_get_class(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
 }
 
 // NotebookTabState is a value of a native call.

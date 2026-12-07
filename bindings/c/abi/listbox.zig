@@ -29,6 +29,33 @@ pub const ztk_listbox_options = extern struct {
     state: c_int = 0,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    activestyle: ?[*:0]const u8 = null,
+    background: ?[*:0]const u8 = null,
+    set_borderwidth: bool = false,
+    borderwidth: i64 = 0,
+    cursor: ?[*:0]const u8 = null,
+    disabledforeground: ?[*:0]const u8 = null,
+    set_exportselection: bool = false,
+    exportselection: bool = false,
+    font: ?[*:0]const u8 = null,
+    foreground: ?[*:0]const u8 = null,
+    highlightbackground: ?[*:0]const u8 = null,
+    highlightcolor: ?[*:0]const u8 = null,
+    set_highlightthickness: bool = false,
+    highlightthickness: i64 = 0,
+    set_justify: bool = false,
+    justify: c_int = 0,
+    set_relief: bool = false,
+    relief: c_int = 0,
+    selectbackground: ?[*:0]const u8 = null,
+    set_selectborderwidth: bool = false,
+    selectborderwidth: i64 = 0,
+    selectforeground: ?[*:0]const u8 = null,
+    set_setgrid: bool = false,
+    setgrid: bool = false,
+    takefocus: ?[*:0]const u8 = null,
+    listvariable: u64 = 0,
+    emptytext: ?[*:0]const u8 = null,
 };
 
 fn listbox_pairs(ui: *Ui, o: *const ztk_listbox_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -58,12 +85,132 @@ fn listbox_pairs(ui: *Ui, o: *const ztk_listbox_options, h: u64, buf: []Value) z
         buf[n + 1] = .{ .str = try tag(F(listbox_api, "state"), o.state) };
         n += 2;
     }
+    if (o.activestyle != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activestyle" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activestyle.?) };
+        n += 2;
+    }
+    if (o.background != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-background" };
+        buf[n + 1] = .{ .str = std.mem.span(o.background.?) };
+        n += 2;
+    }
+    if (o.set_borderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-borderwidth" };
+        buf[n + 1] = .{ .int = o.borderwidth };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.disabledforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-disabledforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.disabledforeground.?) };
+        n += 2;
+    }
+    if (o.set_exportselection) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-exportselection" };
+        buf[n + 1] = .{ .int = @intFromBool(o.exportselection) };
+        n += 2;
+    }
+    if (o.font != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-font" };
+        buf[n + 1] = .{ .str = std.mem.span(o.font.?) };
+        n += 2;
+    }
+    if (o.foreground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-foreground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.foreground.?) };
+        n += 2;
+    }
+    if (o.highlightbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightbackground.?) };
+        n += 2;
+    }
+    if (o.highlightcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightcolor.?) };
+        n += 2;
+    }
+    if (o.set_highlightthickness) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightthickness" };
+        buf[n + 1] = .{ .int = o.highlightthickness };
+        n += 2;
+    }
+    if (o.set_justify) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-justify" };
+        buf[n + 1] = .{ .str = try tag(F(listbox_api, "justify"), o.justify) };
+        n += 2;
+    }
+    if (o.set_relief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-relief" };
+        buf[n + 1] = .{ .str = try tag(F(listbox_api, "relief"), o.relief) };
+        n += 2;
+    }
+    if (o.selectbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectbackground.?) };
+        n += 2;
+    }
+    if (o.set_selectborderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectborderwidth" };
+        buf[n + 1] = .{ .int = o.selectborderwidth };
+        n += 2;
+    }
+    if (o.selectforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectforeground.?) };
+        n += 2;
+    }
+    if (o.set_setgrid) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-setgrid" };
+        buf[n + 1] = .{ .int = @intFromBool(o.setgrid) };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.listvariable != 0) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-listvariable" };
+        buf[n + 1] = try varWord(ui, o.listvariable);
+        n += 2;
+    }
+    if (o.emptytext != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-emptytext" };
+        buf[n + 1] = .{ .str = std.mem.span(o.emptytext.?) };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_listbox_create(ui: *Ui, parent: u64, o: ?*const ztk_listbox_options, out: *u64) c_int {
     const opts: ztk_listbox_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = listbox_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("listbox", parent, ps) catch |e| return ui.fail(e);
@@ -74,7 +221,7 @@ export fn ztk_listbox_create(ui: *Ui, parent: u64, o: ?*const ztk_listbox_option
 }
 
 export fn ztk_listbox_set(ui: *Ui, w: u64, o: *const ztk_listbox_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = listbox_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -102,5 +249,131 @@ export fn ztk_listbox_get_selectmode(ui: *Ui, w: u64, out: *c_int) c_int {
 export fn ztk_listbox_get_state(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-state") catch |e| return ui.fail(e);
     out.* = @backingInt(std.meta.stringToEnum(F(listbox_api, "state"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_listbox_get_activestyle(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activestyle") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-background") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_listbox_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_disabledforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-disabledforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_exportselection(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-exportselection") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_listbox_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-font") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_foreground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-foreground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_highlightbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_listbox_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(listbox_api, "justify"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_listbox_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(listbox_api, "relief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_listbox_get_selectbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_selectborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-selectborderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_listbox_get_selectforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_setgrid(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-setgrid") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_listbox_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_listbox_get_emptytext(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-emptytext") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
     return 0;
 }

@@ -23,6 +23,21 @@ typedef struct {
     const char *background;
     const char *a11y_name;
     const char *a11y_description;
+    const char *class_;
+    const char *colormap;
+    bool set_container;
+    bool container;
+    const char *cursor;
+    const char *highlightbackground;
+    const char *highlightcolor;
+    bool set_highlightthickness;
+    int64_t highlightthickness;
+    bool set_padx;
+    int64_t padx;
+    bool set_pady;
+    int64_t pady;
+    const char *takefocus;
+    const char *visual;
 } ztk_frame_options;
 
 /* Makes a frame under parent (0 for "."). opts may be NULL. */
@@ -35,6 +50,17 @@ int ztk_frame_get_height(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_frame_get_relief(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_frame_get_borderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_frame_get_background(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_class(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_colormap(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_container(ztk_ui *ui, ztk_widget w, bool *out);
+int ztk_frame_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_highlightbackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_highlightcolor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_highlightthickness(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_frame_get_padx(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_frame_get_pady(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_frame_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_visual(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 #ifdef __cplusplus
 }

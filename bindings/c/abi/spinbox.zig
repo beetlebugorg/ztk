@@ -38,6 +38,53 @@ pub const ztk_spinbox_options = extern struct {
     command_data: ?*anyopaque = null,
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
+    activebackground: ?[*:0]const u8 = null,
+    background: ?[*:0]const u8 = null,
+    set_borderwidth: bool = false,
+    borderwidth: i64 = 0,
+    buttonbackground: ?[*:0]const u8 = null,
+    buttoncursor: ?[*:0]const u8 = null,
+    set_buttondownrelief: bool = false,
+    buttondownrelief: c_int = 0,
+    set_buttonuprelief: bool = false,
+    buttonuprelief: c_int = 0,
+    cursor: ?[*:0]const u8 = null,
+    disabledbackground: ?[*:0]const u8 = null,
+    disabledforeground: ?[*:0]const u8 = null,
+    set_exportselection: bool = false,
+    exportselection: bool = false,
+    font: ?[*:0]const u8 = null,
+    foreground: ?[*:0]const u8 = null,
+    format: ?[*:0]const u8 = null,
+    highlightbackground: ?[*:0]const u8 = null,
+    highlightcolor: ?[*:0]const u8 = null,
+    set_highlightthickness: bool = false,
+    highlightthickness: i64 = 0,
+    insertbackground: ?[*:0]const u8 = null,
+    set_insertborderwidth: bool = false,
+    insertborderwidth: i64 = 0,
+    set_insertofftime: bool = false,
+    insertofftime: i64 = 0,
+    set_insertontime: bool = false,
+    insertontime: i64 = 0,
+    set_insertwidth: bool = false,
+    insertwidth: i64 = 0,
+    set_relief: bool = false,
+    relief: c_int = 0,
+    readonlybackground: ?[*:0]const u8 = null,
+    set_repeatdelay: bool = false,
+    repeatdelay: i64 = 0,
+    set_repeatinterval: bool = false,
+    repeatinterval: i64 = 0,
+    selectbackground: ?[*:0]const u8 = null,
+    set_selectborderwidth: bool = false,
+    selectborderwidth: i64 = 0,
+    selectforeground: ?[*:0]const u8 = null,
+    takefocus: ?[*:0]const u8 = null,
+    validate: ?[*:0]const u8 = null,
+    values: ?[*:0]const u8 = null,
+    placeholder: ?[*:0]const u8 = null,
+    placeholderforeground: ?[*:0]const u8 = null,
 };
 
 fn spinbox_pairs(ui: *Ui, o: *const ztk_spinbox_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -97,12 +144,216 @@ fn spinbox_pairs(ui: *Ui, o: *const ztk_spinbox_options, h: u64, buf: []Value) z
         buf[n + 1] = try ui.callback(o.command, o.command_data, h);
         n += 2;
     }
+    if (o.activebackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activebackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.activebackground.?) };
+        n += 2;
+    }
+    if (o.background != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-background" };
+        buf[n + 1] = .{ .str = std.mem.span(o.background.?) };
+        n += 2;
+    }
+    if (o.set_borderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-borderwidth" };
+        buf[n + 1] = .{ .int = o.borderwidth };
+        n += 2;
+    }
+    if (o.buttonbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-buttonbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.buttonbackground.?) };
+        n += 2;
+    }
+    if (o.buttoncursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-buttoncursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.buttoncursor.?) };
+        n += 2;
+    }
+    if (o.set_buttondownrelief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-buttondownrelief" };
+        buf[n + 1] = .{ .str = try tag(F(spinbox_api, "buttondownrelief"), o.buttondownrelief) };
+        n += 2;
+    }
+    if (o.set_buttonuprelief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-buttonuprelief" };
+        buf[n + 1] = .{ .str = try tag(F(spinbox_api, "buttonuprelief"), o.buttonuprelief) };
+        n += 2;
+    }
+    if (o.cursor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-cursor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.cursor.?) };
+        n += 2;
+    }
+    if (o.disabledbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-disabledbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.disabledbackground.?) };
+        n += 2;
+    }
+    if (o.disabledforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-disabledforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.disabledforeground.?) };
+        n += 2;
+    }
+    if (o.set_exportselection) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-exportselection" };
+        buf[n + 1] = .{ .int = @intFromBool(o.exportselection) };
+        n += 2;
+    }
+    if (o.font != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-font" };
+        buf[n + 1] = .{ .str = std.mem.span(o.font.?) };
+        n += 2;
+    }
+    if (o.foreground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-foreground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.foreground.?) };
+        n += 2;
+    }
+    if (o.format != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-format" };
+        buf[n + 1] = .{ .str = std.mem.span(o.format.?) };
+        n += 2;
+    }
+    if (o.highlightbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightbackground.?) };
+        n += 2;
+    }
+    if (o.highlightcolor != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightcolor" };
+        buf[n + 1] = .{ .str = std.mem.span(o.highlightcolor.?) };
+        n += 2;
+    }
+    if (o.set_highlightthickness) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-highlightthickness" };
+        buf[n + 1] = .{ .int = o.highlightthickness };
+        n += 2;
+    }
+    if (o.insertbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.insertbackground.?) };
+        n += 2;
+    }
+    if (o.set_insertborderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertborderwidth" };
+        buf[n + 1] = .{ .int = o.insertborderwidth };
+        n += 2;
+    }
+    if (o.set_insertofftime) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertofftime" };
+        buf[n + 1] = .{ .int = o.insertofftime };
+        n += 2;
+    }
+    if (o.set_insertontime) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertontime" };
+        buf[n + 1] = .{ .int = o.insertontime };
+        n += 2;
+    }
+    if (o.set_insertwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-insertwidth" };
+        buf[n + 1] = .{ .int = o.insertwidth };
+        n += 2;
+    }
+    if (o.set_relief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-relief" };
+        buf[n + 1] = .{ .str = try tag(F(spinbox_api, "relief"), o.relief) };
+        n += 2;
+    }
+    if (o.readonlybackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-readonlybackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.readonlybackground.?) };
+        n += 2;
+    }
+    if (o.set_repeatdelay) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-repeatdelay" };
+        buf[n + 1] = .{ .int = o.repeatdelay };
+        n += 2;
+    }
+    if (o.set_repeatinterval) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-repeatinterval" };
+        buf[n + 1] = .{ .int = o.repeatinterval };
+        n += 2;
+    }
+    if (o.selectbackground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectbackground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectbackground.?) };
+        n += 2;
+    }
+    if (o.set_selectborderwidth) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectborderwidth" };
+        buf[n + 1] = .{ .int = o.selectborderwidth };
+        n += 2;
+    }
+    if (o.selectforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selectforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selectforeground.?) };
+        n += 2;
+    }
+    if (o.takefocus != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-takefocus" };
+        buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.validate != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-validate" };
+        buf[n + 1] = .{ .str = std.mem.span(o.validate.?) };
+        n += 2;
+    }
+    if (o.values != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-values" };
+        buf[n + 1] = .{ .str = std.mem.span(o.values.?) };
+        n += 2;
+    }
+    if (o.placeholder != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-placeholder" };
+        buf[n + 1] = .{ .str = std.mem.span(o.placeholder.?) };
+        n += 2;
+    }
+    if (o.placeholderforeground != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-placeholderforeground" };
+        buf[n + 1] = .{ .str = std.mem.span(o.placeholderforeground.?) };
+        n += 2;
+    }
     return buf[0..n];
 }
 
 export fn ztk_spinbox_create(ui: *Ui, parent: u64, o: ?*const ztk_spinbox_options, out: *u64) c_int {
     const opts: ztk_spinbox_options = if (o) |x| x.* else .{};
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const from = ui.holds.items.len;
     const ps = spinbox_pairs(ui, &opts, 0, &buf) catch |e| return ui.fail(e);
     const h = ui.create("spinbox", parent, ps) catch |e| return ui.fail(e);
@@ -113,7 +364,7 @@ export fn ztk_spinbox_create(ui: *Ui, parent: u64, o: ?*const ztk_spinbox_option
 }
 
 export fn ztk_spinbox_set(ui: *Ui, w: u64, o: *const ztk_spinbox_options) c_int {
-    var buf: [64]Value = undefined;
+    var buf: [256]Value = undefined;
     const ps = spinbox_pairs(ui, o, w, &buf) catch |e| return ui.fail(e);
     ui.configure(w, ps) catch |e| return ui.fail(e);
     ui.a11y(w, o.a11y_name, o.a11y_description) catch |e| return ui.fail(e);
@@ -159,5 +410,230 @@ export fn ztk_spinbox_get_state(ui: *Ui, w: u64, out: *c_int) c_int {
 export fn ztk_spinbox_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
     out.* = @backingInt(std.meta.stringToEnum(F(spinbox_api, "justify"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_spinbox_get_activebackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-activebackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-background") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_buttonbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-buttonbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_buttoncursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-buttoncursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_buttondownrelief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-buttondownrelief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(spinbox_api, "buttondownrelief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_spinbox_get_buttonuprelief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-buttonuprelief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(spinbox_api, "buttonuprelief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_spinbox_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-cursor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_disabledbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-disabledbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_disabledforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-disabledforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_exportselection(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-exportselection") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_spinbox_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-font") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_foreground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-foreground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_format(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-format") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_highlightbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-highlightcolor") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_insertbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-insertbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_insertborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-insertborderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_insertofftime(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-insertofftime") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_insertontime(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-insertontime") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_insertwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-insertwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(spinbox_api, "relief"), r) orelse return ui.fail(error.Refused));
+    return 0;
+}
+
+export fn ztk_spinbox_get_readonlybackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-readonlybackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_repeatdelay(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-repeatdelay") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_repeatinterval(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-repeatinterval") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_selectbackground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectbackground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_selectborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-selectborderwidth") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_spinbox_get_selectforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selectforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_validate(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-validate") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_values(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-values") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_placeholder(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-placeholder") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_spinbox_get_placeholderforeground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-placeholderforeground") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
     return 0;
 }
