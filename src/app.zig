@@ -1943,7 +1943,13 @@ pub const App = struct {
             for (s.cmds, 0..) |*c, i| {
                 var one: ztcl.interp.Script = .{ .cmds = s.cmds[i .. i + 1] };
                 app.script_top = true;
+                // The collector runs only inside a scan range, as in
+                // `Interp.evalTop` of the ztcl runner (ztk#1462). The range
+                // holds this frame, so `src` and `s` stay live. It ends
+                // before `runParked`, whose compact needs nest 0.
+                it.enterHost();
                 const done = evalTopCommand(it, &one);
+                it.leaveHost();
                 app.script_top = false;
                 if (try done) return;
                 if (app.loop.parked != null) {

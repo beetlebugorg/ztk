@@ -440,7 +440,9 @@ fn waitTrace(it: *ztcl.Interp, verb: []const u8, name: []const u8, id: u64) ztcl
 /// no script, proc, or substitution is on the stack around it.
 fn atScriptTop(it: *ztcl.Interp) bool {
     const app = App.of(it);
-    return app.script_top and it.nest == 1 and it.depth == 0 and it.frame == &it.global and app.callback_depth == 0;
+    // `runScript` opens a scan range of the collector (one level), and
+    // `evalScript` adds the level of the command.
+    return app.script_top and it.nest == 2 and it.depth == 0 and it.frame == &it.global and app.callback_depth == 0;
 }
 
 fn vwait(it: *ztcl.Interp, name: []const u8) ztcl.Error!Value {
