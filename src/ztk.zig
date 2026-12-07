@@ -106,6 +106,8 @@ pub const runperm = @import("runperm.zig");
 /// are also at the root, so an app writes `ztk.Button.create`. A test
 /// below checks that each public name of `api` is here too.
 pub const api = @import("api.zig");
+/// The backend of the system, for libztk and the Zig API.
+pub const backend = @import("backend.zig");
 pub const Ui = api.Ui;
 pub const Widget = api.Widget;
 pub const Handle = api.Handle;
