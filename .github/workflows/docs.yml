@@ -44,7 +44,7 @@ jobs:
         with:
           python-version: "3.12"
       # The live demos of the landing page and the playground need the web build.
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      - uses: ./.github/actions/setup-zig
         with:
           version: "0.17.0"
       # tools/refdoc.tcl renders the reference pages on the ztk program.
