@@ -13,6 +13,13 @@ extern const char *Tcl_GetStringResult(Tcl_Interp *in);
 extern int Tk_Init(Tcl_Interp *in);
 
 static ztk_ui *ui;
+static int presses;
+static ztk_widget presses_of;
+
+static void pressed(void *data, ztk_widget w) {
+    ++*(int *)data;
+    presses_of = w;
+}
 
 static ztk_widget handle(const char *path) {
     ztk_widget w = 0;
@@ -55,5 +62,57 @@ int main(int argc, char **argv) {
     err("select old a", ztk_notebook_select(ui, nb, a));
     ztk_notebook_tab_options bad = {.set_state = true, .state = 9};
     err("bad state", ztk_notebook_set_tab(ui, nb, b, &bad));
+    /* Widgets of each kind: create, set, get, callbacks, and variables. */
+    ztk_widget btn = 0;
+    ztk_button_options bo = {.text = "Go", .command = pressed, .command_data = &presses, .set_width = true, .width = 7};
+    err("button", ztk_button_create(ui, 0, &bo, &btn));
+    const char *path;
+    ztk_widget_path(ui, btn, &path);
+    char script[64];
+    snprintf(script, sizeof script, "%s invoke; %s invoke", path, path);
+    Tcl_Eval(in, script);
+    int64_t width = 0;
+    ztk_button_get_width(ui, btn, &width);
+    ztk_button_get_text(ui, btn, &text, &len);
+    printf("button %.*s width %lld presses %d same %d\n", (int)len, text, (long long)width, presses, presses_of == btn);
+    ztk_button_options dis = {.set_state = true, .state = ZTK_STATE_DISABLED, .text = "Stop"};
+    err("button set", ztk_button_set(ui, btn, &dis));
+    int st = -1;
+    ztk_button_get_state(ui, btn, &st);
+    ztk_button_get_text(ui, btn, &text, &len);
+    printf("state disabled %d text %.*s\n", st == ZTK_STATE_DISABLED, (int)len, text);
+    ztk_button_options badw = {.set_width = true, .width = 0, .set_anchor = true, .anchor = 99};
+    err("bad anchor", ztk_button_set(ui, btn, &badw));
+    ztk_var name = 0;
+    err("var", ztk_var_new(ui, "ada", &name));
+    ztk_widget ent = 0;
+    ztk_entry_options eo = {.textvariable = name};
+    err("entry", ztk_entry_create(ui, 0, &eo, &ent));
+    ztk_widget_path(ui, ent, &path);
+    snprintf(script, sizeof script, "%s insert end !; %s get", path, path);
+    Tcl_Eval(in, script);
+    err("var get", ztk_var_get(ui, name, &text, &len));
+    printf("entry %s var %.*s\n", Tcl_GetStringResult(in), (int)len, text);
+    /* Tk refuses a bad value: its message. */
+    ztk_scale_options sc = {.set_from = true, .from = 0, .set_to = true, .to = 10, .set_resolution = true, .resolution = 0.5};
+    ztk_widget scl = 0;
+    err("scale", ztk_scale_create(ui, 0, &sc, &scl));
+    double res = 0;
+    ztk_scale_get_resolution(ui, scl, &res);
+    printf("resolution %g\n", res);
+    ztk_listbox_options lb = {.set_selectmode = true, .selectmode = ZTK_SELECT_MODE_EXTENDED};
+    ztk_widget lbx = 0;
+    err("listbox", ztk_listbox_create(ui, 0, &lb, &lbx));
+    int sm = -1;
+    ztk_listbox_get_selectmode(ui, lbx, &sm);
+    printf("selectmode extended %d\n", sm == ZTK_SELECT_MODE_EXTENDED);
+    ztk_checkbutton_options cb = {.text = "c"};
+    ztk_widget chk = 0;
+    err("checkbutton", ztk_checkbutton_create(ui, 0, &cb, &chk));
+    ztk_label_options lo = {.text = "x"};
+    ztk_widget lab = 0;
+    ztk_label_create(ui, 0, &lo, &lab);
+    err("destroy", ztk_widget_destroy(ui, lab));
+    err("label after destroy", ztk_label_set(ui, lab, &lo));
     return 0;
 }

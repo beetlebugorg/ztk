@@ -11,17 +11,29 @@
 //! of each handle and checks the serial at each call.
 //!
 //! A call gives 0, or the code of its error (`Code`), and keeps the
-//! message for `ztk_last_error`.
+//! message for `ztk_last_error`. An option that Tk refuses gives
+//! `ZTK_ERR_REFUSED` with the message of Tk.
+//!
+//! The options of a widget go to its option engine (src/options.zig) as
+//! pairs, with no Tcl command: `create` makes a widget as its class
+//! command does (`widget.make`), `configure` sets options, and `cget`
+//! gives the text of one. A callback is a command of the interp that
+//! calls a C function with the handle of its widget. A variable
+//! (`ztk_var`) is a Tcl variable `::ztk::abi::vN`, and its handle is N.
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
-const Widget = @import("widget.zig").Widget;
+const widget_mod = @import("widget.zig");
+const options = @import("options.zig");
+const Widget = widget_mod.Widget;
+pub const Value = ztcl.Value;
 
 /// The codes of the errors, in the order of `ZTK_ERR_*` in `ztk.h`. A new
 /// error goes at the end, so the numbers of a release stay.
-pub const codes = [_][]const u8{ "Destroyed", "NoWidget", "NotANotebook", "CannotManage", "NotAPage", "PageDisabled", "OutOfMemory", "BadArgument" };
+pub const codes = [_][]const u8{ "Destroyed", "NoWidget", "NotANotebook", "CannotManage", "NotAPage", "PageDisabled", "OutOfMemory", "BadArgument", "Refused" };
 
 pub const Ui = struct {
     app: *App,
@@ -30,6 +42,17 @@ pub const Ui = struct {
     paths: std.AutoHashMapUnmanaged(u64, []u8) = .empty,
     /// The message of the last error, with a 0 at the end.
     err: [256]u8 = @splat(0),
+    /// The callbacks, freed with the Ui.
+    holds: std.ArrayListUnmanaged(*Hold) = .empty,
+    /// The count of variables and of widget names that this Ui made.
+    vars: u64 = 0,
+    names: u64 = 0,
+    /// A buffer for the name of a variable or a callback.
+    name_buf: [64]u8 = undefined,
+
+    /// A C callback: `f(data, handle)`.
+    pub const Callback = ?*const fn (data: ?*anyopaque, w: u64) callconv(.c) void;
+    const Hold = struct { ui: *Ui, f: *const fn (?*anyopaque, u64) callconv(.c) void, data: ?*anyopaque, h: u64 };
 
     pub fn init(gpa: std.mem.Allocator, app: *App) Ui {
         return .{ .app = app, .gpa = gpa };
@@ -39,6 +62,110 @@ pub const Ui = struct {
         var it = ui.paths.valueIterator();
         while (it.next()) |p| ui.gpa.free(p.*);
         ui.paths.deinit(ui.gpa);
+        for (ui.holds.items) |h| ui.gpa.destroy(h);
+        ui.holds.deinit(ui.gpa);
+    }
+
+    /// Makes a widget of the class command `class` under the widget of
+    /// `parent` (0 for "."), with the option pairs `pairs`.
+    pub fn create(ui: *Ui, class: []const u8, parent: u64, pairs: []const Value) Error!u64 {
+        const cls = ui.app.classes.get(class) orelse return error.BadArgument;
+        const base = if (parent == 0) "" else blk: {
+            const p = try ui.widget(parent);
+            break :blk if (std.mem.eql(u8, p.path, ".")) "" else p.path;
+        };
+        ui.names += 1;
+        const path = try std.fmt.allocPrint(ui.gpa, "{s}.z{d}", .{ base, ui.names });
+        defer ui.gpa.free(path);
+        const app = ui.app;
+        app.enter();
+        defer app.leave();
+        const w = widget_mod.make(app, cls, path, pairs) catch |e| return refused(e);
+        return ui.handleOf(w);
+    }
+
+    /// Sets the option pairs `pairs` of the widget of `h`.
+    pub fn configure(ui: *Ui, h: u64, pairs: []const Value) Error!void {
+        const w = try ui.widget(h);
+        const app = ui.app;
+        app.enter();
+        defer app.leave();
+        options.apply(w, app.it, pairs) catch |e| return refused(e);
+    }
+
+    /// The text of the option `name` ("-text") of the widget of `h`,
+    /// valid until the next call.
+    pub fn cget(ui: *Ui, h: u64, name: []const u8) Error![]const u8 {
+        const w = try ui.widget(h);
+        const it = ui.app.it;
+        const r = options.cget(w, it, .{ .str = name }) catch |e| return refused(e);
+        return it.str(r) catch |e| refused(e);
+    }
+
+    /// Destroys the widget of `h` and its children.
+    pub fn destroy(ui: *Ui, h: u64) Error!void {
+        widget_mod.destroy(try ui.widget(h));
+    }
+
+    /// The value of a callback option: a command that calls `f(data, h)`.
+    pub fn callback(ui: *Ui, f: Callback, data: ?*anyopaque, h: u64) Error!Value {
+        const fp = f orelse return .{ .str = "" };
+        const hd = try ui.gpa.create(Hold);
+        errdefer ui.gpa.destroy(hd);
+        hd.* = .{ .ui = ui, .f = fp, .data = data, .h = h };
+        try ui.holds.append(ui.gpa, hd);
+        const it = ui.app.it;
+        _ = try it.internNs("ztk::abi");
+        const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.holds.items.len});
+        it.register(name, trampoline) catch return error.OutOfMemory;
+        it.findCommand(name).?.ctx = hd;
+        return .{ .str = name };
+    }
+
+    /// Sets what a screen reader says about the widget of `h`.
+    pub fn a11y(ui: *Ui, h: u64, name: ?[*:0]const u8, description: ?[*:0]const u8) Error!void {
+        if (name == null and description == null) return;
+        const w = try ui.widget(h);
+        const span = std.mem.span;
+        @import("a11y.zig").setText(w, if (name) |s| span(s) else null, if (description) |s| span(s) else null) catch |e| return refused(e);
+    }
+
+    /// Gives the handle `h` to the callbacks from the `from`th on: the
+    /// callbacks of a `create`, made before the widget had a handle.
+    pub fn fixHolds(ui: *Ui, from: usize, h: u64) void {
+        for (ui.holds.items[from..]) |hd| hd.h = h;
+    }
+
+    /// The name of the variable of handle `v`.
+    pub fn varName(ui: *Ui, v: u64) Error![]const u8 {
+        if (v == 0 or v > ui.vars) return error.BadArgument;
+        return std.fmt.bufPrint(&ui.name_buf, "::ztk::abi::v{d}", .{v}) catch error.OutOfMemory;
+    }
+
+    /// Makes a variable with the text `initial`.
+    pub fn varNew(ui: *Ui, initial: []const u8) Error!u64 {
+        _ = try ui.app.it.internNs("ztk::abi");
+        ui.vars += 1;
+        errdefer ui.vars -= 1;
+        try ui.varSet(ui.vars, initial);
+        return ui.vars;
+    }
+
+    pub fn varSet(ui: *Ui, v: u64, text: []const u8) Error!void {
+        const name = try ui.varName(v);
+        const it = ui.app.it;
+        const app = ui.app;
+        app.enter();
+        defer app.leave();
+        it.setVar(name, .{ .str = try it.alloc().dupe(u8, text) }) catch |e| return refused(e);
+    }
+
+    /// The text of a variable, valid until the next call.
+    pub fn varGet(ui: *Ui, v: u64) Error![]const u8 {
+        const name = try ui.varName(v);
+        const it = ui.app.it;
+        const r = it.getVar(name) catch |e| return refused(e);
+        return it.str(r) catch |e| refused(e);
     }
 
     /// The handle of the widget of `path`, or 0 when there is none.
@@ -65,15 +192,32 @@ pub const Ui = struct {
         return if (w.serial + 1 == h) w else error.Destroyed;
     }
 
-    /// Keeps the message of `e` and gives its code.
+    /// Keeps the message of `e` and gives its code. The message of
+    /// `error.Refused` is the result of the interp.
     pub fn fail(ui: *Ui, e: anyerror) c_int {
-        const name = @errorName(e);
+        const name = if (e == error.Refused) ui.app.it.str(ui.app.it.result) catch "Refused" else @errorName(e);
         const n = @min(name.len, ui.err.len - 1);
         @memcpy(ui.err[0..n], name[0..n]);
         ui.err[n] = 0;
         return code(e);
     }
 };
+
+pub const Error = error{ Destroyed, NoWidget, BadArgument, Refused, OutOfMemory };
+
+fn refused(e: ztcl.Error) Error {
+    return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
+}
+
+fn trampoline(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const c: ?*ztcl.interp.Command = it.findCommand(try it.str(argv[0])) orelse if (site) |s| s.resolved else null;
+    const h: *Ui.Hold = @ptrCast(@alignCast((c orelse return Value.empty).ctx orelse return Value.empty));
+    h.f(h.data, h.h);
+    return Value.empty;
+}
+
+/// A boolean of Tk: 1, 0, true, false, yes, no, on, off.
+pub const parseBool = options.parseBool;
 
 /// The code of an error: its place in `codes` + 1.
 pub fn code(e: anyerror) c_int {
