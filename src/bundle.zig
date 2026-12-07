@@ -93,6 +93,9 @@ pub const usage =
     \\  --threads N        the limit of threads of the app, as for ztk; each other
     \\                    limit flag of threads of ztk --help goes to the app too
     \\  --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
+    \\  --background audio the sound of ztcl::audio goes on in the background (an
+    \\                    iOS app with --allow audio: UIBackgroundModes audio);
+    \\                    also from targets {ios {background audio}} of the project
     \\  --url-scheme NAME  a URL scheme of the app, such as cards for cards://...;
     \\                    a link opens the app with <<OpenURL>> (macOS, iOS,
     \\                    Android; one flag for each scheme)
@@ -160,6 +163,8 @@ pub const Options = struct {
     menu_bar_only: bool = false,
     /// The PNG of `--icon` of an iOS app (`bundle/iosicon.zig`).
     ios_icon: ?[]const u8 = null,
+    /// `--background audio`: `UIBackgroundModes` `audio` for an iOS app.
+    background_audio: bool = false,
     /// The keys of `--ios-plist` for the Info.plist of an iOS app.
     ios_plist_keys: []const u8 = "",
     /// The privacy manifest of `--ios-privacy`, or null for the default
@@ -363,7 +368,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     if (opts.ios_icon) |icon_png| {
         icon_keys = try iosicon.compile(io, a, env, err, icon_png, out_path, simulator) orelse return 1;
     }
-    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosplist.info(a, .{ .name = opts.name, .id = opts.id, .version = opts.version }, simulator, icon_keys, try std.mem.concat(a, u8, &.{ opts.ios_plist_keys, try opentypes.appleKeys(a, opts.id, opts.opens) })) });
+    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosplist.info(a, .{ .name = opts.name, .id = opts.id, .version = opts.version, .background_audio = opts.background_audio }, simulator, icon_keys, try std.mem.concat(a, u8, &.{ opts.ios_plist_keys, try opentypes.appleKeys(a, opts.id, opts.opens) })) });
     try app.writeFile(io, .{ .sub_path = "PrivacyInfo.xcprivacy", .data = opts.ios_privacy orelse iosplist.privacy_manifest });
     const how = sign orelse return 0;
     if (@import("builtin").os.tag != .macos) {
@@ -771,6 +776,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var tcl_flag: ?TclVersion = null;
     var limits: []const u8 = "";
     var menu_bar_only = false;
+    var background_audio = false;
     var runner: ?[]const u8 = null;
     var sign_cert: ?[]const u8 = null;
     var sign_key: ?[]const u8 = null;
@@ -809,6 +815,11 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         } else if (std.mem.eql(u8, arg, "--tcl")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             tcl_flag = TclVersion.parse(v) orelse return usageError(err, "ztk bundle: --tcl needs 8.6 or 9.1\n", .{});
+            i += 1;
+        } else if (std.mem.eql(u8, arg, "--background")) {
+            const v = value orelse return usageError(err, "ztk bundle: --background needs a value\n", .{});
+            if (!std.mem.eql(u8, v, "audio")) return usageError(err, "ztk bundle: bad background \"{s}\": must be audio\n", .{v});
+            background_audio = true;
             i += 1;
         } else if (std.mem.eql(u8, arg, "--menu-bar-only")) {
             menu_bar_only = true;
@@ -877,8 +888,22 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (version_flag == null) version_flag = proj.version;
         if (tcl_flag == null) tcl_flag = proj.tcl;
         if (allow_flag == null) allow_flag = try std.mem.join(a, ",", proj.allow);
+        for (proj.targets) |pt| if (pt.platform == .ios) {
+            for (pt.background) |w| if (std.mem.eql(u8, w, "audio")) {
+                background_audio = true;
+            };
+        };
     }
     const allow = allow_flag orelse "file,channels,clock";
+    if (background_audio) {
+        if (!(if (target) |tg| isIosTarget(tg) else false) and !std.mem.endsWith(u8, output orelse "", ".ipa"))
+            return usageError(err, "ztk bundle: --background is for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
+        var caps = std.mem.tokenizeScalar(u8, allow, ',');
+        const has = while (caps.next()) |c| {
+            if (std.mem.eql(u8, std.mem.trim(u8, c, " "), "audio")) break true;
+        } else false;
+        if (!has) return usageError(err, "ztk bundle: --background audio needs the capability audio in --allow\n", .{});
+    }
     const version = version_flag orelse "1.0";
     const tcl = tcl_flag orelse TclVersion.host_default;
     if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
@@ -927,7 +952,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const base = std.fs.path.basename(out_path);
         const app_name = name orelse base[0 .. base.len - 4];
         if (app_name.len == 0) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
+        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
         return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, limits, files.items, ios_sign);
@@ -973,7 +998,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const base = std.fs.path.basename(std.mem.trimEnd(u8, out_path, "/"));
     const app_name = name orelse (if (std.mem.endsWith(u8, base, ".app")) base[0 .. base.len - 4] else base);
     if (app_name.len == 0 or std.mem.indexOfAny(u8, app_name, "/\\") != null) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
+    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
     if (target) |tg| if (isIosTarget(tg)) {
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
