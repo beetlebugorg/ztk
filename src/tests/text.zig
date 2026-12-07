@@ -264,6 +264,32 @@ test "raster: an empty outline gives an empty bitmap" {
 
 // ---- shape and atlas ----
 
+test "shape: a cached run equals a fresh run, and a second call gives the same glyphs" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const font = try fonts.get(.{ .size = 13 }, 1);
+    var fresh = try shape_mod.shape(t.allocator, font, "Waiting for you");
+    defer fresh.deinit(t.allocator);
+    const a = try shape_mod.cached(&fonts, font, "Waiting for you");
+    try t.expectEqual(fresh.width, a.width);
+    try t.expectEqual(fresh.end_x, a.end_x);
+    try t.expectEqualSlices(shape_mod.Glyph, fresh.glyphs, a.glyphs);
+    const b = try shape_mod.cached(&fonts, font, "Waiting for you");
+    try t.expectEqual(a.glyphs.ptr, b.glyphs.ptr);
+    // Another font or another text is another entry.
+    const other = try fonts.get(.{ .size = 20 }, 1);
+    const c = try shape_mod.cached(&fonts, other, "Waiting for you");
+    try t.expect(c.width > a.width);
+    // A line longer than the key buffer on the stack.
+    const long: [400]u8 = @splat('x');
+    const d = try shape_mod.cached(&fonts, font, &long);
+    try t.expectEqual(@as(usize, 400), d.glyphs.len);
+    try t.expectEqual(@as(u32, 3), fonts.runs.count());
+    // A change of the faces clears the cache.
+    fonts.clearWidths();
+    try t.expectEqual(@as(u32, 0), fonts.runs.count());
+}
+
 test "shape: metrics of the Regular font at 13 pixels" {
     var fonts = try font_mod.Fonts.init(t.allocator);
     defer fonts.deinit();

@@ -321,6 +321,34 @@ pub fn measure(fonts: *Fonts, font: *Font, text: []const u8) i32 {
     return w;
 }
 
+/// The run of `text` in `font` from the cache of `fonts`, shaped at its
+/// first use. The cache owns the glyphs: the caller does not deinit the
+/// run, and keeps it only until the next call that can change the cache.
+/// The cache holds at most 4096 lines, as the cache of `measure`.
+pub fn cached(fonts: *Fonts, font: *Font, text: []const u8) !Run {
+    var stack: [256]u8 = undefined;
+    const gpa = fonts.gpa;
+    const key_len = 8 + text.len;
+    const heap = if (key_len > stack.len) try gpa.alloc(u8, key_len) else null;
+    defer if (heap) |h| gpa.free(h);
+    const key = if (heap) |h| h else stack[0..key_len];
+    std.mem.writeInt(u64, key[0..8], @intFromPtr(font), .little);
+    @memcpy(key[8..], text);
+    if (fonts.runs.get(key)) |r| return .{ .font = font, .glyphs = r.glyphs, .width = r.width, .end_x = r.end_x };
+    return put(fonts, font, text, key);
+}
+
+fn put(fonts: *Fonts, font: *Font, text: []const u8, key: []const u8) !Run {
+    const gpa = fonts.gpa;
+    var run = try shape(gpa, font, text);
+    errdefer run.deinit(gpa);
+    if (fonts.runs.count() >= 4096) fonts.clearRuns();
+    const owned = try gpa.dupe(u8, key);
+    errdefer gpa.free(owned);
+    try fonts.runs.put(gpa, owned, .{ .glyphs = run.glyphs, .width = run.width, .end_x = run.end_x });
+    return run;
+}
+
 fn computeWidth(gpa: std.mem.Allocator, font: *Font, text: []const u8) i32 {
     if (font.system) |s| if (s.vtable.shape != null) {
         var run = shape(gpa, font, text) catch return 0;

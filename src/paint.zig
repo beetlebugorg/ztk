@@ -367,8 +367,7 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
             .center => @divTrunc(size.w - lw, 2),
             .right => size.w - lw,
         };
-        var run = try shape.shape(app.gpa, pfont, line);
-        defer run.deinit(app.gpa);
+        var run = try shape.cached(&app.fonts, pfont, line);
         try b.text(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, style.color);
     }
 }

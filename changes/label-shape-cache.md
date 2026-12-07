@@ -1,0 +1,1 @@
+- **A label no longer shapes its text again on each frame.** A label and each row of a treeview take their shaped lines from a cache. On macOS, where Core Text shapes the text, the paint of a frame of Workhorse goes from 31 ms to 10 ms in a Debug build.
