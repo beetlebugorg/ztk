@@ -493,11 +493,11 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "14f85ce6452b5f318aef45048dfdaf4c5ae49e6a"
+FM_PIN = "828ca7a1359597a8bc9ceaf50d73a09cebc13e84"
 FM_SEARCH = {
-    "find.tcl": "06bd66f4d9d6f85feabfb3be1d158dead86166e4c5fd31c879bf5739aebff91e",
+    "find.tcl": "36b2e4ef237ba9b31b099aaec0119d5f9582de1aa5dc2a002c710c9595e5dc2b",
     "panel.tcl": "ffefc6d547c56d394bc4a1c257399731524ef914bb883649614c472ffa8f3565",
-    "panel.js": "e09e93a1b1748a78eb3efb59688c7491d93ebeca1e608e316ef687f5b1e68310",
+    "panel.js": "e4f92b8d396b914800dbde8ada354ee2396a065ab13633bbaa2901efb4da31fb",
     "panel.css": "a128e6041664063a9d3e62404a27bc8b2adc03b12d23745743fc22ad15500f3f",
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
@@ -513,18 +513,18 @@ FM_SEARCH = {
 # This moves into the build of Flight Manual of the site (docs/site/fm/)
 # at the switch of the deploy.
 FM_MAKE = {
-    "lib/text2ui/lex.tcl": "8ea52cfa2387404472299ec162e061398a07c8bfb91b5dac977b7cfed5c2b20a",
+    "lib/text2ui/lex.tcl": "15e69a5241031b2d72b83fd5b0c0e61d5bd9403b7b9eb375174b55ab6dbfab79",
     "lib/text2ui/rules.tcl": "9bcd090b433af4913441cb407fa9392c00862d45638de853ebbf994d3a0c4860",
     "lib/text2ui/model.tcl": "7ecf1729f048c49e32fe730f682837b1d639b1c4296185cc81deb3d568b3072e",
-    "lib/text2ui/search.tcl": "5bb1e86c07fa3785bbeeb35c17848172a3df47b12cf50a0ea7439bfae3a754d4",
+    "lib/text2ui/search.tcl": "e45d70c29df3ff2a69caae114a3f1370104938a0135d67b2cc3c7cfd22e1ea52",
     "lib/text2ui/prior.tcl": "82d00c61030ca58eb8d1c9f4a118dfbb704ab99816583d49cef1484a5817797d",
-    "lib/text2ui/scope.tcl": "34ec53510bc4afedf2701ed02305dab7762a2141c910f21b12da29546174db60",
+    "lib/text2ui/scope.tcl": "eb80174b0b2b984a33656cb19594d6cb89d508860032df5ad59e9560404e7033",
     "lib/text2ui/calib.tcl": "26eeab4e796c190d2a2e391a05dc90fc7b800da5343f70e2e7e7dce6dfc2a01f",
-    "lib/text2ui/hybrid.tcl": "d8b60d9a31ca3938f50972844d25fd7a06eedcd6b195444a2fd3810e1614555f",
-    "web/text2ui/make.tcl": "f526a1272c04d1ebe609c02ee4ff915fd3623f72387aafd27a36274c89488219",
+    "lib/text2ui/hybrid.tcl": "9fe36b9f5486626c6d2a8534045d771a5a5acc8fc136d0cd55562d1d87a57737",
+    "web/text2ui/make.tcl": "929b820179f4b27817e7f941ee0bad1e7e7877727eb2db5d4dd4fa45d498a7e0",
     "web/text2ui/live.js": "e2c77325225dd6a7a66b623adcd4a4e4d7e570254a67abeecf32e612d4df57ba",
     "web/text2ui/lamp.tcl": "d947583e81cdf8106abf561ef206af2f4c4aa513f842d75ca09e0ef57d1f74db",
-    "web/text2ui/make.css": "7b8909a074ca0a9d098cd616c11953b8060ef7e294f4d7a52cf76c919b1119bc",
+    "web/text2ui/make.css": "85911cb8c8ee22a5ec26c39f3c2ed162849ebbc42cb892e187bc3a4d0bc9dceb",
     "text2ui-model.b64": "e70a3d1badfd1f5045b30969230af7beb6b774fdd63e640cf377e07a5d4aef5d",
 }
 MAKE_TCL = [f"assets/t2u/{Path(n).name}" for n in FM_MAKE if n.startswith("lib/")] + ["assets/t2u/make.tcl"]
@@ -890,9 +890,8 @@ def header(root, current):
     # menu.js puts the whole menu (kit/menu.html) in it at run time.
     self_link = ('<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span>'
                  '<span class="bb-name">ztk</span><small>Tk in Zig</small></a>')
-    logo = '<span class="bb-logo-name">{{HERE_NAME}}</span></a>'
     return (KIT_HEADER.replace("{{SELF}}", self_link).replace(here + ">", here + mark + ">", 1)
-            .replace(logo, logo + "\n  " + SEARCH_FORM.format(root=root), 1)
+            .replace("{{SEARCH}}", SEARCH_FORM.format(root=root), 1)
             .replace("{{HERE_URL}}", root or "./").replace("{{GLYPH}}", "tk").replace("{{HERE_NAME}}", "ztk")
             .replace("{{LINKS}}", links).replace("{{SIBS}}", '<a class="bb-sib" href="https://beetlebug.org/ztcl/">ztcl</a>'))
 
