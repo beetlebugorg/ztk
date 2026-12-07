@@ -1,0 +1,1 @@
+- **Fixed:** the home page of the site has the style of its top bar and sub-bar again: it links `assets/kit/bb.css`, as each other page does. The site check stops a deploy with a page that does not.

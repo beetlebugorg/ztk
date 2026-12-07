@@ -15,6 +15,8 @@
 # - the sub-bar of each page has the links of docs/site/kit/links.tsv
 #   for ztk, in order. ztcl has the same file (tools/shared.sha256), so
 #   the links of both sites have the same order.
+# - each page links the style sheet of the site kit, assets/kit/bb.css,
+#   which has the style of the top bar and the sub-bar.
 #
 #   ztk --headless --allow file,channels,exec tools/site-check.tcl OUT
 #
@@ -155,6 +157,7 @@ foreach path [lsort [pages $out]] {
         continue
     }
     incr count
+    if {![regexp {<link rel="stylesheet" href="[^"]*assets/kit/bb\.css"} $text]} { lappend bad "$url: no style sheet assets/kit/bb.css" }
     if {[regexp {<nav class="bb-links"[^>]*?>(.*?)</nav>} $text - nav]} {
         set got {}
         foreach {- href name} [regexp -all -inline {<a href="([^"]*)"[^>]*>([^<]*)</a>} $nav] {
