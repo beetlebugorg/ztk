@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 import fs from "node:fs";
 
-const files = ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"];
+const files = ["InterVariable.ttf", "JetBrainsMonoVariable.ttf"];
 const root = new URL("../assets/fonts/", import.meta.url);
 
 /// Gives the fonts to the exports EX of a module.

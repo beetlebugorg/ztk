@@ -46,7 +46,7 @@ const copies = [
   ["ztcl.mjs", "zig-out/web/ztcl.mjs"],
   // The module has no font of its own: ztk.js fetches these (ztk#845).
   ["fonts/InterVariable.ttf", "assets/fonts/InterVariable.ttf"],
-  ["fonts/JetBrainsMono-Regular.ttf", "assets/fonts/JetBrainsMono-Regular.ttf"],
+  ["fonts/JetBrainsMonoVariable.ttf", "assets/fonts/JetBrainsMonoVariable.ttf"],
   ["ztk.d.ts", "npm/ztk.d.ts"],
   ["NOTICE", "npm/NOTICE"],
   ["LICENSE", "LICENSE"],

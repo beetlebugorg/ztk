@@ -156,7 +156,7 @@ async function compileFrom(u) {
 /// The built-in fonts of ztk.wasm, by slot: the module has no font of its
 /// own (ztk#845), and the page gives it the bytes of each file. The files
 /// are in the folder fonts/ next to ztk.wasm.
-export const FONT_FILES = ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"];
+export const FONT_FILES = ["InterVariable.ttf", "JetBrainsMonoVariable.ttf"];
 
 /// The URLs of the font files next to this file. Each is a literal
 /// `new URL(..., import.meta.url)`, so that a bundler copies the files
@@ -164,7 +164,7 @@ export const FONT_FILES = ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"];
 export function fontURLs() {
   return [
     new URL("./fonts/InterVariable.ttf", import.meta.url),
-    new URL("./fonts/JetBrainsMono-Regular.ttf", import.meta.url),
+    new URL("./fonts/JetBrainsMonoVariable.ttf", import.meta.url),
   ];
 }
 

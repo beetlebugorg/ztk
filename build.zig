@@ -425,6 +425,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     }
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
+    ztk.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+    // Only the tests read the static regular face of JetBrains Mono.
     ztk.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
     // The program has the variable face. Only the tests read the two
     // static faces, to compare (docs/dev/variable-fonts.md).
@@ -729,7 +731,7 @@ pub fn build(b: *std.Build) void {
         wasm_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
         wasm_mod.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
         wasm_mod.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
-        wasm_mod.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
+        wasm_mod.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
         const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
         wasm.entry = .disabled;
         wasm.rdynamic = true;
@@ -737,7 +739,7 @@ pub fn build(b: *std.Build) void {
         const wasm_step = b.step("wasm", "Build ztk for the browser into zig-out/web");
         wasm_step.dependOn(&b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = .{ .custom = "web" } } }).step);
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("web"), .install_dir = .{ .custom = "web" }, .install_subdir = "" }).step);
-        for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
+        for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMonoVariable.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
             wasm_step.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), .{ .custom = "web" }, b.fmt("fonts/{s}", .{font})).step);
         }
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("examples"), .install_dir = .{ .custom = "web" }, .install_subdir = "examples", .include_extensions = &.{ ".tcl", ".css" } }).step);
@@ -754,7 +756,7 @@ pub fn build(b: *std.Build) void {
             for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
                 runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("web/{s}", .{js})), dir, js).step);
             }
-            for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMono-Regular.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
+            for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMonoVariable.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
                 runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), dir, b.fmt("fonts/{s}", .{font})).step);
             }
         };

@@ -1,0 +1,1 @@
+- A bold monospace font, such as `{Mono 13 bold}`, now draws in bold. ztk ships the variable font of JetBrains Mono in place of its regular face (#1473).

@@ -332,7 +332,7 @@ WebAssembly.instantiate(fs.readFileSync(wasmPath), imports).then(({ instance }) 
   ex = instance.exports;
   const put = (s) => { const b = typeof s === "string" ? enc.encode(s) : s; const p = ex.ztk_alloc(Math.max(b.length, 1)); new Uint8Array(ex.memory.buffer, p, b.length).set(b); return [p, b.length]; };
   // The module has no font of its own: the two files next to it (ztk#845).
-  ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"].forEach((f, slot) => {
+  ["InterVariable.ttf", "JetBrainsMonoVariable.ttf"].forEach((f, slot) => {
     if (ex.ztk_font_set) ex.ztk_font_set(slot, ...put(fs.readFileSync(require("path").join(require("path").dirname(wasmPath), "fonts", f))));
   });
   ex.ztk_init(720, 440, 2, false, false);

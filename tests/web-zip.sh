@@ -23,7 +23,7 @@ trap 'rm -rf "$work"' EXIT
 grep -q '^no findings: wrote ' "$work/log" || { cat "$work/log" >&2; exit 1; }
 (cd "$work/out" && unzip -q Hangar.zip)
 got="$(cd "$work/out" && find Hangar -type f | LC_ALL=C sort | tr '\n' ' ')"
-want="Hangar/Hangar.wasm Hangar/README.txt Hangar/fonts/InterVariable.ttf Hangar/fonts/JetBrainsMono-Regular.ttf Hangar/fonts/LICENSE-Inter.txt Hangar/fonts/LICENSE-JetBrainsMono.txt Hangar/icon.png Hangar/index.html Hangar/main.js Hangar/webgpu.js Hangar/ztk.js "
+want="Hangar/Hangar.wasm Hangar/README.txt Hangar/fonts/InterVariable.ttf Hangar/fonts/JetBrainsMonoVariable.ttf Hangar/fonts/LICENSE-Inter.txt Hangar/fonts/LICENSE-JetBrainsMono.txt Hangar/icon.png Hangar/index.html Hangar/main.js Hangar/webgpu.js Hangar/ztk.js "
 [ "$got" = "$want" ] || { printf 'web-zip: the files:\n%s\nwant:\n%s\n' "$got" "$want" >&2; exit 1; }
 grep -q '<title>Hangar</title>' "$work/out/Hangar/index.html"
 grep -q 'wasm: "Hangar.wasm",' "$work/out/Hangar/main.js"

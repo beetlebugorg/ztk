@@ -1567,6 +1567,49 @@ test "variable Inter: Fonts.get gives a font for each weight" {
     try t.expect(@abs(last - want) <= 1);
 }
 
+/// The ink of one line of black text on an image of 240 by 40 pixels:
+/// the sum of the darkness of its pixels.
+fn inkOf(desc: font_mod.FontDesc, text: []const u8) !u64 {
+    var s: Setup = undefined;
+    try s.init();
+    defer s.deinit();
+    s.scene.reset(240, 40);
+    var b = scene_mod.Builder.init(t.allocator, &s.scene, 1);
+    try s.line(&b, desc, 1, text, 4, 28, col(0, 255));
+    var img: @import("../render/renderer.zig").Image = .{
+        .width = s.scene.width,
+        .height = s.scene.height,
+        .pixels = try t.allocator.alloc(u8, @as(usize, s.scene.width) * s.scene.height * 4),
+    };
+    defer t.allocator.free(img.pixels);
+    @memset(img.pixels, 0);
+    cpu.render(&s.scene, &s.atlas, &img);
+    // The render fills each pixel, so the ink is the darkness of the
+    // red channel under the black text.
+    var ink: u64 = 0;
+    var k: usize = 0;
+    while (k < img.pixels.len) : (k += 4) ink += 255 - img.pixels[k];
+    return ink;
+}
+
+test "text: bold monospace text has more ink than regular, at the same width (ztk#1473)" {
+    const text = "Heading bold 0123";
+    const thin = try inkOf(.{ .family = "Mono", .size = 13 }, text);
+    const heavy = try inkOf(.{ .family = "Mono", .size = 13, .weight = 700 }, text);
+    if (tst.verbose()) std.debug.print("mono ink: regular {d} bold {d}\n", .{ thin, heavy });
+    try t.expect(thin > 0);
+    // The bold weight of JetBrains Mono has about a third more ink.
+    try t.expect(heavy * 10 > thin * 12);
+    // The advances stay the same: the face is monospace at each weight.
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const r = try fonts.get(.{ .family = "Mono", .size = 13 }, 1);
+    const b = try fonts.get(.{ .family = "Mono", .size = 13, .weight = 700 }, 1);
+    try t.expect(r != b);
+    try t.expectEqual(r.advance(r.glyph('m')), b.advance(b.glyph('m')));
+    try t.expectEqual(r.advance(r.glyph('i')), b.advance(b.glyph('i')));
+}
+
 test "text: a typed key damages its line and the status line, not the lines below" {
     // An editor: a text of 40 lines with tags, and a status line under it
     // that shows the place of the cursor. Before the walk of
