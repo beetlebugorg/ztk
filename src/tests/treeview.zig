@@ -221,3 +221,32 @@ test "treeview: delete with an item named twice, and with an item under one of t
     try t.expectEqualStrings("0", try h.eval(".t exists q"));
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "treeview: the text of a heading stays in its column" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // A narrow column with a long heading, then the next column. Before,
+    // the heading text drew over the next heading ("STAGEWHO").
+    _ = try h.eval(
+        \\ttk::treeview .t -columns {a b} -show headings
+        \\.t column a -width 30 -stretch 0
+        \\.t column b -width 80 -stretch 0
+        \\.t heading a -text WWWWWWWWWWWWWWWW -anchor w
+        \\.t heading b -text B
+        \\pack .t
+        \\update
+    );
+    const sc = h.app.lastScene();
+    var glyphs: usize = 0;
+    for (sc.quads.items) |q| {
+        if (q.kind != 2) continue;
+        // A glyph of the heading of column a: the first 30 pixels and an
+        // inset.
+        if (q.rect[0] >= 30) continue;
+        glyphs += 1;
+        // Its clip is the 30 pixels of the column, not the whole row.
+        try t.expect(q.clip[2] <= 30.5);
+    }
+    try t.expect(glyphs > 0);
+}

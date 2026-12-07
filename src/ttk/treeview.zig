@@ -1463,7 +1463,12 @@ fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
             const col = d.cols.items[k];
             const ins = paint.insets(&hs);
             const r: geom.Rect = .{ .x = x + ins.left, .y = c.y + ins.top, .w = col.width - ins.horizontal(), .h = hh - ins.vertical() };
+            // The text of a heading stays in its column, as the text of a
+            // cell does: a narrow column cuts it, and it never draws over
+            // the next heading.
+            b.pushClip(.{ .x = x, .y = c.y, .w = col.width, .h = hh });
             try paint.label(w, b, r, col.h_text, &hs, col.h_anchor, .left);
+            b.popClip();
             x += col.width;
             // A divider goes between two columns only. The right edge of
             // the last column still resizes it, with no line (ztk#1317).
