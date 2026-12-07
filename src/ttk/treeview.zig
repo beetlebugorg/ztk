@@ -103,10 +103,11 @@ const subs = [_][]const u8{ "bbox", "children", "cget", "column", "configure", "
 pub const class = ttk_widgets.derive(base, "ttk::treeview", "Treeview", &specs, &subs, "*");
 
 /// The indent of a level of the tree, the size of the arrow, and the
-/// width of the area of a heading border that starts a resize.
+/// half width of the area of a heading border that starts a resize: 11
+/// pixels in all, so a drag on a trackpad finds it.
 const indent = 20;
 const arrow_size = 9;
-const halo = 3;
+const halo = 5;
 const open_us: i64 = 200_000;
 
 // ---- The data ----

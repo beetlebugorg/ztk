@@ -135,6 +135,10 @@ test "treeview: identify, bbox, the keys, the pointer, the events, and a column 
         .{ ".t identify region 5 $hy", "heading" },
         .{ ".t identify 5 $hy", "heading #0" },
         .{ ".t identify region [expr {[lindex [.t bbox q #1] 0]}] $hy", "separator" },
+        // The grab area of a border is 5 pixels on each side of it.
+        .{ ".t identify region [expr {[lindex [.t bbox q #1] 0] + 5}] $hy", "separator" },
+        .{ ".t identify region [expr {[lindex [.t bbox q #1] 0] - 5}] $hy", "separator" },
+        .{ ".t identify region [expr {[lindex [.t bbox q #1] 0] + 6}] $hy", "heading" },
         .{ ".t bbox c1", "" },
         .{ "event generate .t <Button-1> -x 80 -y [expr {$qy + 2}]; event generate .t <ButtonRelease-1> -x 80 -y [expr {$qy + 2}]; update; .t selection", "q" },
         .{ "set ev", "select" },
