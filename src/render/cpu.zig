@@ -154,3 +154,76 @@ test "cpu: fillPixels sets each pixel as a memset of the 4 bytes" {
         try std.testing.expectEqualSlices(u8, &b, &a);
     }
 }
+
+test "cpu: a gradient box with windows and a photo at its size equal the math of each pixel" {
+    const gpa = std.testing.allocator;
+    const w: u32 = 83;
+    const h: u32 = 41;
+    const buf = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(buf);
+    const want = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(want);
+    // A page of 16 by 16 texels with one translucent row.
+    var page: [16 * 16 * 4]u8 = undefined;
+    for (&page, 0..) |*c, i| c.* = @truncate(i * 37 + i / 64);
+    for (0..16) |i| page[(16 * 3 + i) * 4 + 3] = 255;
+    const sets = [_][2]f32{ .{ 1, 1 }, .{ -1, 0.5 }, .{ 0, 1 }, .{ 1, 0 }, .{ 0.3, -0.9 } };
+    for (sets, 0..) |dir, n| {
+        for ([_]f32{ 1, 0.7 }) |opacity| {
+            for ([_][4]f32{ .{ 0, 1, 1, 1 }, .{ 0.2, 0.6, 1, 1 }, .{ 0, 0.4, 0, 1 } }) |win| {
+                var q = std.mem.zeroes(raster.Quad);
+                q.rect = .{ 3, 2, 70, 36 };
+                q.clip = .{ 0, 0, @floatFromInt(w), @floatFromInt(h) };
+                q.fill = .{ 0.9, 0.1, 0.3, if (n == 4) 0.8 else 1 };
+                q.fill2 = .{ 0.1, 0.8, 0.5, 1 };
+                q.params = .{ dir[0], dir[1], 0, opacity };
+                q.uv = .{ win[0], win[1], win[2], win[3] };
+                const quads = [_]raster.Quad{q};
+                const clear: [4]f32 = .{ 0.2, 0.3, 0.4, 1 };
+                @memset(buf, 9);
+                raster.render(&quads, clear, .{}, .{ .width = w, .height = h, .pixels = buf });
+                for (0..h) |y| for (0..w) |x| {
+                    const px = @as(f32, @floatFromInt(x)) + 0.5;
+                    const py = @as(f32, @floatFromInt(y)) + 0.5;
+                    const o = want[(y * w + x) * 4 ..][0..4];
+                    const inside = px >= q.rect[0] and px <= q.rect[0] + q.rect[2] and py >= q.rect[1] and py <= q.rect[1] + q.rect[3];
+                    const col: [4]f32 = if (inside) raster.boxColor(&q, px, py) else .{ 0, 0, 0, 0 };
+                    const a = col[3] * opacity;
+                    for (0..3) |i| {
+                        const d: f32 = @round(clear[i] * 255);
+                        const v = if (a > 0) col[i] * 255 * a + d * (1 - a) else d;
+                        o[i] = @intFromFloat(std.math.clamp(@round(v), 0, 255));
+                    }
+                    o[3] = 255;
+                };
+                try std.testing.expectEqualSlices(u8, want, buf);
+            }
+        }
+    }
+    // A photo at its size: the texel of each pixel, blended with its alpha.
+    var q = std.mem.zeroes(raster.Quad);
+    q.rect = .{ 5, 4, 12, 9 };
+    q.clip = .{ 0, 0, @floatFromInt(w), @floatFromInt(h) };
+    q.uv = .{ 2, 1, 12, 9 };
+    q.params = .{ 0, 0, 0, 1 };
+    q.kind = @backingInt(raster.Kind.image);
+    const quads = [_]raster.Quad{q};
+    @memset(buf, 40);
+    raster.render(&quads, .{ 0, 0, 0, 1 }, .{ .images = &page, .size = 16 }, .{ .width = w, .height = h, .pixels = buf });
+    // A region that has no column of the photo draws nothing of it.
+    @memset(buf, 40);
+    raster.renderRegion(&quads, .{ 0, 0, 0, 1 }, .{ .images = &page, .size = 16 }, .{ .width = w, .height = h, .pixels = buf }, .{ 0, 0, 3, @intCast(h) });
+    try std.testing.expectEqual(@as(u8, 40), buf[(6 * w + 8) * 4]);
+    @memset(buf, 40);
+    raster.render(&quads, .{ 0, 0, 0, 1 }, .{ .images = &page, .size = 16 }, .{ .width = w, .height = h, .pixels = buf });
+    for (4..13) |y| for (5..17) |x| {
+        const t = page[((y - 4 + 1) * 16 + (x - 5 + 2)) * 4 ..][0..4];
+        const px = buf[(y * w + x) * 4 ..][0..4];
+        const a = @as(f32, @floatFromInt(t[3])) / 255;
+        for (0..3) |i| {
+            const c = @as(f32, @floatFromInt(t[i])) / 255;
+            const v = if (a > 0) c * 255 * a else 0;
+            try std.testing.expectEqual(@as(u8, @intFromFloat(std.math.clamp(@round(v), 0, 255))), px[i]);
+        }
+    };
+}

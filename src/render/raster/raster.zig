@@ -249,6 +249,98 @@ fn drawHole(q: *const Quad, img: Image) void {
     }
 }
 
+/// The position along the gradient line at the pixel column X of a row.
+inline fn gradientAt(q: *const Quad, x: i32, py: f32) f32 {
+    return gradientT(q, @as(f32, @floatFromInt(x)) + 0.5, py);
+}
+
+/// The first x of [lo, hi) where `pred` differs from its value at lo,
+/// or hi. T is monotone in x, so `pred` flips at most once.
+fn flipAt(q: *const Quad, py: f32, lo: i32, hi: i32, comptime lower: bool) i32 {
+    const first = pred(q, gradientAt(q, lo, py), lower);
+    var a = lo;
+    var b = hi;
+    while (a < b) {
+        const m = a + @divFloor(b - a, 2);
+        if (pred(q, gradientAt(q, m, py), lower) == first) a = m + 1 else b = m;
+    }
+    return a;
+}
+
+inline fn pred(q: *const Quad, t: f32, comptime lower: bool) bool {
+    return if (lower) !(t < q.uv[0]) else !(t > q.uv[1] or (t == q.uv[1] and !(q.uv[2] > 0)));
+}
+
+/// The columns of [s0, s1) in the window of the gradient line, as
+/// `boxColor` has them. T is monotone in x, so each of the two limits is
+/// one flip of a test, found by bisection with the same math per pixel.
+fn windowSpan(q: *const Quad, py: f32, s0: i32, s1: i32) [2]i32 {
+    if (!(q.uv[3] > 0)) return .{ s0, s1 };
+    var lo = s0;
+    var hi = s1;
+    inline for (.{ true, false }) |lower| {
+        const first = pred(q, gradientAt(q, s0, py), lower);
+        const f = flipAt(q, py, s0, s1, lower);
+        if (first) hi = @min(hi, f) else lo = @max(lo, f);
+    }
+    return .{ lo, @max(lo, hi) };
+}
+
+const V8 = @Vector(8, f32);
+
+/// The pixels [s0, s1) of a row of a gradient box with the coverage
+/// FILL_COV and OPACITY. The arithmetic of each pixel is
+/// `boxColor` and `blend`, on 8 pixels at a time, so the bytes are equal
+/// to the scalar path. Pixels outside the window of the gradient line
+/// get no fill.
+fn gradientSpan(comptime alpha: bool, q: *const Quad, row: []u8, s0: i32, s1: i32, py: f32, fill_cov: f32, opacity: f32) void {
+    const w = windowSpan(q, py, s0, s1);
+    if (w[1] <= w[0]) return;
+    const dx = q.params[0];
+    const dy = q.params[1];
+    const len = @abs(q.rect[2] * dx) + @abs(q.rect[3] * dy);
+    const cx = q.rect[0] + q.rect[2] * 0.5;
+    const cy = q.rect[1] + q.rect[3] * 0.5;
+    const windowed = q.uv[3] > 0;
+    const t0 = q.uv[0];
+    const t1 = q.uv[1];
+    const lane: V8 = .{ 0, 1, 2, 3, 4, 5, 6, 7 };
+    var x = w[0];
+    while (x < w[1]) {
+        const n: usize = @intCast(@min(w[1] - x, 8));
+        const px: V8 = @as(V8, @splat(@floatFromInt(x))) + lane + @as(V8, @splat(0.5));
+        var t: V8 = undefined;
+        if (len <= 0) {
+            t = @splat(0);
+        } else {
+            const e = (px - @as(V8, @splat(cx))) * @as(V8, @splat(dx)) + @as(V8, @splat((py - cy) * dy));
+            t = @min(@max(e / @as(V8, @splat(len)) + @as(V8, @splat(0.5)), @as(V8, @splat(0))), @as(V8, @splat(1)));
+        }
+        if (windowed) t = if (t1 > t0) (t - @as(V8, @splat(t0))) / @as(V8, @splat(t1 - t0)) else @as(V8, @splat(0));
+        var col: [4]V8 = undefined;
+        inline for (0..4) |i| col[i] = @as(V8, @splat(q.fill[i])) + @as(V8, @splat(q.fill2[i] - q.fill[i])) * t;
+        const a = col[3] * @as(V8, @splat(fill_cov)) * @as(V8, @splat(opacity));
+        const ia = @as(V8, @splat(1)) - a;
+        const live = a > @as(V8, @splat(0));
+        const dst = row[@as(usize, @intCast(x)) * 4 ..][0 .. n * 4];
+        var out: [4]V8 = undefined;
+        inline for (0..(if (alpha) 4 else 3)) |i| {
+            var da: [8]f32 = @splat(0);
+            for (0..n) |k| da[k] = @floatFromInt(dst[k * 4 + i]);
+            const d: V8 = da;
+            const src = if (i == 3) @as(V8, @splat(255)) * a else col[i] * @as(V8, @splat(255)) * a;
+            const o = @round(src + d * ia);
+            out[i] = @min(@max(o, @as(V8, @splat(0))), @as(V8, @splat(255)));
+            out[i] = @select(f32, live, out[i], d);
+        }
+        inline for (0..(if (alpha) 4 else 3)) |i| {
+            const oa: [8]f32 = out[i];
+            for (0..n) |k| dst[k * 4 + i] = @intFromFloat(oa[k]);
+        }
+        x += @intCast(n);
+    }
+}
+
 fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
     const b = bounds(q, 1, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return;
@@ -302,6 +394,8 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
                 fillPixels(span, solid_px);
             } else if (c.fill <= 0 and c.border >= 1 and q.border_color[3] * opacity >= 1) {
                 fillPixels(span, border_px);
+            } else if (!flat and c.border <= 0) {
+                if (c.fill > 0) gradientSpan(alpha, q, row, s0, s1, py, c.fill, opacity);
             } else {
                 x = s0;
                 while (x < s1) : (x += 1) {
@@ -362,6 +456,45 @@ fn drawGlyph(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
     }
 }
 
+fn isWhole(v: f32) bool {
+    return @floor(v) == v and @abs(v) < 1 << 20;
+}
+
+/// For each u8 value T, whether `blend` of the texel T/255 with full alpha
+/// gives T again, as the opaque fast path of `imageRow` needs.
+const texel_exact = blk: {
+    @setEvalBranchQuota(10000);
+    var ok = true;
+    for (0..256) |i| {
+        const c: f32 = @as(f32, @floatFromInt(i)) / 255;
+        const o: f32 = std.math.clamp(@round(c * 255 * 1 + 0 * 1), 0, 255);
+        if (@as(u8, @intFromFloat(o)) != i) ok = false;
+    }
+    break :blk ok;
+};
+
+/// A row of pixels from the texels SRC, as `drawImage` draws each pixel
+/// with the taps (1, 0, 0, 0). An opaque texel under full opacity is a
+/// copy; the other texels go through `blend`.
+fn imageRow(comptime alpha: bool, dst: []u8, src: []const u8, opacity: f32) void {
+    const n = dst.len / 4;
+    const copy = texel_exact and opacity == 1;
+    for (0..n) |i| {
+        const t = src[i * 4 ..][0..4];
+        const d = dst[i * 4 ..][0..4];
+        if (copy and t[3] == 255) {
+            d[0] = t[0];
+            d[1] = t[1];
+            d[2] = t[2];
+            if (alpha) d[3] = 255;
+            continue;
+        }
+        var c: [4]f32 = undefined;
+        inline for (0..4) |k| c[k] = @as(f32, @floatFromInt(t[k])) / 255;
+        blend(alpha, d, .{ c[0], c[1], c[2] }, c[3] * opacity);
+    }
+}
+
 /// Draws an image quad: a bilinear sample of the image page of the
 /// atlas at each pixel center, with the straight average of the four
 /// texels, as the filter of a GPU does it. The border of each image in
@@ -370,10 +503,19 @@ fn drawImage(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
     const page = pages.images;
     if (page.len == 0) return;
     const b = bounds(q, 0, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return;
     const stride: usize = @as(usize, img.width) * 4;
     const sx = q.uv[2] / q.rect[2];
     const sy = q.uv[3] / q.rect[3];
     const size: f32 = @floatFromInt(pages.size);
+    // A quad at whole positions and sizes that shows the image at its own size
+    // reads the texel under each pixel and no other, inside the page.
+    const whole = sx == 1 and sy == 1 and isWhole(q.uv[0]) and isWhole(q.uv[1]) and
+        isWhole(q.rect[0]) and isWhole(q.rect[1]) and isWhole(q.rect[2]) and isWhole(q.rect[3]) and
+        q.uv[0] + (@as(f32, @floatFromInt(b[0])) - q.rect[0]) >= 0 and
+        q.uv[0] + (@as(f32, @floatFromInt(b[2])) - q.rect[0]) <= size - 2 and
+        q.uv[1] + (@as(f32, @floatFromInt(b[1])) - q.rect[1]) >= 0 and
+        q.uv[1] + (@as(f32, @floatFromInt(b[3])) - q.rect[1]) <= size - 2;
     var y = b[1];
     while (y < b[3]) : (y += 1) {
         const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
@@ -382,6 +524,13 @@ fn drawImage(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
         const y0: usize = @intFromFloat(@floor(ty));
         const fy = ty - @floor(ty);
         var x = b[0];
+        if (whole) {
+            // One texel for each pixel: the weights are 1, 0, 0, 0.
+            const trow = page[y0 * pages.size * 4 ..];
+            const ox: usize = @intFromFloat(q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) - 0.5);
+            imageRow(alpha, row[@as(usize, @intCast(x)) * 4 ..][0 .. @as(usize, @intCast(b[2] - x)) * 4], trow[ox * 4 ..], q.params[3]);
+            continue;
+        }
         while (x < b[2]) : (x += 1) {
             const u = q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx - 0.5;
             const tx = std.math.clamp(u, 0, size - 2);
