@@ -464,3 +464,40 @@ test "gesture: a tap on no control just out of a button presses the button, and 
     try h.update();
     try t.expectEqualStrings("a b b", try h.eval("set hits"));
 }
+
+test "gesture: a tap next to a small canvas item with a binding of its own presses the item" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\set hits {}
+        \\canvas .c -highlightthickness 0 -borderwidth 0
+        \\pack .c -fill both -expand 1
+        \\.c create oval 95 95 105 105 -fill red -outline "" -tags dot
+        \\.c create rectangle 200 200 260 260 -fill gray -outline ""
+        \\.c bind dot <ButtonPress-1> {lappend hits dot}
+        \\update
+    );
+    // 7 pixels right of the dot of 10 pixels: the dot.
+    h.head.touch(h.win, 1, .began, 112, 100);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 1, .ended, 112, 100);
+    try h.update();
+    try t.expectEqualStrings("dot", try h.eval("set hits"));
+    // 30 pixels away: nothing.
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 2, .began, 135, 100);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 2, .ended, 135, 100);
+    try h.update();
+    try t.expectEqualStrings("dot", try h.eval("set hits"));
+    // The rectangle has no binding: a tap next to it is no hit of the dot,
+    // and the closest item for `find closest` is still the rectangle.
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 3, .began, 265, 230);
+    h.head.now_us += 80_000;
+    h.head.touch(h.win, 3, .ended, 265, 230);
+    try h.update();
+    try t.expectEqualStrings("dot", try h.eval("set hits"));
+}
