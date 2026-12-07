@@ -195,6 +195,8 @@ jobs:
       - run: zig-out/bin/ztk --headless --allow file,channels tests/site-field.tcl site
       # Each registered command has a page of docs/commands/, and its example runs.
       - run: zig-out/bin/ztk --headless --allow file,channels,exec tools/check-commands.tcl zig-out/bin/ztk
+      - name: The gaps of the language bindings do not grow
+        run: zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check
       # The contrast, the names of the controls, the language, and the
       # alt texts of each page, in the light and the dark theme.
       - run: node tools/site-a11y.mjs site /usr/bin/google-chrome
