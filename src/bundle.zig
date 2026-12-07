@@ -149,6 +149,7 @@ pub const usage =
     \\  ZTK_RENDERER=R     the output: cpu, vulkan, or auto on Wayland; cpu,
     \\                    d3d12, or warp on Windows
     \\  ZTK_FRAME_STATS=1  the time of each stage of a frame, on stderr at the exit
+    \\  ZTK_SLOW_FRAME=0   no line on stderr for a frame over 100 ms
     \\
 ;
 
