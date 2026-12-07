@@ -1109,10 +1109,10 @@ a.path:hover .path-link { text-decoration: underline; }
 .hero-gal > input { position: absolute; opacity: 0; pointer-events: none; }
 .hg-tabs { display: flex; gap: 6px; justify-content: center; margin: 0 0 12px; }
 .hg-tabs label { padding: 6px 16px; border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer; font: 600 14px/1.2 var(--sans); color: var(--text-2); }
-#hg-w:checked ~ .hg-tabs label[for="hg-w"], #hg-d:checked ~ .hg-tabs label[for="hg-d"], #hg-m:checked ~ .hg-tabs label[for="hg-m"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-#hg-w:focus-visible ~ .hg-tabs label[for="hg-w"], #hg-d:focus-visible ~ .hg-tabs label[for="hg-d"], #hg-m:focus-visible ~ .hg-tabs label[for="hg-m"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+#hg-w:checked ~ .hg-tabs label[for="hg-w"], #hg-d:checked ~ .hg-tabs label[for="hg-d"], #hg-i:checked ~ .hg-tabs label[for="hg-i"], #hg-a:checked ~ .hg-tabs label[for="hg-a"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+#hg-w:focus-visible ~ .hg-tabs label[for="hg-w"], #hg-d:focus-visible ~ .hg-tabs label[for="hg-d"], #hg-i:focus-visible ~ .hg-tabs label[for="hg-i"], #hg-a:focus-visible ~ .hg-tabs label[for="hg-a"] { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hg-slide { display: none; background: var(--bg-soft); border-radius: 12px; }
-#hg-w:checked ~ .hg-w, #hg-d:checked ~ .hg-d, #hg-m:checked ~ .hg-m { display: block; }
+#hg-w:checked ~ .hg-w, #hg-d:checked ~ .hg-d, #hg-i:checked ~ .hg-i, #hg-a:checked ~ .hg-a { display: block; }
 .hg-wide { display: block; width: 100%; height: auto; }
 .hg-narrow { display: none; }
 .hg-call line { stroke: var(--text-3); stroke-width: 1.5; }
@@ -1129,5 +1129,5 @@ a.path:hover .path-link { text-decoration: underline; }
   .hg-wide { display: none; }
   .hg-narrow { display: block; padding: 12px; }
   .hg-narrow img { display: block; width: 100%; height: auto; border-radius: 10px; }
-  .hg-m .hg-narrow img { max-width: 300px; margin: 0 auto; }
+  .hg-i .hg-narrow img, .hg-a .hg-narrow img { max-width: 300px; margin: 0 auto; }
 }
