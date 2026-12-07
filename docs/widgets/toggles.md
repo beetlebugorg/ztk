@@ -53,7 +53,7 @@ puts $sound
 
 ```zig
 const sound = try ui.variable(bool, false);
-const c = try ztk.api.Checkbutton.create(&ui, ui.root(), .{ .text = "Sound", .variable = sound });
+const c = try ztk.Checkbutton.create(&ui, ui.root(), .{ .text = "Sound", .variable = sound });
 try c.pack(.{});
 try c.widget.invoke();
 std.debug.print("{}\n", .{try sound.get()});

@@ -129,6 +129,10 @@ test "api: a checkbutton and its variable, and its command at a click" {
     // A variable of a number.
     const n = try ui.variable(i32, 42);
     try t.expectEqual(@as(i32, 42), try n.get());
+    // The text of a number outlives the call that set it.
+    const f = try ui.variable(f64, 2.5);
+    _ = try ui.variable(f64, 9.75);
+    try t.expectEqual(@as(f64, 2.5), try f.get());
 }
 
 test "api: a callback calls a method of the state" {
