@@ -138,12 +138,18 @@ command text {
         dbclass {}
         summary {The line of the content after the last line that the text shows.}
         description {
-            The text shows and gives only the lines of its content before this line, numbered from `1.0` as `-startline` says. An empty value shows the lines up to the last one. An edit through any peer moves the line with the text, and `cget` gives where it is. A value before `-startline` is an error.
+            The text shows and gives only the lines of its content before this line, numbered from `1.0` as `-startline` says. An empty value shows the lines up to the last one. A line past the line after the last newline is no line: the text drops the value, as Tk does, and `cget` gives an empty string. An edit through any peer moves the line with the text, and `cget` gives where it is. A value before `-startline` is an error.
         }
         example {
-            text .endline -endline 5
+            text .endline
+            .endline insert end "one\ntwo\nthree\nfour\nfive\nsix"
+            .endline configure -endline 5
             .endline cget -endline
         } 5
+        example {
+            text .endline3 -endline 5
+            .endline3 cget -endline
+        } {}
         error {text .endline2 -endline x} {expected integer but got "x"} {TCL VALUE INTEGER}
     }
     option -exportselection {
