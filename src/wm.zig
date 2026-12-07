@@ -304,6 +304,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (args.len != 0) return it.fail("wrong # args: should be \"wm {s} window\"", .{name});
         st.withdrawn = eq(name, "withdraw");
         if (!st.withdrawn) setIconic(app, w, st, false);
+        showWindow(app, w, !st.withdrawn);
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
@@ -321,9 +322,11 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (eq(t, "normal") or eq(t, "zoomed")) {
             st.withdrawn = false;
             setIconic(app, w, st, false);
+            showWindow(app, w, true);
         } else if (eq(t, "withdrawn")) {
             st.withdrawn = true;
             st.iconic = false;
+            showWindow(app, w, false);
         } else if (eq(t, "iconic") or eq(t, "icon")) {
             setIconic(app, w, st, true);
         } else return it.fail("bad argument \"{s}\": must be normal, iconic, withdrawn, or zoomed", .{t});
@@ -415,6 +418,12 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
 
 /// Minimizes the window of a toplevel, or puts it back (ztk#1096). The
 /// state stays in `iconic` on a backend with no window or no icons.
+/// Hides the window of a withdrawn toplevel, or shows it again.
+fn showWindow(app: *App, w: *Widget, on: bool) void {
+    const win = app.winOf(w) orelse return;
+    app.platform.setVisible(win, on);
+}
+
 fn setIconic(app: *App, w: *Widget, st: *State, on: bool) void {
     const was = st.iconic;
     st.iconic = on;

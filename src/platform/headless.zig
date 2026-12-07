@@ -54,7 +54,7 @@ const Surface = struct {
     win: ?*const Window = null,
 };
 
-const WinRec = struct { win: *Window, frame_wanted: bool = false, surface: *Surface, popup: ?plat.Popup = null };
+const WinRec = struct { win: *Window, frame_wanted: bool = false, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true };
 
 /// A share sheet of `shareShow`.
 pub const ShareRec = struct {
@@ -342,6 +342,7 @@ pub const Headless = struct {
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
         .setTitle = vSetTitle,
+        .setVisible = vSetVisible,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
@@ -892,6 +893,18 @@ pub const Headless = struct {
     }
 
     fn vSetMinSize(_: *anyopaque, _: *Window, _: geom.Size) void {}
+
+    fn vSetVisible(ptr: *anyopaque, w: *Window, on: bool) void {
+        for (self(ptr).windows.items) |*r| if (r.win == w) {
+            r.visible = on;
+        };
+    }
+
+    /// True when the window is on the screen: not hidden by `wm withdraw`.
+    pub fn visible(h: *const Headless, w: *Window) bool {
+        for (h.windows.items) |r| if (r.win == w) return r.visible;
+        return false;
+    }
 
     fn vRequestFrame(ptr: *anyopaque, w: *Window) void {
         const h = self(ptr);

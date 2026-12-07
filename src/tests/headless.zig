@@ -283,6 +283,27 @@ test "headless: reopen calls ::tk::mac::ReopenApplication, or shows a withdrawn 
     try t.expectEqualStrings("1 withdrawn", try h.eval("list $::reopened [wm state .]"));
 }
 
+test "headless: wm withdraw hides the window of ., and wm deiconify and wm state show it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const win = h.app.window.?;
+    try t.expect(h.head.visible(win));
+    _ = try h.eval("wm withdraw .");
+    try t.expect(!h.head.visible(win));
+    _ = try h.eval("wm deiconify .");
+    try t.expect(h.head.visible(win));
+    _ = try h.eval("wm state . withdrawn");
+    try t.expect(!h.head.visible(win));
+    _ = try h.eval("wm state . normal");
+    try t.expect(h.head.visible(win));
+    // A click of the Dock icon shows a withdrawn . again.
+    _ = try h.eval("wm withdraw .");
+    h.head.appCommand(.reopen);
+    try h.update();
+    try t.expect(h.head.visible(win));
+}
+
 test "headless: quit with no ::tk::mac::Quit closes ." {
     var h: Harness = undefined;
     try h.init();
