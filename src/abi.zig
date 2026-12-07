@@ -147,6 +147,16 @@ pub const Ui = struct {
         _ = app.it.callWords(words) catch |e| return refused(e);
     }
 
+    /// Runs the Tk command of `words` and gives the text of its result,
+    /// valid until the next call.
+    pub fn runText(ui: *Ui, words: []const Value) Error![]const u8 {
+        const app = ui.app;
+        app.enter();
+        defer app.leave();
+        const r = app.it.callWords(words) catch |e| return refused(e);
+        return app.it.str(r) catch |e| refused(e);
+    }
+
     /// The text of the option `name` ("-text") of the widget of `h`,
     /// valid until the next call.
     pub fn cget(ui: *Ui, h: u64, name: []const u8) Error![]const u8 {

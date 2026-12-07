@@ -111,3 +111,22 @@ fn bind() {
     l.w.event_generate("<Button-1>", EventGenerate { x: Some(5), y: Some(7), ..Default::default() }).unwrap();
     assert_eq!(got.get(), (5, 7, 1));
 }
+
+#[test]
+fn commands() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let root = ui.root();
+    let e = ui.entry(&root, EntryOptions { width: Some(12), ..Default::default() }).unwrap();
+    e.w.pack(Pack::default()).unwrap();
+    ui.update().unwrap();
+    e.w.focus().unwrap();
+    assert_eq!(ui.eval(&["focus"]).unwrap(), e.w.path);
+    root.clipboard_clear().unwrap();
+    root.clipboard_append("-copied").unwrap();
+    assert_eq!(root.clipboard_get().unwrap(), "-copied");
+    root.wm_title("Tools").unwrap();
+    assert_eq!(ui.eval(&["wm", "title", "."]).unwrap(), "Tools");
+    assert_eq!(e.w.winfo_class().unwrap(), "Entry");
+    assert!(e.w.winfo_ismapped().unwrap());
+    assert!(e.w.winfo_reqwidth().unwrap() > 0);
+}

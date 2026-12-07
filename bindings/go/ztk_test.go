@@ -346,3 +346,53 @@ func TestBind(t *testing.T) {
 		t.Fatalf("data %q", data)
 	}
 }
+
+// TestCommands checks focus, grab, the clipboard, wm, and winfo.
+func TestCommands(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	root := u.Root()
+	e, _ := u.Entry(root, EntryOptions{Width: Ptr(12)})
+	e.Pack(Pack{})
+	u.Update()
+	if err := e.Focus(); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := u.Eval("focus"); f != e.Path {
+		t.Fatalf("focus %q", f)
+	}
+	if err := e.GrabSet(); err != nil {
+		t.Fatal(err)
+	}
+	e.GrabRelease()
+	root.ClipboardClear()
+	root.ClipboardAppend("-copied")
+	if c, _ := root.ClipboardGet(); c != "-copied" {
+		t.Fatalf("clipboard %q", c)
+	}
+	root.WmTitle("Tools")
+	if v, _ := u.Eval("wm", "title", "."); v != "Tools" {
+		t.Fatalf("title %q", v)
+	}
+	if s, _ := root.WmState(); s != "normal" {
+		t.Fatalf("state %q", s)
+	}
+	if c, _ := e.WinfoClass(); c != "Entry" {
+		t.Fatalf("class %q", c)
+	}
+	if m, _ := e.WinfoManager(); m != "pack" {
+		t.Fatalf("manager %q", m)
+	}
+	if ok, _ := e.WinfoIsmapped(); !ok {
+		t.Fatal("not mapped")
+	}
+	if w, _ := e.WinfoReqwidth(); w <= 0 {
+		t.Fatalf("reqwidth %d", w)
+	}
+	if err := e.Raise(); err != nil {
+		t.Fatal(err)
+	}
+}
