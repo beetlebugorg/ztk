@@ -1,0 +1,1 @@
+- **Fixed:** the docs site deploys again. Its build gave Flight Manual the program `ztcl` by name, and ztk could not find it on the PATH.
