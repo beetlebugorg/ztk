@@ -13,6 +13,7 @@ const backend = @import("../backend.zig");
 const Backend = backend.Backend;
 const Platform = @import("../platform/platform.zig").Platform;
 const types = @import("types.zig");
+const event = @import("event.zig");
 const Widget = @import("Widget.zig");
 const Var = @import("Var.zig").Var;
 const Value = ztcl.Value;
@@ -33,7 +34,8 @@ next_var: u32 = 0,
 /// The callbacks that live as Tcl commands.
 holds: std.ArrayList(*Hold) = .empty,
 
-pub const Hold = struct { cb: types.Callback(types.Press), widget: Widget };
+/// A callback that lives as a Tcl command: its data and how to free it.
+pub const Hold = struct { data: *anyopaque, free: *const fn (std.mem.Allocator, *anyopaque) void };
 
 pub const Options = struct {
     io: std.Io,
@@ -69,7 +71,10 @@ pub fn init(ui: *Ui, gpa: std.mem.Allocator, opts: Options) !void {
 pub fn deinit(ui: *Ui) void {
     ui.app.deinit();
     if (ui.own) |b| b.deinit();
-    for (ui.holds.items) |h| ui.gpa.destroy(h);
+    for (ui.holds.items) |h| {
+        h.free(ui.gpa, h.data);
+        ui.gpa.destroy(h);
+    }
     ui.holds.deinit(ui.gpa);
     ui.it.deinit();
     ui.arena.deinit();
@@ -135,22 +140,40 @@ pub fn create(ui: *Ui, comptime class: []const u8, parent: Widget, opts: anytype
     return w;
 }
 
-/// A Tcl command that calls `cb` with `w`: the value of an option such as
-/// `-command`.
-pub fn hold(ui: *Ui, w: Widget, cb: types.Callback(types.Press)) Error!Value {
+/// A Tcl command that calls `cb` with `w` and the words of Tk
+/// (event.zig): the value of an option such as `-command` or
+/// `-xscrollcommand`.
+pub fn hold(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!Value {
+    const On = struct {
+        cb: types.Callback(E),
+        widget: Widget,
+
+        fn free(gpa: std.mem.Allocator, p: *anyopaque) void {
+            gpa.destroy(@as(*@This(), @ptrCast(@alignCast(p))));
+        }
+
+        fn call(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+            const c: ?*ztcl.interp.Command = it.findCommand(try it.str(argv[0])) orelse if (site) |s| s.resolved else null;
+            const h: *Hold = @ptrCast(@alignCast((c orelse return Value.empty).ctx orelse return Value.empty));
+            const on: *@This() = @ptrCast(@alignCast(h.data));
+            var words: [8][]const u8 = undefined;
+            const n = @min(argv.len - 1, words.len);
+            for (argv[1..][0..n], 0..) |a, i| words[i] = try it.str(a);
+            var ev = event.parse(E, words[0..n]) orelse return Value.empty;
+            ev.widget = on.widget;
+            const r = on.cb.f(on.cb.ctx, ev);
+            return if (@TypeOf(r) == bool) .{ .int = @intFromBool(r) } else Value.empty;
+        }
+    };
+    const on = try ui.gpa.create(On);
+    errdefer ui.gpa.destroy(on);
+    on.* = .{ .cb = cb, .widget = w };
     const h = try ui.gpa.create(Hold);
     errdefer ui.gpa.destroy(h);
-    h.* = .{ .cb = cb, .widget = w };
+    h.* = .{ .data = on, .free = On.free };
     try ui.holds.append(ui.gpa, h);
     const name = try std.fmt.allocPrint(ui.arena.allocator(), "ztk::api::cb{d}", .{ui.holds.items.len});
-    ui.it.register(name, trampoline) catch return error.OutOfMemory;
+    ui.it.register(name, On.call) catch return error.OutOfMemory;
     ui.it.commands.get(name).?.ctx = h;
-    return .{ .str = name };
-}
-
-fn trampoline(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    const c: ?*ztcl.interp.Command = it.findCommand(try it.str(argv[0])) orelse if (site) |s| s.resolved else null;
-    const h: *Hold = @ptrCast(@alignCast((c orelse return Value.empty).ctx orelse return Value.empty));
-    h.cb.f(h.cb.ctx, .{ .widget = h.widget });
-    return Value.empty;
+    return .{ .str = try std.mem.concat(ui.arena.allocator(), u8, &.{ name, event.suffix(E) }) };
 }

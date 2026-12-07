@@ -38,6 +38,8 @@ type ListboxOptions struct {
 	Selectforeground    *string
 	Setgrid             *bool
 	Takefocus           *string
+	Xscrollcommand      func(w Widget, first, last float64)
+	Yscrollcommand      func(w Widget, first, last float64)
 	Listvariable        *Var[string]
 	Emptytext           *string
 }
@@ -152,6 +154,12 @@ func (o ListboxOptions) c(u *UI) (C.ztk_listbox_options, func()) {
 		p := C.CString(*o.Takefocus)
 		frees = append(frees, unsafe.Pointer(p))
 		c.takefocus = p
+	}
+	if o.Xscrollcommand != nil {
+		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
+	}
+	if o.Yscrollcommand != nil {
+		c.yscrollcommand, c.yscrollcommand_data = u.scrollCallback(o.Yscrollcommand)
 	}
 	if o.Listvariable != nil {
 		c.listvariable = o.Listvariable.h

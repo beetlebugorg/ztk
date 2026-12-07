@@ -47,6 +47,23 @@ const char *ztk_last_error(ztk_ui *ui);
 
 /* A callback of an option such as command: f(data, widget). */
 typedef void (*ztk_callback)(void *data, ztk_widget w);
+/* A callback of xscrollcommand or yscrollcommand: the part of the
+ * content that the widget shows, as fractions from 0 to 1. */
+typedef void (*ztk_scroll_callback)(void *data, ztk_widget w, double first, double last);
+/* A callback with text, such as exitcommand: text and its length. */
+typedef void (*ztk_data_callback)(void *data, ztk_widget w, const char *text, size_t len);
+/* The fields of a validation (the % fields of Tk). */
+typedef struct {
+    int action;           /* 1 insert, 0 delete, -1 other (%d) */
+    int index;            /* the index of the change, or -1 (%i) */
+    const char *new_text; /* the text after the change (%P) */
+    const char *old_text; /* the text before the change (%s) */
+    const char *change;   /* the text of the insert or delete (%S) */
+    const char *reason;   /* key, focusin, focusout, or forced (%V) */
+} ztk_validate;
+/* A callback of validatecommand: true takes the change. Tk does not
+ * read the result for invalidcommand. */
+typedef bool (*ztk_validate_callback)(void *data, ztk_widget w, const ztk_validate *ev);
 /* A variable of a widget, such as the text of an entry. 0 is none. */
 typedef uint64_t ztk_var;
 

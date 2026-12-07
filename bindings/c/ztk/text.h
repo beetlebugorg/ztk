@@ -84,6 +84,10 @@ typedef struct {
     const char *tabs;
     const char *tabstyle;
     const char *takefocus;
+    ztk_scroll_callback xscrollcommand;
+    void *xscrollcommand_data;
+    ztk_scroll_callback yscrollcommand;
+    void *yscrollcommand_data;
     bool set_spellcheck;
     bool spellcheck;
     const char *spelllanguage;

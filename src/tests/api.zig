@@ -346,6 +346,28 @@ test "api: a callback calls a method of the state" {
     try t.expectEqual(@as(u32, 2), state.n);
 }
 
+test "api: a validate callback gets the fields of Tk and its result is used" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const State = struct {
+        last: [16]u8 = undefined,
+        n: usize = 0,
+        fn check(s: *@This(), v: api.Validate) bool {
+            @memcpy(s.last[0..v.new.len], v.new);
+            s.n = v.new.len;
+            return std.mem.indexOfAny(u8, v.change, "0123456789") == null;
+        }
+    };
+    var state: State = .{};
+    const e = try api.Entry.create(&ui, ui.root(), .{ .validate = "key", .validatecommand = api.Callback(api.Validate).from(&state, State.check) });
+    var buf: [128]u8 = undefined;
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} insert end ab; {s} insert end 7", .{ e.widget.path, e.widget.path }));
+    try t.expectEqualStrings("ab7", state.last[0..state.n]);
+    const got = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} get", .{e.widget.path}));
+    try t.expectEqualStrings("ab", try ui.it.str(got));
+}
+
 test "api: tk accessible of Tk 9.1 is an alias of ztk::accessible" {
     var ui: api.Ui = undefined;
     try start(&ui);

@@ -7,22 +7,26 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a combobox. A `None` field keeps its value.
 #[derive(Default)]
 pub struct ComboboxOptions {
     pub a11y: A11y,
     pub height: Option<String>,
+    pub postcommand: Option<Command>,
     pub values: Option<String>,
     pub exportselection: Option<bool>,
     pub font: Option<String>,
+    pub invalidcommand: Option<ValidateCommand>,
     pub justify: Option<Justify>,
     pub show: Option<String>,
     pub state: Option<String>,
     pub textvariable: Option<Var<String>>,
     pub validate: Option<String>,
+    pub validatecommand: Option<ValidateCommand>,
     pub width: Option<i32>,
+    pub xscrollcommand: Option<ScrollCommand>,
     pub foreground: Option<String>,
     pub background: Option<String>,
     pub takefocus: Option<String>,
@@ -39,18 +43,26 @@ struct CComboboxOptions {
     a11y_name: *const c_char,
     a11y_description: *const c_char,
     height: *const c_char,
+    postcommand: CCallback,
+    postcommand_data: *mut c_void,
     values: *const c_char,
     set_exportselection: bool,
     exportselection: bool,
     font: *const c_char,
+    invalidcommand: CValidateCallback,
+    invalidcommand_data: *mut c_void,
     set_justify: bool,
     justify: c_int,
     show: *const c_char,
     state: *const c_char,
     textvariable: u64,
     validate: *const c_char,
+    validatecommand: CValidateCallback,
+    validatecommand_data: *mut c_void,
     set_width: bool,
     width: i64,
+    xscrollcommand: CScrollCallback,
+    xscrollcommand_data: *mut c_void,
     foreground: *const c_char,
     background: *const c_char,
     takefocus: *const c_char,
@@ -63,23 +75,34 @@ struct CComboboxOptions {
 
 impl ComboboxOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CComboboxOptions {
-        let _ = interp;
+        let (postcommand, postcommand_data) = self.postcommand.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        let (invalidcommand, invalidcommand_data) = self.invalidcommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
+        let (validatecommand, validatecommand_data) = self.validatecommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
+        let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CComboboxOptions {
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
             height: opt_cstr(&self.height, keep),
+            postcommand,
+            postcommand_data,
             values: opt_cstr(&self.values, keep),
             set_exportselection: self.exportselection.is_some(),
             exportselection: self.exportselection.unwrap_or(false),
             font: opt_cstr(&self.font, keep),
+            invalidcommand,
+            invalidcommand_data,
             set_justify: self.justify.is_some(),
             justify: self.justify.map_or(0, |v| v.c()),
             show: opt_cstr(&self.show, keep),
             state: opt_cstr(&self.state, keep),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             validate: opt_cstr(&self.validate, keep),
+            validatecommand,
+            validatecommand_data,
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
+            xscrollcommand,
+            xscrollcommand_data,
             foreground: opt_cstr(&self.foreground, keep),
             background: opt_cstr(&self.background, keep),
             takefocus: opt_cstr(&self.takefocus, keep),

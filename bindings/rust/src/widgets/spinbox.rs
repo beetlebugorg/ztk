@@ -48,6 +48,7 @@ pub struct SpinboxOptions {
     pub insertofftime: Option<i32>,
     pub insertontime: Option<i32>,
     pub insertwidth: Option<i32>,
+    pub invalidcommand: Option<ValidateCommand>,
     pub relief: Option<Relief>,
     pub readonlybackground: Option<String>,
     pub repeatdelay: Option<i32>,
@@ -57,7 +58,9 @@ pub struct SpinboxOptions {
     pub selectforeground: Option<String>,
     pub takefocus: Option<String>,
     pub validate: Option<String>,
+    pub validatecommand: Option<ValidateCommand>,
     pub values: Option<String>,
+    pub xscrollcommand: Option<ScrollCommand>,
     pub placeholder: Option<String>,
     pub placeholderforeground: Option<String>,
 }
@@ -115,6 +118,8 @@ struct CSpinboxOptions {
     insertontime: i64,
     set_insertwidth: bool,
     insertwidth: i64,
+    invalidcommand: CValidateCallback,
+    invalidcommand_data: *mut c_void,
     set_relief: bool,
     relief: c_int,
     readonlybackground: *const c_char,
@@ -128,7 +133,11 @@ struct CSpinboxOptions {
     selectforeground: *const c_char,
     takefocus: *const c_char,
     validate: *const c_char,
+    validatecommand: CValidateCallback,
+    validatecommand_data: *mut c_void,
     values: *const c_char,
+    xscrollcommand: CScrollCallback,
+    xscrollcommand_data: *mut c_void,
     placeholder: *const c_char,
     placeholderforeground: *const c_char,
 }
@@ -136,6 +145,9 @@ struct CSpinboxOptions {
 impl SpinboxOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CSpinboxOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        let (invalidcommand, invalidcommand_data) = self.invalidcommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
+        let (validatecommand, validatecommand_data) = self.validatecommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
+        let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CSpinboxOptions {
             set_from: self.from.is_some(),
             from: self.from.unwrap_or(0.0),
@@ -187,6 +199,8 @@ impl SpinboxOptions {
             insertontime: self.insertontime.map_or(0, i64::from),
             set_insertwidth: self.insertwidth.is_some(),
             insertwidth: self.insertwidth.map_or(0, i64::from),
+            invalidcommand,
+            invalidcommand_data,
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
             readonlybackground: opt_cstr(&self.readonlybackground, keep),
@@ -200,7 +214,11 @@ impl SpinboxOptions {
             selectforeground: opt_cstr(&self.selectforeground, keep),
             takefocus: opt_cstr(&self.takefocus, keep),
             validate: opt_cstr(&self.validate, keep),
+            validatecommand,
+            validatecommand_data,
             values: opt_cstr(&self.values, keep),
+            xscrollcommand,
+            xscrollcommand_data,
             placeholder: opt_cstr(&self.placeholder, keep),
             placeholderforeground: opt_cstr(&self.placeholderforeground, keep),
         }

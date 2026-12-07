@@ -23,12 +23,15 @@ type TtkSpinboxOptions struct {
 	Wrap                  *bool
 	Exportselection       *bool
 	Font                  *string
+	Invalidcommand        func(w Widget, v Validate) bool
 	Justify               Justify
 	Show                  *string
 	State                 *string
 	Textvariable          *Var[string]
 	Validate              *string
+	Validatecommand       func(w Widget, v Validate) bool
 	Width                 *int
+	Xscrollcommand        func(w Widget, first, last float64)
 	Foreground            *string
 	Background            *string
 	Takefocus             *string
@@ -89,6 +92,9 @@ func (o TtkSpinboxOptions) c(u *UI) (C.ztk_ttk_spinbox_options, func()) {
 		frees = append(frees, unsafe.Pointer(p))
 		c.font = p
 	}
+	if o.Invalidcommand != nil {
+		c.invalidcommand, c.invalidcommand_data = u.validateCallback(o.Invalidcommand)
+	}
 	if i, ok := o.Justify.index(); ok {
 		c.set_justify = true
 		c.justify = C.int(i)
@@ -111,9 +117,15 @@ func (o TtkSpinboxOptions) c(u *UI) (C.ztk_ttk_spinbox_options, func()) {
 		frees = append(frees, unsafe.Pointer(p))
 		c.validate = p
 	}
+	if o.Validatecommand != nil {
+		c.validatecommand, c.validatecommand_data = u.validateCallback(o.Validatecommand)
+	}
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
+	}
+	if o.Xscrollcommand != nil {
+		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
 	}
 	if o.Foreground != nil {
 		p := C.CString(*o.Foreground)

@@ -18,18 +18,22 @@ pub const Error = error{
     OutOfMemory,
 };
 
-/// A function and its context, called on an event.
+/// A function and its context, called on an event. It returns the
+/// `Result` of the event, when the event has one (`Validate`).
 pub fn Callback(comptime Event: type) type {
+    const R = if (@hasDecl(Event, "Result")) Event.Result else void;
     return struct {
-        f: *const fn (ctx: ?*anyopaque, ev: Event) void,
+        f: *const fn (ctx: ?*anyopaque, ev: Event) R,
         ctx: ?*anyopaque = null,
 
+        pub const Of = Event;
+
         /// A callback that calls `method(state, ev)`.
-        pub fn from(state: anytype, comptime method: fn (@TypeOf(state), Event) void) @This() {
+        pub fn from(state: anytype, comptime method: fn (@TypeOf(state), Event) R) @This() {
             const S = @TypeOf(state);
             return .{ .ctx = @ptrCast(state), .f = struct {
-                fn call(ctx: ?*anyopaque, ev: Event) void {
-                    method(@as(S, @ptrCast(@alignCast(ctx.?))), ev);
+                fn call(ctx: ?*anyopaque, ev: Event) R {
+                    return method(@as(S, @ptrCast(@alignCast(ctx.?))), ev);
                 }
             }.call };
         }
@@ -38,6 +42,35 @@ pub fn Callback(comptime Event: type) type {
 
 /// The event of a button press: the widget that has it.
 pub const Press = struct { widget: Widget };
+
+/// The event of `xscrollcommand` and `yscrollcommand`: the part of the
+/// content that the widget shows, as fractions from 0 to 1.
+pub const Scroll = struct { widget: Widget, first: f64, last: f64 };
+
+/// An event with text: the status of `exitcommand`, the bytes of
+/// `inputcommand`, or the path of the new menu of `tearoffcommand`.
+pub const Data = struct { widget: Widget, data: []const u8 };
+
+/// The event of `validatecommand` and `invalidcommand` (the `%` fields
+/// of Tk). `validatecommand` returns true to take the change; Tk does
+/// not read the result of `invalidcommand`.
+pub const Validate = struct {
+    widget: Widget,
+    /// 1 for an insert, 0 for a delete, -1 for another validation (%d).
+    action: i32,
+    /// The index of the change, or -1 (%i).
+    index: i32,
+    /// The text after the change (%P).
+    new: []const u8,
+    /// The text before the change (%s).
+    old: []const u8,
+    /// The text of the insert or delete (%S).
+    change: []const u8,
+    /// What started the validation: key, focusin, focusout, or forced (%V).
+    reason: []const u8,
+
+    pub const Result = bool;
+};
 
 /// What a screen reader says about a widget. A widget with text needs no
 /// name: the reader says its text.

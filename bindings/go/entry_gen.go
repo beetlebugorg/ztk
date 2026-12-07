@@ -39,6 +39,7 @@ type EntryOptions struct {
 	Insertofftime         *int
 	Insertontime          *int
 	Insertwidth           *int
+	Invalidcommand        func(w Widget, v Validate) bool
 	Readonlybackground    *string
 	Relief                Relief
 	Selectbackground      *string
@@ -46,6 +47,8 @@ type EntryOptions struct {
 	Selectforeground      *string
 	Takefocus             *string
 	Validate              *string
+	Validatecommand       func(w Widget, v Validate) bool
+	Xscrollcommand        func(w Widget, first, last float64)
 	Placeholder           *string
 	Placeholderforeground *string
 	Spellcheck            *bool
@@ -157,6 +160,9 @@ func (o EntryOptions) c(u *UI) (C.ztk_entry_options, func()) {
 		c.set_insertwidth = true
 		c.insertwidth = C.int64_t(*o.Insertwidth)
 	}
+	if o.Invalidcommand != nil {
+		c.invalidcommand, c.invalidcommand_data = u.validateCallback(o.Invalidcommand)
+	}
 	if o.Readonlybackground != nil {
 		p := C.CString(*o.Readonlybackground)
 		frees = append(frees, unsafe.Pointer(p))
@@ -189,6 +195,12 @@ func (o EntryOptions) c(u *UI) (C.ztk_entry_options, func()) {
 		p := C.CString(*o.Validate)
 		frees = append(frees, unsafe.Pointer(p))
 		c.validate = p
+	}
+	if o.Validatecommand != nil {
+		c.validatecommand, c.validatecommand_data = u.validateCallback(o.Validatecommand)
+	}
+	if o.Xscrollcommand != nil {
+		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
 	}
 	if o.Placeholder != nil {
 		p := C.CString(*o.Placeholder)

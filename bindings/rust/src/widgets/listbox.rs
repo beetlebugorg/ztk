@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a listbox. A `None` field keeps its value.
 #[derive(Default)]
@@ -37,6 +37,8 @@ pub struct ListboxOptions {
     pub selectforeground: Option<String>,
     pub setgrid: Option<bool>,
     pub takefocus: Option<String>,
+    pub xscrollcommand: Option<ScrollCommand>,
+    pub yscrollcommand: Option<ScrollCommand>,
     pub listvariable: Option<Var<String>>,
     pub emptytext: Option<String>,
 }
@@ -79,13 +81,18 @@ struct CListboxOptions {
     set_setgrid: bool,
     setgrid: bool,
     takefocus: *const c_char,
+    xscrollcommand: CScrollCallback,
+    xscrollcommand_data: *mut c_void,
+    yscrollcommand: CScrollCallback,
+    yscrollcommand_data: *mut c_void,
     listvariable: u64,
     emptytext: *const c_char,
 }
 
 impl ListboxOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CListboxOptions {
-        let _ = interp;
+        let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
+        let (yscrollcommand, yscrollcommand_data) = self.yscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CListboxOptions {
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
@@ -122,6 +129,10 @@ impl ListboxOptions {
             set_setgrid: self.setgrid.is_some(),
             setgrid: self.setgrid.unwrap_or(false),
             takefocus: opt_cstr(&self.takefocus, keep),
+            xscrollcommand,
+            xscrollcommand_data,
+            yscrollcommand,
+            yscrollcommand_data,
             listvariable: self.listvariable.as_ref().map_or(0, |v| v.h),
             emptytext: opt_cstr(&self.emptytext, keep),
         }

@@ -164,6 +164,23 @@ fn coreHeader(w: *Writer) !void {
         \\
         \\/* A callback of an option such as command: f(data, widget). */
         \\typedef void (*ztk_callback)(void *data, ztk_widget w);
+        \\/* A callback of xscrollcommand or yscrollcommand: the part of the
+        \\ * content that the widget shows, as fractions from 0 to 1. */
+        \\typedef void (*ztk_scroll_callback)(void *data, ztk_widget w, double first, double last);
+        \\/* A callback with text, such as exitcommand: text and its length. */
+        \\typedef void (*ztk_data_callback)(void *data, ztk_widget w, const char *text, size_t len);
+        \\/* The fields of a validation (the % fields of Tk). */
+        \\typedef struct {
+        \\    int action;           /* 1 insert, 0 delete, -1 other (%d) */
+        \\    int index;            /* the index of the change, or -1 (%i) */
+        \\    const char *new_text; /* the text after the change (%P) */
+        \\    const char *old_text; /* the text before the change (%s) */
+        \\    const char *change;   /* the text of the insert or delete (%S) */
+        \\    const char *reason;   /* key, focusin, focusout, or forced (%V) */
+        \\} ztk_validate;
+        \\/* A callback of validatecommand: true takes the change. Tk does not
+        \\ * read the result for invalidcommand. */
+        \\typedef bool (*ztk_validate_callback)(void *data, ztk_widget w, const ztk_validate *ev);
         \\/* A variable of a widget, such as the text of an entry. 0 is none. */
         \\typedef uint64_t ztk_var;
         \\
@@ -273,7 +290,7 @@ fn optsHeader(g: *Gen, w: *Writer, comptime k: type) !void {
             .float => try w.print("    bool set_{s};\n    double {s};\n", .{ n, n }),
             .boolean => try w.print("    bool set_{s};\n    bool {s};\n", .{ n, n }),
             .enumeration => try w.print("    bool set_{s};\n    int {s};\n", .{ n, n }),
-            .callback => try w.print("    ztk_callback {s};\n    void *{s}_data;\n", .{ n, n }),
+            .callback => try w.print("    ztk_{s}callback {s};\n    void *{s}_data;\n", .{ comptime common.evSnake(@FieldType(k.Options, n)), n, n }),
             .variable => try w.print("    ztk_var {s};\n", .{n}),
             .a11y => try w.writeAll("    const char *a11y_name;\n    const char *a11y_description;\n"),
         }
@@ -482,7 +499,7 @@ fn kindGlue(w: *Writer, comptime k: type) !void {
             .float => try w.print("    set_{s}: bool = false,\n    {s}: f64 = 0,\n", .{ n, n }),
             .boolean => try w.print("    set_{s}: bool = false,\n    {s}: bool = false,\n", .{ n, n }),
             .enumeration => try w.print("    set_{s}: bool = false,\n    {s}: c_int = 0,\n", .{ n, n }),
-            .callback => try w.print("    {s}: Ui.Callback = null,\n    {s}_data: ?*anyopaque = null,\n", .{ n, n }),
+            .callback => try w.print("    {s}: Ui.{s}Callback = null,\n    {s}_data: ?*anyopaque = null,\n", .{ n, comptime common.evPrefix(@FieldType(k.Options, n)), n }),
             .variable => try w.print("    {s}: u64 = 0,\n", .{n}),
             .a11y => try w.writeAll("    a11y_name: ?[*:0]const u8 = null,\n    a11y_description: ?[*:0]const u8 = null,\n"),
         }
@@ -495,7 +512,7 @@ fn kindGlue(w: *Writer, comptime k: type) !void {
             .float => .{ "o.set_" ++ n, ".{ .double = o." ++ n ++ " }" },
             .boolean => .{ "o.set_" ++ n, ".{ .int = @intFromBool(o." ++ n ++ ") }" },
             .enumeration => .{ "o.set_" ++ n, ".{ .str = try tag(F(" ++ kn ++ "_api, \"" ++ n ++ "\"), o." ++ n ++ ") }" },
-            .callback => .{ "o." ++ n ++ " != null", "try ui.callback(o." ++ n ++ ", o." ++ n ++ "_data, h)" },
+            .callback => .{ "o." ++ n ++ " != null", "try ui.callbackOf(ztk." ++ comptime common.evType(@FieldType(k.Options, n)) ++ ", o." ++ n ++ ", o." ++ n ++ "_data, h)" },
             .variable => .{ "o." ++ n ++ " != 0", "try varWord(ui, o." ++ n ++ ")" },
             .a11y => .{ "", "" },
         };

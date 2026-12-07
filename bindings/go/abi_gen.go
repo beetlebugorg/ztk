@@ -12,6 +12,9 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 extern void ztkGoPress(void *data, ztk_widget w);
+extern void ztkGoScroll(void *data, ztk_widget w, double first, double last);
+extern void ztkGoData(void *data, ztk_widget w, char *text, size_t len);
+extern bool ztkGoValidate(void *data, ztk_widget w, ztk_validate *ev);
 */
 import "C"
 
@@ -97,6 +100,70 @@ func ztkGoPress(data unsafe.Pointer, h C.ztk_widget) {
 	if w, err := p.u.widgetOf(h); err == nil {
 		p.f(w)
 	}
+}
+
+// Validate is the event of ValidateCommand and InvalidCommand (the %
+// fields of Tk).
+type Validate struct {
+	Action int    // 1 insert, 0 delete, -1 other (%d)
+	Index  int    // the index of the change, or -1 (%i)
+	New    string // the text after the change (%P)
+	Old    string // the text before the change (%s)
+	Change string // the text of the insert or delete (%S)
+	Reason string // key, focusin, focusout, or forced (%V)
+}
+
+// hook is the func of a callback option with words, and its UI.
+type hook struct {
+	u *UI
+	f any
+}
+
+func (u *UI) scrollCallback(f func(Widget, float64, float64)) (C.ztk_scroll_callback, unsafe.Pointer) {
+	return C.ztk_scroll_callback(C.ztkGoScroll), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+}
+
+func (u *UI) dataCallback(f func(Widget, string)) (C.ztk_data_callback, unsafe.Pointer) {
+	return C.ztk_data_callback(C.ztkGoData), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+}
+
+func (u *UI) validateCallback(f func(Widget, Validate) bool) (C.ztk_validate_callback, unsafe.Pointer) {
+	return C.ztk_validate_callback(C.ztkGoValidate), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+}
+
+// run calls f with the widget of h. A panic of f stops here, with a
+// message: it does not cross C.
+func (k hook) run(h C.ztk_widget, f func(Widget)) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintln(os.Stderr, "ztk: panic in a callback:", r)
+		}
+	}()
+	if w, err := k.u.widgetOf(h); err == nil {
+		f(w)
+	}
+}
+
+//export ztkGoScroll
+func ztkGoScroll(data unsafe.Pointer, h C.ztk_widget, first, last C.double) {
+	k := cgo.Handle(data).Value().(hook)
+	k.run(h, func(w Widget) { k.f.(func(Widget, float64, float64))(w, float64(first), float64(last)) })
+}
+
+//export ztkGoData
+func ztkGoData(data unsafe.Pointer, h C.ztk_widget, text *C.char, n C.size_t) {
+	k := cgo.Handle(data).Value().(hook)
+	s := C.GoStringN(text, C.int(n))
+	k.run(h, func(w Widget) { k.f.(func(Widget, string))(w, s) })
+}
+
+//export ztkGoValidate
+func ztkGoValidate(data unsafe.Pointer, h C.ztk_widget, ev *C.ztk_validate) C.bool {
+	k := cgo.Handle(data).Value().(hook)
+	v := Validate{int(ev.action), int(ev.index), C.GoString(ev.new_text), C.GoString(ev.old_text), C.GoString(ev.change), C.GoString(ev.reason)}
+	ok := false
+	k.run(h, func(w Widget) { ok = k.f.(func(Widget, Validate) bool)(w, v) })
+	return C.bool(ok)
 }
 
 func (u *UI) widgetOf(h C.ztk_widget) (Widget, error) {

@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a terminal. A `None` field keeps its value.
 #[derive(Default)]
@@ -17,9 +17,11 @@ pub struct TerminalOptions {
     pub command: Option<String>,
     pub cursor: Option<String>,
     pub cwd: Option<String>,
+    pub exitcommand: Option<DataCommand>,
     pub font: Option<String>,
     pub foreground: Option<String>,
     pub height: Option<i32>,
+    pub inputcommand: Option<DataCommand>,
     pub padx: Option<i32>,
     pub pady: Option<i32>,
     pub relief: Option<Relief>,
@@ -40,10 +42,14 @@ struct CTerminalOptions {
     command: *const c_char,
     cursor: *const c_char,
     cwd: *const c_char,
+    exitcommand: CDataCallback,
+    exitcommand_data: *mut c_void,
     font: *const c_char,
     foreground: *const c_char,
     set_height: bool,
     height: i64,
+    inputcommand: CDataCallback,
+    inputcommand_data: *mut c_void,
     set_padx: bool,
     padx: i64,
     set_pady: bool,
@@ -61,7 +67,8 @@ struct CTerminalOptions {
 
 impl TerminalOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTerminalOptions {
-        let _ = interp;
+        let (exitcommand, exitcommand_data) = self.exitcommand.map_or((None, std::ptr::null_mut()), |f| data_callback(interp, f));
+        let (inputcommand, inputcommand_data) = self.inputcommand.map_or((None, std::ptr::null_mut()), |f| data_callback(interp, f));
         CTerminalOptions {
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
@@ -71,10 +78,14 @@ impl TerminalOptions {
             command: opt_cstr(&self.command, keep),
             cursor: opt_cstr(&self.cursor, keep),
             cwd: opt_cstr(&self.cwd, keep),
+            exitcommand,
+            exitcommand_data,
             font: opt_cstr(&self.font, keep),
             foreground: opt_cstr(&self.foreground, keep),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
+            inputcommand,
+            inputcommand_data,
             set_padx: self.padx.is_some(),
             padx: self.padx.map_or(0, i64::from),
             set_pady: self.pady.is_some(),

@@ -51,8 +51,12 @@ typedef struct {
     const char *takefocus;
     bool set_width;
     int64_t width;
+    ztk_scroll_callback xscrollcommand;
+    void *xscrollcommand_data;
     bool set_xscrollincrement;
     int64_t xscrollincrement;
+    ztk_scroll_callback yscrollcommand;
+    void *yscrollcommand_data;
     bool set_yscrollincrement;
     int64_t yscrollincrement;
 } ztk_canvas_options;

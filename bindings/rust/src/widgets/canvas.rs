@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a canvas. A `None` field keeps its value.
 #[derive(Default)]
@@ -36,7 +36,9 @@ pub struct CanvasOptions {
     pub state: Option<String>,
     pub takefocus: Option<String>,
     pub width: Option<i32>,
+    pub xscrollcommand: Option<ScrollCommand>,
     pub xscrollincrement: Option<i32>,
+    pub yscrollcommand: Option<ScrollCommand>,
     pub yscrollincrement: Option<i32>,
 }
 
@@ -80,15 +82,20 @@ struct CCanvasOptions {
     takefocus: *const c_char,
     set_width: bool,
     width: i64,
+    xscrollcommand: CScrollCallback,
+    xscrollcommand_data: *mut c_void,
     set_xscrollincrement: bool,
     xscrollincrement: i64,
+    yscrollcommand: CScrollCallback,
+    yscrollcommand_data: *mut c_void,
     set_yscrollincrement: bool,
     yscrollincrement: i64,
 }
 
 impl CanvasOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CCanvasOptions {
-        let _ = interp;
+        let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
+        let (yscrollcommand, yscrollcommand_data) = self.yscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CCanvasOptions {
             a11y_name: opt_cstr(&self.a11y.name, keep),
             a11y_description: opt_cstr(&self.a11y.description, keep),
@@ -127,8 +134,12 @@ impl CanvasOptions {
             takefocus: opt_cstr(&self.takefocus, keep),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
+            xscrollcommand,
+            xscrollcommand_data,
             set_xscrollincrement: self.xscrollincrement.is_some(),
             xscrollincrement: self.xscrollincrement.map_or(0, i64::from),
+            yscrollcommand,
+            yscrollcommand_data,
             set_yscrollincrement: self.yscrollincrement.is_some(),
             yscrollincrement: self.yscrollincrement.map_or(0, i64::from),
         }

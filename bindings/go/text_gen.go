@@ -56,6 +56,8 @@ type TextOptions struct {
 	Tabs                     *string
 	Tabstyle                 *string
 	Takefocus                *string
+	Xscrollcommand           func(w Widget, first, last float64)
+	Yscrollcommand           func(w Widget, first, last float64)
 	Spellcheck               *bool
 	Spelllanguage            *string
 }
@@ -241,6 +243,12 @@ func (o TextOptions) c(u *UI) (C.ztk_text_options, func()) {
 		p := C.CString(*o.Takefocus)
 		frees = append(frees, unsafe.Pointer(p))
 		c.takefocus = p
+	}
+	if o.Xscrollcommand != nil {
+		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
+	}
+	if o.Yscrollcommand != nil {
+		c.yscrollcommand, c.yscrollcommand_data = u.scrollCallback(o.Yscrollcommand)
 	}
 	if o.Spellcheck != nil {
 		c.set_spellcheck = true

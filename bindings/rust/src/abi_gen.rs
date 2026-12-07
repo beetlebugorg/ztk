@@ -5,7 +5,7 @@
 //! (bindings/c/ztk.h): no Tcl text. An error of a call is
 //! `Error::Native` with its `Code`, or `Error::Destroyed`.
 
-use crate::{Command, Error, Result, TclInterp, Widget};
+use crate::{Command, DataCommand, Error, Result, ScrollCommand, TclInterp, Validate, ValidateCommand, Widget};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 
 #[repr(C)]
@@ -134,6 +134,87 @@ extern "C" fn ztk_rust_press(data: *mut c_void, h: u64) {
 pub(crate) fn callback(interp: *mut TclInterp, f: Command) -> (CCallback, *mut c_void) {
     let p = Box::into_raw(Box::new(Press { interp, f }));
     (Some(ztk_rust_press), p as *mut c_void)
+}
+
+pub(crate) type CScrollCallback = Option<extern "C" fn(*mut c_void, u64, f64, f64)>;
+pub(crate) type CDataCallback = Option<extern "C" fn(*mut c_void, u64, *const c_char, usize)>;
+pub(crate) type CValidateCallback = Option<extern "C" fn(*mut c_void, u64, *const CValidate) -> bool>;
+
+/// The fields of a validation in the C ABI (`ztk_validate`).
+#[repr(C)]
+pub(crate) struct CValidate {
+    action: c_int,
+    index: c_int,
+    new_text: *const c_char,
+    old_text: *const c_char,
+    change: *const c_char,
+    reason: *const c_char,
+}
+
+/// A closure of a callback option with words, and its interp.
+struct Hook<F> {
+    interp: *mut TclInterp,
+    f: F,
+}
+
+/// Calls `f` with the widget of `h`. A panic of `f` stops here, with a
+/// message: it does not cross C.
+fn run(interp: *mut TclInterp, h: u64, f: impl FnOnce(&Widget)) {
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let u = unsafe { ztk_ui_of(interp) };
+        if let Ok(w) = widget_at(u, interp, h) {
+            f(&w);
+        }
+    }));
+    if r.is_err() {
+        eprintln!("ztk: panic in a callback");
+    }
+}
+
+fn text_of(p: *const c_char) -> String {
+    unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+}
+
+extern "C" fn ztk_rust_scroll(data: *mut c_void, h: u64, first: f64, last: f64) {
+    let k = unsafe { &mut *(data as *mut Hook<ScrollCommand>) };
+    run(k.interp, h, |w| (k.f)(w, first, last));
+}
+
+extern "C" fn ztk_rust_data(data: *mut c_void, h: u64, text: *const c_char, n: usize) {
+    let k = unsafe { &mut *(data as *mut Hook<DataCommand>) };
+    let s = String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(text as *const u8, n) }).into_owned();
+    run(k.interp, h, |w| (k.f)(w, &s));
+}
+
+extern "C" fn ztk_rust_validate(data: *mut c_void, h: u64, ev: *const CValidate) -> bool {
+    let k = unsafe { &mut *(data as *mut Hook<ValidateCommand>) };
+    let e = unsafe { &*ev };
+    let v = Validate {
+        action: e.action,
+        index: e.index,
+        new: text_of(e.new_text),
+        old: text_of(e.old_text),
+        change: text_of(e.change),
+        reason: text_of(e.reason),
+    };
+    let mut ok = false;
+    run(k.interp, h, |w| ok = (k.f)(w, &v));
+    ok
+}
+
+pub(crate) fn scroll_callback(interp: *mut TclInterp, f: ScrollCommand) -> (CScrollCallback, *mut c_void) {
+    let p: *mut Hook<ScrollCommand> = Box::into_raw(Box::new(Hook { interp, f }));
+    (Some(ztk_rust_scroll), p as *mut c_void)
+}
+
+pub(crate) fn data_callback(interp: *mut TclInterp, f: DataCommand) -> (CDataCallback, *mut c_void) {
+    let p: *mut Hook<DataCommand> = Box::into_raw(Box::new(Hook { interp, f }));
+    (Some(ztk_rust_data), p as *mut c_void)
+}
+
+pub(crate) fn validate_callback(interp: *mut TclInterp, f: ValidateCommand) -> (CValidateCallback, *mut c_void) {
+    let p: *mut Hook<ValidateCommand> = Box::into_raw(Box::new(Hook { interp, f }));
+    (Some(ztk_rust_validate), p as *mut c_void)
 }
 
 extern "C" {

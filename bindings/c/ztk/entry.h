@@ -50,6 +50,8 @@ typedef struct {
     int64_t insertontime;
     bool set_insertwidth;
     int64_t insertwidth;
+    ztk_validate_callback invalidcommand;
+    void *invalidcommand_data;
     const char *readonlybackground;
     bool set_relief;
     int relief;
@@ -59,6 +61,10 @@ typedef struct {
     const char *selectforeground;
     const char *takefocus;
     const char *validate;
+    ztk_validate_callback validatecommand;
+    void *validatecommand_data;
+    ztk_scroll_callback xscrollcommand;
+    void *xscrollcommand_data;
     const char *placeholder;
     const char *placeholderforeground;
     bool set_spellcheck;

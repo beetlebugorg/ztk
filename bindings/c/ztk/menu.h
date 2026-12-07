@@ -32,10 +32,14 @@ typedef struct {
     const char *disabledforeground;
     const char *font;
     const char *foreground;
+    ztk_callback postcommand;
+    void *postcommand_data;
     bool set_relief;
     int relief;
     const char *selectcolor;
     const char *takefocus;
+    ztk_data_callback tearoffcommand;
+    void *tearoffcommand_data;
     const char *title;
     const char *type_;
 } ztk_menu_options;

@@ -9,6 +9,50 @@ pub const Writer = std.Io.Writer;
 
 pub const Field = enum { string, int, float, boolean, enumeration, callback, variable, a11y };
 
+/// The event of a callback field (src/api/event.zig).
+pub const Ev = enum { press, scroll, data, validate };
+
+pub fn evOf(comptime FT: type) Ev {
+    return switch (Child(FT).Of) {
+        api.Press => .press,
+        api.Scroll => .scroll,
+        api.Data => .data,
+        api.Validate => .validate,
+        else => @compileError("api-gen: no event " ++ @typeName(Child(FT).Of)),
+    };
+}
+
+/// The name of the event of a callback field in a type name: "" for a
+/// press, "Scroll", "Data", or "Validate".
+pub fn evPrefix(comptime FT: type) []const u8 {
+    return switch (evOf(FT)) {
+        .press => "",
+        .scroll => "Scroll",
+        .data => "Data",
+        .validate => "Validate",
+    };
+}
+
+/// The type of the event of a callback field: "Press", "Scroll", ...
+pub fn evType(comptime FT: type) []const u8 {
+    return switch (evOf(FT)) {
+        .press => "Press",
+        .scroll => "Scroll",
+        .data => "Data",
+        .validate => "Validate",
+    };
+}
+
+/// The same name, in lower case and with `_`: "", "scroll_", ...
+pub fn evSnake(comptime FT: type) []const u8 {
+    return switch (evOf(FT)) {
+        .press => "",
+        .scroll => "scroll_",
+        .data => "data_",
+        .validate => "validate_",
+    };
+}
+
 pub fn Child(comptime FT: type) type {
     return switch (@typeInfo(FT)) {
         .optional => |o| o.child,
@@ -25,7 +69,7 @@ pub fn fieldOf(comptime FT: type) Field {
         .bool => .boolean,
         .@"enum" => .enumeration,
         .pointer => .string,
-        else => if (T == api.Callback(api.Press))
+        else => if (@typeInfo(T) == .@"struct" and @hasDecl(T, "Of"))
             .callback
         else if (@typeInfo(T) == .@"struct" and @hasDecl(T, "is_var"))
             .variable

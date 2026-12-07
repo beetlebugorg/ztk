@@ -50,6 +50,7 @@ type SpinboxOptions struct {
 	Insertofftime         *int
 	Insertontime          *int
 	Insertwidth           *int
+	Invalidcommand        func(w Widget, v Validate) bool
 	Relief                Relief
 	Readonlybackground    *string
 	Repeatdelay           *int
@@ -59,7 +60,9 @@ type SpinboxOptions struct {
 	Selectforeground      *string
 	Takefocus             *string
 	Validate              *string
+	Validatecommand       func(w Widget, v Validate) bool
 	Values                *string
+	Xscrollcommand        func(w Widget, first, last float64)
 	Placeholder           *string
 	Placeholderforeground *string
 }
@@ -211,6 +214,9 @@ func (o SpinboxOptions) c(u *UI) (C.ztk_spinbox_options, func()) {
 		c.set_insertwidth = true
 		c.insertwidth = C.int64_t(*o.Insertwidth)
 	}
+	if o.Invalidcommand != nil {
+		c.invalidcommand, c.invalidcommand_data = u.validateCallback(o.Invalidcommand)
+	}
 	if i, ok := o.Relief.index(); ok {
 		c.set_relief = true
 		c.relief = C.int(i)
@@ -252,10 +258,16 @@ func (o SpinboxOptions) c(u *UI) (C.ztk_spinbox_options, func()) {
 		frees = append(frees, unsafe.Pointer(p))
 		c.validate = p
 	}
+	if o.Validatecommand != nil {
+		c.validatecommand, c.validatecommand_data = u.validateCallback(o.Validatecommand)
+	}
 	if o.Values != nil {
 		p := C.CString(*o.Values)
 		frees = append(frees, unsafe.Pointer(p))
 		c.values = p
+	}
+	if o.Xscrollcommand != nil {
+		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
 	}
 	if o.Placeholder != nil {
 		p := C.CString(*o.Placeholder)

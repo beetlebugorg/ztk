@@ -68,6 +68,8 @@ typedef struct {
     int64_t insertontime;
     bool set_insertwidth;
     int64_t insertwidth;
+    ztk_validate_callback invalidcommand;
+    void *invalidcommand_data;
     bool set_relief;
     int relief;
     const char *readonlybackground;
@@ -81,7 +83,11 @@ typedef struct {
     const char *selectforeground;
     const char *takefocus;
     const char *validate;
+    ztk_validate_callback validatecommand;
+    void *validatecommand_data;
     const char *values;
+    ztk_scroll_callback xscrollcommand;
+    void *xscrollcommand_data;
     const char *placeholder;
     const char *placeholderforeground;
 } ztk_spinbox_options;

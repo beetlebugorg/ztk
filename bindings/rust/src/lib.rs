@@ -213,6 +213,34 @@ impl Ui {
 /// that gets the widget.
 pub type Command = Box<dyn FnMut(&Widget)>;
 
+/// A function of `xscrollcommand` or `yscrollcommand`: the widget and the
+/// part of its content that it shows, as fractions from 0 to 1.
+pub type ScrollCommand = Box<dyn FnMut(&Widget, f64, f64)>;
+
+/// A function of an option with text, such as `exitcommand`.
+pub type DataCommand = Box<dyn FnMut(&Widget, &str)>;
+
+/// A function of `validatecommand`: true takes the change. Tk does not
+/// read the result of `invalidcommand`.
+pub type ValidateCommand = Box<dyn FnMut(&Widget, &Validate) -> bool>;
+
+/// The event of a validation (the `%` fields of Tk).
+#[derive(Debug, Clone)]
+pub struct Validate {
+    /// 1 for an insert, 0 for a delete, -1 for another validation (%d).
+    pub action: i32,
+    /// The index of the change, or -1 (%i).
+    pub index: i32,
+    /// The text after the change (%P).
+    pub new: String,
+    /// The text before the change (%s).
+    pub old: String,
+    /// The text of the insert or delete (%S).
+    pub change: String,
+    /// key, focusin, focusout, or forced (%V).
+    pub reason: String,
+}
+
 /// A value that a `Var` holds. A bool is "1" or "0" in Tcl.
 pub trait VarValue: Sized {
     fn to_tcl(&self) -> String;

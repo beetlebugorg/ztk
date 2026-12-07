@@ -248,3 +248,39 @@ func TestNewKinds(t *testing.T) {
 		}
 	}
 }
+
+// TestWordCallbacks checks the callbacks that get words from Tk: the
+// fractions of a scroll, and the fields of a validation.
+func TestWordCallbacks(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	last := -1.0
+	lb, err := u.Listbox(u.Root(), ListboxOptions{Height: Ptr(2), Yscrollcommand: func(_ Widget, first, l float64) { last = l }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lb.Pack(Pack{})
+	if _, err := u.Eval(lb.Path, "insert", "end", "a", "b", "c", "d"); err != nil {
+		t.Fatal(err)
+	}
+	u.Update()
+	if last != 0.5 {
+		t.Fatalf("last %g", last)
+	}
+	var seen Validate
+	e, _ := u.Entry(u.Root(), EntryOptions{Validate: Ptr("key"), Validatecommand: func(_ Widget, v Validate) bool {
+		seen = v
+		return !strings.ContainsAny(v.Change, "0123456789")
+	}})
+	u.Eval(e.Path, "insert", "end", "ab")
+	u.Eval(e.Path, "insert", "end", "7")
+	if v, _ := u.Eval(e.Path, "get"); v != "ab" {
+		t.Fatalf("entry %q", v)
+	}
+	if seen.Action != 1 || seen.Index != 2 || seen.New != "ab7" || seen.Old != "ab" || seen.Change != "7" || seen.Reason != "key" {
+		t.Fatalf("validate %+v", seen)
+	}
+}
