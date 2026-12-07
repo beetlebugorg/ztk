@@ -3,65 +3,69 @@
 
 package ztk
 
-// Side is a value of the option of the same name.
+// Side is a value of the option of the same name. The empty value keeps
+// the option as it is.
 type Side string
 
 // The values of Side.
 const (
-	SideTop Side = "top"
+	SideTop    Side = "top"
 	SideBottom Side = "bottom"
-	SideLeft Side = "left"
-	SideRight Side = "right"
+	SideLeft   Side = "left"
+	SideRight  Side = "right"
 )
 
-// Fill is a value of the option of the same name.
+// Fill is a value of the option of the same name. The empty value keeps
+// the option as it is.
 type Fill string
 
 // The values of Fill.
 const (
 	FillNone Fill = "none"
-	FillX Fill = "x"
-	FillY Fill = "y"
+	FillX    Fill = "x"
+	FillY    Fill = "y"
 	FillBoth Fill = "both"
 )
 
-// Anchor is a value of the option of the same name.
+// Anchor is a value of the option of the same name. The empty value keeps
+// the option as it is.
 type Anchor string
 
 // The values of Anchor.
 const (
-	AnchorN Anchor = "n"
-	AnchorNe Anchor = "ne"
-	AnchorE Anchor = "e"
-	AnchorSe Anchor = "se"
-	AnchorS Anchor = "s"
-	AnchorSw Anchor = "sw"
-	AnchorW Anchor = "w"
-	AnchorNw Anchor = "nw"
+	AnchorN      Anchor = "n"
+	AnchorNe     Anchor = "ne"
+	AnchorE      Anchor = "e"
+	AnchorSe     Anchor = "se"
+	AnchorS      Anchor = "s"
+	AnchorSw     Anchor = "sw"
+	AnchorW      Anchor = "w"
+	AnchorNw     Anchor = "nw"
 	AnchorCenter Anchor = "center"
 )
 
-// Relief is a value of the option of the same name.
+// Relief is a value of the option of the same name. The empty value keeps
+// the option as it is.
 type Relief string
 
 // The values of Relief.
 const (
-	ReliefFlat Relief = "flat"
+	ReliefFlat   Relief = "flat"
 	ReliefRaised Relief = "raised"
 	ReliefSunken Relief = "sunken"
 	ReliefGroove Relief = "groove"
-	ReliefRidge Relief = "ridge"
-	ReliefSolid Relief = "solid"
+	ReliefRidge  Relief = "ridge"
+	ReliefSolid  Relief = "solid"
 )
 
-// FrameOptions are the options of a frame. A nil field keeps its value.
+// FrameOptions are the options of a frame. A nil or empty field keeps its value.
 type FrameOptions struct {
-	Width *int
-	Height *int
-	Relief *Relief
+	Width       *int
+	Height      *int
+	Relief      Relief
 	Borderwidth *int
-	Background *string
-	A11y A11y
+	Background  *string
+	A11y        A11y
 }
 
 // Frame is a frame.
@@ -77,13 +81,13 @@ func (u *UI) Frame(parent Widget, o FrameOptions) (Frame, error) {
 	return x, x.Set(o)
 }
 
-// Set changes the fields of o that are not nil.
+// Set changes the fields of o that are set.
 func (x Frame) Set(o FrameOptions) error {
 	var words []string
 	words = appendInt(words, "-width", o.Width)
 	words = appendInt(words, "-height", o.Height)
-	if o.Relief != nil {
-		words = append(words, "-relief", string(*o.Relief))
+	if o.Relief != "" {
+		words = append(words, "-relief", string(o.Relief))
 	}
 	words = appendInt(words, "-borderwidth", o.Borderwidth)
 	words = appendString(words, "-background", o.Background)
@@ -96,14 +100,14 @@ func (x Frame) Set(o FrameOptions) error {
 	return nil
 }
 
-// LabelOptions are the options of a label. A nil field keeps its value.
+// LabelOptions are the options of a label. A nil or empty field keeps its value.
 type LabelOptions struct {
-	Text *string
-	Anchor *Anchor
+	Text       *string
+	Anchor     Anchor
 	Wraplength *int
 	Foreground *string
 	Background *string
-	A11y A11y
+	A11y       A11y
 }
 
 // Label is a label.
@@ -119,12 +123,12 @@ func (u *UI) Label(parent Widget, o LabelOptions) (Label, error) {
 	return x, x.Set(o)
 }
 
-// Set changes the fields of o that are not nil.
+// Set changes the fields of o that are set.
 func (x Label) Set(o LabelOptions) error {
 	var words []string
 	words = appendString(words, "-text", o.Text)
-	if o.Anchor != nil {
-		words = append(words, "-anchor", string(*o.Anchor))
+	if o.Anchor != "" {
+		words = append(words, "-anchor", string(o.Anchor))
 	}
 	words = appendInt(words, "-wraplength", o.Wraplength)
 	words = appendString(words, "-foreground", o.Foreground)

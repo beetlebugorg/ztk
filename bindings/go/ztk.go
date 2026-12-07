@@ -1,4 +1,6 @@
-// Package ztk is the Go binding of ztk. It calls the C API of Tcl and Tk
+// Package ztk is the Go binding of ztk. The package tk (bindings/go/tk)
+// has the same names as aliases, for code in the style of Tk:
+// tk.FillBoth is ztk.FillBoth. It calls the C API of Tcl and Tk
 // in libztk, the same API as Tcl/Tk 8.6. widgets_gen.go has the widget
 // types: tools/api-gen.zig writes it from the Zig API (src/api/).
 //
@@ -70,7 +72,9 @@ var ErrDestroyed = errors.New("ztk: the widget was destroyed")
 // ErrNoDisplay is the error of New with no display.
 var ErrNoDisplay = errors.New("ztk: no display")
 
-// Ptr gives a pointer to v, for a field of an options struct.
+// Ptr gives a pointer to v, for a field of an options struct. A field
+// of an enum type, such as Fill, needs no pointer: its empty value
+// keeps the option as it is.
 func Ptr[T any](v T) *T { return &v }
 
 // A11y is what a screen reader says about a widget. A widget with text
@@ -215,10 +219,11 @@ func (w Widget) configure(words []string) error {
 	return err
 }
 
-// Pack are the options of Widget.Pack. A nil field keeps the default.
+// Pack are the options of Widget.Pack. A nil or empty field keeps the
+// default.
 type Pack struct {
-	Side   *Side
-	Fill   *Fill
+	Side   Side
+	Fill   Fill
 	Expand *bool
 	Padx   *int
 	Pady   *int
@@ -227,11 +232,11 @@ type Pack struct {
 // Pack packs the widget in its parent.
 func (w Widget) Pack(o Pack) error {
 	words := []string{"pack", w.Path}
-	if o.Side != nil {
-		words = append(words, "-side", string(*o.Side))
+	if o.Side != "" {
+		words = append(words, "-side", string(o.Side))
 	}
-	if o.Fill != nil {
-		words = append(words, "-fill", string(*o.Fill))
+	if o.Fill != "" {
+		words = append(words, "-fill", string(o.Fill))
 	}
 	words = appendBool(words, "-expand", o.Expand)
 	words = appendInt(words, "-padx", o.Padx)

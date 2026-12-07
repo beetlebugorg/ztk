@@ -54,9 +54,9 @@ func main() {
 	defer u.Close()
 	u.Title("Hello")
 	f, _ := u.Frame(u.Root(), ztk.FrameOptions{Width: ztk.Ptr(200), Height: ztk.Ptr(100)})
-	f.Pack(ztk.Pack{Fill: ztk.Ptr(ztk.FillBoth), Expand: ztk.Ptr(true)})
-	l, _ := u.Label(f.Widget, ztk.LabelOptions{Text: ztk.Ptr("Hello"), Anchor: ztk.Ptr(ztk.AnchorW)})
-	l.Pack(ztk.Pack{Side: ztk.Ptr(ztk.SideTop), Padx: ztk.Ptr(4)})
+	f.Pack(ztk.Pack{Fill: ztk.FillBoth, Expand: ztk.Ptr(true)})
+	l, _ := u.Label(f.Widget, ztk.LabelOptions{Text: ztk.Ptr("Hello"), Anchor: ztk.AnchorW})
+	l.Pack(ztk.Pack{Side: ztk.SideTop, Padx: ztk.Ptr(4)})
 	u.Run()
 }
 ```
@@ -117,7 +117,7 @@ try e.grid(.{ .row = 1, .column = 2, .sticky = "nsew" });
 <!-- tab: Go -->
 
 ```go
-l.Pack(ztk.Pack{Side: ztk.Ptr(ztk.SideLeft), Fill: ztk.Ptr(ztk.FillX), Expand: ztk.Ptr(true)})
+l.Pack(ztk.Pack{Side: ztk.SideLeft, Fill: ztk.FillX, Expand: ztk.Ptr(true)})
 e.Grid(ztk.Grid{Row: ztk.Ptr(1), Column: ztk.Ptr(2), Sticky: ztk.Ptr("nsew")})
 ```
 
@@ -173,6 +173,18 @@ let fav = ui.label(&ui.root(), LabelOptions {
 
 <!-- end tabs -->
 
+## The names of Tk in Go
+
+The package `tk` has each name of the package `ztk` as an alias, for code in the style of Tk. Both work, and you can mix them: `tk.FillBoth` is `ztk.FillBoth`. A Tk word works too, because each enum is a string type: `Fill: "both"`.
+
+```go
+import "github.com/beetlebugorg/ztk/bindings/go/tk"
+
+u, err := tk.New(tk.Options{})
+l, err := u.Label(u.Root(), tk.LabelOptions{Text: tk.Ptr("Hello")})
+l.Pack(tk.Pack{Fill: tk.FillBoth, Side: tk.SideTop})
+```
+
 ## Tcl in a Go or Rust app
 
 The bindings of Go and Rust run on the C API of Tcl and Tk in libztk: the same API as Tcl/Tk 8.6. Each app has a Tcl interpreter. `Eval` runs one Tcl command, with each word as one word and no substitution:
@@ -199,4 +211,4 @@ let v = ui.eval(&["expr", "6 * 7"])?;
 2. Go: give the folder to the linker, `CGO_LDFLAGS="-L$PWD/zig-out/lib -Wl,-rpath,$PWD/zig-out/lib" go test ./bindings/go`.
 3. Rust: set the folder, `ZTK_LIB_DIR=$PWD/zig-out/lib cargo test --manifest-path bindings/rust/Cargo.toml`.
 
-`zig build bindings` writes the widget code of the bindings (`bindings/go/widgets_gen.go` and `bindings/rust/src/widgets.rs`) from `src/api/`.
+`zig build bindings` writes the widget code of the bindings (`bindings/go/widgets_gen.go`, `bindings/go/tk/tk.go` and `bindings/rust/src/widgets.rs`) from `src/api/`.
