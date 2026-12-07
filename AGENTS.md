@@ -13,7 +13,7 @@ Read these pages before you work:
 
 An agent that reports a bug or asks for a feature in a GitHub Discussion follows [DISCUSSIONS.md](DISCUSSIONS.md). A discussion is a request: no work starts from it without the approval of the owner.
 
-Put plans, task lists, reports, and limits in `docs/dev/`. The docs site publishes only the user pages that `docs/site/fm/pages.fm` lists. A new widget gets a section on its page in `docs/widgets/` and a line in `docs/differences.md`.
+Put plans, task lists, reports, and limits in `docs/dev/`. The docs site publishes only the user pages that `docs/site/fm/pages.fm` lists. A new widget gets a section on its page in `docs/widgets/` and a line in `docs/differences.md`. A new widget, option, or command of Tk or `ztk::` also gets its form in the Zig API (`src/api/`), with Go and Rust from `zig build bindings`, and an example in each language in the tab group of its page. `tools/api-parity.tcl check` fails when the gaps grow (ztk#1547).
 
 The CPU limit of ztcl is the compute limit, and it counts compute units. Use these terms in code, docs, and messages. `ztk::limit -compute N` sets it.
 
@@ -101,6 +101,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tests/debug-form.sh` | Runs the form of `docs/debug-a-form.md` in `ztk --headless` with its bugs and with its fixes, and checks the answers of `ztk::debug` that the page shows. |
 | `tests/debug-examples.sh [shots]` | Runs the examples of the debugging pages (`examples/debug/`, `docs/debug/`) in `ztk --headless`, with their bugs and their fixes, and checks the lines that the pages show. With `shots`, it writes the pictures `debug-*.png` into `docs/site/shots`. |
 | `tests/replay.sh` | Runs the script and the check of each step of each replay in `docs/site/replays` in `ztk --headless`. Each check must give 1. |
+| `ztk --headless --exit-after-frames 1 tools/api-parity.tcl report` (with `--allow file,channels,exec`) | Prints the coverage of ztk in the Zig, Go, and Rust bindings: each widget, its options, and the commands of Tk and `ztk::`. `check` fails when a count of gaps is larger than in `tools/api-parity.txt`; write the smaller counts in that file when they fall. |
 | `ztk --headless --allow file,channels,exec tools/check-commands.tcl [ztk]` | Checks the command reference of `docs/commands/`: a page for each registered command, the same headings on each page, a link from the index, and with a ztk program, each example in `ztk --headless`. A new command gets a page and a line in `docs/site/fm/pages.fm`. |
 | `tests/dnd-docs.sh [ztk]` | Runs the examples of `docs/drag-and-drop.md` in `ztk --headless` and checks the drops, the highlight of a target, and the drags between widgets with `ztk::inject`. |
 | `tests/dnd-web.sh` | Runs `tests/dnd-web.mjs` on the playground example `dnd` in a headless Chromium: an in-app drag by mouse and by touch, and drops of text and of a file from outside the page with `Input.dispatchDragEvent`. It needs `node` and `zig build wasm`. |

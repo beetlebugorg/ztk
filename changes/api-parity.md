@@ -1,0 +1,1 @@
+- **Added:** `tools/api-parity.tcl` measures how much of ztk the Zig, Go, and Rust bindings cover, and CI fails when a gap grows (ztk#1547).
