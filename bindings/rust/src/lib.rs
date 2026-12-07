@@ -380,6 +380,12 @@ impl Words {
             self.0.push(v.to_string());
         }
     }
+    fn float(&mut self, opt: &str, v: Option<f64>) {
+        if let Some(v) = v {
+            self.0.push(opt.into());
+            self.0.push(v.to_string());
+        }
+    }
     fn bool(&mut self, opt: &str, v: Option<bool>) {
         if let Some(v) = v {
             self.0.push(opt.into());

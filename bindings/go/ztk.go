@@ -428,6 +428,13 @@ func appendInt(words []string, opt string, v *int) []string {
 	return append(words, opt, fmt.Sprint(*v))
 }
 
+func appendFloat(words []string, opt string, v *float64) []string {
+	if v == nil {
+		return words
+	}
+	return append(words, opt, strconv.FormatFloat(*v, 'g', -1, 64))
+}
+
 func appendBool(words []string, opt string, v *bool) []string {
 	if v == nil {
 		return words

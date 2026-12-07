@@ -135,6 +135,43 @@ test "api: a checkbutton and its variable, and its command at a click" {
     try t.expectEqual(@as(f64, 2.5), try f.get());
 }
 
+test "api: radiobuttons share a variable, and a click sets their value" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const size = try ui.variable([]const u8, "m");
+    const s = try api.Radiobutton.create(&ui, ui.root(), .{ .text = "Small", .value = "s", .variable = size });
+    const m = try api.Radiobutton.create(&ui, ui.root(), .{ .text = "Medium", .value = "m", .variable = size });
+    try s.pack(.{});
+    try m.pack(.{});
+    try s.widget.invoke();
+    try t.expectEqualStrings("s", try size.get());
+    try t.expectEqualStrings("s", try s.get(.value));
+    try m.widget.invoke();
+    try t.expectEqualStrings("m", try size.get());
+}
+
+test "api: a scale and a spinbox: floats in options and in variables" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const level = try ui.variable(f64, 2.5);
+    const sc = try api.Scale.create(&ui, ui.root(), .{ .from = 0, .to = 10, .resolution = 0.5, .orient = .horizontal, .variable = level });
+    try sc.pack(.{});
+    try t.expectEqual(@as(f64, 10), try sc.get(.to));
+    try t.expectEqual(api.Orient.horizontal, try sc.get(.orient));
+    var buf: [128]u8 = undefined;
+    try t.expectEqualStrings("2.5", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} get", .{sc.widget.path}))));
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} set 7", .{sc.widget.path}));
+    try t.expectEqual(@as(f64, 7), try level.get());
+
+    const count = try ui.variable([]const u8, "3");
+    const sp = try api.Spinbox.create(&ui, ui.root(), .{ .from = 1, .to = 5, .increment = 1, .textvariable = count });
+    try sp.pack(.{});
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} invoke buttonup", .{sp.widget.path}));
+    try t.expectEqualStrings("4", try count.get());
+}
+
 test "api: a callback calls a method of the state" {
     var ui: api.Ui = undefined;
     try start(&ui);

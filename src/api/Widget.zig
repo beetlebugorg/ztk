@@ -112,6 +112,7 @@ fn word(w: Widget, x: anytype) Error!Value {
     const T = @TypeOf(x);
     return switch (@typeInfo(T)) {
         .int, .comptime_int => .{ .int = @intCast(x) },
+        .float, .comptime_float => .{ .double = @floatCast(x) },
         .bool => .{ .int = @intFromBool(x) },
         .@"enum" => .{ .str = @tagName(x) },
         .pointer => .{ .str = x },

@@ -27,7 +27,7 @@ const std = @import("std");
 const api = @import("ztk").api;
 const Writer = std.Io.Writer;
 
-const Field = enum { string, int, boolean, enumeration, callback, variable, a11y };
+const Field = enum { string, int, float, boolean, enumeration, callback, variable, a11y };
 
 fn Child(comptime FT: type) type {
     return switch (@typeInfo(FT)) {
@@ -41,6 +41,7 @@ fn fieldOf(comptime FT: type) Field {
     const T = Child(FT);
     return switch (@typeInfo(T)) {
         .int => .int,
+        .float => .float,
         .bool => .boolean,
         .@"enum" => .enumeration,
         .pointer => .string,
@@ -65,7 +66,7 @@ fn varType(comptime FT: type, comptime go: bool) []const u8 {
 }
 
 /// The enums of the options, in the order of the output.
-const enums = .{ api.Side, api.Fill, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify };
+const enums = .{ api.Side, api.Fill, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient };
 
 /// "api.ui.Side" → "Side".
 fn shortName(comptime T: type) []const u8 {
@@ -133,6 +134,7 @@ fn golang(w: *Writer) !void {
             try w.writeAll(switch (comptime fieldOf(FT)) {
                 .string => " *string\n",
                 .int => " *int\n",
+                .float => " *float64\n",
                 .boolean => " *bool\n",
                 .enumeration => " " ++ comptime shortName(Child(FT)) ++ "\n",
                 .callback => " func(Widget)\n",
@@ -164,10 +166,11 @@ fn golang(w: *Writer) !void {
         inline for (info.field_names, info.field_types) |f, FT| {
             switch (comptime fieldOf(FT)) {
                 .a11y => {},
-                .string, .int, .boolean => {
+                .string, .int, .float, .boolean => {
                     try w.print("    words = append{s}(words, \"-{s}\", o.", .{ switch (comptime fieldOf(FT)) {
                         .string => "String",
                         .int => "Int",
+                        .float => "Float",
                         else => "Bool",
                     }, f });
                     try camel(w, f);
@@ -326,6 +329,7 @@ fn rust(w: *Writer) !void {
             try w.writeAll(switch (comptime fieldOf(FT)) {
                 .string => "Option<String>,\n",
                 .int => "Option<i32>,\n",
+                .float => "Option<f64>,\n",
                 .boolean => "Option<bool>,\n",
                 .enumeration => "Option<" ++ comptime shortName(Child(FT)) ++ ">,\n",
                 .callback => "Option<Command>,\n",
@@ -362,6 +366,7 @@ fn rust(w: *Writer) !void {
                 .a11y => {},
                 .string => try w.print("        words.str(\"-{s}\", &o.{s});\n", .{ f, f }),
                 .int => try w.print("        words.int(\"-{s}\", o.{s});\n", .{ f, f }),
+                .float => try w.print("        words.float(\"-{s}\", o.{s});\n", .{ f, f }),
                 .boolean => try w.print("        words.bool(\"-{s}\", o.{s});\n", .{ f, f }),
                 .enumeration => try w.print("        words.word(\"-{s}\", o.{s}.map(|v| v.word()));\n", .{ f, f }),
                 .callback => try w.print("        if let Some(f) = o.{s} {{\n            let name = self.w.command(f);\n            words.0.push(\"-{s}\".into());\n            words.0.push(name);\n        }}\n", .{ f, f }),

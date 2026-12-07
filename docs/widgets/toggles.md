@@ -127,6 +127,63 @@ ztk::class .fmt.png remove segmented
 
 `ztk::class PATH add segmented` gives a button the class when it is not in a row.
 
+
+### The radiobutton in Zig, Go, and Rust
+
+The buttons of a group share one variable of a string. A click puts the `value` of the button in it ([the Zig API](../zig-api.md#variables)).
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+set size m
+radiobutton .s -text "Small" -value s -variable size
+radiobutton .m -text "Medium" -value m -variable size
+pack .s .m
+.s invoke
+puts $size
+```
+
+<!-- tab: Zig -->
+
+```zig
+const size = try ui.variable([]const u8, "m");
+const s = try ztk.Radiobutton.create(&ui, ui.root(), .{ .text = "Small", .value = "s", .variable = size });
+const m = try ztk.Radiobutton.create(&ui, ui.root(), .{ .text = "Medium", .value = "m", .variable = size });
+try s.pack(.{});
+try m.pack(.{});
+try s.widget.invoke();
+std.debug.print("{s}\n", .{try size.get()});
+```
+
+<!-- tab: Go -->
+
+```go
+size, _ := ztk.NewVar(u, "m")
+s, _ := u.Radiobutton(u.Root(), ztk.RadiobuttonOptions{Text: ztk.Ptr("Small"), Value: ztk.Ptr("s"), Variable: size})
+m, _ := u.Radiobutton(u.Root(), ztk.RadiobuttonOptions{Text: ztk.Ptr("Medium"), Value: ztk.Ptr("m"), Variable: size})
+s.Pack(ztk.Pack{})
+m.Pack(ztk.Pack{})
+s.Invoke()
+v, _ := size.Get()
+fmt.Println(v)
+```
+
+<!-- tab: Rust -->
+
+```rust
+let size = ui.variable(String::from("m"))?;
+let s = ui.radiobutton(&ui.root(), RadiobuttonOptions { text: Some("Small".into()), value: Some("s".into()), variable: Some(size.clone()), ..Default::default() })?;
+let m = ui.radiobutton(&ui.root(), RadiobuttonOptions { text: Some("Medium".into()), value: Some("m".into()), variable: Some(size.clone()), ..Default::default() })?;
+s.w.pack(Pack::default())?;
+m.w.pack(Pack::default())?;
+s.w.invoke()?;
+println!("{}", size.get()?);
+```
+
+<!-- end tabs -->
+
 ## In CSS
 
 The indicator is the part `::indicator`, and the states are pseudo-classes:

@@ -133,3 +133,43 @@ grid configure .lc .ls -sticky e
 ```
 
 A spinbox has `-format`, `-wrap`, `-command`, and the repeat of a held button. The buttons are the parts `::buttonup` and `::buttondown` in CSS.
+
+### The spinbox in Zig, Go, and Rust
+
+The text of a spinbox is a variable of a string, as in an entry.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+set count 3
+spinbox .count -from 1 -to 5 -textvariable count
+pack .count
+```
+
+<!-- tab: Zig -->
+
+```zig
+const count = try ui.variable([]const u8, "3");
+const s = try ztk.Spinbox.create(&ui, ui.root(), .{ .from = 1, .to = 5, .textvariable = count });
+try s.pack(.{});
+```
+
+<!-- tab: Go -->
+
+```go
+count, _ := ztk.NewVar(u, "3")
+s, _ := u.Spinbox(u.Root(), ztk.SpinboxOptions{From: ztk.Ptr(1.0), To: ztk.Ptr(5.0), Textvariable: count})
+s.Pack(ztk.Pack{})
+```
+
+<!-- tab: Rust -->
+
+```rust
+let count = ui.variable(String::from("3"))?;
+let s = ui.spinbox(&ui.root(), SpinboxOptions { from: Some(1.0), to: Some(5.0), textvariable: Some(count.clone()), ..Default::default() })?;
+s.w.pack(Pack::default())?;
+```
+
+<!-- end tabs -->
