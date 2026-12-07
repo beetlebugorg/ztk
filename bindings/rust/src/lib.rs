@@ -1,0 +1,336 @@
+//! The Rust binding of ztk. It calls the C API of Tcl and Tk in libztk,
+//! the same API as Tcl/Tk 8.6. `widgets.rs` has the widget types:
+//! tools/api-gen.zig writes it from the Zig API (src/api/).
+//!
+//! Build libztk with `zig build libztk`, and set `ZTK_LIB_DIR` to its
+//! folder. The feature `tcl9` gives the ABI of Tcl 9 (ztcl#1904).
+//!
+//! SPDX-License-Identifier: BSD-2-Clause
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+mod widgets;
+pub use widgets::*;
+
+#[cfg(not(feature = "tcl9"))]
+type TclSize = c_int;
+#[cfg(feature = "tcl9")]
+type TclSize = isize;
+
+#[repr(C)]
+struct TclInterp {
+    _p: [u8; 0],
+}
+#[repr(C)]
+struct TclObj {
+    _p: [u8; 0],
+}
+type ObjCmdProc = extern "C" fn(*mut c_void, *mut TclInterp, c_int, *const *mut TclObj) -> c_int;
+
+#[cfg_attr(not(feature = "tcl9"), link(name = "tcl8.6"))]
+#[cfg_attr(feature = "tcl9", link(name = "tcl9.0"))]
+extern "C" {
+    fn Tcl_FindExecutable(argv0: *const c_char);
+    fn Tcl_CreateInterp() -> *mut TclInterp;
+    fn Tcl_DeleteInterp(i: *mut TclInterp);
+    fn Tcl_Init(i: *mut TclInterp) -> c_int;
+    fn Tcl_NewStringObj(s: *const c_char, n: TclSize) -> *mut TclObj;
+    fn Tcl_NewListObj(n: TclSize, v: *const *mut TclObj) -> *mut TclObj;
+    fn Tcl_EvalObjEx(i: *mut TclInterp, o: *mut TclObj, flags: c_int) -> c_int;
+    fn Tcl_GetStringResult(i: *mut TclInterp) -> *const c_char;
+    #[allow(dead_code)]
+    fn Tcl_CreateObjCommand(i: *mut TclInterp, name: *const c_char, f: ObjCmdProc, cd: *mut c_void, del: extern "C" fn(*mut c_void)) -> *mut c_void;
+}
+
+#[cfg_attr(not(feature = "tcl9"), link(name = "tk8.6"))]
+#[cfg_attr(feature = "tcl9", link(name = "tcl9tk9.0"))]
+extern "C" {
+    fn Tk_Init(i: *mut TclInterp) -> c_int;
+    fn Tk_MainLoop();
+}
+
+/// An error of a call.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Error {
+    /// Tk refused the call, with its message.
+    Refused(String),
+    /// A call on a widget after `destroy`.
+    Destroyed,
+    /// No display for the app.
+    NoDisplay(String),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Refused(m) => write!(f, "ztk: {m}"),
+            Error::Destroyed => write!(f, "ztk: the widget was destroyed"),
+            Error::NoDisplay(m) => write!(f, "ztk: no display: {m}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// What a screen reader says about a widget. A widget with text needs no
+/// name: the reader says its text.
+#[derive(Default, Clone, Debug)]
+pub struct A11y {
+    pub name: Option<String>,
+    pub description: Option<String>,
+}
+
+/// The options of `Ui::new`.
+#[derive(Default, Clone, Debug)]
+pub struct Options {
+    /// An app with no window on the screen, for tests.
+    pub headless: bool,
+}
+
+/// The app: one interpreter of Tcl with Tk.
+pub struct Ui {
+    interp: *mut TclInterp,
+}
+
+static NEXT: AtomicU64 = AtomicU64::new(0);
+
+fn next() -> u64 {
+    NEXT.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+fn cstr(s: &str) -> CString {
+    CString::new(s.replace('\0', "")).unwrap()
+}
+
+fn result(i: *mut TclInterp) -> String {
+    unsafe { CStr::from_ptr(Tcl_GetStringResult(i)) }.to_string_lossy().into_owned()
+}
+
+fn eval(i: *mut TclInterp, words: &[&str]) -> Result<String> {
+    let objs: Vec<*mut TclObj> = words
+        .iter()
+        .map(|w| {
+            let c = cstr(w);
+            unsafe { Tcl_NewStringObj(c.as_ptr(), -1) }
+        })
+        .collect();
+    // Tcl_EvalObjEx frees the list, which has no reference.
+    let rc = unsafe { Tcl_EvalObjEx(i, Tcl_NewListObj(objs.len() as TclSize, objs.as_ptr()), 0) };
+    let r = result(i);
+    if rc == 0 {
+        Ok(r)
+    } else if r.starts_with("bad window path name") || r.starts_with("invalid command name \".") {
+        Err(Error::Destroyed)
+    } else {
+        Err(Error::Refused(r))
+    }
+}
+
+impl Ui {
+    /// Makes the app.
+    pub fn new(o: Options) -> Result<Ui> {
+        if o.headless {
+            std::env::set_var("ZTK_HEADLESS", "1");
+        }
+        unsafe { Tcl_FindExecutable(std::ptr::null()) };
+        let interp = unsafe { Tcl_CreateInterp() };
+        if unsafe { Tcl_Init(interp) } != 0 || unsafe { Tk_Init(interp) } != 0 {
+            let m = result(interp);
+            unsafe { Tcl_DeleteInterp(interp) };
+            return Err(Error::NoDisplay(m));
+        }
+        Ok(Ui { interp })
+    }
+
+    /// Runs one Tcl command. Each word is one word of the command, with no
+    /// substitution. Gives the result of the command.
+    pub fn eval(&self, words: &[&str]) -> Result<String> {
+        eval(self.interp, words)
+    }
+
+    /// Runs the event loop until the main window closes.
+    pub fn run(&self) {
+        unsafe { Tk_MainLoop() }
+    }
+
+    /// Runs the pending events and draws the frame.
+    pub fn update(&self) -> Result<()> {
+        self.eval(&["update"]).map(|_| ())
+    }
+
+    /// Sets the title of the main window.
+    pub fn title(&self, text: &str) -> Result<()> {
+        self.eval(&["wm", "title", ".", text]).map(|_| ())
+    }
+
+    /// The main window.
+    pub fn root(&self) -> Widget {
+        Widget { interp: self.interp, path: ".".into() }
+    }
+
+    fn make(&self, class: &str, parent: &Widget) -> Result<Widget> {
+        let path = format!("{}.w{}", parent.path.trim_end_matches('.'), next());
+        self.eval(&[class, &path])?;
+        Ok(Widget { interp: self.interp, path })
+    }
+}
+
+impl Drop for Ui {
+    fn drop(&mut self) {
+        unsafe { Tcl_DeleteInterp(self.interp) };
+    }
+}
+
+/// A callback of Rust, with its widget.
+#[allow(dead_code)]
+struct Cb {
+    w: Widget,
+    f: Box<dyn FnMut(&Widget)>,
+}
+
+#[allow(dead_code)]
+extern "C" fn call(cd: *mut c_void, _: *mut TclInterp, _: c_int, _: *const *mut TclObj) -> c_int {
+    let cb = unsafe { &mut *(cd as *mut Cb) };
+    (cb.f)(&cb.w);
+    0
+}
+
+#[allow(dead_code)]
+extern "C" fn free(cd: *mut c_void) {
+    drop(unsafe { Box::from_raw(cd as *mut Cb) });
+}
+
+/// A widget of any kind. `path` is its Tk path name.
+#[derive(Clone, Debug)]
+pub struct Widget {
+    interp: *mut TclInterp,
+    pub path: String,
+}
+
+/// The options of `Widget::pack`. A `None` field keeps the default.
+#[derive(Default, Clone, Copy, Debug)]
+pub struct Pack {
+    pub side: Option<Side>,
+    pub fill: Option<Fill>,
+    pub expand: Option<bool>,
+    pub padx: Option<i32>,
+    pub pady: Option<i32>,
+}
+
+/// The options of `Widget::grid`. A `None` field keeps the default.
+#[derive(Default, Clone, Debug)]
+pub struct Grid {
+    pub row: Option<i32>,
+    pub column: Option<i32>,
+    pub sticky: Option<String>,
+}
+
+/// The words of the options of a command.
+#[derive(Default)]
+struct Words(Vec<String>);
+
+impl Words {
+    fn str(&mut self, opt: &str, v: &Option<String>) {
+        if let Some(v) = v {
+            self.0.push(opt.into());
+            self.0.push(v.clone());
+        }
+    }
+    fn int(&mut self, opt: &str, v: Option<i32>) {
+        if let Some(v) = v {
+            self.0.push(opt.into());
+            self.0.push(v.to_string());
+        }
+    }
+    fn bool(&mut self, opt: &str, v: Option<bool>) {
+        if let Some(v) = v {
+            self.0.push(opt.into());
+            self.0.push(if v { "1" } else { "0" }.into());
+        }
+    }
+    fn word(&mut self, opt: &str, v: Option<&'static str>) {
+        if let Some(v) = v {
+            self.0.push(opt.into());
+            self.0.push(v.into());
+        }
+    }
+}
+
+impl Widget {
+    fn eval(&self, words: &[&str]) -> Result<String> {
+        eval(self.interp, words)
+    }
+
+    fn run(&self, head: &[&str], words: Words) -> Result<()> {
+        let mut all: Vec<&str> = head.to_vec();
+        all.extend(words.0.iter().map(String::as_str));
+        self.eval(&all).map(|_| ())
+    }
+
+    fn configure(&self, words: Words) -> Result<()> {
+        if words.0.is_empty() {
+            return Ok(());
+        }
+        self.run(&[&self.path, "configure"], words)
+    }
+
+    /// A Tcl command that calls `f`. The first widget with a command
+    /// option (Button) uses it.
+    #[allow(dead_code)]
+    fn command(&self, f: Box<dyn FnMut(&Widget)>) -> String {
+        let name = format!("::ztk::rust::cb{}", next());
+        let c = cstr(&name);
+        let cb = Box::into_raw(Box::new(Cb { w: self.clone(), f }));
+        unsafe { Tcl_CreateObjCommand(self.interp, c.as_ptr(), call, cb as *mut c_void, free) };
+        name
+    }
+
+    /// The value of an option, such as "text".
+    pub fn get(&self, option: &str) -> Result<String> {
+        self.eval(&[&self.path, "cget", &format!("-{option}")])
+    }
+
+    /// Tells if the widget is not destroyed.
+    pub fn exists(&self) -> bool {
+        self.eval(&["winfo", "exists", &self.path]).map_or(false, |r| r == "1")
+    }
+
+    /// Packs the widget in its parent.
+    pub fn pack(&self, o: Pack) -> Result<()> {
+        let mut w = Words::default();
+        w.word("-side", o.side.map(Side::word));
+        w.word("-fill", o.fill.map(Fill::word));
+        w.bool("-expand", o.expand);
+        w.int("-padx", o.padx);
+        w.int("-pady", o.pady);
+        self.run(&["pack", &self.path], w)
+    }
+
+    /// Puts the widget in the grid of its parent.
+    pub fn grid(&self, o: Grid) -> Result<()> {
+        let mut w = Words::default();
+        w.int("-row", o.row);
+        w.int("-column", o.column);
+        w.str("-sticky", &o.sticky);
+        self.run(&["grid", &self.path], w)
+    }
+
+    /// Sets what a screen reader says about the widget.
+    pub fn accessible(&self, a: &A11y) -> Result<()> {
+        let mut w = Words::default();
+        w.str("-name", &a.name);
+        w.str("-description", &a.description);
+        self.run(&["ztk::accessible", &self.path], w)
+    }
+
+    /// Destroys the widget and its children.
+    pub fn destroy(&self) -> Result<()> {
+        if !self.exists() {
+            return Err(Error::Destroyed);
+        }
+        self.eval(&["destroy", &self.path]).map(|_| ())
+    }
+}

@@ -1,0 +1,13 @@
+//! Label: a line of text or an image that the user does not edit.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const t = @import("../types.zig");
+
+pub const Label = @import("../Handle.zig").Handle("label", struct {
+    text: ?[]const u8 = null,
+    anchor: ?t.Anchor = null,
+    wraplength: ?i32 = null,
+    foreground: ?[]const u8 = null,
+    background: ?[]const u8 = null,
+    a11y: t.A11y = .{},
+});

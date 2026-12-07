@@ -1,0 +1,187 @@
+//! The widget types. Written by tools/api-gen.zig from src/api/: do not edit.
+//! SPDX-License-Identifier: BSD-2-Clause
+use crate::{A11y, Result, Ui, Widget, Words};
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl Side {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            Side::Top => "top",
+            Side::Bottom => "bottom",
+            Side::Left => "left",
+            Side::Right => "right",
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fill {
+    None,
+    X,
+    Y,
+    Both,
+}
+
+impl Fill {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            Fill::None => "none",
+            Fill::X => "x",
+            Fill::Y => "y",
+            Fill::Both => "both",
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Anchor {
+    N,
+    Ne,
+    E,
+    Se,
+    S,
+    Sw,
+    W,
+    Nw,
+    Center,
+}
+
+impl Anchor {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            Anchor::N => "n",
+            Anchor::Ne => "ne",
+            Anchor::E => "e",
+            Anchor::Se => "se",
+            Anchor::S => "s",
+            Anchor::Sw => "sw",
+            Anchor::W => "w",
+            Anchor::Nw => "nw",
+            Anchor::Center => "center",
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Relief {
+    Flat,
+    Raised,
+    Sunken,
+    Groove,
+    Ridge,
+    Solid,
+}
+
+impl Relief {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            Relief::Flat => "flat",
+            Relief::Raised => "raised",
+            Relief::Sunken => "sunken",
+            Relief::Groove => "groove",
+            Relief::Ridge => "ridge",
+            Relief::Solid => "solid",
+        }
+    }
+}
+
+/// The options of a frame. A `None` field keeps its value.
+#[derive(Default)]
+pub struct FrameOptions {
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub relief: Option<Relief>,
+    pub borderwidth: Option<i32>,
+    pub background: Option<String>,
+    pub a11y: A11y,
+}
+
+/// A frame. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Frame {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a frame in `parent`.
+    pub fn frame(&self, parent: &Widget, o: FrameOptions) -> Result<Frame> {
+        let x = Frame { w: self.make("frame", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Frame {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: FrameOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.int("-width", o.width);
+        words.int("-height", o.height);
+        words.word("-relief", o.relief.map(|v| v.word()));
+        words.int("-borderwidth", o.borderwidth);
+        words.str("-background", &o.background);
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a label. A `None` field keeps its value.
+#[derive(Default)]
+pub struct LabelOptions {
+    pub text: Option<String>,
+    pub anchor: Option<Anchor>,
+    pub wraplength: Option<i32>,
+    pub foreground: Option<String>,
+    pub background: Option<String>,
+    pub a11y: A11y,
+}
+
+/// A label. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Label {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a label in `parent`.
+    pub fn label(&self, parent: &Widget, o: LabelOptions) -> Result<Label> {
+        let x = Label { w: self.make("label", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Label {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: LabelOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.str("-text", &o.text);
+        words.word("-anchor", o.anchor.map(|v| v.word()));
+        words.int("-wraplength", o.wraplength);
+        words.str("-foreground", &o.foreground);
+        words.str("-background", &o.background);
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}

@@ -61,7 +61,8 @@ fn imageCodecs(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
     const webp = b.dependency("libwebp", .{});
     // The runtime of Android is a shared library, so its C code is
     // position-independent: the linker of arm64 refuses the other form.
-    const pic: ?bool = if (target.result.abi.isAndroid()) true else null;
+    // PIC, so the shared libraries (libztk, libztkapi) can link it too.
+    const pic: ?bool = if (target.result.os.tag == .windows) null else true;
     const mod = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .pic = pic });
     const lib = b.addLibrary(.{ .name = "ztkimage", .root_module = mod, .linkage = .static });
     // Zig has no C headers of iOS: they come from the SDK of Xcode.
@@ -126,7 +127,8 @@ fn imageCodecs(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
 fn heifCodec(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) ?*std.Build.Step.Compile {
     const heif = b.lazyDependency("libheif", .{}) orelse return null;
     const de265 = b.lazyDependency("libde265", .{}) orelse return null;
-    const pic: ?bool = if (target.result.abi.isAndroid()) true else null;
+    // PIC, so the shared libraries (libztk, libztkapi) can link it too.
+    const pic: ?bool = if (target.result.os.tag == .windows) null else true;
     const mod = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true, .pic = pic });
     const lib = b.addLibrary(.{ .name = "ztkheif", .root_module = mod, .linkage = .static });
     if (target.result.os.tag == .ios) {
@@ -369,6 +371,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
             .root_source_file = b.path("src/render/raster/export.zig"),
             .target = target,
             .optimize = .fast,
+            .pic = true,
         }) });
         ztk.linkLibrary(raster_lib);
     }
@@ -585,6 +588,25 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     step.dependOn(&b.addInstallFileWithDir(b.path("packaging/libztk/include/tk.h"), .header, "tk.h").step);
 }
 
+/// `zig build bindings`: writes the widget code of the Go and Rust
+/// bindings (bindings/) from `src/api/` with tools/api-gen.zig. CI
+/// checks that the files in the repo are the same.
+fn addBindings(b: *std.Build, cfg: Config, shaders: Shaders) void {
+    const step = b.step("bindings", "Write the widget code of the Go and Rust bindings from src/api/");
+    const host = b.graph.host;
+    const m = addZtk(b, host, .debug, cfg, shaders, false);
+    const gen = b.addExecutable(.{ .name = "api-gen", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/api-gen.zig"),
+        .target = host,
+        .optimize = .debug,
+        .imports = &.{.{ .name = "ztk", .module = m.ztk }},
+    }) });
+    const run = b.addRunArtifact(gen);
+    run.addDirectoryArg(b.path("bindings"));
+    run.has_side_effects = true;
+    step.dependOn(&run.step);
+}
+
 /// The targets of `ztk bundle --target`, and of `zig build runtimes`.
 // No aarch64-windows: the file layer of ztcl has Windows for x86-64 only.
 const runtime_targets = [_][]const u8{ "x86_64-linux", "aarch64-linux", "x86_64-macos", "aarch64-macos", "x86_64-windows" };
@@ -763,6 +785,7 @@ pub fn build(b: *std.Build) void {
     }
 
     addLibztk(b, target, optimize, cfg, shaders);
+    addBindings(b, cfg, shaders);
 
     const run = b.addRunArtifact(exe);
     run.addPassthruArgs();

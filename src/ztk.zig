@@ -103,7 +103,7 @@ pub const observe = @import("observe.zig");
 pub const runproject = @import("runproject.zig");
 pub const runperm = @import("runperm.zig");
 /// The Zig API: the main entry point (docs/dev/zig-api.md).
-pub const api = @import("api/ui.zig");
+pub const api = @import("api.zig");
 pub const testproject = @import("testproject.zig");
 pub const observedata = @import("observedata.zig");
 pub const topclient = @import("topclient.zig");

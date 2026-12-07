@@ -1,0 +1,13 @@
+//! Frame: a box for other widgets.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const t = @import("../types.zig");
+
+pub const Frame = @import("../Handle.zig").Handle("frame", struct {
+    width: ?i32 = null,
+    height: ?i32 = null,
+    relief: ?t.Relief = null,
+    borderwidth: ?i32 = null,
+    background: ?[]const u8 = null,
+    a11y: t.A11y = .{},
+});

@@ -1,8 +1,8 @@
-# The Zig API
+# The Zig API, and Go and Rust
 
-ztk has an API in Zig. A Zig program makes the app, the widgets, and the layout with typed calls, and it needs no Tcl script. Each example of this page also shows the same app in Tcl. Select a tab, and each example of the docs shows that language.
+ztk has an API in Zig: the main entry point of ztk from code. A Zig program makes the app, the widgets, and the layout with typed calls, and it needs no Tcl script. The bindings of Go and Rust have the same widgets and options. Each example of this page shows the app in Tcl, Zig, Go, and Rust. Select a tab, and each example of the docs shows that language.
 
-The API grows widget by widget. This page lists the parts that are ready. The plan is in [docs/dev/zig-api.md](dev/zig-api.md): Go and Rust come next, from the same API.
+The API grows widget by widget. This page lists the widgets that are ready. The plan is in [docs/dev/zig-api.md](dev/zig-api.md).
 
 ## A first app
 
@@ -23,17 +23,58 @@ pack .f.l -side top -padx 4
 ```zig
 const std = @import("std");
 const ztk = @import("ztk");
+const api = ztk.api;
 
 pub fn main(init: std.process.Init) !void {
-    var ui: ztk.api.Ui = undefined;
-    try ui.init(init.gpa, .{ .headless = true, .io = init.io });
+    var ui: api.Ui = undefined;
+    // Headless today: give `.platform` for a window on the screen.
+    try ui.init(init.gpa, .{ .io = init.io, .headless = true });
     defer ui.deinit();
     try ui.title("Hello");
-    const f = try ui.frame(ui.root(), .{ .width = 200, .height = 100 });
-    try f.w.pack(.{ .fill = .both, .expand = true });
-    const l = try ui.label(f.w, .{ .text = "Hello", .anchor = .w });
-    try l.w.pack(.{ .side = .top, .padx = 4 });
+    const f = try api.Frame.create(&ui, ui.root(), .{ .width = 200, .height = 100 });
+    try f.pack(.{ .fill = .both, .expand = true });
+    const l = try api.Label.create(&ui, f, .{ .text = "Hello", .anchor = .w });
+    try l.pack(.{ .side = .top, .padx = 4 });
     try ui.run();
+}
+```
+
+<!-- tab: Go -->
+
+```go
+package main
+
+import ztk "github.com/beetlebugorg/ztk/bindings/go"
+
+func main() {
+	u, err := ztk.New(ztk.Options{})
+	if err != nil {
+		panic(err)
+	}
+	defer u.Close()
+	u.Title("Hello")
+	f, _ := u.Frame(u.Root(), ztk.FrameOptions{Width: ztk.Ptr(200), Height: ztk.Ptr(100)})
+	f.Pack(ztk.Pack{Fill: ztk.Ptr(ztk.FillBoth), Expand: ztk.Ptr(true)})
+	l, _ := u.Label(f.Widget, ztk.LabelOptions{Text: ztk.Ptr("Hello"), Anchor: ztk.Ptr(ztk.AnchorW)})
+	l.Pack(ztk.Pack{Side: ztk.Ptr(ztk.SideTop), Padx: ztk.Ptr(4)})
+	u.Run()
+}
+```
+
+<!-- tab: Rust -->
+
+```rust
+use ztk::*;
+
+fn main() -> Result<()> {
+    let ui = Ui::new(Options::default())?;
+    ui.title("Hello")?;
+    let f = ui.frame(&ui.root(), FrameOptions { width: Some(200), height: Some(100), ..Default::default() })?;
+    f.w.pack(Pack { fill: Some(Fill::Both), expand: Some(true), ..Default::default() })?;
+    let l = ui.label(&f.w, LabelOptions { text: Some("Hello".into()), anchor: Some(Anchor::W), ..Default::default() })?;
+    l.w.pack(Pack { side: Some(Side::Top), padx: Some(4), ..Default::default() })?;
+    ui.run();
+    Ok(())
 }
 ```
 
@@ -41,18 +82,19 @@ pub fn main(init: std.process.Init) !void {
 
 ## The rules
 
-- `Ui` owns the app. `ui.init` needs an allocator and `std.Io`. `.headless = true` gives an app with no window on the screen, for tests and servers.
-- **A handle for each widget.** `ui.frame` gives a `Frame`, `ui.label` gives a `Label`. The field `w` is the `Widget` of each handle, with the calls that each widget has: `set`, `get`, `pack`, `grid`, `accessible`, and `destroy`.
-- **Options are structs.** Each field has a default, so a call names only what it needs. `set` changes only the fields that it names: `try l.set(.{ .text = "Bye" })`.
-- **Errors are error unions.** `error.Destroyed` is a call on a widget after `destroy`. `error.Refused` is a value that Tk refuses, such as a bad color.
-- **Callbacks are a function and a context**, `Callback(Event)`. `.from(&state, method)` makes one that calls a method of your state.
+- `Ui` owns the app. In Zig, `ui.init` needs an allocator and `std.Io`, and `Ui` stays at its address until `deinit`. `.headless = true` gives an app with no window on the screen, for tests and servers. For a window on the screen, the Zig program gives a backend in `.platform` today; a later stage picks the backend of the system, as Go and Rust already do (ztk#1519).
+- Each widget class is a type: `Frame`, `Label`. In Zig, `Label.create(&ui, parent, options)` makes one. The parent is the root, a `Widget`, or another handle.
+- Options are structs. Each field has a null default, so a call names only what it needs. `set` changes only the fields that it names: `try l.set(.{ .text = "Bye" })`.
+- `get` gives one field in its type: `try l.get(.text)` gives a string, `try l.get(.anchor)` gives an `Anchor`, and `try f.get(.width)` gives an `i32`. A string stays valid until the next call on the `Ui`.
+- Errors are error unions in Zig, `error` in Go, and `Result` in Rust. `Destroyed` is a call on a widget after `destroy`. `Refused` is a value that Tk refuses, such as a bad color: `ui.lastError()` gives the message.
+- A callback is a function and a context in Zig: `Callback(Press).from(&state, State.method)` calls a method of your state. In Go and Rust, a callback is a closure.
 
 ## Widgets that are ready
 
-| Widget | Zig | Tcl |
-|---|---|---|
-| Frame | `ui.frame(parent, Frame.Options)` | `frame` |
-| Label | `ui.label(parent, Label.Options)` | `label` |
+| Widget | Zig | Go | Rust | Tcl |
+|---|---|---|---|---|
+| Frame | `Frame.create` | `u.Frame` | `ui.frame` | `frame` |
+| Label | `Label.create` | `u.Label` | `ui.label` | `label` |
 
 ## Layout
 
@@ -68,15 +110,29 @@ grid .f.e -row 1 -column 2 -sticky nsew
 <!-- tab: Zig -->
 
 ```zig
-try l.w.pack(.{ .side = .left, .fill = .x, .expand = true });
-try e.w.grid(.{ .row = 1, .column = 2, .sticky = "nsew" });
+try l.pack(.{ .side = .left, .fill = .x, .expand = true });
+try e.grid(.{ .row = 1, .column = 2, .sticky = "nsew" });
+```
+
+<!-- tab: Go -->
+
+```go
+l.Pack(ztk.Pack{Side: ztk.Ptr(ztk.SideLeft), Fill: ztk.Ptr(ztk.FillX), Expand: ztk.Ptr(true)})
+e.Grid(ztk.Grid{Row: ztk.Ptr(1), Column: ztk.Ptr(2), Sticky: ztk.Ptr("nsew")})
+```
+
+<!-- tab: Rust -->
+
+```rust
+l.w.pack(Pack { side: Some(Side::Left), fill: Some(Fill::X), expand: Some(true), ..Default::default() })?;
+e.w.grid(Grid { row: Some(1), column: Some(2), sticky: Some("nsew".into()) })?;
 ```
 
 <!-- end tabs -->
 
 ## Accessibility
 
-Each option struct has `.a11y`, with the name and the description that a screen reader says. A widget with text needs no name: the reader says its text. A widget with only an icon needs one. In Tcl, [`ztk::accessible`](commands/accessible.md) does the same.
+Each options struct has `a11y`: the name and the description that a screen reader says. A widget with text needs no name: the reader says its text. A widget with only an icon needs one. In Tcl, [`ztk::accessible`](commands/accessible.md) does the same.
 
 <!-- tabs -->
 
@@ -90,10 +146,57 @@ ztk::accessible .fav -name Favorite -description "Marks the item"
 <!-- tab: Zig -->
 
 ```zig
-const fav = try ui.label(ui.root(), .{
+const fav = try api.Label.create(&ui, ui.root(), .{
     .text = "★",
     .a11y = .{ .name = "Favorite", .description = "Marks the item" },
 });
 ```
 
+<!-- tab: Go -->
+
+```go
+fav, err := u.Label(u.Root(), ztk.LabelOptions{
+	Text: ztk.Ptr("★"),
+	A11y: ztk.A11y{Name: ztk.Ptr("Favorite"), Description: ztk.Ptr("Marks the item")},
+})
+```
+
+<!-- tab: Rust -->
+
+```rust
+let fav = ui.label(&ui.root(), LabelOptions {
+    text: Some("★".into()),
+    a11y: A11y { name: Some("Favorite".into()), description: Some("Marks the item".into()) },
+    ..Default::default()
+})?;
+```
+
 <!-- end tabs -->
+
+## Tcl in a Go or Rust app
+
+The bindings of Go and Rust run on the C API of Tcl and Tk in libztk: the same API as Tcl/Tk 8.6. Each app has a Tcl interpreter. `Eval` runs one Tcl command, with each word as one word and no substitution:
+
+<!-- tabs -->
+
+<!-- tab: Go -->
+
+```go
+v, err := u.Eval("expr", "6 * 7")
+```
+
+<!-- tab: Rust -->
+
+```rust
+let v = ui.eval(&["expr", "6 * 7"])?;
+```
+
+<!-- end tabs -->
+
+## Build the bindings
+
+1. Build libztk: `zig build libztk`. It writes `libtcl8.6` and `libtk8.6` in `zig-out/lib`. It builds on Linux. macOS and Windows come next (ztk#1517), and then Tcl 9 and Tk 9 (ztcl#1904).
+2. Go: give the folder to the linker, `CGO_LDFLAGS="-L$PWD/zig-out/lib -Wl,-rpath,$PWD/zig-out/lib" go test ./bindings/go`.
+3. Rust: set the folder, `ZTK_LIB_DIR=$PWD/zig-out/lib cargo test --manifest-path bindings/rust/Cargo.toml`.
+
+`zig build bindings` writes the widget code of the bindings (`bindings/go/widgets_gen.go` and `bindings/rust/src/widgets.rs`) from `src/api/`.
