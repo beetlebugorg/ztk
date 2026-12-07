@@ -52,5 +52,9 @@
 #include "ztk/dialog.h"
 #include "ztk/after.h"
 #include "ztk/style.h"
+#include "ztk/edit.h"
+#include "ztk/items.h"
+#include "ztk/tree.h"
+#include "ztk/containers.h"
 #include "ztk/app.h"
 #endif

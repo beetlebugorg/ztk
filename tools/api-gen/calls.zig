@@ -210,6 +210,8 @@ fn header(g: *Gen, w: *Writer, comptime G: type) !void {
             switch (comptime kindOf(FT)) {
                 .string => try w.print(", const char *{s}", .{n}),
                 .int => try w.print(", int64_t {s}", .{n}),
+                .float => try w.print(", double {s}", .{n}),
+                .widget => try w.print(", ztk_widget {s}", .{n}),
                 .callback => try w.print(", {s} {s}, void *{s}_data", .{ comptime evC(FT), n, n }),
                 else => @compileError("api-gen: no positional " ++ n),
             }
@@ -376,6 +378,8 @@ fn glue(w: *Writer, comptime G: type) !void {
             switch (comptime kindOf(FT)) {
                 .string => try pw.print(", {s}: [*:0]const u8", .{n}),
                 .int => try pw.print(", {s}: i64", .{n}),
+                .float => try pw.print(", {s}: f64", .{n}),
+                .widget => try pw.print(", {s}: u64", .{n}),
                 .callback => try pw.print(", {s}: Ui.{s}Callback, {s}_data: ?*anyopaque", .{ n, comptime common.evPrefix(FT), n }),
                 else => unreachable,
             }
@@ -410,6 +414,8 @@ fn glue(w: *Writer, comptime G: type) !void {
             switch (comptime kindOf(FT)) {
                 .string => try w.print("    try out.add(.{{ .str = std.mem.span({s}) }});\n", .{n}),
                 .int => try w.print("    try out.add(.{{ .int = {s} }});\n", .{n}),
+                .float => try w.print("    try out.add(.{{ .double = {s} }});\n", .{n}),
+                .widget => try w.print("    try out.add(try path(ui, {s}));\n", .{n}),
                 .callback => if (c.once)
                     try w.print("    try out.add(try ui.callbackOnce({s}, {s}_data, {s}));\n", .{ n, n, if (comptime onWidget(c)) "w" else "0" })
                 else
@@ -512,6 +518,8 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             switch (comptime kindOf(FT)) {
                 .string => try w.writeAll("string"),
                 .int => try w.writeAll("int"),
+                .float => try w.writeAll("float64"),
+                .widget => try w.writeAll("Widget"),
                 .callback => try w.writeAll(switch (comptime common.evOf(FT)) {
                     .event => "func(w Widget, e Event)",
                     .press => "func(w Widget)",
@@ -544,7 +552,8 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             const FT = @FieldType(c.Options, n);
             switch (comptime kindOf(FT)) {
                 .string => try w.print("    {s}C := C.CString({s})\n    defer C.free(unsafe.Pointer({s}C))\n", .{ n, n, n }),
-                .int => {},
+                .int, .float => {},
+                .widget => try w.print("    {s}H, err := u.handle({s})\n    if err != nil {{\n        {s}\n    }}\n", .{ n, n, ret }),
                 .callback => try w.print("    {s}C, {s}Data := u.{s}({s})\n", .{ n, n, comptime goCallback(FT), n }),
                 else => unreachable,
             }
@@ -564,6 +573,8 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             switch (comptime posKind(c, n)) {
                 .string => try w.print(", {s}C", .{n}),
                 .int => try w.print(", C.int64_t({s})", .{n}),
+                .float => try w.print(", C.double({s})", .{n}),
+                .widget => try w.print(", {s}H", .{n}),
                 .callback => try w.print(", {s}C, {s}Data", .{ n, n }),
                 else => unreachable,
             }
@@ -673,6 +684,8 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
             switch (comptime kindOf(FT)) {
                 .string => try w.print(", {s}: *const c_char", .{n}),
                 .int => try w.print(", {s}: i64", .{n}),
+                .float => try w.print(", {s}: f64", .{n}),
+                .widget => try w.print(", {s}: u64", .{n}),
                 .callback => try w.print(", {s}: C{s}Callback, {s}_data: *mut c_void", .{ n, comptime common.evPrefix(FT), n }),
                 else => unreachable,
             }
@@ -698,6 +711,8 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         switch (comptime kindOf(FT)) {
             .string => try w.print(", {s}: &str", .{n}),
             .int => try w.print(", {s}: i32", .{n}),
+            .float => try w.print(", {s}: f64", .{n}),
+            .widget => try w.print(", {s}: &Widget", .{n}),
             .callback => try w.print(", {s}: {s}Command", .{ n, comptime common.evPrefix(FT) }),
             else => unreachable,
         }
@@ -718,7 +733,8 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         const FT = @FieldType(c.Options, n);
         switch (comptime kindOf(FT)) {
             .string => try w.print("        let {s} = cstr({s});\n", .{ n, n }),
-            .int => {},
+            .int, .float => {},
+            .widget => try w.print("        let {s} = handle(u, {s})?;\n", .{ n, n }),
             .callback => try w.print("        let ({s}, {s}_data) = {s}callback(self.interp, {s});\n", .{ n, n, comptime common.evSnake(FT), n }),
             else => unreachable,
         }
@@ -738,6 +754,7 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         switch (comptime posKind(c, n)) {
             .string => try w.print(", {s}.as_ptr()", .{n}),
             .int => try w.print(", i64::from({s})", .{n}),
+            .float, .widget => try w.print(", {s}", .{n}),
             .callback => try w.print(", {s}, {s}_data", .{ n, n }),
             else => unreachable,
         }

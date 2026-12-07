@@ -159,6 +159,46 @@ pub const ttk_style_configure = Call(.{ .name = "ttk_style_configure", .head = &
 pub const ttk_style_lookup = Call(.{ .name = "ttk_style_lookup", .head = &.{ "ttk::style", "lookup" }, .Options = t.TtkLookup, .positional = 2, .Result = []const u8, .target = .ui, .doc = "The value of an option of a style of ttk, such as TButton and -foreground (ttk::style lookup)." });
 pub const ttk_style_theme_use = Call(.{ .name = "ttk_style_theme_use", .head = &.{ "ttk::style", "theme", "use" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Sets the theme of ttk, such as default or classic (ttk::style theme use)." });
 
+// ---- The methods of the widgets ----
+
+// entry, ttk::entry, ttk::combobox, spinbox, and ttk::spinbox
+pub const entry_get = Call(.{ .name = "entry_get", .head = &.{ "$w", "get" }, .Result = []const u8, .doc = "The text of an entry, a combobox, or a spinbox (get)." });
+pub const entry_insert = Call(.{ .name = "entry_insert", .head = &.{ "$w", "insert" }, .Options = t.InsertText, .positional = 2, .doc = "Inserts text at an index of an entry, such as end or insert (insert)." });
+pub const entry_delete = Call(.{ .name = "entry_delete", .head = &.{ "$w", "delete" }, .Options = t.Range, .positional = 2, .doc = "Deletes the characters of an entry from first up to last, last not included, such as 0 and end (delete)." });
+pub const entry_icursor = Call(.{ .name = "entry_icursor", .head = &.{ "$w", "icursor" }, .Options = t.IndexArg, .positional = 1, .doc = "Puts the insertion cursor of an entry before the character at the index (icursor)." });
+pub const entry_select = Call(.{ .name = "entry_select", .head = &.{ "$w", "selection", "range" }, .Options = t.Range, .positional = 2, .doc = "Selects the characters of an entry from first up to last (selection range)." });
+pub const entry_select_clear = Call(.{ .name = "entry_select_clear", .head = &.{ "$w", "selection", "clear" }, .doc = "Clears the selection of an entry (selection clear)." });
+
+// canvas
+pub const canvas_create_item = Call(.{ .name = "canvas_create_item", .head = &.{ "$w", "create" }, .Options = t.CanvasItem, .positional = 2, .Result = []const u8, .doc = "Makes an item of a canvas, such as a rectangle at the coordinates 10 10 80 40, and gives its id (create)." });
+pub const canvas_coords = Call(.{ .name = "canvas_coords", .head = &.{ "$w", "coords" }, .Options = t.ItemCoords, .positional = 2, .doc = "Sets the coordinates of an item of a canvas, as a Tcl list (coords)." });
+pub const canvas_itemconfigure = Call(.{ .name = "canvas_itemconfigure", .head = &.{ "$w", "itemconfigure" }, .Options = t.ItemOption, .positional = 3, .doc = "Sets an option of an item of a canvas, such as -fill and red (itemconfigure)." });
+pub const canvas_itemcget = Call(.{ .name = "canvas_itemcget", .head = &.{ "$w", "itemcget" }, .Options = t.ItemLookup, .positional = 2, .Result = []const u8, .doc = "The value of an option of an item of a canvas, such as -fill (itemcget)." });
+pub const canvas_move = Call(.{ .name = "canvas_move", .head = &.{ "$w", "move" }, .Options = t.ItemMove, .positional = 3, .doc = "Moves the items of an id or a tag of a canvas by dx and dy (move)." });
+pub const canvas_delete = Call(.{ .name = "canvas_delete", .head = &.{ "$w", "delete" }, .Options = t.Item, .positional = 1, .doc = "Deletes the items of an id or a tag of a canvas, or each item with all (delete)." });
+pub const canvas_raise = Call(.{ .name = "canvas_raise", .head = &.{ "$w", "raise" }, .Options = t.Item, .positional = 1, .doc = "Puts the items of an id or a tag above the others (raise)." });
+
+// ttk::treeview
+pub const treeview_insert = Call(.{ .name = "treeview_insert", .head = &.{ "$w", "insert" }, .Options = t.TreeItem, .positional = 2, .Result = []const u8, .doc = "Makes an item of a treeview under parent (empty for the top) at index, such as end, and gives its id (insert)." });
+pub const treeview_delete = Call(.{ .name = "treeview_delete", .head = &.{ "$w", "delete" }, .Options = t.Item, .positional = 1, .doc = "Deletes an item of a treeview and its children (delete)." });
+pub const treeview_children = Call(.{ .name = "treeview_children", .head = &.{ "$w", "children" }, .Options = t.Item, .positional = 1, .Result = []const u8, .doc = "The children of an item of a treeview (empty for the top), as a Tcl list (children)." });
+pub const treeview_set_cell = Call(.{ .name = "treeview_set_cell", .head = &.{ "$w", "set" }, .Options = t.TreeCell, .positional = 3, .doc = "Sets the value of a column of an item of a treeview (set)." });
+pub const treeview_selection = Call(.{ .name = "treeview_selection", .head = &.{ "$w", "selection" }, .Result = []const u8, .doc = "The selected items of a treeview, as a Tcl list (selection)." });
+pub const treeview_select = Call(.{ .name = "treeview_select", .head = &.{ "$w", "selection", "set" }, .Options = t.Item, .positional = 1, .doc = "Selects the items of a treeview, a Tcl list (selection set)." });
+pub const treeview_see = Call(.{ .name = "treeview_see", .head = &.{ "$w", "see" }, .Options = t.Item, .positional = 1, .doc = "Opens the parents of an item of a treeview and scrolls to it (see)." });
+
+// ttk::combobox
+pub const combobox_current = Call(.{ .name = "combobox_current", .head = &.{ "$w", "current" }, .Result = i64, .doc = "The index of the value of a combobox in its values, or -1 (current)." });
+pub const combobox_set_current = Call(.{ .name = "combobox_set_current", .head = &.{ "$w", "current" }, .Options = t.IndexArg, .positional = 1, .doc = "Sets the value of a combobox to the value at an index of its values (current)." });
+
+// ttk::progressbar
+pub const progressbar_start = Call(.{ .name = "progressbar_start", .head = &.{ "$w", "start" }, .Options = t.Interval, .positional = 1, .doc = "Starts the motion of a progressbar, one step each interval milliseconds (start)." });
+pub const progressbar_stop = Call(.{ .name = "progressbar_stop", .head = &.{ "$w", "stop" }, .doc = "Stops the motion of a progressbar (stop)." });
+pub const progressbar_step = Call(.{ .name = "progressbar_step", .head = &.{ "$w", "step" }, .Options = t.Amount, .positional = 1, .doc = "Adds amount to the value of a progressbar (step)." });
+
+// panedwindow
+pub const pane_add = Call(.{ .name = "pane_add", .head = &.{ "$w", "add" }, .Options = t.Child, .positional = 1, .doc = "Adds a child widget as a pane of a panedwindow (add)." });
+
 pub const groups = .{
     Group("geometry", "pack, grid, and place: the size and the place of a widget in its container, and its order among its siblings.", .{ pack, pack_forget, grid, grid_forget, grid_columnconfigure, grid_rowconfigure, place, place_forget, raise, lower }),
     Group("event", "bind and event generate, and the keyboard focus and the grab of the events.", .{ bind, event_generate, focus, focus_force, grab_set, grab_release }),
@@ -169,6 +209,10 @@ pub const groups = .{
     Group("dialog", "The dialogs of the system: a message, the color chooser, and the file choosers.", .{ message_box, choose_color, get_open_file, get_save_file, choose_directory }),
     Group("after", "The timers of the app: a command that runs one time later.", .{ after, after_idle, after_cancel }),
     Group("style", "The stylesheets, the theme, the color scheme, and the style classes of a widget, and the styles of ttk.", .{ style_add, style_load, style_remove, style_diagnostics, style_theme, style_set_theme, style_scheme, style_set_scheme, style_cursors, style_set_cursors, style_system, classes, class_add, class_remove, class_clear, ttk_style_configure, ttk_style_lookup, ttk_style_theme_use }),
+    Group("edit", "The methods of an entry, a combobox, or a spinbox: the text, the cursor, and the selection.", .{ entry_get, entry_insert, entry_delete, entry_icursor, entry_select, entry_select_clear }),
+    Group("items", "The methods of a canvas: its items, their coordinates, and their options.", .{ canvas_create_item, canvas_coords, canvas_itemconfigure, canvas_itemcget, canvas_move, canvas_delete, canvas_raise }),
+    Group("tree", "The methods of a treeview: its items, their columns, and the selection.", .{ treeview_insert, treeview_delete, treeview_children, treeview_set_cell, treeview_selection, treeview_select, treeview_see }),
+    Group("containers", "The methods of a panedwindow, a combobox, and a progressbar.", .{ pane_add, combobox_current, combobox_set_current, progressbar_start, progressbar_stop, progressbar_step }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

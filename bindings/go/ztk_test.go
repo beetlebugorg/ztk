@@ -527,3 +527,45 @@ func TestVarWatch(t *testing.T) {
 		t.Fatalf("calls after unwatch %d", n)
 	}
 }
+
+// TestWidgetMethods runs the methods of the groups edit, items, tree,
+// and containers.
+func TestWidgetMethods(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	text := func(s string, err error) string {
+		t.Helper()
+		must(err)
+		return s
+	}
+	e, _ := u.TtkEntry(u.Root(), TtkEntryOptions{})
+	must(e.EntryInsert("end", "hello world"))
+	must(e.EntryDelete("5", "end"))
+	if s := text(e.EntryGet()); s != "hello" {
+		t.Fatalf("entry %q", s)
+	}
+	c, _ := u.Canvas(u.Root(), CanvasOptions{})
+	id := text(c.CanvasCreateItem("rectangle", "10 10 80 40", CanvasItem{Fill: Ptr("red")}))
+	must(c.CanvasItemconfigure(id, "-fill", "blue"))
+	if s := text(c.CanvasItemcget(id, "-fill")); s != "blue" {
+		t.Fatalf("fill %q", s)
+	}
+	must(c.CanvasMove(id, 5, 5))
+	tv, _ := u.Treeview(u.Root(), TreeviewOptions{})
+	top := text(tv.TreeviewInsert("", "end", TreeItem{Text: Ptr("Docs")}))
+	kid := text(tv.TreeviewInsert(top, "end", TreeItem{Text: Ptr("a.txt")}))
+	if s := text(tv.TreeviewChildren(top)); s != kid {
+		t.Fatalf("children %q", s)
+	}
+	pb, _ := u.Progressbar(u.Root(), ProgressbarOptions{})
+	must(pb.ProgressbarStep(25))
+}

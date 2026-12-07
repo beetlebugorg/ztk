@@ -106,6 +106,16 @@ fn main() -> Result<()> {
 
 A widget with calls of its own, such as `insert` of a listbox, is a struct in Zig that takes the common calls from `Base(Self, class, Options)` by name, beside its own calls. In Go and Rust, those calls are methods of the widget type.
 
+The methods of an entry, a canvas, a treeview, a combobox, a progressbar, and a panedwindow are methods of each widget. Their names start with the kind of widget, and an index is the text of Tk, such as `end`, `insert`, or `3`.
+
+| Tk | Zig | Go | Rust | C |
+|---|---|---|---|---|
+| `$e insert end hi` | `w.entryInsert("end", "hi")` | `w.EntryInsert("end", "hi")` | `w.entry_insert("end", "hi")` | `ztk_entry_insert` |
+| `$c create oval 0 0 9 9 -fill red` | `w.canvasCreateItem(.{ .kind = "oval", .coords = "0 0 9 9", .fill = "red" })` | `w.CanvasCreateItem("oval", "0 0 9 9", CanvasItem{Fill: Ptr("red")})` | `w.canvas_create_item("oval", "0 0 9 9", CanvasItem { fill: Some("red".into()), ..Default::default() })` | `ztk_canvas_create_item` |
+| `$t insert {} end -text Docs` | `w.treeviewInsert(.{ .parent = "", .index = "end", .text = "Docs" })` | `w.TreeviewInsert("", "end", TreeItem{Text: Ptr("Docs")})` | `w.treeview_insert("", "end", TreeItem { text: Some("Docs".into()), ..Default::default() })` | `ztk_treeview_insert` |
+
+The groups `edit`, `items`, `tree`, and `containers` of `src/api/calls.zig` list them all, with a line about each one.
+
 ## Variables
 
 The value of an entry, a checkbutton, a radiobutton, a scale, or a spinbox is a variable: a typed handle of a Tcl variable. Each widget with the variable shows its value, and a change in a widget changes it, so two widgets with one variable show the same value. A Tcl script can read or trace it by its name.

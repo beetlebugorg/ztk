@@ -349,7 +349,6 @@ test "photo: a photo with no width has no height until a put, as in wish 8.6 (#9
     try t.expectEqualStrings("2 5", try h.eval("image create photo y -width 0 -height 5; y put {{red green}}; list [image width y] [image height y]"));
 }
 
-
 test "photo: copy with -from, -to, -zoom, -subsample, -shrink, and -compositingrule" {
     var h: Harness = undefined;
     try h.init();
@@ -429,7 +428,6 @@ test "photo: the errors of copy" {
         };
     }
 }
-
 
 test "photo: the tRNS key of a gray or an RGB PNG makes its pixels clear" {
     var h: Harness = undefined;

@@ -11,9 +11,15 @@ mod popup;
 mod dialog;
 mod after;
 mod style;
+mod edit;
+mod items;
+mod tree;
+mod containers;
 mod app;
 
 pub use geometry::*;
 pub use event::*;
 pub use dialog::*;
+pub use items::*;
+pub use tree::*;
 pub use app::*;

@@ -146,5 +146,9 @@ comptime {
     _ = @import("abi/dialog.zig");
     _ = @import("abi/after.zig");
     _ = @import("abi/style.zig");
+    _ = @import("abi/edit.zig");
+    _ = @import("abi/items.zig");
+    _ = @import("abi/tree.zig");
+    _ = @import("abi/containers.zig");
     _ = @import("abi/app.zig");
 }
