@@ -27,6 +27,7 @@
     "ztk.js",
     "webgpu.js",
     "ztk.wasm",
+    "ztcl.mjs",
     "fonts/",
     "ztk.d.ts",
     "NOTICE",

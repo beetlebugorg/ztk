@@ -1,0 +1,1 @@
+- **The npm package has `ztcl.mjs`** (#1404). The grant `allow: ["dom"]` of `Interp` imports it from the folder of `ztk.js`. In Node.js, with no DOM, the grant gives a clear error, and with no grant the command `dom` does not exist.

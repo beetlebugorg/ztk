@@ -2,7 +2,7 @@ ztk
 Copyright (c) 2026 The ztk authors
 Licensed under the BSD 2-Clause License. See LICENSE.
 
-ztk.wasm contains these other works. The license texts are in the
+ztk.wasm contains these other works. ztcl.mjs is a file of ztcl. The license texts are in the
 licenses/ folder.
 
 Work                     License        License text
