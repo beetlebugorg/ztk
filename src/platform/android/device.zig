@@ -45,7 +45,37 @@ const nap_ms = 50;
 
 /// The table of `Interp.device_host`, with the backend as its context.
 pub fn host(s: *Android) dev.Host {
-    return .{ .ctx = s, .battery = battery, .network = network, .vibrate = vibrate, .haptic = haptic, .watch = watch, .stop = stop, .motion_has = motion.has, .motion = motionStart, .location_status = location.status, .locate = location.locate, .session = session, .play = play, .volume = volume };
+    aout = .{ .gpa = s.gpa };
+    aout_table = .{};
+    aout.fill(&aout_table);
+    return .{ .ctx = s, .battery = battery, .network = network, .vibrate = vibrate, .haptic = haptic, .watch = watch, .stop = stop, .motion_has = motion.has, .motion = motionStart, .location_status = location.status, .locate = location.locate, .session = session, .play = play, .volume = volume, .audio_open = audioOpen, .audio_close = audioClose, .audio_pause = audioPause, .audio_resume = audioResume };
+}
+
+// ---- The sound output of the audio engine ----
+
+/// The AAudio output of ztcl (ztcl#1140) for `ztcl::audio configure
+/// -device default`. Its table has the output as its context, and the
+/// table of this file has the backend, so the functions below pass the
+/// call on.
+var aout: ztcl.aaudio.HostOutput = undefined;
+var aout_table: dev.Host = .{};
+
+fn audioOpen(_: ?*anyopaque, st: *const dev.AudioStream, rate: u32, latency_ms: u32) ?dev.AudioInfo {
+    const f = aout_table.audio_open orelse return null;
+    return f(aout_table.ctx, st, rate, latency_ms);
+}
+
+fn audioClose(_: ?*anyopaque) void {
+    if (aout_table.audio_close) |f| f(aout_table.ctx);
+}
+
+fn audioPause(_: ?*anyopaque) void {
+    if (aout_table.audio_pause) |f| f(aout_table.ctx);
+}
+
+fn audioResume(_: ?*anyopaque) bool {
+    const f = aout_table.audio_resume orelse return false;
+    return f(aout_table.ctx);
 }
 
 /// The JNI env of the ztk thread and the activity, or null between two
