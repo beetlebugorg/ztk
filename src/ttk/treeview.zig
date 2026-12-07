@@ -71,8 +71,18 @@ const specs = [_]Spec{
 
 const select_words = [_][]const u8{ "none", "browse", "extended" };
 
+/// The resize shape on the border of a heading and during a resize drag,
+/// so that a person finds the border that resizes a column.
+fn cursorAt(w: *const Widget) ?@import("../platform/platform.zig").Cursor {
+    if (w.data == null) return null;
+    const d = data(w);
+    if (d.sep_hot or d.drag_col != null) return .ew_resize;
+    return null;
+}
+
 const base: widget.Class = .{
     .drag_items = @import("../dragimage.zig").treeview,
+    .cursor = cursorAt,
     .drop_line = @import("../dropline.zig").treeview,
     .command = "",
     .tk_class = "",
@@ -162,6 +172,11 @@ const Data = struct {
     vy: scroll.View = .{ .elastic = true },
     /// The column of a resize drag, and the heading of a press.
     drag_col: ?usize = null,
+    /// The pointer is on the border of a heading, where a drag resizes
+    /// the column: the pointer shows the resize shape.
+    sep_hot: bool = false,
+    /// The column of the border under the pointer.
+    sep_col: usize = 0,
     pressed_heading: ?usize = null,
     sel_anim: paint.PartAnim = .{},
     select_pending: bool = false,
@@ -1386,7 +1401,15 @@ fn tagEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
     const d = data(w);
     switch (ev.type) {
         .motion, .leave => {
-            const h: ?*Item = if (ev.type == .leave) null else hitTest(w, ev.x, ev.y).item;
+            const hit = if (ev.type == .leave) null else hitTest(w, ev.x, ev.y);
+            const h: ?*Item = if (hit) |x| x.item else null;
+            const sep = if (hit) |x| x.region == .separator else false;
+            const col: usize = if (hit) |x| x.col orelse 0 else 0;
+            if (sep != d.sep_hot or (sep and col != d.sep_col)) {
+                d.sep_hot = sep;
+                d.sep_col = col;
+                repaint(w);
+            }
             if (h != d.hover) {
                 d.hover = h;
                 repaint(w);
@@ -1443,7 +1466,16 @@ fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
             x += col.width;
             // A divider goes between two columns only. The right edge of
             // the last column still resizes it, with no line (ztk#1317).
-            if (i + 1 < cols.len) try b.box(.{ .x = x - 1, .y = c.y + 4, .w = 1, .h = @max(hh - 8, 1) }, .{ .fill = sep.background });
+            // The border under the pointer, or of the drag, shows a grip
+            // in the color of the focus ring: two lines over the full
+            // height of the heading, so that a person sees where to grab.
+            const grip = (d.sep_hot and d.sep_col == k) or (d.drag_col != null and d.drag_col.? == k);
+            if (grip) {
+                const ring = app.styles.compute(w, "focus", &w.style, app.env);
+                const tone = if (ring.outline_color.a > 0) ring.outline_color else sep.background;
+                try b.box(.{ .x = x - 3, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
+                try b.box(.{ .x = x + 1, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
+            } else if (i + 1 < cols.len) try b.box(.{ .x = x - 1, .y = c.y + 4, .w = 1, .h = @max(hh - 8, 1) }, .{ .fill = sep.background });
         }
         try b.box(.{ .x = c.x, .y = c.y + hh - 1, .w = c.w, .h = 1 }, .{ .fill = sep.background });
         b.popClip();

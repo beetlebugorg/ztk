@@ -1,0 +1,1 @@
+- **The border of a treeview heading shows where to grab it.** Over a border that resizes a column, the pointer takes the resize shape, and the border shows a grip in the color of the focus ring, also during the drag.
