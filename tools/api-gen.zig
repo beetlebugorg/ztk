@@ -411,11 +411,877 @@ pub fn main(init: std.process.Init) !void {
     }
     const io = init.io;
     const root = try std.Io.Dir.cwd().createDirPathOpen(io, args[1], .{});
-    const files = .{ .{ "go/widgets_gen.go", golang }, .{ "go/tk/tk.go", goAlias }, .{ "rust/src/widgets.rs", rust } };
+    const files = .{ .{ "go/widgets_gen.go", golang }, .{ "go/tk/tk.go", goAlias }, .{ "rust/src/widgets.rs", rust }, .{ "c/ztk.h", cHeader }, .{ "c/abi_gen.zig", cGlue }, .{ "go/abi_gen.go", goABI }, .{ "rust/src/abi_gen.rs", rustABI } };
     inline for (files) |f| {
         var out: Writer.Allocating = .init(arena);
         try f[1](&out.writer);
         const data = if (comptime std.mem.endsWith(u8, f[0], ".go")) try tabs(arena, out.written()) else out.written();
         try root.writeFile(io, .{ .sub_path = f[0], .data = data });
+    }
+}
+
+// ---- The native C ABI ----
+//
+// A kind with `c_calls` (such as Notebook) has native calls of Zig in
+// `Native`. For each one this part writes a C function, from the types of
+// its arguments and of its result:
+//
+// - a widget (`*Widget`) is a `ztk_widget` handle,
+// - a `usize` is a `size_t`,
+// - a struct of options is a C struct: a string is a `const char *`
+//   (NULL keeps it), and an enum or an integer has a flag `set_NAME`,
+// - the result goes to an out argument: a widget, a `size_t`, a string
+//   and its length, or an enum as an `int`,
+// - an error is a `ZTK_ERR_*` code, and `ztk_last_error` gives its name.
+//
+// The C header is bindings/c/ztk.h, the functions are
+// bindings/c/abi_gen.zig, and Go and Rust call them from
+// bindings/go/abi_gen.go and bindings/rust/src/abi_gen.rs.
+
+const abi_codes = @import("ztk").abi.codes;
+
+const Arg = enum { widget, size, options };
+const Ret = enum { none, widget, size, string, enumeration };
+const OptField = enum { string, enumeration, int, skip };
+
+fn isWidget(comptime T: type) bool {
+    return @typeInfo(T) == .pointer and std.mem.endsWith(u8, @typeName(T), "widget.Widget");
+}
+
+fn argOf(comptime T: type) Arg {
+    if (isWidget(T)) return .widget;
+    if (T == usize) return .size;
+    if (@typeInfo(T) == .@"struct") return .options;
+    @compileError("api-gen: no C type for the argument " ++ @typeName(T));
+}
+
+fn Payload(comptime f: anytype) type {
+    const R = @typeInfo(@TypeOf(f)).@"fn".return_type.?;
+    return @typeInfo(R).error_union.payload;
+}
+
+fn retOf(comptime T: type) Ret {
+    if (T == void) return .none;
+    if (T == usize) return .size;
+    if (T == []const u8) return .string;
+    if (@typeInfo(T) == .@"enum") return .enumeration;
+    if (@typeInfo(T) == .optional and isWidget(@typeInfo(T).optional.child)) return .widget;
+    @compileError("api-gen: no C type for the result " ++ @typeName(T));
+}
+
+fn optFieldOf(comptime FT: type) OptField {
+    const T = Child(FT);
+    return switch (@typeInfo(T)) {
+        .pointer => .string,
+        .@"enum" => .enumeration,
+        .int => .int,
+        else => .skip,
+    };
+}
+
+/// "pageAt" → "page_at", "TabOptions" → "tab_options".
+fn snake(w: *Writer, name: []const u8) !void {
+    for (name, 0..) |c, i| {
+        if (std.ascii.isUpper(c)) {
+            if (i > 0) try w.writeByte('_');
+            try w.writeByte(std.ascii.toLower(c));
+        } else try w.writeByte(c);
+    }
+}
+
+fn upperSnake(w: *Writer, name: []const u8) !void {
+    for (name, 0..) |c, i| {
+        if (std.ascii.isUpper(c) and i > 0 and !std.ascii.isUpper(name[i - 1])) try w.writeByte('_');
+        try w.writeByte(std.ascii.toUpper(c));
+    }
+}
+
+fn Params(comptime f: anytype) []const ?type {
+    return @typeInfo(@TypeOf(f)).@"fn".param_types;
+}
+
+/// The kinds with C calls.
+fn cKinds() []const type {
+    comptime var out: []const type = &.{};
+    inline for (api.kinds) |k| {
+        if (@hasDecl(k, "c_calls")) out = out ++ .{k};
+    }
+    return out;
+}
+
+/// The options structs and the enums of the C calls of `k`, each once.
+fn cTypes(comptime k: type) struct { opts: []const type, enums: []const type } {
+    comptime var opts: []const type = &.{};
+    comptime var es: []const type = &.{};
+    inline for (k.c_calls) |c| {
+        const f = @field(k.Native, c[0]);
+        inline for (comptime Params(f)) |P| {
+            if (argOf(P.?) == .options and std.mem.indexOfScalar(type, opts, P.?) == null) {
+                opts = opts ++ .{P.?};
+                inline for (@typeInfo(P.?).@"struct".field_names) |n| {
+                    const FT = @FieldType(P.?, n);
+                    if (optFieldOf(FT) == .enumeration and std.mem.indexOfScalar(type, es, Child(FT)) == null) es = es ++ .{Child(FT)};
+                }
+            }
+        }
+        const R = Payload(f);
+        if (retOf(R) == .enumeration and std.mem.indexOfScalar(type, es, R) == null) es = es ++ .{R};
+    }
+    return .{ .opts = opts, .enums = es };
+}
+
+fn kindName(comptime k: type) []const u8 {
+    return comptime baseName(k.class);
+}
+
+/// The C names of the arguments of a call: the kind, then `c[1]`.
+fn argNames(comptime k: type, comptime c: anytype) []const []const u8 {
+    comptime var out: []const []const u8 = &.{kindName(k)};
+    comptime var it = std.mem.tokenizeScalar(u8, c[1], ' ');
+    inline while (comptime it.next()) |n| out = out ++ .{n};
+    return out;
+}
+
+fn cHeader(w: *Writer) !void {
+    @setEvalBranchQuota(100_000);
+    try w.writeAll(
+        \\/* The native C ABI of ztk. Written by tools/api-gen.zig from src/api/: do not edit.
+        \\ * SPDX-License-Identifier: BSD-2-Clause
+        \\ *
+        \\ * libztk has it beside the C API of Tcl and Tk. A ztk_ui is the app of
+        \\ * an interp after Tk_Init; a ztk_widget is a handle of a widget, which
+        \\ * gives ZTK_ERR_DESTROYED after the widget is destroyed. 0 is no
+        \\ * widget. Each call gives ZTK_OK or a ZTK_ERR_* code, and
+        \\ * ztk_last_error gives the name of the last error. */
+        \\#ifndef ZTK_H
+        \\#define ZTK_H
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#ifdef __cplusplus
+        \\extern "C" {
+        \\#endif
+        \\
+        \\typedef struct Tcl_Interp Tcl_Interp;
+        \\typedef struct ztk_ui ztk_ui;
+        \\typedef uint64_t ztk_widget;
+        \\
+        \\enum {
+        \\    ZTK_OK = 0,
+        \\
+    );
+    inline for (abi_codes, 1..) |c, i| {
+        try w.writeAll("    ZTK_ERR_");
+        try upperSnake(w, c);
+        try w.print(" = {d},\n", .{i});
+    }
+    try w.writeAll(
+        \\};
+        \\
+        \\/* The ztk_ui of the app of interp, or NULL before Tk_Init. */
+        \\ztk_ui *ztk_ui_of(Tcl_Interp *interp);
+        \\/* The handle of the widget of a Tk path, such as ".nb". */
+        \\int ztk_widget_of(ztk_ui *ui, const char *path, ztk_widget *out);
+        \\/* The Tk path of a widget. Valid until the next call. */
+        \\int ztk_widget_path(ztk_ui *ui, ztk_widget w, const char **out);
+        \\/* The name of the last error, such as "PageDisabled". */
+        \\const char *ztk_last_error(ztk_ui *ui);
+        \\
+    );
+    inline for (comptime cKinds()) |k| {
+        const kn = comptime kindName(k);
+        const ts = comptime cTypes(k);
+        try w.print("\n/* {s} */\n", .{k.class});
+        inline for (ts.enums) |E| {
+            try w.writeAll("\nenum {\n");
+            const info = @typeInfo(E).@"enum";
+            inline for (info.field_names, info.field_values) |n, v| {
+                try w.writeAll("    ZTK_");
+                try upperSnake(w, kn);
+                try w.writeByte('_');
+                try upperSnake(w, comptime shortName(E));
+                try w.writeByte('_');
+                try upperSnake(w, n);
+                try w.print(" = {d},\n", .{v});
+            }
+            try w.writeAll("};\n");
+        }
+        inline for (ts.opts) |O| {
+            try w.writeAll("\ntypedef struct {\n");
+            inline for (@typeInfo(O).@"struct".field_names) |n| {
+                switch (comptime optFieldOf(@FieldType(O, n))) {
+                    .string => try w.print("    const char *{s};\n", .{n}),
+                    .enumeration => try w.print("    bool set_{s};\n    int {s};\n", .{ n, n }),
+                    .int => try w.print("    bool set_{s};\n    int64_t {s};\n", .{ n, n }),
+                    .skip => {},
+                }
+            }
+            try w.print("}} ztk_{s}_", .{kn});
+            try snake(w, comptime shortName(O));
+            try w.writeAll(";\n");
+        }
+        inline for (k.c_calls) |c| {
+            const f = @field(k.Native, c[0]);
+            const names = comptime argNames(k, c);
+            try w.print("\nint ztk_{s}_", .{kn});
+            try snake(w, c[0]);
+            try w.writeAll("(ztk_ui *ui");
+            inline for (comptime Params(f), names) |P, n| {
+                switch (comptime argOf(P.?)) {
+                    .widget => try w.print(", ztk_widget {s}", .{n}),
+                    .size => try w.print(", size_t {s}", .{n}),
+                    .options => {
+                        try w.print(", const ztk_{s}_", .{kn});
+                        try snake(w, comptime shortName(P.?));
+                        try w.print(" *{s}", .{n});
+                    },
+                }
+            }
+            switch (comptime retOf(Payload(f))) {
+                .none => {},
+                .widget => try w.writeAll(", ztk_widget *out"),
+                .size => try w.writeAll(", size_t *out"),
+                .string => try w.writeAll(", const char **out, size_t *out_len"),
+                .enumeration => try w.writeAll(", int *out"),
+            }
+            try w.writeAll(");\n");
+        }
+    }
+    try w.writeAll(
+        \\
+        \\#ifdef __cplusplus
+        \\}
+        \\#endif
+        \\#endif
+        \\
+    );
+}
+
+fn cGlue(w: *Writer) !void {
+    @setEvalBranchQuota(100_000);
+    try w.writeAll(
+        \\//! The functions of the native C ABI of ztk (bindings/c/ztk.h), for
+        \\//! libztk. Written by tools/api-gen.zig from src/api/: do not edit.
+        \\//! Each one calls one native call of the Zig API (src/abi.zig).
+        \\//! SPDX-License-Identifier: BSD-2-Clause
+        \\
+        \\const std = @import("std");
+        \\const ztk = @import("ztk");
+        \\const Ui = ztk.abi.Ui;
+        \\
+        \\fn P(comptime f: anytype, comptime i: usize) type {
+        \\    return @typeInfo(@TypeOf(f)).@"fn".param_types[i].?;
+        \\}
+        \\
+        \\fn E(comptime S: type, comptime field: []const u8) type {
+        \\    return @typeInfo(@FieldType(S, field)).optional.child;
+        \\}
+        \\
+        \\fn toEnum(comptime T: type, v: c_int) error{BadArgument}!T {
+        \\    return std.enums.fromInt(T, v) orelse error.BadArgument;
+        \\}
+        \\
+        \\export fn ztk_widget_of(ui: *Ui, path: [*:0]const u8, out: *u64) c_int {
+        \\    out.* = ui.handle(std.mem.span(path)) catch |e| return ui.fail(e);
+        \\    return 0;
+        \\}
+        \\
+        \\export fn ztk_widget_path(ui: *Ui, h: u64, out: *[*:0]const u8) c_int {
+        \\    const w = ui.widget(h) catch |e| return ui.fail(e);
+        \\    out.* = ui.paths.get(h).?.ptr[0..w.path.len :0];
+        \\    return 0;
+        \\}
+        \\
+        \\export fn ztk_last_error(ui: *Ui) [*:0]const u8 {
+        \\    return @ptrCast(&ui.err);
+        \\}
+        \\
+    );
+    inline for (comptime cKinds()) |k| {
+        const kn = comptime kindName(k);
+        const ts = comptime cTypes(k);
+        try w.print("\nconst {s}_native = ztk.api.", .{kn});
+        try camel(w, kn);
+        try w.writeAll(".Native;\n");
+        inline for (ts.opts) |O| {
+            const on = comptime shortName(O);
+            try w.print("\npub const ztk_{s}_", .{kn});
+            try snake(w, on);
+            try w.writeAll(" = extern struct {\n");
+            inline for (@typeInfo(O).@"struct".field_names) |n| {
+                switch (comptime optFieldOf(@FieldType(O, n))) {
+                    .string => try w.print("    {s}: ?[*:0]const u8 = null,\n", .{n}),
+                    .enumeration => try w.print("    set_{s}: bool = false,\n    {s}: c_int = 0,\n", .{ n, n }),
+                    .int => try w.print("    set_{s}: bool = false,\n    {s}: i64 = 0,\n", .{ n, n }),
+                    .skip => {},
+                }
+            }
+            try w.print("}};\n\nfn {s}_", .{kn});
+            try snake(w, on);
+            try w.print("(o: *const ztk_{s}_", .{kn});
+            try snake(w, on);
+            try w.print(") error{{BadArgument}}!{s}_native.{s} {{\n    var r: {s}_native.{s} = .{{}};\n", .{ kn, on, kn, on });
+            inline for (@typeInfo(O).@"struct".field_names) |n| {
+                switch (comptime optFieldOf(@FieldType(O, n))) {
+                    .string => try w.print("    if (o.{s}) |v| r.{s} = std.mem.span(v);\n", .{ n, n }),
+                    .enumeration => try w.print("    if (o.set_{s}) r.{s} = try toEnum(E({s}_native.{s}, \"{s}\"), o.{s});\n", .{ n, n, kn, on, n, n }),
+                    .int => try w.print("    if (o.set_{s}) r.{s} = std.math.cast(E({s}_native.{s}, \"{s}\"), o.{s}) orelse return error.BadArgument;\n", .{ n, n, kn, on, n, n }),
+                    .skip => {},
+                }
+            }
+            try w.writeAll("    return r;\n}\n");
+        }
+        inline for (k.c_calls) |c| {
+            const f = @field(k.Native, c[0]);
+            const names = comptime argNames(k, c);
+            try w.print("\nexport fn ztk_{s}_", .{kn});
+            try snake(w, c[0]);
+            try w.writeAll("(ui: *Ui");
+            inline for (comptime Params(f), names) |Pt, n| {
+                switch (comptime argOf(Pt.?)) {
+                    .widget => try w.print(", {s}: u64", .{n}),
+                    .size => try w.print(", {s}: usize", .{n}),
+                    .options => {
+                        try w.print(", {s}: *const ztk_{s}_", .{ n, kn });
+                        try snake(w, comptime shortName(Pt.?));
+                    },
+                }
+            }
+            const R = Payload(f);
+            switch (comptime retOf(R)) {
+                .none => {},
+                .widget => try w.writeAll(", out: *u64"),
+                .size => try w.writeAll(", out: *usize"),
+                .string => try w.writeAll(", out: *[*]const u8, out_len: *usize"),
+                .enumeration => try w.writeAll(", out: *c_int"),
+            }
+            try w.writeAll(") c_int {\n");
+            inline for (comptime Params(f), names, 0..) |Pt, n, i| {
+                switch (comptime argOf(Pt.?)) {
+                    .widget => try w.print("    const a{d} = ui.widget({s}) catch |e| return ui.fail(e);\n", .{ i, n }),
+                    .size => try w.print("    const a{d} = {s};\n", .{ i, n }),
+                    .options => {
+                        try w.print("    const a{d} = {s}_", .{ i, kn });
+                        try snake(w, comptime shortName(Pt.?));
+                        try w.print("({s}) catch |e| return ui.fail(e);\n", .{n});
+                    },
+                }
+            }
+            try w.writeAll(if (comptime retOf(R) == .none) "    " else "    const r = ");
+            try w.print("{s}_native.{s}(", .{ kn, c[0] });
+            inline for (0..names.len) |i| try w.print("{s}a{d}", .{ if (i > 0) ", " else "", i });
+            try w.writeAll(") catch |e| return ui.fail(e);\n");
+            switch (comptime retOf(R)) {
+                .none => {},
+                .widget => try w.writeAll("    out.* = if (r) |x| ui.handleOf(x) catch |e| return ui.fail(e) else 0;\n"),
+                .size => try w.writeAll("    out.* = r;\n"),
+                .string => try w.writeAll("    out.* = r.ptr;\n    out_len.* = r.len;\n"),
+                .enumeration => try w.writeAll("    out.* = @backingInt(r);\n"),
+            }
+            try w.writeAll("    return 0;\n}\n");
+        }
+    }
+}
+
+/// The Go type of an options struct or an enum of the C ABI:
+/// "Notebook" + "TabOptions".
+fn goABIName(w: *Writer, comptime k: type, comptime T: type) !void {
+    try camel(w, kindName(k));
+    try w.writeAll(comptime shortName(T));
+}
+
+fn goABI(w: *Writer) !void {
+    @setEvalBranchQuota(100_000);
+    try w.writeAll(
+        \\// Code generated by tools/api-gen.zig from src/api/. DO NOT EDIT.
+        \\// SPDX-License-Identifier: BSD-2-Clause
+        \\
+        \\package ztk
+        \\
+        \\// The native calls of the widgets, through the C ABI of libztk
+        \\// (bindings/c/ztk.h): no Tcl text. Each error is one of the Err
+        \\// values below.
+        \\
+        \\/*
+        \\#cgo CFLAGS: -I${SRCDIR}/../c
+        \\#include <stdlib.h>
+        \\#include "ztk.h"
+        \\*/
+        \\import "C"
+        \\
+        \\import (
+        \\    "errors"
+        \\    "fmt"
+        \\    "unsafe"
+        \\)
+        \\
+        \\// The errors of the native calls, in the order of the codes of ztk.h.
+        \\var (
+        \\
+    );
+    inline for (abi_codes) |c| {
+        if (comptime std.mem.eql(u8, c, "Destroyed")) continue;
+        try w.print("    Err{s} = errors.New(\"ztk: {s}\")\n", .{ c, c });
+    }
+    try w.writeAll(")\n\nvar abiErrors = [...]error{");
+    inline for (abi_codes, 0..) |c, i| try w.print("{s}Err{s}", .{ if (i > 0) ", " else "", c });
+    try w.writeAll(
+        \\}
+        \\
+        \\func (u *UI) abi() *C.ztk_ui {
+        \\    return C.ztk_ui_of((*C.Tcl_Interp)(unsafe.Pointer(u.in)))
+        \\}
+        \\
+        \\func (u *UI) check(code C.int) error {
+        \\    if code == 0 {
+        \\        return nil
+        \\    }
+        \\    if int(code) <= len(abiErrors) {
+        \\        return abiErrors[code-1]
+        \\    }
+        \\    return fmt.Errorf("ztk: error %d: %s", int(code), C.GoString(C.ztk_last_error(u.abi())))
+        \\}
+        \\
+        \\func (u *UI) handle(w Widget) (C.ztk_widget, error) {
+        \\    p := C.CString(w.Path)
+        \\    defer C.free(unsafe.Pointer(p))
+        \\    var h C.ztk_widget
+        \\    err := u.check(C.ztk_widget_of(u.abi(), p, &h))
+        \\    if errors.Is(err, ErrNoWidget) {
+        \\        err = ErrDestroyed
+        \\    }
+        \\    return h, err
+        \\}
+        \\
+        \\func (u *UI) widgetOf(h C.ztk_widget) (Widget, error) {
+        \\    var p *C.char
+        \\    if err := u.check(C.ztk_widget_path(u.abi(), h, &p)); err != nil {
+        \\        return Widget{}, err
+        \\    }
+        \\    return Widget{ui: u, Path: C.GoString(p)}, nil
+        \\}
+        \\
+    );
+    inline for (comptime cKinds()) |k| {
+        const kn = comptime kindName(k);
+        const ts = comptime cTypes(k);
+        inline for (ts.enums) |E| {
+            try w.writeAll("\n// ");
+            try goABIName(w, k, E);
+            try w.writeAll(" is a value of a native call.\ntype ");
+            try goABIName(w, k, E);
+            try w.writeAll(" int\n\nconst (\n");
+            const info = @typeInfo(E).@"enum";
+            inline for (info.field_names, info.field_values) |n, v| {
+                try w.writeAll("    ");
+                try goABIName(w, k, E);
+                try camel(w, n);
+                try w.writeAll(" ");
+                try goABIName(w, k, E);
+                try w.print(" = {d}\n", .{v});
+            }
+            try w.writeAll(")\n");
+        }
+        inline for (ts.opts) |O| {
+            try w.writeAll("\n// ");
+            try goABIName(w, k, O);
+            try w.writeAll(" are options of a native call. A nil field keeps its value.\ntype ");
+            try goABIName(w, k, O);
+            try w.writeAll(" struct {\n");
+            inline for (@typeInfo(O).@"struct".field_names) |n| {
+                const FT = @FieldType(O, n);
+                switch (comptime optFieldOf(FT)) {
+                    .skip => continue,
+                    else => {},
+                }
+                try w.writeAll("    ");
+                try camel(w, n);
+                switch (comptime optFieldOf(FT)) {
+                    .string => try w.writeAll(" *string\n"),
+                    .int => try w.writeAll(" *int64\n"),
+                    .enumeration => {
+                        try w.writeAll(" *");
+                        try goABIName(w, k, Child(FT));
+                        try w.writeAll("\n");
+                    },
+                    .skip => unreachable,
+                }
+            }
+            try w.writeAll("}\n\nfunc (o ");
+            try goABIName(w, k, O);
+            try w.print(") c() (C.ztk_{s}_", .{kn});
+            try snake(w, comptime shortName(O));
+            try w.print(", func()) {{\n    var c C.ztk_{s}_", .{kn});
+            try snake(w, comptime shortName(O));
+            try w.writeAll("\n    var frees []unsafe.Pointer\n");
+            inline for (@typeInfo(O).@"struct".field_names) |n| {
+                switch (comptime optFieldOf(@FieldType(O, n))) {
+                    .skip => {},
+                    .string => {
+                        try w.writeAll("    if o.");
+                        try camel(w, n);
+                        try w.writeAll(" != nil {\n        p := C.CString(*o.");
+                        try camel(w, n);
+                        try w.print(")\n        frees = append(frees, unsafe.Pointer(p))\n        c.{s} = p\n    }}\n", .{n});
+                    },
+                    .int, .enumeration => {
+                        try w.writeAll("    if o.");
+                        try camel(w, n);
+                        try w.print(" != nil {{\n        c.set_{s} = true\n        c.{s} = C.{s}(*o.", .{ n, n, if (comptime optFieldOf(@FieldType(O, n)) == .int) "int64_t" else "int" });
+                        try camel(w, n);
+                        try w.writeAll(")\n    }\n");
+                    },
+                }
+            }
+            try w.writeAll("    return c, func() {\n        for _, p := range frees {\n            C.free(p)\n        }\n    }\n}\n");
+        }
+        inline for (k.c_calls) |c| {
+            const f = @field(k.Native, c[0]);
+            const names = comptime argNames(k, c);
+            const R = Payload(f);
+            try w.writeAll("\n// ");
+            try camel(w, c[0]);
+            try w.print(" calls ztk_{s}_", .{kn});
+            try snake(w, c[0]);
+            try w.writeAll(".\nfunc (x ");
+            try camel(w, kn);
+            try w.writeAll(") ");
+            try camel(w, c[0]);
+            try w.writeAll("(");
+            inline for (comptime Params(f)[1..], names[1..], 0..) |Pt, n, i| {
+                if (i > 0) try w.writeAll(", ");
+                switch (comptime argOf(Pt.?)) {
+                    .widget => try w.print("{s} Widget", .{n}),
+                    .size => try w.print("{s} int", .{n}),
+                    .options => {
+                        try w.print("{s} ", .{n});
+                        try goABIName(w, k, Pt.?);
+                    },
+                }
+            }
+            const zero, const rtype = switch (comptime retOf(R)) {
+                .none => .{ "", "error" },
+                .widget => .{ "Widget{}, false, ", "(Widget, bool, error)" },
+                .size => .{ "0, ", "(int, error)" },
+                .string => .{ "\"\", ", "(string, error)" },
+                .enumeration => .{ "0, ", "" },
+            };
+            if (comptime retOf(R) == .enumeration) {
+                try w.writeAll(") (");
+                try goABIName(w, k, R);
+                try w.writeAll(", error) {\n");
+            } else try w.print(") {s} {{\n", .{rtype});
+            try w.writeAll("    u := x.ui\n    var err error\n");
+            inline for (comptime Params(f), names, 0..) |Pt, n, i| {
+                switch (comptime argOf(Pt.?)) {
+                    .widget => {
+                        try w.print("    var a{d} C.ztk_widget\n", .{i});
+                        if (i == 0) try w.print("    a{d}, err = u.handle(x.Widget)\n", .{i}) else try w.print("    a{d}, err = u.handle({s})\n", .{ i, n });
+                        try w.print("    if err != nil {{\n        return {s}err\n    }}\n", .{zero});
+                    },
+                    .size => try w.print("    a{d} := C.size_t({s})\n", .{ i, n }),
+                    .options => try w.print("    c{d}, free{d} := {s}.c()\n    defer free{d}()\n    a{d} := &c{d}\n", .{ i, i, n, i, i, i }),
+                }
+            }
+            switch (comptime retOf(R)) {
+                .none => {},
+                .widget => try w.writeAll("    var out C.ztk_widget\n"),
+                .size => try w.writeAll("    var out C.size_t\n"),
+                .string => try w.writeAll("    var out *C.char\n    var n C.size_t\n"),
+                .enumeration => try w.writeAll("    var out C.int\n"),
+            }
+            try w.print("    err = u.check(C.ztk_{s}_", .{kn});
+            try snake(w, c[0]);
+            try w.writeAll("(u.abi()");
+            inline for (0..names.len) |i| try w.print(", a{d}", .{i});
+            switch (comptime retOf(R)) {
+                .none => {},
+                .string => try w.writeAll(", &out, &n"),
+                else => try w.writeAll(", &out"),
+            }
+            try w.writeAll("))\n");
+            switch (comptime retOf(R)) {
+                .none => try w.writeAll("    return err\n"),
+                .widget => try w.writeAll("    if err != nil || out == 0 {\n        return Widget{}, false, err\n    }\n    p, err := u.widgetOf(out)\n    return p, err == nil, err\n"),
+                .size => try w.writeAll("    return int(out), err\n"),
+                .string => try w.writeAll("    if err != nil {\n        return \"\", err\n    }\n    return C.GoStringN(out, C.int(n)), nil\n"),
+                .enumeration => {
+                    try w.writeAll("    return ");
+                    try goABIName(w, k, R);
+                    try w.writeAll("(out), err\n");
+                },
+            }
+            try w.writeAll("}\n");
+        }
+    }
+}
+
+fn rustABI(w: *Writer) !void {
+    @setEvalBranchQuota(100_000);
+    try w.writeAll(
+        \\// Code generated by tools/api-gen.zig from src/api/. DO NOT EDIT.
+        \\// SPDX-License-Identifier: BSD-2-Clause
+        \\
+        \\//! The native calls of the widgets, through the C ABI of libztk
+        \\//! (bindings/c/ztk.h): no Tcl text. An error of a call is
+        \\//! `Error::Native` with its `Code`, or `Error::Destroyed`.
+        \\
+        \\use crate::{Error, Result, TclInterp, Widget};
+        \\use std::ffi::{c_char, c_int, CStr, CString};
+        \\
+        \\#[repr(C)]
+        \\pub(crate) struct ZtkUi {
+        \\    _p: [u8; 0],
+        \\}
+        \\
+        \\/// The error of a native call.
+        \\#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        \\pub enum Code {
+        \\
+    );
+    inline for (abi_codes, 1..) |c, i| {
+        if (comptime std.mem.eql(u8, c, "Destroyed")) continue;
+        try w.print("    {s} = {d},\n", .{ c, i });
+    }
+    try w.writeAll(
+        \\}
+        \\
+        \\fn code_of(c: c_int) -> Option<Code> {
+        \\    match c {
+        \\
+    );
+    inline for (abi_codes, 1..) |c, i| {
+        if (comptime std.mem.eql(u8, c, "Destroyed")) continue;
+        try w.print("        {d} => Some(Code::{s}),\n", .{ i, c });
+    }
+    try w.writeAll(
+        \\        _ => None,
+        \\    }
+        \\}
+        \\
+        \\extern "C" {
+        \\    fn ztk_ui_of(interp: *mut TclInterp) -> *mut ZtkUi;
+        \\    fn ztk_widget_of(ui: *mut ZtkUi, path: *const c_char, out: *mut u64) -> c_int;
+        \\    fn ztk_widget_path(ui: *mut ZtkUi, w: u64, out: *mut *const c_char) -> c_int;
+        \\    fn ztk_last_error(ui: *mut ZtkUi) -> *const c_char;
+        \\
+    );
+    inline for (comptime cKinds()) |k| {
+        const kn = comptime kindName(k);
+        inline for (k.c_calls) |c| {
+            const f = @field(k.Native, c[0]);
+            const names = comptime argNames(k, c);
+            try w.print("    fn ztk_{s}_", .{kn});
+            try snake(w, c[0]);
+            try w.writeAll("(ui: *mut ZtkUi");
+            inline for (comptime Params(f), names) |Pt, n| {
+                switch (comptime argOf(Pt.?)) {
+                    .widget => try w.print(", {s}: u64", .{n}),
+                    .size => try w.print(", {s}: usize", .{n}),
+                    .options => {
+                        try w.print(", {s}: *const C", .{n});
+                        try goABIName(w, k, Pt.?);
+                    },
+                }
+            }
+            switch (comptime retOf(Payload(f))) {
+                .none => {},
+                .widget => try w.writeAll(", out: *mut u64"),
+                .size => try w.writeAll(", out: *mut usize"),
+                .string => try w.writeAll(", out: *mut *const u8, out_len: *mut usize"),
+                .enumeration => try w.writeAll(", out: *mut c_int"),
+            }
+            try w.writeAll(") -> c_int;\n");
+        }
+    }
+    try w.writeAll(
+        \\}
+        \\
+        \\fn ui(w: &Widget) -> *mut ZtkUi {
+        \\    unsafe { ztk_ui_of(w.interp) }
+        \\}
+        \\
+        \\fn check(u: *mut ZtkUi, c: c_int) -> Result<()> {
+        \\    match c {
+        \\        0 => Ok(()),
+        \\        1 => Err(Error::Destroyed),
+        \\        _ => match code_of(c) {
+        \\            Some(k) => Err(Error::Native(k)),
+        \\            None => Err(Error::Refused(unsafe { CStr::from_ptr(ztk_last_error(u)) }.to_string_lossy().into_owned())),
+        \\        },
+        \\    }
+        \\}
+        \\
+        \\fn handle(u: *mut ZtkUi, w: &Widget) -> Result<u64> {
+        \\    let p = CString::new(w.path.as_str()).map_err(|_| Error::Destroyed)?;
+        \\    let mut h = 0u64;
+        \\    match check(u, unsafe { ztk_widget_of(u, p.as_ptr(), &mut h) }) {
+        \\        Err(Error::Native(Code::NoWidget)) => Err(Error::Destroyed),
+        \\        r => r.map(|_| h),
+        \\    }
+        \\}
+        \\
+        \\fn widget_of(u: *mut ZtkUi, w: &Widget, h: u64) -> Result<Option<Widget>> {
+        \\    if h == 0 {
+        \\        return Ok(None);
+        \\    }
+        \\    let mut p: *const c_char = std::ptr::null();
+        \\    check(u, unsafe { ztk_widget_path(u, h, &mut p) })?;
+        \\    let path = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
+        \\    Ok(Some(Widget { interp: w.interp, path }))
+        \\}
+        \\
+        \\fn cstr(s: &Option<String>, keep: &mut Vec<CString>) -> *const c_char {
+        \\    match s {
+        \\        None => std::ptr::null(),
+        \\        Some(s) => {
+        \\            keep.push(CString::new(s.as_str()).unwrap_or_default());
+        \\            keep.last().unwrap().as_ptr()
+        \\        }
+        \\    }
+        \\}
+        \\
+    );
+    inline for (comptime cKinds()) |k| {
+        const kn = comptime kindName(k);
+        const ts = comptime cTypes(k);
+        inline for (ts.enums) |E| {
+            try w.writeAll("\n/// A value of a native call.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum ");
+            try goABIName(w, k, E);
+            try w.writeAll(" {\n");
+            const info = @typeInfo(E).@"enum";
+            inline for (info.field_names, info.field_values) |n, v| {
+                try w.writeAll("    ");
+                try camel(w, n);
+                try w.print(" = {d},\n", .{v});
+            }
+            try w.writeAll("}\n\nimpl ");
+            try goABIName(w, k, E);
+            try w.writeAll(" {\n    fn from_c(v: c_int) -> Result<Self> {\n        match v {\n");
+            inline for (info.field_names, info.field_values) |n, v| {
+                try w.print("            {d} => Ok(Self::", .{v});
+                try camel(w, n);
+                try w.writeAll("),\n");
+            }
+            try w.writeAll("            _ => Err(Error::Native(Code::BadArgument)),\n        }\n    }\n}\n");
+        }
+        inline for (ts.opts) |O| {
+            const fields = @typeInfo(O).@"struct".field_names;
+            try w.writeAll("\n/// Options of a native call. `None` keeps a value.\n#[derive(Default, Clone, Debug)]\npub struct ");
+            try goABIName(w, k, O);
+            try w.writeAll(" {\n");
+            inline for (fields) |n| {
+                const FT = @FieldType(O, n);
+                switch (comptime optFieldOf(FT)) {
+                    .skip => {},
+                    .string => try w.print("    pub {s}: Option<String>,\n", .{n}),
+                    .int => try w.print("    pub {s}: Option<i64>,\n", .{n}),
+                    .enumeration => {
+                        try w.print("    pub {s}: Option<", .{n});
+                        try goABIName(w, k, Child(FT));
+                        try w.writeAll(">,\n");
+                    },
+                }
+            }
+            try w.writeAll("}\n\n#[repr(C)]\nstruct C");
+            try goABIName(w, k, O);
+            try w.writeAll(" {\n");
+            inline for (fields) |n| {
+                switch (comptime optFieldOf(@FieldType(O, n))) {
+                    .skip => {},
+                    .string => try w.print("    {s}: *const c_char,\n", .{n}),
+                    .int => try w.print("    set_{s}: bool,\n    {s}: i64,\n", .{ n, n }),
+                    .enumeration => try w.print("    set_{s}: bool,\n    {s}: c_int,\n", .{ n, n }),
+                }
+            }
+            try w.writeAll("}\n\nimpl ");
+            try goABIName(w, k, O);
+            try w.writeAll(" {\n    fn c(&self, keep: &mut Vec<CString>) -> C");
+            try goABIName(w, k, O);
+            try w.writeAll(" {\n        C");
+            try goABIName(w, k, O);
+            try w.writeAll(" {\n");
+            inline for (fields) |n| {
+                switch (comptime optFieldOf(@FieldType(O, n))) {
+                    .skip => {},
+                    .string => try w.print("            {s}: cstr(&self.{s}, keep),\n", .{ n, n }),
+                    .int => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(0),\n", .{ n, n, n, n }),
+                    .enumeration => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, |v| v as c_int),\n", .{ n, n, n, n }),
+                }
+            }
+            try w.writeAll("        }\n    }\n}\n");
+        }
+        try w.writeAll("\nimpl crate::");
+        try camel(w, kn);
+        try w.writeAll(" {\n");
+        inline for (k.c_calls, 0..) |c, ci| {
+            const f = @field(k.Native, c[0]);
+            const names = comptime argNames(k, c);
+            const R = Payload(f);
+            if (ci > 0) try w.writeAll("\n");
+            try w.print("    /// Calls `ztk_{s}_", .{kn});
+            try snake(w, c[0]);
+            try w.writeAll("`.\n    pub fn ");
+            try snake(w, c[0]);
+            try w.writeAll("(&self");
+            inline for (comptime Params(f)[1..], names[1..]) |Pt, n| {
+                switch (comptime argOf(Pt.?)) {
+                    .widget => try w.print(", {s}: &Widget", .{n}),
+                    .size => try w.print(", {s}: usize", .{n}),
+                    .options => {
+                        try w.print(", {s}: &", .{n});
+                        try goABIName(w, k, Pt.?);
+                    },
+                }
+            }
+            try w.writeAll(") -> Result<");
+            switch (comptime retOf(R)) {
+                .none => try w.writeAll("()"),
+                .widget => try w.writeAll("Option<Widget>"),
+                .size => try w.writeAll("usize"),
+                .string => try w.writeAll("String"),
+                .enumeration => try goABIName(w, k, R),
+            }
+            try w.writeAll("> {\n        let u = ui(&self.w);\n");
+            inline for (comptime Params(f), names, 0..) |Pt, n, i| {
+                switch (comptime argOf(Pt.?)) {
+                    .widget => if (i == 0) try w.print("        let a{d} = handle(u, &self.w)?;\n", .{i}) else try w.print("        let a{d} = handle(u, {s})?;\n", .{ i, n }),
+                    .size => try w.print("        let a{d} = {s};\n", .{ i, n }),
+                    .options => try w.print("        let mut keep{d} = Vec::new();\n        let a{d} = {s}.c(&mut keep{d});\n", .{ i, i, n, i }),
+                }
+            }
+            switch (comptime retOf(R)) {
+                .none => {},
+                .widget => try w.writeAll("        let mut out = 0u64;\n"),
+                .size => try w.writeAll("        let mut out = 0usize;\n"),
+                .string => try w.writeAll("        let mut out: *const u8 = std::ptr::null();\n        let mut n = 0usize;\n"),
+                .enumeration => try w.writeAll("        let mut out: c_int = 0;\n"),
+            }
+            try w.print("        check(u, unsafe {{ ztk_{s}_", .{kn});
+            try snake(w, c[0]);
+            try w.writeAll("(u");
+            inline for (comptime Params(f), 0..) |Pt, i| {
+                if (comptime argOf(Pt.?) == .options) try w.print(", &a{d}", .{i}) else try w.print(", a{d}", .{i});
+            }
+            switch (comptime retOf(R)) {
+                .none => {},
+                .string => try w.writeAll(", &mut out, &mut n"),
+                else => try w.writeAll(", &mut out"),
+            }
+            try w.writeAll(") })?;\n");
+            switch (comptime retOf(R)) {
+                .none => try w.writeAll("        Ok(())\n"),
+                .widget => try w.writeAll("        widget_of(u, &self.w, out)\n"),
+                .size => try w.writeAll("        Ok(out)\n"),
+                .string => try w.writeAll("        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())\n"),
+                .enumeration => {
+                    try w.writeAll("        ");
+                    try goABIName(w, k, R);
+                    try w.writeAll("::from_c(out)\n");
+                },
+            }
+            try w.writeAll("    }\n");
+        }
+        try w.writeAll("}\n");
     }
 }

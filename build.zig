@@ -564,18 +564,31 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     var lcfg = cfg;
     lcfg.cext = true;
     const m = addZtk(b, target, optimize, lcfg, shaders, false);
-    const lib = b.addLibrary(.{ .name = "tcl8.6", .linkage = .dynamic, .use_llvm = true, .use_lld = lld, .root_module = b.createModule(.{
-        .root_source_file = b.path("src/libztk.zig"),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .pic = true,
-        .imports = &.{
-            .{ .name = "ztcl", .module = m.ztcl },
-            .{ .name = "ztk", .module = m.ztk },
-        },
-    }) });
+    const lib = b.addLibrary(.{
+        .name = "tcl8.6",
+        .linkage = .dynamic,
+        .use_llvm = true,
+        .use_lld = lld,
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/libztk.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .pic = true,
+            .imports = &.{
+                .{ .name = "ztcl", .module = m.ztcl },
+                .{ .name = "ztk", .module = m.ztk },
+                // The functions of the native C ABI, from tools/api-gen.zig.
+                .{ .name = "abi_gen", .module = b.createModule(.{
+                    .root_source_file = b.path("bindings/c/abi_gen.zig"),
+                    .imports = &.{.{ .name = "ztk", .module = m.ztk }},
+                }) },
+            },
+        }),
+    });
     step.dependOn(&b.addInstallArtifact(lib, .{}).step);
+    // ztk.h of the native C ABI.
+    step.dependOn(&b.addInstallFileWithDir(b.path("bindings/c/ztk.h"), .header, "ztk.h").step);
     // libtk8.6.so: the Tk names, each a jump into libtcl8.6.so.
     const tk = b.addLibrary(.{ .name = "tk8.6", .linkage = .dynamic, .use_llvm = true, .use_lld = lld, .root_module = b.createModule(.{
         .root_source_file = b.path("src/libztk_tk.zig"),

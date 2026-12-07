@@ -10,19 +10,19 @@ use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod abi_gen;
 mod listbox;
 mod menu;
-mod notebook;
 mod text;
 mod widgets;
 pub use listbox::Index;
-pub use notebook::Tab;
+pub use abi_gen::*;
 pub use widgets::*;
 
 /// Each name of the crate as an alias, for code in the style of Tk:
 /// `tk::Fill::Both` is `ztk::Fill::Both`.
 pub mod tk {
-    pub use crate::{A11y, Error, Grid, Index, Options, Pack, Result, Tab, Ui, Widget};
+    pub use crate::{A11y, Error, Grid, Index, Options, Pack, Result, Ui, Widget};
     pub use crate::widgets::*;
 }
 
@@ -73,6 +73,8 @@ pub enum Error {
     Destroyed,
     /// No display for the app.
     NoDisplay(String),
+    /// A native call refused, with its code.
+    Native(Code),
 }
 
 impl fmt::Display for Error {
@@ -81,6 +83,7 @@ impl fmt::Display for Error {
             Error::Refused(m) => write!(f, "ztk: {m}"),
             Error::Destroyed => write!(f, "ztk: the widget was destroyed"),
             Error::NoDisplay(m) => write!(f, "ztk: no display: {m}"),
+            Error::Native(c) => write!(f, "ztk: {c:?}"),
         }
     }
 }

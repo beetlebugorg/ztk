@@ -95,6 +95,8 @@ pub const atlas = @import("text/atlas.zig");
 pub const style = @import("style.zig");
 pub const select = @import("css/select.zig");
 pub const widget = @import("widget.zig");
+/// The base of the native C ABI of libztk (`ztk_*`).
+pub const abi = @import("abi.zig");
 pub const anim = @import("anim.zig");
 pub const checks = @import("checks.zig");
 pub const stats = @import("stats.zig");

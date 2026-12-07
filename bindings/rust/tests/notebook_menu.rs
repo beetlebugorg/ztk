@@ -8,10 +8,18 @@ fn notebook_and_menu() {
     let nb = ui.notebook(&ui.root(), NotebookOptions::default()).unwrap();
     let a = ui.frame(&nb.w, FrameOptions::default()).unwrap();
     let b = ui.frame(&nb.w, FrameOptions::default()).unwrap();
-    nb.add(&a.w, Tab { text: Some("General".into()), ..Default::default() }).unwrap();
-    nb.add(&b.w, Tab { text: Some("Advanced".into()), ..Default::default() }).unwrap();
+    nb.add(&a.w, &NotebookTabOptions { text: Some("General".into()), ..Default::default() }).unwrap();
+    nb.add(&b.w, &NotebookTabOptions { text: Some("Advanced".into()), ..Default::default() }).unwrap();
     nb.select(&b.w).unwrap();
-    assert_eq!(nb.selected().unwrap(), Some(1));
+    assert_eq!(nb.selected().unwrap().map(|w| w.path), Some(b.w.path.clone()));
+    assert_eq!(nb.tab_text(&a.w).unwrap(), "General");
+    // The errors of the native calls.
+    assert!(matches!(nb.add(&nb.w, &NotebookTabOptions::default()), Err(Error::Native(Code::CannotManage))));
+    nb.set_tab(&a.w, &NotebookTabOptions { state: Some(NotebookTabState::Disabled), ..Default::default() }).unwrap();
+    assert!(matches!(nb.select(&a.w), Err(Error::Native(Code::PageDisabled))));
+    assert_eq!(nb.tab_state(&a.w).unwrap(), NotebookTabState::Disabled);
+    let c = ui.frame(&nb.w, FrameOptions::default()).unwrap();
+    assert!(matches!(nb.index(&c.w), Err(Error::Native(Code::NotAPage))));
     let bar = ui.menu(&ui.root(), MenuOptions { tearoff: Some(false), ..Default::default() }).unwrap();
     let file = ui.menu(&bar.w, MenuOptions { tearoff: Some(false), ..Default::default() }).unwrap();
     let opened = Rc::new(Cell::new(0));
