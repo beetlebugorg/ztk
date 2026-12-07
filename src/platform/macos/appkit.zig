@@ -293,6 +293,7 @@ pub const AppKit = struct {
         .appearance = vAppearance,
         .reducedMotion = vReducedMotion,
         .setWindowState = vSetWindowState,
+        .setVisible = vSetVisible,
         .dropTypes = vDropTypes,
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
@@ -1377,6 +1378,18 @@ pub const AppKit = struct {
     /// screen of macOS, a space of its own with an animation, which
     /// `toggleFullScreen:` starts only when the state differs. Topmost is
     /// the floating level of panels.
+    /// `wm withdraw` takes the window off the screen, and `wm deiconify`
+    /// puts it back in front, as the key window. A click of the Dock icon
+    /// shows a withdrawn `.` again (ztk#1511).
+    fn vSetVisible(_: *anyopaque, win: *Window, on: bool) void {
+        const w = winOf(win);
+        if (on) {
+            objc.send(w.ns_window, "makeKeyAndOrderFront:", .{@as(?Id, null)});
+        } else {
+            objc.send(w.ns_window, "orderOut:", .{@as(?Id, null)});
+        }
+    }
+
     fn vSetWindowState(_: *anyopaque, win: *Window, st: plat.WindowState) void {
         const w = winOf(win);
         const full_mask: usize = 1 << 14; // NSWindowStyleMaskFullScreen

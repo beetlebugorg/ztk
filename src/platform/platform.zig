@@ -773,6 +773,10 @@ pub const Platform = struct {
         /// `windowAction(.minimize)`, and `wm deiconify` keeps the window
         /// where it is.
         setIconic: ?*const fn (ptr: *anyopaque, w: *Window, on: bool) void = null,
+        /// Hides a window, or shows it again, for `wm withdraw`, `wm
+        /// deiconify`, and `wm state`. Null: a withdrawn window stays on
+        /// the screen with its last frame.
+        setVisible: ?*const fn (ptr: *anyopaque, w: *Window, on: bool) void = null,
         /// True when a window is minimized now, for `wm state` and
         /// `winfo ismapped`.
         windowIconic: ?*const fn (ptr: *anyopaque, w: *Window) bool = null,
@@ -1119,6 +1123,9 @@ pub const Platform = struct {
     }
     /// Minimizes a window, or puts it back. A backend with no
     /// `setIconic` gets `windowAction(.minimize)` to minimize.
+    pub fn setVisible(p: Platform, w: *Window, on: bool) void {
+        if (p.vtable.setVisible) |f| f(p.ptr, w, on);
+    }
     pub fn setIconic(p: Platform, w: *Window, on: bool) void {
         if (p.vtable.setIconic) |f| return f(p.ptr, w, on);
         if (on) p.windowAction(w, .minimize);

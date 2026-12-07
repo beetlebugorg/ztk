@@ -1,0 +1,1 @@
+- **`wm withdraw` hides the window on macOS.** The window stayed on the screen with its last frame, so a close button that hides the app, as in Workhorse, did nothing. `wm deiconify`, `wm state`, and a click of the Dock icon show it again.
