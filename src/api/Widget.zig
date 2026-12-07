@@ -83,13 +83,36 @@ pub fn refused(e: ztcl.Error) Error {
     return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
 }
 
+/// The first field of a pad for its second field: "padx" for "padx_right".
+pub fn padBase(comptime name: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, name, "padx_right")) return "padx";
+    if (std.mem.eql(u8, name, "pady_bottom")) return "pady";
+    return null;
+}
+
+/// The second field of a pad of `O`, for its first field.
+pub fn padSecond(comptime O: type, comptime name: []const u8) ?[]const u8 {
+    const s = if (std.mem.eql(u8, name, "padx")) "padx_right" else if (std.mem.eql(u8, name, "pady")) "pady_bottom" else return null;
+    return if (@hasField(O, s)) s else null;
+}
+
 /// The option pairs of the fields of `opts` that are not null, in `buf`.
 pub fn pairs(w: Widget, opts: anytype, buf: []Value) Error![]const Value {
     var words: std.ArrayList(Value) = .initBuffer(buf);
     const info = @typeInfo(@TypeOf(opts)).@"struct";
     inline for (info.field_names) |name| {
         if (comptime std.mem.eql(u8, name, "a11y")) continue;
-        const v = @field(opts, name);
+        // The second value of a pad goes with the first (types.Pack).
+        if (comptime padBase(name) != null) continue;
+        const second = comptime padSecond(@TypeOf(opts), name);
+        const two = if (second) |s| @field(opts, s) != null else false;
+        if (two) {
+            const right = @field(opts, second.?).?;
+            words.appendBounded(.{ .str = "-" ++ name }) catch return error.OutOfMemory;
+            const text = try std.fmt.allocPrint(w.ui.arena.allocator(), "{d} {d}", .{ @field(opts, name) orelse 0, right });
+            words.appendBounded(.{ .str = text }) catch return error.OutOfMemory;
+        }
+        const v = if (two) null else @field(opts, name);
         if (@typeInfo(@TypeOf(v)) != .optional or v != null) {
             const x = if (@typeInfo(@TypeOf(v)) == .optional) v.? else v;
             words.appendBounded(.{ .str = "-" ++ comptime @import("spec.zig").tkName(name) }) catch return error.OutOfMemory;
@@ -104,14 +127,56 @@ pub fn accessible(w: Widget, a: types.A11y) Error!void {
     try a11y.setText(try w.node(), a.name, a.description);
 }
 
+/// Packs the widget in its container (`pack configure`).
 pub fn pack(w: Widget, opts: types.Pack) Error!void {
     try w.alive();
-    try w.command(&.{ "pack", w.path }, opts);
+    try w.command(&.{ "pack", "configure", w.path }, opts);
 }
 
+/// Takes the widget out of the packing of its container (`pack forget`).
+pub fn packForget(w: Widget) Error!void {
+    try w.alive();
+    try w.command(&.{ "pack", "forget", w.path }, .{});
+}
+
+/// Puts the widget in the grid of its container (`grid configure`).
 pub fn grid(w: Widget, opts: types.Grid) Error!void {
     try w.alive();
-    try w.command(&.{ "grid", w.path }, opts);
+    try w.command(&.{ "grid", "configure", w.path }, opts);
+}
+
+/// Takes the widget out of the grid of its container (`grid forget`).
+pub fn gridForget(w: Widget) Error!void {
+    try w.alive();
+    try w.command(&.{ "grid", "forget", w.path }, .{});
+}
+
+/// Sets the column `index` of the grid of this container (`grid
+/// columnconfigure`).
+pub fn gridColumnconfigure(w: Widget, index: i32, opts: types.GridLine) Error!void {
+    try w.alive();
+    var buf: [16]u8 = undefined;
+    try w.command(&.{ "grid", "columnconfigure", w.path, std.fmt.bufPrint(&buf, "{d}", .{index}) catch unreachable }, opts);
+}
+
+/// Sets the row `index` of the grid of this container (`grid
+/// rowconfigure`).
+pub fn gridRowconfigure(w: Widget, index: i32, opts: types.GridLine) Error!void {
+    try w.alive();
+    var buf: [16]u8 = undefined;
+    try w.command(&.{ "grid", "rowconfigure", w.path, std.fmt.bufPrint(&buf, "{d}", .{index}) catch unreachable }, opts);
+}
+
+/// Places the widget in its container (`place configure`).
+pub fn place(w: Widget, opts: types.Place) Error!void {
+    try w.alive();
+    try w.command(&.{ "place", "configure", w.path }, opts);
+}
+
+/// Takes the widget out of the placing of its container (`place forget`).
+pub fn placeForget(w: Widget) Error!void {
+    try w.alive();
+    try w.command(&.{ "place", "forget", w.path }, .{});
 }
 
 /// Destroys the widget and its children.
@@ -154,7 +219,9 @@ fn word(w: Widget, x: anytype) Error!Value {
         .bool => .{ .int = @intFromBool(x) },
         .@"enum" => .{ .str = @tagName(x) },
         .pointer => .{ .str = x },
-        .@"struct" => if (comptime @import("event.zig").isCallback(T))
+        .@"struct" => if (T == Widget)
+            .{ .str = x.path }
+        else if (comptime @import("event.zig").isCallback(T))
             try w.ui.hold(w, T.Of, x)
         else if (@hasDecl(T, "is_var"))
             .{ .str = x.name }

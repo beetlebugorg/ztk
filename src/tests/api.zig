@@ -346,6 +346,25 @@ test "api: a callback calls a method of the state" {
     try t.expectEqual(@as(u32, 2), state.n);
 }
 
+test "api: pack, grid, and place, with a pad of two values" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const f = try api.Frame.create(&ui, ui.root(), .{});
+    const l = try api.Label.create(&ui, ui.root(), .{ .text = "a" });
+    try l.widget.pack(.{ .side = .left, .padx = 16, .padx_right = 0, .in_ = f.widget });
+    var buf: [128]u8 = undefined;
+    const padx = try ui.it.eval(try std.fmt.bufPrint(&buf, "dict get [pack info {s}] -padx", .{l.widget.path}));
+    try t.expectEqualStrings("16 0", try ui.it.str(padx));
+    try l.widget.packForget();
+    try f.widget.gridColumnconfigure(2, .{ .weight = 3 });
+    const w = try ui.it.eval(try std.fmt.bufPrint(&buf, "grid columnconfigure {s} 2 -weight", .{f.widget.path}));
+    try t.expectEqualStrings("3", try ui.it.str(w));
+    try l.widget.place(.{ .relx = 0.5, .anchor = .center });
+    const relx = try ui.it.eval(try std.fmt.bufPrint(&buf, "dict get [place info {s}] -relx", .{l.widget.path}));
+    try t.expectEqualStrings("0.5", try ui.it.str(relx));
+}
+
 test "api: a validate callback gets the fields of Tk and its result is used" {
     var ui: api.Ui = undefined;
     try start(&ui);

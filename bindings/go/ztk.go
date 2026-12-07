@@ -1,9 +1,9 @@
 // Package ztk is the Go binding of ztk. The package tk (bindings/go/tk)
 // has the same names as aliases, for code in the style of Tk:
-// tk.FillBoth is ztk.FillBoth. The widgets, their options, and the
-// variables go through the native C ABI of libztk (bindings/c/ztk.h);
-// Eval, Command, Pack, and Grid use the C API of Tcl and Tk, the same
-// API as Tcl/Tk 8.6. The files *_gen.go have the widget types:
+// tk.FillBoth is ztk.FillBoth. The widgets, their options, the
+// variables, and Pack, Grid, and Place go through the native C ABI of libztk (bindings/c/ztk.h);
+// Eval and Command use the C API of Tcl and Tk, the same API as
+// Tcl/Tk 8.6. The files *_gen.go have the widget types:
 // tools/api-gen writes them from the Zig API (src/api/).
 //
 // Build libztk with `zig build libztk`, and give its folder to the
@@ -266,49 +266,6 @@ func (w Widget) Get(option string) (string, error) {
 func (w Widget) Exists() bool {
 	r, err := w.ui.Eval("winfo", "exists", w.Path)
 	return err == nil && r == "1"
-}
-
-// Pack are the options of Widget.Pack. A nil or empty field keeps the
-// default.
-type Pack struct {
-	Side   Side
-	Fill   Fill
-	Expand *bool
-	Padx   *int
-	Pady   *int
-}
-
-// Pack packs the widget in its parent.
-func (w Widget) Pack(o Pack) error {
-	words := []string{"pack", w.Path}
-	if o.Side != "" {
-		words = append(words, "-side", string(o.Side))
-	}
-	if o.Fill != "" {
-		words = append(words, "-fill", string(o.Fill))
-	}
-	words = appendBool(words, "-expand", o.Expand)
-	words = appendInt(words, "-padx", o.Padx)
-	words = appendInt(words, "-pady", o.Pady)
-	_, err := w.ui.Eval(words...)
-	return err
-}
-
-// Grid are the options of Widget.Grid. A nil field keeps the default.
-type Grid struct {
-	Row    *int
-	Column *int
-	Sticky *string
-}
-
-// Grid puts the widget in the grid of its parent.
-func (w Widget) Grid(o Grid) error {
-	words := []string{"grid", w.Path}
-	words = appendInt(words, "-row", o.Row)
-	words = appendInt(words, "-column", o.Column)
-	words = appendString(words, "-sticky", o.Sticky)
-	_, err := w.ui.Eval(words...)
-	return err
 }
 
 // Accessible sets what a screen reader says about the widget.

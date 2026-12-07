@@ -120,6 +120,14 @@ pub const Ui = struct {
         options.apply(w, app.it, pairs) catch |e| return refused(e);
     }
 
+    /// Runs the Tk command of `words`, each one word with no substitution.
+    pub fn run(ui: *Ui, words: []const Value) Error!void {
+        const app = ui.app;
+        app.enter();
+        defer app.leave();
+        _ = app.it.callWords(words) catch |e| return refused(e);
+    }
+
     /// The text of the option `name` ("-text") of the widget of `h`,
     /// valid until the next call.
     pub fn cget(ui: *Ui, h: u64, name: []const u8) Error![]const u8 {

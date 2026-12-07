@@ -26,6 +26,16 @@ impl Side {
             Side::Right => "right",
         }
     }
+
+    /// The number of the value in the C ABI.
+    pub(crate) fn c(self) -> c_int {
+        match self {
+            Side::Top => 0,
+            Side::Bottom => 1,
+            Side::Left => 2,
+            Side::Right => 3,
+        }
+    }
 }
 
 /// A value of the option of the same name.
@@ -45,6 +55,44 @@ impl Fill {
             Fill::X => "x",
             Fill::Y => "y",
             Fill::Both => "both",
+        }
+    }
+
+    /// The number of the value in the C ABI.
+    pub(crate) fn c(self) -> c_int {
+        match self {
+            Fill::None => 0,
+            Fill::X => 1,
+            Fill::Y => 2,
+            Fill::Both => 3,
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BorderMode {
+    Inside,
+    Outside,
+    Ignore,
+}
+
+impl BorderMode {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            BorderMode::Inside => "inside",
+            BorderMode::Outside => "outside",
+            BorderMode::Ignore => "ignore",
+        }
+    }
+
+    /// The number of the value in the C ABI.
+    pub(crate) fn c(self) -> c_int {
+        match self {
+            BorderMode::Inside => 0,
+            BorderMode::Outside => 1,
+            BorderMode::Ignore => 2,
         }
     }
 }

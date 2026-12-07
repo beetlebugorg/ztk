@@ -15,6 +15,36 @@ const (
 	SideRight  Side = "right"
 )
 
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v Side) index() (int, bool) {
+	switch v {
+	case SideTop:
+		return 0, true
+	case SideBottom:
+		return 1, true
+	case SideLeft:
+		return 2, true
+	case SideRight:
+		return 3, true
+	}
+	return 0, false
+}
+
+func sideOf(i int) Side {
+	switch i {
+	case 0:
+		return SideTop
+	case 1:
+		return SideBottom
+	case 2:
+		return SideLeft
+	case 3:
+		return SideRight
+	}
+	return ""
+}
+
 // Fill is a value of the option of the same name. The empty value keeps
 // the option as it is.
 type Fill string
@@ -26,6 +56,73 @@ const (
 	FillY    Fill = "y"
 	FillBoth Fill = "both"
 )
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v Fill) index() (int, bool) {
+	switch v {
+	case FillNone:
+		return 0, true
+	case FillX:
+		return 1, true
+	case FillY:
+		return 2, true
+	case FillBoth:
+		return 3, true
+	}
+	return 0, false
+}
+
+func fillOf(i int) Fill {
+	switch i {
+	case 0:
+		return FillNone
+	case 1:
+		return FillX
+	case 2:
+		return FillY
+	case 3:
+		return FillBoth
+	}
+	return ""
+}
+
+// BorderMode is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type BorderMode string
+
+// The values of BorderMode.
+const (
+	BorderModeInside  BorderMode = "inside"
+	BorderModeOutside BorderMode = "outside"
+	BorderModeIgnore  BorderMode = "ignore"
+)
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v BorderMode) index() (int, bool) {
+	switch v {
+	case BorderModeInside:
+		return 0, true
+	case BorderModeOutside:
+		return 1, true
+	case BorderModeIgnore:
+		return 2, true
+	}
+	return 0, false
+}
+
+func borderModeOf(i int) BorderMode {
+	switch i {
+	case 0:
+		return BorderModeInside
+	case 1:
+		return BorderModeOutside
+	case 2:
+		return BorderModeIgnore
+	}
+	return ""
+}
 
 // Anchor is a value of the option of the same name. The empty value keeps
 // the option as it is.

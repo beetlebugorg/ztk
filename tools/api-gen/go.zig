@@ -89,7 +89,7 @@ fn enumsFile(w: *Writer) !void {
             try w.print(" {s} = \"{s}\"\n", .{ n, f });
         }
         try w.writeAll(")\n");
-        if (comptime !common.kindsUse(E)) continue;
+        if (comptime !common.kindsUse(E) and !common.callsUse(E)) continue;
         try w.print("\n// index is the number of v in the C ABI (ZTK_*), and false for\n// the empty value.\nfunc (v {s}) index() (int, bool) {{\n    switch v {{\n", .{n});
         const info = @typeInfo(E).@"enum";
         inline for (info.field_names, info.field_values) |f, v| {
@@ -608,7 +608,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
 }
 
 /// The names of the handwritten base of the package ztk (ztk.go).
-const go_base_types = .{ "UI", "Widget", "Options", "A11y", "Pack", "Grid" };
+const go_base_types = .{ "UI", "Widget", "Options", "A11y", "Pack", "Grid", "Place", "GridLine" };
 const go_base_values = [_][]const u8{ "ErrDestroyed", "ErrNoDisplay", "New" };
 
 /// The package tk: each name of the package ztk as an alias.

@@ -18,8 +18,11 @@ type (
 	A11y                  = ztk.A11y
 	Pack                  = ztk.Pack
 	Grid                  = ztk.Grid
+	Place                 = ztk.Place
+	GridLine              = ztk.GridLine
 	Side                  = ztk.Side
 	Fill                  = ztk.Fill
+	BorderMode            = ztk.BorderMode
 	Anchor                = ztk.Anchor
 	Relief                = ztk.Relief
 	State                 = ztk.State
@@ -122,6 +125,9 @@ const (
 	FillX              = ztk.FillX
 	FillY              = ztk.FillY
 	FillBoth           = ztk.FillBoth
+	BorderModeInside   = ztk.BorderModeInside
+	BorderModeOutside  = ztk.BorderModeOutside
+	BorderModeIgnore   = ztk.BorderModeIgnore
 	AnchorN            = ztk.AnchorN
 	AnchorNe           = ztk.AnchorNe
 	AnchorE            = ztk.AnchorE
