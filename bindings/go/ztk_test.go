@@ -381,6 +381,32 @@ func TestAppCalls(t *testing.T) {
 	u.Eval(m.Path, "unpost")
 }
 
+func TestAfter(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	n := 0
+	f := func(w Widget) { n++ }
+	if _, err := u.After(0, f); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := u.AfterIdle(f); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := u.After(10000, f)
+	if err := u.AfterCancel(id); err != nil {
+		t.Fatal(err)
+	}
+	u.Eval("after", "5", "set ::done 1")
+	u.Eval("vwait", "::done")
+	u.Update()
+	if n != 2 {
+		t.Fatalf("ran %d times", n)
+	}
+}
+
 func TestCommands(t *testing.T) {
 	u, err := New(Options{Headless: true})
 	if err != nil {

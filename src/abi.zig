@@ -47,6 +47,10 @@ pub const Ui = struct {
     err: [256]u8 = @splat(0),
     /// The callbacks, freed with the Ui.
     holds: std.ArrayListUnmanaged(*Hold) = .empty,
+    /// The count of the callback commands made: the number of the next name.
+    cb_count: u64 = 0,
+    /// Frees the data of a callback that goes away (`ztk_set_release`).
+    release: Release = null,
     /// The count of variables and of widget names that this Ui made.
     vars: u64 = 0,
     names: u64 = 0,
@@ -98,7 +102,24 @@ pub const Ui = struct {
             else => @compileError("abi: no C callback for " ++ @typeName(E)),
         };
     }
-    const Hold = struct { ui: *Ui, f: *const anyopaque, data: ?*anyopaque, h: u64 };
+    const Hold = struct { ui: *Ui, f: *const anyopaque, data: ?*anyopaque, h: u64, name: []const u8 = "" };
+
+    /// A C function that frees the data of a callback: the binding gives
+    /// it with `ztk_set_release`.
+    pub const Release = ?*const fn (data: ?*anyopaque) callconv(.c) void;
+
+    /// The delete of the command of a callback: frees the callback.
+    fn holdGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
+        const hd: *Hold = @ptrCast(@alignCast(c.ctx orelse return));
+        const ui = hd.ui;
+        for (ui.holds.items, 0..) |x, i| if (x == hd) {
+            _ = ui.holds.orderedRemove(i);
+            break;
+        };
+        if (ui.release) |r| r(hd.data);
+        ui.gpa.destroy(hd);
+        c.ctx = null;
+    }
 
     pub fn init(gpa: std.mem.Allocator, app: *App) Ui {
         return .{ .app = app, .gpa = gpa };
@@ -108,7 +129,12 @@ pub const Ui = struct {
         var it = ui.paths.valueIterator();
         while (it.next()) |p| ui.gpa.free(p.*);
         ui.paths.deinit(ui.gpa);
-        for (ui.holds.items) |h| ui.gpa.destroy(h);
+        for (ui.holds.items) |h| {
+            // The interp goes after the Ui: no delete of a command frees h.
+            if (ui.app.it.findCommand(h.name)) |c| c.on_delete = null;
+            if (ui.release) |r| r(h.data);
+            ui.gpa.destroy(h);
+        }
         ui.holds.deinit(ui.gpa);
     }
 
@@ -184,12 +210,25 @@ pub const Ui = struct {
         errdefer ui.gpa.destroy(hd);
         hd.* = .{ .ui = ui, .f = @ptrCast(fp), .data = data, .h = h };
         try ui.holds.append(ui.gpa, hd);
+        errdefer _ = ui.holds.pop();
         const it = ui.app.it;
         _ = try it.internNs("ztk::abi");
-        const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.holds.items.len});
+        ui.cb_count += 1;
+        const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.cb_count});
+        hd.name = name;
         it.register(name, Trampoline(E).call) catch return error.OutOfMemory;
-        it.findCommand(name).?.ctx = hd;
+        const c = it.findCommand(name).?;
+        c.ctx = hd;
+        c.on_delete = holdGone;
         return .{ .str = try std.mem.concat(it.alloc(), u8, &.{ name, api_event.suffix(E) }) };
+    }
+
+    /// A script that calls `f` one time and then deletes its command,
+    /// which frees the callback: the script of `after`.
+    pub fn callbackOnce(ui: *Ui, f: Callback, data: ?*anyopaque, h: u64) Error!Value {
+        const v = try ui.callbackOf(api_types.Press, f, data, h);
+        if (v.str.len == 0) return v;
+        return .{ .str = try std.fmt.allocPrint(ui.app.it.alloc(), "{s}; rename {s} {{}}", .{ v.str, v.str }) };
     }
 
     /// Sets what a screen reader says about the widget of `h`.

@@ -31,6 +31,8 @@ pub const Spec = struct {
     positional: usize = 0,
     Result: type = void,
     target: Target = .widget,
+    /// The callback runs one time, and then goes away (`after`).
+    once: bool = false,
     doc: []const u8,
 };
 
@@ -43,6 +45,7 @@ pub fn Call(comptime s: Spec) type {
         pub const positional = s.positional;
         pub const Result = s.Result;
         pub const target = s.target;
+        pub const once = s.once;
         pub const doc = s.doc;
     };
 }
@@ -129,6 +132,12 @@ pub const has = Call(.{ .name = "has", .head = &.{"ztk::has"}, .Options = t.Feat
 pub const platform_os = Call(.{ .name = "platform_os", .head = &.{ "ztk::platform", "os" }, .Result = []const u8, .target = .ui, .doc = "The system of the program: linux, macos, windows, ios, android, or web (ztk::platform os)." });
 pub const platform_form = Call(.{ .name = "platform_form", .head = &.{ "ztk::platform", "form" }, .Result = []const u8, .target = .ui, .doc = "The form of the device: desktop, phone, or tablet (ztk::platform form)." });
 
+// after
+
+pub const after = Call(.{ .name = "after", .head = &.{"after"}, .Options = t.After, .positional = 2, .Result = []const u8, .target = .ui, .once = true, .doc = "Runs the command one time after ms milliseconds, and gives the id of the timer for after_cancel (after)." });
+pub const after_idle = Call(.{ .name = "after_idle", .head = &.{ "after", "idle" }, .Options = t.AfterIdle, .positional = 1, .Result = []const u8, .target = .ui, .once = true, .doc = "Runs the command one time when the app has no events to run, and gives the id of the timer for after_cancel (after idle)." });
+pub const after_cancel = Call(.{ .name = "after_cancel", .head = &.{ "after", "cancel" }, .Options = t.Id, .positional = 1, .target = .ui, .doc = "Stops the timer of an id of after or after_idle before it runs (after cancel)." });
+
 pub const groups = .{
     Group("geometry", "pack, grid, and place: the size and the place of a widget in its container, and its order among its siblings.", .{ pack, pack_forget, grid, grid_forget, grid_columnconfigure, grid_rowconfigure, place, place_forget, raise, lower }),
     Group("event", "bind and event generate, and the keyboard focus and the grab of the events.", .{ bind, event_generate, focus, focus_force, grab_set, grab_release }),
@@ -137,6 +146,7 @@ pub const groups = .{
     Group("clipboard", "The clipboard of the system.", .{ clipboard_clear, clipboard_append, clipboard_get }),
     Group("popup", "A menu at a place on the screen, as the menu of a right click.", .{popup}),
     Group("dialog", "The dialogs of the system: a message, the color chooser, and the file choosers.", .{ message_box, choose_color, get_open_file, get_save_file, choose_directory }),
+    Group("after", "The timers of the app: a command that runs one time later.", .{ after, after_idle, after_cancel }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

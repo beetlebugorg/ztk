@@ -383,6 +383,32 @@ test "api: the calls of the app: toast, has, platform, tooltip, popup" {
     _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} unpost", .{m.widget.path}));
 }
 
+test "api: after runs a callback one time and frees it" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const State = struct {
+        n: u32 = 0,
+        fn press(s: *@This(), _: api.Press) void {
+            s.n += 1;
+        }
+    };
+    var state: State = .{};
+    const cb = api.Callback(api.Press).from(&state, State.press);
+    const holds = ui.holds.items.len;
+    _ = try ui.after(0, cb);
+    const id = try ui.afterIdle(cb);
+    try t.expect(std.mem.startsWith(u8, id, "after#"));
+    const gone = try ui.after(10_000, cb);
+    try ui.afterCancel(gone);
+    try t.expectEqual(holds + 3, ui.holds.items.len);
+    _ = try ui.it.eval("after 5 {set ::done 1}; vwait ::done");
+    try ui.update();
+    try t.expectEqual(@as(u32, 2), state.n);
+    // The two that ran are free; the canceled one stays until deinit.
+    try t.expectEqual(holds + 1, ui.holds.items.len);
+}
+
 test "api: bind gets the fields of an event of event generate" {
     var ui: api.Ui = undefined;
     try start(&ui);
