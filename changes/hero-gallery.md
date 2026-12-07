@@ -1,0 +1,1 @@
+- **Changed:** the hero of the home page is a gallery of three ztk projects of `examples/showcase/`: a sheet of widgets, a mail client, and a phone app. Each picture has callouts with the command of each part. `tools/showcase-shots.tcl` takes the pictures with `ztk::snapshot`.

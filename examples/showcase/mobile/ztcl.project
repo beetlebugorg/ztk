@@ -1,0 +1,10 @@
+# A trail log for a phone, with sample data: the mobile app of the gallery
+# of the home page. Run it from this folder:
+#   ztk run
+format   1
+kind     app
+name     trails
+version  0.1.0
+tcl      9.1
+main     main.tcl
+files    {data.tcl row.tcl tabbar.tcl}

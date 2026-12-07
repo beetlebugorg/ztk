@@ -1,0 +1,10 @@
+# A mail client with sample data: the desktop app of the gallery of the
+# home page. Run it from this folder:
+#   ztk run
+format   1
+kind     app
+name     mail
+version  0.1.0
+tcl      9.1
+main     main.tcl
+files    {data.tcl toolbar.tcl folders.tcl messages.tcl preview.tcl}

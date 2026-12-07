@@ -199,7 +199,6 @@ img, svg { max-width: 100%; }
 .hl-stage .hl-win { flex: 64 1 0; min-width: 0; }
 .desk-stage .desk-win { width: 100%; }
 .desk-stage .desk-win { max-width: 722px; margin-inline: auto; }
-.hero-app .hl-win img { display: block; width: 100%; height: auto; }
 .hl-win .live-demo.toy { margin: 0; max-width: none; border: 0; border-radius: 0; }
 .hl-win .live-demo.toy:not(:fullscreen, .toy-full) .toy-controls, .hl-win .live-demo.toy .ld-more { display: none; }
 .hl-tablet { flex: 30 1 0; min-width: 0; padding: 8px; border-radius: 14px; background: var(--bezel); }
@@ -1102,3 +1101,33 @@ a.path:hover .path-link { text-decoration: underline; }
 .ztk-live-look { position: relative; max-width: 100%; }
 .ztk-live-look > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ztk-live-look > .fm-live { position: absolute; inset: 0; }
+/* The gallery of the hero (index.html): three slides, the widgets, a
+   desktop app, and a phone, with tabs of radio inputs and no script. Each
+   slide is an SVG with the pictures of tools/showcase-shots.tcl and the
+   callouts; a narrow screen shows the picture with no callouts. */
+.hero-gal { position: relative; }
+.hero-gal > input { position: absolute; opacity: 0; pointer-events: none; }
+.hg-tabs { display: flex; gap: 6px; justify-content: center; margin: 0 0 12px; }
+.hg-tabs label { padding: 6px 16px; border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer; font: 600 14px/1.2 var(--sans); color: var(--text-2); }
+#hg-w:checked ~ .hg-tabs label[for="hg-w"], #hg-d:checked ~ .hg-tabs label[for="hg-d"], #hg-m:checked ~ .hg-tabs label[for="hg-m"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+#hg-w:focus-visible ~ .hg-tabs label[for="hg-w"], #hg-d:focus-visible ~ .hg-tabs label[for="hg-d"], #hg-m:focus-visible ~ .hg-tabs label[for="hg-m"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hg-slide { display: none; background: var(--bg-soft); border-radius: 12px; }
+#hg-w:checked ~ .hg-w, #hg-d:checked ~ .hg-d, #hg-m:checked ~ .hg-m { display: block; }
+.hg-wide { display: block; width: 100%; height: auto; }
+.hg-narrow { display: none; }
+.hg-call line { stroke: var(--text-3); stroke-width: 1.5; }
+.hg-call circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.hg-call text { fill: var(--text); font: 500 19px var(--mono); }
+.hg-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.hg-bezel { fill: #1d1b17; }
+.hero-gal .dk { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero-gal .lt { display: none; } :root:not([data-theme="light"]) .hero-gal .dk { display: inline; } :root:not([data-theme="light"]) .hg-bezel { fill: #555046; } }
+:root[data-theme="dark"] .hero-gal .lt { display: none; }
+:root[data-theme="dark"] .hero-gal .dk { display: inline; }
+:root[data-theme="dark"] .hg-bezel { fill: #555046; }
+@media (max-width: 760px) {
+  .hg-wide { display: none; }
+  .hg-narrow { display: block; padding: 12px; }
+  .hg-narrow img { display: block; width: 100%; height: auto; border-radius: 10px; }
+  .hg-m .hg-narrow img { max-width: 300px; margin: 0 auto; }
+}
