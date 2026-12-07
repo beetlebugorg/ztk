@@ -1,10 +1,10 @@
 //! The Zig API of ztk: the main entry point (docs/zig-api.md, plan in
 //! docs/dev/zig-api.md).
 //!
-//!     var ui: ztk.api.Ui = undefined;
+//!     var ui: ztk.Ui = undefined;
 //!     try ui.init(gpa, .{ .io = io });
 //!     defer ui.deinit();
-//!     const l = try ztk.api.Label.create(&ui, ui.root(), .{ .text = "Hello" });
+//!     const l = try ztk.Label.create(&ui, ui.root(), .{ .text = "Hello" });
 //!     try l.pack(.{ .padx = 4 });
 //!     try ui.run();
 //!

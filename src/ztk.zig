@@ -102,8 +102,28 @@ pub const splash = @import("splash.zig");
 pub const observe = @import("observe.zig");
 pub const runproject = @import("runproject.zig");
 pub const runperm = @import("runperm.zig");
-/// The Zig API: the main entry point (docs/dev/zig-api.md).
+/// The Zig API: the main entry point (docs/dev/zig-api.md). Its names
+/// are also at the root, so an app writes `ztk.Button.create`. A test
+/// below checks that each public name of `api` is here too.
 pub const api = @import("api.zig");
+pub const Ui = api.Ui;
+pub const Widget = api.Widget;
+pub const Handle = api.Handle;
+pub const Error = api.Error;
+pub const Callback = api.Callback;
+pub const Press = api.Press;
+pub const A11y = api.A11y;
+pub const Side = api.Side;
+pub const Fill = api.Fill;
+pub const Anchor = api.Anchor;
+pub const Relief = api.Relief;
+pub const State = api.State;
+pub const Pack = api.Pack;
+pub const Grid = api.Grid;
+pub const Frame = api.Frame;
+pub const Label = api.Label;
+pub const Button = api.Button;
+pub const kinds = api.kinds;
 pub const testproject = @import("testproject.zig");
 pub const observedata = @import("observedata.zig");
 pub const topclient = @import("topclient.zig");
@@ -378,4 +398,13 @@ test {
     _ = @import("tests/stress.zig");
     _ = @import("tests/review3.zig");
     _ = @import("tests/review4.zig");
+}
+
+test "ztk: each public name of the Zig API is at the root" {
+    inline for (@typeInfo(api).@"struct".decl_names) |n| {
+        if (!@hasDecl(@This(), n)) @compileError("add `pub const " ++ n ++ " = api." ++ n ++ ";` to src/ztk.zig");
+        if (@TypeOf(@field(api, n)) == type) {
+            if (@field(@This(), n) != @field(api, n)) @compileError("ztk." ++ n ++ " is not api." ++ n);
+        }
+    }
 }

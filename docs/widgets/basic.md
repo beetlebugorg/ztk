@@ -51,12 +51,12 @@ pack .go
 ```zig
 const Job = struct {
     count: u32 = 0,
-    fn start(job: *Job, _: ztk.api.Press) void {
+    fn start(job: *Job, _: ztk.Press) void {
         job.count += 1;
     }
 };
 var job: Job = .{};
-const go = try ztk.api.Button.create(&ui, ui.root(), .{
+const go = try ztk.Button.create(&ui, ui.root(), .{
     .text = "Start print",
     .command = .from(&job, Job.start),
 });

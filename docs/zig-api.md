@@ -23,17 +23,16 @@ pack .f.l -side top -padx 4
 ```zig
 const std = @import("std");
 const ztk = @import("ztk");
-const api = ztk.api;
 
 pub fn main(init: std.process.Init) !void {
-    var ui: api.Ui = undefined;
+    var ui: ztk.Ui = undefined;
     // Headless today: give `.platform` for a window on the screen.
     try ui.init(init.gpa, .{ .io = init.io, .headless = true });
     defer ui.deinit();
     try ui.title("Hello");
-    const f = try api.Frame.create(&ui, ui.root(), .{ .width = 200, .height = 100 });
+    const f = try ztk.Frame.create(&ui, ui.root(), .{ .width = 200, .height = 100 });
     try f.pack(.{ .fill = .both, .expand = true });
-    const l = try api.Label.create(&ui, f, .{ .text = "Hello", .anchor = .w });
+    const l = try ztk.Label.create(&ui, f, .{ .text = "Hello", .anchor = .w });
     try l.pack(.{ .side = .top, .padx = 4 });
     try ui.run();
 }
@@ -147,7 +146,7 @@ ztk::accessible .fav -name Favorite -description "Marks the item"
 <!-- tab: Zig -->
 
 ```zig
-const fav = try api.Label.create(&ui, ui.root(), .{
+const fav = try ztk.Label.create(&ui, ui.root(), .{
     .text = "★",
     .a11y = .{ .name = "Favorite", .description = "Marks the item" },
 });

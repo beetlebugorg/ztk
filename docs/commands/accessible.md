@@ -56,7 +56,7 @@ ztk::accessible .fav -name Favorite -description "Marks the item"
 <!-- tab: Zig -->
 
 ```zig
-const fav = try api.Label.create(&ui, ui.root(), .{
+const fav = try ztk.Label.create(&ui, ui.root(), .{
     .text = "★",
     .a11y = .{ .name = "Favorite", .description = "Marks the item" },
 });
