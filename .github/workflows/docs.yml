@@ -66,7 +66,7 @@ jobs:
       - uses: beetlebugorg/flight-manual/.github/actions/setup-ztcl@f2f164fcd5f0c21dadafad574871624cbfb4d395
       # The site, with Flight Manual at the pin of tools/site.tcl
       # (docs/dev/fm-site.md), and the checks of the built site.
-      - run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl -fm-runner ztcl site
+      - run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl -fm-runner "$(command -v ztcl)" site
         env:
           ZTK_PICTURE_PRUNE: "1"
       - run: zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl site
