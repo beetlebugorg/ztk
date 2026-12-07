@@ -1,6 +1,7 @@
 //! The Rust binding of ztk. It calls the C API of Tcl and Tk in libztk,
-//! the same API as Tcl/Tk 8.6. `widgets.rs` has the widget types:
-//! tools/api-gen.zig writes it from the Zig API (src/api/).
+//! the same API as Tcl/Tk 8.6. `widgets/` has the widget types and
+//! `enums.rs` the enums: tools/api-gen writes them from the Zig API
+//! (src/api/).
 //!
 //! Build libztk with `zig build libztk`, and set `ZTK_LIB_DIR` to its
 //! folder. The feature `tcl9` gives the ABI of Tcl 9 (ztcl#1904).
@@ -11,18 +12,21 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 mod abi_gen;
+mod enums;
 mod listbox;
 mod menu;
 mod text;
 mod widgets;
 pub use listbox::Index;
-pub use abi_gen::*;
+pub use abi_gen::Code;
+pub use enums::*;
 pub use widgets::*;
 
 /// Each name of the crate as an alias, for code in the style of Tk:
 /// `tk::Fill::Both` is `ztk::Fill::Both`.
 pub mod tk {
     pub use crate::{A11y, Error, Grid, Index, Options, Pack, Result, Ui, Widget};
+    pub use crate::enums::*;
     pub use crate::widgets::*;
 }
 

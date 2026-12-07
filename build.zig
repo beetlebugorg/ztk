@@ -578,7 +578,7 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
             .imports = &.{
                 .{ .name = "ztcl", .module = m.ztcl },
                 .{ .name = "ztk", .module = m.ztk },
-                // The functions of the native C ABI, from tools/api-gen.zig.
+                // The functions of the native C ABI, from tools/api-gen/.
                 .{ .name = "abi_gen", .module = b.createModule(.{
                     .root_source_file = b.path("bindings/c/abi_gen.zig"),
                     .imports = &.{.{ .name = "ztk", .module = m.ztk }},
@@ -587,8 +587,9 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
         }),
     });
     step.dependOn(&b.addInstallArtifact(lib, .{}).step);
-    // ztk.h of the native C ABI.
+    // ztk.h of the native C ABI, and its headers in ztk/.
     step.dependOn(&b.addInstallFileWithDir(b.path("bindings/c/ztk.h"), .header, "ztk.h").step);
+    step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("bindings/c/ztk"), .install_dir = .header, .install_subdir = "ztk" }).step);
     // libtk8.6.so: the Tk names, each a jump into libtcl8.6.so.
     const tk = b.addLibrary(.{ .name = "tk8.6", .linkage = .dynamic, .use_llvm = true, .use_lld = lld, .root_module = b.createModule(.{
         .root_source_file = b.path("src/libztk_tk.zig"),
@@ -605,20 +606,21 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
 }
 
 /// `zig build bindings`: writes the widget code of the Go and Rust
-/// bindings (bindings/) from `src/api/` with tools/api-gen.zig. CI
+/// bindings (bindings/) from `src/api/` with tools/api-gen/. CI
 /// checks that the files in the repo are the same.
 fn addBindings(b: *std.Build, cfg: Config, shaders: Shaders) void {
     const step = b.step("bindings", "Write the widget code of the Go and Rust bindings from src/api/");
     const host = b.graph.host;
     const m = addZtk(b, host, .debug, cfg, shaders, false);
     const gen = b.addExecutable(.{ .name = "api-gen", .root_module = b.createModule(.{
-        .root_source_file = b.path("tools/api-gen.zig"),
+        .root_source_file = b.path("tools/api-gen/main.zig"),
         .target = host,
         .optimize = .debug,
         .imports = &.{.{ .name = "ztk", .module = m.ztk }},
     }) });
     const run = b.addRunArtifact(gen);
     run.addDirectoryArg(b.path("bindings"));
+    run.addDirectoryArg(b.path("src"));
     run.has_side_effects = true;
     step.dependOn(&run.step);
 }

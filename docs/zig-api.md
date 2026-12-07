@@ -264,4 +264,4 @@ ui.eval(&["source", "plugin.tcl"])?; // plugin.tcl can call greet
 2. Go: give the folder to the linker, `CGO_LDFLAGS="-L$PWD/zig-out/lib -Wl,-rpath,$PWD/zig-out/lib" go test ./bindings/go`.
 3. Rust: set the folder, `ZTK_LIB_DIR=$PWD/zig-out/lib cargo test --manifest-path bindings/rust/Cargo.toml`.
 
-`zig build bindings` writes the widget code of the bindings (`bindings/go/widgets_gen.go`, `bindings/go/tk/tk.go` and `bindings/rust/src/widgets.rs`) from `src/api/`.
+`zig build bindings` writes the widget code of the bindings (`bindings/go/KIND_gen.go`, `bindings/go/tk/tk.go`, `bindings/rust/src/widgets/KIND.rs`, and the C header `bindings/c/ztk.h` with `bindings/c/ztk/KIND.h`) from `src/api/`.

@@ -755,6 +755,8 @@ jobs:
         run: |
           zig build bindings
           git diff --exit-code -- bindings
+          # A new file that api-gen writes must be in the commit too.
+          test -z "$(git status --porcelain -- bindings)" || { git status --porcelain -- bindings; exit 1; }
       - name: Build libztk
         run: zig build libztk
       - name: Test the Go binding

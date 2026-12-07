@@ -1,0 +1,164 @@
+//! Writes the Go, Rust, and C bindings from the Zig API (docs/dev/zig-api.md):
+//! `zig build bindings`.
+//!
+//! The Zig API (src/api/) is the source. For each kind of `api.kinds` and
+//! each language, api-gen writes one file: the options type, the handle
+//! type, the maker, `set`, and the native calls of the kind; and one file
+//! of the shared parts of each language (the enums, the base of the C ABI).
+//! The doc comments of src/api/ become the comments of each language. The
+//! handwritten base of each binding stays: bindings/go/ztk.go,
+//! bindings/rust/src/lib.rs, and the handwritten methods of some kinds.
+//!
+//! - go.zig: bindings/go/KIND_gen.go, enums_gen.go, abi_gen.go, tk/tk.go.
+//! - rust.zig: bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs,
+//!   abi_gen.rs.
+//! - c.zig: bindings/c/ztk.h, which includes ztk/core.h and ztk/KIND.h,
+//!   and the Zig functions of libztk: bindings/c/abi_gen.zig and
+//!   bindings/c/abi/KIND.zig.
+//!
+//! Each file starts with the line `common.marker`. At the end api-gen
+//! removes the files with that line that it did not write, such as the
+//! file of a kind that is gone. CI runs it and checks that bindings/ has
+//! no change.
+//!
+//! Usage: api-gen BINDINGS_DIR SRC_DIR.
+//!
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const common = @import("common.zig");
+const Writer = common.Writer;
+
+/// The folders where api-gen writes, and removes its old files.
+const dirs = [_][]const u8{ "go", "go/tk", "rust/src", "rust/src/widgets", "c", "c/ztk", "c/abi" };
+
+pub fn main(init: std.process.Init) !void {
+    const arena = init.arena.allocator();
+    const args = try init.minimal.args.toSlice(arena);
+    if (args.len != 3) {
+        std.debug.print("usage: api-gen BINDINGS_DIR SRC_DIR\n", .{});
+        std.process.exit(2);
+    }
+    const io = init.io;
+    const cwd = std.Io.Dir.cwd();
+    var g: common.Gen = .{ .arena = arena };
+    try loadDocs(&g, io, try cwd.openDir(io, args[2], .{}));
+
+    try @import("go.zig").write(&g);
+    try @import("rust.zig").write(&g);
+    try @import("c.zig").write(&g);
+
+    const root = try cwd.createDirPathOpen(io, args[1], .{});
+    var written: std.StringHashMapUnmanaged(void) = .empty;
+    for (g.files.items) |f| {
+        if (std.fs.path.dirname(f.path)) |d| try root.createDirPath(io, d);
+        const data = if (std.mem.endsWith(u8, f.path, ".go")) try alignGo(arena, try tabs(arena, f.out.written())) else f.out.written();
+        try root.writeFile(io, .{ .sub_path = f.path, .data = data });
+        try written.put(arena, f.path, {});
+    }
+    // The old files of api-gen: only a file with the marker goes.
+    for (dirs) |d| {
+        var dir = root.openDir(io, d, .{ .iterate = true }) catch continue;
+        var it = dir.iterate();
+        while (try it.next(io)) |e| {
+            if (e.kind != .file) continue;
+            const rel = try std.fmt.allocPrint(arena, "{s}/{s}", .{ d, e.name });
+            if (written.contains(rel)) continue;
+            const text = dir.readFileAlloc(io, e.name, arena, .limited(1 << 22)) catch continue;
+            const first = text[0 .. std.mem.indexOfScalar(u8, text, '\n') orelse text.len];
+            if (std.mem.indexOf(u8, first, common.marker) == null) continue;
+            try dir.deleteFile(io, e.name);
+            std.debug.print("api-gen: removed {s}\n", .{rel});
+        }
+    }
+}
+
+/// The doc comments of src/api/types.zig and of each kind
+/// (src/api/widgets/KIND.zig, and its native file when it has one).
+fn loadDocs(g: *common.Gen, io: std.Io, src: std.Io.Dir) !void {
+    const a = g.arena;
+    try g.docs.add(a, "types", try src.readFileAlloc(io, "api/types.zig", a, .limited(1 << 22)));
+    inline for (common.api.kinds) |k| {
+        const kn = comptime common.kindName(k);
+        try g.docs.add(a, kn, try src.readFileAlloc(io, "api/widgets/" ++ kn ++ ".zig", a, .limited(1 << 22)));
+        if (@hasDecl(k, "native_src")) {
+            try g.docs.add(a, kn ++ ".native", try src.readFileAlloc(io, k.native_src, a, .limited(1 << 22)));
+        }
+    }
+}
+
+/// Go code indents with tabs, and a Zig block string has no tab: each
+/// group of 4 spaces at the start of a line becomes a tab.
+fn tabs(a: std.mem.Allocator, text: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    var first = true;
+    while (it.next()) |line| {
+        if (!first) try out.append(a, '\n');
+        first = false;
+        var rest = line;
+        while (std.mem.startsWith(u8, rest, "    ")) : (rest = rest[4..]) try out.append(a, '\t');
+        try out.appendSlice(a, rest);
+    }
+    return out.items;
+}
+
+/// Aligns the blocks of Go as gofmt does: in a top-level `struct {`,
+/// `var (`, `const (`, or `type (` block, the second column of a run of
+/// lines starts at one place. A line that is not a name and a rest, such
+/// as a comment or a blank line, ends the run.
+fn alignGo(a: std.mem.Allocator, text: []const u8) ![]const u8 {
+    var lines: std.ArrayList([]const u8) = .empty;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |l| try lines.append(a, l);
+    var out: std.ArrayList(u8) = .empty;
+    var in_block = false;
+    var i: usize = 0;
+    while (i < lines.items.len) {
+        const l = lines.items[i];
+        if (!in_block) {
+            in_block = std.mem.endsWith(u8, l, " struct {") and l[0] != '\t' or
+                std.mem.eql(u8, l, "var (") or std.mem.eql(u8, l, "const (") or std.mem.eql(u8, l, "type (");
+            try out.appendSlice(a, l);
+            try out.append(a, '\n');
+            i += 1;
+            continue;
+        }
+        if (std.mem.eql(u8, l, ")") or std.mem.eql(u8, l, "}")) in_block = false;
+        // A run of lines "\tNAME rest".
+        var j = i;
+        var widest: usize = 0;
+        while (j < lines.items.len) : (j += 1) {
+            const n = cellName(lines.items[j]) orelse break;
+            widest = @max(widest, n.len);
+        }
+        if (j == i) {
+            try out.appendSlice(a, l);
+            try out.append(a, '\n');
+            i += 1;
+            continue;
+        }
+        for (lines.items[i..j]) |r| {
+            const n = cellName(r).?;
+            const rest = std.mem.trimStart(u8, r[1 + n.len ..], " ");
+            try out.append(a, '\t');
+            try out.appendSlice(a, n);
+            try out.appendNTimes(a, ' ', widest - n.len + 1);
+            try out.appendSlice(a, rest);
+            try out.append(a, '\n');
+        }
+        i = j;
+    }
+    // The text had no newline after its last line.
+    if (out.items.len > 0) out.items.len -= 1;
+    return out.items;
+}
+
+/// The name of a line "\tNAME rest" of a block, or null.
+fn cellName(l: []const u8) ?[]const u8 {
+    if (l.len < 2 or l[0] != '\t' or l[1] == '\t' or l[1] == '/') return null;
+    var k: usize = 1;
+    while (k < l.len and (std.ascii.isAlphanumeric(l[k]) or l[k] == '_')) k += 1;
+    if (k == 1 or k >= l.len or l[k] != ' ') return null;
+    return l[1..k];
+}

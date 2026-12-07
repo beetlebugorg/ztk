@@ -103,7 +103,7 @@ foreach {fn cmd} $covers {
 set gosrc ""
 foreach f [glob -nocomplain bindings/go/*.go] { append gosrc [readfile $f] }
 set rssrc ""
-foreach f [glob -nocomplain bindings/rust/src/*.rs] { append rssrc [readfile $f] }
+foreach f [glob -nocomplain bindings/rust/src/*.rs bindings/rust/src/widgets/*.rs] { append rssrc [readfile $f] }
 proc kindName {cmd} {
     set base [lindex [split $cmd :] end]
     return [string totitle $base]

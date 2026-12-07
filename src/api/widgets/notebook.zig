@@ -39,10 +39,12 @@ pub const Notebook = struct {
     pub const exists = B.exists;
     pub const destroy = B.destroy;
 
-    /// The native calls, for the C ABI (`tools/api-gen.zig`).
+    /// The native calls, for the C ABI (tools/api-gen/).
     pub const Native = native;
     /// The native calls of the C ABI, and the names of their arguments
     /// after the notebook: `ztk_notebook_select(ui, nb, page)`.
+    /// The file of `Native`, for the doc comments of the bindings.
+    pub const native_src = "ttk/notebook.zig";
     pub const c_calls = .{
         .{ "add", "page opts" },
         .{ "insert", "at page opts" },
