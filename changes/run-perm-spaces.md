@@ -1,0 +1,1 @@
+- **The permissions dialog of `ztk run` opens again.** The words of the command that shows it had no spaces between them, so `ztk run` stopped with "error: TclError" before the window opened.

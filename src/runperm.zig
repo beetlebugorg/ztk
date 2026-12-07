@@ -103,14 +103,26 @@ pub fn showCommand(a: std.mem.Allocator, name: []const u8, p: Pending) ![]const 
     var first = true;
     inline for (@typeInfo(Capability).@"enum".field_names, @typeInfo(Capability).@"enum".field_values) |f_name, f_value| {
         if (p.need & f_value != 0) {
+            // `appendElement` adds no separator: the caller adds the space.
+            if (!first) try caps.append(a, ' ');
             try ztcl.value.appendElement(a, &caps, f_name, first);
             first = false;
         }
     }
     var out: std.ArrayList(u8) = .empty;
     try out.appendSlice(a, "::ztk::priv::perm::show");
-    for ([_][]const u8{ name, caps.items, p.net orelse "", if (p.changed) "1" else "0" }) |w| try ztcl.value.appendElement(a, &out, w, false);
+    for ([_][]const u8{ name, caps.items, p.net orelse "", if (p.changed) "1" else "0" }) |w| {
+        try out.append(a, ' ');
+        try ztcl.value.appendElement(a, &out, w, false);
+    }
     return out.items;
+}
+
+test "showCommand: one word for each argument, with spaces" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const p: Pending = .{ .need = @backingInt(Capability.file) | @backingInt(Capability.socket), .net = "any", .keep = 0, .changed = false, .key = @splat(0), .net_key = @splat(0), .confine = "", .code = @splat(0) };
+    try std.testing.expectEqualStrings("::ztk::priv::perm::show {My app} {file socket} any 0", try showCommand(arena.allocator(), "My app", p));
 }
 
 test "bitsOf" {
