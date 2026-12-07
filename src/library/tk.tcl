@@ -137,6 +137,323 @@ proc ::tk::TextInsert {w s} {
     ::ztk::priv::text insert $w $s
 }
 
+# The other private procs of the class Text of Tk 8.6 (library/text.tcl
+# of Tk, BSD-style license), for apps that call them from their own
+# bindings (#1491). Each follows the proc of Tk 8.6. The class bindings
+# of ztk are in textbind.zig and do not call them. The anchor of the
+# selection is the mark tk::anchor1 of those bindings.
+namespace eval ::tk {
+    variable Priv
+    foreach {k v} {selectMode char mouseMoved 0 pressX 0 prevPos "" textPosOrig "" x 0 y 0} {
+        if {![info exists Priv($k)]} {set Priv($k) $v}
+    }
+}
+
+proc ::tk::TextAnchor {w} {return tk::anchor1}
+
+# The index of the gap between two characters nearest to x and y.
+proc ::tk::TextClosestGap {w x y} {
+    set pos [$w index @$x,$y]
+    set bbox [$w bbox $pos]
+    if {$bbox eq ""} {return $pos}
+    if {$y < [lindex [$w dlineinfo $pos] 1] || $x - [lindex $bbox 0] < [lindex $bbox 2] / 2} {
+        return $pos
+    }
+    $w index "$pos + 1 char"
+}
+
+proc ::tk::TextButton1 {w x y} {
+    variable Priv
+    set Priv(selectMode) char
+    set Priv(mouseMoved) 0
+    set Priv(pressX) $x
+    set a [TextAnchor $w]
+    $w mark set insert [TextClosestGap $w $x $y]
+    $w mark set $a insert
+    set bbox [$w bbox [$w index $a]]
+    $w mark gravity $a [expr {$bbox ne "" && $x > [lindex $bbox 0] ? "right" : "left"}]
+    focus $w
+    if {[$w cget -autoseparators]} {$w edit separator}
+}
+
+# Selects from the anchor to x and y, by characters, words, or lines
+# as Priv(selectMode) says.
+proc ::tk::TextSelectTo {w x y {extend 0}} {
+    variable Priv
+    set a [TextAnchor $w]
+    set cur [TextClosestGap $w $x $y]
+    if {[catch {$w index $a}]} {$w mark set $a $cur}
+    if {[$w compare $cur != $a] || abs($Priv(pressX) - $x) >= 3} {set Priv(mouseMoved) 1}
+    switch -- $Priv(selectMode) {
+        char {
+            if {[$w compare $cur < $a]} {
+                set first $cur; set last $a
+            } else {
+                set first $a; set last $cur
+            }
+        }
+        word {
+            if {[$w mark gravity $a] eq "right"} {
+                set first $a; set last "$a + 1c"
+            } else {
+                set first "$a - 1c"; set last $a
+            }
+            if {[$w compare $cur < $first]} {
+                set first $cur
+            } elseif {[$w compare $cur > $last]} {
+                set last $cur
+            }
+            set first [TextPrevPos $w "$first + 1c" tcl_wordBreakBefore]
+            set last [TextNextPos $w "$last - 1c" tcl_wordBreakAfter]
+        }
+        line {
+            set first "$a linestart"; set last "$a lineend"
+            if {[$w compare $cur < $first]} {
+                set first "$cur linestart"
+            } elseif {[$w compare $cur > $last]} {
+                set last "$cur lineend"
+            }
+            set first [$w index $first]
+            set last [$w index "$last + 1c"]
+        }
+    }
+    if {$Priv(mouseMoved) || $Priv(selectMode) ne "char"} {
+        $w tag remove sel 0.0 end
+        $w mark set insert $cur
+        $w tag add sel $first $last
+        $w tag remove sel $last end
+        update idletasks
+    }
+}
+
+# Extends the selection from the anchor to INDEX.
+proc ::tk::TextKeyExtend {w index} {
+    set a [TextAnchor $w]
+    set cur [$w index $index]
+    if {[catch {$w index $a}]} {$w mark set $a $cur}
+    if {[$w compare $cur < $a]} {
+        set first $cur; set last $a
+    } else {
+        set first $a; set last $cur
+    }
+    $w tag remove sel 0.0 $first
+    $w tag add sel $first $last
+    $w tag remove sel $last end
+}
+
+# Inserts the PRIMARY selection at x and y, in one undo step.
+proc ::tk::TextPasteSelection {w x y} {
+    $w mark set insert [TextClosestGap $w $x $y]
+    if {![catch {GetSelection $w PRIMARY} sel]} {
+        set sep [$w cget -autoseparators]
+        if {$sep} {$w configure -autoseparators 0; $w edit separator}
+        $w insert insert $sel
+        if {$sep} {$w edit separator; $w configure -autoseparators 1}
+    }
+    if {[$w cget -state] eq "normal"} {focus $w}
+}
+
+# Scrolls while the pointer (Priv(x), Priv(y)) is outside the window
+# during a drag, and extends the selection, every 50 ms.
+proc ::tk::TextAutoScan {w} {
+    variable Priv
+    if {![winfo exists $w]} return
+    if {$Priv(y) >= [winfo height $w]} {
+        $w yview scroll [expr {1 + $Priv(y) - [winfo height $w]}] pixels
+    } elseif {$Priv(y) < 0} {
+        $w yview scroll [expr {-1 + $Priv(y)}] pixels
+    } elseif {$Priv(x) >= [winfo width $w]} {
+        $w xview scroll 2 units
+    } elseif {$Priv(x) < 0} {
+        $w xview scroll -2 units
+    } else {
+        return
+    }
+    TextSelectTo $w $Priv(x) $Priv(y)
+    set Priv(afterId) [after 50 [list tk::TextAutoScan $w]]
+}
+
+# Moves the insert mark to POS, clears the selection, and shows the mark.
+proc ::tk::TextSetCursor {w pos} {
+    if {[$w compare $pos == end]} {set pos {end - 1 chars}}
+    $w mark set insert $pos
+    $w tag remove sel 1.0 end
+    $w see insert
+    if {[$w cget -autoseparators]} {$w edit separator}
+}
+
+# Moves the insert mark to NEW and selects from the anchor, as Shift
+# with a move key does.
+proc ::tk::TextKeySelect {w new} {
+    set a [TextAnchor $w]
+    if {[$w tag nextrange sel 1.0 end] eq ""} {
+        if {[$w compare $new < insert]} {
+            $w tag add sel $new insert
+        } else {
+            $w tag add sel insert $new
+        }
+        $w mark set $a insert
+    } else {
+        if {[catch {$w index $a}]} {$w mark set $a insert}
+        if {[$w compare $new < $a]} {
+            set first $new; set last $a
+        } else {
+            set first $a; set last $new
+        }
+        $w tag remove sel 1.0 $first
+        $w tag add sel $first $last
+        $w tag remove sel $last end
+    }
+    $w mark set insert $new
+    $w see insert
+    update idletasks
+}
+
+# Puts the anchor at the end of the selection that is far from INDEX.
+proc ::tk::TextResetAnchor {w index} {
+    if {[$w tag ranges sel] eq ""} return
+    set m [TextAnchor $w]
+    set a [$w index $index]
+    set b [$w index sel.first]
+    set c [$w index sel.last]
+    if {[$w compare $a < $b]} {$w mark set $m sel.last; return}
+    if {[$w compare $a > $c]} {$w mark set $m sel.first; return}
+    scan $a %d.%d lineA chA
+    scan $b %d.%d lineB chB
+    scan $c %d.%d lineC chC
+    if {$lineB < $lineC + 2} {
+        set total [string length [$w get $b $c]]
+        if {$total <= 2} return
+        $w mark set $m [expr {[string length [$w get $b $a]] < $total / 2 ? "sel.last" : "sel.first"}]
+        return
+    }
+    $w mark set $m [expr {$lineA - $lineB < $lineC - $lineA ? "sel.last" : "sel.first"}]
+}
+
+# 1 when the insert mark is in the selection.
+proc ::tk::TextCursorInSelection {w} {
+    expr {[llength [$w tag ranges sel]] && [$w compare sel.first <= insert] && [$w compare sel.last >= insert]}
+}
+
+# The index N display lines from the insert mark, at the column where
+# a run of up and down moves started.
+proc ::tk::TextUpDownLine {w n} {
+    variable Priv
+    set i [$w index insert]
+    if {$Priv(prevPos) ne $i} {set Priv(textPosOrig) $i}
+    set lines [$w count -displaylines $Priv(textPosOrig) $i]
+    set new [$w index "$Priv(textPosOrig) + [expr {$lines + $n}] displaylines"]
+    set Priv(prevPos) $new
+    if {[$w compare $new == "end display lineend"] || [$w compare $new == "insert display linestart"]} {
+        set Priv(textPosOrig) $new
+    }
+    return $new
+}
+
+# The start of the paragraph before POS: a line after an empty line,
+# past its leading blanks.
+proc ::tk::TextPrevPara {w pos} {
+    set pos [$w index "$pos linestart"]
+    while 1 {
+        if {([$w get "$pos - 1 line"] eq "\n" && [$w get $pos] ne "\n") || $pos eq "1.0"} {
+            if {[regexp -indices -- {^[ \t]+(.)} [$w get $pos "$pos lineend"] -> index]} {
+                set pos [$w index "$pos + [lindex $index 0] chars"]
+            }
+            if {[$w compare $pos != insert] || [lindex [split $pos .] 0] == 1} {return $pos}
+        }
+        set pos [$w index "$pos - 1 line"]
+    }
+}
+
+# The start of the paragraph after START.
+proc ::tk::TextNextPara {w start} {
+    set pos [$w index "$start linestart + 1 line"]
+    while {[$w get $pos] ne "\n"} {
+        if {[$w compare $pos == end]} {return [$w index "end - 1c"]}
+        set pos [$w index "$pos + 1 line"]
+    }
+    while {[$w get $pos] eq "\n"} {
+        set pos [$w index "$pos + 1 line"]
+        if {[$w compare $pos == end]} {return [$w index "end - 1c"]}
+    }
+    if {[regexp -indices -- {^[ \t]+(.)} [$w get $pos "$pos lineend"] -> index]} {
+        return [$w index "$pos + [lindex $index 0] chars"]
+    }
+    return $pos
+}
+
+# Scrolls by COUNT pages and gives the index at the old place of the
+# insert mark on the screen.
+proc ::tk::TextScrollPages {w count} {
+    set bbox [$w bbox insert]
+    $w yview scroll $count pages
+    if {$bbox eq ""} {return [$w index @[expr {[winfo height $w] / 2}],0]}
+    return [$w index @[lindex $bbox 0],[lindex $bbox 1]]
+}
+
+# Swaps the two characters before the insert mark, or around it.
+proc ::tk::TextTranspose {w} {
+    set pos insert
+    if {[$w compare $pos != "$pos lineend"]} {set pos [$w index "$pos + 1 char"]}
+    set new [$w get "$pos - 1 char"][$w get "$pos - 2 char"]
+    if {[$w compare "$pos - 1 char" == 1.0]} return
+    set sep [$w cget -autoseparators]
+    if {$sep} {$w configure -autoseparators 0; $w edit separator}
+    $w delete "$pos - 2 char" $pos
+    $w insert insert $new
+    $w see insert
+    if {$sep} {$w edit separator; $w configure -autoseparators $sep}
+}
+
+# The end of the word at or after START; on Windows, the start of the
+# next word.
+proc ::tk::TextNextWord {w start} {
+    if {[tk windowingsystem] eq "win32"} {
+        return [TextNextPos $w [TextNextPos $w $start tcl_endOfWord] tcl_startOfNextWord]
+    }
+    TextNextPos $w $start tcl_endOfWord
+}
+
+# The first index after START where OP, such as tcl_endOfWord, finds a place.
+proc ::tk::TextNextPos {w start op} {
+    set text ""
+    set cur $start
+    while {[$w compare $cur < end]} {
+        append text [$w get -displaychars $cur "$cur lineend + 1c"]
+        set pos [$op $text 0]
+        if {$pos >= 0} {return [$w index "$start + $pos display chars"]}
+        set cur [$w index "$cur lineend +1c"]
+    }
+    return end
+}
+
+# The last index before START where OP, such as tcl_startOfPreviousWord, finds a place.
+proc ::tk::TextPrevPos {w start op} {
+    set text ""
+    set cur $start
+    while {[$w compare $cur > 0.0]} {
+        set text [$w get -displaychars "$cur linestart - 1c" $cur]$text
+        set pos [$op $text end]
+        if {$pos >= 0} {return [$w index "$cur linestart - 1c + $pos display chars"]}
+        set cur [$w index "$cur linestart - 1c"]
+    }
+    return 0.0
+}
+
+proc ::tk::TextScanMark {w x y} {
+    variable Priv
+    $w scan mark $x $y
+    set Priv(x) $x
+    set Priv(y) $y
+    set Priv(mouseMoved) 0
+}
+
+proc ::tk::TextScanDrag {w x y} {
+    variable Priv
+    if {$x != $Priv(x) || $y != $Priv(y)} {set Priv(mouseMoved) 1}
+    if {$Priv(mouseMoved)} {$w scan dragto $x $y}
+}
+
 # The text of the selection SEL, such as PRIMARY or CLIPBOARD. An error
 # when the selection is empty or has no text.
 proc ::tk::GetSelection {w {sel PRIMARY}} {

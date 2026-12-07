@@ -1,0 +1,1 @@
+- **Added:** the private procs of the class Text of Tk 8.6, such as `::tk::TextSetCursor`, `::tk::TextKeySelect`, `::tk::TextNextWord`, and `::tk::TextTranspose`, for apps that call them from their own bindings (#1491). Each gives the result of wish 8.6.

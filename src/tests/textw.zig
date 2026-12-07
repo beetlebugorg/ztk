@@ -762,6 +762,32 @@ test "textw: a -startline or -endline past the end" {
     _ = try h.eval("catch {text .e -startline -9223372036854775808}; catch {.e insert end hi}");
 }
 
+test "textw: the private tk::Text procs of Tk 8.6, as apps call them (#1491)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1 -width 40 -height 10; pack .t; .t insert end \"hello world foo\\n  second line\\n\\nthird para here\\nmore\"");
+    try h.update();
+    // The expected texts are from wish 8.6.16.
+    try expectEvals(&h, &.{
+        .{ "::tk::TextSetCursor .t 1.3; list [.t index insert] [.t tag ranges sel]", "1.3 {}" },
+        .{ "::tk::TextKeySelect .t 1.8; list [.t index insert] [.t tag ranges sel]", "1.8 {1.3 1.8}" },
+        .{ "::tk::TextKeySelect .t 1.1; list [.t index insert] [.t tag ranges sel]", "1.1 {1.1 1.3}" },
+        .{ "::tk::TextSetCursor .t end; .t index insert", "5.4" },
+        .{ "::tk::TextNextWord .t 1.0", "1.5" },
+        .{ "::tk::TextNextPos .t 1.6 tcl_startOfNextWord", "1.12" },
+        .{ "::tk::TextPrevPos .t 1.9 tcl_startOfPreviousWord", "1.6" },
+        .{ "::tk::TextNextPara .t 1.0", "4.0" },
+        .{ ".t mark set insert 4.5; ::tk::TextPrevPara .t 4.5", "4.0" },
+        .{ ".t mark set insert 1.2; ::tk::TextTranspose .t; .t get 1.0 1.end", "hlelo world foo" },
+        .{ ".t mark set insert 1.0; ::tk::TextUpDownLine .t 1", "2.0" },
+        .{ ".t tag add sel 1.2 1.9; ::tk::TextCursorInSelection .t", "0" },
+        .{ ".t mark set insert 1.4; ::tk::TextKeyExtend .t 2.3; .t tag ranges sel", "1.3 2.3" },
+        .{ ".t tag remove sel 1.0 end; .t tag add sel 1.2 1.12; ::tk::TextResetAnchor .t 1.3; .t index [::tk::TextAnchor .t]", "1.12" },
+        .{ "llength [info procs ::tk::Text*]", "22" },
+    });
+}
+
 test "textw: tk::TextInsert and tk::GetSelection, as apps call them" {
     var h: Harness = undefined;
     try h.init();
