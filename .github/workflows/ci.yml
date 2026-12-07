@@ -71,6 +71,7 @@ jobs:
       ios: ${{ steps.f.outputs.ios }}
       cross: ${{ steps.f.outputs.cross }}
       wasm: ${{ steps.f.outputs.wasm }}
+      bindings: ${{ steps.f.outputs.bindings }}
       run: ${{ steps.f.outputs.run }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -727,10 +728,43 @@ jobs:
 
   # A failure of the scheduled full run opens an issue, so it is fixed
   # in the next batch of work.
+  bindings:
+    needs: changes
+    if: needs.changes.outputs.bindings == 'true'
+    # The Go and Rust bindings of the Zig API: the generated files match
+    # src/api/, and the tests of each binding pass on libztk (headless).
+    name: Bindings (Go, Rust)
+    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslc golang-go cargo
+      - name: Check that the generated files match src/api/
+        run: |
+          zig build bindings
+          git diff --exit-code -- bindings
+      - name: Build libztk
+        run: zig build libztk
+      - name: Test the Go binding
+        working-directory: bindings/go
+        run: CGO_LDFLAGS="-L$GITHUB_WORKSPACE/zig-out/lib -Wl,-rpath,$GITHUB_WORKSPACE/zig-out/lib" go test ./...
+      - name: Test the Rust binding
+        working-directory: bindings/rust
+        run: ZTK_LIB_DIR="$GITHUB_WORKSPACE/zig-out/lib" cargo test
+
   report:
     name: Report a failure of the full run
     if: failure() && github.event_name == 'schedule'
-    needs: [check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, famous-apps]
+    needs: [check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, bindings, famous-apps]
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     permissions:
       issues: write

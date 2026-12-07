@@ -36,6 +36,8 @@ extern Tcl_Obj *Tcl_NewListObj(ztk_size n, Tcl_Obj *const objv[]);
 extern int Tcl_EvalObjEx(Tcl_Interp *in, Tcl_Obj *o, int flags);
 extern const char *Tcl_GetStringResult(Tcl_Interp *in);
 extern void *Tcl_CreateObjCommand(Tcl_Interp *in, const char *name, Tcl_ObjCmdProc *f, void *cd, void (*del)(void *));
+extern char *Tcl_GetString(Tcl_Obj *o);
+extern void Tcl_SetObjResult(Tcl_Interp *in, Tcl_Obj *o);
 
 extern void ztkGoCall(void *cd);
 extern void ztkGoFree(void *cd);
@@ -45,6 +47,20 @@ static int ztk_go_cmd(void *cd, Tcl_Interp *in, int objc, Tcl_Obj *const objv[])
 }
 static void ztk_go_command(Tcl_Interp *in, const char *name, void *cd) {
 	Tcl_CreateObjCommand(in, name, ztk_go_cmd, cd, ztkGoFree);
+}
+// A command of Go with arguments: the words go to ztkGoFn as C strings,
+// which Tcl owns during the call.
+extern int ztkGoFn(void *cd, Tcl_Interp *in, int n, char **words);
+static int ztk_go_fn(void *cd, Tcl_Interp *in, int objc, Tcl_Obj *const objv[]) {
+	char *words[objc > 0 ? objc : 1];
+	for (int i = 0; i < objc; i++) words[i] = Tcl_GetString(objv[i]);
+	return ztkGoFn(cd, in, objc, words);
+}
+static void ztk_go_function(Tcl_Interp *in, const char *name, void *cd) {
+	Tcl_CreateObjCommand(in, name, ztk_go_fn, cd, ztkGoFree);
+}
+static void ztk_set_result(Tcl_Interp *in, const char *s, int n) {
+	Tcl_SetObjResult(in, Tcl_NewStringObj(s, n));
 }
 // Runs one command: each word is one Tcl word, with no substitution.
 // Tcl_EvalObjEx frees the list, which has no reference.
@@ -183,6 +199,51 @@ func ztkGoCall(cd unsafe.Pointer) {
 
 //export ztkGoFree
 func ztkGoFree(cd unsafe.Pointer) { cgo.Handle(cd).Delete() }
+
+// Command adds the Tcl command name, which calls f with its arguments:
+// the words after the name. The result of f is the result of the
+// command, and an error of f is a Tcl error with its message. A script
+// can then call Go:
+//
+//	u.Command("greet", func(args []string) (string, error) {
+//		return "Hello, " + args[0], nil
+//	})
+//	u.Eval("eval", `label .l -text [greet World]`)
+func (u *UI) Command(name string, f func(args []string) (string, error)) {
+	cn := C.CString(name)
+	defer C.free(unsafe.Pointer(cn))
+	C.ztk_go_function(u.in, cn, unsafe.Pointer(cgo.NewHandle(f)))
+}
+
+//export ztkGoFn
+func ztkGoFn(cd unsafe.Pointer, in *C.Tcl_Interp, n C.int, words **C.char) (rc C.int) {
+	f := cgo.Handle(cd).Value().(func([]string) (string, error))
+	cw := unsafe.Slice(words, int(n))
+	args := make([]string, 0, len(cw))
+	for _, w := range cw[1:] {
+		args = append(args, C.GoString(w))
+	}
+	// A panic of f becomes a Tcl error, so it does not cross C.
+	defer func() {
+		if p := recover(); p != nil {
+			setResult(in, fmt.Sprint("panic: ", p))
+			rc = 1
+		}
+	}()
+	res, err := f(args)
+	if err != nil {
+		setResult(in, err.Error())
+		return 1
+	}
+	setResult(in, res)
+	return 0
+}
+
+func setResult(in *C.Tcl_Interp, s string) {
+	cs := C.CString(s)
+	defer C.free(unsafe.Pointer(cs))
+	C.ztk_set_result(in, cs, C.int(len(s)))
+}
 
 // command makes a Tcl command that calls f, and gives its name.
 func (u *UI) command(w Widget, f func(Widget)) string {
