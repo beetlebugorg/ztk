@@ -219,6 +219,65 @@ test "api: a text: insert, range, content, and a disabled state" {
     try t.expectEqualStrings("new", try x.content());
 }
 
+test "api: a notebook: pages, tabs, and the page that shows" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const nb = try api.Notebook.create(&ui, ui.root(), .{ .width = 200, .height = 100 });
+    try nb.pack(.{});
+    try t.expectEqual(@as(?usize, null), try nb.selected());
+    const a = try api.Frame.create(&ui, nb, .{});
+    const b = try api.Frame.create(&ui, nb, .{});
+    try nb.add(a, .{ .text = "General" });
+    try nb.add(b, .{ .text = "Advanced" });
+    try t.expectEqual(@as(usize, 2), try nb.count());
+    try t.expectEqual(@as(?usize, 0), try nb.selected());
+    try nb.select(b);
+    try t.expectEqual(@as(?usize, 1), try nb.selected());
+    try nb.setTab(b, .{ .text = "More" });
+    var buf: [128]u8 = undefined;
+    try t.expectEqualStrings("More", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} tab {s} -text", .{ nb.widget.path, b.widget.path }))));
+    try nb.forget(a);
+    try t.expectEqual(@as(usize, 1), try nb.count());
+    try t.expect(a.exists());
+}
+
+test "api: a menu bar with a cascade, a command, a check, and choices" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const Count = struct {
+        n: u32 = 0,
+        fn press(c: *@This(), _: api.Press) void {
+            c.n += 1;
+        }
+    };
+    var opened: Count = .{};
+    const bar = try api.Menu.create(&ui, ui.root(), .{ .tearoff = false });
+    const file = try api.Menu.create(&ui, bar, .{ .tearoff = false });
+    try file.addCommand("Open", .from(&opened, Count.press));
+    try file.addSeparator();
+    const wrap = try ui.variable(bool, false);
+    try file.addCheckbutton("Wrap lines", wrap);
+    const size = try ui.variable([]const u8, "m");
+    try file.addRadiobutton("Small", "s", size);
+    try file.addRadiobutton("Medium", "m", size);
+    try bar.addCascade("File", file);
+    try bar.attach(ui.root());
+    try t.expectEqual(@as(usize, 1), try bar.count());
+    try t.expectEqual(@as(usize, 5), try file.count());
+    try file.invoke(0);
+    try t.expectEqual(@as(u32, 1), opened.n);
+    try file.invoke(2);
+    try t.expect(try wrap.get());
+    try file.invoke(3);
+    try t.expectEqualStrings("s", try size.get());
+    try t.expectEqualStrings(bar.widget.path, try ui.it.str(try ui.it.eval(". cget -menu")));
+    // A menu with the default tear-off line counts it as an entry, as Tk.
+    const pop = try api.Menu.create(&ui, ui.root(), .{});
+    try t.expectEqual(@as(usize, 1), try pop.count());
+}
+
 test "api: a callback calls a method of the state" {
     var ui: api.Ui = undefined;
     try start(&ui);

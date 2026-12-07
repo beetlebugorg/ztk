@@ -58,8 +58,10 @@ pub const Scale = @import("api/widgets/scale.zig").Scale;
 pub const Spinbox = @import("api/widgets/spinbox.zig").Spinbox;
 pub const Listbox = @import("api/widgets/listbox.zig").Listbox;
 pub const Text = @import("api/widgets/text.zig").Text;
+pub const Notebook = @import("api/widgets/notebook.zig").Notebook;
+pub const Menu = @import("api/widgets/menu.zig").Menu;
 
 /// The widget classes of the API. The widget code of the Go and Rust
 /// bindings comes from this list (tools/api-gen.zig). A new widget adds
 /// its file in `api/widgets/` and one entry here.
-pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton, Radiobutton, Scale, Spinbox, Listbox, Text };
+pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton, Radiobutton, Scale, Spinbox, Listbox, Text, Notebook, Menu };

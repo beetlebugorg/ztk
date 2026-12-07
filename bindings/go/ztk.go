@@ -310,12 +310,14 @@ func setResult(in *C.Tcl_Interp, s string) {
 
 // command makes a Tcl command that calls f, and gives its name.
 func (u *UI) command(w Widget, f func(Widget)) string {
-	name := fmt.Sprintf("::ztk::go::cb%d", next.Add(1))
+	// Registered with no leading "::": libztcl before ztcl#1918 keys a C
+	// command by the name as given, and finds "::a::b" by "a::b".
+	name := fmt.Sprintf("ztk::go::cb%d", next.Add(1))
 	cn := C.CString(name)
 	defer C.free(unsafe.Pointer(cn))
 	h := cgo.NewHandle(callback{w: w, f: f})
 	C.ztk_go_command(u.in, cn, unsafe.Pointer(h))
-	return name
+	return "::" + name
 }
 
 // Widget is a widget of any kind. Path is its Tk path name.

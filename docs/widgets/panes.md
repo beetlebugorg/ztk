@@ -77,3 +77,59 @@ pack .n -fill both -expand 1 -padx 8 -pady 8
 - The parts `::tab`, `::tab-selected`, `::tab-hover`, `::tab-disabled`, `::indicator`, and `::client` of `TNotebook` accept CSS rules.
 
 <!-- end more -->
+
+### The notebook in Zig, Go, and Rust
+
+A page is a widget whose parent is the notebook, such as a frame. `add` gives it a tab, `select` shows it, and `selected` gives the number of the page that shows.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+ttk::notebook .nb
+pack .nb
+frame .nb.general
+frame .nb.advanced
+.nb add .nb.general -text General
+.nb add .nb.advanced -text Advanced
+.nb select .nb.advanced
+```
+
+<!-- tab: Zig -->
+
+```zig
+const nb = try ztk.Notebook.create(&ui, ui.root(), .{});
+try nb.pack(.{});
+const general = try ztk.Frame.create(&ui, nb, .{});
+const advanced = try ztk.Frame.create(&ui, nb, .{});
+try nb.add(general, .{ .text = "General" });
+try nb.add(advanced, .{ .text = "Advanced" });
+try nb.select(advanced);
+```
+
+<!-- tab: Go -->
+
+```go
+nb, _ := u.Notebook(u.Root(), ztk.NotebookOptions{})
+nb.Pack(ztk.Pack{})
+general, _ := u.Frame(nb.Widget, ztk.FrameOptions{})
+advanced, _ := u.Frame(nb.Widget, ztk.FrameOptions{})
+nb.Add(general.Widget, ztk.Tab{Text: ztk.Ptr("General")})
+nb.Add(advanced.Widget, ztk.Tab{Text: ztk.Ptr("Advanced")})
+nb.Select(advanced.Widget)
+```
+
+<!-- tab: Rust -->
+
+```rust
+let nb = ui.notebook(&ui.root(), NotebookOptions::default())?;
+nb.w.pack(Pack::default())?;
+let general = ui.frame(&nb.w, FrameOptions::default())?;
+let advanced = ui.frame(&nb.w, FrameOptions::default())?;
+nb.add(&general.w, Tab { text: Some("General".into()), ..Default::default() })?;
+nb.add(&advanced.w, Tab { text: Some("Advanced".into()), ..Default::default() })?;
+nb.select(&advanced.w)?;
+```
+
+<!-- end tabs -->

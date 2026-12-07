@@ -49,3 +49,60 @@ bind . <Button-3> {tk_popup .bar.edit %X %Y}
 - The parts `::item`, `::item-active`, `::separator`, `::accelerator`, and `::indicator` of the class `Menu` accept CSS rules, and so do `::bar`, `::bar-item`, and `::bar-item-active` for the menu bar row. `Menubutton::indicator` is the chevron of a menu button.
 
 <!-- end more -->
+
+### The menu bar in Zig, Go, and Rust
+
+A menu of the menu bar is a menu whose parent is the bar, added with `addCascade`. `attach` makes the bar the menu bar of a window; on macOS the menu bar of the main window is the menu bar of the screen.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+menu .bar -tearoff 0
+menu .bar.file -tearoff 0
+.bar.file add command -label Open -command open_file
+.bar.file add separator
+.bar.file add checkbutton -label "Wrap lines" -variable wrap
+.bar add cascade -label File -menu .bar.file
+. configure -menu .bar
+```
+
+<!-- tab: Zig -->
+
+```zig
+const bar = try ztk.Menu.create(&ui, ui.root(), .{ .tearoff = false });
+const file = try ztk.Menu.create(&ui, bar, .{ .tearoff = false });
+try file.addCommand("Open", .from(&app, App.open));
+try file.addSeparator();
+try file.addCheckbutton("Wrap lines", try ui.variable(bool, false));
+try bar.addCascade("File", file);
+try bar.attach(ui.root());
+```
+
+<!-- tab: Go -->
+
+```go
+bar, _ := u.Menu(u.Root(), ztk.MenuOptions{Tearoff: ztk.Ptr(false)})
+file, _ := u.Menu(bar.Widget, ztk.MenuOptions{Tearoff: ztk.Ptr(false)})
+file.AddCommand("Open", func(ztk.Widget) { openFile() })
+file.AddSeparator()
+wrap, _ := ztk.NewVar(u, false)
+file.AddCheckbutton("Wrap lines", wrap)
+bar.AddCascade("File", file)
+bar.Attach(u.Root())
+```
+
+<!-- tab: Rust -->
+
+```rust
+let bar = ui.menu(&ui.root(), MenuOptions { tearoff: Some(false), ..Default::default() })?;
+let file = ui.menu(&bar.w, MenuOptions { tearoff: Some(false), ..Default::default() })?;
+file.add_command("Open", |_| open_file())?;
+file.add_separator()?;
+file.add_checkbutton("Wrap lines", &ui.variable(false)?)?;
+bar.add_cascade("File", &file)?;
+bar.attach(&ui.root())?;
+```
+
+<!-- end tabs -->

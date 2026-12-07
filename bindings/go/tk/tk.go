@@ -49,6 +49,10 @@ type (
 	ListboxOptions     = ztk.ListboxOptions
 	Text               = ztk.Text
 	TextOptions        = ztk.TextOptions
+	Notebook           = ztk.Notebook
+	NotebookOptions    = ztk.NotebookOptions
+	Menu               = ztk.Menu
+	MenuOptions        = ztk.MenuOptions
 )
 
 // The functions and the errors.

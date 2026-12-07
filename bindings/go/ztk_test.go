@@ -110,3 +110,36 @@ func TestListboxText(t *testing.T) {
 		t.Fatalf("range %q", v)
 	}
 }
+
+func TestNotebookMenu(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	nb, _ := u.Notebook(u.Root(), NotebookOptions{})
+	a, _ := u.Frame(nb.Widget, FrameOptions{})
+	b, _ := u.Frame(nb.Widget, FrameOptions{})
+	nb.Add(a.Widget, Tab{Text: Ptr("General")})
+	nb.Add(b.Widget, Tab{Text: Ptr("Advanced")})
+	nb.Select(b.Widget)
+	if i, _ := nb.Selected(); i != 1 {
+		t.Fatalf("selected %d", i)
+	}
+	bar, _ := u.Menu(u.Root(), MenuOptions{Tearoff: Ptr(false)})
+	file, _ := u.Menu(bar.Widget, MenuOptions{Tearoff: Ptr(false)})
+	opened := 0
+	file.AddCommand("Open", func(Widget) { opened++ })
+	wrap, _ := NewVar(u, false)
+	file.AddCheckbutton("Wrap", wrap)
+	bar.AddCascade("File", file)
+	bar.Attach(u.Root())
+	file.Invoke(0)
+	file.Invoke(1)
+	if on, _ := wrap.Get(); opened != 1 || !on {
+		t.Fatalf("opened %d wrap %v", opened, on)
+	}
+	if n, _ := file.Count(); n != 2 {
+		t.Fatalf("count %d", n)
+	}
+}

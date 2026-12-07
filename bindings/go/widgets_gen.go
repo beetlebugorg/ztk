@@ -599,3 +599,69 @@ func (x Text) Set(o TextOptions) error {
 	}
 	return nil
 }
+
+// NotebookOptions are the options of a notebook. A nil or empty field keeps its value.
+type NotebookOptions struct {
+	Width  *int
+	Height *int
+	A11y   A11y
+}
+
+// Notebook is a notebook.
+type Notebook struct{ Widget }
+
+// Notebook makes a notebook in parent.
+func (u *UI) Notebook(parent Widget, o NotebookOptions) (Notebook, error) {
+	w, err := u.make("ttk::notebook", parent)
+	if err != nil {
+		return Notebook{}, err
+	}
+	x := Notebook{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Notebook) Set(o NotebookOptions) error {
+	var words []string
+	words = appendInt(words, "-width", o.Width)
+	words = appendInt(words, "-height", o.Height)
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// MenuOptions are the options of a menu. A nil or empty field keeps its value.
+type MenuOptions struct {
+	Tearoff *bool
+	A11y    A11y
+}
+
+// Menu is a menu.
+type Menu struct{ Widget }
+
+// Menu makes a menu in parent.
+func (u *UI) Menu(parent Widget, o MenuOptions) (Menu, error) {
+	w, err := u.make("menu", parent)
+	if err != nil {
+		return Menu{}, err
+	}
+	x := Menu{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Menu) Set(o MenuOptions) error {
+	var words []string
+	words = appendBool(words, "-tearoff", o.Tearoff)
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}

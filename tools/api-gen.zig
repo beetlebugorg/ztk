@@ -80,6 +80,11 @@ fn camelLen(comptime name: []const u8) usize {
     return name.len - std.mem.count(u8, name, "_");
 }
 
+/// The name of a class with no namespace: "ttk::notebook" → "notebook".
+fn baseName(class: []const u8) []const u8 {
+    return if (std.mem.lastIndexOfScalar(u8, class, ':')) |i| class[i + 1 ..] else class;
+}
+
 /// "wrap_length" → "WrapLength".
 fn camel(w: *Writer, name: []const u8) !void {
     var up = true;
@@ -121,10 +126,10 @@ fn golang(w: *Writer) !void {
         const info = @typeInfo(k.Options).@"struct";
         var name_buf: [64]u8 = undefined;
         var nw: Writer = .fixed(&name_buf);
-        try camel(&nw, k.class);
+        try camel(&nw, baseName(k.class));
         const T = nw.buffered();
 
-        try w.print("\n// {s}Options are the options of a {s}. A nil or empty field keeps its value.\ntype {s}Options struct {{\n", .{ T, k.class, T });
+        try w.print("\n// {s}Options are the options of a {s}. A nil or empty field keeps its value.\ntype {s}Options struct {{\n", .{ T, baseName(k.class), T });
         comptime var widest: usize = 0;
         inline for (info.field_names) |f| widest = comptime @max(widest, camelLen(f));
         inline for (info.field_names, info.field_types) |f, FT| {
@@ -162,7 +167,7 @@ fn golang(w: *Writer) !void {
             \\func (x {s}) Set(o {s}Options) error {{
             \\    var words []string
             \\
-        , .{ T, k.class, T, T, k.class, T, T, T, k.class, T, T, T, T });
+        , .{ T, baseName(k.class), T, T, baseName(k.class), T, T, T, k.class, T, T, T, T });
         inline for (info.field_names, info.field_types) |f, FT| {
             switch (comptime fieldOf(FT)) {
                 .a11y => {},
@@ -245,11 +250,11 @@ fn goAlias(w: *Writer) !void {
     var name_bufs: [32][64]u8 = undefined;
     inline for (api.kinds, 0..) |k, i| {
         var nw: Writer = .fixed(&name_bufs[2 * i]);
-        try camel(&nw, k.class);
+        try camel(&nw, baseName(k.class));
         types_list[nt] = nw.buffered();
         nt += 1;
         var ow: Writer = .fixed(&name_bufs[2 * i + 1]);
-        try camel(&ow, k.class);
+        try camel(&ow, baseName(k.class));
         try ow.writeAll("Options");
         types_list[nt] = ow.buffered();
         nt += 1;
@@ -320,10 +325,10 @@ fn rust(w: *Writer) !void {
         const info = @typeInfo(k.Options).@"struct";
         var name_buf: [64]u8 = undefined;
         var nw: Writer = .fixed(&name_buf);
-        try camel(&nw, k.class);
+        try camel(&nw, baseName(k.class));
         const T = nw.buffered();
 
-        try w.print("\n/// The options of a {s}. A `None` field keeps its value.\n#[derive(Default)]\npub struct {s}Options {{\n", .{ k.class, T });
+        try w.print("\n/// The options of a {s}. A `None` field keeps its value.\n#[derive(Default)]\npub struct {s}Options {{\n", .{ baseName(k.class), T });
         inline for (info.field_names, info.field_types) |f, FT| {
             try w.print("    pub {s}: ", .{f});
             try w.writeAll(switch (comptime fieldOf(FT)) {
@@ -360,7 +365,7 @@ fn rust(w: *Writer) !void {
             \\    pub fn set(&self, o: {s}Options) -> Result<()> {{
             \\        let mut words = Words::default();
             \\
-        , .{ k.class, T, k.class, k.class, T, T, T, k.class, T, T });
+        , .{ baseName(k.class), T, baseName(k.class), baseName(k.class), T, T, T, k.class, T, T });
         inline for (info.field_names, info.field_types) |f, FT| {
             switch (comptime fieldOf(FT)) {
                 .a11y => {},
