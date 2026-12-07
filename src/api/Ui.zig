@@ -9,7 +9,8 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const App = @import("../app.zig").App;
-const Headless = @import("../platform/headless.zig").Headless;
+const backend = @import("../backend.zig");
+const Backend = backend.Backend;
 const Platform = @import("../platform/platform.zig").Platform;
 const types = @import("types.zig");
 const Widget = @import("Widget.zig");
@@ -24,7 +25,8 @@ gpa: std.mem.Allocator,
 arena: std.heap.ArenaAllocator,
 it: ztcl.Interp,
 app: *App,
-head: ?*Headless = null,
+/// The backend that `init` opened, when the caller gave none.
+own: ?Backend = null,
 next_name: u32 = 0,
 /// The count of the variables of `variable`, for their names.
 next_var: u32 = 0,
@@ -35,14 +37,18 @@ pub const Hold = struct { cb: types.Callback(types.Press), widget: Widget };
 
 pub const Options = struct {
     io: std.Io,
+    /// The environment of the process (`init.environ_map`): with no
+    /// `platform`, `init` picks the backend of the system from it, as
+    /// libztk does (src/backend.zig).
+    environ_map: ?*const std.process.Environ.Map = null,
     /// No window on the screen: for tests and servers.
     headless: bool = false,
-    /// A backend that the caller made. Null with `headless` makes one.
+    /// A backend that the caller made.
     platform: ?Platform = null,
     dark: bool = false,
 };
 
-pub const InitError = error{ NoPlatform, OutOfMemory } || ztcl.Error;
+pub const InitError = error{ NoPlatform, OutOfMemory } || backend.Error || ztcl.Error;
 
 pub fn init(ui: *Ui, gpa: std.mem.Allocator, opts: Options) !void {
     ui.* = .{ .gpa = gpa, .arena = .init(gpa), .it = undefined, .app = undefined };
@@ -50,17 +56,19 @@ pub fn init(ui: *Ui, gpa: std.mem.Allocator, opts: Options) !void {
     try ui.it.init(gpa);
     errdefer ui.it.deinit();
     const platform = opts.platform orelse blk: {
-        if (!opts.headless) return error.NoPlatform;
-        ui.head = try Headless.init(gpa);
-        break :blk ui.head.?.platform();
+        var env: backend.Env = if (opts.environ_map) |m| .fromMap(m) else .{};
+        if (opts.headless) env.headless = true;
+        if (!env.headless and opts.environ_map == null) return error.NoPlatform;
+        ui.own = try backend.open(gpa, env, false);
+        break :blk ui.own.?.platform();
     };
-    errdefer if (ui.head) |h| h.deinit();
+    errdefer if (ui.own) |b| b.deinit();
     ui.app = try App.init(gpa, &ui.it, .{ .platform = platform, .dark = opts.dark, .io = opts.io, .render_mode = .inline_draw, .animations = false });
 }
 
 pub fn deinit(ui: *Ui) void {
     ui.app.deinit();
-    if (ui.head) |h| h.deinit();
+    if (ui.own) |b| b.deinit();
     for (ui.holds.items) |h| ui.gpa.destroy(h);
     ui.holds.deinit(ui.gpa);
     ui.it.deinit();

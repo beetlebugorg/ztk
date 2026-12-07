@@ -1,0 +1,1 @@
+- **Added:** the Zig API picks the backend of the system when the program gives `.environ_map = init.environ_map` to `Ui.init`: AppKit, Win32, Wayland, or X11, and the headless backend with `ZTK_HEADLESS=1`. libztk and the Zig API share this choice (src/backend.zig).

@@ -169,3 +169,15 @@ test "api: tk accessible of Tk 9.1 is an alias of ztk::accessible" {
     try t.expectError(error.TclError, ui.it.eval("tk accessible set_acc_name .nope x"));
     try t.expectError(error.TclError, ui.it.eval("tk accessible bogus .b"));
 }
+
+test "api: Ui.init picks the backend from the environment" {
+    var env: std.process.Environ.Map = .init(t.allocator);
+    defer env.deinit();
+    try env.put("ZTK_HEADLESS", "1");
+    var ui: api.Ui = undefined;
+    try ui.init(t.allocator, .{ .io = t.io, .environ_map = &env });
+    defer ui.deinit();
+    try t.expectEqualStrings("Hi", try (try api.Label.create(&ui, ui.root(), .{ .text = "Hi" })).get(.text));
+    var none: api.Ui = undefined;
+    try t.expectError(error.NoPlatform, none.init(t.allocator, .{ .io = t.io }));
+}

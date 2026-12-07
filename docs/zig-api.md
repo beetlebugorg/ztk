@@ -26,8 +26,7 @@ const ztk = @import("ztk");
 
 pub fn main(init: std.process.Init) !void {
     var ui: ztk.Ui = undefined;
-    // Headless today: give `.platform` for a window on the screen.
-    try ui.init(init.gpa, .{ .io = init.io, .headless = true });
+    try ui.init(init.gpa, .{ .io = init.io, .environ_map = init.environ_map });
     defer ui.deinit();
     try ui.title("Hello");
     const f = try ztk.Frame.create(&ui, ui.root(), .{ .width = 200, .height = 100 });
@@ -81,7 +80,7 @@ fn main() -> Result<()> {
 
 ## The rules
 
-- `Ui` owns the app. In Zig, `ui.init` needs an allocator and `std.Io`, and `Ui` stays at its address until `deinit`. `.headless = true` gives an app with no window on the screen, for tests and servers. For a window on the screen, the Zig program gives a backend in `.platform` today; a later stage picks the backend of the system, as Go and Rust already do (ztk#1519).
+- `Ui` owns the app. In Zig, `ui.init` needs an allocator and `std.Io`, and `Ui` stays at its address until `deinit`. `.headless = true` gives an app with no window on the screen, for tests and servers. With `.environ_map = init.environ_map`, `ui.init` picks the backend of the system, as Go and Rust do: AppKit on macOS, Win32 on Windows, Wayland or X11 on Linux, and the headless backend with `ZTK_HEADLESS=1`.
 - Each widget class is a type: `Frame`, `Label`. In Zig, `Label.create(&ui, parent, options)` makes one. The parent is the root, a `Widget`, or another handle.
 - Options are structs. Each field has a null default, so a call names only what it needs. `set` changes only the fields that it names: `try l.set(.{ .text = "Bye" })`.
 - `get` gives one field in its type: `try l.get(.text)` gives a string, `try l.get(.anchor)` gives an `Anchor`, and `try f.get(.width)` gives an `i32`. A string stays valid until the next call on the `Ui`.

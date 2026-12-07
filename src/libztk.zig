@@ -116,19 +116,7 @@ fn nowUs() i64 {
 // ---------------------------------------------------------------------
 // The Apps
 
-const Backend = union(enum) {
-    headless: *ztk.headless.Headless,
-    wayland: if (ztk.wayland_enabled) *ztk.wayland.Wayland else void,
-    x11: if (ztk.wayland_enabled) *ztk.x11.X11 else void,
-
-    fn deinit(b: Backend) void {
-        switch (b) {
-            .headless => |h| h.deinit(),
-            .wayland => |w| if (ztk.wayland_enabled) w.deinit(),
-            .x11 => |x| if (ztk.wayland_enabled) x.deinit(),
-        }
-    }
-};
+const Backend = ztk.backend.Backend;
 
 const Entry = struct {
     it: *ztcl.Interp,
@@ -187,37 +175,20 @@ fn fail(sh: *Shadow, msg: [*:0]const u8) c_int {
     return ERROR;
 }
 
-fn makeBackend() !Backend {
-    if (envStr("ZTK_HEADLESS")) |v| if (std.mem.eql(u8, v, "1")) {
-        // The clock of the process, so `after 300` waits 300 ms.
-        const h = try ztk.headless.Headless.init(gpa);
-        h.real_clock = true;
-        return .{ .headless = h };
-    };
-    if (ztk.wayland_enabled) {
-        if (envStr("WAYLAND_DISPLAY") != null) {
-            return .{ .wayland = try ztk.wayland.Wayland.init(gpa, .{
-                .runtime_dir = envStr("XDG_RUNTIME_DIR"),
-                .display = envStr("WAYLAND_DISPLAY"),
-                .bus_address = envStr("DBUS_SESSION_BUS_ADDRESS"),
-                .renderer = if (envStr("ZTK_RENDERER")) |r| std.meta.stringToEnum(ztk.wayland.Renderer, r) orelse .auto else .auto,
-            }) };
-        }
-        if (envStr("DISPLAY")) |d| {
-            var auth_buf: [4096]u8 = undefined;
-            const authority = envStr("XAUTHORITY") orelse if (envStr("HOME")) |h| std.fmt.bufPrint(&auth_buf, "{s}/.Xauthority", .{h}) catch null else null;
-            return .{ .x11 = try ztk.x11.X11.init(gpa, .{ .display = d, .authority = authority }) };
-        }
-    }
-    return error.NoDisplay;
-}
-
-fn platformOf(b: Backend) ztk.platform.Platform {
-    return switch (b) {
-        .headless => |h| h.platform(),
-        .wayland => |w| if (ztk.wayland_enabled) w.platform() else unreachable,
-        .x11 => |x| if (ztk.wayland_enabled) x.platform() else unreachable,
-    };
+/// The backend of the system, from the environment of the process. The
+/// headless backend follows the clock of the process, so `after 300`
+/// waits 300 ms.
+fn makeBackend() ztk.backend.Error!Backend {
+    return ztk.backend.open(gpa, .{
+        .headless = if (envStr("ZTK_HEADLESS")) |v| std.mem.eql(u8, v, "1") else false,
+        .wayland_display = envStr("WAYLAND_DISPLAY"),
+        .display = envStr("DISPLAY"),
+        .xauthority = envStr("XAUTHORITY"),
+        .home = envStr("HOME"),
+        .runtime_dir = envStr("XDG_RUNTIME_DIR"),
+        .bus_address = envStr("DBUS_SESSION_BUS_ADDRESS"),
+        .renderer = envStr("ZTK_RENDERER"),
+    }, true);
 }
 
 /// The Io of the render threads and of the file reads of ztk, made at
@@ -251,7 +222,7 @@ fn tkInit(sh: *Shadow) c_int {
     }
     var cbuf: [128]u8 = undefined;
     const app = ztk.App.init(gpa, it, .{
-        .platform = platformOf(backend),
+        .platform = backend.platform(),
         .root_class = classOf(&cbuf, name),
         .app_name = name,
         .on_exit = exitNow,
