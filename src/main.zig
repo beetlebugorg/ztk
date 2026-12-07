@@ -1310,6 +1310,7 @@ fn mainHost(init: std.process.Init) !void {
     }
     defer ztk.observe.stop();
 
+    const color_err = init.environ_map.get("NO_COLOR") == null and (Io.File.stderr().isTty(io) catch false);
     var status: u8 = 0;
     if (app.runScript(text)) |_| {
         if (time_ms) |ms| if (head) |h| {
@@ -1337,18 +1338,25 @@ fn mainHost(init: std.process.Init) !void {
                 status = 1;
             };
         } else app.run() catch |e| {
-            const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
-            err.print("{s}\n", .{msg}) catch {};
-            var hint_buf: [128]u8 = undefined;
-            if (ztk.capabilityHint(&hint_buf, msg)) |h| err.print("{s}", .{h}) catch {};
+            scriptError(&it, err, e, args, color_err);
             status = 1;
         };
     } else |e| {
         out.flush() catch {};
-        const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
-        err.print("{s}\n", .{msg}) catch {};
-        var hint_buf: [128]u8 = undefined;
-        if (ztk.capabilityHint(&hint_buf, msg)) |h| err.print("{s}", .{h}) catch {};
+        // A window app that needs a capability that is off asks the user.
+        // Allow runs the program again with the capability.
+        if (e == error.TclError and !headless and !shell_mode and !mcp and !mcp_window and own_app == null) {
+            if (ztk.errreport.missing(it.str(it.result) catch "")) |m| {
+                if (askPermission(&it, m, path)) {
+                    var again: std.ArrayList([]const u8) = .empty;
+                    try withCapability(arena, &again, args, m.cap);
+                    err.flush() catch {};
+                    const r = std.process.replace(io, .{ .argv = again.items });
+                    err.print("ztk: cannot run again: {s}\n", .{@errorName(r)}) catch {};
+                }
+            }
+        }
+        scriptError(&it, err, e, args, color_err);
         status = 1;
     }
     app.render.flush();
@@ -1451,4 +1459,55 @@ fn webCheckDriver(a: std.mem.Allocator, main_script: []const u8, ms: u32) ![]con
         \\    exit 0
         \\}}
     , .{ ms, main_script });
+}
+
+/// Prints the error report of the main script (`errreport.zig`): the
+/// message, the stack of `::errorInfo`, and the fix of a capability that is
+/// off, with the full command.
+fn scriptError(it: *ztcl.Interp, err: *Io.Writer, e: anyerror, args: []const []const u8, color: bool) void {
+    if (e != error.TclError) {
+        err.print("ztk: {s}\n", .{@errorName(e)}) catch {};
+        return;
+    }
+    const msg = it.str(it.result) catch "error";
+    it.finishError() catch {};
+    const info = it.getVarPlain("::errorInfo") catch it.result;
+    const text = it.str(info) catch "";
+    ztk.errreport.write(err, .{ .msg = msg, .info = text, .args = args, .color = color }) catch {};
+}
+
+/// Asks the user in a dialog whether the script may use the capability of
+/// `m`. The windows of the script go first. True for Allow.
+fn askPermission(it: *ztcl.Interp, m: ztk.errreport.Missing, path: []const u8) bool {
+    const name = std.fs.path.basename(if (path.len == 0) "the script" else path);
+    var buf: [1024]u8 = undefined;
+    const script = std.fmt.bufPrint(&buf,
+        \\foreach w [winfo children .] {{ catch {{destroy $w}} }}
+        \\wm title . {{{s}}}
+        \\tk_messageBox -parent . -type okcancel -default cancel -icon warning -title {{Permission}} -message {{{s} wants to use {s}.}} -detail {{It needs the capability "{s}", which is off. OK runs {s} again with it. Cancel quits.}}
+    , .{ name, name, m.what, m.cap, name }) catch return false;
+    const answer = it.eval(script) catch return false;
+    const a = it.str(answer) catch return false;
+    return std.mem.eql(u8, a, "ok");
+}
+
+/// `args` with `cap` added to the first `--allow`, or with `--allow cap`
+/// after the program name.
+fn withCapability(a: std.mem.Allocator, out: *std.ArrayList([]const u8), args: []const []const u8, cap: []const u8) !void {
+    var has_allow = false;
+    for (args) |x| {
+        if (std.mem.eql(u8, x, "--allow")) has_allow = true;
+    }
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        try out.append(a, args[i]);
+        if (i == 0 and !has_allow) {
+            try out.append(a, "--allow");
+            try out.append(a, cap);
+        }
+        if (std.mem.eql(u8, args[i], "--allow") and i + 1 < args.len) {
+            i += 1;
+            try out.append(a, try std.fmt.allocPrint(a, "{s},{s}", .{ args[i], cap }));
+        }
+    }
 }

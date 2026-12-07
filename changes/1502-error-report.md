@@ -1,0 +1,1 @@
+- **A clear error report, and a permission dialog.** When the main script fails, `ztk` prints the message, the stack with the file and the line of each frame, and, for a capability that is off, a fix with the full command. A window app that needs a capability that is off asks in a dialog; OK runs the program again with it.
