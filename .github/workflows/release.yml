@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ env.TAG }}
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
@@ -112,7 +112,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ env.TAG }}
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
@@ -187,7 +187,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ env.TAG }}
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
@@ -236,7 +236,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ env.TAG }}
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
@@ -270,7 +270,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ env.TAG }}
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
@@ -327,7 +327,7 @@ jobs:
             test -f "dist/ztk-$v-$t.tar.gz"
           done
           test -f "dist/ztk-$v-x86_64-windows.zip"
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
