@@ -1,0 +1,1 @@
+- **A Go or Rust command named with a leading `::` runs.** The pin of ztcl moves to 83bb7569, which has ztcl#1918: `Tcl_CreateObjCommand` takes a name such as `::a::b` and makes its namespace, as Tcl does.
