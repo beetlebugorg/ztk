@@ -27,6 +27,7 @@ const types = @import("api/types.zig");
 pub const Ui = @import("api/Ui.zig");
 pub const Widget = @import("api/Widget.zig");
 pub const Handle = @import("api/Handle.zig").Handle;
+pub const Var = @import("api/Var.zig").Var;
 
 pub const Error = types.Error;
 pub const Callback = types.Callback;
@@ -37,14 +38,18 @@ pub const Fill = types.Fill;
 pub const Anchor = types.Anchor;
 pub const Relief = types.Relief;
 pub const State = types.State;
+pub const EntryState = types.EntryState;
+pub const Justify = types.Justify;
 pub const Pack = types.Pack;
 pub const Grid = types.Grid;
 
 pub const Frame = @import("api/widgets/frame.zig").Frame;
 pub const Label = @import("api/widgets/label.zig").Label;
 pub const Button = @import("api/widgets/button.zig").Button;
+pub const Entry = @import("api/widgets/entry.zig").Entry;
+pub const Checkbutton = @import("api/widgets/checkbutton.zig").Checkbutton;
 
 /// The widget classes of the API. The widget code of the Go and Rust
 /// bindings comes from this list (tools/api-gen.zig). A new widget adds
 /// its file in `api/widgets/` and one entry here.
-pub const kinds = .{ Frame, Label, Button };
+pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton };

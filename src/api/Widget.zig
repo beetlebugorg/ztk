@@ -115,7 +115,12 @@ fn word(w: Widget, x: anytype) Error!Value {
         .bool => .{ .int = @intFromBool(x) },
         .@"enum" => .{ .str = @tagName(x) },
         .pointer => .{ .str = x },
-        .@"struct" => if (T == types.Callback(types.Press)) try w.ui.hold(w, x) else @compileError("no Tk word for " ++ @typeName(T)),
+        .@"struct" => if (T == types.Callback(types.Press))
+            try w.ui.hold(w, x)
+        else if (@hasDecl(T, "is_var"))
+            .{ .str = x.name }
+        else
+            @compileError("no Tk word for " ++ @typeName(T)),
         else => @compileError("no Tk word for " ++ @typeName(T)),
     };
 }

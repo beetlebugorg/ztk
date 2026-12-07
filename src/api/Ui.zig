@@ -13,6 +13,7 @@ const Headless = @import("../platform/headless.zig").Headless;
 const Platform = @import("../platform/platform.zig").Platform;
 const types = @import("types.zig");
 const Widget = @import("Widget.zig");
+const Var = @import("Var.zig").Var;
 const Value = ztcl.Value;
 const Error = types.Error;
 
@@ -25,6 +26,8 @@ it: ztcl.Interp,
 app: *App,
 head: ?*Headless = null,
 next_name: u32 = 0,
+/// The count of the variables of `variable`, for their names.
+next_var: u32 = 0,
 /// The callbacks that live as Tcl commands.
 holds: std.ArrayList(*Hold) = .empty,
 
@@ -99,6 +102,16 @@ pub fn call(ui: *Ui, words: []const Value) Error!Value {
 
 /// Makes a widget of the Tk class command `class` under `parent`, with
 /// a new name, and sets `opts`.
+/// Makes a variable with the value `initial`, for the `textvariable` or
+/// the `variable` of a widget (`Var.zig`).
+pub fn variable(ui: *Ui, comptime T: type, initial: T) Error!Var(T) {
+    ui.next_var += 1;
+    if (ui.next_var == 1) _ = try ui.call(&.{ .{ .str = "namespace" }, .{ .str = "eval" }, .{ .str = "::ztk::api" }, .{ .str = "" } });
+    const v: Var(T) = .{ .ui = ui, .name = try std.fmt.allocPrint(ui.arena.allocator(), "::ztk::api::v{d}", .{ui.next_var}) };
+    try v.set(initial);
+    return v;
+}
+
 pub fn create(ui: *Ui, comptime class: []const u8, parent: Widget, opts: anytype) Error!Widget {
     const base = if (std.mem.eql(u8, parent.path, ".")) "" else parent.path;
     ui.next_name += 1;

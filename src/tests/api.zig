@@ -83,6 +83,54 @@ test "api: a button runs its command on invoke, and not when disabled" {
     try t.expectError(error.Destroyed, b.widget.invoke());
 }
 
+test "api: an entry and its textvariable, from Zig and from Tcl" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const name = try ui.variable([]const u8, "first");
+    const e = try api.Entry.create(&ui, ui.root(), .{ .width = 20, .justify = .right, .textvariable = name });
+    try e.pack(.{});
+    var buf: [128]u8 = undefined;
+    // The entry shows the variable.
+    try t.expectEqualStrings("first", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} get", .{e.widget.path}))));
+    try name.set("hello");
+    try t.expectEqualStrings("hello", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} get", .{e.widget.path}))));
+    // A change in the entry changes the variable.
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} delete 0 end; {s} insert 0 typed", .{ e.widget.path, e.widget.path }));
+    try t.expectEqualStrings("typed", try name.get());
+    try e.set(.{ .state = .readonly });
+    try t.expectEqual(api.EntryState.readonly, try e.get(.state));
+    try t.expectEqual(api.Justify.right, try e.get(.justify));
+}
+
+test "api: a checkbutton and its variable, and its command at a click" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const Count = struct {
+        n: u32 = 0,
+        fn press(c: *@This(), _: api.Press) void {
+            c.n += 1;
+        }
+    };
+    var count: Count = .{};
+    const sound = try ui.variable(bool, false);
+    const c = try api.Checkbutton.create(&ui, ui.root(), .{ .text = "Sound", .variable = sound, .command = .from(&count, Count.press) });
+    try c.pack(.{});
+    try c.widget.invoke();
+    try t.expect(try sound.get());
+    try t.expectEqual(@as(u32, 1), count.n);
+    try c.widget.invoke();
+    try t.expect(!try sound.get());
+    // Tcl sees "1" and "0", the values of a checkbutton.
+    try sound.set(true);
+    var buf: [128]u8 = undefined;
+    try t.expectEqualStrings("1", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "set {s}", .{sound.name}))));
+    // A variable of a number.
+    const n = try ui.variable(i32, 42);
+    try t.expectEqual(@as(i32, 42), try n.get());
+}
+
 test "api: a callback calls a method of the state" {
     var ui: api.Ui = undefined;
     try start(&ui);

@@ -33,6 +33,55 @@ count
 - A variable with the value of `-tristatevalue` shows the mixed state.
 - `select`, `deselect`, `toggle`, and `invoke` work as in Tk. `flash` has no effect.
 
+### The checkbutton in Zig, Go, and Rust
+
+Its variable is a bool: true while the box is on. `invoke` clicks it, and `command` runs after the change ([the Zig API](../zig-api.md#variables)).
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+set sound 0
+checkbutton .sound -text "Sound" -variable sound
+pack .sound
+.sound invoke
+puts $sound
+```
+
+<!-- tab: Zig -->
+
+```zig
+const sound = try ui.variable(bool, false);
+const c = try ztk.api.Checkbutton.create(&ui, ui.root(), .{ .text = "Sound", .variable = sound });
+try c.pack(.{});
+try c.widget.invoke();
+std.debug.print("{}\n", .{try sound.get()});
+```
+
+<!-- tab: Go -->
+
+```go
+sound, _ := ztk.NewVar(u, false)
+c, _ := u.Checkbutton(u.Root(), ztk.CheckbuttonOptions{Text: ztk.Ptr("Sound"), Variable: sound})
+c.Pack(ztk.Pack{})
+c.Invoke()
+on, _ := sound.Get()
+fmt.Println(on)
+```
+
+<!-- tab: Rust -->
+
+```rust
+let sound = ui.variable(false)?;
+let c = ui.checkbutton(&ui.root(), CheckbuttonOptions { text: Some("Sound".into()), variable: Some(sound.clone()), ..Default::default() })?;
+c.w.pack(Pack::default())?;
+c.w.invoke()?;
+println!("{}", sound.get()?);
+```
+
+<!-- end tabs -->
+
 ## radiobutton
 
 ![A segmented control of PNG, JPEG, and WebP with PNG selected, the radio buttons Draft, Normal, and Best with Best selected, and the line PNG, best quality](../site/shots/widget-radiobutton-light.png)

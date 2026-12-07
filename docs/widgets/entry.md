@@ -37,6 +37,51 @@ grid configure .le .lp -sticky e
 - `xview` and `-xscrollcommand` connect an entry to a [scrollbar](range.md).
 - Left, Right, Backspace, and Delete move and delete by grapheme cluster (Unicode UAX #29), and a double click selects a word of UAX #29. The index of an entry still counts characters, as in Tk.
 
+### The entry in Zig, Go, and Rust
+
+The text of an entry is a variable: `ui.variable` in Zig and Rust, `ztk.NewVar` in Go. A change in the entry changes the variable, and a new value of the variable shows in the entry ([the Zig API](../zig-api.md#variables)).
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+set name "Ada"
+entry .name -textvariable name -width 20
+pack .name
+puts $name
+```
+
+<!-- tab: Zig -->
+
+```zig
+const name = try ui.variable([]const u8, "Ada");
+const e = try ztk.api.Entry.create(&ui, ui.root(), .{ .textvariable = name, .width = 20 });
+try e.pack(.{});
+std.debug.print("{s}\n", .{try name.get()});
+```
+
+<!-- tab: Go -->
+
+```go
+name, _ := ztk.NewVar(u, "Ada")
+e, _ := u.Entry(u.Root(), ztk.EntryOptions{Textvariable: name, Width: ztk.Ptr(20)})
+e.Pack(ztk.Pack{})
+text, _ := name.Get()
+fmt.Println(text)
+```
+
+<!-- tab: Rust -->
+
+```rust
+let name = ui.variable(String::from("Ada"))?;
+let e = ui.entry(&ui.root(), EntryOptions { textvariable: Some(name.clone()), width: Some(20), ..Default::default() })?;
+e.w.pack(Pack::default())?;
+println!("{}", name.get()?);
+```
+
+<!-- end tabs -->
+
 ## Validation
 
 Validation follows Tk: the modes, the `%` fields, and `-invalidcommand`.

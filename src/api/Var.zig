@@ -1,0 +1,64 @@
+//! `Var(T)`: a typed handle of a Tcl variable, the value of a widget such
+//! as the text of an entry or the state of a checkbutton.
+//!
+//!     const name = try ui.variable([]const u8, "");
+//!     const e = try Entry.create(&ui, ui.root(), .{ .textvariable = name });
+//!     const text = try name.get();
+//!
+//! `ui.variable` makes the variable `::ztk::api::vN` with its first value.
+//! A widget that has the variable shows it, and a change in the widget
+//! changes it: two widgets with one variable show the same value. A Tcl
+//! script can read, set, or trace the variable by its `name`.
+//!
+//! T is `[]const u8`, `bool`, an integer, or a float. A bool is "1" or
+//! "0" in Tcl, the values of a checkbutton.
+//!
+//! SPDX-License-Identifier: BSD-2-Clause
+const std = @import("std");
+const types = @import("types.zig");
+const Ui = @import("Ui.zig");
+const Error = types.Error;
+
+pub fn Var(comptime T: type) type {
+    return struct {
+        ui: *Ui,
+        /// The full name of the Tcl variable.
+        name: []const u8,
+
+        const Self = @This();
+        /// The type of the value.
+        pub const Value = T;
+        /// Marks the type for `Widget.word`: an option gets the name.
+        pub const is_var = true;
+
+        /// The value. A string is valid until the next call on the `Ui`.
+        pub fn get(v: Self) Error!T {
+            const r = try v.ui.call(&.{ .{ .str = "set" }, .{ .str = v.name } });
+            return parse(v.ui.it.str(r) catch return error.Refused);
+        }
+
+        /// Sets the value: each widget with the variable shows it.
+        pub fn set(v: Self, x: T) Error!void {
+            var buf: [64]u8 = undefined;
+            _ = try v.ui.call(&.{ .{ .str = "set" }, .{ .str = v.name }, .{ .str = text(&buf, x) } });
+        }
+
+        /// The Tcl text of a value.
+        pub fn text(buf: []u8, x: T) []const u8 {
+            return switch (@typeInfo(T)) {
+                .bool => if (x) "1" else "0",
+                .int, .float => std.fmt.bufPrint(buf, "{d}", .{x}) catch unreachable,
+                else => x,
+            };
+        }
+
+        fn parse(s: []const u8) Error!T {
+            return switch (@typeInfo(T)) {
+                .bool => s.len > 0 and !std.mem.eql(u8, s, "0"),
+                .int => std.fmt.parseInt(T, s, 10) catch error.Refused,
+                .float => std.fmt.parseFloat(T, s) catch error.Refused,
+                else => s,
+            };
+        }
+    };
+}

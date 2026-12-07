@@ -55,6 +55,11 @@ pub const Relief = enum { flat, raised, sunken, groove, ridge, solid };
 /// The state of a widget that the user can use: `disabled` takes no
 /// input and shows grayed out.
 pub const State = enum { normal, active, disabled };
+/// The state of an entry: `readonly` shows the text and lets the user
+/// select it, but not edit it.
+pub const EntryState = enum { normal, disabled, readonly };
+/// Where the lines of a text sit in the width of the widget.
+pub const Justify = enum { left, center, right };
 
 /// The options of `pack`.
 pub const Pack = struct {
