@@ -1,0 +1,1 @@
+- **Changed:** ztk takes ztcl d5a6ff67: the `zlib` command, a faster `regexp` for a pattern with `\A` or `^`, and the thread limits of `ztcl.project`.
