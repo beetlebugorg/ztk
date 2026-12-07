@@ -11,6 +11,7 @@ const paint = @import("../paint.zig");
 const shape = @import("../text/shape.zig");
 const font_mod = @import("../text/font.zig");
 const items = @import("items.zig");
+const xform = @import("xform.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
 const TextCache = @import("canvas.zig").TextCache;
@@ -134,6 +135,14 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
                 extra = .{ o[0], o[1], o[0] + wd, o[1] + h };
             }
         },
+        .path => {
+            extra = .{ 1, 1, 0, 0 };
+            var f = @import("pathitem.zig").flat(w.app.gpa, item, @import("pathitem.zig").tolerance) catch null;
+            if (f) |*fl| {
+                defer fl.deinit(w.app.gpa);
+                if (@import("pathitem.zig").bounds(fl.*)) |bb| extra = bb;
+            }
+        },
         .image, .bitmap, .window => if (c.len >= 2) {
             const s = pixSize(w, item);
             const o = items.anchorPixel(item.style.attr.anchor, c[0], c[1], s[0], s[1]);
@@ -141,10 +150,14 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         },
         else => {},
     }
-    if (item.extra) |e| e.extent = extra;
+    if (item.extra) |e| if (item.type != .path) {
+        e.extent = extra;
+    };
     // A text at an angle: the box holds the four turned corners.
     const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    const b = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
+    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
+    // A transform: the box of the mapped corners (ztk#1241).
+    const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
     // The extent of an image or a window can change with no change of the item.
     item.box_state = if (item.type == .image or item.type == .window) .stale else if (b != null) .some else .none;

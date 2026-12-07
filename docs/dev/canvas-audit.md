@@ -97,9 +97,10 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 
 ## Next
 
-1. A build of Tk 9.1 as a second oracle, for the parts marked **9**.
-2. `image` (Tk 9).
-3. `postscript`.
+ztk#1453 has the parts that are still open: arc `-height` (Tk 9), a
+build of Tk 9.1 as the second oracle for the parts marked **9**, the
+sections of the reference page for each item type, the contact sheet,
+and a picture compare with wish.
 
 ## The reference
 

@@ -115,6 +115,9 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - `ztk::game`, the loop, the actions, the random numbers, the fit, and the saves of a 2D game ([Games: the loop and actions](game-loop.md)).
 - `ztk::snapshot`, `ztk::tree`, and `ztk::inject` for tests and agents ([For agents](agents.md)), and `ztk::debug` with the Inspect panel and its Probe tab on the site ([Debugging](debugging.md)).
 - The platform commands: `ztk::dnd`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::hotkey`, `ztk::win::*`, and `ztk::mac::*`.
+- The canvas item type `path` with the path data of SVG and `-fillrule`, and the widget command `path` with `data`, `flatten`, `reverse`, `point`, and `outline`.
+- The canvas widget command `paint` for linear, radial, and conic gradients and patterns, and the item options `-fills`, `-strokes`, `-opacity`, `-fillopacity`, `-strokeopacity`, and `-miterlimit`.
+- The canvas option `-transform` on each item type but a window, and the widget command `transform`, with `translate`, `rotate`, `scale`, `skew`, `map`, and `unmap`. The full list of `itemconfigure` has `-transform` only after a script sets it.
 - `image create photo -density 2`: a photo made for a screen of scale 2. A widget lays it out at its logical size and renders its pixels 1:1 on such a screen. An image item of a canvas has the same size and the same pixels.
 - `wm iconphoto` sets the window icon on each desktop platform, and the Dock icon on macOS.
 - `tk insets`, `tk touchscreen`, `tk appdata`, `wm attributes -orientation` and `-zoom`, and the virtual events `<<Insets>>`, `<<AppBackground>>`, `<<AppForeground>>`, `<<LowMemory>>`, `<<AppTerminate>>`, `<<TouchBegan>>`, `<<TouchMoved>>`, `<<TouchEnded>>`, `<<PinchBegan>>`, `<<PinchMoved>>`, and `<<PinchEnded>>`, for phones ([Touch and the screen](platforms/phones.md)).

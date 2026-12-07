@@ -1,0 +1,1 @@
+- **Canvas items take a transform** (#1241). The option `-transform {a b c d e f}` and the widget command `transform` move, turn, scale, and skew an item as a whole. `bbox`, `find`, the bindings, `move`, `scale`, `rotate`, and the paint of the shapes follow it.

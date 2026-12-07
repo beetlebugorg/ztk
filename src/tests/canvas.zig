@@ -1528,3 +1528,151 @@ test "canvas: the spatial index gives the results of the scan" {
     const d = @import("../canvas/canvas.zig").dataOf(h.app.find(".c").?);
     try t.expect(d.spatial.active);
 }
+
+// `-transform` and `CANVAS transform` (ztk#1241).
+test "canvas: an item with a transform" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c
+        \\set r [.c create rectangle 0 0 10 10 -fill red -width 0 -tags box]
+        \\set plain [.c bbox $r]
+    );
+    try expectAll(&h, &.{
+        .{ ".c itemcget $r -transform", "" },
+        .{ ".c transform $r", "1 0 0 1 0 0" },
+        .{ "lmap o [.c itemconfigure $r] {lindex $o 0}", "-activedash -activefill -activeoutline -activeoutlinestipple -activestipple -activewidth -dash -dashoffset -disableddash -disabledfill -disabledoutline -disabledoutlinestipple -disabledstipple -disabledwidth -fill -offset -outline -outlineoffset -outlinestipple -state -stipple -tags -width" },
+        .{ ".c itemconfigure $r -transform {1 0 0 1 100 50}; .c transform $r", "1 0 0 1 100 50" },
+        .{ "lindex [.c itemconfigure $r] end", "-transform {} {} {} {1 0 0 1 100 50}" },
+        .{ "expr {[.c bbox $r] eq [lmap v $plain d {100 50 100 50} {expr {$v + $d}}]}", "1" },
+        .{ ".c coords $r", "0.0 0.0 10.0 10.0" },
+        .{ ".c find overlapping 104 54 106 56", "1" },
+        .{ ".c find overlapping 4 4 6 6", "" },
+        .{ ".c find closest 105 55", "1" },
+        // `move` changes the translation, not the coordinates.
+        .{ ".c move $r 10 -5; list [.c coords $r] [.c transform $r]", "{0.0 0.0 10.0 10.0} {1 0 0 1 110 45}" },
+        .{ ".c transform $r translate -110 -45; .c transform $r", "1 0 0 1 0 0" },
+        .{ ".c transform $r rotate 90; .c transform $r", "0 1 -1 0 0 0" },
+        .{ ".c transform $r map 10 0", "0.0 10.0" },
+        .{ ".c transform $r unmap 0 10", "10.0 0.0" },
+        .{ "lassign [.c bbox $r] x0 y0 x1 y1; expr {$x0 <= -10 && $x1 <= 1 && $y0 <= 0 && $y1 >= 10}", "1" },
+        .{ ".c find overlapping -6 4 -4 6", "1" },
+        .{ ".c find overlapping 4 -6 6 -4", "" },
+        .{ ".c transform $r {}; .c itemcget $r -transform", "" },
+        .{ ".c transform $r scale 2 3 10 10; .c transform $r", "2 0 0 3 -10 -20" },
+        // `scale` and `rotate` of the canvas multiply into a transform.
+        .{ ".c scale $r 0 0 0.5 0.5; .c transform $r", "1 0 0 1.5 -5 -10" },
+        .{ ".c coords $r", "0.0 0.0 10.0 10.0" },
+        .{ ".c transform $r {1 0 0 1 0 0}; .c rotate $r 0 0 90; .c transform $r", "0 -1 1 0 0 0" },
+        .{ ".c transform $r skew 45 0; .c transform $r map 0 10", "10.0 0.0" },
+        .{ "expr {[.c transform $r canvas] eq [.c transform $r]}", "1" },
+        // A transform with no inverse: no hit.
+        .{ ".c transform $r {0 0 0 0 5 5}; .c find closest 5 5 3", "" },
+        .{ "set l [.c create line 0 0 10 0]; .c move $l 5 5; .c coords $l", "5.0 5.0 15.0 5.0" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".c itemconfigure $r -transform {1 2 3}", "bad transform \"1 2 3\": must be a list of 6 numbers" },
+        .{ ".c transform $r {1 2 x 4 5 6}", "bad transform \"1 2 x 4 5 6\": must be a list of 6 numbers" },
+        .{ ".c transform $r unmap 1 1", "the transform of item 1 has no inverse" },
+        .{ ".c transform $r spin 1", "bad transform command \"spin\": must be translate, rotate, scale, skew, canvas, map, or unmap" },
+    });
+}
+
+// The path item and `CANVAS path` (ztk#1252).
+test "canvas: a path item and the path subcommands" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c");
+    try expectAll(&h, &.{
+        .{ "set p [.c create path {M 10 10 h 20 v 20 h -20 z} -fill red -width 2]", "1" },
+        .{ ".c type $p", "path" },
+        .{ ".c coords $p", "10.0 10.0 30.0 10.0 30.0 30.0 10.0 30.0" },
+        .{ ".c itemcget $p -d", "M 10 10 L 30 10 L 30 30 L 10 30 Z" },
+        .{ ".c bbox $p", "7 7 33 33" },
+        .{ ".c find closest 20 20", "1" },
+        .{ ".c find overlapping 19 19 21 21", "1" },
+        .{ ".c find overlapping 40 40 41 41", "" },
+        .{ ".c move $p 5 0; .c itemcget $p -d", "M 15 10 L 35 10 L 35 30 L 15 30 Z" },
+        .{ ".c path data $p", "M 15 10 L 35 10 L 35 30 L 15 30 Z" },
+        .{ ".c path reverse $p; .c path data $p", "M 15 30 L 35 30 L 35 10 L 15 10 Z" },
+        .{ ".c path point $p 0", "15.0 30.0 0.0" },
+        .{ ".c path point $p 0.5", "35.0 10.0 -90.0" },
+        .{ ".c path point $p 1", "15.0 30.0 90.0" },
+        .{ ".c itemconfigure $p -d {M 0 0 Q 10 20 20 0}; .c coords $p", "0.0 0.0 10.0 20.0 20.0 0.0" },
+        .{ "string match {M 0 0 L * L 20 0} [.c path flatten $p 0.5]", "1" },
+        // The even-odd rule makes a hole in the middle.
+        .{ "set q [.c create path {M 100 100 h 60 v 60 h -60 z M 120 120 h 20 v 20 h -20 z} -fill blue -fillrule evenodd -outline {}]", "2" },
+        .{ ".c find overlapping 129 129 131 131", "" },
+        .{ ".c find overlapping 109 109 111 111", "2" },
+        .{ ".c itemconfigure $q -fillrule nonzero; .c find overlapping 129 129 131 131", "2" },
+        // The data of the other types.
+        .{ ".c path data [.c create rectangle 0 0 10 5]", "M 0 0 L 10 0 L 10 5 L 0 5 Z" },
+        .{ ".c path data [.c create line 0 0 10 5 20 0]", "M 0 0 L 10 5 L 20 0" },
+        .{ ".c path data [.c create oval 0 0 20 10]", "M 20 5 A 10 5 0 0 1 0 5 A 10 5 0 0 1 20 5 Z" },
+        .{ ".c path data [.c create polygon 0 0 10 0 5 5]", "M 0 0 L 10 0 L 5 5 Z" },
+        .{ ".c path data [.c create text 0 0 -text x]", "" },
+        .{ "set l [.c create line 0 0 10 0 -transform {1 0 0 1 100 0}]; .c path data $l -canvas", "M 100 0 L 110 0" },
+        .{ ".c path reverse $l; .c coords $l", "10.0 0.0 0.0 0.0" },
+        // The outline of a line: a path filled with its color.
+        .{ "set o [.c path outline $l]; list [.c type $o] [.c itemcget $o -fill] [.c itemcget $o -outline]", "path black {}" },
+        .{ "lassign [.c bbox $o] x0 y0 x1 y1; expr {$x0 <= 100 && $x1 >= 110 && $y0 < 0 && $y1 > 0}", "1" },
+        // An abbreviation keeps the type of Tk.
+        .{ ".c type [.c create p 0 0 1 1 2 0]", "polygon" },
+        .{ ".c type [.c create pa {M 0 0 L 1 1}]", "path" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".c create path {L 1 1}", "bad path data \"L 1 1\"" },
+        .{ ".c create path {}", "bad path data \"\": no point" },
+        .{ ".c itemconfigure 1 -fillrule odd", "bad fill rule \"odd\": must be nonzero or evenodd" },
+        .{ ".c path spin 1", "bad path command \"spin\": must be data, flatten, outline, point, or reverse" },
+        .{ ".c path data 1 -world", "bad option \"-world\": must be -canvas" },
+    });
+}
+
+// `CANVAS paint`, the paint layers, and the opacities (ztk#1255).
+test "canvas: paints, paint layers, and opacity" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -background white -scrollregion {0 0 99 29} -highlightthickness 0 -borderwidth 0
+        \\.c paint create g -type linear -from {0 0} -to {1 0} -stops {0 black 1 white}
+        \\.c create rectangle 0 0 100 10 -outline {} -fills {{paint g}}
+        \\.c create rectangle 0 10 100 20 -fill red -outline {} -opacity 0.5
+        \\.c create rectangle 0 20 100 30 -fill red -outline {} -fills {{paint #0000ff opacity 0.5}}
+        \\image create photo shot
+        \\.c image shot
+        \\proc px {x y} {shot get $x $y}
+    );
+    try expectAll(&h, &.{
+        .{ ".c paint names", "g" },
+        .{ ".c paint cget g -type", "linear" },
+        .{ ".c paint cget g -stops", "0 black 1 white" },
+        .{ ".c paint cget g -spread", "pad" },
+        .{ "lindex [.c paint configure g -units] 1", "item" },
+        // The gradient goes from black at the left to white at the right.
+        .{ "lassign [px 3 5] r; expr {$r < 30}", "1" },
+        .{ "lassign [px 50 5] r; expr {$r > 100 && $r < 155}", "1" },
+        .{ "lassign [px 96 5] r; expr {$r > 225}", "1" },
+        // Red at half opacity on white.
+        .{ "lassign [px 50 15] r g b; expr {$r > 250 && $g > 120 && $g < 136}", "1" },
+        // A blue layer at half opacity in place of the red fill.
+        .{ "lassign [px 50 25] r g b; expr {$r > 120 && $r < 136 && $b > 250}", "1" },
+        .{ ".c itemcget 2 -opacity", "0.5" },
+        .{ ".c itemcget 1 -fill", "" },
+        // A Tk script sees no new option in the full list.
+        .{ "llength [.c itemconfigure [.c create oval 0 0 5 5]]", "23" },
+        .{ ".c paint configure g -type radial -center {0.5 0.5} -radius 0.5; .c paint cget g -type", "radial" },
+        .{ ".c paint delete g; .c paint names", "" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".c paint create g2 -type spiral", "bad value \"spiral\" for -type: must be linear, radial, conic, or pattern" },
+        .{ ".c paint cget none -type", "paint \"none\" does not exist" },
+        .{ ".c paint create x; .c paint create x", "paint \"x\" already exists" },
+        .{ ".c itemconfigure 1 -fills {{paint red width 3}}", "bad layer key or value \"width 3\": the keys are paint, opacity, or blend" },
+        .{ ".c itemconfigure 1 -opacity x", "expected floating-point number but got \"x\"" },
+        .{ ".c paint spin x", "bad paint command \"spin\": must be cget, configure, create, delete, or names" },
+    });
+}

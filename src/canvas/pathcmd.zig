@@ -1,0 +1,203 @@
+//! The subcommand `CANVAS path` (tickets C1 and C5 of
+//! docs/dev/canvas-scene.md, ztk#1252): `data`, `flatten`, `reverse`,
+//! `point`, and `outline`.
+//!
+//! `data` gives the path data of a path, a polygon, a line, a rectangle,
+//! an oval, or an arc (`pathitem.segsOf`). `flatten` gives it with lines
+//! only. `reverse` turns each path, line, and polygon the other way.
+//! `point` walks the flattened outline to a fraction of its length.
+//! `outline` makes a new path item of the stroke of each item: the
+//! pieces of `strokeInto` of the painter, each one turned the same way,
+//! so the nonzero rule fills their union.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const widget = @import("../widget.zig");
+const options = @import("../options.zig");
+const path = @import("../path.zig");
+const items = @import("items.zig");
+const pathdata = @import("pathdata.zig");
+const pathitem = @import("pathitem.zig");
+const xform = @import("xform.zig");
+const Widget = widget.Widget;
+const Value = ztcl.Value;
+const ItemT = @import("canvas.zig").ItemT;
+const createItem = @import("create.zig").createItem;
+const first = @import("search.zig").first;
+const matching = @import("search.zig").matching;
+const shownWidth = @import("search.zig").shownWidth;
+const setCoords = @import("create.zig").setCoords;
+const touch = @import("extent.zig").touch;
+const dbl = @import("subcommands.zig").dbl;
+const strokeInto = @import("painter.zig").strokeInto;
+
+/// The tolerance of `flatten` and `outline` with no other value: a
+/// quarter of a point.
+const default_tolerance = 0.25;
+
+pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    if (args.len < 2) return it.fail("wrong # args: should be \"{s} path data|flatten|outline|point|reverse tagOrId ?arg ...?\"", .{w.path});
+    const sub = try it.str(args[0]);
+    const rest = args[2..];
+    const a = it.alloc();
+    if (std.mem.eql(u8, sub, "data")) {
+        if (rest.len > 1) return it.fail("wrong # args: should be \"{s} path data tagOrId ?-canvas?\"", .{w.path});
+        const on_canvas = try canvasFlag(it, rest);
+        const item = (try first(w, it, args[1])) orelse return Value.empty;
+        const segs = (try segsOf(it, item)) orelse return Value.empty;
+        if (on_canvas) if (item.style.attr.transform) |m| return try flatText(it, segs, default_tolerance, m);
+        return .{ .str = pathdata.format(a, segs) catch return error.OutOfMemory };
+    }
+    if (std.mem.eql(u8, sub, "flatten")) {
+        if (rest.len > 1) return it.fail("wrong # args: should be \"{s} path flatten tagOrId ?tolerance?\"", .{w.path});
+        const tol = if (rest.len == 1) try dbl(it, rest[0]) else default_tolerance;
+        if (!(tol > 0)) return it.fail("bad tolerance \"{s}\": must be a number above 0", .{try it.str(rest[0])});
+        const item = (try first(w, it, args[1])) orelse return Value.empty;
+        const segs = (try segsOf(it, item)) orelse return Value.empty;
+        return try flatText(it, segs, tol, null);
+    }
+    if (std.mem.eql(u8, sub, "reverse")) {
+        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} path reverse tagOrId\"", .{w.path});
+        for (try matching(w, it, args[1])) |item| try reverse(w, it, item);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "point")) {
+        if (rest.len < 1 or rest.len > 2) return it.fail("wrong # args: should be \"{s} path point tagOrId fraction ?-canvas?\"", .{w.path});
+        const t = try dbl(it, rest[0]);
+        const on_canvas = try canvasFlag(it, rest[1..]);
+        const item = (try first(w, it, args[1])) orelse return Value.empty;
+        const segs = (try segsOf(it, item)) orelse return Value.empty;
+        const f = pathdata.flatten(a, segs, pathitem.tolerance) catch return error.OutOfMemory;
+        if (on_canvas) if (item.style.attr.transform) |m| for (f.all) |*q| {
+            q.* = xform.apply(m, q[0], q[1]);
+        };
+        const r = pathdata.pointAt(f, t) orelse return Value.empty;
+        return try ztcl.value.newList(a, &.{
+            .{ .str = try options.formatDouble(a, r.p[0]) },
+            .{ .str = try options.formatDouble(a, r.p[1]) },
+            .{ .str = try options.formatDouble(a, r.angle) },
+        });
+    }
+    if (std.mem.eql(u8, sub, "outline")) {
+        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} path outline tagOrId\"", .{w.path});
+        var ids: std.ArrayListUnmanaged(Value) = .empty;
+        for (try matching(w, it, args[1])) |item| if (try outline(w, it, item)) |id| try ids.append(a, id);
+        return try ztcl.value.wrapList(a, ids.items);
+    }
+    return it.fail("bad path command \"{s}\": must be data, flatten, outline, point, or reverse", .{sub});
+}
+
+fn canvasFlag(it: *ztcl.Interp, rest: []const Value) ztcl.Error!bool {
+    if (rest.len == 0) return false;
+    const s = try it.str(rest[0]);
+    if (std.mem.eql(u8, s, "-canvas")) return true;
+    return it.fail("bad option \"{s}\": must be -canvas", .{s});
+}
+
+/// The segments of an item in the arena of the interpreter, or null for
+/// a type with no path.
+fn segsOf(it: *ztcl.Interp, item: *ItemT) ztcl.Error!?[]pathdata.Seg {
+    return pathitem.segsOf(it.alloc(), item) catch return error.OutOfMemory;
+}
+
+/// Path data with lines only, after the matrix `m`.
+fn flatText(it: *ztcl.Interp, segs: []const pathdata.Seg, tol: f64, m: ?xform.Mat) ztcl.Error!Value {
+    const a = it.alloc();
+    const f = pathdata.flatten(a, segs, tol) catch return error.OutOfMemory;
+    var out: std.ArrayListUnmanaged(pathdata.Seg) = .empty;
+    for (f.subs) |s| {
+        for (s.pts, 0..) |q0, i| {
+            const q = if (m) |mm| xform.apply(mm, q0[0], q0[1]) else q0;
+            try out.append(a, if (i == 0) .{ .move = q } else .{ .line = q });
+        }
+        if (s.closed) try out.append(a, .close);
+    }
+    return .{ .str = pathdata.format(a, out.items) catch return error.OutOfMemory };
+}
+
+fn reverse(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!void {
+    const gpa = w.app.gpa;
+    switch (item.type) {
+        .path => {
+            const r = pathdata.reverse(gpa, item.pathSegs(gpa)) catch return error.OutOfMemory;
+            errdefer gpa.free(r);
+            const pts = try it.alloc().alloc(f64, 2 * pathdata.pointCount(r));
+            pathdata.points(r, pts);
+            try setCoords(w, item, pts);
+            gpa.free(item.exm().segs);
+            item.exm().segs = r;
+        },
+        .line, .polygon => {
+            const c = item.coords();
+            const n = c.len / 2;
+            for (0..n / 2) |i| {
+                const j = n - 1 - i;
+                std.mem.swap(f64, &c[2 * i], &c[2 * j]);
+                std.mem.swap(f64, &c[2 * i + 1], &c[2 * j + 1]);
+            }
+        },
+        else => return,
+    }
+    touch(w, item);
+}
+
+/// A new path item of the outline of the stroke of `item`, filled with
+/// the color of the stroke, at the top of the order. Null for an item with no
+/// stroke.
+fn outline(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!?Value {
+    const a = it.alloc();
+    const at = &item.style.attr;
+    const color_opt: []const u8 = if (item.type == .line) "-fill" else "-outline";
+    const color = try @import("create.zig").itemOptText(item, it, try @import("create.zig").findOpt(it, items.optsOf(item.type), color_opt));
+    if (color.len == 0) return null;
+    const wd = shownWidth(w, item);
+    if (!(wd > 0)) return null;
+    const segs = (try segsOf(it, item)) orelse return null;
+    const f = pathdata.flatten(a, segs, pathitem.tolerance) catch return error.OutOfMemory;
+    var sh: path.Shape = .{};
+    const m = at.transform orelse xform.identity;
+    const k = xform.scaleOf(m);
+    const cap: items.Cap = if (item.type == .line or item.type == .path) at.cap else .butt;
+    const join: items.Join = switch (item.type) {
+        .line, .polygon, .path => at.join,
+        else => .miter,
+    };
+    for (f.subs) |s| {
+        const pts = try a.alloc(path.Pt, s.pts.len);
+        for (s.pts, pts) |q, *o| {
+            const g = xform.apply(m, q[0], q[1]);
+            o.* = .{ .x = @floatCast(g[0]), .y = @floatCast(g[1]) };
+        }
+        strokeInto(a, &sh, pts, @floatCast(wd * k), cap, join, s.closed) catch return error.OutOfMemory;
+    }
+    // Each piece turned the same way, as path data in canvas space.
+    var out: std.ArrayListUnmanaged(pathdata.Seg) = .empty;
+    var start: u32 = 0;
+    for (sh.ends.items) |end| {
+        const c = sh.pts.items[start..end];
+        start = end;
+        if (c.len < 3) continue;
+        var area: f64 = 0;
+        for (c, 0..) |p, i| {
+            const q = c[(i + 1) % c.len];
+            area += @as(f64, p.x) * q.y - @as(f64, q.x) * p.y;
+        }
+        for (0..c.len) |i| {
+            const p = if (area < 0) c[c.len - 1 - i] else c[i];
+            const q: pathdata.P = .{ p.x, p.y };
+            try out.append(a, if (i == 0) .{ .move = q } else .{ .line = q });
+        }
+        try out.append(a, .close);
+    }
+    if (out.items.len == 0) return null;
+    const data = pathdata.format(a, out.items) catch return error.OutOfMemory;
+    const id = try createItem(w, it, &.{
+        .{ .str = w.path },        .{ .str = "create" },
+        .{ .str = "path" },        .{ .str = data },
+        .{ .str = "-fill" },       .{ .str = color },
+        .{ .str = "-outline" },    .{ .str = "" },
+        .{ .str = "-fillrule" },   .{ .str = "nonzero" },
+    });
+    return id;
+}
