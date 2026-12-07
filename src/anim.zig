@@ -123,6 +123,36 @@ pub fn mix(from: *const Style, to: *const Style, t: f32) Style {
     return mixEach(from, to, @as([n_props]f32, @splat(t)));
 }
 
+/// The style that a transition starts from: a property that `tr` does not
+/// name already has its new value, so only the named properties move.
+pub fn settle(from: *const Style, to: *const Style, tr: *const style_mod.Transition) Style {
+    var t: [n_props]f32 = undefined;
+    for (&t, tr.props) |*slot, sp| slot.* = if (sp.active()) 0 else 1;
+    return mixEach(from, to, t);
+}
+
+/// The part of `tr` that moves something: the properties with a timing
+/// whose value differs between `from` and `to`.
+pub fn moving(from: *const Style, to: *const Style, tr: *const style_mod.Transition) style_mod.Transition {
+    var out: style_mod.Transition = .{};
+    for (tr.props, 0..) |sp, k| {
+        if (!sp.active()) continue;
+        var t: [n_props]f32 = @splat(1);
+        t[k] = 0;
+        if (!mixEach(from, to, t).eql(to)) out.props[k] = sp;
+    }
+    return out;
+}
+
+/// The longest timing of a transition.
+pub fn longest(tr: *const style_mod.Transition) style_mod.TransSpec {
+    var spec: style_mod.TransSpec = .{};
+    for (tr.props) |p| if (p.active() and p.totalUs() > spec.totalUs()) {
+        spec = p;
+    };
+    return spec;
+}
+
 /// True when a property that no transition moves changes the layout.
 fn otherLayout(a: *const Style, b: *const Style) bool {
     return !std.meta.eql(a.border_width, b.border_width) or !std.meta.eql(a.font, b.font);
@@ -176,16 +206,22 @@ pub fn start(app: *App, w: *Widget, old: *const Style, new: *const Style, now_us
         if (find(app, w)) |i| _ = app.anims.swapRemove(i);
         return;
     }
-    // A change during an animation starts from the shown value.
-    const from = if (find(app, w)) |i| app.anims.items[i].cur else old.*;
+    // A change during an animation starts from the shownNow value.
+    const shownNow = if (find(app, w)) |i| app.anims.items[i].cur else old.*;
+    const from = settle(&shownNow, new, &new.transition);
+    const spec = moving(&from, new, &new.transition);
+    if (!spec.any()) {
+        if (find(app, w)) |i| _ = app.anims.swapRemove(i);
+        return;
+    }
     var a: Anim = .{
         .widget = w,
         .from = from,
         .to = new.*,
         .cur = from,
         .start_us = now_us,
-        .spec = new.transition,
-        .layout = layoutMoves(&from, new, &new.transition),
+        .spec = spec,
+        .layout = layoutMoves(&from, new, &spec),
     };
     // A property with no transition shows its new value from the first
     // frame, such as a focus ring that goes at once.

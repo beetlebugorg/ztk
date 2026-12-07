@@ -416,6 +416,8 @@ pub const PartAnim = struct {
     to: Style = .{},
     start_us: i64 = 0,
     valid: bool = false,
+    /// The longest timing of the properties that move.
+    spec: style_mod.TransSpec = .{},
     /// The computed style of the part, and the facts it came from: the
     /// state bits, the style generation, and the style of the widget.
     cache: ?struct { target: Style, state: u16, gen: u32, base: Style, classes: usize } = null,
@@ -439,24 +441,25 @@ pub fn partStyle(w: *Widget, part: []const u8, slot: *PartAnim) struct { style: 
     const app = w.app;
     const target = partTarget(w, part, slot);
     const now = app.platform.nowUs();
-    var spec: style_mod.TransSpec = .{};
-    for (target.transition.props) |p| if (p.active() and p.totalUs() > spec.totalUs()) {
-        spec = p;
-    };
-    if (!slot.valid or anim.reduced(app) or !spec.active()) {
+    if (!slot.valid or anim.reduced(app) or !target.transition.any()) {
         // A part with no change is at the end of its move: its start is long ago.
         slot.from = target;
         slot.to = target;
+        slot.spec = .{};
         slot.start_us = now - (1 << 40);
         slot.valid = true;
         return .{ .style = target, .t = 1 };
     }
     if (!target.eql(&slot.to)) {
-        const p_old = spec.progress(now - slot.start_us);
-        slot.from = anim.mix(&slot.from, &slot.to, p_old);
+        const p_old = slot.spec.progress(now - slot.start_us);
+        const shown = anim.mix(&slot.from, &slot.to, p_old);
+        // Only the properties that the transition of the new style names move.
+        slot.from = anim.settle(&shown, &target, &target.transition);
         slot.to = target;
+        slot.spec = anim.longest(&anim.moving(&slot.from, &slot.to, &target.transition));
         slot.start_us = now;
     }
+    const spec = slot.spec;
     const since = now - slot.start_us;
     if (since >= spec.totalUs() or app.part_end) return .{ .style = slot.to, .t = 1 };
     app.anim_more = true;
