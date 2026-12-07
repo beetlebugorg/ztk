@@ -30,7 +30,7 @@ const common = @import("common.zig");
 const Writer = common.Writer;
 
 /// The folders where api-gen writes, and removes its old files.
-const dirs = [_][]const u8{ "go", "go/tk", "rust/src", "rust/src/widgets", "c", "c/ztk", "c/abi" };
+const dirs = [_][]const u8{ "go", "go/tk", "rust/src", "rust/src/widgets", "rust/src/calls", "c", "c/ztk", "c/abi" };
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();

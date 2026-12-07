@@ -1,114 +1,150 @@
-//! The calls of the API on a widget that are not options of a kind: the
-//! geometry managers, bind, event generate, focus, grab, the clipboard,
-//! wm, and winfo. tools/api-gen writes the C function, the Go method,
-//! and the Rust method of each one from this list, as it writes the
-//! kinds from `api.kinds`.
+//! The calls of the API that are not options of a kind: the geometry
+//! managers, bind, focus, wm, winfo, the clipboard, the dialogs, and the
+//! commands of the app. tools/api-gen writes the C function, the Go
+//! method, and the Rust method of each one from this list, as it writes
+//! the kinds from `api.kinds`: one file for each group in each language
+//! (`bindings/c/ztk/GROUP.h`, `bindings/go/GROUP_gen.go`,
+//! `bindings/rust/src/calls/GROUP.rs`).
 //!
-//! A call has the Tk words before the path of the widget (`head`), the
-//! name of its function in each language (`name`, in snake case), and
-//! the options struct of its pairs (`Options`, or void for none). With
-//! `index`, an int follows the path (the column of `grid
-//! columnconfigure`). The first `positional` fields of the options are
-//! words after the path, and arguments of the function in each language
-//! (the sequence and the command of `bind`). A word `$w` of `head` is the
-//! path; with none, the path follows `head`. A `Query` gives a value
-//! (`Result`): text, an int, or a boolean.
+//! A call (`Spec`) has the Tk words of its command (`head`), the name of
+//! its function in each language (`name`, in snake case), and the options
+//! struct of its pairs (`Options`, or void for none). The call is on a
+//! widget, or on the app (`target = .ui`). On a widget, a word `$w` of
+//! `head` is the path; with none, the path follows `head`. With `index`,
+//! an int follows the path (the column of `grid columnconfigure`). The
+//! first `positional` fields of the options are words after that, and
+//! arguments of the function in each language (the sequence and the
+//! command of `bind`). `Result` is the value of the call: void, text, an
+//! int, or a boolean.
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("types.zig");
 
-pub fn Call(comptime name_: []const u8, comptime head_: []const []const u8, comptime index_: bool, comptime O: type, comptime positional_: usize, comptime doc_: []const u8) type {
+pub const Target = enum { widget, ui };
+
+pub const Spec = struct {
+    name: []const u8,
+    head: []const []const u8,
+    index: bool = false,
+    Options: type = void,
+    positional: usize = 0,
+    Result: type = void,
+    target: Target = .widget,
+    doc: []const u8,
+};
+
+pub fn Call(comptime s: Spec) type {
     return struct {
-        pub const name = name_;
-        pub const head = head_;
-        pub const index = index_;
-        pub const Options = O;
-        pub const positional = positional_;
-        pub const Result = void;
-        pub const doc = doc_;
+        pub const name = s.name;
+        pub const head = s.head;
+        pub const index = s.index;
+        pub const Options = s.Options;
+        pub const positional = s.positional;
+        pub const Result = s.Result;
+        pub const target = s.target;
+        pub const doc = s.doc;
     };
 }
 
-/// A call with no options that gives a value: text, an int, or a boolean.
-pub fn Query(comptime name_: []const u8, comptime head_: []const []const u8, comptime R: type, comptime doc_: []const u8) type {
+/// A group of calls: one file in each language.
+pub fn Group(comptime name_: []const u8, comptime doc_: []const u8, comptime calls_: anytype) type {
     return struct {
         pub const name = name_;
-        pub const head = head_;
-        pub const index = false;
-        pub const Options = void;
-        pub const positional = 0;
-        pub const Result = R;
         pub const doc = doc_;
+        pub const calls = calls_;
     };
 }
 
-pub const focus = Call("focus", &.{ "focus", "$w" }, false, void, 0, "Gives the keyboard focus to the widget, when its window has the focus (focus).");
-pub const focus_force = Call("focus_force", &.{ "focus", "-force", "$w" }, false, void, 0, "Gives the keyboard focus to the widget, and its window the focus of the screen (focus -force).");
-pub const grab_set = Call("grab_set", &.{ "grab", "set", "$w" }, false, void, 0, "Sends the events of the mouse and the keys of the app only to the widget and its children (grab set).");
-pub const grab_release = Call("grab_release", &.{ "grab", "release", "$w" }, false, void, 0, "Ends the grab of the widget (grab release).");
-pub const raise = Call("raise", &.{ "raise", "$w" }, false, void, 0, "Puts the widget above its siblings (raise).");
-pub const lower = Call("lower", &.{ "lower", "$w" }, false, void, 0, "Puts the widget below its siblings (lower).");
-pub const bell = Call("bell", &.{ "bell", "-displayof", "$w" }, false, void, 0, "Rings the bell of the display of the widget (bell).");
-pub const clipboard_clear = Call("clipboard_clear", &.{ "clipboard", "clear", "-displayof", "$w" }, false, void, 0, "Empties the clipboard (clipboard clear).");
-pub const clipboard_append = Call("clipboard_append", &.{ "clipboard", "append", "-displayof", "$w", "--" }, false, t.Text, 1, "Adds text to the clipboard (clipboard append). Clear it first to set it.");
-pub const clipboard_get = Query("clipboard_get", &.{ "clipboard", "get", "-displayof", "$w" }, []const u8, "The text of the clipboard (clipboard get).");
-pub const wm_title = Call("wm_title", &.{ "wm", "title", "$w" }, false, t.Title, 1, "Sets the title of the window of the toplevel widget (wm title).");
-pub const wm_geometry = Call("wm_geometry", &.{ "wm", "geometry", "$w" }, false, t.Geometry, 1, "Sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry).");
-pub const wm_state = Query("wm_state", &.{ "wm", "state", "$w" }, []const u8, "The state of the window: normal, iconic, withdrawn, or zoomed (wm state).");
-pub const wm_withdraw = Call("wm_withdraw", &.{ "wm", "withdraw", "$w" }, false, void, 0, "Hides the window (wm withdraw).");
-pub const wm_deiconify = Call("wm_deiconify", &.{ "wm", "deiconify", "$w" }, false, void, 0, "Shows the window (wm deiconify).");
-pub const wm_iconify = Call("wm_iconify", &.{ "wm", "iconify", "$w" }, false, void, 0, "Makes the window an icon (wm iconify).");
-pub const winfo_width = Query("winfo_width", &.{ "winfo", "width", "$w" }, i64, "The width of the widget on the screen, in pixels (winfo width).");
-pub const winfo_height = Query("winfo_height", &.{ "winfo", "height", "$w" }, i64, "The height of the widget on the screen, in pixels (winfo height).");
-pub const winfo_x = Query("winfo_x", &.{ "winfo", "x", "$w" }, i64, "The x of the widget in its parent (winfo x).");
-pub const winfo_y = Query("winfo_y", &.{ "winfo", "y", "$w" }, i64, "The y of the widget in its parent (winfo y).");
-pub const winfo_rootx = Query("winfo_rootx", &.{ "winfo", "rootx", "$w" }, i64, "The x of the widget on the screen (winfo rootx).");
-pub const winfo_rooty = Query("winfo_rooty", &.{ "winfo", "rooty", "$w" }, i64, "The y of the widget on the screen (winfo rooty).");
-pub const winfo_reqwidth = Query("winfo_reqwidth", &.{ "winfo", "reqwidth", "$w" }, i64, "The width that the widget asks for (winfo reqwidth).");
-pub const winfo_reqheight = Query("winfo_reqheight", &.{ "winfo", "reqheight", "$w" }, i64, "The height that the widget asks for (winfo reqheight).");
-pub const winfo_ismapped = Query("winfo_ismapped", &.{ "winfo", "ismapped", "$w" }, bool, "True when the widget is on the screen (winfo ismapped).");
-pub const winfo_viewable = Query("winfo_viewable", &.{ "winfo", "viewable", "$w" }, bool, "True when the widget and each of its parents are on the screen (winfo viewable).");
-pub const winfo_class = Query("winfo_class", &.{ "winfo", "class", "$w" }, []const u8, "The class of the widget, such as Button (winfo class).");
-pub const winfo_manager = Query("winfo_manager", &.{ "winfo", "manager", "$w" }, []const u8, "The geometry manager of the widget: pack, grid, place, or empty (winfo manager).");
+// geometry
 
-pub const list = .{
-    Call("pack", &.{ "pack", "configure" }, false, t.Pack, 0, "Packs the widget in its container (pack configure)."),
-    Call("pack_forget", &.{ "pack", "forget" }, false, void, 0, "Takes the widget out of the packing of its container (pack forget)."),
-    Call("grid", &.{ "grid", "configure" }, false, t.Grid, 0, "Puts the widget in the grid of its container (grid configure)."),
-    Call("grid_forget", &.{ "grid", "forget" }, false, void, 0, "Takes the widget out of the grid of its container (grid forget)."),
-    Call("grid_columnconfigure", &.{ "grid", "columnconfigure" }, true, t.GridLine, 0, "Sets the column index of the grid of this container (grid columnconfigure)."),
-    Call("grid_rowconfigure", &.{ "grid", "rowconfigure" }, true, t.GridLine, 0, "Sets the row index of the grid of this container (grid rowconfigure)."),
-    Call("place", &.{ "place", "configure" }, false, t.Place, 0, "Places the widget in its container (place configure)."),
-    Call("bind", &.{"bind"}, false, t.Bind, 2, "Calls command on each event of sequence in the widget, such as <Button-1> or <Key-Return> (bind). It takes the place of the binding of the same sequence."),
-    Call("event_generate", &.{ "event", "generate" }, false, t.EventGenerate, 1, "Sends the event of sequence to the widget (event generate)."),
-    Call("place_forget", &.{ "place", "forget" }, false, void, 0, "Takes the widget out of the placing of its container (place forget)."),
-    focus,
-    focus_force,
-    grab_set,
-    grab_release,
-    raise,
-    lower,
-    bell,
-    clipboard_clear,
-    clipboard_append,
-    clipboard_get,
-    wm_title,
-    wm_geometry,
-    wm_state,
-    wm_withdraw,
-    wm_deiconify,
-    wm_iconify,
-    winfo_width,
-    winfo_height,
-    winfo_x,
-    winfo_y,
-    winfo_rootx,
-    winfo_rooty,
-    winfo_reqwidth,
-    winfo_reqheight,
-    winfo_ismapped,
-    winfo_viewable,
-    winfo_class,
-    winfo_manager,
+pub const pack = Call(.{ .name = "pack", .head = &.{ "pack", "configure" }, .Options = t.Pack, .doc = "Packs the widget in its container (pack configure)." });
+pub const pack_forget = Call(.{ .name = "pack_forget", .head = &.{ "pack", "forget" }, .doc = "Takes the widget out of the packing of its container (pack forget)." });
+pub const grid = Call(.{ .name = "grid", .head = &.{ "grid", "configure" }, .Options = t.Grid, .doc = "Puts the widget in the grid of its container (grid configure)." });
+pub const grid_forget = Call(.{ .name = "grid_forget", .head = &.{ "grid", "forget" }, .doc = "Takes the widget out of the grid of its container (grid forget)." });
+pub const grid_columnconfigure = Call(.{ .name = "grid_columnconfigure", .head = &.{ "grid", "columnconfigure" }, .index = true, .Options = t.GridLine, .doc = "Sets the column index of the grid of this container (grid columnconfigure)." });
+pub const grid_rowconfigure = Call(.{ .name = "grid_rowconfigure", .head = &.{ "grid", "rowconfigure" }, .index = true, .Options = t.GridLine, .doc = "Sets the row index of the grid of this container (grid rowconfigure)." });
+pub const place = Call(.{ .name = "place", .head = &.{ "place", "configure" }, .Options = t.Place, .doc = "Places the widget in its container (place configure)." });
+pub const place_forget = Call(.{ .name = "place_forget", .head = &.{ "place", "forget" }, .doc = "Takes the widget out of the placing of its container (place forget)." });
+pub const raise = Call(.{ .name = "raise", .head = &.{ "raise", "$w" }, .doc = "Puts the widget above its siblings (raise)." });
+pub const lower = Call(.{ .name = "lower", .head = &.{ "lower", "$w" }, .doc = "Puts the widget below its siblings (lower)." });
+
+// event
+
+pub const bind = Call(.{ .name = "bind", .head = &.{"bind"}, .Options = t.Bind, .positional = 2, .doc = "Calls command on each event of sequence in the widget, such as <Button-1> or <Key-Return> (bind). It takes the place of the binding of the same sequence." });
+pub const event_generate = Call(.{ .name = "event_generate", .head = &.{ "event", "generate" }, .Options = t.EventGenerate, .positional = 1, .doc = "Sends the event of sequence to the widget (event generate)." });
+pub const focus = Call(.{ .name = "focus", .head = &.{ "focus", "$w" }, .doc = "Gives the keyboard focus to the widget, when its window has the focus (focus)." });
+pub const focus_force = Call(.{ .name = "focus_force", .head = &.{ "focus", "-force", "$w" }, .doc = "Gives the keyboard focus to the widget, and its window the focus of the screen (focus -force)." });
+pub const grab_set = Call(.{ .name = "grab_set", .head = &.{ "grab", "set", "$w" }, .doc = "Sends the events of the mouse and the keys of the app only to the widget and its children (grab set)." });
+pub const grab_release = Call(.{ .name = "grab_release", .head = &.{ "grab", "release", "$w" }, .doc = "Ends the grab of the widget (grab release)." });
+
+// wm
+
+pub const wm_title = Call(.{ .name = "wm_title", .head = &.{ "wm", "title", "$w" }, .Options = t.Title, .positional = 1, .doc = "Sets the title of the window of the toplevel widget (wm title)." });
+pub const wm_geometry = Call(.{ .name = "wm_geometry", .head = &.{ "wm", "geometry", "$w" }, .Options = t.Geometry, .positional = 1, .doc = "Sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry)." });
+pub const wm_state = Call(.{ .name = "wm_state", .head = &.{ "wm", "state", "$w" }, .Result = []const u8, .doc = "The state of the window: normal, iconic, withdrawn, or zoomed (wm state)." });
+pub const wm_withdraw = Call(.{ .name = "wm_withdraw", .head = &.{ "wm", "withdraw", "$w" }, .doc = "Hides the window (wm withdraw)." });
+pub const wm_deiconify = Call(.{ .name = "wm_deiconify", .head = &.{ "wm", "deiconify", "$w" }, .doc = "Shows the window (wm deiconify)." });
+pub const wm_iconify = Call(.{ .name = "wm_iconify", .head = &.{ "wm", "iconify", "$w" }, .doc = "Makes the window an icon (wm iconify)." });
+
+// winfo
+
+pub const winfo_width = Call(.{ .name = "winfo_width", .head = &.{ "winfo", "width", "$w" }, .Result = i64, .doc = "The width of the widget on the screen, in pixels (winfo width)." });
+pub const winfo_height = Call(.{ .name = "winfo_height", .head = &.{ "winfo", "height", "$w" }, .Result = i64, .doc = "The height of the widget on the screen, in pixels (winfo height)." });
+pub const winfo_x = Call(.{ .name = "winfo_x", .head = &.{ "winfo", "x", "$w" }, .Result = i64, .doc = "The x of the widget in its parent (winfo x)." });
+pub const winfo_y = Call(.{ .name = "winfo_y", .head = &.{ "winfo", "y", "$w" }, .Result = i64, .doc = "The y of the widget in its parent (winfo y)." });
+pub const winfo_rootx = Call(.{ .name = "winfo_rootx", .head = &.{ "winfo", "rootx", "$w" }, .Result = i64, .doc = "The x of the widget on the screen (winfo rootx)." });
+pub const winfo_rooty = Call(.{ .name = "winfo_rooty", .head = &.{ "winfo", "rooty", "$w" }, .Result = i64, .doc = "The y of the widget on the screen (winfo rooty)." });
+pub const winfo_reqwidth = Call(.{ .name = "winfo_reqwidth", .head = &.{ "winfo", "reqwidth", "$w" }, .Result = i64, .doc = "The width that the widget asks for (winfo reqwidth)." });
+pub const winfo_reqheight = Call(.{ .name = "winfo_reqheight", .head = &.{ "winfo", "reqheight", "$w" }, .Result = i64, .doc = "The height that the widget asks for (winfo reqheight)." });
+pub const winfo_ismapped = Call(.{ .name = "winfo_ismapped", .head = &.{ "winfo", "ismapped", "$w" }, .Result = bool, .doc = "True when the widget is on the screen (winfo ismapped)." });
+pub const winfo_viewable = Call(.{ .name = "winfo_viewable", .head = &.{ "winfo", "viewable", "$w" }, .Result = bool, .doc = "True when the widget and each of its parents are on the screen (winfo viewable)." });
+pub const winfo_class = Call(.{ .name = "winfo_class", .head = &.{ "winfo", "class", "$w" }, .Result = []const u8, .doc = "The class of the widget, such as Button (winfo class)." });
+pub const winfo_manager = Call(.{ .name = "winfo_manager", .head = &.{ "winfo", "manager", "$w" }, .Result = []const u8, .doc = "The geometry manager of the widget: pack, grid, place, or empty (winfo manager)." });
+
+// clipboard
+
+pub const clipboard_clear = Call(.{ .name = "clipboard_clear", .head = &.{ "clipboard", "clear", "-displayof", "$w" }, .doc = "Empties the clipboard (clipboard clear)." });
+pub const clipboard_append = Call(.{ .name = "clipboard_append", .head = &.{ "clipboard", "append", "-displayof", "$w", "--" }, .Options = t.TextArg, .positional = 1, .doc = "Adds text to the clipboard (clipboard append). Clear it first to set it." });
+pub const clipboard_get = Call(.{ .name = "clipboard_get", .head = &.{ "clipboard", "get", "-displayof", "$w" }, .Result = []const u8, .doc = "The text of the clipboard (clipboard get)." });
+
+// popup
+
+pub const popup = Call(.{ .name = "popup", .head = &.{"tk_popup"}, .Options = t.Popup, .positional = 2, .doc = "Shows the menu at x and y on the screen, as a menu of a right click (tk_popup)." });
+
+// dialog
+
+pub const message_box = Call(.{ .name = "message_box", .head = &.{"tk_messageBox"}, .Options = t.MessageBox, .Result = []const u8, .target = .ui, .doc = "Shows a message and waits for a button, and gives the name of the button, such as ok or yes (tk_messageBox)." });
+pub const choose_color = Call(.{ .name = "choose_color", .head = &.{"tk_chooseColor"}, .Options = t.ChooseColor, .Result = []const u8, .target = .ui, .doc = "Shows the color chooser and gives the color, such as #ff8000, or an empty text when the user cancels (tk_chooseColor)." });
+pub const get_open_file = Call(.{ .name = "get_open_file", .head = &.{"tk_getOpenFile"}, .Options = t.FileDialog, .Result = []const u8, .target = .ui, .doc = "Shows the file chooser to open a file and gives its path, or an empty text when the user cancels (tk_getOpenFile)." });
+pub const get_save_file = Call(.{ .name = "get_save_file", .head = &.{"tk_getSaveFile"}, .Options = t.FileDialog, .Result = []const u8, .target = .ui, .doc = "Shows the file chooser to save a file and gives its path, or an empty text when the user cancels (tk_getSaveFile)." });
+pub const choose_directory = Call(.{ .name = "choose_directory", .head = &.{"tk_chooseDirectory"}, .Options = t.ChooseDirectory, .Result = []const u8, .target = .ui, .doc = "Shows the folder chooser and gives the path of the folder, or an empty text when the user cancels (tk_chooseDirectory)." });
+
+// app
+
+pub const bell = Call(.{ .name = "bell", .head = &.{ "bell", "-displayof", "$w" }, .doc = "Rings the bell of the display of the widget (bell)." });
+pub const toast = Call(.{ .name = "toast", .head = &.{"ztk::toast"}, .Options = t.Toast, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast)." });
+pub const tooltip = Call(.{ .name = "tooltip", .head = &.{ "ztk::tooltip", "$w" }, .Options = t.TextArg, .positional = 1, .doc = "Shows text in a tip when the pointer rests on the widget; an empty text takes the tip away (ztk::tooltip)." });
+pub const has = Call(.{ .name = "has", .head = &.{"ztk::has"}, .Options = t.Feature, .positional = 1, .Result = bool, .target = .ui, .doc = "True when the system and the backend have the feature, such as tray or native-menus (ztk::has)." });
+pub const platform_os = Call(.{ .name = "platform_os", .head = &.{ "ztk::platform", "os" }, .Result = []const u8, .target = .ui, .doc = "The system of the program: linux, macos, windows, ios, android, or web (ztk::platform os)." });
+pub const platform_form = Call(.{ .name = "platform_form", .head = &.{ "ztk::platform", "form" }, .Result = []const u8, .target = .ui, .doc = "The form of the device: desktop, phone, or tablet (ztk::platform form)." });
+
+pub const groups = .{
+    Group("geometry", "pack, grid, and place: the size and the place of a widget in its container, and its order among its siblings.", .{ pack, pack_forget, grid, grid_forget, grid_columnconfigure, grid_rowconfigure, place, place_forget, raise, lower }),
+    Group("event", "bind and event generate, and the keyboard focus and the grab of the events.", .{ bind, event_generate, focus, focus_force, grab_set, grab_release }),
+    Group("wm", "The window manager: the title, the size, and the state of a toplevel window.", .{ wm_title, wm_geometry, wm_state, wm_withdraw, wm_deiconify, wm_iconify }),
+    Group("winfo", "The facts of a widget: its size, its place, and its state on the screen.", .{ winfo_width, winfo_height, winfo_x, winfo_y, winfo_rootx, winfo_rooty, winfo_reqwidth, winfo_reqheight, winfo_ismapped, winfo_viewable, winfo_class, winfo_manager }),
+    Group("clipboard", "The clipboard of the system.", .{ clipboard_clear, clipboard_append, clipboard_get }),
+    Group("popup", "A menu at a place on the screen, as the menu of a right click.", .{popup}),
+    Group("dialog", "The dialogs of the system: a message, the color chooser, and the file choosers.", .{ message_box, choose_color, get_open_file, get_save_file, choose_directory }),
+    Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
+};
+
+/// Each call of each group.
+pub const list = blk: {
+    var all: []const type = &.{};
+    for (groups) |g| {
+        for (g.calls) |c| all = all ++ .{c};
+    }
+    break :blk all;
 };

@@ -348,6 +348,39 @@ func TestBind(t *testing.T) {
 }
 
 // TestCommands checks focus, grab, the clipboard, wm, and winfo.
+func TestAppCalls(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	p, err := u.Toast("Saved", Toast{Duration: Ptr(50)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := u.Eval("winfo", "class", p); c != "Label" {
+		t.Fatalf("toast %q", c)
+	}
+	if _, err := u.Has("tray"); err != nil {
+		t.Fatal(err)
+	}
+	if os, _ := u.PlatformOs(); os == "" {
+		t.Fatal("no os")
+	}
+	if f, _ := u.PlatformForm(); f == "" {
+		t.Fatal("no form")
+	}
+	b, _ := u.Button(u.Root(), ButtonOptions{Text: Ptr("Go")})
+	if err := b.Tooltip("Runs it"); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := u.Menu(u.Root(), MenuOptions{Tearoff: Ptr(false)})
+	if err := m.Popup(10, 10); err != nil {
+		t.Fatal(err)
+	}
+	u.Eval(m.Path, "unpost")
+}
+
 func TestCommands(t *testing.T) {
 	u, err := New(Options{Headless: true})
 	if err != nil {

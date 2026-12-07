@@ -97,7 +97,9 @@ foreach file {src/api/Ui.zig src/api/Widget.zig} {
 set covers {
     pack pack grid grid place place bind bind eventGenerate event focus focus grabSet grab
     raise raise lower lower bell bell clipboardGet clipboard winfoWidth winfo destroy destroy update update title wm
-    accessible ztk::accessible
+    accessible ztk::accessible toast ztk::toast has ztk::has platformOs ztk::platform
+    tooltip ztk::tooltip popup tk_popup messageBox tk_messageBox chooseColor tk_chooseColor
+    getOpenFile tk_getOpenFile getSaveFile tk_getSaveFile chooseDirectory tk_chooseDirectory
 }
 set zigcmds {}
 foreach {fn cmd} $covers {
@@ -108,7 +110,7 @@ foreach {fn cmd} $covers {
 set gosrc ""
 foreach f [glob -nocomplain bindings/go/*.go] { append gosrc [readfile $f] }
 set rssrc ""
-foreach f [glob -nocomplain bindings/rust/src/*.rs bindings/rust/src/widgets/*.rs] { append rssrc [readfile $f] }
+foreach f [glob -nocomplain bindings/rust/src/*.rs bindings/rust/src/widgets/*.rs bindings/rust/src/calls/*.rs] { append rssrc [readfile $f] }
 proc kindName {cmd} {
     set base [lindex [split $cmd :] end]
     return [string totitle $base]
