@@ -325,6 +325,18 @@ test "compact: info script survives a compact" {
     try t.expectEqualStrings("main.tcl", try h.eval("info script"));
 }
 
+// ztk#1462: the runner ran each top command with no scan range, so the
+// collector never ran and a long script kept each value.
+test "gc: a long loop at the top of a script file stays under a cap" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // 300,000 strings of 200 bytes are 60 MB.
+    try h.app.runScript("for {set i 0} {$i < 300000} {incr i} { set s [string repeat x 200] }\nset done 1");
+    try t.expectEqualStrings("1", try h.eval("set done"));
+    try t.expect(h.it.memUsed() < 16 << 20);
+}
+
 test "compact M-F: a top-level vwait compacts, and its memory stays flat" {
     var h: Harness = undefined;
     try h.init();

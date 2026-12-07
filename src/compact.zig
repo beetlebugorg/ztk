@@ -142,6 +142,9 @@ pub fn maybe(app: *App) bool {
     if (app.callback_depth != 0) return false;
     const it = app.it;
     const used = it.memUsed();
+    // A collection of the interpreter lowers the use: the growth counts
+    // from the lowest use since the last check (ztk#1462).
+    if (used < app.compact_base) app.compact_base = used;
     if (used < app.compact_base + app.compact_threshold) return false;
     // After a refusal or a failure, the next check waits for the next step of growth.
     app.compact_base = used;
