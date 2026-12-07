@@ -9,10 +9,12 @@
 //! in device pixels. So the image is the same on each backend, and no
 //! backend has to read pixels back from its GPU.
 //!
-//! On iOS, UIKit draws the views of `ztk::ios`, so the scene does not
-//! have them. When a native screen shows, `ztk::snapshot .` asks the
-//! backend for the picture of the window with the request `snapshot` of
-//! the native views (platform/ios/views/snapshot.zig), in device pixels.
+//! On iOS and Android, the system draws the views of `ztk::ios` and
+//! `ztk::android`, so the scene does not have them. When a native screen
+//! shows, `ztk::snapshot .` asks the backend for the picture of the window
+//! with the request `snapshot` of the native views
+//! (platform/ios/views/snapshot.zig, platform/android/views/snapshot.zig),
+//! in device pixels.
 //! With no native screen, the backend gives nothing and the scene is the
 //! picture, as on the other platforms.
 //!

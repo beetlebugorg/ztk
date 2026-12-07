@@ -267,6 +267,17 @@ pub const J = struct {
     }
 
     /// A new `int[]` with the values, as a local reference, or null.
+    /// Appends the bytes of the Java `byte[]` `arr` to `out`.
+    pub fn bytes(j: J, gpa: std.mem.Allocator, arr: Obj, out: *std.ArrayListUnmanaged(u8)) !void {
+        if (arr == null) return;
+        const n = j.fun(*const fn (*a.JNIEnv, Obj) callconv(.c) i32, a.jni.GetArrayLength)(j.env, arr);
+        if (n <= 0) return;
+        const start = out.items.len;
+        try out.resize(gpa, start + @as(usize, @intCast(n)));
+        j.fun(*const fn (*a.JNIEnv, Obj, i32, i32, [*]u8) callconv(.c) void, a.jni.GetByteArrayRegion)(j.env, arr, 0, n, out.items[start..].ptr);
+        if (j.failed()) out.shrinkRetainingCapacity(start);
+    }
+
     pub fn intArray(j: J, values: []const i32) Obj {
         const n: i32 = @intCast(values.len);
         const arr = j.fun(*const fn (*a.JNIEnv, i32) callconv(.c) Obj, a.jni.NewIntArray)(j.env, n);
