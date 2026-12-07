@@ -1,0 +1,2 @@
+- **Fixed:** the rail of a page of the command reference opens the group Command reference again, with the command of the page in view. It opened Widgets.
+- **Fixed:** the link of the sub-bar of the section of a page stays lit on each page of the section, such as Widgets on a page of widgets/ and Games on a game.
