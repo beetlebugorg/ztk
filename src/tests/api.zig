@@ -416,6 +416,32 @@ test "api: the stylesheets, the scheme, the style classes, and the styles of ttk
     try t.expectError(error.Refused, ui.styleSetScheme("purple"));
 }
 
+test "api: watch calls a callback after each write of a variable, until unwatch" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const State = struct {
+        n: u32 = 0,
+        fn press(s: *@This(), _: api.Press) void {
+            s.n += 1;
+        }
+    };
+    var st: State = .{};
+    const v = try ui.variable([]const u8, "a");
+    const holds = ui.holds.items.len;
+    const id = try v.watch(api.Callback(api.Press).from(&st, State.press));
+    try v.set("b");
+    var buf: [96]u8 = undefined;
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "set {s} c", .{v.name}));
+    try t.expectEqual(@as(u32, 2), st.n);
+    try v.unwatch(id);
+    try v.set("d");
+    try t.expectEqual(@as(u32, 2), st.n);
+    try t.expect(ui.it.findCommand(id) == null);
+    // The callback is free.
+    try t.expectEqual(holds, ui.holds.items.len);
+}
+
 test "api: after runs a callback one time and frees it" {
     var ui: api.Ui = undefined;
     try start(&ui);

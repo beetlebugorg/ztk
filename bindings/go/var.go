@@ -66,6 +66,26 @@ func (v *Var[T]) Set(x T) error {
 	return v.ui.check(C.ztk_var_set(v.ui.abi(), v.h, s))
 }
 
+// Watch calls f after each write of the variable, by a widget or by Set
+// (ztk_var_watch), and gives the id of the watch for Unwatch.
+func (v *Var[T]) Watch(f func(w Widget)) (string, error) {
+	fC, fData := v.ui.callback(f)
+	var out *C.char
+	var n C.size_t
+	if err := v.ui.check(C.ztk_var_watch(v.ui.abi(), v.h, fC, fData, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// Unwatch ends the watch id of Watch, and frees its callback
+// (ztk_var_unwatch).
+func (v *Var[T]) Unwatch(id string) error {
+	s := C.CString(id)
+	defer C.free(unsafe.Pointer(s))
+	return v.ui.check(C.ztk_var_unwatch(v.ui.abi(), v.h, s))
+}
+
 // text is the text of a value of a Var.
 func text[T string | bool | int | float64](x T) string {
 	switch y := any(x).(type) {

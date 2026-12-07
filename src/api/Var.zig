@@ -45,6 +45,22 @@ pub fn Var(comptime T: type) type {
             _ = try v.ui.call(&.{ .{ .str = "set" }, .{ .str = v.name }, .{ .str = s } });
         }
 
+        /// Calls `cb` after each write of the variable, by a widget or by
+        /// `set` (`trace add variable NAME write`), and gives the id of the
+        /// watch for `unwatch`, valid while the `Ui` lives.
+        pub fn watch(v: Self, cb: types.Callback(types.Press)) Error![]const u8 {
+            const c = try v.ui.hold(v.ui.root(), types.Press, cb);
+            const id = try v.ui.arena.allocator().dupe(u8, c.str);
+            _ = try v.ui.call(&.{ .{ .str = "trace" }, .{ .str = "add" }, .{ .str = "variable" }, .{ .str = v.name }, .{ .str = "write" }, .{ .str = id } });
+            return id;
+        }
+
+        /// Ends the watch `id` of `watch`, and frees its callback.
+        pub fn unwatch(v: Self, id: []const u8) Error!void {
+            _ = try v.ui.call(&.{ .{ .str = "trace" }, .{ .str = "remove" }, .{ .str = "variable" }, .{ .str = v.name }, .{ .str = "write" }, .{ .str = id } });
+            _ = try v.ui.call(&.{ .{ .str = "rename" }, .{ .str = id }, .{ .str = "" } });
+        }
+
         /// The Tcl text of a value.
         pub fn text(a: std.mem.Allocator, x: T) Error![]const u8 {
             return switch (@typeInfo(T)) {

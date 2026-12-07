@@ -277,6 +277,29 @@ pub const Ui = struct {
         return it.str(r) catch |e| refused(e);
     }
 
+    /// Calls `f(data, 0)` after each write of the variable `v` (`trace
+    /// add variable NAME write`), and gives the id of the watch for
+    /// `varUnwatch`: the name of the command of the callback.
+    pub fn varWatch(ui: *Ui, v: u64, f: Callback, data: ?*anyopaque) Error![]const u8 {
+        const it = ui.app.it;
+        const name = try it.alloc().dupe(u8, try ui.varName(v));
+        if (f == null) return error.BadArgument;
+        const cb = try ui.callbackOf(api_types.Press, f, data, 0);
+        errdefer ui.run(&.{ .{ .str = "rename" }, cb, .{ .str = "" } }) catch {};
+        try ui.run(&.{ .{ .str = "trace" }, .{ .str = "add" }, .{ .str = "variable" }, .{ .str = name }, .{ .str = "write" }, cb });
+        return cb.str;
+    }
+
+    /// Ends the watch `id` of `varWatch` of the variable `v`, and frees
+    /// its callback.
+    pub fn varUnwatch(ui: *Ui, v: u64, id: []const u8) Error!void {
+        const it = ui.app.it;
+        const name = try it.alloc().dupe(u8, try ui.varName(v));
+        const cmd = try it.alloc().dupe(u8, id);
+        try ui.run(&.{ .{ .str = "trace" }, .{ .str = "remove" }, .{ .str = "variable" }, .{ .str = name }, .{ .str = "write" }, .{ .str = cmd } });
+        try ui.run(&.{ .{ .str = "rename" }, .{ .str = cmd }, .{ .str = "" } });
+    }
+
     /// The handle of the widget of `path`, or 0 when there is none.
     pub fn handle(ui: *Ui, path: []const u8) error{ NoWidget, OutOfMemory }!u64 {
         const w = ui.app.find(path) orelse return error.NoWidget;

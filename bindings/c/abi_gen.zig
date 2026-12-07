@@ -82,6 +82,18 @@ export fn ztk_var_get(ui: *Ui, v: u64, out: *[*]const u8, out_len: *usize) c_int
     return 0;
 }
 
+export fn ztk_var_watch(ui: *Ui, v: u64, f: Ui.Callback, data: ?*anyopaque, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.varWatch(v, f, data) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_var_unwatch(ui: *Ui, v: u64, id: [*:0]const u8) c_int {
+    ui.varUnwatch(v, std.mem.span(id)) catch |e| return ui.fail(e);
+    return 0;
+}
+
 export fn ztk_widget_destroy(ui: *Ui, w: u64) c_int {
     ui.destroy(w) catch |e| return ui.fail(e);
     return 0;

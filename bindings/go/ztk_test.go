@@ -497,3 +497,33 @@ func TestStyle(t *testing.T) {
 		t.Fatalf("lookup %q", v)
 	}
 }
+
+// TestVarWatch checks that Watch calls back after each write, until
+// Unwatch.
+func TestVarWatch(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	v, _ := NewVar(u, "a")
+	n := 0
+	id, err := v.Watch(func(w Widget) { n++ })
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Set("b")
+	if _, err := u.Eval("set", v.Name, "c"); err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("calls %d", n)
+	}
+	if err := v.Unwatch(id); err != nil {
+		t.Fatal(err)
+	}
+	v.Set("d")
+	if n != 2 {
+		t.Fatalf("calls after unwatch %d", n)
+	}
+}
