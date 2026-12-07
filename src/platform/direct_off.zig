@@ -11,6 +11,7 @@ const console = @import("console_off.zig");
 
 pub const Output = enum { auto, vulkan, kms, framebuffer };
 pub const Rotation = touch.Rotation;
+pub const Renderer = enum { auto, cpu, vulkan };
 
 /// `ztk direct list` lists the screens and input devices of Linux.
 pub fn list(_: std.mem.Allocator, _: *std.Io.Writer) !void {
@@ -32,6 +33,7 @@ pub const Kms = struct {
 
 pub const Options = struct {
     output: Output = .auto,
+    renderer: Renderer = .auto,
     fb_device: []const u8 = "",
     connector: []const u8 = "",
     frame_clock: FrameClock = .vblank,
@@ -54,6 +56,7 @@ pub const Direct = struct {
     part_us: [3][0]i64 = .{ .{}, .{}, .{} },
     part_count: u32 = 0,
     logical: geom.Size = .{ .w = 0, .h = 0 },
+    gpu_note: []const u8 = "",
 
     pub fn init(_: std.mem.Allocator, _: Options) !*Direct {
         return error.DirectNeedsLinux;
@@ -66,6 +69,10 @@ pub const Direct = struct {
     }
 
     pub fn outputName(_: *const Direct) []const u8 {
+        return "none";
+    }
+
+    pub fn rendererName(_: *const Direct) []const u8 {
         return "none";
     }
 };

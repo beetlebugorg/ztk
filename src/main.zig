@@ -63,6 +63,7 @@ const usage =
     \\  --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input), or none to leave the VT to another ztk on another screen
     \\  --input DEVICE           with --direct: an input device, as /dev/input/event3 or a link in /dev/input/by-id; give it again for more (default: all of them)
     \\  --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)
+    \\  --renderer NAME          with --direct: cpu or auto (the CPU renderer), or vulkan (draw on the GPU and read the pixels back; the CPU renderer draws when Vulkan cannot start)
     \\  --connector NAME         with --direct: the display for kms, as HDMI-A-1 or DSI-2 (default: the first connected)
     \\  --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
     \\  --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
@@ -842,7 +843,7 @@ fn mainHost(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(usage);
             return;
-        } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--tty") or std.mem.eql(u8, a, "--connector") or std.mem.eql(u8, a, "--frame-clock") or std.mem.eql(u8, a, "--splash") or std.mem.eql(u8, a, "--input") or std.mem.eql(u8, a, "--touch-rotate")) {
+        } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--renderer") or std.mem.eql(u8, a, "--tty") or std.mem.eql(u8, a, "--connector") or std.mem.eql(u8, a, "--frame-clock") or std.mem.eql(u8, a, "--splash") or std.mem.eql(u8, a, "--input") or std.mem.eql(u8, a, "--touch-rotate")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             const v: []const u8 = args[i];
@@ -873,6 +874,8 @@ fn mainHost(init: std.process.Init) !void {
                 splash_art = ztk.splash.Art.parse(v);
             } else if (std.mem.eql(u8, a, "--touch-debounce")) {
                 direct_opts.touch_debounce_ms = std.fmt.parseInt(u32, v, 10) catch fail(err, "ztk: bad debounce time \"{s}\"\n", .{v});
+            } else if (std.mem.eql(u8, a, "--renderer")) {
+                direct_opts.renderer = std.meta.stringToEnum(ztk.direct.Renderer, v) orelse fail(err, "ztk: the renderer is auto, cpu, or vulkan\n", .{});
             } else {
                 direct_opts.output = std.meta.stringToEnum(ztk.direct.Output, v) orelse fail(err, "ztk: the output is auto, vulkan, kms, or framebuffer\n", .{});
             }
@@ -1150,6 +1153,7 @@ fn mainHost(init: std.process.Init) !void {
         direct_be = ztk.direct.Direct.init(gpa, direct_opts) catch |e| {
             fail(err, "ztk: cannot use the display or the input devices: {s}. Run on an active VT with no display server. The device files belong to a group such as video and input.\n", .{@errorName(e)});
         };
+        if (direct_be.?.gpu_note.len > 0) err.print("ztk: --renderer vulkan: {s}; the CPU renderer draws\n", .{direct_be.?.gpu_note}) catch {};
         platform = direct_be.?.platform();
     } else if (headless) {
         head = try ztk.headless.Headless.init(gpa);
@@ -1447,7 +1451,7 @@ fn mainHost(init: std.process.Init) !void {
             const o = dbe.part_us[2][0..n];
             err.print("direct draw: cpu render p50 {d} us, p99 {d} us; wait for a flip p50 {d} us, p99 {d} us; write p50 {d} us, p99 {d} us\n", .{ pc(r, 50), pc(r, 99), pc(w, 50), pc(w, 99), pc(o, 50), pc(o, 99) }) catch {};
         }
-        if (direct_be) |dbe| err.print("output: {s} {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.kms) |k| k.name() else "", if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
+        if (direct_be) |dbe| err.print("output: {s} {s}, renderer {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.kms) |k| k.name() else "", dbe.rendererName(), if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
     }
     writeScreenshot();
     out.flush() catch {};

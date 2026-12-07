@@ -1,5 +1,6 @@
 //! The direct backend: the display of a Linux device with no display
-//! server, drawn with the CPU renderer. The output is a connector of a DRM
+//! server, drawn with the CPU renderer, or with Vulkan into an offscreen
+//! image that is read back (`Renderer`). The output is a connector of a DRM
 //! card through KMS (`Kms`: any HDMI or DSI port, a flip at each vertical
 //! blank), or the kernel framebuffer (`Fbdev`); `auto` tries KMS first.
 //! The rows that changed go to the display. The input comes from the
@@ -25,7 +26,10 @@ const evdev = @import("evdev.zig");
 const cpu = @import("../render/cpu.zig");
 const renderer = @import("../render/renderer.zig");
 const Image = renderer.Image;
+const vk_on = @import("build_options").vulkan;
+const vulkan = if (vk_on) @import("../render/vulkan.zig") else @import("../render/vulkan_off.zig");
 const Quad = @import("../scene.zig").Quad;
+const Scene = @import("../scene.zig").Scene;
 const Frame = @import("../scene.zig").Frame;
 const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
@@ -34,6 +38,11 @@ const Window = plat.Window;
 const Event = event.Event;
 
 pub const Output = enum { auto, vulkan, kms, framebuffer };
+/// What draws the scene. `cpu` and `auto` use the CPU renderer. `vulkan`
+/// draws on the GPU into an offscreen image and reads the pixels back into
+/// the image that the output shows (KMS or the framebuffer). When Vulkan
+/// cannot start, the CPU renderer draws and `Direct.gpu_note` has the cause.
+pub const Renderer = enum { auto, cpu, vulkan };
 /// What starts a frame with KMS: the vertical blank (the default), or a
 /// timer of 16 666 us, as the framebuffer does (for a driver with wrong times of a flip).
 pub const FrameClock = enum { vblank, timer };
@@ -41,6 +50,9 @@ pub const Rotation = fbdev.Rotation;
 
 pub const Options = struct {
     output: Output = .auto,
+    renderer: Renderer = .auto,
+    /// The Vulkan loader of `renderer = .vulkan`. Tests give another name.
+    vulkan_library: []const u8 = "libvulkan.so.1",
     fb_device: []const u8 = "/dev/fb0",
     /// The connector of the KMS output, as `HDMI-A-1`. Null: the first that is connected.
     connector: ?[]const u8 = null,
@@ -120,12 +132,19 @@ pub const Direct = struct {
     ptr_drawn: [2]i32 = .{ -1, -1 },
     touch_only: bool = true,
     memory_mode: bool = false,
+    /// The Vulkan renderer and its offscreen image, for `Renderer.vulkan`. The render thread uses them.
+    gpu: if (vk_on) ?*vulkan.Vulkan else void = if (vk_on) null else {},
+    gpu_target: if (vk_on) ?*vulkan.Target else void = if (vk_on) null else {},
+    /// Why the CPU renderer draws when `Renderer.vulkan` was asked for: one line, or empty.
+    gpu_note: []const u8 = "",
+    gpu_note_buf: [256]u8 = undefined,
 
     /// Checks that no display server or other VT owns the display, and then opens
     /// the framebuffer and the input devices. It fails closed: the checks run before
     /// any device of the framebuffer or of the input opens. No test calls it with the real host.
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Direct {
         if (!opts.unsafe_test_device) return error.DirectNotEnabled;
+        // `Output.vulkan` is a swapchain on a display plane (docs/dev/tasks/BLOCKED.md). `Renderer.vulkan` draws on the GPU into the KMS or framebuffer output.
         if (opts.output == .vulkan) return error.VulkanOutputNotAvailable;
         var con: console.Console = .{ .host = opts.host };
         try con.prepare(opts.session, opts.tty);
@@ -218,11 +237,63 @@ pub const Direct = struct {
             .atlas = Atlas.init(gpa),
             .threads = @intCast(@min(std.Thread.getCpuCount() catch 1, cpu.max_bands)),
         };
+        if (opts.renderer == .vulkan) d.startGpu(opts.vulkan_library);
         return d;
+    }
+
+    fn setNote(d: *Direct, comptime fmt: []const u8, args: anytype) void {
+        d.gpu_note = std.fmt.bufPrint(&d.gpu_note_buf, fmt, args) catch &d.gpu_note_buf;
+    }
+
+    /// Opens Vulkan and keeps it when the device can draw. Else the CPU
+    /// renderer draws, and `gpu_note` has the cause.
+    fn startGpu(d: *Direct, library: []const u8) void {
+        if (!vk_on) return d.setNote("{s}", .{vulkan.reason()});
+        const v = vulkan.Vulkan.init(d.gpa, .{ .library_name = library }) catch |e| {
+            const r = vulkan.reason();
+            if (r.len > 0) return d.setNote("Vulkan: {s}: {s}", .{ @errorName(e), r });
+            return d.setNote("Vulkan: {s}", .{@errorName(e)});
+        };
+        // A device can start and still fail to make an image: probe with a small one.
+        const probe = v.createOffscreen(16, 16) catch |e| {
+            d.setNote("{s}: cannot make an image: {s}", .{ v.deviceName(), @errorName(e) });
+            v.deinit();
+            return;
+        };
+        v.destroyTarget(probe);
+        d.gpu = v;
+    }
+
+    /// Stops the GPU path after a failed draw. The next frames use the CPU renderer.
+    fn stopGpu(d: *Direct, e: anyerror) void {
+        if (!vk_on) return;
+        const v = d.gpu orelse return;
+        d.setNote("a Vulkan draw failed: {s}", .{@errorName(e)});
+        std.debug.print("ztk: a Vulkan draw failed: {s}; the CPU renderer draws\n", .{@errorName(e)});
+        if (d.gpu_target) |t| v.destroyTarget(t);
+        d.gpu_target = null;
+        v.deinit();
+        d.gpu = null;
+    }
+
+    /// Draws the whole scene on the GPU and reads it into `d.image`.
+    fn drawGpu(d: *Direct, v: *vulkan.Vulkan, s: *const Scene) !void {
+        if (d.gpu_target) |t| if (t.width != s.width or t.height != s.height) {
+            v.destroyTarget(t);
+            d.gpu_target = null;
+        };
+        if (d.gpu_target == null) d.gpu_target = try v.createOffscreen(s.width, s.height);
+        v.setTarget(d.gpu_target.?);
+        try v.draw(s, &d.atlas);
+        try v.readPixels(d.gpu_target.?, &d.image.?);
     }
 
     pub fn deinit(d: *Direct) void {
         d.console.text();
+        if (vk_on) if (d.gpu) |v| {
+            if (d.gpu_target) |t| v.destroyTarget(t);
+            v.deinit();
+        };
         d.input.deinit();
         d.events.deinit(d.gpa);
         if (d.image) |im| d.gpa.free(im.pixels);
@@ -237,6 +308,12 @@ pub const Direct = struct {
     /// "kms" or "framebuffer", for the log and the statistics.
     pub fn outputName(d: *const Direct) []const u8 {
         return if (d.kms != null) "kms" else "framebuffer";
+    }
+
+    /// "vulkan" when the GPU draws, else "cpu".
+    pub fn rendererName(d: *const Direct) []const u8 {
+        if (vk_on) if (d.gpu != null) return "vulkan";
+        return "cpu";
     }
 
     /// The size of the display in pixels, after the rotation.
@@ -445,10 +522,25 @@ pub const Direct = struct {
         d.prev_clear = s.clear;
         const size = d.outSize();
         const t0 = vNowUs(undefined);
-        for (damage.items()) |r| {
-            // A large damage draws in bands on several threads.
-            const area: u64 = @as(u64, @intCast(r[2] - r[0])) * @as(u64, @intCast(r[3] - r[1]));
-            cpu.renderBands(s, &d.atlas, &d.image.?, r, if (area >= 128 * 1024) d.threads else 1);
+        var on_gpu = false;
+        if (vk_on) if (d.gpu) |v| {
+            // The GPU draws the whole scene, and only when something changed.
+            if (damage.n == 0) {
+                on_gpu = true;
+            } else if (d.drawGpu(v, s)) {
+                on_gpu = true;
+            } else |e| {
+                d.stopGpu(e);
+                damage = .{};
+                damage.add(whole);
+            }
+        };
+        if (!on_gpu) {
+            for (damage.items()) |r| {
+                // A large damage draws in bands on several threads.
+                const area: u64 = @as(u64, @intCast(r[2] - r[0])) * @as(u64, @intCast(r[3] - r[1]));
+                cpu.renderBands(s, &d.atlas, &d.image.?, r, if (area >= 128 * 1024) d.threads else 1);
+            }
         }
         const t1 = vNowUs(undefined);
         var moved = false;
