@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const builtin = @import("builtin");
 const Harness = @import("../testing.zig").Harness;
 const Watchdog = @import("../testing.zig").Watchdog;
 const t = std.testing;
@@ -774,7 +775,9 @@ test "textw: the private tk::Text procs of Tk 8.6, as apps call them (#1491)" {
         .{ "::tk::TextKeySelect .t 1.8; list [.t index insert] [.t tag ranges sel]", "1.8 {1.3 1.8}" },
         .{ "::tk::TextKeySelect .t 1.1; list [.t index insert] [.t tag ranges sel]", "1.1 {1.1 1.3}" },
         .{ "::tk::TextSetCursor .t end; .t index insert", "5.4" },
-        .{ "::tk::TextNextWord .t 1.0", "1.5" },
+        // On win32, text.tcl of Tk 8.6 moves to the start of the next
+        // word; elsewhere to the end of the word.
+        .{ "::tk::TextNextWord .t 1.0", if (builtin.os.tag == .windows) "1.6" else "1.5" },
         .{ "::tk::TextNextPos .t 1.6 tcl_startOfNextWord", "1.12" },
         .{ "::tk::TextPrevPos .t 1.9 tcl_startOfPreviousWord", "1.6" },
         .{ "::tk::TextNextPara .t 1.0", "4.0" },
