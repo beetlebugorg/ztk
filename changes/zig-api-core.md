@@ -1,0 +1,2 @@
+- **Added:** the Zig API (`ztk.api`), the main entry point of ztk from Zig: `Ui`, typed handles of widgets with options as structs, `set`, `get`, `pack`, `grid`, `destroy`, callbacks, and accessibility. The first widgets are Frame and Label. The page docs/zig-api.md shows each example in Tcl and in Zig.
+- **Added:** `ztk::accessible PATH ?-name TEXT? ?-description TEXT?` sets what a screen reader says about a widget.

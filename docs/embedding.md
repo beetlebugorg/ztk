@@ -1,6 +1,6 @@
 # Embed in Zig
 
-ztk is a Zig package. Your program makes a [ztcl](https://beetlebug.org/ztcl/) interpreter, a backend, and an `App`, and then runs a Tk script. To embed ztk in a web page, see [On the web](web.md).
+ztk is a Zig package. [The Zig API](zig-api.md) makes the app and the widgets with typed calls and no script. This page shows the lower level: your program makes a [ztcl](https://beetlebug.org/ztcl/) interpreter, a backend, and an `App`, and then runs a Tk script. To embed ztk in a web page, see [On the web](web.md).
 
 > [!WARNING]
 > The Zig API is the API of the `ztk` program, and it can change in any release.

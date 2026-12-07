@@ -22,6 +22,8 @@
 const std = @import("std");
 const plat = @import("platform/platform.zig");
 const Widget = @import("widget.zig").Widget;
+const ztcl = @import("ztcl");
+const App = @import("app.zig").App;
 
 pub const Node = plat.AccessNode;
 
@@ -31,6 +33,7 @@ pub fn idOf(path: []const u8) u64 {
 }
 
 fn nameOf(w: *Widget) []const u8 {
+    if (w.a11y_name.len > 0) return w.a11y_name;
     for (w.class.specs, w.opts) |sp, slot| {
         if (std.mem.eql(u8, sp.name, "-text")) return if (w.class.variable_text) |f| (f(w) orelse slot.text) else slot.text;
     }
@@ -80,4 +83,44 @@ pub fn find(root: *Widget, id: u64) ?*Widget {
         if (find(c, id)) |w| return w;
     }
     return null;
+}
+
+/// Sets the name and the description of `w` for a screen reader. An
+/// empty name gives the text of the widget again.
+pub fn setText(w: *Widget, name: ?[]const u8, description: ?[]const u8) !void {
+    const gpa = w.app.gpa;
+    if (name) |n| {
+        const copy = if (n.len > 0) try gpa.dupe(u8, n) else "";
+        if (w.a11y_name.len > 0) gpa.free(w.a11y_name);
+        w.a11y_name = copy;
+    }
+    if (description) |d| {
+        const copy = if (d.len > 0) try gpa.dupe(u8, d) else "";
+        if (w.a11y_description.len > 0) gpa.free(w.a11y_description);
+        w.a11y_description = copy;
+    }
+}
+
+/// `ztk::accessible PATH ?-name TEXT? ?-description TEXT?`: sets what a
+/// screen reader says about the widget. With no option, gives a dict of
+/// both.
+pub fn cmdAccessible(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const app = App.of(it);
+    if (argv.len < 2 or argv.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::accessible pathName ?-name text? ?-description text?\"", .{});
+    const path = try it.str(argv[1]);
+    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    if (argv.len == 2) {
+        const words = [_]ztcl.Value{ .{ .str = "-name" }, .{ .str = w.a11y_name }, .{ .str = "-description" }, .{ .str = w.a11y_description } };
+        return ztcl.value.wrapList(it.alloc(), try it.alloc().dupe(ztcl.Value, &words));
+    }
+    var name: ?[]const u8 = null;
+    var desc: ?[]const u8 = null;
+    var i: usize = 2;
+    while (i < argv.len) : (i += 2) {
+        const k = try it.str(argv[i]);
+        const v = try it.str(argv[i + 1]);
+        if (std.mem.eql(u8, k, "-name")) name = v else if (std.mem.eql(u8, k, "-description")) desc = v else return it.fail("bad option \"{s}\": must be -name or -description", .{k});
+    }
+    try setText(w, name, desc);
+    return ztcl.Value.empty;
 }
