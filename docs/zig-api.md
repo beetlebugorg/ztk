@@ -116,8 +116,11 @@ The value of an entry, a checkbutton, a radiobutton, a scale, or a spinbox is a 
 | Type | `Var(T)` | `*Var[T]` | `Var<T>` |
 | Read and write | `get()`, `set(x)` | `Get()`, `Set(x)` | `get()`, `set(x)` |
 | Name in Tcl | `.name` | `.Name` | `.name` |
+| Watch | `watch(cb)`, `unwatch(id)` | `Watch(f)`, `Unwatch(id)` | `watch(f)`, `unwatch(id)` |
 
 T is a string, a bool, an integer, or a float. A bool is "1" or "0" in Tcl, the values of a checkbutton.
+
+`watch` calls the callback after each write of the variable, by a widget, by `set`, or by a Tcl script, as `trace add variable NAME write`, and gives an id. The callback reads the new value with `get`. `unwatch` with that id ends the watch and frees the callback. In C they are `ztk_var_watch` and `ztk_var_unwatch`.
 
 ## Layout
 

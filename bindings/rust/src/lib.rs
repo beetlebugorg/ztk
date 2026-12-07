@@ -338,6 +338,18 @@ impl<T: VarValue> Var<T> {
     pub fn set(&self, x: T) -> Result<()> {
         abi_gen::var_set(self.interp, self.h, &x.to_tcl())
     }
+
+    /// Calls `f` after each write of the variable, by a widget or by `set`
+    /// (`ztk_var_watch`), and gives the id of the watch for `unwatch`.
+    pub fn watch(&self, f: Command) -> Result<String> {
+        abi_gen::var_watch(self.interp, self.h, f)
+    }
+
+    /// Ends the watch `id` of `watch`, and frees its callback
+    /// (`ztk_var_unwatch`).
+    pub fn unwatch(&self, id: &str) -> Result<()> {
+        abi_gen::var_unwatch(self.interp, self.h, id)
+    }
 }
 
 impl Ui {

@@ -211,6 +211,12 @@ fn coreHeader(w: *Writer) !void {
         \\int ztk_var_set(ztk_ui *ui, ztk_var v, const char *text);
         \\/* The text of a variable. Valid until the next call. */
         \\int ztk_var_get(ztk_ui *ui, ztk_var v, const char **out, size_t *out_len);
+        \\/* Calls f(data, 0) after each write of a variable (trace add variable
+        \\ * write), and gives the id of the watch for ztk_var_unwatch. Valid
+        \\ * until the next call. */
+        \\int ztk_var_watch(ztk_ui *ui, ztk_var v, ztk_callback f, void *data, const char **out, size_t *out_len);
+        \\/* Ends a watch of ztk_var_watch, and frees its callback. */
+        \\int ztk_var_unwatch(ztk_ui *ui, ztk_var v, const char *id);
         \\/* Destroys a widget and its children. */
         \\int ztk_widget_destroy(ztk_ui *ui, ztk_widget w);
         \\
@@ -421,6 +427,18 @@ fn rootGlue(w: *Writer) !void {
         \\    const r = ui.varGet(v) catch |e| return ui.fail(e);
         \\    out.* = r.ptr;
         \\    out_len.* = r.len;
+        \\    return 0;
+        \\}
+        \\
+        \\export fn ztk_var_watch(ui: *Ui, v: u64, f: Ui.Callback, data: ?*anyopaque, out: *[*]const u8, out_len: *usize) c_int {
+        \\    const r = ui.varWatch(v, f, data) catch |e| return ui.fail(e);
+        \\    out.* = r.ptr;
+        \\    out_len.* = r.len;
+        \\    return 0;
+        \\}
+        \\
+        \\export fn ztk_var_unwatch(ui: *Ui, v: u64, id: [*:0]const u8) c_int {
+        \\    ui.varUnwatch(v, std.mem.span(id)) catch |e| return ui.fail(e);
         \\    return 0;
         \\}
         \\

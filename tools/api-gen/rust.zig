@@ -573,6 +573,8 @@ fn abiShared(w: *Writer) !void {
         \\    fn ztk_var_new(ui: *mut ZtkUi, initial: *const c_char, out: *mut u64) -> c_int;
         \\    fn ztk_var_set(ui: *mut ZtkUi, v: u64, text: *const c_char) -> c_int;
         \\    fn ztk_var_get(ui: *mut ZtkUi, v: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+        \\    fn ztk_var_watch(ui: *mut ZtkUi, v: u64, f: CCallback, data: *mut c_void, out: *mut *const u8, out_len: *mut usize) -> c_int;
+        \\    fn ztk_var_unwatch(ui: *mut ZtkUi, v: u64, id: *const c_char) -> c_int;
         \\}
         \\
         \\/// A variable with the text `text` (`ztk_var_new`).
@@ -596,6 +598,21 @@ fn abiShared(w: *Writer) !void {
         \\    let mut n = 0usize;
         \\    check(u, unsafe { ztk_var_get(u, v, &mut out, &mut n) })?;
         \\    Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+        \\}
+        \\
+        \\pub(crate) fn var_watch(interp: *mut TclInterp, v: u64, f: Command) -> Result<String> {
+        \\    let u = unsafe { ztk_ui_of(interp) };
+        \\    let (f, data) = callback(interp, f);
+        \\    let mut out: *const u8 = std::ptr::null();
+        \\    let mut n = 0usize;
+        \\    check(u, unsafe { ztk_var_watch(u, v, f, data, &mut out, &mut n) })?;
+        \\    Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+        \\}
+        \\
+        \\pub(crate) fn var_unwatch(interp: *mut TclInterp, v: u64, id: &str) -> Result<()> {
+        \\    let u = unsafe { ztk_ui_of(interp) };
+        \\    let t = CString::new(id).map_err(|_| Error::Native(Code::BadArgument))?;
+        \\    check(u, unsafe { ztk_var_unwatch(u, v, t.as_ptr()) })
         \\}
         \\
     );

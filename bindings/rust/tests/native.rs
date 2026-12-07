@@ -182,3 +182,20 @@ fn style_calls() {
     ui.ttk_style_configure("Big.TButton", "-foreground", "red").unwrap();
     assert_eq!(ui.ttk_style_lookup("Big.TButton", "-foreground").unwrap(), "red");
 }
+
+#[test]
+fn var_watch() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let v = ui.variable(String::from("a")).unwrap();
+    let n = Rc::new(Cell::new(0));
+    let m = n.clone();
+    let id = v.watch(Box::new(move |_| m.set(m.get() + 1))).unwrap();
+    v.set("b".into()).unwrap();
+    ui.eval(&["set", &v.name, "c"]).unwrap();
+    assert_eq!(n.get(), 2);
+    v.unwatch(&id).unwrap();
+    v.set("d".into()).unwrap();
+    assert_eq!(n.get(), 2);
+}
