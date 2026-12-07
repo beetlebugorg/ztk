@@ -3,7 +3,8 @@
 # it bundles tests/ios/audio.tcl with --allow audio,event,channels, runs it, and
 # passes when each check of the app is ok. The app plays a quiet sine
 # through `ztcl::audio configure -device default`, and the position of
-# the engine must advance with the clock.
+# the engine must advance with the clock. The Info.plist of the app must
+# have UIBackgroundModes audio, from --background audio.
 # Usage: tests/ios-audio.sh [simulator name or UDID]
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
@@ -18,7 +19,9 @@ zig build runtimes -Druntime-targets="$target" ${ZTK_FORK:+--fork="$ZTK_FORK"}
 mkdir -p zig-out/ios-sim
 app=zig-out/ios-sim/ZtkAudio.app
 rm -rf "$app"
-zig-out/bin/ztk bundle -o "$app" --target "$target" --id org.ztk.audio --allow audio,event,channels tests/ios/audio.tcl
+zig-out/bin/ztk bundle -o "$app" --target "$target" --id org.ztk.audio --allow audio,event,channels --background audio tests/ios/audio.tcl
+# The bundle asks for the sound in the background (ztcl#1141).
+grep -A1 UIBackgroundModes "$app/Info.plist" | grep -q "<string>audio</string>" || { echo "ios-audio.sh: no UIBackgroundModes audio in Info.plist" >&2; exit 1; }
 want=${1:-$(xcrun simctl list devices available | sed -n 's/^ *\(iPhone[^(]*\) (.*/\1/p' | head -1 | sed 's/ *$//')}
 udid=$(xcrun simctl list devices available | grep -F "$want" | head -1 | sed 's/.*(\([0-9A-F-]*\)).*/\1/')
 [ -n "$udid" ] || { echo "ios-audio.sh: no simulator \"$want\"" >&2; exit 1; }

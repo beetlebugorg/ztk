@@ -138,6 +138,12 @@ ztcl::device watch network -command {apply {d {
 }}}
 ```
 
+## Sound
+
+`ztcl::audio configure -device default` plays the audio engine of ztcl on the output of CoreAudio (RemoteIO), with the capability `audio` (`--allow audio`). By default iOS stops the sound when the app goes to the background. For sound that goes on in the background, give `--background audio` to `ztk bundle`, or `targets {ios {background audio}}` in `ztcl.project`: `Info.plist` then gets `UIBackgroundModes` `audio`. It needs `--allow audio`. App Review rejects the key for an app that plays no sound in the background, so add it only for such an app.
+
+`tests/ios-audio.sh` plays a quiet sine in an app in the Simulator, and checks the position of the engine and the key of `Info.plist`.
+
 ## The device APIs in a WebAssembly module
 
 The guides of the commands, with examples: [`ztcl::device`](https://beetlebug.org/ztcl/modules/device/), [`ztcl::location`](https://beetlebug.org/ztcl/modules/location/), [`ztcl::motion`](https://beetlebug.org/ztcl/modules/motion/), and [`ztcl::audio`](https://beetlebug.org/ztcl/modules/audio/).

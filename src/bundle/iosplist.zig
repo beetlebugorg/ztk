@@ -16,6 +16,11 @@
 //! container of the app (reason C617.1). It declares no tracking and no
 //! collected data. An app that collects data, or reads the files that the
 //! user picks, gives its own manifest with `--ios-privacy`.
+//!
+//! With `background_audio`, `info` writes `UIBackgroundModes` `audio`, so
+//! iOS keeps the sound of the app in the background (ztcl#1141). App
+//! Review rejects the key for an app that plays no sound there, so
+//! `ztk bundle` writes it only when the project asks.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -27,6 +32,8 @@ pub const Info = struct {
     name: []const u8,
     id: []const u8,
     version: []const u8 = "1.0",
+    /// `UIBackgroundModes` `audio`: the sound goes on in the background.
+    background_audio: bool = false,
 };
 
 /// The keys that `info` writes. A key of the icon comes from `actool`.
@@ -123,6 +130,7 @@ pub fn info(gpa: std.mem.Allocator, o: Info, simulator: bool, icon_keys: []const
     try w.print("\t<key>CFBundleSupportedPlatforms</key>\n\t<array><string>{s}</string></array>\n", .{if (simulator) "iPhoneSimulator" else "iPhoneOS"});
     try w.writeAll(icon_keys);
     try w.writeAll(extra);
+    if (o.background_audio) try w.writeAll("\t<key>UIBackgroundModes</key>\n\t<array><string>audio</string></array>\n");
     try w.writeAll(
         \\    <key>LSRequiresIPhoneOS</key>
         \\    <true/>
@@ -181,4 +189,14 @@ test "iosplist: the development region is en, or the one of --ios-plist" {
     const fr = try info(tt.allocator, .{ .name = "Snake", .id = "org.ztk.snake" }, true, "", extra);
     defer tt.allocator.free(fr);
     try tt.expectEqual(@as(usize, 1), std.mem.count(u8, fr, "CFBundleDevelopmentRegion"));
+}
+
+test "iosplist: background_audio writes UIBackgroundModes audio, and only then" {
+    const tt = std.testing;
+    const with = try info(tt.allocator, .{ .name = "Drum", .id = "org.ztk.drum", .background_audio = true }, false, "", "");
+    defer tt.allocator.free(with);
+    try tt.expect(std.mem.indexOf(u8, with, "<key>UIBackgroundModes</key>\n\t<array><string>audio</string></array>") != null);
+    const without = try info(tt.allocator, .{ .name = "Drum", .id = "org.ztk.drum" }, false, "", "");
+    defer tt.allocator.free(without);
+    try tt.expect(std.mem.indexOf(u8, without, "UIBackgroundModes") == null);
 }
