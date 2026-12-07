@@ -1,0 +1,1 @@
+- **A treeview column border is easier to grab.** A drag starts 5 pixels on each side of the border, 11 pixels in all, up from 7.
