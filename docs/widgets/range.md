@@ -29,6 +29,52 @@ grid columnconfigure . 0 -weight 1
 - The slider follows the pointer on the render thread, so a drag stays smooth while the script is busy.
 - The parts `::trough`, `::fill`, `::slider`, and `::value` accept CSS rules.
 
+
+### The scale in Zig, Go, and Rust
+
+The number of a scale is a variable of a float ([the Zig API](../zig-api.md#variables)).
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+set level 2.5
+scale .level -from 0 -to 10 -resolution 0.5 -orient horizontal -variable level
+pack .level
+puts $level
+```
+
+<!-- tab: Zig -->
+
+```zig
+const level = try ui.variable(f64, 2.5);
+const s = try ztk.Scale.create(&ui, ui.root(), .{ .from = 0, .to = 10, .resolution = 0.5, .orient = .horizontal, .variable = level });
+try s.pack(.{});
+std.debug.print("{d}\n", .{try level.get()});
+```
+
+<!-- tab: Go -->
+
+```go
+level, _ := ztk.NewVar(u, 2.5)
+s, _ := u.Scale(u.Root(), ztk.ScaleOptions{From: ztk.Ptr(0.0), To: ztk.Ptr(10.0), Resolution: ztk.Ptr(0.5), Orient: ztk.Ptr(ztk.OrientHorizontal), Variable: level})
+s.Pack(ztk.Pack{})
+v, _ := level.Get()
+fmt.Println(v)
+```
+
+<!-- tab: Rust -->
+
+```rust
+let level = ui.variable(2.5_f64)?;
+let s = ui.scale(&ui.root(), ScaleOptions { from: Some(0.0), to: Some(10.0), resolution: Some(0.5), orient: Some(Orient::Horizontal), variable: Some(level.clone()), ..Default::default() })?;
+s.w.pack(Pack::default())?;
+println!("{}", level.get()?);
+```
+
+<!-- end tabs -->
+
 ## scrollbar
 
 ![A share window with a long link in an entry, a horizontal scrollbar under it, and a blue Copy link button](../site/shots/widget-scrollbar-light.png)

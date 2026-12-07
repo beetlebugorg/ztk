@@ -1,0 +1,1 @@
+- **The Zig API, Go, and Rust have `Radiobutton`, `Scale`, and `Spinbox`.** Options of a float (`from`, `to`, `resolution`, `increment`) are `?f64`, `*float64`, and `Option<f64>`; the new enum `Orient` gives the direction of a scale.

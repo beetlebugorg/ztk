@@ -41,6 +41,7 @@ pub fn Handle(comptime class_name: []const u8, comptime Opts: type) type {
             const s = try h.widget.cget(@tagName(field));
             return switch (@typeInfo(T)) {
                 .int => std.fmt.parseInt(T, s, 10) catch error.Refused,
+                .float => std.fmt.parseFloat(T, s) catch error.Refused,
                 .bool => !std.mem.eql(u8, s, "0"),
                 .@"enum" => std.meta.stringToEnum(T, s) orelse error.Refused,
                 .pointer => s,

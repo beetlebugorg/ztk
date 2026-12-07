@@ -60,6 +60,8 @@ pub const State = enum { normal, active, disabled };
 pub const EntryState = enum { normal, disabled, readonly };
 /// Where the lines of a text sit in the width of the widget.
 pub const Justify = enum { left, center, right };
+/// The direction of a scale or a scrollbar.
+pub const Orient = enum { horizontal, vertical };
 
 /// The options of `pack`.
 pub const Pack = struct {

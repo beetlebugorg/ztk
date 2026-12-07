@@ -96,10 +96,13 @@ fn main() -> Result<()> {
 | Button | `Button.create` | `u.Button` | `ui.button` | `button` |
 | Entry | `Entry.create` | `u.Entry` | `ui.entry` | `entry` |
 | Checkbutton | `Checkbutton.create` | `u.Checkbutton` | `ui.checkbutton` | `checkbutton` |
+| Radiobutton | `Radiobutton.create` | `u.Radiobutton` | `ui.radiobutton` | `radiobutton` |
+| Scale | `Scale.create` | `u.Scale` | `ui.scale` | `scale` |
+| Spinbox | `Spinbox.create` | `u.Spinbox` | `ui.spinbox` | `spinbox` |
 
 ## Variables
 
-The value of an entry or a checkbutton is a variable: a typed handle of a Tcl variable. Each widget with the variable shows its value, and a change in a widget changes it, so two widgets with one variable show the same value. A Tcl script can read or trace it by its name.
+The value of an entry, a checkbutton, a radiobutton, a scale, or a spinbox is a variable: a typed handle of a Tcl variable. Each widget with the variable shows its value, and a change in a widget changes it, so two widgets with one variable show the same value. A Tcl script can read or trace it by its name.
 
 | | Zig | Go | Rust |
 |---|---|---|---|

@@ -157,6 +157,23 @@ impl Justify {
     }
 }
 
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Orient {
+    Horizontal,
+    Vertical,
+}
+
+impl Orient {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            Orient::Horizontal => "horizontal",
+            Orient::Vertical => "vertical",
+        }
+    }
+}
+
 /// The options of a frame. A `None` field keeps its value.
 #[derive(Default)]
 pub struct FrameOptions {
@@ -375,6 +392,174 @@ impl Checkbutton {
         if let Some(v) = &o.variable {
             words.0.push("-variable".into());
             words.0.push(v.name.clone());
+        }
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a radiobutton. A `None` field keeps its value.
+#[derive(Default)]
+pub struct RadiobuttonOptions {
+    pub text: Option<String>,
+    pub value: Option<String>,
+    pub variable: Option<Var<String>>,
+    pub command: Option<Command>,
+    pub state: Option<State>,
+    pub a11y: A11y,
+}
+
+/// A radiobutton. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Radiobutton {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a radiobutton in `parent`.
+    pub fn radiobutton(&self, parent: &Widget, o: RadiobuttonOptions) -> Result<Radiobutton> {
+        let x = Radiobutton { w: self.make("radiobutton", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Radiobutton {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: RadiobuttonOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.str("-text", &o.text);
+        words.str("-value", &o.value);
+        if let Some(v) = &o.variable {
+            words.0.push("-variable".into());
+            words.0.push(v.name.clone());
+        }
+        if let Some(f) = o.command {
+            let name = self.w.command(f);
+            words.0.push("-command".into());
+            words.0.push(name);
+        }
+        words.word("-state", o.state.map(|v| v.word()));
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a scale. A `None` field keeps its value.
+#[derive(Default)]
+pub struct ScaleOptions {
+    pub from: Option<f64>,
+    pub to: Option<f64>,
+    pub resolution: Option<f64>,
+    pub orient: Option<Orient>,
+    pub length: Option<i32>,
+    pub showvalue: Option<bool>,
+    pub label: Option<String>,
+    pub variable: Option<Var<f64>>,
+    pub command: Option<Command>,
+    pub state: Option<State>,
+    pub a11y: A11y,
+}
+
+/// A scale. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Scale {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a scale in `parent`.
+    pub fn scale(&self, parent: &Widget, o: ScaleOptions) -> Result<Scale> {
+        let x = Scale { w: self.make("scale", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Scale {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: ScaleOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.float("-from", o.from);
+        words.float("-to", o.to);
+        words.float("-resolution", o.resolution);
+        words.word("-orient", o.orient.map(|v| v.word()));
+        words.int("-length", o.length);
+        words.bool("-showvalue", o.showvalue);
+        words.str("-label", &o.label);
+        if let Some(v) = &o.variable {
+            words.0.push("-variable".into());
+            words.0.push(v.name.clone());
+        }
+        if let Some(f) = o.command {
+            let name = self.w.command(f);
+            words.0.push("-command".into());
+            words.0.push(name);
+        }
+        words.word("-state", o.state.map(|v| v.word()));
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a spinbox. A `None` field keeps its value.
+#[derive(Default)]
+pub struct SpinboxOptions {
+    pub from: Option<f64>,
+    pub to: Option<f64>,
+    pub increment: Option<f64>,
+    pub wrap: Option<bool>,
+    pub width: Option<i32>,
+    pub state: Option<EntryState>,
+    pub justify: Option<Justify>,
+    pub textvariable: Option<Var<String>>,
+    pub command: Option<Command>,
+    pub a11y: A11y,
+}
+
+/// A spinbox. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Spinbox {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a spinbox in `parent`.
+    pub fn spinbox(&self, parent: &Widget, o: SpinboxOptions) -> Result<Spinbox> {
+        let x = Spinbox { w: self.make("spinbox", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Spinbox {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: SpinboxOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.float("-from", o.from);
+        words.float("-to", o.to);
+        words.float("-increment", o.increment);
+        words.bool("-wrap", o.wrap);
+        words.int("-width", o.width);
+        words.word("-state", o.state.map(|v| v.word()));
+        words.word("-justify", o.justify.map(|v| v.word()));
+        if let Some(v) = &o.textvariable {
+            words.0.push("-textvariable".into());
+            words.0.push(v.name.clone());
+        }
+        if let Some(f) = o.command {
+            let name = self.w.command(f);
+            words.0.push("-command".into());
+            words.0.push(name);
         }
         self.w.configure(words)?;
         if o.a11y.name.is_some() || o.a11y.description.is_some() {

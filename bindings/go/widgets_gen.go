@@ -91,6 +91,16 @@ const (
 	JustifyRight  Justify = "right"
 )
 
+// Orient is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type Orient string
+
+// The values of Orient.
+const (
+	OrientHorizontal Orient = "horizontal"
+	OrientVertical   Orient = "vertical"
+)
+
 // FrameOptions are the options of a frame. A nil or empty field keeps its value.
 type FrameOptions struct {
 	Width       *int
@@ -301,6 +311,166 @@ func (x Checkbutton) Set(o CheckbuttonOptions) error {
 	}
 	if o.Variable != nil {
 		words = append(words, "-variable", o.Variable.Name)
+	}
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// RadiobuttonOptions are the options of a radiobutton. A nil or empty field keeps its value.
+type RadiobuttonOptions struct {
+	Text     *string
+	Value    *string
+	Variable *Var[string]
+	Command  func(Widget)
+	State    State
+	A11y     A11y
+}
+
+// Radiobutton is a radiobutton.
+type Radiobutton struct{ Widget }
+
+// Radiobutton makes a radiobutton in parent.
+func (u *UI) Radiobutton(parent Widget, o RadiobuttonOptions) (Radiobutton, error) {
+	w, err := u.make("radiobutton", parent)
+	if err != nil {
+		return Radiobutton{}, err
+	}
+	x := Radiobutton{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Radiobutton) Set(o RadiobuttonOptions) error {
+	var words []string
+	words = appendString(words, "-text", o.Text)
+	words = appendString(words, "-value", o.Value)
+	if o.Variable != nil {
+		words = append(words, "-variable", o.Variable.Name)
+	}
+	if o.Command != nil {
+		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
+	}
+	if o.State != "" {
+		words = append(words, "-state", string(o.State))
+	}
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// ScaleOptions are the options of a scale. A nil or empty field keeps its value.
+type ScaleOptions struct {
+	From       *float64
+	To         *float64
+	Resolution *float64
+	Orient     Orient
+	Length     *int
+	Showvalue  *bool
+	Label      *string
+	Variable   *Var[float64]
+	Command    func(Widget)
+	State      State
+	A11y       A11y
+}
+
+// Scale is a scale.
+type Scale struct{ Widget }
+
+// Scale makes a scale in parent.
+func (u *UI) Scale(parent Widget, o ScaleOptions) (Scale, error) {
+	w, err := u.make("scale", parent)
+	if err != nil {
+		return Scale{}, err
+	}
+	x := Scale{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Scale) Set(o ScaleOptions) error {
+	var words []string
+	words = appendFloat(words, "-from", o.From)
+	words = appendFloat(words, "-to", o.To)
+	words = appendFloat(words, "-resolution", o.Resolution)
+	if o.Orient != "" {
+		words = append(words, "-orient", string(o.Orient))
+	}
+	words = appendInt(words, "-length", o.Length)
+	words = appendBool(words, "-showvalue", o.Showvalue)
+	words = appendString(words, "-label", o.Label)
+	if o.Variable != nil {
+		words = append(words, "-variable", o.Variable.Name)
+	}
+	if o.Command != nil {
+		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
+	}
+	if o.State != "" {
+		words = append(words, "-state", string(o.State))
+	}
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// SpinboxOptions are the options of a spinbox. A nil or empty field keeps its value.
+type SpinboxOptions struct {
+	From         *float64
+	To           *float64
+	Increment    *float64
+	Wrap         *bool
+	Width        *int
+	State        EntryState
+	Justify      Justify
+	Textvariable *Var[string]
+	Command      func(Widget)
+	A11y         A11y
+}
+
+// Spinbox is a spinbox.
+type Spinbox struct{ Widget }
+
+// Spinbox makes a spinbox in parent.
+func (u *UI) Spinbox(parent Widget, o SpinboxOptions) (Spinbox, error) {
+	w, err := u.make("spinbox", parent)
+	if err != nil {
+		return Spinbox{}, err
+	}
+	x := Spinbox{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Spinbox) Set(o SpinboxOptions) error {
+	var words []string
+	words = appendFloat(words, "-from", o.From)
+	words = appendFloat(words, "-to", o.To)
+	words = appendFloat(words, "-increment", o.Increment)
+	words = appendBool(words, "-wrap", o.Wrap)
+	words = appendInt(words, "-width", o.Width)
+	if o.State != "" {
+		words = append(words, "-state", string(o.State))
+	}
+	if o.Justify != "" {
+		words = append(words, "-justify", string(o.Justify))
+	}
+	if o.Textvariable != nil {
+		words = append(words, "-textvariable", o.Textvariable.Name)
+	}
+	if o.Command != nil {
+		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
 	}
 	if err := x.configure(words); err != nil {
 		return err

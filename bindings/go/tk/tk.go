@@ -25,6 +25,7 @@ type (
 	State              = ztk.State
 	EntryState         = ztk.EntryState
 	Justify            = ztk.Justify
+	Orient             = ztk.Orient
 	Frame              = ztk.Frame
 	FrameOptions       = ztk.FrameOptions
 	Label              = ztk.Label
@@ -35,6 +36,12 @@ type (
 	EntryOptions       = ztk.EntryOptions
 	Checkbutton        = ztk.Checkbutton
 	CheckbuttonOptions = ztk.CheckbuttonOptions
+	Radiobutton        = ztk.Radiobutton
+	RadiobuttonOptions = ztk.RadiobuttonOptions
+	Scale              = ztk.Scale
+	ScaleOptions       = ztk.ScaleOptions
+	Spinbox            = ztk.Spinbox
+	SpinboxOptions     = ztk.SpinboxOptions
 )
 
 // The functions and the errors.
@@ -78,4 +85,6 @@ const (
 	JustifyLeft        = ztk.JustifyLeft
 	JustifyCenter      = ztk.JustifyCenter
 	JustifyRight       = ztk.JustifyRight
+	OrientHorizontal   = ztk.OrientHorizontal
+	OrientVertical     = ztk.OrientVertical
 )
