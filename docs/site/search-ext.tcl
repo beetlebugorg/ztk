@@ -77,7 +77,10 @@ proc ztk::search::preview {el r query} {
     variable widgets
     variable samples
     set slug [slug [dict get $r page]]
-    if {$slug in $samples} {
+    set ls [liveSlug $r]
+    if {$ls ne "" && [liveLook $el $r $ls]} {
+        # The live window of the widget.
+    } elseif {$slug in $samples} {
         sample $el $r $slug $query
     } elseif {$slug in $widgets} {
         look $el $r $slug
@@ -144,8 +147,18 @@ namespace eval ztk::search {
 # command has one, else the look with the default options.
 proc ztk::search::cellPicture {cell slug title query} {
     variable samples
-    set pic [dom create picture]
+    variable make
+    variable fonts
     set img [dom create img]
+    dom attr $img alt ""
+    # With the module of ztk and its fonts, the picture of this
+    # interpreter, in the scheme of the page.
+    if {$::fm::panel::live && $fonts && [dict exists $make $slug] && [set s [shot $slug]] ne ""} {
+        dom attr $img src [lindex $s 0]
+        dom append $cell $img
+        return
+    }
+    set pic [dom create picture]
     if {$slug in $samples} {
         set files [sources ${::fm::panel::root}assets/samples/$slug/ $query]
     } else {
@@ -162,7 +175,6 @@ proc ztk::search::cellPicture {cell slug title query} {
         dom attr $src srcset $file
         dom append $pic $src
     }
-    dom attr $img alt ""
     dom attr $img loading lazy
     dom append $pic $img
     dom append $cell $pic
@@ -219,3 +231,116 @@ proc ztk::search::isWidget {r} {
     expr {$slug in $widgets || $slug in $samples}
 }
 if {[llength [info commands fm::find::filter]]} { fm::find::filter widget ztk::search::isWidget }
+
+# --- Live widgets (ztk#1404) ---
+#
+# With the module of ztk (fm::panel::live 1, <meta name="fm-ztk">), the
+# panel runs in ztk.wasm and draws each widget itself, in the scheme of
+# the page. A cell of the strip gets a picture of `ztk::snapshot` of this
+# interpreter. The pane gets a live window of the widget, which the
+# reader can use with the pointer and the keys, over its picture. "Run
+# it here" runs the example of a command in a live window. The widget is
+# the widget of the picture assets/looks/SLUG/default: the build puts
+# `set ztk::search::make {SLUG {WIDGET OPTIONS} ...}` before this file
+# (tools/ref-looks.tcl writes the list), and docs/site/ref-widget.tcl,
+# before this part, makes it. The pictures of assets/looks/ stay until
+# the fonts of ztk come, and for a page with no WebAssembly.
+
+namespace eval ztk::search {
+    variable make
+    if {![info exists make]} { set make {} }
+    # The data URLs of the pictures by slug, for the scheme of now.
+    variable shots {}
+    # 1 after the fonts of ztk came.
+    variable fonts 0
+}
+
+# The slug of the widget of the result R, or "" when the panel cannot
+# draw it.
+proc ztk::search::liveSlug {r} {
+    variable make
+    if {!$::fm::panel::live || [dict get $r kind] ni {command subcommand}} { return "" }
+    set slug [slug [dict get $r page]]
+    expr {[dict exists $make $slug] ? $slug : ""}
+}
+
+# The picture of the widget SLUG as a data URL, and its size in logical
+# pixels: a list of the URL, the width, and the height, or "".
+proc ztk::search::shot {slug} {
+    variable make
+    variable shots
+    if {[dict exists $shots $slug]} { return [dict get $shots $slug] }
+    lassign [dict get $make $slug] widget with
+    destroy .ztkshot
+    ttk::frame .ztkshot -padding 8
+    pack .ztkshot
+    if {[catch {
+        ref::widget .ztkshot $widget $with ""
+        update idletasks
+        list data:image/png\;base64,[ztk::snapshot .ztkshot] [winfo reqwidth .ztkshot] [winfo reqheight .ztkshot]
+    } out]} { set out "" }
+    destroy .ztkshot
+    dict set shots $slug $out
+    return $out
+}
+
+# The code of a live window of the widget SLUG: the procs of
+# ref-widget.tcl and the widget in a ttk::frame with a padding of 8.
+proc ztk::search::liveCode {slug} {
+    variable make
+    lassign [dict get $make $slug] widget with
+    set code "namespace eval ::ref {}\n"
+    foreach p {ref::setup ref::widget} {
+        append code [list proc $p [info args $p] [info body $p]] \n
+    }
+    append code "ref::setup\nttk::frame .f -padding 8\npack .f\n"
+    append code [list ref::widget .f $widget $with ""] \n
+}
+
+# The pane: the picture of the widget, and over it the live window of
+# the same size, when the fonts came.
+proc ztk::search::liveLook {el r slug} {
+    variable fonts
+    set s [expr {$fonts ? [shot $slug] : ""}]
+    if {$s eq ""} { return 0 }
+    lassign $s url w h
+    set wrap [dom create div]
+    dom class $wrap add ztk-live-look
+    dom style $wrap width ${w}px
+    dom style $wrap height ${h}px
+    set img [dom create img]
+    dom attr $img src $url
+    dom attr $img alt "The widget [dict get $r title] of ztk with its default options."
+    dom append $wrap $img
+    set box [fm::panel::liveBox [liveCode $slug] $w $h]
+    if {$box ne ""} { dom append $wrap $box }
+    dom append $el $wrap
+    return 1
+}
+
+# A run of "Run it here" draws a window for a widget command.
+proc ztk::search::drawsWindow {r} {
+    expr {[liveSlug $r] ne ""}
+}
+
+# The fonts came, or the scheme changed: the pictures again.
+proc ztk::search::liveRedraw {} {
+    variable shots {}
+    variable fonts 1
+    fm::panel::again
+}
+
+# The code of a run of "Run it here": the example, and then a pack of
+# each widget of "." that the example did not show, so the live window
+# shows the widget of the example. The result is the result of the
+# example.
+proc ztk::search::runCode {code} {
+    return "try [list $code] on ok {r} {\n    foreach w \[winfo children .\] { if {\[winfo manager \$w\] eq {}} { pack \$w } }\n    set r\n}"
+}
+
+if {$::fm::panel::live} {
+    set fm::panel::runHere 1
+    set fm::panel::runWrap ztk::search::runCode
+    set fm::panel::runWindow ztk::search::drawsWindow
+    fm::panel::onLive ztk::search::liveRedraw
+}

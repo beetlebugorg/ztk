@@ -493,12 +493,12 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "2fdec9299d949b49a055255396382908fd4580ec"
+FM_PIN = "14f85ce6452b5f318aef45048dfdaf4c5ae49e6a"
 FM_SEARCH = {
     "find.tcl": "06bd66f4d9d6f85feabfb3be1d158dead86166e4c5fd31c879bf5739aebff91e",
-    "panel.tcl": "f2a6f79a04b916eab4d3b664eb102785c6aeef6cc033cc1569ea1b4023887011",
-    "panel.js": "82f7d8dc12e0aaa8d712a6c6bb8ffacd6611fa95ba59c2040ccd99e00238f399",
-    "panel.css": "11e79605f3c8c0ddd2601fe0780fa86aa1bcd1a2f22d3f5f0f0ec14ee9cc085e",
+    "panel.tcl": "ffefc6d547c56d394bc4a1c257399731524ef914bb883649614c472ffa8f3565",
+    "panel.js": "e09e93a1b1748a78eb3efb59688c7491d93ebeca1e608e316ef687f5b1e68310",
+    "panel.css": "a128e6041664063a9d3e62404a27bc8b2adc03b12d23745743fc22ad15500f3f",
     "ztcl/ztcl.mjs": "55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b",
     "ztcl/ztcl-host.wasm": "8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42",
 }
@@ -515,16 +515,16 @@ FM_SEARCH = {
 FM_MAKE = {
     "lib/text2ui/lex.tcl": "8ea52cfa2387404472299ec162e061398a07c8bfb91b5dac977b7cfed5c2b20a",
     "lib/text2ui/rules.tcl": "9bcd090b433af4913441cb407fa9392c00862d45638de853ebbf994d3a0c4860",
-    "lib/text2ui/model.tcl": "8232da1197f2c7650cc198f708f563ea0ffe964afecfbb53c969d93e412f9404",
+    "lib/text2ui/model.tcl": "7ecf1729f048c49e32fe730f682837b1d639b1c4296185cc81deb3d568b3072e",
     "lib/text2ui/search.tcl": "5bb1e86c07fa3785bbeeb35c17848172a3df47b12cf50a0ea7439bfae3a754d4",
     "lib/text2ui/prior.tcl": "82d00c61030ca58eb8d1c9f4a118dfbb704ab99816583d49cef1484a5817797d",
     "lib/text2ui/scope.tcl": "34ec53510bc4afedf2701ed02305dab7762a2141c910f21b12da29546174db60",
     "lib/text2ui/calib.tcl": "26eeab4e796c190d2a2e391a05dc90fc7b800da5343f70e2e7e7dce6dfc2a01f",
     "lib/text2ui/hybrid.tcl": "d8b60d9a31ca3938f50972844d25fd7a06eedcd6b195444a2fd3810e1614555f",
-    "web/text2ui/make.tcl": "510439245a31c25d88c56676d9e9d83e21fd950ed115bb05187d2f1d2c67b69c",
-    "web/text2ui/live.js": "2571a49e2e6cd2a605ec39f5f9a242e79c3192b5ee25c07f8f5b38e1aa3c8487",
-    "web/text2ui/lamp.tcl": "f6d9dcfcd4f43a5925821e6e44ff7939eafc405ea5563bdfe5a08e1e133a58d3",
-    "web/text2ui/make.css": "b94005d74c955b43c09375191828fae3487f84df1b796a68f8981b0a1ccfdcd6",
+    "web/text2ui/make.tcl": "f526a1272c04d1ebe609c02ee4ff915fd3623f72387aafd27a36274c89488219",
+    "web/text2ui/live.js": "e2c77325225dd6a7a66b623adcd4a4e4d7e570254a67abeecf32e612d4df57ba",
+    "web/text2ui/lamp.tcl": "d947583e81cdf8106abf561ef206af2f4c4aa513f842d75ca09e0ef57d1f74db",
+    "web/text2ui/make.css": "7b8909a074ca0a9d098cd616c11953b8060ef7e294f4d7a52cf76c919b1119bc",
     "text2ui-model.b64": "e70a3d1badfd1f5045b30969230af7beb6b774fdd63e640cf377e07a5d4aef5d",
 }
 MAKE_TCL = [f"assets/t2u/{Path(n).name}" for n in FM_MAKE if n.startswith("lib/")] + ["assets/t2u/make.tcl"]
@@ -1858,7 +1858,7 @@ class Build:
             path.write_text(text.replace("</head>", icon + "</head>", 1), encoding="utf-8")
 
     @staticmethod
-    def theme(out):
+    def theme(out, live=False):
         """Puts the site kit into each page with a head: the script of the
         head before the first paint (THEME_HEAD), assets/kit/bb.css before
         the CSS of the page (whose color tokens win), and assets/kit/bb.js,
@@ -1878,6 +1878,10 @@ class Build:
                          f'<script type="module" src="{root}assets/panel.js"></script>\n'
                          f'<link rel="stylesheet" href="{root}assets/t2u/make.css">'
                          f'<script type="module" src="{root}assets/t2u/live.js"></script>\n')
+                # With the web build, the panel runs in play/ztk.wasm and
+                # draws live widgets (ztk#1404).
+                if live:
+                    head += f'<meta name="fm-ztk" content="{root}play/">\n'
             m = re.search(r'<link rel="stylesheet"|<style|</head>', text)
             text = text[:m.start()] + head + text[m.start():]
             text = re.sub(r'<header class="bb-top" data-current="([^"]*)"></header>',
@@ -2374,7 +2378,14 @@ class Build:
         # pictures.
         widgets = sorted(d.name for d in self.looks.iterdir()
                          if all((d / f"default-{s}.png").is_file() and (d / f"default-{s}.png").stat().st_size <= 10240 for s in ("light", "dark")))
+        # The widget and the options of each picture, for the live
+        # widgets of the panel in ztk.wasm (ztk#1404): one Tcl list a line
+        # of tools/ref-looks.tcl, each a slug and its make.
+        make = [line for line in (self.looks.parent / "defaults.txt").read_text(encoding="utf-8").splitlines()
+                if line.split(" ", 1)[0] in widgets]
         (out / "assets" / "search-ext.tcl").write_text(f"namespace eval ztk::search {{ variable widgets {{{' '.join(widgets)}}} }}\n"
+                                                        + "namespace eval ztk::search { variable make {" + " ".join(make) + "} }\n"
+                                                        + (SITE_DIR / "ref-widget.tcl").read_text(encoding="utf-8")
                                                         + (SITE_DIR / "search-ext.tcl").read_text(encoding="utf-8"), encoding="utf-8")
         # The pictures of tools/pictures.py and the stored pictures.
         shutil.copytree(SHOTS, out / "assets" / "shots")
@@ -2412,7 +2423,7 @@ class Build:
         self.agents(out, self.ref_tops)
         (out / ".nojekyll").write_text("", encoding="utf-8")
         self.sitemap(out, [""] + [p for p, _, _ in rendered] + ["search/"] + [a["page"] for a in APPS.values()])
-        self.theme(out)
+        self.theme(out, self.live is not None)
         checked = self.check_pages(out)
         self.check_site_links(out)
         print(f"wrote {len(rendered) + 1} pages to {out}, and checked {checked} pages and sitemap.xml")
