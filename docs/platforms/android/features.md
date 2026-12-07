@@ -104,6 +104,8 @@ With `--allow location`, `ztcl::location` reads the `LocationManager`. `request`
 
 With `--allow audio`, `ztcl::audio` plays sounds with a `MediaPlayer`, which decodes WAV, MP3, AAC, Ogg, and the other formats of Android. It needs no permission. The session `solo` holds the audio focus, so other apps stop or lower their audio; `ambient` and `playback` give it back, since an app on Android has no silent switch to follow.
 
+The audio engine of ztcl plays on the output of AAudio: `ztcl::audio configure -device default`, with a stream of low latency shared with the other apps. `tests/android-audio.sh` plays a quiet sine in an app on the emulator and checks the position of the engine.
+
 The guides of the commands, with examples: [`ztcl::device`](https://beetlebug.org/ztcl/modules/device/), [`ztcl::location`](https://beetlebug.org/ztcl/modules/location/), [`ztcl::motion`](https://beetlebug.org/ztcl/modules/motion/), and [`ztcl::audio`](https://beetlebug.org/ztcl/modules/audio/). A WebAssembly module of `ztk::wasm::run` gets the same APIs as imports: the package `ztcl:device`, with the families `info`, `location`, `motion`, and `audio` ([the device APIs for WebAssembly](https://beetlebug.org/ztcl/modules/wasm-device/)). The app gives the module each family that it imports and that the app has the capability of, and the readings come to the export `app_event` with the events of the widgets.
 
 ## The games of the Toys page
