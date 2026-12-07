@@ -15,6 +15,7 @@ extern void ztkGoPress(void *data, ztk_widget w);
 extern void ztkGoScroll(void *data, ztk_widget w, double first, double last);
 extern void ztkGoData(void *data, ztk_widget w, char *text, size_t len);
 extern bool ztkGoValidate(void *data, ztk_widget w, ztk_validate *ev);
+extern void ztkGoEvent(void *data, ztk_widget w, ztk_event *ev);
 */
 import "C"
 
@@ -111,6 +112,34 @@ type Validate struct {
 	Old    string // the text before the change (%s)
 	Change string // the text of the insert or delete (%S)
 	Reason string // key, focusin, focusout, or forced (%V)
+}
+
+// Event is the event of Bind (the % fields of Tk). A field that the
+// kind of event does not have is 0 or "".
+type Event struct {
+	X      int     // the pointer in the widget (%x)
+	Y      int     // (%y)
+	XRoot  int     // the pointer on the screen (%X)
+	YRoot  int     // (%Y)
+	Button int     // the mouse button (%b)
+	Keysym string  // the name of the key, such as "Return" (%K)
+	Char   string  // the text of the key (%A)
+	Delta  float64 // the turn of the mouse wheel (%D)
+	Width  int     // the size in a Configure event (%w)
+	Height int     // (%h)
+	State  int     // the modifier keys and buttons (%s)
+	Data   string  // the data of a virtual event (%d)
+}
+
+func (u *UI) eventCallback(f func(Widget, Event)) (C.ztk_event_callback, unsafe.Pointer) {
+	return C.ztk_event_callback(C.ztkGoEvent), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+}
+
+//export ztkGoEvent
+func ztkGoEvent(data unsafe.Pointer, h C.ztk_widget, ev *C.ztk_event) {
+	k := cgo.Handle(data).Value().(hook)
+	e := Event{int(ev.x), int(ev.y), int(ev.x_root), int(ev.y_root), int(ev.button), C.GoString(ev.keysym), C.GoString(ev.chr), float64(ev.delta), int(ev.width), int(ev.height), int(ev.state), C.GoString(ev.data)}
+	k.run(h, func(w Widget) { k.f.(func(Widget, Event))(w, e) })
 }
 
 // hook is the func of a callback option with words, and its UI.

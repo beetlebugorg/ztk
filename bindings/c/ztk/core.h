@@ -64,6 +64,21 @@ typedef struct {
 /* A callback of validatecommand: true takes the change. Tk does not
  * read the result for invalidcommand. */
 typedef bool (*ztk_validate_callback)(void *data, ztk_widget w, const ztk_validate *ev);
+/* The fields of an event of bind (the % fields of Tk). A field that the
+ * kind of event does not have is 0 or "". */
+typedef struct {
+    int x, y;             /* the pointer in the widget (%x %y) */
+    int x_root, y_root;   /* the pointer on the screen (%X %Y) */
+    int button;           /* the mouse button (%b) */
+    const char *keysym;   /* the name of the key (%K) */
+    const char *chr;      /* the text of the key (%A) */
+    double delta;         /* the turn of the mouse wheel (%D) */
+    int width, height;    /* the size in a Configure event (%w %h) */
+    int state;            /* the modifier keys and buttons (%s) */
+    const char *data;     /* the data of a virtual event (%d) */
+} ztk_event;
+/* A callback of bind. */
+typedef void (*ztk_event_callback)(void *data, ztk_widget w, const ztk_event *ev);
 /* A variable of a widget, such as the text of an entry. 0 is none. */
 typedef uint64_t ztk_var;
 

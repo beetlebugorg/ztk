@@ -20,19 +20,19 @@ pub const Error = error{
 
 /// A function and its context, called on an event. It returns the
 /// `Result` of the event, when the event has one (`Validate`).
-pub fn Callback(comptime Event: type) type {
-    const R = if (@hasDecl(Event, "Result")) Event.Result else void;
+pub fn Callback(comptime Ev: type) type {
+    const R = if (@hasDecl(Ev, "Result")) Ev.Result else void;
     return struct {
-        f: *const fn (ctx: ?*anyopaque, ev: Event) R,
+        f: *const fn (ctx: ?*anyopaque, ev: Ev) R,
         ctx: ?*anyopaque = null,
 
-        pub const Of = Event;
+        pub const Of = Ev;
 
         /// A callback that calls `method(state, ev)`.
-        pub fn from(state: anytype, comptime method: fn (@TypeOf(state), Event) R) @This() {
+        pub fn from(state: anytype, comptime method: fn (@TypeOf(state), Ev) R) @This() {
             const S = @TypeOf(state);
             return .{ .ctx = @ptrCast(state), .f = struct {
-                fn call(ctx: ?*anyopaque, ev: Event) R {
+                fn call(ctx: ?*anyopaque, ev: Ev) R {
                     return method(@as(S, @ptrCast(@alignCast(ctx.?))), ev);
                 }
             }.call };
@@ -46,6 +46,62 @@ pub const Press = struct { widget: Widget };
 /// The event of `xscrollcommand` and `yscrollcommand`: the part of the
 /// content that the widget shows, as fractions from 0 to 1.
 pub const Scroll = struct { widget: Widget, first: f64, last: f64 };
+
+/// The event of a binding (`bind`): the `%` fields of Tk. A field that
+/// the kind of event does not have is 0 or empty.
+pub const Event = struct {
+    widget: Widget,
+    /// The place of the pointer in the widget (%x %y).
+    x: i32,
+    y: i32,
+    /// The place of the pointer on the screen (%X %Y).
+    x_root: i32,
+    y_root: i32,
+    /// The mouse button of a press or a release (%b).
+    button: i32,
+    /// The name of the key, such as "Return" or "a" (%K).
+    keysym: []const u8,
+    /// The text of the key (%A).
+    char: []const u8,
+    /// The turn of the mouse wheel (%D).
+    delta: f64,
+    /// The size of the widget in a Configure event (%w %h).
+    width: i32,
+    height: i32,
+    /// The mask of the modifier keys and buttons (%s).
+    state: i32,
+    /// The data of a virtual event of `event generate -data` (%d).
+    data: []const u8,
+};
+
+/// The options of `event generate`. `sequence` is the event, such as
+/// "<Button-1>" or "<<Changed>>".
+pub const EventGenerate = struct {
+    sequence: []const u8,
+    x: ?i32 = null,
+    y: ?i32 = null,
+    rootx: ?i32 = null,
+    rooty: ?i32 = null,
+    button: ?i32 = null,
+    keysym: ?[]const u8 = null,
+    delta: ?i32 = null,
+    state: ?i32 = null,
+    width: ?i32 = null,
+    height: ?i32 = null,
+    /// The data of a virtual event (%d).
+    data: ?[]const u8 = null,
+    /// "now", "tail", "head", or "mark": when the event runs.
+    when: ?[]const u8 = null,
+    /// Moves the pointer to x and y.
+    warp: ?bool = null,
+};
+
+/// The arguments of `bind`: the event pattern, such as "<Button-1>" or
+/// "<Key-Return>", and the function that it calls.
+pub const Bind = struct {
+    sequence: []const u8,
+    command: Callback(Event),
+};
 
 /// An event with text: the status of `exitcommand`, the bytes of
 /// `inputcommand`, or the path of the new menu of `tearoffcommand`.

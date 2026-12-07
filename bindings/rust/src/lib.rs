@@ -226,6 +226,36 @@ pub type DataCommand = Box<dyn FnMut(&Widget, &str)>;
 /// read the result of `invalidcommand`.
 pub type ValidateCommand = Box<dyn FnMut(&Widget, &Validate) -> bool>;
 
+/// A function of `bind`: the widget and the event.
+pub type EventCommand = Box<dyn FnMut(&Widget, &Event)>;
+
+/// The event of a binding (the `%` fields of Tk). A field that the kind
+/// of event does not have is 0 or empty.
+#[derive(Debug, Clone, Default)]
+pub struct Event {
+    /// The place of the pointer in the widget (%x %y).
+    pub x: i32,
+    pub y: i32,
+    /// The place of the pointer on the screen (%X %Y).
+    pub x_root: i32,
+    pub y_root: i32,
+    /// The mouse button of a press or a release (%b).
+    pub button: i32,
+    /// The name of the key, such as "Return" (%K).
+    pub keysym: String,
+    /// The text of the key (%A).
+    pub char: String,
+    /// The turn of the mouse wheel (%D).
+    pub delta: f64,
+    /// The size of the widget in a Configure event (%w %h).
+    pub width: i32,
+    pub height: i32,
+    /// The mask of the modifier keys and buttons (%s).
+    pub state: i32,
+    /// The data of a virtual event (%d).
+    pub data: String,
+}
+
 /// The event of a validation (the `%` fields of Tk).
 #[derive(Debug, Clone)]
 pub struct Validate {

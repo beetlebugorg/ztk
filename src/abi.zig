@@ -30,6 +30,7 @@ const widget_mod = @import("widget.zig");
 const options = @import("options.zig");
 const api_types = @import("api/types.zig");
 const api_event = @import("api/event.zig");
+const event_words = api_event.max_words;
 const Widget = widget_mod.Widget;
 pub const Value = ztcl.Value;
 
@@ -69,6 +70,23 @@ pub const Ui = struct {
         change: [*:0]const u8,
         reason: [*:0]const u8,
     };
+    /// A C callback of `bind`: `f(data, handle, event)`.
+    pub const EventCallback = ?*const fn (data: ?*anyopaque, w: u64, ev: *const Event) callconv(.c) void;
+    /// The fields of an event of `bind` (`ztk_event`, the `Event` of the API).
+    pub const Event = extern struct {
+        x: c_int,
+        y: c_int,
+        x_root: c_int,
+        y_root: c_int,
+        button: c_int,
+        keysym: [*:0]const u8,
+        chr: [*:0]const u8,
+        delta: f64,
+        width: c_int,
+        height: c_int,
+        state: c_int,
+        data: [*:0]const u8,
+    };
     /// The C callback type of the event `E`.
     pub fn CallbackOf(comptime E: type) type {
         return switch (E) {
@@ -76,6 +94,7 @@ pub const Ui = struct {
             api_types.Scroll => ScrollCallback,
             api_types.Data => DataCallback,
             api_types.Validate => ValidateCallback,
+            api_types.Event => EventCallback,
             else => @compileError("abi: no C callback for " ++ @typeName(E)),
         };
     }
@@ -257,7 +276,7 @@ fn Trampoline(comptime E: type) type {
         fn call(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.Error!Value {
             const c: ?*ztcl.interp.Command = it.findCommand(try it.str(argv[0])) orelse if (site) |s| s.resolved else null;
             const h: *Ui.Hold = @ptrCast(@alignCast((c orelse return Value.empty).ctx orelse return Value.empty));
-            var words: [8][]const u8 = undefined;
+            var words: [event_words][]const u8 = undefined;
             const n = @min(argv.len - 1, words.len);
             for (argv[1..][0..n], 0..) |a, i| words[i] = try it.str(a);
             const ev = api_event.parse(E, words[0..n]) orelse return Value.empty;
@@ -277,6 +296,24 @@ fn Trampoline(comptime E: type) type {
                         .reason = try a.dupeSentinel(u8, ev.reason, 0),
                     };
                     return .{ .int = @intFromBool(f(h.data, h.h, &v)) };
+                },
+                api_types.Event => {
+                    const a = it.alloc();
+                    const v: Ui.Event = .{
+                        .x = ev.x,
+                        .y = ev.y,
+                        .x_root = ev.x_root,
+                        .y_root = ev.y_root,
+                        .button = ev.button,
+                        .keysym = try a.dupeSentinel(u8, ev.keysym, 0),
+                        .chr = try a.dupeSentinel(u8, ev.char, 0),
+                        .delta = ev.delta,
+                        .width = ev.width,
+                        .height = ev.height,
+                        .state = ev.state,
+                        .data = try a.dupeSentinel(u8, ev.data, 0),
+                    };
+                    f(h.data, h.h, &v);
                 },
                 else => comptime unreachable,
             }

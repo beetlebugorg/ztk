@@ -167,6 +167,56 @@ pub fn gridRowconfigure(w: Widget, index: i32, opts: types.GridLine) Error!void 
     try w.command(&.{ "grid", "rowconfigure", w.path, std.fmt.bufPrint(&buf, "{d}", .{index}) catch unreachable }, opts);
 }
 
+/// Calls `cb` on each event of `sequence` in the widget, such as
+/// "<Button-1>" or "<Key-Return>" (`bind`). It takes the place of the
+/// binding of the same sequence.
+pub fn bind(w: Widget, sequence: []const u8, cb: types.Callback(types.Event)) Error!void {
+    try w.alive();
+    _ = try w.ui.call(&.{ .{ .str = "bind" }, .{ .str = w.path }, .{ .str = sequence }, try w.word(cb) });
+}
+
+/// Sends the event of `opts.sequence` to the widget (`event generate`).
+pub fn eventGenerate(w: Widget, opts: types.EventGenerate) Error!void {
+    try w.alive();
+    var buf: [64]Value = undefined;
+    buf[0] = .{ .str = "event" };
+    buf[1] = .{ .str = "generate" };
+    buf[2] = .{ .str = w.path };
+    buf[3] = .{ .str = opts.sequence };
+    const ps = try w.pairs(OptionsOf(types.EventGenerate){
+        .x = opts.x,
+        .y = opts.y,
+        .rootx = opts.rootx,
+        .rooty = opts.rooty,
+        .button = opts.button,
+        .keysym = opts.keysym,
+        .delta = opts.delta,
+        .state = opts.state,
+        .width = opts.width,
+        .height = opts.height,
+        .data = opts.data,
+        .when = opts.when,
+        .warp = opts.warp,
+    }, buf[4..]);
+    _ = try w.ui.call(buf[0 .. 4 + ps.len]);
+}
+
+/// The fields of `T` with no `sequence`: the pairs of `event generate`.
+fn OptionsOf(comptime T: type) type {
+    const std_ = std;
+    const info = @typeInfo(T).@"struct";
+    comptime var names: []const [:0]const u8 = &.{};
+    comptime var tys: []const type = &.{};
+    comptime var attrs: []const std_.builtin.Type.Struct.FieldAttributes = &.{};
+    inline for (info.field_names, info.field_types, info.field_attrs) |n, FT, a| {
+        if (comptime std_.mem.eql(u8, n, "sequence")) continue;
+        names = names ++ .{n};
+        tys = tys ++ .{FT};
+        attrs = attrs ++ .{a};
+    }
+    return @Struct(.auto, null, names, tys, attrs);
+}
+
 /// Places the widget in its container (`place configure`).
 pub fn place(w: Widget, opts: types.Place) Error!void {
     try w.alive();

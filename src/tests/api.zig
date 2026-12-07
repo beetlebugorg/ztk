@@ -346,6 +346,31 @@ test "api: a callback calls a method of the state" {
     try t.expectEqual(@as(u32, 2), state.n);
 }
 
+test "api: bind gets the fields of an event of event generate" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const State = struct {
+        x: i32 = 0,
+        y: i32 = 0,
+        button: i32 = 0,
+        fn on(s: *@This(), e: api.Event) void {
+            s.x = e.x;
+            s.y = e.y;
+            s.button = e.button;
+        }
+    };
+    var state: State = .{};
+    const l = try api.Label.create(&ui, ui.root(), .{ .text = "click", .width = 20, .height = 4 });
+    try l.widget.pack(.{});
+    try ui.update();
+    try l.widget.bind("<Button-1>", api.Callback(api.Event).from(&state, State.on));
+    try l.widget.eventGenerate(.{ .sequence = "<Button-1>", .x = 5, .y = 7 });
+    try t.expectEqual(@as(i32, 5), state.x);
+    try t.expectEqual(@as(i32, 7), state.y);
+    try t.expectEqual(@as(i32, 1), state.button);
+}
+
 test "api: pack, grid, and place, with a pad of two values" {
     var ui: api.Ui = undefined;
     try start(&ui);

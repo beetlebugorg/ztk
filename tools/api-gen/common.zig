@@ -10,7 +10,7 @@ pub const Writer = std.Io.Writer;
 pub const Field = enum { string, int, float, boolean, enumeration, callback, variable, a11y };
 
 /// The event of a callback field (src/api/event.zig).
-pub const Ev = enum { press, scroll, data, validate };
+pub const Ev = enum { press, scroll, data, validate, event };
 
 pub fn evOf(comptime FT: type) Ev {
     return switch (Child(FT).Of) {
@@ -18,6 +18,7 @@ pub fn evOf(comptime FT: type) Ev {
         api.Scroll => .scroll,
         api.Data => .data,
         api.Validate => .validate,
+        api.Event => .event,
         else => @compileError("api-gen: no event " ++ @typeName(Child(FT).Of)),
     };
 }
@@ -30,6 +31,7 @@ pub fn evPrefix(comptime FT: type) []const u8 {
         .scroll => "Scroll",
         .data => "Data",
         .validate => "Validate",
+        .event => "Event",
     };
 }
 
@@ -40,6 +42,7 @@ pub fn evType(comptime FT: type) []const u8 {
         .scroll => "Scroll",
         .data => "Data",
         .validate => "Validate",
+        .event => "Event",
     };
 }
 
@@ -50,6 +53,7 @@ pub fn evSnake(comptime FT: type) []const u8 {
         .scroll => "scroll_",
         .data => "data_",
         .validate => "validate_",
+        .event => "event_",
     };
 }
 
