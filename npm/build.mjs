@@ -41,6 +41,9 @@ pkg.version = version;
 const copies = [
   ["ztk.js", "web/ztk.js"],
   ["webgpu.js", "web/webgpu.js"],
+  // "Download your app": a native binary of a script, made in the page.
+  ["download.js", "web/download.js"],
+  ["ztcl-build.js", "web/ztcl-build.js"],
   ["ztk.wasm", "zig-out/web/ztk.wasm"],
   // The DomHost of ztcl, for the grant dom of Interp (ztk#1404).
   ["ztcl.mjs", "zig-out/web/ztcl.mjs"],

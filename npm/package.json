@@ -19,6 +19,7 @@
       "types": "./ztk.d.ts",
       "default": "./ztk.js"
     },
+    "./download": "./download.js",
     "./ztk.wasm": "./ztk.wasm",
     "./fonts/*": "./fonts/*",
     "./package.json": "./package.json"
@@ -26,6 +27,8 @@
   "files": [
     "ztk.js",
     "webgpu.js",
+    "download.js",
+    "ztcl-build.js",
     "ztk.wasm",
     "ztcl.mjs",
     "fonts/",
