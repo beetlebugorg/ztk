@@ -1,0 +1,2 @@
+- **Added:** `ztk run` asks for the capabilities of `allow` and the network policy of `net` in a permissions dialog before the main script runs. Each capability has a line in plain words, and a mark for the ones that reach all of the files or programs of the user. "Always allow" uses the store of `ztcl run` (`~/.ztcl_allow`), so one answer counts for both programs. A run with no window asks on the terminal, as `ztcl run` does.
+- **Fixed:** on macOS, the menu bar, About, Hide, and Quit of `ztk run` show the name of the project in place of "ztk".
