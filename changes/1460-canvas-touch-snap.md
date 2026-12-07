@@ -1,0 +1,1 @@
+- **Added:** with a touch screen, a tap on a canvas within 12 pixels of an item with a binding of its own for a press, and on no item, goes to the nearest such item; a mouse keeps `-closeenough` (#1460).
