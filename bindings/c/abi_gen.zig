@@ -28,6 +28,11 @@ export fn ztk_widget_of(ui: *Ui, path: [*:0]const u8, out: *u64) c_int {
 }
 
 export fn ztk_widget_path(ui: *Ui, h: u64, out: *[*:0]const u8) c_int {
+    // 0 is the main window, as the parent of a create.
+    if (h == 0) {
+        out.* = ".";
+        return 0;
+    }
     const w = ui.widget(h) catch |e| return ui.fail(e);
     out.* = ui.paths.get(h).?.ptr[0..w.path.len :0];
     return 0;
@@ -54,6 +59,10 @@ pub fn varWord(ui: *Ui, v: u64) ztk.abi.Error!Value {
 
 pub fn parseInt(text: []const u8) error{Refused}!i64 {
     return std.fmt.parseInt(i64, text, 10) catch error.Refused;
+}
+
+export fn ztk_set_release(ui: *Ui, release: Ui.Release) void {
+    ui.release = release;
 }
 
 export fn ztk_var_new(ui: *Ui, initial: ?[*:0]const u8, out: *u64) c_int {
@@ -123,5 +132,6 @@ comptime {
     _ = @import("abi/clipboard.zig");
     _ = @import("abi/popup.zig");
     _ = @import("abi/dialog.zig");
+    _ = @import("abi/after.zig");
     _ = @import("abi/app.zig");
 }

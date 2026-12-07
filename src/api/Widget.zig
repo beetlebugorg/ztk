@@ -239,7 +239,10 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
     if (C.Options != void) {
         const info = @typeInfo(C.Options).@"struct";
         inline for (info.field_names[0..C.positional]) |f| {
-            buf[n] = try w.word(@field(args, f));
+            buf[n] = if (comptime C.once and @import("event.zig").isCallback(@TypeOf(@field(args, f))))
+                try w.ui.holdOnce(w, @field(args, f))
+            else
+                try w.word(@field(args, f));
             n += 1;
         }
         // The other fields are option pairs.

@@ -33,9 +33,30 @@ next_name: u32 = 0,
 next_var: u32 = 0,
 /// The callbacks that live as Tcl commands.
 holds: std.ArrayList(*Hold) = .empty,
+/// The count of the callback commands made: the number of the next name.
+cb_count: u64 = 0,
 
 /// A callback that lives as a Tcl command: its data and how to free it.
-pub const Hold = struct { data: *anyopaque, free: *const fn (std.mem.Allocator, *anyopaque) void };
+pub const Hold = struct {
+    data: *anyopaque,
+    free: *const fn (std.mem.Allocator, *anyopaque) void,
+    ui: *Ui = undefined,
+    /// The name of the command (in the arena).
+    name: []const u8 = "",
+};
+
+/// The delete of the command of a callback: frees the callback.
+fn holdGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
+    const h: *Hold = @ptrCast(@alignCast(c.ctx orelse return));
+    const ui = h.ui;
+    for (ui.holds.items, 0..) |x, i| if (x == h) {
+        _ = ui.holds.swapRemove(i);
+        break;
+    };
+    h.free(ui.gpa, h.data);
+    ui.gpa.destroy(h);
+    c.ctx = null;
+}
 
 pub const Options = struct {
     io: std.Io,
@@ -72,6 +93,8 @@ pub fn deinit(ui: *Ui) void {
     ui.app.deinit();
     if (ui.own) |b| b.deinit();
     for (ui.holds.items) |h| {
+        // The interp goes after the Ui: no delete of a command frees h.
+        if (ui.it.commands.get(h.name)) |c| c.on_delete = null;
         h.free(ui.gpa, h.data);
         ui.gpa.destroy(h);
     }
@@ -140,6 +163,23 @@ pub fn platformOs(ui: *Ui) Error![]const u8 {
 /// The form of the device: desktop, phone, or tablet (`ztk::platform form`).
 pub fn platformForm(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.platform_form, .{});
+}
+
+/// Runs `command` one time after `ms` milliseconds (`after`), and gives
+/// the id of the timer for `afterCancel`.
+pub fn after(ui: *Ui, ms: i32, command: types.Callback(types.Press)) Error![]const u8 {
+    return ui.runCall(calls.after, types.After{ .ms = ms, .command = command });
+}
+
+/// Runs `command` one time when the app has no events to run (`after
+/// idle`), and gives the id of the timer.
+pub fn afterIdle(ui: *Ui, command: types.Callback(types.Press)) Error![]const u8 {
+    return ui.runCall(calls.after_idle, types.AfterIdle{ .command = command });
+}
+
+/// Stops the timer `id` of `after` before it runs (`after cancel`).
+pub fn afterCancel(ui: *Ui, id: []const u8) Error!void {
+    return ui.runCall(calls.after_cancel, types.Id{ .id = id });
 }
 
 /// Shows a message and gives the name of the button (`tk_messageBox`).
@@ -224,10 +264,22 @@ pub fn hold(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!V
     on.* = .{ .cb = cb, .widget = w };
     const h = try ui.gpa.create(Hold);
     errdefer ui.gpa.destroy(h);
-    h.* = .{ .data = on, .free = On.free };
+    ui.cb_count += 1;
+    const name = try std.fmt.allocPrint(ui.arena.allocator(), "::ztk::api::cb{d}", .{ui.cb_count});
+    h.* = .{ .data = on, .free = On.free, .ui = ui, .name = name[2..] };
     try ui.holds.append(ui.gpa, h);
-    const name = try std.fmt.allocPrint(ui.arena.allocator(), "ztk::api::cb{d}", .{ui.holds.items.len});
-    ui.it.register(name, On.call) catch return error.OutOfMemory;
-    ui.it.commands.get(name).?.ctx = h;
+    errdefer _ = ui.holds.pop();
+    ui.it.register(name[2..], On.call) catch return error.OutOfMemory;
+    const c = ui.it.commands.get(name[2..]).?;
+    c.ctx = h;
+    c.on_delete = holdGone;
     return .{ .str = try std.mem.concat(ui.arena.allocator(), u8, &.{ name, event.suffix(E) }) };
+}
+
+/// A script that calls `cb` one time and then deletes its command, which
+/// frees it: the script of `after`.
+pub fn holdOnce(ui: *Ui, w: Widget, cb: types.Callback(types.Press)) Error!Value {
+    const v = try ui.hold(w, types.Press, cb);
+    const name = v.str;
+    return .{ .str = try std.fmt.allocPrint(ui.arena.allocator(), "{s}; rename {s} {{}}", .{ name, name }) };
 }

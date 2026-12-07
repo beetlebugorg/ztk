@@ -317,6 +317,7 @@ fn abiShared(w: *Writer) !void {
         \\
         \\extern "C" {
         \\    fn ztk_ui_of(interp: *mut TclInterp) -> *mut ZtkUi;
+        \\    fn ztk_set_release(ui: *mut ZtkUi, release: extern "C" fn(*mut c_void));
         \\    fn ztk_widget_of(ui: *mut ZtkUi, path: *const c_char, out: *mut u64) -> c_int;
         \\    fn ztk_widget_path(ui: *mut ZtkUi, w: u64, out: *mut *const c_char) -> c_int;
         \\    fn ztk_last_error(ui: *mut ZtkUi) -> *const c_char;
@@ -328,11 +329,39 @@ fn abiShared(w: *Writer) !void {
         \\
         \\/// The ZtkUi of an interp.
         \\pub(crate) fn ui_of(interp: *mut TclInterp) -> *mut ZtkUi {
-        \\    unsafe { ztk_ui_of(interp) }
+        \\    let u = unsafe { ztk_ui_of(interp) };
+        \\    unsafe { ztk_set_release(u, ztk_rust_release) };
+        \\    u
         \\}
         \\
         \\pub(crate) fn ui(w: &Widget) -> *mut ZtkUi {
-        \\    unsafe { ztk_ui_of(w.interp) }
+        \\    ui_of(w.interp)
+        \\}
+        \\
+        \\/// The drop function of the data of each callback, by its address.
+        \\type Drops = std::collections::HashMap<usize, unsafe fn(*mut c_void)>;
+        \\
+        \\thread_local! {
+        \\    static DROPS: std::cell::RefCell<Drops> = Default::default();
+        \\}
+        \\
+        \\unsafe fn drop_box<T>(p: *mut c_void) {
+        \\    drop(unsafe { Box::from_raw(p as *mut T) });
+        \\}
+        \\
+        \\/// The data of a callback on the heap, which ztk_rust_release frees.
+        \\pub(crate) fn leak<T>(v: T) -> *mut c_void {
+        \\    let p = Box::into_raw(Box::new(v)) as *mut c_void;
+        \\    DROPS.with(|d| d.borrow_mut().insert(p as usize, drop_box::<T>));
+        \\    p
+        \\}
+        \\
+        \\/// Frees the data of a callback that goes away (ztk_set_release).
+        \\extern "C" fn ztk_rust_release(data: *mut c_void) {
+        \\    // The drop runs after the borrow: it can make or free a callback.
+        \\    if let Some(f) = DROPS.with(|d| d.borrow_mut().remove(&(data as usize))) {
+        \\        unsafe { f(data) }
+        \\    }
         \\}
         \\
         \\pub(crate) fn check(u: *mut ZtkUi, c: c_int) -> Result<()> {
@@ -414,10 +443,9 @@ fn abiShared(w: *Writer) !void {
         \\    }
         \\}
         \\
-        \\/// The C callback and its data of `f`. The data lives as long as the app.
+        \\/// The C callback and its data of `f`. ztk frees the data when the callback goes away.
         \\pub(crate) fn callback(interp: *mut TclInterp, f: Command) -> (CCallback, *mut c_void) {
-        \\    let p = Box::into_raw(Box::new(Press { interp, f }));
-        \\    (Some(ztk_rust_press), p as *mut c_void)
+        \\    (Some(ztk_rust_press), leak(Press { interp, f }))
         \\}
         \\
         \\pub(crate) type CScrollCallback = Option<extern "C" fn(*mut c_void, u64, f64, f64)>;
@@ -526,23 +554,19 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\pub(crate) fn event_callback(interp: *mut TclInterp, f: EventCommand) -> (CEventCallback, *mut c_void) {
-        \\    let p: *mut Hook<EventCommand> = Box::into_raw(Box::new(Hook { interp, f }));
-        \\    (Some(ztk_rust_event), p as *mut c_void)
+        \\    (Some(ztk_rust_event), leak(Hook::<EventCommand> { interp, f }))
         \\}
         \\
         \\pub(crate) fn scroll_callback(interp: *mut TclInterp, f: ScrollCommand) -> (CScrollCallback, *mut c_void) {
-        \\    let p: *mut Hook<ScrollCommand> = Box::into_raw(Box::new(Hook { interp, f }));
-        \\    (Some(ztk_rust_scroll), p as *mut c_void)
+        \\    (Some(ztk_rust_scroll), leak(Hook::<ScrollCommand> { interp, f }))
         \\}
         \\
         \\pub(crate) fn data_callback(interp: *mut TclInterp, f: DataCommand) -> (CDataCallback, *mut c_void) {
-        \\    let p: *mut Hook<DataCommand> = Box::into_raw(Box::new(Hook { interp, f }));
-        \\    (Some(ztk_rust_data), p as *mut c_void)
+        \\    (Some(ztk_rust_data), leak(Hook::<DataCommand> { interp, f }))
         \\}
         \\
         \\pub(crate) fn validate_callback(interp: *mut TclInterp, f: ValidateCommand) -> (CValidateCallback, *mut c_void) {
-        \\    let p: *mut Hook<ValidateCommand> = Box::into_raw(Box::new(Hook { interp, f }));
-        \\    (Some(ztk_rust_validate), p as *mut c_void)
+        \\    (Some(ztk_rust_validate), leak(Hook::<ValidateCommand> { interp, f }))
         \\}
         \\
         \\extern "C" {

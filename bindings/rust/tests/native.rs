@@ -145,3 +145,23 @@ fn app_calls() {
     m.w.popup(10, 10).unwrap();
     ui.eval(&[&m.w.path, "unpost"]).unwrap();
 }
+
+#[test]
+fn after() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let n = Rc::new(Cell::new(0));
+    let (a, b, c) = (n.clone(), n.clone(), n.clone());
+    ui.after(0, Box::new(move |_| a.set(a.get() + 1))).unwrap();
+    ui.after_idle(Box::new(move |_| b.set(b.get() + 1))).unwrap();
+    let id = ui.after(10000, Box::new(move |_| c.set(c.get() + 1))).unwrap();
+    ui.after_cancel(&id).unwrap();
+    ui.eval(&["after", "5", "set ::done 1"]).unwrap();
+    ui.eval(&["vwait", "::done"]).unwrap();
+    ui.update().unwrap();
+    assert_eq!(n.get(), 2);
+    // The data of the two that ran is free: only the clone of the canceled
+    // one and n stay.
+    assert_eq!(Rc::strong_count(&n), 2);
+}

@@ -9,6 +9,7 @@ mod winfo;
 mod clipboard;
 mod popup;
 mod dialog;
+mod after;
 mod app;
 
 pub use geometry::*;

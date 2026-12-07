@@ -288,6 +288,7 @@ fn abiShared(w: *Writer) !void {
         \\#include <stdlib.h>
         \\#include "ztk.h"
         \\extern void ztkGoPress(void *data, ztk_widget w);
+        \\extern void ztkGoRelease(void *data);
         \\extern void ztkGoScroll(void *data, ztk_widget w, double first, double last);
         \\extern void ztkGoData(void *data, ztk_widget w, char *text, size_t len);
         \\extern bool ztkGoValidate(void *data, ztk_widget w, ztk_validate *ev);
@@ -317,8 +318,15 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\func (u *UI) abi() *C.ztk_ui {
-        \\    return C.ztk_ui_of((*C.Tcl_Interp)(unsafe.Pointer(u.in)))
+        \\    a := C.ztk_ui_of((*C.Tcl_Interp)(unsafe.Pointer(u.in)))
+        \\    // The data of each callback is a cgo.Handle: ztk frees it with
+        \\    // ztkGoRelease when the callback goes away.
+        \\    C.ztk_set_release(a, C.ztk_release(C.ztkGoRelease))
+        \\    return a
         \\}
+        \\
+        \\//export ztkGoRelease
+        \\func ztkGoRelease(data unsafe.Pointer) { cgo.Handle(data).Delete() }
         \\
         \\func (u *UI) check(code C.int) error {
         \\    if code == 0 {

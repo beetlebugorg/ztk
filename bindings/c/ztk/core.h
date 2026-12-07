@@ -79,6 +79,11 @@ typedef struct {
 } ztk_event;
 /* A callback of bind. */
 typedef void (*ztk_event_callback)(void *data, ztk_widget w, const ztk_event *ev);
+/* Frees the data of a callback: ztk calls it when the callback goes
+ * away, after the one call of an after, or with the ui. With none, ztk
+ * frees nothing of the data. */
+typedef void (*ztk_release)(void *data);
+void ztk_set_release(ztk_ui *ui, ztk_release release);
 /* A variable of a widget, such as the text of an entry. 0 is none. */
 typedef uint64_t ztk_var;
 

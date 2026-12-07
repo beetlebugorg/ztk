@@ -50,5 +50,6 @@
 #include "ztk/clipboard.h"
 #include "ztk/popup.h"
 #include "ztk/dialog.h"
+#include "ztk/after.h"
 #include "ztk/app.h"
 #endif

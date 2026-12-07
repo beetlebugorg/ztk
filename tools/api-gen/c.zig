@@ -198,6 +198,11 @@ fn coreHeader(w: *Writer) !void {
         \\} ztk_event;
         \\/* A callback of bind. */
         \\typedef void (*ztk_event_callback)(void *data, ztk_widget w, const ztk_event *ev);
+        \\/* Frees the data of a callback: ztk calls it when the callback goes
+        \\ * away, after the one call of an after, or with the ui. With none, ztk
+        \\ * frees nothing of the data. */
+        \\typedef void (*ztk_release)(void *data);
+        \\void ztk_set_release(ztk_ui *ui, ztk_release release);
         \\/* A variable of a widget, such as the text of an entry. 0 is none. */
         \\typedef uint64_t ztk_var;
         \\
@@ -362,6 +367,11 @@ fn rootGlue(w: *Writer) !void {
         \\}
         \\
         \\export fn ztk_widget_path(ui: *Ui, h: u64, out: *[*:0]const u8) c_int {
+        \\    // 0 is the main window, as the parent of a create.
+        \\    if (h == 0) {
+        \\        out.* = ".";
+        \\        return 0;
+        \\    }
         \\    const w = ui.widget(h) catch |e| return ui.fail(e);
         \\    out.* = ui.paths.get(h).?.ptr[0..w.path.len :0];
         \\    return 0;
@@ -391,6 +401,10 @@ fn rootGlue(w: *Writer) !void {
         \\
         \\pub fn parseInt(text: []const u8) error{Refused}!i64 {
         \\    return std.fmt.parseInt(i64, text, 10) catch error.Refused;
+        \\}
+        \\
+        \\export fn ztk_set_release(ui: *Ui, release: Ui.Release) void {
+        \\    ui.release = release;
         \\}
         \\
         \\export fn ztk_var_new(ui: *Ui, initial: ?[*:0]const u8, out: *u64) c_int {
