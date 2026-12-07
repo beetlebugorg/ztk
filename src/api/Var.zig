@@ -39,15 +39,17 @@ pub fn Var(comptime T: type) type {
 
         /// Sets the value: each widget with the variable shows it.
         pub fn set(v: Self, x: T) Error!void {
-            var buf: [64]u8 = undefined;
-            _ = try v.ui.call(&.{ .{ .str = "set" }, .{ .str = v.name }, .{ .str = text(&buf, x) } });
+            // The value keeps the bytes of a string word, so the text of a
+            // number goes in the arena, not on the stack.
+            const s = try text(v.ui.arena.allocator(), x);
+            _ = try v.ui.call(&.{ .{ .str = "set" }, .{ .str = v.name }, .{ .str = s } });
         }
 
         /// The Tcl text of a value.
-        pub fn text(buf: []u8, x: T) []const u8 {
+        pub fn text(a: std.mem.Allocator, x: T) Error![]const u8 {
             return switch (@typeInfo(T)) {
                 .bool => if (x) "1" else "0",
-                .int, .float => std.fmt.bufPrint(buf, "{d}", .{x}) catch unreachable,
+                .int, .float => try std.fmt.allocPrint(a, "{d}", .{x}),
                 else => x,
             };
         }

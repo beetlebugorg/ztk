@@ -56,7 +56,7 @@ puts $name
 
 ```zig
 const name = try ui.variable([]const u8, "Ada");
-const e = try ztk.api.Entry.create(&ui, ui.root(), .{ .textvariable = name, .width = 20 });
+const e = try ztk.Entry.create(&ui, ui.root(), .{ .textvariable = name, .width = 20 });
 try e.pack(.{});
 std.debug.print("{s}\n", .{try name.get()});
 ```

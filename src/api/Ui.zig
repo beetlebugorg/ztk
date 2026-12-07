@@ -100,8 +100,6 @@ pub fn call(ui: *Ui, words: []const Value) Error!Value {
     };
 }
 
-/// Makes a widget of the Tk class command `class` under `parent`, with
-/// a new name, and sets `opts`.
 /// Makes a variable with the value `initial`, for the `textvariable` or
 /// the `variable` of a widget (`Var.zig`).
 pub fn variable(ui: *Ui, comptime T: type, initial: T) Error!Var(T) {
@@ -112,6 +110,8 @@ pub fn variable(ui: *Ui, comptime T: type, initial: T) Error!Var(T) {
     return v;
 }
 
+/// Makes a widget of the Tk class command `class` under `parent`, with
+/// a new name, and sets `opts`.
 pub fn create(ui: *Ui, comptime class: []const u8, parent: Widget, opts: anytype) Error!Widget {
     const base = if (std.mem.eql(u8, parent.path, ".")) "" else parent.path;
     ui.next_name += 1;
