@@ -668,6 +668,8 @@ jobs:
       - name: The rest of the frame loop of the web build
         if: hashFiles('tests/web-next.mjs') != ''
         run: node tests/web-next.mjs zig-out/web/ztk.wasm
+      - name: The frame loop of ztk.js rests
+        run: node tests/web-quiet.mjs
       - name: The tray, the shortcuts, and the badge of the web build
         if: hashFiles('tests/web-platform.mjs') != ''
         run: node tests/web-platform.mjs zig-out/web/ztk.wasm

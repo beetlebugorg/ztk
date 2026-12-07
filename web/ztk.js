@@ -530,14 +530,16 @@ export async function start(firstCanvas, options = {}) {
   addDomImport(module, imports, () => null);
   const instance = await WebAssembly.instantiate(module, imports);
   // The calls that give the module no input: the frames, the reads of
-  // the scene, the memory, and the two exports of WebAssembly.promising,
+  // the scene and of the layers, the limits, the reads of the changed
+  // files, the memory, and the two exports of WebAssembly.promising,
   // which need the function of the module itself. Each other call can
   // bring work, so it wakes the frame loop, which rests while the module
   // needs no frame (`ztk_next_ms`).
   const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
     "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
-    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale"]);
+    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
+    "ztk_layers", "ztk_layer_rect", "ztk_layer_image", "ztk_set_limits", "ztk_fs_changes", "ztk_fs_get", "ztk_fs_mtime"]);
   let wake = () => {};
   // While the loop rests, the clock of the module stays at the last
   // frame: a call first sets it to now. A page that calls frame() itself
