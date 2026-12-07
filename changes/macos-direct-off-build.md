@@ -1,0 +1,1 @@
+- **ztk builds on macOS again.** The stand-in of the direct backend for systems other than Linux has the new `list`, `Rotation`, `logical`, and options of the direct backend. The test of the runtime cache of ztk#1418 uses the cache folder of each system.

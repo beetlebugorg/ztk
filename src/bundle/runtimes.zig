@@ -679,12 +679,16 @@ test "runtimes: the web runtime of the newest release of the same minor version,
         std.debug.print("{s}", .{msg.written()});
         return error.TestUnexpectedResult;
     };
-    const want = try std.fs.path.join(a, &.{ root, "ztk", "runtime", rel, "web", "ztk.wasm" });
+    // The cache of each system, below the temp folder: ~/Library/Caches
+    // on macOS, $XDG_CACHE_HOME on Linux.
+    const cache = try cacheBase(a, &env);
+    const sub = cache[root.len + 1 ..];
+    const want = try std.fs.path.join(a, &.{ cache, rel, "web", "ztk.wasm" });
     try std.testing.expectEqualStrings(want, got);
     var buf: [64]u8 = undefined;
     try std.testing.expectEqualStrings("\x00asm-web", try Io.Dir.cwd().readFile(io, got, &buf));
     try std.testing.expect(std.mem.indexOf(u8, msg.written(), "ztk 1.4.0-beta.3 has no release: this uses the runtime of web of ztk 1.4.0-beta.2.") != null);
-    try std.testing.expectEqualStrings(rel, try tmp.dir.readFile(io, "ztk/runtime/1.4.0-beta.3/web.from", &buf));
+    try std.testing.expectEqualStrings(rel, try tmp.dir.readFile(io, try std.fs.path.join(a, &.{ sub, "1.4.0-beta.3", "web.from" }), &buf));
 
     // 2. The cache: the same path, with no request.
     const before = t.requests.load(.monotonic);
@@ -692,7 +696,7 @@ test "runtimes: the web runtime of the newest release of the same minor version,
     try std.testing.expectEqual(before, t.requests.load(.monotonic));
 
     // 3. A changed asset: the SHA-256 refuses it, and no runtime installs.
-    try tmp.dir.deleteTree(io, "ztk");
+    try tmp.dir.deleteTree(io, sub);
     const changed = try zipwrite.write(a, &.{.{ .name = "ztk.wasm", .data = "\x00asm-bad" }}, false);
     var bad = good;
     bad[3][1] = try testGzip(a, changed);
