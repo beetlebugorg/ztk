@@ -98,7 +98,7 @@ proc z::page {page html} {
 
 # HTML with each <header class="bb-top">FORM</header> as the top bar, at
 # the root ROOT of the site, with the link CURRENT marked and the search
-# field FORM after the logo. A data-current="NAME" of the header, as in
+# field FORM in the center of the top bar. A data-current="NAME" of the header, as in
 # the landing page and the page of play/, names the link to mark there.
 # A header with no FORM, on a page of the hook files, gets the field of
 # fm::searchparts, and the page gets its lines of the <head>.
@@ -133,8 +133,8 @@ namespace eval z {
     variable uaHead {<meta name="ztk-ua" content=""><script>document.querySelector('meta[name="ztk-ua"]').content=navigator.userAgent+" touch="+(navigator.maxTouchPoints||0)</script>}
 }
 
-# The top bar at the root ROOT, with the link CURRENT marked and the
-# search field FORM after the logo.
+# The header at the root ROOT, with the link CURRENT of the sub-bar
+# marked and the search field FORM in the center of the top bar.
 proc z::header {root current {form ""}} {
     variable headerLinks
     set links ""
@@ -143,9 +143,7 @@ proc z::header {root current {form ""}} {
     }
     set self {<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a>}
     set header [string trim [fm::read docs/site/kit/bb-header.html]]
-    set logo {<span class="bb-logo-name">{{HERE_NAME}}</span></a>}
-    if {$form ne ""} { set header [string map [list $logo "$logo\n  $form"] $header] }
-    string map [list {{{SELF}}} $self {{{HERE_URL}}} [expr {$root eq "" ? "./" : $root}] {{{GLYPH}}} tk {{{HERE_NAME}}} ztk \
+    string map [list {{{SEARCH}}} $form {{{SELF}}} $self {{{HERE_URL}}} [expr {$root eq "" ? "./" : $root}] {{{GLYPH}}} tk {{{HERE_NAME}}} ztk \
         {{{LINKS}}} $links {{{SIBS}}} {<a class="bb-sib" href="https://beetlebug.org/ztcl/">ztcl</a>}] $header
 }
 
