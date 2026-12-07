@@ -130,3 +130,18 @@ fn commands() {
     assert!(e.w.winfo_ismapped().unwrap());
     assert!(e.w.winfo_reqwidth().unwrap() > 0);
 }
+
+#[test]
+fn app_calls() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let p = ui.toast("Saved", Toast { duration: Some(50) }).unwrap();
+    assert_eq!(ui.eval(&["winfo", "class", &p]).unwrap(), "Label");
+    ui.has("tray").unwrap();
+    assert!(!ui.platform_os().unwrap().is_empty());
+    assert!(!ui.platform_form().unwrap().is_empty());
+    let b = ui.button(&ui.root(), ButtonOptions { text: Some("Go".into()), ..Default::default() }).unwrap();
+    b.w.tooltip("Runs it").unwrap();
+    let m = ui.menu(&ui.root(), MenuOptions { tearoff: Some(false), ..Default::default() }).unwrap();
+    m.w.popup(10, 10).unwrap();
+    ui.eval(&[&m.w.path, "unpost"]).unwrap();
+}

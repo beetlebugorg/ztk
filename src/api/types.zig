@@ -97,11 +97,72 @@ pub const EventGenerate = struct {
 };
 
 /// The text of `clipboard append`.
-pub const Text = struct { text: []const u8 };
+pub const TextArg = struct { text: []const u8 };
 /// The title of `wm title`.
 pub const Title = struct { title: []const u8 };
 /// The size and the place of `wm geometry`, such as "400x300+10+20".
 pub const Geometry = struct { geometry: []const u8 };
+
+/// The text and the options of `ztk::toast`.
+pub const Toast = struct {
+    text: []const u8,
+    /// The time that the message stays, in milliseconds (2500).
+    duration: ?i32 = null,
+};
+
+/// A feature of `ztk::has`, such as "tray" or "native-menus".
+pub const Feature = struct { feature: []const u8 };
+
+/// The place of `tk_popup` on the screen.
+pub const Popup = struct { x: i32, y: i32 };
+
+/// The options of `tk_messageBox`.
+pub const MessageBox = struct {
+    title: ?[]const u8 = null,
+    message: ?[]const u8 = null,
+    /// More text, under the message.
+    detail: ?[]const u8 = null,
+    /// error, info, question, or warning.
+    icon: ?[]const u8 = null,
+    /// The buttons: ok, okcancel, yesno, yesnocancel, retrycancel, or
+    /// abortretryignore.
+    type_: ?[]const u8 = null,
+    /// The name of the button of the Return key, such as "yes".
+    default_: ?[]const u8 = null,
+    /// The window that the dialog belongs to.
+    parent: ?Widget = null,
+};
+
+/// The options of `tk_chooseColor`.
+pub const ChooseColor = struct {
+    /// The color that the chooser shows first, such as "#ff8000".
+    initialcolor: ?[]const u8 = null,
+    title: ?[]const u8 = null,
+    parent: ?Widget = null,
+};
+
+/// The options of `tk_getOpenFile` and `tk_getSaveFile`.
+pub const FileDialog = struct {
+    title: ?[]const u8 = null,
+    /// The folder that the chooser shows first.
+    initialdir: ?[]const u8 = null,
+    /// The name of the file that the chooser shows first.
+    initialfile: ?[]const u8 = null,
+    /// The extension added to a name with none, such as ".txt".
+    defaultextension: ?[]const u8 = null,
+    /// The kinds of files, as a Tcl list: {{Text files} {.txt}} {{All files} *}.
+    filetypes: ?[]const u8 = null,
+    parent: ?Widget = null,
+};
+
+/// The options of `tk_chooseDirectory`.
+pub const ChooseDirectory = struct {
+    title: ?[]const u8 = null,
+    initialdir: ?[]const u8 = null,
+    /// The folder must exist.
+    mustexist: ?bool = null,
+    parent: ?Widget = null,
+};
 
 /// The arguments of `bind`: the event pattern, such as "<Button-1>" or
 /// "<Key-Return>", and the function that it calls.

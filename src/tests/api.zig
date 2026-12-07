@@ -364,6 +364,25 @@ test "api: clipboard, wm title, and winfo" {
     try t.expect(try e.widget.winfoReqwidth() > 0);
 }
 
+test "api: the calls of the app: toast, has, platform, tooltip, popup" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var buf: [64]u8 = undefined;
+    const path = try ui.toast(.{ .text = "Saved", .duration = 50 });
+    try t.expectEqualStrings("Label", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "winfo class {s}", .{path}))));
+    _ = try ui.has("tray");
+    try t.expect((try ui.platformOs()).len > 0);
+    try t.expect((try ui.platformForm()).len > 0);
+    try t.expectError(error.Refused, ui.has("-bad feature-"));
+    const b = try api.Button.create(&ui, ui.root(), .{ .text = "Go" });
+    try b.widget.tooltip("Runs it");
+    try b.widget.tooltip("");
+    const m = try api.Menu.create(&ui, ui.root(), .{ .tearoff = false });
+    try m.widget.popup(10, 10);
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} unpost", .{m.widget.path}));
+}
+
 test "api: bind gets the fields of an event of event generate" {
     var ui: api.Ui = undefined;
     try start(&ui);

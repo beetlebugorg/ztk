@@ -47,6 +47,11 @@ extern "C" {
     fn ztk_last_error(ui: *mut ZtkUi) -> *const c_char;
 }
 
+/// The ZtkUi of an interp.
+pub(crate) fn ui_of(interp: *mut TclInterp) -> *mut ZtkUi {
+    unsafe { ztk_ui_of(interp) }
+}
+
 pub(crate) fn ui(w: &Widget) -> *mut ZtkUi {
     unsafe { ztk_ui_of(w.interp) }
 }

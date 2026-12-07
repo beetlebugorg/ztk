@@ -43,5 +43,12 @@
 #include "ztk/ttk_menubutton.h"
 #include "ztk/treeview.h"
 #include "ztk/terminal.h"
-#include "ztk/calls.h"
+#include "ztk/geometry.h"
+#include "ztk/event.h"
+#include "ztk/wm.h"
+#include "ztk/winfo.h"
+#include "ztk/clipboard.h"
+#include "ztk/popup.h"
+#include "ztk/dialog.h"
+#include "ztk/app.h"
 #endif

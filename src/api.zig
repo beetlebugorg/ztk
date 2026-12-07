@@ -33,6 +33,16 @@ pub const Var = @import("api/Var.zig").Var;
 pub const Error = types.Error;
 pub const Callback = types.Callback;
 pub const Press = types.Press;
+pub const Geometry = types.Geometry;
+pub const Title = types.Title;
+pub const TextArg = types.TextArg;
+pub const ChooseDirectory = types.ChooseDirectory;
+pub const FileDialog = types.FileDialog;
+pub const ChooseColor = types.ChooseColor;
+pub const MessageBox = types.MessageBox;
+pub const Popup = types.Popup;
+pub const Feature = types.Feature;
+pub const Toast = types.Toast;
 pub const Bind = types.Bind;
 pub const EventGenerate = types.EventGenerate;
 pub const Event = types.Event;
@@ -58,6 +68,9 @@ pub const GridLine = types.GridLine;
 pub const BorderMode = types.BorderMode;
 /// The calls on a widget that tools/api-gen writes for each language.
 pub const calls = @import("api/calls.zig").list;
+/// The groups of the calls: one file of each binding for each.
+pub const call_groups = @import("api/calls.zig").groups;
+pub const CallTarget = @import("api/calls.zig").Target;
 
 pub const Frame = @import("api/widgets/frame.zig").Frame;
 pub const Label = @import("api/widgets/label.zig").Label;

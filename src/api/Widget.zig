@@ -217,13 +217,14 @@ fn OptionsOf(comptime T: type) type {
     return @Struct(.auto, null, names, tys, attrs);
 }
 
-/// Runs the call `C` of api/calls.zig on the widget, with `args` (the
-/// fields of `C.Options`, or `.{}`), and gives its value.
+/// Runs the call `C` of api/calls.zig on the widget (or on the app,
+/// for a call with `target = .ui`), with `args`: a value of `C.Options`,
+/// or `.{}`. It gives the value of the call.
 pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
     try w.alive();
     var buf: [64]Value = undefined;
     var n: usize = 0;
-    comptime var has_w = false;
+    comptime var has_w = C.target == .ui;
     inline for (C.head) |hw| {
         if (comptime std.mem.eql(u8, hw, "$w")) {
             has_w = true;
@@ -236,10 +237,15 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
         n += 1;
     }
     if (C.Options != void) {
-        inline for (@typeInfo(C.Options).@"struct".field_names[0..C.positional]) |f| {
+        const info = @typeInfo(C.Options).@"struct";
+        inline for (info.field_names[0..C.positional]) |f| {
             buf[n] = try w.word(@field(args, f));
             n += 1;
         }
+        // The other fields are option pairs.
+        var rest: Rest(C.Options, C.positional) = .{};
+        inline for (info.field_names[C.positional..]) |f| @field(rest, f) = @field(args, f);
+        n += (try w.pairs(rest, buf[n..])).len;
     }
     const r = try w.ui.call(buf[0..n]);
     if (C.Result == void) return;
@@ -250,6 +256,22 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
         bool => options.parseBool(text) orelse error.Refused,
         else => @compileError("no result " ++ @typeName(C.Result)),
     };
+}
+
+/// The fields of `O` after the first `n`.
+fn Rest(comptime O: type, comptime n: usize) type {
+    const info = @typeInfo(O).@"struct";
+    return @Struct(.auto, null, info.field_names[n..], info.field_types[n..], info.field_attrs[n..]);
+}
+
+/// Shows text in a tip when the pointer rests on the widget (`ztk::tooltip`).
+pub fn tooltip(w: Widget, text: []const u8) Error!void {
+    return w.run(calls.tooltip, types.TextArg{ .text = text });
+}
+
+/// Shows the menu at x and y on the screen (`tk_popup`).
+pub fn popup(w: Widget, x: i32, y: i32) Error!void {
+    return w.run(calls.popup, types.Popup{ .x = x, .y = y });
 }
 
 const calls = @import("calls.zig");
@@ -288,7 +310,7 @@ pub fn clipboardClear(w: Widget) Error!void {
 }
 /// Adds text to the clipboard (`clipboard append`).
 pub fn clipboardAppend(w: Widget, text: []const u8) Error!void {
-    return w.run(calls.clipboard_append, types.Text{ .text = text });
+    return w.run(calls.clipboard_append, types.TextArg{ .text = text });
 }
 /// The text of the clipboard (`clipboard get`).
 pub fn clipboardGet(w: Widget) Error![]const u8 {

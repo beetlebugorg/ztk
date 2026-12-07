@@ -113,6 +113,60 @@ pub fn call(ui: *Ui, words: []const Value) Error!Value {
     };
 }
 
+/// Runs the call `C` of api/calls.zig on the app (`Widget.run`).
+pub fn runCall(ui: *Ui, comptime C: type, args: anytype) Error!C.Result {
+    return ui.root().run(C, args);
+}
+
+const calls = @import("calls.zig");
+
+/// Shows a short message at the bottom of the window (`ztk::toast`), and
+/// gives the path of its label.
+pub fn toast(ui: *Ui, opts: types.Toast) Error![]const u8 {
+    return ui.runCall(calls.toast, opts);
+}
+
+/// True when the system and the backend have `feature`, such as "tray"
+/// (`ztk::has`).
+pub fn has(ui: *Ui, feature: []const u8) Error!bool {
+    return ui.runCall(calls.has, types.Feature{ .feature = feature });
+}
+
+/// The system of the program, such as "macos" (`ztk::platform os`).
+pub fn platformOs(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.platform_os, .{});
+}
+
+/// The form of the device: desktop, phone, or tablet (`ztk::platform form`).
+pub fn platformForm(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.platform_form, .{});
+}
+
+/// Shows a message and gives the name of the button (`tk_messageBox`).
+pub fn messageBox(ui: *Ui, opts: types.MessageBox) Error![]const u8 {
+    return ui.runCall(calls.message_box, opts);
+}
+
+/// Shows the color chooser and gives the color (`tk_chooseColor`).
+pub fn chooseColor(ui: *Ui, opts: types.ChooseColor) Error![]const u8 {
+    return ui.runCall(calls.choose_color, opts);
+}
+
+/// Shows the chooser to open a file and gives its path (`tk_getOpenFile`).
+pub fn getOpenFile(ui: *Ui, opts: types.FileDialog) Error![]const u8 {
+    return ui.runCall(calls.get_open_file, opts);
+}
+
+/// Shows the chooser to save a file and gives its path (`tk_getSaveFile`).
+pub fn getSaveFile(ui: *Ui, opts: types.FileDialog) Error![]const u8 {
+    return ui.runCall(calls.get_save_file, opts);
+}
+
+/// Shows the folder chooser and gives its path (`tk_chooseDirectory`).
+pub fn chooseDirectory(ui: *Ui, opts: types.ChooseDirectory) Error![]const u8 {
+    return ui.runCall(calls.choose_directory, opts);
+}
+
 /// Makes a variable with the value `initial`, for the `textvariable` or
 /// the `variable` of a widget (`Var.zig`).
 pub fn variable(ui: *Ui, comptime T: type, initial: T) Error!Var(T) {

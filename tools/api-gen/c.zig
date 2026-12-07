@@ -50,14 +50,14 @@ pub fn write(g: *Gen) !void {
         \\
     );
     inline for (api.kinds) |k| try h.print("#include \"ztk/{s}.h\"\n", .{comptime kindName(k)});
-    try h.writeAll("#include \"ztk/calls.h\"\n");
+    inline for (api.call_groups) |G| try h.print("#include \"ztk/{s}.h\"\n", .{G.name});
     try h.writeAll("#endif\n");
     try coreHeader(try g.file("c/ztk/core.h", .{}));
     const r = try g.file("c/abi_gen.zig", .{});
     try rootGlue(r);
     try r.writeAll("\ncomptime {\n");
     inline for (api.kinds) |k| try r.print("    _ = @import(\"abi/{s}.zig\");\n", .{comptime kindName(k)});
-    try r.writeAll("    _ = @import(\"abi/calls.zig\");\n");
+    inline for (api.call_groups) |G| try r.print("    _ = @import(\"abi/{s}.zig\");\n", .{G.name});
     try r.writeAll("}\n");
     inline for (api.kinds) |k| {
         const kn = comptime kindName(k);
