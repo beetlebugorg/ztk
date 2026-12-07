@@ -709,3 +709,75 @@ impl Text {
         Ok(())
     }
 }
+
+/// The options of a notebook. A `None` field keeps its value.
+#[derive(Default)]
+pub struct NotebookOptions {
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub a11y: A11y,
+}
+
+/// A notebook. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Notebook {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a notebook in `parent`.
+    pub fn notebook(&self, parent: &Widget, o: NotebookOptions) -> Result<Notebook> {
+        let x = Notebook { w: self.make("ttk::notebook", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Notebook {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: NotebookOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.int("-width", o.width);
+        words.int("-height", o.height);
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a menu. A `None` field keeps its value.
+#[derive(Default)]
+pub struct MenuOptions {
+    pub tearoff: Option<bool>,
+    pub a11y: A11y,
+}
+
+/// A menu. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Menu {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a menu in `parent`.
+    pub fn menu(&self, parent: &Widget, o: MenuOptions) -> Result<Menu> {
+        let x = Menu { w: self.make("menu", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Menu {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: MenuOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.bool("-tearoff", o.tearoff);
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}

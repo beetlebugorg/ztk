@@ -11,15 +11,18 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 mod listbox;
+mod menu;
+mod notebook;
 mod text;
 mod widgets;
 pub use listbox::Index;
+pub use notebook::Tab;
 pub use widgets::*;
 
 /// Each name of the crate as an alias, for code in the style of Tk:
 /// `tk::Fill::Both` is `ztk::Fill::Both`.
 pub mod tk {
-    pub use crate::{A11y, Error, Grid, Index, Options, Pack, Result, Ui, Widget};
+    pub use crate::{A11y, Error, Grid, Index, Options, Pack, Result, Tab, Ui, Widget};
     pub use crate::widgets::*;
 }
 
@@ -425,11 +428,13 @@ impl Widget {
     /// option (Button) uses it.
     #[allow(dead_code)]
     fn command(&self, f: Box<dyn FnMut(&Widget)>) -> String {
-        let name = format!("::ztk::rust::cb{}", next());
+        // Registered with no leading "::": libztcl before ztcl#1918 keys
+        // a C command by the name as given, and finds "::a::b" by "a::b".
+        let name = format!("ztk::rust::cb{}", next());
         let c = cstr(&name);
         let cb = Box::into_raw(Box::new(Cb { w: self.clone(), f }));
         unsafe { Tcl_CreateObjCommand(self.interp, c.as_ptr(), call, cb as *mut c_void, free) };
-        name
+        format!("::{name}")
     }
 
     /// The value of an option, such as "text".
