@@ -13,3 +13,4 @@ zig-pkg/
 # The release archives of the apps that tools/fetch-apps.tcl downloads.
 .apps-src/
 __pycache__/
+.zig-global-cache/
