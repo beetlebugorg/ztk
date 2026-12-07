@@ -143,7 +143,7 @@ proc z::header {root current {form ""}} {
     }
     set self {<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a>}
     set header [string trim [fm::read docs/site/kit/bb-header.html]]
-    string map [list {{{SEARCH}}} $form {{{SELF}}} $self {{{HERE_URL}}} [expr {$root eq "" ? "./" : $root}] {{{GLYPH}}} tk {{{HERE_NAME}}} ztk \
+    string map [list {{{SEARCH}}} $form {{{REPO}}} [fm::repolink] {{{SELF}}} $self {{{HERE_URL}}} [expr {$root eq "" ? "./" : $root}] {{{GLYPH}}} tk {{{HERE_NAME}}} ztk \
         {{{LINKS}}} $links {{{SIBS}}} {<a class="bb-sib" href="https://beetlebug.org/ztcl/">ztcl</a>}] $header
 }
 
