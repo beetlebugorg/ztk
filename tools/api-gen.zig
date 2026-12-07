@@ -294,7 +294,7 @@ fn rust(w: *Writer) !void {
     try w.writeAll(
         \\//! The widget types. Written by tools/api-gen.zig from src/api/: do not edit.
         \\//! SPDX-License-Identifier: BSD-2-Clause
-        \\use crate::{A11y, Result, Ui, Widget, Words};
+        \\use crate::{A11y, Command, Result, Ui, Var, Widget, Words};
         \\
     );
     inline for (enums) |E| {
@@ -328,7 +328,7 @@ fn rust(w: *Writer) !void {
                 .int => "Option<i32>,\n",
                 .boolean => "Option<bool>,\n",
                 .enumeration => "Option<" ++ comptime shortName(Child(FT)) ++ ">,\n",
-                .callback => "Option<Box<dyn FnMut(&Widget)>>,\n",
+                .callback => "Option<Command>,\n",
                 .variable => "Option<Var<" ++ comptime varType(FT, false) ++ ">>,\n",
                 .a11y => "A11y,\n",
             });

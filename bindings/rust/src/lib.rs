@@ -199,6 +199,10 @@ impl Ui {
     }
 }
 
+/// The command of a widget, such as the `command` of a button: a closure
+/// that gets the widget.
+pub type Command = Box<dyn FnMut(&Widget)>;
+
 /// A value that a `Var` holds. A bool is "1" or "0" in Tcl.
 pub trait VarValue: Sized {
     fn to_tcl(&self) -> String;
@@ -426,7 +430,7 @@ impl Widget {
 
     /// Tells if the widget is not destroyed.
     pub fn exists(&self) -> bool {
-        self.eval(&["winfo", "exists", &self.path]).map_or(false, |r| r == "1")
+        self.eval(&["winfo", "exists", &self.path]).is_ok_and(|r| r == "1")
     }
 
     /// Packs the widget in its parent.

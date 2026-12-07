@@ -1,6 +1,6 @@
 //! The widget types. Written by tools/api-gen.zig from src/api/: do not edit.
 //! SPDX-License-Identifier: BSD-2-Clause
-use crate::{A11y, Result, Ui, Widget, Words};
+use crate::{A11y, Command, Result, Ui, Var, Widget, Words};
 
 /// A value of the option of the same name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -247,7 +247,7 @@ impl Label {
 #[derive(Default)]
 pub struct ButtonOptions {
     pub text: Option<String>,
-    pub command: Option<Box<dyn FnMut(&Widget)>>,
+    pub command: Option<Command>,
     pub state: Option<State>,
     pub width: Option<i32>,
     pub anchor: Option<Anchor>,
@@ -340,7 +340,7 @@ impl Entry {
 #[derive(Default)]
 pub struct CheckbuttonOptions {
     pub text: Option<String>,
-    pub command: Option<Box<dyn FnMut(&Widget)>>,
+    pub command: Option<Command>,
     pub state: Option<State>,
     pub variable: Option<Var<bool>>,
     pub a11y: A11y,
