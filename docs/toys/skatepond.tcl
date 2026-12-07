@@ -181,7 +181,7 @@ proc toy_restore {data} {
     if {![catch {dict get $data next} e] && [string is integer -strict $e]} { set ::nextSeed $e }
     title
 }
-proc save {} { set ::toy(save) [list unlocked $::g(unlocked) stars [array get ::stars] extra $::extra next $::nextSeed]; ztk::game save skatepond $::toy(save) }
+proc save {} { set ::toy(save) [list unlocked $::g(unlocked) stars [array get ::stars] extra $::extra next $::nextSeed]; catch {ztk::game save skatepond $::toy(save)} }
 
 proc tile {x y} { lindex $::grid $y $x }
 proc setTile {x y c} { lset ::grid $y $x $c }

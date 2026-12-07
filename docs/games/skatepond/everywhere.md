@@ -34,13 +34,13 @@ proc sfx {name} { lappend ::toy(sfx) $name }
 The saved state is a Tcl list of keys and values: the count of open ponds, the stars of each pond, and the seeds of "New set" ([the code](../../toys/skatepond.tcl#L175-L184)).
 
 ```tcl
-proc save {} { set ::toy(save) [list unlocked $::g(unlocked) stars [array get ::stars] extra $::extra next $::nextSeed]; ztk::game save skatepond $::toy(save) }
+proc save {} { set ::toy(save) [list unlocked $::g(unlocked) stars [array get ::stars] extra $::extra next $::nextSeed]; catch {ztk::game save skatepond $::toy(save)} }
 ```
 
 `toy_restore` reads it back with `dict get` inside `catch`. A missing key, or a string from an older version of the game, does no harm: the game keeps its default for that key.
 
 - The page keeps the string in the `localStorage` of the browser.
-- `ztk::game save skatepond` writes it to the file `game-saves/skatepond.save` in `tk appdata`, a folder that the app can write on a phone. On a desktop, `tk appdata` gives an empty string, and the folder goes in the current folder. At the start, the game reads it back ([the code](../../toys/skatepond.tcl#L1401-L1403)):
+- `ztk::game save skatepond` writes it to the file `game-saves/skatepond.save` in `tk appdata`, a folder that the app can write on a phone. On a desktop, `tk appdata` gives an empty string, and the folder goes in the current folder. With no such folder (no `HOME`), `game save` gives an error, and the `catch` keeps the game running with no save. At the start, the game reads it back ([the code](../../toys/skatepond.tcl#L1401-L1403)):
 
 ```tcl
 toy_restore [ztk::game load skatepond {}]
