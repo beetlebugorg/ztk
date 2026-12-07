@@ -1,0 +1,11 @@
+# A trail log for iOS with the native views of ztk::ios and sample data:
+# the iOS app of the gallery of the home page. Make the app and run it in
+# the Simulator from this folder:
+#   ztk bundle -o Trails.app --target aarch64-ios-simulator
+format   1
+kind     app
+name     trails
+version  0.1.0
+tcl      9.1
+main     main.tcl
+files    {data.tcl trails.tcl form.tcl}

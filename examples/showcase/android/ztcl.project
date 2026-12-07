@@ -1,0 +1,11 @@
+# A trail log for Android with the native views of ztk::android and sample data:
+# the Android app of the gallery of the home page. Make the app and run it
+# on an emulator from this folder:
+#   ztk bundle -o trails.apk --target aarch64-linux-android
+format   1
+kind     app
+name     trails
+version  0.1.0
+tcl      9.1
+main     main.tcl
+files    {data.tcl trails.tcl form.tcl}
