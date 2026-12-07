@@ -17,7 +17,7 @@ CI runs `tools/api-parity.tcl check`. It fails when the count of missing widgets
 | `button` | yes | yes | yes | 5 of 32 |
 | `checkbutton` | yes | yes | yes | 4 of 38 |
 | `radiobutton` | yes | yes | yes | 5 of 37 |
-| `entry` | yes | yes | yes | 5 of 33 |
+| `entry` | yes | yes | yes | 5 of 35 |
 | `spinbox` | yes | yes | yes | 9 of 46 |
 | `scale` | yes | yes | yes | 10 of 30 |
 | `scrollbar` | no | no | no | 0 of 18 |
@@ -29,13 +29,13 @@ CI runs `tools/api-parity.tcl check`. It fails when the count of missing widgets
 | `menubutton` | no | no | no | 0 of 30 |
 | `menu` | yes | yes | yes | 1 of 17 |
 | `toplevel` | no | no | no | 0 of 19 |
-| `text` | yes | yes | yes | 5 of 41 |
+| `text` | yes | yes | yes | 5 of 43 |
 | `ttk::frame` | no | no | no | 0 of 9 |
 | `ttk::label` | no | no | no | 0 of 20 |
 | `ttk::button` | no | no | no | 0 of 14 |
 | `ttk::checkbutton` | no | no | no | 0 of 16 |
 | `ttk::radiobutton` | no | no | no | 0 of 15 |
-| `ttk::entry` | no | no | no | 0 of 19 |
+| `ttk::entry` | no | no | no | 0 of 21 |
 | `ttk::combobox` | no | no | no | 0 of 22 |
 | `ttk::spinbox` | no | no | no | 0 of 26 |
 | `ttk::scale` | no | no | no | 0 of 12 |
@@ -50,9 +50,9 @@ CI runs `tools/api-parity.tcl check`. It fails when the count of missing widgets
 | `ttk::treeview` | no | no | no | 0 of 13 |
 | `ztk::terminal` | no | no | no | 0 of 17 |
 
-Widgets: 12 of 37. Options: 60 of 744. Commands: 5 of 50.
+Widgets: 12 of 37. Options: 60 of 750. Commands: 6 of 52.
 
-Commands with no form in Zig, Go, or Rust: `bell`, `bind`, `bindtags`, `clipboard`, `event`, `focus`, `font`, `grab`, `image`, `lower`, `option`, `place`, `raise`, `selection`, `tk`, `tkwait`, `winfo`, `tk_chooseColor`, `tk_chooseDirectory`, `tk_getOpenFile`, `tk_getSaveFile`, `tk_messageBox`, `tk_popup`, `ttk::style`, `ztk::animate`, `ztk::class`, `ztk::clock`, `ztk::debug`, `ztk::dnd`, `ztk::flex`, `ztk::game`, `ztk::has`, `ztk::hotkey`, `ztk::inject`, `ztk::limit`, `ztk::photo`, `ztk::platform`, `ztk::recent`, `ztk::snapshot`, `ztk::style`, `ztk::taskbar`, `ztk::toast`, `ztk::tooltip`, `ztk::tray`, `ztk::tree`.
+Commands with no form in Zig, Go, or Rust: `bell`, `bind`, `bindtags`, `clipboard`, `event`, `focus`, `font`, `grab`, `image`, `lower`, `option`, `place`, `raise`, `selection`, `tk`, `tkwait`, `winfo`, `tk_chooseColor`, `tk_chooseDirectory`, `tk_getOpenFile`, `tk_getSaveFile`, `tk_messageBox`, `tk_popup`, `ttk::style`, `ztk::animate`, `ztk::class`, `ztk::clock`, `ztk::debug`, `ztk::dnd`, `ztk::flex`, `ztk::game`, `ztk::has`, `ztk::hotkey`, `ztk::inject`, `ztk::limit`, `ztk::photo`, `ztk::platform`, `ztk::recent`, `ztk::scene`, `ztk::snapshot`, `ztk::style`, `ztk::taskbar`, `ztk::toast`, `ztk::tooltip`, `ztk::tray`, `ztk::tree`.
 
 Tab groups of the docs with no example in a language:
 
