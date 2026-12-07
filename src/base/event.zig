@@ -74,6 +74,10 @@ pub const AppCommand = enum {
     /// Quit: the core calls `::tk::mac::Quit` when the script has it, or
     /// else closes `.` as a `close` event does.
     quit,
+    /// Reopen: a click on the icon of the Dock when the app shows no
+    /// window. The core calls `::tk::mac::ReopenApplication` when the
+    /// script has it, or else shows `.` again when it is withdrawn.
+    reopen,
 };
 
 pub const TouchPhase = enum { began, moved, ended, cancelled };

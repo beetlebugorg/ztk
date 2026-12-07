@@ -267,6 +267,22 @@ test "headless: the application commands call the procs of Tk on macOS" {
     try t.expect(h.app.root != null);
 }
 
+test "headless: reopen calls ::tk::mac::ReopenApplication, or shows a withdrawn ." {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // With no proc, a withdrawn . shows again.
+    _ = try h.eval("wm withdraw .; update");
+    h.head.appCommand(.reopen);
+    try h.update();
+    try t.expectEqualStrings("normal", try h.eval("wm state ."));
+    // With the proc, the proc decides.
+    _ = try h.eval("proc ::tk::mac::ReopenApplication {} {set ::reopened 1}; wm withdraw .; update");
+    h.head.appCommand(.reopen);
+    try h.update();
+    try t.expectEqualStrings("1 withdrawn", try h.eval("list $::reopened [wm state .]"));
+}
+
 test "headless: quit with no ::tk::mac::Quit closes ." {
     var h: Harness = undefined;
     try h.init();

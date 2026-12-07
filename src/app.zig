@@ -1811,8 +1811,10 @@ pub const App = struct {
             .about => "tkAboutDialog",
             .settings => "::tk::mac::ShowPreferences",
             .quit => "::tk::mac::Quit",
+            .reopen => "::tk::mac::ReopenApplication",
         };
         if (app.it.findCommand(name) != null) return app.callback(name);
+        if (cmd == .reopen) return app.callback("if {[wm state .] eq \"withdrawn\"} { wm deiconify . }");
         if (cmd != .quit) return;
         if (app.root) |r| if (r.alive()) app.closeTop(r);
     }
