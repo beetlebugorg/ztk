@@ -12,6 +12,9 @@
 # - each page of OUT has a title, a meta description, one <h1>, a
 #   canonical link to its own URL, and a line in sitemap.xml. A redirect
 #   page is not in sitemap.xml. The pages of play/ are the web build.
+# - the sub-bar of each page has the links of docs/site/kit/links.tsv
+#   for ztk, in order. ztcl has the same file (tools/shared.sha256), so
+#   the links of both sites have the same order.
 #
 #   ztk --headless --allow file,channels,exec tools/site-check.tcl OUT
 #
@@ -129,6 +132,17 @@ proc pages {dir} {
     }
     return $found
 }
+# The links of the sub-bar of ztk. In the file the links of both sites
+# come first, so they have the same place on both sites.
+set barLinks {}
+set shared 1
+foreach line [split [readFile docs/site/kit/links.tsv] \n] {
+    if {$line eq "" || [string match #* $line]} continue
+    lassign [split $line \t] name ztcl ztk
+    if {$ztcl ne "-" && $ztk ne "-" && !$shared} { lappend bad "docs/site/kit/links.tsv: the link $name of both sites comes after a link of one site" }
+    if {$ztcl eq "-" || $ztk eq "-"} { set shared 0 }
+    if {$ztk ne "-"} { lappend barLinks $name $ztk }
+}
 set count 0
 foreach path [lsort [pages $out]] {
     set folder [string range [file dirname $path] [string length $out/] end]
@@ -140,6 +154,16 @@ foreach path [lsort [pages $out]] {
         continue
     }
     incr count
+    if {[regexp {<nav class="bb-links"[^>]*?>(.*?)</nav>} $text - nav]} {
+        set got {}
+        foreach {- href name} [regexp -all -inline {<a href="([^"]*)"[^>]*>([^<]*)</a>} $nav] {
+            regsub {^(\./|\.\./)*} $href {} href
+            lappend got $name $href
+        }
+        if {$got ne $barLinks} { lappend bad "$url: the sub-bar has $got, and docs/site/kit/links.tsv has $barLinks" }
+    } else {
+        lappend bad "$url: no sub-bar"
+    }
     if {![regexp {<title>[^<]+</title>} $text]} { lappend bad "$url: no title" }
     if {![regexp {<meta name="description" content="[^"]+"} $text]} { lappend bad "$url: no meta description" }
     set h1 [llength [regexp -all -inline {<h1[ >]} $text]]
@@ -154,5 +178,5 @@ if {[llength $bad]} {
     puts stderr "site-check: [llength $bad] faults:\n[join $bad \n]"
     exit 1
 }
-puts "site-check: the capabilities of SECURITY.md, the links of each README.md, and $count pages"
+puts "site-check: the capabilities of SECURITY.md, the links of each README.md, and $count pages with their sub-bar"
 exit
