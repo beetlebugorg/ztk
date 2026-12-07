@@ -1,0 +1,1 @@
+- **Fixed:** a widget with `-highlightthickness 0` draws no focus ring, as in Tk (#1493). A text or an entry with `-borderwidth 0 -highlightthickness 0` showed a blue line around it while it had the focus.

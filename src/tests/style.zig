@@ -501,3 +501,18 @@ test "style: picture of a gradient with stop positions" {
     try t.expect(left[0] > 200 and left[2] < 30);
     try t.expect(right[2] > 200 and right[0] < 30);
 }
+
+test "style: -highlightthickness 0 turns off the focus ring (#1493)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .a; text .b -highlightthickness 0; entry .c -highlightthickness 0; pack .a .b .c");
+    for ([_][]const u8{ ".a", ".b", ".c" }) |p| {
+        const script = try std.fmt.allocPrint(t.allocator, "focus -force {s}", .{p});
+        defer t.allocator.free(script);
+        _ = try h.eval(script);
+        try h.update();
+        const ring = styleOf(&h, p).outline_width > 0;
+        try t.expectEqual(std.mem.eql(u8, p, ".a"), ring);
+    }
+}
