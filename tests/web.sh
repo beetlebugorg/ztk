@@ -32,7 +32,7 @@ python3 -I -c 'import PIL' 2>/dev/null || { echo "SKIP: python3 has no PIL"; exi
 command -v node >/dev/null 2>&1 || { echo "SKIP: node is not on the path (tests/browser.mjs needs it)"; exit 77; }
 work="$(mktemp -d)"
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-python3 -I "$root/tools/serve.py" "$port" "$root/zig-out/web" >/dev/null 2>&1 &
+"$root/zig-out/bin/ztk" --headless --allow socket,event "$root/tools/serve.tcl" "$port" "$root/zig-out/web" >/dev/null 2>&1 &
 server=$!
 # A browser that got its kill can still write to its profile while it
 # exits, so the remove tries again for 15 s.
