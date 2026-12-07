@@ -1,0 +1,1 @@
+- **Fixed:** the frame loop of `ztk.js` rests when a page has no change and no timer. Each frame read the changed files with an export that woke the loop, so a page at rest drew 60 frames a second.
