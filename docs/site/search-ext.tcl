@@ -9,8 +9,9 @@
 # (tools/ref-looks.tcl). A build can also put
 # `set ztk::search::samples {...}`: the slugs of the commands with the
 # pictures of tools/samples.tcl in assets/samples/SLUG/LOOK-SCHEME.png,
-# and `set ztk::search::look NAME`, the look of the reader's system
-# (linux, windows, macos, or mobile).
+# and `set ztk::search::look NAME` (linux, windows, macos, or mobile).
+# With no look from the build, the look is the one of the reader's
+# system (systemLook).
 #
 # The pane of a command or a subcommand: the picture of the widget with
 # its default options, light or dark as the page is, and below it the
@@ -22,13 +23,31 @@
 # screen in the mobile look (a media query of the <picture>, so no
 # script runs on a resize).
 
+# The look of the system of the reader: from the user agent that the
+# page puts into <meta name="ztk-ua"> with the count of touch points
+# ("... touch=N"). A phone or a tablet is mobile, an iPad too (it says
+# Macintosh, with touch points), then macOS, Windows, and Linux for the
+# rest. A page with no such <meta> gets linux.
+namespace eval ztk::search {}
+proc ztk::search::systemLook {{ua ""}} {
+    if {$ua eq "" && [llength [info commands dom]]} {
+        set meta [dom query {meta[name="ztk-ua"]}]
+        if {$meta ne ""} { set ua [dom attr $meta content] }
+    }
+    set touch [expr {[regexp {touch=(\d+)} $ua -> n] ? $n : 0}]
+    if {[regexp {iPhone|iPad|iPod|Android|Mobile} $ua]} { return mobile }
+    if {[regexp {Macintosh|Mac OS X} $ua]} { return [expr {$touch > 1 ? "mobile" : "macos"}] }
+    if {[regexp {Windows} $ua]} { return windows }
+    return linux
+}
+
 namespace eval ztk::search {
     variable widgets
     variable samples
     variable look
     if {![info exists widgets]} { set widgets {} }
     if {![info exists samples]} { set samples {} }
-    if {![info exists look]} { set look linux }
+    if {![info exists look]} { set look [systemLook] }
     # The width in CSS pixels at and below which a screen is narrow.
     variable narrow 600
 }

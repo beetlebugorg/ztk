@@ -1,0 +1,1 @@
+- **Site search:** the preview of a widget shows its sample in the look of the reader's system: Windows, macOS, a phone, or Linux. The panel reads the look from the user agent of the browser. A look in the query, such as "button windows", still picks that look.

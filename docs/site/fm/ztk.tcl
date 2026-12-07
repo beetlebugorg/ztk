@@ -118,9 +118,19 @@ proc z::fillHeader {html root current} {
     }
     set html $out[string range $html $pos end]
     if {$parts ne "" && [set at [string first "</head>" $html]] >= 0} {
-        set html [string range $html 0 [expr {$at - 1}]][dict get $parts head][string range $html $at end]
+        variable uaHead
+        set ua [expr {[string first {name="ztk-ua"} $html] < 0 ? "$uaHead\n" : ""}]
+        set html [string range $html 0 [expr {$at - 1}]][dict get $parts head]$ua[string range $html $at end]
     }
     return $html
+}
+
+# The user agent of the reader, for the look of the search panel
+# (ztk::search::systemLook of docs/site/search-ext.tcl): the page only
+# puts the text of the browser into a <meta>, and the Tcl reads it. The
+# same lines are in style/head.html.
+namespace eval z {
+    variable uaHead {<meta name="ztk-ua" content=""><script>document.querySelector('meta[name="ztk-ua"]').content=navigator.userAgent+" touch="+(navigator.maxTouchPoints||0)</script>}
 }
 
 # The top bar at the root ROOT, with the link CURRENT marked and the
