@@ -1303,7 +1303,9 @@ fn mainHost(init: std.process.Init) !void {
     }
     defer ztk.observe.stop();
 
-    const color_err = init.environ_map.get("NO_COLOR") == null and (Io.File.stderr().isTty(io) catch false);
+    // The Io of iOS (ztcl procio.libc_io) has no isTty: the std default
+    // is unreachable, and an app has no terminal.
+    const color_err = builtin.os.tag != .ios and init.environ_map.get("NO_COLOR") == null and (Io.File.stderr().isTty(io) catch false);
     // `ztk run`: the capabilities and the network policy of the project
     // need the consent of the user (runperm.zig). A window asks in a
     // dialog; a run with no window asks on the terminal.
