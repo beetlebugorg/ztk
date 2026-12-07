@@ -74,16 +74,18 @@ namespace eval z {
     variable themeHead {<script>(function(){var d=document.documentElement,t=null;d.classList.add("js");try{t=localStorage.getItem("beetlebug-theme")}catch(e){}if(t=="light"||t=="dark"){d.dataset.theme=t;var o=new MutationObserver(function(rs){rs.forEach(function(r){r.addedNodes.forEach(function(n){if(n.tagName=="SOURCE"&&/prefers-color-scheme/.test(n.media)){n.dataset.media=n.media;n.media=/dark/.test(n.media)==(t=="dark")?"all":"not all"}})})});o.observe(d,{childList:true,subtree:true});document.addEventListener("DOMContentLoaded",function(){o.disconnect()})}function f(e){var i=e.target;if(i.tagName!="IMG")return;var g=function(){i.classList.add("ready")};e.type=="load"&&i.decode?i.decode().then(g,g):g()}document.addEventListener("load",f,true);document.addEventListener("error",f,true)})()</script><script src="https://beetlebug.org/kit/menu.js" defer></script><script src="assets/kit/bb.js" defer></script>}
 }
 
-# The links of the top bar (build-docs.py HEADER_LINKS): the page, the
-# name, and more attributes.
-namespace eval z {
-    variable headerLinks {
-        widgets/ Widgets ""
-        toys/ Games ""
-        play/ Playground ""
-        reference/ Reference { title="Command reference"}
-        overview/ Docs { class="bb-keep"}
+# The links of the sub-bar: the page, the name, and more attributes. The
+# order is in docs/site/kit/links.tsv, and ztcl has the same file. A tab
+# separates the name, the path in ztcl, the path in ztk, and the
+# attributes. A path "-" is a link of the other site only.
+proc z::headerLinks {} {
+    set out {}
+    foreach line [split [fm::read docs/site/kit/links.tsv] \n] {
+        if {$line eq "" || [string match #* $line]} continue
+        lassign [split $line \t] name - href attr
+        if {$href ne "-"} { lappend out $href $name [expr {$attr eq "" ? "" : " $attr"}] }
     }
+    return $out
 }
 
 # The top bar of a page: bb-header.html of the beetlebug site kit
@@ -136,9 +138,8 @@ namespace eval z {
 # The header at the root ROOT, with the link CURRENT of the sub-bar
 # marked and the search field FORM in the center of the top bar.
 proc z::header {root current {form ""}} {
-    variable headerLinks
     set links ""
-    foreach {href name attr} $headerLinks {
+    foreach {href name attr} [headerLinks] {
         append links "<a href=\"$root$href\"$attr[expr {$name eq $current ? { aria-current="page"} : ""}]>$name</a>"
     }
     set self {<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a>}
