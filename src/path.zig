@@ -16,10 +16,18 @@ const scene = @import("scene.zig");
 
 pub const Pt = struct { x: f32, y: f32 };
 
+/// How a fill counts the contours of a shape. `union` turns each contour
+/// the same way, so the shape is the union of its contours: a stroke
+/// made of many pieces. `nonzero` and `evenodd` are the rules of SVG: a
+/// point is inside when the winding number of the contours as given is
+/// not 0, or is odd (ztk#1252).
+pub const Rule = enum { @"union", nonzero, evenodd };
+
 /// A shape: the points of its contours, and the end index of each contour.
 pub const Shape = struct {
     pts: std.ArrayListUnmanaged(Pt) = .empty,
     ends: std.ArrayListUnmanaged(u32) = .empty,
+    rule: Rule = .@"union",
 
     pub fn deinit(s: *Shape, gpa: std.mem.Allocator) void {
         s.pts.deinit(gpa);
@@ -151,8 +159,29 @@ pub const Mask = struct {
     }
 };
 
+/// The color of each pixel of a fill: a gradient or a pattern
+/// (ztk#1255). `at` gives the color at a device point. A run of pixels
+/// with the same coverage splits into pieces of at most `step` pixels,
+/// and each piece is one box quad with the color of its left edge and
+/// the color of its right edge (`fill` and `fill2`, a level gradient),
+/// so each renderer draws it with no new quad kind.
+pub const Shader = struct {
+    ctx: *const anyopaque,
+    at: *const fn (ctx: *const anyopaque, x: f32, y: f32) [4]f32,
+    step: u32 = 8,
+};
+
+/// `fill` with the colors of a shader.
+pub fn fillShaded(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s: *const Shape, clip: [4]f32, shader: Shader, opacity: f32) !void {
+    return fillCore(gpa, out, s, clip, .{ 1, 1, 1, 1 }, opacity, null, shader);
+}
+
 /// `fill` with a stipple: a pixel off in `mask` gets no quad.
 pub fn fillMasked(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s: *const Shape, clip: [4]f32, color: [4]f32, opacity: f32, mask: ?Mask) !void {
+    return fillCore(gpa, out, s, clip, color, opacity, mask, null);
+}
+
+fn fillCore(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s: *const Shape, clip: [4]f32, color: [4]f32, opacity: f32, mask: ?Mask, shader: ?Shader) !void {
     if (s.pts.items.len < 3 or color[3] == 0) return;
     var x0: f32 = std.math.inf(f32);
     var y0: f32 = std.math.inf(f32);
@@ -189,7 +218,7 @@ pub fn fillMasked(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Qua
             const b = c[(i + 1) % c.len];
             area += a.x * b.y - b.x * a.y;
         }
-        sg.* = if (area < 0) -1 else 1;
+        sg.* = if (s.rule != .@"union") 1 else if (area < 0) -1 else 1;
     }
     // The edges in the order of their first row. A sample line reads
     // only the edges that it can cross (the active ones): each edge
@@ -248,11 +277,14 @@ pub fn fillMasked(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Qua
             std.mem.sort(Cross, crosses.items, {}, crossLess);
             var wn: i32 = 0;
             var span_x: f32 = 0;
+            const odd = s.rule == .evenodd;
             for (crosses.items) |c| {
                 const prev = wn;
                 wn += c.dir;
-                if (prev == 0 and wn != 0) span_x = c.x;
-                if (prev != 0 and wn == 0) addSpan(cov, base, span_x, c.x);
+                const was_in = if (odd) @mod(prev, 2) != 0 else prev != 0;
+                const is_in = if (odd) @mod(wn, 2) != 0 else wn != 0;
+                if (!was_in and is_in) span_x = c.x;
+                if (was_in and !is_in) addSpan(cov, base, span_x, c.x);
             }
         }
         if (mask) |m| for (cov, 0..) |*v, i| {
@@ -266,6 +298,34 @@ pub fn fillMasked(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Qua
             const level: u8 = if (x < width) cov[x] else 255;
             if (x == width or level != run_cov) {
                 if (run_cov != 255 and run_cov > 0 and x > run_start) {
+                    if (shader) |sh| {
+                    const cv = @as(f32, @floatFromInt(run_cov)) / 16;
+                    const fy = @as(f32, @floatFromInt(y)) + 0.5;
+                    var xa = run_start;
+                    while (xa < x) {
+                        const xb = @min(x, xa + @max(sh.step, 1));
+                        const l = base + @as(f32, @floatFromInt(xa));
+                        const r = base + @as(f32, @floatFromInt(xb));
+                        var c0 = sh.at(sh.ctx, l, fy);
+                        var c1 = sh.at(sh.ctx, r, fy);
+                        c0[3] *= cv;
+                        c1[3] *= cv;
+                        try out.append(gpa, .{
+                            .rect = .{ l, @floatFromInt(y), r - l, 1 },
+                            .clip = clip,
+                            .radii = .{ 0, 0, 0, 0 },
+                            .border = .{ 0, 0, 0, 0 },
+                            .fill = c0,
+                            .fill2 = c1,
+                            .border_color = .{ 0, 0, 0, 0 },
+                            .uv = .{ 0, 0, 0, 0 },
+                            // A level gradient: from the left edge to the right edge.
+                            .params = .{ 1, 0, 0, opacity },
+                            .kind = @backingInt(scene.Kind.box),
+                        });
+                        xa = xb;
+                    }
+                } else {
                     var c = color;
                     c[3] *= @as(f32, @floatFromInt(run_cov)) / 16;
                     try out.append(gpa, .{
@@ -280,6 +340,7 @@ pub fn fillMasked(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Qua
                         .params = .{ 0, 0, 0, opacity },
                         .kind = @backingInt(scene.Kind.box),
                     });
+                    }
                 }
                 run_start = x;
                 run_cov = level;
@@ -321,6 +382,28 @@ test "path: a square covers its pixels in full and its edge in part" {
     try testing.expectEqual(@as(f32, 4), q.items[0].rect[2]);
     try testing.expectEqual(@as(f32, 1), q.items[0].fill[3]);
     try testing.expectEqual(@as(f32, 0.5), q.items[3].fill[3]);
+}
+
+test "path: the even-odd rule and the nonzero rule make a hole" {
+    for ([_]Rule{ .evenodd, .nonzero }) |rule| {
+        var s: Shape = .{ .rule = rule };
+        defer s.deinit(testing.allocator);
+        try s.contour(testing.allocator, &.{ .{ .x = 0, .y = 0 }, .{ .x = 9, .y = 0 }, .{ .x = 9, .y = 9 }, .{ .x = 0, .y = 9 } });
+        // The inner square turns the other way for nonzero, the same way for even-odd.
+        if (rule == .nonzero)
+            try s.contour(testing.allocator, &.{ .{ .x = 3, .y = 3 }, .{ .x = 3, .y = 6 }, .{ .x = 6, .y = 6 }, .{ .x = 6, .y = 3 } })
+        else
+            try s.contour(testing.allocator, &.{ .{ .x = 3, .y = 3 }, .{ .x = 6, .y = 3 }, .{ .x = 6, .y = 6 }, .{ .x = 3, .y = 6 } });
+        var q: std.ArrayListUnmanaged(scene.Quad) = .empty;
+        defer q.deinit(testing.allocator);
+        try fill(testing.allocator, &q, &s, .{ 0, 0, 10, 10 }, .{ 1, 0, 0, 1 }, 1);
+        // Row 4 has the hole from x 3 to 6: two quads.
+        var row4: usize = 0;
+        for (q.items) |x| if (x.rect[1] == 4) {
+            row4 += 1;
+        };
+        try testing.expectEqual(@as(usize, 2), row4);
+    }
 }
 
 test "path: two contours that overlap with opposite turns are a union" {

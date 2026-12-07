@@ -637,6 +637,12 @@ A7 (ztk#1237) keeps, for each tag, an array hash map of the items with the tag (
 
 A8 (ztk#1238) is a loose quadtree (`src/canvas/spatial.zig`). The canvas builds it at the first paint, `pick`, or `find` with 512 items or more. Each change of the box of an item puts the item in a list of changed items, and the next query puts each of them in its place. An image item and a window item stay out of the tree: their box changes with the image or the window, so each query tests them. The box in the tree grows by the half of the largest of `-width`, `-activewidth`, and `-disabledwidth`, so a change of the state needs no change of the tree. A query that gives more than one item in 8 of the canvas falls back to the scan.
 
+B1 (ztk#1241) keeps the transform as the option `-transform` of the shared style of the item (`src/canvas/xform.zig`, `src/canvas/transformcmd.zig`), so an item with no transform pays nothing. The painter draws a shape with a transform through `path.zig` with its points mapped, and a stroke with the width times the scale of the matrix. Text, image, and bitmap items paint with no transform until B2.
+
+C1 and C5 (ztk#1252) came together: the path item, the even-odd and nonzero rules in `path.zig` (the rule `union` of a stroke stays the default), and `CANVAS path data`, `flatten`, `reverse`, `point`, and `outline` (`src/canvas/pathdata.zig`, `src/canvas/pathitem.zig`, `src/canvas/pathcmd.zig`). The PostScript of a path is C2.
+
+C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage of `path.zig` as box quads of at most 16 pixels (linear) or 4 pixels (radial, conic), each with the color of its two ends in `fill` and `fill2`. The box quad has that level gradient in each renderer, so no renderer changed. C6 can replace it with the quad kind `paint`. The `blend` of a layer (B7) and the `align` of a stroke (C9) are stored and draw as `normal` and `center`.
+
 ### B. The drawing model
 
 | Ticket | Work | After | Minutes |

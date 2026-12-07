@@ -18,6 +18,11 @@ const atlas_mod = @import("../text/atlas.zig");
 const raster = @import("../text/raster.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
+const xform = @import("xform.zig");
+const pathdata = @import("pathdata.zig");
+const pathitem = @import("pathitem.zig");
+const paintlist = @import("paintlist.zig");
+const paints_mod = @import("paints.zig");
 const bitmaps = @import("bitmaps.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
@@ -105,6 +110,10 @@ pub const Colors = struct {
     outline_mask: ?path.Mask = null,
 };
 
+fn alphaTimes(a: u8, k: f64) u8 {
+    return @intFromFloat(@round(@as(f64, @floatFromInt(a)) * std.math.clamp(k, 0, 1)));
+}
+
 pub fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
     const a = &item.style.attr;
     const st = effState(w, item);
@@ -129,6 +138,16 @@ pub fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
         if (a.active_stipple.len > 0) stipple = a.active_stipple;
         if (a.active_outline_stipple.len > 0) outline_stipple = a.active_outline_stipple;
     }
+    // The opacities of ztk (ztk#1255): `-opacity` times `-fillopacity`
+    // or `-strokeopacity`. The fill of a line is its stroke.
+    const fo = a.opacity * (if (item.type == .line) a.stroke_opacity else a.fill_opacity);
+    const so = a.opacity * a.stroke_opacity;
+    if (fo < 1) if (fill) |*c| {
+        c.a = alphaTimes(c.a, fo);
+    };
+    if (so < 1) if (outline) |*c| {
+        c.a = alphaTimes(c.a, so);
+    };
     return .{
         .fill = fill,
         .outline = outline,
@@ -209,7 +228,7 @@ fn dashPieces(gpa: std.mem.Allocator, pts: []const path.Pt, d: items.Dash, scale
 }
 
 /// Adds a stroke of a polyline to a shape: the segments, the joints, and the caps.
-fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, closed: bool) !void {
+pub fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, closed: bool) !void {
     if (pts.len == 0) return;
     var p = pts;
     var ext: std.ArrayListUnmanaged(path.Pt) = .empty;
@@ -255,6 +274,57 @@ fn normal(a: path.Pt, b: path.Pt, h: f32) path.Pt {
     if (len == 0) return .{ .x = 0, .y = 0 };
     return .{ .x = -dy / len * h, .y = dx / len * h };
 }
+
+/// The matrix from a device point to the space of a paint: the inverse of
+/// the painter, of the item, of the box of the item for `-units item`,
+/// and of the transform of the paint. Null for a matrix with no inverse.
+fn deviceToPaint(p: *const Painter, pt: *const paints_mod.Paint, sp: anytype) ?xform.Mat {
+    const s = p.xf.s;
+    // Device to canvas: v = x / s - ox.
+    const dev: xform.Mat = .{ 1 / s, 0, 0, 1 / s, -p.xf.ox, -p.xf.oy };
+    var m = xform.mul(xform.invert(sp.m) orelse return null, dev);
+    if (pt.units == .item) {
+        const bw = @max(sp.box[2] - sp.box[0], 1e-9);
+        const bh = @max(sp.box[3] - sp.box[1], 1e-9);
+        m = xform.mul(.{ 1 / bw, 0, 0, 1 / bh, -sp.box[0] / bw, -sp.box[1] / bh }, m);
+    }
+    if (pt.transform) |t| m = xform.mul(xform.invert(t) orelse return null, m);
+    return m;
+}
+
+const GradCtx = struct {
+    pt: *const paints_mod.Paint,
+    inv: xform.Mat,
+
+    fn at(ctx: *const anyopaque, x: f32, y: f32) [4]f32 {
+        const g: *const GradCtx = @ptrCast(@alignCast(ctx));
+        const q = xform.apply(g.inv, x, y);
+        return g.pt.colorAt(g.pt.tAt(q[0], q[1]));
+    }
+};
+
+const PatternCtx = struct {
+    ph: *const image_mod.Photo,
+    inv: xform.Mat,
+    size: ?[2]f64,
+
+    fn at(ctx: *const anyopaque, x: f32, y: f32) [4]f32 {
+        const g: *const PatternCtx = @ptrCast(@alignCast(ctx));
+        const q = xform.apply(g.inv, x + 0.5, y);
+        const pw: f64 = @floatFromInt(g.ph.width);
+        const phh: f64 = @floatFromInt(g.ph.height);
+        // A tile is -size in the space of the paint, or the photo in pixels.
+        const sz = g.size orelse .{ pw, phh };
+        const u = @mod(q[0] / @max(sz[0], 1e-9), 1) * pw;
+        const v = @mod(q[1] / @max(sz[1], 1e-9), 1) * phh;
+        const ix: usize = @intFromFloat(std.math.clamp(@floor(u), 0, pw - 1));
+        const iy: usize = @intFromFloat(std.math.clamp(@floor(v), 0, phh - 1));
+        const o = (iy * g.ph.width + ix) * 4;
+        if (o + 3 >= g.ph.pixels.len) return .{ 0, 0, 0, 0 };
+        const px = g.ph.pixels[o .. o + 4];
+        return .{ @as(f32, @floatFromInt(px[0])) / 255, @as(f32, @floatFromInt(px[1])) / 255, @as(f32, @floatFromInt(px[2])) / 255, @as(f32, @floatFromInt(px[3])) / 255 };
+    }
+};
 
 pub const Painter = struct {
     w: *Widget,
@@ -348,6 +418,133 @@ pub const Painter = struct {
         try p.fillShape(&s, c, col.outline_mask);
     }
 
+    /// A shape with a transform (ztk#1241), and a path item (ztk#1252):
+    /// its subpaths in item space (`pathitem.segsOf`), flattened at a
+    /// quarter of a device pixel, each point mapped by the matrix and
+    /// then to device pixels, filled by the fill rule and stroked. The
+    /// width of the stroke scales by the scale of the matrix. Ticket B2
+    /// makes the stroke follow a skew.
+    fn vector(p: *Painter, it: *ItemT, col: Colors, m: xform.Mat) !void {
+        const a = &it.style.attr;
+        const k = xform.scaleOf(m) * p.xf.s;
+        const segs = (try pathitem.segsOf(p.gpa, it)) orelse return;
+        defer p.gpa.free(segs);
+        var f = try pathdata.flatten(p.gpa, segs, 0.25 / @max(k, 1e-6));
+        defer f.deinit(p.gpa);
+        var dev: std.ArrayListUnmanaged(path.Pt) = .empty;
+        defer dev.deinit(p.gpa);
+        for (f.all) |q| {
+            const g = xform.apply(m, q[0], q[1]);
+            try dev.append(p.gpa, .{ .x = p.xf.x(g[0]), .y = p.xf.y(g[1]) });
+        }
+        // The device points of each subpath.
+        const Sub = struct { pts: []const path.Pt, closed: bool };
+        var subs: std.ArrayListUnmanaged(Sub) = .empty;
+        defer subs.deinit(p.gpa);
+        var at: usize = 0;
+        for (f.subs) |s| {
+            try subs.append(p.gpa, .{ .pts = dev.items[at .. at + s.pts.len], .closed = s.closed });
+            at += s.pts.len;
+        }
+        var sc = col;
+        sc.width = col.width * xform.scaleOf(m);
+        if (it.type == .line and a.strokes.len == 0) {
+            // A line strokes with its fill color.
+            sc.outline = col.fill;
+            sc.outline_mask = col.fill_mask;
+            for (subs.items) |s| try p.stroke(s.pts, sc, a.cap, a.join, false);
+            return;
+        }
+        const fills = switch (it.type) {
+            .arc => a.arc_style != .arc,
+            .line => false,
+            else => true,
+        };
+        const rule: path.Rule = if (it.type == .path) (if (a.fill_rule == .evenodd) .evenodd else .nonzero) else .@"union";
+        const cap: items.Cap = if (it.type == .path) a.cap else .butt;
+        const join: items.Join = if (it.type == .path or it.type == .polygon) a.join else .miter;
+        var arena = std.heap.ArenaAllocator.init(p.gpa);
+        defer arena.deinit();
+        const ar = arena.allocator();
+        var msg: []const u8 = "";
+        var buf: [256]u8 = undefined;
+        const space: Space = .{ .p = p, .m = m, .box = pathitem.bounds(f) orelse .{ 0, 0, 1, 1 } };
+        if (fills) {
+            var sh: path.Shape = .{ .rule = rule };
+            defer sh.deinit(p.gpa);
+            for (subs.items) |s| try sh.contour(p.gpa, s.pts);
+            if (a.fills.len > 0) {
+                const layers = paintlist.parse(ar, a.fills, false, p.w.app.scaling, &msg, &buf) catch &.{};
+                const fo = a.opacity * a.fill_opacity;
+                for (layers) |l| try p.fillLayer(&sh, l.paint, col.fill, l.opacity * fo, space);
+            } else if (col.fill) |fc| try p.fillShape(&sh, fc, col.fill_mask);
+        }
+        if (a.strokes.len > 0) {
+            const layers = paintlist.parse(ar, a.strokes, true, p.w.app.scaling, &msg, &buf) catch &.{};
+            const so = a.opacity * a.stroke_opacity;
+            const base = if (it.type == .line) col.fill else col.outline;
+            for (layers) |l| {
+                var lc = sc;
+                if (l.width) |wd| lc.width = wd * xform.scaleOf(m);
+                if (l.dash) |dsh| lc.dash = dsh;
+                if (!(lc.width > 0)) continue;
+                var sh: path.Shape = .{};
+                defer sh.deinit(p.gpa);
+                for (subs.items) |s| try p.strokeShape(&sh, s.pts, lc, l.cap orelse cap, l.join orelse join, s.closed and it.type != .line);
+                try p.fillLayer(&sh, l.paint, base, l.opacity * so, space);
+            }
+        } else if (col.outline != null and col.width > 0) {
+            for (subs.items) |s| try p.stroke(s.pts, sc, cap, join, s.closed);
+        }
+    }
+
+    /// The spaces of a paint: the matrix of the item and the box of the
+    /// item in item space, for `-units item`.
+    const Space = struct { p: *Painter, m: xform.Mat, box: [4]f64 };
+
+    /// Fills `sh` with one paint layer: a paint of `CANVAS paint`, a
+    /// color, or with no paint (or a paint that went away) the color of
+    /// the item.
+    fn fillLayer(p: *Painter, sh: *const path.Shape, name: []const u8, item_color: ?geom.Color, opacity: f64, sp: Space) !void {
+        const op: f32 = @floatCast(std.math.clamp(opacity, 0, 1));
+        if (name.len > 0) if (dataOf(p.w).paints.get(name)) |pt| {
+            if (pt.kind == .pattern) {
+                const ph = p.w.app.images.find(pt.image) orelse return;
+                if (ph.width == 0 or ph.height == 0) return;
+                var ctx: PatternCtx = .{ .ph = ph, .inv = deviceToPaint(p, pt, sp) orelse return, .size = pt.size };
+                try path.fillShaded(p.gpa, &p.b.scene.quads, sh, p.xf.clip, .{ .ctx = &ctx, .at = PatternCtx.at, .step = 1 }, op);
+                return;
+            }
+            var ctx: GradCtx = .{ .pt = pt, .inv = deviceToPaint(p, pt, sp) orelse return };
+            const step: u32 = if (pt.kind == .linear) 16 else 4;
+            try path.fillShaded(p.gpa, &p.b.scene.quads, sh, p.xf.clip, .{ .ctx = &ctx, .at = GradCtx.at, .step = step }, op);
+            return;
+        };
+        const c = (if (name.len > 0) geom.Color.parseTkAlpha(name) else null) orelse item_color orelse return;
+        var cf = colorF(c);
+        cf[3] *= op;
+        try path.fill(p.gpa, &p.b.scene.quads, sh, p.xf.clip, cf, 1);
+    }
+
+    /// The stroke of a polyline into `sh`, with the dashes of `col`.
+    fn strokeShape(p: *Painter, sh: *path.Shape, pts: []const path.Pt, col: Colors, cap: items.Cap, join: items.Join, closed: bool) !void {
+        if (pts.len < 2) return;
+        const wd: f32 = @floatCast(@max(col.width, 1) * p.xf.s);
+        if (col.dash.n >= 2) {
+            var pieces: std.ArrayListUnmanaged([]path.Pt) = .empty;
+            defer {
+                for (pieces.items) |x| p.gpa.free(x);
+                pieces.deinit(p.gpa);
+            }
+            var all: std.ArrayListUnmanaged(path.Pt) = .empty;
+            defer all.deinit(p.gpa);
+            try all.appendSlice(p.gpa, pts);
+            if (closed) try all.append(p.gpa, pts[0]);
+            try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, 0, &pieces);
+            for (pieces.items) |x| try strokeInto(p.gpa, sh, x, wd, cap, join, false);
+        } else try strokeInto(p.gpa, sh, pts, wd, cap, join, closed);
+    }
+
     /// The device points of the coordinates. A stroke of an odd width moves by half a pixel, so it covers whole pixels as in Tk.
     fn points(p: *Painter, c: []const f64, half: bool, out: *std.ArrayListUnmanaged(path.Pt)) !void {
         const off: f64 = if (half) 0.5 else 0;
@@ -357,7 +554,7 @@ pub const Painter = struct {
 
     pub fn item(p: *Painter, it: *ItemT) !void {
         switch (it.type) {
-            .rectangle, .oval, .polygon, .line, .arc => {},
+            .rectangle, .oval, .polygon, .line, .arc, .path => {},
             else => return p.itemPaint(it),
         }
         const quads = &p.b.scene.quads;
@@ -378,6 +575,13 @@ pub const Painter = struct {
         var h = std.hash.Wyhash.init(0x689);
         h.update(std.mem.asBytes(&it.type));
         h.update(std.mem.sliceAsBytes(it.coords()));
+        // A shape with paint layers paints again after a change of a paint.
+        if (it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0) h.update(std.mem.asBytes(&dataOf(p.w).paint_epoch));
+        // The commands of a path: equal points can be other curves.
+        if (it.type == .path) for (it.ex().segs) |sg| {
+            h.update(&.{@intFromEnum(sg)});
+            if (sg == .arc) for ([_]f64{ sg.arc.rx, sg.arc.ry, sg.arc.rot, @floatFromInt(@intFromBool(sg.arc.large)), @floatFromInt(@intFromBool(sg.arc.sweep)) }) |v| h.update(std.mem.asBytes(&v));
+        };
         for (it.style.vals) |v| {
             if (v) |s| h.update(s);
             h.update(&.{0xff});
@@ -408,6 +612,12 @@ pub const Painter = struct {
         const w = p.w;
         const c = it.coords();
         const col = colorsOf(w, it, p.fg);
+        const layered = it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0;
+        if (it.type == .path or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
+        if (it.style.attr.transform) |m| switch (it.type) {
+            .rectangle, .oval, .arc, .line, .polygon => return p.vector(it, col, m),
+            else => {},
+        };
         const s = p.xf.s;
         const odd = @mod(@round(@max(col.width, 1)), 2) == 1;
         switch (it.type) {
@@ -587,7 +797,7 @@ pub const Painter = struct {
                 const qs = try p.pixQuads(key, bm.w, bm.h, 1, PixSrc{ .bits = .{ .bm = bm, .fg = fgc, .bg = bgc } });
                 try p.blit(qs, o);
             },
-            .window => {},
+            .window, .path => {},
         }
     }
 

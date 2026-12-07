@@ -11,6 +11,7 @@ const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const path = @import("../path.zig");
 const items = @import("items.zig");
+const xform = @import("xform.zig");
 const tags_mod = @import("tags.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
@@ -371,7 +372,7 @@ fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
     if (@as(f64, @floatFromInt(b[2])) < r[0] or @as(f64, @floatFromInt(b[0])) > r[2] or @as(f64, @floatFromInt(b[3])) < r[1] or @as(f64, @floatFromInt(b[1])) > r[3]) return false;
     // A line or a polygon: a sample grid of the area must be near the shape.
     switch (item.type) {
-        .line, .polygon, .arc, .oval => {
+        .line, .polygon, .arc, .oval, .path => {
             const cx = std.math.clamp((r[0] + r[2]) / 2, r[0], r[2]);
             const cy = std.math.clamp((r[1] + r[3]) / 2, r[1], r[3]);
             const half = @max(r[2] - r[0], r[3] - r[1]) / 2;
@@ -392,8 +393,18 @@ pub fn shownWidth(w: *const Widget, item: *const ItemT) f64 {
     return a.width;
 }
 
-/// The distance from a point to an item, 0 inside.
+/// The distance from a point to an item, 0 inside. With a transform, the
+/// point goes to item space through the inverse, and the distance comes
+/// back by the scale of the transform; a transform with no inverse gives
+/// no hit (ztk#1241).
 pub fn itemDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
+    const m = item.style.attr.transform orelse return localDist(w, item, x, y);
+    const inv = xform.invert(m) orelse return std.math.inf(f64);
+    const p = xform.apply(inv, x, y);
+    return localDist(w, item, p[0], p[1]) * xform.scaleOf(m);
+}
+
+fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
     const c = item.coords();
     const a = &item.style.attr;
     const wd = shownWidth(w, item);
@@ -465,6 +476,7 @@ pub fn itemDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
             }
             return @max(best - (if (a.outline != null) wd / 2 else 0), 0);
         },
+        .path => return @import("pathitem.zig").dist(w.app.gpa, item, wd, x, y),
         .text => if (a.angle != 0) {
             _ = itemBox(w, item) orelse return std.math.inf(f64);
             const q = textFrame(item, x, y);

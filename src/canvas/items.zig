@@ -11,9 +11,15 @@ const geom = @import("../base/geom.zig");
 const options = @import("../options.zig");
 const path = @import("../path.zig");
 
-pub const Type = enum { arc, bitmap, image, line, oval, polygon, rectangle, text, window };
+/// The item types: the types of Tk, then the types of ztk (`path`).
+pub const Type = enum { arc, bitmap, image, line, oval, polygon, rectangle, text, window, path };
 
-pub const type_names = [_][]const u8{ "arc", "bitmap", "image", "line", "oval", "polygon", "rectangle", "text", "window" };
+pub const type_names = [_][]const u8{ "arc", "bitmap", "image", "line", "oval", "polygon", "rectangle", "text", "window", "path" };
+
+/// The count of the item types of Tk, at the start of `type_names`.
+pub const tk_types = 9;
+
+pub const FillRule = enum { nonzero, evenodd };
 
 pub const State = enum { inherit, normal, disabled, hidden };
 pub const Arrow = enum { none, first, last, both };
@@ -85,6 +91,15 @@ pub const Field = enum {
     disabled_outline_stipple,
     offset,
     outline_offset,
+    transform,
+    d,
+    fill_rule,
+    miter_limit,
+    fills,
+    strokes,
+    opacity,
+    fill_opacity,
+    stroke_opacity,
 };
 
 /// An option of an item type. An option of ztk that Tk does not have is
@@ -152,6 +167,28 @@ fn o(name: []const u8, default: []const u8, field: Field) Opt {
     return .{ .name = name, .default = default, .field = field };
 }
 
+/// The extension options of each item type but a window.
+const ext_common = [_]Opt{
+    .{ .name = "-transform", .default = "", .field = .transform, .ext = true },
+};
+
+fn xo(name: []const u8, default: []const u8, field: Field) Opt {
+    return .{ .name = name, .default = default, .field = field, .ext = true };
+}
+
+/// The paint options of a path (ztk#1255).
+const paint_ext = [_]Opt{
+    xo("-fillopacity", "1", .fill_opacity), xo("-fills", "", .fills),
+    xo("-opacity", "1", .opacity),          xo("-strokeopacity", "1", .stroke_opacity),
+    xo("-strokes", "", .strokes),
+};
+
+/// The paint options of a shape of Tk: those of a path and `-miterlimit`.
+const shape_ext = paint_ext ++ [_]Opt{xo("-miterlimit", "4", .miter_limit)};
+
+/// The paint options of a text item.
+const text_ext = [_]Opt{ xo("-fillopacity", "1", .fill_opacity), xo("-opacity", "1", .opacity) };
+
 const shape_common = [_]Opt{
     o("-activedash", "", .active_dash),           o("-activefill", "", .active_fill),
     o("-activeoutline", "", .active_outline),     o("-activeoutlinestipple", "", .active_outline_stipple),
@@ -168,7 +205,7 @@ const rect_opts = shape_common ++ [_]Opt{
     o("-outlinestipple", "", .outline_stipple), o("-state", "", .state),
     o("-stipple", "", .stipple),                o("-tags", "", .tags),
     o("-width", "1.0", .width),
-};
+} ++ ext_common ++ shape_ext;
 
 const arc_opts = shape_common ++ [_]Opt{
     o("-extent", "90", .extent),                 o("-fill", "", .fill),
@@ -177,7 +214,7 @@ const arc_opts = shape_common ++ [_]Opt{
     o("-start", "0", .start),                    o("-state", "", .state),
     o("-stipple", "", .stipple),                 o("-style", "", .arc_style),
     o("-tags", "", .tags),                       o("-width", "1.0", .width),
-};
+} ++ ext_common ++ shape_ext;
 
 const polygon_opts = shape_common ++ [_]Opt{
     o("-fill", "black", .fill),                  o("-joinstyle", "round", .join),
@@ -186,7 +223,7 @@ const polygon_opts = shape_common ++ [_]Opt{
     o("-smooth", "0", .smooth),                  o("-splinesteps", "12", .spline_steps),
     o("-state", "", .state),                     o("-stipple", "", .stipple),
     o("-tags", "", .tags),                       o("-width", "1.0", .width),
-};
+} ++ ext_common ++ shape_ext;
 
 const line_opts = [_]Opt{
     o("-activedash", "", .active_dash),           o("-activefill", "", .active_fill),
@@ -200,7 +237,17 @@ const line_opts = [_]Opt{
     o("-smooth", "0", .smooth),                   o("-splinesteps", "12", .spline_steps),
     o("-state", "", .state),                      o("-stipple", "", .stipple),
     o("-tags", "", .tags),                        o("-width", "1.0", .width),
-};
+} ++ ext_common ++ shape_ext;
+
+/// The options of a path item (ztk#1252). Tk has no path item, so each
+/// option shows in the full list.
+const path_opts = shape_common ++ [_]Opt{
+    o("-capstyle", "butt", .cap),     o("-d", "", .d),
+    o("-fill", "", .fill),            o("-fillrule", "nonzero", .fill_rule),
+    o("-joinstyle", "miter", .join),  o("-miterlimit", "4", .miter_limit),
+    o("-outline", "black", .outline), o("-state", "", .state),
+    o("-tags", "", .tags),            o("-width", "1.0", .width),
+} ++ ext_common ++ paint_ext;
 
 const text_opts = [_]Opt{
     o("-activefill", "", .active_fill),     o("-activestipple", "", .active_stipple),
@@ -211,13 +258,13 @@ const text_opts = [_]Opt{
     o("-state", "", .state),                o("-stipple", "", .stipple),
     o("-tags", "", .tags),                  o("-text", "", .text),
     o("-underline", "-1", .underline),      o("-width", "0", .text_width),
-};
+} ++ ext_common ++ text_ext;
 
 const image_opts = [_]Opt{
     o("-activeimage", "", .active_image),     o("-anchor", "center", .anchor),
     o("-disabledimage", "", .disabled_image), o("-image", "", .image),
     o("-state", "", .state),                  o("-tags", "", .tags),
-};
+} ++ ext_common;
 
 const bitmap_opts = [_]Opt{
     o("-activebackground", "", .active_background),     o("-activebitmap", "", .active_bitmap),
@@ -226,7 +273,7 @@ const bitmap_opts = [_]Opt{
     o("-disabledbackground", "", .disabled_background), o("-disabledbitmap", "", .disabled_bitmap),
     o("-disabledforeground", "", .disabled_foreground), o("-foreground", "black", .foreground),
     o("-state", "", .state),                            o("-tags", "", .tags),
-};
+} ++ ext_common;
 
 const window_opts = [_]Opt{
     o("-anchor", "center", .anchor), o("-height", "0", .win_height),
@@ -244,6 +291,7 @@ pub fn optsOf(t: Type) []const Opt {
         .polygon => &polygon_opts,
         .text => &text_opts,
         .window => &window_opts,
+        .path => &path_opts,
     };
 }
 
@@ -308,7 +356,24 @@ pub const Attr = struct {
     window: []const u8 = "",
     win_width: f64 = 0,
     win_height: f64 = 0,
+    /// The matrix of `-transform` (`xform.zig`), or null for none.
+    transform: ?[6]f64 = null,
+    fill_rule: FillRule = .nonzero,
+    miter_limit: f64 = 4,
+    /// The texts of `-fills` and `-strokes` (`paintlist.zig`): empty for none.
+    fills: []const u8 = "",
+    strokes: []const u8 = "",
+    opacity: f64 = 1,
+    fill_opacity: f64 = 1,
+    stroke_opacity: f64 = 1,
 };
+
+/// True when `text` is good path data.
+fn checkPath(text: []const u8) ?void {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    _ = @import("pathdata.zig").parse(arena.allocator(), text) catch return null;
+}
 
 /// The parse error of an option: the message of `wish`.
 pub const ParseError = struct { msg: []const u8 };
@@ -448,6 +513,34 @@ pub const Names = struct {
 pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Names, buf: []u8) ?[]const u8 {
     switch (field) {
         .ignore, .tags => {},
+        // The data of a path: `create.zig` keeps the segments of the item.
+        .d => _ = checkPath(text) orelse return std.fmt.bufPrint(buf, "bad path data \"{s}\"", .{text}) catch "bad path data",
+        .fill_rule => a.fill_rule = std.meta.stringToEnum(FillRule, text) orelse
+            return std.fmt.bufPrint(buf, "bad fill rule \"{s}\": must be nonzero or evenodd", .{text}) catch "bad fill rule",
+        .miter_limit => {
+            const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
+            if (!std.math.isFinite(v) or v < 1) return std.fmt.bufPrint(buf, "bad miter limit \"{s}\": must be a number of 1 or more", .{text}) catch "bad";
+            a.miter_limit = v;
+        },
+        .fills, .strokes => {
+            var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+            defer arena.deinit();
+            var msg: []const u8 = "bad list";
+            _ = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
+            if (field == .fills) a.fills = text else a.strokes = text;
+        },
+        .opacity, .fill_opacity, .stroke_opacity => {
+            const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
+            if (!std.math.isFinite(v)) return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
+            const c = std.math.clamp(v, 0, 1);
+            switch (field) {
+                .opacity => a.opacity = c,
+                .fill_opacity => a.fill_opacity = c,
+                else => a.stroke_opacity = c,
+            }
+        },
+        .transform => a.transform = @import("xform.zig").parse(text) catch
+            return std.fmt.bufPrint(buf, "bad transform \"{s}\": must be a list of 6 numbers", .{text}) catch "bad transform",
         .dash, .active_dash, .disabled_dash => {
             const d = switch (field) {
                 .dash => &a.dash,
@@ -702,6 +795,12 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
+        },
+        // A path: `extra` is the box of its flattened points (`pathitem.zig`).
+        .path => {
+            if (extra[2] < extra[0] or extra[3] < extra[1]) return null;
+            const wd: f64 = if (a.outline == null) 0 else @floor(width + 0.5);
+            return .{ fl(extra[0] - wd) - 1, fl(extra[1] - wd) - 1, cl(extra[2] + wd) + 1, cl(extra[3] + wd) + 1 };
         },
         // The size of these items comes from the caller: the text, the image, or the window.
         .text, .image, .bitmap, .window => {

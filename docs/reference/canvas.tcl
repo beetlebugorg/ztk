@@ -612,6 +612,9 @@ command canvas {
             - `image`: one point. `-image` and `-anchor`.
             - `bitmap`: one point. `-bitmap`, `-foreground`, `-background`, and `-anchor`.
             - `window`: one point. `-window` for a child widget of the canvas, `-width`, `-height`, and `-anchor`.
+            - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data, and `itemcget -d` gives the data after a `move` or a `scale`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
+
+            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); and `-miterlimit`. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
 
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
         }
@@ -801,6 +804,113 @@ command canvas {
             list [image width ci_small] [image height ci_small]
         } {5 5} -note {A subsample of 2 halves each side.}
         error {canvas .ci3; .ci3 image} {wrong # args: should be ".ci3 image imagename ?subsample? ?zoom?"} {NONE}
+    }
+
+    subcommand path {
+        since 1.0.0-beta.12
+        synopsis {PATHNAME path data TAGORID ?-canvas?}
+        synopsis {PATHNAME path flatten TAGORID ?TOLERANCE?}
+        synopsis {PATHNAME path reverse TAGORID}
+        synopsis {PATHNAME path point TAGORID FRACTION ?-canvas?}
+        synopsis {PATHNAME path outline TAGORID}
+        summary {Gives the path data of an item, a point along it, or a new path of its outline.}
+        description {
+            Works on the path data of a `path` item, and on the outline of a `line`, `polygon`, `rectangle`, `oval`, or `arc` item as path data.
+
+            - `data` gives the path data of the first item of TAGORID, with absolute commands. An oval gives two arcs, and an `S` or `T` command gives a `C` or `Q`. With `-canvas` and a `-transform`, it gives the data in canvas space, with lines only.
+            - `flatten` gives the path data with lines only: each curve becomes lines within TOLERANCE of it (0.25 by default).
+            - `reverse` turns each path, line, and polygon of TAGORID the other way. A path keeps its curves.
+            - `point` gives the point and the direction, in degrees from the x axis, at the FRACTION of the length of the first item: 0 is its start and 1 its end. With `-canvas`, the point is in canvas space.
+            - `outline` makes a new path item for each item of TAGORID with a stroke: the shape of the stroke, filled with its color, and gives the new IDs. The dashes of the stroke are not in it.
+
+            A text, an image, a bitmap, or a window item has no path data: `data`, `flatten`, and `point` give an empty string.
+        }
+        returns {Path data, a list of x, y, and a direction, a list of IDs, or an empty string.}
+        see {{canvas create} {canvas transform}}
+        example {
+            canvas .pd
+            .pd create rectangle 0 0 10 5
+            .pd path data 1
+        } {M 0 0 L 10 0 L 10 5 L 0 5 Z}
+        example {
+            canvas .pd2
+            .pd2 create path {M 0 0 h 20 v 20}
+            list [.pd2 path point 1 0.25] [.pd2 path point 1 0.75]
+        } {{10.0 0.0 0.0} {20.0 10.0 90.0}}
+        error {canvas .pd3; .pd3 create path {L 1 1}} {bad path data "L 1 1"} {NONE}
+        error {canvas .pd4; .pd4 path spin 1} {bad path command "spin": must be data, flatten, outline, point, or reverse} {NONE}
+    }
+
+    subcommand paint {
+        since 1.0.0-beta.12
+        synopsis {PATHNAME paint create NAME ?OPTION VALUE ...?}
+        synopsis {PATHNAME paint configure NAME ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {PATHNAME paint cget NAME OPTION}
+        synopsis {PATHNAME paint names}
+        synopsis {PATHNAME paint delete ?NAME ...?}
+        summary {Makes and changes the named paints of the canvas: gradients and patterns.}
+        description {
+            A paint fills or strokes an item through the item options `-fills` and `-strokes`. Each of them is a list of layers from the bottom, and each layer is a dictionary. A fill layer has `paint`, a color or the name of a paint; `opacity`; and `blend`. A stroke layer also has `width`, `cap`, `join`, `miterlimit`, `dash`, `dashoffset`, and `align`. A layer with no `paint`, or with a paint that was deleted, uses the color of the item.
+
+            The options of a paint:
+
+            - `-type`: `linear` (the default), `radial`, `conic`, or `pattern`.
+            - `-from` and `-to`: the ends of a linear gradient.
+            - `-center`, `-radius`, and `-focus`: the circle of a radial gradient and its focus point. `-center` and `-angle` (degrees from the x axis) for a conic gradient.
+            - `-stops`: a list of offset and color pairs, offsets from 0 to 1.
+            - `-units`: `item` (the default), where 0 0 is the top left corner of the box of the item and 1 1 its bottom right corner, or `canvas` for canvas points.
+            - `-spread`: `pad` (the default), `repeat`, or `reflect`, for the space past the ends of a gradient.
+            - `-transform`: a matrix of six numbers for the space of the paint.
+            - `-image` and `-size`: the photo of a pattern, and the size of one tile in the space of the paint.
+
+            The `blend` of a layer and the `align` of a stroke are stored, and each layer draws as `normal` and `center` for now.
+        }
+        returns {The NAME for `create`, the names for `names`, the option values for `cget` and `configure`, or an empty string.}
+        see {{canvas create} {canvas itemconfigure}}
+        example {
+            canvas .pt
+            .pt paint create sky -type linear -from {0 0} -to {0 1} -stops {0 #80c0ff 1 white}
+            .pt create rectangle 0 0 200 100 -outline {} -fills {{paint sky}}
+            .pt paint cget sky -stops
+        } {0 #80c0ff 1 white}
+        error {canvas .pt2; .pt2 paint cget none -type} {paint "none" does not exist} {NONE}
+        error {canvas .pt3; .pt3 paint create g -type spiral} {bad value "spiral" for -type: must be linear, radial, conic, or pattern} {NONE}
+    }
+
+    subcommand transform {
+        since 1.0.0-beta.12
+        synopsis {PATHNAME transform TAGORID ?MATRIX?}
+        synopsis {PATHNAME transform TAGORID translate|rotate|scale|skew ARG ...}
+        synopsis {PATHNAME transform TAGORID canvas|map|unmap ?X Y ...?}
+        summary {Gives or changes the transform of items: a move, a turn, a scale, or a skew of the item as a whole.}
+        description {
+            Each item but a window item has the option `-transform`, a matrix of six numbers `{a b c d e f}` in the order of SVG: the point (x, y) of the item goes to (a*x + c*y + e, b*x + d*y + f) of the canvas. The empty value is no transform. The coordinates of the item stay as `coords` gives and sets them, and `bbox`, `find`, the bindings, and the paint use the mapped item.
+
+            With no other word, the command gives the matrix of the first item of TAGORID, `1 0 0 1 0 0` for no transform. A MATRIX sets it on each item, and an empty MATRIX takes it away.
+
+            - `translate DX DY` moves each item by DX DY.
+            - `rotate ANGLE ?X Y?` turns each item by ANGLE degrees around X Y (0 0 by default). A positive angle turns clockwise on the screen, as in SVG.
+            - `scale SX ?SY? ?X Y?` scales each item around X Y.
+            - `skew AX AY ?X Y?` skews each item by AX degrees along x and AY degrees along y.
+            - `canvas` gives the full matrix from the item to the canvas.
+            - `map X Y ?X Y ...?` maps points of the item to the canvas, and `unmap` maps points of the canvas to the item.
+
+            Each change multiplies the new matrix before the old one. For an item with a transform, `move` changes the translation, and `scale` and `rotate` multiply into the matrix: the coordinates stay. A matrix with no inverse makes the item get no hit.
+        }
+        returns {The matrix, the mapped points, or an empty string.}
+        see {{canvas move} {canvas scale}}
+        example {
+            canvas .tf
+            .tf create rectangle 0 0 10 10 -fill red
+            .tf transform 1 translate 100 50
+            list [.tf transform 1] [.tf coords 1] [.tf find overlapping 104 54 106 56]
+        } {{1 0 0 1 100 50} {0.0 0.0 10.0 10.0} 1}
+        example {
+            canvas .tf2
+            .tf2 create line 0 0 10 0 -transform {0 1 -1 0 0 0}
+            .tf2 transform 1 map 10 0
+        } {0.0 10.0} -note {A turn by 90 degrees clockwise.}
+        error {canvas .tf3; .tf3 create line 0 0 1 1; .tf3 transform 1 {1 2 3}} {bad transform "1 2 3": must be a list of 6 numbers} {NONE}
     }
 
     subcommand imove {

@@ -45,7 +45,9 @@ const styles_mod = @import("styles.zig");
 const order_mod = @import("order.zig");
 const tagsets_mod = @import("tagsets.zig");
 const tagindex_mod = @import("tagindex.zig");
+const pathdata = @import("pathdata.zig");
 const spatial_mod = @import("spatial.zig");
+const paints_mod = @import("paints.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -186,13 +188,16 @@ pub const Extra = struct {
     insert: usize = 0,
     /// The window of a window item.
     win: ?*Widget = null,
+    /// The segments of a path item (`pathdata.zig`). Their points are
+    /// the coordinates of the item: `pathSegs` gives them in step.
+    segs: []pathdata.Seg = &.{},
 };
 
 const no_extra: Extra = .{};
 
 pub fn hasExtra(t: items.Type) bool {
     return switch (t) {
-        .text, .image, .bitmap, .window => true,
+        .text, .image, .bitmap, .window, .path => true,
         else => false,
     };
 }
@@ -239,9 +244,30 @@ pub const ItemT = struct {
                 c.free(gpa);
                 gpa.destroy(c);
             }
+            gpa.free(e.segs);
             gpa.destroy(e);
         }
         it.freeShape(gpa);
+    }
+
+    /// The segments of a path item with the points of its coordinates.
+    /// After a change of the count of the coordinates (`insert`,
+    /// `dchars`, `coords`), the path becomes the lines through them.
+    pub fn pathSegs(it: *ItemT, gpa: std.mem.Allocator) []pathdata.Seg {
+        const e = it.extra orelse return &.{};
+        const c = it.coords();
+        if (pathdata.pointCount(e.segs) * 2 != c.len) {
+            const n = c.len / 2;
+            const segs = gpa.alloc(pathdata.Seg, n) catch return &.{};
+            for (segs, 0..) |*s, i| {
+                const p: pathdata.P = .{ c[2 * i], c[2 * i + 1] };
+                s.* = if (i == 0) .{ .move = p } else .{ .line = p };
+            }
+            gpa.free(e.segs);
+            e.segs = segs;
+        }
+        pathdata.setPoints(e.segs, c);
+        return e.segs;
     }
 
     pub fn coords(it: *const ItemT) []f64 {
@@ -318,6 +344,12 @@ pub const Data = struct {
     /// The boxes of the items, for the paint, `pick`, and `find`
     /// (`spatial.zig`).
     spatial: spatial_mod.State(ItemT) = .{},
+    /// The named paints of `CANVAS paint` (`paints.zig`), by name. The
+    /// map owns each name and each paint.
+    paints: std.StringArrayHashMapUnmanaged(*paints_mod.Paint) = .empty,
+    /// Counts up at each change of a paint, so the cached paint of a shape
+    /// with paint layers is made again.
+    paint_epoch: u32 = 0,
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The current item (`current`), and whether a button holds it.
@@ -397,6 +429,12 @@ pub fn deinit(w: *Widget) void {
     d.tagsets.deinit(gpa);
     d.tag_index.deinit(gpa);
     d.spatial.deinit(gpa);
+    for (d.paints.keys(), d.paints.values()) |k, v| {
+        v.deinit(gpa);
+        gpa.destroy(v);
+        gpa.free(k);
+    }
+    d.paints.deinit(gpa);
     d.bindings.deinit();
     gpa.free(d.region_text);
     freePix(gpa, d);

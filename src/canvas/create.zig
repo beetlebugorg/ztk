@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const pathdata = @import("pathdata.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
@@ -167,6 +168,18 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
             continue;
         }
         if (opts[i].field == .window) try setWindow(w, item, text);
+        if (opts[i].field == .d) {
+            // The segments of the item hold the data, not the style.
+            const new = try parsePath(gpa, it, text);
+            errdefer gpa.free(new);
+            if (new.len == 0) return it.fail("bad path data \"{s}\": no point", .{text});
+            const pts = try it.alloc().alloc(f64, 2 * pathdata.pointCount(new));
+            pathdata.points(new, pts);
+            try setCoords(w, item, pts);
+            gpa.free(item.exm().segs);
+            item.exm().segs = new;
+            continue;
+        }
         var one = item.style.attr;
         _ = items.parse(&one, opts[i].field, text, w.app.scaling, nc.names(), &buf);
         const vals = try ownVals(w, item);
@@ -216,6 +229,10 @@ pub fn optIndex(opts: []const items.Opt, name: []const u8) ?usize {
 pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     const o = items.optsOf(item.type)[i];
     if (o.field == .tags) return try listText(it, item);
+    if (o.field == .d) {
+        const segs = @constCast(item).pathSegs(it.alloc());
+        return pathdata.format(it.alloc(), segs) catch return error.OutOfMemory;
+    }
     return item.style.vals[i] orelse o.default;
 }
 
@@ -259,6 +276,10 @@ pub fn expectCoords(it: *ztcl.Interp, t: items.Type, n: usize) ztcl.Error!void {
             if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
             if (n < 6) return it.fail("wrong # coordinates: expected at least 6, got {d}", .{n});
         },
+        .path => {
+            if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
+            if (n < 2) return it.fail("wrong # coordinates: expected at least 2, got {d}", .{n});
+        },
         else => if (n != 2) return it.fail("wrong # coordinates: expected 2, got {d}", .{n}),
     }
 }
@@ -274,6 +295,14 @@ pub fn readCoords(w: *Widget, it: *ztcl.Interp, args: []const Value, out: *std.A
     }
 }
 
+/// The segments of path data, owned by the allocator of the app.
+pub fn parsePath(gpa: std.mem.Allocator, it: *ztcl.Interp, text: []const u8) ztcl.Error![]pathdata.Seg {
+    return pathdata.parse(gpa, text) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.BadPath => return it.fail("bad path data \"{s}\"", .{text}),
+    };
+}
+
 pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = dataOf(w);
     const gpa = w.app.gpa;
@@ -281,15 +310,20 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     const tname = try it.str(argv[2]);
     var ty: ?items.Type = null;
     var hits: usize = 0;
-    for (items.type_names, 0..) |n, i| if (tname.len > 0 and std.mem.startsWith(u8, n, tname)) {
-        if (std.mem.eql(u8, n, tname)) {
+    // The types of Tk first: a type of ztk (`path`) takes only a prefix
+    // that no type of Tk has, so an abbreviation keeps its meaning.
+    for ([_][2]usize{ .{ 0, items.tk_types }, .{ items.tk_types, items.type_names.len } }) |range| {
+        for (items.type_names[range[0]..range[1]], range[0]..) |n, i| if (tname.len > 0 and std.mem.startsWith(u8, n, tname)) {
+            if (std.mem.eql(u8, n, tname)) {
+                ty = @fromBackingInt(@intCast(i));
+                hits = 1;
+                break;
+            }
             ty = @fromBackingInt(@intCast(i));
-            hits = 1;
-            break;
-        }
-        ty = @fromBackingInt(@intCast(i));
-        hits += 1;
-    };
+            hits += 1;
+        };
+        if (hits > 0) break;
+    }
     if (hits != 1) return it.fail("unknown or ambiguous item type \"{s}\"", .{tname});
     const t = ty.?;
     // The id goes to the item before its coordinates and options: a
@@ -303,7 +337,17 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (s.len >= 2 and s[0] == '-' and std.ascii.isAlphabetic(s[1])) break;
     }
     var cs: std.ArrayListUnmanaged(f64) = .empty;
-    try readCoords(w, it, argv[3..end], &cs);
+    // A path: one word of path data in place of the coordinates.
+    var segs: []pathdata.Seg = &.{};
+    defer gpa.free(segs);
+    if (t == .path) {
+        if (argv.len < 4) return it.fail("wrong # args: should be \"{s} create path pathData ?arg ...?\"", .{w.path});
+        segs = try parsePath(gpa, it, try it.str(argv[3]));
+        if (segs.len == 0) return it.fail("bad path data \"\": no point", .{});
+        end = 4;
+        try cs.resize(it.alloc(), 2 * pathdata.pointCount(segs));
+        pathdata.points(segs, cs.items);
+    } else try readCoords(w, it, argv[3..end], &cs);
     try expectCoords(it, t, cs.items.len);
     const st = try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
     const item = d.store.add(gpa, .{ .id = id, .type = t, .style = st }) catch |e| {
@@ -323,6 +367,10 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const e = try gpa.create(@import("canvas.zig").Extra);
         e.* = .{};
         item.extra = e;
+        if (t == .path) {
+            e.segs = segs;
+            segs = &.{};
+        }
     }
     item.setCoordSlice(try d.coords.alloc(gpa, cs.items.len));
     @memcpy(item.coords(), cs.items);

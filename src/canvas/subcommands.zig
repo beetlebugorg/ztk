@@ -11,6 +11,8 @@ const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const bind = @import("../bind.zig");
 const items = @import("items.zig");
+const xform = @import("xform.zig");
+const tcmd = @import("transformcmd.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
@@ -57,6 +59,10 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     const args = argv[2..];
     for (unsupported) |u| if (std.mem.eql(u8, sub, u)) return it.fail("{s} is not supported in this stage", .{u});
     if (std.mem.eql(u8, sub, "create")) return try createItem(w, it, argv);
+    // Extension subcommands: no Tk name, so no message of Tk lists them.
+    if (std.mem.eql(u8, sub, "transform")) return try tcmd.command(w, it, args);
+    if (std.mem.eql(u8, sub, "path")) return try @import("pathcmd.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "paint")) return try @import("paintcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
     if (std.mem.eql(u8, sub, "coords")) {
@@ -141,6 +147,11 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             dy = try dist(w, it, args[2]);
         }
         for (list) |item| {
+            // An item with a transform moves by its translation (ztk#1241).
+            if (item.style.attr.transform != null) {
+                try tcmd.pre(w, it, item, xform.translate(dx, dy));
+                continue;
+            }
             moveItem(item, dx, dy);
             touch(w, item);
         }
@@ -153,6 +164,10 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const sx = try dbl(it, args[3]);
         const sy = try dbl(it, args[4]);
         for (try matching(w, it, args[0])) |item| {
+            if (item.style.attr.transform != null) {
+                try tcmd.pre(w, it, item, xform.about(xform.scale(sx, sy), ox, oy));
+                continue;
+            }
             const c = item.coords();
             var i: usize = 0;
             // A text, image, bitmap, or window item moves its point only.
@@ -160,6 +175,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 c[i] = ox + (c[i] - ox) * sx;
                 c[i + 1] = oy + (c[i + 1] - oy) * sy;
             }
+            // The radii of each arc of a path scale with it.
+            if (item.type == .path) for (item.pathSegs(w.app.gpa)) |*sg| if (sg.* == .arc) {
+                sg.arc.rx *= @abs(sx);
+                sg.arc.ry *= @abs(sy);
+                if (sx * sy < 0) sg.arc.sweep = !sg.arc.sweep;
+            };
             touch(w, item);
         }
         return Value.empty;
@@ -167,9 +188,19 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "rotate")) {
         if (args.len != 4) return it.fail("wrong # args: should be \"{s} rotate tagOrId x y angle\"", .{w.path});
         const center: [2]f64 = .{ try dist(w, it, args[1]), try dist(w, it, args[2]) };
-        const spin = Spin.degrees(try dbl(it, args[3]));
+        const angle = try dbl(it, args[3]);
+        const spin = Spin.degrees(angle);
         for (try matching(w, it, args[0])) |item| {
+            // Anticlockwise on the screen, as `spin` turns.
+            if (item.style.attr.transform != null) {
+                try tcmd.pre(w, it, item, xform.about(xform.rotate(-angle), center[0], center[1]));
+                continue;
+            }
             spin.item(item, center);
+            // The axis of each arc of a path turns with it.
+            if (item.type == .path) for (item.pathSegs(w.app.gpa)) |*sg| if (sg.* == .arc) {
+                sg.arc.rot -= angle;
+            };
             touch(w, item);
         }
         return Value.empty;
