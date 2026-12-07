@@ -25,7 +25,7 @@ check(JSON.stringify(ztk.renderers) === '["webgpu","webgl2","cpu"]', "renderers"
 check(ztk.wasmURL().href === import.meta.resolve(`${name}/ztk.wasm`), "wasmURL is the file of the package");
 const pkg = JSON.parse(fs.readFileSync(new URL(import.meta.resolve(`${name}/package.json`)), "utf8"));
 check(pkg.name === name && /^\d+\.\d+\.\d+/.test(pkg.version), "package.json entry");
-for (const f of ["webgpu.js", "ztcl.mjs", "LICENSE", "NOTICE", "licenses/LICENSE-Inter.txt", "licenses/LICENSE-JetBrainsMono.txt", "licenses/ztcl/LICENSE", "fonts/InterVariable.ttf", "fonts/JetBrainsMono-Regular.ttf"]) {
+for (const f of ["webgpu.js", "ztcl.mjs", "LICENSE", "NOTICE", "licenses/LICENSE-Inter.txt", "licenses/LICENSE-JetBrainsMono.txt", "licenses/ztcl/LICENSE", "fonts/InterVariable.ttf", "fonts/JetBrainsMonoVariable.ttf"]) {
   check(fs.existsSync(new URL(f, import.meta.resolve(`${name}/package.json`))), `${f} is in the package`);
 }
 

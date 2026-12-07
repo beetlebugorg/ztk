@@ -12,7 +12,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 import fs from "node:fs";
 
-const files = ["InterVariable.ttf", "JetBrainsMono-Regular.ttf"];
+const files = ["InterVariable.ttf", "JetBrainsMonoVariable.ttf"];
 const bytes = files.map((f) => fs.readFileSync(new URL(`../assets/fonts/${f}`, import.meta.url)));
 const enc = new TextEncoder();
 const dec = new TextDecoder();

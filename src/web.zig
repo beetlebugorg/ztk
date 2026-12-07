@@ -145,8 +145,8 @@ export fn ztk_free(ptr: [*]u8, len: usize) void {
 }
 
 /// The bytes of the built-in fonts, which the page gives with
-/// `ztk_font_set`: 0 Inter Regular, 1 Inter Bold, 2 JetBrains Mono
-/// Regular. The module has no font of its own (ztk#845).
+/// `ztk_font_set`: 0 the variable font of Inter, 1 the variable font
+/// of JetBrains Mono. The module has no font of its own (ztk#845).
 var font_bytes: [@import("text/font.zig").Fonts.builtin_count]?[]const u8 = @splat(null);
 
 /// Waits for the page to give the font `slot` with `ztk_font_set`. A

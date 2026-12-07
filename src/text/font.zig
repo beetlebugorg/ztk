@@ -1,7 +1,7 @@
 //! Fonts and font descriptions. `Fonts` holds the faces that the program
 //! adds, and a cache of `Font` values, one for each face, size, and
-//! scale. The package has two faces: the variable font of Inter, and
-//! JetBrains Mono Regular. A family name of a monospace font (see
+//! scale. The package has two faces: the variable fonts of Inter and
+//! JetBrains Mono. A family name of a monospace font (see
 //! `isMono`) selects JetBrains Mono, and each other name selects Inter.
 //! The weight of the description is the value of the axis `wght` of a
 //! variable face (docs/dev/variable-fonts.md): a `Font` keeps its
@@ -159,7 +159,7 @@ pub const Fonts = struct {
     /// bytes of each built-in face (ztk#845). `loader` reads them.
     pub const embedded = !(@hasDecl(build_options, "fonts_external") and build_options.fonts_external);
     const inter = if (embedded) @embedFile("inter_variable") else "";
-    const mono = if (embedded) @embedFile("mono_regular") else "";
+    const mono = if (embedded) @embedFile("mono_variable") else "";
     /// The index of the monospace face in `faces`.
     pub const mono_face = 1;
     /// The count of built-in faces: Inter and monospace.
