@@ -75,3 +75,38 @@ func TestHello(t *testing.T) {
 		t.Fatalf("after destroy: %v", err)
 	}
 }
+
+func TestListboxText(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	l, err := u.Listbox(u.Root(), ListboxOptions{Selectmode: SelectModeMultiple})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Insert(End, "red", "green", "blue")
+	l.Select(1, End)
+	if n, _ := l.Size(); n != 3 {
+		t.Fatalf("size %d", n)
+	}
+	if s, _ := l.Selection(); len(s) != 2 || s[0] != 1 || s[1] != 2 {
+		t.Fatalf("selection %v", s)
+	}
+	if v, _ := l.Item(End); v != "blue" {
+		t.Fatalf("item %q", v)
+	}
+	x, err := u.Text(u.Root(), TextOptions{Wrap: WrapWord})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.Insert("end", "one\ntwo")
+	if v, _ := x.Content(); v != "one\ntwo" {
+		t.Fatalf("content %q", v)
+	}
+	x.SetContent("new")
+	if v, _ := x.Range("1.0", "1.2"); v != "ne" {
+		t.Fatalf("range %q", v)
+	}
+}

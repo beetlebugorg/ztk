@@ -26,6 +26,9 @@ type (
 	EntryState         = ztk.EntryState
 	Justify            = ztk.Justify
 	Orient             = ztk.Orient
+	EditState          = ztk.EditState
+	SelectMode         = ztk.SelectMode
+	Wrap               = ztk.Wrap
 	Frame              = ztk.Frame
 	FrameOptions       = ztk.FrameOptions
 	Label              = ztk.Label
@@ -42,6 +45,10 @@ type (
 	ScaleOptions       = ztk.ScaleOptions
 	Spinbox            = ztk.Spinbox
 	SpinboxOptions     = ztk.SpinboxOptions
+	Listbox            = ztk.Listbox
+	ListboxOptions     = ztk.ListboxOptions
+	Text               = ztk.Text
+	TextOptions        = ztk.TextOptions
 )
 
 // The functions and the errors.
@@ -87,4 +94,13 @@ const (
 	JustifyRight       = ztk.JustifyRight
 	OrientHorizontal   = ztk.OrientHorizontal
 	OrientVertical     = ztk.OrientVertical
+	EditStateNormal    = ztk.EditStateNormal
+	EditStateDisabled  = ztk.EditStateDisabled
+	SelectModeBrowse   = ztk.SelectModeBrowse
+	SelectModeSingle   = ztk.SelectModeSingle
+	SelectModeMultiple = ztk.SelectModeMultiple
+	SelectModeExtended = ztk.SelectModeExtended
+	WrapNone           = ztk.WrapNone
+	WrapChar           = ztk.WrapChar
+	WrapWord           = ztk.WrapWord
 )

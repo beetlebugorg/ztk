@@ -60,6 +60,12 @@ pub const State = enum { normal, active, disabled };
 pub const EntryState = enum { normal, disabled, readonly };
 /// Where the lines of a text sit in the width of the widget.
 pub const Justify = enum { left, center, right };
+/// The state of a listbox or a text: `disabled` takes no input.
+pub const EditState = enum { normal, disabled };
+/// How many items of a listbox the user selects, and how.
+pub const SelectMode = enum { browse, single, multiple, extended };
+/// Where a text breaks a line that is too long.
+pub const Wrap = enum { none, char, word };
 /// The direction of a scale or a scrollbar.
 pub const Orient = enum { horizontal, vertical };
 

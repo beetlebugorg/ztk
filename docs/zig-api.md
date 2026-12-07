@@ -99,6 +99,10 @@ fn main() -> Result<()> {
 | Radiobutton | `Radiobutton.create` | `u.Radiobutton` | `ui.radiobutton` | `radiobutton` |
 | Scale | `Scale.create` | `u.Scale` | `ui.scale` | `scale` |
 | Spinbox | `Spinbox.create` | `u.Spinbox` | `ui.spinbox` | `spinbox` |
+| Listbox | `Listbox.create` | `u.Listbox` | `ui.listbox` | `listbox` |
+| Text | `Text.create` | `u.Text` | `ui.text` | `text` |
+
+A widget with calls of its own, such as `insert` of a listbox, is a struct in Zig that takes the common calls from `Base(Self, class, Options)` by name, beside its own calls. In Go and Rust, those calls are methods of the widget type.
 
 ## Variables
 

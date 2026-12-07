@@ -27,6 +27,7 @@ const types = @import("api/types.zig");
 pub const Ui = @import("api/Ui.zig");
 pub const Widget = @import("api/Widget.zig");
 pub const Handle = @import("api/Handle.zig").Handle;
+pub const Base = @import("api/Handle.zig").Base;
 pub const Var = @import("api/Var.zig").Var;
 
 pub const Error = types.Error;
@@ -41,6 +42,9 @@ pub const State = types.State;
 pub const EntryState = types.EntryState;
 pub const Justify = types.Justify;
 pub const Orient = types.Orient;
+pub const EditState = types.EditState;
+pub const SelectMode = types.SelectMode;
+pub const Wrap = types.Wrap;
 pub const Pack = types.Pack;
 pub const Grid = types.Grid;
 
@@ -52,8 +56,10 @@ pub const Checkbutton = @import("api/widgets/checkbutton.zig").Checkbutton;
 pub const Radiobutton = @import("api/widgets/radiobutton.zig").Radiobutton;
 pub const Scale = @import("api/widgets/scale.zig").Scale;
 pub const Spinbox = @import("api/widgets/spinbox.zig").Spinbox;
+pub const Listbox = @import("api/widgets/listbox.zig").Listbox;
+pub const Text = @import("api/widgets/text.zig").Text;
 
 /// The widget classes of the API. The widget code of the Go and Rust
 /// bindings comes from this list (tools/api-gen.zig). A new widget adds
 /// its file in `api/widgets/` and one entry here.
-pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton, Radiobutton, Scale, Spinbox };
+pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton, Radiobutton, Scale, Spinbox, Listbox, Text };

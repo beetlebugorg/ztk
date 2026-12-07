@@ -1,10 +1,22 @@
 //! `Handle(class, Options)`: the type of a typed handle of a widget
-//! class, such as `Label`. Each widget file of `widgets/` is one line of
-//! it and its `Options`.
+//! class, such as `Label`. Each widget file of `widgets/` with no calls of
+//! its own is one line of it and its `Options`.
 //!
 //! A handle has the calls of `Widget` and typed options: `create` makes
 //! the widget, `set` changes the fields that it names, and `get(.field)`
 //! gives the value of one field in the type of the field.
+//!
+//! `Base(Self, class, Options)` has those calls for any type `Self` with
+//! the field `widget`. A widget with calls of its own, such as `Listbox`,
+//! is a struct that takes them from `Base` by name, beside its own:
+//!
+//!     pub const Listbox = struct {
+//!         widget: Widget,
+//!         const B = Base(Listbox, "listbox", Options);
+//!         pub const create = B.create;
+//!         ...
+//!         pub fn insert(l: Listbox, ...) Error!void { ... }
+//!     };
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -18,7 +30,25 @@ pub fn Handle(comptime class_name: []const u8, comptime Opts: type) type {
     return struct {
         widget: Widget,
 
-        const Self = @This();
+        const B = Base(@This(), class_name, Opts);
+        pub const class = B.class;
+        pub const Options = B.Options;
+        pub const Field = B.Field;
+        pub const Value = B.Value;
+        pub const create = B.create;
+        pub const set = B.set;
+        pub const get = B.get;
+        pub const pack = B.pack;
+        pub const grid = B.grid;
+        pub const accessible = B.accessible;
+        pub const exists = B.exists;
+        pub const destroy = B.destroy;
+    };
+}
+
+/// The calls of a handle, for a type `Self` with the field `widget`.
+pub fn Base(comptime Self: type, comptime class_name: []const u8, comptime Opts: type) type {
+    return struct {
         /// The Tk class command.
         pub const class = class_name;
         pub const Options = Opts;
