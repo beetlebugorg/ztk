@@ -77,7 +77,7 @@ namespace eval z {
 # The links of the sub-bar: the page, the name, and more attributes. The
 # order is in docs/site/kit/links.tsv, and ztcl has the same file. A tab
 # separates the name, the path in ztcl, the path in ztk, and the
-# attributes. A path "-" is a link of the other site only.
+# attributes. A path that starts with https: goes to the other site.
 proc z::headerLinks {} {
     set out {}
     foreach line [split [fm::read docs/site/kit/links.tsv] \n] {
@@ -140,7 +140,8 @@ namespace eval z {
 proc z::header {root current {form ""}} {
     set links ""
     foreach {href name attr} [headerLinks] {
-        append links "<a href=\"$root$href\"$attr[expr {$name eq $current ? { aria-current="page"} : ""}]>$name</a>"
+        if {![string match https:* $href]} { set href $root$href }
+        append links "<a href=\"$href\"$attr[expr {$name eq $current ? { aria-current="page"} : ""}]>$name</a>"
     }
     set self {<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a>}
     set header [string trim [fm::read docs/site/kit/bb-header.html]]
