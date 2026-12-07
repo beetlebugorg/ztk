@@ -165,3 +165,20 @@ fn after() {
     // one and n stay.
     assert_eq!(Rc::strong_count(&n), 2);
 }
+
+#[test]
+fn style_calls() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let id = ui.style_add(".big { font-size: 30px; }").unwrap();
+    assert!(id.starts_with("style"));
+    ui.style_remove(&id).unwrap();
+    ui.style_set_scheme("dark").unwrap();
+    assert_eq!(ui.style_scheme().unwrap(), "dark");
+    assert!(ui.style_set_scheme("purple").is_err());
+    let b = ui.button(&ui.root(), ButtonOptions { text: Some("Go".into()), ..Default::default() }).unwrap();
+    b.w.class_add("big").unwrap();
+    assert_eq!(b.w.classes().unwrap(), "big");
+    b.w.class_clear().unwrap();
+    ui.ttk_style_configure("Big.TButton", "-foreground", "red").unwrap();
+    assert_eq!(ui.ttk_style_lookup("Big.TButton", "-foreground").unwrap(), "red");
+}

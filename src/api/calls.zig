@@ -138,6 +138,27 @@ pub const after = Call(.{ .name = "after", .head = &.{"after"}, .Options = t.Aft
 pub const after_idle = Call(.{ .name = "after_idle", .head = &.{ "after", "idle" }, .Options = t.AfterIdle, .positional = 1, .Result = []const u8, .target = .ui, .once = true, .doc = "Runs the command one time when the app has no events to run, and gives the id of the timer for after_cancel (after idle)." });
 pub const after_cancel = Call(.{ .name = "after_cancel", .head = &.{ "after", "cancel" }, .Options = t.Id, .positional = 1, .target = .ui, .doc = "Stops the timer of an id of after or after_idle before it runs (after cancel)." });
 
+// ---- style ----
+
+pub const style_add = Call(.{ .name = "style_add", .head = &.{ "ztk::style", "add" }, .Options = t.Css, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Adds a stylesheet from the text css, and gives its id, such as style1 (ztk::style add)." });
+pub const style_load = Call(.{ .name = "style_load", .head = &.{ "ztk::style", "load" }, .Options = t.FileArg, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Adds the stylesheet of a file of the folder of the main script, and gives its id (ztk::style load)." });
+pub const style_remove = Call(.{ .name = "style_remove", .head = &.{ "ztk::style", "remove" }, .Options = t.Id, .positional = 1, .target = .ui, .doc = "Removes the stylesheet of the id of style_add or style_load (ztk::style remove)." });
+pub const style_diagnostics = Call(.{ .name = "style_diagnostics", .head = &.{ "ztk::style", "diagnostics" }, .Options = t.Id, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The problems of the stylesheet of the id, as a Tcl list of {LINE MESSAGE} pairs (ztk::style diagnostics)." });
+pub const style_theme = Call(.{ .name = "style_theme", .head = &.{ "ztk::style", "theme" }, .Result = []const u8, .target = .ui, .doc = "The look of the app: modern or classic (ztk::style theme)." });
+pub const style_set_theme = Call(.{ .name = "style_set_theme", .head = &.{ "ztk::style", "theme" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Sets the look of the app: modern or classic (ztk::style theme)." });
+pub const style_scheme = Call(.{ .name = "style_scheme", .head = &.{ "ztk::style", "scheme" }, .Result = []const u8, .target = .ui, .doc = "The color scheme in use: light or dark (ztk::style scheme)." });
+pub const style_set_scheme = Call(.{ .name = "style_set_scheme", .head = &.{ "ztk::style", "scheme" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Sets the color scheme: light, dark, or system, which follows the system again (ztk::style scheme)." });
+pub const style_cursors = Call(.{ .name = "style_cursors", .head = &.{ "ztk::style", "cursors" }, .Result = []const u8, .target = .ui, .doc = "The default cursors: web or tk (ztk::style cursors)." });
+pub const style_set_cursors = Call(.{ .name = "style_set_cursors", .head = &.{ "ztk::style", "cursors" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Sets the default cursors: web, with the hand over a button, or tk, with the arrow (ztk::style cursors)." });
+pub const style_system = Call(.{ .name = "style_system", .head = &.{ "ztk::style", "system" }, .Result = []const u8, .target = .ui, .doc = "The settings of the system that the styles follow, as a Tcl dict: scheme, contrast, transparency, motion, and text-scale (ztk::style system)." });
+pub const classes = Call(.{ .name = "classes", .head = &.{ "ztk::class", "$w" }, .Result = []const u8, .doc = "The style classes of the widget, as a Tcl list, for the selectors of a stylesheet (ztk::class)." });
+pub const class_add = Call(.{ .name = "class_add", .head = &.{ "ztk::class", "$w", "add" }, .Options = t.Name, .positional = 1, .doc = "Adds the style class name to the widget, so the selector .name matches it (ztk::class add)." });
+pub const class_remove = Call(.{ .name = "class_remove", .head = &.{ "ztk::class", "$w", "remove" }, .Options = t.Name, .positional = 1, .doc = "Removes the style class name from the widget (ztk::class remove)." });
+pub const class_clear = Call(.{ .name = "class_clear", .head = &.{ "ztk::class", "$w", "set" }, .doc = "Removes each style class of the widget (ztk::class set)." });
+pub const ttk_style_configure = Call(.{ .name = "ttk_style_configure", .head = &.{ "ttk::style", "configure" }, .Options = t.TtkConfigure, .positional = 3, .target = .ui, .doc = "Sets an option of a style of ttk, such as TButton, -foreground, and red (ttk::style configure)." });
+pub const ttk_style_lookup = Call(.{ .name = "ttk_style_lookup", .head = &.{ "ttk::style", "lookup" }, .Options = t.TtkLookup, .positional = 2, .Result = []const u8, .target = .ui, .doc = "The value of an option of a style of ttk, such as TButton and -foreground (ttk::style lookup)." });
+pub const ttk_style_theme_use = Call(.{ .name = "ttk_style_theme_use", .head = &.{ "ttk::style", "theme", "use" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Sets the theme of ttk, such as default or classic (ttk::style theme use)." });
+
 pub const groups = .{
     Group("geometry", "pack, grid, and place: the size and the place of a widget in its container, and its order among its siblings.", .{ pack, pack_forget, grid, grid_forget, grid_columnconfigure, grid_rowconfigure, place, place_forget, raise, lower }),
     Group("event", "bind and event generate, and the keyboard focus and the grab of the events.", .{ bind, event_generate, focus, focus_force, grab_set, grab_release }),
@@ -147,6 +168,7 @@ pub const groups = .{
     Group("popup", "A menu at a place on the screen, as the menu of a right click.", .{popup}),
     Group("dialog", "The dialogs of the system: a message, the color chooser, and the file choosers.", .{ message_box, choose_color, get_open_file, get_save_file, choose_directory }),
     Group("after", "The timers of the app: a command that runs one time later.", .{ after, after_idle, after_cancel }),
+    Group("style", "The stylesheets, the theme, the color scheme, and the style classes of a widget, and the styles of ttk.", .{ style_add, style_load, style_remove, style_diagnostics, style_theme, style_set_theme, style_scheme, style_set_scheme, style_cursors, style_set_cursors, style_system, classes, class_add, class_remove, class_clear, ttk_style_configure, ttk_style_lookup, ttk_style_theme_use }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

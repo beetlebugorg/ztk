@@ -100,6 +100,7 @@ set covers {
     accessible ztk::accessible toast ztk::toast has ztk::has platformOs ztk::platform
     tooltip ztk::tooltip popup tk_popup messageBox tk_messageBox chooseColor tk_chooseColor
     getOpenFile tk_getOpenFile getSaveFile tk_getSaveFile chooseDirectory tk_chooseDirectory
+    styleAdd ztk::style classAdd ztk::class ttkStyleConfigure ttk::style
 }
 set zigcmds {}
 foreach {fn cmd} $covers {
