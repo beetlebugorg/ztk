@@ -81,6 +81,15 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
+      - name: Run zig one more time after a crash of zig itself (ztcl#1119)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          real=$(command -v zig)
+          mkdir -p "$RUNNER_TEMP/zig-retry"
+          printf '#!/bin/bash\n"%s" "$@"; rc=$?\n[ "$rc" -gt 128 ] || exit "$rc"\necho "::warning title=zig crashed::zig $* stopped on signal $((rc - 128)); one more run" >&2\nexec "%s" "$@"\n' "$real" "$real" > "$RUNNER_TEMP/zig-retry/zig"
+          chmod +x "$RUNNER_TEMP/zig-retry/zig"
+          echo "$RUNNER_TEMP/zig-retry" >> "$GITHUB_PATH"
       - name: Install the Linux build dependencies
         run: |
           if grep -qE 'glslc' build.zig; then
@@ -106,6 +115,15 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
+      - name: Run zig one more time after a crash of zig itself (ztcl#1119)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          real=$(command -v zig)
+          mkdir -p "$RUNNER_TEMP/zig-retry"
+          printf '#!/bin/bash\n"%s" "$@"; rc=$?\n[ "$rc" -gt 128 ] || exit "$rc"\necho "::warning title=zig crashed::zig $* stopped on signal $((rc - 128)); one more run" >&2\nexec "%s" "$@"\n' "$real" "$real" > "$RUNNER_TEMP/zig-retry/zig"
+          chmod +x "$RUNNER_TEMP/zig-retry/zig"
+          echo "$RUNNER_TEMP/zig-retry" >> "$GITHUB_PATH"
       - name: Install the Linux build dependencies
         run: |
           if grep -qE 'glslc' build.zig; then
@@ -172,6 +190,15 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
+      - name: Run zig one more time after a crash of zig itself (ztcl#1119)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          real=$(command -v zig)
+          mkdir -p "$RUNNER_TEMP/zig-retry"
+          printf '#!/bin/bash\n"%s" "$@"; rc=$?\n[ "$rc" -gt 128 ] || exit "$rc"\necho "::warning title=zig crashed::zig $* stopped on signal $((rc - 128)); one more run" >&2\nexec "%s" "$@"\n' "$real" "$real" > "$RUNNER_TEMP/zig-retry/zig"
+          chmod +x "$RUNNER_TEMP/zig-retry/zig"
+          echo "$RUNNER_TEMP/zig-retry" >> "$GITHUB_PATH"
       - name: Install glslc
         run: |
           sudo apt-get update
@@ -212,6 +239,15 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
+      - name: Run zig one more time after a crash of zig itself (ztcl#1119)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          real=$(command -v zig)
+          mkdir -p "$RUNNER_TEMP/zig-retry"
+          printf '#!/bin/bash\n"%s" "$@"; rc=$?\n[ "$rc" -gt 128 ] || exit "$rc"\necho "::warning title=zig crashed::zig $* stopped on signal $((rc - 128)); one more run" >&2\nexec "%s" "$@"\n' "$real" "$real" > "$RUNNER_TEMP/zig-retry/zig"
+          chmod +x "$RUNNER_TEMP/zig-retry/zig"
+          echo "$RUNNER_TEMP/zig-retry" >> "$GITHUB_PATH"
       - name: Build
         run: |
           export DEVELOPER_DIR=$(xcode-select -p)
@@ -237,6 +273,15 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
+      - name: Run zig one more time after a crash of zig itself (ztcl#1119)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          real=$(command -v zig)
+          mkdir -p "$RUNNER_TEMP/zig-retry"
+          printf '#!/bin/bash\n"%s" "$@"; rc=$?\n[ "$rc" -gt 128 ] || exit "$rc"\necho "::warning title=zig crashed::zig $* stopped on signal $((rc - 128)); one more run" >&2\nexec "%s" "$@"\n' "$real" "$real" > "$RUNNER_TEMP/zig-retry/zig"
+          chmod +x "$RUNNER_TEMP/zig-retry/zig"
+          echo "$RUNNER_TEMP/zig-retry" >> "$GITHUB_PATH"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: runtimes-*
@@ -283,6 +328,15 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
+      - name: Run zig one more time after a crash of zig itself (ztcl#1119)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          real=$(command -v zig)
+          mkdir -p "$RUNNER_TEMP/zig-retry"
+          printf '#!/bin/bash\n"%s" "$@"; rc=$?\n[ "$rc" -gt 128 ] || exit "$rc"\necho "::warning title=zig crashed::zig $* stopped on signal $((rc - 128)); one more run" >&2\nexec "%s" "$@"\n' "$real" "$real" > "$RUNNER_TEMP/zig-retry/zig"
+          chmod +x "$RUNNER_TEMP/zig-retry/zig"
+          echo "$RUNNER_TEMP/zig-retry" >> "$GITHUB_PATH"
       # The assets of the runtimes and their signed manifest. The secret
       # key is the one of the public key of src/bundle/runtime-key.txt.
       - name: Install tclsh
