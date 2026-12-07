@@ -14,6 +14,9 @@
 //!                          Tk surface again
 //!   send HANDLE            sends the action of a control, as a tap does
 //!   destroy HANDLE         frees the view
+//!   snapshot               the PNG of the window of the views, as
+//!                          base64, or nothing when the Tk surface is the
+//!                          root (`snapshot.zig`)
 //!
 //! Each request runs on the main thread of Android, where the views live:
 //! the interpreter runs on the thread of ztk, and `android.zig` hands the
@@ -281,9 +284,12 @@ pub const Views = struct {
         if (args.len == 0) return error.Usage;
         const op = args[0];
         if (eql(op, "new")) return v.new(j, args, out);
-        // No picture of the native views yet: ztk::snapshot draws the Tk
-        // scene (ztk#1571).
-        if (eql(op, "snapshot")) return true;
+        if (eql(op, "snapshot")) {
+            if (args.len != 1) return error.Usage;
+            // With the Tk surface as the root, ztk::snapshot draws the scene.
+            if (!v.native_root or v.dialog == null) return true;
+            return @import("snapshot.zig").take(j, gpa, v.dialog, out);
+        }
         if (eql(op, "root")) {
             if (args.len == 1) return v.tkRoot(j);
             if (args.len != 2) return error.Usage;

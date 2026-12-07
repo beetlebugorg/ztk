@@ -16,7 +16,7 @@ ztk::snapshot PATHNAME
 
 The command first runs the pending frames, as `update` does. The image is the same on each backend.
 
-On iOS, UIKit draws the native views of `ztk::ios`, and the renderer of ztk does not have them. So when a native screen shows, such as a navigation stack of `ztk::ios::app root`, `ztk::snapshot .` gives the picture of the whole window that UIKit draws, with the native views, in device pixels. A path other than `.` gives the picture of the Tk widget, as on the other platforms.
+On iOS and Android, the system draws the native views of `ztk::ios` and `ztk::android`, and the renderer of ztk does not have them. So when a native screen shows, such as a navigation stack of `ztk::ios::app root`, `ztk::snapshot .` gives the picture of the window of the native views, in device pixels: on iOS the window that UIKit draws, and on Android the window of the views over the Tk surface, drawn with `View.draw`. A path other than `.` gives the picture of the Tk widget, as on the other platforms.
 
 ## Return value
 
@@ -40,7 +40,7 @@ The PNG image as base64 text. `image create photo -data` reads it.
 | Linux, X11 | Yes |
 | Web | Yes, with each renderer and in a web worker: the same PNG bytes as on the desktop. `picture(path)` of `ztk.js` gives them to the page. |
 | iOS | Yes. With a native screen of `ztk::ios`, the picture of `.` has the native views. |
-| Android | Yes. The picture does not have the native views of `ztk::android` yet. |
+| Android | Yes. With a native screen of `ztk::android`, the picture of `.` has the native views. |
 | Headless | Yes |
 
 ## Example
