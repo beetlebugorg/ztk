@@ -1,0 +1,1 @@
+- **Fixed:** the search page of the site has the sub-bar of links, so the site check passes and the site deploys (Flight Manual 5c32774a).
