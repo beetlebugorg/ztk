@@ -79,3 +79,22 @@ fn word_callbacks() {
     ui.eval(&[&e.w.path, "insert", "end", "c"]).unwrap();
     assert_eq!(ui.eval(&[&e.w.path, "get"]).unwrap(), "c");
 }
+
+#[test]
+fn geometry() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let f = ui.frame(&ui.root(), FrameOptions::default()).unwrap();
+    let l = ui.label(&ui.root(), LabelOptions { text: Some("a".into()), ..Default::default() }).unwrap();
+    l.w.pack(Pack { side: Some(Side::Left), padx: Some(16), padx_right: Some(0), in_: Some(f.w.clone()), ..Default::default() }).unwrap();
+    let info = |w: &str, opt: &str| ui.eval(&["eval", &format!("dict get [pack info {w}] {opt}")]).unwrap();
+    assert_eq!(info(&l.w.path, "-padx"), "16 0");
+    assert_eq!(info(&l.w.path, "-in"), f.w.path);
+    l.w.pack_forget().unwrap();
+    let g = ui.label(&f.w, LabelOptions::default()).unwrap();
+    g.w.grid(Grid { row: Some(1), column: Some(2), ..Default::default() }).unwrap();
+    f.w.grid_columnconfigure(2, GridLine { weight: Some(3), ..Default::default() }).unwrap();
+    assert_eq!(ui.eval(&["grid", "columnconfigure", &f.w.path, "2", "-weight"]).unwrap(), "3");
+    let p = ui.label(&ui.root(), LabelOptions::default()).unwrap();
+    p.w.place(Place { relx: Some(0.5), anchor: Some(Anchor::Center), ..Default::default() }).unwrap();
+    assert_eq!(ui.eval(&["eval", &format!("dict get [place info {}] -relx", p.w.path)]).unwrap(), "0.5");
+}

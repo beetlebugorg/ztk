@@ -50,6 +50,11 @@ pub const SelectMode = types.SelectMode;
 pub const Wrap = types.Wrap;
 pub const Pack = types.Pack;
 pub const Grid = types.Grid;
+pub const Place = types.Place;
+pub const GridLine = types.GridLine;
+pub const BorderMode = types.BorderMode;
+/// The calls on a widget that tools/api-gen writes for each language.
+pub const calls = @import("api/calls.zig").list;
 
 pub const Frame = @import("api/widgets/frame.zig").Frame;
 pub const Label = @import("api/widgets/label.zig").Label;

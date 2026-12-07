@@ -99,7 +99,7 @@ fn enumsFile(w: *Writer) !void {
             try camel(w, f);
             try w.print(" => \"{s}\",\n", .{f});
         }
-        if (comptime !common.kindsUse(E)) {
+        if (comptime !common.kindsUse(E) and !common.callsUse(E)) {
             try w.writeAll("        }\n    }\n}\n");
             continue;
         }
@@ -109,6 +109,10 @@ fn enumsFile(w: *Writer) !void {
             try w.print("            {s}::", .{n});
             try camel(w, f);
             try w.print(" => {d},\n", .{v});
+        }
+        if (comptime !common.kindsUse(E)) {
+            try w.writeAll("        }\n    }\n}\n");
+            continue;
         }
         try w.writeAll("        }\n    }\n\n    pub(crate) fn from_c(v: c_int) -> Result<Self> {\n        match v {\n");
         inline for (info.field_names, info.field_values) |f, v| {

@@ -1,7 +1,7 @@
 //! The Rust binding of ztk. The widgets, their options, and the
-//! variables go through the native C ABI of libztk (bindings/c/ztk.h);
-//! `eval`, `command`, `pack`, and `grid` use the C API of Tcl and Tk, the
-//! same API as Tcl/Tk 8.6. `widgets/` has the widget types and
+//! variables, and `pack`, `grid`, and `place` go through the native C ABI
+//! of libztk (bindings/c/ztk.h); `eval` and `command` use the C API of Tcl
+//! and Tk, the same API as Tcl/Tk 8.6. `widgets/` has the widget types and
 //! `enums.rs` the enums: tools/api-gen writes them from the Zig API
 //! (src/api/).
 //!
@@ -14,6 +14,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 mod abi_gen;
+mod calls;
 mod enums;
 mod listbox;
 mod menu;
@@ -21,13 +22,14 @@ mod text;
 mod widgets;
 pub use listbox::Index;
 pub use abi_gen::Code;
+pub use calls::*;
 pub use enums::*;
 pub use widgets::*;
 
 /// Each name of the crate as an alias, for code in the style of Tk:
 /// `tk::Fill::Both` is `ztk::Fill::Both`.
 pub mod tk {
-    pub use crate::{A11y, Error, Grid, Index, Options, Pack, Result, Ui, Widget};
+    pub use crate::{A11y, Error, Grid, GridLine, Index, Options, Pack, Place, Result, Ui, Widget};
     pub use crate::enums::*;
     pub use crate::widgets::*;
 }
@@ -379,24 +381,6 @@ pub struct Widget {
     pub path: String,
 }
 
-/// The options of `Widget::pack`. A `None` field keeps the default.
-#[derive(Default, Clone, Copy, Debug)]
-pub struct Pack {
-    pub side: Option<Side>,
-    pub fill: Option<Fill>,
-    pub expand: Option<bool>,
-    pub padx: Option<i32>,
-    pub pady: Option<i32>,
-}
-
-/// The options of `Widget::grid`. A `None` field keeps the default.
-#[derive(Default, Clone, Debug)]
-pub struct Grid {
-    pub row: Option<i32>,
-    pub column: Option<i32>,
-    pub sticky: Option<String>,
-}
-
 /// The words of the options of a command.
 #[derive(Default)]
 struct Words(Vec<String>);
@@ -408,24 +392,7 @@ impl Words {
             self.0.push(v.clone());
         }
     }
-    fn int(&mut self, opt: &str, v: Option<i32>) {
-        if let Some(v) = v {
-            self.0.push(opt.into());
-            self.0.push(v.to_string());
-        }
-    }
-    fn bool(&mut self, opt: &str, v: Option<bool>) {
-        if let Some(v) = v {
-            self.0.push(opt.into());
-            self.0.push(if v { "1" } else { "0" }.into());
-        }
-    }
-    fn word(&mut self, opt: &str, v: Option<&'static str>) {
-        if let Some(v) = v {
-            self.0.push(opt.into());
-            self.0.push(v.into());
-        }
-    }
+
 }
 
 impl Widget {
@@ -460,26 +427,6 @@ impl Widget {
     /// Tells if the widget is not destroyed.
     pub fn exists(&self) -> bool {
         self.eval(&["winfo", "exists", &self.path]).is_ok_and(|r| r == "1")
-    }
-
-    /// Packs the widget in its parent.
-    pub fn pack(&self, o: Pack) -> Result<()> {
-        let mut w = Words::default();
-        w.word("-side", o.side.map(Side::word));
-        w.word("-fill", o.fill.map(Fill::word));
-        w.bool("-expand", o.expand);
-        w.int("-padx", o.padx);
-        w.int("-pady", o.pady);
-        self.run(&["pack", &self.path], w)
-    }
-
-    /// Puts the widget in the grid of its parent.
-    pub fn grid(&self, o: Grid) -> Result<()> {
-        let mut w = Words::default();
-        w.int("-row", o.row);
-        w.int("-column", o.column);
-        w.str("-sticky", &o.sticky);
-        self.run(&["grid", &self.path], w)
     }
 
     /// Sets what a screen reader says about the widget.

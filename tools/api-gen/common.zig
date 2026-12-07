@@ -90,7 +90,7 @@ pub fn varType(comptime FT: type, comptime go: bool) []const u8 {
 }
 
 /// The enums of the options, in the order of the output.
-pub const enums = .{ api.Side, api.Fill, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient, api.EditState, api.SelectMode, api.Wrap };
+pub const enums = .{ api.Side, api.Fill, api.BorderMode, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient, api.EditState, api.SelectMode, api.Wrap };
 
 /// "api.ui.Side" → "Side".
 pub fn shortName(comptime T: type) []const u8 {
@@ -369,6 +369,18 @@ pub fn typeName(comptime k: type) []const u8 {
         const final = out[0..n].*;
         return &final;
     }
+}
+
+/// True when an option of a call (api.calls) has the enum `E`: the
+/// binding then needs the number of each value in the C ABI.
+pub fn callsUse(comptime E: type) bool {
+    inline for (api.calls) |c| {
+        if (c.Options == void) continue;
+        inline for (@typeInfo(c.Options).@"struct".field_types) |FT| {
+            if (Child(FT) == E) return true;
+        }
+    }
+    return false;
 }
 
 /// True when an option of a kind has the enum `E`: the binding then needs

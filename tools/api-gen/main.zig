@@ -47,6 +47,7 @@ pub fn main(init: std.process.Init) !void {
     try @import("go.zig").write(&g);
     try @import("rust.zig").write(&g);
     try @import("c.zig").write(&g);
+    try @import("calls.zig").write(&g);
 
     const root = try cwd.createDirPathOpen(io, args[1], .{});
     var written: std.StringHashMapUnmanaged(void) = .empty;

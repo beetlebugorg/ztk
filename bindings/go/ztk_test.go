@@ -284,3 +284,37 @@ func TestWordCallbacks(t *testing.T) {
 		t.Fatalf("validate %+v", seen)
 	}
 }
+
+// TestGeometry checks pack, grid, and place through the C ABI.
+func TestGeometry(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	f, _ := u.Frame(u.Root(), FrameOptions{})
+	l, _ := u.Label(u.Root(), LabelOptions{Text: Ptr("a")})
+	in := f.Widget
+	if err := l.Pack(Pack{Side: SideLeft, Padx: Ptr(16), PadxRight: Ptr(0), In: &in}); err != nil {
+		t.Fatal(err)
+	}
+	info, _ := u.Eval("eval", "dict get [pack info "+l.Path+"] -padx")
+	if info != "16 0" {
+		t.Fatalf("padx %q", info)
+	}
+	if in, _ := u.Eval("eval", "dict get [pack info "+l.Path+"] -in"); in != f.Path {
+		t.Fatalf("in %q", in)
+	}
+	l.PackForget()
+	g, _ := u.Label(f.Widget, LabelOptions{})
+	g.Grid(Grid{Row: Ptr(1), Column: Ptr(2), Sticky: Ptr("nsew")})
+	f.GridColumnconfigure(2, GridLine{Weight: Ptr(3)})
+	if w, _ := u.Eval("grid", "columnconfigure", f.Path, "2", "-weight"); w != "3" {
+		t.Fatalf("weight %q", w)
+	}
+	p, _ := u.Label(u.Root(), LabelOptions{})
+	p.Place(Place{Relx: Ptr(0.5), Anchor: AnchorCenter})
+	if v, _ := u.Eval("eval", "dict get [place info "+p.Path+"] -relx"); v != "0.5" {
+		t.Fatalf("relx %q", v)
+	}
+}

@@ -102,19 +102,34 @@ pub const Wrap = enum { none, char, word };
 /// The direction of a scale or a scrollbar.
 pub const Orient = enum { horizontal, vertical };
 
-/// The options of `pack`.
+/// How `place` counts the border of the container: `inside` (the
+/// default) places in the area inside the border.
+pub const BorderMode = enum { inside, outside, ignore };
+
+/// The options of `pack`. `padx` is the space on the left and the right;
+/// with `padx_right`, `padx` is the space on the left only (Tk `-padx
+/// {left right}`). `pady` and `pady_bottom` are the same for the top and
+/// the bottom.
 pub const Pack = struct {
     side: ?Side = null,
     fill: ?Fill = null,
     expand: ?bool = null,
     anchor: ?Anchor = null,
     padx: ?i32 = null,
+    padx_right: ?i32 = null,
     pady: ?i32 = null,
+    pady_bottom: ?i32 = null,
     ipadx: ?i32 = null,
     ipady: ?i32 = null,
+    /// The container, when it is not the parent.
+    in_: ?Widget = null,
+    /// Packs the widget before this one, in the order of the container.
+    before: ?Widget = null,
+    /// Packs the widget after this one.
+    after: ?Widget = null,
 };
 
-/// The options of `grid`.
+/// The options of `grid`. The pads are as in `Pack`.
 pub const Grid = struct {
     row: ?i32 = null,
     column: ?i32 = null,
@@ -123,5 +138,42 @@ pub const Grid = struct {
     /// The sides that the widget sticks to, such as "nsew".
     sticky: ?[]const u8 = null,
     padx: ?i32 = null,
+    padx_right: ?i32 = null,
     pady: ?i32 = null,
+    pady_bottom: ?i32 = null,
+    ipadx: ?i32 = null,
+    ipady: ?i32 = null,
+    /// The container, when it is not the parent.
+    in_: ?Widget = null,
+};
+
+/// The options of `place`: a place in pixels (`x`, `width`), as a part
+/// of the container from 0 to 1 (`relx`, `relwidth`), or both added.
+pub const Place = struct {
+    x: ?i32 = null,
+    y: ?i32 = null,
+    relx: ?f64 = null,
+    rely: ?f64 = null,
+    width: ?i32 = null,
+    height: ?i32 = null,
+    relwidth: ?f64 = null,
+    relheight: ?f64 = null,
+    /// The point of the widget at x and y.
+    anchor: ?Anchor = null,
+    bordermode: ?BorderMode = null,
+    /// The container, when it is not the parent.
+    in_: ?Widget = null,
+};
+
+/// The options of a column or a row of a grid (`grid columnconfigure`
+/// and `grid rowconfigure`).
+pub const GridLine = struct {
+    /// The share of the extra space that the column or row takes.
+    weight: ?i32 = null,
+    /// The smallest size, in pixels.
+    minsize: ?i32 = null,
+    /// The space added to the largest widget of the column or row.
+    pad: ?i32 = null,
+    /// A group name: the columns or rows of a group have the same size.
+    uniform: ?[]const u8 = null,
 };

@@ -89,6 +89,11 @@ enum {
     ZTK_FILL_BOTH = 3,
 };
 enum {
+    ZTK_BORDER_MODE_INSIDE = 0,
+    ZTK_BORDER_MODE_OUTSIDE = 1,
+    ZTK_BORDER_MODE_IGNORE = 2,
+};
+enum {
     ZTK_ANCHOR_N = 0,
     ZTK_ANCHOR_NE = 1,
     ZTK_ANCHOR_E = 2,
