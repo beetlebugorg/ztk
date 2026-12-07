@@ -35,6 +35,9 @@
 //!   pick HANDLE PATH ...   closes a photo picker as a pick of the files
 //!                          PATH does
 //!   press HANDLE INDEX     closes an alert as a tap on a button does
+//!   snapshot               the PNG of the window with its native views,
+//!                          as base64, or nothing when the Tk view is the
+//!                          root (`snapshot.zig`)
 //!   destroy HANDLE         frees the view
 //!
 //! The files of this folder:
@@ -51,6 +54,7 @@
 //!   props.zig    the properties of each kind
 //!   target.zig   the actions of the controls, as `native` events
 //!   values.zig   booleans, text styles, and colors of the system
+//!   snapshot.zig the picture of the window with its native views
 //!   msg.zig      small helpers
 //!
 //! Each kind, property, and value comes from the fixed tables of these
@@ -78,6 +82,7 @@ const tabs = @import("tabs.zig");
 const textinput = @import("textinput.zig");
 const search = @import("search.zig");
 const msg = @import("msg.zig");
+const snapshot = @import("snapshot.zig");
 const NativeQuery = @import("../../platform.zig").NativeQuery;
 
 const Id = objc.Id;
@@ -190,6 +195,10 @@ pub const Views = struct {
         if (args.len == 0) return error.Usage;
         const op = args[0];
         if (eql(op, "new")) return v.new(gpa, window, tk_controller, args, out);
+        if (eql(op, "snapshot")) {
+            if (args.len != 1) return error.Usage;
+            return snapshot.take(gpa, window, tk_controller, out);
+        }
         if (eql(op, "root")) {
             if (args.len == 1) {
                 if (v.pending_root) |p| {

@@ -281,6 +281,9 @@ pub const Views = struct {
         if (args.len == 0) return error.Usage;
         const op = args[0];
         if (eql(op, "new")) return v.new(j, args, out);
+        // No picture of the native views yet: ztk::snapshot draws the Tk
+        // scene (ztk#1571).
+        if (eql(op, "snapshot")) return true;
         if (eql(op, "root")) {
             if (args.len == 1) return v.tkRoot(j);
             if (args.len != 2) return error.Usage;

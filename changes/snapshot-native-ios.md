@@ -1,0 +1,2 @@
+- **`ztk::snapshot .` has the native views of `ztk::ios`** (#1571). When a native screen shows, the picture is the window that UIKit draws, in device pixels. `tests/ios-snapshot.sh` checks it in the iOS Simulator.
+- **Fixed: each iOS app stopped at launch.** The check of a terminal for the colors of the error report called `isTty`, which the Io of iOS does not have.

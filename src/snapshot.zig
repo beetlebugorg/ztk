@@ -9,6 +9,13 @@
 //! in device pixels. So the image is the same on each backend, and no
 //! backend has to read pixels back from its GPU.
 //!
+//! On iOS, UIKit draws the views of `ztk::ios`, so the scene does not
+//! have them. When a native screen shows, `ztk::snapshot .` asks the
+//! backend for the picture of the window with the request `snapshot` of
+//! the native views (platform/ios/views/snapshot.zig), in device pixels.
+//! With no native screen, the backend gives nothing and the scene is the
+//! picture, as on the other platforms.
+//!
 //! `ztk::tree ?pathName?` gives one list for each widget below pathName
 //! (default "."), in the order of a depth-first walk: the path, the
 //! class, the x and y in the toplevel, the width, the height, and 1 when
@@ -54,6 +61,14 @@ fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     // A script in the flush can delete the widget.
     const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     const gpa = app.gpa;
+    // With a native screen of ztk::ios, UIKit draws the window: the
+    // backend gives its picture, which has the native views.
+    if (std.mem.eql(u8, path, ".")) if (app.platform.vtable.native) |f| {
+        var out: std.ArrayListUnmanaged(u8) = .empty;
+        defer out.deinit(gpa);
+        if (!f(app.platform.ptr, gpa, &.{"snapshot"}, &out)) return it.fail("{s}", .{out.items});
+        if (out.items.len > 0) return .{ .str = try it.alloc().dupe(u8, out.items) };
+    };
     const shot = try renderTop(it, app, w, path);
     const full = shot.image;
     defer gpa.free(full.pixels);

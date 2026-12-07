@@ -133,6 +133,9 @@ pub const Fake = struct {
         var size_buf: [48]u8 = undefined;
         var shown: [4][]const u8 = undefined;
         var args = args_in;
+        // The fake does not draw: ztk::snapshot draws the Tk scene, and
+        // the request is not in the log of the views.
+        if (args.len == 1 and std.mem.eql(u8, args[0], "snapshot")) return true;
         if (args.len == 4 and std.mem.eql(u8, args[0], "set") and std.mem.eql(u8, args[2], "image") and args[3].len > 0) {
             @memcpy(&shown, args);
             shown[3] = if (plat.NativeImage.parse(args[3])) |im| try std.fmt.bufPrint(&size_buf, "{d}x{d}@{d}", .{ im.width, im.height, im.density }) else "bad";
