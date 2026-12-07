@@ -776,6 +776,9 @@ pub const Platform = struct {
         /// True when a window is minimized now, for `wm state` and
         /// `winfo ismapped`.
         windowIconic: ?*const fn (ptr: *anyopaque, w: *Window) bool = null,
+        /// The size of the screen in logical pixels, or null when the
+        /// backend does not know it: `winfo screenwidth`.
+        screenSize: ?*const fn (ptr: *anyopaque) ?geom.Size = null,
         /// The place of a window on the screen. Null: the backend does
         /// not know it, as on Wayland.
         windowOrigin: ?*const fn (ptr: *anyopaque, w: *Window) ?WindowPlace = null,
@@ -1125,6 +1128,12 @@ pub const Platform = struct {
     pub fn windowIconic(p: Platform, w: *Window) ?bool {
         const f = p.vtable.windowIconic orelse return null;
         return f(p.ptr, w);
+    }
+    /// The size of the screen in logical pixels, or null on a backend
+    /// that does not know it.
+    pub fn screenSize(p: Platform) ?geom.Size {
+        const f = p.vtable.screenSize orelse return null;
+        return f(p.ptr);
     }
     /// The place of the client area of a window on the screen, or null on
     /// a backend that does not know it.

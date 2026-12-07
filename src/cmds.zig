@@ -226,10 +226,12 @@ const winfo_options = "cells, children, class, colormapfull, depth, geometry, he
 
 const Winfo = enum { children, exists, parent, class, name, toplevel, manager, x, y, width, height, reqwidth, reqheight, rootx, rooty, ismapped, viewable, geometry, rgb, cells, colormapfull, depth, id, pointerx, pointery, pointerxy, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, atom, atomname, containing, interps, pathname, fpixels, pixels, visualsavailable };
 
-/// The size of the screen that `winfo` gives: the size of a common
-/// monitor, or the root window when it is larger.
+/// The size of the screen that `winfo` gives: the size of `--size`,
+/// or the screen of the backend (ztk#1482), or else the size of a
+/// common monitor, or the root window when it is larger.
 fn screenSize(app: *App) geom.Size {
     if (app.screen_size) |s| return s;
+    if (app.platform.screenSize()) |s| if (s.w > 0 and s.h > 0) return s;
     var s: geom.Size = .{ .w = 1920, .h = 1080 };
     if (app.root) |r| {
         s.w = @max(s.w, r.geom.w);
