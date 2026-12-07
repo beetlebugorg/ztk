@@ -132,15 +132,16 @@ proc pages {dir} {
     }
     return $found
 }
-# The links of the sub-bar of ztk. In the file the links of both sites
-# come first, so they have the same place on both sites.
+# The links of the sub-bar of ztk. In the file the links of one site
+# come first: the sub-bar is aligned to the right, so the links of both
+# sites keep their place on both sites.
 set barLinks {}
-set shared 1
+set shared 0
 foreach line [split [readFile docs/site/kit/links.tsv] \n] {
     if {$line eq "" || [string match #* $line]} continue
     lassign [split $line \t] name ztcl ztk
-    if {$ztcl ne "-" && $ztk ne "-" && !$shared} { lappend bad "docs/site/kit/links.tsv: the link $name of both sites comes after a link of one site" }
-    if {$ztcl eq "-" || $ztk eq "-"} { set shared 0 }
+    if {($ztcl eq "-" || $ztk eq "-") && $shared} { lappend bad "docs/site/kit/links.tsv: the link $name of one site comes after a link of both sites" }
+    if {$ztcl ne "-" && $ztk ne "-"} { set shared 1 }
     if {$ztk ne "-"} { lappend barLinks $name $ztk }
 }
 set count 0
