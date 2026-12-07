@@ -493,7 +493,7 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "4a7e11cf5d767fe3bf73d2c31036c9530cb9bdcd"
+FM_PIN = "f2f164fcd5f0c21dadafad574871624cbfb4d395"
 FM_SEARCH = {
     "find.tcl": "36b2e4ef237ba9b31b099aaec0119d5f9582de1aa5dc2a002c710c9595e5dc2b",
     "panel.tcl": "ffefc6d547c56d394bc4a1c257399731524ef914bb883649614c472ffa8f3565",
@@ -881,6 +881,12 @@ def search_index(rendered, sections, descriptions):
                        "synonyms": SEARCH_SYNONYMS}, ensure_ascii=False, separators=(",", ":"))
 
 
+# The GitHub mark as a link to the repository: the slot {{repo}} of
+# Flight Manual (fm::build::repolink), for {{REPO}} of bb-header.html.
+REPO_LINK = ('<a class="repo" href="https://github.com/beetlebugorg/ztk" aria-label="GitHub" title="The source on GitHub">'
+             '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>')
+
+
 def header(root, current):
     """Returns the header of the kit for a page at root ("../" for each
     level), with the link named current marked as the page."""
@@ -894,6 +900,7 @@ def header(root, current):
                  '<span class="bb-name">ztk</span><small>Tk in Zig</small></a>')
     return (KIT_HEADER.replace("{{SELF}}", self_link).replace(here + ">", here + mark + ">", 1)
             .replace("{{SEARCH}}", SEARCH_FORM.format(root=root), 1)
+            .replace("{{REPO}}", REPO_LINK)
             .replace("{{HERE_URL}}", root or "./").replace("{{GLYPH}}", "tk").replace("{{HERE_NAME}}", "ztk")
             .replace("{{LINKS}}", links).replace("{{SIBS}}", '<a class="bb-sib" href="https://beetlebug.org/ztcl/">ztcl</a>'))
 
