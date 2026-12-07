@@ -176,4 +176,4 @@ Work:
 - Do not push, add a remote, or make a tag, unless the user asks.
 - Merge by rebase only. Keep merge commits out of PR branches.
 - Write the changelog entry of a PR as a new file in `changes/` ([changes/README.md](changes/README.md)), not in `CHANGELOG.md`.
-- Merge with auto-merge: `gh pr merge N --rebase --auto` on a PR with QA ok. GitHub merges it by rebase when the check "Linux ok" passes. Do not rebase a PR only to bring it up to date; rebase only for a conflict.
+- Merge with `gh pr merge N --rebase` when the local tests pass. CI does not run on a PR or a push. The release agent starts a full run of main each hour. It fixes a small failure, and writes a ticket for each other failure. Do not rebase a PR only to bring it up to date; rebase only for a conflict.
