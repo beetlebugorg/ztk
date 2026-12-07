@@ -6,7 +6,9 @@
 //! add its entries; `attach` makes it the menu bar of a window. On macOS
 //! the menu bar of the main window is the menu bar of the screen.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, CString};
 
 /// The options of a menu. A `None` field keeps its value.
 #[derive(Default)]
@@ -17,6 +19,27 @@ pub struct MenuOptions {
     pub a11y: A11y,
 }
 
+/// The options of a menu in the C ABI (`ztk_menu_options`).
+#[repr(C)]
+struct CMenuOptions {
+    set_tearoff: bool,
+    tearoff: bool,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl MenuOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CMenuOptions {
+        let _ = interp;
+        CMenuOptions {
+            set_tearoff: self.tearoff.is_some(),
+            tearoff: self.tearoff.unwrap_or(false),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A menu. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Menu {
@@ -24,23 +47,43 @@ pub struct Menu {
 }
 
 impl Ui {
-    /// Makes a menu in `parent`.
+    /// Makes a menu in `parent` (`ztk_menu_create`).
     pub fn menu(&self, parent: &Widget, o: MenuOptions) -> Result<Menu> {
-        let x = Menu { w: self.make("menu", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_menu_create(u, p, &c, &mut h) })?;
+        Ok(Menu { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Menu {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_menu_set`).
     pub fn set(&self, o: MenuOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.bool("-tearoff", o.tearoff);
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_menu_set(u, a, &c) })
     }
+
+    /// True: the menu has a dashed line at the top that tears it off
+    /// into a window, as in classic Tk. The default is true.
+    ///
+    /// The option `tearoff` (`ztk_menu_get_tearoff`).
+    pub fn get_tearoff(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_menu_get_tearoff(u, a, &mut out) })?;
+        Ok(out)
+    }
+}
+
+extern "C" {
+    fn ztk_menu_create(ui: *mut ZtkUi, parent: u64, opts: *const CMenuOptions, out: *mut u64) -> c_int;
+    fn ztk_menu_set(ui: *mut ZtkUi, w: u64, opts: *const CMenuOptions) -> c_int;
+    fn ztk_menu_get_tearoff(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
 }

@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // ButtonOptions are the options of a button. A nil or empty field keeps its value.
 type ButtonOptions struct {
 	Text *string
@@ -15,41 +23,128 @@ type ButtonOptions struct {
 	A11y   A11y
 }
 
+func (o ButtonOptions) c(u *UI) (C.ztk_button_options, func()) {
+	var c C.ztk_button_options
+	var frees []unsafe.Pointer
+	if o.Text != nil {
+		p := C.CString(*o.Text)
+		frees = append(frees, unsafe.Pointer(p))
+		c.text = p
+	}
+	if o.Command != nil {
+		c.command, c.command_data = u.callback(o.Command)
+	}
+	if i, ok := o.State.index(); ok {
+		c.set_state = true
+		c.state = C.int(i)
+	}
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if i, ok := o.Anchor.index(); ok {
+		c.set_anchor = true
+		c.anchor = C.int(i)
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Button is a button.
 //
 // Button: a click, or Enter or Space with the focus, runs `command`.
 // `widget.invoke()` runs it as a click would.
 type Button struct{ Widget }
 
-// Button makes a button in parent.
+// Button makes a button in parent (ztk_button_create).
 func (u *UI) Button(parent Widget, o ButtonOptions) (Button, error) {
-	w, err := u.make("button", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Button{}, err
 	}
-	x := Button{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_button_create(u.abi(), p, &c, &h)); err != nil {
+		return Button{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Button{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_button_set).
 func (x Button) Set(o ButtonOptions) error {
-	var words []string
-	words = appendString(words, "-text", o.Text)
-	if o.Command != nil {
-		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
-	}
-	if o.State != "" {
-		words = append(words, "-state", string(o.State))
-	}
-	words = appendInt(words, "-width", o.Width)
-	if o.Anchor != "" {
-		words = append(words, "-anchor", string(o.Anchor))
-	}
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_button_set(u.abi(), a, &c))
+}
+
+// GetText gives the option text (ztk_button_get_text).
+func (x Button) GetText() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
 	}
-	return nil
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_button_get_text(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetState gives the option state (ztk_button_get_state).
+func (x Button) GetState() (State, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_button_get_state(u.abi(), a, &out))
+	return stateOf(int(out)), err
+}
+
+// The width in characters, or 0 for the width of the text.
+//
+// GetWidth gives the option width (ztk_button_get_width).
+func (x Button) GetWidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_button_get_width(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetAnchor gives the option anchor (ztk_button_get_anchor).
+func (x Button) GetAnchor() (Anchor, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_button_get_anchor(u.abi(), a, &out))
+	return anchorOf(int(out)), err
 }

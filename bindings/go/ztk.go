@@ -1,8 +1,10 @@
 // Package ztk is the Go binding of ztk. The package tk (bindings/go/tk)
 // has the same names as aliases, for code in the style of Tk:
-// tk.FillBoth is ztk.FillBoth. It calls the C API of Tcl and Tk
-// in libztk, the same API as Tcl/Tk 8.6. The files *_gen.go have the
-// widget types: tools/api-gen writes them from the Zig API (src/api/).
+// tk.FillBoth is ztk.FillBoth. The widgets, their options, and the
+// variables go through the native C ABI of libztk (bindings/c/ztk.h);
+// Eval, Command, Pack, and Grid use the C API of Tcl and Tk, the same
+// API as Tcl/Tk 8.6. The files *_gen.go have the widget types:
+// tools/api-gen writes them from the Zig API (src/api/).
 //
 // Build libztk with `zig build libztk`, and give its folder to the
 // linker: CGO_LDFLAGS="-L/path/to/zig-out/lib". The build tag tcl9
@@ -175,79 +177,8 @@ func (u *UI) Title(text string) error {
 	return err
 }
 
-// Var is a Tcl variable that holds the value of a widget, such as the
-// text of an entry (TextVariable) or the state of a checkbutton
-// (Variable). Each widget with the variable shows it, and a change in
-// a widget changes it. A bool is "1" or "0" in Tcl.
-type Var[T string | bool | int | float64] struct {
-	ui *UI
-	// Name is the full name of the Tcl variable.
-	Name string
-}
-
-var nextVar atomic.Int64
-
-// NewVar makes a variable with the value initial.
-func NewVar[T string | bool | int | float64](u *UI, initial T) (*Var[T], error) {
-	n := nextVar.Add(1)
-	if _, err := u.Eval("namespace", "eval", "::ztk::api", ""); err != nil {
-		return nil, err
-	}
-	v := &Var[T]{ui: u, Name: fmt.Sprintf("::ztk::api::v%d", n)}
-	return v, v.Set(initial)
-}
-
-// Get gives the value.
-func (v *Var[T]) Get() (T, error) {
-	var x T
-	s, err := v.ui.Eval("set", v.Name)
-	if err != nil {
-		return x, err
-	}
-	switch p := any(&x).(type) {
-	case *string:
-		*p = s
-	case *bool:
-		*p = s != "" && s != "0"
-	case *int:
-		*p, err = strconv.Atoi(s)
-	case *float64:
-		*p, err = strconv.ParseFloat(s, 64)
-	}
-	return x, err
-}
-
-// Set sets the value: each widget with the variable shows it.
-func (v *Var[T]) Set(x T) error {
-	var s string
-	switch y := any(x).(type) {
-	case string:
-		s = y
-	case bool:
-		s = "0"
-		if y {
-			s = "1"
-		}
-	case int:
-		s = strconv.Itoa(y)
-	case float64:
-		s = strconv.FormatFloat(y, 'g', -1, 64)
-	}
-	_, err := v.ui.Eval("set", v.Name, s)
-	return err
-}
-
 // Root is the main window.
 func (u *UI) Root() Widget { return Widget{ui: u, Path: "."} }
-
-func (u *UI) make(class string, parent Widget) (Widget, error) {
-	n := next.Add(1)
-	path := fmt.Sprintf("%s.w%d", strings.TrimSuffix(parent.Path, "."), n)
-	if _, err := u.Eval(class, path); err != nil {
-		return Widget{}, err
-	}
-	return Widget{ui: u, Path: path}, nil
-}
 
 type callback struct {
 	w Widget
@@ -337,14 +268,6 @@ func (w Widget) Exists() bool {
 	return err == nil && r == "1"
 }
 
-func (w Widget) configure(words []string) error {
-	if len(words) == 0 {
-		return nil
-	}
-	_, err := w.ui.Eval(append([]string{w.Path, "configure"}, words...)...)
-	return err
-}
-
 // Pack are the options of Widget.Pack. A nil or empty field keeps the
 // default.
 type Pack struct {
@@ -415,7 +338,6 @@ func (w Widget) Destroy() error {
 	_, err := w.ui.Eval("destroy", w.Path)
 	return err
 }
-
 func appendString(words []string, opt string, v *string) []string {
 	if v == nil {
 		return words

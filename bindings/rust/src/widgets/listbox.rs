@@ -5,7 +5,9 @@
 //! `delete`, `item`, and `size` change and read the lines; `selection`
 //! gives the selected lines.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, CString};
 
 /// The options of a listbox. A `None` field keeps its value.
 #[derive(Default)]
@@ -19,6 +21,39 @@ pub struct ListboxOptions {
     pub a11y: A11y,
 }
 
+/// The options of a listbox in the C ABI (`ztk_listbox_options`).
+#[repr(C)]
+struct CListboxOptions {
+    set_height: bool,
+    height: i64,
+    set_width: bool,
+    width: i64,
+    set_selectmode: bool,
+    selectmode: c_int,
+    set_state: bool,
+    state: c_int,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl ListboxOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CListboxOptions {
+        let _ = interp;
+        CListboxOptions {
+            set_height: self.height.is_some(),
+            height: self.height.map_or(0, i64::from),
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            set_selectmode: self.selectmode.is_some(),
+            selectmode: self.selectmode.map_or(0, |v| v.c()),
+            set_state: self.state.is_some(),
+            state: self.state.map_or(0, |v| v.c()),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A listbox. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Listbox {
@@ -26,26 +61,74 @@ pub struct Listbox {
 }
 
 impl Ui {
-    /// Makes a listbox in `parent`.
+    /// Makes a listbox in `parent` (`ztk_listbox_create`).
     pub fn listbox(&self, parent: &Widget, o: ListboxOptions) -> Result<Listbox> {
-        let x = Listbox { w: self.make("listbox", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_listbox_create(u, p, &c, &mut h) })?;
+        Ok(Listbox { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Listbox {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_listbox_set`).
     pub fn set(&self, o: ListboxOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.int("-height", o.height);
-        words.int("-width", o.width);
-        words.word("-selectmode", o.selectmode.map(|v| v.word()));
-        words.word("-state", o.state.map(|v| v.word()));
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_listbox_set(u, a, &c) })
     }
+
+    /// The height in lines.
+    ///
+    /// The option `height` (`ztk_listbox_get_height`).
+    pub fn get_height(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_listbox_get_height(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The width in characters.
+    ///
+    /// The option `width` (`ztk_listbox_get_width`).
+    pub fn get_width(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_listbox_get_width(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `selectmode` (`ztk_listbox_get_selectmode`).
+    pub fn get_selectmode(&self) -> Result<SelectMode> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_listbox_get_selectmode(u, a, &mut out) })?;
+        SelectMode::from_c(out)
+    }
+
+    /// The option `state` (`ztk_listbox_get_state`).
+    pub fn get_state(&self) -> Result<EditState> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_listbox_get_state(u, a, &mut out) })?;
+        EditState::from_c(out)
+    }
+}
+
+extern "C" {
+    fn ztk_listbox_create(ui: *mut ZtkUi, parent: u64, opts: *const CListboxOptions, out: *mut u64) -> c_int;
+    fn ztk_listbox_set(ui: *mut ZtkUi, w: u64, opts: *const CListboxOptions) -> c_int;
+    fn ztk_listbox_get_height(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_listbox_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_listbox_get_selectmode(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_listbox_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
 }

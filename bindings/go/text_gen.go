@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // TextOptions are the options of a text. A nil or empty field keeps its value.
 type TextOptions struct {
 	// The width in characters.
@@ -16,6 +24,45 @@ type TextOptions struct {
 	A11y A11y
 }
 
+func (o TextOptions) c(u *UI) (C.ztk_text_options, func()) {
+	var c C.ztk_text_options
+	var frees []unsafe.Pointer
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if o.Height != nil {
+		c.set_height = true
+		c.height = C.int64_t(*o.Height)
+	}
+	if i, ok := o.Wrap.index(); ok {
+		c.set_wrap = true
+		c.wrap = C.int(i)
+	}
+	if i, ok := o.State.index(); ok {
+		c.set_state = true
+		c.state = C.int(i)
+	}
+	if o.Undo != nil {
+		c.set_undo = true
+		c.undo = C.bool(*o.Undo)
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Text is a text.
 //
 // Text: lines of text that the user edits, with tags and marks. A place
@@ -24,33 +71,96 @@ type TextOptions struct {
 // `content` and `setContent` give and replace the whole text.
 type Text struct{ Widget }
 
-// Text makes a text in parent.
+// Text makes a text in parent (ztk_text_create).
 func (u *UI) Text(parent Widget, o TextOptions) (Text, error) {
-	w, err := u.make("text", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Text{}, err
 	}
-	x := Text{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_text_create(u.abi(), p, &c, &h)); err != nil {
+		return Text{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Text{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_text_set).
 func (x Text) Set(o TextOptions) error {
-	var words []string
-	words = appendInt(words, "-width", o.Width)
-	words = appendInt(words, "-height", o.Height)
-	if o.Wrap != "" {
-		words = append(words, "-wrap", string(o.Wrap))
-	}
-	if o.State != "" {
-		words = append(words, "-state", string(o.State))
-	}
-	words = appendBool(words, "-undo", o.Undo)
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_text_set(u.abi(), a, &c))
+}
+
+// The width in characters.
+//
+// GetWidth gives the option width (ztk_text_get_width).
+func (x Text) GetWidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
 	}
-	return nil
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_width(u.abi(), a, &out))
+	return int(out), err
+}
+
+// The height in lines.
+//
+// GetHeight gives the option height (ztk_text_get_height).
+func (x Text) GetHeight() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_text_get_height(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetWrap gives the option wrap (ztk_text_get_wrap).
+func (x Text) GetWrap() (Wrap, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_text_get_wrap(u.abi(), a, &out))
+	return wrapOf(int(out)), err
+}
+
+// GetState gives the option state (ztk_text_get_state).
+func (x Text) GetState() (EditState, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_text_get_state(u.abi(), a, &out))
+	return editStateOf(int(out)), err
+}
+
+// True: the text keeps the changes for undo and redo.
+//
+// GetUndo gives the option undo (ztk_text_get_undo).
+func (x Text) GetUndo() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_text_get_undo(u.abi(), a, &out))
+	return bool(out), err
 }

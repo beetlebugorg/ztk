@@ -3,7 +3,9 @@
 
 //! Label: a line of text or an image that the user does not edit.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, CString};
 
 /// The options of a label. A `None` field keeps its value.
 #[derive(Default)]
@@ -16,6 +18,37 @@ pub struct LabelOptions {
     pub a11y: A11y,
 }
 
+/// The options of a label in the C ABI (`ztk_label_options`).
+#[repr(C)]
+struct CLabelOptions {
+    text: *const c_char,
+    set_anchor: bool,
+    anchor: c_int,
+    set_wraplength: bool,
+    wraplength: i64,
+    foreground: *const c_char,
+    background: *const c_char,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl LabelOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CLabelOptions {
+        let _ = interp;
+        CLabelOptions {
+            text: opt_cstr(&self.text, keep),
+            set_anchor: self.anchor.is_some(),
+            anchor: self.anchor.map_or(0, |v| v.c()),
+            set_wraplength: self.wraplength.is_some(),
+            wraplength: self.wraplength.map_or(0, i64::from),
+            foreground: opt_cstr(&self.foreground, keep),
+            background: opt_cstr(&self.background, keep),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A label. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Label {
@@ -23,27 +56,83 @@ pub struct Label {
 }
 
 impl Ui {
-    /// Makes a label in `parent`.
+    /// Makes a label in `parent` (`ztk_label_create`).
     pub fn label(&self, parent: &Widget, o: LabelOptions) -> Result<Label> {
-        let x = Label { w: self.make("label", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_label_create(u, p, &c, &mut h) })?;
+        Ok(Label { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Label {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_label_set`).
     pub fn set(&self, o: LabelOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.str("-text", &o.text);
-        words.word("-anchor", o.anchor.map(|v| v.word()));
-        words.int("-wraplength", o.wraplength);
-        words.str("-foreground", &o.foreground);
-        words.str("-background", &o.background);
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_label_set(u, a, &c) })
     }
+
+    /// The option `text` (`ztk_label_get_text`).
+    pub fn get_text(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_label_get_text(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `anchor` (`ztk_label_get_anchor`).
+    pub fn get_anchor(&self) -> Result<Anchor> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_label_get_anchor(u, a, &mut out) })?;
+        Anchor::from_c(out)
+    }
+
+    /// The option `wraplength` (`ztk_label_get_wraplength`).
+    pub fn get_wraplength(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_label_get_wraplength(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `foreground` (`ztk_label_get_foreground`).
+    pub fn get_foreground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_label_get_foreground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `background` (`ztk_label_get_background`).
+    pub fn get_background(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_label_get_background(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+}
+
+extern "C" {
+    fn ztk_label_create(ui: *mut ZtkUi, parent: u64, opts: *const CLabelOptions, out: *mut u64) -> c_int;
+    fn ztk_label_set(ui: *mut ZtkUi, w: u64, opts: *const CLabelOptions) -> c_int;
+    fn ztk_label_get_text(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_label_get_anchor(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_label_get_wraplength(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_label_get_foreground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_label_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

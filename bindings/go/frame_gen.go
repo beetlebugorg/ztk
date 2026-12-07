@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // FrameOptions are the options of a frame. A nil or empty field keeps its value.
 type FrameOptions struct {
 	Width       *int
@@ -13,36 +21,138 @@ type FrameOptions struct {
 	A11y        A11y
 }
 
+func (o FrameOptions) c(u *UI) (C.ztk_frame_options, func()) {
+	var c C.ztk_frame_options
+	var frees []unsafe.Pointer
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if o.Height != nil {
+		c.set_height = true
+		c.height = C.int64_t(*o.Height)
+	}
+	if i, ok := o.Relief.index(); ok {
+		c.set_relief = true
+		c.relief = C.int(i)
+	}
+	if o.Borderwidth != nil {
+		c.set_borderwidth = true
+		c.borderwidth = C.int64_t(*o.Borderwidth)
+	}
+	if o.Background != nil {
+		p := C.CString(*o.Background)
+		frees = append(frees, unsafe.Pointer(p))
+		c.background = p
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Frame is a frame.
 //
 // Frame: a box for other widgets.
 type Frame struct{ Widget }
 
-// Frame makes a frame in parent.
+// Frame makes a frame in parent (ztk_frame_create).
 func (u *UI) Frame(parent Widget, o FrameOptions) (Frame, error) {
-	w, err := u.make("frame", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Frame{}, err
 	}
-	x := Frame{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_frame_create(u.abi(), p, &c, &h)); err != nil {
+		return Frame{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Frame{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_frame_set).
 func (x Frame) Set(o FrameOptions) error {
-	var words []string
-	words = appendInt(words, "-width", o.Width)
-	words = appendInt(words, "-height", o.Height)
-	if o.Relief != "" {
-		words = append(words, "-relief", string(o.Relief))
-	}
-	words = appendInt(words, "-borderwidth", o.Borderwidth)
-	words = appendString(words, "-background", o.Background)
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_frame_set(u.abi(), a, &c))
+}
+
+// GetWidth gives the option width (ztk_frame_get_width).
+func (x Frame) GetWidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
 	}
-	return nil
+	var out C.int64_t
+	err = u.check(C.ztk_frame_get_width(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetHeight gives the option height (ztk_frame_get_height).
+func (x Frame) GetHeight() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_frame_get_height(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetRelief gives the option relief (ztk_frame_get_relief).
+func (x Frame) GetRelief() (Relief, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_frame_get_relief(u.abi(), a, &out))
+	return reliefOf(int(out)), err
+}
+
+// GetBorderwidth gives the option borderwidth (ztk_frame_get_borderwidth).
+func (x Frame) GetBorderwidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_frame_get_borderwidth(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetBackground gives the option background (ztk_frame_get_background).
+func (x Frame) GetBackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_frame_get_background(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
 }

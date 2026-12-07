@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // ScaleOptions are the options of a scale. A nil or empty field keeps its value.
 type ScaleOptions struct {
 	From *float64
@@ -24,48 +32,201 @@ type ScaleOptions struct {
 	A11y    A11y
 }
 
+func (o ScaleOptions) c(u *UI) (C.ztk_scale_options, func()) {
+	var c C.ztk_scale_options
+	var frees []unsafe.Pointer
+	if o.From != nil {
+		c.set_from = true
+		c.from = C.double(*o.From)
+	}
+	if o.To != nil {
+		c.set_to = true
+		c.to = C.double(*o.To)
+	}
+	if o.Resolution != nil {
+		c.set_resolution = true
+		c.resolution = C.double(*o.Resolution)
+	}
+	if i, ok := o.Orient.index(); ok {
+		c.set_orient = true
+		c.orient = C.int(i)
+	}
+	if o.Length != nil {
+		c.set_length = true
+		c.length = C.int64_t(*o.Length)
+	}
+	if o.Showvalue != nil {
+		c.set_showvalue = true
+		c.showvalue = C.bool(*o.Showvalue)
+	}
+	if o.Label != nil {
+		p := C.CString(*o.Label)
+		frees = append(frees, unsafe.Pointer(p))
+		c.label = p
+	}
+	if o.Variable != nil {
+		c.variable = o.Variable.h
+	}
+	if o.Command != nil {
+		c.command, c.command_data = u.callback(o.Command)
+	}
+	if i, ok := o.State.index(); ok {
+		c.set_state = true
+		c.state = C.int(i)
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Scale is a scale.
 //
 // Scale: a slider for a number from `from` to `to`. Its `variable` holds
 // the number.
 type Scale struct{ Widget }
 
-// Scale makes a scale in parent.
+// Scale makes a scale in parent (ztk_scale_create).
 func (u *UI) Scale(parent Widget, o ScaleOptions) (Scale, error) {
-	w, err := u.make("scale", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Scale{}, err
 	}
-	x := Scale{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_scale_create(u.abi(), p, &c, &h)); err != nil {
+		return Scale{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Scale{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_scale_set).
 func (x Scale) Set(o ScaleOptions) error {
-	var words []string
-	words = appendFloat(words, "-from", o.From)
-	words = appendFloat(words, "-to", o.To)
-	words = appendFloat(words, "-resolution", o.Resolution)
-	if o.Orient != "" {
-		words = append(words, "-orient", string(o.Orient))
-	}
-	words = appendInt(words, "-length", o.Length)
-	words = appendBool(words, "-showvalue", o.Showvalue)
-	words = appendString(words, "-label", o.Label)
-	if o.Variable != nil {
-		words = append(words, "-variable", o.Variable.Name)
-	}
-	if o.Command != nil {
-		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
-	}
-	if o.State != "" {
-		words = append(words, "-state", string(o.State))
-	}
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_scale_set(u.abi(), a, &c))
+}
+
+// GetFrom gives the option from (ztk_scale_get_from).
+func (x Scale) GetFrom() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
 	}
-	return nil
+	var out C.double
+	err = u.check(C.ztk_scale_get_from(u.abi(), a, &out))
+	return float64(out), err
+}
+
+// GetTo gives the option to (ztk_scale_get_to).
+func (x Scale) GetTo() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.double
+	err = u.check(C.ztk_scale_get_to(u.abi(), a, &out))
+	return float64(out), err
+}
+
+// The step of the number: 1 gives whole numbers, 0.1 one decimal.
+//
+// GetResolution gives the option resolution (ztk_scale_get_resolution).
+func (x Scale) GetResolution() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.double
+	err = u.check(C.ztk_scale_get_resolution(u.abi(), a, &out))
+	return float64(out), err
+}
+
+// GetOrient gives the option orient (ztk_scale_get_orient).
+func (x Scale) GetOrient() (Orient, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_scale_get_orient(u.abi(), a, &out))
+	return orientOf(int(out)), err
+}
+
+// The length of the slider in pixels.
+//
+// GetLength gives the option length (ztk_scale_get_length).
+func (x Scale) GetLength() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_scale_get_length(u.abi(), a, &out))
+	return int(out), err
+}
+
+// True: the number shows next to the slider.
+//
+// GetShowvalue gives the option showvalue (ztk_scale_get_showvalue).
+func (x Scale) GetShowvalue() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_scale_get_showvalue(u.abi(), a, &out))
+	return bool(out), err
+}
+
+// A title over the slider.
+//
+// GetLabel gives the option label (ztk_scale_get_label).
+func (x Scale) GetLabel() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_scale_get_label(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetState gives the option state (ztk_scale_get_state).
+func (x Scale) GetState() (State, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_scale_get_state(u.abi(), a, &out))
+	return stateOf(int(out)), err
 }

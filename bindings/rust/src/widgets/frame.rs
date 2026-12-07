@@ -3,7 +3,9 @@
 
 //! Frame: a box for other widgets.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, CString};
 
 /// The options of a frame. A `None` field keeps its value.
 #[derive(Default)]
@@ -16,6 +18,41 @@ pub struct FrameOptions {
     pub a11y: A11y,
 }
 
+/// The options of a frame in the C ABI (`ztk_frame_options`).
+#[repr(C)]
+struct CFrameOptions {
+    set_width: bool,
+    width: i64,
+    set_height: bool,
+    height: i64,
+    set_relief: bool,
+    relief: c_int,
+    set_borderwidth: bool,
+    borderwidth: i64,
+    background: *const c_char,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl FrameOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CFrameOptions {
+        let _ = interp;
+        CFrameOptions {
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            set_height: self.height.is_some(),
+            height: self.height.map_or(0, i64::from),
+            set_relief: self.relief.is_some(),
+            relief: self.relief.map_or(0, |v| v.c()),
+            set_borderwidth: self.borderwidth.is_some(),
+            borderwidth: self.borderwidth.map_or(0, i64::from),
+            background: opt_cstr(&self.background, keep),
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A frame. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Frame {
@@ -23,27 +60,81 @@ pub struct Frame {
 }
 
 impl Ui {
-    /// Makes a frame in `parent`.
+    /// Makes a frame in `parent` (`ztk_frame_create`).
     pub fn frame(&self, parent: &Widget, o: FrameOptions) -> Result<Frame> {
-        let x = Frame { w: self.make("frame", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_frame_create(u, p, &c, &mut h) })?;
+        Ok(Frame { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Frame {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_frame_set`).
     pub fn set(&self, o: FrameOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.int("-width", o.width);
-        words.int("-height", o.height);
-        words.word("-relief", o.relief.map(|v| v.word()));
-        words.int("-borderwidth", o.borderwidth);
-        words.str("-background", &o.background);
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_frame_set(u, a, &c) })
     }
+
+    /// The option `width` (`ztk_frame_get_width`).
+    pub fn get_width(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_frame_get_width(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `height` (`ztk_frame_get_height`).
+    pub fn get_height(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_frame_get_height(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `relief` (`ztk_frame_get_relief`).
+    pub fn get_relief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_frame_get_relief(u, a, &mut out) })?;
+        Relief::from_c(out)
+    }
+
+    /// The option `borderwidth` (`ztk_frame_get_borderwidth`).
+    pub fn get_borderwidth(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_frame_get_borderwidth(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `background` (`ztk_frame_get_background`).
+    pub fn get_background(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_background(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+}
+
+extern "C" {
+    fn ztk_frame_create(ui: *mut ZtkUi, parent: u64, opts: *const CFrameOptions, out: *mut u64) -> c_int;
+    fn ztk_frame_set(ui: *mut ZtkUi, w: u64, opts: *const CFrameOptions) -> c_int;
+    fn ztk_frame_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_frame_get_height(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_frame_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_frame_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_frame_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

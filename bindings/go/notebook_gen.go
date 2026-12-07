@@ -20,6 +20,33 @@ type NotebookOptions struct {
 	A11y   A11y
 }
 
+func (o NotebookOptions) c(u *UI) (C.ztk_notebook_options, func()) {
+	var c C.ztk_notebook_options
+	var frees []unsafe.Pointer
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if o.Height != nil {
+		c.set_height = true
+		c.height = C.int64_t(*o.Height)
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Notebook is a notebook.
 //
 // Notebook: pages with a tab each; a click on a tab shows its page. A
@@ -32,28 +59,60 @@ type NotebookOptions struct {
 // Tcl words, the values of Zig, and an error for each case.
 type Notebook struct{ Widget }
 
-// Notebook makes a notebook in parent.
+// Notebook makes a notebook in parent (ztk_notebook_create).
 func (u *UI) Notebook(parent Widget, o NotebookOptions) (Notebook, error) {
-	w, err := u.make("ttk::notebook", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Notebook{}, err
 	}
-	x := Notebook{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_notebook_create(u.abi(), p, &c, &h)); err != nil {
+		return Notebook{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Notebook{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_notebook_set).
 func (x Notebook) Set(o NotebookOptions) error {
-	var words []string
-	words = appendInt(words, "-width", o.Width)
-	words = appendInt(words, "-height", o.Height)
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_notebook_set(u.abi(), a, &c))
+}
+
+// The width of the page area in pixels.
+//
+// GetWidth gives the option width (ztk_notebook_get_width).
+func (x Notebook) GetWidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
 	}
-	return nil
+	var out C.int64_t
+	err = u.check(C.ztk_notebook_get_width(u.abi(), a, &out))
+	return int(out), err
+}
+
+// The height of the page area in pixels.
+//
+// GetHeight gives the option height (ztk_notebook_get_height).
+func (x Notebook) GetHeight() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_notebook_get_height(u.abi(), a, &out))
+	return int(out), err
 }
 
 // NotebookTabState is a value of a native call.

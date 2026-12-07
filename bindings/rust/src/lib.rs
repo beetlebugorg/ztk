@@ -1,5 +1,7 @@
-//! The Rust binding of ztk. It calls the C API of Tcl and Tk in libztk,
-//! the same API as Tcl/Tk 8.6. `widgets/` has the widget types and
+//! The Rust binding of ztk. The widgets, their options, and the
+//! variables go through the native C ABI of libztk (bindings/c/ztk.h);
+//! `eval`, `command`, `pack`, and `grid` use the C API of Tcl and Tk, the
+//! same API as Tcl/Tk 8.6. `widgets/` has the widget types and
 //! `enums.rs` the enums: tools/api-gen writes them from the Zig API
 //! (src/api/).
 //!
@@ -205,11 +207,6 @@ impl Ui {
         Widget { interp: self.interp, path: ".".into() }
     }
 
-    fn make(&self, class: &str, parent: &Widget) -> Result<Widget> {
-        let path = format!("{}.w{}", parent.path.trim_end_matches('.'), next());
-        self.eval(&[class, &path])?;
-        Ok(Widget { interp: self.interp, path })
-    }
 }
 
 /// The command of a widget, such as the `command` of a button: a closure
@@ -258,40 +255,36 @@ impl VarValue for f64 {
     }
 }
 
-static NEXT_VAR: AtomicU64 = AtomicU64::new(0);
-
-/// A Tcl variable that holds the value of a widget, such as the text of
-/// an entry (`textvariable`) or the state of a checkbutton (`variable`).
+/// A variable that holds the value of a widget, such as the text of an
+/// entry (`textvariable`) or the state of a checkbutton (`variable`).
 /// Each widget with the variable shows it, and a change in a widget
-/// changes it.
+/// changes it. It is a `ztk_var` of the C ABI.
 #[derive(Clone, Debug)]
 pub struct Var<T> {
     interp: *mut TclInterp,
-    /// The full name of the Tcl variable.
+    pub(crate) h: u64,
+    /// The full name of the Tcl variable, for `eval`.
     pub name: String,
     _t: std::marker::PhantomData<T>,
 }
 
 impl<T: VarValue> Var<T> {
-    /// The value.
+    /// The value (`ztk_var_get`).
     pub fn get(&self) -> Result<T> {
-        T::from_tcl(&eval(self.interp, &["set", &self.name])?)
+        T::from_tcl(&abi_gen::var_get(self.interp, self.h)?)
     }
 
-    /// Sets the value: each widget with the variable shows it.
+    /// Sets the value: each widget with the variable shows it (`ztk_var_set`).
     pub fn set(&self, x: T) -> Result<()> {
-        eval(self.interp, &["set", &self.name, &x.to_tcl()]).map(|_| ())
+        abi_gen::var_set(self.interp, self.h, &x.to_tcl())
     }
 }
 
 impl Ui {
-    /// Makes a variable with the value `initial`.
+    /// Makes a variable with the value `initial` (`ztk_var_new`).
     pub fn variable<T: VarValue>(&self, initial: T) -> Result<Var<T>> {
-        let n = NEXT_VAR.fetch_add(1, Ordering::Relaxed) + 1;
-        self.eval(&["namespace", "eval", "::ztk::api", ""])?;
-        let v = Var { interp: self.interp, name: format!("::ztk::api::v{n}"), _t: std::marker::PhantomData };
-        v.set(initial)?;
-        Ok(v)
+        let h = abi_gen::var_new(self.interp, &initial.to_tcl())?;
+        Ok(Var { interp: self.interp, h, name: format!("::ztk::abi::v{h}"), _t: std::marker::PhantomData })
     }
 }
 
@@ -393,12 +386,6 @@ impl Words {
             self.0.push(v.to_string());
         }
     }
-    fn float(&mut self, opt: &str, v: Option<f64>) {
-        if let Some(v) = v {
-            self.0.push(opt.into());
-            self.0.push(v.to_string());
-        }
-    }
     fn bool(&mut self, opt: &str, v: Option<bool>) {
         if let Some(v) = v {
             self.0.push(opt.into());
@@ -422,13 +409,6 @@ impl Widget {
         let mut all: Vec<&str> = head.to_vec();
         all.extend(words.0.iter().map(String::as_str));
         self.eval(&all).map(|_| ())
-    }
-
-    fn configure(&self, words: Words) -> Result<()> {
-        if words.0.is_empty() {
-            return Ok(());
-        }
-        self.run(&[&self.path, "configure"], words)
     }
 
     /// A Tcl command that calls `f`. The first widget with a command

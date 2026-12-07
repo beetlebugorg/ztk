@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // SpinboxOptions are the options of a spinbox. A nil or empty field keeps its value.
 type SpinboxOptions struct {
 	From *float64
@@ -22,47 +30,179 @@ type SpinboxOptions struct {
 	A11y    A11y
 }
 
+func (o SpinboxOptions) c(u *UI) (C.ztk_spinbox_options, func()) {
+	var c C.ztk_spinbox_options
+	var frees []unsafe.Pointer
+	if o.From != nil {
+		c.set_from = true
+		c.from = C.double(*o.From)
+	}
+	if o.To != nil {
+		c.set_to = true
+		c.to = C.double(*o.To)
+	}
+	if o.Increment != nil {
+		c.set_increment = true
+		c.increment = C.double(*o.Increment)
+	}
+	if o.Wrap != nil {
+		c.set_wrap = true
+		c.wrap = C.bool(*o.Wrap)
+	}
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if i, ok := o.State.index(); ok {
+		c.set_state = true
+		c.state = C.int(i)
+	}
+	if i, ok := o.Justify.index(); ok {
+		c.set_justify = true
+		c.justify = C.int(i)
+	}
+	if o.Textvariable != nil {
+		c.textvariable = o.Textvariable.h
+	}
+	if o.Command != nil {
+		c.command, c.command_data = u.callback(o.Command)
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Spinbox is a spinbox.
 //
 // Spinbox: an entry of a number with an up arrow and a down arrow. Its
 // `textvariable` holds the text of the number.
 type Spinbox struct{ Widget }
 
-// Spinbox makes a spinbox in parent.
+// Spinbox makes a spinbox in parent (ztk_spinbox_create).
 func (u *UI) Spinbox(parent Widget, o SpinboxOptions) (Spinbox, error) {
-	w, err := u.make("spinbox", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Spinbox{}, err
 	}
-	x := Spinbox{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_spinbox_create(u.abi(), p, &c, &h)); err != nil {
+		return Spinbox{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Spinbox{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_spinbox_set).
 func (x Spinbox) Set(o SpinboxOptions) error {
-	var words []string
-	words = appendFloat(words, "-from", o.From)
-	words = appendFloat(words, "-to", o.To)
-	words = appendFloat(words, "-increment", o.Increment)
-	words = appendBool(words, "-wrap", o.Wrap)
-	words = appendInt(words, "-width", o.Width)
-	if o.State != "" {
-		words = append(words, "-state", string(o.State))
-	}
-	if o.Justify != "" {
-		words = append(words, "-justify", string(o.Justify))
-	}
-	if o.Textvariable != nil {
-		words = append(words, "-textvariable", o.Textvariable.Name)
-	}
-	if o.Command != nil {
-		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
-	}
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_spinbox_set(u.abi(), a, &c))
+}
+
+// GetFrom gives the option from (ztk_spinbox_get_from).
+func (x Spinbox) GetFrom() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
 	}
-	return nil
+	var out C.double
+	err = u.check(C.ztk_spinbox_get_from(u.abi(), a, &out))
+	return float64(out), err
+}
+
+// GetTo gives the option to (ztk_spinbox_get_to).
+func (x Spinbox) GetTo() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.double
+	err = u.check(C.ztk_spinbox_get_to(u.abi(), a, &out))
+	return float64(out), err
+}
+
+// The step of an arrow.
+//
+// GetIncrement gives the option increment (ztk_spinbox_get_increment).
+func (x Spinbox) GetIncrement() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.double
+	err = u.check(C.ztk_spinbox_get_increment(u.abi(), a, &out))
+	return float64(out), err
+}
+
+// True: an arrow past `to` goes to `from`, and back.
+//
+// GetWrap gives the option wrap (ztk_spinbox_get_wrap).
+func (x Spinbox) GetWrap() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_spinbox_get_wrap(u.abi(), a, &out))
+	return bool(out), err
+}
+
+// The width in characters.
+//
+// GetWidth gives the option width (ztk_spinbox_get_width).
+func (x Spinbox) GetWidth() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_spinbox_get_width(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetState gives the option state (ztk_spinbox_get_state).
+func (x Spinbox) GetState() (EntryState, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_spinbox_get_state(u.abi(), a, &out))
+	return entryStateOf(int(out)), err
+}
+
+// GetJustify gives the option justify (ztk_spinbox_get_justify).
+func (x Spinbox) GetJustify() (Justify, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_spinbox_get_justify(u.abi(), a, &out))
+	return justifyOf(int(out)), err
 }

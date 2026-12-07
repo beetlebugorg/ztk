@@ -309,3 +309,14 @@ pub fn typeName(comptime k: type) []const u8 {
         return &final;
     }
 }
+
+/// True when an option of a kind has the enum `E`: the binding then needs
+/// the number of each value in the C ABI.
+pub fn kindsUse(comptime E: type) bool {
+    inline for (api.kinds) |k| {
+        inline for (@typeInfo(k.Options).@"struct".field_types) |FT| {
+            if (fieldOf(FT) == .enumeration and Child(FT) == E) return true;
+        }
+    }
+    return false;
+}

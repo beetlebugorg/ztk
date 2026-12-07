@@ -4,7 +4,9 @@
 //! Spinbox: an entry of a number with an up arrow and a down arrow. Its
 //! `textvariable` holds the text of the number.
 
+use crate::abi_gen::*;
 use crate::*;
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a spinbox. A `None` field keeps its value.
 #[derive(Default)]
@@ -26,6 +28,57 @@ pub struct SpinboxOptions {
     pub a11y: A11y,
 }
 
+/// The options of a spinbox in the C ABI (`ztk_spinbox_options`).
+#[repr(C)]
+struct CSpinboxOptions {
+    set_from: bool,
+    from: f64,
+    set_to: bool,
+    to: f64,
+    set_increment: bool,
+    increment: f64,
+    set_wrap: bool,
+    wrap: bool,
+    set_width: bool,
+    width: i64,
+    set_state: bool,
+    state: c_int,
+    set_justify: bool,
+    justify: c_int,
+    textvariable: u64,
+    command: CCallback,
+    command_data: *mut c_void,
+    a11y_name: *const c_char,
+    a11y_description: *const c_char,
+}
+
+impl SpinboxOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CSpinboxOptions {
+        let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        CSpinboxOptions {
+            set_from: self.from.is_some(),
+            from: self.from.unwrap_or(0.0),
+            set_to: self.to.is_some(),
+            to: self.to.unwrap_or(0.0),
+            set_increment: self.increment.is_some(),
+            increment: self.increment.unwrap_or(0.0),
+            set_wrap: self.wrap.is_some(),
+            wrap: self.wrap.unwrap_or(false),
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            set_state: self.state.is_some(),
+            state: self.state.map_or(0, |v| v.c()),
+            set_justify: self.justify.is_some(),
+            justify: self.justify.map_or(0, |v| v.c()),
+            textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
+            command,
+            command_data,
+            a11y_name: opt_cstr(&self.a11y.name, keep),
+            a11y_description: opt_cstr(&self.a11y.description, keep),
+        }
+    }
+}
+
 /// A spinbox. `w` is its widget. See the doc of the module.
 #[derive(Clone, Debug)]
 pub struct Spinbox {
@@ -33,38 +86,106 @@ pub struct Spinbox {
 }
 
 impl Ui {
-    /// Makes a spinbox in `parent`.
+    /// Makes a spinbox in `parent` (`ztk_spinbox_create`).
     pub fn spinbox(&self, parent: &Widget, o: SpinboxOptions) -> Result<Spinbox> {
-        let x = Spinbox { w: self.make("spinbox", parent)? };
-        x.set(o)?;
-        Ok(x)
+        let u = ui(parent);
+        let p = parent_handle(u, parent)?;
+        let mut keep = Vec::new();
+        let c = o.c(parent.interp, &mut keep);
+        let mut h = 0u64;
+        check(u, unsafe { ztk_spinbox_create(u, p, &c, &mut h) })?;
+        Ok(Spinbox { w: widget_at(u, parent.interp, h)? })
     }
 }
 
 impl Spinbox {
-    /// Changes the fields of `o` that are not `None`.
+    /// Changes the fields of `o` that are not `None` (`ztk_spinbox_set`).
     pub fn set(&self, o: SpinboxOptions) -> Result<()> {
-        let mut words = Words::default();
-        words.float("-from", o.from);
-        words.float("-to", o.to);
-        words.float("-increment", o.increment);
-        words.bool("-wrap", o.wrap);
-        words.int("-width", o.width);
-        words.word("-state", o.state.map(|v| v.word()));
-        words.word("-justify", o.justify.map(|v| v.word()));
-        if let Some(v) = &o.textvariable {
-            words.0.push("-textvariable".into());
-            words.0.push(v.name.clone());
-        }
-        if let Some(f) = o.command {
-            let name = self.w.command(f);
-            words.0.push("-command".into());
-            words.0.push(name);
-        }
-        self.w.configure(words)?;
-        if o.a11y.name.is_some() || o.a11y.description.is_some() {
-            self.w.accessible(&o.a11y)?;
-        }
-        Ok(())
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut keep = Vec::new();
+        let c = o.c(self.w.interp, &mut keep);
+        check(u, unsafe { ztk_spinbox_set(u, a, &c) })
     }
+
+    /// The option `from` (`ztk_spinbox_get_from`).
+    pub fn get_from(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_spinbox_get_from(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `to` (`ztk_spinbox_get_to`).
+    pub fn get_to(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_spinbox_get_to(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The step of an arrow.
+    ///
+    /// The option `increment` (`ztk_spinbox_get_increment`).
+    pub fn get_increment(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_spinbox_get_increment(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// True: an arrow past `to` goes to `from`, and back.
+    ///
+    /// The option `wrap` (`ztk_spinbox_get_wrap`).
+    pub fn get_wrap(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_spinbox_get_wrap(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The width in characters.
+    ///
+    /// The option `width` (`ztk_spinbox_get_width`).
+    pub fn get_width(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_spinbox_get_width(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `state` (`ztk_spinbox_get_state`).
+    pub fn get_state(&self) -> Result<EntryState> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_spinbox_get_state(u, a, &mut out) })?;
+        EntryState::from_c(out)
+    }
+
+    /// The option `justify` (`ztk_spinbox_get_justify`).
+    pub fn get_justify(&self) -> Result<Justify> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_spinbox_get_justify(u, a, &mut out) })?;
+        Justify::from_c(out)
+    }
+}
+
+extern "C" {
+    fn ztk_spinbox_create(ui: *mut ZtkUi, parent: u64, opts: *const CSpinboxOptions, out: *mut u64) -> c_int;
+    fn ztk_spinbox_set(ui: *mut ZtkUi, w: u64, opts: *const CSpinboxOptions) -> c_int;
+    fn ztk_spinbox_get_from(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
+    fn ztk_spinbox_get_to(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
+    fn ztk_spinbox_get_increment(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
+    fn ztk_spinbox_get_wrap(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_spinbox_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_spinbox_get_state(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_spinbox_get_justify(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
 }

@@ -3,6 +3,14 @@
 
 package ztk
 
+/*
+#include <stdlib.h>
+#include "ztk.h"
+*/
+import "C"
+
+import "unsafe"
+
 // LabelOptions are the options of a label. A nil or empty field keeps its value.
 type LabelOptions struct {
 	Text       *string
@@ -13,36 +21,146 @@ type LabelOptions struct {
 	A11y       A11y
 }
 
+func (o LabelOptions) c(u *UI) (C.ztk_label_options, func()) {
+	var c C.ztk_label_options
+	var frees []unsafe.Pointer
+	if o.Text != nil {
+		p := C.CString(*o.Text)
+		frees = append(frees, unsafe.Pointer(p))
+		c.text = p
+	}
+	if i, ok := o.Anchor.index(); ok {
+		c.set_anchor = true
+		c.anchor = C.int(i)
+	}
+	if o.Wraplength != nil {
+		c.set_wraplength = true
+		c.wraplength = C.int64_t(*o.Wraplength)
+	}
+	if o.Foreground != nil {
+		p := C.CString(*o.Foreground)
+		frees = append(frees, unsafe.Pointer(p))
+		c.foreground = p
+	}
+	if o.Background != nil {
+		p := C.CString(*o.Background)
+		frees = append(frees, unsafe.Pointer(p))
+		c.background = p
+	}
+	for _, a := range []struct {
+		s *string
+		p **C.char
+	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
+		if a.s != nil {
+			*a.p = C.CString(*a.s)
+			frees = append(frees, unsafe.Pointer(*a.p))
+		}
+	}
+	return c, func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+}
+
 // Label is a label.
 //
 // Label: a line of text or an image that the user does not edit.
 type Label struct{ Widget }
 
-// Label makes a label in parent.
+// Label makes a label in parent (ztk_label_create).
 func (u *UI) Label(parent Widget, o LabelOptions) (Label, error) {
-	w, err := u.make("label", parent)
+	p, err := u.parent(parent)
 	if err != nil {
 		return Label{}, err
 	}
-	x := Label{w}
-	return x, x.Set(o)
+	c, free := o.c(u)
+	defer free()
+	var h C.ztk_widget
+	if err := u.check(C.ztk_label_create(u.abi(), p, &c, &h)); err != nil {
+		return Label{}, err
+	}
+	w, err := u.widgetOf(h)
+	return Label{w}, err
 }
 
-// Set changes the fields of o that are set.
+// Set changes the fields of o that are set (ztk_label_set).
 func (x Label) Set(o LabelOptions) error {
-	var words []string
-	words = appendString(words, "-text", o.Text)
-	if o.Anchor != "" {
-		words = append(words, "-anchor", string(o.Anchor))
-	}
-	words = appendInt(words, "-wraplength", o.Wraplength)
-	words = appendString(words, "-foreground", o.Foreground)
-	words = appendString(words, "-background", o.Background)
-	if err := x.configure(words); err != nil {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
 		return err
 	}
-	if o.A11y.Name != nil || o.A11y.Description != nil {
-		return x.Accessible(o.A11y)
+	c, free := o.c(u)
+	defer free()
+	return u.check(C.ztk_label_set(u.abi(), a, &c))
+}
+
+// GetText gives the option text (ztk_label_get_text).
+func (x Label) GetText() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
 	}
-	return nil
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_label_get_text(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetAnchor gives the option anchor (ztk_label_get_anchor).
+func (x Label) GetAnchor() (Anchor, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out C.int
+	err = u.check(C.ztk_label_get_anchor(u.abi(), a, &out))
+	return anchorOf(int(out)), err
+}
+
+// GetWraplength gives the option wraplength (ztk_label_get_wraplength).
+func (x Label) GetWraplength() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_label_get_wraplength(u.abi(), a, &out))
+	return int(out), err
+}
+
+// GetForeground gives the option foreground (ztk_label_get_foreground).
+func (x Label) GetForeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_label_get_foreground(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// GetBackground gives the option background (ztk_label_get_background).
+func (x Label) GetBackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_label_get_background(u.abi(), a, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
 }
