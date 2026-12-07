@@ -104,7 +104,6 @@ const GAMES = [
   { name: "tinmoon-landing", game: "tinmoon", url: "index.html", sel: 'figure.live-demo.toy[data-name="toy-tinmoon"]', widget: ".side.heat", fallback: true, canvas: ".c", mid: [210, 140], first: "play" },
   // The window of the first picture of the home page. It has no bar under
   // the frame, so it has no button Full screen.
-  { name: "lamplighter-home", game: "lamplighter", url: "index.html", sel: '.hero-live figure.live-demo.toy[data-name="toy-lamplighter"]', widget: ".nb", canvas: ".nb.s0", mid: [236, 120], first: "play", noFull: true },
 ];
 const DEVICES = [
   { name: "390x844", width: 390, height: 844, ratio: 3 },

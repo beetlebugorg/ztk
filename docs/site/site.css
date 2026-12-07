@@ -199,6 +199,7 @@ img, svg { max-width: 100%; }
 .hl-stage .hl-win { flex: 64 1 0; min-width: 0; }
 .desk-stage .desk-win { width: 100%; }
 .desk-stage .desk-win { max-width: 722px; margin-inline: auto; }
+.hero-app .hl-win img { display: block; width: 100%; height: auto; }
 .hl-win .live-demo.toy { margin: 0; max-width: none; border: 0; border-radius: 0; }
 .hl-win .live-demo.toy:not(:fullscreen, .toy-full) .toy-controls, .hl-win .live-demo.toy .ld-more { display: none; }
 .hl-tablet { flex: 30 1 0; min-width: 0; padding: 8px; border-radius: 14px; background: var(--bezel); }
