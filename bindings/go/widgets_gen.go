@@ -101,6 +101,39 @@ const (
 	OrientVertical   Orient = "vertical"
 )
 
+// EditState is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type EditState string
+
+// The values of EditState.
+const (
+	EditStateNormal   EditState = "normal"
+	EditStateDisabled EditState = "disabled"
+)
+
+// SelectMode is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type SelectMode string
+
+// The values of SelectMode.
+const (
+	SelectModeBrowse   SelectMode = "browse"
+	SelectModeSingle   SelectMode = "single"
+	SelectModeMultiple SelectMode = "multiple"
+	SelectModeExtended SelectMode = "extended"
+)
+
+// Wrap is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type Wrap string
+
+// The values of Wrap.
+const (
+	WrapNone Wrap = "none"
+	WrapChar Wrap = "char"
+	WrapWord Wrap = "word"
+)
+
 // FrameOptions are the options of a frame. A nil or empty field keeps its value.
 type FrameOptions struct {
 	Width       *int
@@ -472,6 +505,92 @@ func (x Spinbox) Set(o SpinboxOptions) error {
 	if o.Command != nil {
 		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
 	}
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// ListboxOptions are the options of a listbox. A nil or empty field keeps its value.
+type ListboxOptions struct {
+	Height     *int
+	Width      *int
+	Selectmode SelectMode
+	State      EditState
+	A11y       A11y
+}
+
+// Listbox is a listbox.
+type Listbox struct{ Widget }
+
+// Listbox makes a listbox in parent.
+func (u *UI) Listbox(parent Widget, o ListboxOptions) (Listbox, error) {
+	w, err := u.make("listbox", parent)
+	if err != nil {
+		return Listbox{}, err
+	}
+	x := Listbox{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Listbox) Set(o ListboxOptions) error {
+	var words []string
+	words = appendInt(words, "-height", o.Height)
+	words = appendInt(words, "-width", o.Width)
+	if o.Selectmode != "" {
+		words = append(words, "-selectmode", string(o.Selectmode))
+	}
+	if o.State != "" {
+		words = append(words, "-state", string(o.State))
+	}
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// TextOptions are the options of a text. A nil or empty field keeps its value.
+type TextOptions struct {
+	Width  *int
+	Height *int
+	Wrap   Wrap
+	State  EditState
+	Undo   *bool
+	A11y   A11y
+}
+
+// Text is a text.
+type Text struct{ Widget }
+
+// Text makes a text in parent.
+func (u *UI) Text(parent Widget, o TextOptions) (Text, error) {
+	w, err := u.make("text", parent)
+	if err != nil {
+		return Text{}, err
+	}
+	x := Text{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Text) Set(o TextOptions) error {
+	var words []string
+	words = appendInt(words, "-width", o.Width)
+	words = appendInt(words, "-height", o.Height)
+	if o.Wrap != "" {
+		words = append(words, "-wrap", string(o.Wrap))
+	}
+	if o.State != "" {
+		words = append(words, "-state", string(o.State))
+	}
+	words = appendBool(words, "-undo", o.Undo)
 	if err := x.configure(words); err != nil {
 		return err
 	}

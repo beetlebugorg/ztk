@@ -42,4 +42,47 @@ focus .t
 
 <!-- end more -->
 
+### The text in Zig, Go, and Rust
 
+An index is an index of Tk, as in Tcl: "1.0" is the first character and "end" the end. `content` gives the whole text with no newline at the end, and `setContent` replaces it. The getter of the text is `range`, because `get` reads an option.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+text .notes -wrap word -width 40 -height 5
+pack .notes
+.notes insert end "first line\nsecond"
+puts [.notes get 1.0 end-1c]
+```
+
+<!-- tab: Zig -->
+
+```zig
+const x = try ztk.Text.create(&ui, ui.root(), .{ .wrap = .word, .width = 40, .height = 5 });
+try x.pack(.{});
+try x.insert("end", "first line\nsecond");
+std.debug.print("{s}\n", .{try x.content()});
+```
+
+<!-- tab: Go -->
+
+```go
+x, _ := u.Text(u.Root(), ztk.TextOptions{Wrap: ztk.WrapWord, Width: ztk.Ptr(40), Height: ztk.Ptr(5)})
+x.Pack(ztk.Pack{})
+x.Insert("end", "first line\nsecond")
+s, _ := x.Content()
+fmt.Println(s)
+```
+
+<!-- tab: Rust -->
+
+```rust
+let x = ui.text(&ui.root(), TextOptions { wrap: Some(Wrap::Word), width: Some(40), height: Some(5), ..Default::default() })?;
+x.w.pack(Pack::default())?;
+x.insert("end", "first line\nsecond")?;
+println!("{}", x.content()?);
+```
+
+<!-- end tabs -->

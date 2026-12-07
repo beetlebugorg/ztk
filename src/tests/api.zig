@@ -172,6 +172,53 @@ test "api: a scale and a spinbox: floats in options and in variables" {
     try t.expectEqualStrings("4", try count.get());
 }
 
+test "api: a listbox: insert, item, size, delete, and the selection" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const l = try api.Listbox.create(&ui, ui.root(), .{ .height = 5, .selectmode = .multiple });
+    try l.pack(.{});
+    try l.insert(.end, &.{ "red", "green", "blue" });
+    try l.insert(.{ .at = 0 }, &.{"black"});
+    try t.expectEqual(@as(usize, 4), try l.size());
+    try t.expectEqualStrings("black", try l.item(.{ .at = 0 }));
+    try t.expectEqualStrings("blue", try l.item(.end));
+    try l.select(.{ .at = 1 }, .{ .at = 2 });
+    try l.select(.end, .end);
+    try t.expectEqualSlices(usize, &.{ 1, 2, 3 }, try l.selection());
+    try l.clearSelection();
+    try t.expectEqual(@as(usize, 0), (try l.selection()).len);
+    try l.delete(.{ .at = 0 }, .{ .at = 1 });
+    try t.expectEqual(@as(usize, 2), try l.size());
+    try t.expectEqualStrings("blue", try l.item(.{ .at = 1 }));
+    try l.see(.end);
+    try t.expectEqual(api.SelectMode.multiple, try l.get(.selectmode));
+    try l.destroy();
+    try t.expectError(error.Destroyed, l.size());
+}
+
+test "api: a text: insert, range, content, and a disabled state" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const x = try api.Text.create(&ui, ui.root(), .{ .width = 30, .height = 4, .wrap = .word, .undo = true });
+    try x.pack(.{});
+    try x.insert("end", "first line\nsecond");
+    try t.expectEqualStrings("first line\nsecond", try x.content());
+    try t.expectEqualStrings("line", try x.range("1.6", "1.end"));
+    try x.delete("2.0", "end");
+    // The newline before line 2 goes with it, as in Tk: a text always
+    // ends with one newline, which content leaves out.
+    try t.expectEqualStrings("first line", try x.content());
+    try x.setContent("new");
+    try t.expectEqualStrings("new", try x.content());
+    try t.expectEqual(api.Wrap.word, try x.get(.wrap));
+    try x.set(.{ .state = .disabled });
+    // A disabled text takes no insert, as in Tk.
+    try x.insert("end", " more");
+    try t.expectEqualStrings("new", try x.content());
+}
+
 test "api: a callback calls a method of the state" {
     var ui: api.Ui = undefined;
     try start(&ui);

@@ -174,6 +174,63 @@ impl Orient {
     }
 }
 
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditState {
+    Normal,
+    Disabled,
+}
+
+impl EditState {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            EditState::Normal => "normal",
+            EditState::Disabled => "disabled",
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SelectMode {
+    Browse,
+    Single,
+    Multiple,
+    Extended,
+}
+
+impl SelectMode {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            SelectMode::Browse => "browse",
+            SelectMode::Single => "single",
+            SelectMode::Multiple => "multiple",
+            SelectMode::Extended => "extended",
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrap {
+    None,
+    Char,
+    Word,
+}
+
+impl Wrap {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            Wrap::None => "none",
+            Wrap::Char => "char",
+            Wrap::Word => "word",
+        }
+    }
+}
+
 /// The options of a frame. A `None` field keeps its value.
 #[derive(Default)]
 pub struct FrameOptions {
@@ -561,6 +618,90 @@ impl Spinbox {
             words.0.push("-command".into());
             words.0.push(name);
         }
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a listbox. A `None` field keeps its value.
+#[derive(Default)]
+pub struct ListboxOptions {
+    pub height: Option<i32>,
+    pub width: Option<i32>,
+    pub selectmode: Option<SelectMode>,
+    pub state: Option<EditState>,
+    pub a11y: A11y,
+}
+
+/// A listbox. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Listbox {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a listbox in `parent`.
+    pub fn listbox(&self, parent: &Widget, o: ListboxOptions) -> Result<Listbox> {
+        let x = Listbox { w: self.make("listbox", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Listbox {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: ListboxOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.int("-height", o.height);
+        words.int("-width", o.width);
+        words.word("-selectmode", o.selectmode.map(|v| v.word()));
+        words.word("-state", o.state.map(|v| v.word()));
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a text. A `None` field keeps its value.
+#[derive(Default)]
+pub struct TextOptions {
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub wrap: Option<Wrap>,
+    pub state: Option<EditState>,
+    pub undo: Option<bool>,
+    pub a11y: A11y,
+}
+
+/// A text. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Text {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a text in `parent`.
+    pub fn text(&self, parent: &Widget, o: TextOptions) -> Result<Text> {
+        let x = Text { w: self.make("text", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Text {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: TextOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.int("-width", o.width);
+        words.int("-height", o.height);
+        words.word("-wrap", o.wrap.map(|v| v.word()));
+        words.word("-state", o.state.map(|v| v.word()));
+        words.bool("-undo", o.undo);
         self.w.configure(words)?;
         if o.a11y.name.is_some() || o.a11y.description.is_some() {
             self.w.accessible(&o.a11y)?;

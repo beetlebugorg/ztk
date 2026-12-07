@@ -33,6 +33,19 @@ pub fn exists(w: Widget) bool {
     return std.mem.eql(u8, w.ui.it.str(r) catch "0", "1");
 }
 
+/// Runs the widget command with `words` after the path, such as
+/// `.{ .{ .str = "size" } }`, and gives its result. The text is valid
+/// until the next call on the `Ui`.
+pub fn op(w: Widget, words: []const Value) Error![]const u8 {
+    try w.alive();
+    var buf: [8]Value = undefined;
+    const all: []Value = if (words.len < buf.len) buf[0 .. words.len + 1] else try w.ui.arena.allocator().alloc(Value, words.len + 1);
+    all[0] = .{ .str = w.path };
+    @memcpy(all[1..], words);
+    const r = try w.ui.call(all);
+    return w.ui.it.str(r) catch error.Refused;
+}
+
 /// Changes the fields of `opts` that are not null.
 pub fn configure(w: Widget, opts: anytype) Error!void {
     try w.alive();

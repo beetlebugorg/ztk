@@ -66,7 +66,7 @@ fn varType(comptime FT: type, comptime go: bool) []const u8 {
 }
 
 /// The enums of the options, in the order of the output.
-const enums = .{ api.Side, api.Fill, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient };
+const enums = .{ api.Side, api.Fill, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient, api.EditState, api.SelectMode, api.Wrap };
 
 /// "api.ui.Side" → "Side".
 fn shortName(comptime T: type) []const u8 {

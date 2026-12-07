@@ -43,3 +43,52 @@ pack .mail -side left -fill both -expand 1 -pady 8
 - The parts `::item`, `::selection`, `::active`, and `::empty` accept CSS rules.
 
 <!-- end more -->
+
+### The listbox in Zig, Go, and Rust
+
+`insert`, `delete`, `item`, and `size` change and read the lines, and `selection` gives the numbers of the selected lines. An index is a line number from 0 or the end: `.end` in Zig, `ztk.End` in Go, and `Index::End` in Rust.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+listbox .colors -selectmode multiple
+pack .colors
+.colors insert end red green blue
+.colors selection set 1 end
+puts [.colors curselection]
+```
+
+<!-- tab: Zig -->
+
+```zig
+const l = try ztk.Listbox.create(&ui, ui.root(), .{ .selectmode = .multiple });
+try l.pack(.{});
+try l.insert(.end, &.{ "red", "green", "blue" });
+try l.select(.{ .at = 1 }, .end);
+std.debug.print("{any}\n", .{try l.selection()});
+```
+
+<!-- tab: Go -->
+
+```go
+l, _ := u.Listbox(u.Root(), ztk.ListboxOptions{Selectmode: ztk.SelectModeMultiple})
+l.Pack(ztk.Pack{})
+l.Insert(ztk.End, "red", "green", "blue")
+l.Select(1, ztk.End)
+sel, _ := l.Selection()
+fmt.Println(sel)
+```
+
+<!-- tab: Rust -->
+
+```rust
+let l = ui.listbox(&ui.root(), ListboxOptions { selectmode: Some(SelectMode::Multiple), ..Default::default() })?;
+l.w.pack(Pack::default())?;
+l.insert(Index::End, &["red", "green", "blue"])?;
+l.select(Index::At(1), Index::End)?;
+println!("{:?}", l.selection()?);
+```
+
+<!-- end tabs -->
