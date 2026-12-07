@@ -63,7 +63,7 @@ jobs:
       # Flight Manual runs in the ztcl of its own CI, at the pin of
       # tools/site.tcl: the ztk program keeps the memory of a script until
       # its end (ztk#1462), and the search of the site needs more.
-      - uses: beetlebugorg/flight-manual/.github/actions/setup-ztcl@f2f164fcd5f0c21dadafad574871624cbfb4d395
+      - uses: beetlebugorg/flight-manual/.github/actions/setup-ztcl@5c32774a9b97b50db9e2842795366242c9d7b0aa
       # The site, with Flight Manual at the pin of tools/site.tcl
       # (docs/dev/fm-site.md), and the checks of the built site.
       - run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl -fm-runner "$(command -v ztcl)" site
