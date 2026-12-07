@@ -41,7 +41,7 @@ pub fn main(init: std.process.Init) !void {
 
 ## The rules
 
-- **`Ui`** owns the app. `ui.init` needs an allocator and `std.Io`. `.headless = true` gives an app with no window on the screen, for tests and servers.
+- `Ui` owns the app. `ui.init` needs an allocator and `std.Io`. `.headless = true` gives an app with no window on the screen, for tests and servers.
 - **A handle for each widget.** `ui.frame` gives a `Frame`, `ui.label` gives a `Label`. The field `w` is the `Widget` of each handle, with the calls that each widget has: `set`, `get`, `pack`, `grid`, `accessible`, and `destroy`.
 - **Options are structs.** Each field has a default, so a call names only what it needs. `set` changes only the fields that it names: `try l.set(.{ .text = "Bye" })`.
 - **Errors are error unions.** `error.Destroyed` is a call on a widget after `destroy`. `error.Refused` is a value that Tk refuses, such as a bad color.
