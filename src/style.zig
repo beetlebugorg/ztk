@@ -932,6 +932,9 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
                 const v: f32 = @floatFromInt(@max(slot.value.pixels, 0));
                 st.border_width = .{ v, v, v, v };
             }
+        } else if (std.mem.eql(u8, n, "-highlightthickness")) {
+            // As in Tk, a script that sets 0 gets no focus ring (#1493).
+            if (slot.value == .pixels and slot.value.pixels <= 0) st.outline_width = 0;
         } else if (std.mem.eql(u8, n, "-padx")) {
             if (slot.value == .pixels) {
                 st.padding.left = @max(slot.value.pixels, 0);
