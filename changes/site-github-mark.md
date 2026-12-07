@@ -1,1 +1,0 @@
-- **The website shows the GitHub mark in the top bar.** The mark is a link to the repository, between the ztcl link and the theme button. Flight Manual is at f2f164fc.

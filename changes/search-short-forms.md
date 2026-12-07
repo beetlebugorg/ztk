@@ -1,1 +1,0 @@
-- **The search finds short forms and typos of name parts.** The docs site takes the search files of Flight Manual at its newest commit: `messgebox` finds `tk_messageBox`.

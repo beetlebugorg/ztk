@@ -1,1 +1,0 @@
-- **Website:** the section "ttk widgets, modern or classic" of the landing page has one live window with a Modern and Classic switch, in place of two pictures. The switch changes the theme of the running window with `usetheme` of `examples/themes.tcl`. Before the window runs, and with no JavaScript, the switch shows the picture of each theme in the same box.

@@ -1,1 +1,0 @@
-- **The canvas has a path item** (#1252). `create path` takes the path data of SVG, with `-fillrule nonzero` or `evenodd`. The widget command `path` gives the data of an item (`data`, `flatten`), a point along it (`point`), its reverse, and a new path of the outline of its stroke (`outline`).
