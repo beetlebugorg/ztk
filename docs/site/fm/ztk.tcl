@@ -95,7 +95,22 @@ proc z::headerLinks {} {
 # <header class="bb-top"></header> of style/page.html.
 proc z::page {page html} {
     set p [dict get $page page]
-    fillHeader $html [root $p] [expr {[string match reference/* $p] ? "Reference" : "Docs"}]
+    fillHeader $html [root $p] [section $p]
+}
+
+# The link of the sub-bar to mark on the page P: the link whose path is
+# the longest start of P, as Widgets on a page of widgets/, or Docs.
+proc z::section {p} {
+    set best Docs
+    set len 0
+    foreach {href name -} [headerLinks] {
+        if {[string match https:* $href]} continue
+        if {[string match $href* $p] && [string length $href] > $len} {
+            set best $name
+            set len [string length $href]
+        }
+    }
+    return $best
 }
 
 # HTML with each <header class="bb-top">FORM</header> as the top bar, at
@@ -284,7 +299,7 @@ proc z::pages {list} {
         }
         set extra [list entry [expr {[regexp -all / $at] == 2 ? "command" : "subcommand"}] kind Reference]
         if {$usage ne ""} { lappend extra usage $usage }
-        lappend out [dict create src "" page $at group Widgets label [dict get $p title] \
+        lappend out [dict create src "" page $at group "Command reference" label [dict get $p title] \
             title [dict get $p title] description [dict get $p description] \
             head [dict get $p head] body [looks [sheet [dict get $p title] $new $at] $at] menu 0 open 1 {*}$extra]
     }
