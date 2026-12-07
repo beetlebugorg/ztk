@@ -568,6 +568,16 @@ fn mainHost(init: std.process.Init) !void {
     const start_us = ztk.loop.system_clock.now(null);
     const arena = init.arena.allocator();
     const io = init.io;
+    // In a Debug build the allocator of std records a stack trace for each
+    // allocation and checks each free. The interpreter allocates often, so
+    // that made a Debug app many times slower and larger than a release
+    // build. A Debug build uses the fast allocator of release builds, and
+    // ZTK_DEBUG_ALLOC=1 gives the checks of std back, for a hunt of a leak
+    // or of a double free.
+    const gpa = if (builtin.mode == .debug and !std.mem.eql(u8, init.environ_map.get("ZTK_DEBUG_ALLOC") orelse "", "1"))
+        std.heap.smp_allocator
+    else
+        init.gpa;
     const args = try init.minimal.args.toSlice(arena);
     // The child process of an isolated thread (`thread::create -isolation
     // process`): `--iso-fd N`, or `--iso-handle 0x...` on Windows, as for
@@ -581,7 +591,7 @@ fn mainHost(init: std.process.Init) !void {
             else
                 std.fmt.parseInt(i32, args[2], 10) catch std.process.exit(2);
             host_io = io;
-            std.process.exit(ztcl.isothread.childProcess(init.gpa, fd, .{
+            std.process.exit(ztcl.isothread.childProcess(gpa, fd, .{
                 .clock = .{ .now = hostNow, .zone = hostZone },
                 .event = .{ .now = hostTicks, .sleep = hostSleep },
                 .sandbox = true,
@@ -658,7 +668,7 @@ fn mainHost(init: std.process.Init) !void {
         run_prep = prep;
     }
     if (own_app == null and args.len == 3 and std.mem.eql(u8, args[1], "direct") and std.mem.eql(u8, args[2], "list")) {
-        ztk.direct.list(init.gpa, out) catch |e| fail(err, "ztk direct list: {s}\n", .{@errorName(e)});
+        ztk.direct.list(gpa, out) catch |e| fail(err, "ztk direct list: {s}\n", .{@errorName(e)});
         try out.flush();
         std.process.exit(0);
     }
@@ -668,7 +678,7 @@ fn mainHost(init: std.process.Init) !void {
             try out.flush();
             std.process.exit(0);
         };
-        const code = ztk.testproject.run(io, init.gpa, arena, Io.Dir.cwd(), args[2..], out, err) catch |e| fail(err, "ztk test: {s}\n", .{@errorName(e)});
+        const code = ztk.testproject.run(io, gpa, arena, Io.Dir.cwd(), args[2..], out, err) catch |e| fail(err, "ztk test: {s}\n", .{@errorName(e)});
         out.flush() catch {};
         err.flush() catch {};
         std.process.exit(code);
@@ -936,7 +946,7 @@ fn mainHost(init: std.process.Init) !void {
         std.process.exit(code);
     }
     var it: ztcl.Interp = undefined;
-    try it.init(init.gpa);
+    try it.init(gpa);
     defer it.deinit();
     // The program itself starts the child processes of isolated threads.
     if (comptime ztcl.isothread.supported) it.iso_runner = std.process.executablePathAlloc(io, arena) catch null;
@@ -1044,7 +1054,7 @@ fn mainHost(init: std.process.Init) !void {
     if (comptime ztk.uikit_enabled or ztk.appkit_enabled) it.device_host = ztk.apple_device.host();
     // The sound output of Linux for `ztcl::audio` (ALSA through dlopen,
     // ztcl#1612), with a ztcl that has it.
-    linuxSound(&it, init.gpa);
+    linuxSound(&it, gpa);
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl has no file layer for iOS yet (ztcl#541), so there the
     // default grant has no files and no file channels.
@@ -1112,12 +1122,12 @@ fn mainHost(init: std.process.Init) !void {
             .x_display = init.environ_map.get("DISPLAY"),
             .session_type = init.environ_map.get("XDG_SESSION_TYPE"),
         };
-        direct_be = ztk.direct.Direct.init(init.gpa, direct_opts) catch |e| {
+        direct_be = ztk.direct.Direct.init(gpa, direct_opts) catch |e| {
             fail(err, "ztk: cannot use the display or the input devices: {s}. Run on an active VT with no display server. The device files belong to a group such as video and input.\n", .{@errorName(e)});
         };
         platform = direct_be.?.platform();
     } else if (headless) {
-        head = try ztk.headless.Headless.init(init.gpa);
+        head = try ztk.headless.Headless.init(gpa);
         // A thread works in real time, as the program of the harness of
         // `ztk code claude` does, so the timers follow the real clock.
         if (thread_on or shell_mode or mcp_window) head.?.real_clock = true;
@@ -1127,11 +1137,11 @@ fn mainHost(init: std.process.Init) !void {
         if (screen_size) |s| head.?.screen = .{ .w = s.w, .h = s.h };
         platform = head.?.platform();
     } else if (ztk.uikit_enabled) {
-        const ui = ztk.uikit.UIKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
+        const ui = ztk.uikit.UIKit.init(gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
         platform = ui.platform();
     } else if (ztk.appkit_enabled) {
         if (run_prep) |p| ztk.appkit.app_title = p.name;
-        mac = ztk.appkit.AppKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use AppKit: {s}\n", .{@errorName(e)});
+        mac = ztk.appkit.AppKit.init(gpa) catch |e| fail(err, "ztk: cannot use AppKit: {s}\n", .{@errorName(e)});
         // With a window, the crash message also shows as an alert.
         ztk.crash.dialog = true;
         platform = mac.?.platform();
@@ -1139,7 +1149,7 @@ fn mainHost(init: std.process.Init) !void {
         // No Wayland compositor: the X server of DISPLAY.
         var auth_buf: [4096]u8 = undefined;
         const authority = init.environ_map.get("XAUTHORITY") orelse if (init.environ_map.get("HOME")) |h| std.fmt.bufPrint(&auth_buf, "{s}/.Xauthority", .{h}) catch null else null;
-        xc = ztk.x11.X11.init(init.gpa, .{
+        xc = ztk.x11.X11.init(gpa, .{
             .display = init.environ_map.get("DISPLAY").?,
             .authority = authority,
             .app_id = if (own_app != null) std.fs.path.basename(args[0]) else "ztk",
@@ -1153,7 +1163,7 @@ fn mainHost(init: std.process.Init) !void {
         if (init.environ_map.get("WAYLAND_DISPLAY") == null) {
             fail(err, "ztk: no Wayland or X display. Use --headless or ZTK_HEADLESS=1, or run in a desktop session.\n", .{});
         }
-        wl = ztk.wayland.Wayland.init(init.gpa, .{
+        wl = ztk.wayland.Wayland.init(gpa, .{
             .runtime_dir = init.environ_map.get("XDG_RUNTIME_DIR"),
             .display = init.environ_map.get("WAYLAND_DISPLAY"),
             .no_input_thread = if (init.environ_map.get("ZTK_NO_INPUT_THREAD")) |v| std.mem.eql(u8, v, "1") else false,
@@ -1176,7 +1186,7 @@ fn mainHost(init: std.process.Init) !void {
                 wopts.warp = true;
             } else wopts.renderer = std.meta.stringToEnum(ztk.windows.Renderer, v) orelse fail(err, "ztk: ZTK_RENDERER is cpu, d3d12, or warp\n", .{});
         }
-        win_be = ztk.windows.Win32.init(init.gpa, wopts) catch |e| fail(err, "ztk: cannot use the Win32 backend: {s}\n", .{@errorName(e)});
+        win_be = ztk.windows.Win32.init(gpa, wopts) catch |e| fail(err, "ztk: cannot use the Win32 backend: {s}\n", .{@errorName(e)});
         platform = win_be.?.platform();
     } else {
         fail(err, "{s}", .{ztk.noBackendText(@import("builtin").os.tag)});
@@ -1196,13 +1206,13 @@ fn mainHost(init: std.process.Init) !void {
 
     // The folder of the script is the root of `ztk::style load`.
     const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
-    const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
+    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
     if (direct_on) app.splash_art = splash_art;
     if (screenshot) |file| {
         shot_file = file;
         shot_app = app;
         shot_head = head;
-        shot_gpa = init.gpa;
+        shot_gpa = gpa;
         shot_io = io;
         shot_frames = own_app == null and !shell_mode and !mcp_window;
     }
@@ -1213,7 +1223,7 @@ fn mainHost(init: std.process.Init) !void {
     const linux = @import("builtin").os.tag == .linux;
     var sys_fonts: ?*ztk.linux_fonts.SystemFonts = null;
     if (linux and head == null and app.fonts.system == null) {
-        sys_fonts = ztk.linux_fonts.SystemFonts.init(init.gpa, io, init.environ_map.get("HOME"), init.environ_map.get("XDG_DATA_HOME")) catch null;
+        sys_fonts = ztk.linux_fonts.SystemFonts.init(gpa, io, init.environ_map.get("HOME"), init.environ_map.get("XDG_DATA_HOME")) catch null;
         if (sys_fonts) |s| app.fonts.finder = s.finder();
     }
     defer if (linux) {

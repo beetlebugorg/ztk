@@ -1,0 +1,1 @@
+- **Changed:** a Debug build of ztk uses the fast allocator of a release build. The allocator of std recorded a stack trace for each allocation and made a Debug app many times slower and larger. `ZTK_DEBUG_ALLOC=1` gives its checks back, for a hunt of a leak or of a double free.
