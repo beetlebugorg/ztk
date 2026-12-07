@@ -1,6 +1,6 @@
 //! The base of the native C ABI of ztk (`ztk_*`), beside the C API of Tcl
 //! and Tk that libztk also has. `bindings/c/abi_gen.zig`, which
-//! `tools/api-gen.zig` writes from the Zig API, has one C function for
+//! tools/api-gen/ writes from the Zig API, has one C function for
 //! each native call, such as `ztk_notebook_select`; this file has what those
 //! functions share.
 //!

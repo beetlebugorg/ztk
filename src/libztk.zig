@@ -145,7 +145,7 @@ export fn ztk_ui_of(sh: *Shadow) ?*ztk.abi.Ui {
 }
 
 comptime {
-    // The functions of the native C ABI, from tools/api-gen.zig.
+    // The functions of the native C ABI, from tools/api-gen/.
     _ = @import("abi_gen");
 }
 

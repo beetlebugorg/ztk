@@ -1,8 +1,8 @@
 // Package ztk is the Go binding of ztk. The package tk (bindings/go/tk)
 // has the same names as aliases, for code in the style of Tk:
 // tk.FillBoth is ztk.FillBoth. It calls the C API of Tcl and Tk
-// in libztk, the same API as Tcl/Tk 8.6. widgets_gen.go has the widget
-// types: tools/api-gen.zig writes it from the Zig API (src/api/).
+// in libztk, the same API as Tcl/Tk 8.6. The files *_gen.go have the
+// widget types: tools/api-gen writes them from the Zig API (src/api/).
 //
 // Build libztk with `zig build libztk`, and give its folder to the
 // linker: CGO_LDFLAGS="-L/path/to/zig-out/lib". The build tag tcl9

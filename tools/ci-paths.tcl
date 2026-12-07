@@ -88,7 +88,7 @@ namespace eval ci {
             roots {src/main.zig src/libztk.zig src/android_main.zig} \
             globs {src/** packaging/** tests/bundle-* tools/runtimes-* tools/runtime-sign.zig tools/pe-imports.tcl}] \
         bindings [dict create jobs "Bindings (Go, Rust)" roots {src/libztk.zig src/api.zig} \
-            globs {bindings/** src/api/** tools/api-gen.zig}] \
+            globs {bindings/** src/api/** tools/api-gen/**}] \
         wasm [dict create jobs "WebAssembly" roots src/web.zig \
             globs [concat $web tools/wasm-tk-gen.py]] \
     ]
