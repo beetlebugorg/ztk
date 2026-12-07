@@ -1,6 +1,10 @@
 name: Docs
 
-# Builds the docs site and deploys it to GitHub Pages.
+# Builds the docs site and deploys it to GitHub Pages. The run compiles
+# nothing: it uses the ztk program and web files of the release
+# ZTK_VERSION, ztcl.mjs of the npm package of ztcl at ZTCL_VERSION, and
+# the Flight Manual action at its release, which runs the release binary.
+# The site documents the release.
 on:
   push:
     branches: [main]
@@ -12,7 +16,6 @@ on:
       - "CONTRIBUTING.md"
       - "SECURITY.md"
       - "docs/**"
-      - "tools/site.tcl"
       - "tools/site-prepare.tcl"
       - "tools/site-check.tcl"
       - "tools/samples.tcl"
@@ -21,13 +24,14 @@ on:
       - "tools/game-shots.tcl"
       - "tools/ref-looks.tcl"
       - ".github/workflows/docs.yml"
-      - "src/**"
       - "web/**"
       - "examples/**"
-      - "build.zig"
-      - "build.zig.zon"
   workflow_dispatch:
 
+env:
+  # The releases that build the site. Move them with each release.
+  ZTK_VERSION: 1.0.0-beta.13
+  ZTCL_VERSION: 1.0.0-beta.13
 permissions:
   contents: read
 
@@ -37,38 +41,62 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # tools/pictures.py makes the pictures of the docs.
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-      # The live demos of the landing page and the playground need the web build.
-      - uses: ./.github/actions/setup-zig
-        with:
-          version: "0.17.0"
-      # tools/refdoc.tcl renders the reference pages on the ztk program.
-      - run: zig build install wasm -Dbackends=headless -Dvulkan=false
-      # The numbers of the page "Why ztk?" (docs/why/measure.tcl) come from a
-      # release build, which the page names.
-      - run: zig build -Doptimize=ReleaseFast -Dbackends=headless -Dvulkan=false -p zig-out/release
+      # The ztk program and its web files from the release, checked
+      # against SHA256SUMS. tools/site-prepare.tcl finds the program in
+      # zig-out/release/bin and zig-out/bin, and the web build in
+      # zig-out/web: the files of web/ and examples/ of the repository,
+      # ztk.wasm, ztk.js, webgpu.js, and the fonts of the release, and
+      # ztcl.mjs of the npm package of ztcl.
+      - name: Get ztk ${{ env.ZTK_VERSION }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/ztk"
+          mkdir -p "$d/x" zig-out/release/bin zig-out/bin zig-out/web/examples
+          gh release download "v$ZTK_VERSION" -R beetlebugorg/ztk -D "$d" \
+            -p "ztk-$ZTK_VERSION-x86_64-linux-musl.tar.gz" -p SHA256SUMS
+          (cd "$d" && sha256sum -c --ignore-missing SHA256SUMS)
+          tar -xzf "$d/ztk-$ZTK_VERSION-x86_64-linux-musl.tar.gz" -C "$d/x" --strip-components 1
+          cp "$d/x/ztk" zig-out/release/bin/ztk
+          cp "$d/x/ztk" zig-out/bin/ztk
+          cp -r web/. zig-out/web/
+          cp -r "$d/x/web/." zig-out/web/
+          (cd examples && find . -type f \( -name '*.tcl' -o -name '*.css' \) -exec cp --parents {} ../zig-out/web/examples/ \;)
+          (cd "$d" && npm pack -q "@beetlebug/ztcl@$ZTCL_VERSION" && tar -xzf beetlebug-ztcl-*.tgz)
+          cp "$d/package/ztcl.mjs" zig-out/web/
       # The pictures of tools/pictures.py. The key of each picture in the
       # folder is the hash of the ztk program and of its inputs, so an old
       # cache is safe: a picture with a new key is made again.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ztk-pictures
-          key: pictures-${{ hashFiles('tools/pictures.py', 'tools/game-shots.tcl', 'src/**', 'examples/**', 'docs/**', 'tests/top/fixture.jsonl', 'build.zig', 'build.zig.zon') }}
+          key: pictures-${{ env.ZTK_VERSION }}-${{ hashFiles('tools/pictures.py', 'tools/game-shots.tcl', 'examples/**', 'docs/**', 'tests/top/fixture.jsonl') }}
           restore-keys: pictures-
-      # Flight Manual runs in the ztcl of its own CI, at the pin of
-      # tools/site.tcl: the ztk program keeps the memory of a script until
-      # its end (ztk#1462), and the search of the site needs more.
-      - uses: beetlebugorg/flight-manual/.github/actions/setup-ztcl@5c32774a9b97b50db9e2842795366242c9d7b0aa
-      # The site, with Flight Manual at the pin of tools/site.tcl
-      # (docs/dev/fm-site.md), and the checks of the built site.
-      - run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl -fm-runner "$(command -v ztcl)" site
+      # The files that the plugin of the site reads (zig-out/fm).
+      - run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site-prepare.tcl zig-out/fm
         env:
           ZTK_PICTURE_PRUNE: "1"
+      # The model of the ranking by meaning of the search, by the hash of
+      # its inputs (.fm-cache/ of Flight Manual): a build with the same
+      # text does not train it again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .fm-cache
+          key: fm-cache-${{ github.sha }}
+          restore-keys: fm-cache-
+      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.5
+        with:
+          site: docs/site/fm
+          out: site
+          args: -root ${{ github.workspace }}
       - run: zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl site
       - name: Add the 404 page of the lamplighter
         run: cp "$GITHUB_WORKSPACE/.github/pages-404.html" "$GITHUB_WORKSPACE/site/404.html"

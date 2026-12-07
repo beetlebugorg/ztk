@@ -29,7 +29,6 @@ command tk {
             The same texts as `ztk::accessible`, so a script for Tk 9.1 runs unchanged. `set_acc_KEY PATHNAME VALUE` sets a text and `get_acc_KEY PATHNAME` gives it, where KEY is `name`, `description`, `role`, `value`, `state`, `action`, or `help`. `add_acc_object`, `emit_focus_change`, and `emit_selection_change` check the path only: ztk adds each widget to the tree of the screen reader and tells it about each change itself. `check_screenreader` gives 1 when the backend gives the tree to a screen reader, else 0.
         }
         returns {The text for `get_acc_KEY`, 0 or 1 for `check_screenreader`, else an empty string.}
-        see {ztk::accessible}
         example {tk accessible set_acc_name . Main; tk accessible get_acc_name .} Main
         error {tk accessible get_acc_name .nope} {bad window path name ".nope"} NONE
         error {tk accessible} {wrong # args: should be "tk accessible subcommand ?arg ...?"} {TCL WRONGARGS}
