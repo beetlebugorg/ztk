@@ -48,7 +48,7 @@ impl Widget {
     }
 }
 
-impl Ui {
+impl Ztk {
     /// Shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
     pub fn toast(&self, text: &str, o: Toast) -> Result<String> {
         let u = ui_of(self.interp);

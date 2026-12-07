@@ -42,7 +42,7 @@ type TtkSpinboxOptions struct {
 	Placeholderforeground *string
 }
 
-func (o TtkSpinboxOptions) c(u *UI) (C.ztk_ttk_spinbox_options, func()) {
+func (o TtkSpinboxOptions) c(u *App) (C.ztk_ttk_spinbox_options, func()) {
 	var c C.ztk_ttk_spinbox_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -181,7 +181,7 @@ func (o TtkSpinboxOptions) c(u *UI) (C.ztk_ttk_spinbox_options, func()) {
 type TtkSpinbox struct{ Widget }
 
 // TtkSpinbox makes a ttk_spinbox in parent (ztk_ttk_spinbox_create).
-func (u *UI) TtkSpinbox(parent Widget, o TtkSpinboxOptions) (TtkSpinbox, error) {
+func (u *App) TtkSpinbox(parent Widget, o TtkSpinboxOptions) (TtkSpinbox, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkSpinbox{}, err

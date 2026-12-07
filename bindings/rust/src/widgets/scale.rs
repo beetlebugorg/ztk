@@ -171,7 +171,7 @@ pub struct Scale {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a scale in `parent` (`ztk_scale_create`).
     pub fn scale(&self, parent: &Widget, o: ScaleOptions) -> Result<Scale> {
         let u = ui(parent);

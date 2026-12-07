@@ -37,7 +37,7 @@ type TtkEntryOptions struct {
 	Spelllanguage         *string
 }
 
-func (o TtkEntryOptions) c(u *UI) (C.ztk_ttk_entry_options, func()) {
+func (o TtkEntryOptions) c(u *App) (C.ztk_ttk_entry_options, func()) {
 	var c C.ztk_ttk_entry_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -157,7 +157,7 @@ func (o TtkEntryOptions) c(u *UI) (C.ztk_ttk_entry_options, func()) {
 type TtkEntry struct{ Widget }
 
 // TtkEntry makes a ttk_entry in parent (ztk_ttk_entry_create).
-func (u *UI) TtkEntry(parent Widget, o TtkEntryOptions) (TtkEntry, error) {
+func (u *App) TtkEntry(parent Widget, o TtkEntryOptions) (TtkEntry, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkEntry{}, err

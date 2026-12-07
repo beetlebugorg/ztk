@@ -117,7 +117,7 @@ pub struct TtkEntry {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_entry in `parent` (`ztk_ttk_entry_create`).
     pub fn ttk_entry(&self, parent: &Widget, o: TtkEntryOptions) -> Result<TtkEntry> {
         let u = ui(parent);

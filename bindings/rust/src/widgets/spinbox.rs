@@ -231,7 +231,7 @@ pub struct Spinbox {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a spinbox in `parent` (`ztk_spinbox_create`).
     pub fn spinbox(&self, parent: &Widget, o: SpinboxOptions) -> Result<Spinbox> {
         let u = ui(parent);

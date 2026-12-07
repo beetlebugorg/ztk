@@ -23,7 +23,7 @@ type TtkPanedwindowOptions struct {
 	Class     *string
 }
 
-func (o TtkPanedwindowOptions) c(u *UI) (C.ztk_ttk_panedwindow_options, func()) {
+func (o TtkPanedwindowOptions) c(u *App) (C.ztk_ttk_panedwindow_options, func()) {
 	var c C.ztk_ttk_panedwindow_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -82,7 +82,7 @@ func (o TtkPanedwindowOptions) c(u *UI) (C.ztk_ttk_panedwindow_options, func()) 
 type TtkPanedwindow struct{ Widget }
 
 // TtkPanedwindow makes a ttk_panedwindow in parent (ztk_ttk_panedwindow_create).
-func (u *UI) TtkPanedwindow(parent Widget, o TtkPanedwindowOptions) (TtkPanedwindow, error) {
+func (u *App) TtkPanedwindow(parent Widget, o TtkPanedwindowOptions) (TtkPanedwindow, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkPanedwindow{}, err

@@ -21,7 +21,7 @@ type SeparatorOptions struct {
 	Class     *string
 }
 
-func (o SeparatorOptions) c(u *UI) (C.ztk_separator_options, func()) {
+func (o SeparatorOptions) c(u *App) (C.ztk_separator_options, func()) {
 	var c C.ztk_separator_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -72,7 +72,7 @@ func (o SeparatorOptions) c(u *UI) (C.ztk_separator_options, func()) {
 type Separator struct{ Widget }
 
 // Separator makes a separator in parent (ztk_separator_create).
-func (u *UI) Separator(parent Widget, o SeparatorOptions) (Separator, error) {
+func (u *App) Separator(parent Widget, o SeparatorOptions) (Separator, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Separator{}, err

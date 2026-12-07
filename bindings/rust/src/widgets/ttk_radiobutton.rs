@@ -86,7 +86,7 @@ pub struct TtkRadiobutton {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_radiobutton in `parent` (`ztk_ttk_radiobutton_create`).
     pub fn ttk_radiobutton(&self, parent: &Widget, o: TtkRadiobuttonOptions) -> Result<TtkRadiobutton> {
         let u = ui(parent);

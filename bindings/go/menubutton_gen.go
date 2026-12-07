@@ -46,7 +46,7 @@ type MenubuttonOptions struct {
 	Wraplength          *int
 }
 
-func (o MenubuttonOptions) c(u *UI) (C.ztk_menubutton_options, func()) {
+func (o MenubuttonOptions) c(u *App) (C.ztk_menubutton_options, func()) {
 	var c C.ztk_menubutton_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -208,7 +208,7 @@ func (o MenubuttonOptions) c(u *UI) (C.ztk_menubutton_options, func()) {
 type Menubutton struct{ Widget }
 
 // Menubutton makes a menubutton in parent (ztk_menubutton_create).
-func (u *UI) Menubutton(parent Widget, o MenubuttonOptions) (Menubutton, error) {
+func (u *App) Menubutton(parent Widget, o MenubuttonOptions) (Menubutton, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Menubutton{}, err

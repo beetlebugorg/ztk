@@ -139,7 +139,7 @@ pub struct Label {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a label in `parent` (`ztk_label_create`).
     pub fn label(&self, parent: &Widget, o: LabelOptions) -> Result<Label> {
         let u = ui(parent);

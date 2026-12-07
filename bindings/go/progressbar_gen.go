@@ -27,7 +27,7 @@ type ProgressbarOptions struct {
 	Class     *string
 }
 
-func (o ProgressbarOptions) c(u *UI) (C.ztk_progressbar_options, func()) {
+func (o ProgressbarOptions) c(u *App) (C.ztk_progressbar_options, func()) {
 	var c C.ztk_progressbar_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -103,7 +103,7 @@ func (o ProgressbarOptions) c(u *UI) (C.ztk_progressbar_options, func()) {
 type Progressbar struct{ Widget }
 
 // Progressbar makes a progressbar in parent (ztk_progressbar_create).
-func (u *UI) Progressbar(parent Widget, o ProgressbarOptions) (Progressbar, error) {
+func (u *App) Progressbar(parent Widget, o ProgressbarOptions) (Progressbar, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Progressbar{}, err

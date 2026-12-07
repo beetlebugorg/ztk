@@ -28,7 +28,7 @@ type TtkScaleOptions struct {
 	Class     *string
 }
 
-func (o TtkScaleOptions) c(u *UI) (C.ztk_ttk_scale_options, func()) {
+func (o TtkScaleOptions) c(u *App) (C.ztk_ttk_scale_options, func()) {
 	var c C.ztk_ttk_scale_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -107,7 +107,7 @@ func (o TtkScaleOptions) c(u *UI) (C.ztk_ttk_scale_options, func()) {
 type TtkScale struct{ Widget }
 
 // TtkScale makes a ttk_scale in parent (ztk_ttk_scale_create).
-func (u *UI) TtkScale(parent Widget, o TtkScaleOptions) (TtkScale, error) {
+func (u *App) TtkScale(parent Widget, o TtkScaleOptions) (TtkScale, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkScale{}, err

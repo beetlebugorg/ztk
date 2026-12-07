@@ -140,7 +140,7 @@ pub struct TtkSpinbox {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_spinbox in `parent` (`ztk_ttk_spinbox_create`).
     pub fn ttk_spinbox(&self, parent: &Widget, o: TtkSpinboxOptions) -> Result<TtkSpinbox> {
         let u = ui(parent);

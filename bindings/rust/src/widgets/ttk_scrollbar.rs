@@ -57,7 +57,7 @@ pub struct TtkScrollbar {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_scrollbar in `parent` (`ztk_ttk_scrollbar_create`).
     pub fn ttk_scrollbar(&self, parent: &Widget, o: TtkScrollbarOptions) -> Result<TtkScrollbar> {
         let u = ui(parent);

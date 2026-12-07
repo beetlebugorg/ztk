@@ -109,7 +109,7 @@ pub struct Terminal {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a terminal in `parent` (`ztk_terminal_create`).
     pub fn terminal(&self, parent: &Widget, o: TerminalOptions) -> Result<Terminal> {
         let u = ui(parent);

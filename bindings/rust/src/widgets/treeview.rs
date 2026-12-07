@@ -78,7 +78,7 @@ pub struct Treeview {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a treeview in `parent` (`ztk_treeview_create`).
     pub fn treeview(&self, parent: &Widget, o: TreeviewOptions) -> Result<Treeview> {
         let u = ui(parent);

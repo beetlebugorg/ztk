@@ -184,7 +184,7 @@ pub struct Radiobutton {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a radiobutton in `parent` (`ztk_radiobutton_create`).
     pub fn radiobutton(&self, parent: &Widget, o: RadiobuttonOptions) -> Result<Radiobutton> {
         let u = ui(parent);

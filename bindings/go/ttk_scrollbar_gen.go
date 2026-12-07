@@ -22,7 +22,7 @@ type TtkScrollbarOptions struct {
 	Class     *string
 }
 
-func (o TtkScrollbarOptions) c(u *UI) (C.ztk_ttk_scrollbar_options, func()) {
+func (o TtkScrollbarOptions) c(u *App) (C.ztk_ttk_scrollbar_options, func()) {
 	var c C.ztk_ttk_scrollbar_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -76,7 +76,7 @@ func (o TtkScrollbarOptions) c(u *UI) (C.ztk_ttk_scrollbar_options, func()) {
 type TtkScrollbar struct{ Widget }
 
 // TtkScrollbar makes a ttk_scrollbar in parent (ztk_ttk_scrollbar_create).
-func (u *UI) TtkScrollbar(parent Widget, o TtkScrollbarOptions) (TtkScrollbar, error) {
+func (u *App) TtkScrollbar(parent Widget, o TtkScrollbarOptions) (TtkScrollbar, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkScrollbar{}, err

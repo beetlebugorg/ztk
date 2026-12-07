@@ -112,7 +112,7 @@ pub struct Scrollbar {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a scrollbar in `parent` (`ztk_scrollbar_create`).
     pub fn scrollbar(&self, parent: &Widget, o: ScrollbarOptions) -> Result<Scrollbar> {
         let u = ui(parent);

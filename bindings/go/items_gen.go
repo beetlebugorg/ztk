@@ -25,7 +25,7 @@ type CanvasItem struct {
 	Tags    *string
 }
 
-func (o CanvasItem) c(u *UI) (C.ztk_canvas_item_options, func(), error) {
+func (o CanvasItem) c(u *App) (C.ztk_canvas_item_options, func(), error) {
 	var c C.ztk_canvas_item_options
 	var frees []unsafe.Pointer
 	free := func() {

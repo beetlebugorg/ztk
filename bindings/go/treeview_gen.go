@@ -29,7 +29,7 @@ type TreeviewOptions struct {
 	Emptytext      *string
 }
 
-func (o TreeviewOptions) c(u *UI) (C.ztk_treeview_options, func()) {
+func (o TreeviewOptions) c(u *App) (C.ztk_treeview_options, func()) {
 	var c C.ztk_treeview_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -119,7 +119,7 @@ func (o TreeviewOptions) c(u *UI) (C.ztk_treeview_options, func()) {
 type Treeview struct{ Widget }
 
 // Treeview makes a treeview in parent (ztk_treeview_create).
-func (u *UI) Treeview(parent Widget, o TreeviewOptions) (Treeview, error) {
+func (u *App) Treeview(parent Widget, o TreeviewOptions) (Treeview, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Treeview{}, err

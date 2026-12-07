@@ -19,14 +19,14 @@ import (
 // Each widget with the variable shows it, and a change in a widget
 // changes it. It is a ztk_var of the C ABI: a bool is "1" or "0".
 type Var[T string | bool | int | float64] struct {
-	ui *UI
+	ui *App
 	h  C.ztk_var
 	// Name is the full name of the Tcl variable, for Eval.
 	Name string
 }
 
 // NewVar makes a variable with the value initial (ztk_var_new).
-func NewVar[T string | bool | int | float64](u *UI, initial T) (*Var[T], error) {
+func NewVar[T string | bool | int | float64](u *App, initial T) (*Var[T], error) {
 	s := C.CString(text(initial))
 	defer C.free(unsafe.Pointer(s))
 	var h C.ztk_var
@@ -102,4 +102,10 @@ func text[T string | bool | int | float64](x T) string {
 		return strconv.FormatFloat(y, 'g', -1, 64)
 	}
 	return ""
+}
+
+// Variable makes a variable of the default app of Init with the value
+// initial: ztk.Variable("Ada").
+func Variable[T string | bool | int | float64](initial T) (*Var[T], error) {
+	return NewVar(Default(), initial)
 }

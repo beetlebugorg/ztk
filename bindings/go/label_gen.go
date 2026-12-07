@@ -43,7 +43,7 @@ type LabelOptions struct {
 	Width               *int
 }
 
-func (o LabelOptions) c(u *UI) (C.ztk_label_options, func()) {
+func (o LabelOptions) c(u *App) (C.ztk_label_options, func()) {
 	var c C.ztk_label_options
 	var frees []unsafe.Pointer
 	if o.Text != nil {
@@ -190,7 +190,7 @@ func (o LabelOptions) c(u *UI) (C.ztk_label_options, func()) {
 type Label struct{ Widget }
 
 // Label makes a label in parent (ztk_label_create).
-func (u *UI) Label(parent Widget, o LabelOptions) (Label, error) {
+func (u *App) Label(parent Widget, o LabelOptions) (Label, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Label{}, err

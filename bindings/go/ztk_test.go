@@ -569,3 +569,22 @@ func TestWidgetMethods(t *testing.T) {
 	pb, _ := u.Progressbar(u.Root(), ProgressbarOptions{})
 	must(pb.ProgressbarStep(25))
 }
+
+// TestPackageFuncs checks the functions of the package over the default
+// app of Init.
+func TestPackageFuncs(t *testing.T) {
+	if err := Init(Options{Headless: true}); err != nil {
+		t.Fatal(err)
+	}
+	defer Close()
+	b, err := NewButton(Root(), ButtonOptions{Text: Ptr("Go")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := Eval(b.Path, "cget", "-text"); err != nil || s != "Go" {
+		t.Fatalf("text %q %v", s, err)
+	}
+	if Init(Options{Headless: true}) == nil {
+		t.Fatal("a second Init gave no error")
+	}
+}

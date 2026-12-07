@@ -62,7 +62,7 @@ pub struct TtkPanedwindow {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_panedwindow in `parent` (`ztk_ttk_panedwindow_create`).
     pub fn ttk_panedwindow(&self, parent: &Widget, o: TtkPanedwindowOptions) -> Result<TtkPanedwindow> {
         let u = ui(parent);

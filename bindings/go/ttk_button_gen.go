@@ -30,7 +30,7 @@ type TtkButtonOptions struct {
 	Class        *string
 }
 
-func (o TtkButtonOptions) c(u *UI) (C.ztk_ttk_button_options, func()) {
+func (o TtkButtonOptions) c(u *App) (C.ztk_ttk_button_options, func()) {
 	var c C.ztk_ttk_button_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -122,7 +122,7 @@ func (o TtkButtonOptions) c(u *UI) (C.ztk_ttk_button_options, func()) {
 type TtkButton struct{ Widget }
 
 // TtkButton makes a ttk_button in parent (ztk_ttk_button_create).
-func (u *UI) TtkButton(parent Widget, o TtkButtonOptions) (TtkButton, error) {
+func (u *App) TtkButton(parent Widget, o TtkButtonOptions) (TtkButton, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkButton{}, err

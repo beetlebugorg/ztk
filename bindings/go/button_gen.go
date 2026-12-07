@@ -50,7 +50,7 @@ type ButtonOptions struct {
 	Wraplength          *int
 }
 
-func (o ButtonOptions) c(u *UI) (C.ztk_button_options, func()) {
+func (o ButtonOptions) c(u *App) (C.ztk_button_options, func()) {
 	var c C.ztk_button_options
 	var frees []unsafe.Pointer
 	if o.Text != nil {
@@ -217,7 +217,7 @@ func (o ButtonOptions) c(u *UI) (C.ztk_button_options, func()) {
 type Button struct{ Widget }
 
 // Button makes a button in parent (ztk_button_create).
-func (u *UI) Button(parent Widget, o ButtonOptions) (Button, error) {
+func (u *App) Button(parent Widget, o ButtonOptions) (Button, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Button{}, err

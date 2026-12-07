@@ -83,26 +83,26 @@ try bar.attach(ui.root());
 <!-- tab: Go -->
 
 ```go
-bar, _ := u.Menu(u.Root(), ztk.MenuOptions{Tearoff: ztk.Ptr(false)})
-file, _ := u.Menu(bar.Widget, ztk.MenuOptions{Tearoff: ztk.Ptr(false)})
+bar, _ := ztk.NewMenu(ztk.Root(), ztk.MenuOptions{Tearoff: ztk.Ptr(false)})
+file, _ := ztk.NewMenu(bar.Widget, ztk.MenuOptions{Tearoff: ztk.Ptr(false)})
 file.AddCommand("Open", func(ztk.Widget) { openFile() })
 file.AddSeparator()
-wrap, _ := ztk.NewVar(u, false)
+wrap, _ := ztk.Variable(false)
 file.AddCheckbutton("Wrap lines", wrap)
 bar.AddCascade("File", file)
-bar.Attach(u.Root())
+bar.Attach(ztk.Root())
 ```
 
 <!-- tab: Rust -->
 
 ```rust
-let bar = ui.menu(&ui.root(), MenuOptions { tearoff: Some(false), ..Default::default() })?;
-let file = ui.menu(&bar.w, MenuOptions { tearoff: Some(false), ..Default::default() })?;
+let bar = ztk.menu(&ztk.root(), MenuOptions { tearoff: Some(false), ..Default::default() })?;
+let file = ztk.menu(&bar.w, MenuOptions { tearoff: Some(false), ..Default::default() })?;
 file.add_command("Open", |_| open_file())?;
 file.add_separator()?;
-file.add_checkbutton("Wrap lines", &ui.variable(false)?)?;
+file.add_checkbutton("Wrap lines", &ztk.variable(false)?)?;
 bar.add_cascade("File", &file)?;
-bar.attach(&ui.root())?;
+bar.attach(&ztk.root())?;
 ```
 
 <!-- end tabs -->

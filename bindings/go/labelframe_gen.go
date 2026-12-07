@@ -37,7 +37,7 @@ type LabelframeOptions struct {
 	Width               *int
 }
 
-func (o LabelframeOptions) c(u *UI) (C.ztk_labelframe_options, func()) {
+func (o LabelframeOptions) c(u *App) (C.ztk_labelframe_options, func()) {
 	var c C.ztk_labelframe_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -160,7 +160,7 @@ func (o LabelframeOptions) c(u *UI) (C.ztk_labelframe_options, func()) {
 type Labelframe struct{ Widget }
 
 // Labelframe makes a labelframe in parent (ztk_labelframe_create).
-func (u *UI) Labelframe(parent Widget, o LabelframeOptions) (Labelframe, error) {
+func (u *App) Labelframe(parent Widget, o LabelframeOptions) (Labelframe, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Labelframe{}, err

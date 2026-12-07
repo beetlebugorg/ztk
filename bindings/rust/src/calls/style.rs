@@ -42,7 +42,7 @@ impl Widget {
     }
 }
 
-impl Ui {
+impl Ztk {
     /// Adds a stylesheet from the text css, and gives its id, such as style1 (ztk::style add).
     pub fn style_add(&self, css: &str) -> Result<String> {
         let u = ui_of(self.interp);

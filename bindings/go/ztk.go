@@ -109,21 +109,29 @@ type Options struct {
 	Headless bool
 }
 
-// UI is the app: one interpreter of Tcl with Tk.
-type UI struct {
+// App is the app: one interpreter of Tcl with Tk. Most programs have one
+// app, the default app of Init, and call the functions of the package,
+// such as ztk.NewButton and ztk.Run. A program with more than one app
+// calls the same methods on each *App.
+type App struct {
 	in *C.Tcl_Interp
 }
+
+// UI is the old name of App.
+//
+// Deprecated: use App, or the functions of the package with Init.
+type UI = App
 
 var next atomic.Int64
 
 // New makes the app.
-func New(o Options) (*UI, error) {
+func New(o Options) (*App, error) {
 	if o.Headless {
 		os.Setenv("ZTK_HEADLESS", "1")
 	}
 	C.Tcl_FindExecutable(nil)
 	in := C.Tcl_CreateInterp()
-	u := &UI{in: in}
+	u := &App{in: in}
 	if C.Tcl_Init(in) != 0 || C.Tk_Init(in) != 0 {
 		msg := C.GoString(C.Tcl_GetStringResult(in))
 		C.Tcl_DeleteInterp(in)
@@ -133,11 +141,11 @@ func New(o Options) (*UI, error) {
 }
 
 // Close frees the app.
-func (u *UI) Close() { C.Tcl_DeleteInterp(u.in) }
+func (u *App) Close() { C.Tcl_DeleteInterp(u.in) }
 
 // Eval runs one Tcl command. Each word is one word of the command, with
 // no substitution. It gives the result of the command.
-func (u *UI) Eval(words ...string) (string, error) {
+func (u *App) Eval(words ...string) (string, error) {
 	cw := make([]*C.char, len(words))
 	for i, w := range words {
 		cw[i] = C.CString(w)
@@ -163,22 +171,22 @@ func (u *UI) Eval(words ...string) (string, error) {
 }
 
 // Run runs the event loop until the main window closes.
-func (u *UI) Run() { C.Tk_MainLoop() }
+func (u *App) Run() { C.Tk_MainLoop() }
 
 // Update runs the pending events and draws the frame.
-func (u *UI) Update() error {
+func (u *App) Update() error {
 	_, err := u.Eval("update")
 	return err
 }
 
 // Title sets the title of the main window.
-func (u *UI) Title(text string) error {
+func (u *App) Title(text string) error {
 	_, err := u.Eval("wm", "title", ".", text)
 	return err
 }
 
 // Root is the main window.
-func (u *UI) Root() Widget { return Widget{ui: u, Path: "."} }
+func (u *App) Root() Widget { return Widget{ui: u, Path: "."} }
 
 type callback struct {
 	w Widget
@@ -203,7 +211,7 @@ func ztkGoFree(cd unsafe.Pointer) { cgo.Handle(cd).Delete() }
 //		return "Hello, " + args[0], nil
 //	})
 //	u.Eval("eval", `label .l -text [greet World]`)
-func (u *UI) Command(name string, f func(args []string) (string, error)) {
+func (u *App) Command(name string, f func(args []string) (string, error)) {
 	cn := C.CString(name)
 	defer C.free(unsafe.Pointer(cn))
 	C.ztk_go_function(u.in, cn, unsafe.Pointer(cgo.NewHandle(f)))
@@ -240,7 +248,7 @@ func setResult(in *C.Tcl_Interp, s string) {
 }
 
 // command makes a Tcl command that calls f, and gives its name.
-func (u *UI) command(w Widget, f func(Widget)) string {
+func (u *App) command(w Widget, f func(Widget)) string {
 	// Registered with no leading "::": libztcl before ztcl#1918 keys a C
 	// command by the name as given, and finds "::a::b" by "a::b".
 	name := fmt.Sprintf("ztk::go::cb%d", next.Add(1))
@@ -253,7 +261,7 @@ func (u *UI) command(w Widget, f func(Widget)) string {
 
 // Widget is a widget of any kind. Path is its Tk path name.
 type Widget struct {
-	ui   *UI
+	ui   *App
 	Path string
 }
 
@@ -324,4 +332,28 @@ func appendBool(words []string, opt string, v *bool) []string {
 		return append(words, opt, "1")
 	}
 	return append(words, opt, "0")
+}
+
+var defaultApp *App
+
+// Init makes the default app, which the functions of the package use,
+// such as ztk.NewButton and ztk.Run.
+func Init(o Options) error {
+	if defaultApp != nil {
+		return errors.New("ztk: Init was called before")
+	}
+	a, err := New(o)
+	if err != nil {
+		return err
+	}
+	defaultApp = a
+	return nil
+}
+
+// Default gives the default app of Init. It panics before Init.
+func Default() *App {
+	if defaultApp == nil {
+		panic("ztk: call ztk.Init first")
+	}
+	return defaultApp
 }

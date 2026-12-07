@@ -32,7 +32,7 @@ type FrameOptions struct {
 	Visual              *string
 }
 
-func (o FrameOptions) c(u *UI) (C.ztk_frame_options, func()) {
+func (o FrameOptions) c(u *App) (C.ztk_frame_options, func()) {
 	var c C.ztk_frame_options
 	var frees []unsafe.Pointer
 	if o.Width != nil {
@@ -129,7 +129,7 @@ func (o FrameOptions) c(u *UI) (C.ztk_frame_options, func()) {
 type Frame struct{ Widget }
 
 // Frame makes a frame in parent (ztk_frame_create).
-func (u *UI) Frame(parent Widget, o FrameOptions) (Frame, error) {
+func (u *App) Frame(parent Widget, o FrameOptions) (Frame, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Frame{}, err

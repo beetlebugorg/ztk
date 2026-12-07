@@ -36,7 +36,7 @@ type TtkLabelOptions struct {
 	Class        *string
 }
 
-func (o TtkLabelOptions) c(u *UI) (C.ztk_ttk_label_options, func()) {
+func (o TtkLabelOptions) c(u *App) (C.ztk_ttk_label_options, func()) {
 	var c C.ztk_ttk_label_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -154,7 +154,7 @@ func (o TtkLabelOptions) c(u *UI) (C.ztk_ttk_label_options, func()) {
 type TtkLabel struct{ Widget }
 
 // TtkLabel makes a ttk_label in parent (ztk_ttk_label_create).
-func (u *UI) TtkLabel(parent Widget, o TtkLabelOptions) (TtkLabel, error) {
+func (u *App) TtkLabel(parent Widget, o TtkLabelOptions) (TtkLabel, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkLabel{}, err

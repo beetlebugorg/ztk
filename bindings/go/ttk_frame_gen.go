@@ -25,7 +25,7 @@ type TtkFrameOptions struct {
 	Class       *string
 }
 
-func (o TtkFrameOptions) c(u *UI) (C.ztk_ttk_frame_options, func()) {
+func (o TtkFrameOptions) c(u *App) (C.ztk_ttk_frame_options, func()) {
 	var c C.ztk_ttk_frame_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -92,7 +92,7 @@ func (o TtkFrameOptions) c(u *UI) (C.ztk_ttk_frame_options, func()) {
 type TtkFrame struct{ Widget }
 
 // TtkFrame makes a ttk_frame in parent (ztk_ttk_frame_create).
-func (u *UI) TtkFrame(parent Widget, o TtkFrameOptions) (TtkFrame, error) {
+func (u *App) TtkFrame(parent Widget, o TtkFrameOptions) (TtkFrame, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkFrame{}, err

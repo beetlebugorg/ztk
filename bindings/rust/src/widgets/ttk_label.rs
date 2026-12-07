@@ -109,7 +109,7 @@ pub struct TtkLabel {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_label in `parent` (`ztk_ttk_label_create`).
     pub fn ttk_label(&self, parent: &Widget, o: TtkLabelOptions) -> Result<TtkLabel> {
         let u = ui(parent);

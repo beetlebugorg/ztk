@@ -3,7 +3,7 @@
 //! glue of the C ABI.
 //!
 //! A KIND.rs has the options type of the kind, its handle type, the maker
-//! on the Ui, `set`, and the native calls of the kind through the C ABI
+//! on the Ztk, `set`, and the native calls of the kind through the C ABI
 //! (bindings/c/ztk.h). The doc comments of src/api/ become the rustdoc of
 //! the module, the fields, and the methods.
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -184,7 +184,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         \\    pub w: Widget,
         \\}}
         \\
-        \\impl Ui {{
+        \\impl Ztk {{
         \\    /// Makes a {s} in `parent` (`ztk_{s}_create`).
         \\    pub fn {s}(&self, parent: &Widget, o: {s}Options) -> Result<{s}> {{
         \\        let u = ui(parent);

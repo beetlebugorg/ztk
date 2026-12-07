@@ -35,7 +35,7 @@ type MenuOptions struct {
 	Type               *string
 }
 
-func (o MenuOptions) c(u *UI) (C.ztk_menu_options, func()) {
+func (o MenuOptions) c(u *App) (C.ztk_menu_options, func()) {
 	var c C.ztk_menu_options
 	var frees []unsafe.Pointer
 	if o.Tearoff != nil {
@@ -140,7 +140,7 @@ func (o MenuOptions) c(u *UI) (C.ztk_menu_options, func()) {
 type Menu struct{ Widget }
 
 // Menu makes a menu in parent (ztk_menu_create).
-func (u *UI) Menu(parent Widget, o MenuOptions) (Menu, error) {
+func (u *App) Menu(parent Widget, o MenuOptions) (Menu, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Menu{}, err

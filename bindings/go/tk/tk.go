@@ -12,6 +12,7 @@ func Ptr[T any](v T) *T { return ztk.Ptr(v) }
 
 // The types.
 type (
+	App                   = ztk.App
 	UI                    = ztk.UI
 	Widget                = ztk.Widget
 	Options               = ztk.Options

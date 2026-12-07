@@ -140,7 +140,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
     }
     try w.writeAll("}\n");
     // The C struct of the options.
-    try w.print("\nfunc (o {s}Options) c(u *UI) (C.ztk_{s}_options, func()) {{\n    var c C.ztk_{s}_options\n", .{ T, kn, kn });
+    try w.print("\nfunc (o {s}Options) c(u *App) (C.ztk_{s}_options, func()) {{\n    var c C.ztk_{s}_options\n", .{ T, kn, kn });
     if (comptime hasStrings(k)) try w.writeAll("    var frees []unsafe.Pointer\n");
     inline for (info.field_names, info.field_types) |f, FT| {
         var cb: [64]u8 = undefined;
@@ -186,7 +186,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         \\type {s} struct{{ Widget }}
         \\
         \\// {s} makes a {s} in parent (ztk_{s}_create).
-        \\func (u *UI) {s}(parent Widget, o {s}Options) ({s}, error) {{
+        \\func (u *App) {s}(parent Widget, o {s}Options) ({s}, error) {{
         \\    p, err := u.parent(parent)
         \\    if err != nil {{
         \\        return {s}{{}}, err
@@ -317,7 +317,7 @@ fn abiShared(w: *Writer) !void {
     try w.writeAll(
         \\}
         \\
-        \\func (u *UI) abi() *C.ztk_ui {
+        \\func (u *App) abi() *C.ztk_ui {
         \\    a := C.ztk_ui_of((*C.Tcl_Interp)(unsafe.Pointer(u.in)))
         \\    // The data of each callback is a cgo.Handle: ztk frees it with
         \\    // ztkGoRelease when the callback goes away.
@@ -328,7 +328,7 @@ fn abiShared(w: *Writer) !void {
         \\//export ztkGoRelease
         \\func ztkGoRelease(data unsafe.Pointer) { cgo.Handle(data).Delete() }
         \\
-        \\func (u *UI) check(code C.int) error {
+        \\func (u *App) check(code C.int) error {
         \\    if code == 0 {
         \\        return nil
         \\    }
@@ -342,7 +342,7 @@ fn abiShared(w: *Writer) !void {
         \\    return fmt.Errorf("ztk: error %d: %s", int(code), C.GoString(C.ztk_last_error(u.abi())))
         \\}
         \\
-        \\func (u *UI) handle(w Widget) (C.ztk_widget, error) {
+        \\func (u *App) handle(w Widget) (C.ztk_widget, error) {
         \\    p := C.CString(w.Path)
         \\    defer C.free(unsafe.Pointer(p))
         \\    var h C.ztk_widget
@@ -354,7 +354,7 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\// parent is the handle of a parent: 0 for the main window.
-        \\func (u *UI) parent(w Widget) (C.ztk_widget, error) {
+        \\func (u *App) parent(w Widget) (C.ztk_widget, error) {
         \\    if w.Path == "." {
         \\        return 0, nil
         \\    }
@@ -363,12 +363,12 @@ fn abiShared(w: *Writer) !void {
         \\
         \\// press is a func of an option such as Command, and its UI.
         \\type press struct {
-        \\    u *UI
+        \\    u *App
         \\    f func(Widget)
         \\}
         \\
         \\// callback gives the C callback and its data of f.
-        \\func (u *UI) callback(f func(Widget)) (C.ztk_callback, unsafe.Pointer) {
+        \\func (u *App) callback(f func(Widget)) (C.ztk_callback, unsafe.Pointer) {
         \\    return C.ztk_callback(C.ztkGoPress), unsafe.Pointer(cgo.NewHandle(press{u, f}))
         \\}
         \\
@@ -414,7 +414,7 @@ fn abiShared(w: *Writer) !void {
         \\    Data   string  // the data of a virtual event (%d)
         \\}
         \\
-        \\func (u *UI) eventCallback(f func(Widget, Event)) (C.ztk_event_callback, unsafe.Pointer) {
+        \\func (u *App) eventCallback(f func(Widget, Event)) (C.ztk_event_callback, unsafe.Pointer) {
         \\    return C.ztk_event_callback(C.ztkGoEvent), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
         \\}
         \\
@@ -427,19 +427,19 @@ fn abiShared(w: *Writer) !void {
         \\
         \\// hook is the func of a callback option with words, and its UI.
         \\type hook struct {
-        \\    u *UI
+        \\    u *App
         \\    f any
         \\}
         \\
-        \\func (u *UI) scrollCallback(f func(Widget, float64, float64)) (C.ztk_scroll_callback, unsafe.Pointer) {
+        \\func (u *App) scrollCallback(f func(Widget, float64, float64)) (C.ztk_scroll_callback, unsafe.Pointer) {
         \\    return C.ztk_scroll_callback(C.ztkGoScroll), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
         \\}
         \\
-        \\func (u *UI) dataCallback(f func(Widget, string)) (C.ztk_data_callback, unsafe.Pointer) {
+        \\func (u *App) dataCallback(f func(Widget, string)) (C.ztk_data_callback, unsafe.Pointer) {
         \\    return C.ztk_data_callback(C.ztkGoData), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
         \\}
         \\
-        \\func (u *UI) validateCallback(f func(Widget, Validate) bool) (C.ztk_validate_callback, unsafe.Pointer) {
+        \\func (u *App) validateCallback(f func(Widget, Validate) bool) (C.ztk_validate_callback, unsafe.Pointer) {
         \\    return C.ztk_validate_callback(C.ztkGoValidate), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
         \\}
         \\
@@ -478,7 +478,7 @@ fn abiShared(w: *Writer) !void {
         \\    return C.bool(ok)
         \\}
         \\
-        \\func (u *UI) widgetOf(h C.ztk_widget) (Widget, error) {
+        \\func (u *App) widgetOf(h C.ztk_widget) (Widget, error) {
         \\    var p *C.char
         \\    if err := u.check(C.ztk_widget_path(u.abi(), h, &p)); err != nil {
         \\        return Widget{}, err
@@ -646,7 +646,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
 }
 
 /// The names of the handwritten base of the package ztk (ztk.go).
-const go_base_types = .{ "UI", "Widget", "Options", "A11y", "Pack", "Grid", "Place", "GridLine" };
+const go_base_types = .{ "App", "UI", "Widget", "Options", "A11y", "Pack", "Grid", "Place", "GridLine" };
 const go_base_values = [_][]const u8{ "ErrDestroyed", "ErrNoDisplay", "New" };
 
 /// The package tk: each name of the package ztk as an alias.

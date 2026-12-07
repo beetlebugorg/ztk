@@ -67,7 +67,7 @@ type SpinboxOptions struct {
 	Placeholderforeground *string
 }
 
-func (o SpinboxOptions) c(u *UI) (C.ztk_spinbox_options, func()) {
+func (o SpinboxOptions) c(u *App) (C.ztk_spinbox_options, func()) {
 	var c C.ztk_spinbox_options
 	var frees []unsafe.Pointer
 	if o.From != nil {
@@ -293,7 +293,7 @@ func (o SpinboxOptions) c(u *UI) (C.ztk_spinbox_options, func()) {
 type Spinbox struct{ Widget }
 
 // Spinbox makes a spinbox in parent (ztk_spinbox_create).
-func (u *UI) Spinbox(parent Widget, o SpinboxOptions) (Spinbox, error) {
+func (u *App) Spinbox(parent Widget, o SpinboxOptions) (Spinbox, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Spinbox{}, err

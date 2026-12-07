@@ -111,10 +111,10 @@ try nb.select(advanced);
 <!-- tab: Go -->
 
 ```go
-nb, _ := u.Notebook(u.Root(), ztk.NotebookOptions{})
+nb, _ := ztk.NewNotebook(ztk.Root(), ztk.NotebookOptions{})
 nb.Pack(ztk.Pack{})
-general, _ := u.Frame(nb.Widget, ztk.FrameOptions{})
-advanced, _ := u.Frame(nb.Widget, ztk.FrameOptions{})
+general, _ := ztk.NewFrame(nb.Widget, ztk.FrameOptions{})
+advanced, _ := ztk.NewFrame(nb.Widget, ztk.FrameOptions{})
 nb.Add(general.Widget, ztk.Tab{Text: ztk.Ptr("General")})
 nb.Add(advanced.Widget, ztk.Tab{Text: ztk.Ptr("Advanced")})
 nb.Select(advanced.Widget)
@@ -123,10 +123,10 @@ nb.Select(advanced.Widget)
 <!-- tab: Rust -->
 
 ```rust
-let nb = ui.notebook(&ui.root(), NotebookOptions::default())?;
+let nb = ztk.notebook(&ztk.root(), NotebookOptions::default())?;
 nb.w.pack(Pack::default())?;
-let general = ui.frame(&nb.w, FrameOptions::default())?;
-let advanced = ui.frame(&nb.w, FrameOptions::default())?;
+let general = ztk.frame(&nb.w, FrameOptions::default())?;
+let advanced = ztk.frame(&nb.w, FrameOptions::default())?;
 nb.add(&general.w, Tab { text: Some("General".into()), ..Default::default() })?;
 nb.add(&advanced.w, Tab { text: Some("Advanced".into()), ..Default::default() })?;
 nb.select(&advanced.w)?;

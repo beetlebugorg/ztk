@@ -86,7 +86,7 @@ pub struct TtkLabelframe {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_labelframe in `parent` (`ztk_ttk_labelframe_create`).
     pub fn ttk_labelframe(&self, parent: &Widget, o: TtkLabelframeOptions) -> Result<TtkLabelframe> {
         let u = ui(parent);

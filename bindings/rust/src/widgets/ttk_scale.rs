@@ -84,7 +84,7 @@ pub struct TtkScale {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_scale in `parent` (`ztk_ttk_scale_create`).
     pub fn ttk_scale(&self, parent: &Widget, o: TtkScaleOptions) -> Result<TtkScale> {
         let u = ui(parent);

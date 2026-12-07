@@ -43,7 +43,7 @@ type CanvasOptions struct {
 	Yscrollincrement    *int
 }
 
-func (o CanvasOptions) c(u *UI) (C.ztk_canvas_options, func()) {
+func (o CanvasOptions) c(u *App) (C.ztk_canvas_options, func()) {
 	var c C.ztk_canvas_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -187,7 +187,7 @@ func (o CanvasOptions) c(u *UI) (C.ztk_canvas_options, func()) {
 type Canvas struct{ Widget }
 
 // Canvas makes a canvas in parent (ztk_canvas_create).
-func (u *UI) Canvas(parent Widget, o CanvasOptions) (Canvas, error) {
+func (u *App) Canvas(parent Widget, o CanvasOptions) (Canvas, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Canvas{}, err

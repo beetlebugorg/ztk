@@ -34,7 +34,7 @@ type PanedwindowOptions struct {
 	Width            *int
 }
 
-func (o PanedwindowOptions) c(u *UI) (C.ztk_panedwindow_options, func()) {
+func (o PanedwindowOptions) c(u *App) (C.ztk_panedwindow_options, func()) {
 	var c C.ztk_panedwindow_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -138,7 +138,7 @@ func (o PanedwindowOptions) c(u *UI) (C.ztk_panedwindow_options, func()) {
 type Panedwindow struct{ Widget }
 
 // Panedwindow makes a panedwindow in parent (ztk_panedwindow_create).
-func (u *UI) Panedwindow(parent Widget, o PanedwindowOptions) (Panedwindow, error) {
+func (u *App) Panedwindow(parent Widget, o PanedwindowOptions) (Panedwindow, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Panedwindow{}, err

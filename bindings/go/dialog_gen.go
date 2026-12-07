@@ -25,7 +25,7 @@ type MessageBox struct {
 	Parent  *Widget
 }
 
-func (o MessageBox) c(u *UI) (C.ztk_message_box_options, func(), error) {
+func (o MessageBox) c(u *App) (C.ztk_message_box_options, func(), error) {
 	var c C.ztk_message_box_options
 	var frees []unsafe.Pointer
 	free := func() {
@@ -82,7 +82,7 @@ type ChooseColor struct {
 	Parent       *Widget
 }
 
-func (o ChooseColor) c(u *UI) (C.ztk_choose_color_options, func(), error) {
+func (o ChooseColor) c(u *App) (C.ztk_choose_color_options, func(), error) {
 	var c C.ztk_choose_color_options
 	var frees []unsafe.Pointer
 	free := func() {
@@ -122,7 +122,7 @@ type FileDialog struct {
 	Parent           *Widget
 }
 
-func (o FileDialog) c(u *UI) (C.ztk_file_dialog_options, func(), error) {
+func (o FileDialog) c(u *App) (C.ztk_file_dialog_options, func(), error) {
 	var c C.ztk_file_dialog_options
 	var frees []unsafe.Pointer
 	free := func() {
@@ -175,7 +175,7 @@ type ChooseDirectory struct {
 	Parent     *Widget
 }
 
-func (o ChooseDirectory) c(u *UI) (C.ztk_choose_directory_options, func(), error) {
+func (o ChooseDirectory) c(u *App) (C.ztk_choose_directory_options, func(), error) {
 	var c C.ztk_choose_directory_options
 	var frees []unsafe.Pointer
 	free := func() {
@@ -209,7 +209,7 @@ func (o ChooseDirectory) c(u *UI) (C.ztk_choose_directory_options, func(), error
 }
 
 // MessageBox shows a message and waits for a button, and gives the name of the button, such as ok or yes (tk_messageBox).
-func (u *UI) MessageBox(o MessageBox) (string, error) {
+func (u *App) MessageBox(o MessageBox) (string, error) {
 	var err error
 	c, free, err := o.c(u)
 	if err != nil {
@@ -225,7 +225,7 @@ func (u *UI) MessageBox(o MessageBox) (string, error) {
 }
 
 // ChooseColor shows the color chooser and gives the color, such as #ff8000, or an empty text when the user cancels (tk_chooseColor).
-func (u *UI) ChooseColor(o ChooseColor) (string, error) {
+func (u *App) ChooseColor(o ChooseColor) (string, error) {
 	var err error
 	c, free, err := o.c(u)
 	if err != nil {
@@ -241,7 +241,7 @@ func (u *UI) ChooseColor(o ChooseColor) (string, error) {
 }
 
 // GetOpenFile shows the file chooser to open a file and gives its path, or an empty text when the user cancels (tk_getOpenFile).
-func (u *UI) GetOpenFile(o FileDialog) (string, error) {
+func (u *App) GetOpenFile(o FileDialog) (string, error) {
 	var err error
 	c, free, err := o.c(u)
 	if err != nil {
@@ -257,7 +257,7 @@ func (u *UI) GetOpenFile(o FileDialog) (string, error) {
 }
 
 // GetSaveFile shows the file chooser to save a file and gives its path, or an empty text when the user cancels (tk_getSaveFile).
-func (u *UI) GetSaveFile(o FileDialog) (string, error) {
+func (u *App) GetSaveFile(o FileDialog) (string, error) {
 	var err error
 	c, free, err := o.c(u)
 	if err != nil {
@@ -273,7 +273,7 @@ func (u *UI) GetSaveFile(o FileDialog) (string, error) {
 }
 
 // ChooseDirectory shows the folder chooser and gives the path of the folder, or an empty text when the user cancels (tk_chooseDirectory).
-func (u *UI) ChooseDirectory(o ChooseDirectory) (string, error) {
+func (u *App) ChooseDirectory(o ChooseDirectory) (string, error) {
 	var err error
 	c, free, err := o.c(u)
 	if err != nil {

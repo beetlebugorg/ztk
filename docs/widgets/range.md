@@ -57,8 +57,8 @@ std.debug.print("{d}\n", .{try level.get()});
 <!-- tab: Go -->
 
 ```go
-level, _ := ztk.NewVar(u, 2.5)
-s, _ := u.Scale(u.Root(), ztk.ScaleOptions{From: ztk.Ptr(0.0), To: ztk.Ptr(10.0), Resolution: ztk.Ptr(0.5), Orient: ztk.Ptr(ztk.OrientHorizontal), Variable: level})
+level, _ := ztk.Variable(2.5)
+s, _ := ztk.NewScale(ztk.Root(), ztk.ScaleOptions{From: ztk.Ptr(0.0), To: ztk.Ptr(10.0), Resolution: ztk.Ptr(0.5), Orient: ztk.Ptr(ztk.OrientHorizontal), Variable: level})
 s.Pack(ztk.Pack{})
 v, _ := level.Get()
 fmt.Println(v)
@@ -67,8 +67,8 @@ fmt.Println(v)
 <!-- tab: Rust -->
 
 ```rust
-let level = ui.variable(2.5_f64)?;
-let s = ui.scale(&ui.root(), ScaleOptions { from: Some(0.0), to: Some(10.0), resolution: Some(0.5), orient: Some(Orient::Horizontal), variable: Some(level.clone()), ..Default::default() })?;
+let level = ztk.variable(2.5_f64)?;
+let s = ztk.scale(&ztk.root(), ScaleOptions { from: Some(0.0), to: Some(10.0), resolution: Some(0.5), orient: Some(Orient::Horizontal), variable: Some(level.clone()), ..Default::default() })?;
 s.w.pack(Pack::default())?;
 println!("{}", level.get()?);
 ```

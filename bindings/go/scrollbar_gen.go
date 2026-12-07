@@ -34,7 +34,7 @@ type ScrollbarOptions struct {
 	Width               *int
 }
 
-func (o ScrollbarOptions) c(u *UI) (C.ztk_scrollbar_options, func()) {
+func (o ScrollbarOptions) c(u *App) (C.ztk_scrollbar_options, func()) {
 	var c C.ztk_scrollbar_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -140,7 +140,7 @@ func (o ScrollbarOptions) c(u *UI) (C.ztk_scrollbar_options, func()) {
 type Scrollbar struct{ Widget }
 
 // Scrollbar makes a scrollbar in parent (ztk_scrollbar_create).
-func (u *UI) Scrollbar(parent Widget, o ScrollbarOptions) (Scrollbar, error) {
+func (u *App) Scrollbar(parent Widget, o ScrollbarOptions) (Scrollbar, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Scrollbar{}, err

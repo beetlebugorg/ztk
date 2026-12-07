@@ -42,7 +42,7 @@ var (
 
 var abiErrors = [...]error{ErrDestroyed, ErrNoWidget, ErrNotANotebook, ErrCannotManage, ErrNotAPage, ErrPageDisabled, ErrOutOfMemory, ErrBadArgument, ErrRefused}
 
-func (u *UI) abi() *C.ztk_ui {
+func (u *App) abi() *C.ztk_ui {
 	a := C.ztk_ui_of((*C.Tcl_Interp)(unsafe.Pointer(u.in)))
 	// The data of each callback is a cgo.Handle: ztk frees it with
 	// ztkGoRelease when the callback goes away.
@@ -53,7 +53,7 @@ func (u *UI) abi() *C.ztk_ui {
 //export ztkGoRelease
 func ztkGoRelease(data unsafe.Pointer) { cgo.Handle(data).Delete() }
 
-func (u *UI) check(code C.int) error {
+func (u *App) check(code C.int) error {
 	if code == 0 {
 		return nil
 	}
@@ -67,7 +67,7 @@ func (u *UI) check(code C.int) error {
 	return fmt.Errorf("ztk: error %d: %s", int(code), C.GoString(C.ztk_last_error(u.abi())))
 }
 
-func (u *UI) handle(w Widget) (C.ztk_widget, error) {
+func (u *App) handle(w Widget) (C.ztk_widget, error) {
 	p := C.CString(w.Path)
 	defer C.free(unsafe.Pointer(p))
 	var h C.ztk_widget
@@ -79,7 +79,7 @@ func (u *UI) handle(w Widget) (C.ztk_widget, error) {
 }
 
 // parent is the handle of a parent: 0 for the main window.
-func (u *UI) parent(w Widget) (C.ztk_widget, error) {
+func (u *App) parent(w Widget) (C.ztk_widget, error) {
 	if w.Path == "." {
 		return 0, nil
 	}
@@ -88,12 +88,12 @@ func (u *UI) parent(w Widget) (C.ztk_widget, error) {
 
 // press is a func of an option such as Command, and its UI.
 type press struct {
-	u *UI
+	u *App
 	f func(Widget)
 }
 
 // callback gives the C callback and its data of f.
-func (u *UI) callback(f func(Widget)) (C.ztk_callback, unsafe.Pointer) {
+func (u *App) callback(f func(Widget)) (C.ztk_callback, unsafe.Pointer) {
 	return C.ztk_callback(C.ztkGoPress), unsafe.Pointer(cgo.NewHandle(press{u, f}))
 }
 
@@ -139,7 +139,7 @@ type Event struct {
 	Data   string  // the data of a virtual event (%d)
 }
 
-func (u *UI) eventCallback(f func(Widget, Event)) (C.ztk_event_callback, unsafe.Pointer) {
+func (u *App) eventCallback(f func(Widget, Event)) (C.ztk_event_callback, unsafe.Pointer) {
 	return C.ztk_event_callback(C.ztkGoEvent), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
 }
 
@@ -152,19 +152,19 @@ func ztkGoEvent(data unsafe.Pointer, h C.ztk_widget, ev *C.ztk_event) {
 
 // hook is the func of a callback option with words, and its UI.
 type hook struct {
-	u *UI
+	u *App
 	f any
 }
 
-func (u *UI) scrollCallback(f func(Widget, float64, float64)) (C.ztk_scroll_callback, unsafe.Pointer) {
+func (u *App) scrollCallback(f func(Widget, float64, float64)) (C.ztk_scroll_callback, unsafe.Pointer) {
 	return C.ztk_scroll_callback(C.ztkGoScroll), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
 }
 
-func (u *UI) dataCallback(f func(Widget, string)) (C.ztk_data_callback, unsafe.Pointer) {
+func (u *App) dataCallback(f func(Widget, string)) (C.ztk_data_callback, unsafe.Pointer) {
 	return C.ztk_data_callback(C.ztkGoData), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
 }
 
-func (u *UI) validateCallback(f func(Widget, Validate) bool) (C.ztk_validate_callback, unsafe.Pointer) {
+func (u *App) validateCallback(f func(Widget, Validate) bool) (C.ztk_validate_callback, unsafe.Pointer) {
 	return C.ztk_validate_callback(C.ztkGoValidate), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
 }
 
@@ -203,7 +203,7 @@ func ztkGoValidate(data unsafe.Pointer, h C.ztk_widget, ev *C.ztk_validate) C.bo
 	return C.bool(ok)
 }
 
-func (u *UI) widgetOf(h C.ztk_widget) (Widget, error) {
+func (u *App) widgetOf(h C.ztk_widget) (Widget, error) {
 	var p *C.char
 	if err := u.check(C.ztk_widget_path(u.abi(), h, &p)); err != nil {
 		return Widget{}, err

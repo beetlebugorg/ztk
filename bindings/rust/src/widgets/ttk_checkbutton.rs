@@ -89,7 +89,7 @@ pub struct TtkCheckbutton {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_checkbutton in `parent` (`ztk_ttk_checkbutton_create`).
     pub fn ttk_checkbutton(&self, parent: &Widget, o: TtkCheckbuttonOptions) -> Result<TtkCheckbutton> {
         let u = ui(parent);

@@ -25,7 +25,7 @@ type NotebookOptions struct {
 	Class     *string
 }
 
-func (o NotebookOptions) c(u *UI) (C.ztk_notebook_options, func()) {
+func (o NotebookOptions) c(u *App) (C.ztk_notebook_options, func()) {
 	var c C.ztk_notebook_options
 	var frees []unsafe.Pointer
 	if o.Width != nil {
@@ -90,7 +90,7 @@ func (o NotebookOptions) c(u *UI) (C.ztk_notebook_options, func()) {
 type Notebook struct{ Widget }
 
 // Notebook makes a notebook in parent (ztk_notebook_create).
-func (u *UI) Notebook(parent Widget, o NotebookOptions) (Notebook, error) {
+func (u *App) Notebook(parent Widget, o NotebookOptions) (Notebook, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Notebook{}, err

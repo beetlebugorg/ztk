@@ -62,8 +62,8 @@ std.debug.print("{}\n", .{try sound.get()});
 <!-- tab: Go -->
 
 ```go
-sound, _ := ztk.NewVar(u, false)
-c, _ := u.Checkbutton(u.Root(), ztk.CheckbuttonOptions{Text: ztk.Ptr("Sound"), Variable: sound})
+sound, _ := ztk.Variable(false)
+c, _ := ztk.NewCheckbutton(ztk.Root(), ztk.CheckbuttonOptions{Text: ztk.Ptr("Sound"), Variable: sound})
 c.Pack(ztk.Pack{})
 c.Invoke()
 on, _ := sound.Get()
@@ -73,8 +73,8 @@ fmt.Println(on)
 <!-- tab: Rust -->
 
 ```rust
-let sound = ui.variable(false)?;
-let c = ui.checkbutton(&ui.root(), CheckbuttonOptions { text: Some("Sound".into()), variable: Some(sound.clone()), ..Default::default() })?;
+let sound = ztk.variable(false)?;
+let c = ztk.checkbutton(&ztk.root(), CheckbuttonOptions { text: Some("Sound".into()), variable: Some(sound.clone()), ..Default::default() })?;
 c.w.pack(Pack::default())?;
 c.w.invoke()?;
 println!("{}", sound.get()?);
@@ -160,9 +160,9 @@ std.debug.print("{s}\n", .{try size.get()});
 <!-- tab: Go -->
 
 ```go
-size, _ := ztk.NewVar(u, "m")
-s, _ := u.Radiobutton(u.Root(), ztk.RadiobuttonOptions{Text: ztk.Ptr("Small"), Value: ztk.Ptr("s"), Variable: size})
-m, _ := u.Radiobutton(u.Root(), ztk.RadiobuttonOptions{Text: ztk.Ptr("Medium"), Value: ztk.Ptr("m"), Variable: size})
+size, _ := ztk.Variable("m")
+s, _ := ztk.NewRadiobutton(ztk.Root(), ztk.RadiobuttonOptions{Text: ztk.Ptr("Small"), Value: ztk.Ptr("s"), Variable: size})
+m, _ := ztk.NewRadiobutton(ztk.Root(), ztk.RadiobuttonOptions{Text: ztk.Ptr("Medium"), Value: ztk.Ptr("m"), Variable: size})
 s.Pack(ztk.Pack{})
 m.Pack(ztk.Pack{})
 s.Invoke()
@@ -173,9 +173,9 @@ fmt.Println(v)
 <!-- tab: Rust -->
 
 ```rust
-let size = ui.variable(String::from("m"))?;
-let s = ui.radiobutton(&ui.root(), RadiobuttonOptions { text: Some("Small".into()), value: Some("s".into()), variable: Some(size.clone()), ..Default::default() })?;
-let m = ui.radiobutton(&ui.root(), RadiobuttonOptions { text: Some("Medium".into()), value: Some("m".into()), variable: Some(size.clone()), ..Default::default() })?;
+let size = ztk.variable(String::from("m"))?;
+let s = ztk.radiobutton(&ztk.root(), RadiobuttonOptions { text: Some("Small".into()), value: Some("s".into()), variable: Some(size.clone()), ..Default::default() })?;
+let m = ztk.radiobutton(&ztk.root(), RadiobuttonOptions { text: Some("Medium".into()), value: Some("m".into()), variable: Some(size.clone()), ..Default::default() })?;
 s.w.pack(Pack::default())?;
 m.w.pack(Pack::default())?;
 s.w.invoke()?;

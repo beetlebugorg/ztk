@@ -21,7 +21,7 @@ type TreeItem struct {
 	Open   *bool
 }
 
-func (o TreeItem) c(u *UI) (C.ztk_tree_item_options, func(), error) {
+func (o TreeItem) c(u *App) (C.ztk_tree_item_options, func(), error) {
 	var c C.ztk_tree_item_options
 	var frees []unsafe.Pointer
 	free := func() {

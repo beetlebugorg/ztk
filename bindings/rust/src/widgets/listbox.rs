@@ -145,7 +145,7 @@ pub struct Listbox {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a listbox in `parent` (`ztk_listbox_create`).
     pub fn listbox(&self, parent: &Widget, o: ListboxOptions) -> Result<Listbox> {
         let u = ui(parent);

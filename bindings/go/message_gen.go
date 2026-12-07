@@ -34,7 +34,7 @@ type MessageOptions struct {
 	Width               *int
 }
 
-func (o MessageOptions) c(u *UI) (C.ztk_message_options, func()) {
+func (o MessageOptions) c(u *App) (C.ztk_message_options, func()) {
 	var c C.ztk_message_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -140,7 +140,7 @@ func (o MessageOptions) c(u *UI) (C.ztk_message_options, func()) {
 type Message struct{ Widget }
 
 // Message makes a message in parent (ztk_message_create).
-func (u *UI) Message(parent Widget, o MessageOptions) (Message, error) {
+func (u *App) Message(parent Widget, o MessageOptions) (Message, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Message{}, err

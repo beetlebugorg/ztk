@@ -7,7 +7,7 @@ use crate::abi_gen::*;
 use crate::*;
 use std::ffi::{c_char, c_int, c_void};
 
-impl Ui {
+impl Ztk {
     /// Runs the command one time after ms milliseconds, and gives the id of the timer for after_cancel (after).
     pub fn after(&self, ms: i32, command: Command) -> Result<String> {
         let u = ui_of(self.interp);
