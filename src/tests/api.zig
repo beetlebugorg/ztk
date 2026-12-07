@@ -219,7 +219,7 @@ test "api: a text: insert, range, content, and a disabled state" {
     try t.expectEqualStrings("new", try x.content());
 }
 
-test "api: a notebook: pages, tabs, and the page that shows" {
+test "api: a notebook: pages, tabs, the page that shows, and its errors" {
     var ui: api.Ui = undefined;
     try start(&ui);
     defer ui.deinit();
@@ -228,6 +228,7 @@ test "api: a notebook: pages, tabs, and the page that shows" {
     try t.expectEqual(@as(?usize, null), try nb.selected());
     const a = try api.Frame.create(&ui, nb, .{});
     const b = try api.Frame.create(&ui, nb, .{});
+    const c = try api.Frame.create(&ui, nb, .{});
     try nb.add(a, .{ .text = "General" });
     try nb.add(b, .{ .text = "Advanced" });
     try t.expectEqual(@as(usize, 2), try nb.count());
@@ -235,11 +236,58 @@ test "api: a notebook: pages, tabs, and the page that shows" {
     try nb.select(b);
     try t.expectEqual(@as(?usize, 1), try nb.selected());
     try nb.setTab(b, .{ .text = "More" });
-    var buf: [128]u8 = undefined;
-    try t.expectEqualStrings("More", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} tab {s} -text", .{ nb.widget.path, b.widget.path }))));
+    try t.expectEqualStrings("More", try nb.tabText(b));
+    // A frame that is no page, and a disabled tab, give their errors.
+    try t.expectError(error.NotAPage, nb.select(c));
+    try t.expectError(error.CannotManage, nb.add(nb, .{}));
+    try nb.insert(0, c, .{ .text = "First", .state = .disabled });
+    try t.expectEqual(@as(usize, 0), try nb.index(c));
+    try t.expectEqual(@as(?usize, 2), try nb.selected());
+    try t.expectError(error.PageDisabled, nb.select(c));
+    try t.expectEqual(api.Notebook.TabState.disabled, try nb.tabState(c));
     try nb.forget(a);
-    try t.expectEqual(@as(usize, 1), try nb.count());
+    try t.expectEqual(@as(usize, 2), try nb.count());
     try t.expect(a.exists());
+    try t.expectError(error.NotAPage, nb.forget(a));
+    try a.destroy();
+    try t.expectError(error.Destroyed, nb.select(a));
+}
+
+test "api: a notebook: the Tcl command and the API end in the same state" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    // The same steps on two notebooks: by Tcl on .tcl, by Zig on the
+    // other. Then each query of Tcl gives the same answer for both.
+    _ = try ui.it.eval(
+        \\ttk::notebook .tcl
+        \\foreach p {a b c} { frame .tcl.$p }
+        \\.tcl add .tcl.a -text One
+        \\.tcl add .tcl.b -text Two -state disabled
+        \\.tcl insert 0 .tcl.c -text Zero
+        \\.tcl select .tcl.b
+        \\.tcl tab .tcl.a -text Uno
+        \\.tcl hide .tcl.c
+        \\.tcl forget .tcl.c
+    );
+    const nb = try api.Notebook.create(&ui, ui.root(), .{});
+    const a = try api.Frame.create(&ui, nb, .{});
+    const b = try api.Frame.create(&ui, nb, .{});
+    const c = try api.Frame.create(&ui, nb, .{});
+    try nb.add(a, .{ .text = "One" });
+    try nb.add(b, .{ .text = "Two", .state = .disabled });
+    try nb.insert(0, c, .{ .text = "Zero" });
+    try t.expectError(error.PageDisabled, nb.select(b));
+    try nb.setTab(a, .{ .text = "Uno" });
+    try nb.hide(c);
+    try nb.forget(c);
+    var buf: [256]u8 = undefined;
+    for ([_][]const u8{ "index end", "index current", "tab 0 -text", "tab 0 -state", "tab 1 -text", "tab 1 -state" }) |q| {
+        const want = try std.fmt.bufPrint(&buf, ".tcl {s}", .{q});
+        const w = try ui.arena.allocator().dupe(u8, try ui.it.str(try ui.it.eval(want)));
+        const got_cmd = try std.fmt.bufPrint(&buf, "{s} {s}", .{ nb.widget.path, q });
+        try t.expectEqualStrings(w, try ui.it.str(try ui.it.eval(got_cmd)));
+    }
 }
 
 test "api: a menu bar with a cascade, a command, a check, and choices" {

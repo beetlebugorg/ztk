@@ -1,0 +1,9 @@
+add a: 0 ok
+add b: 0 ok
+select b: 6 PageDisabled
+select c: 5 NotAPage
+add nb: 4 CannotManage
+count 2 selected-is-a 1 text One
+tcl 2 .nb.a One disabled
+select old a: 1 Destroyed
+bad state: 8 BadArgument

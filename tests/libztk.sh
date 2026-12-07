@@ -38,6 +38,12 @@ if cc -o "$tmp/hello" "$root/tests/libztk/hello.c" "$lib/libtcl8.6.$ext" "$lib/l
 else
     echo "FAIL: hello.c does not build"; head -20 "$tmp/cc.log"; fail=1
 fi
+# The native C ABI (bindings/c/ztk.h) on a notebook.
+if cc -o "$tmp/abi" -I"$root/bindings/c" "$root/tests/libztk/abi.c" "$lib/libtcl8.6.$ext" "$lib/libtk8.6.$ext" -Wl,-rpath,"$lib" 2>"$tmp/cc.log"; then
+    check abi.c "$root/tests/libztk/abi_c.want" "$(limit env ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 "$tmp/abi" 2>&1)"
+else
+    echo "FAIL: abi.c does not build"; head -20 "$tmp/cc.log"; fail=1
+fi
 # -I keeps PYTHONPATH and the user site out, so the folder of
 # TKINTER_DIR goes on sys.path through -c.
 pypath="${TKINTER_DIR:-}"

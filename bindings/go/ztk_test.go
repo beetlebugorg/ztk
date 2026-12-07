@@ -120,11 +120,31 @@ func TestNotebookMenu(t *testing.T) {
 	nb, _ := u.Notebook(u.Root(), NotebookOptions{})
 	a, _ := u.Frame(nb.Widget, FrameOptions{})
 	b, _ := u.Frame(nb.Widget, FrameOptions{})
-	nb.Add(a.Widget, Tab{Text: Ptr("General")})
-	nb.Add(b.Widget, Tab{Text: Ptr("Advanced")})
+	if err := nb.Add(a.Widget, NotebookTabOptions{Text: Ptr("General")}); err != nil {
+		t.Fatal(err)
+	}
+	nb.Add(b.Widget, NotebookTabOptions{Text: Ptr("Advanced")})
 	nb.Select(b.Widget)
-	if i, _ := nb.Selected(); i != 1 {
-		t.Fatalf("selected %d", i)
+	if p, ok, _ := nb.Selected(); !ok || p.Path != b.Path {
+		t.Fatalf("selected %v %v", p, ok)
+	}
+	if s, _ := nb.TabText(a.Widget); s != "General" {
+		t.Fatalf("text %q", s)
+	}
+	// The errors of the native calls.
+	if err := nb.Add(nb.Widget, NotebookTabOptions{}); err != ErrCannotManage {
+		t.Fatalf("add self: %v", err)
+	}
+	nb.SetTab(a.Widget, NotebookTabOptions{State: Ptr(NotebookTabStateDisabled)})
+	if err := nb.Select(a.Widget); err != ErrPageDisabled {
+		t.Fatalf("select disabled: %v", err)
+	}
+	if st, _ := nb.TabState(a.Widget); st != NotebookTabStateDisabled {
+		t.Fatalf("state %d", st)
+	}
+	c, _ := u.Frame(nb.Widget, FrameOptions{})
+	if _, err := nb.Index(c.Widget); err != ErrNotAPage {
+		t.Fatalf("index: %v", err)
 	}
 	bar, _ := u.Menu(u.Root(), MenuOptions{Tearoff: Ptr(false)})
 	file, _ := u.Menu(bar.Widget, MenuOptions{Tearoff: Ptr(false)})

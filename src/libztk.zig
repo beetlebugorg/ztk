@@ -123,7 +123,31 @@ const Entry = struct {
     app: *ztk.App,
     backend: Backend,
     owner: c.pthread_t,
+    /// The Ui of the native C ABI, made at the first `ztk_ui_of`.
+    abi_ui: ?*ztk.abi.Ui = null,
 };
+
+/// The Ui of the native C ABI (`ztk_*`) of the app of an interp, or
+/// null before `Tk_Init`. It lives until `Tcl_DeleteInterp`.
+export fn ztk_ui_of(sh: *Shadow) ?*ztk.abi.Ui {
+    const it = sh.it;
+    lockApps();
+    defer apps_lock.unlock();
+    for (apps.items) |*e| if (e.it == it) {
+        if (e.abi_ui == null) {
+            const u = gpa.create(ztk.abi.Ui) catch return null;
+            u.* = .init(gpa, e.app);
+            e.abi_ui = u;
+        }
+        return e.abi_ui;
+    };
+    return null;
+}
+
+comptime {
+    // The functions of the native C ABI, from tools/api-gen.zig.
+    _ = @import("abi_gen");
+}
 
 /// The Apps of `Tk_Init`. Each thread uses only its own entries.
 var apps: std.ArrayListUnmanaged(Entry) = .empty;
@@ -292,6 +316,10 @@ fn dropApp(it: *ztcl.Interp) void {
     }
     apps_lock.unlock();
     const e = found orelse return;
+    if (e.abi_ui) |u| {
+        u.deinit();
+        gpa.destroy(u);
+    }
     e.app.render.flush();
     e.app.deinit();
     e.backend.deinit();

@@ -83,7 +83,7 @@ const base: widget.Class = .{
 const subs = [_][]const u8{ "add", "configure", "cget", "forget", "hide", "identify", "index", "insert", "instate", "select", "state", "tab", "tabs" };
 pub const class = ttk_widgets.derive(base, "ttk::notebook", "TNotebook", &specs, &subs, "*");
 
-const TabState = enum { normal, disabled, hidden };
+pub const TabState = enum { normal, disabled, hidden };
 
 /// The tab options in the order of `tab`.
 const tab_opts = [_][]const u8{ "-padding", "-sticky", "-state", "-text", "-image", "-compound", "-underline" };
@@ -349,7 +349,7 @@ fn indexOf(d: *const Data, c: *const Widget) ?usize {
     return null;
 }
 
-fn forget(c: *Widget) void {
+fn forgetManaged(c: *Widget) void {
     const w: *Widget = @ptrCast(@alignCast(c.manager_data orelse return));
     c.manager_data = null;
     if (w.data == null) return;
@@ -375,7 +375,7 @@ fn propagates(_: *const Widget) bool {
     return true;
 }
 
-pub const manager: layout.Manager = .{ .name = "notebook", .measure = measure, .arrange = arrange, .forget = forget, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget };
+pub const manager: layout.Manager = .{ .name = "notebook", .measure = measure, .arrange = arrange, .forget = forgetManaged, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget };
 
 /// The container of a pane: a pane can be a descendant of the parent of
 /// the container, not only a child.
@@ -416,7 +416,7 @@ const slide_us: i64 = 200_000;
 const fade_us: i64 = 150_000;
 
 /// Selects tab `i`, or no tab. A change starts the slide and the fade and queues the event.
-fn select(w: *Widget, i: ?usize) void {
+fn selectAt(w: *Widget, i: ?usize) void {
     const d = data(w);
     if (std.meta.eql(d.current, i)) return;
     const app = w.app;
@@ -463,7 +463,7 @@ fn removeTab(w: *Widget, i: usize) void {
             d.current = null;
             d.sliding = false;
             const next = nearest(d, i);
-            if (next) |n| select(w, n) else queueChanged(w);
+            if (next) |n| selectAt(w, n) else queueChanged(w);
         } else if (cur > i) d.current = cur - 1;
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
@@ -473,7 +473,7 @@ fn hideTab(w: *Widget, i: usize) void {
     const d = data(w);
     d.tabs.items[i].state = .hidden;
     if (d.current != null and d.current.? == i) {
-        if (nearest(d, i)) |n| select(w, n) else {
+        if (nearest(d, i)) |n| selectAt(w, n) else {
             d.current = null;
             layout.setMapped(d.tabs.items[i].w, false);
             queueChanged(w);
@@ -560,14 +560,14 @@ pub fn indicatorOf(w: *Widget) [2]f32 {
 
 // ---- The subcommands ----
 
-fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, insert: bool) ztcl.Error!usize {
+fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!usize {
     const d = data(w);
     const t = try it.str(v);
     const n = d.tabs.items.len;
     // `end` is the place after the last tab: a place for `insert` and
     // `index`, and no tab for the other subcommands, which read the tab.
     if (std.mem.eql(u8, t, "end")) {
-        if (insert) return n;
+        if (for_insert) return n;
         return it.fail("Invalid slave specification {s}", .{t});
     }
     if (std.mem.eql(u8, t, "current")) return d.current orelse it.fail("No tabs", .{});
@@ -584,7 +584,7 @@ fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, insert: bool) ztcl.Error!usize
         return indexOf(d, c) orelse it.fail("{s} is not managed by {s}", .{ t, w.path });
     }
     const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("Invalid slave specification {s}", .{t});
-    if (i < 0 or i > n or (!insert and i == n)) return it.fail("Slave index {s} out of bounds", .{t});
+    if (i < 0 or i > n or (!for_insert and i == n)) return it.fail("Slave index {s} out of bounds", .{t});
     return @intCast(i);
 }
 
@@ -635,45 +635,46 @@ fn optIndex(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
     return it.fail("unknown option \"{s}\"", .{name});
 }
 
-/// Checks the pairs of tab options, then applies them to `t`.
-fn applyTabOpts(w: *Widget, it: *ztcl.Interp, t: *Tab, args: []const Value) ztcl.Error!void {
-    const app = w.app;
+/// Reads the pairs of tab options of a script into `TabOptions`. A bad
+/// pair gives an error before any change, so the tab stays as it was.
+/// The strings are the strings of the script, valid for the command.
+fn parseTabOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!TabOptions {
     if (args.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
-    // Check each value first, so a bad pair leaves the tab as it was.
+    var o: TabOptions = .{};
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const k = try optIndex(it, try it.str(args[i]));
         const v = try it.str(args[i + 1]);
         switch (k) {
-            0 => _ = try parsePadding(it, app, v),
-            1 => _ = try parseSticky(it, v),
-            2 => if (std.meta.stringToEnum(TabState, v) == null) return it.fail("bad state \"{s}\": must be normal, disabled, or hidden", .{v}),
-            6 => _ = try it.int(args[i + 1]),
-            else => {},
-        }
-    }
-    i = 0;
-    while (i < args.len) : (i += 2) {
-        const k = optIndex(it, try it.str(args[i])) catch unreachable;
-        const v = try it.str(args[i + 1]);
-        switch (k) {
-            0 => {
-                try setOwned(app, &t.padding, v);
-                t.pad = try parsePadding(it, app, v);
-            },
-            1 => t.sticky = try parseSticky(it, v),
-            2 => {
-                const st = std.meta.stringToEnum(TabState, v).?;
-                if (st == .hidden) {
-                    if (indexOf(data(w), t.w)) |idx| hideTab(w, idx) else t.state = .hidden;
-                } else t.state = st;
-            },
-            3 => try setOwned(app, &t.text, v),
-            4 => try setOwned(app, &t.image, v),
-            5 => try setOwned(app, &t.compound, v),
-            6 => t.underline = try it.int(args[i + 1]),
+            0 => o.padding = .{ .insets = try parsePadding(it, w.app, v), .text = v },
+            1 => o.sticky = try parseSticky(it, v),
+            2 => o.state = std.meta.stringToEnum(TabState, v) orelse return it.fail("bad state \"{s}\": must be normal, disabled, or hidden", .{v}),
+            3 => o.text = v,
+            4 => o.image = v,
+            5 => o.compound = v,
+            6 => o.underline = try it.int(args[i + 1]),
             else => unreachable,
         }
+    }
+    return o;
+}
+
+/// Sets the fields of `o` that are not null on the tab `t`.
+fn applyTab(w: *Widget, t: *Tab, o: TabOptions) error{OutOfMemory}!void {
+    const app = w.app;
+    if (o.padding) |p| {
+        try setOwned(app, &t.padding, p.text);
+        t.pad = p.insets;
+    }
+    if (o.sticky) |v| t.sticky = v;
+    if (o.text) |v| try setOwned(app, &t.text, v);
+    if (o.image) |v| try setOwned(app, &t.image, v);
+    if (o.compound) |v| try setOwned(app, &t.compound, v);
+    if (o.underline) |v| t.underline = v;
+    if (o.state) |st| {
+        if (st == .hidden) {
+            if (indexOf(data(w), t.w)) |idx| hideTab(w, idx) else t.state = .hidden;
+        } else t.state = st;
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
 }
@@ -692,8 +693,24 @@ fn tabValue(it: *ztcl.Interp, t: *const Tab, k: usize) ztcl.Error!Value {
     };
 }
 
-fn checkPage(it: *ztcl.Interp, w: *Widget, c: *Widget) ztcl.Error!void {
-    if (c == w or c.isToplevel() or !grid.isDescendant(w, c.parent.?)) return it.fail("can't add {s} as slave of {s}", .{ c.path, w.path });
+/// The widget of a path word of `add` or `insert`. A widget that is no
+/// page yet and cannot be one gives the error of Tk here, before the
+/// options are read.
+fn pageArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Widget {
+    const path = try it.str(v);
+    const c = w.app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    if (indexOf(data(w), c) == null and !canManage(w, c)) return it.fail("can't add {s} as slave of {s}", .{ c.path, w.path });
+    return c;
+}
+
+/// The message of Tk for an error of the native API.
+fn tclError(w: *Widget, it: *ztcl.Interp, c: *Widget, e: Error) ztcl.Error {
+    return switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.CannotManage => it.fail("can't add {s} as slave of {s}", .{ c.path, w.path }),
+        error.NotAPage => it.fail("{s} is not managed by {s}", .{ c.path, w.path }),
+        error.NotANotebook, error.PageDisabled => it.fail("{s}: {s}", .{ w.path, @errorName(e) }),
+    };
 }
 
 /// Makes `c` the page of a new tab at `at`.
@@ -722,69 +739,28 @@ fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Tab {
 }
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
-    const app = w.app;
     const d = data(w);
     const name = try it.str(argv[1]);
     const a = it.alloc();
     if (std.mem.eql(u8, name, "add")) {
         if (argv.len < 3) return it.fail("wrong # args: should be \"{s} add window ?-option value ...?\"", .{w.path});
-        const path = try it.str(argv[2]);
-        const c = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-        try checkPage(it, w, c);
-        if (indexOf(d, c)) |i| {
-            const t = d.tabs.items[i];
-            try applyTabOpts(w, it, t, argv[3..]);
-            if (t.state == .hidden) t.state = .normal;
-            return Value.empty;
-        }
-        // A bad option leaves no tab.
-        var probe: Tab = .{ .w = c };
-        defer {
-            app.gpa.free(probe.padding);
-            app.gpa.free(probe.text);
-            app.gpa.free(probe.image);
-            app.gpa.free(probe.compound);
-        }
-        try applyTabOpts(w, it, &probe, argv[3..]);
-        const t = try manage(w, c, d.tabs.items.len);
-        std.mem.swap(Tab, t, &probe);
-        t.w = c;
-        if (d.current == null and t.state != .hidden) select(w, d.tabs.items.len - 1);
+        const c = try pageArg(w, it, argv[2]);
+        const o = try parseTabOpts(w, it, argv[3..]);
+        add(w, c, o) catch |e| return tclError(w, it, c, e);
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "insert")) {
         if (argv.len < 4) return it.fail("wrong # args: should be \"{s} insert index slave ?-option value ...?\"", .{w.path});
         const at = try tabArg(w, it, argv[2], true);
-        const path = try it.str(argv[3]);
-        const c = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-        if (indexOf(d, c)) |old| {
-            const cur_w: ?*Widget = if (d.current) |cur| d.tabs.items[cur].w else null;
-            const t = d.tabs.orderedRemove(old);
-            const to = @min(at, d.tabs.items.len);
-            d.tabs.insertAssumeCapacity(to, t);
-            if (cur_w) |cw| d.current = indexOf(d, cw);
-            try applyTabOpts(w, it, t, argv[4..]);
-            return Value.empty;
-        }
-        try checkPage(it, w, c);
-        var probe: Tab = .{ .w = c };
-        defer {
-            app.gpa.free(probe.padding);
-            app.gpa.free(probe.text);
-            app.gpa.free(probe.image);
-            app.gpa.free(probe.compound);
-        }
-        try applyTabOpts(w, it, &probe, argv[4..]);
-        const t = try manage(w, c, @min(at, d.tabs.items.len));
-        std.mem.swap(Tab, t, &probe);
-        t.w = c;
-        if (d.current == null and t.state != .hidden) select(w, indexOf(d, c).?);
+        const c = try pageArg(w, it, argv[3]);
+        const o = try parseTabOpts(w, it, argv[4..]);
+        insert(w, at, c, o) catch |e| return tclError(w, it, c, e);
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "forget") or std.mem.eql(u8, name, "hide")) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} tab\"", .{ w.path, name });
-        const i = try tabArg(w, it, argv[2], false);
-        if (name[0] == 'f') removeTab(w, i) else hideTab(w, i);
+        const c = d.tabs.items[try tabArg(w, it, argv[2], false)].w;
+        (if (name[0] == 'f') forget(w, c) else hide(w, c)) catch |e| return tclError(w, it, c, e);
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "index")) {
@@ -802,13 +778,22 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (std.mem.eql(u8, name, "select")) {
         if (argv.len > 3) return it.fail("wrong # args: should be \"{s} select ?tab?\"", .{w.path});
         if (argv.len == 2) return if (d.current) |c| .{ .str = d.tabs.items[c].w.path } else Value.empty;
-        const i = try tabArg(w, it, argv[2], false);
-        if (d.tabs.items[i].state != .disabled) select(w, i);
+        const c = d.tabs.items[try tabArg(w, it, argv[2], false)].w;
+        // A disabled tab is not selected, with no error, as in wish.
+        select(w, c) catch |e| switch (e) {
+            error.PageDisabled => {},
+            else => return tclError(w, it, c, e),
+        };
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "tab")) {
         if (argv.len < 3) return it.fail("wrong # args: should be \"{s} tab tab ?-option ?value??...\"", .{w.path});
         const t = d.tabs.items[try tabArg(w, it, argv[2], false)];
+        if (argv.len > 4) {
+            const o = try parseTabOpts(w, it, argv[3..]);
+            setTab(w, t.w, o) catch |e| return tclError(w, it, t.w, e);
+            return Value.empty;
+        }
         if (argv.len == 3) {
             var out: [tab_opts.len * 2]Value = undefined;
             for (tab_opts, 0..) |o, k| {
@@ -817,9 +802,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             }
             return try ztcl.value.newList(a, &out);
         }
-        if (argv.len == 4) return try tabValue(it, t, try optIndex(it, try it.str(argv[3])));
-        try applyTabOpts(w, it, t, argv[3..]);
-        return Value.empty;
+        return try tabValue(it, t, try optIndex(it, try it.str(argv[3])));
     }
     if (std.mem.eql(u8, name, "tabs")) {
         if (argv.len != 2) return it.fail("wrong # args: should be \"{s} tabs \"", .{w.path});
@@ -847,14 +830,150 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     return null;
 }
 
+// ---- The native API ----
+//
+// The calls of a notebook for Zig and for the C ABI. Each subcommand of
+// Tcl that changes the notebook reads its words and calls one of them,
+// so a script and the Zig API share one implementation.
+
+/// The options of a tab. A null field keeps its value.
+pub const TabOptions = struct {
+    text: ?[]const u8 = null,
+    state: ?TabState = null,
+    /// The sides of the page area that the page sticks to: bit 0 is n,
+    /// then e, s, w.
+    sticky: ?u4 = null,
+    /// The padding of the page, and its text as Tcl gives it back.
+    padding: ?struct { insets: geom.Insets, text: []const u8 } = null,
+    image: ?[]const u8 = null,
+    compound: ?[]const u8 = null,
+    underline: ?i64 = null,
+};
+
+pub const Error = error{
+    /// The widget is not a ttk::notebook.
+    NotANotebook,
+    /// The page is the notebook, a toplevel, or not inside the parent of
+    /// the notebook.
+    CannotManage,
+    /// The widget is not a page of the notebook.
+    NotAPage,
+    /// The tab of the page is disabled.
+    PageDisabled,
+    OutOfMemory,
+};
+
+fn check(nb: *Widget) Error!*Data {
+    if (nb.class != &class) return error.NotANotebook;
+    return data(nb);
+}
+
+fn canManage(nb: *Widget, page: *Widget) bool {
+    return !(page == nb or page.isToplevel() or !grid.isDescendant(nb, page.parent.?));
+}
+
+/// Adds `page` as the last page, with the tab `opts`. A page of the
+/// notebook keeps its place, takes `opts`, and shows its tab again when
+/// it was hidden. The first page that shows is selected.
+pub fn add(nb: *Widget, page: *Widget, opts: TabOptions) Error!void {
+    const d = try check(nb);
+    if (indexOf(d, page)) |i| {
+        const t = d.tabs.items[i];
+        try applyTab(nb, t, opts);
+        if (t.state == .hidden) t.state = .normal;
+        return;
+    }
+    return insert(nb, d.tabs.items.len, page, opts);
+}
+
+/// Puts `page` at the place `at`, from 0: a new page, or a page of the
+/// notebook that moves there.
+pub fn insert(nb: *Widget, at: usize, page: *Widget, opts: TabOptions) Error!void {
+    const d = try check(nb);
+    if (indexOf(d, page)) |old| {
+        const cur_w: ?*Widget = if (d.current) |cur| d.tabs.items[cur].w else null;
+        const t = d.tabs.orderedRemove(old);
+        d.tabs.insertAssumeCapacity(@min(at, d.tabs.items.len), t);
+        if (cur_w) |cw| d.current = indexOf(d, cw);
+        return applyTab(nb, t, opts);
+    }
+    if (!canManage(nb, page)) return error.CannotManage;
+    const t = manage(nb, page, @min(at, d.tabs.items.len)) catch |e| return switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => error.CannotManage,
+    };
+    try applyTab(nb, t, opts);
+    if (d.current == null and t.state != .hidden) selectAt(nb, indexOf(d, page).?);
+}
+
+/// Takes `page` out of the notebook. The widget stays, hidden.
+pub fn forget(nb: *Widget, page: *Widget) Error!void {
+    const d = try check(nb);
+    removeTab(nb, indexOf(d, page) orelse return error.NotAPage);
+}
+
+/// Hides the tab of `page`. `add` shows it again.
+pub fn hide(nb: *Widget, page: *Widget) Error!void {
+    const d = try check(nb);
+    hideTab(nb, indexOf(d, page) orelse return error.NotAPage);
+}
+
+/// Shows `page`, as a click on its tab does.
+pub fn select(nb: *Widget, page: *Widget) Error!void {
+    const d = try check(nb);
+    const i = indexOf(d, page) orelse return error.NotAPage;
+    if (d.tabs.items[i].state == .disabled) return error.PageDisabled;
+    selectAt(nb, i);
+}
+
+/// The page that shows, or null with no page.
+pub fn selected(nb: *Widget) Error!?*Widget {
+    const d = try check(nb);
+    return if (d.current) |c| d.tabs.items[c].w else null;
+}
+
+/// The count of pages, with the hidden ones.
+pub fn count(nb: *Widget) Error!usize {
+    return (try check(nb)).tabs.items.len;
+}
+
+/// The place of `page`, from 0.
+pub fn index(nb: *Widget, page: *Widget) Error!usize {
+    return indexOf(try check(nb), page) orelse error.NotAPage;
+}
+
+/// The page at the place `i`, from 0, or null past the end.
+pub fn pageAt(nb: *Widget, i: usize) Error!?*Widget {
+    const d = try check(nb);
+    return if (i < d.tabs.items.len) d.tabs.items[i].w else null;
+}
+
+/// Changes the tab of `page`: the fields of `opts` that are not null.
+pub fn setTab(nb: *Widget, page: *Widget, opts: TabOptions) Error!void {
+    const d = try check(nb);
+    return applyTab(nb, d.tabs.items[indexOf(d, page) orelse return error.NotAPage], opts);
+}
+
+/// The text of the tab of `page`. Valid until the next change of the tab.
+pub fn tabText(nb: *Widget, page: *Widget) Error![]const u8 {
+    const d = try check(nb);
+    return d.tabs.items[indexOf(d, page) orelse return error.NotAPage].text;
+}
+
+/// The state of the tab of `page`.
+pub fn tabState(nb: *Widget, page: *Widget) Error!TabState {
+    const d = try check(nb);
+    return d.tabs.items[indexOf(d, page) orelse return error.NotAPage].state;
+}
+
 // ---- The bindings ----
 
 /// The next tab from `i` in the direction `dir` that is not hidden or disabled.
 fn step(d: *const Data, from: usize, dir: i32) ?usize {
     const n: i32 = @intCast(d.tabs.items.len);
     var k: i32 = @intCast(from);
-    var count: i32 = 0;
-    while (count < n) : (count += 1) {
+    var tries: i32 = 0;
+    while (tries < n) : (tries += 1) {
         k = @mod(k + dir, n);
         const t = d.tabs.items[@intCast(k)];
         if (t.state == .normal) return @intCast(k);
@@ -889,7 +1008,7 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             }
             const k = i orelse return Value.empty;
             if (d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
-            select(w, k);
+            selectAt(w, k);
             if (focus.accepts(w)) focus.set(app, w);
         },
         .leave => {
@@ -902,7 +1021,7 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len < 4 or w.state.disabled) return Value.empty;
             const dir: i32 = if (std.mem.eql(u8, try it.str(argv[3]), "-1")) -1 else 1;
             const cur = d.current orelse return Value.empty;
-            if (step(d, cur, dir)) |k| select(w, k);
+            if (step(d, cur, dir)) |k| selectAt(w, k);
             if (act == .step and focus.accepts(w)) focus.set(app, w);
         },
         .mnemonic => {
@@ -912,7 +1031,7 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             for (d.tabs.items, 0..) |t, i| {
                 if (t.state != .normal or t.underline < 0 or t.underline >= t.text.len) continue;
                 if (std.ascii.toLower(t.text[@intCast(t.underline)]) == std.ascii.toLower(key[0])) {
-                    select(w, i);
+                    selectAt(w, i);
                     return .{ .int = 1 };
                 }
             }
