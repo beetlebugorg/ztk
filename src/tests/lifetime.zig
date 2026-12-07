@@ -108,6 +108,21 @@ test "life: a widget made again with the same path in one callback keeps its tra
     try t.expectEqual(@as(usize, 1), (try h.it.list(try h.it.eval("trace info variable v"))).len);
 }
 
+// ztk#1459: a -textvariable that does not exist gets the text of -text.
+// The variable kept the memory of the option, so after a destroy of the
+// widget a read of the variable read freed memory.
+test "life: the -text that a missing -textvariable gets lives after the widget" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    for ([_][]const u8{ "label", "radiobutton", "ttk::label" }) |class| {
+        var buf: [300]u8 = undefined;
+        const script = try std.fmt.bufPrint(&buf, "unset -nocomplain tv; {s} .x -text {{Review saved}} -textvariable tv; destroy .x; button .y -text {{other text here}}; destroy .y; {s} .x -textvariable tv; set r [.x cget -textvariable]; destroy .x; set tv", .{ class, class });
+        const v = try h.it.eval(script);
+        try t.expectEqualStrings("Review saved", try h.it.str(v));
+    }
+}
+
 test "life: a read trace does not run while the write trace of a label runs" {
     var h: Harness = undefined;
     try h.init();
