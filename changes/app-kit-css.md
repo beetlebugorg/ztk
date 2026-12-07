@@ -1,0 +1,1 @@
+- **Fixed:** the app pages of the site, such as observe/app/, link the style of the site kit, so the site check passes and the site deploys.
