@@ -51,16 +51,14 @@ document.addEventListener("DOMContentLoaded", () => {
     </div>
   </div>
   <div class="wrap one">
-    <figure class="hero-shot hero-live" data-calm="poster">
+    <figure class="hero-shot hero-app">
       <div class="hl-stage">
         <div class="ld-win hl-win">
-          <div class="ld-wbar"><span class="ld-wtitle">Lamplighter</span><span class="ld-wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></span></div>
-          <!-- live: toy-lamplighter -->
+          <div class="ld-wbar"><span class="ld-wtitle">Field notes</span><span class="ld-wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></span></div>
+          <picture><source srcset="assets/shots/hero-app-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/shots/hero-app-light.png" width="900" height="560" alt="A ztk window: a toolbar with New, Open, Save, and a search field; a tree of notebooks; tabs; a form with an entry, a combobox, a spinbox, radio buttons, a slider, a switch, and a check box; a bar chart on a canvas; a table of entries; and a status bar with a progress bar"></picture>
         </div>
-        <div class="hl-tablet"><picture><source srcset="assets/shots/ios-ipad-toy-lamplighter-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/shots/ios-ipad-toy-lamplighter-light.png" width="1200" height="900" alt="Lamplighter on an iPad in the iOS Simulator, in landscape, on its title screen." loading="lazy"></picture></div>
-        <div class="hl-phone upright"><picture><source srcset="assets/shots/ios-toy-lamplighter-portrait-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/shots/ios-toy-lamplighter-portrait-light.png" width="540" height="1174" alt="Lamplighter on an iPhone in the iOS Simulator, upright, on its title screen." loading="lazy"></picture></div>
       </div>
-      <figcaption>One script, three screens: the game Lamplighter, <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/toys/lamplighter.tcl"><code>docs/toys/lamplighter.tcl</code></a>. The window runs live in this page. The other screens are screenshots of the iOS Simulator.</figcaption>
+      <figcaption>One window with the common widgets of ztk: a tree, tabs, a form, a chart on a canvas, a table, and a status bar. The code: <a href="https://github.com/beetlebugorg/ztk/blob/main/docs/site/hero-app.tcl"><code>docs/site/hero-app.tcl</code></a>, about 100 lines of Tcl.</figcaption>
     </figure>
   </div>
 </section>
