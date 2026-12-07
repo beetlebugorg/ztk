@@ -387,3 +387,32 @@ test "flex: an item with display: none takes no space and is not mapped" {
     _ = try h.eval("ztk::class .r.a add gone; ztk::class .r.c add gone; ztk::class .r.b add gone");
     try t.expectEqualStrings("0 0 0", try h.eval("update; list [winfo ismapped .r.a] [winfo ismapped .r.b] [winfo ismapped .r.c]"));
 }
+
+test "flex: a window that a forget command left stays out of a flex container (ztk#1501)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {Frame.r { display: flex; }}
+        \\frame .r; ztk::class .r add r; pack .r
+        \\label .r.a -text A; label .r.b -text B
+        \\flex forget .r.b
+        \\ttk::panedwindow .r.pw; frame .r.p; .r.pw add .r.p
+        \\update
+        \\.r.pw forget .r.p
+        \\update
+    );
+    const cases = [_][2][]const u8{
+        .{ "winfo manager .r.b", "" },
+        .{ "winfo manager .r.a", "flex" },
+        .{ "winfo manager .r.p", "" },
+        .{ "winfo ismapped .r.p", "0" },
+        .{ "flex .r.b; update; winfo manager .r.b", "flex" },
+    };
+    for (cases) |c| {
+        std.testing.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("{s}\n", .{c[0]});
+            return e;
+        };
+    }
+}

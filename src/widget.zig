@@ -145,6 +145,12 @@ pub const Widget = struct {
     pack_data: ?*anyopaque = null,
     /// The data of `flex` for this widget (`*flex.Entry`).
     flex_data: ?*anyopaque = null,
+    /// True after a forget command of a manager (`pack forget`, `grid
+    /// forget`, `place forget`, `flex forget`, or the forget of a paned
+    /// window): a container with `display: flex` does not take the widget
+    /// as an item, as in Tk, where such a widget stays unmapped. A manager
+    /// that takes the widget again clears it (ztk#1501).
+    forgotten: bool = false,
     place_data: ?*anyopaque = null,
     /// The widgets that `place` puts in this widget, oldest first.
     placed: std.ArrayListUnmanaged(*Widget) = .empty,
