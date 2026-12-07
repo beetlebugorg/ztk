@@ -199,3 +199,22 @@ fn var_watch() {
     v.set("d".into()).unwrap();
     assert_eq!(n.get(), 2);
 }
+
+#[test]
+fn widget_methods() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let e = ui.ttk_entry(&ui.root(), Default::default()).unwrap();
+    e.w.entry_insert("end", "hello world").unwrap();
+    e.w.entry_delete("5", "end").unwrap();
+    assert_eq!(e.w.entry_get().unwrap(), "hello");
+    let c = ui.canvas(&ui.root(), Default::default()).unwrap();
+    let id = c.w.canvas_create_item("oval", "0 0 10 10", CanvasItem { fill: Some("red".into()), ..Default::default() }).unwrap();
+    c.w.canvas_itemconfigure(&id, "-fill", "blue").unwrap();
+    assert_eq!(c.w.canvas_itemcget(&id, "-fill").unwrap(), "blue");
+    let tv = ui.treeview(&ui.root(), Default::default()).unwrap();
+    let top = tv.w.treeview_insert("", "end", TreeItem { text: Some("Docs".into()), ..Default::default() }).unwrap();
+    let kid = tv.w.treeview_insert(&top, "end", TreeItem::default()).unwrap();
+    assert_eq!(tv.w.treeview_children(&top).unwrap(), kid);
+    let pb = ui.progressbar(&ui.root(), Default::default()).unwrap();
+    pb.w.progressbar_step(25.0).unwrap();
+}

@@ -353,7 +353,7 @@ test "dnd: the picture of a drag of the system is the picture of the items in pr
 /// height and of at least `min_w` of width), or null.
 fn insertLineY(h: *Harness, min_w: f32) ?f32 {
     for (h.app.lastScene().quads.items) |q| {
-        if (q.kind == @intFromEnum(@import("../scene.zig").Kind.box) and q.rect[3] == 2 and q.rect[2] >= min_w) return q.rect[1] + 1;
+        if (q.kind == @backingInt(@import("../scene.zig").Kind.box) and q.rect[3] == 2 and q.rect[2] >= min_w) return q.rect[1] + 1;
     }
     return null;
 }

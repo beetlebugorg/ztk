@@ -473,3 +473,135 @@ fn word(w: Widget, x: anytype) Error!Value {
         else => @compileError("no Tk word for " ++ @typeName(T)),
     };
 }
+
+// ---- The methods of the widgets (src/api/calls.zig) ----
+
+/// The text of an entry, a combobox, or a spinbox (get).
+pub fn entryGet(w: Widget) Error![]const u8 {
+    return w.run(calls.entry_get, {});
+}
+
+/// Inserts text at an index of an entry, such as end or insert (insert).
+pub fn entryInsert(w: Widget, index: []const u8, text: []const u8) Error!void {
+    return w.run(calls.entry_insert, types.InsertText{ .index = index, .text = text });
+}
+
+/// Deletes the characters of an entry from first up to last, last not included, such as 0 and end (delete).
+pub fn entryDelete(w: Widget, first: []const u8, last: []const u8) Error!void {
+    return w.run(calls.entry_delete, types.Range{ .first = first, .last = last });
+}
+
+/// Puts the insertion cursor of an entry before the character at the index (icursor).
+pub fn entryIcursor(w: Widget, index: []const u8) Error!void {
+    return w.run(calls.entry_icursor, types.IndexArg{ .index = index });
+}
+
+/// Selects the characters of an entry from first up to last (selection range).
+pub fn entrySelect(w: Widget, first: []const u8, last: []const u8) Error!void {
+    return w.run(calls.entry_select, types.Range{ .first = first, .last = last });
+}
+
+/// Clears the selection of an entry (selection clear).
+pub fn entrySelectClear(w: Widget) Error!void {
+    return w.run(calls.entry_select_clear, {});
+}
+
+/// Makes an item of a canvas, such as a rectangle at the coordinates 10 10 80 40, and gives its id (create).
+pub fn canvasCreateItem(w: Widget, o: types.CanvasItem) Error![]const u8 {
+    return w.run(calls.canvas_create_item, o);
+}
+
+/// Sets the coordinates of an item of a canvas, as a Tcl list (coords).
+pub fn canvasCoords(w: Widget, item: []const u8, coords: []const u8) Error!void {
+    return w.run(calls.canvas_coords, types.ItemCoords{ .item = item, .coords = coords });
+}
+
+/// Sets an option of an item of a canvas, such as -fill and red (itemconfigure).
+pub fn canvasItemconfigure(w: Widget, item: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.canvas_itemconfigure, types.ItemOption{ .item = item, .option = option, .value = value });
+}
+
+/// The value of an option of an item of a canvas, such as -fill (itemcget).
+pub fn canvasItemcget(w: Widget, item: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_itemcget, types.ItemLookup{ .item = item, .option = option });
+}
+
+/// Moves the items of an id or a tag of a canvas by dx and dy (move).
+pub fn canvasMove(w: Widget, item: []const u8, dx: i32, dy: i32) Error!void {
+    return w.run(calls.canvas_move, types.ItemMove{ .item = item, .dx = dx, .dy = dy });
+}
+
+/// Deletes the items of an id or a tag of a canvas, or each item with all (delete).
+pub fn canvasDelete(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.canvas_delete, types.Item{ .item = item });
+}
+
+/// Puts the items of an id or a tag above the others (raise).
+pub fn canvasRaise(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.canvas_raise, types.Item{ .item = item });
+}
+
+/// Makes an item of a treeview under parent (empty for the top) at index, such as end, and gives its id (insert).
+pub fn treeviewInsert(w: Widget, o: types.TreeItem) Error![]const u8 {
+    return w.run(calls.treeview_insert, o);
+}
+
+/// Deletes an item of a treeview and its children (delete).
+pub fn treeviewDelete(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.treeview_delete, types.Item{ .item = item });
+}
+
+/// The children of an item of a treeview (empty for the top), as a Tcl list (children).
+pub fn treeviewChildren(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_children, types.Item{ .item = item });
+}
+
+/// Sets the value of a column of an item of a treeview (set).
+pub fn treeviewSetCell(w: Widget, item: []const u8, column: []const u8, value: []const u8) Error!void {
+    return w.run(calls.treeview_set_cell, types.TreeCell{ .item = item, .column = column, .value = value });
+}
+
+/// The selected items of a treeview, as a Tcl list (selection).
+pub fn treeviewSelection(w: Widget) Error![]const u8 {
+    return w.run(calls.treeview_selection, {});
+}
+
+/// Selects the items of a treeview, a Tcl list (selection set).
+pub fn treeviewSelect(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.treeview_select, types.Item{ .item = item });
+}
+
+/// Opens the parents of an item of a treeview and scrolls to it (see).
+pub fn treeviewSee(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.treeview_see, types.Item{ .item = item });
+}
+
+/// The index of the value of a combobox in its values, or -1 (current).
+pub fn comboboxCurrent(w: Widget) Error!i64 {
+    return w.run(calls.combobox_current, {});
+}
+
+/// Sets the value of a combobox to the value at an index of its values (current).
+pub fn comboboxSetCurrent(w: Widget, index: []const u8) Error!void {
+    return w.run(calls.combobox_set_current, types.IndexArg{ .index = index });
+}
+
+/// Starts the motion of a progressbar, one step each interval milliseconds (start).
+pub fn progressbarStart(w: Widget, interval: i32) Error!void {
+    return w.run(calls.progressbar_start, types.Interval{ .interval = interval });
+}
+
+/// Stops the motion of a progressbar (stop).
+pub fn progressbarStop(w: Widget) Error!void {
+    return w.run(calls.progressbar_stop, {});
+}
+
+/// Adds amount to the value of a progressbar (step).
+pub fn progressbarStep(w: Widget, amount: f64) Error!void {
+    return w.run(calls.progressbar_step, types.Amount{ .amount = amount });
+}
+
+/// Adds a child widget as a pane of a panedwindow (add).
+pub fn paneAdd(w: Widget, child: Widget) Error!void {
+    return w.run(calls.pane_add, types.Child{ .child = child });
+}

@@ -119,6 +119,57 @@ pub const Toast = struct {
     duration: ?i32 = null,
 };
 
+// ---- The arguments of the methods of the widgets ----
+//
+// An index is the text of Tk, as "end", "insert", "3", or the "1.0" of a
+// text widget, so each language has one type for it.
+
+/// An index of a widget.
+pub const IndexArg = struct { index: []const u8 };
+/// The indexes from `first` to `last`.
+pub const Range = struct { first: []const u8, last: []const u8 };
+/// Text to put at an index.
+pub const InsertText = struct { index: []const u8, text: []const u8 };
+/// An item of a canvas or a treeview: an id or a tag.
+pub const Item = struct { item: []const u8 };
+/// A new item of a canvas: its kind, such as "rectangle", "oval",
+/// "line", "polygon", or "text", its coordinates as a Tcl list, such as
+/// "10 10 80 40", and some options.
+pub const CanvasItem = struct {
+    kind: []const u8,
+    coords: []const u8,
+    fill: ?[]const u8 = null,
+    outline: ?[]const u8 = null,
+    width: ?i32 = null,
+    text: ?[]const u8 = null,
+    tags: ?[]const u8 = null,
+};
+/// The coordinates of an item, as a Tcl list.
+pub const ItemCoords = struct { item: []const u8, coords: []const u8 };
+/// An option of an item and its value, such as "-fill" and "red".
+pub const ItemOption = struct { item: []const u8, option: []const u8, value: []const u8 };
+/// An option of an item, such as "-fill".
+pub const ItemLookup = struct { item: []const u8, option: []const u8 };
+/// A move of an item by `dx` and `dy` pixels.
+pub const ItemMove = struct { item: []const u8, dx: i32, dy: i32 };
+/// A new item of a treeview under `parent` ("" for the top) at `index`.
+pub const TreeItem = struct {
+    parent: []const u8,
+    index: []const u8,
+    text: ?[]const u8 = null,
+    /// The values of the columns, as a Tcl list.
+    values: ?[]const u8 = null,
+    open: ?bool = null,
+};
+/// The value of a column of an item of a treeview.
+pub const TreeCell = struct { item: []const u8, column: []const u8, value: []const u8 };
+/// A child widget of a container, such as a page of a notebook.
+pub const Child = struct { child: Widget };
+/// A time in milliseconds.
+pub const Interval = struct { interval: i32 };
+/// An amount, as of `ttk::progressbar step`.
+pub const Amount = struct { amount: f64 };
+
 /// The text of a stylesheet of `ztk::style add`.
 pub const Css = struct { css: []const u8 };
 /// A file of the folder of the main script, for `ztk::style load`.

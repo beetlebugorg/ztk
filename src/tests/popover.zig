@@ -27,7 +27,7 @@ test "popover: the list of a combobox is a popup past the window, and a click on
     const cb = h.app.find(".cb").?;
     h.head.click(h.win, @floatFromInt(cb.geom.x + cb.geom.w - 6), @floatFromInt(cb.geom.y + 6));
     try h.update();
-    const p = h.app.popovers.items[@intFromEnum(popover.Kind.list)] orelse return error.NoPopup;
+    const p = h.app.popovers.items[@backingInt(popover.Kind.list)] orelse return error.NoPopup;
     try t.expect(h.head.popupOf(p.win).?.parent == h.win);
     const box = popover.boxOf(h.app, .list).?;
     // The list goes below the field and past the bottom of the window.
@@ -42,7 +42,7 @@ test "popover: the list of a combobox is a popup past the window, and a click on
     try t.expectEqualStrings("beta", try h.eval(".cb get"));
     h.head.advance(400);
     try h.update();
-    try t.expect(h.app.popovers.items[@intFromEnum(popover.Kind.list)] == null);
+    try t.expect(h.app.popovers.items[@backingInt(popover.Kind.list)] == null);
 }
 
 test "popover: a press dismissed by the system closes the list" {
@@ -54,12 +54,12 @@ test "popover: a press dismissed by the system closes the list" {
     const cb = h.app.find(".cb").?;
     h.head.click(h.win, @floatFromInt(cb.geom.x + cb.geom.w - 6), @floatFromInt(cb.geom.y + 6));
     try h.update();
-    const p = h.app.popovers.items[@intFromEnum(popover.Kind.list)] orelse return error.NoPopup;
+    const p = h.app.popovers.items[@backingInt(popover.Kind.list)] orelse return error.NoPopup;
     h.head.close(p.win);
     h.head.advance(400);
     try h.update();
     try t.expect(h.app.popdown.widget == null);
-    try t.expect(h.app.popovers.items[@intFromEnum(popover.Kind.list)] == null);
+    try t.expect(h.app.popovers.items[@backingInt(popover.Kind.list)] == null);
 }
 
 test "popover: a tooltip is a popup that takes no pointer, and goes away with the tip" {
@@ -74,10 +74,10 @@ test "popover: a tooltip is a popup that takes no pointer, and goes away with th
     h.head.advance(700);
     try h.update();
     try t.expect(h.app.tip.shown);
-    const p = h.app.popovers.items[@intFromEnum(popover.Kind.tip)] orelse return error.NoPopup;
+    const p = h.app.popovers.items[@backingInt(popover.Kind.tip)] orelse return error.NoPopup;
     try t.expect(!h.head.popupOf(p.win).?.grab);
     h.head.pointerMove(h.win, 190, 1);
     try h.update();
     try t.expect(!h.app.tip.shown);
-    try t.expect(h.app.popovers.items[@intFromEnum(popover.Kind.tip)] == null);
+    try t.expect(h.app.popovers.items[@backingInt(popover.Kind.tip)] == null);
 }

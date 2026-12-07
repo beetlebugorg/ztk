@@ -560,3 +560,54 @@ test "api: Ui.init picks the backend from the environment" {
     var none: api.Ui = undefined;
     try t.expectError(error.NoPlatform, none.init(t.allocator, .{ .io = t.io }));
 }
+
+test "api: the methods of the widgets of calls.zig" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const eq = t.expectEqualStrings;
+
+    const e = (try api.TtkEntry.create(&ui, ui.root(), .{})).widget;
+    try e.entryInsert("end", "hello world");
+    try e.entryDelete("5", "end");
+    try e.entryIcursor("0");
+    try e.entrySelect("0", "2");
+    try e.entrySelectClear();
+    try eq("hello", try e.entryGet());
+
+    const c = (try api.Canvas.create(&ui, ui.root(), .{})).widget;
+    const id = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "10 10 80 40", .fill = "red", .tags = "box" });
+    try c.canvasItemconfigure(id, "-fill", "blue");
+    try eq("blue", try c.canvasItemcget("box", "-fill"));
+    try c.canvasCoords(id, "0 0 20 20");
+    try c.canvasMove("box", 5, 5);
+    try c.canvasRaise(id);
+    try eq("5.0 5.0 25.0 25.0", try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "{s} coords {s}", .{ c.path, id }))));
+    try c.canvasDelete("all");
+
+    const tv = (try api.Treeview.create(&ui, ui.root(), .{})).widget;
+    _ = try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "{s} configure -columns size", .{tv.path}));
+    const top = try tv.treeviewInsert(.{ .parent = "", .index = "end", .text = "Docs", .open = true });
+    const kid = try tv.treeviewInsert(.{ .parent = top, .index = "end", .text = "a.txt", .values = "12" });
+    try tv.treeviewSetCell(kid, "size", "13");
+    try eq(kid, try tv.treeviewChildren(top));
+    try tv.treeviewSelect(kid);
+    try tv.treeviewSee(kid);
+    try eq(kid, try tv.treeviewSelection());
+    try tv.treeviewDelete(top);
+    try eq("", try tv.treeviewChildren(""));
+
+    const cb = (try api.Combobox.create(&ui, ui.root(), .{ .values = "red green blue" })).widget;
+    try t.expectEqual(@as(i64, -1), try cb.comboboxCurrent());
+    try cb.comboboxSetCurrent("2");
+    try t.expectEqual(@as(i64, 2), try cb.comboboxCurrent());
+    try eq("blue", try cb.entryGet());
+
+    const pb = (try api.Progressbar.create(&ui, ui.root(), .{})).widget;
+    try pb.progressbarStep(25);
+    try pb.progressbarStart(50);
+    try pb.progressbarStop();
+
+    const pw = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
+    try pw.paneAdd((try api.Frame.create(&ui, pw, .{})).widget);
+}
