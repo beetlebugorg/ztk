@@ -18,6 +18,13 @@
 //!   That interface came in Android 13, and a class with an interface
 //!   that the system lacks does not load, so it is a class of its own.
 //!
+//! - `org.ztk.Playback` extends `android.app.Service`: the foreground
+//!   service of the type `mediaPlayback` that keeps the sound of the audio
+//!   engine in the background (ztcl#1141). `onCreate` calls the native
+//!   method `started` with the service, which builds the notification and
+//!   calls `startForeground`; `onDestroy` calls `stopped`. Its entry is in
+//!   the manifest only with `--background audio`.
+//!
 //! The runtime finds the classes through the class loader of the
 //! activity and registers the native methods with `RegisterNatives`.
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -71,6 +78,7 @@ pub const adapter = "Lorg/ztk/Adapter;";
 pub const back = "Lorg/ztk/Back;";
 pub const picker = "Lorg/ztk/Picker;";
 pub const permit = "Lorg/ztk/Permit;";
+pub const playback = "Lorg/ztk/Playback;";
 
 const Obj = "Ljava/lang/Object;";
 
@@ -321,6 +329,34 @@ const permit_methods = [_]dex.MethodDef{
 /// `NativeActivity` that keeps the intent of `onNewIntent`, which the
 /// launch mode `singleTask` gives to a running app, so the native code
 /// reads it at the next resume (`platform/android/opened.zig`).
+/// The foreground service of the sound in the background: native code
+/// does the work in `started` and `stopped`.
+const playback_methods = [_]dex.MethodDef{
+    .{ .name = "<init>", .ret = "V", .flags = dex.acc_public | dex.acc_constructor, .code = .{ .registers = 1, .ins = 1, .outs = 1, .insns = &.{
+        .{ .invoke_direct = .{ .m = .{ .class = "Landroid/app/Service;", .name = "<init>", .ret = "V" }, .regs = &.{0} } },
+        .return_void,
+    } } },
+    .{ .name = "started", .ret = "V", .params = &.{"Landroid/app/Service;"}, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    .{ .name = "stopped", .ret = "V", .params = &.{"Landroid/app/Service;"}, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    // onCreate: super.onCreate(), then started(this).
+    .{ .name = "onCreate", .ret = "V", .flags = dex.acc_public, .code = .{ .registers = 1, .ins = 1, .outs = 1, .insns = &.{
+        .{ .invoke_super = .{ .m = .{ .class = "Landroid/app/Service;", .name = "onCreate", .ret = "V" }, .regs = &.{0} } },
+        .{ .invoke_static_range = .{ .m = .{ .class = playback, .name = "started", .ret = "V", .params = &.{"Landroid/app/Service;"} }, .first = 0, .count = 1 } },
+        .return_void,
+    } } },
+    // onDestroy: stopped(this), then super.onDestroy().
+    .{ .name = "onDestroy", .ret = "V", .flags = dex.acc_public, .code = .{ .registers = 1, .ins = 1, .outs = 1, .insns = &.{
+        .{ .invoke_static_range = .{ .m = .{ .class = playback, .name = "stopped", .ret = "V", .params = &.{"Landroid/app/Service;"} }, .first = 0, .count = 1 } },
+        .{ .invoke_super = .{ .m = .{ .class = "Landroid/app/Service;", .name = "onDestroy", .ret = "V" }, .regs = &.{0} } },
+        .return_void,
+    } } },
+    // onBind: null, a service that no other app binds.
+    .{ .name = "onBind", .ret = "Landroid/os/IBinder;", .params = &.{"Landroid/content/Intent;"}, .flags = dex.acc_public, .code = .{ .registers = 3, .ins = 2, .outs = 0, .insns = &.{
+        .{ .const4 = .{ .a = 0, .v = 0 } },
+        .{ .return_object = 0 },
+    } } },
+};
+
 pub const main_activity = "Lorg/ztk/Main;";
 const native_activity = "Landroid/app/NativeActivity;";
 
@@ -346,6 +382,7 @@ pub const classes = [_]dex.ClassDef{
     .{ .name = picker, .super = "Landroid/app/Activity;", .flags = dex.acc_public, .methods = &picker_methods },
     .{ .name = permit, .super = "Landroid/app/Activity;", .flags = dex.acc_public, .methods = &permit_methods },
     .{ .name = main_activity, .super = native_activity, .flags = dex.acc_public, .methods = &main_methods },
+    .{ .name = playback, .super = "Landroid/app/Service;", .flags = dex.acc_public, .methods = &playback_methods },
 };
 
 /// The bytes of `classes.dex`.
@@ -360,6 +397,6 @@ test "dexztk: the classes make a dex file, the same bytes each time" {
     const y = try bytes(a);
     defer a.free(y);
     try std.testing.expectEqualSlices(u8, x, y);
-    try std.testing.expectEqual(@as(u32, 6), std.mem.readInt(u32, x[96..100], .little));
+    try std.testing.expectEqual(@as(u32, 7), std.mem.readInt(u32, x[96..100], .little));
     try std.testing.expect(x.len < 8192);
 }

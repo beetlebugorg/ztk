@@ -30,6 +30,7 @@
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 const std = @import("std");
+const playback = @import("playback.zig");
 const ztcl = @import("ztcl");
 const a = @import("../../sys/android.zig");
 const J = @import("views/jni.zig").J;
@@ -60,13 +61,18 @@ pub fn host(s: *Android) dev.Host {
 var aout: ztcl.aaudio.HostOutput = undefined;
 var aout_table: dev.Host = .{};
 
-fn audioOpen(_: ?*anyopaque, st: *const dev.AudioStream, rate: u32, latency_ms: u32) ?dev.AudioInfo {
+fn audioOpen(ctx: ?*anyopaque, st: *const dev.AudioStream, rate: u32, latency_ms: u32) ?dev.AudioInfo {
     const f = aout_table.audio_open orelse return null;
-    return f(aout_table.ctx, st, rate, latency_ms);
+    const info = f(aout_table.ctx, st, rate, latency_ms) orelse return null;
+    // The service of the sound in the background, in an app of
+    // `ztk bundle --background audio` (playback.zig).
+    if (here(ctx)) |h| playback.start(h.j, h.cx);
+    return info;
 }
 
-fn audioClose(_: ?*anyopaque) void {
+fn audioClose(ctx: ?*anyopaque) void {
     if (aout_table.audio_close) |f| f(aout_table.ctx);
+    if (here(ctx)) |h| playback.stop(h.j, h.cx);
 }
 
 fn audioPause(_: ?*anyopaque) void {

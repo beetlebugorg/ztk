@@ -42,6 +42,7 @@ pub const android = if (android_enabled) @import("platform/android.zig") else st
 pub const android_sys = if (android_enabled) @import("sys/android.zig") else struct {};
 /// The host of `ztcl::device` on Android.
 pub const android_device = if (android_enabled) @import("platform/android/device.zig") else struct {};
+pub const android_playback = if (android_enabled) @import("platform/android/playback.zig") else struct {};
 /// The error of the `ztk` program when the build has no display backend
 /// for the system `os`, such as a macOS build with `-Dbackends=headless`.
 pub fn noBackendText(comptime os: @import("std").Target.Os.Tag) []const u8 {

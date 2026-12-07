@@ -81,7 +81,23 @@ pub const Options = struct {
     /// filter of VIEW for each.
     schemes: []const []const u8 = &.{},
     file_types: []const []const u8 = &.{},
+    /// `--background audio` (ztcl#1141): the service `org.ztk.Playback` of
+    /// the dex, of the type `mediaPlayback`, and its permissions.
+    background_audio: bool = false,
 };
+
+/// The permissions of the foreground service of `background_audio`.
+/// `POST_NOTIFICATIONS` lets the notification of the service show from
+/// Android 13; with no grant, the service plays and its notification is
+/// hidden.
+pub const background_permissions = [_][]const u8{
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+    "android.permission.POST_NOTIFICATIONS",
+};
+
+/// The value `mediaPlayback` of `android:foregroundServiceType`.
+const service_type_media_playback = 0x2;
 
 /// The MIME type of a file extension for the intent filter of a file type
 /// (`--file-type`): a known type, or `application/octet-stream`, which a
@@ -117,10 +133,19 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
         .{ .name = "minSdkVersion", .value = .{ .int = min_sdk } },
         .{ .name = "targetSdkVersion", .value = .{ .int = target_sdk } },
     } });
+    const background = o.background_audio and o.dex != null;
     for (o.permissions) |p| {
         const attrs = try ar.dupe(axml.Attr, &.{.{ .name = "name", .value = .{ .str = p } }});
         try children.append(ar, .{ .name = "uses-permission", .attrs = attrs });
     }
+    if (background) for (background_permissions) |p| {
+        for (o.permissions) |q| {
+            if (std.mem.eql(u8, p, q)) break;
+        } else {
+            const attrs = try ar.dupe(axml.Attr, &.{.{ .name = "name", .value = .{ .str = p } }});
+            try children.append(ar, .{ .name = "uses-permission", .attrs = attrs });
+        }
+    };
     var app_attrs: std.ArrayList(axml.Attr) = .empty;
     try app_attrs.appendSlice(ar, &.{
         .{ .name = "label", .value = .{ .str = o.label } },
@@ -184,7 +209,14 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
         .{ .name = "exported", .value = .{ .boolean = false } },
         .{ .name = "configChanges", .value = .{ .hex = config_changes } },
     } };
-    const activities: []const axml.Node = if (o.dex != null) &.{ activity, picker, permit } else &.{activity};
+    // org.ztk.Playback, the foreground service of the sound in the
+    // background (dexztk.zig).
+    const service: axml.Node = .{ .name = "service", .attrs = &.{
+        .{ .name = "name", .value = .{ .str = "org.ztk.Playback" } },
+        .{ .name = "exported", .value = .{ .boolean = false } },
+        .{ .name = "foregroundServiceType", .value = .{ .hex = service_type_media_playback } },
+    } };
+    const activities: []const axml.Node = if (background) &.{ activity, picker, permit, service } else if (o.dex != null) &.{ activity, picker, permit } else &.{activity};
     try children.append(ar, .{ .name = "application", .attrs = app_attrs.items, .children = activities });
     return axml.encode(a, .{ .name = "manifest", .attrs = &.{
         .{ .android = false, .name = "package", .value = .{ .str = o.id } },
@@ -269,4 +301,21 @@ test "apk app: a URL scheme and a file type give org.ztk.Main and intent filters
     try std.testing.expect(std.mem.indexOf(u8, text, "android:mimeType(0x01010026)=\"application/octet-stream\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, text, "android:mimeType(0x01010026)=\"application/pdf\"") != null);
     try std.testing.expectEqualStrings("image/jpeg", mimeOf("JPG"));
+}
+
+test "apk app: background_audio gives the service of mediaPlayback and its permissions, and only then (ztcl#1141)" {
+    const a = std.testing.allocator;
+    const bin = try manifest(a, .{ .label = "Drum", .id = "org.ztk.drum", .abi = "x86_64", .lib = "", .dex = "", .background_audio = true, .permissions = &.{"android.permission.POST_NOTIFICATIONS"} });
+    defer a.free(bin);
+    const text = try axml.dump(a, bin);
+    defer a.free(text);
+    try std.testing.expect(std.mem.indexOf(u8, text, "<service android:name(0x01010003)=\"org.ztk.Playback\" android:exported(0x01010010)=false android:foregroundServiceType(0x01010599)=0x2>") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK") != null);
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, text, "android.permission.POST_NOTIFICATIONS"));
+    const plain = try manifest(a, .{ .label = "Drum", .id = "org.ztk.drum", .abi = "x86_64", .lib = "", .dex = "" });
+    defer a.free(plain);
+    const plain_text = try axml.dump(a, plain);
+    defer a.free(plain_text);
+    try std.testing.expect(std.mem.indexOf(u8, plain_text, "org.ztk.Playback") == null);
+    try std.testing.expect(std.mem.indexOf(u8, plain_text, "FOREGROUND_SERVICE") == null);
 }
