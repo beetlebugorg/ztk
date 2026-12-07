@@ -116,7 +116,7 @@ test "wm: title, geometry, protocol, and state" {
     try t.expectEqualStrings(@import("../wm.zig").osName(), try h.eval("ztk::platform os"));
     if (@import("builtin").os.tag == .linux) try t.expectEqualStrings("linux", try h.eval("ztk::platform os"));
     try t.expectEqualStrings("desktop", try h.eval("ztk::platform form"));
-    try t.expectEqualStrings("unknown or ambiguous subcommand \"bogus\": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem", try h.evalError("tk bogus"));
+    try t.expectEqualStrings("unknown or ambiguous subcommand \"bogus\": must be accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem", try h.evalError("tk bogus"));
 }
 
 test "wm: a close event runs the protocol script, or deletes ." {

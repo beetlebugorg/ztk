@@ -589,7 +589,7 @@ fn eq(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
 
-const tk_names = "appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem";
+const tk_names = "accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem";
 
 /// The value of Tk for `tk windowingsystem` on the target of the build:
 /// win32 on Windows, aqua on macOS, and x11 elsewhere. Tk has no value for
@@ -653,6 +653,7 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("tk subcommand ?arg ...?");
     const sub = try it.str(argv[1]);
+    if (eq(sub, "accessible")) return @import("a11y.zig").tkAccessible(it, argv);
     if (eq(sub, "windowingsystem")) {
         if (argv.len != 2) return it.wrongArgs("tk windowingsystem");
         return .{ .str = windowingSystem() };

@@ -76,3 +76,18 @@ test "api: a callback calls a method of the state" {
     };
     try t.expectEqual(@as(u32, 2), state.n);
 }
+
+test "api: tk accessible of Tk 9.1 is an alias of ztk::accessible" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    _ = try ui.it.eval("button .b -text ★; tk accessible set_acc_name .b Favorite; tk accessible set_acc_role .b button; tk accessible set_acc_help .b {Marks it}");
+    try t.expectEqualStrings("Favorite", try ui.it.str(try ui.it.eval("lindex [ztk::accessible .b] 1")));
+    _ = try ui.it.eval("ztk::accessible .b -description {Marks the item}");
+    try t.expectEqualStrings("Marks the item", try ui.it.str(try ui.it.eval("tk accessible get_acc_description .b")));
+    try t.expectEqualStrings("button", try ui.it.str(try ui.it.eval("tk accessible get_acc_role .b")));
+    try t.expectEqualStrings("Marks it", try ui.it.str(try ui.it.eval("tk accessible get_acc_help .b")));
+    _ = try ui.it.eval("tk accessible emit_focus_change .b; tk accessible add_acc_object .b; tk accessible check_screenreader");
+    try t.expectError(error.TclError, ui.it.eval("tk accessible set_acc_name .nope x"));
+    try t.expectError(error.TclError, ui.it.eval("tk accessible bogus .b"));
+}

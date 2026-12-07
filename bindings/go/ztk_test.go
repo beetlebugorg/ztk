@@ -19,14 +19,14 @@ func TestHello(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.Pack(Pack{Fill: Ptr(FillBoth), Expand: Ptr(true)}); err != nil {
+	if err := f.Pack(Pack{Fill: FillBoth, Expand: Ptr(true)}); err != nil {
 		t.Fatal(err)
 	}
-	l, err := u.Label(f.Widget, LabelOptions{Text: Ptr("Hello"), Anchor: Ptr(AnchorW), A11y: A11y{Name: Ptr("Greeting")}})
+	l, err := u.Label(f.Widget, LabelOptions{Text: Ptr("Hello"), Anchor: AnchorW, A11y: A11y{Name: Ptr("Greeting")}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := l.Pack(Pack{Side: Ptr(SideTop), Padx: Ptr(4)}); err != nil {
+	if err := l.Pack(Pack{Side: SideTop, Padx: Ptr(4)}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := l.Get("text"); v != "Hello" {

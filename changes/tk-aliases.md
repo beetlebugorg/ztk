@@ -1,0 +1,2 @@
+- **Added:** `tk accessible` of Tk 9.1, beside `ztk::accessible`: set_acc_* and get_acc_* of name, description, role, value, state, action, and help, and the other subcommands. A widget keeps its screen-reader texts in one struct that ztk allocates on the first set.
+- **Added:** the Go package `tk` (bindings/go/tk) has each name of the package `ztk` as an alias, so `tk.FillBoth` and `ztk.FillBoth` both work. An enum field in Go needs no `Ptr`: its empty value keeps the option.
