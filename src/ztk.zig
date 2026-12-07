@@ -102,6 +102,8 @@ pub const splash = @import("splash.zig");
 pub const observe = @import("observe.zig");
 pub const runproject = @import("runproject.zig");
 pub const runperm = @import("runperm.zig");
+/// The Zig API: the main entry point (docs/dev/zig-api.md).
+pub const api = @import("api/ui.zig");
 pub const testproject = @import("testproject.zig");
 pub const observedata = @import("observedata.zig");
 pub const topclient = @import("topclient.zig");
@@ -346,6 +348,7 @@ test {
     _ = @import("term/boxdraw.zig");
     _ = @import("tests/terminal.zig");
     _ = @import("tests/snapshot.zig");
+    _ = @import("tests/api.zig");
     _ = @import("tests/scenecmd.zig");
     _ = @import("tests/grapheme.zig");
     _ = @import("tests/debug.zig");

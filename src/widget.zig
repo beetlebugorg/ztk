@@ -116,6 +116,11 @@ pub const Widget = struct {
     next_dead: ?*Widget = null,
     /// The data of the class.
     data: ?*anyopaque = null,
+    /// The name and the description for a screen reader, from
+    /// `ztk::accessible` or the Zig API. An empty name gives the text of
+    /// the widget. Owned by the App allocator.
+    a11y_name: []const u8 = "",
+    a11y_description: []const u8 = "",
     /// One slot for each option spec of the class.
     opts: []options.Slot = &.{},
     /// True after the first style was computed. A new widget does not animate.
@@ -724,6 +729,8 @@ pub fn free(w: *Widget) void {
     w.freeBindtags();
     w.children.deinit(gpa);
     w.placed.deinit(gpa);
+    if (w.a11y_name.len > 0) gpa.free(w.a11y_name);
+    if (w.a11y_description.len > 0) gpa.free(w.a11y_description);
     gpa.free(w.path);
     gpa.destroy(w);
 }
