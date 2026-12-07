@@ -93,9 +93,10 @@ pub const usage =
     \\  --threads N        the limit of threads of the app, as for ztk; each other
     \\                    limit flag of threads of ztk --help goes to the app too
     \\  --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
-    \\  --background audio the sound of ztcl::audio goes on in the background (an
-    \\                    iOS app with --allow audio: UIBackgroundModes audio);
-    \\                    also from targets {ios {background audio}} of the project
+    \\  --background audio the sound of ztcl::audio goes on in the background, with
+    \\                    --allow audio: UIBackgroundModes audio on iOS, a
+    \\                    foreground service of mediaPlayback on Android; also
+    \\                    from targets {ios {background audio}} of the project
     \\  --url-scheme NAME  a URL scheme of the app, such as cards for cards://...;
     \\                    a link opens the app with <<OpenURL>> (macOS, iOS,
     \\                    Android; one flag for each scheme)
@@ -164,6 +165,7 @@ pub const Options = struct {
     /// The PNG of `--icon` of an iOS app (`bundle/iosicon.zig`).
     ios_icon: ?[]const u8 = null,
     /// `--background audio`: `UIBackgroundModes` `audio` for an iOS app.
+    /// An Android app has it in `AndroidOptions`.
     background_audio: bool = false,
     /// The keys of `--ios-plist` for the Info.plist of an iOS app.
     ios_plist_keys: []const u8 = "",
@@ -251,9 +253,12 @@ pub const Conf = struct {
     /// The limit flags of threads and their values, as for `ztk`
     /// (`ztcl.limitflags.parseText`).
     limits: []const u8 = "",
+    /// `background=audio`: the app starts the service `org.ztk.Playback`
+    /// while the audio engine plays (Android, ztcl#1141).
+    background_audio: bool = false,
 };
 
-/// Reads `main=`, `allow=`, `tcl=`, and `limits=` lines. Null without a
+/// Reads `main=`, `allow=`, `tcl=`, `limits=`, and `background=` lines. Null without a
 /// main script, with an unknown capability or release, with a bad limit
 /// flag, or with a main path that leaves the folder.
 pub fn parseConf(text: []const u8) ?Conf {
@@ -261,6 +266,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     var allow: u32 = 0;
     var tcl: TclVersion = TclVersion.host_default;
     var limits: []const u8 = "";
+    var background_audio = false;
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
@@ -269,6 +275,7 @@ pub fn parseConf(text: []const u8) ?Conf {
         if (std.mem.eql(u8, key, "main")) main = value;
         if (std.mem.eql(u8, key, "allow") and value.len > 0) allow = Capability.parse(value) orelse return null;
         if (std.mem.eql(u8, key, "tcl")) tcl = TclVersion.parse(value) orelse return null;
+        if (std.mem.eql(u8, key, "background")) background_audio = std.mem.eql(u8, value, "audio");
         if (std.mem.eql(u8, key, "limits")) {
             var check: ztcl.thread.Limits = .{};
             ztcl.limitflags.parseText(&check, value) catch return null;
@@ -277,7 +284,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow, .tcl = tcl, .limits = limits };
+    return .{ .main = m, .allow = allow, .tcl = tcl, .limits = limits, .background_audio = background_audio };
 }
 
 /// A relative path with no `..` part.
@@ -888,7 +895,10 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (version_flag == null) version_flag = proj.version;
         if (tcl_flag == null) tcl_flag = proj.tcl;
         if (allow_flag == null) allow_flag = try std.mem.join(a, ",", proj.allow);
-        for (proj.targets) |pt| if (pt.platform == .ios) {
+        // The background of the target of this bundle.
+        const ios = (if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa");
+        const android = (if (target) |tg| apk.abiOf(tg) != null else false) or std.mem.endsWith(u8, output orelse "", ".apk");
+        for (proj.targets) |pt| if ((pt.platform == .ios and ios) or (pt.platform == .android and android)) {
             for (pt.background) |w| if (std.mem.eql(u8, w, "audio")) {
                 background_audio = true;
             };
@@ -896,8 +906,10 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     }
     const allow = allow_flag orelse "file,channels,clock";
     if (background_audio) {
-        if (!(if (target) |tg| isIosTarget(tg) else false) and !std.mem.endsWith(u8, output orelse "", ".ipa"))
-            return usageError(err, "ztk bundle: --background is for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
+        const ios = (if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa");
+        const android = (if (target) |tg| apk.abiOf(tg) != null else false) or std.mem.endsWith(u8, output orelse "", ".apk");
+        if (!ios and !android)
+            return usageError(err, "ztk bundle: --background is for an iOS app or an Android app: give an iOS or Android --target\n", .{});
         var caps = std.mem.tokenizeScalar(u8, allow, ',');
         const has = while (caps.next()) |c| {
             if (std.mem.eql(u8, std.mem.trim(u8, c, " "), "audio")) break true;
@@ -932,6 +944,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             .allow = allow,
             .tcl = tcl,
             .limits = limits,
+            .background_audio = background_audio,
             .files = files.items,
             .sign_cert = sign_cert,
             .sign_key = sign_key,
@@ -1496,6 +1509,9 @@ const AndroidOptions = struct {
     icon: ?[]const u8 = null,
     schemes: []const []const u8 = &.{},
     file_types: []const []const u8 = &.{},
+    /// `--background audio`: the service `org.ztk.Playback` and
+    /// `background=audio` in ztk.conf.
+    background_audio: bool = false,
 };
 
 /// True when `b` is an ELF shared library for the ABI folder `abi`.
@@ -1594,7 +1610,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         const dest = if (n.len == 0) "assets/app" else try std.fmt.allocPrint(a, "assets/app/{s}", .{n});
         try addTree(io, a, f, dest, &entries);
     }
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n", .{ names[0], o.allow, o.tcl.version(), o.limits });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}", .{ names[0], o.allow, o.tcl.version(), o.limits, if (o.background_audio) "background=audio\n" else "" });
     // The list of the files of assets/app, one path on each line: the
     // asset manager of Android lists no subfolder, so the runtime copies
     // the app with this list.
@@ -1638,6 +1654,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         .abi = abi,
         .lib = lib,
         .permissions = permissions.items,
+        .background_audio = o.background_audio,
         .debuggable = o.sign_cert == null,
         .files = entries.items,
     };

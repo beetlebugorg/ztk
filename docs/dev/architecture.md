@@ -75,7 +75,7 @@ Each area is one folder. Phase 2 of #304 makes each move in a move-only PR.
 | `src/platform/macos/` | platform | `appkit.zig`, `coretext.zig`, `mac*.zig`, `nsmenu.zig`, `pasteboard.zig` |
 | `src/platform/ios/` | platform | `uikit.zig`, and the code of iOS only, such as `motion.zig` (CoreMotion) |
 | `src/platform/apple/` | platform | the code of iOS and macOS together, such as `location.zig` (CoreLocation) and `device.zig` (the host of `ztcl::device`) |
-| `src/platform/android/` | platform | the native views (`views/`) and `device.zig`, the host of `ztcl::device` |
+| `src/platform/android/` | platform | the native views (`views/`), `device.zig`, the host of `ztcl::device`, and `playback.zig`, the service of the sound in the background |
 | `src/platform/windows/` | platform | `win32.zig`, `windows.zig`, `win*.zig`, `dwrite.zig`, `tsf.zig` |
 | `src/widgets/` | widgets | `widgets/` with no change |
 | `src/widgets/text/` | widgets | `text_widget/` |

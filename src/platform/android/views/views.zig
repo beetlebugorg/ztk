@@ -2178,6 +2178,9 @@ pub fn registerNatives(j: J, activity: Obj) bool {
         .{ .name = "result", .sig = "(Landroid/app/Activity;)V", .f = @ptrCast(&location.permitResult) },
     };
     if (pm != null and j.register(pm, &permit_natives)) location.permit_cls = pm else j.dropGlobal(pm);
+    const playback = @import("../playback.zig");
+    const pb = loadClass(j, loader, "org.ztk.Playback");
+    if (pb != null and j.register(pb, &playback.natives)) playback.cls = pb else j.dropGlobal(pb);
     return true;
 }
 

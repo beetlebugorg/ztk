@@ -243,6 +243,7 @@ fn run(s: *Android) !void {
     // ztcl::device: the battery, the network, and the vibrator, by JNI.
     it.device_host = ztk.android_device.host(s);
     try it.allow(conf.allow);
+    ztk.android_playback.enabled = conf.background_audio;
     // ztk.conf checked the limits line (`bundle.parseConf`).
     var lim = it.thread_limits;
     ztcl.limitflags.parseText(&lim, conf.limits) catch {};

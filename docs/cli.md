@@ -117,9 +117,10 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
   --threads N        the limit of threads of the app, as for ztk; each other
                     limit flag of threads of ztk --help goes to the app too
   --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
-  --background audio the sound of ztcl::audio goes on in the background (an
-                    iOS app with --allow audio: UIBackgroundModes audio);
-                    also from targets {ios {background audio}} of the project
+  --background audio the sound of ztcl::audio goes on in the background, with
+                    --allow audio: UIBackgroundModes audio on iOS, a
+                    foreground service of mediaPlayback on Android; also
+                    from targets {ios {background audio}} of the project
   --url-scheme NAME  a URL scheme of the app, such as cards for cards://...;
                     a link opens the app with <<OpenURL>> (macOS, iOS,
                     Android; one flag for each scheme)

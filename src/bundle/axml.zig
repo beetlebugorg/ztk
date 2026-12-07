@@ -71,6 +71,7 @@ const attr_ids = std.StaticStringMap(u32).initComptime(.{
     .{ "versionName", 0x0101021c },
     .{ "targetSdkVersion", 0x01010270 },
     .{ "extractNativeLibs", 0x010104ea },
+    .{ "foregroundServiceType", 0x01010599 },
 });
 
 pub const Error = error{ UnknownAttribute, InvalidUtf8 } || Allocator.Error;
