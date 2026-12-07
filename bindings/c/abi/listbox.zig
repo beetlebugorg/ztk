@@ -54,6 +54,10 @@ pub const ztk_listbox_options = extern struct {
     set_setgrid: bool = false,
     setgrid: bool = false,
     takefocus: ?[*:0]const u8 = null,
+    xscrollcommand: Ui.ScrollCallback = null,
+    xscrollcommand_data: ?*anyopaque = null,
+    yscrollcommand: Ui.ScrollCallback = null,
+    yscrollcommand_data: ?*anyopaque = null,
     listvariable: u64 = 0,
     emptytext: ?[*:0]const u8 = null,
 };
@@ -191,6 +195,18 @@ fn listbox_pairs(ui: *Ui, o: *const ztk_listbox_options, h: u64, buf: []Value) z
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-takefocus" };
         buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.xscrollcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-xscrollcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Scroll, o.xscrollcommand, o.xscrollcommand_data, h);
+        n += 2;
+    }
+    if (o.yscrollcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-yscrollcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Scroll, o.yscrollcommand, o.yscrollcommand_data, h);
         n += 2;
     }
     if (o.listvariable != 0) {

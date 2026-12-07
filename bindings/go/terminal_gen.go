@@ -13,22 +13,24 @@ import "unsafe"
 
 // TerminalOptions are the options of a terminal. A nil or empty field keeps its value.
 type TerminalOptions struct {
-	A11y        A11y
-	Background  *string
-	Borderwidth *int
-	Command     *string
-	Cursor      *string
-	Cwd         *string
-	Font        *string
-	Foreground  *string
-	Height      *int
-	Padx        *int
-	Pady        *int
-	Relief      Relief
-	Shell       *bool
-	Scrollback  *int
-	Takefocus   *string
-	Width       *int
+	A11y         A11y
+	Background   *string
+	Borderwidth  *int
+	Command      *string
+	Cursor       *string
+	Cwd          *string
+	Exitcommand  func(w Widget, text string)
+	Font         *string
+	Foreground   *string
+	Height       *int
+	Inputcommand func(w Widget, text string)
+	Padx         *int
+	Pady         *int
+	Relief       Relief
+	Shell        *bool
+	Scrollback   *int
+	Takefocus    *string
+	Width        *int
 }
 
 func (o TerminalOptions) c(u *UI) (C.ztk_terminal_options, func()) {
@@ -67,6 +69,9 @@ func (o TerminalOptions) c(u *UI) (C.ztk_terminal_options, func()) {
 		frees = append(frees, unsafe.Pointer(p))
 		c.cwd = p
 	}
+	if o.Exitcommand != nil {
+		c.exitcommand, c.exitcommand_data = u.dataCallback(o.Exitcommand)
+	}
 	if o.Font != nil {
 		p := C.CString(*o.Font)
 		frees = append(frees, unsafe.Pointer(p))
@@ -80,6 +85,9 @@ func (o TerminalOptions) c(u *UI) (C.ztk_terminal_options, func()) {
 	if o.Height != nil {
 		c.set_height = true
 		c.height = C.int64_t(*o.Height)
+	}
+	if o.Inputcommand != nil {
+		c.inputcommand, c.inputcommand_data = u.dataCallback(o.Inputcommand)
 	}
 	if o.Padx != nil {
 		c.set_padx = true

@@ -27,10 +27,14 @@ pub const ztk_terminal_options = extern struct {
     command: ?[*:0]const u8 = null,
     cursor: ?[*:0]const u8 = null,
     cwd: ?[*:0]const u8 = null,
+    exitcommand: Ui.DataCallback = null,
+    exitcommand_data: ?*anyopaque = null,
     font: ?[*:0]const u8 = null,
     foreground: ?[*:0]const u8 = null,
     set_height: bool = false,
     height: i64 = 0,
+    inputcommand: Ui.DataCallback = null,
+    inputcommand_data: ?*anyopaque = null,
     set_padx: bool = false,
     padx: i64 = 0,
     set_pady: bool = false,
@@ -79,6 +83,12 @@ fn terminal_pairs(ui: *Ui, o: *const ztk_terminal_options, h: u64, buf: []Value)
         buf[n + 1] = .{ .str = std.mem.span(o.cwd.?) };
         n += 2;
     }
+    if (o.exitcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-exitcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Data, o.exitcommand, o.exitcommand_data, h);
+        n += 2;
+    }
     if (o.font != null) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-font" };
@@ -95,6 +105,12 @@ fn terminal_pairs(ui: *Ui, o: *const ztk_terminal_options, h: u64, buf: []Value)
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-height" };
         buf[n + 1] = .{ .int = o.height };
+        n += 2;
+    }
+    if (o.inputcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-inputcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Data, o.inputcommand, o.inputcommand_data, h);
         n += 2;
     }
     if (o.set_padx) {

@@ -26,9 +26,11 @@ type MenuOptions struct {
 	Disabledforeground *string
 	Font               *string
 	Foreground         *string
+	Postcommand        func(Widget)
 	Relief             Relief
 	Selectcolor        *string
 	Takefocus          *string
+	Tearoffcommand     func(w Widget, text string)
 	Title              *string
 	Type               *string
 }
@@ -92,6 +94,9 @@ func (o MenuOptions) c(u *UI) (C.ztk_menu_options, func()) {
 		frees = append(frees, unsafe.Pointer(p))
 		c.foreground = p
 	}
+	if o.Postcommand != nil {
+		c.postcommand, c.postcommand_data = u.callback(o.Postcommand)
+	}
 	if i, ok := o.Relief.index(); ok {
 		c.set_relief = true
 		c.relief = C.int(i)
@@ -105,6 +110,9 @@ func (o MenuOptions) c(u *UI) (C.ztk_menu_options, func()) {
 		p := C.CString(*o.Takefocus)
 		frees = append(frees, unsafe.Pointer(p))
 		c.takefocus = p
+	}
+	if o.Tearoffcommand != nil {
+		c.tearoffcommand, c.tearoffcommand_data = u.dataCallback(o.Tearoffcommand)
 	}
 	if o.Title != nil {
 		p := C.CString(*o.Title)

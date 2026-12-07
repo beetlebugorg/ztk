@@ -56,8 +56,12 @@ pub const ztk_canvas_options = extern struct {
     takefocus: ?[*:0]const u8 = null,
     set_width: bool = false,
     width: i64 = 0,
+    xscrollcommand: Ui.ScrollCallback = null,
+    xscrollcommand_data: ?*anyopaque = null,
     set_xscrollincrement: bool = false,
     xscrollincrement: i64 = 0,
+    yscrollcommand: Ui.ScrollCallback = null,
+    yscrollcommand_data: ?*anyopaque = null,
     set_yscrollincrement: bool = false,
     yscrollincrement: i64 = 0,
 };
@@ -203,10 +207,22 @@ fn canvas_pairs(ui: *Ui, o: *const ztk_canvas_options, h: u64, buf: []Value) ztk
         buf[n + 1] = .{ .int = o.width };
         n += 2;
     }
+    if (o.xscrollcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-xscrollcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Scroll, o.xscrollcommand, o.xscrollcommand_data, h);
+        n += 2;
+    }
     if (o.set_xscrollincrement) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-xscrollincrement" };
         buf[n + 1] = .{ .int = o.xscrollincrement };
+        n += 2;
+    }
+    if (o.yscrollcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-yscrollcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Scroll, o.yscrollcommand, o.yscrollcommand_data, h);
         n += 2;
     }
     if (o.set_yscrollincrement) {

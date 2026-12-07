@@ -37,7 +37,9 @@ type CanvasOptions struct {
 	State               *string
 	Takefocus           *string
 	Width               *int
+	Xscrollcommand      func(w Widget, first, last float64)
 	Xscrollincrement    *int
+	Yscrollcommand      func(w Widget, first, last float64)
 	Yscrollincrement    *int
 }
 
@@ -156,9 +158,15 @@ func (o CanvasOptions) c(u *UI) (C.ztk_canvas_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
+	if o.Xscrollcommand != nil {
+		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
+	}
 	if o.Xscrollincrement != nil {
 		c.set_xscrollincrement = true
 		c.xscrollincrement = C.int64_t(*o.Xscrollincrement)
+	}
+	if o.Yscrollcommand != nil {
+		c.yscrollcommand, c.yscrollcommand_data = u.scrollCallback(o.Yscrollcommand)
 	}
 	if o.Yscrollincrement != nil {
 		c.set_yscrollincrement = true

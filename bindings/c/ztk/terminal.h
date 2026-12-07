@@ -21,10 +21,14 @@ typedef struct {
     const char *command;
     const char *cursor;
     const char *cwd;
+    ztk_data_callback exitcommand;
+    void *exitcommand_data;
     const char *font;
     const char *foreground;
     bool set_height;
     int64_t height;
+    ztk_data_callback inputcommand;
+    void *inputcommand_data;
     bool set_padx;
     int64_t padx;
     bool set_pady;

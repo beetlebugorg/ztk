@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const evOf = common.evOf;
 const api = common.api;
 const Writer = common.Writer;
 const Gen = common.Gen;
@@ -126,7 +127,12 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
             .float => " *float64\n",
             .boolean => " *bool\n",
             .enumeration => " " ++ comptime shortName(Child(FT)) ++ "\n",
-            .callback => " func(Widget)\n",
+            .callback => switch (comptime evOf(FT)) {
+                .press => " func(Widget)\n",
+                .scroll => " func(w Widget, first, last float64)\n",
+                .data => " func(w Widget, text string)\n",
+                .validate => " func(w Widget, v Validate) bool\n",
+            },
             .variable => " *Var[" ++ comptime varType(FT, true) ++ "]\n",
             .a11y => " A11y\n",
         });
@@ -146,7 +152,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
             .float => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.double(*o.{s})\n    }}\n", .{ F, f, f, F }),
             .boolean => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.bool(*o.{s})\n    }}\n", .{ F, f, f, F }),
             .enumeration => try w.print("    if i, ok := o.{s}.index(); ok {{\n        c.set_{s} = true\n        c.{s} = C.int(i)\n    }}\n", .{ F, f, f }),
-            .callback => try w.print("    if o.{s} != nil {{\n        c.{s}, c.{s}_data = u.callback(o.{s})\n    }}\n", .{ F, f, f, F }),
+            .callback => try w.print("    if o.{s} != nil {{\n        c.{s}, c.{s}_data = u.{s}(o.{s})\n    }}\n", .{ F, f, f, comptime goCallbackFn(FT), F }),
             .variable => try w.print("    if o.{s} != nil {{\n        c.{s} = o.{s}.h\n    }}\n", .{ F, f, F }),
             .a11y => try w.writeAll(
                 \\    for _, a := range []struct {
@@ -281,6 +287,9 @@ fn abiShared(w: *Writer) !void {
         \\#include <stdlib.h>
         \\#include "ztk.h"
         \\extern void ztkGoPress(void *data, ztk_widget w);
+        \\extern void ztkGoScroll(void *data, ztk_widget w, double first, double last);
+        \\extern void ztkGoData(void *data, ztk_widget w, char *text, size_t len);
+        \\extern bool ztkGoValidate(void *data, ztk_widget w, ztk_validate *ev);
         \\*/
         \\import "C"
         \\
@@ -365,6 +374,70 @@ fn abiShared(w: *Writer) !void {
         \\    if w, err := p.u.widgetOf(h); err == nil {
         \\        p.f(w)
         \\    }
+        \\}
+        \\
+        \\// Validate is the event of ValidateCommand and InvalidCommand (the %
+        \\// fields of Tk).
+        \\type Validate struct {
+        \\    Action int    // 1 insert, 0 delete, -1 other (%d)
+        \\    Index  int    // the index of the change, or -1 (%i)
+        \\    New    string // the text after the change (%P)
+        \\    Old    string // the text before the change (%s)
+        \\    Change string // the text of the insert or delete (%S)
+        \\    Reason string // key, focusin, focusout, or forced (%V)
+        \\}
+        \\
+        \\// hook is the func of a callback option with words, and its UI.
+        \\type hook struct {
+        \\    u *UI
+        \\    f any
+        \\}
+        \\
+        \\func (u *UI) scrollCallback(f func(Widget, float64, float64)) (C.ztk_scroll_callback, unsafe.Pointer) {
+        \\    return C.ztk_scroll_callback(C.ztkGoScroll), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\}
+        \\
+        \\func (u *UI) dataCallback(f func(Widget, string)) (C.ztk_data_callback, unsafe.Pointer) {
+        \\    return C.ztk_data_callback(C.ztkGoData), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\}
+        \\
+        \\func (u *UI) validateCallback(f func(Widget, Validate) bool) (C.ztk_validate_callback, unsafe.Pointer) {
+        \\    return C.ztk_validate_callback(C.ztkGoValidate), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\}
+        \\
+        \\// run calls f with the widget of h. A panic of f stops here, with a
+        \\// message: it does not cross C.
+        \\func (k hook) run(h C.ztk_widget, f func(Widget)) {
+        \\    defer func() {
+        \\        if r := recover(); r != nil {
+        \\            fmt.Fprintln(os.Stderr, "ztk: panic in a callback:", r)
+        \\        }
+        \\    }()
+        \\    if w, err := k.u.widgetOf(h); err == nil {
+        \\        f(w)
+        \\    }
+        \\}
+        \\
+        \\//export ztkGoScroll
+        \\func ztkGoScroll(data unsafe.Pointer, h C.ztk_widget, first, last C.double) {
+        \\    k := cgo.Handle(data).Value().(hook)
+        \\    k.run(h, func(w Widget) { k.f.(func(Widget, float64, float64))(w, float64(first), float64(last)) })
+        \\}
+        \\
+        \\//export ztkGoData
+        \\func ztkGoData(data unsafe.Pointer, h C.ztk_widget, text *C.char, n C.size_t) {
+        \\    k := cgo.Handle(data).Value().(hook)
+        \\    s := C.GoStringN(text, C.int(n))
+        \\    k.run(h, func(w Widget) { k.f.(func(Widget, string))(w, s) })
+        \\}
+        \\
+        \\//export ztkGoValidate
+        \\func ztkGoValidate(data unsafe.Pointer, h C.ztk_widget, ev *C.ztk_validate) C.bool {
+        \\    k := cgo.Handle(data).Value().(hook)
+        \\    v := Validate{int(ev.action), int(ev.index), C.GoString(ev.new_text), C.GoString(ev.old_text), C.GoString(ev.change), C.GoString(ev.reason)}
+        \\    ok := false
+        \\    k.run(h, func(w Widget) { ok = k.f.(func(Widget, Validate) bool)(w, v) })
+        \\    return C.bool(ok)
         \\}
         \\
         \\func (u *UI) widgetOf(h C.ztk_widget) (Widget, error) {
@@ -616,4 +689,14 @@ fn aliasBlock(w: *Writer, names: []const []const u8) !void {
         try w.splatByteAll(' ', widest - v.len);
         try w.print(" = ztk.{s}\n", .{v});
     }
+}
+
+/// The method of UI that gives the C callback of a callback field.
+fn goCallbackFn(comptime FT: type) []const u8 {
+    return switch (evOf(FT)) {
+        .press => "callback",
+        .scroll => "scrollCallback",
+        .data => "dataCallback",
+        .validate => "validateCallback",
+    };
 }

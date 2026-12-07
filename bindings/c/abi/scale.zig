@@ -126,7 +126,7 @@ fn scale_pairs(ui: *Ui, o: *const ztk_scale_options, h: u64, buf: []Value) ztk.a
     if (o.command != null) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-command" };
-        buf[n + 1] = try ui.callback(o.command, o.command_data, h);
+        buf[n + 1] = try ui.callbackOf(ztk.Press, o.command, o.command_data, h);
         n += 2;
     }
     if (o.set_state) {

@@ -8,7 +8,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a text. A `None` field keeps its value.
 #[derive(Default)]
@@ -56,6 +56,8 @@ pub struct TextOptions {
     pub tabs: Option<String>,
     pub tabstyle: Option<String>,
     pub takefocus: Option<String>,
+    pub xscrollcommand: Option<ScrollCommand>,
+    pub yscrollcommand: Option<ScrollCommand>,
     pub spellcheck: Option<bool>,
     pub spelllanguage: Option<String>,
 }
@@ -129,6 +131,10 @@ struct CTextOptions {
     tabs: *const c_char,
     tabstyle: *const c_char,
     takefocus: *const c_char,
+    xscrollcommand: CScrollCallback,
+    xscrollcommand_data: *mut c_void,
+    yscrollcommand: CScrollCallback,
+    yscrollcommand_data: *mut c_void,
     set_spellcheck: bool,
     spellcheck: bool,
     spelllanguage: *const c_char,
@@ -136,7 +142,8 @@ struct CTextOptions {
 
 impl TextOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTextOptions {
-        let _ = interp;
+        let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
+        let (yscrollcommand, yscrollcommand_data) = self.yscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CTextOptions {
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
@@ -204,6 +211,10 @@ impl TextOptions {
             tabs: opt_cstr(&self.tabs, keep),
             tabstyle: opt_cstr(&self.tabstyle, keep),
             takefocus: opt_cstr(&self.takefocus, keep),
+            xscrollcommand,
+            xscrollcommand_data,
+            yscrollcommand,
+            yscrollcommand_data,
             set_spellcheck: self.spellcheck.is_some(),
             spellcheck: self.spellcheck.unwrap_or(false),
             spelllanguage: opt_cstr(&self.spelllanguage, keep),

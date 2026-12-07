@@ -69,6 +69,8 @@ pub const ztk_spinbox_options = extern struct {
     insertontime: i64 = 0,
     set_insertwidth: bool = false,
     insertwidth: i64 = 0,
+    invalidcommand: Ui.ValidateCallback = null,
+    invalidcommand_data: ?*anyopaque = null,
     set_relief: bool = false,
     relief: c_int = 0,
     readonlybackground: ?[*:0]const u8 = null,
@@ -82,7 +84,11 @@ pub const ztk_spinbox_options = extern struct {
     selectforeground: ?[*:0]const u8 = null,
     takefocus: ?[*:0]const u8 = null,
     validate: ?[*:0]const u8 = null,
+    validatecommand: Ui.ValidateCallback = null,
+    validatecommand_data: ?*anyopaque = null,
     values: ?[*:0]const u8 = null,
+    xscrollcommand: Ui.ScrollCallback = null,
+    xscrollcommand_data: ?*anyopaque = null,
     placeholder: ?[*:0]const u8 = null,
     placeholderforeground: ?[*:0]const u8 = null,
 };
@@ -141,7 +147,7 @@ fn spinbox_pairs(ui: *Ui, o: *const ztk_spinbox_options, h: u64, buf: []Value) z
     if (o.command != null) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-command" };
-        buf[n + 1] = try ui.callback(o.command, o.command_data, h);
+        buf[n + 1] = try ui.callbackOf(ztk.Press, o.command, o.command_data, h);
         n += 2;
     }
     if (o.activebackground != null) {
@@ -276,6 +282,12 @@ fn spinbox_pairs(ui: *Ui, o: *const ztk_spinbox_options, h: u64, buf: []Value) z
         buf[n + 1] = .{ .int = o.insertwidth };
         n += 2;
     }
+    if (o.invalidcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-invalidcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Validate, o.invalidcommand, o.invalidcommand_data, h);
+        n += 2;
+    }
     if (o.set_relief) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-relief" };
@@ -330,10 +342,22 @@ fn spinbox_pairs(ui: *Ui, o: *const ztk_spinbox_options, h: u64, buf: []Value) z
         buf[n + 1] = .{ .str = std.mem.span(o.validate.?) };
         n += 2;
     }
+    if (o.validatecommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-validatecommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Validate, o.validatecommand, o.validatecommand_data, h);
+        n += 2;
+    }
     if (o.values != null) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-values" };
         buf[n + 1] = .{ .str = std.mem.span(o.values.?) };
+        n += 2;
+    }
+    if (o.xscrollcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-xscrollcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Scroll, o.xscrollcommand, o.xscrollcommand_data, h);
         n += 2;
     }
     if (o.placeholder != null) {

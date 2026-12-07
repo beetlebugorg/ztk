@@ -34,10 +34,14 @@ pub const ztk_menu_options = extern struct {
     disabledforeground: ?[*:0]const u8 = null,
     font: ?[*:0]const u8 = null,
     foreground: ?[*:0]const u8 = null,
+    postcommand: Ui.Callback = null,
+    postcommand_data: ?*anyopaque = null,
     set_relief: bool = false,
     relief: c_int = 0,
     selectcolor: ?[*:0]const u8 = null,
     takefocus: ?[*:0]const u8 = null,
+    tearoffcommand: Ui.DataCallback = null,
+    tearoffcommand_data: ?*anyopaque = null,
     title: ?[*:0]const u8 = null,
     type_: ?[*:0]const u8 = null,
 };
@@ -105,6 +109,12 @@ fn menu_pairs(ui: *Ui, o: *const ztk_menu_options, h: u64, buf: []Value) ztk.abi
         buf[n + 1] = .{ .str = std.mem.span(o.foreground.?) };
         n += 2;
     }
+    if (o.postcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-postcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Press, o.postcommand, o.postcommand_data, h);
+        n += 2;
+    }
     if (o.set_relief) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-relief" };
@@ -121,6 +131,12 @@ fn menu_pairs(ui: *Ui, o: *const ztk_menu_options, h: u64, buf: []Value) ztk.abi
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-takefocus" };
         buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.tearoffcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-tearoffcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Data, o.tearoffcommand, o.tearoffcommand_data, h);
         n += 2;
     }
     if (o.title != null) {

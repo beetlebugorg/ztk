@@ -8,7 +8,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a menu. A `None` field keeps its value.
 #[derive(Default)]
@@ -26,9 +26,11 @@ pub struct MenuOptions {
     pub disabledforeground: Option<String>,
     pub font: Option<String>,
     pub foreground: Option<String>,
+    pub postcommand: Option<Command>,
     pub relief: Option<Relief>,
     pub selectcolor: Option<String>,
     pub takefocus: Option<String>,
+    pub tearoffcommand: Option<DataCommand>,
     pub title: Option<String>,
     pub type_: Option<String>,
 }
@@ -51,17 +53,22 @@ struct CMenuOptions {
     disabledforeground: *const c_char,
     font: *const c_char,
     foreground: *const c_char,
+    postcommand: CCallback,
+    postcommand_data: *mut c_void,
     set_relief: bool,
     relief: c_int,
     selectcolor: *const c_char,
     takefocus: *const c_char,
+    tearoffcommand: CDataCallback,
+    tearoffcommand_data: *mut c_void,
     title: *const c_char,
     type_: *const c_char,
 }
 
 impl MenuOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CMenuOptions {
-        let _ = interp;
+        let (postcommand, postcommand_data) = self.postcommand.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        let (tearoffcommand, tearoffcommand_data) = self.tearoffcommand.map_or((None, std::ptr::null_mut()), |f| data_callback(interp, f));
         CMenuOptions {
             set_tearoff: self.tearoff.is_some(),
             tearoff: self.tearoff.unwrap_or(false),
@@ -78,10 +85,14 @@ impl MenuOptions {
             disabledforeground: opt_cstr(&self.disabledforeground, keep),
             font: opt_cstr(&self.font, keep),
             foreground: opt_cstr(&self.foreground, keep),
+            postcommand,
+            postcommand_data,
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
             selectcolor: opt_cstr(&self.selectcolor, keep),
             takefocus: opt_cstr(&self.takefocus, keep),
+            tearoffcommand,
+            tearoffcommand_data,
             title: opt_cstr(&self.title, keep),
             type_: opt_cstr(&self.type_, keep),
         }

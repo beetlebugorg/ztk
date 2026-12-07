@@ -51,6 +51,10 @@ typedef struct {
     bool set_setgrid;
     bool setgrid;
     const char *takefocus;
+    ztk_scroll_callback xscrollcommand;
+    void *xscrollcommand_data;
+    ztk_scroll_callback yscrollcommand;
+    void *yscrollcommand_data;
     ztk_var listvariable;
     const char *emptytext;
 } ztk_listbox_options;

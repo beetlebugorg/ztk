@@ -28,6 +28,8 @@ const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const widget_mod = @import("widget.zig");
 const options = @import("options.zig");
+const api_types = @import("api/types.zig");
+const api_event = @import("api/event.zig");
 const Widget = widget_mod.Widget;
 pub const Value = ztcl.Value;
 
@@ -52,7 +54,32 @@ pub const Ui = struct {
 
     /// A C callback: `f(data, handle)`.
     pub const Callback = ?*const fn (data: ?*anyopaque, w: u64) callconv(.c) void;
-    const Hold = struct { ui: *Ui, f: *const fn (?*anyopaque, u64) callconv(.c) void, data: ?*anyopaque, h: u64 };
+    /// A C callback of `xscrollcommand`: `f(data, handle, first, last)`.
+    pub const ScrollCallback = ?*const fn (data: ?*anyopaque, w: u64, first: f64, last: f64) callconv(.c) void;
+    /// A C callback with text: `f(data, handle, text, len)`.
+    pub const DataCallback = ?*const fn (data: ?*anyopaque, w: u64, text: [*]const u8, len: usize) callconv(.c) void;
+    /// A C callback of `validatecommand`: true takes the change.
+    pub const ValidateCallback = ?*const fn (data: ?*anyopaque, w: u64, ev: *const Validate) callconv(.c) bool;
+    /// The fields of a validation (`ztk_validate`, the `Validate` of the API).
+    pub const Validate = extern struct {
+        action: c_int,
+        index: c_int,
+        new_text: [*:0]const u8,
+        old_text: [*:0]const u8,
+        change: [*:0]const u8,
+        reason: [*:0]const u8,
+    };
+    /// The C callback type of the event `E`.
+    pub fn CallbackOf(comptime E: type) type {
+        return switch (E) {
+            api_types.Press => Callback,
+            api_types.Scroll => ScrollCallback,
+            api_types.Data => DataCallback,
+            api_types.Validate => ValidateCallback,
+            else => @compileError("abi: no C callback for " ++ @typeName(E)),
+        };
+    }
+    const Hold = struct { ui: *Ui, f: *const anyopaque, data: ?*anyopaque, h: u64 };
 
     pub fn init(gpa: std.mem.Allocator, app: *App) Ui {
         return .{ .app = app, .gpa = gpa };
@@ -109,17 +136,23 @@ pub const Ui = struct {
 
     /// The value of a callback option: a command that calls `f(data, h)`.
     pub fn callback(ui: *Ui, f: Callback, data: ?*anyopaque, h: u64) Error!Value {
+        return ui.callbackOf(api_types.Press, f, data, h);
+    }
+
+    /// The value of a callback option of the event `E` (api/event.zig): a
+    /// command that calls `f` with the handle and the words of Tk.
+    pub fn callbackOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
         const fp = f orelse return .{ .str = "" };
         const hd = try ui.gpa.create(Hold);
         errdefer ui.gpa.destroy(hd);
-        hd.* = .{ .ui = ui, .f = fp, .data = data, .h = h };
+        hd.* = .{ .ui = ui, .f = @ptrCast(fp), .data = data, .h = h };
         try ui.holds.append(ui.gpa, hd);
         const it = ui.app.it;
         _ = try it.internNs("ztk::abi");
         const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.holds.items.len});
-        it.register(name, trampoline) catch return error.OutOfMemory;
+        it.register(name, Trampoline(E).call) catch return error.OutOfMemory;
         it.findCommand(name).?.ctx = hd;
-        return .{ .str = name };
+        return .{ .str = try std.mem.concat(it.alloc(), u8, &.{ name, api_event.suffix(E) }) };
     }
 
     /// Sets what a screen reader says about the widget of `h`.
@@ -209,11 +242,39 @@ fn refused(e: ztcl.Error) Error {
     return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
 }
 
-fn trampoline(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    const c: ?*ztcl.interp.Command = it.findCommand(try it.str(argv[0])) orelse if (site) |s| s.resolved else null;
-    const h: *Ui.Hold = @ptrCast(@alignCast((c orelse return Value.empty).ctx orelse return Value.empty));
-    h.f(h.data, h.h);
-    return Value.empty;
+/// The Tcl command of a C callback of the event `E`: it reads the words
+/// of Tk (api/event.zig) and calls the C function.
+fn Trampoline(comptime E: type) type {
+    return struct {
+        fn call(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+            const c: ?*ztcl.interp.Command = it.findCommand(try it.str(argv[0])) orelse if (site) |s| s.resolved else null;
+            const h: *Ui.Hold = @ptrCast(@alignCast((c orelse return Value.empty).ctx orelse return Value.empty));
+            var words: [8][]const u8 = undefined;
+            const n = @min(argv.len - 1, words.len);
+            for (argv[1..][0..n], 0..) |a, i| words[i] = try it.str(a);
+            const ev = api_event.parse(E, words[0..n]) orelse return Value.empty;
+            const f: @typeInfo(Ui.CallbackOf(E)).optional.child = @ptrCast(@alignCast(h.f));
+            switch (E) {
+                api_types.Press => f(h.data, h.h),
+                api_types.Scroll => f(h.data, h.h, ev.first, ev.last),
+                api_types.Data => f(h.data, h.h, ev.data.ptr, ev.data.len),
+                api_types.Validate => {
+                    const a = it.alloc();
+                    const v: Ui.Validate = .{
+                        .action = ev.action,
+                        .index = ev.index,
+                        .new_text = try a.dupeSentinel(u8, ev.new, 0),
+                        .old_text = try a.dupeSentinel(u8, ev.old, 0),
+                        .change = try a.dupeSentinel(u8, ev.change, 0),
+                        .reason = try a.dupeSentinel(u8, ev.reason, 0),
+                    };
+                    return .{ .int = @intFromBool(f(h.data, h.h, &v)) };
+                },
+                else => comptime unreachable,
+            }
+            return Value.empty;
+        }
+    };
 }
 
 /// A boolean of Tk: 1, 0, true, false, yes, no, on, off.

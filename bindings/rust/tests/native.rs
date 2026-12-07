@@ -49,3 +49,33 @@ fn new_kinds() {
     ui.canvas(&top.w, CanvasOptions::default()).unwrap();
     ui.treeview(&top.w, TreeviewOptions::default()).unwrap();
 }
+
+#[test]
+fn word_callbacks() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let last = Rc::new(Cell::new(-1.0));
+    let l2 = last.clone();
+    let lb = ui
+        .listbox(
+            &ui.root(),
+            ListboxOptions { height: Some(2), yscrollcommand: Some(Box::new(move |_, _, l| l2.set(l))), ..Default::default() },
+        )
+        .unwrap();
+    lb.w.pack(Pack::default()).unwrap();
+    ui.eval(&[&lb.w.path, "insert", "end", "a", "b", "c", "d"]).unwrap();
+    ui.update().unwrap();
+    assert_eq!(last.get(), 0.5);
+    let e = ui
+        .entry(
+            &ui.root(),
+            EntryOptions {
+                validate: Some("key".into()),
+                validatecommand: Some(Box::new(|_, v| !v.change.chars().any(|c| c.is_ascii_digit()))),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    ui.eval(&[&e.w.path, "insert", "end", "ab7"]).unwrap();
+    ui.eval(&[&e.w.path, "insert", "end", "c"]).unwrap();
+    assert_eq!(ui.eval(&[&e.w.path, "get"]).unwrap(), "c");
+}

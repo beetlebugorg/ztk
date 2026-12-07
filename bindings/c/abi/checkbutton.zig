@@ -89,7 +89,7 @@ fn checkbutton_pairs(ui: *Ui, o: *const ztk_checkbutton_options, h: u64, buf: []
     if (o.command != null) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-command" };
-        buf[n + 1] = try ui.callback(o.command, o.command_data, h);
+        buf[n + 1] = try ui.callbackOf(ztk.Press, o.command, o.command_data, h);
         n += 2;
     }
     if (o.set_state) {

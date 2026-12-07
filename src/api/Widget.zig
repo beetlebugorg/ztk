@@ -154,8 +154,8 @@ fn word(w: Widget, x: anytype) Error!Value {
         .bool => .{ .int = @intFromBool(x) },
         .@"enum" => .{ .str = @tagName(x) },
         .pointer => .{ .str = x },
-        .@"struct" => if (T == types.Callback(types.Press))
-            try w.ui.hold(w, x)
+        .@"struct" => if (comptime @import("event.zig").isCallback(T))
+            try w.ui.hold(w, T.Of, x)
         else if (@hasDecl(T, "is_var"))
             .{ .str = x.name }
         else

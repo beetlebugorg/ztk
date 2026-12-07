@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of a entry. A `None` field keeps its value.
 #[derive(Default)]
@@ -37,6 +37,7 @@ pub struct EntryOptions {
     pub insertofftime: Option<i32>,
     pub insertontime: Option<i32>,
     pub insertwidth: Option<i32>,
+    pub invalidcommand: Option<ValidateCommand>,
     pub readonlybackground: Option<String>,
     pub relief: Option<Relief>,
     pub selectbackground: Option<String>,
@@ -44,6 +45,8 @@ pub struct EntryOptions {
     pub selectforeground: Option<String>,
     pub takefocus: Option<String>,
     pub validate: Option<String>,
+    pub validatecommand: Option<ValidateCommand>,
+    pub xscrollcommand: Option<ScrollCommand>,
     pub placeholder: Option<String>,
     pub placeholderforeground: Option<String>,
     pub spellcheck: Option<bool>,
@@ -86,6 +89,8 @@ struct CEntryOptions {
     insertontime: i64,
     set_insertwidth: bool,
     insertwidth: i64,
+    invalidcommand: CValidateCallback,
+    invalidcommand_data: *mut c_void,
     readonlybackground: *const c_char,
     set_relief: bool,
     relief: c_int,
@@ -95,6 +100,10 @@ struct CEntryOptions {
     selectforeground: *const c_char,
     takefocus: *const c_char,
     validate: *const c_char,
+    validatecommand: CValidateCallback,
+    validatecommand_data: *mut c_void,
+    xscrollcommand: CScrollCallback,
+    xscrollcommand_data: *mut c_void,
     placeholder: *const c_char,
     placeholderforeground: *const c_char,
     set_spellcheck: bool,
@@ -104,7 +113,9 @@ struct CEntryOptions {
 
 impl EntryOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CEntryOptions {
-        let _ = interp;
+        let (invalidcommand, invalidcommand_data) = self.invalidcommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
+        let (validatecommand, validatecommand_data) = self.validatecommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
+        let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CEntryOptions {
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
@@ -139,6 +150,8 @@ impl EntryOptions {
             insertontime: self.insertontime.map_or(0, i64::from),
             set_insertwidth: self.insertwidth.is_some(),
             insertwidth: self.insertwidth.map_or(0, i64::from),
+            invalidcommand,
+            invalidcommand_data,
             readonlybackground: opt_cstr(&self.readonlybackground, keep),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
@@ -148,6 +161,10 @@ impl EntryOptions {
             selectforeground: opt_cstr(&self.selectforeground, keep),
             takefocus: opt_cstr(&self.takefocus, keep),
             validate: opt_cstr(&self.validate, keep),
+            validatecommand,
+            validatecommand_data,
+            xscrollcommand,
+            xscrollcommand_data,
             placeholder: opt_cstr(&self.placeholder, keep),
             placeholderforeground: opt_cstr(&self.placeholderforeground, keep),
             set_spellcheck: self.spellcheck.is_some(),

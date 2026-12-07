@@ -12,10 +12,15 @@
 //!   state: `?[]const u8`
 //! - an int or a screen distance: `?i32`; a double: `?f64`; a boolean: `?bool`
 //! - an anchor, a relief, or a justify: the enum of types.zig
-//! - a variable: `?Var([]const u8)`; `-command`: `?Callback(Press)`
+//! - a variable: `?Var([]const u8)`
+//! - a script: `?Callback(E)`, with the event `E` of its words
+//!   (event.zig): `Press` for `command` and `postcommand`, `Scroll` for
+//!   `xscrollcommand` and `yscrollcommand`, `Data` for `exitcommand`,
+//!   `inputcommand`, and `tearoffcommand`, and `Validate` for
+//!   `validatecommand` and `invalidcommand`
 //!
-//! A synonym (`-bg`), a hidden option, and a script other than `-command`
-//! (such as `-xscrollcommand`, which takes words) have no field.
+//! A synonym (`-bg`), a hidden option, and a script with no event (such
+//! as `-vcmd`, a synonym) have no field.
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -85,7 +90,7 @@ fn FieldType(comptime ty: Type, comptime name: []const u8) ?type {
         .relief => ?t.Relief,
         .justify => ?t.Justify,
         .variable => ?Var([]const u8),
-        .script => if (std.mem.eql(u8, name, "command")) ?t.Callback(t.Press) else null,
+        .script => ?t.Callback(eventOf(name) orelse return null),
         .synonym => null,
     };
 }
@@ -103,6 +108,16 @@ pub fn fieldName(comptime name: []const u8) [:0]const u8 {
 /// The Tk name of the option of a field, with no dash: `type_` → `type`.
 pub fn tkName(comptime field: []const u8) []const u8 {
     return std.mem.trimEnd(u8, field, "_");
+}
+
+/// The event of the callback of a script option, by its name.
+fn eventOf(comptime name: []const u8) ?type {
+    const eq = std.mem.eql;
+    if (eq(u8, name, "command") or eq(u8, name, "postcommand")) return t.Press;
+    if (eq(u8, name, "xscrollcommand") or eq(u8, name, "yscrollcommand")) return t.Scroll;
+    if (eq(u8, name, "exitcommand") or eq(u8, name, "inputcommand") or eq(u8, name, "tearoffcommand")) return t.Data;
+    if (eq(u8, name, "validatecommand") or eq(u8, name, "invalidcommand")) return t.Validate;
+    return null;
 }
 
 /// The fields of `Hand`, then a field for each other option of the class

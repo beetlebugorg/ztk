@@ -52,6 +52,8 @@ pub const ztk_entry_options = extern struct {
     insertontime: i64 = 0,
     set_insertwidth: bool = false,
     insertwidth: i64 = 0,
+    invalidcommand: Ui.ValidateCallback = null,
+    invalidcommand_data: ?*anyopaque = null,
     readonlybackground: ?[*:0]const u8 = null,
     set_relief: bool = false,
     relief: c_int = 0,
@@ -61,6 +63,10 @@ pub const ztk_entry_options = extern struct {
     selectforeground: ?[*:0]const u8 = null,
     takefocus: ?[*:0]const u8 = null,
     validate: ?[*:0]const u8 = null,
+    validatecommand: Ui.ValidateCallback = null,
+    validatecommand_data: ?*anyopaque = null,
+    xscrollcommand: Ui.ScrollCallback = null,
+    xscrollcommand_data: ?*anyopaque = null,
     placeholder: ?[*:0]const u8 = null,
     placeholderforeground: ?[*:0]const u8 = null,
     set_spellcheck: bool = false,
@@ -197,6 +203,12 @@ fn entry_pairs(ui: *Ui, o: *const ztk_entry_options, h: u64, buf: []Value) ztk.a
         buf[n + 1] = .{ .int = o.insertwidth };
         n += 2;
     }
+    if (o.invalidcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-invalidcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Validate, o.invalidcommand, o.invalidcommand_data, h);
+        n += 2;
+    }
     if (o.readonlybackground != null) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-readonlybackground" };
@@ -237,6 +249,18 @@ fn entry_pairs(ui: *Ui, o: *const ztk_entry_options, h: u64, buf: []Value) ztk.a
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-validate" };
         buf[n + 1] = .{ .str = std.mem.span(o.validate.?) };
+        n += 2;
+    }
+    if (o.validatecommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-validatecommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Validate, o.validatecommand, o.validatecommand_data, h);
+        n += 2;
+    }
+    if (o.xscrollcommand != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-xscrollcommand" };
+        buf[n + 1] = try ui.callbackOf(ztk.Scroll, o.xscrollcommand, o.xscrollcommand_data, h);
         n += 2;
     }
     if (o.placeholder != null) {
