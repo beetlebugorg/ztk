@@ -149,6 +149,22 @@ fn selectionNotify(time: u32, requestor: u32, selection: u32, target: u32, prope
     return e;
 }
 
+/// A ClientMessage of `_NET_WM_STATE` for the window manager (EWMH):
+/// ACTION 1 adds the states A and B (0 for none), 0 removes them. The
+/// source 1 is an application.
+fn wmStateMessage(window: u32, net_wm_state: u32, action: u32, a: u32, b: u32) [32]u8 {
+    var e: [32]u8 = @splat(0);
+    e[0] = 33;
+    e[1] = 32;
+    std.mem.writeInt(u32, e[4..8], window, .little);
+    std.mem.writeInt(u32, e[8..12], net_wm_state, .little);
+    std.mem.writeInt(u32, e[12..16], action, .little);
+    std.mem.writeInt(u32, e[16..20], a, .little);
+    std.mem.writeInt(u32, e[20..24], b, .little);
+    std.mem.writeInt(u32, e[24..28], 1, .little);
+    return e;
+}
+
 /// The length of the next part of an `INCR` transfer. The last part is empty.
 fn nextPart(total: usize, sent: usize) usize {
     return @min(total - sent, incr_part);
@@ -161,6 +177,8 @@ const XWin = struct {
     xid: u32,
     gc: u32,
     frame_wanted: bool = false,
+    /// The state of `wm attributes` that the window manager has, as sent.
+    state: plat.WindowState = .{},
     atlas: Atlas,
     /// The last frame in the form of the server (bytes B, G, R, X), for an expose.
     shown: []u8 = &.{},
@@ -238,6 +256,12 @@ pub const X11 = struct {
     wm_delete: u32 = 0,
     net_wm_name: u32 = 0,
     net_wm_icon: u32 = 0,
+    /// The atoms of the window states of EWMH.
+    net_wm_state: u32 = 0,
+    net_wm_state_fullscreen: u32 = 0,
+    net_wm_state_above: u32 = 0,
+    net_wm_state_max_vert: u32 = 0,
+    net_wm_state_max_horz: u32 = 0,
     utf8_string: u32 = 0,
     /// The windows. The first one is the main window.
     wins: std.ArrayListUnmanaged(*XWin) = .empty,
@@ -286,6 +310,11 @@ pub const X11 = struct {
         x.net_wm_name = try x.atom("_NET_WM_NAME");
         x.utf8_string = try x.atom("UTF8_STRING");
         x.net_wm_icon = try x.atom("_NET_WM_ICON");
+        x.net_wm_state = try x.atom("_NET_WM_STATE");
+        x.net_wm_state_fullscreen = try x.atom("_NET_WM_STATE_FULLSCREEN");
+        x.net_wm_state_above = try x.atom("_NET_WM_STATE_ABOVE");
+        x.net_wm_state_max_vert = try x.atom("_NET_WM_STATE_MAXIMIZED_VERT");
+        x.net_wm_state_max_horz = try x.atom("_NET_WM_STATE_MAXIMIZED_HORZ");
         x.scale = x.resourceScale() orelse 1;
         x.clipboard = try x.atom("CLIPBOARD");
         x.targets = try x.atom("TARGETS");
@@ -337,6 +366,7 @@ pub const X11 = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .setCursor = vSetCursor,
+        .setWindowState = vSetWindowState,
     };
 
     fn self(ptr: *anyopaque) *X11 {
@@ -735,6 +765,47 @@ pub const X11 = struct {
         hints[5] = if (size.w > 0) x.device(size.w) else 0;
         hints[6] = if (size.h > 0) x.device(size.h) else 0;
         x.property(xwinOf(win).xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
+    }
+
+    /// Full screen, maximized, and topmost through the window manager, as
+    /// EWMH asks: the property `_NET_WM_STATE` of the window, which the
+    /// window manager reads when it maps the window, and a ClientMessage
+    /// to the root window for each state that changes after the map.
+    fn vSetWindowState(ptr: *anyopaque, win: *Window, s: plat.WindowState) void {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        var list: [4]u32 = undefined;
+        var n: usize = 0;
+        if (s.fullscreen) {
+            list[n] = x.net_wm_state_fullscreen;
+            n += 1;
+        }
+        if (s.zoomed) {
+            list[n] = x.net_wm_state_max_vert;
+            list[n + 1] = x.net_wm_state_max_horz;
+            n += 2;
+        }
+        if (s.topmost) {
+            list[n] = x.net_wm_state_above;
+            n += 1;
+        }
+        // ATOM (4), format 32.
+        x.property(xw.xid, x.net_wm_state, 4, 32, std.mem.sliceAsBytes(list[0..n])) catch {};
+        // SubstructureNotify and SubstructureRedirect, with no propagation.
+        const mask: u32 = 0x80000 | 0x100000;
+        if (s.fullscreen != xw.state.fullscreen) {
+            const ev = wmStateMessage(xw.xid, x.net_wm_state, @intFromBool(s.fullscreen), x.net_wm_state_fullscreen, 0);
+            _ = x.send(Op.send_event, 0, &.{ x.root, mask }, &ev) catch {};
+        }
+        if (s.zoomed != xw.state.zoomed) {
+            const ev = wmStateMessage(xw.xid, x.net_wm_state, @intFromBool(s.zoomed), x.net_wm_state_max_vert, x.net_wm_state_max_horz);
+            _ = x.send(Op.send_event, 0, &.{ x.root, mask }, &ev) catch {};
+        }
+        if (s.topmost != xw.state.topmost) {
+            const ev = wmStateMessage(xw.xid, x.net_wm_state, @intFromBool(s.topmost), x.net_wm_state_above, 0);
+            _ = x.send(Op.send_event, 0, &.{ x.root, mask }, &ev) catch {};
+        }
+        xw.state = s;
     }
 
     fn vNowUs(_: *anyopaque) i64 {
@@ -1421,6 +1492,18 @@ test "x11: the scale of Xft.dpi in the X resources" {
     try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpi: big\n"));
     try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpi: 0\n"));
     try std.testing.expectEqual(@as(?f32, null), dpiScale(""));
+}
+
+test "x11: the ClientMessage of _NET_WM_STATE" {
+    const e = wmStateMessage(0x400001, 300, 1, 301, 0);
+    try std.testing.expectEqual(@as(u8, 33), e[0]);
+    try std.testing.expectEqual(@as(u8, 32), e[1]);
+    try std.testing.expectEqual(@as(u32, 0x400001), std.mem.readInt(u32, e[4..8], .little));
+    try std.testing.expectEqual(@as(u32, 300), std.mem.readInt(u32, e[8..12], .little));
+    try std.testing.expectEqual(@as(u32, 1), std.mem.readInt(u32, e[12..16], .little));
+    try std.testing.expectEqual(@as(u32, 301), std.mem.readInt(u32, e[16..20], .little));
+    try std.testing.expectEqual(@as(u32, 0), std.mem.readInt(u32, e[20..24], .little));
+    try std.testing.expectEqual(@as(u32, 1), std.mem.readInt(u32, e[24..28], .little));
 }
 
 test "x11: the SelectionNotify event of an answer and of a refusal" {
