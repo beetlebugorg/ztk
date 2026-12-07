@@ -16,6 +16,13 @@
 //! backend uses it for the damage of a frame and for the bands of the
 //! threads of a large draw. `quadBounds` gives the pixels that a quad can
 //! change, for the damage.
+//!
+//! An opaque box of one color sets each pixel of its core to its color,
+//! whatever the pixel had. When the core of such a box covers at least
+//! half of the region (`occluder`), the core gets only that box and the
+//! quads after it, with no clear, and the strips around the core get
+//! each quad. A window with a large background, such as a canvas or a
+//! page, so skips the clear and the boxes under the background.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -276,11 +283,11 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
                 .{ .fill = 1, .border = 0 }
             else
                 boxCoverage(q, @as(f32, @floatFromInt(s0)) + 0.5, py);
-            const span = std.mem.bytesAsSlice([4]u8, row[@as(usize, @intCast(s0)) * 4 .. @as(usize, @intCast(s1)) * 4]);
+            const span = row[@as(usize, @intCast(s0)) * 4 .. @as(usize, @intCast(s1)) * 4];
             if (solid and c.fill >= 1) {
-                @memset(span, solid_px);
+                fillPixels(span, solid_px);
             } else if (c.fill <= 0 and c.border >= 1 and q.border_color[3] * opacity >= 1) {
-                @memset(span, border_px);
+                fillPixels(span, border_px);
             } else {
                 x = s0;
                 while (x < s1) : (x += 1) {
@@ -398,18 +405,108 @@ pub fn renderRegion(quads: []const Quad, clear: [4]f32, pages: Pages, out: Image
         std.math.clamp(region[3], 0, @as(i32, @intCast(out.height))),
     };
     if (r[2] <= r[0] or r[3] <= r[1]) return;
-    if (clear[3] >= 1) return renderWith(false, quads, clear, pages, out, r);
-    renderWith(true, quads, clear, pages, out, r);
+    if (occluder(quads, out, r)) |o| {
+        // The pixels of the core get their color from the quad at o.at
+        // and the quads after it. The four strips around the core get
+        // each quad.
+        const c = o.core;
+        renderPart(quads[o.at..], clear, false, pages, out, c);
+        const strips = [4]Rect{ .{ r[0], r[1], r[2], c[1] }, .{ r[0], c[3], r[2], r[3] }, .{ r[0], c[1], c[0], c[3] }, .{ c[2], c[1], r[2], c[3] } };
+        for (strips) |p| if (p[2] > p[0] and p[3] > p[1]) renderPart(quads, clear, true, pages, out, p);
+        return;
+    }
+    renderPart(quads, clear, true, pages, out, r);
 }
 
-fn renderWith(comptime alpha: bool, quads: []const Quad, clear: [4]f32, pages: Pages, out: Image, r: Rect) void {
-    const ca: f32 = if (alpha) std.math.clamp(clear[3], 0, 1) else 1;
-    const px = [4]u8{ byte(clear[0] * ca * 255), byte(clear[1] * ca * 255), byte(clear[2] * ca * 255), byte(ca * 255) };
+/// As `renderRegion`, with no quad left out: the clear and each quad. The
+/// tests compare it with `renderRegion`.
+pub fn renderRegionEach(quads: []const Quad, clear: [4]f32, pages: Pages, out: Image, region: Rect) void {
+    const r: Rect = .{
+        std.math.clamp(region[0], 0, @as(i32, @intCast(out.width))),
+        std.math.clamp(region[1], 0, @as(i32, @intCast(out.height))),
+        std.math.clamp(region[2], 0, @as(i32, @intCast(out.width))),
+        std.math.clamp(region[3], 0, @as(i32, @intCast(out.height))),
+    };
+    if (r[2] <= r[0] or r[3] <= r[1]) return;
+    renderPart(quads, clear, true, pages, out, r);
+}
+
+/// Draws the quads into R, after a clear of R to CLEAR when `cleared`.
+/// The alpha of CLEAR chooses the blend of an opaque or an alpha target.
+fn renderPart(quads: []const Quad, clear: [4]f32, cleared: bool, pages: Pages, out: Image, r: Rect) void {
+    const cl: ?[4]f32 = if (cleared) clear else null;
+    if (clear[3] >= 1) return renderWith(false, quads, cl, pages, out, r);
+    renderWith(true, quads, cl, pages, out, r);
+}
+
+/// A box quad that sets each pixel of a part of a region to one color,
+/// whatever the pixel had: `at` is its index, and `core` (inside the
+/// region) has the pixels.
+pub const Occluder = struct { at: usize, core: Rect };
+
+/// The last quad whose solid core covers at least half of the region R,
+/// or null. A quad before it changes no pixel of its core. The core is
+/// the pixels that `drawBox` fills with `fillPixels`: an opaque box of one
+/// color, the core rows, and the columns past the border and the radius.
+pub fn occluder(quads: []const Quad, img: Image, r: Rect) ?Occluder {
+    const need = @as(i64, r[2] - r[0]) * @as(i64, r[3] - r[1]);
+    var i = quads.len;
+    while (i > 0) {
+        i -= 1;
+        const q = &quads[i];
+        if (q.kind != @backingInt(Kind.box)) continue;
+        if (!sameColor(q) or !(q.fill[3] * q.params[3] >= 1)) continue;
+        // The size first: most quads are small.
+        if (@as(f64, q.rect[2]) * @as(f64, q.rect[3]) * 2 < @as(f64, @floatFromInt(need))) continue;
+        const c = solidCore(q, img);
+        const x0 = @max(c[0], r[0]);
+        const y0 = @max(c[1], r[1]);
+        const x1 = @min(c[2], r[2]);
+        const y1 = @min(c[3], r[3]);
+        if (x1 <= x0 or y1 <= y0) continue;
+        if (@as(i64, x1 - x0) * @as(i64, y1 - y0) * 2 < need) continue;
+        return .{ .at = i, .core = .{ x0, y0, x1, y1 } };
+    }
+    return null;
+}
+
+/// The pixels that `drawBox` sets with the color of an opaque flat box
+/// alone: the core rows, in the columns [a0, a1) of `drawBox`.
+fn solidCore(q: *const Quad, img: Image) Rect {
+    const b = bounds(q, 1, img);
+    var maxr: f32 = 0;
+    var maxb: f32 = 0;
+    for (q.radii) |v| maxr = @max(maxr, v);
+    for (q.border) |v| maxb = @max(maxb, v);
+    const m = 1 + maxr + maxb;
+    const core_y0 = q.rect[1] + m;
+    const core_y1 = q.rect[1] + q.rect[3] - m;
+    const a0: i32 = std.math.clamp(pxCeil(q.rect[0] + 1 + maxb - 0.5), b[0], b[2]);
+    const a1: i32 = std.math.clamp(pxCeil(q.rect[0] + q.rect[2] - 1 - maxb - 0.5), a0, b[2]);
+    // The rows with the test of `drawBox`, from a first guess.
+    var y0: i32 = std.math.clamp(pxCeil(core_y0 - 0.5), b[1], b[3]);
+    var y1: i32 = std.math.clamp(pxCeil(core_y1 - 0.5), y0, b[3]);
+    const core = struct {
+        fn row(y: i32, c0: f32, c1: f32) bool {
+            const py = @as(f32, @floatFromInt(y)) + 0.5;
+            return py >= c0 and py < c1;
+        }
+    }.row;
+    while (y0 < y1 and !core(y0, core_y0, core_y1)) y0 += 1;
+    while (y1 > y0 and !core(y1 - 1, core_y0, core_y1)) y1 -= 1;
+    return .{ a0, y0, a1, y1 };
+}
+
+fn renderWith(comptime alpha: bool, quads: []const Quad, clear: ?[4]f32, pages: Pages, out: Image, r: Rect) void {
     const stride: usize = @as(usize, out.width) * 4;
-    var y = r[1];
-    while (y < r[3]) : (y += 1) {
-        const row = out.pixels[@as(usize, @intCast(y)) * stride ..][@as(usize, @intCast(r[0])) * 4 .. @as(usize, @intCast(r[2])) * 4];
-        @memset(std.mem.bytesAsSlice([4]u8, row), px);
+    if (clear) |cl| {
+        const ca: f32 = if (alpha) std.math.clamp(cl[3], 0, 1) else 1;
+        const px = [4]u8{ byte(cl[0] * ca * 255), byte(cl[1] * ca * 255), byte(cl[2] * ca * 255), byte(ca * 255) };
+        var y = r[1];
+        while (y < r[3]) : (y += 1) {
+            const row = out.pixels[@as(usize, @intCast(y)) * stride ..][@as(usize, @intCast(r[0])) * 4 .. @as(usize, @intCast(r[2])) * 4];
+            fillPixels(row, px);
+        }
     }
     const whole = r[0] == 0 and r[1] == 0 and r[2] == out.width and r[3] == out.height;
     const rx0: f32 = @floatFromInt(r[0]);
@@ -436,6 +533,24 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, clear: [4]f32, pages: P
             .image => if (pages.images.len > 0) drawImage(alpha, q, pages, out),
             .hole => drawHole(q, out),
         }
+    }
+}
+
+/// Sets each pixel of ROW (4 bytes for each pixel) to PX, 8 pixels at a
+/// time. A `@memset` of [4]u8 values compiles to a store of each byte.
+pub fn fillPixels(row: []u8, px: [4]u8) void {
+    const V = @Vector(8, u32);
+    const v: u32 = @bitCast(px);
+    const sv: V = @splat(v);
+    const n = row.len / 4;
+    var i: usize = 0;
+    while (i + 8 <= n) : (i += 8) {
+        const dst: *align(1) V = @ptrCast(row[i * 4 ..][0..32]);
+        dst.* = sv;
+    }
+    while (i < n) : (i += 1) {
+        const dst: *align(1) u32 = @ptrCast(row[i * 4 ..][0..4]);
+        dst.* = v;
     }
 }
 

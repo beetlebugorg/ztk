@@ -1,0 +1,1 @@
+- **Fixed:** a canvas game in a large window on the CPU renderer of Wayland no longer lags (#1470). An opaque fill writes 8 pixels at a time, the pixels under an opaque background are not drawn, and the copy of a large frame into the buffer of the compositor runs on several threads.
