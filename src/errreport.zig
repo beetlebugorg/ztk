@@ -129,6 +129,8 @@ pub const Input = struct {
     info: []const u8 = "",
     /// The words of the command line, for the command of the fix.
     args: []const []const u8 = &.{},
+    /// The path of the main script, for a frame at its top level.
+    script: []const u8 = "",
     /// The output is a terminal, with no NO_COLOR.
     color: bool = false,
 };
@@ -149,7 +151,7 @@ pub fn write(w: anytype, in: Input) !void {
     for (buf[0..@min(n, max_frames)], 0..) |f, i| {
         const label = if (i == 0) "at  " else "from";
         try w.print("  {s}{s}{s} ", .{ dim, label, off });
-        if (f.place.len > 0) try writePlace(w, f.place) else try w.writeAll("(the main script)");
+        if (f.place.len > 0) try writePlace(w, f.place) else if (in.script.len > 0) try w.writeAll(in.script) else try w.writeAll("the main script");
         try w.writeAll("\n");
         const cut = 100;
         const cmd = if (f.cmd.len > cut) f.cmd[0..cut] else f.cmd;
@@ -242,7 +244,7 @@ test "write gives the stack and the fix with the full command" {
     try std.testing.expectEqualStrings(
         \\error: couldn't find HOME environment variable to expand path
         \\
-        \\  at   (the main script)
+        \\  at   the main script
         \\       file home
         \\  from app.tcl:18
         \\       namespace eval wh { …

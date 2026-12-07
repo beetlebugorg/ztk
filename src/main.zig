@@ -1338,7 +1338,7 @@ fn mainHost(init: std.process.Init) !void {
                 status = 1;
             };
         } else app.run() catch |e| {
-            scriptError(&it, err, e, args, color_err);
+            scriptError(&it, err, e, args, path, color_err);
             status = 1;
         };
     } else |e| {
@@ -1356,7 +1356,7 @@ fn mainHost(init: std.process.Init) !void {
                 }
             }
         }
-        scriptError(&it, err, e, args, color_err);
+        scriptError(&it, err, e, args, path, color_err);
         status = 1;
     }
     app.render.flush();
@@ -1464,16 +1464,15 @@ fn webCheckDriver(a: std.mem.Allocator, main_script: []const u8, ms: u32) ![]con
 /// Prints the error report of the main script (`errreport.zig`): the
 /// message, the stack of `::errorInfo`, and the fix of a capability that is
 /// off, with the full command.
-fn scriptError(it: *ztcl.Interp, err: *Io.Writer, e: anyerror, args: []const []const u8, color: bool) void {
+fn scriptError(it: *ztcl.Interp, err: *Io.Writer, e: anyerror, args: []const []const u8, path: []const u8, color: bool) void {
     if (e != error.TclError) {
         err.print("ztk: {s}\n", .{@errorName(e)}) catch {};
         return;
     }
     const msg = it.str(it.result) catch "error";
-    it.finishError() catch {};
     const info = it.getVarPlain("::errorInfo") catch it.result;
     const text = it.str(info) catch "";
-    ztk.errreport.write(err, .{ .msg = msg, .info = text, .args = args, .color = color }) catch {};
+    ztk.errreport.write(err, .{ .msg = msg, .info = text, .args = args, .script = path, .color = color }) catch {};
 }
 
 /// Asks the user in a dialog whether the script may use the capability of
