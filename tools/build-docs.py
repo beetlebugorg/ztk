@@ -493,7 +493,7 @@ HEADER_LINKS = [("widgets/", "Widgets", ""), ("toys/", "Games", ""), ("play/", "
 # each page, search.txt. site/search-ext.tcl is the extension of ztk: the
 # synonyms of a query and the pane of a widget command (ztk#816).
 FM_REPO = "https://github.com/beetlebugorg/flight-manual"
-FM_PIN = "828ca7a1359597a8bc9ceaf50d73a09cebc13e84"
+FM_PIN = "4a7e11cf5d767fe3bf73d2c31036c9530cb9bdcd"
 FM_SEARCH = {
     "find.tcl": "36b2e4ef237ba9b31b099aaec0119d5f9582de1aa5dc2a002c710c9595e5dc2b",
     "panel.tcl": "ffefc6d547c56d394bc4a1c257399731524ef914bb883649614c472ffa8f3565",
