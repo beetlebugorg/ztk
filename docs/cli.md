@@ -71,7 +71,7 @@ usage: ztk [flags] script.tcl [arguments]
 ```text
 usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
        ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
-       ztk bundle -o app [--target T] [options]   (in a folder with a ztcl.project)
+       ztk bundle [-o app] [--target T] [options]   (in a folder with a ztcl.project)
        ztk bundle --target web -o Name.zip [--force] [--serve] main.tcl [file or folder ...]
        ztk bundle --target web --check main.tcl [file or folder ...]
   -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or

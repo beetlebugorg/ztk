@@ -34,10 +34,13 @@ allow    {file channels clock}
 
 ```sh
 cd examples/usecases/csv-window
-ztk bundle -o csv-window
+ztk bundle
 ```
 
+With no `-o`, the key `name` gives the output: `Csv-window.app` on macOS, and the program `csv-window` on Linux and Windows. With `--target`, the target picks the form: an `.app` for macOS and iOS, and an `.apk` for Android. `-o` gives another path.
+
 The bundle gets `main`, the paths of `files` and `data`, and the keys `name`, `id`, `version`, `tcl`, `icon`, and `allow`. A flag such as `--allow` or `--name` replaces its key. With an empty `allow`, the app has no capability.
+
 ## Test a project
 
 `ztk test` runs the test files of the project of the current folder with Tk, on the headless backend. It runs the files of its words, or else each file `*.test` in the folder of the key `tests`:

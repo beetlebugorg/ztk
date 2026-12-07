@@ -48,7 +48,7 @@ const apk_sign = @import("bundle/apksign.zig");
 pub const usage =
     \\usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ...]
     \\       ztk bundle -o app [--target T] [--runner FILE] [--allow CAPS] main.tcl [file or folder ...]
-    \\       ztk bundle -o app [--target T] [options]   (in a folder with a ztcl.project)
+    \\       ztk bundle [-o app] [--target T] [options]   (in a folder with a ztcl.project)
     \\       ztk bundle --target web -o Name.zip [--force] [--serve] main.tcl [file or folder ...]
     \\       ztk bundle --target web --check main.tcl [file or folder ...]
     \\  -o FILE           with .app: a macOS app folder (with --target, x86_64-macos or
@@ -888,7 +888,10 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (!strip.check) return usageError(err, "ztk bundle: --target web needs -o Name.zip, or --check\n", .{});
         return webCheck(io, a, env, err, tcl, limits, files.items);
     }
-    const out_path = output orelse return usageError(err, "ztk bundle: needs -o Name.app\n", .{});
+    // With no -o, the name of the project or of --name gives the output:
+    // Name.app for macOS and iOS, name.apk for Android, and the program
+    // file for the other targets.
+    const out_path = output orelse try defaultOut(a, name, target) orelse return usageError(err, "ztk bundle: needs -o Name.app, or --name, or a ztcl.project with a name\n", .{});
     if (Capability.parse(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
     if (std.mem.endsWith(u8, out_path, ".apk")) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no Android target yet\n", .{});
@@ -1653,6 +1656,34 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     if (!try makeParent(io, err, o.out_path)) return 1;
     try cwd.writeFile(io, .{ .sub_path = o.out_path, .data = bytes });
     return 0;
+}
+
+/// The output path of `ztk bundle` with no -o: the app name with a
+/// capital first letter and `.app` for macOS and iOS (the host or the
+/// --target), the name and `.apk` for Android, else the name as it is.
+fn defaultOut(a: std.mem.Allocator, name: ?[]const u8, target: ?[]const u8) !?[]const u8 {
+    const n = name orelse return null;
+    if (n.len == 0) return null;
+    const tg = target orelse "";
+    const apple = std.mem.indexOf(u8, tg, "macos") != null or std.mem.indexOf(u8, tg, "ios") != null or
+        (tg.len == 0 and @import("builtin").os.tag == .macos);
+    if (std.mem.indexOf(u8, tg, "android") != null) return try std.fmt.allocPrint(a, "{s}.apk", .{n});
+    if (!apple) return n;
+    const out = try std.fmt.allocPrint(a, "{s}.app", .{n});
+    out[0] = std.ascii.toUpper(out[0]);
+    return out;
+}
+
+test "bundle: the output with no -o comes from the name" {
+    const a = std.testing.allocator;
+    const mac = try defaultOut(a, "workhorse", "aarch64-macos");
+    defer a.free(mac.?);
+    try std.testing.expectEqualStrings("Workhorse.app", mac.?);
+    const android = try defaultOut(a, "workhorse", "aarch64-linux-android");
+    defer a.free(android.?);
+    try std.testing.expectEqualStrings("workhorse.apk", android.?);
+    try std.testing.expectEqualStrings("workhorse", (try defaultOut(a, "workhorse", "x86_64-linux")).?);
+    try std.testing.expect((try defaultOut(a, null, null)) == null);
 }
 
 fn usageError(err: *Io.Writer, comptime fmt: []const u8, args: anytype) !u8 {
