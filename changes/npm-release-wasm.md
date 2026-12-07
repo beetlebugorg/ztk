@@ -1,0 +1,1 @@
+- **Changed:** the npm package of a tag takes `ztk.wasm`, `ztk.js`, and `webgpu.js` from the release archive of the tag, so the package and the archive have the same bytes. The release starts the npm workflow when its archives are out.
