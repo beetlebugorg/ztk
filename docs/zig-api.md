@@ -173,9 +173,9 @@ let fav = ui.label(&ui.root(), LabelOptions {
 
 <!-- end tabs -->
 
-## The names of Tk in Go
+## The names of Tk
 
-The package `tk` has each name of the package `ztk` as an alias, for code in the style of Tk. Both work, and you can mix them: `tk.FillBoth` is `ztk.FillBoth`. A Tk word works too, because each enum is a string type: `Fill: "both"`.
+In Go, the package `tk` has each name of the package `ztk` as an alias, for code in the style of Tk. Both work, and you can mix them: `tk.FillBoth` is `ztk.FillBoth`. A Tk word works too, because each enum is a string type: `Fill: "both"`. In Rust, the module `ztk::tk` does the same: `tk::Fill::Both` is `ztk::Fill::Both`.
 
 ```go
 import "github.com/beetlebugorg/ztk/bindings/go/tk"
@@ -201,6 +201,36 @@ v, err := u.Eval("expr", "6 * 7")
 
 ```rust
 let v = ui.eval(&["expr", "6 * 7"])?;
+```
+
+<!-- end tabs -->
+
+## Call Go or Rust from Tcl
+
+`Command` adds a Tcl command that calls a function of the app. The function gets the words after the name, and gives the result or an error. A user script can then call the app, and a panic in the function becomes a Tcl error.
+
+<!-- tabs -->
+
+<!-- tab: Go -->
+
+```go
+u.Command("greet", func(args []string) (string, error) {
+	if len(args) != 1 {
+		return "", errors.New(`wrong # args: should be "greet name"`)
+	}
+	return "Hello, " + args[0], nil
+})
+u.Eval("source", "plugin.tcl") // plugin.tcl can call greet
+```
+
+<!-- tab: Rust -->
+
+```rust
+ui.command("greet", |args| match args {
+    [name] => Ok(format!("Hello, {name}")),
+    _ => Err("wrong # args: should be \"greet name\"".into()),
+});
+ui.eval(&["source", "plugin.tcl"])?; // plugin.tcl can call greet
 ```
 
 <!-- end tabs -->

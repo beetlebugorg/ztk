@@ -1,0 +1,3 @@
+- **Added:** `Command` in the Go and Rust bindings adds a Tcl command that calls a function of the app, so a user script can call Go or Rust. A panic in the function becomes a Tcl error.
+- **Added:** the Rust module `ztk::tk` has each name of the crate as an alias, as the Go package `tk` does.
+- **Added:** the CI job "Bindings (Go, Rust)" in the full run checks the generated files and runs the tests of both bindings on libztk.

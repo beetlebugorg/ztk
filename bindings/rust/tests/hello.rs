@@ -24,3 +24,24 @@ fn hello() {
     l.w.destroy().unwrap();
     assert_eq!(l.set(LabelOptions { text: Some("x".into()), ..Default::default() }).unwrap_err(), Error::Destroyed);
 }
+
+#[test]
+fn command() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    ui.command("greet", |args| match args {
+        [name] => Ok(format!("Hello, {name}")),
+        _ => Err("wrong # args: should be \"greet name\"".into()),
+    });
+    assert_eq!(ui.eval(&["eval", "string toupper [greet {big world}]"]).unwrap(), "HELLO, BIG WORLD");
+    match ui.eval(&["greet"]) {
+        Err(Error::Refused(m)) => assert!(m.contains("wrong # args")),
+        r => panic!("{r:?}"),
+    }
+}
+
+#[test]
+fn tk_alias() {
+    use ztk::tk;
+    let f: Fill = tk::Fill::Both;
+    assert_eq!(f.word(), "both");
+}

@@ -6,6 +6,30 @@ import (
 	"testing"
 )
 
+func TestCommand(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	u.Command("greet", func(args []string) (string, error) {
+		if len(args) != 1 {
+			return "", errors.New("wrong # args: should be \"greet name\"")
+		}
+		return "Hello, " + args[0], nil
+	})
+	u.Command("boom", func([]string) (string, error) { panic("no") })
+	if v, err := u.Eval("eval", "string toupper [greet {big world}]"); err != nil || v != "HELLO, BIG WORLD" {
+		t.Fatalf("greet: %q %v", v, err)
+	}
+	if _, err := u.Eval("greet"); err == nil || !strings.Contains(err.Error(), "wrong # args") {
+		t.Fatalf("greet with no args: %v", err)
+	}
+	if v, err := u.Eval("eval", "catch boom msg; set msg"); err != nil || v != "panic: no" {
+		t.Fatalf("boom: %q %v", v, err)
+	}
+}
+
 func TestHello(t *testing.T) {
 	u, err := New(Options{Headless: true})
 	if err != nil {

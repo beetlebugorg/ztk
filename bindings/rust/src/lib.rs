@@ -13,6 +13,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod widgets;
 pub use widgets::*;
 
+/// Each name of the crate as an alias, for code in the style of Tk:
+/// `tk::Fill::Both` is `ztk::Fill::Both`.
+pub mod tk {
+    pub use crate::{A11y, Error, Grid, Options, Pack, Result, Ui, Widget};
+    pub use crate::widgets::*;
+}
+
 #[cfg(not(feature = "tcl9"))]
 type TclSize = c_int;
 #[cfg(feature = "tcl9")]
@@ -39,7 +46,8 @@ extern "C" {
     fn Tcl_NewListObj(n: TclSize, v: *const *mut TclObj) -> *mut TclObj;
     fn Tcl_EvalObjEx(i: *mut TclInterp, o: *mut TclObj, flags: c_int) -> c_int;
     fn Tcl_GetStringResult(i: *mut TclInterp) -> *const c_char;
-    #[allow(dead_code)]
+    fn Tcl_GetString(o: *mut TclObj) -> *const c_char;
+    fn Tcl_SetObjResult(i: *mut TclInterp, o: *mut TclObj);
     fn Tcl_CreateObjCommand(i: *mut TclInterp, name: *const c_char, f: ObjCmdProc, cd: *mut c_void, del: extern "C" fn(*mut c_void)) -> *mut c_void;
 }
 
@@ -151,6 +159,19 @@ impl Ui {
         eval(self.interp, words)
     }
 
+    /// Adds the Tcl command `name`, which calls `f` with its arguments:
+    /// the words after the name. The result of `f` is the result of the
+    /// command, and an `Err` is a Tcl error with its message. A panic of
+    /// `f` is a Tcl error too.
+    pub fn command<F>(&self, name: &str, f: F)
+    where
+        F: FnMut(&[String]) -> std::result::Result<String, String> + 'static,
+    {
+        let c = cstr(name);
+        let b: Box<Fn> = Box::new(Box::new(f));
+        unsafe { Tcl_CreateObjCommand(self.interp, c.as_ptr(), call_fn, Box::into_raw(b) as *mut c_void, free_fn) };
+    }
+
     /// Runs the event loop until the main window closes.
     pub fn run(&self) {
         unsafe { Tk_MainLoop() }
@@ -182,6 +203,37 @@ impl Drop for Ui {
     fn drop(&mut self) {
         unsafe { Tcl_DeleteInterp(self.interp) };
     }
+}
+
+type Fn = Box<dyn FnMut(&[String]) -> std::result::Result<String, String>>;
+
+fn set_result(i: *mut TclInterp, s: &str) {
+    unsafe { Tcl_SetObjResult(i, Tcl_NewStringObj(s.as_ptr() as *const c_char, s.len() as TclSize)) };
+}
+
+extern "C" fn call_fn(cd: *mut c_void, i: *mut TclInterp, objc: c_int, objv: *const *mut TclObj) -> c_int {
+    let f = unsafe { &mut *(cd as *mut Fn) };
+    let args: Vec<String> = (1..objc as usize)
+        .map(|k| unsafe { CStr::from_ptr(Tcl_GetString(*objv.add(k))) }.to_string_lossy().into_owned())
+        .collect();
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&args))) {
+        Ok(Ok(r)) => {
+            set_result(i, &r);
+            0
+        }
+        Ok(Err(m)) => {
+            set_result(i, &m);
+            1
+        }
+        Err(_) => {
+            set_result(i, "panic in a Rust command");
+            1
+        }
+    }
+}
+
+extern "C" fn free_fn(cd: *mut c_void) {
+    drop(unsafe { Box::from_raw(cd as *mut Fn) });
 }
 
 /// A callback of Rust, with its widget.
