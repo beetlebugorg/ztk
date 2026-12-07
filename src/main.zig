@@ -94,6 +94,17 @@ fn printVersion(out: *std.Io.Writer) !void {
 }
 
 var alsa_out: if (@hasDecl(ztcl, "alsa")) ztcl.alsa.HostOutput else void = undefined;
+var coreaudio_out: ztcl.coreaudio.HostOutput = undefined;
+
+/// The sound output of macOS and iOS for `ztcl::audio configure -device
+/// default`: the output unit of CoreAudio (ztcl#1140), in the table of
+/// the battery and the rest. The functions of that table do not read its
+/// context, so the output takes it.
+fn appleSound(table: *ztcl.device.Host, gpa: std.mem.Allocator) void {
+    if (comptime !ztcl.coreaudio.supported) return;
+    coreaudio_out = .{ .gpa = gpa };
+    coreaudio_out.fill(table);
+}
 
 fn linuxSound(it: *ztcl.Interp, gpa: std.mem.Allocator) void {
     if (comptime @hasDecl(ztcl, "alsa") and ztcl.alsa.supported) {
@@ -1051,7 +1062,11 @@ fn mainHost(init: std.process.Init) !void {
     // iOS has no program that opens a URL: UIKit opens it for ztcl::open.
     if (comptime ztk.uikit_enabled) it.launch_host = .{ .open = ztk.ios_open.open };
     // The battery, the network state, and haptics for ztcl::device.
-    if (comptime ztk.uikit_enabled or ztk.appkit_enabled) it.device_host = ztk.apple_device.host();
+    if (comptime ztk.uikit_enabled or ztk.appkit_enabled) {
+        var table = ztk.apple_device.host();
+        appleSound(&table, gpa);
+        it.device_host = table;
+    }
     // The sound output of Linux for `ztcl::audio` (ALSA through dlopen,
     // ztcl#1612), with a ztcl that has it.
     linuxSound(&it, gpa);
