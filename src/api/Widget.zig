@@ -217,6 +217,156 @@ fn OptionsOf(comptime T: type) type {
     return @Struct(.auto, null, names, tys, attrs);
 }
 
+/// Runs the call `C` of api/calls.zig on the widget, with `args` (the
+/// fields of `C.Options`, or `.{}`), and gives its value.
+pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
+    try w.alive();
+    var buf: [64]Value = undefined;
+    var n: usize = 0;
+    comptime var has_w = false;
+    inline for (C.head) |hw| {
+        if (comptime std.mem.eql(u8, hw, "$w")) {
+            has_w = true;
+            buf[n] = .{ .str = w.path };
+        } else buf[n] = .{ .str = hw };
+        n += 1;
+    }
+    if (!has_w) {
+        buf[n] = .{ .str = w.path };
+        n += 1;
+    }
+    if (C.Options != void) {
+        inline for (@typeInfo(C.Options).@"struct".field_names[0..C.positional]) |f| {
+            buf[n] = try w.word(@field(args, f));
+            n += 1;
+        }
+    }
+    const r = try w.ui.call(buf[0..n]);
+    if (C.Result == void) return;
+    const text = w.ui.it.str(r) catch return error.Refused;
+    return switch (C.Result) {
+        []const u8 => try w.ui.arena.allocator().dupe(u8, text),
+        i64 => std.fmt.parseInt(i64, text, 10) catch error.Refused,
+        bool => options.parseBool(text) orelse error.Refused,
+        else => @compileError("no result " ++ @typeName(C.Result)),
+    };
+}
+
+const calls = @import("calls.zig");
+
+/// Gives the keyboard focus to the widget (`focus`).
+pub fn focus(w: Widget) Error!void {
+    return w.run(calls.focus, .{});
+}
+/// Gives the keyboard focus to the widget and its window (`focus -force`).
+pub fn focusForce(w: Widget) Error!void {
+    return w.run(calls.focus_force, .{});
+}
+/// Sends the events of the app only to the widget (`grab set`).
+pub fn grabSet(w: Widget) Error!void {
+    return w.run(calls.grab_set, .{});
+}
+/// Ends the grab of the widget (`grab release`).
+pub fn grabRelease(w: Widget) Error!void {
+    return w.run(calls.grab_release, .{});
+}
+/// Puts the widget above its siblings (`raise`).
+pub fn raise(w: Widget) Error!void {
+    return w.run(calls.raise, .{});
+}
+/// Puts the widget below its siblings (`lower`).
+pub fn lower(w: Widget) Error!void {
+    return w.run(calls.lower, .{});
+}
+/// Rings the bell (`bell`).
+pub fn bell(w: Widget) Error!void {
+    return w.run(calls.bell, .{});
+}
+/// Empties the clipboard (`clipboard clear`).
+pub fn clipboardClear(w: Widget) Error!void {
+    return w.run(calls.clipboard_clear, .{});
+}
+/// Adds text to the clipboard (`clipboard append`).
+pub fn clipboardAppend(w: Widget, text: []const u8) Error!void {
+    return w.run(calls.clipboard_append, types.Text{ .text = text });
+}
+/// The text of the clipboard (`clipboard get`).
+pub fn clipboardGet(w: Widget) Error![]const u8 {
+    return w.run(calls.clipboard_get, .{});
+}
+/// Sets the title of the window of a toplevel (`wm title`).
+pub fn wmTitle(w: Widget, title: []const u8) Error!void {
+    return w.run(calls.wm_title, types.Title{ .title = title });
+}
+/// Sets the size and the place of the window (`wm geometry`).
+pub fn wmGeometry(w: Widget, geometry: []const u8) Error!void {
+    return w.run(calls.wm_geometry, types.Geometry{ .geometry = geometry });
+}
+/// The state of the window (`wm state`).
+pub fn wmState(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_state, .{});
+}
+/// Hides the window (`wm withdraw`).
+pub fn wmWithdraw(w: Widget) Error!void {
+    return w.run(calls.wm_withdraw, .{});
+}
+/// Shows the window (`wm deiconify`).
+pub fn wmDeiconify(w: Widget) Error!void {
+    return w.run(calls.wm_deiconify, .{});
+}
+/// Makes the window an icon (`wm iconify`).
+pub fn wmIconify(w: Widget) Error!void {
+    return w.run(calls.wm_iconify, .{});
+}
+/// The width of the widget on the screen (`winfo width`).
+pub fn winfoWidth(w: Widget) Error!i64 {
+    return w.run(calls.winfo_width, .{});
+}
+/// The height of the widget on the screen (`winfo height`).
+pub fn winfoHeight(w: Widget) Error!i64 {
+    return w.run(calls.winfo_height, .{});
+}
+/// The x of the widget in its parent (`winfo x`).
+pub fn winfoX(w: Widget) Error!i64 {
+    return w.run(calls.winfo_x, .{});
+}
+/// The y of the widget in its parent (`winfo y`).
+pub fn winfoY(w: Widget) Error!i64 {
+    return w.run(calls.winfo_y, .{});
+}
+/// The x of the widget on the screen (`winfo rootx`).
+pub fn winfoRootx(w: Widget) Error!i64 {
+    return w.run(calls.winfo_rootx, .{});
+}
+/// The y of the widget on the screen (`winfo rooty`).
+pub fn winfoRooty(w: Widget) Error!i64 {
+    return w.run(calls.winfo_rooty, .{});
+}
+/// The width that the widget asks for (`winfo reqwidth`).
+pub fn winfoReqwidth(w: Widget) Error!i64 {
+    return w.run(calls.winfo_reqwidth, .{});
+}
+/// The height that the widget asks for (`winfo reqheight`).
+pub fn winfoReqheight(w: Widget) Error!i64 {
+    return w.run(calls.winfo_reqheight, .{});
+}
+/// True when the widget is on the screen (`winfo ismapped`).
+pub fn winfoIsmapped(w: Widget) Error!bool {
+    return w.run(calls.winfo_ismapped, .{});
+}
+/// True when the widget and its parents are on the screen (`winfo viewable`).
+pub fn winfoViewable(w: Widget) Error!bool {
+    return w.run(calls.winfo_viewable, .{});
+}
+/// The class of the widget (`winfo class`).
+pub fn winfoClass(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_class, .{});
+}
+/// The geometry manager of the widget (`winfo manager`).
+pub fn winfoManager(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_manager, .{});
+}
+
 /// Places the widget in its container (`place configure`).
 pub fn place(w: Widget, opts: types.Place) Error!void {
     try w.alive();

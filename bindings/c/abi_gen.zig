@@ -116,5 +116,5 @@ comptime {
     _ = @import("abi/ttk_menubutton.zig");
     _ = @import("abi/treeview.zig");
     _ = @import("abi/terminal.zig");
-    _ = @import("abi/geometry.zig");
+    _ = @import("abi/calls.zig");
 }

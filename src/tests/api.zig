@@ -346,6 +346,24 @@ test "api: a callback calls a method of the state" {
     try t.expectEqual(@as(u32, 2), state.n);
 }
 
+test "api: clipboard, wm title, and winfo" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const root = ui.root();
+    try root.clipboardClear();
+    try root.clipboardAppend("-copied");
+    try t.expectEqualStrings("-copied", try root.clipboardGet());
+    try root.wmTitle("Tools");
+    try t.expectEqualStrings("Tools", try ui.it.str(try ui.it.eval("wm title .")));
+    const e = try api.Entry.create(&ui, root, .{ .width = 12 });
+    try e.widget.pack(.{});
+    try ui.update();
+    try t.expectEqualStrings("Entry", try e.widget.winfoClass());
+    try t.expect(try e.widget.winfoIsmapped());
+    try t.expect(try e.widget.winfoReqwidth() > 0);
+}
+
 test "api: bind gets the fields of an event of event generate" {
     var ui: api.Ui = undefined;
     try start(&ui);

@@ -95,7 +95,8 @@ foreach file {src/api/Ui.zig src/api/Widget.zig} {
     }
 }
 set covers {
-    pack pack grid grid place place bind bind eventGenerate event destroy destroy update update title wm
+    pack pack grid grid place place bind bind eventGenerate event focus focus grabSet grab
+    raise raise lower lower bell bell clipboardGet clipboard winfoWidth winfo destroy destroy update update title wm
     accessible ztk::accessible
 }
 set zigcmds {}

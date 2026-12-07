@@ -96,6 +96,13 @@ pub const EventGenerate = struct {
     warp: ?bool = null,
 };
 
+/// The text of `clipboard append`.
+pub const Text = struct { text: []const u8 };
+/// The title of `wm title`.
+pub const Title = struct { title: []const u8 };
+/// The size and the place of `wm geometry`, such as "400x300+10+20".
+pub const Geometry = struct { geometry: []const u8 };
+
 /// The arguments of `bind`: the event pattern, such as "<Button-1>" or
 /// "<Key-Return>", and the function that it calls.
 pub const Bind = struct {

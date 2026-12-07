@@ -3,7 +3,7 @@
 
 package ztk
 
-// The geometry managers: pack, grid, and place, through the C ABI.
+// The calls on a widget, such as Pack, Bind, and WinfoWidth, through\n// the C ABI.
 
 /*
 #include <stdlib.h>
@@ -512,4 +512,330 @@ func (w Widget) PlaceForget() error {
 		return err
 	}
 	return u.check(C.ztk_place_forget(u.abi(), h))
+}
+
+// Focus gives the keyboard focus to the widget, when its window has the focus (focus).
+func (w Widget) Focus() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_focus(u.abi(), h))
+}
+
+// FocusForce gives the keyboard focus to the widget, and its window the focus of the screen (focus -force).
+func (w Widget) FocusForce() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_focus_force(u.abi(), h))
+}
+
+// GrabSet sends the events of the mouse and the keys of the app only to the widget and its children (grab set).
+func (w Widget) GrabSet() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_grab_set(u.abi(), h))
+}
+
+// GrabRelease ends the grab of the widget (grab release).
+func (w Widget) GrabRelease() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_grab_release(u.abi(), h))
+}
+
+// Raise puts the widget above its siblings (raise).
+func (w Widget) Raise() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_raise(u.abi(), h))
+}
+
+// Lower puts the widget below its siblings (lower).
+func (w Widget) Lower() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_lower(u.abi(), h))
+}
+
+// Bell rings the bell of the display of the widget (bell).
+func (w Widget) Bell() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_bell(u.abi(), h))
+}
+
+// ClipboardClear empties the clipboard (clipboard clear).
+func (w Widget) ClipboardClear() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_clipboard_clear(u.abi(), h))
+}
+
+// ClipboardAppend adds text to the clipboard (clipboard append). Clear it first to set it.
+func (w Widget) ClipboardAppend(text string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	textC := C.CString(text)
+	defer C.free(unsafe.Pointer(textC))
+	return u.check(C.ztk_clipboard_append(u.abi(), h, textC))
+}
+
+// ClipboardGet the text of the clipboard (clipboard get).
+func (w Widget) ClipboardGet() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_clipboard_get(u.abi(), h, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// WmTitle sets the title of the window of the toplevel widget (wm title).
+func (w Widget) WmTitle(title string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	titleC := C.CString(title)
+	defer C.free(unsafe.Pointer(titleC))
+	return u.check(C.ztk_wm_title(u.abi(), h, titleC))
+}
+
+// WmGeometry sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry).
+func (w Widget) WmGeometry(geometry string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	geometryC := C.CString(geometry)
+	defer C.free(unsafe.Pointer(geometryC))
+	return u.check(C.ztk_wm_geometry(u.abi(), h, geometryC))
+}
+
+// WmState the state of the window: normal, iconic, withdrawn, or zoomed (wm state).
+func (w Widget) WmState() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_wm_state(u.abi(), h, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// WmWithdraw hides the window (wm withdraw).
+func (w Widget) WmWithdraw() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_wm_withdraw(u.abi(), h))
+}
+
+// WmDeiconify shows the window (wm deiconify).
+func (w Widget) WmDeiconify() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_wm_deiconify(u.abi(), h))
+}
+
+// WmIconify makes the window an icon (wm iconify).
+func (w Widget) WmIconify() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	return u.check(C.ztk_wm_iconify(u.abi(), h))
+}
+
+// WinfoWidth the width of the widget on the screen, in pixels (winfo width).
+func (w Widget) WinfoWidth() (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_winfo_width(u.abi(), h, &out))
+	return int(out), err
+}
+
+// WinfoHeight the height of the widget on the screen, in pixels (winfo height).
+func (w Widget) WinfoHeight() (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_winfo_height(u.abi(), h, &out))
+	return int(out), err
+}
+
+// WinfoX the x of the widget in its parent (winfo x).
+func (w Widget) WinfoX() (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_winfo_x(u.abi(), h, &out))
+	return int(out), err
+}
+
+// WinfoY the y of the widget in its parent (winfo y).
+func (w Widget) WinfoY() (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_winfo_y(u.abi(), h, &out))
+	return int(out), err
+}
+
+// WinfoRootx the x of the widget on the screen (winfo rootx).
+func (w Widget) WinfoRootx() (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_winfo_rootx(u.abi(), h, &out))
+	return int(out), err
+}
+
+// WinfoRooty the y of the widget on the screen (winfo rooty).
+func (w Widget) WinfoRooty() (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_winfo_rooty(u.abi(), h, &out))
+	return int(out), err
+}
+
+// WinfoReqwidth the width that the widget asks for (winfo reqwidth).
+func (w Widget) WinfoReqwidth() (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_winfo_reqwidth(u.abi(), h, &out))
+	return int(out), err
+}
+
+// WinfoReqheight the height that the widget asks for (winfo reqheight).
+func (w Widget) WinfoReqheight() (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int64_t
+	err = u.check(C.ztk_winfo_reqheight(u.abi(), h, &out))
+	return int(out), err
+}
+
+// WinfoIsmapped true when the widget is on the screen (winfo ismapped).
+func (w Widget) WinfoIsmapped() (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_winfo_ismapped(u.abi(), h, &out))
+	return bool(out), err
+}
+
+// WinfoViewable true when the widget and each of its parents are on the screen (winfo viewable).
+func (w Widget) WinfoViewable() (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	var out C.bool
+	err = u.check(C.ztk_winfo_viewable(u.abi(), h, &out))
+	return bool(out), err
+}
+
+// WinfoClass the class of the widget, such as Button (winfo class).
+func (w Widget) WinfoClass() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_winfo_class(u.abi(), h, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
+}
+
+// WinfoManager the geometry manager of the widget: pack, grid, place, or empty (winfo manager).
+func (w Widget) WinfoManager() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	var out *C.char
+	var n C.size_t
+	if err := u.check(C.ztk_winfo_manager(u.abi(), h, &out, &n)); err != nil {
+		return "", err
+	}
+	return C.GoStringN(out, C.int(n)), nil
 }
