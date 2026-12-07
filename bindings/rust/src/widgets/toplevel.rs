@@ -110,7 +110,7 @@ pub struct Toplevel {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a toplevel in `parent` (`ztk_toplevel_create`).
     pub fn toplevel(&self, parent: &Widget, o: ToplevelOptions) -> Result<Toplevel> {
         let u = ui(parent);

@@ -29,7 +29,7 @@ pub use widgets::*;
 /// Each name of the crate as an alias, for code in the style of Tk:
 /// `tk::Fill::Both` is `ztk::Fill::Both`.
 pub mod tk {
-    pub use crate::{A11y, Error, Grid, GridLine, Index, Options, Pack, Place, Result, Ui, Widget};
+    pub use crate::{A11y, Error, Grid, GridLine, Index, Options, Pack, Place, Result, Ztk, Widget};
     pub use crate::enums::*;
     pub use crate::widgets::*;
 }
@@ -108,17 +108,22 @@ pub struct A11y {
     pub description: Option<String>,
 }
 
-/// The options of `Ui::new`.
+/// The options of `Ztk::new`.
 #[derive(Default, Clone, Debug)]
 pub struct Options {
     /// An app with no window on the screen, for tests.
     pub headless: bool,
 }
 
-/// The app: one interpreter of Tcl with Tk.
-pub struct Ui {
+/// The app: one interpreter of Tcl with Tk. A program names it `ztk`:
+/// `let ztk = Ztk::new(Options::default())?;`.
+pub struct Ztk {
     interp: *mut TclInterp,
 }
+
+/// The old name of `Ztk`.
+#[deprecated(note = "use Ztk")]
+pub type Ui = Ztk;
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -154,9 +159,9 @@ fn eval(i: *mut TclInterp, words: &[&str]) -> Result<String> {
     }
 }
 
-impl Ui {
+impl Ztk {
     /// Makes the app.
-    pub fn new(o: Options) -> Result<Ui> {
+    pub fn new(o: Options) -> Result<Ztk> {
         if o.headless {
             std::env::set_var("ZTK_HEADLESS", "1");
         }
@@ -167,7 +172,7 @@ impl Ui {
             unsafe { Tcl_DeleteInterp(interp) };
             return Err(Error::NoDisplay(m));
         }
-        Ok(Ui { interp })
+        Ok(Ztk { interp })
     }
 
     /// Runs one Tcl command. Each word is one word of the command, with no
@@ -352,7 +357,7 @@ impl<T: VarValue> Var<T> {
     }
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a variable with the value `initial` (`ztk_var_new`).
     pub fn variable<T: VarValue>(&self, initial: T) -> Result<Var<T>> {
         let h = abi_gen::var_new(self.interp, &initial.to_tcl())?;
@@ -360,7 +365,7 @@ impl Ui {
     }
 }
 
-impl Drop for Ui {
+impl Drop for Ztk {
     fn drop(&mut self) {
         unsafe { Tcl_DeleteInterp(self.interp) };
     }

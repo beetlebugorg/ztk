@@ -55,7 +55,7 @@ type EntryOptions struct {
 	Spelllanguage         *string
 }
 
-func (o EntryOptions) c(u *UI) (C.ztk_entry_options, func()) {
+func (o EntryOptions) c(u *App) (C.ztk_entry_options, func()) {
 	var c C.ztk_entry_options
 	var frees []unsafe.Pointer
 	if o.Width != nil {
@@ -235,7 +235,7 @@ func (o EntryOptions) c(u *UI) (C.ztk_entry_options, func()) {
 type Entry struct{ Widget }
 
 // Entry makes a entry in parent (ztk_entry_create).
-func (u *UI) Entry(parent Widget, o EntryOptions) (Entry, error) {
+func (u *App) Entry(parent Widget, o EntryOptions) (Entry, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Entry{}, err

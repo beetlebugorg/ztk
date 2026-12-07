@@ -116,7 +116,7 @@ pub struct Labelframe {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a labelframe in `parent` (`ztk_labelframe_create`).
     pub fn labelframe(&self, parent: &Widget, o: LabelframeOptions) -> Result<Labelframe> {
         let u = ui(parent);

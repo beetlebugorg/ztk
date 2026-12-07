@@ -20,7 +20,7 @@ type SizegripOptions struct {
 	Class     *string
 }
 
-func (o SizegripOptions) c(u *UI) (C.ztk_sizegrip_options, func()) {
+func (o SizegripOptions) c(u *App) (C.ztk_sizegrip_options, func()) {
 	var c C.ztk_sizegrip_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -67,7 +67,7 @@ func (o SizegripOptions) c(u *UI) (C.ztk_sizegrip_options, func()) {
 type Sizegrip struct{ Widget }
 
 // Sizegrip makes a sizegrip in parent (ztk_sizegrip_create).
-func (u *UI) Sizegrip(parent Widget, o SizegripOptions) (Sizegrip, error) {
+func (u *App) Sizegrip(parent Widget, o SizegripOptions) (Sizegrip, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Sizegrip{}, err

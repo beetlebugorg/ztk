@@ -31,7 +31,7 @@ type TtkRadiobuttonOptions struct {
 	Class        *string
 }
 
-func (o TtkRadiobuttonOptions) c(u *UI) (C.ztk_ttk_radiobutton_options, func()) {
+func (o TtkRadiobuttonOptions) c(u *App) (C.ztk_ttk_radiobutton_options, func()) {
 	var c C.ztk_ttk_radiobutton_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -125,7 +125,7 @@ func (o TtkRadiobuttonOptions) c(u *UI) (C.ztk_ttk_radiobutton_options, func()) 
 type TtkRadiobutton struct{ Widget }
 
 // TtkRadiobutton makes a ttk_radiobutton in parent (ztk_ttk_radiobutton_create).
-func (u *UI) TtkRadiobutton(parent Widget, o TtkRadiobuttonOptions) (TtkRadiobutton, error) {
+func (u *App) TtkRadiobutton(parent Widget, o TtkRadiobuttonOptions) (TtkRadiobutton, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkRadiobutton{}, err

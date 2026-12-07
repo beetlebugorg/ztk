@@ -100,7 +100,7 @@ pub struct Frame {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a frame in `parent` (`ztk_frame_create`).
     pub fn frame(&self, parent: &Widget, o: FrameOptions) -> Result<Frame> {
         let u = ui(parent);

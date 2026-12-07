@@ -45,17 +45,16 @@ package main
 import ztk "github.com/beetlebugorg/ztk/bindings/go"
 
 func main() {
-	u, err := ztk.New(ztk.Options{})
-	if err != nil {
+	if err := ztk.Init(ztk.Options{}); err != nil {
 		panic(err)
 	}
-	defer u.Close()
-	u.Title("Hello")
-	f, _ := u.Frame(u.Root(), ztk.FrameOptions{Width: ztk.Ptr(200), Height: ztk.Ptr(100)})
+	defer ztk.Close()
+	ztk.Title("Hello")
+	f, _ := ztk.NewFrame(ztk.Root(), ztk.FrameOptions{Width: ztk.Ptr(200), Height: ztk.Ptr(100)})
 	f.Pack(ztk.Pack{Fill: ztk.FillBoth, Expand: ztk.Ptr(true)})
-	l, _ := u.Label(f.Widget, ztk.LabelOptions{Text: ztk.Ptr("Hello"), Anchor: ztk.AnchorW})
+	l, _ := ztk.NewLabel(f.Widget, ztk.LabelOptions{Text: ztk.Ptr("Hello"), Anchor: ztk.AnchorW})
 	l.Pack(ztk.Pack{Side: ztk.SideTop, Padx: ztk.Ptr(4)})
-	u.Run()
+	ztk.Run()
 }
 ```
 
@@ -65,13 +64,13 @@ func main() {
 use ztk::*;
 
 fn main() -> Result<()> {
-    let ui = Ui::new(Options::default())?;
-    ui.title("Hello")?;
-    let f = ui.frame(&ui.root(), FrameOptions { width: Some(200), height: Some(100), ..Default::default() })?;
+    let ztk = Ztk::new(Options::default())?;
+    ztk.title("Hello")?;
+    let f = ztk.frame(&ztk.root(), FrameOptions { width: Some(200), height: Some(100), ..Default::default() })?;
     f.w.pack(Pack { fill: Some(Fill::Both), expand: Some(true), ..Default::default() })?;
-    let l = ui.label(&f.w, LabelOptions { text: Some("Hello".into()), anchor: Some(Anchor::W), ..Default::default() })?;
+    let l = ztk.label(&f.w, LabelOptions { text: Some("Hello".into()), anchor: Some(Anchor::W), ..Default::default() })?;
     l.w.pack(Pack { side: Some(Side::Top), padx: Some(4), ..Default::default() })?;
-    ui.run();
+    ztk.run();
     Ok(())
 }
 ```
@@ -80,7 +79,7 @@ fn main() -> Result<()> {
 
 ## The rules
 
-- `Ui` owns the app. In Zig, `ui.init` needs an allocator and `std.Io`, and `Ui` stays at its address until `deinit`. `.headless = true` gives an app with no window on the screen, for tests and servers. With `.environ_map = init.environ_map`, `ui.init` picks the backend of the system, as Go and Rust do: AppKit on macOS, Win32 on Windows, Wayland or X11 on Linux, and the headless backend with `ZTK_HEADLESS=1`.
+- The app is `ztk.Ui` in Zig, the default app of `ztk.Init` in Go, and `Ztk` in Rust, which a program names `ztk`. So each language reads `ztk.` and the widget: `ztk.Label.create(...)` in Zig, `ztk.NewLabel(...)` in Go, and `ztk.label(...)` in Rust. A Go program with more than one app calls the same methods on each `*ztk.App` of `ztk.New`. The old names `UI` (Go) and `Ui` (Rust) work until the next beta. In Zig, `ui.init` needs an allocator and `std.Io`, and `Ui` stays at its address until `deinit`. `.headless = true` gives an app with no window on the screen, for tests and servers. With `.environ_map = init.environ_map`, `ui.init` picks the backend of the system, as Go and Rust do: AppKit on macOS, Win32 on Windows, Wayland or X11 on Linux, and the headless backend with `ZTK_HEADLESS=1`.
 - Each widget class is a type: `Frame`, `Label`. In Zig, `Label.create(&ui, parent, options)` makes one. The parent is the root, a `Widget`, or another handle.
 - Options are structs. Each field has a null default, so a call names only what it needs. `set` changes only the fields that it names: `try l.set(.{ .text = "Bye" })`.
 - `get` gives one field in its type: `try l.get(.text)` gives a string, `try l.get(.anchor)` gives an `Anchor`, and `try f.get(.width)` gives an `i32`. A string stays valid until the next call on the `Ui`.
@@ -91,18 +90,18 @@ fn main() -> Result<()> {
 
 | Widget | Zig | Go | Rust | Tcl |
 |---|---|---|---|---|
-| Frame | `Frame.create` | `u.Frame` | `ui.frame` | `frame` |
-| Label | `Label.create` | `u.Label` | `ui.label` | `label` |
-| Button | `Button.create` | `u.Button` | `ui.button` | `button` |
-| Entry | `Entry.create` | `u.Entry` | `ui.entry` | `entry` |
-| Checkbutton | `Checkbutton.create` | `u.Checkbutton` | `ui.checkbutton` | `checkbutton` |
-| Radiobutton | `Radiobutton.create` | `u.Radiobutton` | `ui.radiobutton` | `radiobutton` |
-| Scale | `Scale.create` | `u.Scale` | `ui.scale` | `scale` |
-| Spinbox | `Spinbox.create` | `u.Spinbox` | `ui.spinbox` | `spinbox` |
-| Listbox | `Listbox.create` | `u.Listbox` | `ui.listbox` | `listbox` |
-| Text | `Text.create` | `u.Text` | `ui.text` | `text` |
-| Notebook | `Notebook.create` | `u.Notebook` | `ui.notebook` | `ttk::notebook` |
-| Menu | `Menu.create` | `u.Menu` | `ui.menu` | `menu` |
+| Frame | `ztk.Frame.create` | `ztk.NewFrame` | `ztk.frame` | `frame` |
+| Label | `ztk.Label.create` | `ztk.NewLabel` | `ztk.label` | `label` |
+| Button | `ztk.Button.create` | `ztk.NewButton` | `ztk.button` | `button` |
+| Entry | `ztk.Entry.create` | `ztk.NewEntry` | `ztk.entry` | `entry` |
+| Checkbutton | `ztk.Checkbutton.create` | `ztk.NewCheckbutton` | `ztk.checkbutton` | `checkbutton` |
+| Radiobutton | `ztk.Radiobutton.create` | `ztk.NewRadiobutton` | `ztk.radiobutton` | `radiobutton` |
+| Scale | `ztk.Scale.create` | `ztk.NewScale` | `ztk.scale` | `scale` |
+| Spinbox | `ztk.Spinbox.create` | `ztk.NewSpinbox` | `ztk.spinbox` | `spinbox` |
+| Listbox | `ztk.Listbox.create` | `ztk.NewListbox` | `ztk.listbox` | `listbox` |
+| Text | `ztk.Text.create` | `ztk.NewText` | `ztk.text` | `text` |
+| Notebook | `ztk.Notebook.create` | `ztk.NewNotebook` | `ztk.notebook` | `ttk::notebook` |
+| Menu | `ztk.Menu.create` | `ztk.NewMenu` | `ztk.menu` | `menu` |
 
 A widget with calls of its own, such as `insert` of a listbox, is a struct in Zig that takes the common calls from `Base(Self, class, Options)` by name, beside its own calls. In Go and Rust, those calls are methods of the widget type.
 
@@ -122,7 +121,7 @@ The value of an entry, a checkbutton, a radiobutton, a scale, or a spinbox is a 
 
 | | Zig | Go | Rust |
 |---|---|---|---|
-| Make | `ui.variable(T, initial)` | `ztk.NewVar(u, initial)` | `ui.variable(initial)` |
+| Make | `ui.variable(T, initial)` | `ztk.Variable(initial)` | `ztk.variable(initial)` |
 | Type | `Var(T)` | `*Var[T]` | `Var<T>` |
 | Read and write | `get()`, `set(x)` | `Get()`, `Set(x)` | `get()`, `set(x)` |
 | Name in Tcl | `.name` | `.Name` | `.name` |
@@ -191,7 +190,7 @@ const fav = try ztk.Label.create(&ui, ui.root(), .{
 <!-- tab: Go -->
 
 ```go
-fav, err := u.Label(u.Root(), ztk.LabelOptions{
+fav, err := ztk.NewLabel(ztk.Root(), ztk.LabelOptions{
 	Text: ztk.Ptr("★"),
 	A11y: ztk.A11y{Name: ztk.Ptr("Favorite"), Description: ztk.Ptr("Marks the item")},
 })
@@ -200,7 +199,7 @@ fav, err := u.Label(u.Root(), ztk.LabelOptions{
 <!-- tab: Rust -->
 
 ```rust
-let fav = ui.label(&ui.root(), LabelOptions {
+let fav = ztk.label(&ztk.root(), LabelOptions {
     text: Some("★".into()),
     a11y: A11y { name: Some("Favorite".into()), description: Some("Marks the item".into()) },
     ..Default::default()
@@ -216,8 +215,8 @@ In Go, the package `tk` has each name of the package `ztk` as an alias, for code
 ```go
 import "github.com/beetlebugorg/ztk/bindings/go/tk"
 
-u, err := tk.New(tk.Options{})
-l, err := u.Label(u.Root(), tk.LabelOptions{Text: tk.Ptr("Hello")})
+err := tk.Init(tk.Options{})
+l, err := tk.NewLabel(tk.Root(), tk.LabelOptions{Text: tk.Ptr("Hello")})
 l.Pack(tk.Pack{Fill: tk.FillBoth, Side: tk.SideTop})
 ```
 
@@ -230,13 +229,13 @@ The bindings of Go and Rust run on the C API of Tcl and Tk in libztk: the same A
 <!-- tab: Go -->
 
 ```go
-v, err := u.Eval("expr", "6 * 7")
+v, err := ztk.Eval("expr", "6 * 7")
 ```
 
 <!-- tab: Rust -->
 
 ```rust
-let v = ui.eval(&["expr", "6 * 7"])?;
+let v = ztk.eval(&["expr", "6 * 7"])?;
 ```
 
 <!-- end tabs -->
@@ -250,23 +249,23 @@ let v = ui.eval(&["expr", "6 * 7"])?;
 <!-- tab: Go -->
 
 ```go
-u.Command("greet", func(args []string) (string, error) {
+ztk.Command("greet", func(args []string) (string, error) {
 	if len(args) != 1 {
 		return "", errors.New(`wrong # args: should be "greet name"`)
 	}
 	return "Hello, " + args[0], nil
 })
-u.Eval("source", "plugin.tcl") // plugin.tcl can call greet
+ztk.Eval("source", "plugin.tcl") // plugin.tcl can call greet
 ```
 
 <!-- tab: Rust -->
 
 ```rust
-ui.command("greet", |args| match args {
+ztk.command("greet", |args| match args {
     [name] => Ok(format!("Hello, {name}")),
     _ => Err("wrong # args: should be \"greet name\"".into()),
 });
-ui.eval(&["source", "plugin.tcl"])?; // plugin.tcl can call greet
+ztk.eval(&["source", "plugin.tcl"])?; // plugin.tcl can call greet
 ```
 
 <!-- end tabs -->

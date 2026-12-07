@@ -33,7 +33,7 @@ type TerminalOptions struct {
 	Width        *int
 }
 
-func (o TerminalOptions) c(u *UI) (C.ztk_terminal_options, func()) {
+func (o TerminalOptions) c(u *App) (C.ztk_terminal_options, func()) {
 	var c C.ztk_terminal_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -132,7 +132,7 @@ func (o TerminalOptions) c(u *UI) (C.ztk_terminal_options, func()) {
 type Terminal struct{ Widget }
 
 // Terminal makes a terminal in parent (ztk_terminal_create).
-func (u *UI) Terminal(parent Widget, o TerminalOptions) (Terminal, error) {
+func (u *App) Terminal(parent Widget, o TerminalOptions) (Terminal, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Terminal{}, err

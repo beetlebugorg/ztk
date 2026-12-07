@@ -167,7 +167,7 @@ pub struct Button {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a button in `parent` (`ztk_button_create`).
     pub fn button(&self, parent: &Widget, o: ButtonOptions) -> Result<Button> {
         let u = ui(parent);

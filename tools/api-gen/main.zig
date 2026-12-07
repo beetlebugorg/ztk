@@ -10,6 +10,8 @@
 //! bindings/rust/src/lib.rs, and the handwritten methods of some kinds.
 //!
 //! - go.zig: bindings/go/KIND_gen.go, enums_gen.go, abi_gen.go, tk/tk.go.
+//! - godefault.zig: bindings/go/default_gen.go, the functions of the
+//!   package over the default app.
 //! - rust.zig: bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs,
 //!   abi_gen.rs.
 //! - c.zig: bindings/c/ztk.h, which includes ztk/core.h and ztk/KIND.h,
@@ -50,6 +52,7 @@ pub fn main(init: std.process.Init) !void {
     try @import("calls.zig").write(&g);
 
     const root = try cwd.createDirPathOpen(io, args[1], .{});
+    try @import("godefault.zig").write(&g, io, root);
     var written: std.StringHashMapUnmanaged(void) = .empty;
     for (g.files.items) |f| {
         if (std.fs.path.dirname(f.path)) |d| try root.createDirPath(io, d);

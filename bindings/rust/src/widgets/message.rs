@@ -110,7 +110,7 @@ pub struct Message {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a message in `parent` (`ztk_message_create`).
     pub fn message(&self, parent: &Widget, o: MessageOptions) -> Result<Message> {
         let u = ui(parent);

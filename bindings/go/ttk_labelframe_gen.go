@@ -29,7 +29,7 @@ type TtkLabelframeOptions struct {
 	Class       *string
 }
 
-func (o TtkLabelframeOptions) c(u *UI) (C.ztk_ttk_labelframe_options, func()) {
+func (o TtkLabelframeOptions) c(u *App) (C.ztk_ttk_labelframe_options, func()) {
 	var c C.ztk_ttk_labelframe_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -115,7 +115,7 @@ func (o TtkLabelframeOptions) c(u *UI) (C.ztk_ttk_labelframe_options, func()) {
 type TtkLabelframe struct{ Widget }
 
 // TtkLabelframe makes a ttk_labelframe in parent (ztk_ttk_labelframe_create).
-func (u *UI) TtkLabelframe(parent Widget, o TtkLabelframeOptions) (TtkLabelframe, error) {
+func (u *App) TtkLabelframe(parent Widget, o TtkLabelframeOptions) (TtkLabelframe, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return TtkLabelframe{}, err

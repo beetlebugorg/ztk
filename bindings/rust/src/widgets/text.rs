@@ -228,7 +228,7 @@ pub struct Text {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a text in `parent` (`ztk_text_create`).
     pub fn text(&self, parent: &Widget, o: TextOptions) -> Result<Text> {
         let u = ui(parent);

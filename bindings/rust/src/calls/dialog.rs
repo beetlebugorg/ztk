@@ -149,7 +149,7 @@ impl ChooseDirectory {
     }
 }
 
-impl Ui {
+impl Ztk {
     /// Shows a message and waits for a button, and gives the name of the button, such as ok or yes (tk_messageBox).
     pub fn message_box(&self, o: MessageBox) -> Result<String> {
         let u = ui_of(self.interp);

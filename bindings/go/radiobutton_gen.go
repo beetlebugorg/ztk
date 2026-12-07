@@ -56,7 +56,7 @@ type RadiobuttonOptions struct {
 	Wraplength          *int
 }
 
-func (o RadiobuttonOptions) c(u *UI) (C.ztk_radiobutton_options, func()) {
+func (o RadiobuttonOptions) c(u *App) (C.ztk_radiobutton_options, func()) {
 	var c C.ztk_radiobutton_options
 	var frees []unsafe.Pointer
 	if o.Text != nil {
@@ -247,7 +247,7 @@ func (o RadiobuttonOptions) c(u *UI) (C.ztk_radiobutton_options, func()) {
 type Radiobutton struct{ Widget }
 
 // Radiobutton makes a radiobutton in parent (ztk_radiobutton_create).
-func (u *UI) Radiobutton(parent Widget, o RadiobuttonOptions) (Radiobutton, error) {
+func (u *App) Radiobutton(parent Widget, o RadiobuttonOptions) (Radiobutton, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Radiobutton{}, err

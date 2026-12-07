@@ -50,7 +50,7 @@ pub struct Sizegrip {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a sizegrip in `parent` (`ztk_sizegrip_create`).
     pub fn sizegrip(&self, parent: &Widget, o: SizegripOptions) -> Result<Sizegrip> {
         let u = ui(parent);

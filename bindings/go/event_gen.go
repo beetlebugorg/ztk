@@ -32,7 +32,7 @@ type EventGenerate struct {
 	Warp   *bool
 }
 
-func (o EventGenerate) c(u *UI) (C.ztk_event_generate_options, func(), error) {
+func (o EventGenerate) c(u *App) (C.ztk_event_generate_options, func(), error) {
 	var c C.ztk_event_generate_options
 	var frees []unsafe.Pointer
 	free := func() {

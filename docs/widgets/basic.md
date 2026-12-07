@@ -67,7 +67,7 @@ try go.pack(.{});
 
 ```go
 count := 0
-b, _ := u.Button(u.Root(), ztk.ButtonOptions{
+b, _ := ztk.NewButton(ztk.Root(), ztk.ButtonOptions{
 	Text:    ztk.Ptr("Start print"),
 	Command: func(ztk.Widget) { count++ },
 })
@@ -79,7 +79,7 @@ b.Pack(ztk.Pack{})
 ```rust
 let count = std::rc::Rc::new(std::cell::Cell::new(0));
 let c = count.clone();
-let b = ui.button(&ui.root(), ButtonOptions {
+let b = ztk.button(&ztk.root(), ButtonOptions {
     text: Some("Start print".into()),
     command: Some(Box::new(move |_| c.set(c.get() + 1))),
     ..Default::default()

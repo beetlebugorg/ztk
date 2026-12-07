@@ -70,7 +70,7 @@ pub struct Notebook {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a notebook in `parent` (`ztk_notebook_create`).
     pub fn notebook(&self, parent: &Widget, o: NotebookOptions) -> Result<Notebook> {
         let u = ui(parent);

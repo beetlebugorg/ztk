@@ -480,7 +480,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 .callback => unreachable,
             });
         }
-        try w.print("}}\n\nfunc (o {s}) c(u *UI) (C.ztk_{s}_options, func(), error) {{\n    var c C.ztk_{s}_options\n", .{ T, cn, cn });
+        try w.print("}}\n\nfunc (o {s}) c(u *App) (C.ztk_{s}_options, func(), error) {{\n    var c C.ztk_{s}_options\n", .{ T, cn, cn });
         if (comptime hasKind(O, .string)) try w.writeAll("    var frees []unsafe.Pointer\n    free := func() {\n        for _, p := range frees {\n            C.free(p)\n        }\n    }\n") else try w.writeAll("    free := func() {}\n");
         if (comptime !hasKind(O, .widget)) try w.writeAll("    _ = u\n");
         inline for (info.field_names, info.field_types) |n, FT| {
@@ -506,7 +506,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
         try w.print("// {s} ", .{M});
         try w.writeByte(std.ascii.toLower(c.doc[0]));
         try w.print("{s}\n", .{c.doc[1..]});
-        if (onWidget(c)) try w.print("func (w Widget) {s}(", .{M}) else try w.print("func (u *UI) {s}(", .{M});
+        if (onWidget(c)) try w.print("func (w Widget) {s}(", .{M}) else try w.print("func (u *App) {s}(", .{M});
         var sep: []const u8 = "";
         if (c.index) {
             try w.writeAll("index int");
@@ -663,7 +663,7 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
         comptime var any = false;
         inline for (G.calls) |c| any = any or c.target == target;
         if (any) {
-            try w.writeAll(if (target == .widget) "\nimpl Widget {\n" else "\nimpl Ui {\n");
+            try w.writeAll(if (target == .widget) "\nimpl Widget {\n" else "\nimpl Ztk {\n");
             comptime var first = true;
             inline for (G.calls) |c| {
                 if (c.target != target) continue;

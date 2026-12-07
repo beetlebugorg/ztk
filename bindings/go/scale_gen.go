@@ -52,7 +52,7 @@ type ScaleOptions struct {
 	Width               *int
 }
 
-func (o ScaleOptions) c(u *UI) (C.ztk_scale_options, func()) {
+func (o ScaleOptions) c(u *App) (C.ztk_scale_options, func()) {
 	var c C.ztk_scale_options
 	var frees []unsafe.Pointer
 	if o.From != nil {
@@ -206,7 +206,7 @@ func (o ScaleOptions) c(u *UI) (C.ztk_scale_options, func()) {
 type Scale struct{ Widget }
 
 // Scale makes a scale in parent (ztk_scale_create).
-func (u *UI) Scale(parent Widget, o ScaleOptions) (Scale, error) {
+func (u *App) Scale(parent Widget, o ScaleOptions) (Scale, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Scale{}, err

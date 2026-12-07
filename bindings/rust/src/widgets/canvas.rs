@@ -152,7 +152,7 @@ pub struct Canvas {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a canvas in `parent` (`ztk_canvas_create`).
     pub fn canvas(&self, parent: &Widget, o: CanvasOptions) -> Result<Canvas> {
         let u = ui(parent);

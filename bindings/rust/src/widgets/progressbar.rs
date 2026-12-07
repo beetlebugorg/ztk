@@ -79,7 +79,7 @@ pub struct Progressbar {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a progressbar in `parent` (`ztk_progressbar_create`).
     pub fn progressbar(&self, parent: &Widget, o: ProgressbarOptions) -> Result<Progressbar> {
         let u = ui(parent);

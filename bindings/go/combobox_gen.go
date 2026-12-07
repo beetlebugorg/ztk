@@ -38,7 +38,7 @@ type ComboboxOptions struct {
 	Placeholderforeground *string
 }
 
-func (o ComboboxOptions) c(u *UI) (C.ztk_combobox_options, func()) {
+func (o ComboboxOptions) c(u *App) (C.ztk_combobox_options, func()) {
 	var c C.ztk_combobox_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -162,7 +162,7 @@ func (o ComboboxOptions) c(u *UI) (C.ztk_combobox_options, func()) {
 type Combobox struct{ Widget }
 
 // Combobox makes a combobox in parent (ztk_combobox_create).
-func (u *UI) Combobox(parent Widget, o ComboboxOptions) (Combobox, error) {
+func (u *App) Combobox(parent Widget, o ComboboxOptions) (Combobox, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Combobox{}, err

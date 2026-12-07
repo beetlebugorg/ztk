@@ -73,7 +73,7 @@ std.debug.print("{any}\n", .{try l.selection()});
 <!-- tab: Go -->
 
 ```go
-l, _ := u.Listbox(u.Root(), ztk.ListboxOptions{Selectmode: ztk.SelectModeMultiple})
+l, _ := ztk.NewListbox(ztk.Root(), ztk.ListboxOptions{Selectmode: ztk.SelectModeMultiple})
 l.Pack(ztk.Pack{})
 l.Insert(ztk.End, "red", "green", "blue")
 l.Select(1, ztk.End)
@@ -84,7 +84,7 @@ fmt.Println(sel)
 <!-- tab: Rust -->
 
 ```rust
-let l = ui.listbox(&ui.root(), ListboxOptions { selectmode: Some(SelectMode::Multiple), ..Default::default() })?;
+let l = ztk.listbox(&ztk.root(), ListboxOptions { selectmode: Some(SelectMode::Multiple), ..Default::default() })?;
 l.w.pack(Pack::default())?;
 l.insert(Index::End, &["red", "green", "blue"])?;
 l.select(Index::At(1), Index::End)?;

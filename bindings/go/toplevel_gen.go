@@ -35,7 +35,7 @@ type ToplevelOptions struct {
 	Width               *int
 }
 
-func (o ToplevelOptions) c(u *UI) (C.ztk_toplevel_options, func()) {
+func (o ToplevelOptions) c(u *App) (C.ztk_toplevel_options, func()) {
 	var c C.ztk_toplevel_options
 	var frees []unsafe.Pointer
 	for _, a := range []struct {
@@ -148,7 +148,7 @@ func (o ToplevelOptions) c(u *UI) (C.ztk_toplevel_options, func()) {
 type Toplevel struct{ Widget }
 
 // Toplevel makes a toplevel in parent (ztk_toplevel_create).
-func (u *UI) Toplevel(parent Widget, o ToplevelOptions) (Toplevel, error) {
+func (u *App) Toplevel(parent Widget, o ToplevelOptions) (Toplevel, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Toplevel{}, err

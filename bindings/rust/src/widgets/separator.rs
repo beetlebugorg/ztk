@@ -52,7 +52,7 @@ pub struct Separator {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a separator in `parent` (`ztk_separator_create`).
     pub fn separator(&self, parent: &Widget, o: SeparatorOptions) -> Result<Separator> {
         let u = ui(parent);

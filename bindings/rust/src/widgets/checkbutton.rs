@@ -185,7 +185,7 @@ pub struct Checkbutton {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a checkbutton in `parent` (`ztk_checkbutton_create`).
     pub fn checkbutton(&self, parent: &Widget, o: CheckbuttonOptions) -> Result<Checkbutton> {
         let u = ui(parent);

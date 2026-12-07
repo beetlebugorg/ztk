@@ -64,8 +64,8 @@ std.debug.print("{s}\n", .{try name.get()});
 <!-- tab: Go -->
 
 ```go
-name, _ := ztk.NewVar(u, "Ada")
-e, _ := u.Entry(u.Root(), ztk.EntryOptions{Textvariable: name, Width: ztk.Ptr(20)})
+name, _ := ztk.Variable("Ada")
+e, _ := ztk.NewEntry(ztk.Root(), ztk.EntryOptions{Textvariable: name, Width: ztk.Ptr(20)})
 e.Pack(ztk.Pack{})
 text, _ := name.Get()
 fmt.Println(text)
@@ -74,8 +74,8 @@ fmt.Println(text)
 <!-- tab: Rust -->
 
 ```rust
-let name = ui.variable(String::from("Ada"))?;
-let e = ui.entry(&ui.root(), EntryOptions { textvariable: Some(name.clone()), width: Some(20), ..Default::default() })?;
+let name = ztk.variable(String::from("Ada"))?;
+let e = ztk.entry(&ztk.root(), EntryOptions { textvariable: Some(name.clone()), width: Some(20), ..Default::default() })?;
 e.w.pack(Pack::default())?;
 println!("{}", name.get()?);
 ```
@@ -159,16 +159,16 @@ try s.pack(.{});
 <!-- tab: Go -->
 
 ```go
-count, _ := ztk.NewVar(u, "3")
-s, _ := u.Spinbox(u.Root(), ztk.SpinboxOptions{From: ztk.Ptr(1.0), To: ztk.Ptr(5.0), Textvariable: count})
+count, _ := ztk.Variable("3")
+s, _ := ztk.NewSpinbox(ztk.Root(), ztk.SpinboxOptions{From: ztk.Ptr(1.0), To: ztk.Ptr(5.0), Textvariable: count})
 s.Pack(ztk.Pack{})
 ```
 
 <!-- tab: Rust -->
 
 ```rust
-let count = ui.variable(String::from("3"))?;
-let s = ui.spinbox(&ui.root(), SpinboxOptions { from: Some(1.0), to: Some(5.0), textvariable: Some(count.clone()), ..Default::default() })?;
+let count = ztk.variable(String::from("3"))?;
+let s = ztk.spinbox(&ztk.root(), SpinboxOptions { from: Some(1.0), to: Some(5.0), textvariable: Some(count.clone()), ..Default::default() })?;
 s.w.pack(Pack::default())?;
 ```
 

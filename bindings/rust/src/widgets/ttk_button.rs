@@ -84,7 +84,7 @@ pub struct TtkButton {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_button in `parent` (`ztk_ttk_button_create`).
     pub fn ttk_button(&self, parent: &Widget, o: TtkButtonOptions) -> Result<TtkButton> {
         let u = ui(parent);

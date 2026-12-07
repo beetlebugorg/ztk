@@ -56,7 +56,7 @@ type CheckbuttonOptions struct {
 	Wraplength          *int
 }
 
-func (o CheckbuttonOptions) c(u *UI) (C.ztk_checkbutton_options, func()) {
+func (o CheckbuttonOptions) c(u *App) (C.ztk_checkbutton_options, func()) {
 	var c C.ztk_checkbutton_options
 	var frees []unsafe.Pointer
 	if o.Text != nil {
@@ -251,7 +251,7 @@ func (o CheckbuttonOptions) c(u *UI) (C.ztk_checkbutton_options, func()) {
 type Checkbutton struct{ Widget }
 
 // Checkbutton makes a checkbutton in parent (ztk_checkbutton_create).
-func (u *UI) Checkbutton(parent Widget, o CheckbuttonOptions) (Checkbutton, error) {
+func (u *App) Checkbutton(parent Widget, o CheckbuttonOptions) (Checkbutton, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Checkbutton{}, err

@@ -118,7 +118,7 @@ pub struct Panedwindow {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a panedwindow in `parent` (`ztk_panedwindow_create`).
     pub fn panedwindow(&self, parent: &Widget, o: PanedwindowOptions) -> Result<Panedwindow> {
         let u = ui(parent);

@@ -19,7 +19,7 @@ type Toast struct {
 	Duration *int
 }
 
-func (o Toast) c(u *UI) (C.ztk_toast_options, func(), error) {
+func (o Toast) c(u *App) (C.ztk_toast_options, func(), error) {
 	var c C.ztk_toast_options
 	free := func() {}
 	_ = u
@@ -42,7 +42,7 @@ func (w Widget) Bell() error {
 }
 
 // Toast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
-func (u *UI) Toast(text string, o Toast) (string, error) {
+func (u *App) Toast(text string, o Toast) (string, error) {
 	var err error
 	textC := C.CString(text)
 	defer C.free(unsafe.Pointer(textC))
@@ -73,7 +73,7 @@ func (w Widget) Tooltip(text string) error {
 }
 
 // Has true when the system and the backend have the feature, such as tray or native-menus (ztk::has).
-func (u *UI) Has(feature string) (bool, error) {
+func (u *App) Has(feature string) (bool, error) {
 	var err error
 	featureC := C.CString(feature)
 	defer C.free(unsafe.Pointer(featureC))
@@ -83,7 +83,7 @@ func (u *UI) Has(feature string) (bool, error) {
 }
 
 // PlatformOs the system of the program: linux, macos, windows, ios, android, or web (ztk::platform os).
-func (u *UI) PlatformOs() (string, error) {
+func (u *App) PlatformOs() (string, error) {
 	var err error
 	var out *C.char
 	var n C.size_t
@@ -94,7 +94,7 @@ func (u *UI) PlatformOs() (string, error) {
 }
 
 // PlatformForm the form of the device: desktop, phone, or tablet (ztk::platform form).
-func (u *UI) PlatformForm() (string, error) {
+func (u *App) PlatformForm() (string, error) {
 	var err error
 	var out *C.char
 	var n C.size_t

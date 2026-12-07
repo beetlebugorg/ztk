@@ -121,7 +121,7 @@ pub struct Combobox {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a combobox in `parent` (`ztk_combobox_create`).
     pub fn combobox(&self, parent: &Widget, o: ComboboxOptions) -> Result<Combobox> {
         let u = ui(parent);

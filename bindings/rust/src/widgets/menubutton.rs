@@ -151,7 +151,7 @@ pub struct Menubutton {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a menubutton in `parent` (`ztk_menubutton_create`).
     pub fn menubutton(&self, parent: &Widget, o: MenubuttonOptions) -> Result<Menubutton> {
         let u = ui(parent);

@@ -14,7 +14,7 @@ import "C"
 import "unsafe"
 
 // After runs the command one time after ms milliseconds, and gives the id of the timer for after_cancel (after).
-func (u *UI) After(ms int, command func(w Widget)) (string, error) {
+func (u *App) After(ms int, command func(w Widget)) (string, error) {
 	var err error
 	commandC, commandData := u.callback(command)
 	var out *C.char
@@ -26,7 +26,7 @@ func (u *UI) After(ms int, command func(w Widget)) (string, error) {
 }
 
 // AfterIdle runs the command one time when the app has no events to run, and gives the id of the timer for after_cancel (after idle).
-func (u *UI) AfterIdle(command func(w Widget)) (string, error) {
+func (u *App) AfterIdle(command func(w Widget)) (string, error) {
 	var err error
 	commandC, commandData := u.callback(command)
 	var out *C.char
@@ -38,7 +38,7 @@ func (u *UI) AfterIdle(command func(w Widget)) (string, error) {
 }
 
 // AfterCancel stops the timer of an id of after or after_idle before it runs (after cancel).
-func (u *UI) AfterCancel(id string) error {
+func (u *App) AfterCancel(id string) error {
 	var err error
 	idC := C.CString(id)
 	defer C.free(unsafe.Pointer(idC))

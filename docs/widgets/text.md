@@ -69,7 +69,7 @@ std.debug.print("{s}\n", .{try x.content()});
 <!-- tab: Go -->
 
 ```go
-x, _ := u.Text(u.Root(), ztk.TextOptions{Wrap: ztk.WrapWord, Width: ztk.Ptr(40), Height: ztk.Ptr(5)})
+x, _ := ztk.NewText(ztk.Root(), ztk.TextOptions{Wrap: ztk.WrapWord, Width: ztk.Ptr(40), Height: ztk.Ptr(5)})
 x.Pack(ztk.Pack{})
 x.Insert("end", "first line\nsecond")
 s, _ := x.Content()
@@ -79,7 +79,7 @@ fmt.Println(s)
 <!-- tab: Rust -->
 
 ```rust
-let x = ui.text(&ui.root(), TextOptions { wrap: Some(Wrap::Word), width: Some(40), height: Some(5), ..Default::default() })?;
+let x = ztk.text(&ztk.root(), TextOptions { wrap: Some(Wrap::Word), width: Some(40), height: Some(5), ..Default::default() })?;
 x.w.pack(Pack::default())?;
 x.insert("end", "first line\nsecond")?;
 println!("{}", x.content()?);

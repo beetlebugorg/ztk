@@ -62,7 +62,7 @@ type TextOptions struct {
 	Spelllanguage            *string
 }
 
-func (o TextOptions) c(u *UI) (C.ztk_text_options, func()) {
+func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 	var c C.ztk_text_options
 	var frees []unsafe.Pointer
 	if o.Width != nil {
@@ -275,7 +275,7 @@ func (o TextOptions) c(u *UI) (C.ztk_text_options, func()) {
 type Text struct{ Widget }
 
 // Text makes a text in parent (ztk_text_create).
-func (u *UI) Text(parent Widget, o TextOptions) (Text, error) {
+func (u *App) Text(parent Widget, o TextOptions) (Text, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Text{}, err

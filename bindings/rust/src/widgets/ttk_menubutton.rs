@@ -81,7 +81,7 @@ pub struct TtkMenubutton {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_menubutton in `parent` (`ztk_ttk_menubutton_create`).
     pub fn ttk_menubutton(&self, parent: &Widget, o: TtkMenubuttonOptions) -> Result<TtkMenubutton> {
         let u = ui(parent);

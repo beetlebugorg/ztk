@@ -180,7 +180,7 @@ pub struct Entry {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a entry in `parent` (`ztk_entry_create`).
     pub fn entry(&self, parent: &Widget, o: EntryOptions) -> Result<Entry> {
         let u = ui(parent);

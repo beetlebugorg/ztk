@@ -44,7 +44,7 @@ type ListboxOptions struct {
 	Emptytext           *string
 }
 
-func (o ListboxOptions) c(u *UI) (C.ztk_listbox_options, func()) {
+func (o ListboxOptions) c(u *App) (C.ztk_listbox_options, func()) {
 	var c C.ztk_listbox_options
 	var frees []unsafe.Pointer
 	if o.Height != nil {
@@ -184,7 +184,7 @@ func (o ListboxOptions) c(u *UI) (C.ztk_listbox_options, func()) {
 type Listbox struct{ Widget }
 
 // Listbox makes a listbox in parent (ztk_listbox_create).
-func (u *UI) Listbox(parent Widget, o ListboxOptions) (Listbox, error) {
+func (u *App) Listbox(parent Widget, o ListboxOptions) (Listbox, error) {
 	p, err := u.parent(parent)
 	if err != nil {
 		return Listbox{}, err

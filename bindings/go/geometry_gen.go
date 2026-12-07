@@ -34,7 +34,7 @@ type Pack struct {
 	After      *Widget
 }
 
-func (o Pack) c(u *UI) (C.ztk_pack_options, func(), error) {
+func (o Pack) c(u *App) (C.ztk_pack_options, func(), error) {
 	var c C.ztk_pack_options
 	free := func() {}
 	if i, ok := o.Side.index(); ok {
@@ -121,7 +121,7 @@ type Grid struct {
 	In         *Widget
 }
 
-func (o Grid) c(u *UI) (C.ztk_grid_options, func(), error) {
+func (o Grid) c(u *App) (C.ztk_grid_options, func(), error) {
 	var c C.ztk_grid_options
 	var frees []unsafe.Pointer
 	free := func() {
@@ -195,7 +195,7 @@ type GridLine struct {
 	Uniform *string
 }
 
-func (o GridLine) c(u *UI) (C.ztk_grid_line_options, func(), error) {
+func (o GridLine) c(u *App) (C.ztk_grid_line_options, func(), error) {
 	var c C.ztk_grid_line_options
 	var frees []unsafe.Pointer
 	free := func() {
@@ -241,7 +241,7 @@ type Place struct {
 	In         *Widget
 }
 
-func (o Place) c(u *UI) (C.ztk_place_options, func(), error) {
+func (o Place) c(u *App) (C.ztk_place_options, func(), error) {
 	var c C.ztk_place_options
 	free := func() {}
 	if o.X != nil {

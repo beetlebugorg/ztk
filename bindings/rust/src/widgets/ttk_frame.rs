@@ -72,7 +72,7 @@ pub struct TtkFrame {
     pub w: Widget,
 }
 
-impl Ui {
+impl Ztk {
     /// Makes a ttk_frame in `parent` (`ztk_ttk_frame_create`).
     pub fn ttk_frame(&self, parent: &Widget, o: TtkFrameOptions) -> Result<TtkFrame> {
         let u = ui(parent);
