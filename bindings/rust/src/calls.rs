@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int, c_void, CString};
 
 /// The options of `pack`. `padx` is the space on the left and the right;
 /// with `padx_right`, `padx` is the space on the left only (Tk `-padx
@@ -284,6 +284,84 @@ impl Place {
     }
 }
 
+/// The options of `event generate`. `sequence` is the event, such as
+/// "<Button-1>" or "<<Changed>>".
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct EventGenerate {
+    pub x: Option<i32>,
+    pub y: Option<i32>,
+    pub rootx: Option<i32>,
+    pub rooty: Option<i32>,
+    pub button: Option<i32>,
+    pub keysym: Option<String>,
+    pub delta: Option<i32>,
+    pub state: Option<i32>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub data: Option<String>,
+    pub when: Option<String>,
+    pub warp: Option<bool>,
+}
+
+#[repr(C)]
+struct CEventGenerate {
+    set_x: bool,
+    x: i64,
+    set_y: bool,
+    y: i64,
+    set_rootx: bool,
+    rootx: i64,
+    set_rooty: bool,
+    rooty: i64,
+    set_button: bool,
+    button: i64,
+    keysym: *const c_char,
+    set_delta: bool,
+    delta: i64,
+    set_state: bool,
+    state: i64,
+    set_width: bool,
+    width: i64,
+    set_height: bool,
+    height: i64,
+    data: *const c_char,
+    when: *const c_char,
+    set_warp: bool,
+    warp: bool,
+}
+
+impl EventGenerate {
+    fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CEventGenerate> {
+        let _ = u;
+        Ok(CEventGenerate {
+            set_x: self.x.is_some(),
+            x: self.x.map_or(0, i64::from),
+            set_y: self.y.is_some(),
+            y: self.y.map_or(0, i64::from),
+            set_rootx: self.rootx.is_some(),
+            rootx: self.rootx.map_or(0, i64::from),
+            set_rooty: self.rooty.is_some(),
+            rooty: self.rooty.map_or(0, i64::from),
+            set_button: self.button.is_some(),
+            button: self.button.map_or(0, i64::from),
+            keysym: opt_cstr(&self.keysym, keep),
+            set_delta: self.delta.is_some(),
+            delta: self.delta.map_or(0, i64::from),
+            set_state: self.state.is_some(),
+            state: self.state.map_or(0, i64::from),
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            set_height: self.height.is_some(),
+            height: self.height.map_or(0, i64::from),
+            data: opt_cstr(&self.data, keep),
+            when: opt_cstr(&self.when, keep),
+            set_warp: self.warp.is_some(),
+            warp: self.warp.unwrap_or(false),
+        })
+    }
+}
+
 impl Widget {
     /// Packs the widget in its container (pack configure).
     pub fn pack(&self, o: Pack) -> Result<()> {
@@ -344,6 +422,25 @@ impl Widget {
         check(u, unsafe { ztk_place(u, h, &c) })
     }
 
+    /// Calls command on each event of sequence in the widget, such as <Button-1> or <Key-Return> (bind). It takes the place of the binding of the same sequence.
+    pub fn bind(&self, sequence: &str, command: EventCommand) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let sequence = cstr(sequence);
+        let (command, command_data) = event_callback(self.interp, command);
+        check(u, unsafe { ztk_bind(u, h, sequence.as_ptr(), command, command_data) })
+    }
+
+    /// Sends the event of sequence to the widget (event generate).
+    pub fn event_generate(&self, sequence: &str, o: EventGenerate) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let sequence = cstr(sequence);
+        let mut keep = Vec::new();
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_event_generate(u, h, sequence.as_ptr(), &c) })
+    }
+
     /// Takes the widget out of the placing of its container (place forget).
     pub fn place_forget(&self) -> Result<()> {
         let u = ui(self);
@@ -360,5 +457,7 @@ extern "C" {
     fn ztk_grid_columnconfigure(ui: *mut ZtkUi, w: u64, index: i64, o: *const CGridLine) -> c_int;
     fn ztk_grid_rowconfigure(ui: *mut ZtkUi, w: u64, index: i64, o: *const CGridLine) -> c_int;
     fn ztk_place(ui: *mut ZtkUi, w: u64, o: *const CPlace) -> c_int;
+    fn ztk_bind(ui: *mut ZtkUi, w: u64, sequence: *const c_char, command: CEventCallback, command_data: *mut c_void) -> c_int;
+    fn ztk_event_generate(ui: *mut ZtkUi, w: u64, sequence: *const c_char, o: *const CEventGenerate) -> c_int;
     fn ztk_place_forget(ui: *mut ZtkUi, w: u64) -> c_int;
 }

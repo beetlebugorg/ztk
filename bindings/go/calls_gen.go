@@ -294,6 +294,91 @@ func (o Place) c(u *UI) (C.ztk_place_options, func(), error) {
 	return c, free, nil
 }
 
+// The options of `event generate`. `sequence` is the event, such as
+// "<Button-1>" or "<<Changed>>".
+// A nil field keeps its value.
+type EventGenerate struct {
+	X      *int
+	Y      *int
+	Rootx  *int
+	Rooty  *int
+	Button *int
+	Keysym *string
+	Delta  *int
+	State  *int
+	Width  *int
+	Height *int
+	Data   *string
+	When   *string
+	Warp   *bool
+}
+
+func (o EventGenerate) c(u *UI) (C.ztk_event_generate_options, func(), error) {
+	var c C.ztk_event_generate_options
+	var frees []unsafe.Pointer
+	free := func() {
+		for _, p := range frees {
+			C.free(p)
+		}
+	}
+	if o.X != nil {
+		c.set_x = true
+		c.x = C.int64_t(*o.X)
+	}
+	if o.Y != nil {
+		c.set_y = true
+		c.y = C.int64_t(*o.Y)
+	}
+	if o.Rootx != nil {
+		c.set_rootx = true
+		c.rootx = C.int64_t(*o.Rootx)
+	}
+	if o.Rooty != nil {
+		c.set_rooty = true
+		c.rooty = C.int64_t(*o.Rooty)
+	}
+	if o.Button != nil {
+		c.set_button = true
+		c.button = C.int64_t(*o.Button)
+	}
+	if o.Keysym != nil {
+		p := C.CString(*o.Keysym)
+		frees = append(frees, unsafe.Pointer(p))
+		c.keysym = p
+	}
+	if o.Delta != nil {
+		c.set_delta = true
+		c.delta = C.int64_t(*o.Delta)
+	}
+	if o.State != nil {
+		c.set_state = true
+		c.state = C.int64_t(*o.State)
+	}
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if o.Height != nil {
+		c.set_height = true
+		c.height = C.int64_t(*o.Height)
+	}
+	if o.Data != nil {
+		p := C.CString(*o.Data)
+		frees = append(frees, unsafe.Pointer(p))
+		c.data = p
+	}
+	if o.When != nil {
+		p := C.CString(*o.When)
+		frees = append(frees, unsafe.Pointer(p))
+		c.when = p
+	}
+	if o.Warp != nil {
+		c.set_warp = true
+		c.warp = C.bool(*o.Warp)
+	}
+	return c, free, nil
+}
+
 // Pack packs the widget in its container (pack configure).
 func (w Widget) Pack(o Pack) error {
 	u := w.ui
@@ -387,6 +472,36 @@ func (w Widget) Place(o Place) error {
 	}
 	defer free()
 	return u.check(C.ztk_place(u.abi(), h, &c))
+}
+
+// Bind calls command on each event of sequence in the widget, such as <Button-1> or <Key-Return> (bind). It takes the place of the binding of the same sequence.
+func (w Widget) Bind(sequence string, command func(w Widget, e Event)) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	sequenceC := C.CString(sequence)
+	defer C.free(unsafe.Pointer(sequenceC))
+	commandC, commandData := u.eventCallback(command)
+	return u.check(C.ztk_bind(u.abi(), h, sequenceC, commandC, commandData))
+}
+
+// EventGenerate sends the event of sequence to the widget (event generate).
+func (w Widget) EventGenerate(sequence string, o EventGenerate) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	sequenceC := C.CString(sequence)
+	defer C.free(unsafe.Pointer(sequenceC))
+	c, free, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	defer free()
+	return u.check(C.ztk_event_generate(u.abi(), h, sequenceC, &c))
 }
 
 // PlaceForget takes the widget out of the placing of its container (place forget).

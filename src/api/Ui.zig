@@ -156,7 +156,7 @@ pub fn hold(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!V
             const c: ?*ztcl.interp.Command = it.findCommand(try it.str(argv[0])) orelse if (site) |s| s.resolved else null;
             const h: *Hold = @ptrCast(@alignCast((c orelse return Value.empty).ctx orelse return Value.empty));
             const on: *@This() = @ptrCast(@alignCast(h.data));
-            var words: [8][]const u8 = undefined;
+            var words: [event.max_words][]const u8 = undefined;
             const n = @min(argv.len - 1, words.len);
             for (argv[1..][0..n], 0..) |a, i| words[i] = try it.str(a);
             var ev = event.parse(E, words[0..n]) orelse return Value.empty;

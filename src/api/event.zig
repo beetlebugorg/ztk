@@ -7,6 +7,9 @@
 //! - `Data`: the last word (the status, the bytes, or the new menu).
 //! - `Validate`: the script ends with the fields `%d %i %P %s %S %V`, so
 //!   the words are those six values. The result is a boolean of Tk.
+//! - `Event`: the script of `bind` ends with `%x %y %X %Y %b %K %A %D %w
+//!   %h %s %d`. A field that the event does not have is `??` in Tk, and 0
+//!   or empty here.
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -15,7 +18,24 @@ const t = @import("types.zig");
 
 /// The words after the name of the command in the value of the option.
 pub fn suffix(comptime E: type) []const u8 {
-    return if (E == t.Validate) " %d %i %P %s %S %V" else "";
+    return switch (E) {
+        t.Validate => " %d %i %P %s %S %V",
+        t.Event => " %x %y %X %Y %b %K %A %D %w %h %s %d",
+        else => "",
+    };
+}
+
+/// The most words of an event.
+pub const max_words = 16;
+
+fn int(word: []const u8) i32 {
+    return std.fmt.parseInt(i32, word, 10) catch 0;
+}
+
+/// A word of Tk, or empty for "??", the word of a field that the event
+/// does not have.
+fn text(word: []const u8) []const u8 {
+    return if (std.mem.eql(u8, word, "??")) "" else word;
 }
 
 /// The event of `words` (the words after the name of the command), with
@@ -38,6 +58,21 @@ pub fn parse(comptime E: type, words: []const []const u8) ?E {
             e.old = words[3];
             e.change = words[4];
             e.reason = words[5];
+        },
+        t.Event => {
+            if (words.len < 12) return null;
+            e.x = int(words[0]);
+            e.y = int(words[1]);
+            e.x_root = int(words[2]);
+            e.y_root = int(words[3]);
+            e.button = int(words[4]);
+            e.keysym = text(words[5]);
+            e.char = text(words[6]);
+            e.delta = std.fmt.parseFloat(f64, words[7]) catch 0;
+            e.width = int(words[8]);
+            e.height = int(words[9]);
+            e.state = int(words[10]);
+            e.data = text(words[11]);
         },
         else => @compileError("event: no words for " ++ @typeName(E)),
     }

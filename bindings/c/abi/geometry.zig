@@ -177,113 +177,185 @@ fn placePairs(ui: *Ui, o: *const ztk_place_options, ws: *Words) ztk.abi.Error!vo
     if (o.in_ != 0) try ws.pair("-in", try path(ui, o.in_));
 }
 
+const ztk_event_generate_options = extern struct {
+    set_x: bool = false,
+    x: i64 = 0,
+    set_y: bool = false,
+    y: i64 = 0,
+    set_rootx: bool = false,
+    rootx: i64 = 0,
+    set_rooty: bool = false,
+    rooty: i64 = 0,
+    set_button: bool = false,
+    button: i64 = 0,
+    keysym: ?[*:0]const u8 = null,
+    set_delta: bool = false,
+    delta: i64 = 0,
+    set_state: bool = false,
+    state: i64 = 0,
+    set_width: bool = false,
+    width: i64 = 0,
+    set_height: bool = false,
+    height: i64 = 0,
+    data: ?[*:0]const u8 = null,
+    when: ?[*:0]const u8 = null,
+    set_warp: bool = false,
+    warp: bool = false,
+};
+
+fn event_generatePairs(ui: *Ui, o: *const ztk_event_generate_options, ws: *Words) ztk.abi.Error!void {
+    _ = ui;
+    if (o.set_x) try ws.pair("-x", .{ .int = o.x });
+    if (o.set_y) try ws.pair("-y", .{ .int = o.y });
+    if (o.set_rootx) try ws.pair("-rootx", .{ .int = o.rootx });
+    if (o.set_rooty) try ws.pair("-rooty", .{ .int = o.rooty });
+    if (o.set_button) try ws.pair("-button", .{ .int = o.button });
+    if (o.keysym) |s| try ws.pair("-keysym", .{ .str = std.mem.span(s) });
+    if (o.set_delta) try ws.pair("-delta", .{ .int = o.delta });
+    if (o.set_state) try ws.pair("-state", .{ .int = o.state });
+    if (o.set_width) try ws.pair("-width", .{ .int = o.width });
+    if (o.set_height) try ws.pair("-height", .{ .int = o.height });
+    if (o.data) |s| try ws.pair("-data", .{ .str = std.mem.span(s) });
+    if (o.when) |s| try ws.pair("-when", .{ .str = std.mem.span(s) });
+    if (o.set_warp) try ws.pair("-warp", .{ .int = @intFromBool(o.warp) });
+}
+
 export fn ztk_pack(ui: *Ui, w: u64, o: *const ztk_pack_options) c_int {
-    var ws: Words = .{};
-    (struct {
-        fn run(u: *Ui, h: u64, opts: *const ztk_pack_options, out: *Words) ztk.abi.Error!void {
-            try out.add(.{ .str = "pack" });
-            try out.add(.{ .str = "configure" });
-            try out.add(try path(u, h));
-            try packPairs(u, opts, out);
-            try u.run(out.buf[0..out.n]);
-        }
-    }).run(ui, w, o, &ws) catch |e| return ui.fail(e);
+    packRun(ui, w, o) catch |e| return ui.fail(e);
     return 0;
+}
+
+fn packRun(ui: *Ui, w: u64, o: *const ztk_pack_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "pack" });
+    try out.add(.{ .str = "configure" });
+    try out.add(try path(ui, w));
+    try packPairs(ui, o, &out);
+    try ui.run(out.buf[0..out.n]);
 }
 
 export fn ztk_pack_forget(ui: *Ui, w: u64) c_int {
-    var ws: Words = .{};
-    (struct {
-        fn run(u: *Ui, h: u64, out: *Words) ztk.abi.Error!void {
-            try out.add(.{ .str = "pack" });
-            try out.add(.{ .str = "forget" });
-            try out.add(try path(u, h));
-            try u.run(out.buf[0..out.n]);
-        }
-    }).run(ui, w, &ws) catch |e| return ui.fail(e);
+    pack_forgetRun(ui, w) catch |e| return ui.fail(e);
     return 0;
+}
+
+fn pack_forgetRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "pack" });
+    try out.add(.{ .str = "forget" });
+    try out.add(try path(ui, w));
+    try ui.run(out.buf[0..out.n]);
 }
 
 export fn ztk_grid(ui: *Ui, w: u64, o: *const ztk_grid_options) c_int {
-    var ws: Words = .{};
-    (struct {
-        fn run(u: *Ui, h: u64, opts: *const ztk_grid_options, out: *Words) ztk.abi.Error!void {
-            try out.add(.{ .str = "grid" });
-            try out.add(.{ .str = "configure" });
-            try out.add(try path(u, h));
-            try gridPairs(u, opts, out);
-            try u.run(out.buf[0..out.n]);
-        }
-    }).run(ui, w, o, &ws) catch |e| return ui.fail(e);
+    gridRun(ui, w, o) catch |e| return ui.fail(e);
     return 0;
+}
+
+fn gridRun(ui: *Ui, w: u64, o: *const ztk_grid_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "grid" });
+    try out.add(.{ .str = "configure" });
+    try out.add(try path(ui, w));
+    try gridPairs(ui, o, &out);
+    try ui.run(out.buf[0..out.n]);
 }
 
 export fn ztk_grid_forget(ui: *Ui, w: u64) c_int {
-    var ws: Words = .{};
-    (struct {
-        fn run(u: *Ui, h: u64, out: *Words) ztk.abi.Error!void {
-            try out.add(.{ .str = "grid" });
-            try out.add(.{ .str = "forget" });
-            try out.add(try path(u, h));
-            try u.run(out.buf[0..out.n]);
-        }
-    }).run(ui, w, &ws) catch |e| return ui.fail(e);
+    grid_forgetRun(ui, w) catch |e| return ui.fail(e);
     return 0;
+}
+
+fn grid_forgetRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "grid" });
+    try out.add(.{ .str = "forget" });
+    try out.add(try path(ui, w));
+    try ui.run(out.buf[0..out.n]);
 }
 
 export fn ztk_grid_columnconfigure(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) c_int {
-    var ws: Words = .{};
-    (struct {
-        fn run(u: *Ui, h: u64, i: i64, opts: *const ztk_grid_line_options, out: *Words) ztk.abi.Error!void {
-            try out.add(.{ .str = "grid" });
-            try out.add(.{ .str = "columnconfigure" });
-            try out.add(try path(u, h));
-            try out.add(.{ .int = i });
-            try grid_linePairs(u, opts, out);
-            try u.run(out.buf[0..out.n]);
-        }
-    }).run(ui, w, index, o, &ws) catch |e| return ui.fail(e);
+    grid_columnconfigureRun(ui, w, index, o) catch |e| return ui.fail(e);
     return 0;
+}
+
+fn grid_columnconfigureRun(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "grid" });
+    try out.add(.{ .str = "columnconfigure" });
+    try out.add(try path(ui, w));
+    try out.add(.{ .int = index });
+    try grid_linePairs(ui, o, &out);
+    try ui.run(out.buf[0..out.n]);
 }
 
 export fn ztk_grid_rowconfigure(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) c_int {
-    var ws: Words = .{};
-    (struct {
-        fn run(u: *Ui, h: u64, i: i64, opts: *const ztk_grid_line_options, out: *Words) ztk.abi.Error!void {
-            try out.add(.{ .str = "grid" });
-            try out.add(.{ .str = "rowconfigure" });
-            try out.add(try path(u, h));
-            try out.add(.{ .int = i });
-            try grid_linePairs(u, opts, out);
-            try u.run(out.buf[0..out.n]);
-        }
-    }).run(ui, w, index, o, &ws) catch |e| return ui.fail(e);
+    grid_rowconfigureRun(ui, w, index, o) catch |e| return ui.fail(e);
     return 0;
+}
+
+fn grid_rowconfigureRun(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "grid" });
+    try out.add(.{ .str = "rowconfigure" });
+    try out.add(try path(ui, w));
+    try out.add(.{ .int = index });
+    try grid_linePairs(ui, o, &out);
+    try ui.run(out.buf[0..out.n]);
 }
 
 export fn ztk_place(ui: *Ui, w: u64, o: *const ztk_place_options) c_int {
-    var ws: Words = .{};
-    (struct {
-        fn run(u: *Ui, h: u64, opts: *const ztk_place_options, out: *Words) ztk.abi.Error!void {
-            try out.add(.{ .str = "place" });
-            try out.add(.{ .str = "configure" });
-            try out.add(try path(u, h));
-            try placePairs(u, opts, out);
-            try u.run(out.buf[0..out.n]);
-        }
-    }).run(ui, w, o, &ws) catch |e| return ui.fail(e);
+    placeRun(ui, w, o) catch |e| return ui.fail(e);
     return 0;
 }
 
-export fn ztk_place_forget(ui: *Ui, w: u64) c_int {
-    var ws: Words = .{};
-    (struct {
-        fn run(u: *Ui, h: u64, out: *Words) ztk.abi.Error!void {
-            try out.add(.{ .str = "place" });
-            try out.add(.{ .str = "forget" });
-            try out.add(try path(u, h));
-            try u.run(out.buf[0..out.n]);
-        }
-    }).run(ui, w, &ws) catch |e| return ui.fail(e);
+fn placeRun(ui: *Ui, w: u64, o: *const ztk_place_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "place" });
+    try out.add(.{ .str = "configure" });
+    try out.add(try path(ui, w));
+    try placePairs(ui, o, &out);
+    try ui.run(out.buf[0..out.n]);
+}
+
+export fn ztk_bind(ui: *Ui, w: u64, sequence: [*:0]const u8, command: Ui.EventCallback, command_data: ?*anyopaque) c_int {
+    bindRun(ui, w, sequence, command, command_data) catch |e| return ui.fail(e);
     return 0;
+}
+
+fn bindRun(ui: *Ui, w: u64, sequence: [*:0]const u8, command: Ui.EventCallback, command_data: ?*anyopaque) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "bind" });
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = std.mem.span(sequence) });
+    try out.add(try ui.callbackOf(ztk.Event, command, command_data, w));
+    try ui.run(out.buf[0..out.n]);
+}
+
+export fn ztk_event_generate(ui: *Ui, w: u64, sequence: [*:0]const u8, o: *const ztk_event_generate_options) c_int {
+    event_generateRun(ui, w, sequence, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn event_generateRun(ui: *Ui, w: u64, sequence: [*:0]const u8, o: *const ztk_event_generate_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "event" });
+    try out.add(.{ .str = "generate" });
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = std.mem.span(sequence) });
+    try event_generatePairs(ui, o, &out);
+    try ui.run(out.buf[0..out.n]);
+}
+
+export fn ztk_place_forget(ui: *Ui, w: u64) c_int {
+    place_forgetRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn place_forgetRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "place" });
+    try out.add(.{ .str = "forget" });
+    try out.add(try path(ui, w));
+    try ui.run(out.buf[0..out.n]);
 }

@@ -23,11 +23,12 @@ const snake = common.snake;
 const shortName = common.shortName;
 const tkName = common.tkName;
 
-const Kind = enum { string, int, float, boolean, enumeration, widget };
+const Kind = enum { string, int, float, boolean, enumeration, widget, callback };
 
 fn kindOf(comptime FT: type) Kind {
     const T = Child(FT);
     if (T == api.Widget) return .widget;
+    if (@typeInfo(T) == .@"struct" and @hasDecl(T, "Of")) return .callback;
     return switch (@typeInfo(T)) {
         .pointer => .string,
         .int => .int,
@@ -38,9 +39,35 @@ fn kindOf(comptime FT: type) Kind {
     };
 }
 
-/// The fields of the options of a call, or none.
-fn fieldsOf(comptime c: type) []const [:0]const u8 {
-    return if (c.Options == void) &.{} else @typeInfo(c.Options).@"struct".field_names;
+/// The count of the positional fields of the options type `O`: those of
+/// the first call with it.
+fn positionalOf(comptime O: type) usize {
+    inline for (api.calls) |c| {
+        if (c.Options == O) return c.positional;
+    }
+    return 0;
+}
+
+/// The options type `O` with no positional fields: the struct of pairs.
+fn Rest(comptime O: type) type {
+    const info = @typeInfo(O).@"struct";
+    const n = positionalOf(O);
+    return @Struct(.auto, null, info.field_names[n..], info.field_types[n..], info.field_attrs[n..]);
+}
+
+/// The positional fields of a call.
+fn posNames(comptime c: type) []const [:0]const u8 {
+    return if (c.Options == void) &.{} else @typeInfo(c.Options).@"struct".field_names[0..c.positional];
+}
+
+/// True when a call has a struct of pairs.
+fn hasOpts(comptime c: type) bool {
+    return c.Options != void and @typeInfo(Rest(c.Options)).@"struct".field_names.len > 0;
+}
+
+/// The callback of an event in C: "ztk_event_callback".
+fn evC(comptime FT: type) []const u8 {
+    return "ztk_" ++ common.evSnake(FT) ++ "callback";
 }
 
 /// "Pack" → "pack", "GridLine" → "grid_line": the C name of an options type.
@@ -70,7 +97,7 @@ fn optionTypes() []const type {
     comptime {
         var out: []const type = &.{};
         for (api.calls) |c| {
-            if (c.Options == void) continue;
+            if (!hasOpts(c)) continue;
             for (out) |O| {
                 if (O == c.Options) break;
             } else out = out ++ .{c.Options};
@@ -109,14 +136,15 @@ fn header(g: *Gen, w: *Writer) !void {
         try w.writeByte('\n');
         try cComment(w, g.docs.get("types.{s}", .{comptime shortName(O)}));
         try w.writeAll("typedef struct {\n");
-        inline for (@typeInfo(O).@"struct".field_names) |n| {
-            switch (comptime kindOf(@FieldType(O, n))) {
+        inline for (@typeInfo(Rest(O)).@"struct".field_names) |n| {
+            switch (comptime kindOf(@FieldType(Rest(O), n))) {
                 .string => try w.print("    const char *{s};\n", .{n}),
                 .int => try w.print("    bool set_{s};\n    int64_t {s};\n", .{ n, n }),
                 .float => try w.print("    bool set_{s};\n    double {s};\n", .{ n, n }),
                 .boolean => try w.print("    bool set_{s};\n    bool {s};\n", .{ n, n }),
                 .enumeration => try w.print("    bool set_{s};\n    int {s};\n", .{ n, n }),
                 .widget => try w.print("    ztk_widget {s};\n", .{n}),
+                .callback => unreachable,
             }
         }
         try w.print("}} ztk_{s}_options;\n", .{comptime cTypeName(O)});
@@ -126,7 +154,15 @@ fn header(g: *Gen, w: *Writer) !void {
         try cComment(w, c.doc);
         try w.print("int ztk_{s}(ztk_ui *ui, ztk_widget w", .{c.name});
         if (c.index) try w.writeAll(", int64_t index");
-        if (c.Options != void) try w.print(", const ztk_{s}_options *opts", .{comptime cTypeName(c.Options)});
+        inline for (comptime posNames(c)) |n| {
+            const FT = @FieldType(c.Options, n);
+            switch (comptime kindOf(FT)) {
+                .string => try w.print(", const char *{s}", .{n}),
+                .callback => try w.print(", {s} {s}, void *{s}_data", .{ comptime evC(FT), n, n }),
+                else => @compileError("api-gen: no positional " ++ n),
+            }
+        }
+        if (comptime hasOpts(c)) try w.print(", const ztk_{s}_options *opts", .{comptime cTypeName(c.Options)});
         try w.writeAll(");\n");
     }
     try w.writeAll("\n#ifdef __cplusplus\n}\n#endif\n#endif\n");
@@ -194,62 +230,87 @@ fn glue(w: *Writer) !void {
     inline for (comptime optionTypes()) |O| {
         const cn = comptime cTypeName(O);
         try w.print("\nconst ztk_{s}_options = extern struct {{\n", .{cn});
-        inline for (@typeInfo(O).@"struct".field_names) |n| {
-            switch (comptime kindOf(@FieldType(O, n))) {
+        inline for (@typeInfo(Rest(O)).@"struct".field_names) |n| {
+            switch (comptime kindOf(@FieldType(Rest(O), n))) {
                 .string => try w.print("    {s}: ?[*:0]const u8 = null,\n", .{n}),
                 .int => try w.print("    set_{s}: bool = false,\n    {s}: i64 = 0,\n", .{ n, n }),
                 .float => try w.print("    set_{s}: bool = false,\n    {s}: f64 = 0,\n", .{ n, n }),
                 .boolean => try w.print("    set_{s}: bool = false,\n    {s}: bool = false,\n", .{ n, n }),
                 .enumeration => try w.print("    set_{s}: bool = false,\n    {s}: c_int = 0,\n", .{ n, n }),
                 .widget => try w.print("    {s}: u64 = 0,\n", .{n}),
+                .callback => unreachable,
             }
         }
         try w.print("}};\n\nfn {s}Pairs(ui: *Ui, o: *const ztk_{s}_options, ws: *Words) ztk.abi.Error!void {{\n", .{ cn, cn });
         if (comptime !hasWidget(O)) try w.writeAll("    _ = ui;\n");
-        inline for (@typeInfo(O).@"struct".field_names) |n| {
+        inline for (@typeInfo(Rest(O)).@"struct".field_names) |n| {
             const t = comptime tkName(n);
             if (comptime padBase(n) != null) continue;
-            const second = comptime api.Widget.padSecond(O, n);
+            const second = comptime api.Widget.padSecond(Rest(O), n);
             if (second) |s| {
                 try w.print("    if (o.set_{s}) {{\n        try ws.pair(\"-{s}\", try pad(ui, o.{s}, o.{s}));\n    }} else ", .{ s, t, n, s });
             } else try w.writeAll("    ");
-            switch (comptime kindOf(@FieldType(O, n))) {
+            switch (comptime kindOf(@FieldType(Rest(O), n))) {
                 .string => try w.print("if (o.{s}) |s| try ws.pair(\"-{s}\", .{{ .str = std.mem.span(s) }});\n", .{ n, t }),
                 .int => try w.print("if (o.set_{s}) try ws.pair(\"-{s}\", .{{ .int = o.{s} }});\n", .{ n, t, n }),
                 .float => try w.print("if (o.set_{s}) try ws.pair(\"-{s}\", .{{ .double = o.{s} }});\n", .{ n, t, n }),
                 .boolean => try w.print("if (o.set_{s}) try ws.pair(\"-{s}\", .{{ .int = @intFromBool(o.{s}) }});\n", .{ n, t, n }),
-                .enumeration => try w.print("if (o.set_{s}) try ws.pair(\"-{s}\", .{{ .str = try tag(ztk.{s}, o.{s}) }});\n", .{ n, t, comptime shortName(Child(@FieldType(O, n))), n }),
+                .enumeration => try w.print("if (o.set_{s}) try ws.pair(\"-{s}\", .{{ .str = try tag(ztk.{s}, o.{s}) }});\n", .{ n, t, comptime shortName(Child(@FieldType(Rest(O), n))), n }),
                 .widget => try w.print("if (o.{s} != 0) try ws.pair(\"-{s}\", try path(ui, o.{s}));\n", .{ n, t, n }),
+                .callback => unreachable,
             }
         }
         try w.writeAll("}\n");
     }
     inline for (api.calls) |c| {
-        try w.print("\nexport fn ztk_{s}(ui: *Ui, w: u64", .{c.name});
-        if (c.index) try w.writeAll(", index: i64");
-        if (c.Options != void) try w.print(", o: *const ztk_{s}_options", .{comptime cTypeName(c.Options)});
-        try w.writeAll(") c_int {\n    var ws: Words = .{};\n    (struct {\n        fn run(u: *Ui, h: u64");
-        if (c.index) try w.writeAll(", i: i64");
-        if (c.Options != void) try w.print(", opts: *const ztk_{s}_options", .{comptime cTypeName(c.Options)});
-        try w.writeAll(", out: *Words) ztk.abi.Error!void {\n");
-        inline for (c.head) |hw| try w.print("            try out.add(.{{ .str = \"{s}\" }});\n", .{hw});
-        try w.writeAll("            try out.add(try path(u, h));\n");
-        if (c.index) try w.writeAll("            try out.add(.{ .int = i });\n");
-        if (c.Options != void) try w.print("            try {s}Pairs(u, opts, out);\n", .{comptime cTypeName(c.Options)});
-        try w.writeAll("            try u.run(out.buf[0..out.n]);\n        }\n    }).run(ui, w");
-        if (c.index) try w.writeAll(", index");
-        if (c.Options != void) try w.writeAll(", o");
-        try w.writeAll(", &ws) catch |e| return ui.fail(e);\n    return 0;\n}\n");
+        // The parameters, in the export and in its run function.
+        var pb: [512]u8 = undefined;
+        var pw: Writer = .fixed(&pb);
+        var ab: [256]u8 = undefined;
+        var aw: Writer = .fixed(&ab);
+        if (c.index) {
+            try pw.writeAll(", index: i64");
+            try aw.writeAll(", index");
+        }
+        inline for (comptime posNames(c)) |n| {
+            const FT = @FieldType(c.Options, n);
+            switch (comptime kindOf(FT)) {
+                .string => try pw.print(", {s}: [*:0]const u8", .{n}),
+                .callback => try pw.print(", {s}: Ui.{s}Callback, {s}_data: ?*anyopaque", .{ n, comptime common.evPrefix(FT), n }),
+                else => unreachable,
+            }
+            try aw.print(", {s}", .{n});
+            if (comptime kindOf(FT) == .callback) try aw.print(", {s}_data", .{n});
+        }
+        if (comptime hasOpts(c)) {
+            try pw.print(", o: *const ztk_{s}_options", .{comptime cTypeName(c.Options)});
+            try aw.writeAll(", o");
+        }
+        try w.print("\nexport fn ztk_{s}(ui: *Ui, w: u64{s}) c_int {{\n    {s}Run(ui, w{s}) catch |e| return ui.fail(e);\n    return 0;\n}}\n", .{ c.name, pw.buffered(), c.name, aw.buffered() });
+        try w.print("\nfn {s}Run(ui: *Ui, w: u64{s}) ztk.abi.Error!void {{\n    var out: Words = .{{}};\n", .{ c.name, pw.buffered() });
+        inline for (c.head) |hw| try w.print("    try out.add(.{{ .str = \"{s}\" }});\n", .{hw});
+        try w.writeAll("    try out.add(try path(ui, w));\n");
+        if (c.index) try w.writeAll("    try out.add(.{ .int = index });\n");
+        inline for (comptime posNames(c)) |n| {
+            const FT = @FieldType(c.Options, n);
+            switch (comptime kindOf(FT)) {
+                .string => try w.print("    try out.add(.{{ .str = std.mem.span({s}) }});\n", .{n}),
+                .callback => try w.print("    try out.add(try ui.callbackOf(ztk.{s}, {s}, {s}_data, w));\n", .{ comptime common.evType(FT), n, n }),
+                else => unreachable,
+            }
+        }
+        if (comptime hasOpts(c)) try w.print("    try {s}Pairs(ui, o, &out);\n", .{comptime cTypeName(c.Options)});
+        try w.writeAll("    try ui.run(out.buf[0..out.n]);\n}\n");
     }
 }
 
 fn hasWidget(comptime O: type) bool {
-    inline for (@typeInfo(O).@"struct".field_types) |FT| {
+    inline for (@typeInfo(Rest(O)).@"struct".field_types) |FT| {
         if (kindOf(FT) == .widget) return true;
     }
     // A pad needs the Ui for its text.
-    inline for (@typeInfo(O).@"struct".field_names) |n| {
-        if (api.Widget.padSecond(O, n) != null) return true;
+    inline for (@typeInfo(Rest(O)).@"struct".field_names) |n| {
+        if (api.Widget.padSecond(Rest(O), n) != null) return true;
     }
     return false;
 }
@@ -276,7 +337,7 @@ fn goFile(g: *Gen, w: *Writer) !void {
     inline for (comptime optionTypes()) |O| {
         const T = comptime shortName(O);
         const cn = comptime cTypeName(O);
-        const info = @typeInfo(O).@"struct";
+        const info = @typeInfo(Rest(O)).@"struct";
         try w.writeByte('\n');
         if (g.docs.get("types.{s}", .{T})) |d| try common.comment(w, d, "", "// ") else try w.print("// {s} are the options of a call.\n", .{T});
         try w.writeAll("// A nil field keeps its value.\n");
@@ -291,6 +352,7 @@ fn goFile(g: *Gen, w: *Writer) !void {
                 .boolean => " *bool\n",
                 .enumeration => " " ++ comptime shortName(Child(FT)) ++ "\n",
                 .widget => " *Widget\n",
+                .callback => unreachable,
             });
         }
         try w.print("}}\n\nfunc (o {s}) c(u *UI) (C.ztk_{s}_options, func(), error) {{\n    var c C.ztk_{s}_options\n", .{ T, cn, cn });
@@ -308,6 +370,7 @@ fn goFile(g: *Gen, w: *Writer) !void {
                 .boolean => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.bool(*o.{s})\n    }}\n", .{ F, n, n, F }),
                 .enumeration => try w.print("    if i, ok := o.{s}.index(); ok {{\n        c.set_{s} = true\n        c.{s} = C.int(i)\n    }}\n", .{ F, n, n }),
                 .widget => try w.print("    if o.{s} != nil {{\n        h, err := u.handle(*o.{s})\n        if err != nil {{\n            free()\n            return c, nil, err\n        }}\n        c.{s} = h\n    }}\n", .{ F, F, n }),
+                .callback => unreachable,
             }
         }
         try w.writeAll("    return c, free, nil\n}\n");
@@ -318,20 +381,51 @@ fn goFile(g: *Gen, w: *Writer) !void {
         try w.print("// {s} ", .{M});
         try w.writeByte(std.ascii.toLower(c.doc[0]));
         try w.print("{s}\nfunc (w Widget) {s}(", .{ c.doc[1..], M });
-        if (c.index) try w.writeAll("index int");
-        if (c.index and c.Options != void) try w.writeAll(", ");
-        if (c.Options != void) try w.print("o {s}", .{comptime shortName(c.Options)});
+        var sep: []const u8 = "";
+        if (c.index) {
+            try w.writeAll("index int");
+            sep = ", ";
+        }
+        inline for (comptime posNames(c)) |n| {
+            const FT = @FieldType(c.Options, n);
+            try w.print("{s}{s} ", .{ sep, n });
+            switch (comptime kindOf(FT)) {
+                .string => try w.writeAll("string"),
+                .callback => try w.writeAll(switch (comptime common.evOf(FT)) {
+                    .event => "func(w Widget, e Event)",
+                    else => @compileError("api-gen: no Go positional callback"),
+                }),
+                else => unreachable,
+            }
+            sep = ", ";
+        }
+        if (comptime hasOpts(c)) try w.print("{s}o {s}", .{ sep, comptime shortName(c.Options) });
         try w.writeAll(") error {\n    u := w.ui\n    h, err := u.handle(w)\n    if err != nil {\n        return err\n    }\n");
-        if (c.Options != void) try w.writeAll("    c, free, err := o.c(u)\n    if err != nil {\n        return err\n    }\n    defer free()\n");
+        inline for (comptime posNames(c)) |n| {
+            const FT = @FieldType(c.Options, n);
+            switch (comptime kindOf(FT)) {
+                .string => try w.print("    {s}C := C.CString({s})\n    defer C.free(unsafe.Pointer({s}C))\n", .{ n, n, n }),
+                .callback => try w.print("    {s}C, {s}Data := u.{s}Callback({s})\n", .{ n, n, comptime std.mem.trimEnd(u8, common.evSnake(FT), "_"), n }),
+                else => unreachable,
+            }
+        }
+        if (comptime hasOpts(c)) try w.writeAll("    c, free, err := o.c(u)\n    if err != nil {\n        return err\n    }\n    defer free()\n");
         try w.print("    return u.check(C.ztk_{s}(u.abi(), h", .{c.name});
         if (c.index) try w.writeAll(", C.int64_t(index)");
-        if (c.Options != void) try w.writeAll(", &c");
+        inline for (comptime posNames(c)) |n| {
+            switch (comptime kindOf(@FieldType(c.Options, n))) {
+                .string => try w.print(", {s}C", .{n}),
+                .callback => try w.print(", {s}C, {s}Data", .{ n, n }),
+                else => unreachable,
+            }
+        }
+        if (comptime hasOpts(c)) try w.writeAll(", &c");
         try w.writeAll("))\n}\n");
     }
 }
 
 fn hasKind(comptime O: type, comptime k: Kind) bool {
-    inline for (@typeInfo(O).@"struct".field_types) |FT| {
+    inline for (@typeInfo(Rest(O)).@"struct".field_types) |FT| {
         if (kindOf(FT) == k) return true;
     }
     return false;
@@ -347,12 +441,12 @@ fn rustFile(g: *Gen, w: *Writer) !void {
         \\
         \\use crate::abi_gen::*;
         \\use crate::*;
-        \\use std::ffi::{c_char, c_int, CString};
+        \\use std::ffi::{c_char, c_int, c_void, CString};
         \\
     );
     inline for (comptime optionTypes()) |O| {
         const T = comptime shortName(O);
-        const info = @typeInfo(O).@"struct";
+        const info = @typeInfo(Rest(O)).@"struct";
         try w.writeByte('\n');
         if (g.docs.get("types.{s}", .{T})) |d| try common.comment(w, d, "", "/// ") else try w.print("/// The options of a call.\n", .{});
         try w.writeAll("/// A `None` field keeps its value.\n");
@@ -366,6 +460,7 @@ fn rustFile(g: *Gen, w: *Writer) !void {
                 .boolean => "Option<bool>,\n",
                 .enumeration => "Option<" ++ comptime shortName(Child(FT)) ++ ">,\n",
                 .widget => "Option<Widget>,\n",
+                .callback => unreachable,
             });
         }
         try w.print("}}\n\n#[repr(C)]\nstruct C{s} {{\n", .{T});
@@ -377,6 +472,7 @@ fn rustFile(g: *Gen, w: *Writer) !void {
                 .boolean => try w.print("    set_{s}: bool,\n    {s}: bool,\n", .{ n, n }),
                 .enumeration => try w.print("    set_{s}: bool,\n    {s}: c_int,\n", .{ n, n }),
                 .widget => try w.print("    {s}: u64,\n", .{n}),
+                .callback => unreachable,
             }
         }
         try w.print("}}\n\nimpl {s} {{\n    fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<C{s}> {{\n", .{ T, T });
@@ -391,6 +487,7 @@ fn rustFile(g: *Gen, w: *Writer) !void {
                 .boolean => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(false),\n", .{ n, n, n, n }),
                 .enumeration => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, |v| v.c()),\n", .{ n, n, n, n }),
                 .widget => try w.print("            {s}: match &self.{s} {{\n                Some(w) => handle(u, w)?,\n                None => 0,\n            }},\n", .{ n, n }),
+                .callback => unreachable,
             }
         }
         try w.writeAll("        })\n    }\n}\n");
@@ -400,19 +497,50 @@ fn rustFile(g: *Gen, w: *Writer) !void {
         if (i > 0) try w.writeByte('\n');
         try w.print("    /// {s}\n    pub fn {s}(&self", .{ c.doc, c.name });
         if (c.index) try w.writeAll(", index: i32");
-        if (c.Options != void) try w.print(", o: {s}", .{comptime shortName(c.Options)});
+        inline for (comptime posNames(c)) |n| {
+            const FT = @FieldType(c.Options, n);
+            switch (comptime kindOf(FT)) {
+                .string => try w.print(", {s}: &str", .{n}),
+                .callback => try w.print(", {s}: {s}Command", .{ n, comptime common.evPrefix(FT) }),
+                else => unreachable,
+            }
+        }
+        if (comptime hasOpts(c)) try w.print(", o: {s}", .{comptime shortName(c.Options)});
         try w.writeAll(") -> Result<()> {\n        let u = ui(self);\n        let h = handle(u, self)?;\n");
-        if (c.Options != void) try w.writeAll("        let mut keep = Vec::new();\n        let c = o.c(u, &mut keep)?;\n");
+        inline for (comptime posNames(c)) |n| {
+            const FT = @FieldType(c.Options, n);
+            switch (comptime kindOf(FT)) {
+                .string => try w.print("        let {s} = cstr({s});\n", .{ n, n }),
+                .callback => try w.print("        let ({s}, {s}_data) = {s}callback(self.interp, {s});\n", .{ n, n, comptime common.evSnake(FT), n }),
+                else => unreachable,
+            }
+        }
+        if (comptime hasOpts(c)) try w.writeAll("        let mut keep = Vec::new();\n        let c = o.c(u, &mut keep)?;\n");
         try w.print("        check(u, unsafe {{ ztk_{s}(u, h", .{c.name});
         if (c.index) try w.writeAll(", i64::from(index)");
-        if (c.Options != void) try w.writeAll(", &c");
+        inline for (comptime posNames(c)) |n| {
+            switch (comptime kindOf(@FieldType(c.Options, n))) {
+                .string => try w.print(", {s}.as_ptr()", .{n}),
+                .callback => try w.print(", {s}, {s}_data", .{ n, n }),
+                else => unreachable,
+            }
+        }
+        if (comptime hasOpts(c)) try w.writeAll(", &c");
         try w.writeAll(") })\n    }\n");
     }
     try w.writeAll("}\n\nextern \"C\" {\n");
     inline for (api.calls) |c| {
         try w.print("    fn ztk_{s}(ui: *mut ZtkUi, w: u64", .{c.name});
         if (c.index) try w.writeAll(", index: i64");
-        if (c.Options != void) try w.print(", o: *const C{s}", .{comptime shortName(c.Options)});
+        inline for (comptime posNames(c)) |n| {
+            const FT = @FieldType(c.Options, n);
+            switch (comptime kindOf(FT)) {
+                .string => try w.print(", {s}: *const c_char", .{n}),
+                .callback => try w.print(", {s}: C{s}Callback, {s}_data: *mut c_void", .{ n, comptime common.evPrefix(FT), n }),
+                else => unreachable,
+            }
+        }
+        if (comptime hasOpts(c)) try w.print(", o: *const C{s}", .{comptime shortName(c.Options)});
         try w.writeAll(") -> c_int;\n");
     }
     try w.writeAll("}\n");

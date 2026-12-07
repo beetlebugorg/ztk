@@ -98,3 +98,16 @@ fn geometry() {
     p.w.place(Place { relx: Some(0.5), anchor: Some(Anchor::Center), ..Default::default() }).unwrap();
     assert_eq!(ui.eval(&["eval", &format!("dict get [place info {}] -relx", p.w.path)]).unwrap(), "0.5");
 }
+
+#[test]
+fn bind() {
+    let ui = Ui::new(Options { headless: true }).unwrap();
+    let l = ui.label(&ui.root(), LabelOptions { text: Some("click".into()), width: Some(20), height: Some(4), ..Default::default() }).unwrap();
+    l.w.pack(Pack::default()).unwrap();
+    ui.update().unwrap();
+    let got = Rc::new(Cell::new((0, 0, 0)));
+    let g = got.clone();
+    l.w.bind("<Button-1>", Box::new(move |_, e| g.set((e.x, e.y, e.button)))).unwrap();
+    l.w.event_generate("<Button-1>", EventGenerate { x: Some(5), y: Some(7), ..Default::default() }).unwrap();
+    assert_eq!(got.get(), (5, 7, 1));
+}

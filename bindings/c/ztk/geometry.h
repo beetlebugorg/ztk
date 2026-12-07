@@ -106,6 +106,34 @@ typedef struct {
     ztk_widget in_;
 } ztk_place_options;
 
+/* The options of `event generate`. `sequence` is the event, such as
+ * "<Button-1>" or "<<Changed>>". */
+typedef struct {
+    bool set_x;
+    int64_t x;
+    bool set_y;
+    int64_t y;
+    bool set_rootx;
+    int64_t rootx;
+    bool set_rooty;
+    int64_t rooty;
+    bool set_button;
+    int64_t button;
+    const char *keysym;
+    bool set_delta;
+    int64_t delta;
+    bool set_state;
+    int64_t state;
+    bool set_width;
+    int64_t width;
+    bool set_height;
+    int64_t height;
+    const char *data;
+    const char *when;
+    bool set_warp;
+    bool warp;
+} ztk_event_generate_options;
+
 /* Packs the widget in its container (pack configure). */
 int ztk_pack(ztk_ui *ui, ztk_widget w, const ztk_pack_options *opts);
 
@@ -126,6 +154,12 @@ int ztk_grid_rowconfigure(ztk_ui *ui, ztk_widget w, int64_t index, const ztk_gri
 
 /* Places the widget in its container (place configure). */
 int ztk_place(ztk_ui *ui, ztk_widget w, const ztk_place_options *opts);
+
+/* Calls command on each event of sequence in the widget, such as <Button-1> or <Key-Return> (bind). It takes the place of the binding of the same sequence. */
+int ztk_bind(ztk_ui *ui, ztk_widget w, const char *sequence, ztk_event_callback command, void *command_data);
+
+/* Sends the event of sequence to the widget (event generate). */
+int ztk_event_generate(ztk_ui *ui, ztk_widget w, const char *sequence, const ztk_event_generate_options *opts);
 
 /* Takes the widget out of the placing of its container (place forget). */
 int ztk_place_forget(ztk_ui *ui, ztk_widget w);

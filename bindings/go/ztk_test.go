@@ -318,3 +318,31 @@ func TestGeometry(t *testing.T) {
 		t.Fatalf("relx %q", v)
 	}
 }
+
+// TestBind binds a press and a virtual event, and sends them.
+func TestBind(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	l, _ := u.Label(u.Root(), LabelOptions{Text: Ptr("click"), Width: Ptr(20), Height: Ptr(4)})
+	l.Pack(Pack{})
+	u.Update()
+	var got Event
+	if err := l.Bind("<Button-1>", func(_ Widget, e Event) { got = e }); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.EventGenerate("<Button-1>", EventGenerate{X: Ptr(5), Y: Ptr(7)}); err != nil {
+		t.Fatal(err)
+	}
+	if got.X != 5 || got.Y != 7 || got.Button != 1 {
+		t.Fatalf("press %+v", got)
+	}
+	data := ""
+	l.Bind("<<Changed>>", func(_ Widget, e Event) { data = e.Data })
+	l.EventGenerate("<<Changed>>", EventGenerate{Data: Ptr("new text")})
+	if data != "new text" {
+		t.Fatalf("data %q", data)
+	}
+}

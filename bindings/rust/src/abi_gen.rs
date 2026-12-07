@@ -5,7 +5,7 @@
 //! (bindings/c/ztk.h): no Tcl text. An error of a call is
 //! `Error::Native` with its `Code`, or `Error::Destroyed`.
 
-use crate::{Command, DataCommand, Error, Result, ScrollCommand, TclInterp, Validate, ValidateCommand, Widget};
+use crate::{Command, DataCommand, Error, Event, EventCommand, Result, ScrollCommand, TclInterp, Validate, ValidateCommand, Widget};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 
 #[repr(C)]
@@ -200,6 +200,50 @@ extern "C" fn ztk_rust_validate(data: *mut c_void, h: u64, ev: *const CValidate)
     let mut ok = false;
     run(k.interp, h, |w| ok = (k.f)(w, &v));
     ok
+}
+
+pub(crate) type CEventCallback = Option<extern "C" fn(*mut c_void, u64, *const CEvent)>;
+
+/// The fields of an event of `bind` in the C ABI (`ztk_event`).
+#[repr(C)]
+pub(crate) struct CEvent {
+    x: c_int,
+    y: c_int,
+    x_root: c_int,
+    y_root: c_int,
+    button: c_int,
+    keysym: *const c_char,
+    chr: *const c_char,
+    delta: f64,
+    width: c_int,
+    height: c_int,
+    state: c_int,
+    data: *const c_char,
+}
+
+extern "C" fn ztk_rust_event(data: *mut c_void, h: u64, ev: *const CEvent) {
+    let k = unsafe { &mut *(data as *mut Hook<EventCommand>) };
+    let e = unsafe { &*ev };
+    let v = Event {
+        x: e.x,
+        y: e.y,
+        x_root: e.x_root,
+        y_root: e.y_root,
+        button: e.button,
+        keysym: text_of(e.keysym),
+        char: text_of(e.chr),
+        delta: e.delta,
+        width: e.width,
+        height: e.height,
+        state: e.state,
+        data: text_of(e.data),
+    };
+    run(k.interp, h, |w| (k.f)(w, &v));
+}
+
+pub(crate) fn event_callback(interp: *mut TclInterp, f: EventCommand) -> (CEventCallback, *mut c_void) {
+    let p: *mut Hook<EventCommand> = Box::into_raw(Box::new(Hook { interp, f }));
+    (Some(ztk_rust_event), p as *mut c_void)
 }
 
 pub(crate) fn scroll_callback(interp: *mut TclInterp, f: ScrollCommand) -> (CScrollCallback, *mut c_void) {
