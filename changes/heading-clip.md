@@ -1,0 +1,1 @@
+- **Fixed:** the text of a `ttk::treeview` heading stays in its column. A narrow column cuts its heading, as it cuts its cells, and the text no longer draws over the next heading.
