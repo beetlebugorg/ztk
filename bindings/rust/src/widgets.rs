@@ -100,6 +100,25 @@ impl Relief {
     }
 }
 
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Normal,
+    Active,
+    Disabled,
+}
+
+impl State {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            State::Normal => "normal",
+            State::Active => "active",
+            State::Disabled => "disabled",
+        }
+    }
+}
+
 /// The options of a frame. A `None` field keeps its value.
 #[derive(Default)]
 pub struct FrameOptions {
@@ -178,6 +197,53 @@ impl Label {
         words.int("-wraplength", o.wraplength);
         words.str("-foreground", &o.foreground);
         words.str("-background", &o.background);
+        self.w.configure(words)?;
+        if o.a11y.name.is_some() || o.a11y.description.is_some() {
+            self.w.accessible(&o.a11y)?;
+        }
+        Ok(())
+    }
+}
+
+/// The options of a button. A `None` field keeps its value.
+#[derive(Default)]
+pub struct ButtonOptions {
+    pub text: Option<String>,
+    pub command: Option<Box<dyn FnMut(&Widget)>>,
+    pub state: Option<State>,
+    pub width: Option<i32>,
+    pub anchor: Option<Anchor>,
+    pub a11y: A11y,
+}
+
+/// A button. `w` is its widget.
+#[derive(Clone, Debug)]
+pub struct Button {
+    pub w: Widget,
+}
+
+impl Ui {
+    /// Makes a button in `parent`.
+    pub fn button(&self, parent: &Widget, o: ButtonOptions) -> Result<Button> {
+        let x = Button { w: self.make("button", parent)? };
+        x.set(o)?;
+        Ok(x)
+    }
+}
+
+impl Button {
+    /// Changes the fields of `o` that are not `None`.
+    pub fn set(&self, o: ButtonOptions) -> Result<()> {
+        let mut words = Words::default();
+        words.str("-text", &o.text);
+        if let Some(f) = o.command {
+            let name = self.w.command(f);
+            words.0.push("-command".into());
+            words.0.push(name);
+        }
+        words.word("-state", o.state.map(|v| v.word()));
+        words.int("-width", o.width);
+        words.word("-anchor", o.anchor.map(|v| v.word()));
         self.w.configure(words)?;
         if o.a11y.name.is_some() || o.a11y.description.is_some() {
             self.w.accessible(&o.a11y)?;

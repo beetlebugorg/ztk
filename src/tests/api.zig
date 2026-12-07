@@ -57,6 +57,32 @@ test "api: the accessible name, from Zig and from Tcl" {
     try t.expectEqualStrings("Plain label", try ui.it.str(try ui.it.eval("lindex [ztk::accessible .x] 1")));
 }
 
+test "api: a button runs its command on invoke, and not when disabled" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const Count = struct {
+        n: u32 = 0,
+        fn press(c: *@This(), _: api.Press) void {
+            c.n += 1;
+        }
+    };
+    var count: Count = .{};
+    const b = try api.Button.create(&ui, ui.root(), .{ .text = "Start", .command = .from(&count, Count.press) });
+    try b.pack(.{});
+    try t.expectEqualStrings("Start", try b.get(.text));
+    try t.expectEqual(api.State.normal, try b.get(.state));
+    try b.widget.invoke();
+    try t.expectEqual(@as(u32, 1), count.n);
+    try b.set(.{ .state = .disabled, .text = "Wait" });
+    try t.expectEqual(api.State.disabled, try b.get(.state));
+    try b.widget.invoke();
+    try t.expectEqual(@as(u32, 1), count.n);
+    try t.expectEqualStrings("Wait", try b.get(.text));
+    try b.destroy();
+    try t.expectError(error.Destroyed, b.widget.invoke());
+}
+
 test "api: a callback calls a method of the state" {
     var ui: api.Ui = undefined;
     try start(&ui);

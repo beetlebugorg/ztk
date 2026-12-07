@@ -58,6 +58,17 @@ const (
 	ReliefSolid  Relief = "solid"
 )
 
+// State is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type State string
+
+// The values of State.
+const (
+	StateNormal   State = "normal"
+	StateActive   State = "active"
+	StateDisabled State = "disabled"
+)
+
 // FrameOptions are the options of a frame. A nil or empty field keeps its value.
 type FrameOptions struct {
 	Width       *int
@@ -133,6 +144,52 @@ func (x Label) Set(o LabelOptions) error {
 	words = appendInt(words, "-wraplength", o.Wraplength)
 	words = appendString(words, "-foreground", o.Foreground)
 	words = appendString(words, "-background", o.Background)
+	if err := x.configure(words); err != nil {
+		return err
+	}
+	if o.A11y.Name != nil || o.A11y.Description != nil {
+		return x.Accessible(o.A11y)
+	}
+	return nil
+}
+
+// ButtonOptions are the options of a button. A nil or empty field keeps its value.
+type ButtonOptions struct {
+	Text    *string
+	Command func(Widget)
+	State   State
+	Width   *int
+	Anchor  Anchor
+	A11y    A11y
+}
+
+// Button is a button.
+type Button struct{ Widget }
+
+// Button makes a button in parent.
+func (u *UI) Button(parent Widget, o ButtonOptions) (Button, error) {
+	w, err := u.make("button", parent)
+	if err != nil {
+		return Button{}, err
+	}
+	x := Button{w}
+	return x, x.Set(o)
+}
+
+// Set changes the fields of o that are set.
+func (x Button) Set(o ButtonOptions) error {
+	var words []string
+	words = appendString(words, "-text", o.Text)
+	if o.Command != nil {
+		words = append(words, "-command", x.ui.command(x.Widget, o.Command))
+	}
+	if o.State != "" {
+		words = append(words, "-state", string(o.State))
+	}
+	words = appendInt(words, "-width", o.Width)
+	if o.Anchor != "" {
+		words = append(words, "-anchor", string(o.Anchor))
+	}
 	if err := x.configure(words); err != nil {
 		return err
 	}

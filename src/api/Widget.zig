@@ -67,6 +67,14 @@ pub fn grid(w: Widget, opts: types.Grid) Error!void {
 }
 
 /// Destroys the widget and its children.
+/// Runs the action of the widget as a click would: the command of a
+/// button, a checkbutton, or a radiobutton. A disabled widget does
+/// nothing.
+pub fn invoke(w: Widget) Error!void {
+    try w.alive();
+    _ = try w.ui.call(&.{ .{ .str = w.path }, .{ .str = "invoke" } });
+}
+
 pub fn destroy(w: Widget) Error!void {
     try w.alive();
     _ = try w.ui.call(&.{ .{ .str = "destroy" }, .{ .str = w.path } });
