@@ -101,6 +101,7 @@ pub const stats = @import("stats.zig");
 pub const splash = @import("splash.zig");
 pub const observe = @import("observe.zig");
 pub const runproject = @import("runproject.zig");
+pub const runperm = @import("runperm.zig");
 pub const testproject = @import("testproject.zig");
 pub const observedata = @import("observedata.zig");
 pub const topclient = @import("topclient.zig");

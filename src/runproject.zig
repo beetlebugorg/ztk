@@ -25,6 +25,12 @@ const max_file = 64 << 20;
 /// The payload and the network policy of a project.
 pub const Prepared = struct {
     payload: []u8,
+    /// The name of the app: the key `name`, or the name of the folder.
+    name: []const u8 = "",
+    /// The capabilities of the key `allow`.
+    allow: u32 = 0,
+    /// The hash of the code (`runcmd.codeHash`), for the stored answer.
+    code: [64]u8 = @splat('0'),
     /// The text of the key `net`, checked by `ztcl.sock.parsePolicy`,
     /// or null with no key.
     net: ?[]const u8 = null,
@@ -61,7 +67,13 @@ pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, err: *Io.Writer) !?Pre
         if (!try runcmd.addPathOf(io, a, dir, "ztk run", path, &files, err)) return null;
     };
     return switch (try runcmd.payloadOf(a, proj, main_data, files.items)) {
-        .ok => |p| .{ .payload = p, .net = net },
+        .ok => |p| .{
+            .payload = p,
+            .net = net,
+            .name = try titleOf(a, proj.name orelse std.fs.path.basename(Io.Dir.cwd().realPathFileAlloc(io, ".", a) catch "app")),
+            .allow = @import("runperm.zig").bitsOf(proj.allow) orelse 0,
+            .code = runcmd.codeHash(m, main_data, files.items),
+        },
         .err => |msg| {
             try err.print("ztk run: {s}\n", .{msg});
             return null;
@@ -94,4 +106,17 @@ test "runproject: the network policy needs consent unless it is loopback" {
     try netQuestion(&w, "allow=a\x1b[2J.com");
     try std.testing.expect(std.mem.indexOfScalar(u8, w.buffered(), 0x1b) == null);
     try std.testing.expect(std.mem.endsWith(u8, w.buffered(), "y: yes  n: no\n> "));
+}
+
+/// The name of a project as a person reads it: the first letter upper
+/// case, so the project `notebook` shows as Notebook.
+fn titleOf(a: std.mem.Allocator, name: []const u8) ![]const u8 {
+    if (name.len == 0 or !std.ascii.isLower(name[0])) return name;
+    const out = try a.dupe(u8, name);
+    out[0] = std.ascii.toUpper(out[0]);
+    return out;
+}
+
+test "titleOf" {
+    try std.testing.expectEqualStrings("Notebook", try titleOf(std.testing.allocator_instance.allocator(), "notebook"));
 }

@@ -131,6 +131,25 @@ pub const Win = struct {
     backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
 };
 
+/// The name of the app in the menu bar, the Dock, and the items About,
+/// Hide, and Quit, such as the name of a project of `ztk run`. Null keeps
+/// the name of the program or of its bundle. `init` applies it, before
+/// the menu bar exists.
+pub var app_title: ?[]const u8 = null;
+
+/// Gives the process and the main bundle the name `t`. The menu bar takes
+/// the name of the bundle; an unbundled program has a dictionary that can
+/// change, and a bundle keeps its own name.
+fn setTitle(t: []const u8) void {
+    const name = objc.tempString(t);
+    const info = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSProcessInfo").?, "processInfo", .{});
+    objc.call(fn (Id, Sel, Id) callconv(.c) void, info, "setProcessName:", .{name});
+    const bundle = objc.call(fn (Class, Sel) callconv(.c) ?Id, objc.class("NSBundle").?, "mainBundle", .{}) orelse return;
+    const dict = objc.call(fn (Id, Sel) callconv(.c) ?Id, bundle, "infoDictionary", .{}) orelse return;
+    if (!objc.call(fn (Id, Sel, Sel) callconv(.c) bool, dict, "respondsToSelector:", .{objc.sel("setObject:forKey:")})) return;
+    objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, dict, "setObject:forKey:", .{ name, objc.tempString("CFBundleName") });
+}
+
 pub const AppKit = struct {
     gpa: std.mem.Allocator,
     /// The accessible nodes of the core, for VoiceOver (`macos/access.zig`).
@@ -180,6 +199,7 @@ pub const AppKit = struct {
         if (pthread_main_np() == 0) return error.NotMainThread;
         const pool = objc.Pool.push();
         defer pool.pop();
+        if (app_title) |t| setTitle(t);
         const app = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication") orelse return error.NoAppKit, "sharedApplication", .{});
         _ = objc.call(fn (Id, Sel, isize) callconv(.c) bool, app, "setActivationPolicy:", .{activation_regular});
         // The arguments of the program are no files to open: `ztk app.tcl`

@@ -647,6 +647,7 @@ fn mainHost(init: std.process.Init) !void {
     // payload of a bundled app (runproject.zig).
     var run_payload: ?[]u8 = null;
     var run_net: ?[]const u8 = null;
+    var run_prep: ?ztk.runproject.Prepared = null;
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "run")) {
         const prep = (ztk.runproject.prepare(io, arena, Io.Dir.cwd(), err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
             err.flush() catch {};
@@ -654,6 +655,7 @@ fn mainHost(init: std.process.Init) !void {
         };
         run_payload = prep.payload;
         run_net = prep.net;
+        run_prep = prep;
     }
     if (own_app == null and args.len == 3 and std.mem.eql(u8, args[1], "direct") and std.mem.eql(u8, args[2], "list")) {
         ztk.direct.list(init.gpa, out) catch |e| fail(err, "ztk direct list: {s}\n", .{@errorName(e)});
@@ -954,31 +956,8 @@ fn mainHost(init: std.process.Init) !void {
     if (run_payload != null and net_text != null and !std.mem.eql(u8, net_text.?, run_net orelse "loopback")) {
         fail(err, "ztk run: the network policy comes from net of ztcl.project: --net must give the same policy\n", .{});
     }
-    // A policy past loopback needs the consent of the user: --net with
-    // the same policy, or the answer y to the question on a terminal.
-    if (run_payload != null and net_text == null and ztk.runproject.netNeedsConsent(run_net)) {
-        const tty = (Io.File.stdin().isTty(io) catch false) and (Io.File.stderr().isTty(io) catch false);
-        if (!tty) {
-            try err.writeAll("ztk run: ztcl.project asks for the network policy ");
-            try ztcl.scriptallow.clean(err, run_net.?);
-            try err.writeAll(". With no terminal for a question, give it on the command line: --net ");
-            try ztcl.scriptallow.clean(err, run_net.?);
-            try err.writeAll("\n");
-            err.flush() catch {};
-            std.process.exit(2);
-        }
-        try ztk.runproject.netQuestion(err, run_net.?);
-        err.flush() catch {};
-        var in_buf: [256]u8 = undefined;
-        var in = Io.File.stdin().reader(io, &in_buf);
-        const line = in.interface.takeDelimiterExclusive('\n') catch "";
-        const word = std.mem.trim(u8, line, " \t\r");
-        if (!(std.mem.eql(u8, word, "y") or std.mem.eql(u8, word, "yes"))) {
-            try err.writeAll("not run: the network policy was not given\n");
-            err.flush() catch {};
-            std.process.exit(1);
-        }
-    }
+    // The policy of --net is the answer in advance of the question.
+    const cli_net = net_text;
     if (run_net) |n| net_text = n;
     if (run_payload) |bytes| {
         // The capabilities are the `allow` of the project file, and no other.
@@ -1151,6 +1130,7 @@ fn mainHost(init: std.process.Init) !void {
         const ui = ztk.uikit.UIKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
         platform = ui.platform();
     } else if (ztk.appkit_enabled) {
+        if (run_prep) |p| ztk.appkit.app_title = p.name;
         mac = ztk.appkit.AppKit.init(init.gpa) catch |e| fail(err, "ztk: cannot use AppKit: {s}\n", .{@errorName(e)});
         // With a window, the crash message also shows as an alert.
         ztk.crash.dialog = true;
@@ -1216,7 +1196,7 @@ fn mainHost(init: std.process.Init) !void {
 
     // The folder of the script is the root of `ztk::style load`.
     const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
-    const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
+    const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
     if (direct_on) app.splash_art = splash_art;
     if (screenshot) |file| {
         shot_file = file;
@@ -1311,6 +1291,48 @@ fn mainHost(init: std.process.Init) !void {
     defer ztk.observe.stop();
 
     const color_err = init.environ_map.get("NO_COLOR") == null and (Io.File.stderr().isTty(io) catch false);
+    // `ztk run`: the capabilities and the network policy of the project
+    // need the consent of the user (runperm.zig). A window asks in a
+    // dialog; a run with no window asks on the terminal.
+    if (run_prep) |prep| {
+        const home = init.environ_map.get(if (builtin.os.tag == .windows) "USERPROFILE" else "HOME");
+        const given_net = cli_net;
+        if (!headless and !mcp) {
+            if (try ztk.runperm.pending(io, arena, home, prep.allow, prep.net, given_net, prep.code)) |p| {
+                _ = try it.eval(ztk.runperm.dialog_script);
+                _ = try it.eval(try ztk.runperm.showCommand(arena, prep.name, p));
+                app.runScript("tkwait variable ::ztk::priv::perm::answer\n::ztk::priv::perm::done") catch {};
+                const answer = it.str(it.getVarPlain("::ztk::priv::perm::answer") catch .{ .str = "no" }) catch "no";
+                if (std.mem.eql(u8, answer, "always")) {
+                    if (!(ztk.runperm.save(io, arena, home, p) catch false))
+                        err.writeAll("the answer is not stored: the file of the answers cannot be written\n") catch {};
+                } else if (!std.mem.eql(u8, answer, "once")) {
+                    err.writeAll("not run: the permissions were not given\n") catch {};
+                    err.flush() catch {};
+                    std.process.exit(1);
+                }
+            }
+        } else {
+            var in_buf: [256]u8 = undefined;
+            var in = Io.File.stdin().reader(io, &in_buf);
+            var names: std.ArrayList(u8) = .empty;
+            inline for (@typeInfo(ztcl.interp.Capability).@"enum".field_names, @typeInfo(ztcl.interp.Capability).@"enum".field_values) |f_name, f_value| {
+                if (prep.allow & f_value != 0) {
+                    if (names.items.len > 0) try names.append(arena, ',');
+                    try names.appendSlice(arena, f_name);
+                }
+            }
+            const outcome = try ztcl.consent.askProject(
+                .{ .io = io, .a = arena, .in = &in.interface, .out = err, .home = home, .cmd = "ztk run" },
+                .{ .allow = names.items, .net = prep.net, .code = prep.code },
+                .{ .net = given_net },
+            );
+            if (outcome != .run) {
+                err.flush() catch {};
+                std.process.exit(outcome.status());
+            }
+        }
+    }
     var status: u8 = 0;
     if (app.runScript(text)) |_| {
         if (time_ms) |ms| if (head) |h| {
