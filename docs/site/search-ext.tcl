@@ -3,7 +3,7 @@
 # The extension of ztk to the search panel of Flight Manual (web/find.tcl
 # and web/panel.tcl of beetlebugorg/flight-manual, ztk#816). It runs in
 # ztcl in the browser after those files, with the capabilities "dom",
-# "dom-html", and "event" only. tools/build-docs.py puts the line
+# "dom-html", and "event" only. tools/site-prepare.tcl puts the line
 # `set ztk::search::widgets {...}` before it: the slugs of the widgets
 # that have a picture assets/looks/SLUG/default-light.png and -dark.png
 # (tools/ref-looks.tcl). A build can also put

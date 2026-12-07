@@ -59,8 +59,8 @@ namespace eval ci {
     # The site and the pages of the commands.
     variable docs {
         docs/** *.md changes/** tools/changelog.py examples/** assets/**
-        tools/build-docs.py tools/site-a11y.mjs tools/check-commands.py
-        tools/doc-style.py tools/docs-requirements.txt tools/pictures.py
+        tools/site.tcl tools/site-prepare.tcl tools/site-check.tcl tools/site-a11y.mjs tools/check-commands.tcl
+        tools/doc-style.py tools/pictures.py
         tools/samples.tcl tools/site*.tcl
         tools/game-shots.tcl tools/ref* tools/shots.sh tests/top/fixture.jsonl
     }

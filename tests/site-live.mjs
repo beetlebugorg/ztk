@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the live widgets of the search panel of a site build with the
-// web build (tools/build-docs.py OUT --live zig-out/web, ztk#1404) in a
+// web build (tools/site.tcl OUT after `zig build wasm`, ztk#1404) in a
 // headless Chromium: the panel runs in play/ztk.wasm and loads no
 // ztcl-host.wasm, the cells of the widget strip get pictures of
 // ztk::snapshot, the pane of a widget has a live window over its

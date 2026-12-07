@@ -49,11 +49,11 @@ jobs:
             run unit zig build test ;;
           site)
             run wasm zig build wasm
-            run site sh -c "rm -rf '$L/site' && $P tools/build-docs.py '$L/site'"
+            run site sh -c "rm -rf '$L/site' && zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl '$L/site'"
             PYTHON=$P run sitecheck timeout -k 10 5400 sh tests/site.sh $L/site
             rm -rf $L/site ;;
           examples)
-            run commands $P tools/check-commands.py zig-out/bin/ztk
+            run commands zig-out/bin/ztk --headless --allow file,channels,exec tools/check-commands.tcl zig-out/bin/ztk
             run api sh tests/api-index.sh
             run toys sh tests/toys.sh
             run game sh tests/game.sh

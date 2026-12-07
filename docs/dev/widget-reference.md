@@ -30,7 +30,7 @@ An option gets a `look` when its value changes the look or the layout of the wid
 The pictures come from the real widget at each build of the site, so they follow each change of the theme and of the widget code.
 
 1. `tools/refdoc.tcl looks FILE` writes one line for each picture: the file name, the widget, the option, the value, and the options of `-with`.
-2. `tools/ref-looks.tcl` makes each widget in a `ttk::frame` with a padding of 8 and saves it with `ztk::snapshot`, the CPU renderer that draws the same pixels on each platform. One headless ztk process draws all the pictures of a color scheme, at a scale of 2. `tools/build-docs.py` runs it two times, with and without `--dark`.
+2. `tools/ref-looks.tcl` makes each widget in a `ttk::frame` with a padding of 8 and saves it with `ztk::snapshot`, the CPU renderer that draws the same pixels on each platform. One headless ztk process draws all the pictures of a color scheme, at a scale of 2. `tools/site-prepare.tcl` runs it two times, with and without `--dark`.
 3. The page has a `<picture>` for each value: the light picture in the `<img>`, and the dark one in a `<source>` for `prefers-color-scheme: dark`. `docs/site/kit/bb.js` switches the source when the reader picks a theme on the site.
 4. The build gives each `<img>` its width and height in CSS pixels, half the size of the PNG, so the page keeps its layout while the pictures load (ztk#715). The pictures load lazily.
 

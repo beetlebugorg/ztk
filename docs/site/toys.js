@@ -417,7 +417,7 @@ class Picker {
       history.replaceState(null, "", url);
     }
     // The count of lines under the frame is for the game in it, as the
-    // site build counts it (tools/build-docs.py).
+    // site build counts it (docs/site/fm/ztk.tcl).
     const sum = this.fig.querySelector(".ld-more summary");
     if (sum) sum.textContent = `The code: ${game.textContent.split("\n").length - 1} lines of Tcl`;
     const toy = this.fig.toyGame;

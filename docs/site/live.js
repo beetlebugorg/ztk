@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // The live snippets of the docs pages (docs/dev/interactive-docs.md).
-// tools/build-docs.py writes a <figure class="live-demo"> for each
+// docs/site/fm/ztk.tcl writes a <figure class="live-demo"> for each
 // marked `tcl` block: the code in a pre, and the screenshot of the
 // widget. This file makes the code an editor at once, with a text area
 // over a highlighted copy of the code. It loads the web build
@@ -356,7 +356,7 @@ class Demo {
     this.hl.innerHTML = highlight(this.ta.value) + " ";
   }
 
-  // The controls of the bar are in the page (tools/build-docs.py, with
+  // The controls of the bar are in the page (docs/site/fm/ztk.tcl, with
   // data-act), so the bar has its final size from the first paint. A page
   // with no such control gets a new one at the end of the bar.
   toolbar() {

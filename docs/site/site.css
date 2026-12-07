@@ -193,7 +193,7 @@ img, svg { max-width: 100%; }
 @media (prefers-color-scheme: dark) {:root:not([data-theme="light"]) .hl-stage, :root:not([data-theme="light"]) .desk-stage { --bezel: #555046; }}
 :root[data-theme="dark"] .hl-stage, :root[data-theme="dark"] .desk-stage { --bezel: #555046; }
 /* Three devices of different sizes, with their bottoms on one line: the
-   window, the tablet (only when tools/build-docs.py finds its picture),
+   window, the tablet (only when docs/site/fm/ztk.tcl finds its picture),
    and the phone. */
 .hl-stage { display: flex; gap: 24px; align-items: flex-end; padding: 28px; }
 .hl-stage .hl-win { flex: 64 1 0; min-width: 0; }
@@ -295,7 +295,7 @@ img, svg { max-width: 100%; }
 .sidebar h2, .sidebar summary { font: 600 12px/1 var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); margin: 24px 0 8px; }
 .sidebar h2:first-child { margin-top: 0; }
 .sidebar summary { cursor: pointer; list-style-position: outside; }
-/* A section of a part, such as Platforms/macOS (tools/build-docs.py). */
+/* A section of a part, such as Platforms/macOS (docs/site/fm/ztk.tcl). */
 .sidebar details.sub > summary { font: 600 15px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--text-2); margin: 2px 0; padding: 5px 10px; }
 .sidebar details.sub a.item { padding-left: 24px; }
 .sidebar a.item { display: block; padding: 5px 10px; margin: 1px 0; border-radius: 8px; color: var(--text-2); text-decoration: none; line-height: 1.4; }
@@ -436,7 +436,7 @@ figure.chart { margin: 0; }
   .shot .frame { min-height: 0; padding: 20px 16px; }
 }
 .prose img { display: block; max-width: min(100%, 480px); height: auto; margin: 8px 0 20px; border-radius: 10px; border: 1px solid var(--line); }
-/* The pages of a platform section (tools/build-docs.py, onpage). */
+/* The pages of a platform section (docs/site/fm/ztk.tcl, onpage). */
 .prose .pf h2 { border-top: 1px solid var(--line); padding-top: 28px; margin-top: 44px; }
 .prose .pf > p, .prose .pf > ul, .prose .pf > ol { max-width: 70ch; }
 .prose .onpage { margin: 8px 0 28px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); font-size: 14.5px; }
@@ -470,7 +470,7 @@ figure.chart { margin: 0; }
 .live-demo .ld-code:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .live-demo .ld-view { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: var(--bg-soft); position: relative; }
 .live-demo .ld-frame { width: 360px; max-width: 100%; aspect-ratio: 3 / 2; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow); display: grid; place-items: center; background: var(--surface); }
-/* The window of an example (tools/build-docs.py): a title bar, and the
+/* The window of an example (docs/site/fm/ztk.tcl): a title bar, and the
    canvas at its logical size under it. The window controls are a
    picture: three line icons in the color of the muted text. */
 .ld-win { --win-bar: #ece6d6; --win-edge: #b5ab96; --win-ctl: #5c574d; --win-shadow: 0 1px 2px rgba(42, 39, 33, .14);
@@ -531,7 +531,7 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
   .live-demo .ld-err { order: 4; }
 }
 
-/* The overview grid of the widgets page (tools/build-docs.py). */
+/* The overview grid of the widgets page (docs/site/fm/ztk.tcl). */
 .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 8px 0 32px; }
 .wgrid .wcard { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; }
 .wgrid .wcard:hover { border-color: var(--accent); box-shadow: var(--shadow); }
@@ -805,7 +805,7 @@ figure.showcase { margin: 24px 0 32px; max-width: none; position: relative; z-in
 .showcase .sc-code pre { max-height: 480px; overflow: auto; }
 @media (max-width: 639px) { .showcase .sc-stage { aspect-ratio: var(--nar); border-radius: 12px; } }
 /* The still picture of an app on a page of the docs: a link to the page
-   of the app (app_figure of tools/build-docs.py). */
+   of the app (app_figure of docs/site/fm/ztk.tcl). */
 figure.app-link { margin: 24px 0 32px; }
 figure.app-link img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
 figure.app-link figcaption { margin-top: 8px; font-weight: 600; }

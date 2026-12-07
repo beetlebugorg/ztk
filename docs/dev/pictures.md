@@ -9,7 +9,7 @@ The site build makes each picture that a headless run of ztk can make (ztk#831).
 - **The same bytes on each machine.** Each picture is a run of ztk on the headless backend with the CPU renderer, the built-in fonts, and no transitions. Two runs give the same bytes, and `tests/shots.sh` checks it.
 - **A cache.** The key of a picture is the SHA-256 of the ztk program, the arguments, the script, and the files that the job reads. A new build of ztk makes each picture again; a build with no change makes none. The cache is `ZTK_PICTURE_CACHE`, or `ztk-pictures` in the cache folder of the user. CI keeps it with `actions/cache`, and `ZTK_PICTURE_PRUNE=1` removes the pictures that a run did not use.
 - **Parallel.** The jobs run at the same time, one for each core.
-- **Commands.** `tools/build-docs.py` makes them before it builds the pages. `tools/shots.sh [folder]` and `python3 -I tools/pictures.py [folder]` write them to a folder (`zig-out/pictures` by default).
+- **Commands.** `tools/site-prepare.tcl` makes them before `tools/site.tcl` builds the pages. `tools/shots.sh [folder]` and `python3 -I tools/pictures.py [folder]` write them to a folder (`zig-out/pictures` by default).
 
 A stored file with the name of a made picture fails the site build.
 

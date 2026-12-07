@@ -26,9 +26,10 @@ done
 [ -f "$root/zig-out/web/ztk.wasm" ] || { echo "SKIP: build the web files first: zig build wasm"; exit 77; }
 command -v node >/dev/null 2>&1 || { echo "SKIP: node is not on the path (tests/browser.mjs needs it)"; exit 77; }
 py="${PYTHON:-python3}"
-"$py" -c 'import PIL, markdown_it' 2>/dev/null || { echo "SKIP: python needs PIL and markdown-it-py (PYTHON=...)"; exit 77; }
+"$py" -c 'import PIL' 2>/dev/null || { echo "SKIP: python needs PIL (PYTHON=...)"; exit 77; }
 work="$(mktemp -d)"
-"$py" "$root/tools/build-docs.py" "$work/site" --live "$root/zig-out/web" >/dev/null || { echo "FAIL: the site build"; exit 1; }
+ztk="${ZTK:-$root/zig-out/bin/ztk}"
+"$ztk" --headless --allow interp,exec,file,channels,event,package,clock "$root/tools/site.tcl" "$work/site" >/dev/null || { echo "FAIL: the site build"; exit 1; }
 port=$("$py" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 "$py" -I "$root/tools/serve.py" "$port" "$work/site" >/dev/null 2>&1 &
 server=$!

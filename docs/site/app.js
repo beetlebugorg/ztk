@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-// The page of an app that fills the window (`APPS` of tools/build-docs.py,
+// The page of an app that fills the window (`APPS` of docs/site/fm/ztk.tcl,
 // #965): the bundle apps/NAME/NAME.wasm of the site build, with the text
 // of apps/NAME/app.css in ::app_css. The canvas follows the size of the
 // window (mount with size "fill"), and the app lays out at each size.
