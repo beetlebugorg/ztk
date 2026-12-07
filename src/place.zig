@@ -202,7 +202,10 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         2 => {
             if (rest.len != 0) return it.wrongArgs("place forget pathName");
-            if (w.manager == &manager) forgetWidget(w);
+            if (w.manager == &manager) {
+                forgetWidget(w);
+                w.forgotten = true;
+            }
             return Value.empty;
         },
         3 => {
@@ -346,6 +349,7 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
         slot.managed = true;
     }
     w.manager = &manager;
+    w.forgotten = false;
     e.in.dirty.layout = true;
     w.dirty.layout = true;
     e.in.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });

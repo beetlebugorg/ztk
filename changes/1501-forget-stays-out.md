@@ -1,0 +1,1 @@
+- **A window that a forget command left stays out of a flex container** (#1501). `flex forget` before the first layout, and `pack`, `grid`, `place`, and paned window forget, no longer let a container with `display: flex` take the window again, as in Tk.

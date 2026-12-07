@@ -327,7 +327,10 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             for (rest) |v| _ = try findWidget(it, app, try it.str(v));
             for (rest) |v| {
                 const w = app.find(try it.str(v)).?;
-                if (w.manager == &manager) forgetWidget(w);
+                if (w.manager == &manager) {
+                    forgetWidget(w);
+                    w.forgotten = true;
+                }
             }
             return Value.empty;
         },
@@ -380,7 +383,10 @@ fn oldSyntax(it: *ztcl.Interp, app: *App, verb: OldVerb, args: []const Value) zt
     if (verb == .unpack) {
         if (args.len != 1) return it.wrongArgs("pack unpack window");
         const w = try findWidget(it, app, try it.str(args[0]));
-        if (w.manager == &manager) forgetWidget(w);
+        if (w.manager == &manager) {
+            forgetWidget(w);
+            w.forgotten = true;
+        }
         return Value.empty;
     }
     const first = try findWidget(it, app, try it.str(args[0]));
@@ -630,6 +636,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         try cont.list.insert(gpa, pos, w);
         e.managed = true;
         w.manager = &manager;
+        w.forgotten = false;
         w.dirty.layout = true;
         // With -after or -before, the next window of the same command
         // goes after this one. With neither, each window goes at the end

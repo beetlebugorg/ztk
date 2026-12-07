@@ -877,6 +877,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
                     // The newest widget is first in the list of `grid slaves`.
                 }
                 w.manager = &manager;
+                w.forgotten = false;
                 // The widget follows the container, so its map state follows.
                 w.dirty.layout = true;
                 col += cell.columnspan;
@@ -903,6 +904,7 @@ fn forgetCmd(it: *ztcl.Interp, app: *App, args: []const Value, free_cell: bool) 
         if (free_cell) {
             forgetAtDelete(w);
         } else forgetWidget(w);
+        w.forgotten = true;
     }
     return Value.empty;
 }

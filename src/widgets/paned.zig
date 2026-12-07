@@ -511,6 +511,7 @@ fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Pane {
         return e;
     };
     c.manager = &manager;
+    c.forgotten = false;
     c.manager_data = w;
     _ = it;
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
@@ -995,7 +996,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
                 // wish gives the message of a bad window as the result,
                 // with no error, and forgets no later window.
                 const c = app.find(try it.str(v)) orelse return .{ .str = try std.fmt.allocPrint(it.alloc(), "bad window path name \"{s}\"", .{try it.str(v)}) };
-                if (indexOf(d, c)) |i| forgetPane(w, i);
+                if (indexOf(d, c)) |i| {
+                    forgetPane(w, i);
+                    c.forgotten = true;
+                }
             }
             return Value.empty;
         },
@@ -1205,7 +1209,10 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     }
     if (std.mem.eql(u8, name, "forget")) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} forget pane\"", .{w.path});
-        forgetPane(w, try paneArg(w, it, argv[2], false));
+        const i = try paneArg(w, it, argv[2], false);
+        const c = data(w).panes.items[i].w;
+        forgetPane(w, i);
+        c.forgotten = true;
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "pane")) {

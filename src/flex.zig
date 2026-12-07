@@ -199,7 +199,7 @@ pub fn sync(w: *Widget) void {
         break :blk newContainer(w) catch return;
     };
     for (w.children.items) |s| {
-        if (s.manager != null or s.isToplevel() or !s.alive()) continue;
+        if (s.manager != null or s.isToplevel() or !s.alive() or s.forgotten) continue;
         if (entryOf(s)) |e| if (e.excluded) continue;
         const e = entryFor(s, w) catch return;
         c.list.append(w.app.gpa, s) catch return;
@@ -518,6 +518,9 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             for (rest) |v| _ = try findWidget(it, app, try it.str(v));
             for (rest) |v| {
                 const w = app.find(try it.str(v)).?;
+                // Also before the first layout, when the style did not
+                // take the widget yet (ztk#1501).
+                w.forgotten = true;
                 if (w.manager == &manager) {
                     forgetWidget(w);
                     entryOf(w).?.excluded = true;
@@ -650,6 +653,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         if (o.order) |v| e.order = v;
         if (o.margin) |v| e.margin = v;
         w.manager = &manager;
+        w.forgotten = false;
         w.dirty.layout = true;
         container.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     }
