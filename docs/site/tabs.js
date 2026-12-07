@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // The tab groups of a page (`<!-- tabs -->` in the Markdown,
-// tools/build-docs.py). A group works with no script: each tab is a
+// docs/site/fm/ztk.tcl). A group works with no script: each tab is a
 // radio input. This file selects the tab of the same name in each other
 // group, and keeps the name in localStorage for the next page.
 const key = "ztk-docs-tab";

@@ -1,18 +1,18 @@
 # The docs site on Flight Manual
 
-The docs site of ztk moves from `tools/build-docs.py` to [Flight Manual](https://github.com/beetlebugorg/flight-manual). Flight Manual builds the pages that `tools/build-docs.py` lists, the pages of the commands, the references, the pages of the widget reference, the live examples, the games, and the landing page. The files of the site are in `docs/site/fm/`. Flight Manual is only the tool: `tools/site.tcl` gets it at a pinned commit, as `tools/docs/site.tcl` of ztcl does.
+The docs site of ztk is built with [Flight Manual](https://github.com/beetlebugorg/flight-manual). It was built by `tools/build-docs.py` before the switch of 2026-12-06. The files of the site are in `docs/site/fm/`. Flight Manual is only the tool: `tools/site.tcl` gets it at a pinned commit, as `tools/docs/site.tcl` of ztcl does.
 
 | File | What it has |
 |---|---|
 | `docs/site/fm/site.fm` | The site file: the title, the URL, the repository, the assets, and the plugin. |
-| `docs/site/fm/pages.fm` | The list of pages and the groups of the menu, from the lists `PAGES` and `COMMANDS` of `build-docs.py`. |
+| `docs/site/fm/pages.fm` | The list of pages and the groups of the menu, and the pages of the commands. `tools/check-commands.tcl` checks that each registered command has a line here. |
 | `docs/site/fm/style/page.html`, `head.html` | The page template. The style sheets are the files of `docs/site/`, and the top bar is `docs/site/kit/bb-header.html`. |
 | `docs/site/fm/style/fm.css` | Gives the menu and the notes of Flight Manual the look of the ztk site. |
 | `docs/site/fm/ztk.tcl` | The plugin: the top bar, the references, the pages of the widget reference and their contact sheets, the live examples, the figures, the games, the replays, the widget grid, the tabs, the folded sections, the contact sheets of reliefs and cursors, the values of "Why ztk?", the app pages, the mascot cards, the landing page, and the redirects of old page paths. |
 | `tools/site-prepare.tcl` | Writes each file that the plugin reads into `zig-out/fm`: the widget reference, the samples, the made pictures, the contact sheets, the values of "Why ztk?", the web build, the apps, and the size of each picture. So Flight Manual needs no `exec`. |
 | `tools/site.tcl` | Gets Flight Manual at the pin, runs `tools/site-prepare.tcl`, and builds the site. |
 | `tools/site-sheet.tcl` | Checks the contact sheets in a headless Chromium. |
-| `tools/site-check.tcl` | Checks the built site and the files that it shows: the capabilities of `SECURITY.md`, the links of each `README.md`, and the tags of each page for search engines. These were the checks of `build-docs.py`. |
+| `tools/site-check.tcl` | Checks the built site and the files that it shows: the capabilities of `SECURITY.md`, the links of each `README.md`, and the tags of each page for search engines. |
 
 ## The contact sheet
 
@@ -40,7 +40,25 @@ Four cells cost four times the memory and up to 1.2 s more, so the page starts o
 zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl OUT
 ```
 
-`-keep` keeps the files of `zig-out/fm` from the last run. `-fm DIR` uses a checkout of Flight Manual in place of the pin. A change of the site that needs a newer Flight Manual changes `pin` in `tools/site.tcl`.
+`-keep` keeps the files of `zig-out/fm` from the last run. `-fm DIR` uses a checkout of Flight Manual in place of the pin. `-fm-runner PROGRAM` runs Flight Manual on another program, such as `ztcl`. A change of the site that needs a newer Flight Manual changes `pin` in `tools/site.tcl` and the ref of `setup-ztcl` in `.github/workflows/docs.yml` and `ci.yml`.
+
+CI runs Flight Manual on the ztcl of `setup-ztcl` of Flight Manual at the pin. The ztk program keeps the memory of a script until its end (ztk#1462), and the build of the search uses more than 6 GB in it. On ztcl, the full build takes about 4 min with a new model of the search by meaning, and 1 min with the model of the last build.
+
+## The switch on 2026-12-06
+
+CI, the gate, and the deploy build the site with `tools/site.tcl` and check it with `tools/site-check.tcl`. `tools/build-docs.py`, `tools/check-commands.py`, and `tools/docs-requirements.txt` are gone. `tools/check-commands.tcl` reads `docs/site/fm/pages.fm` in place of `COMMANDS`. The plugin adds an entry of the kind `option` to the search for each option of a page of the reference, with the hooks `page` and `search`: 879 entries, the same pages, anchors, titles, and lines as the old site.
+
+The compare before the switch: the old site from `tools/build-docs.py OLD --live zig-out/web` at ztk a76a190a, and the new site from `tools/site.tcl` with Flight Manual 4a7e11cf. The pin is now f2f164fc. `tools/compare-sites.tcl OLD NEW -url https://beetlebug.org/ztk/` of Flight Manual gives:
+
+| Check | Result |
+|---|---|
+| Pages | 892 in each site, 892 in both |
+| Heading differences | 2,484: the anchor link `#` of Flight Manual on each heading, in the old and the new form |
+| Links that differ | 1,242 anchor links of the headings; 280 links of the contact sheets; 145 links of the page `search/`, which has the page of Flight Manual, with no menu; the pager of `replay/` and `usecases/`, in another order; 2 links of the old site to command pages that the reference already has; and 1 link of the changelog |
+| Links to the same file in another form, and bare URLs as links | 8 and 40 |
+| Dead links | 0 |
+
+`tools/site-check.tcl` passes on 832 pages (835 at the pin f2f164fc), and `tests/site-field.tcl` on 836 pages.
 
 ## The compare on 2026-12-06
 

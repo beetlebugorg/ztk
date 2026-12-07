@@ -1616,12 +1616,67 @@ proc z::link {page href} {
     return ""
 }
 
+# The options of a page of the reference, for the search (build-docs.py
+# search_index), from the hook page, because the pages of the reference
+# come from the hook pages with their HTML and get no hook html: for each <h3 id="-NAME"> with a <p class="ref-lead">
+# after it, the anchor, the first word of the heading, and the plain text
+# of the lead. The hook search adds an entry of the kind option for each.
+namespace eval z { variable options {} }
+
+proc z::options {p body} {
+    variable options
+    if {![string match reference/?*/* $p]} { return }
+    set list {}
+    foreach {m id} [regexp -all -inline -indices {<h3 id="(-[^"]+)">} $body] {
+        set at [expr {[lindex $m 1] + 1}]
+        set end [string first </h3> $body $at]
+        if {$end < 0} { continue }
+        set inner [string range $body $at [expr {$end - 1}]]
+        set rest [string trimleft [string range $body [expr {$end + 5}] [expr {$end + 4000}]]]
+        if {![string match {<p class="ref-lead">*} $rest]} { continue }
+        set close [string first </p> $rest]
+        if {$close < 0} { continue }
+        set lead [string range $rest 20 [expr {$close - 1}]]
+        set id [unesc [string range $body {*}$id]]
+        set word [lindex [plain $inner] 0]
+        lappend list $id [expr {$word eq "" ? $id : $word}] [plain $lead]
+    }
+    if {[llength $list]} { dict set options $p $list }
+}
+
+# The plain text of HTML on one line, with no tags.
+proc z::plain {html} {
+    regsub -all {<[^>]*>} $html " " text
+    string trim [regsub -all {\s+} [unesc $text] " "]
+}
+
+# The hook search: an entry of the kind option, with the title "COMMAND
+# -OPTION", for each option of a page of a command or a subcommand.
+proc z::search {index} {
+    variable options
+    set more {}
+    foreach e [dict get $index entries] {
+        set p [dict get $e page]
+        if {[dict get $e kind] ni {command subcommand} || ![dict exists $options $p]} { continue }
+        foreach {id word lead} [dict get $options $p] {
+            lappend more [dict create kind option page $p anchor $id title "[dict get $e title] $word" line $lead data ""]
+        }
+        dict unset options $p
+    }
+    dict lappend index entries {*}$more
+    return $index
+}
+
 proc pages {list} { z::pages $list }
+proc search {index} { z::search $index }
 proc link {page href} { z::link $page $href }
 proc source {page text} { z::source $page $text }
 proc fence {page info text} { z::fence $page $info $text }
 proc html {page body} { z::html $page $body }
-proc page {page html} { z::page $page $html }
+proc page {page html} {
+    z::options [dict get $page page] $html
+    z::page $page $html
+}
 proc head {page} { z::head $page }
 proc nav {page nav} { z::nav $page $nav }
 proc files {} { z::files }

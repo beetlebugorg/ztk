@@ -2,7 +2,7 @@
 # of values, with one cell for each value side by side, so that a reader
 # chooses by eye and a fault shows at one look. The values come from the
 # code: the reliefs from the message of a bad -relief, and the cursors
-# from the map of src/platform/platform.zig, which tools/build-docs.py
+# from the map of src/platform/platform.zig, which tools/site-prepare.tcl
 # reads and gives in the file CURSORS. Each cell is one picture, drawn
 # with ztk::snapshot in OUT/SHEET/CELL-SCHEME.png. OUT/cells.txt has one
 # line for each cell, with these fields apart by tabs:
@@ -15,7 +15,7 @@
 #
 #   ztk --headless --scale 2 ?--dark? --allow file,channels tools/sheets.tcl CURSORS OUT SCHEME
 #
-# tools/build-docs.py runs it two times, for light and for dark.
+# tools/site-prepare.tcl runs it two times, for light and for dark.
 # SPDX-License-Identifier: BSD-2-Clause
 
 lassign $argv cursors out scheme

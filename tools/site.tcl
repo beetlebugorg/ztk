@@ -6,22 +6,27 @@
 # commit. The tool:
 #
 # 1. gets Flight Manual at the commit of `pin` below into
-#    zig-out/fm-tool, or uses the checkout of -fm DIR. (build-docs.py
-#    keeps its own pin in zig-out/flight-manual.)
+#    zig-out/fm-tool, or uses the checkout of -fm DIR.
 # 2. writes the files that the plugin reads into zig-out/fm with
 #    tools/site-prepare.tcl, unless -keep is given and they exist;
 # 3. builds the site into OUT with the `ztk` program that runs this tool,
-#    or the program of -runner FILE.
+#    or the program of -runner FILE. -fm-runner FILE gives another
+#    program for this step only, such as a `ztcl` program: Flight Manual
+#    needs no Tk. A name with no "/" is a program on the PATH. CI uses the
+#    ztcl of the action setup-ztcl of Flight Manual at the pin, because
+#    the ztk program keeps the memory of a script until its end
+#    (ztk#1462).
 #
 #   zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock \
-#       tools/site.tcl ?-fm DIR? ?-runner FILE? ?-keep? OUT
+#       tools/site.tcl ?-fm DIR? ?-runner FILE? ?-fm-runner FILE? ?-keep? OUT
 #
 # The model of the search by meaning trains in the runner, so a release
 # build is faster. For the live examples, the games, and play/, build the
 # web build first: `zig build wasm`.
 
 # The commit of Flight Manual that builds the site. A site that needs a
-# newer Flight Manual goes in with a change of this pin.
+# newer Flight Manual goes in with a change of this pin, and of the ref of
+# setup-ztcl in .github/workflows/docs.yml and ci.yml.
 set pin f2f164fcd5f0c21dadafad574871624cbfb4d395
 set repo https://github.com/beetlebugorg/flight-manual
 
@@ -29,14 +34,18 @@ set root [file dirname [file dirname [file normalize [info script]]]]
 set fm ""
 set out ""
 set runner [info nameofexecutable]
+set fmRunner ""
 set keep 0
-set usage "usage: site.tcl ?-fm DIR? ?-runner FILE? ?-keep? OUT"
+set usage "usage: site.tcl ?-fm DIR? ?-runner FILE? ?-fm-runner FILE? ?-keep? OUT"
 for {set i 0} {$i < [llength $argv]} {incr i} {
     set a [lindex $argv $i]
     if {$a eq "-fm"} {
         set fm [file normalize [lindex $argv [incr i]]]
     } elseif {$a eq "-runner"} {
         set runner [file normalize [lindex $argv [incr i]]]
+    } elseif {$a eq "-fm-runner"} {
+        set fmRunner [lindex $argv [incr i]]
+        if {[string first / $fmRunner] >= 0} { set fmRunner [file normalize $fmRunner] }
     } elseif {$a eq "-keep"} {
         set keep 1
     } elseif {$out eq "" && ![string match -* $a]} {
@@ -89,6 +98,9 @@ if {!$keep || ![file isfile [file join $root zig-out fm sizes.txt]]} {
 
 # The site. The plugin gets the capability `file` of the site file, so
 # Flight Manual needs no exec.
-puts [run $runner --headless --allow interp,file,channels,package,clock [file join $fm main.tcl] \
+if {$fmRunner eq ""} { set fmRunner $runner }
+# The ztk program gets --headless, and a ztcl program --tclsh, for argv.
+set mode [expr {[string match ztk* [file tail $fmRunner]] ? "--headless" : "--tclsh"}]
+puts [run $fmRunner --allow interp,file,channels,package,clock $mode [file join $fm main.tcl] \
     build -site [file join $root docs site fm site.fm] -root $root $out]
 exit

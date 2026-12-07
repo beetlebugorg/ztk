@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Checks the docs site that tools/site.tcl builds, and the files of the
-# repository that the site shows. These are the checks that
-# tools/build-docs.py made at each build:
+# repository that the site shows:
 #
 # - the rows "On" of the table of capabilities of SECURITY.md are the
 #   capabilities that the ztk program turns on with no flag (allow_bits

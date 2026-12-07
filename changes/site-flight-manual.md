@@ -1,0 +1,1 @@
+- **Docs site:** the site is built with Flight Manual (`tools/site.tcl`) in place of `tools/build-docs.py`. The search has an entry for each option of a command again. `tools/check-commands.tcl` replaces `tools/check-commands.py`.

@@ -1,5 +1,5 @@
 # Makes the numbers, the outputs, and the pictures of docs/why-ztk.md.
-# tools/build-docs.py runs it with ztk --headless at each build, so the
+# tools/site-prepare.tcl runs it with ztk --headless at each build, so the
 # page cannot go out of date:
 #
 #   ztk --headless --scale 2 --allow file,channels docs/why/measure.tcl FOLDER

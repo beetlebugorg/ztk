@@ -17,7 +17,7 @@
 // skips a level, and a page that needs a horizontal scroll at a width of
 // 320 CSS pixels (the reflow of a zoom of 400 percent).
 //
-//   python3 tools/build-docs.py site
+//   zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl site
 //   node tools/site-a11y.mjs site /usr/bin/chromium [page ...]
 //
 // With no page, it checks each page of the site. A fault prints once,
