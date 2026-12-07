@@ -152,7 +152,9 @@ h1, h2, h3, h4 { font-family: var(--head); }
 .bb-logo { display: inline-flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; color: var(--text); text-decoration: none; font: 700 22px/1 var(--head); }
 .bb-logo:hover { color: var(--text); }
 .bb-logo .bb-glyph { flex: none; }
-.bb-logo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The name clips a long text at its end. Its line is higher than the
+   font, so the clip keeps the descenders (g, j, p, q, y). */
+.bb-logo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
 .bb-glyph { width: 34px; height: 26px; border-radius: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font: 600 13px/1 var(--mono); }
 .bb-sib { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; color: var(--text-2); text-decoration: none; padding: 8px 9px; font: 600 17px/1 var(--head); font-variant-caps: all-small-caps; letter-spacing: .06em; }
 .bb-sib:hover { color: var(--text); background: var(--bg-soft); }

@@ -1,0 +1,1 @@
+- **The name of the website in the top bar keeps its descenders.** The bottom of g, j, p, q, and y in the name is no longer cut. Flight Manual is at 4a7e11cf.
