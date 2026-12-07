@@ -541,6 +541,7 @@ pub const Wayland = struct {
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
         .setTitle = vSetTitle,
+        .setVisible = vSetVisible,
         .setIcon = vSetIcon,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
@@ -1094,6 +1095,30 @@ pub const Wayland = struct {
 
     fn vDeinit(ptr: *anyopaque) void {
         self(ptr).deinit();
+    }
+
+    /// `wm withdraw` hides the window: a null buffer unmaps the surface
+    /// (xdg-shell). `wm deiconify` maps it again as xdg-shell asks: a
+    /// commit with no buffer, then the first frame at the next configure.
+    /// The renderer draws nothing while `configured` is false.
+    fn vSetVisible(ptr: *anyopaque, win: *Window, on: bool) void {
+        const w = self(ptr);
+        var surface: u32 = 0;
+        if (popOf(win)) |p| {
+            if (p.configured == on) return;
+            p.configured = false;
+            p.frame_cb = 0;
+            surface = p.surface;
+        } else if (w.window == win) {
+            if (w.configured == on) return;
+            w.configured = false;
+            w.frame_cb = 0;
+            surface = w.surface;
+        }
+        if (surface == 0) return;
+        if (!on) w.req(surface, 1, .{ @as(u32, 0), @as(i32, 0), @as(i32, 0) });
+        w.req(surface, 6, .{});
+        w.flush();
     }
 
     fn vSetTitle(ptr: *anyopaque, win: *Window, title: []const u8) void {

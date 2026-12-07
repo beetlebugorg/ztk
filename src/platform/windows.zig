@@ -262,6 +262,7 @@ pub const Win32 = struct {
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
         .setTitle = vSetTitle,
+        .setVisible = vSetVisible,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
@@ -456,6 +457,12 @@ pub const Win32 = struct {
         const t = std.unicode.utf8ToUtf16LeAllocZ(b.gpa, title) catch return;
         defer b.gpa.free(t);
         _ = w32.SetWindowTextW(rec.hwnd, t);
+    }
+
+    /// `wm withdraw` hides the window, and `wm deiconify` shows it again.
+    fn vSetVisible(ptr: *anyopaque, w: *Window, on: bool) void {
+        const rec = self(ptr).recOf(w) orelse return;
+        _ = w32.ShowWindow(rec.hwnd, if (on) w32.SW_SHOW else w32.SW_HIDE);
     }
 
     fn vRequestSize(ptr: *anyopaque, w: *Window, size: geom.Size) void {

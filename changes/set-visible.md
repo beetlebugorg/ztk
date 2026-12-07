@@ -1,0 +1,1 @@
+- **Fixed:** `wm withdraw` hides the window on X11, Wayland, and Windows, and `wm deiconify` shows it again, as on macOS. A close button that hides the window now works on each desktop.
