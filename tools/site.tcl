@@ -27,7 +27,7 @@
 # The commit of Flight Manual that builds the site. A site that needs a
 # newer Flight Manual goes in with a change of this pin, and of the ref of
 # setup-ztcl in .github/workflows/docs.yml and ci.yml.
-set pin f2f164fcd5f0c21dadafad574871624cbfb4d395
+set pin e4ff7313a87183c34ff6c6ff3442fadb2b09df56
 set repo https://github.com/beetlebugorg/flight-manual
 
 set root [file dirname [file dirname [file normalize [info script]]]]
