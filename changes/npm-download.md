@@ -1,0 +1,1 @@
+- **Added:** the npm package `@beetlebug/ztk` has `download.js` and `ztcl-build.js`, the builder of "Download your app", as the entry `./download`.
