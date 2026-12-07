@@ -29,6 +29,7 @@ usage: ztk [flags] script.tcl [arguments]
   --exit-after-frames N    exit with status 0 after N frames
   --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
   --time MS               with --headless: draw the first frame, then move the clock to MS
+  --clock virtual|real    with --headless: the clock of the timers. virtual (the default) fires each timer at once; real waits, as for a sound device
   --scale N                with --headless or --direct: the scale of the window (--direct: from the size of the display by default)
   --touch                  with --headless: a touch screen (tk touchscreen gives 1)
   --fake-native ios|android  with --headless: fake native views in ztk::ios or ztk::android, for tests

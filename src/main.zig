@@ -48,6 +48,7 @@ const usage =
     \\  --exit-after-frames N    exit with status 0 after N frames
     \\  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
     \\  --time MS               with --headless: draw the first frame, then move the clock to MS
+    \\  --clock virtual|real    with --headless: the clock of the timers. virtual (the default) fires each timer at once; real waits, as for a sound device
     \\  --scale N                with --headless or --direct: the scale of the window (--direct: from the size of the display by default)
     \\  --touch                  with --headless: a touch screen (tk touchscreen gives 1)
     \\  --fake-native ios|android  with --headless: fake native views in ztk::ios or ztk::android, for tests
@@ -653,6 +654,7 @@ fn mainHost(init: std.process.Init) !void {
     var scale: f32 = 1;
     var scale_set = false;
     var touch = false;
+    var real_clock = false;
     var fake_native: ?[]const u8 = null;
     var look: ?[]const u8 = null;
     var screen_size: ?ztk.geom.Size = null;
@@ -874,6 +876,14 @@ fn mainHost(init: std.process.Init) !void {
             } else {
                 direct_opts.output = std.meta.stringToEnum(ztk.direct.Output, v) orelse fail(err, "ztk: the output is auto, vulkan, kms, or framebuffer\n", .{});
             }
+        } else if (std.mem.eql(u8, a, "--clock")) {
+            i += 1;
+            if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            if (std.mem.eql(u8, args[i], "real")) {
+                real_clock = true;
+            } else if (std.mem.eql(u8, args[i], "virtual")) {
+                real_clock = false;
+            } else fail(err, "ztk: bad clock \"{s}\": must be virtual or real\n", .{args[i]});
         } else if (std.mem.eql(u8, a, "--touch")) {
             touch = true;
         } else if (std.mem.eql(u8, a, "--fake-native")) {
@@ -1145,7 +1155,8 @@ fn mainHost(init: std.process.Init) !void {
         head = try ztk.headless.Headless.init(gpa);
         // A thread works in real time, as the program of the harness of
         // `ztk code claude` does, so the timers follow the real clock.
-        if (thread_on or shell_mode or mcp_window) head.?.real_clock = true;
+        // --clock real gives a run that waits, as a sound device needs.
+        if (real_clock or thread_on or shell_mode or mcp_window) head.?.real_clock = true;
         head.?.touch_screen = touch;
         head.?.fake_native = fake_native;
         head.?.native_look = look;
