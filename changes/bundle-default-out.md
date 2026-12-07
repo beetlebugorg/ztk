@@ -1,0 +1,1 @@
+- **`ztk bundle` in a project folder needs no `-o`.** The `name` of `ztcl.project` gives the output: `Name.app` on macOS and iOS, `name.apk` for Android, and the program file on Linux and Windows.
