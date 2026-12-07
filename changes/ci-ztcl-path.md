@@ -1,0 +1,1 @@
+- **Fixed:** the docs job of CI gives Flight Manual the full path of ztcl, as the deploy workflow does, so the site builds again.
