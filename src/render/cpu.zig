@@ -92,3 +92,65 @@ test "cpu: the pixel helpers of raster equal those of num" {
         try std.testing.expectEqual(num.byte(f), raster.byte(f));
     }
 }
+
+test "cpu: a region with an opaque box over it equals a draw of each quad" {
+    // Random boxes: small ones, large opaque ones with a radius and a
+    // border, a gradient, and alpha. The draw with the core of the last
+    // large box skipped (raster.occluder) must give the same bytes as
+    // the clear and each quad.
+    const gpa = std.testing.allocator;
+    const w: u32 = 160;
+    const h: u32 = 120;
+    const wf: f32 = 160;
+    const hf: f32 = 120;
+    var prng = std.Random.DefaultPrng.init(0x5eed);
+    const rnd = prng.random();
+    const a = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(a);
+    const b = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(b);
+    var quads: [24]raster.Quad = undefined;
+    var hits: usize = 0;
+    for (0..200) |round| {
+        for (&quads, 0..) |*q, i| {
+            q.* = std.mem.zeroes(raster.Quad);
+            const big = i % 6 == 0;
+            const x = rnd.float(f32) * @as(f32, if (big) 40 else wf) - 10;
+            const y = rnd.float(f32) * @as(f32, if (big) 30 else hf) - 10;
+            const qw = if (big) wf - x + rnd.float(f32) * 20 - 10 else rnd.float(f32) * 40;
+            const qh = if (big) hf - y + rnd.float(f32) * 20 - 10 else rnd.float(f32) * 40;
+            q.rect = .{ x, y, qw, qh };
+            q.clip = if (rnd.boolean()) .{ 0, 0, wf, hf } else .{ @floor(rnd.float(f32) * 20), @floor(rnd.float(f32) * 20), wf - 20, hf - 10 };
+            const r: f32 = if (rnd.boolean()) rnd.float(f32) * 8 else 0;
+            q.radii = .{ r, r * 0.5, r, 0 };
+            const bw: f32 = if (rnd.boolean()) @floor(rnd.float(f32) * 3) else 0;
+            q.border = .{ bw, bw, bw, bw };
+            q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), if (big or rnd.boolean()) 1 else rnd.float(f32) };
+            q.fill2 = if (rnd.intRangeLessThan(u8, 0, 5) == 0) .{ 0.2, 0.9, 0.1, 1 } else q.fill;
+            q.border_color = .{ 0.9, 0.8, 0.1, 1 };
+            q.params = .{ 0, 0, 0, if (rnd.intRangeLessThan(u8, 0, 4) == 0) 0.6 else 1 };
+            q.kind = @backingInt(raster.Kind.box);
+        }
+        const clear: [4]f32 = if (round % 3 == 0) .{ 0.1, 0.1, 0.2, 0.5 } else .{ 0.1, 0.1, 0.2, 1 };
+        const region: raster.Rect = .{ rnd.intRangeLessThan(i32, 0, 30), rnd.intRangeLessThan(i32, 0, 30), rnd.intRangeLessThan(i32, 100, @intCast(w + 1)), rnd.intRangeLessThan(i32, 80, @intCast(h + 1)) };
+        if (raster.occluder(&quads, .{ .width = w, .height = h, .pixels = a }, region) != null) hits += 1;
+        @memset(a, 7);
+        @memset(b, 7);
+        raster.renderRegion(&quads, clear, .{}, .{ .width = w, .height = h, .pixels = a }, region);
+        raster.renderRegionEach(&quads, clear, .{}, .{ .width = w, .height = h, .pixels = b }, region);
+        try std.testing.expectEqualSlices(u8, b, a);
+    }
+    try std.testing.expect(hits > 50);
+}
+
+test "cpu: fillPixels sets each pixel as a memset of the 4 bytes" {
+    var a: [4 * 37]u8 = undefined;
+    var b: [4 * 37]u8 = undefined;
+    for ([_]usize{ 0, 1, 7, 8, 9, 16, 37 }) |n| {
+        @memset(&a, 3);
+        @memset(&b, 3);
+        raster.fillPixels(a[4..][0 .. (n -| 1) * 4], .{ 10, 20, 30, 255 });
+        @memset(std.mem.bytesAsSlice([4]u8, b[4..][0 .. (n -| 1) * 4]), .{ 10, 20, 30, 255 });
+        try std.testing.expectEqualSlices(u8, &b, &a);
+    }
+}

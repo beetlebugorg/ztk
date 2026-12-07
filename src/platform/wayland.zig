@@ -95,6 +95,7 @@ const Frame = @import("../scene.zig").Frame;
 const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const cpu = @import("../render/cpu.zig");
+const cpuframe = @import("../render/cpuframe.zig");
 const Image = @import("../render/renderer.zig").Image;
 const renderer = @import("../render/renderer.zig");
 const scene_mod = @import("../scene.zig");
@@ -167,7 +168,7 @@ const Buf = struct {
     height: u32 = 0,
     busy: bool = false,
     owner: *Wayland,
-    /// The CPU frame (`Wayland.cpu_seq`) that the buffer has, or 0 for none.
+    /// The CPU frame (`cpuframe.Back.seq`) that the buffer has, or 0 for none.
     seq: u64 = 0,
 };
 
@@ -369,14 +370,8 @@ pub const Wayland = struct {
     int_scale: u32 = 1,
     events: std.ArrayListUnmanaged(Event) = .empty,
     bufs: [2]?*Buf = .{ null, null },
-    /// The back image of the CPU path: the last frame, in RGBA.
-    prev: ?Image = null,
-    /// The quads and the clear color of the frame in `prev`.
-    prev_quads: std.ArrayListUnmanaged(Quad) = .empty,
-    prev_clear: [4]f32 = .{ 0, 0, 0, 0 },
-    /// The count of CPU frames, and the damage of the last ones, by count.
-    cpu_seq: u64 = 0,
-    cpu_hist: [8]renderer.Damage = undefined,
+    /// The back image of the CPU path, its damage, and its frame count.
+    back: cpuframe.Back = .{},
     /// The compositor lists XBGR8888 in wl_shm.
     shm_xbgr: bool = false,
     px: f32 = 0,
@@ -473,8 +468,7 @@ pub const Wayland = struct {
         if (w.shortcuts) |*s| s.deinit();
         if (w.bus) |b| b.deinit();
         w.atlas.deinit();
-        if (w.prev) |p| w.gpa.free(p.pixels);
-        w.prev_quads.deinit(w.gpa);
+        w.back.deinit(w.gpa);
         if (w.last_image) |p| w.gpa.free(p.pixels);
         if (w.keymap) |*k| k.deinit();
         if (w.text_input != 0) w.destroy(w.text_input, 0);
@@ -2145,99 +2139,25 @@ pub const Wayland = struct {
         try w.drawCpu(win, scene, frame.patches.items);
     }
 
-    /// The CPU path of the main window. The back image (`prev`) keeps the
-    /// last frame. The damage is the bounds of the quads that differ from
-    /// the last scene (`renderer.sceneDamage`) and of the quads that read
-    /// a patch of the atlas, and only its pixels draw again. A large
-    /// damage draws in bands on several threads. Each shm buffer records
-    /// the frame that it has (`Buf.seq`), and the copy into it is the
-    /// union of the damage of each later frame. A compositor with
-    /// XBGR8888 in wl_shm gets the rows of the back image as they are,
-    /// else each pixel goes to XRGB8888.
+    /// The CPU path of the main window (`render/cpuframe.zig`): the draw
+    /// of the damage into the back image, and the copy into a free shm
+    /// buffer.
     fn drawCpu(w: *Wayland, win: *Window, scene: *const Scene, patches: []const scene_mod.AtlasPatch) !void {
         const t0 = nowUs();
-        const width = scene.width;
-        const height = scene.height;
-        const whole: renderer.Rect = .{ 0, 0, @intCast(width), @intCast(height) };
-        const same = if (w.prev) |p| p.width == width and p.height == height and std.mem.eql(f32, &w.prev_clear, &scene.clear) else false;
-        var damage: renderer.Damage = .{};
-        if (same) {
-            renderer.sceneDamage(w.prev_quads.items, scene.quads.items, width, height, &damage);
-            renderer.patchDamage(scene.quads.items, patches, width, height, &damage);
-            if (damage.n == 0) return;
-        } else {
-            damage.add(whole);
-            if (w.prev) |p| w.gpa.free(p.pixels);
-            w.prev = null;
-            const img = try w.gpa.alloc(u8, @as(usize, width) * height * 4);
-            w.prev = .{ .width = width, .height = height, .pixels = img };
-            w.prev_clear = scene.clear;
-            // The damage of the frames before is for another image: each buffer gets a whole copy.
-            for (w.bufs) |b| if (b) |x| {
-                x.seq = 0;
-            };
-        }
-        const td = nowUs();
-        try w.prev_quads.resize(w.gpa, scene.quads.items.len);
-        @memcpy(w.prev_quads.items, scene.quads.items);
-        var back = w.prev.?;
-        var threads: u32 = 1;
-        for (damage.items()) |r| {
-            const area: u64 = @as(u64, @intCast(r[2] - r[0])) * @as(u64, @intCast(r[3] - r[1]));
-            threads = if (area >= 256 * 1024) cpuThreads() else 1;
-            cpu.renderBands(scene, &w.atlas, &back, r, threads);
-        }
+        const drawn = try w.back.draw(w.gpa, scene, &w.atlas, patches);
+        if (drawn.damage.n == 0) return;
         const t1 = nowUs();
-        w.cpu_seq += 1;
-        w.cpu_hist[w.cpu_seq % w.cpu_hist.len] = damage;
         const format = if (w.shm_xbgr) shm_xbgr8888 else shm_xrgb8888;
-        const buf = try w.freeBufferFor(&w.bufs, width, height, format);
+        const buf = try w.freeBufferFor(&w.bufs, scene.width, scene.height, format);
         const t2 = nowUs();
-        // The pixels that the buffer lacks: the damage of each frame after its own.
-        var copy: renderer.Damage = .{};
-        if (buf.seq != 0 and w.cpu_seq - buf.seq < w.cpu_hist.len) {
-            var k = buf.seq + 1;
-            while (k <= w.cpu_seq) : (k += 1) for (w.cpu_hist[k % w.cpu_hist.len].items()) |r| copy.add(r);
-        } else copy.add(whole);
-        for (copy.items()) |r| copyRect(buf.data, back, r, w.shm_xbgr);
-        buf.seq = w.cpu_seq;
+        const copy = w.back.copy(buf.data, &buf.seq, w.shm_xbgr);
         w.last_image = null;
         @atomicStore(bool, &buf.busy, true, .release);
         const t3 = nowUs();
-        w.commit(win, buf.buffer, width, height, damage.items());
-        if (renderDebug()) std.debug.print("ztk: cpu frame {d}x{d}, {d} quads, damage {d} rects {d} px, {d} threads: damage {d} us, draw {d} us, buffer wait {d} us, copy {d} px {d} us, commit {d} us\n", .{
-            width, height, scene.quads.items.len, damage.n, damage.pixels(), threads, td - t0, t1 - td, t2 - t1, copy.pixels(), t3 - t2, nowUs() - t3,
+        w.commit(win, buf.buffer, scene.width, scene.height, drawn.damage.items());
+        if (renderDebug()) std.debug.print("ztk: cpu frame {d}x{d}, {d} quads, damage {d} rects {d} px, {d} threads: draw {d} us, buffer wait {d} us, copy {d} px {d} us, commit {d} us\n", .{
+            scene.width, scene.height, scene.quads.items.len, drawn.damage.n, drawn.damage.pixels(), drawn.threads, t1 - t0, t2 - t1, copy.pixels(), t3 - t2, nowUs() - t3,
         });
-    }
-
-    /// The count of threads of a large CPU draw: the count of CPUs, at most `cpu.max_bands`.
-    fn cpuThreads() u32 {
-        const n = std.Thread.getCpuCount() catch 1;
-        return @intCast(@min(n, cpu.max_bands));
-    }
-
-    /// Copies a rectangle of an RGBA image into an shm buffer of the same
-    /// size: as it is for XBGR8888 (bytes R, G, B, X), else to XRGB8888
-    /// (bytes B, G, R, X).
-    fn copyRect(dst: []u8, src: Image, r: renderer.Rect, xbgr: bool) void {
-        const stride: usize = @as(usize, src.width) * 4;
-        const x0: usize = @intCast(r[0]);
-        const x1: usize = @intCast(r[2]);
-        var y: usize = @intCast(r[1]);
-        while (y < @as(usize, @intCast(r[3]))) : (y += 1) {
-            const from = src.pixels[y * stride + x0 * 4 .. y * stride + x1 * 4];
-            const to = dst[y * stride + x0 * 4 .. y * stride + x1 * 4];
-            if (xbgr) {
-                @memcpy(to, from);
-                continue;
-            }
-            const s32 = std.mem.bytesAsSlice(u32, from);
-            const d32 = std.mem.bytesAsSlice(u32, to);
-            for (s32, d32) |v, *o| {
-                // Little-endian RGBA is 0xAABBGGRR; XRGB8888 is 0xXXRRGGBB.
-                o.* = 0xff000000 | (v & 0x0000ff00) | ((v & 0xff) << 16) | ((v >> 16) & 0xff);
-            }
-        }
     }
 
     /// Attaches a buffer to the main surface with its scale and damage, and
@@ -2725,8 +2645,7 @@ pub const Wayland = struct {
         v.deinit();
         w.gpu = null;
         // The CPU path draws the whole next frame.
-        if (w.prev) |p| w.gpa.free(p.pixels);
-        w.prev = null;
+        w.back.drop(w.gpa);
     }
 
     fn freeGpuBuf(w: *Wayland, v: *vulkan.Vulkan, b: *GpuBuf) void {
