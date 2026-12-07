@@ -1,0 +1,1 @@
+- **Changed:** the browser tests serve their files with `tools/serve.tcl`, run by ztk, in place of `tools/serve.py`.

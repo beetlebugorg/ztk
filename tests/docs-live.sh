@@ -30,7 +30,8 @@ py="${PYTHON:-python3}"
 work="$(mktemp -d)"
 "$py" "$root/tools/build-docs.py" "$work/site" --live "$root/zig-out/web" >/dev/null || { echo "FAIL: the site build"; exit 1; }
 port=$("$py" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-"$py" -I "$root/tools/serve.py" "$port" "$work/site" >/dev/null 2>&1 &
+[ -x "$root/zig-out/bin/ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
+"$root/zig-out/bin/ztk" --headless --allow socket,event "$root/tools/serve.tcl" "$port" "$work/site" >/dev/null 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
 sleep 1
