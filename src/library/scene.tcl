@@ -70,6 +70,7 @@ proc ::ztk::priv::scene::create {args} {
     set s($path,image) {}
     set s($path,density) 1
     set s($path,bakes) 0
+    set s($path,paints) {}
     bind $path <Configure> [list ::ztk::priv::scene::resized $path]
     bind $path <Destroy> [list ::ztk::priv::scene::gone %W $path]
     return $path
@@ -147,6 +148,7 @@ proc ::ztk::priv::scene::bake {path} {
     set s($path,density) $d
     $path create image 0 0 -anchor nw -image $img -tags ztk_backdrop
     $path lower ztk_backdrop
+    dict for {rect color} $s($path,paints) { put $path $color {*}$rect }
     incr s($path,bakes)
 }
 
@@ -155,8 +157,18 @@ proc ::ztk::priv::scene::paint {args} {
     if {[llength $args] != 6} { fail "wrong # args: should be \"ztk::scene paint pathName color x0 y0 x1 y1\"" }
     lassign $args path color x0 y0 x1 y1
     check $path
+    # The scene keeps the last color of each rectangle, and puts them on
+    # each new backdrop: a paint before the first draw, or before a
+    # resize, stays.
+    dict set s($path,paints) [list $x0 $y0 $x1 $y1] $color
+    if {$s($path,image) eq ""} return
+    put $path $color $x0 $y0 $x1 $y1
+    return
+}
+
+proc ::ztk::priv::scene::put {path color x0 y0 x1 y1} {
+    variable s
     set img $s($path,image)
-    if {$img eq ""} { fail "scene \"$path\" has no backdrop" }
     set d $s($path,density)
     set W [image width $img]
     set H [image height $img]

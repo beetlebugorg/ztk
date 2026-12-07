@@ -1,0 +1,1 @@
+- **Fixed:** a `ztk::scene paint` before the first draw of the backdrop, or before a resize, stays: the scene keeps the last color of each painted rectangle and puts it on each new backdrop.
