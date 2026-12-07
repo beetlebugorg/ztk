@@ -90,6 +90,7 @@ const Op = struct {
     const change_window_attributes = 2;
     const destroy_window = 4;
     const map_window = 8;
+    const unmap_window = 10;
     const configure_window = 12;
     const intern_atom = 16;
     const change_property = 18;
@@ -357,6 +358,7 @@ pub const X11 = struct {
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,
         .setTitle = vSetTitle,
+        .setVisible = vSetVisible,
         .setIcon = vSetIcon,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
@@ -685,6 +687,13 @@ pub const X11 = struct {
 
     /// Destroys the X window and its graphics context, and drops the
     /// queued events of the window.
+    /// `wm withdraw` unmaps the window, and `wm deiconify` maps it again.
+    fn vSetVisible(ptr: *anyopaque, win: *Window, on: bool) void {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        _ = x.send(if (on) Op.map_window else Op.unmap_window, 0, &.{xw.xid}, "") catch {};
+    }
+
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const x = self(ptr);
         const xw = xwinOf(win);
