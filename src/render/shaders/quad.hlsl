@@ -107,8 +107,13 @@ float2 boxCoverage(Quad q, float2 p) {
 
 // shadowCoverage: a smooth step over the blur width.
 float shadowCoverage(Quad q, float2 p) {
-    float d = roundedDistance(p, q.rect, q.radii);
     float blur = max(q.params.z, 1.0);
+    if (q.params.x > 0.5) {
+        float mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii));
+        float u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2) / blur);
+        return mask * (1.0 - u * u * (3.0 - 2.0 * u));
+    }
+    float d = roundedDistance(p, q.rect, q.radii);
     float t = clamp01(0.5 - d / blur);
     return t * t * (3.0 - 2.0 * t);
 }

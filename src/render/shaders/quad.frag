@@ -87,9 +87,16 @@ vec2 boxCoverage(vec2 p) {
 }
 
 // shadowCoverage: a smooth step over the blur width.
+// An inset shadow (f_params.x = 1): the padding box less the blurred hole
+// (f_uv, f_fill2).
 float shadowCoverage(vec2 p) {
-    float d = roundedDistance(p, f_rect, f_radii);
     float blur = max(f_params.z, 1.0);
+    if (f_params.x > 0.5) {
+        float mask = clamp01(0.5 - roundedDistance(p, f_rect, f_radii));
+        float u = clamp01(0.5 - roundedDistance(p, f_uv, f_fill2) / blur);
+        return mask * (1.0 - u * u * (3.0 - 2.0 * u));
+    }
+    float d = roundedDistance(p, f_rect, f_radii);
     float t = clamp01(0.5 - d / blur);
     return t * t * (3.0 - 2.0 * t);
 }

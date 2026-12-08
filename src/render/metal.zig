@@ -122,8 +122,13 @@ const shader_source =
     \\}
     \\
     \\static float shadowCoverage(float2 p, Quad q) {
-    \\    float d = roundedDistance(p, q.rect, q.radii);
     \\    float blur = max(q.params.z, 1.0);
+    \\    if (q.params.x > 0.5) {
+    \\        float mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii));
+    \\        float u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2) / blur);
+    \\        return mask * (1.0 - u * u * (3.0 - 2.0 * u));
+    \\    }
+    \\    float d = roundedDistance(p, q.rect, q.radii);
     \\    float t = clamp01(0.5 - d / blur);
     \\    return t * t * (3.0 - 2.0 * t);
     \\}

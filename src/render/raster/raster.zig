@@ -133,10 +133,17 @@ pub fn boxCoverage(q: *const Quad, px: f32, py: f32) Coverage {
     return .{ .fill = inner, .border = @max(outer - inner, 0) };
 }
 
-/// The coverage of a shadow quad: a smooth step over the blur width.
+/// The coverage of a shadow quad: a smooth step over the blur width. An
+/// inset shadow (params[0] = 1) covers the padding box (rect, radii) less
+/// the blurred hole (uv, fill2), so it follows the inside of the corners.
 pub fn shadowCoverage(q: *const Quad, px: f32, py: f32) f32 {
-    const d = roundedDistance(px, py, q.rect, q.radii);
     const blur = @max(q.params[2], 1);
+    if (q.params[0] > 0.5) {
+        const mask = clamp01(0.5 - roundedDistance(px, py, q.rect, q.radii));
+        const t = clamp01(0.5 - roundedDistance(px, py, q.uv, q.fill2) / blur);
+        return mask * (1 - t * t * (3 - 2 * t));
+    }
+    const d = roundedDistance(px, py, q.rect, q.radii);
     const t = clamp01(0.5 - d / blur);
     return t * t * (3 - 2 * t);
 }

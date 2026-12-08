@@ -1,0 +1,1 @@
+- **Added:** `box-shadow: inset`. The shadow falls inward from the inside edge of the box and follows its round corners, as in CSS. The CPU renderer and the Vulkan, Metal, and Direct3D shaders draw it. A widget has one box-shadow: an inset shadow takes the place of an outer one.
