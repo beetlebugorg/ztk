@@ -481,7 +481,8 @@
        ["-xscrollcommand", "xscrollcommand", "Xscrollcommand", "?Callback(Scroll)", "ztk_scroll_callback, xscrollcommand_data", "func(w Widget, first, last float64)", "Option<ScrollCommand>"],
        ["-xscrollincrement", "xscrollincrement", "Xscrollincrement", "?i32", "int64_t, set_xscrollincrement", "*int", "Option<i32>"],
        ["-yscrollcommand", "yscrollcommand", "Yscrollcommand", "?Callback(Scroll)", "ztk_scroll_callback, yscrollcommand_data", "func(w Widget, first, last float64)", "Option<ScrollCommand>"],
-       ["-yscrollincrement", "yscrollincrement", "Yscrollincrement", "?i32", "int64_t, set_yscrollincrement", "*int", "Option<i32>"]
+       ["-yscrollincrement", "yscrollincrement", "Yscrollincrement", "?i32", "int64_t, set_yscrollincrement", "*int", "Option<i32>"],
+       ["-zoom", "zoom", "Zoom", "?f64", "double, set_zoom", "*float64", "Option<f64>"]
      ]},
     {"command": "labelframe", "kind": "labelframe", "type": "Labelframe",
      "zig": "ztk.Labelframe.create", "c": "ztk_labelframe_create", "c_options": "ztk_labelframe_options",

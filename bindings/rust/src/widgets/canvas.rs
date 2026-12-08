@@ -40,6 +40,7 @@ pub struct CanvasOptions {
     pub xscrollincrement: Option<i32>,
     pub yscrollcommand: Option<ScrollCommand>,
     pub yscrollincrement: Option<i32>,
+    pub zoom: Option<f64>,
 }
 
 /// The options of a canvas in the C ABI (`ztk_canvas_options`).
@@ -90,6 +91,8 @@ struct CCanvasOptions {
     yscrollcommand_data: *mut c_void,
     set_yscrollincrement: bool,
     yscrollincrement: i64,
+    set_zoom: bool,
+    zoom: f64,
 }
 
 impl CanvasOptions {
@@ -142,6 +145,8 @@ impl CanvasOptions {
             yscrollcommand_data,
             set_yscrollincrement: self.yscrollincrement.is_some(),
             yscrollincrement: self.yscrollincrement.map_or(0, i64::from),
+            set_zoom: self.zoom.is_some(),
+            zoom: self.zoom.unwrap_or(0.0),
         }
     }
 }
@@ -410,6 +415,15 @@ impl Canvas {
         check(u, unsafe { ztk_canvas_get_yscrollincrement(u, a, &mut out) })?;
         Ok(out)
     }
+
+    /// The option `zoom` (`ztk_canvas_get_zoom`).
+    pub fn get_zoom(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_canvas_get_zoom(u, a, &mut out) })?;
+        Ok(out)
+    }
 }
 
 extern "C" {
@@ -440,4 +454,5 @@ extern "C" {
     fn ztk_canvas_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_canvas_get_xscrollincrement(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_canvas_get_yscrollincrement(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_canvas_get_zoom(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
 }
